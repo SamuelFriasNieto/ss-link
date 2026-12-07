@@ -17,6 +17,32 @@ npm run setup   # descarga el núcleo melonDS DS a cores/
 npm test
 ```
 
+## Jugar
+
+```bash
+npm start
+```
+
+Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**.
+
+| Tecla | Botón DS |
+|---|---|
+| Flechas | Cruceta |
+| X | A |
+| Z | B |
+| S | X |
+| A | Y |
+| Q / W | L / R |
+| Enter | Start |
+| Shift derecho | Select |
+| Ratón sobre la pantalla de abajo | Pantalla táctil |
+
+La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos si cambia, y siempre al cerrar la ventana.
+
+### BIOS
+
+melonDS DS arranca sin BIOS reales (usa sustitutos libres). Si algún juego falla, copia tus propios `bios7.bin`, `bios9.bin` y `firmware.bin` a `%APPDATA%\ss-link\system\`.
+
 ## Licencia
 
 GPLv3 (el núcleo melonDS DS también lo es).

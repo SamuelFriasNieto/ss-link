@@ -3,7 +3,7 @@ import koffi from 'koffi';
 import { ENV, PIXEL_FORMAT } from './libretro-types';
 
 export interface CoreCallbacks {
-  video(rgba: Uint8ClampedArray, width: number, height: number): void;
+  video(rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number): void;
   /** Muestras estéreo intercaladas (L, R, L, R...). */
   audio(samples: Int16Array): void;
   input(port: number, device: number, index: number, id: number): number;
@@ -53,11 +53,24 @@ const T = (() => {
   };
 })();
 
+// Electron no permite vistas directas sobre memoria nativa (koffi.view): siempre se copia.
+// Copiar 4 MiB tarda ~0,5 ms, así que no importa.
+
+/** Copia `len` bytes de memoria nativa a un Uint8Array de JavaScript. */
+function readNative(ptr: any, len: number): Uint8Array<ArrayBuffer> {
+  return koffi.decode(ptr, koffi.array('uint8_t', len, 'Typed')) as Uint8Array<ArrayBuffer>;
+}
+
+/** Copia bytes de JavaScript a memoria nativa. */
+function writeNative(ptr: any, bytes: Uint8Array): void {
+  koffi.encode(ptr, koffi.array('uint8_t', bytes.length), bytes);
+}
+
 /** Cadena C persistente (no la libera el recolector mientras viva el núcleo). */
 function cString(s: string): any {
   const bytes = Buffer.from(s + '\0', 'utf8');
   const mem = koffi.alloc('uint8_t', bytes.length);
-  new Uint8Array(koffi.view(mem, bytes.length)).set(bytes);
+  writeNative(mem, bytes);
   return mem;
 }
 
@@ -68,7 +81,7 @@ export class LibretroCore {
   private readonly systemDir: any;
   private readonly saveDir: any;
   private pixelFormat: number = 0; // 0RGB1555 por defecto; el núcleo suele pedir XRGB8888
-  private frame = new Uint8ClampedArray(0);
+  private frame: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0);
   private romMem: any = null;
   private loaded = false;
   private alive = true;
@@ -108,7 +121,7 @@ export class LibretroCore {
     this.fn.setBatch(
       reg((d: any, frames: number) => {
         const n = Number(frames);
-        if (d && n > 0) this.cb.audio(new Int16Array(koffi.view(d, n * 4).slice(0)));
+        if (d && n > 0) this.cb.audio(koffi.decode(d, koffi.array('int16_t', n * 2, 'Typed')) as Int16Array);
         return n;
       }, T.Batch),
     );
@@ -128,7 +141,7 @@ export class LibretroCore {
     if (!needFullpath) {
       const rom = readFileSync(romPath);
       this.romMem = koffi.alloc('uint8_t', rom.length); // el núcleo puede leerla en sitio mientras dure la partida
-      new Uint8Array(koffi.view(this.romMem, rom.length)).set(rom);
+      writeNative(this.romMem, rom);
       game.data = this.romMem;
       game.size = rom.length;
     }
@@ -148,12 +161,21 @@ export class LibretroCore {
     this.fn.run();
   }
 
-  /** Vista directa (sin copia) sobre una zona de memoria del núcleo. 0 = guardado, 2 = RAM principal. */
+  /** Copia de una zona de memoria del núcleo. 0 = guardado, 2 = RAM principal. */
   memory(id: 0 | 2): Uint8Array | null {
     const ptr = this.fn.memData(id);
     const size = Number(this.fn.memSize(id));
     if (!ptr || !size) return null;
-    return new Uint8Array(koffi.view(ptr, size));
+    return readNative(ptr, size);
+  }
+
+  /** Escribe en una zona de memoria del núcleo (solo se usa para restaurar la partida guardada). */
+  writeMemory(id: 0 | 2, data: Uint8Array): boolean {
+    const ptr = this.fn.memData(id);
+    const size = Number(this.fn.memSize(id));
+    if (!ptr || !size) return false;
+    writeNative(ptr, data.subarray(0, size));
+    return true;
   }
 
   unload(): void {
@@ -191,7 +213,7 @@ export class LibretroCore {
     if (!data) return; // fotograma repetido: la pantalla mantiene el anterior
     const need = width * height * 4;
     if (this.frame.length !== need) this.frame = new Uint8ClampedArray(need);
-    const src = new Uint8Array(koffi.view(data, pitch * height));
+    const src = readNative(data, pitch * height);
     const out = this.frame;
     if (this.pixelFormat === PIXEL_FORMAT.XRGB8888) {
       for (let y = 0; y < height; y++) {
