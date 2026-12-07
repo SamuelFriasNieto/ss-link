@@ -1,0 +1,24 @@
+{
+  "name": "ss-link",
+  "version": "0.1.0",
+  "private": true,
+  "description": "App propia para jugar a Pokémon SoulSilver con amigos: emulador + lectura de memoria",
+  "license": "GPL-3.0-or-later",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc && node scripts/copy-static.mjs",
+    "start": "npm run build && electron .",
+    "test": "vitest run",
+    "setup": "node scripts/setup.mjs"
+  },
+  "dependencies": {
+    "koffi": "^3.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.1",
+    "jsdom": "^29.1.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

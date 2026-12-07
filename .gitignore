@@ -1,0 +1,9 @@
+node_modules/
+dist/
+cores/
+bios/
+.superpowers/
+*.nds
+*.sav
+*.dsv
+*.tmp
