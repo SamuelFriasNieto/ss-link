@@ -1,9 +1,9 @@
-import { AudioRing } from '../core/audio-ring';
+import { AudioRing } from './audio-ring';
 
 const RING_FRAMES = 16384;
 const NODE_FRAMES = 2048;
 
-/** Saca por los altavoces el audio del núcleo, a su misma frecuencia de muestreo. */
+/** Saca por los altavoces el audio que envía el motor, a su misma frecuencia de muestreo. */
 export class Audio {
   private readonly ring = new AudioRing(RING_FRAMES);
   private ctx: AudioContext | null = null;

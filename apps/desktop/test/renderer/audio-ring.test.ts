@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { AudioRing } from '../../src/core/audio-ring';
+import { AudioRing } from '../../src/renderer/audio-ring';
 
 test('si se llena descarta lo más antiguo', () => {
   const r = new AudioRing(4);

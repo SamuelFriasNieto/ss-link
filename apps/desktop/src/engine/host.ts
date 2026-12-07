@@ -21,6 +21,7 @@ import type { FromEngine, ToEngine } from './protocol';
 
 const MAX_CATCH_UP = 3;
 const SAVE_EVERY_FRAMES = 300;
+const ACK_TIMEOUT_MS = 1000;
 
 export interface EngineHostDeps {
   emulator: Emulator & Memory;
@@ -58,8 +59,9 @@ export class EngineHost {
   private stopped = false;
   /** Un proceso, una ROM (ADR 0005): una segunda carga podría guardar la partida en el archivo de la primera. */
   private loadRequested = false;
-  /** La ventana aún no ha confirmado el último fotograma enviado. */
+  /** La ventana aún no ha confirmado el último fotograma enviado (y cuándo se envió). */
   private awaitingAck = false;
+  private sentAt = 0;
   private readonly now: () => number;
 
   constructor(private readonly deps: EngineHostDeps) {
@@ -155,10 +157,12 @@ export class EngineHost {
       }
     }
     if (n === MAX_CATCH_UP) this.acc = 0; // la máquina va lenta: no acumular retraso
-    if (this.awaitingAck) return; // la ventana va lenta: el buzón conserva solo el último
+    // La ventana va lenta: el buzón conserva solo el último. Si tarda más de 1 s, se da por perdido y se reenvía.
+    if (this.awaitingAck && t - this.sentAt < ACK_TIMEOUT_MS) return;
     const f = this.mailbox.take();
     if (f) {
       this.awaitingAck = true;
+      this.sentAt = t;
       const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
       this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height }, [copy.buffer]);
     }

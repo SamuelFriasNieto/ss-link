@@ -38,6 +38,16 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 | Shift derecho | Select |
 | Ratón sobre la pantalla de abajo | Pantalla táctil |
 
+Opciones de desarrollo (útiles para probar sin hacer clic):
+
+```bash
+cd apps/desktop
+pnpm build
+electron . --rom="F:/ruta/al/juego.nds" --screenshot=captura.png --after=15000
+```
+
+`--rom` carga la ROM al abrir; `--screenshot` guarda una captura de la ventana tras `--after` milisegundos y cierra la app (guardando la partida).
+
 La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos si cambia, y siempre al cerrar la ventana.
 
 ### BIOS

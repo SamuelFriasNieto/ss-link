@@ -1,0 +1,23 @@
+// Punto de entrada del proceso del motor (utilityProcess de Electron): conecta runEngineProcess con Electron.
+import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { FsStorage } from '@ss-link/adapter-storage-fs';
+import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { plugins } from '../plugins';
+import { EngineHost } from './host';
+import { runEngineProcess, type ParentLike } from './process';
+
+runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => {
+  if (!existsSync(config.dll)) throw new Error(`No se encuentra el núcleo del emulador (${config.dll}). Ejecuta "pnpm fetch-core".`);
+  const system = plugins.systems.find((s) => s.id === 'nds')!;
+  return new EngineHost({
+    emulator: new LibretroEmulator(config.dll, { system: config.system, save: config.saves }, system.memoryMap),
+    storage: new FsStorage(config.storageRoot),
+    plugins,
+    // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, asumible).
+    post,
+    readRom: async (path) => new Uint8Array(await readFile(path)),
+  });
+});
+
+process.on('unhandledRejection', (err) => console.error('Rechazo sin capturar en el motor:', err));

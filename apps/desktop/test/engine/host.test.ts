@@ -322,6 +322,17 @@ describe('EngineHost: la partida guardada nunca se pisa', () => {
 });
 
 describe('EngineHost: control de flujo de los fotogramas', () => {
+  test('si la ventana no confirma un fotograma en 1 s, el motor vuelve a enviar (la imagen no se congela)', async () => {
+    const { host, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    advance(1000 / 60);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
+    advance(500);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
+    advance(600);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(2);
+  });
+
   test('no envía otro fotograma hasta que la ventana confirma el anterior', async () => {
     const { host, posted, advance } = setup();
     await host.handle({ t: 'load', romPath: PATH });
