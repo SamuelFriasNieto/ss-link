@@ -13,7 +13,8 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",
-    "fetch-core": "node scripts/fetch-core.mjs"
+    "fetch-core": "node scripts/fetch-core.mjs",
+    "prepare": "simple-git-hooks"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -27,7 +28,11 @@
     "@eslint/js": "^10.0.1",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
+    "simple-git-hooks": "^2.14.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "node tools/harness/gate.mjs git-hook"
   }
 }

@@ -8,3 +8,5 @@ melonDS DS/
 *.sav
 *.dsv
 *.tmp
+.claude/reviews/
+.claude/settings.local.json
