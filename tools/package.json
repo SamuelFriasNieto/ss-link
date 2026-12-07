@@ -1,0 +1,13 @@
+{
+  "name": "@ss-link/tools",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Herramientas del repositorio: reglas de capas, puerta del harness, scripts de investigación de memoria",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
+  }
+}
