@@ -1,0 +1,53 @@
+import { type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
+import { readParty, type PartyReader, type PositionReader } from '@ss-link/family-pokemon';
+import type { HgssVersion } from './versions';
+
+// Posición actual dentro del bloque de partida: mapa, punto de entrada, x, y (s32 cada uno).
+const LOCATION = { mapId: 0, x: 8, y: 12 };
+// Valores plausibles: HG/SS tiene unos 540 mapas; las coordenadas son casillas.
+const MAX_MAP_ID = 1000;
+const MAX_COORD = 0xffff;
+
+const NO_BLOCK = 'No se encuentra el bloque de la partida (¿estás en la pantalla de título?)';
+
+function saveBlock(view: MemoryView, v: HgssVersion): number | Unavailable {
+  const ptr = view.u32(v.saveBlockPointer);
+  return ptr !== null && ptr !== 0 && view.contains(ptr) ? ptr : unavailable(NO_BLOCK);
+}
+
+const s32 = (view: MemoryView, addr: number) => {
+  const u = view.u32(addr);
+  return u === null ? null : u | 0;
+};
+
+export function partyReader(ctx: SessionContext, v: HgssVersion): PartyReader {
+  return {
+    read() {
+      const view = ctx.memory();
+      if (!view) return unavailable('No hay memoria del juego');
+      const block = saveBlock(view, v);
+      if (typeof block !== 'number') return block;
+      const mons = readParty(view, block + v.saveBlock.party);
+      return mons?.length ? { mons, source: 'engine' } : unavailable('Todavía no hay equipo');
+    },
+  };
+}
+
+/** Cada lectura pasa una comprobación de cordura: nunca se muestran datos basura con apariencia de buenos. */
+export function positionReader(ctx: SessionContext, v: HgssVersion): PositionReader {
+  return {
+    read() {
+      const view = ctx.memory();
+      if (!view) return unavailable('No hay memoria del juego');
+      const block = saveBlock(view, v);
+      if (typeof block !== 'number') return block;
+      const at = block + v.saveBlock.location;
+      const mapId = s32(view, at + LOCATION.mapId);
+      const x = s32(view, at + LOCATION.x);
+      const y = s32(view, at + LOCATION.y);
+      if (mapId === null || x === null || y === null) return unavailable(NO_BLOCK);
+      const plausible = mapId >= 0 && mapId < MAX_MAP_ID && x >= 0 && x <= MAX_COORD && y >= 0 && y <= MAX_COORD;
+      return plausible ? { mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
+    },
+  };
+}

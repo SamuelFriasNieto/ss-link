@@ -1,0 +1,12 @@
+{
+  "id": "soul-silver-es",
+  "label": "Pokémon Edición Plata SoulSilver (España)",
+  "sha1": "beaae88bb1dc7d09de5f393a67ef0559bde508c8",
+  "gameCode": "IPGS",
+  "language": "es",
+  "saveBlockPointer": "0x021118C0",
+  "saveBlock": {
+    "party": "0xA0",
+    "location": "0x1244"
+  }
+}
