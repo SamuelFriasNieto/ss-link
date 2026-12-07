@@ -9,7 +9,7 @@ Quizá algún día haya versión web, pero no queremos renunciar a nada exclusiv
 
 ## Decisión
 
-Lo exclusivo de una plataforma se usa siempre a través de un puerto. Los puertos pueden no existir en una plataforma: el núcleo lo trata como una capacidad que falta y la funcionalidad que lo necesita aparece como no disponible ("solo escritorio"). Una funcionalidad puede definir su propio puerto y traer su adaptador de escritorio en una entrada `src/desktop/`, la única parte de una funcionalidad que puede usar Node o Electron.
+Lo exclusivo de una plataforma se usa siempre a través de un puerto. Los puertos pueden no existir en una plataforma: una funcionalidad declara los que necesita en `requiresPorts` y, si falta alguno, aparece como no disponible ("solo escritorio") con el motivo. Una funcionalidad puede definir su propio puerto y traer su adaptador de escritorio en una entrada `src/desktop/`, la única parte de una funcionalidad que puede usar Node o Electron.
 
 ## Alternativas consideradas
 
