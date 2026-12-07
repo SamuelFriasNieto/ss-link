@@ -29,6 +29,27 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@ss-link/adapter-libretro-desktop':
+        specifier: workspace:*
+        version: link:../../packages/adapters/libretro-desktop
+      '@ss-link/adapter-storage-fs':
+        specifier: workspace:*
+        version: link:../../packages/adapters/storage-fs
+      '@ss-link/adapter-ui-bridge-electron':
+        specifier: workspace:*
+        version: link:../../packages/adapters/ui-bridge-electron
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@ss-link/engine-pokemon-hgss':
+        specifier: workspace:*
+        version: link:../../packages/engines/pokemon-hgss
+      '@ss-link/family-pokemon':
+        specifier: workspace:*
+        version: link:../../packages/families/pokemon
+      '@ss-link/system-nds':
+        specifier: workspace:*
+        version: link:../../packages/systems/nds
       koffi:
         specifier: ^3.4.1
         version: 3.4.1
@@ -45,6 +66,63 @@ importers:
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@26.6.11)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/adapters/libretro-desktop:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+      koffi:
+        specifier: ^3.4.1
+        version: 3.4.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      electron:
+        specifier: ^45.6.1
+        version: 45.6.1
+      ts-node:
+        specifier: ^10.9.2
+        version: 10.9.2(@types/node@26.6.11)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/adapters/storage-fs:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/adapters/ui-bridge-electron:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       typescript:
         specifier: ^5.9.3
         version: 5.9.3

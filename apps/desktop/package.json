@@ -7,11 +7,18 @@
   "scripts": {
     "build": "tsc && node scripts/copy-static.mjs",
     "start": "pnpm run build && electron .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.engine.json",
     "test": "vitest run"
   },
   "dependencies": {
-    "koffi": "^3.4.1"
+    "koffi": "^3.4.1",
+    "@ss-link/core": "workspace:*",
+    "@ss-link/system-nds": "workspace:*",
+    "@ss-link/family-pokemon": "workspace:*",
+    "@ss-link/engine-pokemon-hgss": "workspace:*",
+    "@ss-link/adapter-libretro-desktop": "workspace:*",
+    "@ss-link/adapter-storage-fs": "workspace:*",
+    "@ss-link/adapter-ui-bridge-electron": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

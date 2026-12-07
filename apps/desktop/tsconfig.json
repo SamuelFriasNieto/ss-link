@@ -3,7 +3,10 @@
     "target": "es2022",
     "module": "commonjs",
     "moduleResolution": "node",
-    "lib": ["es2022", "dom"],
+    "lib": [
+      "es2022",
+      "dom"
+    ],
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
@@ -12,5 +15,10 @@
     "skipLibCheck": true,
     "sourceMap": true
   },
-  "include": ["src"]
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/engine"
+  ]
 }
