@@ -1,0 +1,226 @@
+import { readFileSync } from 'node:fs';
+import koffi from 'koffi';
+import { ENV, PIXEL_FORMAT } from './libretro-types';
+
+export interface CoreCallbacks {
+  video(rgba: Uint8ClampedArray, width: number, height: number): void;
+  /** Muestras estéreo intercaladas (L, R, L, R...). */
+  audio(samples: Int16Array): void;
+  input(port: number, device: number, index: number, id: number): number;
+}
+
+export interface AvInfo {
+  fps: number;
+  sampleRate: number;
+  width: number;
+  height: number;
+}
+
+// Tipos C compartidos por todas las instancias (koffi no permite declarar dos veces el mismo nombre).
+const T = (() => {
+  const SystemInfo = koffi.struct('retro_system_info', {
+    library_name: 'const char *',
+    library_version: 'const char *',
+    valid_extensions: 'const char *',
+    need_fullpath: 'bool',
+    block_extract: 'bool',
+  });
+  const GameInfo = koffi.struct('retro_game_info', {
+    path: 'const char *',
+    data: 'void *',
+    size: 'size_t',
+    meta: 'const char *',
+  });
+  const Geometry = koffi.struct('retro_game_geometry', {
+    base_width: 'unsigned int',
+    base_height: 'unsigned int',
+    max_width: 'unsigned int',
+    max_height: 'unsigned int',
+    aspect_ratio: 'float',
+  });
+  const Timing = koffi.struct('retro_system_timing', { fps: 'double', sample_rate: 'double' });
+  const AvInfoT = koffi.struct('retro_system_av_info', { geometry: Geometry, timing: Timing });
+  return {
+    SystemInfo,
+    GameInfo,
+    AvInfoT,
+    Env: koffi.proto('bool retro_environment_t(unsigned int cmd, void *data)'),
+    Video: koffi.proto('void retro_video_refresh_t(const void *data, unsigned int width, unsigned int height, size_t pitch)'),
+    Sample: koffi.proto('void retro_audio_sample_t(int16_t left, int16_t right)'),
+    Batch: koffi.proto('size_t retro_audio_sample_batch_t(const int16_t *data, size_t frames)'),
+    Poll: koffi.proto('void retro_input_poll_t()'),
+    State: koffi.proto('int16_t retro_input_state_t(unsigned int port, unsigned int device, unsigned int index, unsigned int id)'),
+  };
+})();
+
+/** Cadena C persistente (no la libera el recolector mientras viva el núcleo). */
+function cString(s: string): any {
+  const bytes = Buffer.from(s + '\0', 'utf8');
+  const mem = koffi.alloc('uint8_t', bytes.length);
+  new Uint8Array(koffi.view(mem, bytes.length)).set(bytes);
+  return mem;
+}
+
+/** Anfitrión libretro: carga la DLL del núcleo, le da los callbacks y expone una API pequeña. */
+export class LibretroCore {
+  private readonly fn: Record<string, (...args: any[]) => any>;
+  private readonly registered: bigint[] = [];
+  private readonly systemDir: any;
+  private readonly saveDir: any;
+  private pixelFormat: number = 0; // 0RGB1555 por defecto; el núcleo suele pedir XRGB8888
+  private frame = new Uint8ClampedArray(0);
+  private romMem: any = null;
+  private loaded = false;
+  private alive = true;
+
+  constructor(dllPath: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks) {
+    const lib = koffi.load(dllPath);
+    const f = (decl: string) => lib.func(decl);
+    this.fn = {
+      setEnvironment: f('void retro_set_environment(retro_environment_t *cb)'),
+      setVideo: f('void retro_set_video_refresh(retro_video_refresh_t *cb)'),
+      setSample: f('void retro_set_audio_sample(retro_audio_sample_t *cb)'),
+      setBatch: f('void retro_set_audio_sample_batch(retro_audio_sample_batch_t *cb)'),
+      setPoll: f('void retro_set_input_poll(retro_input_poll_t *cb)'),
+      setState: f('void retro_set_input_state(retro_input_state_t *cb)'),
+      init: f('void retro_init()'),
+      deinit: f('void retro_deinit()'),
+      systemInfo: f('void retro_get_system_info(_Out_ retro_system_info *info)'),
+      avInfo: f('void retro_get_system_av_info(_Out_ retro_system_av_info *info)'),
+      loadGame: f('bool retro_load_game(const retro_game_info *game)'),
+      unloadGame: f('void retro_unload_game()'),
+      run: f('void retro_run()'),
+      memData: f('void *retro_get_memory_data(unsigned int id)'),
+      memSize: f('size_t retro_get_memory_size(unsigned int id)'),
+    };
+    this.systemDir = cString(dirs.system);
+    this.saveDir = cString(dirs.save);
+
+    const reg = (fnc: Function, type: any) => {
+      const p = koffi.register(fnc, koffi.pointer(type));
+      this.registered.push(p);
+      return p;
+    };
+    this.fn.setEnvironment(reg((cmd: number, data: any) => this.environment(cmd, data), T.Env));
+    this.fn.init();
+    this.fn.setVideo(reg((d: any, w: number, h: number, pitch: number) => this.video(d, w, h, Number(pitch)), T.Video));
+    this.fn.setSample(reg((l: number, r: number) => this.cb.audio(Int16Array.of(l, r)), T.Sample));
+    this.fn.setBatch(
+      reg((d: any, frames: number) => {
+        const n = Number(frames);
+        if (d && n > 0) this.cb.audio(new Int16Array(koffi.view(d, n * 4).slice(0)));
+        return n;
+      }, T.Batch),
+    );
+    this.fn.setPoll(reg(() => {}, T.Poll));
+    this.fn.setState(reg((p: number, dev: number, i: number, id: number) => this.cb.input(p, dev, i, id) | 0, T.State));
+  }
+
+  systemInfo(): { name: string; version: string; needFullpath: boolean } {
+    const info: any = {};
+    this.fn.systemInfo(info);
+    return { name: info.library_name, version: info.library_version, needFullpath: !!info.need_fullpath };
+  }
+
+  loadGame(romPath: string): AvInfo {
+    const { needFullpath } = this.systemInfo();
+    const game: any = { path: romPath, data: null, size: 0, meta: null };
+    if (!needFullpath) {
+      const rom = readFileSync(romPath);
+      this.romMem = koffi.alloc('uint8_t', rom.length); // el núcleo puede leerla en sitio mientras dure la partida
+      new Uint8Array(koffi.view(this.romMem, rom.length)).set(rom);
+      game.data = this.romMem;
+      game.size = rom.length;
+    }
+    if (!this.fn.loadGame(game)) throw new Error(`El núcleo no pudo cargar la ROM: ${romPath}`);
+    this.loaded = true;
+    const av: any = {};
+    this.fn.avInfo(av);
+    return {
+      fps: av.timing.fps,
+      sampleRate: av.timing.sample_rate,
+      width: av.geometry.base_width,
+      height: av.geometry.base_height,
+    };
+  }
+
+  runFrame(): void {
+    this.fn.run();
+  }
+
+  /** Vista directa (sin copia) sobre una zona de memoria del núcleo. 0 = guardado, 2 = RAM principal. */
+  memory(id: 0 | 2): Uint8Array | null {
+    const ptr = this.fn.memData(id);
+    const size = Number(this.fn.memSize(id));
+    if (!ptr || !size) return null;
+    return new Uint8Array(koffi.view(ptr, size));
+  }
+
+  unload(): void {
+    if (!this.alive) return;
+    if (this.loaded) this.fn.unloadGame();
+    this.loaded = false;
+    this.fn.deinit();
+    for (const p of this.registered) koffi.unregister(p);
+    this.alive = false;
+  }
+
+  private environment(cmd: number, data: any): boolean {
+    switch (cmd & 0xffff) {
+      case ENV.GET_CAN_DUPE:
+        if (data) koffi.encode(data, 'bool', true);
+        return !!data;
+      case ENV.GET_SYSTEM_DIRECTORY:
+        if (data) koffi.encode(data, 'void *', this.systemDir);
+        return !!data;
+      case ENV.GET_SAVE_DIRECTORY:
+        if (data) koffi.encode(data, 'void *', this.saveDir);
+        return !!data;
+      case ENV.SET_PIXEL_FORMAT: {
+        const fmt = data ? koffi.decode(data, 'int') : -1;
+        if (fmt !== PIXEL_FORMAT.XRGB8888 && fmt !== PIXEL_FORMAT.RGB565) return false;
+        this.pixelFormat = fmt;
+        return true;
+      }
+      default:
+        return false; // incluye SET_HW_RENDER: solo renderizado por software
+    }
+  }
+
+  private video(data: any, width: number, height: number, pitch: number): void {
+    if (!data) return; // fotograma repetido: la pantalla mantiene el anterior
+    const need = width * height * 4;
+    if (this.frame.length !== need) this.frame = new Uint8ClampedArray(need);
+    const src = new Uint8Array(koffi.view(data, pitch * height));
+    const out = this.frame;
+    if (this.pixelFormat === PIXEL_FORMAT.XRGB8888) {
+      for (let y = 0; y < height; y++) {
+        let s = y * pitch;
+        let o = y * width * 4;
+        for (let x = 0; x < width; x++, s += 4, o += 4) {
+          out[o] = src[s + 2];
+          out[o + 1] = src[s + 1];
+          out[o + 2] = src[s];
+          out[o + 3] = 255;
+        }
+      }
+    } else {
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const s = y * pitch + x * 2;
+          const v = src[s] | (src[s + 1] << 8);
+          const rgb565 = this.pixelFormat === PIXEL_FORMAT.RGB565;
+          const r = rgb565 ? (v >> 11) & 0x1f : (v >> 10) & 0x1f;
+          const g = rgb565 ? ((v >> 5) & 0x3f) << 2 : ((v >> 5) & 0x1f) << 3;
+          const b = v & 0x1f;
+          const o = (y * width + x) * 4;
+          out[o] = r << 3;
+          out[o + 1] = g;
+          out[o + 2] = b << 3;
+          out[o + 3] = 255;
+        }
+      }
+    }
+    this.cb.video(out, width, height);
+  }
+}
