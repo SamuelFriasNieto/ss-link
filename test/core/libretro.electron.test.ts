@@ -12,10 +12,21 @@ const ELECTRON: string = require('electron') as unknown as string; // en Node, e
 test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () => {
   const script = `
     require('ts-node/register/transpile-only');
-    const { LibretroCore } = require(${JSON.stringify(join(ROOT, 'src', 'core', 'libretro.ts'))});
+    const koffi = require('koffi');
+    const { LibretroCore, readNative, writeNative } = require(${JSON.stringify(join(ROOT, 'src', 'core', 'libretro.ts'))});
     const c = new LibretroCore(${JSON.stringify(DLL)}, { system: '.', save: '.' }, { video() {}, audio() {}, input() { return 0; } });
     process.stdout.write(c.systemInfo().name);
     c.unload();
+    // Copias de memoria nativa ↔ JS, pequeña y del tamaño de una ROM de HGSS (128 MiB).
+    for (const size of [16, 128 << 20]) {
+      const bytes = new Uint8Array(size);
+      bytes[0] = 7; bytes[size - 1] = 9;
+      const mem = koffi.alloc('uint8_t', size);
+      writeNative(mem, bytes);
+      const back = readNative(mem, size);
+      koffi.free(mem);
+      process.stdout.write(' copy' + size + '=' + back[0] + ',' + back[size - 1]);
+    }
   `;
   const out = execFileSync(ELECTRON, ['-e', script], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
@@ -24,4 +35,6 @@ test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () =>
     timeout: 30000,
   });
   expect(out).toMatch(/melonDS/i);
+  expect(out).toContain('copy16=7,9');
+  expect(out).toContain(`copy${128 << 20}=7,9`);
 }, 40000);

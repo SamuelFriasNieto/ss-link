@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { lockNavigation } from './secure';
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
@@ -48,6 +49,7 @@ app.whenReady().then(() => {
     webPreferences: { nodeIntegration: true, contextIsolation: false, sandbox: false },
   });
   win.removeMenu();
+  lockNavigation(win.webContents);
   win.loadFile(join(__dirname, '..', 'renderer', 'index.html'));
 });
 

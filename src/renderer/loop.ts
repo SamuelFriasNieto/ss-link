@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { closeSync, openSync, readSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { AvInfo, LibretroCore } from '../core/libretro';
 import { MEMORY_SAVE_RAM, MEMORY_SYSTEM_RAM } from '../core/libretro-types';
@@ -21,7 +21,7 @@ export class Emulator {
   private core: LibretroCore | null = null;
   private av: AvInfo | null = null;
   private save: SaveFile | null = null;
-  private rom: Uint8Array | null = null;
+  private header: Uint8Array | null = null;
   private raf = 0;
   private last = 0;
   private acc = 0;
@@ -34,15 +34,27 @@ export class Emulator {
     this.video = new Video(canvas);
   }
 
+  get running(): boolean {
+    return this.core !== null;
+  }
+
   async start(romPath: string): Promise<void> {
     this.stop();
-    this.core = new LibretroCore(this.paths.dll, { system: this.paths.system, save: this.paths.saves }, {
+    const core = new LibretroCore(this.paths.dll, { system: this.paths.system, save: this.paths.saves }, {
       video: (rgba, w, h) => this.video.draw(rgba, w, h),
       audio: (s) => this.audio.push(s),
       input: (p, d, i, id) => this.input.state(p, d, i, id),
     });
-    this.av = this.core.loadGame(romPath);
-    this.rom = readFileSync(romPath);
+    try {
+      this.av = core.loadGame(romPath);
+      this.header = readRomHeader(romPath);
+    } catch (err) {
+      core.unload(); // no dejar un núcleo iniciado sin juego
+      this.av = null;
+      this.header = null;
+      throw err;
+    }
+    this.core = core;
 
     const saveMem = this.core.memory(MEMORY_SAVE_RAM);
     if (saveMem) {
@@ -62,15 +74,16 @@ export class Emulator {
     if (this.save && saveMem) this.save.flush(saveMem);
     this.core?.unload();
     this.audio.stop();
-    Object.assign(this, { core: null, av: null, save: null, rom: null, frames: 0 });
+    Object.assign(this, { core: null, av: null, save: null, header: null, frames: 0 });
   }
 
   ram(): Uint8Array | null {
     return this.core?.memory(MEMORY_SYSTEM_RAM) ?? null;
   }
 
-  romBytes(): Uint8Array | null {
-    return this.rom;
+  /** Cabecera de la ROM cargada (los primeros 512 bytes: título, código del juego...). */
+  romHeader(): Uint8Array | null {
+    return this.header;
   }
 
   onFrame(cb: () => void): void {
@@ -98,5 +111,19 @@ export class Emulator {
   private flushSave(): void {
     const mem = this.core?.memory(MEMORY_SAVE_RAM);
     if (this.save && mem) this.save.flushIfChanged(mem);
+  }
+}
+
+const HEADER_SIZE = 0x200;
+
+/** Lee solo la cabecera de la ROM (no hace falta cargar 128 MiB para saber qué juego es). */
+function readRomHeader(path: string): Uint8Array {
+  const fd = openSync(path, 'r');
+  try {
+    const buf = new Uint8Array(HEADER_SIZE);
+    readSync(fd, buf, 0, HEADER_SIZE, 0);
+    return buf;
+  } finally {
+    closeSync(fd);
   }
 }

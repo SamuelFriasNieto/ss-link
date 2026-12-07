@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     try {
       status.textContent = 'Cargando…';
       await emulator.start(romPath);
-      const code = gameCodeFromRom(emulator.romBytes()!);
+      const code = gameCodeFromRom(emulator.romHeader()!);
       let table: AddressTable | null = null;
       try {
         table = loadAddressTable(DATA_DIR, code);

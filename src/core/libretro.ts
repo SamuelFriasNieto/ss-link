@@ -56,14 +56,26 @@ const T = (() => {
 // Electron no permite vistas directas sobre memoria nativa (koffi.view): siempre se copia.
 // Copiar 4 MiB tarda ~0,5 ms, así que no importa.
 
+// koffi no admite arrays de más de 64 Mi elementos: las copias grandes (la ROM, 128 MiB) van por trozos.
+const CHUNK = 32 << 20;
+
 /** Copia `len` bytes de memoria nativa a un Uint8Array de JavaScript. */
-function readNative(ptr: any, len: number): Uint8Array<ArrayBuffer> {
-  return koffi.decode(ptr, koffi.array('uint8_t', len, 'Typed')) as Uint8Array<ArrayBuffer>;
+export function readNative(ptr: any, len: number): Uint8Array<ArrayBuffer> {
+  if (len <= CHUNK) return koffi.decode(ptr, koffi.array('uint8_t', len, 'Typed')) as Uint8Array<ArrayBuffer>;
+  const out = new Uint8Array(len);
+  for (let off = 0; off < len; off += CHUNK) {
+    const n = Math.min(CHUNK, len - off);
+    out.set(koffi.decode(ptr, off, koffi.array('uint8_t', n, 'Typed')) as Uint8Array, off);
+  }
+  return out;
 }
 
 /** Copia bytes de JavaScript a memoria nativa. */
-function writeNative(ptr: any, bytes: Uint8Array): void {
-  koffi.encode(ptr, koffi.array('uint8_t', bytes.length), bytes);
+export function writeNative(ptr: any, bytes: Uint8Array): void {
+  for (let off = 0; off < bytes.length; off += CHUNK) {
+    const part = bytes.subarray(off, Math.min(off + CHUNK, bytes.length));
+    koffi.encode(ptr, off, koffi.array('uint8_t', part.length), part);
+  }
 }
 
 /** Cadena C persistente (no la libera el recolector mientras viva el núcleo). */
@@ -183,6 +195,8 @@ export class LibretroCore {
     if (this.loaded) this.fn.unloadGame();
     this.loaded = false;
     this.fn.deinit();
+    if (this.romMem) koffi.free(this.romMem); // la copia de la ROM (128 MiB) ya no la usa nadie
+    this.romMem = null;
     for (const p of this.registered) koffi.unregister(p);
     this.alive = false;
   }
