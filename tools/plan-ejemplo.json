@@ -1,0 +1,3 @@
+[{"wait":400},{"press":"START","after":120},{"press":"A","after":120},{"press":"A","after":120},{"press":"A","after":200},{"press":"A","after":300},{"press":"B","after":60},{"shot":"runA-a"},{"dump":"runA-a"},
+{"press":"RIGHT","frames":10,"after":40},{"dump":"runA-b"},{"press":"RIGHT","frames":10,"after":40},{"dump":"runA-c"},
+{"press":"DOWN","frames":10,"after":40},{"dump":"runA-d"},{"shot":"runA-d"}]
