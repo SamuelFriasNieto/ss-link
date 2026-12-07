@@ -1,0 +1,24 @@
+{
+  "name": "@ss-link/desktop",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "tsc && node scripts/copy-static.mjs",
+    "start": "pnpm run build && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "koffi": "^3.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "electron": "^45.6.1",
+    "jsdom": "^29.1.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

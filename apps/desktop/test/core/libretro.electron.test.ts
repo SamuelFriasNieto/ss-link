@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..');
-const DLL = join(ROOT, 'cores', 'melondsds_libretro.dll');
+const DLL = join(ROOT, '..', '..', 'cores', 'melondsds_libretro.dll');
+const TMP = mkdtempSync(join(tmpdir(), 'sslink-')); // el núcleo crea aquí su carpeta "melonDS DS"
 const ELECTRON: string = require('electron') as unknown as string; // en Node, el paquete exporta la ruta del ejecutable
 
 // Electron prohíbe las vistas directas sobre memoria nativa (koffi.view); en Node sí funcionan.
@@ -14,7 +16,7 @@ test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () =>
     require('ts-node/register/transpile-only');
     const koffi = require('koffi');
     const { LibretroCore, readNative, writeNative } = require(${JSON.stringify(join(ROOT, 'src', 'core', 'libretro.ts'))});
-    const c = new LibretroCore(${JSON.stringify(DLL)}, { system: '.', save: '.' }, { video() {}, audio() {}, input() { return 0; } });
+    const c = new LibretroCore(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, { video() {}, audio() {}, input() { return 0; } });
     process.stdout.write(c.systemInfo().name);
     c.unload();
     // Copias de memoria nativa ↔ JS, pequeña y del tamaño de una ROM de HGSS (128 MiB).

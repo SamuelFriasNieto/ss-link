@@ -24,21 +24,24 @@ function num(v: unknown, where: string): number {
   return n;
 }
 
-function chain(v: any, where: string): { base: number; offsets: number[] } {
+// JSON sin validar: se trata como registro genérico y se valida campo a campo.
+type Json = Record<string, unknown> & { [k: string]: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+function chain(v: Json, where: string): { base: number; offsets: number[] } {
   if (typeof v !== 'object' || v === null) throw new Error(`Tabla de direcciones: ${where} debe ser un objeto`);
   const offsets = v.offsets ?? [];
   if (!Array.isArray(offsets)) throw new Error(`Tabla de direcciones: ${where}.offsets debe ser una lista`);
   return { base: num(v.base, `${where}.base`), offsets: offsets.map((o: unknown, i: number) => num(o, `${where}.offsets[${i}]`)) };
 }
 
-function field(v: any, where: string): FieldRef {
+function field(v: Json, where: string): FieldRef {
   const type = v?.type ?? 'u16';
   if (!['u8', 'u16', 'u32'].includes(type)) throw new Error(`Tabla de direcciones: ${where}.type debe ser u8, u16 o u32`);
   return { ...chain(v, where), type };
 }
 
 export function parseAddressTable(json: unknown): AddressTable {
-  const j = json as any;
+  const j = json as Json;
   if (typeof j?.game !== 'string') throw new Error('Tabla de direcciones: falta "game"');
   const f = j.fields ?? {};
   const fields: AddressTable['fields'] = {};

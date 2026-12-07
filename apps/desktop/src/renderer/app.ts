@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   const panel = document.querySelector<HTMLElement>('#panel')!;
   const input = new Input(window as unknown as HTMLElement, canvas);
   const emulator = new Emulator(canvas, input, {
-    dll: join(appRoot, 'cores', 'melondsds_libretro.dll'),
+    dll: join(appRoot, '..', '..', 'cores', 'melondsds_libretro.dll'), // cores/ está en la raíz del repositorio
     system: join(userData, 'system'),
     saves: join(userData, 'saves'),
   });

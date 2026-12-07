@@ -3,6 +3,7 @@ dist/
 cores/
 bios/
 .superpowers/
+melonDS DS/
 *.nds
 *.sav
 *.dsv

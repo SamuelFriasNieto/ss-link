@@ -6,8 +6,8 @@ const path = require('path');
 const zlib = require('zlib');
 
 const [proj, romPath, savPath, outDir, planPath] = process.argv.slice(2);
-const { LibretroCore } = require(path.join(proj, 'dist/core/libretro.js'));
-const { JOYPAD, DEVICE_JOYPAD } = require(path.join(proj, 'dist/core/libretro-types.js'));
+const { LibretroCore } = require(path.join(proj, 'apps/desktop/dist/core/libretro.js'));
+const { JOYPAD, DEVICE_JOYPAD } = require(path.join(proj, 'apps/desktop/dist/core/libretro-types.js'));
 
 fs.mkdirSync(outDir, { recursive: true });
 const work = fs.mkdtempSync(path.join(outDir, 'core-'));

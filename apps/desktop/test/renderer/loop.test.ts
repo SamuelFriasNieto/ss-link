@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { Input } from '../../src/renderer/input';
 import { Emulator } from '../../src/renderer/loop';
 
-const DLL = join(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
 
 // (No se usa una ROM falsa: melonDS DS se cae del todo con una, en vez de devolver error.)
 test.skipIf(!existsSync(DLL))('si la ROM no carga, no queda un núcleo a medias', async () => {

@@ -121,7 +121,7 @@ export class LibretroCore {
     this.systemDir = cString(dirs.system);
     this.saveDir = cString(dirs.save);
 
-    const reg = (fnc: Function, type: any) => {
+    const reg = (fnc: (...args: any[]) => unknown, type: any) => {
       const p = koffi.register(fnc, koffi.pointer(type));
       this.registered.push(p);
       return p;

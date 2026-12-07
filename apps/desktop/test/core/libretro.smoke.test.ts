@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { LibretroCore } from '../../src/core/libretro';
 
-const DLL = join(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
 
 test.skipIf(!existsSync(DLL))('carga el núcleo melonDS DS y lee su información', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'sslink-'));

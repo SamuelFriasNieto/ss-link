@@ -6,21 +6,22 @@ App de escritorio propia para jugar a Pokémon SoulSilver con amigos por interne
 
 ## Requisitos
 
-- Windows 11 x64, Node 24.
+- Windows 11 x64, Node 24, pnpm 10.
 - Tu propia ROM de Pokémon SoulSilver (versión española, código `IPGS`). **Las ROMs no se incluyen ni se suben al repositorio.**
 
 ## Puesta en marcha
 
 ```bash
-npm install
-npm run setup   # descarga el núcleo melonDS DS a cores/
-npm test
+npm i -g pnpm   # una vez, si no tienes pnpm
+pnpm install
+pnpm fetch-core  # descarga el núcleo melonDS DS a cores/
+pnpm test
 ```
 
 ## Jugar
 
 ```bash
-npm start
+pnpm --filter @ss-link/desktop start
 ```
 
 Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**.
@@ -61,7 +62,7 @@ Lo que ya sabemos de `IPGS`: `0x021118C0` apunta al bloque de datos de la partid
 - **Con los scripts de `tools/`** (más fiable): `tools/headless.js` arranca el juego sin ventana con una **copia** de tu `.sav`, sigue un plan de pulsaciones (ver `tools/plan-ejemplo.json`) y vuelca la RAM. Hazlo en 2-3 sesiones con tiempos distintos y pasa los volcados a `tools/chains.py`, que lista los punteros que llegan al dato en **todas** las sesiones:
 
 ```bash
-npm run build
+pnpm build
 node tools/headless.js "$PWD" "ruta/a/la.rom.nds" copia.sav salida tools/plan-ejemplo.json
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 ```
