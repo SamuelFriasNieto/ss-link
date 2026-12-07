@@ -171,7 +171,7 @@ Ambos diseños se implementan con **un único plan** en ese orden.
 - Modificar el código después de la revisión vuelve a pedirla.
 - `/adr` crea un ADR numerado con la plantilla; existen los ADRs iniciales.
 - La integración continua falla en un PR con un test roto y pasa en uno correcto.
-- Un colaborador nuevo clona, ejecuta `pnpm install` y `pnpm setup`, y su Claude Code ya tiene reglas, ganchos, revisor y skills sin configurar nada.
+- Un colaborador nuevo clona, ejecuta `pnpm install` y `pnpm fetch-core`, y su Claude Code ya tiene reglas, ganchos, revisor y skills sin configurar nada.
 
 ## Decisiones tomadas tras la revisión del diseño (del asistente)
 
