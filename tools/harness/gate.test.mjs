@@ -2,36 +2,44 @@ import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { runGate } from './gate.mjs';
+import { branchFolder, runGate } from './gate.mjs';
 
 const TREE = 'tree-actual';
 const BASE = 'base-main';
+const BRANCH = 'feat/x';
 const numstat = (changes) => changes.map((c) => `${c.added}\t${c.removed}\t${c.path}`).join('\n');
 const nameStatus = (changes) => changes.map((c) => `${c.status ?? 'M'}\t${c.path}`).join('\n');
 
 const big = [{ path: 'packages/features/x/src/logic/index.ts', added: 50, removed: 0 }];
 const readme3 = [{ path: 'README.md', added: 3, removed: 0 }];
 
-/**
- * Dependencias falsas de la puerta.
- * - changes: cambios desde la última revisión (o la base) hasta TREE
- * - reports: informes existentes [{ tree, base, round, blocking }], del más antiguo al más reciente
- */
-function deps({ checksFail = false, changes = [], reports = [], gitThrows = false, dirty = true } = {}) {
-  const dir = join(mkdtempSync(join(tmpdir(), 'sslink-gate-')), 'reviews');
-  mkdirSync(dir);
+function writeReports(dir, reports) {
+  mkdirSync(dir, { recursive: true });
   reports.forEach((r, i) => {
     const f = join(dir, `${r.tree}.md`);
     writeFileSync(f, `---\ntree: ${r.tree}\nbase: ${r.base}\nround: ${r.round}\nblocking: ${r.blocking}\n---\n`);
     const t = new Date(2026, 11, 7, 10, i);
     utimesSync(f, t, t);
   });
+}
+
+/**
+ * Dependencias falsas de la puerta.
+ * - changes: cambios desde la última revisión de la rama (o la base) hasta TREE
+ * - reports: informes de esta rama [{ tree, base, round, blocking }], del más antiguo al más reciente
+ * - otherBranchReports: informes de otra rama, que no deben contar
+ */
+function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, dirty = true } = {}) {
+  const reviewsRoot = join(mkdtempSync(join(tmpdir(), 'sslink-gate-')), 'reviews');
+  writeReports(join(reviewsRoot, branchFolder(BRANCH)), reports);
+  writeReports(join(reviewsRoot, branchFolder('otra')), otherBranchReports);
   const ran = [];
   const git = (args) => {
     if (gitThrows) throw new Error('git roto');
     const key = args.join(' ');
     if (key.startsWith('merge-base')) return BASE;
     if (key === 'write-tree') return TREE;
+    if (key === 'rev-parse --abbrev-ref HEAD') return BRANCH;
     if (key.startsWith('status')) return dirty ? ' M a.ts' : '';
     if (key.includes('--numstat')) return numstat(changes);
     if (key.includes('--name-status')) return nameStatus(changes);
@@ -41,52 +49,49 @@ function deps({ checksFail = false, changes = [], reports = [], gitThrows = fals
     ran.push(cmd);
     return checksFail && /typecheck/.test(cmd) ? { ok: false, output: 'error TS2322: Type string is not assignable to type number' } : { ok: true, output: '' };
   };
-  return { git, run, reviewsDir: dir, ran };
+  return { git, run, reviewsRoot, ran };
 }
 
-const commit = { command: 'git commit -m "feat: algo"' };
+const agent = { agent: true };
+const human = { agent: false };
 
-describe('pre-tool', () => {
-  test('cualquier comando que no es un commit pasa sin comprobar nada', () => {
-    const d = deps({ checksFail: true });
-    expect(runGate('pre-tool', { command: 'pnpm test' }, d).exit).toBe(0);
-    expect(d.ran).toEqual([]);
-  });
-
-  test('un commit con comprobaciones en rojo se bloquea con el error', () => {
-    const r = runGate('pre-tool', commit, deps({ checksFail: true }));
+describe('commit hecho por Claude Code', () => {
+  test('con comprobaciones en rojo se bloquea con el error', () => {
+    const r = runGate('commit', agent, deps({ checksFail: true }));
     expect(r.exit).toBe(2);
     expect(r.message).toMatch(/TS2322/);
   });
 
-  test('las comprobaciones son lint, typecheck, tests y build de lo afectado', () => {
+  test('las comprobaciones son lint, typecheck, tests y build de lo afectado, sin el paquete raíz', () => {
     const d = deps({ changes: readme3 });
-    runGate('pre-tool', commit, d);
+    runGate('commit', agent, d);
     expect(d.ran.join('\n')).toMatch(/lint[\s\S]*typecheck[\s\S]*test[\s\S]*build/);
-    expect(d.ran.find((c) => c.includes('typecheck'))).toContain(`...[${BASE}]`);
+    const typecheck = d.ran.find((c) => c.includes('typecheck'));
+    expect(typecheck).toContain(`...[${BASE}]`);
     // el paquete raíz no: sus scripts son recursivos y lo ejecutarían todo dos veces
-    expect(d.ran.find((c) => c.includes('typecheck'))).toContain('--filter "!ss-link"');
+    expect(typecheck).toContain('--filter "!ss-link"');
   });
 
-  test('un cambio grande sin informe pide el revisor con base, tree y ronda', () => {
-    const r = runGate('pre-tool', commit, deps({ changes: big }));
+  test('un cambio grande sin informe pide el revisor con base, tree, ronda y ruta del informe', () => {
+    const r = runGate('commit', agent, deps({ changes: big }));
     expect(r.exit).toBe(2);
     expect(r.message).toMatch(new RegExp(`revisor[\\s\\S]*base=${BASE}[\\s\\S]*tree=${TREE}[\\s\\S]*round=1`));
+    expect(r.message).toContain(`.claude/reviews/${branchFolder(BRANCH)}/${TREE}.md`);
   });
 
   test('con un informe aprobado para este estado exacto, pasa', () => {
-    const r = runGate('pre-tool', commit, deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: false }] }));
-    expect(r.exit).toBe(0);
+    expect(runGate('commit', agent, deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: false }] })).exit).toBe(0);
   });
 
   test('con un informe bloqueante para este estado, no pasa', () => {
-    const r = runGate('pre-tool', commit, deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: true }] }));
+    const r = runGate('commit', agent, deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: true }] }));
     expect(r.exit).toBe(2);
     expect(r.message).toMatch(/hallazgos/);
   });
 
-  test('la ronda siguiente a un informe bloqueante es la 2 y revisa desde ese estado', () => {
-    const r = runGate('pre-tool', commit, deps({ changes: big, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: true }] }));
+  test('tras un informe bloqueante, cualquier arreglo (aunque sea pequeño) necesita la ronda 2', () => {
+    const r = runGate('commit', agent, deps({ changes: readme3, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: true }] }));
+    expect(r.exit).toBe(2);
     expect(r.message).toMatch(/base=T1[\s\S]*round=2/);
   });
 
@@ -95,32 +100,43 @@ describe('pre-tool', () => {
       { tree: 'T1', base: BASE, round: 1, blocking: true },
       { tree: 'T2', base: 'T1', round: 2, blocking: true },
     ];
-    const r = runGate('pre-tool', commit, deps({ changes: big, reports }));
+    const r = runGate('commit', agent, deps({ changes: big, reports }));
     expect(r.exit).toBe(2);
     expect(r.message).toMatch(/humano/);
   });
 
+  test('los informes de otra rama no cuentan', () => {
+    const otherBranchReports = [
+      { tree: 'O1', base: BASE, round: 1, blocking: true },
+      { tree: 'O2', base: 'O1', round: 2, blocking: true },
+    ];
+    const r = runGate('commit', agent, deps({ changes: big, otherBranchReports }));
+    expect(r.message).toMatch(new RegExp(`base=${BASE}[\\s\\S]*round=1`));
+    expect(r.message).not.toMatch(/humano/);
+  });
+
   test('un README de 3 líneas pasa sin revisión', () => {
-    expect(runGate('pre-tool', commit, deps({ changes: readme3 })).exit).toBe(0);
+    expect(runGate('commit', agent, deps({ changes: readme3 })).exit).toBe(0);
   });
 
   test('tres cambios seguidos de 10 líneas desde la última revisión piden revisión', () => {
     const threeTimesTen = ['a', 'b', 'c'].map((n) => ({ path: `packages/features/x/src/logic/${n}.ts`, added: 10, removed: 0 }));
-    const r = runGate('pre-tool', commit, deps({ changes: threeTimesTen, reports: [{ tree: 'T0', base: BASE, round: 1, blocking: false }] }));
+    const r = runGate('commit', agent, deps({ changes: threeTimesTen, reports: [{ tree: 'T0', base: BASE, round: 1, blocking: false }] }));
     expect(r.exit).toBe(2);
     expect(r.message).toMatch(/base=T0/);
   });
 
   test('si la propia puerta falla, nunca bloquea', () => {
-    const r = runGate('pre-tool', commit, deps({ gitThrows: true }));
+    const r = runGate('commit', agent, deps({ gitThrows: true }));
     expect(r.exit).toBe(0);
     expect(r.message).toMatch(/puerta ha fallado/);
   });
+});
 
-  test('también reconoce commits con opciones y encadenados', () => {
-    expect(runGate('pre-tool', { command: 'git add -A && git commit --amend --no-edit' }, deps({ checksFail: true })).exit).toBe(2);
-    expect(runGate('pre-tool', { command: 'git -C sub commit -m x' }, deps({ checksFail: true })).exit).toBe(2);
-    expect(runGate('pre-tool', { command: 'echo "git commit"' }, deps({ checksFail: true })).exit).toBe(0);
+describe('commit hecho por una persona', () => {
+  test('solo comprueba; no pide revisión', () => {
+    expect(runGate('commit', human, deps({ changes: big })).exit).toBe(0);
+    expect(runGate('commit', human, deps({ checksFail: true })).exit).toBe(2);
   });
 });
 
@@ -138,9 +154,9 @@ describe('stop', () => {
   });
 });
 
-describe('git-hook', () => {
-  test('solo comprueba; no pide revisión', () => {
-    expect(runGate('git-hook', {}, deps({ changes: big })).exit).toBe(0);
-    expect(runGate('git-hook', {}, deps({ checksFail: true })).exit).toBe(2);
+describe('branchFolder', () => {
+  test('convierte el nombre de la rama en una carpeta segura', () => {
+    expect(branchFolder('feat/arquitectura')).toBe('feat_arquitectura');
+    expect(branchFolder('HEAD')).toBe('HEAD');
   });
 });

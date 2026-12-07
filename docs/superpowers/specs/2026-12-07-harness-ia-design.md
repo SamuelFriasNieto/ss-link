@@ -88,11 +88,7 @@ Cada paquete tiene su propio `CLAUDE.md` breve (Claude Code lo carga al trabajar
 
 **El commit es el momento de "terminado".** No se usa el gancho `Stop` como puerta, porque salta al final de cada turno del agente: también cuando hace una pregunta, presenta un plan o se para a propósito con un test en rojo (TDD). Bloquear ahí haría la conversación imposible y podría entrar en bucle.
 
-- **Gancho de Claude Code `PreToolUse` sobre `git commit`**: antes de que el agente haga un commit, el gancho:
-  1. calcula qué paquetes cambian en lo que se va a commitear;
-  2. ejecuta **lint, tsc, build y tests** de esos paquetes y de los que dependen de ellos;
-  3. si algo falla, **bloquea el commit** y devuelve al agente el error resumido.
-- **Gancho de git `pre-commit`** con las mismas comprobaciones, para commits hechos fuera del agente.
+- **Gancho de git `pre-commit`** (ver ADR 0012, que sustituye la primera idea de un gancho `PreToolUse` sobre el comando): calcula qué paquetes cambian en lo que se va a commitear, ejecuta **lint, tsc, build y tests** de esos paquetes y de los que dependen de ellos, y si algo falla bloquea el commit con el error resumido. Cuando el commit lo hace Claude Code (`CLAUDECODE=1`), además aplica la revisión (abajo); cuando lo hace una persona, solo comprueba.
 - **Gancho `Stop` solo informativo**: si al acabar un turno hay cambios sin commitear que no pasan las comprobaciones, lo recuerda, pero no bloquea.
 - **Rama base**: el punto de partida de la rama respecto a `main` (`git merge-base`), y `origin/main` cuando exista el repositorio en GitHub.
 
@@ -103,11 +99,11 @@ Cada paquete tiene su propio `CLAUDE.md` breve (Claude Code lo carga al trabajar
 - **Sin revisión** (minúsculo): solo documentación o comentarios, formato, erratas, subidas de versión de dependencias sin cambios de código, o menos de ~20 líneas de código que no toquen ningún contrato.
 - **Siempre con revisión**, aunque sea pequeño: cambios en puertos o capacidades del núcleo, formatos de red, configuración de las reglas de capas, o un paquete nuevo.
 
-**Cómo se hace cumplir:** el mismo gancho del commit, después de las comprobaciones, clasifica con ese criterio **todo lo cambiado en la rama desde la última revisión** (incluido lo que se va a commitear). Así, una serie de cambios pequeños acaba sumando y pidiendo revisión. Si hace falta revisión y **no existe un informe para ese estado exacto**, bloquea el commit y pide al agente que lance el revisor. El estado se identifica con una huella del diff; cualquier modificación posterior a la revisión vuelve a pedirla.
+**Cómo se hace cumplir:** el mismo `pre-commit`, después de las comprobaciones, clasifica con ese criterio **todo lo cambiado en la rama desde la última revisión** (incluido lo que se va a commitear). Así, una serie de cambios pequeños acaba sumando y pidiendo revisión. Si hace falta revisión y **no existe un informe para ese estado exacto**, bloquea el commit y pide al agente que lance el revisor. El estado se identifica con una huella del diff; cualquier modificación posterior a la revisión vuelve a pedirla.
 
 **Alcance y rondas:** el revisor ve lo cambiado desde la última revisión. Tras los arreglos, la segunda revisión cubre solo los arreglos. Como máximo **dos rondas**: si tras la segunda siguen quedando hallazgos críticos o importantes, el agente se detiene y se lo explica al colaborador humano en vez de seguir.
 
-**Los informes son locales** (carpeta ignorada por git): la revisión se hace cumplir en la máquina del colaborador, porque todos usan Claude Code. Al abrir el PR, el agente copia en su descripción el resumen de las revisiones y los hallazgos menores pendientes, para que queden a la vista del equipo.
+**Los informes son locales**, una carpeta por rama (`.claude/reviews/<rama>/`, ignorada por git): la revisión se hace cumplir en la máquina del colaborador, porque todos usan Claude Code. Al abrir el PR, el agente copia en su descripción el resumen de las revisiones y los hallazgos menores pendientes, para que queden a la vista del equipo.
 
 **El revisor** (`.claude/agents/revisor.md`):
 

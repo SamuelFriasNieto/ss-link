@@ -49,15 +49,15 @@ pnpm --filter <paquete> test            # un paquete
 
 1. Una rama por cambio (`git switch -c <tipo>/<tema>`).
 2. Desarrolla con TDD siguiendo estas reglas.
-3. **Haz commit.** Antes de cada `git commit`, la puerta (`tools/harness/gate.mjs`, ADR 0012):
-   - ejecuta lint, typecheck, tests y build de lo afectado; si algo falla, **bloquea el commit** con el error: arréglalo y vuelve a intentarlo;
-   - si el cambio acumulado desde la última revisión **no es minúsculo**, exige una revisión: lanza el subagente `revisor` con exactamente los valores `base`, `tree` y `round` que indica la puerta, espera su informe y vuelve a hacer commit.
-4. Si el revisor marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla) y repite el commit: la puerta pedirá revisión de los arreglos. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano.
+3. **Haz commit.** El `pre-commit` de git ejecuta la puerta (`tools/harness/gate.mjs`, ADR 0012) con el índice real, uses Bash o PowerShell:
+   - ejecuta lint, typecheck, tests y build de lo afectado; si algo falla, **el commit falla** con el error: arréglalo y vuelve a intentarlo;
+   - si el cambio acumulado desde la última revisión de la rama **no es minúsculo**, el commit falla pidiendo revisión: lanza el subagente `revisor` con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el mismo commit.
+4. Si el revisor marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla) y repite el commit: la puerta pedirá revisión de los arreglos, sean del tamaño que sean. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano.
 5. Abre el PR con la plantilla: copia el resumen de las revisiones y los hallazgos menores pendientes. La integración continua repite las comprobaciones y es la que decide.
 
 **Minúsculo** (sin revisión): solo docs/comentarios, formato, erratas, versiones de dependencias sin código, o menos de ~20 líneas de código sin tocar contratos. **Siempre con revisión**: puertos o capacidades del núcleo, formatos de red, reglas de capas, o un paquete nuevo.
 
-Nunca uses `--no-verify` ni desactives los ganchos para saltarte la puerta.
+Nunca uses `--no-verify`, `SKIP_SIMPLE_GIT_HOOKS` ni cambies `core.hooksPath` para saltarte la puerta. Los informes se guardan por rama en `.claude/reviews/<rama>/`.
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 
