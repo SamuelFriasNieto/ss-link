@@ -1,0 +1,25 @@
+import { describe, expect, test } from 'vitest';
+import { ndsSystem } from './index';
+
+function header(title: string, code: string): Uint8Array {
+  const rom = new Uint8Array(0x200);
+  rom.set([...title].map((c) => c.charCodeAt(0)), 0x00);
+  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+  return rom;
+}
+
+describe('ndsSystem', () => {
+  test('es un sistema de DS con la RAM principal en 0x02000000', () => {
+    expect(ndsSystem).toMatchObject({ kind: 'system', id: 'nds', extensions: ['.nds'] });
+    expect(ndsSystem.memoryMap).toEqual([{ name: 'main', base: 0x02000000, size: 0x400000 }]);
+  });
+
+  test('lee el título y el código del juego de la cabecera', () => {
+    expect(ndsSystem.readHeader(header('POKEMON SS', 'IPGS'))).toEqual({ title: 'POKEMON SS', gameCode: 'IPGS' });
+  });
+
+  test('una cabecera demasiado corta o sin código válido no es una ROM de DS', () => {
+    expect(ndsSystem.readHeader(new Uint8Array(8))).toBeNull();
+    expect(ndsSystem.readHeader(new Uint8Array(0x200))).toBeNull();
+  });
+});
