@@ -97,3 +97,46 @@ h2 {
 .muted {
   color: #9aa1ad;
 }
+
+.ex-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+input,
+select {
+  background: #11131a;
+  color: inherit;
+  border: 1px solid #3a4052;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font: inherit;
+}
+
+.ex-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 6px;
+}
+
+.ex-table th,
+.ex-table td {
+  text-align: left;
+  padding: 2px 6px;
+  border-bottom: 1px solid #2a2e37;
+}
+
+.ex-table button,
+.ex-pointers button {
+  padding: 1px 6px;
+  margin-left: 4px;
+  font-size: 12px;
+}
+
+#panel ul {
+  margin: 0;
+  padding-left: 18px;
+}

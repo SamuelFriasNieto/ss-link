@@ -52,6 +52,8 @@ export class Input {
   private key(e: KeyboardEvent, down: boolean): void {
     const b = this.keys[e.code];
     if (b === undefined) return;
+    const t = e.target as HTMLElement | null;
+    if (down && t && ['INPUT', 'SELECT', 'TEXTAREA'].includes(t.tagName)) return; // escribiendo en la interfaz
     e.preventDefault?.();
     if (down) this.buttons.add(b);
     else this.buttons.delete(b);

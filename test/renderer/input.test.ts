@@ -26,6 +26,13 @@ describe('teclado', () => {
     expect(input.state(1, DEVICE_JOYPAD, 0, JOYPAD.A)).toBe(0);
   });
 
+  test('escribir en un campo de texto no pulsa botones del juego', () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX', bubbles: true }));
+    expect(input.state(0, DEVICE_JOYPAD, 0, JOYPAD.A)).toBe(0);
+  });
+
   test('al perder el foco se sueltan las teclas', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }));
     window.dispatchEvent(new Event('blur'));
