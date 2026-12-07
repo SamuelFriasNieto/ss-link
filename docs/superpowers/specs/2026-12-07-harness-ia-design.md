@@ -134,7 +134,7 @@ Cada paquete tiene su propio `CLAUDE.md` breve (Claude Code lo carga al trabajar
 
 ### Integración continua
 
-`.github/workflows/ci.yml` en cada PR y en `main`: instalación, `pnpm setup` (descarga del núcleo), lint, tsc, build y tests de todo el repositorio, en `windows-latest` (la plataforma principal; los tests que usan la DLL del núcleo corren ahí). Es la comprobación que manda: si falla, el PR no se une.
+`.github/workflows/ci.yml` en cada PR y en `main`: instalación, `pnpm fetch-core` (descarga del núcleo; no `pnpm setup`, que es un comando propio de pnpm), lint, tsc, build y tests de todo el repositorio, en `windows-latest` (la plataforma principal; los tests que usan la DLL del núcleo corren ahí). Es la comprobación que manda: si falla, el PR no se une.
 
 ### Permisos del proyecto (`.claude/settings.json`)
 
