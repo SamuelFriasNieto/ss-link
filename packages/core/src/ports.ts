@@ -66,22 +66,52 @@ export interface UiBridge {
   channel<M>(pluginId: string): UiChannel<M>;
 }
 
-/** Lo que anuncia cada jugador al entrar en una sala (ADR 0006). */
+/** Lo que anuncia un jugador de la sala sobre el juego que tiene cargado (ADR 0006, 0013). */
 export interface PeerHello {
-  protocol: number;
   systemId: string;
   familyId: string | null;
   engineId: string | null;
   versionId: string | null;
-  capabilities: string[];
+  /** Lo que se muestra: el nombre de la versión reconocida o, si no, el título de la cabecera. */
+  label: string;
+  /** Versión del formato común de red de su familia (`FamilyPlugin.wireVersion`), o null si no tiene. */
+  familyWire: number | null;
+  /** Ids de las funcionalidades activas en su sesión. */
+  features: string[];
 }
 
-/** Salas y mensajes entre jugadores. Solo el contrato: el transporte se decide en su propio ADR. */
-export interface Network {
-  join(room: string, hello: PeerHello): Promise<void>;
-  leave(): void;
+/**
+ * Otro jugador de la sala. `game` es null mientras no tenga un juego cargado. Todo lo escribe el cliente de ese
+ * jugador: quien implementa `NETWORK` solo entrega jugadores validados con `parseRoomPeer`, y `name` y `label`
+ * se muestran siempre como texto.
+ */
+export interface RoomPeer {
+  id: string;
+  name: string;
+  appVersion: string;
+  game: PeerHello | null;
+}
+
+/** Canal de una funcionalidad con las mismas funcionalidades de los demás jugadores. Lo que llega no es de fiar: valídalo. */
+export interface NetChannel {
+  /**
+   * A un jugador (su `id`) o a todos (`'*'`), nunca a uno mismo. Fuera de una sala, a un id que ya no está o si
+   * el mensaje pasa del tamaño máximo del servidor (16 KiB), se descarta sin error.
+   */
   send(to: string | '*', msg: unknown): void;
   on(cb: (from: string, msg: unknown) => void): Disposable;
+}
+
+/**
+ * La sala en la que está el jugador (ADR 0013). Entrar y salir lo decide la app, no las funcionalidades:
+ * ellas ven quién hay y hablan por su canal. Lo implementa la plataforma con jugadores ya validados (`parseRoomPeer`).
+ */
+export interface Network {
+  /** Los demás jugadores de la sala, sin uno mismo. Fuera de una sala, vacío. */
+  peers(): RoomPeer[];
+  /** Avisa con la lista nueva cada vez que cambia: alguien entra, sale o cambia de juego. No avisa al suscribirse. */
+  onPeers(cb: (peers: RoomPeer[]) => void): Disposable;
+  channel(featureId: string): NetChannel;
 }
 
 export const EMULATOR = defineKey<Emulator>('core.emulator');

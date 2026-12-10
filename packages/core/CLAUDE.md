@@ -6,7 +6,9 @@ Ofrece:
 - `MemoryView`, `resolveChain`: lectura de memoria por regiones con nombre y cadenas de punteros.
 - `defineKey`, `Unavailable`, `unavailable`, `isUnavailable`, `Disposable`.
 - `CapabilityRegistry`: capacidades con prioridad motor > familia; un `Unavailable` no tapa una implementación real (ADR 0009).
-- `PortRegistry` y los puertos `EMULATOR`, `MEMORY`, `STORAGE`, `UI_BRIDGE`, `NETWORK` (`ports.ts`).
+- `PortRegistry` y los puertos `EMULATOR`, `MEMORY`, `STORAGE`, `UI_BRIDGE`, `NETWORK` (`ports.ts`). `NETWORK` (ADR 0013): la sala es de la app; una funcionalidad ve `peers()` y habla por `channel(featureId)`. Lo que llega es `unknown`: se valida.
+- `peerHello`: el anuncio de juego de una sesión (`PeerHello`), con la familia del motor y su `wireVersion`. Lo llama quien aloja la sesión, no `startSession`.
+- `parseRoomPeer`, `parsePeerHello`, `cleanName`, `ROOM_LIMITS` (`room.ts`): validan lo que dicen de sí mismos los jugadores de una sala. Quien implementa `NETWORK` solo entrega jugadores validados.
 - `EventBus` y `CoreEvents`.
 - Tipos de plugin (`SystemPlugin`, `FamilyPlugin`, `EnginePlugin`, `FeaturePlugin`, `Plugins`) y `identifyRom` / `startSession` (aísla los fallos de cada plugin; `requires` = capacidades, `requiresPorts` = puertos).
 - `sha1Hex` (Web Crypto).

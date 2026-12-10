@@ -1,9 +1,9 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type SessionContext } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, peerHello, PortRegistry, type CoreEvents, type SessionContext } from '@ss-link/core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PARTY } from './capabilities';
 import { pokemonFamily } from './family';
 import { encodePartyPk4, PK4_PARTY_SIZE } from './gen4/pk4';
-import { fromWire, sameWorld, toWire, type WirePosition } from './wire';
+import { fromWire, sameWorld, toWire, WIRE_PROTOCOL, type WirePosition } from './wire';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x10000 };
 
@@ -67,6 +67,13 @@ describe('formato de red', () => {
     const w = toWire(new Uint8Array(PK4_PARTY_SIZE));
     expect(() => fromWire({ ...w, protocol: 2 } as never)).toThrow();
     expect(() => fromWire({ ...w, format: 'pk5' } as never)).toThrow();
+  });
+
+  test('el anuncio de juego de una ROM Pokémon lleva la versión del formato de red de la familia', () => {
+    const id = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null };
+    const hello = peerHello(id, { systems: [], families: [pokemonFamily], engines: [], features: [] }, []);
+    expect(hello.familyId).toBe('pokemon');
+    expect(hello.familyWire).toBe(WIRE_PROTOCOL);
   });
 
   test('la presencia en el mapa solo se muestra en el mismo mundo', () => {
