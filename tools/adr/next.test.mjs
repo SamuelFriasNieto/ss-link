@@ -1,11 +1,21 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 import { nextAdrPath } from './next.mjs';
 
+const dirs = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+const tempDir = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sslink-adr-'));
+  dirs.push(dir);
+  return dir;
+};
+
 function repoWithAdrs(names) {
-  const root = mkdtempSync(join(tmpdir(), 'sslink-adr-'));
+  const root = tempDir();
   mkdirSync(join(root, 'docs', 'adr'), { recursive: true });
   for (const n of names) writeFileSync(join(root, 'docs', 'adr', n), '# x\n');
   return root;
@@ -25,5 +35,5 @@ test('solo la plantilla también empieza en 0001', () => {
 });
 
 test('funciona aunque no exista la carpeta', () => {
-  expect(nextAdrPath(mkdtempSync(join(tmpdir(), 'sslink-adr-')), 'Primera')).toBe('docs/adr/0001-primera.md');
+  expect(nextAdrPath(tempDir(), 'Primera')).toBe('docs/adr/0001-primera.md');
 });

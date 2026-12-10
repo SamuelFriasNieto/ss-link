@@ -6,6 +6,7 @@ bios/
 melonDS DS/
 *.nds
 *.sav
+*.sav.bak
 *.dsv
 *.tmp
 .claude/reviews/

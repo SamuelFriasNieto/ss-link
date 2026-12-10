@@ -2,6 +2,7 @@
 import { app, BrowserWindow, dialog, ipcMain, MessageChannelMain, utilityProcess } from 'electron';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { RomAccess } from './rom-access';
 import { lockNavigation } from './secure';
 import { EngineSupervisor, type ChildLike } from './supervisor';
 
@@ -65,28 +66,26 @@ app.whenReady().then(() => {
     },
   );
 
-  ipcMain.handle('last-rom', () => {
-    const last = readConfig().lastRom;
-    return last && existsSync(last) ? last : null;
+  // La ventana solo puede cargar ROMs que haya entregado la app (diálogo, última ROM, `--rom`).
+  const roms = new RomAccess({
+    choose: async (last) => {
+      const res = await dialog.showOpenDialog(win, {
+        title: 'Elige tu ROM',
+        defaultPath: last ? dirname(last) : undefined,
+        filters: [{ name: 'ROM de Nintendo DS', extensions: ['nds'] }],
+        properties: ['openFile'],
+      });
+      return res.canceled ? null : (res.filePaths[0] ?? null);
+    },
+    lastRom: () => readConfig().lastRom,
+    rememberLastRom: (lastRom) => writeConfig({ ...readConfig(), lastRom }),
+    exists: existsSync,
+    load: (romPath) => supervisor.load(romPath), // si había otra ROM, su motor guarda la partida antes
   });
 
-  ipcMain.handle('pick-rom', async () => {
-    const last = readConfig().lastRom;
-    const res = await dialog.showOpenDialog(win, {
-      title: 'Elige tu ROM',
-      defaultPath: last ? dirname(last) : undefined,
-      filters: [{ name: 'ROM de Nintendo DS', extensions: ['nds'] }],
-      properties: ['openFile'],
-    });
-    if (res.canceled || !res.filePaths[0]) return null;
-    writeConfig({ ...readConfig(), lastRom: res.filePaths[0] });
-    return res.filePaths[0];
-  });
-
-  ipcMain.handle('load-rom', async (_e, romPath: string) => {
-    if (typeof romPath !== 'string' || !existsSync(romPath)) throw new Error('La ROM no existe');
-    await supervisor.load(romPath); // si había otra ROM, su motor guarda la partida antes
-  });
+  ipcMain.handle('last-rom', () => roms.last());
+  ipcMain.handle('pick-rom', () => roms.pick());
+  ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));
 
   // Cerrar la ventana: primero el motor guarda la partida y para; después se cierra.
   let closing = false;
@@ -98,7 +97,7 @@ app.whenReady().then(() => {
   });
 
   const rom = arg('rom');
-  if (rom) win.webContents.once('did-finish-load', () => win.webContents.send('autoload', rom));
+  if (rom) win.webContents.once('did-finish-load', () => win.webContents.send('autoload', roms.allow(rom)));
 
   // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos, para pruebas sin manos.
   for (const step of (arg('press') ?? '').split(',').filter(Boolean)) {

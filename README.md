@@ -50,7 +50,7 @@ Las reglas de qué capa puede usar qué, y cómo se trabaja en el proyecto (con 
 pnpm --filter @ss-link/desktop start
 ```
 
-Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**.
+Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
 
 | Tecla | Botón DS |
 |---|---|
@@ -64,7 +64,11 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 | Shift derecho | Select |
 | Ratón sobre la pantalla de abajo | Pantalla táctil |
 
-La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos si cambia, al cargar otra ROM y siempre al cerrar la ventana.
+La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos, al cargar otra ROM y al cerrar la ventana, solo si ha cambiado. Antes de la primera escritura de cada sesión, la app copia la partida que había en `<juego>.sav.bak` (una sola copia: la siguiente sesión que guarde la sustituye). Si algo sale mal, para recuperarla:
+
+1. Cierra la app.
+2. En `%APPDATA%\ss-link\saves\`, aparta `<juego>.sav` (muévelo a otra carpeta o cámbiale el nombre). Ojo: el Explorador oculta las extensiones por defecto, así que `<juego>.sav.bak` aparece como `<juego>.sav`; mira la columna *Tipo* o activa *Vista → Extensiones de nombre de archivo*.
+3. Renombra `<juego>.sav.bak` a `<juego>.sav`.
 
 Opciones de desarrollo (útiles para probar sin hacer clic):
 

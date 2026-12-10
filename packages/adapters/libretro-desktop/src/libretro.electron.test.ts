@@ -1,17 +1,25 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
 const ROOT = join(__dirname, '..', '..', '..', '..');
 const DLL = join(ROOT, 'cores', 'melondsds_libretro.dll');
-const TMP = mkdtempSync(join(tmpdir(), 'sslink-')); // el núcleo crea aquí su carpeta "melonDS DS"
 const ELECTRON: string = require('electron') as unknown as string; // en Node, el paquete exporta la ruta del ejecutable
 
 // Electron prohíbe las vistas directas sobre memoria nativa (koffi.view); en Node sí funcionan.
 // Este test ejecuta el anfitrión con el runtime de Electron para cazar ese tipo de fallo.
 test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () => {
+  const TMP = mkdtempSync(join(tmpdir(), 'sslink-')); // el núcleo crea aquí su carpeta "melonDS DS"
+  try {
+    runInElectron(TMP);
+  } finally {
+    rmSync(TMP, { recursive: true, force: true });
+  }
+}, 40000);
+
+function runInElectron(TMP: string) {
   const script = `
     require('ts-node/register/transpile-only');
     const koffi = require('koffi');
@@ -40,4 +48,4 @@ test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () =>
   expect(out).toMatch(/melonDS/i);
   expect(out).toContain('copy16=7,9');
   expect(out).toContain(`copy${128 << 20}=7,9`);
-}, 40000);
+}

@@ -54,6 +54,8 @@ export class EngineHost {
   /** Clave de guardado. Solo se fija cuando la partida se ha restaurado bien: hasta entonces no se guarda nada. */
   private key = '';
   private lastSaved: Uint8Array | null = null;
+  /** La partida tal como estaba al cargar: se copia en `.sav.bak` antes de la primera escritura de la sesión. */
+  private pendingBackup: Uint8Array | null = null;
   /** Cola de guardados: nunca se solapan dos escrituras de la partida. */
   private saving: Promise<void> = Promise.resolve();
   private stopped = false;
@@ -108,6 +110,7 @@ export class EngineHost {
         return post({ t: 'error', message: 'El núcleo no aceptó la partida guardada; no se carga para no sobrescribirla' });
       }
       this.lastSaved = emulator.saveRam();
+      this.pendingBackup = saved;
       this.key = key; // a partir de aquí ya se puede guardar
 
       const ports = new PortRegistry();
@@ -153,7 +156,7 @@ export class EngineHost {
       this.frames++;
       this.session.ctx.events.emit('frame', this.frames);
       if (this.frames % SAVE_EVERY_FRAMES === 0) {
-        this.flushSave(false).catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` }));
+        this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` }));
       }
     }
     if (n === MAX_CATCH_UP) this.acc = 0; // la máquina va lenta: no acumular retraso
@@ -169,17 +172,19 @@ export class EngineHost {
   }
 
   /** Encola un guardado; las escrituras van de una en una y en orden. */
-  private flushSave(always: boolean): Promise<void> {
-    const run = this.saving.then(() => this.writeSave(always));
+  private flushSave(): Promise<void> {
+    const run = this.saving.then(() => this.writeSave());
     this.saving = run.catch(() => {}); // un fallo no bloquea los guardados siguientes
     return run;
   }
 
-  private async writeSave(always: boolean): Promise<void> {
+  /** Escribe la partida si ha cambiado desde el último guardado. */
+  private async writeSave(): Promise<void> {
     const data = this.deps.emulator.saveRam();
     if (!data || !this.key) return;
     const same = this.lastSaved && this.lastSaved.length === data.length && this.lastSaved.every((b, i) => b === data[i]);
-    if (same && !always) return;
+    if (same) return;
+    await this.backupOnce();
     // Se apunta antes de esperar: así dos guardados seguidos no escriben lo mismo dos veces.
     const previous = this.lastSaved;
     this.lastSaved = data;
@@ -191,12 +196,27 @@ export class EngineHost {
     }
   }
 
-  /** Para el bucle, escribe la partida y descarga todo. Siempre termina avisando con `stopped`. */
+  /** Antes de la primera escritura de la sesión, copia en `.sav.bak` la partida que había al cargar. Si falla, no se toca el `.sav`. */
+  private async backupOnce(): Promise<void> {
+    if (!this.pendingBackup) return;
+    try {
+      await this.deps.storage.put(`${this.key}.bak`, this.pendingBackup);
+    } catch (err) {
+      throw new Error(
+        `no se pudo hacer la copia de seguridad (${message(err)}); la partida guardada no se ha tocado. ` +
+          'Libera espacio o cierra el programa que tenga abierto el .sav.bak; se reintenta en unos segundos',
+        { cause: err },
+      );
+    }
+    this.pendingBackup = null;
+  }
+
+  /** Para el bucle, escribe la partida si ha cambiado y descarga todo. Siempre termina avisando con `stopped`. */
   async stop(): Promise<void> {
     this.stopped = true;
     this.cancelLoop();
     try {
-      await this.flushSave(true);
+      await this.flushSave();
     } catch (err) {
       this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` });
     }
