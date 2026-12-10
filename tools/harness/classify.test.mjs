@@ -35,12 +35,37 @@ describe('classifyChange', () => {
     expect(classifyChange([change('tools/layers/rules.mjs', 1)]).needsReview).toBe(true);
   });
 
+  test('el propio harness siempre necesita revisión, aunque sea una línea, un test o un .md', () => {
+    for (const path of [
+      'tools/harness/classify.mjs',
+      'tools/harness/gate.test.mjs',
+      'tools/layers/check.mjs',
+      '.claude/settings.json',
+      '.claude/agents/revisor.md',
+      '.claude/skills/adr/SKILL.md',
+      '.github/workflows/ci.yml',
+      'package.json',
+      'CLAUDE.md',
+      'eslint.config.mjs',
+      'tsconfig.base.json',
+    ]) {
+      const r = classifyChange([change(path, 1)]);
+      expect(r.needsReview, path).toBe(true);
+      expect(r.reason).toMatch(/harness/);
+    }
+  });
+
+  test('el CLAUDE.md de un paquete o una versión de dependencia en un paquete siguen siendo minúsculos', () => {
+    expect(classifyChange([change('packages/core/CLAUDE.md', 3)]).needsReview).toBe(false);
+    expect(classifyChange([change('apps/desktop/package.json', 1, 1)]).needsReview).toBe(false);
+  });
+
   test('se suman las líneas de todos los archivos', () => {
     expect(classifyChange([change('packages/x/src/a.ts', 10), change('packages/x/src/b.ts', 10)]).needsReview).toBe(true);
   });
 
   test('docs, lockfile y fixtures no cuentan', () => {
-    const r = classifyChange([change('docs/adr/0013-x.md', 200), change('pnpm-lock.yaml', 500), change('tools/layers/fixtures/a/src/x.ts', 40)]);
+    const r = classifyChange([change('docs/adr/0013-x.md', 200), change('pnpm-lock.yaml', 500), change('packages/families/pokemon/fixtures/party.ts', 40)]);
     expect(r.needsReview).toBe(false);
   });
 

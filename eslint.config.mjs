@@ -5,7 +5,7 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['**/node_modules/**', '**/dist/**', 'cores/**', '**/fixtures/**', '.superpowers/**', '**/coverage/**'],
+    ignores: ['**/node_modules/**', '**/dist/**', 'cores/**', '**/fixtures/**', '.superpowers/**', '.claude/worktrees/**', '**/coverage/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

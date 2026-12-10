@@ -3,7 +3,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 function parse(path) {
-  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(path, 'utf8'));
+  // sin BOM: PowerShell 5.1 lo añade con Set-Content -Encoding utf8
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''));
   if (!m) return null;
   const fields = Object.fromEntries(
     m[1].split(/\r?\n/).map((l) => {
@@ -12,7 +13,7 @@ function parse(path) {
     }),
   );
   if (!fields.tree || !fields.base || !fields.blocking) return null;
-  return { tree: fields.tree, base: fields.base, round: Number(fields.round) || 1, blocking: fields.blocking === 'true', path };
+  return { tree: fields.tree, base: fields.base, round: Number(fields.round) || 1, blocking: fields.blocking !== 'false', path }; // solo `false` aprueba: ante la duda, bloquea
 }
 
 /** Informes válidos, del más reciente al más antiguo. */

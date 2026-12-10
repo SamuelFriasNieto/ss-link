@@ -22,6 +22,20 @@ export function branchFolder(branch) {
 }
 
 const tail = (text) => text.trim().split(/\r?\n/).slice(-TAIL_LINES).join('\n');
+const lines = (text) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+const list = (files) => files.map((f) => `  ${f}`).join('\n');
+
+/** Lo que las comprobaciones pueden leer: código y configuración. Volcados, capturas o notas sueltas no las cambian. */
+const CHECKED = /\.(m?[jt]sx?|c[jt]s|json|ya?ml|css|html)$/i;
+
+/**
+ * Archivos del disco que no van en el commit y que las comprobaciones verían: versionados modificados sin añadir, y
+ * nuevos sin añadir (no ignorados) de código o configuración. Un repositorio anidado (worktree) sale con `/` y no cuenta.
+ */
+function strayFiles(git) {
+  const untracked = lines(git(['ls-files', '--others', '--exclude-standard'])).filter((f) => !f.endsWith('/') && CHECKED.test(f));
+  return [...lines(git(['diff', '--name-only'])), ...untracked];
+}
 
 /** Ejecuta las comprobaciones en orden y se para en la primera que falla. */
 function checks(deps, base, which) {
@@ -65,7 +79,10 @@ function review(deps, base) {
   if (consecutiveBlockingRounds(dir) >= MAX_ROUNDS) {
     return {
       exit: 2,
-      message: `Hace falta revisión (${verdict.reason}), pero ya van ${MAX_ROUNDS} rondas con hallazgos en la rama ${branch}. Para y explícale la situación al colaborador humano; no sigas arreglando por tu cuenta. (Para empezar de cero, el humano puede borrar .claude/reviews/${folder}/.)`,
+      message: [
+        `Hace falta revisión (${verdict.reason}), pero ya van ${MAX_ROUNDS} rondas con hallazgos en la rama ${branch}. Para y explícale la situación al colaborador humano; no sigas arreglando por tu cuenta.`,
+        `Decide el humano. Para aceptar los hallazgos pendientes (y que el siguiente cambio siga el criterio normal), edita el último informe de .claude/reviews/${folder}/: pon "blocking: false" y añade una nota "Decisión humana: <qué se acepta y por qué>". Para revisar la rama entera desde cero, borra esa carpeta.`,
+      ].join('\n'),
     };
   }
   const round = last?.blocking ? last.round + 1 : 1;
@@ -94,10 +111,21 @@ export function runGate(mode, input, deps) {
       return { exit: 0, message: c.ok ? '' : `Hay cambios sin commitear que no pasan las comprobaciones (${c.name}):\n${c.output}` };
     }
 
+    // Las comprobaciones se ejecutan sobre los archivos del disco, pero el commit guarda el índice: si no coinciden,
+    // podría pasar un commit roto (arreglo sin `git add`) o bloquearse uno correcto.
+    const stray = strayFiles(deps.git);
+    if (stray.length && input.agent) {
+      return {
+        exit: 2,
+        message: `Commit bloqueado: hay cambios en disco que no van en este commit y las comprobaciones los verían:\n${list(stray)}\nAñádelos (git add) si van en este commit; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer commit.`,
+      };
+    }
+    const warning = stray.length ? `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(stray)}` : '';
+
     const base = resolveBase(deps.git);
     const c = checks(deps, base, ['lint', 'typecheck', 'test', 'build']);
     if (!c.ok) return { exit: 2, message: `Commit bloqueado: falla ${c.name}. Arréglalo y vuelve a intentarlo.\n${c.output}` };
-    if (!input.agent) return { exit: 0, message: '' };
+    if (!input.agent) return { exit: 0, message: warning };
     return review(deps, base);
   } catch (err) {
     return { exit: 0, message: `Aviso: la puerta ha fallado y no ha comprobado nada (${err instanceof Error ? err.message : err}).` };

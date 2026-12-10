@@ -71,7 +71,7 @@ Opciones de desarrollo (útiles para probar sin hacer clic):
 ```bash
 cd apps/desktop
 pnpm build
-electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot=captura.png --after=15000
+pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot=captura.png --after=15000
 ```
 
 `--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, guarda el canvas del juego y el texto de la interfaz (`.txt`).

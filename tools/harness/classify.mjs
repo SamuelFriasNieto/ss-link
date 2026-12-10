@@ -7,7 +7,22 @@ const CONTRACT = [
   /^packages\/core\/src\//,
   /^packages\/families\/[^/]+\/src\/capabilities\.ts$/,
   /^packages\/families\/[^/]+\/src\/wire\//,
-  /^tools\/layers\/rules\.mjs$/,
+];
+
+/**
+ * El propio harness: la puerta, las reglas de capas y de lint, los permisos y agentes de Claude Code, las reglas para
+ * agentes (CLAUDE.md de la raíz), el gancho de git (package.json de la raíz) y la CI. Siempre con revisión, aunque sea
+ * una línea, un test o un .md: un agente bloqueado por una comprobación no debe poder debilitarla sin que nadie lo vea.
+ */
+const HARNESS = [
+  /^tools\/harness\//,
+  /^tools\/layers\//,
+  /^\.claude\//,
+  /^\.github\//,
+  /^CLAUDE\.md$/,
+  /^package\.json$/,
+  /^eslint\.config\.mjs$/,
+  /^tsconfig\.base\.json$/,
 ];
 
 /** Rutas que no cuentan como líneas de código. */
@@ -18,6 +33,8 @@ const isContract = (c) => isNewPackage(c) || (!NOT_CODE.some((re) => re.test(c.p
 
 /** @param {{ path: string, added: number, removed: number, status: string }[]} changes */
 export function classifyChange(changes) {
+  const harness = changes.filter((c) => HARNESS.some((re) => re.test(c.path))).map((c) => c.path);
+  if (harness.length) return { needsReview: true, reason: `toca el harness: ${harness.join(', ')}` };
   const contract = changes.filter(isContract).map((c) => c.path);
   if (contract.length) return { needsReview: true, reason: `toca un contrato: ${contract.join(', ')}` };
   const lines = changes.filter((c) => !NOT_CODE.some((re) => re.test(c.path))).reduce((n, c) => n + c.added + c.removed, 0);

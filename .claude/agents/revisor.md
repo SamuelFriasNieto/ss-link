@@ -73,6 +73,6 @@ Sí/No, y cuál.
 Dos o tres frases para la descripción del PR.
 ```
 
-En la ronda 2, revisa solo lo cambiado desde la ronda anterior y comprueba que los hallazgos de esa ronda están resueltos, cada uno con un test.
+En la ronda 2, revisa solo lo cambiado desde la ronda anterior y comprueba que los hallazgos de esa ronda están resueltos, cada uno con un test. El informe de la ronda anterior está en la misma carpeta que el tuyo y se llama `<base>.md` (la `base` de esta ronda es la huella de la anterior).
 
 Al terminar, responde en una línea con la ruta del informe y si es bloqueante.

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -42,6 +42,21 @@ describe('informes de revisión', () => {
       { tree: 'T4', base: 'T3', round: 2, blocking: true },
     ]);
     expect(consecutiveBlockingRounds(dir)).toBe(2);
+  });
+
+  test('solo "blocking: false" aprueba; cualquier otro valor cuenta como bloqueante', () => {
+    for (const value of ['True', '"true"', 'sí', 'yes', '"false"']) {
+      const dir = reviews([{ tree: 'T1', base: 'B', round: 1, blocking: value }]);
+      expect(reportFor(dir, 'T1').blocking, value).toBe(true);
+    }
+    expect(reportFor(reviews([{ tree: 'T1', base: 'B', round: 1, blocking: 'false' }]), 'T1').blocking).toBe(false);
+  });
+
+  test('un informe guardado con BOM (Set-Content -Encoding utf8 de PowerShell 5.1) se lee igual', () => {
+    const dir = reviews([{ tree: 'T1', base: 'B', round: 2, blocking: 'false' }]);
+    const file = join(dir, 'T1.md');
+    writeFileSync(file, `\uFEFF${readFileSync(file, 'utf8')}`);
+    expect(reportFor(dir, 'T1')).toMatchObject({ tree: 'T1', round: 2, blocking: false });
   });
 
   test('un informe sin frontmatter válido se ignora', () => {

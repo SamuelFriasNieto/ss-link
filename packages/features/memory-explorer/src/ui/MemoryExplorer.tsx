@@ -4,7 +4,7 @@ import type { Candidate, ExplorerCmd, ExplorerMsg, Filter, Width } from '../mess
 
 const hex = (n: number, pad = 0) => `0x${n.toString(16).toUpperCase().padStart(pad, '0')}`;
 
-/** JSON listo para pegar en el archivo de versión de un motor (o en una cadena de punteros). */
+/** La cadena de punteros encontrada, en JSON: base, desplazamientos y tipo. Pasa sus valores al formato de `versions/*.json` del motor. */
 export function fieldRefSnippet(base: number, offsets: number[], width: Width): string {
   return JSON.stringify({ base: hex(base, 8), offsets: offsets.map((o) => hex(o)), type: `u${width}` });
 }

@@ -10,3 +10,5 @@ melonDS DS/
 *.tmp
 .claude/reviews/
 .claude/settings.local.json
+.claude/worktrees/
+*.ram

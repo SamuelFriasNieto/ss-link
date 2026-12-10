@@ -200,9 +200,6 @@ importers:
       '@ss-link/core':
         specifier: workspace:*
         version: link:../../core
-      '@ss-link/family-pokemon':
-        specifier: workspace:*
-        version: link:../../families/pokemon
     devDependencies:
       '@testing-library/dom':
         specifier: ^10.4.1

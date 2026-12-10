@@ -18,4 +18,4 @@ El código se escribe una vez por **motor** (juegos que comparten código fuente
 
 ## Consecuencias
 
-Añadir una versión es añadir un JSON. Nunca se muestran datos basura con apariencia de buenos.
+Añadir una versión es añadir un JSON y registrarlo con una línea en `src/versions/index.ts` del motor (skill `/nuevo-juego`). Nunca se muestran datos basura con apariencia de buenos.

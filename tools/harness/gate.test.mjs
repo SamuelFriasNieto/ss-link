@@ -28,8 +28,9 @@ function writeReports(dir, reports) {
  * - changes: cambios desde la última revisión de la rama (o la base) hasta TREE
  * - reports: informes de esta rama [{ tree, base, round, blocking }], del más antiguo al más reciente
  * - otherBranchReports: informes de otra rama, que no deben contar
+ * - unstaged / untracked: archivos del disco que no van en el commit (modificados sin `git add`, o nuevos sin añadir)
  */
-function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, dirty = true } = {}) {
+function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, dirty = true, unstaged = [], untracked = [] } = {}) {
   const reviewsRoot = join(mkdtempSync(join(tmpdir(), 'sslink-gate-')), 'reviews');
   writeReports(join(reviewsRoot, branchFolder(BRANCH)), reports);
   writeReports(join(reviewsRoot, branchFolder('otra')), otherBranchReports);
@@ -41,6 +42,8 @@ function deps({ checksFail = false, changes = [], reports = [], otherBranchRepor
     if (key === 'write-tree') return TREE;
     if (key === 'rev-parse --abbrev-ref HEAD') return BRANCH;
     if (key.startsWith('status')) return dirty ? ' M a.ts' : '';
+    if (key.startsWith('diff --name-only')) return unstaged.join('\n');
+    if (key.startsWith('ls-files --others')) return untracked.join('\n');
     if (key.includes('--numstat')) return numstat(changes);
     if (key.includes('--name-status')) return nameStatus(changes);
     throw new Error(`git ${key}`);
@@ -103,6 +106,9 @@ describe('commit hecho por Claude Code', () => {
     const r = runGate('commit', agent, deps({ changes: big, reports }));
     expect(r.exit).toBe(2);
     expect(r.message).toMatch(/humano/);
+    // el mensaje dice cómo decide el humano: aceptar los hallazgos editando el último informe
+    expect(r.message).toMatch(/blocking: false/);
+    expect(r.message).toMatch(/Decisión humana/);
   });
 
   test('los informes de otra rama no cuentan', () => {
@@ -126,6 +132,31 @@ describe('commit hecho por Claude Code', () => {
     expect(r.message).toMatch(/base=T0/);
   });
 
+  test('si hay cambios en disco que no van en el commit, se bloquea sin comprobar nada (las comprobaciones verían otro código)', () => {
+    for (const extra of [{ unstaged: ['packages/x/src/a.ts'] }, { untracked: ['packages/x/src/nuevo.ts'] }]) {
+      const d = deps({ changes: readme3, ...extra });
+      const r = runGate('commit', agent, d);
+      expect(r.exit).toBe(2);
+      expect(r.message).toMatch(/packages\/x\/src\/(a|nuevo)\.ts/);
+      expect(r.message).toMatch(/git add/);
+      expect(d.ran).toEqual([]);
+    }
+  });
+
+  test('lo que no es código ni configuración (worktrees, volcados, capturas) no bloquea aunque no esté añadido', () => {
+    const untracked = ['.claude/worktrees/x/', 'tools/salida/runA-a.ram', 'tools/salida/runA-a.png', 'apps/desktop/captura.png', 'apps/desktop/captura.txt'];
+    const d = deps({ changes: readme3, untracked });
+    const r = runGate('commit', agent, d);
+    expect(r.exit).toBe(0);
+    expect(d.ran.length).toBeGreaterThan(0);
+  });
+
+  test('el mensaje por archivos sueltos no invita a añadir lo que no va en el commit', () => {
+    const r = runGate('commit', agent, deps({ changes: readme3, unstaged: ['packages/x/src/a.ts'] }));
+    expect(r.message).toMatch(/si van en este commit/);
+    expect(r.message).toMatch(/git stash push/);
+  });
+
   test('si la propia puerta falla, nunca bloquea', () => {
     const r = runGate('commit', agent, deps({ gitThrows: true }));
     expect(r.exit).toBe(0);
@@ -137,6 +168,14 @@ describe('commit hecho por una persona', () => {
   test('solo comprueba; no pide revisión', () => {
     expect(runGate('commit', human, deps({ changes: big })).exit).toBe(0);
     expect(runGate('commit', human, deps({ checksFail: true })).exit).toBe(2);
+  });
+
+  test('con cambios en disco que no van en el commit, a una persona solo la avisa', () => {
+    const d = deps({ changes: big, unstaged: ['packages/x/src/a.ts'] });
+    const r = runGate('commit', human, d);
+    expect(r.exit).toBe(0);
+    expect(r.message).toMatch(/packages\/x\/src\/a\.ts/);
+    expect(d.ran.length).toBeGreaterThan(0);
   });
 });
 

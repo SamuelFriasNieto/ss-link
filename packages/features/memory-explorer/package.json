@@ -13,8 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ss-link/core": "workspace:*",
-    "@ss-link/family-pokemon": "workspace:*"
+    "@ss-link/core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"
