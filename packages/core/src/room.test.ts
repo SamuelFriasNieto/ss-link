@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { PeerHello, RoomPeer } from './ports';
-import { cleanName, parsePeerHello, parseRoomPeer } from './room';
+import { cleanName, isRoomId, parsePeerHello, parseRoomPeer } from './room';
 
 const hello: PeerHello = {
   systemId: 'nds',
@@ -34,6 +34,17 @@ describe('cleanName', () => {
     expect(cleanName('\u202Eolbap')).toBeNull();
     expect(cleanName('Pablo\u2066')).toBeNull();
     expect(cleanName('Pa\u2028blo')).toBeNull();
+  });
+});
+
+describe('isRoomId', () => {
+  test('de 1 a 40 caracteres, sin caracteres ocultos', () => {
+    expect(isRoomId('p1')).toBe(true);
+    expect(isRoomId('x'.repeat(40))).toBe(true);
+    expect(isRoomId('')).toBe(false);
+    expect(isRoomId('x'.repeat(41))).toBe(false);
+    expect(isRoomId('0.2.0\u202E')).toBe(false);
+    expect(isRoomId(7)).toBe(false);
   });
 });
 

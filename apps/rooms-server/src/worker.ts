@@ -87,7 +87,7 @@ export class RoomObject {
     const conn = this.conn(ws);
     this.logic.close(conn);
     try {
-      conn.peer = null; // si Cloudflare aún lo lista, ya no cuenta como presentado
+      if (!conn.refused) conn.peer = null; // si Cloudflare aún lo lista, ya no cuenta como presentado (la marca de rechazo se conserva)
       ws.close(1000, 'adiós');
     } catch {
       // ya estaba cerrado

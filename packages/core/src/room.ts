@@ -23,7 +23,9 @@ const isText = (x: unknown, max: number, min = 0): x is string =>
 /** Controles, formato invisible (anchura cero, dirección del texto) y separadores de línea y párrafo. */
 const HIDDEN = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 const HIDDEN_ALL = new RegExp(HIDDEN.source, 'gu');
-const isId = (x: unknown): x is string => isText(x, ROOM_LIMITS.idChars, 1) && !HIDDEN.test(x);
+/** Un id de la sala (de jugador, de versión, de funcionalidad, de canal): de 1 a 40 caracteres, sin caracteres ocultos. */
+export const isRoomId = (x: unknown): x is string => isText(x, ROOM_LIMITS.idChars, 1) && !HIDDEN.test(x);
+const isId = isRoomId;
 const isIdOrNull = (x: unknown): x is string | null => x === null || isId(x);
 
 /** El texto sin caracteres ocultos (los mismos que rechazan los analizadores de la sala). */

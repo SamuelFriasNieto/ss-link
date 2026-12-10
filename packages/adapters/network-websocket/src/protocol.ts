@@ -1,6 +1,6 @@
 // Protocolo de sala (ADR 0014): JSON sobre WebSocket entre la app y el servidor de salas. Lo comparten el cliente
 // (este paquete) y el servidor (apps/rooms-server). Cambiar algo aquí es cambiar el protocolo: sube ROOM_PROTOCOL.
-import { cleanName, parsePeerHello, parseRoomPeer, ROOM_LIMITS, type PeerHello, type RoomPeer } from '@ss-link/core';
+import { cleanName, isRoomId, parsePeerHello, parseRoomPeer, type PeerHello, type RoomPeer } from '@ss-link/core';
 
 /** Versión del protocolo que habla esta app. */
 export const ROOM_PROTOCOL = 1;
@@ -69,7 +69,8 @@ export const byteLength = (text: string) => new TextEncoder().encode(text).lengt
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
-const isId = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= ROOM_LIMITS.idChars;
+/** La misma regla que el núcleo: el servidor y los clientes validan igual (ADR 0013). */
+const isId = isRoomId;
 
 function json(text: string): Obj | null {
   try {

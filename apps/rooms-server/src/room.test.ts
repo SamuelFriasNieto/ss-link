@@ -145,6 +145,16 @@ describe('RoomLogic: una conexión rechazada no entra nunca', () => {
     expect(late.closedWith).toBeNull();
   });
 
+  test('un join con una versión de la app con caracteres ocultos se rechaza y nadie se entera', () => {
+    const watcher = joined('Vigía');
+    const seen = watcher.got.length;
+    const c = connect();
+    room.message(c, json({ t: 'join', name: 'Samuel', appVersion: '0.2.0\u202E' }));
+    expect(c.got).toEqual([{ t: 'refused', reason: 'bad-message' }]);
+    expect(c.peer).toBeNull();
+    expect(watcher.got.length).toBe(seen);
+  });
+
   test('un join con buen nombre pero sin versión de la app es un mensaje no válido, no un mal nombre', () => {
     const c = connect();
     room.message(c, json({ t: 'join', name: 'Samuel', appVersion: '' }));

@@ -22,7 +22,7 @@ El ADR 0006 dejó el transporte de las salas para su propio ADR. En la fase 2 (`
 - **Protocolo de sala, versión 1:** JSON sobre `wss://<servidor>/rooms/<CÓDIGO>?v=<versión>`.
   - **App → servidor:** `join {name, appVersion}` (siempre el primero), `game {hello | null}`, `send {to: id | '*', ch, msg}` y `ping`.
   - **Servidor → app:** `welcome {you, peers}`, `refused {reason}`, `peer-joined {peer}`, `peer-updated {peer}`, `peer-left {id}`, `msg {from, ch, msg}` y `pong`.
-  - **Validación:** los dos lados validan cada mensaje con analizadores estrictos y se quedan solo con los campos conocidos. Los jugadores y anuncios se validan con `parseRoomPeer` y `parsePeerHello` del núcleo (ADR 0013).
+  - **Validación:** los dos lados validan cada mensaje con analizadores estrictos y se quedan solo con los campos conocidos. Usan las mismas reglas del núcleo (ADR 0013): `parseRoomPeer` y `parsePeerHello` para jugadores y anuncios, `cleanName` para los nombres e `isRoomId` para todos los ids (sin caracteres ocultos). Si el servidor no puede guardar a un jugador de forma que se lea igual, lo rechaza en vez de dejarlo a medias.
   - **Ids:** cada conexión recibe un id nuevo que asigna el servidor.
 - **Versiones:**
   - El servidor acepta el rango `MIN_ROOM_PROTOCOL`–`ROOM_PROTOCOL`. Si la app queda fuera, la rechaza con `client-too-old` o `server-too-old`.

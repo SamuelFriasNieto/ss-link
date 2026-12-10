@@ -22,9 +22,9 @@ Además, el `PeerHello` del ADR 0006 tenía dos campos sin significado definido:
 - **Lo que llega por un canal es `unknown`.** Cada funcionalidad lo valida con un analizador estricto. Nada que venga de la red decide archivos, rutas, ROMs ni código.
 - **`RoomPeer`** es otro jugador de la sala: `id` (lo asigna el servidor a cada conexión), `name`, `appVersion` y `game` (su anuncio, o null si no tiene juego cargado).
 - **La lista de jugadores tampoco es de fiar:** la escribe el cliente de cada jugador.
-  - El núcleo ofrece `parseRoomPeer`, `parsePeerHello` y `cleanName`, con límites de tipos y longitudes (`ROOM_LIMITS`).
+  - El núcleo ofrece `parseRoomPeer`, `parsePeerHello`, `cleanName` e `isRoomId`, con límites de tipos y longitudes (`ROOM_LIMITS`). Es la única regla: el servidor y los clientes validan igual.
   - Quien implementa `NETWORK` solo entrega jugadores que han pasado `parseRoomPeer`. En escritorio se validan en la ventana y otra vez en el adaptador del motor, que no se fía de la ventana.
-  - `name` y `label` se muestran siempre como texto, y no admiten caracteres de control ni invisibles (anchura cero, dirección del texto).
+  - `name` y `label` se muestran siempre como texto. Ni ellos ni los ids (de jugador, versión, funcionalidad o canal) admiten caracteres de control ni invisibles (anchura cero, dirección del texto).
 - **`PeerHello` (anuncio de juego):**
   - `systemId`, `familyId`, `engineId` y `versionId`;
   - `label`, lo que se muestra;

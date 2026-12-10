@@ -123,9 +123,16 @@ export class RoomLogic {
     const taken = new Set(this.others(conn).map((c) => c.peer!.id));
     let id = this.newId();
     while (taken.has(id)) id = this.newId();
-    conn.peer = { id, name, appVersion, game: null };
+    const peer: PeerState = { id, name, appVersion, game: null };
+    try {
+      conn.peer = peer;
+    } catch {
+      // no se ha podido guardar: se comprueba abajo
+    }
+    // Si no se puede leer de vuelta (no cabe, o no valida igual que en los clientes), no queda a medias: se rechaza.
+    if (conn.peer?.id !== id) return this.reject(conn, 'bad-message');
     this.deliver(conn, { t: 'welcome', you: id, peers: this.others(conn).map((c) => c.peer!) });
-    this.broadcast(conn, { t: 'peer-joined', peer: conn.peer });
+    this.broadcast(conn, { t: 'peer-joined', peer });
   }
 
   /** Las demás conexiones presentadas. */

@@ -99,6 +99,36 @@ describe('RoomObject (Durable Object de una sala)', () => {
     expect(watcher.got.length).toBe(seen);
   });
 
+  test('al cerrarse, una conexión rechazada sigue marcada', () => {
+    const state = new FakeState();
+    const room = new RoomObject(state);
+    const watcher = new FakeSocket();
+    room.accept(watcher, '1');
+    room.webSocketMessage(watcher, join('Vigía'));
+    const old = new FakeSocket();
+    room.accept(old, '0');
+    room.webSocketClose(old);
+    const seen = watcher.got.length;
+    new RoomObject(state).webSocketMessage(old, join('Colado'));
+    expect(old.got).toEqual([{ t: 'refused', reason: 'client-too-old' }]);
+    expect(watcher.got.length).toBe(seen);
+  });
+
+  test('si el jugador no se puede guardar en el attachment, se le rechaza en vez de dejarlo a medias', () => {
+    const state = new FakeState();
+    const room = new RoomObject(state);
+    const watcher = new FakeSocket();
+    room.accept(watcher, '1');
+    room.webSocketMessage(watcher, join('Vigía'));
+    const seen = watcher.got.length;
+    const forgetful = new FakeSocket();
+    forgetful.serializeAttachment = () => {}; // no guarda nada
+    room.accept(forgetful, '1');
+    room.webSocketMessage(forgetful, join('Samuel'));
+    expect(forgetful.got).toEqual([{ t: 'refused', reason: 'bad-message' }]);
+    expect(watcher.got.length).toBe(seen);
+  });
+
   test('un anuncio que no cabe en el attachment se ignora sin romper la sala', () => {
     const state = new FakeState();
     const room = new RoomObject(state);
@@ -153,6 +183,29 @@ describe('Worker', () => {
     expect((await worker.fetch(req('/otra'), e)).status).toBe(404);
     expect((await worker.fetch(req('/rooms/K7QX2M', false), e)).status).toBe(426);
     expect(gotId).toEqual([]);
+  });
+
+  test('un código no válido se rechaza por el propio WebSocket, con el motivo', async () => {
+    const server = new FakeSocket() as FakeSocket & { accepted?: boolean; accept(): void };
+    server.accept = () => void (server.accepted = true);
+    const clientSide = new FakeSocket();
+    class Pair {
+      0 = clientSide;
+      1 = server;
+    }
+    class UpgradeResponse {
+      constructor(
+        readonly body: unknown,
+        readonly init: { status: number; webSocket: unknown },
+      ) {}
+    }
+    vi.stubGlobal('WebSocketPair', Pair);
+    vi.stubGlobal('Response', UpgradeResponse); // en Node no existe la respuesta 101
+    const res = (await worker.fetch(req('/rooms/K7QX20'), env(async () => new Response('objeto')))) as unknown as UpgradeResponse;
+    expect(res.init).toEqual({ status: 101, webSocket: clientSide });
+    expect(server.accepted).toBe(true);
+    expect(server.got).toEqual([{ t: 'refused', reason: 'bad-code' }]);
+    expect(server.closed).not.toBeNull();
   });
 
   test('cada sala va a su Durable Object, por su código', async () => {

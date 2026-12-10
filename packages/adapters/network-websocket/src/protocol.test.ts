@@ -69,6 +69,7 @@ describe('mensajes de la app al servidor', () => {
     expect(parseClientMsg(json({ t: 'join', name: ' Samuel ', appVersion: '0.2.0' }))).toEqual({ t: 'join', name: 'Samuel', appVersion: '0.2.0' });
     expect(parseClientMsg(json({ t: 'join', name: '', appVersion: '0.2.0' }))).toBeNull();
     expect(parseClientMsg(json({ t: 'join', name: 'Samuel' }))).toBeNull();
+    expect(parseClientMsg(json({ t: 'join', name: 'Samuel', appVersion: '0.2.0\u202E' }))).toBeNull();
   });
 
   test('anunciar o retirar el juego, quedándose solo con los campos conocidos', () => {
@@ -89,6 +90,8 @@ describe('mensajes de la app al servidor', () => {
     expect(parseClientMsg(json({ t: 'send', to: 'p1', ch: 'friend-panel', msg: 0 }))).toEqual({ t: 'send', to: 'p1', ch: 'friend-panel', msg: 0 });
     expect(parseClientMsg(json({ t: 'send', to: '*', ch: 'friend-panel' }))).toBeNull();
     expect(parseClientMsg(json({ t: 'send', to: 3, ch: 'friend-panel', msg: 1 }))).toBeNull();
+    expect(parseClientMsg(json({ t: 'send', to: 'p1\u202E', ch: 'friend-panel', msg: 1 }))).toBeNull();
+    expect(parseClientMsg(json({ t: 'send', to: '*', ch: 'friend\u202E', msg: 1 }))).toBeNull();
   });
 
   test('ping, y nada más: lo desconocido o lo que no es JSON se descarta', () => {
@@ -121,6 +124,8 @@ describe('mensajes del servidor a la app', () => {
     expect(parseServerMsg(json({ t: 'refused', reason: 'algo-nuevo' }))).toEqual({ t: 'refused', reason: 'algo-nuevo' });
     expect(parseServerMsg(json({ t: 'pong' }))).toEqual({ t: 'pong' });
     expect(parseServerMsg(json({ t: 'msg', from: 'p1', ch: 'friend-panel' }))).toBeNull();
+    expect(parseServerMsg(json({ t: 'msg', from: 'p1\u202E', ch: 'friend-panel', msg: 1 }))).toBeNull();
+    expect(parseServerMsg(json({ t: 'peer-left', id: 'p1\u202E' }))).toBeNull();
     expect(parseServerMsg('basura')).toBeNull();
   });
 });
