@@ -100,6 +100,16 @@ app.whenReady().then(() => {
   const rom = arg('rom');
   if (rom) win.webContents.once('did-finish-load', () => win.webContents.send('autoload', rom));
 
+  // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos, para pruebas sin manos.
+  for (const step of (arg('press') ?? '').split(',').filter(Boolean)) {
+    const [ms, code] = step.split(':');
+    const key = (type: string) => win.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('${type}', { code: ${JSON.stringify(code)} }))`);
+    setTimeout(() => {
+      void key('keydown');
+      setTimeout(() => void key('keyup'), 120);
+    }, Number(ms));
+  }
+
   const shot = arg('screenshot');
   if (shot) {
     setTimeout(async () => {

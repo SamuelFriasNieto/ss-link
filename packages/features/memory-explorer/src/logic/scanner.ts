@@ -1,4 +1,4 @@
-import { Ram, RAM_BASE } from './ram';
+import type { MemoryView } from '@ss-link/core';
 
 export type Width = 8 | 16 | 32;
 
@@ -30,7 +30,7 @@ function passes(f: Filter, now: number, prev: number): boolean {
   }
 }
 
-function view(ram: Ram): DataView {
+function view(ram: MemoryView): DataView {
   return new DataView(ram.raw.buffer, ram.raw.byteOffset, ram.raw.byteLength);
 }
 
@@ -39,6 +39,8 @@ export class Scanner {
   private offsets = new Uint32Array(0);
   private values: Values = new Uint8Array(0);
   private previous: Values = new Uint8Array(0);
+  /** Dirección base de la región sobre la que se busca. */
+  private base = 0;
 
   constructor(readonly width: Width) {}
 
@@ -50,7 +52,8 @@ export class Scanner {
     return this.width === 8 ? new Uint8Array(n) : this.width === 16 ? new Uint16Array(n) : new Uint32Array(n);
   }
 
-  start(ram: Ram): void {
+  start(ram: MemoryView): void {
+    this.base = ram.region.base;
     const step = this.width / 8;
     const n = Math.floor(ram.size / step);
     const dv = view(ram);
@@ -63,7 +66,7 @@ export class Scanner {
     this.previous = this.values.slice();
   }
 
-  apply(ram: Ram, f: Filter): number {
+  apply(ram: MemoryView, f: Filter): number {
     const dv = view(ram);
     let kept = 0;
     for (let i = 0; i < this.offsets.length; i++) {
@@ -87,19 +90,19 @@ export class Scanner {
     const n = Math.min(limit, this.offsets.length);
     const out: { addr: number; value: number; previous: number }[] = [];
     for (let i = 0; i < n; i++) {
-      out.push({ addr: RAM_BASE + this.offsets[i], value: this.values[i], previous: this.previous[i] });
+      out.push({ addr: this.base + this.offsets[i], value: this.values[i], previous: this.previous[i] });
     }
     return out;
   }
 }
 
 /** Palabras u32 alineadas cuyo valor apunta a `target` o hasta `maxDistance` bytes antes. */
-export function findPointersTo(ram: Ram, target: number, maxDistance: number): { addr: number; offset: number }[] {
+export function findPointersTo(ram: MemoryView, target: number, maxDistance: number): { addr: number; offset: number }[] {
   const dv = view(ram);
   const out: { addr: number; offset: number }[] = [];
   for (let off = 0; off + 4 <= ram.size; off += 4) {
     const d = target - dv.getUint32(off, true);
-    if (d >= 0 && d <= maxDistance) out.push({ addr: RAM_BASE + off, offset: d });
+    if (d >= 0 && d <= maxDistance) out.push({ addr: ram.region.base + off, offset: d });
   }
   return out;
 }

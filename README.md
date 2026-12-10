@@ -46,7 +46,7 @@ pnpm build
 electron . --rom="F:/ruta/al/juego.nds" --screenshot=captura.png --after=15000
 ```
 
-`--rom` carga la ROM al abrir; `--screenshot` guarda una captura de la ventana tras `--after` milisegundos y cierra la app (guardando la partida).
+`--rom` carga la ROM al abrir; `--press=6700:Enter,8900:KeyX` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, guarda el canvas del juego y el texto de la interfaz (`.txt`).
 
 La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos si cambia, y siempre al cerrar la ventana.
 

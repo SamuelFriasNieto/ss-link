@@ -1,15 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import { findPointersTo, Scanner } from '../../src/game/scanner';
-import { Ram, RAM_BASE } from '../../src/game/ram';
+import { MemoryView } from '@ss-link/core';
+import { findPointersTo, Scanner } from './scanner';
+const RAM_BASE = 0x02000000;
 
-function ramFrom(writes: [number, number][], width: 16 | 32 = 16): Ram {
+function ramFrom(writes: [number, number][], width: 16 | 32 = 16): MemoryView {
   const buf = new Uint8Array(256);
   const dv = new DataView(buf.buffer);
   for (const [addr, v] of writes) {
     if (width === 16) dv.setUint16(addr - RAM_BASE, v, true);
     else dv.setUint32(addr - RAM_BASE, v, true);
   }
-  return new Ram(buf);
+  return new MemoryView({ name: 'main', base: RAM_BASE, size: buf.length }, buf);
 }
 
 describe('Scanner', () => {

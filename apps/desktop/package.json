@@ -21,7 +21,9 @@
     "@ss-link/system-nds": "workspace:*",
     "koffi": "^3.4.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@ss-link/feature-status-panel": "workspace:*",
+    "@ss-link/feature-memory-explorer": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
