@@ -103,6 +103,17 @@ describe('runEngineProcess', () => {
     expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(3);
   });
 
+  test('lo que manda la ventana y no es una orden se rechaza sin tumbar el motor', async () => {
+    const got: unknown[] = [];
+    const { parent, port } = start(() => ({ handle: async (m) => void got.push(m), stop: async () => {} }));
+    parent.send({ t: 'load', romPath: 'a.nds' });
+    for (const junk of [null, undefined, 'basura', 42, {}, { t: 7 }]) port.receive(junk);
+    port.receive({ t: 'frame-ack' });
+    await flush();
+    expect(got).toEqual([{ t: 'load', romPath: 'a.nds' }, { t: 'frame-ack' }]);
+    expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(6);
+  });
+
   test('parar sin motor también avisa (para no hacer esperar al proceso principal)', async () => {
     const { parent } = start(() => {
       throw new Error('no debería crearse');

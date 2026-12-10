@@ -11,7 +11,9 @@ export type FromWindow =
   | { t: 'frame-ack' }
   | { t: 'plugin'; id: string; msg: unknown };
 
-export const WINDOW_ORDERS: ReadonlySet<string> = new Set<FromWindow['t']>(['input', 'frame-ack', 'plugin']);
+/** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
+const windowOrders: Record<FromWindow['t'], true> = { input: true, 'frame-ack': true, plugin: true };
+export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;
 
