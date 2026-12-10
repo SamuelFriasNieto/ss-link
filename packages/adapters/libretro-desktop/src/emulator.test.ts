@@ -1,7 +1,7 @@
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { inputValue, LibretroEmulator } from './emulator';
 import { DEVICE_JOYPAD, DEVICE_POINTER, JOYPAD, POINTER } from './libretro-types';
 
@@ -30,8 +30,18 @@ describe('inputValue', () => {
 });
 
 describe.skipIf(!existsSync(DLL))('LibretroEmulator con el núcleo real', () => {
-  test('sin juego cargado no hay memoria ni guardado, y descargar no falla', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+  const tempDir = () => {
     const dir = mkdtempSync(join(tmpdir(), 'sslink-emu-'));
+    dirs.push(dir);
+    return dir;
+  };
+
+  test('sin juego cargado no hay memoria ni guardado, y descargar no falla', () => {
+    const dir = tempDir();
     const emu = new LibretroEmulator(DLL, { system: dir, save: dir }, [MAIN]);
     expect(emu.regions()).toEqual([MAIN]);
     expect(emu.read('main')).toBeNull();
@@ -42,7 +52,9 @@ describe.skipIf(!existsSync(DLL))('LibretroEmulator con el núcleo real', () => 
   });
 
   test('una región que no existe no se puede leer', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'sslink-emu-'));
-    expect(new LibretroEmulator(DLL, { system: dir, save: dir }, [MAIN]).read('iwram')).toBeNull();
+    const dir = tempDir();
+    const emu = new LibretroEmulator(DLL, { system: dir, save: dir }, [MAIN]);
+    expect(emu.read('iwram')).toBeNull();
+    emu.unload();
   });
 });

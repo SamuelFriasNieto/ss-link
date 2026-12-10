@@ -1,6 +1,6 @@
 import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import type { Disposable, UiChannel } from '@ss-link/core';
-import type { FromEngine, ToEngine } from '../engine/protocol';
+import type { FromEngine, FromWindow } from '../engine/protocol';
 
 type Of<T extends FromEngine['t']> = Extract<FromEngine, { t: T }>;
 
@@ -26,7 +26,8 @@ export class EngineClient {
     });
   }
 
-  send(m: ToEngine): void {
+  /** Solo las órdenes de la ventana: cargar y parar los pide el proceso principal. */
+  send(m: FromWindow): void {
     this.port.postMessage(m);
   }
 

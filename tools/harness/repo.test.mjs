@@ -24,6 +24,11 @@ describe('el repositorio ignora lo que la puerta no debe pedir que se añada', (
     expect(ignored('tools/salida/runA-a.ram')).toBe(true);
   });
 
+  test('partidas y sus copias de seguridad (nunca se versionan)', () => {
+    expect(ignored('saves/juego.sav')).toBe(true);
+    expect(ignored('saves/juego.sav.bak')).toBe(true);
+  });
+
   test('ESLint no entra en los worktrees de Claude Code', () => {
     expect(config.some((c) => c.ignores?.includes('.claude/worktrees/**'))).toBe(true);
   });

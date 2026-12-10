@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { branchFolder, runGate } from './gate.mjs';
 
 const TREE = 'tree-actual';
@@ -12,6 +12,11 @@ const nameStatus = (changes) => changes.map((c) => `${c.status ?? 'M'}\t${c.path
 
 const big = [{ path: 'packages/features/x/src/logic/index.ts', added: 50, removed: 0 }];
 const readme3 = [{ path: 'README.md', added: 3, removed: 0 }];
+
+const dirs = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
 
 function writeReports(dir, reports) {
   mkdirSync(dir, { recursive: true });
@@ -31,7 +36,9 @@ function writeReports(dir, reports) {
  * - unstaged / untracked: archivos del disco que no van en el commit (modificados sin `git add`, o nuevos sin añadir)
  */
 function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, dirty = true, unstaged = [], untracked = [] } = {}) {
-  const reviewsRoot = join(mkdtempSync(join(tmpdir(), 'sslink-gate-')), 'reviews');
+  const tmp = mkdtempSync(join(tmpdir(), 'sslink-gate-'));
+  dirs.push(tmp);
+  const reviewsRoot = join(tmp, 'reviews');
   writeReports(join(reviewsRoot, branchFolder(BRANCH)), reports);
   writeReports(join(reviewsRoot, branchFolder('otra')), otherBranchReports);
   const ran = [];

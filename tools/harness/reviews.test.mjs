@@ -1,12 +1,19 @@
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { consecutiveBlockingRounds, latestReport, reportFor } from './reviews.mjs';
+
+const dirs = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
 
 /** Carpeta de informes; cada informe con una fecha creciente para fijar el orden. */
 function reviews(list) {
-  const dir = join(mkdtempSync(join(tmpdir(), 'sslink-reviews-')), 'reviews');
+  const tmp = mkdtempSync(join(tmpdir(), 'sslink-reviews-'));
+  dirs.push(tmp);
+  const dir = join(tmp, 'reviews');
   mkdirSync(dir);
   list.forEach((r, i) => {
     const file = join(dir, `${r.tree}.md`);

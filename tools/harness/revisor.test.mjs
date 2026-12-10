@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +18,11 @@ test('la plantilla de informe del revisor la entiende la puerta', () => {
   const template = /<!-- plantilla-informe -->\r?\n```markdown\r?\n([\s\S]*?)\r?\n```/.exec(agent)?.[1];
   expect(template).toBeTruthy();
   const dir = mkdtempSync(join(tmpdir(), 'sslink-revisor-'));
-  const filled = template.replace('<tree>', 'T9').replace('<base>', 'B1').replace('<round>', '2').replace('<true|false>', 'true');
-  writeFileSync(join(dir, 'T9.md'), filled);
-  expect(reportFor(dir, 'T9')).toMatchObject({ tree: 'T9', base: 'B1', round: 2, blocking: true });
+  try {
+    const filled = template.replace('<tree>', 'T9').replace('<base>', 'B1').replace('<round>', '2').replace('<true|false>', 'true');
+    writeFileSync(join(dir, 'T9.md'), filled);
+    expect(reportFor(dir, 'T9')).toMatchObject({ tree: 'T9', base: 'B1', round: 2, blocking: true });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

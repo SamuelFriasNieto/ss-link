@@ -1,11 +1,19 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as realFs from 'node:fs/promises';
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { FsStorage } from './index';
 
-const root = () => mkdtempSync(join(tmpdir(), 'sslink-storage-'));
+const roots: string[] = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+});
+const root = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'sslink-storage-'));
+  roots.push(dir);
+  return dir;
+};
 
 describe('FsStorage', () => {
   test('lo que se guarda se puede leer, también en subcarpetas que no existían', async () => {

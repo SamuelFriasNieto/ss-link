@@ -176,11 +176,23 @@ describe('EngineHost', () => {
     expect(posted.some((m) => m.t === 'error' && /disco lleno/.test(m.message))).toBe(true);
   });
 
-  test('al parar escribe la partida, descarga el emulador y avisa al final', async () => {
+  test('al parar escribe la partida si ha cambiado, descarga el emulador y avisa al final', async () => {
     const { host, emulator, storage, posted } = setup();
     await host.handle({ t: 'load', romPath: PATH });
+    emulator.save[0] = 1;
     await host.stop();
     expect(storage.puts.at(-1)).toBe('saves/juego.sav');
+    expect(storage.data.get('saves/juego.sav')?.[0]).toBe(1);
+    expect(emulator.unloaded).toBe(true);
+    expect(posted.at(-1)).toEqual({ t: 'stopped' });
+  });
+
+  test('al parar no reescribe la partida si no ha cambiado', async () => {
+    const { host, emulator, storage, posted } = setup();
+    storage.data.set('saves/juego.sav', Uint8Array.of(7, 7, 7, 0, 0, 0, 0, 0));
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.stop();
+    expect(storage.puts).toEqual([]);
     expect(emulator.unloaded).toBe(true);
     expect(posted.at(-1)).toEqual({ t: 'stopped' });
   });
@@ -191,6 +203,7 @@ describe('EngineHost', () => {
     storage.put = async () => {
       throw new Error('disco lleno');
     };
+    emulator.save[0] = 1;
     await host.stop();
     expect(emulator.unloaded).toBe(true);
     expect(posted.some((m) => m.t === 'error')).toBe(true);
@@ -318,6 +331,78 @@ describe('EngineHost: la partida guardada nunca se pisa', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0].t === 'error' && errors[0].message).toMatch(/proceso/);
     expect(posted.filter((m) => m.t === 'session')).toHaveLength(1);
+  });
+});
+
+describe('EngineHost: copia de seguridad de la partida (.sav.bak)', () => {
+  const BAK = 'saves/juego.sav.bak';
+  const ORIGINAL = Uint8Array.of(7, 7, 7, 0, 0, 0, 0, 0);
+  const runUntil = async (s: ReturnType<typeof setup>, frames: number) => {
+    while (s.emulator.frames < frames) s.advance(17);
+    await new Promise((r) => setTimeout(r, 0)); // los guardados van en cola
+  };
+
+  test('antes de la primera escritura de la sesión, copia en .sav.bak la partida que había al cargar', async () => {
+    const { host, emulator, storage } = setup();
+    storage.data.set('saves/juego.sav', ORIGINAL);
+    await host.handle({ t: 'load', romPath: PATH });
+    emulator.save[0] = 1;
+    await host.stop();
+    expect(storage.puts).toEqual([BAK, 'saves/juego.sav']);
+    expect(storage.data.get(BAK)).toEqual(ORIGINAL);
+    expect(storage.data.get('saves/juego.sav')?.[0]).toBe(1);
+  });
+
+  test('la copia se hace una sola vez por sesión', async () => {
+    const s = setup();
+    s.storage.data.set('saves/juego.sav', ORIGINAL);
+    await s.host.handle({ t: 'load', romPath: PATH });
+    s.emulator.save[0] = 1;
+    await runUntil(s, 300);
+    s.emulator.save[0] = 2;
+    await s.host.stop();
+    expect(s.storage.puts).toEqual([BAK, 'saves/juego.sav', 'saves/juego.sav']);
+    expect(s.storage.data.get(BAK)).toEqual(ORIGINAL);
+  });
+
+  test('si no había partida, no hay nada que copiar', async () => {
+    const { host, emulator, storage } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    emulator.save[0] = 1;
+    await host.stop();
+    expect(storage.puts).toEqual(['saves/juego.sav']);
+  });
+
+  test('si la sesión no llega a escribir, la copia anterior no se toca', async () => {
+    const { host, storage } = setup();
+    storage.data.set('saves/juego.sav', ORIGINAL);
+    storage.data.set(BAK, Uint8Array.of(5));
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.stop();
+    expect(storage.data.get(BAK)).toEqual(Uint8Array.of(5));
+  });
+
+  test('si la copia falla, no toca el .sav, avisa y la reintenta en el siguiente guardado', async () => {
+    const s = setup();
+    s.storage.data.set('saves/juego.sav', ORIGINAL);
+    await s.host.handle({ t: 'load', romPath: PATH });
+    const realPut = s.storage.put.bind(s.storage);
+    let failBak = true;
+    s.storage.put = async (key, d) => {
+      if (key === BAK && failBak) {
+        failBak = false;
+        throw new Error('disco lleno');
+      }
+      return realPut(key, d);
+    };
+    s.emulator.save[0] = 1;
+    await runUntil(s, 300);
+    expect(s.storage.data.get('saves/juego.sav')).toEqual(ORIGINAL);
+    expect(s.storage.data.has(BAK)).toBe(false);
+    expect(s.posted.some((m) => m.t === 'error' && /copia de seguridad/.test(m.message) && /disco lleno/.test(m.message))).toBe(true);
+    await s.host.stop();
+    expect(s.storage.data.get(BAK)).toEqual(ORIGINAL);
+    expect(s.storage.data.get('saves/juego.sav')?.[0]).toBe(1);
   });
 });
 

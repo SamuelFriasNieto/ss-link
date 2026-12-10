@@ -12,7 +12,7 @@ class FakePort implements PortMainLike {
   postMessage(m: unknown) {
     this.posted.push(m as FromEngine);
   }
-  receive(m: ToEngine) {
+  receive(m: unknown) {
     this.cb({ data: m });
   }
 }
@@ -54,13 +54,13 @@ describe('runEngineProcess', () => {
   });
 
   test('si una orden falla dentro del motor, la ventana recibe el error', async () => {
-    const { port } = start(() => ({
+    const { parent, port } = start(() => ({
       handle: async () => {
         throw new Error('fallo interno');
       },
       stop: async () => {},
     }));
-    port.receive({ t: 'load', romPath: 'a.nds' });
+    parent.send({ t: 'load', romPath: 'a.nds' });
     await flush();
     expect(port.posted).toContainEqual({ t: 'error', message: expect.stringMatching(/fallo interno/) });
   });
@@ -79,6 +79,39 @@ describe('runEngineProcess', () => {
     expect(got).toEqual([{ t: 'load', romPath: 'a.nds' }, { t: 'frame-ack' }]);
     expect(stopped).toBe(true);
     expect(parent.posted).toEqual([{ t: 'stopped' }]);
+  });
+
+  test('la ventana no puede cargar una ROM ni parar el motor: solo lo pide el proceso principal', async () => {
+    let created = 0;
+    const got: unknown[] = [];
+    let stopped = false;
+    const { parent, port } = start(() => {
+      created++;
+      return { handle: async (m) => void got.push(m), stop: async () => void (stopped = true) };
+    });
+    port.receive({ t: 'load', romPath: '\\\\equipo\\recurso\\juego.nds' }); // antes de que exista el motor
+    await flush();
+    expect(created).toBe(0);
+    parent.send({ t: 'load', romPath: 'a.nds' });
+    port.receive({ t: 'load', romPath: 'b.nds' }); // con el motor ya creado
+    port.receive({ t: 'stop' });
+    await flush();
+    expect(created).toBe(1);
+    expect(got).toEqual([{ t: 'load', romPath: 'a.nds' }]);
+    expect(stopped).toBe(false);
+    expect(parent.posted).toEqual([]);
+    expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(3);
+  });
+
+  test('lo que manda la ventana y no es una orden se rechaza sin tumbar el motor', async () => {
+    const got: unknown[] = [];
+    const { parent, port } = start(() => ({ handle: async (m) => void got.push(m), stop: async () => {} }));
+    parent.send({ t: 'load', romPath: 'a.nds' });
+    for (const junk of [null, undefined, 'basura', 42, {}, { t: 7 }]) port.receive(junk);
+    port.receive({ t: 'frame-ack' });
+    await flush();
+    expect(got).toEqual([{ t: 'load', romPath: 'a.nds' }, { t: 'frame-ack' }]);
+    expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(6);
   });
 
   test('parar sin motor también avisa (para no hacer esperar al proceso principal)', async () => {
