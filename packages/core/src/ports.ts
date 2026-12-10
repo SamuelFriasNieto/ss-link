@@ -96,7 +96,7 @@ export interface RoomPeer {
 export interface NetChannel {
   /**
    * A un jugador (su `id`) o a todos (`'*'`), nunca a uno mismo. Fuera de una sala, a un id que ya no está o si
-   * el mensaje pasa del tamaño máximo del servidor (16 KiB), se descarta sin error.
+   * el mensaje pasa del tamaño máximo de la sala (`ROOM_LIMITS.messageBytes`), se descarta sin error.
    */
   send(to: string | '*', msg: unknown): void;
   on(cb: (from: string, msg: unknown) => void): Disposable;

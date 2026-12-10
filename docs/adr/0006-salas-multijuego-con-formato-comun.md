@@ -2,6 +2,7 @@
 
 - Estado: Aceptado
 - Fecha: 2026-12-07
+- Precisado por 0014: el transporte es un servidor de salas con WebSocket en Cloudflare, con su protocolo de sala.
 - Precisado por 0013: el anuncio (`PeerHello`) se hace al cargar un juego, no al unirse, y lleva las funcionalidades activas y la versión del formato de la familia (`familyWire`).
 
 ## Contexto

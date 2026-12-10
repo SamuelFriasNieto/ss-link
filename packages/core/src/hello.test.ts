@@ -78,12 +78,24 @@ describe('peerHello', () => {
     expect(peerHello(withEngine, plugins([family('fam-a', 2)]), [])).toMatchObject({ familyId: null, familyWire: null });
   });
 
+  test('una versión con etiqueta vacía se anuncia con el título de la cabecera', () => {
+    const emptyLabel: SessionIdentity = { rom, match: { engineId: 'eng', level: 'code', versionId: null, label: '' } };
+    expect(peerHello(emptyLabel, plugins([]), []).label).toBe('TITULO');
+  });
+
+  test('una cabecera con caracteres ocultos se anuncia sin ellos, y el anuncio es válido', () => {
+    const odd: SessionIdentity = { rom: { ...rom, header: { title: 'PO\u0000KE\u0085MON\u00AD', gameCode: 'ABCD' } }, match: null };
+    const hello = peerHello(odd, plugins([]), []);
+    expect(hello.label).toBe('POKEMON');
+    expect(parsePeerHello(hello)).toEqual(hello);
+  });
+
   test('una ROM sin título en la cabecera se anuncia con su código de juego', () => {
     const untitled: SessionIdentity = { rom: { ...rom, header: { title: '  ', gameCode: 'ABCD' } }, match: null };
     expect(peerHello(untitled, plugins([]), []).label).toBe('ABCD');
   });
 
-  test('el anuncio siempre es válido para la sala: una etiqueta larga se recorta', () => {
+  test('una etiqueta larga se recorta para que el anuncio quepa en la sala', () => {
     const long: SessionIdentity = { rom, match: { engineId: 'eng', level: 'exact', versionId: 'v', label: 'é'.repeat(100) } };
     const hello = peerHello(long, plugins([family('fam-b', 1)]), features);
     expect(hello.label).toBe('é'.repeat(80));

@@ -1,0 +1,21 @@
+{
+  "name": "@ss-link/adapter-network-websocket",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Cliente del servidor de salas por WebSocket estándar y protocolo de sala (ADR 0014). Corre en la ventana de Electron y en un navegador.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ss-link/core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -24,14 +24,14 @@ Además, el `PeerHello` del ADR 0006 tenía dos campos sin significado definido:
 - **La lista de jugadores tampoco es de fiar:** la escribe el cliente de cada jugador.
   - El núcleo ofrece `parseRoomPeer`, `parsePeerHello` y `cleanName`, con límites de tipos y longitudes (`ROOM_LIMITS`).
   - Quien implementa `NETWORK` solo entrega jugadores que han pasado `parseRoomPeer`. En escritorio se validan en la ventana y otra vez en el adaptador del motor, que no se fía de la ventana.
-  - `name` y `label` se muestran siempre como texto.
+  - `name` y `label` se muestran siempre como texto, y no admiten caracteres de control ni invisibles (anchura cero, dirección del texto).
 - **`PeerHello` (anuncio de juego):**
   - `systemId`, `familyId`, `engineId` y `versionId`;
   - `label`, lo que se muestra;
   - `familyWire`, la versión del formato común de red de su familia;
   - `features`, los ids de las funcionalidades activas.
 
-  Lo construye `peerHello()` del núcleo. No lo llama `startSession`: lo llama quien aloja la sesión (en escritorio, el anfitrión del motor) al arrancarla, y lo manda a la sala. La familia es la del motor que reconoció la ROM o, sin motor, la primera que se aplica a ella. El anuncio siempre cabe en los límites de la sala.
+  Lo construye `peerHello()` del núcleo. No lo llama `startSession`: lo llama quien aloja la sesión (en escritorio, el anfitrión del motor) al arrancarla, y lo manda a la sala. La familia es la del motor que reconoció la ROM o, sin motor, la primera que se aplica a ella. La etiqueta se recorta a los límites de la sala; los ids de sistemas, motores, versiones y funcionalidades registrados deben caber en `ROOM_LIMITS`, y lo comprueba un test de cada app.
 - **`FamilyPlugin.wireVersion`** (opcional) declara la versión del formato común de red de la familia. La familia Pokémon pone su `WIRE_PROTOCOL`.
 - **Compatibilidad por funcionalidad:** una funcionalidad trabaja con un jugador solo si se cumplen tres condiciones. Si no, muestra el motivo.
   - su anuncio incluye la funcionalidad;
@@ -51,6 +51,6 @@ Además, el `PeerHello` del ADR 0006 tenía dos campos sin significado definido:
 
 - Las funcionalidades de red tienen su lógica en el motor, que tiene Node: validar lo que llega es obligatorio. A cambio, las fases que escriban en la memoria con datos del otro jugador ya tienen dónde hacerlo.
 - Una funcionalidad de red solo existe con un juego cargado. La lista de la sala la muestra la app.
-- `PeerHello` y `RoomPeer` forman parte del protocolo de sala. Cambiarlos es cambiar ese protocolo, que tiene su propio ADR (el del transporte y el servidor de salas).
+- `PeerHello`, `RoomPeer` y `ROOM_LIMITS` forman parte del protocolo de sala. Cambiarlos es cambiar ese protocolo, que tiene su propio ADR (el del transporte y el servidor de salas).
 - Este ADR precisa el ADR 0005 (la ventana lleva la conexión de red) y el 0006 (forma del anuncio y la parte que quedaba pendiente).
 - Queda en `Propuesto` hasta que el usuario lo confirme: el diseño aprobado lo incluye, pero el cambio aún no se ha integrado.

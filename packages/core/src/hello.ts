@@ -1,8 +1,12 @@
 import type { FeatureStatus, Plugins, SessionIdentity } from './plugin';
 import type { PeerHello } from './ports';
-import { ROOM_LIMITS } from './room';
+import { ROOM_LIMITS, withoutHidden } from './room';
 
 const clip = (s: string, max: number) => Array.from(s).slice(0, max).join('');
+
+/** El nombre de la versión reconocida, o el título de la cabecera, o su código; sin caracteres ocultos. */
+const label = (id: SessionIdentity) =>
+  [id.match?.label, id.rom.header.title, id.rom.header.gameCode].map((s) => withoutHidden(s ?? '').trim()).find(Boolean) ?? '';
 
 /**
  * El anuncio de juego de una sesión (ADR 0013): lo que ven los demás jugadores de la sala. No lo construye
@@ -19,7 +23,7 @@ export function peerHello(id: SessionIdentity, plugins: Plugins, features: Featu
     familyId: family?.id ?? null,
     engineId: id.match?.engineId ?? null,
     versionId: id.match?.versionId ?? null,
-    label: clip(id.match?.label ?? (id.rom.header.title.trim() || id.rom.header.gameCode), ROOM_LIMITS.labelChars),
+    label: clip(label(id), ROOM_LIMITS.labelChars),
     familyWire: family?.wireVersion ?? null,
     features: features.filter((f) => f.available).map((f) => f.id),
   };

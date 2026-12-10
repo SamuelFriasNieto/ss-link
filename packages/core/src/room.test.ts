@@ -28,6 +28,13 @@ describe('cleanName', () => {
     expect(cleanName('ho\u0007la')).toBeNull();
     expect(cleanName('dos\nlíneas')).toBeNull();
   });
+
+  test('rechaza caracteres invisibles o de dirección del texto, con los que se imita otro nombre', () => {
+    expect(cleanName('Pab\u200Blo')).toBeNull();
+    expect(cleanName('\u202Eolbap')).toBeNull();
+    expect(cleanName('Pablo\u2066')).toBeNull();
+    expect(cleanName('Pa\u2028blo')).toBeNull();
+  });
 });
 
 describe('parsePeerHello', () => {
@@ -42,6 +49,7 @@ describe('parsePeerHello', () => {
   test('rechaza campos que faltan o con otro tipo', () => {
     expect(parsePeerHello(null)).toBeNull();
     expect(parsePeerHello(5)).toBeNull();
+    expect(parsePeerHello([])).toBeNull();
     expect(parsePeerHello({ ...hello, systemId: undefined })).toBeNull();
     expect(parsePeerHello({ ...hello, familyId: 3 })).toBeNull();
     expect(parsePeerHello({ ...hello, familyWire: '1' })).toBeNull();
@@ -54,6 +62,8 @@ describe('parsePeerHello', () => {
 
   test('rechaza textos y listas demasiado grandes', () => {
     expect(parsePeerHello({ ...hello, label: 'x'.repeat(81) })).toBeNull();
+    expect(parsePeerHello({ ...hello, label: 'dos\nlíneas' })).toBeNull();
+    expect(parsePeerHello({ ...hello, label: 'Plata\u202E' })).toBeNull();
     expect(parsePeerHello({ ...hello, systemId: 'x'.repeat(41) })).toBeNull();
     expect(parsePeerHello({ ...hello, features: Array(17).fill('x') })).toBeNull();
     expect(parsePeerHello({ ...hello, features: ['x'.repeat(41)] })).toBeNull();
@@ -73,7 +83,9 @@ describe('parseRoomPeer', () => {
     expect(parseRoomPeer({ ...peer, id: 'x'.repeat(41) })).toBeNull();
     expect(parseRoomPeer({ ...peer, name: 7 })).toBeNull();
     expect(parseRoomPeer({ ...peer, name: 'a'.repeat(25) })).toBeNull();
+    expect(parseRoomPeer({ ...peer, name: ' Pablo ' })).toBeNull();
     expect(parseRoomPeer({ ...peer, appVersion: null })).toBeNull();
+    expect(parseRoomPeer({ ...peer, appVersion: '0.2.0\u202E' })).toBeNull();
     expect(parseRoomPeer({ ...peer, game: 5 })).toBeNull();
     expect(parseRoomPeer({ ...peer, game: { ...hello, features: null } })).toBeNull();
     expect(parseRoomPeer({ ...peer, game: undefined })).toBeNull();
