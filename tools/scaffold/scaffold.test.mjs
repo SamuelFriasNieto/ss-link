@@ -1,0 +1,82 @@
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, test } from 'vitest';
+import { checkRepo } from '../layers/check.mjs';
+import { scaffoldFeature } from './feature.mjs';
+import { languageOf, versionFromRom } from './version.mjs';
+
+const REPO = fileURLToPath(new URL('../..', import.meta.url));
+const roots = [];
+afterEach(() => {
+  for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true });
+});
+
+/** Copia mínima del repositorio real: el núcleo y los archivos de la app que el andamiaje modifica. */
+function miniRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'sslink-scaffold-'));
+  roots.push(root);
+  for (const f of ['packages/core/package.json', 'apps/desktop/package.json', 'apps/desktop/src/plugins.ts', 'apps/desktop/src/renderer/features.ts']) {
+    mkdirSync(dirname(join(root, f)), { recursive: true });
+    cpSync(join(REPO, f), join(root, f));
+  }
+  writeFileSync(join(root, 'packages/core/src.ts'), '');
+  return root;
+}
+
+describe('scaffoldFeature', () => {
+  test('crea el paquete con logic, ui, mensajes, test y CLAUDE.md, y lo registra en la app', () => {
+    const root = miniRepo();
+    const created = scaffoldFeature(root, 'contador', { desktop: false });
+    for (const f of ['package.json', 'tsconfig.json', 'CLAUDE.md', 'src/messages.ts', 'src/logic/index.ts', 'src/logic/index.test.ts', 'src/ui/Contador.tsx']) {
+      expect(created).toContain(`packages/features/contador/${f}`);
+      expect(existsSync(join(root, 'packages/features/contador', f))).toBe(true);
+    }
+    expect(existsSync(join(root, 'packages/features/contador/src/desktop'))).toBe(false);
+    expect(JSON.parse(readFileSync(join(root, 'packages/features/contador/package.json'), 'utf8')).name).toBe('@ss-link/feature-contador');
+    expect(readFileSync(join(root, 'apps/desktop/src/plugins.ts'), 'utf8')).toMatch(/import \{ contadorLogic \} from '@ss-link\/feature-contador\/logic';[\s\S]*features: \[[^\]]*contadorLogic/);
+    expect(readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8')).toMatch(/import \{ Contador \} from '@ss-link\/feature-contador\/ui';[\s\S]*'contador': Contador as FeatureUi/);
+    expect(JSON.parse(readFileSync(join(root, 'apps/desktop/package.json'), 'utf8')).dependencies['@ss-link/feature-contador']).toBe('workspace:*');
+  });
+
+  test('lo que genera cumple las reglas de capas', () => {
+    const root = miniRepo();
+    scaffoldFeature(root, 'estado-discord', { desktop: true });
+    const desktop = readFileSync(join(root, 'packages/features/estado-discord/src/desktop/index.ts'), 'utf8');
+    // ADR 0007: el puerto propio se define en src/logic y su adaptador se registra en el proceso del motor
+    expect(desktop).toMatch(/src\/logic/);
+    expect(desktop).toMatch(/apps\/desktop\/src\/engine\/host\.ts/);
+    expect(checkRepo(root)).toEqual([]);
+  });
+
+  test('rechaza ids inválidos o que ya existen', () => {
+    const root = miniRepo();
+    expect(() => scaffoldFeature(root, 'Con Espacios', { desktop: false })).toThrow(/id/);
+    scaffoldFeature(root, 'contador', { desktop: false });
+    expect(() => scaffoldFeature(root, 'contador', { desktop: false })).toThrow(/existe/);
+  });
+});
+
+describe('versionFromRom', () => {
+  function rom(code) {
+    const r = new Uint8Array(0x200);
+    r.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
+    r.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+    return r;
+  }
+
+  test('saca la huella, el código y el idioma de la ROM, con las direcciones por rellenar', async () => {
+    const v = await versionFromRom(rom('IPGS'), 'Pokémon Edición Plata SoulSilver (España)');
+    expect(v).toMatchObject({ id: 'pokemon-edicion-plata-soulsilver-espana', gameCode: 'IPGS', language: 'es', saveBlockPointer: '', saveBlock: { party: '', location: '' } });
+    expect(v.sha1).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  test('idioma por la letra de región', () => {
+    expect(['IPGS', 'IPGE', 'IPGF', 'IPGD', 'IPGI', 'IPGK', 'IPGJ', 'IPGP', 'IPGX'].map(languageOf)).toEqual(['es', 'en', 'fr', 'de', 'it', 'ko', 'ja', 'en', 'desconocido']);
+  });
+
+  test('una ROM sin cabecera válida da un error claro', async () => {
+    await expect(versionFromRom(new Uint8Array(16), 'x')).rejects.toThrow(/cabecera/);
+  });
+});
