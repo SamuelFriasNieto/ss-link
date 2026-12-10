@@ -3,7 +3,12 @@ dist/
 cores/
 bios/
 .superpowers/
+melonDS DS/
 *.nds
 *.sav
 *.dsv
 *.tmp
+.claude/reviews/
+.claude/settings.local.json
+.claude/worktrees/
+*.ram

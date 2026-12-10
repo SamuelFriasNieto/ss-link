@@ -1,0 +1,345 @@
+import { MemoryView, UI_BRIDGE, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type VideoFrame } from '@ss-link/core';
+import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { pokemonFamily } from '@ss-link/family-pokemon';
+import { ndsSystem } from '@ss-link/system-nds';
+import { describe, expect, test } from 'vitest';
+import { FrameMailbox } from '../../src/engine/frame-mailbox';
+import { EngineHost } from '../../src/engine/host';
+import type { FromEngine } from '../../src/engine/protocol';
+
+const MAIN = { name: 'main', base: 0x02000000, size: 0x1000 };
+
+class FakeEmulator implements Emulator, Memory {
+  frames = 0;
+  inputs: InputState[] = [];
+  written: Uint8Array[] = [];
+  save = new Uint8Array(8);
+  unloaded = false;
+  private video: (f: VideoFrame) => void = () => {};
+  load(): AvInfo {
+    return { fps: 60, sampleRate: 32768, width: 256, height: 384 };
+  }
+  runFrame() {
+    this.frames++;
+    this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
+  }
+  setInput(s: InputState) {
+    this.inputs.push(s);
+  }
+  onVideo(cb: (f: VideoFrame) => void) {
+    this.video = cb;
+  }
+  onAudio() {}
+  saveRam() {
+    return this.save.slice();
+  }
+  writeSaveRam(d: Uint8Array) {
+    this.written.push(d.slice());
+    this.save.set(d.subarray(0, this.save.length));
+    return true;
+  }
+  regions() {
+    return [MAIN];
+  }
+  read() {
+    return new MemoryView(MAIN, new Uint8Array(MAIN.size));
+  }
+  unload() {
+    this.unloaded = true;
+  }
+}
+
+class FakeStorage implements Storage {
+  data = new Map<string, Uint8Array>();
+  puts: string[] = [];
+  async get(key: string) {
+    return this.data.get(key) ?? null;
+  }
+  async put(key: string, d: Uint8Array) {
+    this.puts.push(key);
+    this.data.set(key, d.slice());
+  }
+}
+
+function romWithCode(code: string): Uint8Array {
+  const rom = new Uint8Array(0x200);
+  rom.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
+  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+  return rom;
+}
+
+function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[] } = {}) {
+  let scheduled = 0;
+  const emulator = new FakeEmulator();
+  const storage = new FakeStorage();
+  const posted: FromEngine[] = [];
+  let now = 0;
+  const plugins: Plugins = { systems: [ndsSystem], families: [pokemonFamily], engines: [hgssEngine], features: opts.features ?? [] };
+  const host = new EngineHost({
+    emulator,
+    storage,
+    plugins,
+    post: (m) => posted.push(m),
+    readRom: async () => opts.rom ?? romWithCode('IPGS'),
+    now: () => now,
+    schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()
+  });
+  return { host, emulator, storage, posted, advance: (ms: number) => ((now += ms), host.step()), scheduled: () => scheduled };
+}
+
+const PATH = 'F:\\Descargas\\juego.nds';
+
+describe('FrameMailbox', () => {
+  test('se queda solo con el fotograma más reciente', () => {
+    const mb = new FrameMailbox();
+    const f1 = { rgba: new Uint8ClampedArray(4), width: 1, height: 1 };
+    const f2 = { rgba: new Uint8ClampedArray(4), width: 1, height: 1 };
+    mb.put(f1);
+    mb.put(f2);
+    expect(mb.take()).toBe(f2);
+    expect(mb.take()).toBeNull();
+  });
+});
+
+describe('EngineHost', () => {
+  test('al cargar, identifica la ROM y anuncia el vídeo/sonido y la sesión', async () => {
+    const { host, posted } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    const av = posted.find((m) => m.t === 'av');
+    const session = posted.find((m) => m.t === 'session');
+    expect(av).toEqual({ t: 'av', av: { fps: 60, sampleRate: 32768, width: 256, height: 384 } });
+    expect(session).toMatchObject({ t: 'session', level: 'code', gameCode: 'IPGS' });
+    expect(session && session.t === 'session' && session.label).toMatch(/no verificada/);
+  });
+
+  test('restaura la partida guardada antes de empezar', async () => {
+    const { host, emulator, storage } = setup();
+    storage.data.set('saves/juego.sav', Uint8Array.of(7, 7, 7));
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(emulator.written[0]).toEqual(Uint8Array.of(7, 7, 7));
+  });
+
+  test('una ROM que no reconoce ningún sistema da un error y no arranca', async () => {
+    const { host, posted } = setup({ rom: new Uint8Array(16) });
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.map((m) => m.t)).toEqual(['error']);
+  });
+
+  test('la entrada llega al emulador', async () => {
+    const { host, emulator } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    const state = { buttons: 1, pointer: { x: 0, y: 0, pressed: false } };
+    await host.handle({ t: 'input', state });
+    expect(emulator.inputs).toEqual([state]);
+  });
+
+  test('ejecuta los fotogramas al ritmo del juego (como mucho 3 de recuperación) y envía solo el último', async () => {
+    const { host, emulator, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    advance(1000 / 60);
+    expect(emulator.frames).toBe(1);
+    await host.handle({ t: 'frame-ack' });
+    advance(1000); // la máquina se ha quedado atrás: no intenta recuperar 60 fotogramas
+    expect(emulator.frames).toBe(4);
+    const frames = posted.filter((m) => m.t === 'frame');
+    expect(frames).toHaveLength(2);
+    const last = frames.at(-1);
+    expect(last && last.t === 'frame' && new Uint8Array(last.rgba)[0]).toBe(4);
+  });
+
+  test('guarda la partida cada 300 fotogramas si ha cambiado, y no si no ha cambiado', async () => {
+    const { host, emulator, storage, advance } = setup();
+    const runUntil = async (frames: number) => {
+      while (emulator.frames < frames) advance(17);
+      await new Promise((r) => setTimeout(r, 0)); // los guardados van en cola
+    };
+    await host.handle({ t: 'load', romPath: PATH });
+    emulator.save[0] = 1;
+    await runUntil(300);
+    expect(storage.puts).toEqual(['saves/juego.sav']);
+    await runUntil(600);
+    expect(storage.puts).toEqual(['saves/juego.sav']); // sin cambios desde el último guardado
+    emulator.save[0] = 2;
+    await runUntil(900);
+    expect(storage.puts).toEqual(['saves/juego.sav', 'saves/juego.sav']);
+  });
+
+  test('si falla un guardado periódico, avisa del error sin tumbar el motor', async () => {
+    const { host, emulator, storage, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    storage.put = async () => {
+      throw new Error('disco lleno');
+    };
+    emulator.save[0] = 1;
+    while (emulator.frames < 300) advance(17);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(posted.some((m) => m.t === 'error' && /disco lleno/.test(m.message))).toBe(true);
+  });
+
+  test('al parar escribe la partida, descarga el emulador y avisa al final', async () => {
+    const { host, emulator, storage, posted } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.stop();
+    expect(storage.puts.at(-1)).toBe('saves/juego.sav');
+    expect(emulator.unloaded).toBe(true);
+    expect(posted.at(-1)).toEqual({ t: 'stopped' });
+  });
+
+  test('si escribir la partida falla al parar, igualmente descarga y avisa', async () => {
+    const { host, emulator, storage, posted } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    storage.put = async () => {
+      throw new Error('disco lleno');
+    };
+    await host.stop();
+    expect(emulator.unloaded).toBe(true);
+    expect(posted.some((m) => m.t === 'error')).toBe(true);
+    expect(posted.at(-1)).toEqual({ t: 'stopped' });
+  });
+
+  test('los plugins hablan con su interfaz por el canal', async () => {
+    const received: unknown[] = [];
+    const echo: FeaturePlugin = {
+      kind: 'feature',
+      id: 'eco',
+      name: 'Eco',
+      requires: [],
+      activate(ctx) {
+        const ch = ctx.ports.get(UI_BRIDGE)!.channel<string>('eco');
+        return ch.on((m) => {
+          received.push(m);
+          ch.post(`eco: ${m}`);
+        });
+      },
+    };
+    const { host, posted } = setup({ features: [echo] });
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.handle({ t: 'plugin', id: 'eco', msg: 'hola' });
+    expect(received).toEqual(['hola']);
+    expect(posted).toContainEqual({ t: 'plugin', id: 'eco', msg: 'eco: hola' });
+  });
+});
+
+describe('EngineHost: la partida guardada nunca se pisa', () => {
+  test('si leer la partida falla, no arranca ni guarda nada al parar', async () => {
+    const { host, storage, posted } = setup();
+    storage.data.set('saves/juego.sav', Uint8Array.of(7, 7, 7));
+    storage.get = async () => {
+      throw new Error('archivo bloqueado');
+    };
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.stop();
+    expect(posted.some((m) => m.t === 'error' && /archivo bloqueado/.test(m.message))).toBe(true);
+    expect(posted.some((m) => m.t === 'session')).toBe(false);
+    expect(storage.puts).toEqual([]);
+    expect(storage.data.get('saves/juego.sav')).toEqual(Uint8Array.of(7, 7, 7));
+  });
+
+  test('si el núcleo rechaza la partida restaurada, no arranca ni guarda nada', async () => {
+    const { host, emulator, storage, posted } = setup();
+    storage.data.set('saves/juego.sav', Uint8Array.of(7, 7, 7));
+    emulator.writeSaveRam = () => false;
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.stop();
+    expect(posted.some((m) => m.t === 'error')).toBe(true);
+    expect(storage.puts).toEqual([]);
+  });
+
+  test('si llega stop mientras se lee la partida, la carga se abandona y no se guarda nada', async () => {
+    const { host, storage, posted, scheduled } = setup();
+    let release: (v: Uint8Array | null) => void = () => {};
+    storage.get = () => new Promise((r) => (release = r));
+    const loading = host.handle({ t: 'load', romPath: PATH });
+    await new Promise((r) => setTimeout(r, 0));
+    await host.stop();
+    release(Uint8Array.of(7, 7, 7));
+    await loading;
+    expect(posted.at(-1)).toEqual({ t: 'stopped' });
+    expect(posted.some((m) => m.t === 'session')).toBe(false);
+    expect(scheduled()).toBe(0);
+    expect(storage.puts).toEqual([]);
+  });
+
+  test('los guardados van en orden: el final no empieza hasta que termina el anterior', async () => {
+    const { host, emulator, storage, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    const started: number[] = [];
+    const order: number[] = [];
+    let releaseSlow: () => void = () => {};
+    let first = true;
+    storage.put = async (key, d) => {
+      started.push(d[0]);
+      if (first) {
+        first = false;
+        await new Promise<void>((r) => (releaseSlow = r));
+      }
+      order.push(d[0]);
+      storage.data.set(key, d.slice());
+    };
+    const yieldTurn = () => new Promise((r) => setTimeout(r, 0));
+    emulator.save[0] = 1;
+    while (emulator.frames < 300) advance(17); // guardado periódico con 1 (lento)
+    await yieldTurn();
+    emulator.save[0] = 2;
+    const stopping = host.stop(); // guardado final con 2
+    await yieldTurn();
+    expect(started).toEqual([1]); // el final espera al lento
+    releaseSlow();
+    await stopping;
+    expect(order).toEqual([1, 2]);
+    expect(storage.data.get('saves/juego.sav')?.[0]).toBe(2);
+  });
+
+  test('un guardado que falla no bloquea los siguientes (tampoco el de cerrar)', async () => {
+    const { host, emulator, storage, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    const realPut = storage.put.bind(storage);
+    let fail = true;
+    storage.put = async (key, d) => {
+      if (fail) {
+        fail = false;
+        throw new Error('archivo bloqueado un momento');
+      }
+      return realPut(key, d);
+    };
+    emulator.save[0] = 1;
+    while (emulator.frames < 300) advance(17); // este guardado falla
+    await new Promise((r) => setTimeout(r, 0));
+    emulator.save[0] = 3;
+    await host.stop();
+    expect(storage.data.get('saves/juego.sav')?.[0]).toBe(3);
+  });
+
+  test('una segunda carga en el mismo proceso se rechaza (un proceso por ROM)', async () => {
+    const { host, posted } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    await host.handle({ t: 'load', romPath: 'F:/otro.nds' });
+    const errors = posted.filter((m) => m.t === 'error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0].t === 'error' && errors[0].message).toMatch(/proceso/);
+    expect(posted.filter((m) => m.t === 'session')).toHaveLength(1);
+  });
+});
+
+describe('EngineHost: control de flujo de los fotogramas', () => {
+  test('si la ventana no confirma un fotograma en 1 s, el motor vuelve a enviar (la imagen no se congela)', async () => {
+    const { host, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    advance(1000 / 60);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
+    advance(500);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
+    advance(600);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(2);
+  });
+
+  test('no envía otro fotograma hasta que la ventana confirma el anterior', async () => {
+    const { host, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    for (let i = 0; i < 60; i++) advance(1000 / 60);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
+    await host.handle({ t: 'frame-ack' });
+    advance(1000 / 60);
+    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(2);
+  });
+});

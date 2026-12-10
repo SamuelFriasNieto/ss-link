@@ -1,0 +1,25 @@
+{
+  "name": "@ss-link/adapter-libretro-desktop",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Adaptador de escritorio del emulador: núcleo libretro (DLL) cargado con koffi. Implementa los puertos Emulator y Memory.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ss-link/core": "workspace:*",
+    "koffi": "^3.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "electron": "^45.6.1",
+    "ts-node": "^10.9.2"
+  }
+}

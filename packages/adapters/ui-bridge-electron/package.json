@@ -1,0 +1,22 @@
+{
+  "name": "@ss-link/adapter-ui-bridge-electron",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Canal tipado entre la lógica de los plugins (motor) y su interfaz (ventana) sobre un MessagePort (puerto UiBridge).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ss-link/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

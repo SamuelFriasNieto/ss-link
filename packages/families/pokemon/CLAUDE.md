@@ -1,0 +1,9 @@
+# @ss-link/family-pokemon
+
+Familia Pokémon (capa `family`, solo depende de `@ss-link/core`). Lo común a los juegos de Pokémon que pueden hablar entre sí.
+
+- **Contratos** (cambiarlos necesita ADR y revisión): `capabilities.ts` (`PARTY`, `POSITION`) y `wire/` (formato de red, ADR 0006).
+- **Gen 4** (`gen4/`): PK4 cifrado y orden de bloques, texto de Gen 4 (tabla de PKHeX en `data/text4-int.json`), estructura del equipo, búsqueda del equipo en memoria.
+- `speciesName`: nombres en español (`data/species-es.json`, generado desde PokeAPI).
+- `pokemonFamily`: respaldo genérico de `PARTY` buscando en memoria (ADR 0009). Los motores con datos de versión lo anulan.
+- Los datos se **importan** (JSON), nunca se leen con `fs`: este paquete debe funcionar igual en la web.

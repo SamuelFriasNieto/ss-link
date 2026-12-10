@@ -1,26 +1,53 @@
 # ss-link
 
-App de escritorio propia para jugar a Pokémon SoulSilver con amigos por internet, al estilo de LinkCable. Se construye por fases.
+App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-**Fase 1 (hecha):** el juego corre en la app (núcleo libretro melonDS DS) y un panel muestra en directo mapa, coordenadas y equipo leídos de la memoria.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones.
+- **Siguiente:** red y salas para jugar con amigos (fase 2).
 
 ## Requisitos
 
-- Windows 11 x64, Node 24.
-- Tu propia ROM de Pokémon SoulSilver (versión española, código `IPGS`). **Las ROMs no se incluyen ni se suben al repositorio.**
+- Windows 11 x64, Node 24, pnpm 10.
+- Tu propia ROM (p. ej. Pokémon SoulSilver España, código `IPGS`). **Las ROMs no se incluyen ni se suben al repositorio.**
 
 ## Puesta en marcha
 
 ```bash
-npm install
-npm run setup   # descarga el núcleo melonDS DS a cores/
-npm test
+npm i -g pnpm      # una vez, si no tienes pnpm
+pnpm install       # también instala el gancho pre-commit de git
+pnpm fetch-core    # descarga el núcleo melonDS DS a cores/
+pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
+
+## Estructura
+
+```
+packages/
+  core/                      núcleo: puertos, capacidades, eventos, sesión (no sabe nada de juegos)
+  systems/nds/               Nintendo DS: mapa de memoria y cabecera de ROM
+  families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
+  engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
+  features/status-panel/     panel de estado (logic en el motor + ui React)
+  features/memory-explorer/  explorador de memoria (logic + ui)
+  adapters/                  libretro-desktop, storage-fs, ui-bridge-electron
+apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
+tools/                       reglas de capas, puerta del harness, ADRs, investigación de memoria
+docs/adr/                    decisiones de arquitectura
+```
+
+Las reglas de qué capa puede usar qué, y cómo se trabaja en el proyecto (con o sin agentes), están en [`CLAUDE.md`](CLAUDE.md). Las decisiones, en [`docs/adr/`](docs/adr).
+
+## Colaborar
+
+1. Una rama por cambio.
+2. Desarrolla con TDD siguiendo `CLAUDE.md`.
+3. Al hacer commit, el `pre-commit` de git comprueba lint (con las reglas de capas), tipos, tests y build de lo afectado. Si el commit lo hace Claude Code y el cambio no es minúsculo, además exige una revisión del agente `revisor` (ADR 0012).
+4. Abre el PR con la plantilla. La integración continua (GitHub Actions, Windows) repite las comprobaciones y es la que decide.
 
 ## Jugar
 
 ```bash
-npm start
+pnpm --filter @ss-link/desktop start
 ```
 
 Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**.
@@ -37,17 +64,29 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 | Shift derecho | Select |
 | Ratón sobre la pantalla de abajo | Pantalla táctil |
 
-La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos si cambia, y siempre al cerrar la ventana.
+La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos si cambia, al cargar otra ROM y siempre al cerrar la ventana.
+
+Opciones de desarrollo (útiles para probar sin hacer clic):
+
+```bash
+cd apps/desktop
+pnpm build
+pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot=captura.png --after=15000
+```
+
+`--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, guarda el canvas del juego y el texto de la interfaz (`.txt`).
 
 ### BIOS
 
 melonDS DS arranca sin BIOS reales (usa sustitutos libres). Si algún juego falla, copia tus propios `bios7.bin`, `bios9.bin` y `firmware.bin` a `%APPDATA%\ss-link\system\`.
 
+## Añadir una versión de un juego
+
+Las versiones son **datos** (ADR 0008): `packages/engines/pokemon-hgss/versions/<id>.json`, con la huella SHA-1 de la ROM, su código, idioma y direcciones. Lo que ya sabemos de SoulSilver España (`soul-silver-es.json`): `0x021118C0` apunta al bloque de datos de la partida; en `+0xA0` está el equipo y en `+0x1244` la posición (mapa, entrada, x, y; 4 bytes cada uno). Una ROM con el mismo código pero otra huella se usa como "no verificada"; una de otra región, sin datos, solo ofrece lo genérico de la familia.
+
 ## Cómo encontrar direcciones
 
-Las direcciones de cada versión del juego están en `data/roms/<código>.json` (SoulSilver España = `IPGS`). El juego coloca sus datos en un sitio distinto en cada carga, así que cada dato se guarda como una **cadena de punteros**: `base` es una dirección fija que contiene un puntero; a lo que apunta se le suma cada desplazamiento de `offsets`.
-
-Lo que ya sabemos de `IPGS`: `0x021118C0` apunta al bloque de datos de la partida. En `+0xA0` está el equipo y en `+0x1244` la posición (mapa, entrada, x, y; 4 bytes cada uno).
+El juego coloca sus datos en un sitio distinto en cada carga, así que cada dato se guarda como una **cadena de punteros**: una dirección fija que contiene un puntero, más desplazamientos.
 
 **1. Encontrar el valor con el explorador** (panel derecho de la app):
 
@@ -58,11 +97,10 @@ Lo que ya sabemos de `IPGS`: `0x021118C0` apunta al bloque de datos de la partid
 **2. Hacerla estable.** Una dirección encontrada así suele dejar de valer al recargar el juego. Dos formas:
 
 - **En la app:** *Punteros* sobre el candidato y luego *Punteros a este* para subir niveles. Prueba la cadena tras reiniciar.
-- **Con los scripts de `tools/`** (más fiable): `tools/headless.js` arranca el juego sin ventana con una **copia** de tu `.sav`, sigue un plan de pulsaciones (ver `tools/plan-ejemplo.json`) y vuelca la RAM. Hazlo en 2-3 sesiones con tiempos distintos y pasa los volcados a `tools/chains.py`, que lista los punteros que llegan al dato en **todas** las sesiones:
+- **Con `tools/`** (más fiable): `tools/headless` arranca el juego sin ventana con una **copia** de tu `.sav`, sigue un plan de pulsaciones (ver `tools/headless/plan-ejemplo.json`) y vuelca la RAM. Hazlo en 2-3 sesiones con tiempos distintos y pasa los volcados a `tools/chains.py`, que lista los punteros que llegan al dato en **todas** las sesiones:
 
 ```bash
-npm run build
-node tools/headless.js "$PWD" "ruta/a/la.rom.nds" copia.sav salida tools/plan-ejemplo.json
+pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida tools/headless/plan-ejemplo.json
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 ```
 

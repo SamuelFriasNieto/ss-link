@@ -1,0 +1,12 @@
+// Interfaces de las funcionalidades (src/ui de cada plugin), por id; la lógica está en ../plugins.ts.
+import type { UiChannel } from '@ss-link/core';
+import { MemoryExplorer } from '@ss-link/feature-memory-explorer/ui';
+import { StatusPanel } from '@ss-link/feature-status-panel/ui';
+import type { ComponentType } from 'react';
+
+export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
+
+export const features: Record<string, FeatureUi> = {
+  'status-panel': StatusPanel as FeatureUi,
+  'memory-explorer': MemoryExplorer as FeatureUi,
+};

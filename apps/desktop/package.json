@@ -1,0 +1,41 @@
+{
+  "name": "@ss-link/desktop",
+  "productName": "ss-link",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ss-link/adapter-libretro-desktop": "workspace:*",
+    "@ss-link/adapter-storage-fs": "workspace:*",
+    "@ss-link/adapter-ui-bridge-electron": "workspace:*",
+    "@ss-link/core": "workspace:*",
+    "@ss-link/engine-pokemon-hgss": "workspace:*",
+    "@ss-link/family-pokemon": "workspace:*",
+    "@ss-link/system-nds": "workspace:*",
+    "koffi": "^3.4.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@ss-link/feature-status-panel": "workspace:*",
+    "@ss-link/feature-memory-explorer": "workspace:*"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^45.6.1",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,91 @@
+import type { AvInfo, Emulator, InputState, Memory, MemoryRegion, VideoFrame } from '@ss-link/core';
+import { MemoryView } from '@ss-link/core';
+import { LibretroCore } from './libretro';
+import { DEVICE_JOYPAD, DEVICE_POINTER, MEMORY_SAVE_RAM, MEMORY_SYSTEM_RAM, POINTER } from './libretro-types';
+
+/** Valor de entrada que pide el núcleo libretro, a partir del estado de los mandos. */
+export function inputValue(state: InputState, port: number, device: number, id: number): number {
+  if (port !== 0) return 0;
+  if (device === DEVICE_JOYPAD) return (state.buttons >> id) & 1;
+  if (device === DEVICE_POINTER) {
+    if (id === POINTER.X) return state.pointer.x;
+    if (id === POINTER.Y) return state.pointer.y;
+    if (id === POINTER.PRESSED) return state.pointer.pressed ? 1 : 0;
+  }
+  return 0;
+}
+
+/**
+ * Puertos Emulator y Memory sobre un núcleo libretro de escritorio (DLL con koffi).
+ * Un proceso, una ROM (ADR 0005): tras `unload()` no se vuelve a cargar.
+ * Solo la región principal del sistema se lee (`retro_get_memory_data(SYSTEM_RAM)`).
+ */
+export class LibretroEmulator implements Emulator, Memory {
+  private readonly core: LibretroCore;
+  private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
+  private videoCb: (f: VideoFrame) => void = () => {};
+  private audioCb: (s: Int16Array) => void = () => {};
+  private loaded = false;
+  private alive = true;
+
+  constructor(
+    dllPath: string,
+    dirs: { system: string; save: string },
+    private readonly memoryMap: MemoryRegion[],
+  ) {
+    this.core = new LibretroCore(dllPath, dirs, {
+      video: (rgba, width, height) => this.videoCb({ rgba, width, height }),
+      audio: (samples) => this.audioCb(samples),
+      input: (port, device, _index, id) => inputValue(this.input, port, device, id),
+    });
+  }
+
+  load(rom: Uint8Array, path: string): AvInfo {
+    if (!this.alive) throw new Error('El emulador ya se descargó: cada ROM necesita un proceso nuevo');
+    const av = this.core.loadGame(path, rom);
+    this.loaded = true;
+    return av;
+  }
+
+  runFrame(): void {
+    if (this.loaded) this.core.runFrame();
+  }
+
+  setInput(state: InputState): void {
+    this.input = state;
+  }
+
+  onVideo(cb: (frame: VideoFrame) => void): void {
+    this.videoCb = cb;
+  }
+
+  onAudio(cb: (samples: Int16Array) => void): void {
+    this.audioCb = cb;
+  }
+
+  saveRam(): Uint8Array | null {
+    return this.loaded ? this.core.memory(MEMORY_SAVE_RAM) : null;
+  }
+
+  writeSaveRam(data: Uint8Array): boolean {
+    return this.loaded ? this.core.writeMemory(MEMORY_SAVE_RAM, data) : false;
+  }
+
+  regions(): MemoryRegion[] {
+    return this.memoryMap;
+  }
+
+  read(name: string): MemoryView | null {
+    const region = this.memoryMap[0];
+    if (!this.loaded || !region || region.name !== name) return null;
+    const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
+    return bytes ? new MemoryView(region, bytes) : null;
+  }
+
+  unload(): void {
+    if (!this.alive) return;
+    this.alive = false;
+    this.loaded = false;
+    this.core.unload();
+  }
+}

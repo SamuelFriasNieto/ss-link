@@ -1,0 +1,49 @@
+// Comprobaciones con git real sobre la configuración del repositorio y de la puerta.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, test } from 'vitest';
+import config from '../../eslint.config.mjs';
+import { diffNumstat, EMPTY_TREE, realGit } from './git.mjs';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ignored = (path) => {
+  try {
+    execFileSync('git', ['check-ignore', '-q', '--no-index', path], { cwd: ROOT, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+describe('el repositorio ignora lo que la puerta no debe pedir que se añada', () => {
+  test('worktrees de Claude Code y volcados de RAM', () => {
+    expect(ignored('.claude/worktrees/x/packages/core/src/a.ts')).toBe(true);
+    expect(ignored('tools/salida/runA-a.ram')).toBe(true);
+  });
+
+  test('ESLint no entra en los worktrees de Claude Code', () => {
+    expect(config.some((c) => c.ignores?.includes('.claude/worktrees/**'))).toBe(true);
+  });
+});
+
+describe('realGit', () => {
+  const dirs = [];
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  test('las rutas con tildes llegan tal cual (si no, escaparían al criterio del harness)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sslink-git-'));
+    dirs.push(dir);
+    const git = realGit(dir);
+    git(['init', '-q']);
+    execFileSync('git', ['config', 'core.quotepath', 'true'], { cwd: dir });
+    writeFileSync(join(dir, 'revisión.md'), 'hola\n');
+    git(['add', '-A']);
+    const tree = git(['write-tree']).trim();
+    expect(diffNumstat(git, EMPTY_TREE, tree).map((c) => c.path)).toContain('revisión.md');
+  });
+});

@@ -1,0 +1,24 @@
+{
+  "name": "@ss-link/tools",
+  "version": "0.2.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Herramientas del repositorio: reglas de capas, puerta del harness, scripts de investigación de memoria",
+  "scripts": {
+    "test": "vitest run",
+    "headless": "tsx headless/cli.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2",
+    "tsx": "^4.20.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@ss-link/core": "workspace:*",
+    "@ss-link/system-nds": "workspace:*",
+    "@ss-link/engine-pokemon-hgss": "workspace:*",
+    "@ss-link/adapter-libretro-desktop": "workspace:*"
+  }
+}
