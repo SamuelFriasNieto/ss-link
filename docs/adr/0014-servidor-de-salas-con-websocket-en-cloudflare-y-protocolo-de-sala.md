@@ -40,7 +40,7 @@ El ADR 0006 dejó el transporte de las salas para su propio ADR. En la fase 2 (`
   - nombres de 1 a 24 caracteres sin caracteres ocultos.
 - **Rechazos:**
   - antes de presentarse solo vale un `join` correcto; lo demás se rechaza con motivo (`bad-name`, `bad-message`, `bad-code`, `room-full`) y se cierra;
-  - una conexión rechazada queda marcada (en Cloudflare, en su attachment), así que lo que mande mientras se cierra se ignora: nunca llega a entrar;
+  - una conexión rechazada queda marcada (en Cloudflare, en su attachment), así que lo que mande mientras se cierra se ignora: nunca llega a entrar. En Cloudflare se marca igual toda conexión que se cierra;
   - las rechazadas no ocupan sitio;
   - después de presentarse, lo que no cuadra se descarta sin echar a nadie, y un anuncio que no cabe en el attachment se ignora.
 - **El cliente:**

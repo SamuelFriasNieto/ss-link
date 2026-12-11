@@ -115,7 +115,12 @@ export class RoomClient {
   }
 
   private write(m: ClientMsg): boolean {
-    const text = JSON.stringify(m);
+    let text: string;
+    try {
+      text = JSON.stringify(m);
+    } catch {
+      return false; // no se puede pasar a JSON (BigInt, ciclos): se descarta sin error
+    }
     if (!this.socket || byteLength(text) > ROOM_LIMITS.messageBytes) return false;
     this.socket.send(text);
     return true;

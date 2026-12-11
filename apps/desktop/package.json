@@ -6,8 +6,8 @@
   "license": "GPL-3.0-or-later",
   "main": "dist/main.js",
   "scripts": {
-    "build": "node build.mjs",
-    "start": "node build.mjs && electron .",
+    "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs",
+    "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs && electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -23,7 +23,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "@ss-link/feature-status-panel": "workspace:*",
-    "@ss-link/feature-memory-explorer": "workspace:*"
+    "@ss-link/feature-memory-explorer": "workspace:*",
+    "@ss-link/adapter-network-websocket": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

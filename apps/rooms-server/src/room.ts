@@ -9,7 +9,7 @@ import {
   type RefuseReason,
   type ServerMsg,
 } from '@ss-link/adapter-network-websocket';
-import { cleanName, ROOM_LIMITS, type RoomPeer } from '@ss-link/core';
+import { cleanName, parseRoomPeer, ROOM_LIMITS, type RoomPeer } from '@ss-link/core';
 
 /** Lo que el servidor sabe de un jugador presentado. En Cloudflare vive en el attachment de su socket. */
 export type PeerState = RoomPeer;
@@ -129,8 +129,8 @@ export class RoomLogic {
     } catch {
       // no se ha podido guardar: se comprueba abajo
     }
-    // Si no se puede leer de vuelta (no cabe, o no valida igual que en los clientes), no queda a medias: se rechaza.
-    if (conn.peer?.id !== id) return this.reject(conn, 'bad-message');
+    // Si no se puede leer de vuelta (no cabe) o los clientes no lo aceptarían, no queda a medias: se rechaza.
+    if (conn.peer?.id !== id || parseRoomPeer(peer) === null) return this.reject(conn, 'bad-message');
     this.deliver(conn, { t: 'welcome', you: id, peers: this.others(conn).map((c) => c.peer!) });
     this.broadcast(conn, { t: 'peer-joined', peer });
   }

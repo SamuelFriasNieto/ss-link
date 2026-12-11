@@ -29,8 +29,9 @@ packages/
   engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
   features/status-panel/     panel de estado (logic en el motor + ui React)
   features/memory-explorer/  explorador de memoria (logic + ui)
-  adapters/                  libretro-desktop, storage-fs, ui-bridge-electron
+  adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
+apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
 tools/                       reglas de capas, puerta del harness, ADRs, investigación de memoria
 docs/adr/                    decisiones de arquitectura
 ```
@@ -79,6 +80,23 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 ```
 
 `--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, guarda el canvas del juego y el texto de la interfaz (`.txt`).
+
+### Jugar con un amigo (salas)
+
+En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
+
+El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
+
+Para probar con dos instancias en el mismo PC, con un servidor local y **sin tocar tu partida real**:
+
+```bash
+pnpm --filter @ss-link/rooms-server dev                     # servidor local en ws://127.0.0.1:8787
+cd apps/desktop && pnpm build
+pnpm exec electron . --rooms-url=ws://127.0.0.1:8787 --data-dir=../../.pruebas/a
+pnpm exec electron . --rooms-url=ws://127.0.0.1:8787 --data-dir=../../.pruebas/b
+```
+
+`--data-dir` guarda partidas y ajustes en otra carpeta: copia ahí (`<carpeta>/saves/`) una **copia** de tu `.sav`, nunca el original. `--rooms-url` solo acepta un servidor local (`ws://localhost` o `ws://127.0.0.1`).
 
 ### BIOS
 

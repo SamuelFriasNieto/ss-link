@@ -1,4 +1,4 @@
-import type { PeerHello } from '@ss-link/core';
+import { parseRoomPeer, type PeerHello } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import {
   isRoomCode,
@@ -100,6 +100,18 @@ describe('mensajes de la app al servidor', () => {
     expect(parseClientMsg('{no es json')).toBeNull();
     expect(parseClientMsg(json(['join']))).toBeNull();
     expect(parseClientMsg(json(null))).toBeNull();
+  });
+});
+
+describe('el servidor y los clientes validan igual', () => {
+  test('todo join que acepta el servidor da un jugador que aceptan los clientes', () => {
+    for (const name of ['Samuel', ' Ñandú ', '😀'.repeat(24), 'a b', 'x'.repeat(24)]) {
+      for (const appVersion of ['0.2.0', 'x'.repeat(40), '1.0.0-beta+7']) {
+        const join = parseClientMsg(json({ t: 'join', name, appVersion }));
+        if (join?.t !== 'join') continue;
+        expect(parseRoomPeer({ id: 'p1', name: join.name, appVersion: join.appVersion, game: null }), `${name} / ${appVersion}`).not.toBeNull();
+      }
+    }
   });
 });
 

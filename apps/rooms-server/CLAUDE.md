@@ -3,7 +3,7 @@
 Servidor de salas (capa `app`, ADR 0014). **Es un retransmisor**: conoce el sobre del protocolo de sala (`@ss-link/adapter-network-websocket`), nunca lo que dicen las funcionalidades. No guarda nada más allá de la vida de la sala.
 
 - `src/room.ts`: `RoomLogic`, la lógica de una sala, sin Cloudflare ni Node. Presentación, hasta 8 jugadores, retransmisión a uno o a todos (nunca al remitente), anuncio de juego, bajas, rechazos con motivo y límites (16 KiB por mensaje, 40 mensajes por segundo y conexión sin contar el `ping`). Una conexión rechazada queda marcada (`Conn.refused`): nunca entra, aunque mande un `join` mientras se cierra.
-- `src/worker.ts`: Cloudflare. Un Worker enruta `/rooms/<código>` al Durable Object de esa sala (`idFromName`), con la API de hibernación de WebSocket. Cada jugador vive en el attachment de su socket, y los `ping` se responden sin despertar al objeto. Se prueba con dobles de esa API: no se instala el pool de pruebas de Workers, que pesa demasiado.
+- `src/worker.ts`: Cloudflare. Un Worker enruta `/rooms/<código>` al Durable Object de esa sala (`idFromName`), con la API de hibernación de WebSocket. Cada jugador vive en el attachment de su socket, y los `ping` se responden sin despertar al objeto. Un socket que se cierra queda marcado como rechazado: si Cloudflare aún lo lista, no ocupa sitio ni puede volver a presentarse. Se prueba con dobles de esa API: no se instala el pool de pruebas de Workers, que pesa demasiado.
 - `src/node-server.ts`: el mismo servidor en Node, sobre `ws`, para los tests de integración y para desarrollar. Escucha el `error` de cada socket: un frame que `ws` no acepta solo echa a quien lo manda.
 
 ## Desarrollar

@@ -1,4 +1,4 @@
-import { MemoryView, UI_BRIDGE, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type VideoFrame } from '@ss-link/core';
+import { MemoryView, NETWORK, UI_BRIDGE, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type VideoFrame } from '@ss-link/core';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { pokemonFamily } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -110,6 +110,16 @@ describe('EngineHost', () => {
     expect(av).toEqual({ t: 'av', av: { fps: 60, sampleRate: 32768, width: 256, height: 384 } });
     expect(session).toMatchObject({ t: 'session', level: 'code', gameCode: 'IPGS' });
     expect(session && session.t === 'session' && session.label).toMatch(/no verificada/);
+  });
+
+  test('la sesión lleva el anuncio de juego para la sala, con las funcionalidades activas', async () => {
+    const quiet: FeaturePlugin = { kind: 'feature', id: 'quieta', name: 'Quieta', requires: [], activate: () => ({ dispose: () => {} }) };
+    const { host, posted } = setup({ features: [quiet] });
+    await host.handle({ t: 'load', romPath: PATH });
+    const session = posted.find((m) => m.t === 'session');
+    expect(session).toMatchObject({
+      hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: 'soul-silver-es', familyWire: 1, features: ['quieta'] },
+    });
   });
 
   test('restaura la partida guardada antes de empezar', async () => {
@@ -230,6 +240,32 @@ describe('EngineHost', () => {
     await host.handle({ t: 'plugin', id: 'eco', msg: 'hola' });
     expect(received).toEqual(['hola']);
     expect(posted).toContainEqual({ t: 'plugin', id: 'eco', msg: 'eco: hola' });
+  });
+});
+
+describe('EngineHost: la sala', () => {
+  test('las funcionalidades ven quién hay en la sala y hablan por su canal de red', async () => {
+    const names: string[][] = [];
+    const echo: FeaturePlugin = {
+      kind: 'feature',
+      id: 'eco',
+      name: 'Eco',
+      requires: [],
+      requiresPorts: [NETWORK],
+      activate(ctx) {
+        const net = ctx.ports.get(NETWORK)!;
+        const ch = net.channel('eco');
+        net.onPeers((p) => names.push(p.map((x) => x.name)));
+        return ch.on((from, m) => ch.send(from, `eco: ${String(m)}`));
+      },
+    };
+    const { host, posted } = setup({ features: [echo] });
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ features: [{ id: 'eco', available: true }] });
+    await host.handle({ t: 'room', peers: [{ id: 'p1', name: 'Pablo', appVersion: '0.2.0', game: null }] });
+    await host.handle({ t: 'net', from: 'p1', ch: 'eco', msg: 'hola' });
+    expect(names).toEqual([['Pablo']]);
+    expect(posted).toContainEqual({ t: 'net-send', to: 'p1', ch: 'eco', msg: 'eco: hola' });
   });
 });
 

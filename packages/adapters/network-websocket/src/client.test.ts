@@ -146,6 +146,15 @@ describe('RoomClient: jugadores, juego y mensajes', () => {
     expect(last().sent.at(-1)).toEqual({ t: 'join', name: 'Samuel', appVersion: '0.2.0' });
   });
 
+  test('un mensaje que no se puede pasar a JSON no se envía y no lanza', () => {
+    enter();
+    const circular: Record<string, unknown> = {};
+    circular.yo = circular;
+    expect(client.send('*', 'x', 10n)).toBe(false);
+    expect(client.send('*', 'x', circular)).toBe(false);
+    expect(last().sent.at(-1)).toEqual({ t: 'join', name: 'Samuel', appVersion: '0.2.0' });
+  });
+
   test('entrega los mensajes de los demás e ignora lo que no entiende', () => {
     const got: unknown[] = [];
     client.onMessage((from, ch, msg) => got.push({ from, ch, msg }));

@@ -32,6 +32,9 @@ importers:
       '@ss-link/adapter-libretro-desktop':
         specifier: workspace:*
         version: link:../../packages/adapters/libretro-desktop
+      '@ss-link/adapter-network-websocket':
+        specifier: workspace:*
+        version: link:../../packages/adapters/network-websocket
       '@ss-link/adapter-storage-fs':
         specifier: workspace:*
         version: link:../../packages/adapters/storage-fs

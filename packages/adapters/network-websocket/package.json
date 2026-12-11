@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Cliente del servidor de salas por WebSocket estándar y protocolo de sala (ADR 0014). Corre en la ventana de Electron y en un navegador.",
+  "description": "La sala por WebSocket (ADR 0013 y 0014): protocolo de sala, cliente (ventana o navegador) y proxy del puerto NETWORK (proceso del motor).",
   "exports": {
     ".": "./src/index.ts"
   },

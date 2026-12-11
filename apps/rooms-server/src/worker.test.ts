@@ -114,6 +114,24 @@ describe('RoomObject (Durable Object de una sala)', () => {
     expect(watcher.got.length).toBe(seen);
   });
 
+  test('un jugador que se ha ido no vuelve a entrar con un mensaje tardío ni ocupa sitio, aunque Cloudflare aún lo liste', () => {
+    const state = new FakeState();
+    const room = new RoomObject(state);
+    const watcher = new FakeSocket();
+    room.accept(watcher, '1');
+    room.webSocketMessage(watcher, join('Vigía'));
+    const gone = new FakeSocket();
+    room.accept(gone, '1');
+    room.webSocketMessage(gone, join('Pablo'));
+    room.webSocketClose(gone);
+    const seen = watcher.got.length;
+    room.webSocketMessage(gone, join('Pablo otra vez'));
+    expect(watcher.got.length).toBe(seen);
+    const others = Array.from({ length: 7 }, () => new FakeSocket());
+    others.forEach((s, i) => (room.accept(s, '1'), room.webSocketMessage(s, join(`J${i}`))));
+    expect(others.at(-1)!.got[0]).toMatchObject({ t: 'welcome' });
+  });
+
   test('si el jugador no se puede guardar en el attachment, se le rechaza en vez de dejarlo a medias', () => {
     const state = new FakeState();
     const room = new RoomObject(state);
