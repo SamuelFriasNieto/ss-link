@@ -29,6 +29,7 @@ packages/
   engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
   features/status-panel/     panel de estado (logic en el motor + ui React)
   features/memory-explorer/  explorador de memoria (logic + ui)
+  features/friend-panel/     panel de amigos: posición y equipo de los demás jugadores de la sala
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local

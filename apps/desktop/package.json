@@ -24,7 +24,8 @@
     "react-dom": "^19.3.1",
     "@ss-link/feature-status-panel": "workspace:*",
     "@ss-link/feature-memory-explorer": "workspace:*",
-    "@ss-link/adapter-network-websocket": "workspace:*"
+    "@ss-link/adapter-network-websocket": "workspace:*",
+    "@ss-link/feature-friend-panel": "workspace:*"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",

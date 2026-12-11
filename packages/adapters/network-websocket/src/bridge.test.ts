@@ -87,6 +87,12 @@ describe('createNetworkProxy (el puerto NETWORK en el motor)', () => {
     ]);
   });
 
+  test('un mensaje que no se puede copiar al otro proceso se descarta sin error', () => {
+    const port: PortLike = { postMessage: (m) => void structuredClone(m), on: () => ({ dispose() {} }) };
+    const net = createNetworkProxy(port);
+    expect(() => net.channel('x').send('*', { f: () => 1 })).not.toThrow();
+  });
+
   test('un oyente que falla no impide que lleguen los demás, y se puede dejar de escuchar', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { port, fromWindow } = fakePort();

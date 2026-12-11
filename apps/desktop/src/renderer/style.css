@@ -136,11 +136,6 @@ select {
   font-size: 12px;
 }
 
-#panel ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
 #root {
   display: contents;
 }
@@ -186,4 +181,14 @@ select {
 #side ul {
   margin: 0;
   padding-left: 18px;
+}
+
+.friend + .friend {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #2a2e37;
+}
+
+.friend p {
+  margin: 0 0 4px;
 }

@@ -106,7 +106,7 @@ describe('capacidades del motor', () => {
     const caps = activate(exact, realLikeRam());
     const pos = caps.get(POSITION);
     const party = caps.get(PARTY);
-    expect(!isUnavailable(pos) && pos.read()).toEqual({ mapId: 60, x: 695, y: 399 });
+    expect(!isUnavailable(pos) && pos.read()).toEqual({ world: 'johto', mapId: 60, x: 695, y: 399 });
     expect(!isUnavailable(party) && party.read()).toMatchObject({ source: 'engine', mons: [{ species: 152, level: 5 }] });
   });
 
@@ -133,7 +133,7 @@ describe('capacidades del motor', () => {
 
   test('el mapa 999 sí es plausible', () => {
     const pos = activate(code, realLikeRam({ mapId: 999 })).get(POSITION);
-    expect(!isUnavailable(pos) && pos.read()).toEqual({ mapId: 999, x: 695, y: 399 });
+    expect(!isUnavailable(pos) && pos.read()).toEqual({ world: 'johto', mapId: 999, x: 695, y: 399 });
   });
 
   test('sin memoria del juego, no hay datos (sin lanzar)', () => {

@@ -92,10 +92,8 @@ app.whenReady().then(() => {
     load: (romPath) => supervisor.load(romPath), // si había otra ROM, su motor guarda la partida antes
   });
 
-  const roomsUrl = pickRoomsUrl(arg('rooms-url'), rooms.url);
-  if (arg('rooms-url') && roomsUrl !== arg('rooms-url')?.replace(/\/+$/, '')) {
-    console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1); se usa ${roomsUrl ?? 'ninguno'}`);
-  }
+  const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url);
+  if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1); se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl }));
   ipcMain.handle('last-rom', () => roms.last());
   ipcMain.handle('pick-rom', () => roms.pick());

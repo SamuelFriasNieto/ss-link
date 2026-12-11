@@ -21,5 +21,9 @@ describe('contentSecurityPolicy', () => {
     expect(directive(csp, 'connect-src')).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
     expect(directive(contentSecurityPolicy('https://web.example'), 'connect-src')).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
     expect(directive(contentSecurityPolicy('wss://*'), 'connect-src')).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
+    expect(directive(contentSecurityPolicy('wss://salas.example:99999'), 'connect-src')).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
+    for (const odd of ['wss://999.1.1.1', 'wss://1.2.3.4.5', 'wss://salas.example:0']) {
+      expect(directive(contentSecurityPolicy(odd), 'connect-src'), odd).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
+    }
   });
 });

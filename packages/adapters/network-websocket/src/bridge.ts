@@ -60,7 +60,13 @@ export function createNetworkProxy(port: PortLike): Network {
     },
     channel(featureId): NetChannel {
       return {
-        send: (to, msg) => port.postMessage({ t: 'net-send', to, ch: featureId, msg } satisfies NetSend),
+        send: (to, msg) => {
+          try {
+            port.postMessage({ t: 'net-send', to, ch: featureId, msg } satisfies NetSend);
+          } catch {
+            // no se puede copiar a la ventana (funciones, símbolos…): se descarta sin error, como dice el contrato
+          }
+        },
         on(cb) {
           const set = channels.get(featureId) ?? new Set();
           set.add(cb);
