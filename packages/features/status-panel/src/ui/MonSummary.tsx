@@ -46,59 +46,60 @@ export function MonSummary({
   const bars = chart === 'bars';
   return (
     <div className="mon-card" role="tooltip" id={id}>
-      <div className="mon-card-head">
-        <p className="mon-card-nature">{natureText}</p>
-        <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
-          {CHARTS.map(({ kind, label }) => (
-            <button key={kind} type="button" aria-pressed={chart === kind} onClick={() => onChart(kind)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <p className="mon-card-nature">{natureText}</p>
       <div className="mon-card-body">
-        <table className="mon-card-table mono">
-          <thead>
-            <tr>
-              <th scope="col">Est.</th>
-              <th scope="col">Base</th>
-              <th scope="col">Valor</th>
-              <th scope="col">IV</th>
-              <th scope="col">EV</th>
-              {bars && (
-                <th scope="col" className="bars-legend">
-                  <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {ROWS.map(({ stat, label }) => (
-              <tr key={stat} className={stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined}>
-                <th scope="row">{label}</th>
-                <td>{base ? base[stat] : '—'}</td>
-                <td>{mon.stats[stat]}</td>
-                <td>{mon.ivs[stat]}</td>
-                <td>{mon.evs[stat]}</td>
+        {/* El interruptor va bajo la tabla, a la izquierda: así no se mueve al cambiar el ancho de las gráficas. */}
+        <div className="mon-card-stats">
+          <table className="mon-card-table mono">
+            <thead>
+              <tr>
+                <th scope="col">Est.</th>
+                <th scope="col">Base</th>
+                <th scope="col">Valor</th>
+                <th scope="col">IV</th>
+                <th scope="col">EV</th>
                 {bars && (
-                  <td className="stat-bars">
-                    <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
-                  </td>
+                  <th scope="col" className="bars-legend">
+                    <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
+                  </th>
                 )}
               </tr>
+            </thead>
+            <tbody>
+              {ROWS.map(({ stat, label }) => (
+                <tr key={stat} className={stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined}>
+                  <th scope="row">{label}</th>
+                  <td>{base ? base[stat] : '—'}</td>
+                  <td>{mon.stats[stat]}</td>
+                  <td>{mon.ivs[stat]}</td>
+                  <td>{mon.evs[stat]}</td>
+                  {bars && (
+                    <td className="stat-bars">
+                      <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Total</th>
+                <td>{base ? baseStatsTotal(base) : '—'}</td>
+                <td />
+                <td>{sum(mon.ivs)}</td>
+                <td>{sum(mon.evs)}</td>
+                {bars && <td className="stat-bars" />}
+              </tr>
+            </tfoot>
+          </table>
+          <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
+            {CHARTS.map(({ kind, label }) => (
+              <button key={kind} type="button" aria-pressed={chart === kind} onClick={() => onChart(kind)}>
+                {label}
+              </button>
             ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Total</th>
-              <td>{base ? baseStatsTotal(base) : '—'}</td>
-              <td />
-              <td>{sum(mon.ivs)}</td>
-              <td>{sum(mon.evs)}</td>
-              {bars && <td className="stat-bars" />}
-            </tr>
-          </tfoot>
-        </table>
+          </div>
+        </div>
         {!bars && (
           <div className="mon-card-stars">
             <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />

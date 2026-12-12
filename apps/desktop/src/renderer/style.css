@@ -310,14 +310,15 @@ select {
 }
 
 .mon-card-nature {
-  margin: 0;
+  margin: 0 0 6px;
   font-weight: 600;
 }
 
 .mon-card-body {
   display: flex;
   gap: 12px;
-  align-items: center;
+  /* Arriba: centrada, la tabla (y el interruptor) bajaría al cambiar a las estrellas, que son más altas. */
+  align-items: flex-start;
 }
 
 .mon-card-table {
@@ -350,12 +351,11 @@ select {
   color: #6ea8ff;
 }
 
-.mon-card-head {
+.mon-card-stats {
   display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .chart-switch {

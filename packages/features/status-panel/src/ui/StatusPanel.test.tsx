@@ -57,6 +57,12 @@ describe('estrellas o barras', () => {
     expect(card.querySelector('.stat-bars')).toBeNull();
   });
 
+  test('el interruptor va con la tabla de estadísticas, no con las gráficas, para no moverse al cambiar de modo', () => {
+    const card = openCard([feraligatr]);
+    const switchGroup = within(card).getByRole('group', { name: 'Gráfica de IVs y EVs' });
+    expect(switchGroup.closest('.mon-card-stats')?.querySelector('table')).toBeTruthy();
+  });
+
   test('con Barras, cada estadística lleva su barra de IV (sobre 31) y de EV (sobre 252), sin estrellas', () => {
     const card = openCard([feraligatr]);
     fireEvent.click(within(card).getByRole('button', { name: 'Barras' }));
