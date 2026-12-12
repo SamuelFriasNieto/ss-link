@@ -24,7 +24,8 @@ export function EncounterPanel({ channel }: { channel: UiChannel<EncounterMsg> }
         <div key={`${mon.pid}-${i}`} className="encounter">
           <h2>{speciesName(mon.species)} salvaje</h2>
           <p className="mono">{`Nv. ${mon.level} · PS ${mon.hp}/${mon.maxHp}`}</p>
-          <MonSummary mon={mon} id={`${baseId}-${i}`} chart={chart} onChart={setChart} />
+          {/* La columna lateral es estrecha: las gráficas, debajo de la tabla. */}
+          <MonSummary mon={mon} id={`${baseId}-${i}`} chart={chart} onChart={setChart} layout="inline" />
         </div>
       ))}
     </>

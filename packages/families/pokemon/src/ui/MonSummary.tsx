@@ -16,6 +16,12 @@ export type MonCard = WireMonDetails & { species: number; ability?: number };
 /** Cómo se dibujan los IVs y los EVs en la tarjeta. */
 export type ChartKind = 'star' | 'bars';
 
+/**
+ * Dónde van las gráficas: al lado de la tabla (`beside`, la tarjeta flotante de las listas, que tiene sitio) o debajo
+ * (`inline`, la tarjeta abierta dentro de un panel de la columna lateral, que es estrecha).
+ */
+export type CardLayout = 'beside' | 'inline';
+
 /** Las filas en el orden de la pantalla de datos del juego. */
 const ROWS: readonly { stat: keyof StatSet; label: string }[] = [
   { stat: 'hp', label: 'PS' },
@@ -58,11 +64,13 @@ export function MonSummary({
   id,
   chart,
   onChart,
+  layout = 'beside',
 }: {
   mon: MonCard;
   id: string;
   chart: ChartKind;
   onChart: (kind: ChartKind) => void;
+  layout?: CardLayout;
 }) {
   const nature = natureInfo(mon.nature);
   const up = nature?.up ?? null;
@@ -70,6 +78,10 @@ export function MonSummary({
   const natureText = !nature ? 'Naturaleza desconocida' : `Naturaleza ${nature.name}${up ? '' : ' (neutra)'}`;
   const base = baseStats(mon.species, mon.form);
   const bars = chart === 'bars';
+  // Las columnas de las gráficas solo van en la tabla cuando están a su lado.
+  const side = layout === 'beside';
+  const sideBars = side && bars;
+  const sideStars = side && !bars;
   return (
     <div className="mon-card" role="tooltip" id={id}>
       {mon.ability !== undefined && mon.ability > 0 && (
@@ -101,7 +113,8 @@ export function MonSummary({
                   ))}
                 </div>
               </th>
-              {bars ? <td /> : <td colSpan={2} />}
+              {sideBars && <td />}
+              {sideStars && <td colSpan={2} />}
             </tr>
             <tr>
               <th scope="col">Est.</th>
@@ -109,12 +122,12 @@ export function MonSummary({
               <th scope="col">Valor</th>
               <th scope="col">IV</th>
               <th scope="col">EV</th>
-              {bars && (
+              {sideBars && (
                 <th scope="col" className="bars-legend">
                   <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
                 </th>
               )}
-              {!bars && (
+              {sideStars && (
                 <>
                   <th scope="col" className="star-title">
                     EVs
@@ -134,13 +147,13 @@ export function MonSummary({
                 <td>{mon.stats[stat]}</td>
                 <td>{mon.ivs[stat]}</td>
                 <td>{mon.evs[stat]}</td>
-                {bars && (
+                {sideBars && (
                   <td className="stat-bars">
                     <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
                   </td>
                 )}
                 {/* Las estrellas ocupan las filas de las estadísticas, la misma franja que las barras. */}
-                {!bars && i === 0 && (
+                {sideStars && i === 0 && (
                   <>
                     <td rowSpan={ROWS.length} className="chart-cell">
                       <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />
@@ -160,11 +173,49 @@ export function MonSummary({
               <td />
               <td>{sum(mon.ivs)}</td>
               <td>{sum(mon.evs)}</td>
-              {bars ? <td className="stat-bars" /> : <td colSpan={2} className="chart-cell" />}
+              {sideBars && <td className="stat-bars" />}
+              {sideStars && <td colSpan={2} className="chart-cell" />}
             </tr>
           </tfoot>
         </table>
       </div>
+      {!side && (
+        <div className="mon-card-charts">
+          {bars ? (
+            <table className="mon-card-bars mono">
+              <thead>
+                <tr>
+                  <td />
+                  <th scope="col" className="bars-legend">
+                    <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ROWS.map(({ stat, label }) => (
+                  <tr key={stat} className={stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined}>
+                    <th scope="row">{label}</th>
+                    <td className="stat-bars">
+                      <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <>
+              <figure className="mon-card-star">
+                <figcaption>EVs</figcaption>
+                <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />
+              </figure>
+              <figure className="mon-card-star">
+                <figcaption>IVs</figcaption>
+                <StatStar title="IVs" values={mon.ivs} max={IV_MAX} up={up} down={down} />
+              </figure>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

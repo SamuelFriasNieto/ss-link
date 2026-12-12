@@ -12,7 +12,7 @@ Familia Pokémon (capa `family`, solo depende de `@ss-link/core`; React solo en 
 - Los datos se **importan** (JSON), nunca se leen con `fs`: este paquete debe funcionar igual en la web.
 - **Interfaz** (`src/ui/`, `@ss-link/family-pokemon/ui`, ADR 0022), común a las funcionalidades de la familia:
   - `PartyList`: un equipo como lista; al pasar el ratón (o llegar con el teclado) por un Pokémon con tarjeta, sale `MonSummary`. Ratón y foco guardan su hueco por separado.
-  - `MonSummary` recibe un `MonCard` (especie + detalle): naturaleza (rojo sube, azul baja, o "neutra"), tabla con stats base, valor, IV y EV con su total, y los IVs y EVs como dos `StatStar` o como `StatBars`, con escala absoluta (252 EVs, 31 IVs). Si el `MonCard` trae la habilidad (`ability`, solo local, no viaja por la red), muestra su nombre.
+  - `MonSummary` recibe un `MonCard` (especie + detalle): naturaleza (rojo sube, azul baja, o "neutra"), tabla con stats base, valor, IV y EV con su total, y los IVs y EVs como dos `StatStar` o como `StatBars`, con escala absoluta (252 EVs, 31 IVs). Si el `MonCard` trae la habilidad (`ability`, solo local, no viaja por la red), muestra su nombre. Con `layout="inline"` (tarjeta abierta en un panel de la columna lateral, que es estrecha) las gráficas van debajo de la tabla en vez de a su lado.
   - Estrellas o barras (`useChartKind`): una sola elección para todas las listas, en `localStorage` (`status-panel.chart`, la clave de siempre); sin almacenamiento, estrellas.
   - Sin `style={…}` (la CSP de la ventana lo bloquea). Las clases están en `apps/desktop/src/renderer/style.css`.
 - `@ss-link/family-pokemon/testing`: `partyMon(...)` para los tests de quien use la familia. No es parte de la API de la app.

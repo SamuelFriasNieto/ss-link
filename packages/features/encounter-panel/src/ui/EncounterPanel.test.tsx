@@ -34,6 +34,14 @@ describe('panel del rival en combate', () => {
     expect(screen.getByText('Habilidad Vista Lince')).toBeTruthy();
   });
 
+  test('la tarjeta cabe en la columna: las gráficas van debajo de la tabla, no a su lado', () => {
+    const { ch, send } = channel();
+    const { container } = render(<EncounterPanel channel={ch} />);
+    send({ opponents: [hoothoot] });
+    expect(container.querySelectorAll('.mon-card-table .stat-star, .mon-card-table .stat-bars-svg')).toHaveLength(0);
+    expect(container.querySelector('.mon-card-charts')).not.toBeNull();
+  });
+
   test('al terminar el combate, desaparece', () => {
     const { ch, send } = channel();
     const { container } = render(<EncounterPanel channel={ch} />);
