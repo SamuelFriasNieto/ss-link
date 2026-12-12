@@ -11,6 +11,7 @@ const cyndaquil = (pid: number): PartyMon => ({
   hp: 18,
   maxHp: 20,
   egg: false,
+  form: 2,
   nature: (pid >>> 0) % 25,
   stats: { hp: 20, atk: 11, def: 9, spa: 12, spd: 10, spe: 13 },
   ivs: { hp: 31, atk: 0, def: 15, spa: 30, spd: 1, spe: 7 },
@@ -72,6 +73,16 @@ describe('PK4 de equipo', () => {
       ivs: { hp: 1, atk: 2, def: 3, spe: 4, spa: 5, spd: 6 },
       stats: { hp: 120, atk: 101, def: 102, spe: 103, spa: 104, spd: 105 },
     });
+  });
+
+  test('lee la forma de los bits 3-7 del byte 0x40, sin confundirla con el sexo', () => {
+    const plain = new Uint8Array(PK4_PARTY_SIZE);
+    const dv = new DataView(plain.buffer);
+    dv.setUint16(0x08, 386, true); // Deoxys
+    dv.setUint8(0x40, (3 << 3) | 0b111); // forma Velocidad, encuentro fatídico, hembra y sin sexo a la vez
+    dv.setUint16(0x48, 0xffff, true);
+    dv.setUint16(0x90, 50, true);
+    expect(decodePartyPk4(encryptPid0(plain))?.form).toBe(3);
   });
 
   test('la naturaleza es el PID módulo 25, también con PID por encima de 2^31', () => {

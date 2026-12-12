@@ -3,7 +3,8 @@
 Familia Pokémon (capa `family`, solo depende de `@ss-link/core`). Lo común a los juegos de Pokémon que pueden hablar entre sí.
 
 - **Contratos** (cambiarlos necesita ADR y revisión): `capabilities.ts` (`PARTY`, `POSITION` con su `world`) y `wire/` (formato de red, ADR 0006 y 0015): `WirePartyMon` (resumen del equipo), `WirePosition`, `WirePokemon` (PK4 completo, para intercambios) y sus analizadores (`parseWirePartyMon`, `parseWirePosition`). Lo que llega de otro jugador se valida siempre con ellos.
-- **Gen 4** (`gen4/`): PK4 cifrado y orden de bloques (`PartyMon` con estadísticas, IVs, EVs, naturaleza y huevo; ADR 0020; nunca viajan por la sala), texto de Gen 4 (tabla de PKHeX en `data/text4-int.json`), estructura del equipo, búsqueda del equipo en memoria.
+- **Gen 4** (`gen4/`): PK4 cifrado y orden de bloques (`PartyMon` con estadísticas, IVs, EVs, naturaleza, forma y huevo; ADR 0020; nunca viajan por la sala), texto de Gen 4 (tabla de PKHeX en `data/text4-int.json`), estructura del equipo, búsqueda del equipo en memoria.
+- `baseStats(species, form)` (`gen4/base-stats.ts`): stats base de Gen 4, con formas. Datos en `data/base-stats-gen4.json`, generados con `scripts/gen-base-stats.mjs` desde PKHeX (no PokeAPI: tiene las stats actuales, no las de Gen 4).
 - `natureInfo`: nombre en español de la naturaleza y qué estadística sube y baja (`null` si es neutra).
 - `speciesName`: nombres en español (`data/species-es.json`, generado desde PokeAPI).
 - `pokemonFamily`: respaldo genérico de `PARTY` buscando en memoria (ADR 0009). Los motores que saben dónde está el equipo lo anulan. Declara `wireVersion: WIRE_PROTOCOL` (va en el anuncio de juego, ADR 0013).

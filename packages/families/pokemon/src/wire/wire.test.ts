@@ -15,7 +15,7 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
   test('no reparte por la sala los IVs, los EVs, las estadísticas ni la naturaleza (ADR 0015)', () => {
     const trained = { ...chikorita, ivs: { ...chikorita.ivs, atk: 31 }, evs: { ...chikorita.evs, spe: 252 } };
     const w = toWirePartyMon(trained) as unknown as Record<string, unknown>;
-    for (const key of ['ivs', 'evs', 'stats', 'nature', 'egg']) expect(w).not.toHaveProperty(key);
+    for (const key of ['ivs', 'evs', 'stats', 'nature', 'egg', 'form']) expect(w).not.toHaveProperty(key);
   });
 
   test('acepta los extremos válidos', () => {

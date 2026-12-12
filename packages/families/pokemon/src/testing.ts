@@ -9,5 +9,5 @@ const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, s
  * pasa una `nature` que no es la del PID (en Gen 4 se descodifica siempre del PID).
  */
 export function partyMon(m: Pick<PartyMon, 'pid' | 'species' | 'nickname' | 'level' | 'hp' | 'maxHp'> & Partial<PartyMon>): PartyMon {
-  return { egg: false, nature: (m.pid >>> 0) % 25, stats: { ...flat(10), hp: m.maxHp }, ivs: flat(0), evs: flat(0), ...m };
+  return { egg: false, form: 0, nature: (m.pid >>> 0) % 25, stats: { ...flat(10), hp: m.maxHp }, ivs: flat(0), evs: flat(0), ...m };
 }

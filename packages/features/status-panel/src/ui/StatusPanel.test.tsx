@@ -29,11 +29,76 @@ const feraligatr = mon('Gator', 160, {
   evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 },
 });
 
-/** La fila de la tabla de la tarjeta para una estadística, como texto de sus celdas. */
+/** La fila de la tabla de la tarjeta para una estadística, como texto de sus celdas (sin la de las barras). */
 const row = (card: HTMLElement, label: string) => {
   const tr = within(card).getByRole('rowheader', { name: label }).closest('tr')!;
-  return { tr, cells: Array.from(tr.querySelectorAll('td'), (td) => td.textContent).map(String) };
+  return { tr, cells: Array.from(tr.querySelectorAll('td:not(.stat-bars)'), (td) => String(td.textContent)) };
 };
+
+/** Pinta el panel con ese equipo, pasa el ratón por el primero y devuelve su tarjeta. */
+function openCard(mons: PartyMon[]): HTMLElement {
+  const { ch, send } = channel();
+  render(<StatusPanel channel={ch} />);
+  send({ position: at, party: { mons, source: 'engine' } });
+  fireEvent.mouseEnter(screen.getAllByRole('listitem')[0]);
+  return screen.getByRole('tooltip');
+}
+
+const pressed = (card: HTMLElement, name: string) => within(card).getByRole('button', { name }).getAttribute('aria-pressed');
+
+describe('estrellas o barras', () => {
+  afterEach(() => localStorage.clear());
+
+  test('por defecto, dos estrellas: EVs e IVs', () => {
+    const card = openCard([feraligatr]);
+    expect(pressed(card, 'Estrella')).toBe('true');
+    expect(pressed(card, 'Barras')).toBe('false');
+    expect(Array.from(card.querySelectorAll('.stat-star figcaption'), (f) => f.textContent)).toEqual(['EVs', 'IVs']);
+    expect(card.querySelector('.stat-bars')).toBeNull();
+  });
+
+  test('con Barras, cada estadística lleva su barra de IV (sobre 31) y de EV (sobre 252), sin estrellas', () => {
+    const card = openCard([feraligatr]);
+    fireEvent.click(within(card).getByRole('button', { name: 'Barras' }));
+    expect(pressed(card, 'Barras')).toBe('true');
+    expect(card.querySelector('.stat-star')).toBeNull();
+    expect(card.querySelectorAll('tbody td.stat-bars')).toHaveLength(6);
+
+    const width = (label: string, kind: 'iv' | 'ev') =>
+      Number(row(card, label).tr.querySelector(`.bar-${kind}`)!.getAttribute('width'));
+    const full = Number(row(card, 'Ataque').tr.querySelector('.bar-track')!.getAttribute('width'));
+    expect(width('Ataque', 'ev')).toBe(full); // 252
+    expect(width('Defensa', 'ev')).toBe(0);
+    expect(width('PS', 'iv')).toBe(full); // 31
+    expect(width('At. Esp.', 'iv')).toBeCloseTo((full * 15) / 31);
+  });
+
+  test('con el teclado se llega al interruptor: el foco que pasa del Pokémon a su tarjeta no la cierra', () => {
+    const { ch, send } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ position: at, party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
+    const [item, other] = screen.getAllByRole('listitem');
+    fireEvent.focus(item);
+    const button = within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' });
+    fireEvent.blur(item, { relatedTarget: button });
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+
+    fireEvent.blur(button, { relatedTarget: other }); // sale de la tarjeta hacia el siguiente Pokémon
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('la elección vale para todos los Pokémon y se recuerda la próxima vez', () => {
+    const card = openCard([feraligatr, mon('Pidgey', 16)]);
+    fireEvent.click(within(card).getByRole('button', { name: 'Barras' }));
+    const items = screen.getAllByRole('listitem');
+    fireEvent.mouseLeave(items[0]);
+    fireEvent.mouseEnter(items[1]);
+    expect(pressed(screen.getByRole('tooltip'), 'Barras')).toBe('true');
+
+    cleanup();
+    expect(pressed(openCard([feraligatr]), 'Barras')).toBe('true');
+  });
+});
 
 describe('resumen al pasar el ratón por un Pokémon', () => {
   test('no se ve hasta que pasas el ratón, y se va al salir', () => {
@@ -68,12 +133,28 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
     const card = screen.getByRole('tooltip');
 
     expect(within(card).getByText('Naturaleza Firme')).toBeTruthy();
-    expect(row(card, 'PS').cells).toEqual(['231', '31', '4']);
-    expect(row(card, 'Velocidad').cells).toEqual(['160', '31', '252']);
+    // Base (Feraligatr: 85/105/100/79/83/78), valor, IV, EV.
+    expect(row(card, 'PS').cells).toEqual(['85', '231', '31', '4']);
+    expect(row(card, 'Velocidad').cells).toEqual(['78', '160', '31', '252']);
     expect(row(card, 'Ataque').tr.className).toBe('nat-up');
     expect(row(card, 'At. Esp.').tr.className).toBe('nat-down');
     expect(card.querySelectorAll('tr.nat-up, tr.nat-down')).toHaveLength(2);
-    expect(card.querySelector('svg')).toBeTruthy(); // la estrella de EVs
+  });
+
+  test('la fila Total suma las stats base, los IVs y los EVs', () => {
+    const card = openCard([feraligatr]);
+    expect(row(card, 'Total').cells).toEqual(['530', '', '156', '508']);
+  });
+
+  test('las stats base son las de su forma', () => {
+    const deoxys = mon('Deoxys', 386, { form: 1 }); // forma Ataque
+    expect(row(openCard([deoxys]), 'Ataque').cells[0]).toBe('180');
+  });
+
+  test('la tarjeta no se cierra al llevar el ratón del Pokémon a la tarjeta (para usar el interruptor)', () => {
+    const card = openCard([feraligatr]);
+    fireEvent.mouseOut(screen.getByText(/^Gator/).closest('li')!, { relatedTarget: card });
+    expect(screen.getByRole('tooltip')).toBeTruthy();
   });
 
   test('con naturaleza neutra lo dice y no colorea nada', () => {

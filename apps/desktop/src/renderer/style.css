@@ -299,7 +299,8 @@ select {
 .mon-card {
   position: absolute;
   left: 0;
-  top: calc(100% + 4px);
+  /* Pegada al Pokémon: con un hueco, el ratón saldría antes de llegar al interruptor. */
+  top: 100%;
   z-index: 10;
   padding: 8px 10px;
   background: #11131a;
@@ -309,7 +310,7 @@ select {
 }
 
 .mon-card-nature {
-  margin: 0 0 6px;
+  margin: 0;
   font-weight: 600;
 }
 
@@ -349,38 +350,125 @@ select {
   color: #6ea8ff;
 }
 
-.ev-star {
+.mon-card-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.chart-switch {
+  display: flex;
+}
+
+.chart-switch button {
+  padding: 1px 8px;
+  font-size: 12px;
+  border-radius: 0;
+}
+
+.chart-switch button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.chart-switch button:last-child {
+  border-radius: 0 6px 6px 0;
+  border-left: none;
+}
+
+.chart-switch button[aria-pressed='true'] {
+  background: #3a4a6b;
+  border-color: #4f6597;
+}
+
+.mon-card-table tfoot th,
+.mon-card-table tfoot td {
+  border-top: 1px solid #2f3442;
+  padding-top: 3px;
+}
+
+/* IVs y EVs: los mismos colores en las estrellas y en las barras. */
+.mon-card-stars {
+  display: flex;
+  gap: 4px;
+}
+
+.stat-star {
   margin: 0;
   text-align: center;
 }
 
-.ev-star text {
+.stat-star text {
   font-size: 9px;
   fill: #9aa1ad;
 }
 
-.ev-star text.nat-up {
+.stat-star text.nat-up {
   fill: #ff6b6b;
 }
 
-.ev-star text.nat-down {
+.stat-star text.nat-down {
   fill: #6ea8ff;
 }
 
-.ev-grid {
+.stat-star figcaption {
+  font-size: 12px;
+  color: #9aa1ad;
+}
+
+.star-grid {
   fill: none;
   stroke: #2f3442;
   stroke-width: 0.6;
 }
 
-.ev-shape {
-  fill: rgb(240 180 90 / 35%);
-  stroke: #f0b45a;
+.star-shape {
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
 
-.ev-star figcaption {
-  font-size: 12px;
-  color: #9aa1ad;
+.star-evs {
+  fill: rgb(240 180 90 / 35%);
+  stroke: #f0b45a;
+}
+
+.star-ivs {
+  fill: rgb(79 209 197 / 30%);
+  stroke: #4fd1c5;
+}
+
+.mon-card-table td.stat-bars {
+  padding-left: 10px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.stat-bars-svg {
+  display: block;
+}
+
+.bar-track {
+  fill: #262a34;
+}
+
+.bar-iv {
+  fill: #4fd1c5;
+}
+
+.bar-ev {
+  fill: #f0b45a;
+}
+
+.mon-card-table th.bars-legend {
+  text-align: left;
+  padding-left: 10px;
+}
+
+.legend-iv {
+  color: #4fd1c5;
+}
+
+.legend-ev {
+  color: #f0b45a;
 }

@@ -23,6 +23,8 @@ export interface PartyMon {
   level: number;
   hp: number;
   maxHp: number;
+  /** Forma (Deoxys, Giratina, Rotom, Unown…); 0 es la normal. Cambia las stats base de algunas especies. */
+  form: number;
   /** Un huevo: el juego no enseña sus datos. */
   egg: boolean;
   /** Naturaleza, de 0 a 24 (en Gen 4, el PID módulo 25). Ver `natureInfo`. */
@@ -42,6 +44,8 @@ const OFF = {
   species: 0x08,
   evs: 0x18,
   ivs: 0x38,
+  /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
+  form: 0x40,
   nickname: 0x48,
   level: 0x8c,
   hp: 0x8e,
@@ -52,6 +56,7 @@ const OFF = {
 const IV_BITS = 5;
 const IV_MASK = 0x1f;
 const EGG_BIT = 30;
+const FORM_SHIFT = 3;
 const NATURES = 25;
 const NICKNAME_UNITS = 11;
 /** La última especie de Gen 4 (Arceus). */
@@ -132,6 +137,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     hp: dv.getUint16(OFF.hp, true),
     maxHp,
     egg: ((ivWord >>> EGG_BIT) & 1) === 1,
+    form: dv.getUint8(OFF.form) >>> FORM_SHIFT,
     nature: pid % NATURES,
     stats,
     ivs,
@@ -161,6 +167,7 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
     if (i > 0) dv.setUint16(OFF.stats + (i - 1) * 2, mon.stats[stat], true);
   });
   dv.setUint32(OFF.ivs, ivWord >>> 0, true);
+  dv.setUint8(OFF.form, (mon.form << FORM_SHIFT) & 0xff);
 
   const sum = checksum(buf);
   dv.setUint16(OFF.checksum, sum, true);
