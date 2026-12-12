@@ -1,10 +1,11 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
 import { PARTY, POSITION, type PartyMon } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { StatusMsg } from '../messages';
 import { statusPanelLogic } from './index';
 
-const chikorita: PartyMon = { pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 };
+const chikorita: PartyMon = partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
 function ctx() {
   const posted: StatusMsg[] = [];

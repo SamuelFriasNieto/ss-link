@@ -5,7 +5,8 @@
   "license": "GPL-3.0-or-later",
   "description": "Familia Pokémon: capacidades comunes, códecs de Gen 4, formato de red y búsqueda genérica del equipo.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

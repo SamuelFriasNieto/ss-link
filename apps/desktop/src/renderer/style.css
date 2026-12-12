@@ -277,3 +277,110 @@ select {
 .chat-emojis button:hover {
   background: #2b3040;
 }
+
+/* Equipo del panel de estado: al pasar el ratón (o con el teclado) sale el resumen de cada Pokémon. */
+.party {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.party-mon {
+  position: relative;
+  cursor: default;
+  border-radius: 4px;
+}
+
+.party-mon:hover,
+.party-mon:focus-visible {
+  background: #262a34;
+  outline: none;
+}
+
+.mon-card {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 10;
+  padding: 8px 10px;
+  background: #11131a;
+  border: 1px solid #3a4052;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+.mon-card-nature {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.mon-card-body {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.mon-card-table {
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.mon-card-table th,
+.mon-card-table td {
+  padding: 1px 6px;
+  text-align: right;
+}
+
+.mon-card-table th[scope='row'],
+.mon-card-table thead th:first-child {
+  text-align: left;
+}
+
+.mon-card-table thead th {
+  color: #9aa1ad;
+  font-weight: normal;
+}
+
+/* Naturaleza, como en el juego: rojo la estadística que sube y azul la que baja. */
+.nat-up {
+  color: #ff6b6b;
+}
+
+.nat-down {
+  color: #6ea8ff;
+}
+
+.ev-star {
+  margin: 0;
+  text-align: center;
+}
+
+.ev-star text {
+  font-size: 9px;
+  fill: #9aa1ad;
+}
+
+.ev-star text.nat-up {
+  fill: #ff6b6b;
+}
+
+.ev-star text.nat-down {
+  fill: #6ea8ff;
+}
+
+.ev-grid {
+  fill: none;
+  stroke: #2f3442;
+  stroke-width: 0.6;
+}
+
+.ev-shape {
+  fill: rgb(240 180 90 / 35%);
+  stroke: #f0b45a;
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+.ev-star figcaption {
+  font-size: 12px;
+  color: #9aa1ad;
+}

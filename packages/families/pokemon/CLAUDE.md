@@ -3,7 +3,9 @@
 Familia Pokémon (capa `family`, solo depende de `@ss-link/core`). Lo común a los juegos de Pokémon que pueden hablar entre sí.
 
 - **Contratos** (cambiarlos necesita ADR y revisión): `capabilities.ts` (`PARTY`, `POSITION` con su `world`) y `wire/` (formato de red, ADR 0006 y 0015): `WirePartyMon` (resumen del equipo), `WirePosition`, `WirePokemon` (PK4 completo, para intercambios) y sus analizadores (`parseWirePartyMon`, `parseWirePosition`). Lo que llega de otro jugador se valida siempre con ellos.
-- **Gen 4** (`gen4/`): PK4 cifrado y orden de bloques, texto de Gen 4 (tabla de PKHeX en `data/text4-int.json`), estructura del equipo, búsqueda del equipo en memoria.
+- **Gen 4** (`gen4/`): PK4 cifrado y orden de bloques (`PartyMon` con estadísticas, IVs, EVs, naturaleza y huevo; ADR 0020; nunca viajan por la sala), texto de Gen 4 (tabla de PKHeX en `data/text4-int.json`), estructura del equipo, búsqueda del equipo en memoria.
+- `natureInfo`: nombre en español de la naturaleza y qué estadística sube y baja (`null` si es neutra).
 - `speciesName`: nombres en español (`data/species-es.json`, generado desde PokeAPI).
 - `pokemonFamily`: respaldo genérico de `PARTY` buscando en memoria (ADR 0009). Los motores que saben dónde está el equipo lo anulan. Declara `wireVersion: WIRE_PROTOCOL` (va en el anuncio de juego, ADR 0013).
 - Los datos se **importan** (JSON), nunca se leen con `fs`: este paquete debe funcionar igual en la web.
+- `@ss-link/family-pokemon/testing`: `partyMon(...)` para los tests de quien use la familia. No es parte de la API de la app.
