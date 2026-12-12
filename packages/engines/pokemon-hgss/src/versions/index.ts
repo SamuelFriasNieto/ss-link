@@ -1,4 +1,5 @@
 // Versiones de HeartGold/SoulSilver como datos (ADR 0008). Para añadir una: un JSON en versions/ y una línea aquí.
+import heartGoldEn from '../../versions/heart-gold-en.json';
 import soulSilverEs from '../../versions/soul-silver-es.json';
 
 /** Dónde está cada cosa dentro del bloque de la partida. */
@@ -23,6 +24,8 @@ export interface HgssVersion {
   saveBlockPointer: number;
   /** Desplazamientos dentro del bloque de partida. */
   saveBlock: SaveLayout;
+  /** Dirección fija con el puntero a la estructura del combate; null si aún no se conoce (se busca). */
+  battlePointer: number | null;
 }
 
 export interface VersionJson {
@@ -33,9 +36,10 @@ export interface VersionJson {
   language: string;
   saveBlockPointer: string;
   saveBlock: { party: string; location: string };
+  battlePointer?: string;
 }
 
-const RAW: VersionJson[] = [soulSilverEs];
+const RAW: VersionJson[] = [soulSilverEs, heartGoldEn];
 
 /** Solo hexadecimal (`0x…`) o decimal sin signo; nada de vacíos, negativos, decimales ni notación científica. */
 const NUMBER = /^(0x[0-9a-f]+|\d+)$/i;
@@ -56,6 +60,7 @@ export function parseVersions(raw: VersionJson[]): HgssVersion[] {
     language: v.language,
     saveBlockPointer: num(v.saveBlockPointer, `${v.id}.saveBlockPointer`, { nonZero: true }),
     saveBlock: { party: num(v.saveBlock.party, `${v.id}.saveBlock.party`), location: num(v.saveBlock.location, `${v.id}.saveBlock.location`) },
+    battlePointer: v.battlePointer === undefined ? null : num(v.battlePointer, `${v.id}.battlePointer`, { nonZero: true }),
   }));
 }
 

@@ -20,6 +20,20 @@ describe('versiones', () => {
       language: 'es',
       saveBlockPointer: 0x021118c0,
       saveBlock: { party: 0xa0, location: 0x1244 },
+      battlePointer: null,
+    });
+  });
+
+  test('HeartGold Europa (inglés) está en los datos, con el puntero al combate', () => {
+    expect(loadVersions()).toContainEqual({
+      id: 'heart-gold-en',
+      label: 'Pokémon HeartGold (Europa, inglés)',
+      sha1: 'eb47ab4ba0326ae842135f62c7ec68cf85c9785f',
+      gameCode: 'IPKE',
+      language: 'en',
+      saveBlockPointer: 0x02111880,
+      saveBlock: { party: 0xa0, location: 0x1244 },
+      battlePointer: 0x021d1110,
     });
   });
 
@@ -43,6 +57,13 @@ describe('parseVersions', () => {
   test('rechaza un puntero al bloque de partida que sea 0 (sin rellenar)', () => {
     expect(() => parseVersions([{ ...ok, saveBlockPointer: '0x0' }])).toThrow(/saveBlockPointer/);
   });
+
+  test('battlePointer es opcional; si está, no puede ser 0 ni estar mal escrito', () => {
+    expect(parseVersions([ok])[0].battlePointer).toBeNull();
+    expect(parseVersions([{ ...ok, battlePointer: '0x021D1110' }])[0].battlePointer).toBe(0x021d1110);
+    expect(() => parseVersions([{ ...ok, battlePointer: '0x0' }])).toThrow(/battlePointer/);
+    expect(() => parseVersions([{ ...ok, battlePointer: 'x' }])).toThrow(/battlePointer/);
+  });
 });
 
 describe('identifyHgss', () => {
@@ -50,6 +71,10 @@ describe('identifyHgss', () => {
 
   test('exacta por la huella', () => {
     expect(identifyHgss(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({ engineId: 'pokemon-hgss', level: 'exact', versionId: 'soul-silver-es' });
+  });
+
+  test('HeartGold Europa, exacta por la huella', () => {
+    expect(identifyHgss(rom('eb47ab4ba0326ae842135f62c7ec68cf85c9785f', 'IPKE'), v)).toMatchObject({ level: 'exact', versionId: 'heart-gold-en' });
   });
 
   test('por código completo con otra huella: misma versión, no verificada', () => {
