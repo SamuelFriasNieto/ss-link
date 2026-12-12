@@ -1,6 +1,6 @@
 # 0026. La hora de la consola sigue al PC y se puede dejar fija
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
