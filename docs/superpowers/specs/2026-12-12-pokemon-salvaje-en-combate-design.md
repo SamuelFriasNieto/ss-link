@@ -36,12 +36,12 @@ export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 
 - Sin respaldo genérico de familia: dónde está el combate depende de la estructura de cada motor. Un juego sin motor que la sepa no ofrece `BATTLE`.
 - `PartyMon.ability: number` (byte `0x15`). `abilityName(id)`: nombre en español, con `data/abilities-es.json` generado desde PokeAPI con `scripts/gen-abilities.mjs` (como `species-es.json`). Fuera de rango, `null`.
-- `gen4/`: `readBattleParty(view, addr)`, que lee un equipo de combate (cabecera `(6, n)` con `1 ≤ n ≤ 6` y n PK4 con checksum válido, o `null`).
+- Un equipo de combate tiene la misma forma que el del jugador: se lee con el `readParty` que ya existe, exigiendo que se descifren los n Pokémon.
 - Interfaz: `MonCard` gana `ability?: number` (solo local: `WireMonDetails` y el formato de red no cambian). `MonSummary` muestra "Habilidad: <nombre>" si viene.
 
 ### 2. Motor HG/SS
 
-- Dato de versión: `"battlePointer"` en `versions/*.json` (HG EU `0x021D1110`; SS ES `0x021D1150`, para confirmar). Es lo único que cambia entre versiones.
+- Dato de versión: `"battlePointer"` (opcional) en `versions/*.json`: HG EU `0x021D1110`. SS ES no lo lleva hasta confirmarlo en un combate real (probablemente `0x021D1150`): mientras, usa la búsqueda. Es lo único que cambia entre versiones.
 - Constantes del motor (código del juego, iguales en todas las versiones de HG/SS): desplazamientos `+0x68` (jugador) y `+0x6C` (rival). Los de `+0x70` y `+0x74` se dejan documentados para la fase 2. Solo están comprobados en HG EU: si al confirmar SS ES salen otros, pasan a datos de versión.
 - `battleReader(ctx, layout, party)`:
   1. Sin memoria → no disponible.
@@ -53,13 +53,13 @@ export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 
 ### 3. Funcionalidad `features/encounter-panel` (paquete nuevo)
 
-- `src/logic`: cada 6 fotogramas lee `BATTLE` y envía `EncounterMsg` por su canal: `{ opponents: { nickname: string; level: number; card: MonCard }[] } | { reason: string }`. Sin `BATTLE` en la sesión, envía el motivo. Nunca DOM ni React.
+- `src/logic`: cada 6 fotogramas lee `BATTLE` y envía `EncounterMsg` por su canal: `{ opponents: PartyMon[] } | { reason: string }` (`PartyMon` ya lleva mote, nivel y todo lo de `MonCard`, como en el panel de estado). Sin `BATTLE` en la sesión, envía el motivo. Nunca DOM ni React.
 - `src/ui`: `EncounterPanel`. Sin combate no muestra nada. En combate, título con el nombre y el nivel, y `MonSummary` abierto de cada rival con naturaleza, stats, IVs, EVs y habilidad. Usa la misma elección de estrellas o barras que las demás listas (`CHART_STORAGE_KEY`). Todo el texto va como texto, sin `style={…}` (CSP).
 - Se registra en `apps/desktop` como las otras funcionalidades. Es solo local: no viaja por la sala.
 
 ### 4. Pruebas (TDD)
 
-- Familia: la habilidad del PK4 y `abilityName`; `readBattleParty` (cabecera mala, n fuera de rango, checksum roto, válido).
+- Familia: la habilidad del PK4, `abilityName` y la línea de habilidad de `MonSummary`.
 - Motor, con memoria sintética: en combate con un salvaje; fuera de combate (`+0x6C = 1`); punteros basura; un equipo rival de 2 o más (fase 1: no disponible); respaldo con la copia vieja suelta en la RAM, que la ignora; datos de versión con `battlePointer`.
 - Funcionalidad: la lógica (motivo y rivales) y la interfaz (oculta sin combate, tarjeta con la habilidad).
 - Manual: la app con HeartGold EU en un combate contra un salvaje, y huir (el panel desaparece).
