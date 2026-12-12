@@ -1,0 +1,51 @@
+// Iconos de la barra, dibujados aquí: son pocos y así no hace falta una librería.
+import type { ReactNode } from 'react';
+
+const icon = (children: ReactNode) =>
+  function Icon() {
+    return (
+      <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+        {children}
+      </svg>
+    );
+  };
+
+export const GameIcon = icon(
+  <>
+    <rect x="2" y="7" width="20" height="11" rx="5" />
+    <path d="M7 10.5v4M5 12.5h4M15.5 13.5h.01M18 11.5h.01" />
+  </>,
+);
+export const SpeedIcon = icon(
+  <>
+    <path d="M4.5 18a9 9 0 1 1 15 0" />
+    <path d="m12 14 4-5" />
+  </>,
+);
+export const SoundIcon = icon(
+  <>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+    <path d="M15.5 9.5a4 4 0 0 1 0 5M18.5 7a8 8 0 0 1 0 10" />
+  </>,
+);
+export const MutedIcon = icon(
+  <>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />
+    <path d="m16 9.5 5 5M21 9.5l-5 5" />
+  </>,
+);
+export const FullscreenIcon = icon(<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />);
+export const SizeIcon = icon(<path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />);
+export const SplitIcon = icon(
+  <>
+    <rect x="4" y="3" width="16" height="10" rx="1.5" />
+    <rect x="7" y="16" width="10" height="5" rx="1.5" />
+  </>,
+);
+export const LayoutIcon = icon(
+  <>
+    <rect x="3" y="5" width="8.5" height="14" rx="1.5" />
+    <rect x="12.5" y="5" width="8.5" height="14" rx="1.5" />
+  </>,
+);
+export const SwapIcon = icon(<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />);

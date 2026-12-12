@@ -1,0 +1,107 @@
+import { describe, expect, test } from 'vitest';
+import { placeScreens, PRESETS, presetOf, swap, withPreset, type Arrangement } from '../../src/renderer/screen-layout';
+
+const DS = [
+  { x: 0, y: 0, width: 256, height: 192, touch: false },
+  { x: 0, y: 192, width: 256, height: 192, touch: true },
+];
+const stacked: Arrangement = { direction: 'stacked', split: 50, swapped: false };
+const side: Arrangement = { direction: 'side', split: 50, swapped: false };
+const place = (a: Arrangement, width = 1000, height = 800, size = 100) => placeScreens({ width, height }, DS, a, size);
+const right = (b: { left: number; width: number }) => b.left + b.width;
+const bottom = (b: { top: number; height: number }) => b.top + b.height;
+
+describe('placeScreens', () => {
+  test('apiladas: iguales, pegadas, centradas y tan grandes como quepan', () => {
+    const [top, touch] = place(stacked, 1000, 768);
+    expect(top).toEqual({ left: 244, top: 0, width: 512, height: 384 });
+    expect(touch).toEqual({ left: 244, top: 384, width: 512, height: 384 });
+  });
+
+  test('lado a lado: iguales, pegadas, centradas y tan grandes como quepan', () => {
+    const [top, touch] = place(side, 1024, 800);
+    expect(top).toEqual({ left: 0, top: 208, width: 512, height: 384 });
+    expect(touch).toEqual({ left: 512, top: 208, width: 512, height: 384 });
+  });
+
+  test('el reparto dice cuánto más grande es una que otra', () => {
+    const [top, touch] = place({ ...stacked, split: 75 });
+    expect(top.width / touch.width).toBeCloseTo(3, 1);
+    const [a, b] = place({ ...side, split: 25 });
+    expect(a.width / b.width).toBeCloseTo(1 / 3, 1);
+  });
+
+  test('con tamaños distintos, la pequeña queda centrada con la grande', () => {
+    const [top, touch] = place({ ...stacked, split: 65 });
+    expect(Math.abs(top.left + top.width / 2 - (touch.left + touch.width / 2))).toBeLessThanOrEqual(1);
+    const [a, b] = place({ ...side, split: 65 });
+    expect(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2))).toBeLessThanOrEqual(1);
+  });
+
+  test('intercambiadas, la táctil va primero', () => {
+    const [top, touch] = place({ ...side, swapped: true });
+    expect(right(touch)).toBe(top.left);
+    const [top2, touch2] = place({ ...stacked, swapped: true });
+    expect(bottom(touch2)).toBe(top2.top);
+  });
+
+  test('el tamaño reduce todo y lo deja centrado', () => {
+    const [top, touch] = place(stacked, 1000, 768, 50);
+    expect(top).toEqual({ left: 372, top: 192, width: 256, height: 192 });
+    expect(touch.top).toBe(384);
+  });
+
+  test.each([
+    [1000, 800],
+    [400, 1200],
+    [1800, 300],
+    [37, 41],
+  ])('en un hueco de %s×%s nada se sale ni se deforma', (width, height) => {
+    for (const p of PRESETS) {
+      for (const split of [25, p.split, 75]) {
+        for (const box of place({ ...p, split }, width, height)) {
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.top).toBeGreaterThanOrEqual(0);
+          expect(right(box)).toBeLessThanOrEqual(width);
+          expect(bottom(box)).toBeLessThanOrEqual(height);
+          expect(Math.abs(box.width - (box.height * 4) / 3)).toBeLessThanOrEqual(2.5); // el redondeo a píxeles
+        }
+      }
+    }
+  });
+
+  test('una consola de una pantalla la enseña entera, sin importar la disposición', () => {
+    const gba = [{ x: 0, y: 0, width: 240, height: 160, touch: false }];
+    expect(placeScreens({ width: 480, height: 480 }, gba, { ...side, split: 25, swapped: true }, 100)).toEqual([{ left: 0, top: 80, width: 480, height: 320 }]);
+  });
+
+  test('sin sitio todavía, no falla', () => {
+    expect(place(stacked, 0, 0)).toEqual([
+      { left: 0, top: 0, width: 0, height: 0 },
+      { left: 0, top: 0, width: 0, height: 0 },
+    ]);
+  });
+});
+
+describe('las disposiciones del desplegable', () => {
+  test('elegir una y preguntar cuál es da la misma', () => {
+    for (const p of PRESETS) expect(presetOf(withPreset(p.id))).toBe(p.id);
+  });
+
+  test('mover el reparto cambia el nombre que se muestra', () => {
+    expect(presetOf({ ...stacked, split: 51 })).toBe('stacked-top');
+    expect(presetOf({ ...stacked, split: 30 })).toBe('stacked-touch');
+    expect(presetOf({ ...side, split: 70 })).toBe('side-top');
+    expect(presetOf({ ...side, split: 40 })).toBe('side-touch');
+  });
+
+  test('intercambiar pone cada pantalla en el hueco de la otra, con su tamaño; y otra vez lo deshace', () => {
+    for (const a of [{ ...stacked, split: 65 }, { ...side, split: 30 }]) {
+      const [top, touch] = place(a);
+      const [top2, touch2] = place(swap(a));
+      expect(top2).toEqual(touch);
+      expect(touch2).toEqual(top);
+      expect(swap(swap(a))).toEqual(a);
+    }
+  });
+});

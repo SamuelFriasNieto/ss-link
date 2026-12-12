@@ -1,0 +1,51 @@
+// Lo que el jugador elige en la barra. Se recuerda entre sesiones, para todos los juegos.
+import { SPEEDS } from '../engine/protocol';
+import { SIZE, SPLIT, type Arrangement } from './screen-layout';
+
+export interface Settings extends Arrangement {
+  speed: number;
+  /** De 0 a 100. */
+  volume: number;
+  muted: boolean;
+  /** El sonido se queda a 1× aunque el juego vaya a otra velocidad. */
+  normalSound: boolean;
+  /** Cuánto del hueco ocupan las pantallas, de 50 a 100. */
+  size: number;
+}
+
+export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false };
+
+const KEY = 'sslink.player';
+const isFlag = (v: unknown) => typeof v === 'boolean';
+const within = (min: number, max: number) => (v: unknown) => typeof v === 'number' && v >= min && v <= max;
+
+const valid: Record<keyof Settings, (v: unknown) => boolean> = {
+  speed: (v) => SPEEDS.includes(v as number),
+  volume: within(0, 100),
+  muted: isFlag,
+  normalSound: isFlag,
+  size: within(SIZE.min, SIZE.max),
+  direction: (v) => v === 'stacked' || v === 'side',
+  split: within(SPLIT.min, SPLIT.max),
+  swapped: isFlag,
+};
+
+/** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */
+export function loadSettings(store: Pick<Storage, 'getItem'>): Settings {
+  let saved: Record<string, unknown> = {};
+  try {
+    saved = Object(JSON.parse(store.getItem(KEY) ?? '{}'));
+  } catch {
+    // nada guardado que se pueda leer
+  }
+  const ok = (Object.keys(valid) as (keyof Settings)[]).filter((k) => valid[k](saved[k]));
+  return { ...DEFAULTS, ...Object.fromEntries(ok.map((k) => [k, saved[k]])) };
+}
+
+export function saveSettings(store: Pick<Storage, 'setItem'>, settings: Settings): void {
+  try {
+    store.setItem(KEY, JSON.stringify(settings));
+  } catch (err) {
+    console.error('No se pudieron guardar los ajustes:', err);
+  }
+}

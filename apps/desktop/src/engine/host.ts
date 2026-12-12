@@ -15,15 +15,36 @@ import {
   type Memory,
   type Plugins,
   type Session,
+  type SoundPacing,
   type Storage,
 } from '@ss-link/core';
 import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
 import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
-import type { FromEngine, ToEngine } from './protocol';
+import { SoundSpeed } from './sound-speed';
+import { SpeedGovernor } from './speed-governor';
+import { SPEEDS, type FromEngine, type ToEngine } from './protocol';
 
+/** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
 const MAX_CATCH_UP = 3;
-const SAVE_EVERY_FRAMES = 300;
+/** Retraso que se recupera, entre varias tandas. Lo que pase de aquí se pierde: el juego no corre de más para alcanzarlo. */
+const MAX_BACKLOG_MS = 100;
+/** Lo que puede durar una tanda de fotogramas: después hay que atender los mensajes y enseñar la imagen. */
+const MAX_BATCH_MS = 25;
+/** Sin refrescos de la ventana durante este tiempo (está oculta, o atascada), el ritmo lo lleva el bucle de repuesto. */
+const REFRESH_GONE_MS = 50;
+/** Si a un refresco le toca casi un número entero de fotogramas, se redondea: si no, de vez en cuando uno haría de más o de menos. */
+const ALMOST_WHOLE = 0.01;
+/** Entre dos refrescos no pasa más que esto: una hora más lejana no tiene sentido, y se cuenta con el reloj del motor. */
+const REFRESH_MAX_GAP_MS = 5000;
+/** Imágenes que la ventana puede tener sin confirmar: las dos que guarda en espera (`FrameQueue`) y una de camino. */
+const MAX_UNCONFIRMED = 3;
+/** Con el bucle de repuesto no hay refrescos que marquen cuándo mandar una imagen: unas 60 por segundo como mucho. */
+const MIN_FRAME_GAP_MS = 13;
+const SAVE_EVERY_MS = 5000;
+const REPORT_SPEED_EVERY_MS = 1000;
+/** Cada cuánto trabajo se mira si el PC aguanta la velocidad. */
+const MEASURE_EVERY_MS = 250;
 const ACK_TIMEOUT_MS = 1000;
 
 export interface EngineHostDeps {
@@ -33,13 +54,25 @@ export interface EngineHostDeps {
   post: (m: FromEngine, transfer?: Transferable[]) => void;
   readRom: (path: string) => Promise<Uint8Array>;
   now?: () => number;
-  /** Arranca el bucle llamando a `tick` a menudo; devuelve cómo pararlo. */
-  schedule?: (tick: () => void) => () => void;
+  /** Arranca el bucle llamando a `tick` a menudo, y enseguida si responde que aún le queda trabajo; devuelve cómo pararlo. */
+  schedule?: (tick: () => boolean) => () => void;
 }
 
-const defaultSchedule = (tick: () => void) => {
-  const id = setInterval(tick, 4);
-  return () => clearInterval(id);
+/**
+ * El bucle de repuesto del motor: pide turno cada 4 ms, o en cuanto se pueda si aún queda trabajo. Windows lo da cuando
+ * quiere (14 ms de mediana, a veces 30), así que con la ventana a la vista el ritmo lo marca la pantalla.
+ */
+export const everyTick = (tick: () => boolean) => {
+  let again: NodeJS.Immediate | null = null;
+  const run = () => {
+    if (again) clearImmediate(again);
+    again = tick() ? setImmediate(run) : null;
+  };
+  const id = setInterval(run, 4);
+  return () => {
+    clearInterval(id);
+    if (again) clearImmediate(again);
+  };
 };
 
 const saveKey = (romPath: string) => `saves/${romPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')}.sav`;
@@ -52,8 +85,30 @@ export class EngineHost {
   private cancelLoop: () => void = () => {};
   private fps = 60;
   private last = 0;
-  private acc = 0;
-  private frames = 0;
+  /** Fotogramas que toca emular, con su fracción. */
+  private owed = 0;
+  /** El último refresco de la ventana: su hora en el reloj de ella, y cuándo llegó. */
+  private refreshAt = NaN;
+  private refreshSeenAt = -Infinity;
+  /** Lo que ha avanzado el bucle de repuesto desde el último refresco: el siguiente no lo vuelve a contar. */
+  private fallbackMs = 0;
+  private chosen = 1;
+  private readonly governor = new SpeedGovernor();
+  private busyFrames = 0;
+  private busyMs = 0;
+  private busySince = 0;
+  private readonly sound = new SoundSpeed();
+  /** Cómo frenar el sonido de este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así. */
+  private pacing: SoundPacing | null = null;
+  private wantsNormalSound = true;
+  private slowed = false;
+  /** Avisos de fotograma a los plugins: van a ritmo normal aunque el juego vaya acelerado. */
+  private ticks = 0;
+  private tickAcc = 0;
+  private savedAt = 0;
+  /** Desde cuándo se mide la velocidad real y cuántos fotogramas van. */
+  private measuredAt = 0;
+  private measuredFrames = 0;
   /** Clave de guardado. Solo se fija cuando la partida se ha restaurado bien: hasta entonces no se guarda nada. */
   private key = '';
   private lastSaved: Uint8Array | null = null;
@@ -64,17 +119,19 @@ export class EngineHost {
   private stopped = false;
   /** Un proceso, una ROM (ADR 0005): una segunda carga podría guardar la partida en el archivo de la primera. */
   private loadRequested = false;
-  /** La ventana aún no ha confirmado el último fotograma enviado (y cuándo se envió). */
-  private awaitingAck = false;
-  private sentAt = 0;
+  /** Imágenes enviadas que la ventana aún no ha confirmado, y cuándo se envió la última. */
+  private unconfirmed = 0;
+  private sentAt = -Infinity;
   private readonly now: () => number;
 
   constructor(private readonly deps: EngineHostDeps) {
     this.now = deps.now ?? (() => performance.now());
     deps.emulator.onVideo((f) => this.mailbox.put(f));
     deps.emulator.onAudio((s) => {
-      const copy = s.slice();
-      deps.post({ t: 'audio', samples: copy.buffer }, [copy.buffer]);
+      const out = this.sound.process(s, this.governor.target, this.slowed);
+      if (out.length === 0) return;
+      const copy = out === s ? s.slice() : out; // el núcleo reutiliza su búfer
+      deps.post({ t: 'audio', samples: copy.buffer as ArrayBuffer }, [copy.buffer as ArrayBuffer]);
     });
   }
 
@@ -82,7 +139,19 @@ export class EngineHost {
     if (m.t === 'load') return this.load(m.romPath);
     if (m.t === 'input') return this.deps.emulator.setInput(m.state);
     if (m.t === 'frame-ack') {
-      this.awaitingAck = false;
+      this.unconfirmed = Math.max(0, this.unconfirmed - 1);
+      return;
+    }
+    if (m.t === 'refresh') return this.refresh(m.at);
+    if (m.t === 'playback') {
+      if (SPEEDS.includes(m.speed) && m.speed !== this.chosen) {
+        this.chosen = m.speed;
+        this.governor.choose(m.speed);
+        // La velocidad real se mide desde aquí: mezclada con la de antes, no diría nada.
+        this.measuredAt = this.now();
+        this.measuredFrames = 0;
+      }
+      this.wantsNormalSound = m.normalSound !== false;
       return;
     }
     if (m.t === 'plugin' || m.t === 'room' || m.t === 'net') {
@@ -104,10 +173,12 @@ export class EngineHost {
       if (!id) return post({ t: 'error', message: 'Ningún sistema reconoce esta ROM' });
 
       if (this.stopped) return;
+      this.pacing = this.prepareSound(rom, id.rom.systemId); // ya identificada: estos cambios no cuentan en su huella
       const av = emulator.load(rom, romPath);
       this.fps = av.fps;
       const key = saveKey(romPath);
       const saved = await storage.get(key);
+      const savedAt = await this.lastSave(key);
       if (this.stopped) return; // llegó stop mientras se leía: no arrancar ni guardar nada
       if (saved && !emulator.writeSaveRam(saved)) {
         return post({ t: 'error', message: 'El núcleo no aceptó la partida guardada; no se carga para no sobrescribirla' });
@@ -133,13 +204,49 @@ export class EngineHost {
         gameCode: id.rom.header.gameCode,
         features: this.session.features,
         hello: peerHello(id, plugins, this.session.features),
+        keepsSound: this.pacing !== null,
+        screens: plugins.systems.find((s) => s.id === id.rom.systemId)?.screens ?? [],
+        savedAt,
       });
-      this.last = this.now();
-      this.acc = 0;
-      this.cancelLoop = (this.deps.schedule ?? defaultSchedule)(() => this.step());
+      this.last = this.savedAt = this.measuredAt = this.busySince = this.now();
+      this.owed = 0;
+      this.cancelLoop = (this.deps.schedule ?? everyTick)(() => this.step());
     } catch (err) {
       post({ t: 'error', message: `No se pudo cargar la ROM: ${message(err)}` });
     }
+  }
+
+  /** Solo informa al jugador: si no se puede saber, no pasa nada. */
+  private async lastSave(key: string): Promise<number | null> {
+    try {
+      return await this.deps.storage.savedAt(key);
+    } catch (err) {
+      console.error('No se pudo saber cuándo se guardó la partida:', err);
+      return null;
+    }
+  }
+
+  /** Prepara la copia de la ROM para poder llevar el sonido a su ritmo. Si algo falla, el juego va como siempre. */
+  private prepareSound(rom: Uint8Array, systemId: string): SoundPacing | null {
+    try {
+      const pacing = this.deps.plugins.systems.find((s) => s.id === systemId)?.soundPacing?.(rom) ?? null;
+      const patches = pacing?.patches ?? [];
+      const outside = patches.find((p) => p.offset < 0 || p.offset + p.bytes.length > rom.length);
+      if (outside) throw new Error(`cambio fuera de la ROM, en ${outside.offset}`); // todos o ninguno: nunca a medias
+      for (const p of patches) rom.set(p.bytes, p.offset);
+      return pacing;
+    } catch (err) {
+      console.error('No se pudo preparar el sonido:', err);
+      return null;
+    }
+  }
+
+  /** Dice a la consola a qué ritmo va el sonido en el fotograma siguiente; a 1× si no hay que frenarlo. */
+  private paceSound(speed: number): void {
+    if (!this.pacing) return;
+    const slow = this.wantsNormalSound ? speed : 1;
+    const { region, address, bytes } = this.pacing.pace(slow);
+    this.slowed = this.deps.emulator.write(region, address, bytes) && this.wantsNormalSound;
   }
 
   private listen(cb: (m: unknown) => void): Disposable {
@@ -147,34 +254,111 @@ export class EngineHost {
     return { dispose: () => this.pluginListeners.delete(cb) };
   }
 
-  /** Ejecuta los fotogramas que tocan desde la última vez y envía el último a la ventana. */
-  step(): void {
-    if (!this.session) return;
+  /**
+   * Turno del bucle de repuesto. Solo hace algo si la ventana no marca el ritmo. Devuelve true si quedan fotogramas por
+   * hacer: hay que volver enseguida.
+   */
+  step(): boolean {
     const t = this.now();
-    this.acc += t - this.last;
+    if (t - this.refreshSeenAt < REFRESH_GONE_MS) return false;
+    this.fallbackMs += t - this.last;
+    return this.advance((t - this.last) * this.framesPerMs(), t, false);
+  }
+
+  /**
+   * La pantalla se refresca: el juego avanza lo que ha pasado desde el refresco anterior, contado con la hora de la
+   * pantalla. Así cada imagen avanza lo mismo aunque el aviso llegue unos milisegundos antes o después, y si el motor
+   * se atasca y le llegan varios juntos, cada uno trae solo su parte.
+   */
+  private refresh(at: number): void {
+    const t = this.now();
+    const since = at - this.refreshAt;
+    const sensible = since >= 0 && since < REFRESH_MAX_GAP_MS;
+    // Lo que avanzó el bucle de repuesto mientras no había refrescos ya está contado.
+    const ms = sensible ? Math.max(0, since - this.fallbackMs) : t - this.last;
+    const regular = sensible && this.fallbackMs === 0 && since < REFRESH_GONE_MS;
+    this.refreshAt = at;
+    this.refreshSeenAt = t;
+    // Lo que el bucle de repuesto avanzó de más que este refresco se descuenta de los siguientes que estaban esperando.
+    this.fallbackMs = sensible ? Math.max(0, this.fallbackMs - since) : 0;
+    const due = ms * this.framesPerMs();
+    const whole = Math.round(due);
+    this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, true);
+  }
+
+  private framesPerMs(): number {
+    return (this.fps / 1000) * this.governor.target;
+  }
+
+  /**
+   * Emula `due` fotogramas más los que quedaran pendientes y manda el último a la ventana. Devuelve si aún quedan.
+   * `onRefresh`: lo pide un refresco, que es cuando la ventana quiere una imagen.
+   */
+  private advance(due: number, t: number, onRefresh: boolean): boolean {
+    if (!this.session || this.stopped) return false; // al parar, el juego se queda como se va a guardar
+    const speed = this.governor.target;
+    this.owed += due;
     this.last = t;
-    const frameMs = 1000 / this.fps;
+    const limit = Math.ceil(MAX_CATCH_UP * Math.max(1, speed));
     let n = 0;
-    while (this.acc >= frameMs && n < MAX_CATCH_UP) {
+    // El margen es por el redondeo: tres veces 1/3 no llega a 1.
+    while (this.owed >= 1 - 1e-6 && n < limit && (n === 0 || this.now() - t < MAX_BATCH_MS)) {
+      this.paceSound(speed);
       this.deps.emulator.runFrame();
-      this.acc -= frameMs;
+      this.owed -= 1;
       n++;
-      this.frames++;
-      this.session.ctx.events.emit('frame', this.frames);
-      if (this.frames % SAVE_EVERY_FRAMES === 0) {
-        this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` }));
-      }
+      this.tick(this.session, speed);
     }
-    if (n === MAX_CATCH_UP) this.acc = 0; // la máquina va lenta: no acumular retraso
-    // La ventana va lenta: el buzón conserva solo el último. Si tarda más de 1 s, se da por perdido y se reenvía.
-    if (this.awaitingAck && t - this.sentAt < ACK_TIMEOUT_MS) return;
+    this.measuredFrames += n;
+    const behind = this.owed >= 1;
+    this.owed = Math.min(this.owed, Math.max(1, MAX_BACKLOG_MS * this.framesPerMs()));
+    this.reportSpeed(t);
+    if (t - this.savedAt >= SAVE_EVERY_MS) {
+      this.savedAt = t;
+      this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true }));
+    }
+    if (onRefresh || t - this.sentAt >= MIN_FRAME_GAP_MS) this.sendFrame(t);
+    if (n > 0) this.measure(n, t);
+    return behind;
+  }
+
+  /** Avisa a los plugins de que el juego ha avanzado, sin pasar del ritmo normal: no tienen que saber de velocidades. */
+  private tick(session: Session, speed: number): void {
+    this.tickAcc += 1 / Math.max(1, speed);
+    if (this.tickAcc < 1 - 1e-9) return; // 1/3 + 1/3 + 1/3 no llega a 1 por el redondeo
+    this.tickAcc = Math.max(0, this.tickAcc - 1);
+    session.ctx.events.emit('frame', ++this.ticks);
+  }
+
+  /** Lo que ha costado la tanda que empezó en `t`: con eso se sabe qué velocidad aguanta el PC. */
+  private measure(frames: number, t: number): void {
+    const now = this.now();
+    this.busyFrames += frames;
+    this.busyMs += now - t;
+    if (now - this.busySince < MEASURE_EVERY_MS) return;
+    this.governor.measure(this.busyFrames, this.busyMs, this.fps);
+    this.busyFrames = this.busyMs = 0;
+    this.busySince = now;
+  }
+
+  private reportSpeed(t: number): void {
+    const ms = t - this.measuredAt;
+    if (ms < REPORT_SPEED_EVERY_MS) return;
+    this.deps.post({ t: 'speed', real: (this.measuredFrames * 1000) / this.fps / ms });
+    this.measuredAt = t;
+    this.measuredFrames = 0;
+  }
+
+  private sendFrame(t: number): void {
+    // La ventana va lenta: el buzón conserva solo el último. Si tarda más de 1 s, se dan por perdidos y se reenvía.
+    if (t - this.sentAt >= ACK_TIMEOUT_MS) this.unconfirmed = 0;
+    if (this.unconfirmed >= MAX_UNCONFIRMED) return;
     const f = this.mailbox.take();
-    if (f) {
-      this.awaitingAck = true;
-      this.sentAt = t;
-      const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
-      this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height }, [copy.buffer]);
-    }
+    if (!f) return;
+    this.unconfirmed++;
+    this.sentAt = t;
+    const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
+    this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height }, [copy.buffer]);
   }
 
   /** Encola un guardado; las escrituras van de una en una y en orden. */
@@ -200,6 +384,7 @@ export class EngineHost {
       this.lastSaved = previous; // no se guardó: el próximo intento debe volver a escribir
       throw err;
     }
+    this.deps.post({ t: 'saved', at: Date.now() });
   }
 
   /** Antes de la primera escritura de la sesión, copia en `.sav.bak` la partida que había al cargar. Si falla, no se toca el `.sav`. */

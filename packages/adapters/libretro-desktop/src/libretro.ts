@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import koffi from 'koffi';
+import { CoreOptions } from './core-options';
 import { ENV, PIXEL_FORMAT } from './libretro-types';
 
 export interface CoreCallbacks {
@@ -71,10 +72,10 @@ export function readNative(ptr: any, len: number): Uint8Array<ArrayBuffer> {
 }
 
 /** Copia bytes de JavaScript a memoria nativa. */
-export function writeNative(ptr: any, bytes: Uint8Array): void {
+export function writeNative(ptr: any, bytes: Uint8Array, at = 0): void {
   for (let off = 0; off < bytes.length; off += CHUNK) {
     const part = bytes.subarray(off, Math.min(off + CHUNK, bytes.length));
-    koffi.encode(ptr, off, koffi.array('uint8_t', part.length), part);
+    koffi.encode(ptr, at + off, koffi.array('uint8_t', part.length), part);
   }
 }
 
@@ -98,7 +99,12 @@ export class LibretroCore {
   private loaded = false;
   private alive = true;
 
-  constructor(dllPath: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks) {
+  constructor(
+    dllPath: string,
+    dirs: { system: string; save: string },
+    private readonly cb: CoreCallbacks,
+    readonly options = new CoreOptions(),
+  ) {
     const lib = koffi.load(dllPath);
     const f = (decl: string) => lib.func(decl);
     this.fn = {
@@ -181,12 +187,12 @@ export class LibretroCore {
     return readNative(ptr, size);
   }
 
-  /** Escribe en una zona de memoria del núcleo (solo se usa para restaurar la partida guardada). */
-  writeMemory(id: 0 | 2, data: Uint8Array): boolean {
+  /** Escribe en una zona de memoria del núcleo, desde `offset`. Lo que no cabe se descarta. */
+  writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean {
     const ptr = this.fn.memData(id);
     const size = Number(this.fn.memSize(id));
-    if (!ptr || !size) return false;
-    writeNative(ptr, data.subarray(0, size));
+    if (!ptr || offset >= size) return false;
+    writeNative(ptr, data.subarray(0, size - offset), offset);
     return true;
   }
 
@@ -218,6 +224,10 @@ export class LibretroCore {
         this.pixelFormat = fmt;
         return true;
       }
+      case ENV.SET_VARIABLES:
+        return this.options.announce(data);
+      case ENV.GET_VARIABLE:
+        return this.options.answer(data);
       default:
         return false; // incluye SET_HW_RENDER: solo renderizado por software
     }

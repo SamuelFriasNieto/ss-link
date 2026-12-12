@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as realFs from 'node:fs/promises';
@@ -65,8 +65,19 @@ describe('FsStorage', () => {
     expect(await ok.get('saves/x.sav')).toEqual(Uint8Array.of(7, 7));
   });
 
+  test('dice cuándo se escribió por última vez, aunque fuera en otra sesión; si no existe, null', async () => {
+    const dir = root();
+    const s = new FsStorage(dir);
+    expect(await s.savedAt('saves/x.sav')).toBeNull();
+    await s.put('saves/x.sav', Uint8Array.of(1));
+    const when = new Date('2026-12-07T10:00:00Z');
+    utimesSync(join(dir, 'saves', 'x.sav'), when, when);
+    expect(await new FsStorage(dir).savedAt('saves/x.sav')).toBe(when.getTime());
+  });
+
   test('una clave no puede salir de la carpeta raíz', async () => {
     const s = new FsStorage(root());
+    await expect(s.savedAt('../fuera.bin')).rejects.toThrow(/fuera/);
     await expect(s.put('../fuera.bin', Uint8Array.of(1))).rejects.toThrow(/fuera/);
     await expect(s.get('saves/../../fuera.bin')).rejects.toThrow(/fuera/);
   });

@@ -152,8 +152,15 @@ function run(): void {
       try {
         writeFileSync(shot, (await win.webContents.capturePage()).toPNG());
       } catch {
-        // Windows no deja capturar una ventana que no está a la vista: se guarda el canvas del juego.
-        const dataUrl = await inWindow("document.getElementById('screen').toDataURL('image/png')");
+        // Windows no deja capturar una ventana que no está a la vista: se guardan las pantallas del juego, una bajo otra.
+        const dataUrl = await inWindow(`(() => {
+          const screens = [...document.querySelectorAll('#game canvas')];
+          const all = document.createElement('canvas');
+          all.width = Math.max(1, ...screens.map((c) => c.width));
+          all.height = screens.reduce((h, c) => h + c.height, 0) || 1;
+          screens.reduce((y, c) => (all.getContext('2d').drawImage(c, 0, y), y + c.height), 0);
+          return all.toDataURL('image/png');
+        })()`);
         writeFileSync(shot, Buffer.from(dataUrl.split(',')[1], 'base64'));
       }
     };

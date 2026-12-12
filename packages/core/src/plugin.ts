@@ -30,6 +30,10 @@ export interface SessionIdentity {
 }
 
 export type CoreEvents = {
+  /**
+   * El juego ha avanzado; lleva la cuenta de avisos. No pasa del ritmo normal de la consola (unos 60 por segundo)
+   * aunque el juego vaya acelerado: entre dos avisos puede haber varios fotogramas emulados (ADR 0021).
+   */
   frame: number;
   'session:start': SessionIdentity;
   'session:end': undefined;
@@ -45,6 +49,29 @@ export interface SessionContext {
   memory(region?: string): MemoryView | null;
 }
 
+/** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0022). */
+export interface ScreenArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  touch: boolean;
+}
+
+/** Un cambio en la copia de la ROM que se le da al emulador. El archivo del jugador nunca se toca. */
+export interface RomPatch {
+  offset: number;
+  bytes: Uint8Array;
+}
+
+/** Cómo llevar el sonido de un juego a su propio ritmo aunque el juego vaya a otro (ADR 0021). */
+export interface SoundPacing {
+  /** Hay que aplicarlos antes de cargar la ROM. Mientras no se escriba ningún ritmo, el sonido va como siempre. */
+  patches: RomPatch[];
+  /** Lo que hay que escribir en la memoria de la consola para que el sonido vaya `slowdown` veces más lento que el juego. */
+  pace(slowdown: number): { region: string; address: number; bytes: Uint8Array };
+}
+
 export interface SystemPlugin {
   kind: 'system';
   id: string;
@@ -52,7 +79,11 @@ export interface SystemPlugin {
   /** Extensiones de archivo en minúsculas, con punto. */
   extensions: string[];
   memoryMap: MemoryRegion[];
+  /** Sus pantallas, empezando por la principal. Cómo se colocan lo decide la app. */
+  screens: ScreenArea[];
   readHeader(rom: Uint8Array): RomHeader | null;
+  /** Null si no se reconoce cómo genera el sonido este juego. Sin este método, la consola no lo permite. */
+  soundPacing?(rom: Uint8Array): SoundPacing | null;
 }
 
 export interface FamilyPlugin {

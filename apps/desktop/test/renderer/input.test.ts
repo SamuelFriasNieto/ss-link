@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import type { InputState } from '@ss-link/core';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { Input, JOYPAD } from '../../src/renderer/input';
+
+// Las pantallas de DS: la táctil es la mitad de abajo de la imagen.
+const TOUCH = { x: 0, y: 192, width: 256, height: 192, touch: true };
+const FRAME = { width: 256, height: 384 };
 
 let input: Input;
 let canvas: HTMLCanvasElement;
@@ -10,13 +14,16 @@ let changes: InputState[];
 const pressed = (id: number) => (input.state.buttons >> id) & 1;
 
 beforeEach(() => {
-  document.body.innerHTML = '<canvas width="256" height="384"></canvas>';
+  document.body.innerHTML = '<canvas width="256" height="192"></canvas>';
   canvas = document.querySelector('canvas')!;
-  canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 256, height: 384, right: 256, bottom: 384, x: 0, y: 0, toJSON() {} }) as DOMRect;
-  const mine: InputState[] = []; // las instancias de tests anteriores siguen escuchando en window
-  changes = mine;
-  input = new Input(window, canvas, (s) => mine.push(s));
+  // El lienzo táctil, al doble de su tamaño y en cualquier sitio de la ventana.
+  canvas.getBoundingClientRect = () => ({ left: 100, top: 50, width: 512, height: 384, right: 612, bottom: 434, x: 100, y: 50, toJSON() {} }) as DOMRect;
+  changes = [];
+  input = new Input(window, (s) => changes.push(s));
+  input.touch(canvas, TOUCH, FRAME);
 });
+
+afterEach(() => input.dispose());
 
 describe('teclado', () => {
   test('X pulsa A y al soltar deja de pulsarla, avisando de cada cambio', () => {
@@ -48,17 +55,58 @@ describe('teclado', () => {
 });
 
 describe('pantalla táctil con el ratón', () => {
-  test('pulsar en el centro de la pantalla de abajo', () => {
-    canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 128, clientY: 288, button: 0, bubbles: true }));
+  const mouse = (type: string, clientX: number, clientY: number, on: EventTarget = canvas) => on.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }));
+  /** El píxel de la imagen completa que recibe el emulador. */
+  const pixel = () => {
+    const { x, y } = input.state.pointer;
+    return [((x / 0x7fff + 1) / 2) * FRAME.width, ((y / 0x7fff + 1) / 2) * FRAME.height].map(Math.round);
+  };
+
+  test('el centro del lienzo es el centro de la pantalla de abajo', () => {
+    mouse('mousedown', 100 + 256, 50 + 192);
     expect(input.state.pointer.pressed).toBe(true);
-    expect(Math.abs(input.state.pointer.x)).toBeLessThanOrEqual(0x7fff * 0.02);
-    expect(input.state.pointer.y).toBeGreaterThan(0x3fff * 0.98);
-    expect(input.state.pointer.y).toBeLessThan(0x3fff * 1.02);
+    expect(pixel()).toEqual([128, 192 + 96]);
   });
 
-  test('soltar el botón', () => {
-    canvas.dispatchEvent(new MouseEvent('mousedown', { clientX: 10, clientY: 300, button: 0, bubbles: true }));
-    window.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+  test('la esquina de arriba a la izquierda es la primera fila de la pantalla táctil, no la de arriba', () => {
+    mouse('mousedown', 100, 50);
+    expect(pixel()).toEqual([0, 192]);
+  });
+
+  test('arrastrar fuera del lienzo lo deja en el borde', () => {
+    mouse('mousedown', 356, 242);
+    mouse('mousemove', 5000, -300, window);
+    expect(pixel()).toEqual([255, 192]);
+    mouse('mousemove', -5000, 9000, window);
+    expect(pixel()).toEqual([0, 383]);
+  });
+
+  test('mover el ratón sin pulsar no avisa de nada', () => {
+    mouse('mousemove', 200, 200, window);
+    expect(changes).toEqual([]);
+  });
+
+  test('soltar el botón, también fuera del lienzo', () => {
+    mouse('mousedown', 200, 200);
+    mouse('mouseup', 5000, 200, window);
     expect(input.state.pointer.pressed).toBe(false);
   });
+
+  test('al quitar el lienzo (otra ROM) deja de escucharlo y se levanta el lápiz', () => {
+    const other = new Input(window, (s) => changes.push(s));
+    const touch = other.touch(canvas, TOUCH, FRAME);
+    mouse('mousedown', 200, 200);
+    expect(other.state.pointer.pressed).toBe(true);
+    touch.dispose();
+    expect(other.state.pointer.pressed).toBe(false);
+    mouse('mousedown', 200, 200);
+    expect(other.state.pointer.pressed).toBe(false);
+    other.dispose();
+  });
+});
+
+test('al cerrarse deja de escuchar el teclado', () => {
+  input.dispose();
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+  expect(changes).toEqual([]);
 });

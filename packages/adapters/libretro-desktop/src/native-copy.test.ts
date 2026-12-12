@@ -18,3 +18,14 @@ test('copia a memoria nativa más de 64 MiB (una ROM de 128 MiB)', () => {
     koffi.free(mem);
   }
 }, 30000);
+
+test('escribe desde un desplazamiento sin tocar lo demás', () => {
+  const mem = koffi.alloc('uint8_t', 8);
+  try {
+    writeNative(mem, new Uint8Array(8).fill(9));
+    writeNative(mem, Uint8Array.of(1, 2), 4);
+    expect([...readNative(mem, 8)]).toEqual([9, 9, 9, 9, 1, 2, 9, 9]);
+  } finally {
+    koffi.free(mem);
+  }
+});
