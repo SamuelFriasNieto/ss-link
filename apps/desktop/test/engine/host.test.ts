@@ -1,93 +1,7 @@
-import { MemoryView, NETWORK, UI_BRIDGE, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type VideoFrame } from '@ss-link/core';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { pokemonFamily } from '@ss-link/family-pokemon';
-import { ndsSystem } from '@ss-link/system-nds';
+import { NETWORK, UI_BRIDGE, type FeaturePlugin } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FrameMailbox } from '../../src/engine/frame-mailbox';
-import { EngineHost } from '../../src/engine/host';
-import type { FromEngine } from '../../src/engine/protocol';
-
-const MAIN = { name: 'main', base: 0x02000000, size: 0x1000 };
-
-class FakeEmulator implements Emulator, Memory {
-  frames = 0;
-  inputs: InputState[] = [];
-  written: Uint8Array[] = [];
-  save = new Uint8Array(8);
-  unloaded = false;
-  private video: (f: VideoFrame) => void = () => {};
-  load(): AvInfo {
-    return { fps: 60, sampleRate: 32768, width: 256, height: 384 };
-  }
-  runFrame() {
-    this.frames++;
-    this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
-  }
-  setInput(s: InputState) {
-    this.inputs.push(s);
-  }
-  onVideo(cb: (f: VideoFrame) => void) {
-    this.video = cb;
-  }
-  onAudio() {}
-  saveRam() {
-    return this.save.slice();
-  }
-  writeSaveRam(d: Uint8Array) {
-    this.written.push(d.slice());
-    this.save.set(d.subarray(0, this.save.length));
-    return true;
-  }
-  regions() {
-    return [MAIN];
-  }
-  read() {
-    return new MemoryView(MAIN, new Uint8Array(MAIN.size));
-  }
-  unload() {
-    this.unloaded = true;
-  }
-}
-
-class FakeStorage implements Storage {
-  data = new Map<string, Uint8Array>();
-  puts: string[] = [];
-  async get(key: string) {
-    return this.data.get(key) ?? null;
-  }
-  async put(key: string, d: Uint8Array) {
-    this.puts.push(key);
-    this.data.set(key, d.slice());
-  }
-}
-
-function romWithCode(code: string): Uint8Array {
-  const rom = new Uint8Array(0x200);
-  rom.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
-  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
-  return rom;
-}
-
-function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[] } = {}) {
-  let scheduled = 0;
-  const emulator = new FakeEmulator();
-  const storage = new FakeStorage();
-  const posted: FromEngine[] = [];
-  let now = 0;
-  const plugins: Plugins = { systems: [ndsSystem], families: [pokemonFamily], engines: [hgssEngine], features: opts.features ?? [] };
-  const host = new EngineHost({
-    emulator,
-    storage,
-    plugins,
-    post: (m) => posted.push(m),
-    readRom: async () => opts.rom ?? romWithCode('IPGS'),
-    now: () => now,
-    schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()
-  });
-  return { host, emulator, storage, posted, advance: (ms: number) => ((now += ms), host.step()), scheduled: () => scheduled };
-}
-
-const PATH = 'F:\\Descargas\\juego.nds';
+import { PATH, setup } from './fakes';
 
 describe('FrameMailbox', () => {
   test('se queda solo con el fotograma más reciente', () => {
@@ -157,7 +71,7 @@ describe('EngineHost', () => {
     expect(last && last.t === 'frame' && new Uint8Array(last.rgba)[0]).toBe(4);
   });
 
-  test('guarda la partida cada 300 fotogramas si ha cambiado, y no si no ha cambiado', async () => {
+  test('guarda la partida cada 5 segundos si ha cambiado, y no si no ha cambiado', async () => {
     const { host, emulator, storage, advance } = setup();
     const runUntil = async (frames: number) => {
       while (emulator.frames < frames) advance(17);
@@ -174,6 +88,56 @@ describe('EngineHost', () => {
     expect(storage.puts).toEqual(['saves/juego.sav', 'saves/juego.sav']);
   });
 
+  test('la sesión dice cuándo se guardó la partida por última vez', async () => {
+    const { host, storage, posted } = setup();
+    storage.data.set('saves/juego.sav', Uint8Array.of(7));
+    storage.dates.set('saves/juego.sav', 1234);
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ savedAt: 1234 });
+  });
+
+  test('sin partida, o si no se puede saber la fecha, no dice ninguna y el juego arranca igual', async () => {
+    const nothing = setup();
+    await nothing.host.handle({ t: 'load', romPath: PATH });
+    expect(nothing.posted.find((m) => m.t === 'session')).toMatchObject({ savedAt: null });
+    const broken = setup();
+    broken.storage.savedAt = async () => {
+      throw new Error('disco raro');
+    };
+    await broken.host.handle({ t: 'load', romPath: PATH });
+    expect(broken.posted.find((m) => m.t === 'session')).toMatchObject({ savedAt: null });
+  });
+
+  test('cada vez que la partida se escribe, avisa con la hora; si no ha cambiado o falla, no', async () => {
+    const { host, emulator, storage, posted, advance } = setup();
+    const after5s = async () => {
+      for (let i = 0; i < 300; i++) advance(17);
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    const saved = () => posted.filter((m) => m.t === 'saved').map((m) => m.at);
+    await host.handle({ t: 'load', romPath: PATH });
+    await after5s();
+    expect(saved()).toEqual([]);
+    emulator.save[0] = 1;
+    const before = Date.now();
+    await after5s();
+    expect(saved()).toHaveLength(1);
+    expect(saved()[0]).toBeGreaterThanOrEqual(before);
+    expect(saved()[0]).toBeLessThanOrEqual(Date.now());
+    storage.put = async () => {
+      throw new Error('disco lleno');
+    };
+    emulator.save[0] = 2;
+    await after5s();
+    expect(saved()).toHaveLength(1);
+  });
+
+  test('la sesión lleva las pantallas de la consola', async () => {
+    const { host, posted } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ screens: [{ y: 0, touch: false }, { y: 192, touch: true }] });
+  });
+
   test('si falla un guardado periódico, avisa del error sin tumbar el motor', async () => {
     const { host, emulator, storage, posted, advance } = setup();
     await host.handle({ t: 'load', romPath: PATH });
@@ -183,7 +147,7 @@ describe('EngineHost', () => {
     emulator.save[0] = 1;
     while (emulator.frames < 300) advance(17);
     await new Promise((r) => setTimeout(r, 0));
-    expect(posted.some((m) => m.t === 'error' && /disco lleno/.test(m.message))).toBe(true);
+    expect(posted.some((m) => m.t === 'error' && m.saving && /disco lleno/.test(m.message))).toBe(true);
   });
 
   test('al parar escribe la partida si ha cambiado, descarga el emulador y avisa al final', async () => {
@@ -216,7 +180,8 @@ describe('EngineHost', () => {
     emulator.save[0] = 1;
     await host.stop();
     expect(emulator.unloaded).toBe(true);
-    expect(posted.some((m) => m.t === 'error')).toBe(true);
+    // Este motor ya no lo reintenta: no puede decir que el siguiente guardado lo arregla.
+    expect(posted.filter((m) => m.t === 'error')).toEqual([{ t: 'error', message: 'No se pudo guardar la partida: disco lleno' }]);
     expect(posted.at(-1)).toEqual({ t: 'stopped' });
   });
 
@@ -307,6 +272,19 @@ describe('EngineHost: la partida guardada nunca se pisa', () => {
     expect(posted.some((m) => m.t === 'session')).toBe(false);
     expect(scheduled()).toBe(0);
     expect(storage.puts).toEqual([]);
+  });
+
+  test('si llega stop mientras se mira la fecha del guardado, tampoco arranca', async () => {
+    const { host, storage, posted, scheduled } = setup();
+    let release: (v: number | null) => void = () => {};
+    storage.savedAt = () => new Promise((r) => (release = r));
+    const loading = host.handle({ t: 'load', romPath: PATH });
+    await new Promise((r) => setTimeout(r, 0));
+    await host.stop();
+    release(1234);
+    await loading;
+    expect(posted.at(-1)).toEqual({ t: 'stopped' });
+    expect(scheduled()).toBe(0);
   });
 
   test('los guardados van en orden: el final no empieza hasta que termina el anterior', async () => {

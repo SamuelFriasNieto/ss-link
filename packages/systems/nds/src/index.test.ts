@@ -14,8 +14,19 @@ describe('ndsSystem', () => {
     expect(ndsSystem.memoryMap).toEqual([{ name: 'main', base: 0x02000000, size: 0x400000 }]);
   });
 
+  test('declara sus dos pantallas dentro de la imagen: la de arriba y, debajo, la táctil', () => {
+    expect(ndsSystem.screens).toEqual([
+      { x: 0, y: 0, width: 256, height: 192, touch: false },
+      { x: 0, y: 192, width: 256, height: 192, touch: true },
+    ]);
+  });
+
   test('lee el título y el código del juego de la cabecera', () => {
     expect(ndsSystem.readHeader(header('POKEMON SS', 'IPGS'))).toEqual({ title: 'POKEMON SS', gameCode: 'IPGS' });
+  });
+
+  test('dice cómo llevar el sonido a su ritmo, si reconoce el programa de sonido del juego', () => {
+    expect(ndsSystem.soundPacing?.(header('POKEMON SS', 'IPGS'))).toBeNull();
   });
 
   test('una cabecera demasiado corta o sin código válido no es una ROM de DS', () => {

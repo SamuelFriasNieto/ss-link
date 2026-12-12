@@ -1,0 +1,72 @@
+// Cuánto se parecen dos grabaciones: qué notas suenan en cada momento, sin importar el volumen.
+
+const SIZE = 2048;
+const HOP = 512;
+const BANDS = 79;
+const LOWEST_HZ = 55;
+
+/** FFT en el sitio (tamaño potencia de 2). */
+function fft(re: Float64Array, im: Float64Array): void {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) [re[i], re[j], im[i], im[j]] = [re[j], re[i], im[j], im[i]];
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const angle = (-2 * Math.PI) / len;
+    for (let i = 0; i < n; i += len) {
+      for (let k = 0; k < len / 2; k++) {
+        const [c, s] = [Math.cos(angle * k), Math.sin(angle * k)];
+        const a = i + k;
+        const b = a + len / 2;
+        const x = re[b] * c - im[b] * s;
+        const y = re[b] * s + im[b] * c;
+        [re[b], im[b], re[a], im[a]] = [re[a] - x, im[a] - y, re[a] + x, im[a] + y];
+      }
+    }
+  }
+}
+
+/** Energía por semitono a lo largo del tiempo, con cada semitono centrado en su media. */
+function notes(mono: Float64Array, rate: number): Float64Array[] {
+  const rows: Float64Array[] = [];
+  for (let at = 0; at + SIZE <= mono.length; at += HOP) {
+    const re = Float64Array.from({ length: SIZE }, (_, i) => mono[at + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / SIZE)));
+    const im = new Float64Array(SIZE);
+    fft(re, im);
+    const row = new Float64Array(BANDS);
+    for (let k = 1; k < SIZE / 2; k++) {
+      const band = Math.floor(12 * Math.log2((k * rate) / SIZE / LOWEST_HZ));
+      if (band >= 0 && band < BANDS) row[band] += Math.hypot(re[k], im[k]);
+    }
+    rows.push(row.map((v) => Math.log1p(v / 50)));
+  }
+  for (let b = 0; b < BANDS; b++) {
+    const mean = rows.reduce((s, r) => s + r[b], 0) / rows.length;
+    for (const r of rows) r[b] -= mean;
+  }
+  return rows;
+}
+
+/** De 0 (nada que ver) a 1 (iguales): el mejor parecido de los primeros 10 s de `sample` con cualquier tramo de `reference`. */
+export function similarity(reference: Float64Array, sample: Float64Array, rate: number): number {
+  const ref = notes(reference, rate);
+  const got = notes(sample, rate);
+  const length = Math.min(got.length, Math.floor((10 * rate) / HOP), ref.length);
+  let best = 0;
+  for (let from = 0; from + length <= ref.length; from++) {
+    let dot = 0;
+    let [a, b] = [0, 0];
+    for (let i = 0; i < length; i++) {
+      for (let k = 0; k < BANDS; k++) {
+        dot += ref[from + i][k] * got[i][k];
+        a += ref[from + i][k] ** 2;
+        b += got[i][k] ** 2;
+      }
+    }
+    best = Math.max(best, dot / Math.sqrt(a * b));
+  }
+  return best;
+}

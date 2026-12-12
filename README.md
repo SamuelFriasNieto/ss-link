@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido y la colocación de las pantallas; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -80,6 +80,20 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 | Enter | Start |
 | Shift derecho | Select |
 | Ratón sobre la pantalla de abajo | Pantalla táctil |
+
+### La barra
+
+| Control | Qué hace | Atajo |
+|---|---|---|
+| Velocidad | De 0,5× a 5×. Si tu PC no llega, la barra dice a cuánto va | `,` baja y `.` sube |
+| Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
+| Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
+| Tamaño y reparto | Cuánto ocupa el juego, y cuánto de eso la pantalla de arriba | |
+| Disposición | Apiladas o lado a lado, con la de arriba o la táctil mayor | `E` intercambia las dos |
+
+Todo se recuerda para la próxima vez. Con el sonido a 1×, cuando el juego espera a que acabe una melodía, esa espera no se acelera.
+
+Junto al nombre del juego sale cuándo guardaste por última vez.
 
 La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos, al cargar otra ROM y al cerrar la ventana, solo si ha cambiado. Antes de la primera escritura de cada sesión, la app copia la partida que había en `<juego>.sav.bak` (una sola copia: la siguiente sesión que guarde la sustituye). Si algo sale mal, para recuperarla:
 
@@ -159,6 +173,14 @@ El juego coloca sus datos en un sitio distinto en cada carga, así que cada dato
 ```bash
 pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida tools/headless/plan-ejemplo.json
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
+```
+
+## Comprobar el sonido acelerado
+
+El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprobarlo con un juego real, `tools/sound` graba la misma música con el juego sin tocar y acelerado, y mide cuánto se parecen. Las grabaciones quedan en la carpeta de salida, para escucharlas. El plan de pulsaciones lleva el juego hasta donde suene música:
+
+```bash
+pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
 ```
 
 ## Licencia

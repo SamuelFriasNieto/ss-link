@@ -8,6 +8,7 @@ const system: SystemPlugin = {
   id: 'sys',
   name: 'Sistema',
   extensions: ['.rom'],
+  screens: [],
   memoryMap: [],
   readHeader: () => null,
 };

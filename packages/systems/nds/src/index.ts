@@ -1,4 +1,5 @@
 import type { RomHeader, SystemPlugin } from '@ss-link/core';
+import { soundPacing } from './sound-pacing';
 
 const HEADER_SIZE = 0x200;
 const GAME_CODE = /^[A-Z0-9]{4}$/;
@@ -20,5 +21,10 @@ export const ndsSystem: SystemPlugin = {
   name: 'Nintendo DS',
   extensions: ['.nds'],
   memoryMap: [{ name: 'main', base: 0x02000000, size: 0x400000 }],
+  screens: [
+    { x: 0, y: 0, width: 256, height: 192, touch: false },
+    { x: 0, y: 192, width: 256, height: 192, touch: true },
+  ],
   readHeader,
+  soundPacing: (rom) => soundPacing(rom),
 };

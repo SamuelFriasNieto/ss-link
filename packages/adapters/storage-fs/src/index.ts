@@ -28,6 +28,11 @@ export class FsStorage implements Storage {
     return existsSync(path) ? new Uint8Array(await fsp.readFile(path)) : null;
   }
 
+  async savedAt(key: string): Promise<number | null> {
+    const path = this.path(key);
+    return existsSync(path) ? Math.round((await fsp.stat(path)).mtimeMs) : null;
+  }
+
   /** Escritura atómica: archivo temporal y renombrar, para no dejar nunca una partida a medias. */
   async put(key: string, data: Uint8Array): Promise<void> {
     const path = this.path(key);

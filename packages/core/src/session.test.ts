@@ -13,6 +13,7 @@ const system: SystemPlugin = {
   id: 'sys',
   name: 'Sistema',
   extensions: ['.rom'],
+  screens: [],
   memoryMap: [MAIN],
   readHeader: (rom) => (rom[0] === 0x53 ? { title: 'T', gameCode: String.fromCharCode(...rom.subarray(1, 5)) } : null),
 };
@@ -114,7 +115,7 @@ describe('startSession', () => {
 
   test('la memoria de la sesión viene del puerto Memory', () => {
     const ports = new PortRegistry();
-    const mem: Memory = { regions: () => [MAIN], read: (name) => (name === 'main' ? new MemoryView(MAIN, new Uint8Array(16)) : null) };
+    const mem: Memory = { regions: () => [MAIN], read: (name) => (name === 'main' ? new MemoryView(MAIN, new Uint8Array(16)) : null), write: () => false };
     ports.set(MEMORY, mem);
     const s = startSession(identity(null), plugins(), ports);
     expect(s.ctx.memory()?.region.name).toBe('main');

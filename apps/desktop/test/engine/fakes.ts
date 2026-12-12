@@ -1,0 +1,128 @@
+// Dobles de prueba del motor: un emulador y un almacenamiento de mentira, y un EngineHost que se mueve a mano.
+import { MemoryView, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type SystemPlugin, type VideoFrame } from '@ss-link/core';
+import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { pokemonFamily } from '@ss-link/family-pokemon';
+import { ndsSystem } from '@ss-link/system-nds';
+import { EngineHost } from '../../src/engine/host';
+import type { FromEngine } from '../../src/engine/protocol';
+
+export const PATH = 'F:\\Descargas\\juego.nds';
+
+const MAIN = { name: 'main', base: 0x02000000, size: 0x1000 };
+
+export class FakeEmulator implements Emulator, Memory {
+  frames = 0;
+  inputs: InputState[] = [];
+  written: Uint8Array[] = [];
+  save = new Uint8Array(8);
+  unloaded = false;
+  /** Lo que pasa mientras se emula un fotograma (p. ej. que corra el reloj). */
+  onRun: () => void = () => {};
+  private video: (f: VideoFrame) => void = () => {};
+  /** La ROM que le han dado, tal como estaba en ese momento. */
+  rom: Uint8Array | null = null;
+  load(rom: Uint8Array): AvInfo {
+    this.rom = rom.slice();
+    return { fps: 60, sampleRate: 32768, width: 256, height: 384 };
+  }
+  runFrame() {
+    this.frames++;
+    this.onRun();
+    this.audio(new Int16Array(547 * 2).fill(1000)); // lo que suena en un fotograma
+    this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
+  }
+  setInput(s: InputState) {
+    this.inputs.push(s);
+  }
+  onVideo(cb: (f: VideoFrame) => void) {
+    this.video = cb;
+  }
+  private audio: (s: Int16Array) => void = () => {};
+  onAudio(cb: (s: Int16Array) => void) {
+    this.audio = cb;
+  }
+  saveRam() {
+    return this.save.slice();
+  }
+  writeSaveRam(d: Uint8Array) {
+    this.written.push(d.slice());
+    this.save.set(d.subarray(0, this.save.length));
+    return true;
+  }
+  /** Lo escrito en la memoria de la consola: [región, dirección, bytes]. */
+  pokes: [string, number, Uint8Array][] = [];
+  write(region: string, address: number, bytes: Uint8Array) {
+    this.pokes.push([region, address, bytes.slice()]);
+    return true;
+  }
+  regions() {
+    return [MAIN];
+  }
+  read() {
+    return new MemoryView(MAIN, new Uint8Array(MAIN.size));
+  }
+  unload() {
+    this.unloaded = true;
+  }
+}
+
+export class FakeStorage implements Storage {
+  data = new Map<string, Uint8Array>();
+  puts: string[] = [];
+  async get(key: string) {
+    return this.data.get(key) ?? null;
+  }
+  /** Cuándo se guardó cada clave en una sesión anterior. */
+  dates = new Map<string, number>();
+  async savedAt(key: string) {
+    return this.dates.get(key) ?? null;
+  }
+  async put(key: string, d: Uint8Array) {
+    this.puts.push(key);
+    this.data.set(key, d.slice());
+  }
+}
+
+export function romWithCode(code: string): Uint8Array {
+  const rom = new Uint8Array(0x200);
+  rom.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
+  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+  return rom;
+}
+
+export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; system?: Partial<SystemPlugin> } = {}) {
+  let scheduled = 0;
+  const emulator = new FakeEmulator();
+  const storage = new FakeStorage();
+  const posted: FromEngine[] = [];
+  let now = 0;
+  const plugins: Plugins = { systems: [{ ...ndsSystem, ...opts.system }], families: [pokemonFamily], engines: [hgssEngine], features: opts.features ?? [] };
+  const host = new EngineHost({
+    emulator,
+    storage,
+    plugins,
+    post: (m) => posted.push(m),
+    readRom: async () => opts.rom ?? romWithCode('IPGS'),
+    now: () => now,
+    schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()
+  });
+  const advance = (ms: number) => ((now += ms), host.step());
+  return {
+    host,
+    emulator,
+    storage,
+    posted,
+    advance,
+    scheduled: () => scheduled,
+    /** Emular un fotograma tarda `ms` de reloj. */
+    frameCosts: (ms: number) => (emulator.onRun = () => (now += ms)),
+    /** Mueve el motor como el bucle real (cada 4 ms, o enseguida si lo pide) durante `ms`, con una ventana que confirma cada fotograma al momento. */
+    run: async (ms: number) => {
+      let again = false;
+      for (const end = now + ms; now < end; ) {
+        again = advance(again ? 0 : 4);
+        await host.handle({ t: 'frame-ack' });
+      }
+    },
+  };
+}

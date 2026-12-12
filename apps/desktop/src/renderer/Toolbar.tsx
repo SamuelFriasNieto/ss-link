@@ -1,0 +1,254 @@
+// La barra del emulador (ADR 0022): velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SPEEDS } from '../engine/protocol';
+import { ago } from './ago';
+import { FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, SwapIcon } from './icons';
+import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
+import type { Settings } from './settings';
+
+export interface ToolbarProps {
+  /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
+  game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
+  /** Lo que pasa mientras no hay juego («Cargando…»). */
+  status: string;
+  lastRom: string | null;
+  onPick(): void;
+  onLast(): void;
+  settings: Settings;
+  onChange(patch: Partial<Settings>): void;
+  /** A qué velocidad va de verdad el juego, si se sabe. */
+  realSpeed: number | null;
+  twoScreens: boolean;
+  onFullscreen(): void;
+  /** Devuelve el teclado al juego. */
+  focusGame(): void;
+}
+
+/** Si la velocidad real se queda por debajo de esta parte de la elegida, se dice. */
+const FALLS_SHORT = 0.95;
+export const times = (speed: number) => `${speed.toLocaleString('es', { maximumFractionDigits: 1 })}×`;
+
+export function Toolbar(p: ToolbarProps) {
+  const { settings: s, onChange } = p;
+  const toGame = useFocusBack(p.focusGame);
+  const slow = p.realSpeed !== null && s.speed > 1 && p.realSpeed < s.speed * FALLS_SHORT;
+  return (
+    <header className="toolbar" {...toGame.root}>
+      <Game {...p} />
+      <span className="divider" />
+      <label className="control" title="Velocidad del juego (teclas , y .)">
+        <SpeedIcon />
+        <select aria-label="Velocidad" value={s.speed} onChange={toGame.after((e) => onChange({ speed: Number(e.target.value) }))}>
+          {SPEEDS.map((speed) => (
+            <option key={speed} value={speed}>
+              {times(speed)}
+            </option>
+          ))}
+        </select>
+        {slow && (
+          <span className="warn" title="Tu PC no llega a la velocidad elegida con este juego">
+            va a {times(p.realSpeed!)}
+          </span>
+        )}
+      </label>
+      <Sound settings={s} onChange={onChange} keepsSound={p.game?.keepsSound ?? true} />
+      <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
+        <FullscreenIcon />
+      </button>
+      <Slider label="Tamaño del juego" icon={<SizeIcon />} {...SIZE} value={s.size} onChange={(size) => onChange({ size })} />
+      {p.twoScreens && (
+        <>
+          <Slider label="Pantalla de arriba" title="Cuánto ocupa la pantalla de arriba" icon={<SplitIcon />} {...SPLIT} value={s.split} onChange={(split) => onChange({ split })} />
+          <label className="control" title="Cómo se colocan las pantallas">
+            <LayoutIcon />
+            <select aria-label="Disposición" value={presetOf(s)} onChange={toGame.after((e) => onChange(withPreset(e.target.value as PresetId)))}>
+              {PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" aria-label="Intercambiar pantallas" title="Intercambiar pantallas (tecla E)" onClick={() => onChange(swap({ direction: s.direction, split: s.split, swapped: s.swapped }))}>
+            <SwapIcon />
+          </button>
+        </>
+      )}
+    </header>
+  );
+}
+
+/**
+ * Tras usar un control con el ratón, el teclado vuelve al juego: si no, las flechas moverían el deslizador y Enter (que
+ * es Start) pulsaría el botón. Quien llega con el tabulador se queda donde está.
+ *
+ * Hay que devolverlo dos veces: al soltar (tras arrastrar un deslizador puede no haber clic) y tras el clic. Si se ha
+ * pulsado el icono o el texto de un control, es después de soltar cuando el navegador le da el foco y otro clic.
+ */
+function useFocusBack(focusGame: () => void) {
+  const bar = useRef<HTMLElement>(null);
+  const byMouse = useRef(false);
+  const focus = useRef(focusGame);
+  focus.current = focusGame;
+  /** Un desplegable abierto espera a que se elija algo. */
+  const back = () => {
+    if (byMouse.current && !openSelect(document.activeElement)) focus.current();
+  };
+  useEffect(() => {
+    let pressed = false;
+    const down = (e: Event) => {
+      const target = e.target as Element;
+      byMouse.current = !!bar.current?.contains(target);
+      // El desplegable no cuenta: se abre al pulsar, y si se suelta dentro de su lista no llega ningún aviso.
+      pressed = byMouse.current && !isSelect(target);
+    };
+    // En toda la ventana: se puede soltar fuera de la barra.
+    const up = () => {
+      if (pressed) back();
+      pressed = false;
+    };
+    // Desde que se usa el teclado, el foco es suyo. Salvo en un desplegable que se tocó con el ratón y se dejó como
+    // estaba: esa tecla era para el juego, y no debe cambiarlo. Tampoco cuentan las que se pulsan sin soltar el ratón ni
+    // las que ya venían pulsadas (correr mientras se baja el volumen): siguen siendo del juego.
+    const key = (event: Event) => {
+      const e = event as globalThis.KeyboardEvent;
+      const target = e.target as Element;
+      if (!byMouse.current || openSelect(target)) return;
+      const held = pressed || e.repeat;
+      if (e.code !== 'Tab' && (held || isSelect(target)) && bar.current?.contains(target)) {
+        e.preventDefault();
+        if (!pressed) back(); // a medio arrastrar, quitarle el foco al deslizador lo soltaría
+      }
+      if (!held) byMouse.current = false;
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    window.addEventListener('keydown', key, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+      window.removeEventListener('keydown', key, true);
+    };
+  }, []);
+  return {
+    root: { ref: bar, onClick: back },
+    /** Para los desplegables: al elegir, el foco vuelve. */
+    after:
+      <E,>(run: (e: E) => void) =>
+      (e: E) => {
+        run(e);
+        if (byMouse.current) focus.current();
+      },
+  };
+}
+
+const isSelect = (e: Element | null) => e?.tagName === 'SELECT';
+
+/** ¿Es un desplegable con la lista abierta? Entonces el teclado es para elegir en ella. */
+function openSelect(e: Element | null): boolean {
+  try {
+    return isSelect(e) && e!.matches(':open');
+  } catch {
+    return false; // donde no se entiende `:open` (los tests)
+  }
+}
+
+function Game({ game, status, lastRom, onPick, onLast }: ToolbarProps) {
+  const now = useNow(30_000, game?.savedAt);
+  if (!game) {
+    return (
+      <>
+        <button type="button" onClick={onPick}>
+          <GameIcon />
+          Cargar ROM
+        </button>
+        {lastRom && (
+          <button type="button" title={lastRom} onClick={onLast}>
+            Última ROM
+          </button>
+        )}
+        {status && <span className="muted status">{status}</span>}
+      </>
+    );
+  }
+  return (
+    <>
+      <button type="button" title={`${game.path}\nPulsa para cargar otra ROM`} onClick={onPick}>
+        <GameIcon />
+        <span className="status">{game.label}</span>
+      </button>
+      <span className="muted" title="La última vez que guardaste dentro del juego">
+        {game.savedAt === null ? 'Sin guardar' : `Guardado ${ago(game.savedAt, now)}`}
+      </span>
+    </>
+  );
+}
+
+/** La hora, al día cada `every` milisegundos y cada vez que cambia `key`. */
+function useNow(every: number, key: unknown): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), every);
+    return () => clearInterval(id);
+  }, [every, key]);
+  return now;
+}
+
+function Sound({ settings: s, onChange, keepsSound }: { settings: Settings; onChange(patch: Partial<Settings>): void; keepsSound: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: Event) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const escape = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    window.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      window.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+  return (
+    <div className="control sound" ref={box}>
+      <button type="button" aria-label="Silenciar" aria-pressed={s.muted} title={s.muted ? 'Quitar el silencio' : 'Silenciar'} onClick={() => onChange({ muted: !s.muted })}>
+        {s.muted ? <MutedIcon /> : <SoundIcon />}
+      </button>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        Sonido
+      </button>
+      {open && (
+        <div className="popover">
+          <label>
+            Volumen
+            <input type="range" min={0} max={100} value={s.volume} onChange={(e) => onChange({ volume: Number(e.target.value), muted: false })} />
+          </label>
+          <label>
+            <input type="checkbox" checked={keepsSound && s.normalSound} disabled={!keepsSound} onChange={() => onChange({ normalSound: !s.normalSound })} />
+            Música y efectos a 1×
+          </label>
+          <p className="muted">
+            {keepsSound
+              ? 'Suenan a su velocidad normal aunque el juego vaya más rápido o más lento.'
+              : 'Este juego no lo permite: la música va a la velocidad del juego, con su tono normal.'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Slider({ label, title, icon, min, max, value, onChange }: { label: string; title?: string; icon: ReactNode; min: number; max: number; value: number; onChange(v: number): void }) {
+  return (
+    <label className="control" title={title ?? label}>
+      {icon}
+      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}

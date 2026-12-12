@@ -7,6 +7,7 @@
   "scripts": {
     "test": "vitest run",
     "headless": "tsx headless/cli.ts",
+    "sound": "tsx sound/cli.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
