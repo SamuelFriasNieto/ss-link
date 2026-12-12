@@ -309,9 +309,11 @@ select {
   box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
 }
 
-.mon-card-nature {
-  margin: 0 0 6px;
+.mon-card-table td.mon-card-nature {
+  font-family: system-ui, 'Segoe UI', sans-serif;
   font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .mon-card-body {
@@ -352,8 +354,10 @@ select {
 }
 
 /* El interruptor, centrado encima de las columnas IV y EV. */
-.mon-card-table .chart-row th {
-  padding-bottom: 3px;
+.mon-card-table .chart-row th,
+.mon-card-table .chart-row td {
+  padding-bottom: 6px;
+  vertical-align: middle;
 }
 
 .chart-switch {

@@ -71,6 +71,12 @@ describe('estrellas o barras', () => {
     expect(cell.colSpan).toBe(columnOf(ev) - columnOf(iv) + 1);
   });
 
+  test('la naturaleza va en la misma fila que el interruptor, a su izquierda', () => {
+    const card = openCard([feraligatr]);
+    const row = within(card).getByRole('group', { name: 'Gráfica de IVs y EVs' }).closest('tr')!;
+    expect(within(row).getByText('Naturaleza Firme')).toBeTruthy();
+  });
+
   test('con Barras, cada estadística lleva su barra de IV (sobre 31) y de EV (sobre 252), sin estrellas', () => {
     const card = openCard([feraligatr]);
     fireEvent.click(within(card).getByRole('button', { name: 'Barras' }));

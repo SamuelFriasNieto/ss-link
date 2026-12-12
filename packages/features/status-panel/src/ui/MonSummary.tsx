@@ -62,13 +62,14 @@ export function MonSummary({
   const bars = chart === 'bars';
   return (
     <div className="mon-card" role="tooltip" id={id}>
-      <p className="mon-card-nature">{natureText}</p>
       <div className="mon-card-body">
         <table className="mon-card-table mono">
           <thead>
-            {/* El interruptor, encima de IV y EV: las columnas de su izquierda no cambian, así que no se mueve. */}
+            {/* La naturaleza y, en la misma fila y encima de IV y EV, el interruptor: las columnas de su izquierda no cambian, así que no se mueve. */}
             <tr className="chart-row">
-              <td colSpan={3} />
+              <td colSpan={3} className="mon-card-nature">
+                {natureText}
+              </td>
               <th colSpan={2}>
                 <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
                   {CHARTS.map(({ kind, label, icon }) => (
