@@ -24,10 +24,31 @@ describe('SpeedGovernor: a qué velocidad mover el juego', () => {
     expect(g.target).toBe(4);
   });
 
-  test('si no llega, baja a una que pueda mantener, con un 10 % de margen', () => {
+  test('si no llega, baja a una entera que pueda mantener con margen: así cada imagen avanza lo mismo', () => {
     const g = chosen(5);
-    measure(g, 5, 20); // da para 3,33×
-    expect(g.target).toBeCloseTo(3, 5);
+    measure(g, 3.7, 20); // da para 4,5×; con margen, 4,05
+    expect(g.target).toBe(4);
+    measure(g, 4.4, 20); // da para 3,8×
+    expect(g.target).toBe(3);
+  });
+
+  test('vuelve a una elegida con decimales cuando puede', () => {
+    const g = chosen(2.5);
+    measure(g, 7, 20); // da para 2,4×
+    expect(g.target).toBe(2);
+    measure(g, 4, 20);
+    expect(g.target).toBe(2.5);
+  });
+
+  test('justo en el límite entre dos, se queda en una', () => {
+    const g = chosen(5);
+    measure(g, 3.75, 20); // con margen, justo 4
+    const seen = new Set<number>();
+    for (let i = 0; i < 60; i++) {
+      measure(g, i % 2 ? 3.65 : 3.85);
+      seen.add(g.target);
+    }
+    expect(seen.size).toBe(1);
   });
 
   test('una medida mala suelta no hunde la velocidad', () => {

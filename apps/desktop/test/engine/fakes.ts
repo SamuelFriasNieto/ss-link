@@ -114,6 +114,9 @@ export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; syst
     posted,
     advance,
     scheduled: () => scheduled,
+    clock: () => now,
+    /** Pasa el tiempo sin que el motor tenga turno. */
+    pass: (ms: number) => void (now += ms),
     /** Emular un fotograma tarda `ms` de reloj. */
     frameCosts: (ms: number) => (emulator.onRun = () => (now += ms)),
     /** Mueve el motor como el bucle real (cada 4 ms, o enseguida si lo pide) durante `ms`, con una ventana que confirma cada fotograma al momento. */

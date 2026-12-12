@@ -9,10 +9,18 @@ type Session = Extract<FromEngine, { t: 'session' }>;
 export function engineArrives() {
   const listeners: ((e: { data: unknown }) => void)[] = [];
   const sent: { t: string; [k: string]: unknown }[] = [];
+  /** Tipos de mensaje cuyo próximo envío falla. */
+  const failNext = new Set<string>();
   const port = {
     addEventListener: (_t: string, cb: (e: { data: unknown }) => void) => void listeners.push(cb),
     start() {},
-    postMessage: (m: never) => void sent.push(m),
+    postMessage: (m: never) => {
+      if (failNext.has((m as { t: string }).t)) {
+        failNext.delete((m as { t: string }).t);
+        throw new Error('canal roto');
+      }
+      sent.push(m);
+    },
   };
   const ev = new Event('message');
   Object.defineProperty(ev, 'data', { value: 'engine-port' });
@@ -21,6 +29,9 @@ export function engineArrives() {
   return {
     /** Lo que la ventana ha mandado al motor, de un tipo. */
     sent: (t: string) => sent.filter((m) => m.t === t),
+    /** En qué orden han salido los mensajes de esos tipos. */
+    order: (types: string[]) => sent.map((m) => m.t).filter((t) => types.includes(t)),
+    failOnce: (t: string) => void failNext.add(t),
     engine: (m: FromEngine) => act(() => listeners.forEach((cb) => cb({ data: m }))),
   };
 }
@@ -75,7 +86,7 @@ export function stubBrowser(): { painted: Painted[]; gains: { gain: { value: num
     'AudioContext',
     class {
       destination = {};
-      createScriptProcessor = () => ({ connect() {} });
+      audioWorklet = { addModule: () => new Promise(() => {}) };
       createGain = () => {
         const node = { gain: { value: 1 }, connect() {} };
         gains.push(node);

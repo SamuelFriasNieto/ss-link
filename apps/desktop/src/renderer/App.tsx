@@ -6,6 +6,7 @@ import { Audio } from './audio';
 import { ChatPanel } from './Chat';
 import { EngineClient } from './engine-client';
 import { features as featureUis } from './features';
+import { FrameQueue } from './frame-queue';
 import { GameView } from './GameView';
 import { Input } from './input';
 import { RoomPanel } from './Room';
@@ -73,16 +74,12 @@ export function App() {
   useEffect(() => {
     if (!client) return;
     const sound = (audio.current = new Audio());
+    const ack = () => client.send({ t: 'frame-ack' });
+    const images = new FrameQueue<Extract<FromEngine, { t: 'frame' }>>(ack);
     const subs = [
       client.on('av', (m) => sound.start(m.av.sampleRate)),
       client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
-      client.on('frame', (m) =>
-        showFrame(
-          m,
-          (rgba, width, height) => paintScreens(new ImageData(rgba, width, height), screens.current, canvases.current),
-          () => client.send({ t: 'frame-ack' }),
-        ),
-      ),
+      client.on('frame', (m) => images.push(m)),
       client.on('session', (m) => {
         screens.current = m.screens;
         setSession(m);
@@ -102,7 +99,18 @@ export function App() {
     ];
     const controls = new Input(window, (state) => client.send({ t: 'input', state }));
     setInput(controls);
+    // El ritmo del juego lo marca la pantalla (ADR 0023): en cada refresco se enseña una imagen, y el motor avanza lo que
+    // ha pasado desde el anterior.
+    let next = 0;
+    const refresh = (at: number) => {
+      next = requestAnimationFrame(refresh); // lo primero: si algo de lo que sigue falla, el próximo refresco llega igual
+      const image = images.next();
+      if (image) showFrame(image, (rgba, width, height) => paintScreens(new ImageData(rgba, width, height), screens.current, canvases.current), ack);
+      client.send({ t: 'refresh', at }); // después de confirmar: si no, el motor contaría esa imagen como pendiente
+    };
+    next = requestAnimationFrame(refresh);
     return () => {
+      cancelAnimationFrame(next);
       subs.forEach((s) => s.dispose());
       controls.dispose();
       sound.stop();

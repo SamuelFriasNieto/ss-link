@@ -2,6 +2,7 @@
 
 - Estado: Aceptado
 - Fecha: 2026-12-12
+- Precisado por 0023: el ritmo lo marca la pantalla, la velocidad que se mantiene es entera y las ondas cuadradas se tocan de otra forma.
 
 ## Contexto
 

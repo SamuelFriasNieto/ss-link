@@ -421,24 +421,34 @@ describe('EngineHost: copia de seguridad de la partida (.sav.bak)', () => {
 });
 
 describe('EngineHost: control de flujo de los fotogramas', () => {
-  test('si la ventana no confirma un fotograma en 1 s, el motor vuelve a enviar (la imagen no se congela)', async () => {
-    const { host, posted, advance } = setup();
-    await host.handle({ t: 'load', romPath: PATH });
-    advance(1000 / 60);
-    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
-    advance(500);
-    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
-    advance(600);
-    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(2);
-  });
+  const sent = (posted: { t: string }[]) => posted.filter((m) => m.t === 'frame').length;
 
-  test('no envía otro fotograma hasta que la ventana confirma el anterior', async () => {
+  test('con tres imágenes sin confirmar (dos en espera y una de camino) no manda más; al confirmarse una, manda la siguiente', async () => {
     const { host, posted, advance } = setup();
     await host.handle({ t: 'load', romPath: PATH });
-    for (let i = 0; i < 60; i++) advance(1000 / 60);
-    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(1);
+    for (let i = 0; i < 50; i++) advance(1000 / 60);
+    expect(sent(posted)).toBe(3);
     await host.handle({ t: 'frame-ack' });
     advance(1000 / 60);
-    expect(posted.filter((m) => m.t === 'frame')).toHaveLength(2);
+    advance(1000 / 60);
+    expect(sent(posted)).toBe(4);
+  });
+
+  test('si la ventana no confirma nada en 1 s, el motor vuelve a enviar (la imagen no se congela)', async () => {
+    const { host, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    for (let i = 0; i < 3; i++) advance(1000 / 60);
+    advance(500);
+    expect(sent(posted)).toBe(3);
+    advance(600);
+    expect(sent(posted)).toBe(4);
+  });
+
+  test('confirmaciones de más no dejan enviar de más', async () => {
+    const { host, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    for (let i = 0; i < 5; i++) await host.handle({ t: 'frame-ack' });
+    for (let i = 0; i < 50; i++) advance(1000 / 60);
+    expect(sent(posted)).toBe(3);
   });
 });

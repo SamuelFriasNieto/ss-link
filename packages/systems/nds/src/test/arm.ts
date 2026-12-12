@@ -42,6 +42,18 @@ export function runArm(cpu: Cpu, start: number): void {
     throw new Error('desplazamiento no soportado');
   };
 
+  // Los accesos de menos de una palabra, a partir de palabras enteras (la consola es little-endian).
+  const part = (a: number, bits: number) => ({ at: (a & ~3) >>> 0, shift: (a & 3) * 8, mask: bits === 8 ? 0xff : 0xffff });
+  const loadPart = (a: number, bits: number) => {
+    const p = part(a, bits);
+    return (cpu.load(p.at) >>> p.shift) & p.mask;
+  };
+  const storePart = (a: number, v: number, bits: number) => {
+    const p = part(a, bits);
+    cpu.store(p.at, ((cpu.load(p.at) & ~(p.mask << p.shift)) | ((v & p.mask) << p.shift)) >>> 0);
+  };
+  const offset = (w: number) => (w & (1 << 23) ? w & 0xfff : -(w & 0xfff));
+
   for (let steps = 0; pc !== STOP; steps++) {
     if (steps > 100_000) throw new Error('el código no termina');
     const call = cpu.calls.get(pc);
@@ -64,8 +76,11 @@ export function runArm(cpu: Cpu, start: number): void {
         const product = BigInt(r[w & 15]) * BigInt(r[(w >> 8) & 15]);
         r[rd] = Number(product & 0xffffffffn);
         r[rn] = Number(product >> 32n);
-      } else if ((w & 0x0e500000) === 0x04100000) r[rd] = cpu.load((reg(rn) + (w & (1 << 23) ? w & 0xfff : -(w & 0xfff))) >>> 0);
-      else if ((w & 0x0e500000) === 0x04000000) cpu.store((reg(rn) + (w & (1 << 23) ? w & 0xfff : -(w & 0xfff))) >>> 0, r[rd]);
+      } else if ((w & 0x0e500000) === 0x04100000) r[rd] = cpu.load((reg(rn) + offset(w)) >>> 0);
+      else if ((w & 0x0e500000) === 0x04000000) cpu.store((reg(rn) + offset(w)) >>> 0, r[rd]);
+      else if ((w & 0x0e500000) === 0x04500000) r[rd] = loadPart((reg(rn) + offset(w)) >>> 0, 8);
+      else if ((w & 0x0e500000) === 0x04400000) storePart((reg(rn) + offset(w)) >>> 0, r[rd], 8);
+      else if ((w & 0x0e5000f0) === 0x004000b0) storePart((reg(rn) + (((w >> 4) & 0xf0) | (w & 15))) >>> 0, r[rd], 16);
       else if ((w & 0x0fff0000) === 0x092d0000) {
         const list = [...Array(16).keys()].filter((i) => w & (1 << i));
         r[13] -= list.length * 4;
