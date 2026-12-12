@@ -14,6 +14,12 @@ const FORBIDDEN = [/\.(nds|sav|sav\.bak|dsv|srm|ram)$/i, /(^|[\\/])(bios\w*|firm
 
 export const forbiddenFiles = (paths: readonly string[]): string[] => paths.filter((p) => FORBIDDEN.some((re) => re.test(p)));
 
+/** Qué falla en el texto de la ventana de la app recién empaquetada; null si la interfaz ha cargado. */
+export function interfaceProblem(text: string): string | null {
+  if (text.includes('Cargar ROM')) return null;
+  return text.trim() ? `la interfaz no ha cargado, y la ventana dice: ${text.trim().slice(0, 200)}` : 'la ventana sale vacía';
+}
+
 export function notices(o: { version: string; repoUrl: string; coreVersion: string }): string {
   return [
     `ss-link ${o.version}`,
@@ -26,6 +32,7 @@ export function notices(o: { version: string; repoUrl: string; coreVersion: stri
     `  Sin modificar. Código fuente: https://github.com/JesseTG/melonds-ds/tree/v${o.coreVersion}`,
     '- Koffi, de Niels Martignène. Licencia MIT (koffi-LICENSE.txt). https://koffi.dev/',
     '- React, de Meta. Licencia MIT (react-LICENSE.txt). https://react.dev/',
+    '- Squirrel.Windows, que instala y actualiza la app. Licencia MIT (squirrel-LICENSE.txt). https://github.com/Squirrel/Squirrel.Windows',
     '- Electron y Chromium (electron-LICENSE.txt y chromium-LICENSES.html). https://www.electronjs.org/',
     '',
     'ss-link no incluye juegos ni BIOS, y no tiene relación con Nintendo ni con The Pokémon Company.',

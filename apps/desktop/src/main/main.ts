@@ -21,7 +21,7 @@ const product = __PRODUCT__;
 const release = product !== null;
 
 /**
- * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana tras `--after=<ms>` y sale;
+ * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana (y su texto, en `<png>.txt`) tras `--after=<ms>` y sale;
  * `--rooms-url=ws://127.0.0.1:8787` usa un servidor de salas local (no en la versión publicada); `--data-dir=<carpeta>` guarda
  * partidas y ajustes en otra carpeta (para una segunda instancia que nunca toque la partida real).
  */
@@ -146,17 +146,21 @@ function run(): void {
 
   const shot = arg('screenshot');
   if (shot) {
-    setTimeout(async () => {
+    const inWindow = (js: string): Promise<string> => win.webContents.executeJavaScript(js);
+    const capture = async () => {
+      writeFileSync(`${shot}.txt`, await inWindow('document.body.innerText'));
       try {
         writeFileSync(shot, (await win.webContents.capturePage()).toPNG());
       } catch {
-        // Windows no deja capturar una ventana que no está a la vista: se guarda el canvas del juego y el texto.
-        const dataUrl: string = await win.webContents.executeJavaScript("document.getElementById('screen').toDataURL('image/png')");
+        // Windows no deja capturar una ventana que no está a la vista: se guarda el canvas del juego.
+        const dataUrl = await inWindow("document.getElementById('screen').toDataURL('image/png')");
         writeFileSync(shot, Buffer.from(dataUrl.split(',')[1], 'base64'));
-        writeFileSync(`${shot}.txt`, await win.webContents.executeJavaScript('document.body.innerText'));
-      } finally {
-        win.close();
       }
+    };
+    setTimeout(() => {
+      capture()
+        .catch((err) => console.error('No se pudo capturar la ventana:', err))
+        .finally(() => win.close());
     }, Number(arg('after') ?? 10000));
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { forbiddenFiles, notices, previousFiles, releaseVersion } from '../../src/build/installer';
+import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion } from '../../src/build/installer';
 
 test('la versión que se publica es la de package.json, y la etiqueta tiene que decir lo mismo', () => {
   expect(releaseVersion('0.3.0')).toBe('0.3.0');
@@ -22,6 +22,13 @@ test('el aviso de licencias dice qué núcleo exacto va dentro y dónde está el
   expect(text).toContain('melonDS DS 1.4.0');
   expect(text).toContain('https://github.com/JesseTG/melonds-ds/tree/v1.4.0');
   expect(text).toContain('GPL');
+  expect(text).toContain('Squirrel.Windows'); // su Update.exe se reparte con la app
+});
+
+test('una ventana que abre vacía o rota no vale para repartir', () => {
+  expect(interfaceProblem('Cargar ROM\nSin ROM cargada\nSALA')).toBeNull();
+  expect(interfaceProblem('')).toMatch(/vacía/);
+  expect(interfaceProblem('algo raro')).toMatch(/algo raro/);
 });
 
 test('de la versión anterior hacen falta su lista y su paquete completo, no su instalador ni sus diferenciales', () => {

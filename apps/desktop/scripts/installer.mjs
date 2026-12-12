@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CORE, ensureCore } from '../../../tools/core/pinned-core.mjs';
 import { buildApp } from '../build.mjs';
-import { forbiddenFiles, notices, previousFiles, releaseVersion } from '../src/build/installer.ts';
+import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion } from '../src/build/installer.ts';
 import { PRODUCT, TEST_PRODUCT } from '../src/build/product.ts';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
@@ -31,7 +31,7 @@ const out = join(here, 'installer', args.test ? `prueba-${version}` : version);
 const work = join(here, 'installer', '.work');
 const icon = join(here, 'assets', 'icon.ico');
 const require = createRequire(import.meta.url);
-const packageDir = (name, from = import.meta.url) => dirname(createRequire(from).resolve(`${name}/package.json`));
+const packageDir = (name) => dirname(require.resolve(`${name}/package.json`));
 
 rmSync(out, { recursive: true, force: true });
 rmSync(work, { recursive: true, force: true });
@@ -61,6 +61,7 @@ for (const [name, from] of Object.entries({
   'ss-link-LICENSE.txt': join(root, 'LICENSE'),
   'melondsds-LICENSE.txt': join(root, 'cores', 'melondsds-LICENSE.txt'),
   'koffi-LICENSE.txt': join(koffi, 'LICENSE.txt'),
+  'squirrel-LICENSE.txt': join(here, 'assets', 'squirrel-LICENSE.txt'),
   'react-LICENSE.txt': join(packageDir('react'), 'LICENSE'),
   'electron-LICENSE.txt': join(electron, 'dist', 'LICENSE'),
   'chromium-LICENSES.html': join(electron, 'dist', 'LICENSES.chromium.html'),
@@ -111,7 +112,8 @@ const api = execFileSync(join(appDir, exe), ['-e', probe], { env: { ...process.e
 if (!/^api 1\s*$/m.test(api)) throw new Error(`La app empaquetada no carga el núcleo: ${api}`);
 const shot = join(work, 'ventana.png');
 execFileSync(join(appDir, exe), [`--data-dir=${join(work, 'datos')}`, `--screenshot=${shot}`, '--after=5000'], { stdio: 'ignore', timeout: 60_000 });
-if (!existsSync(shot)) throw new Error('La app empaquetada no abre su ventana.');
+const problem = existsSync(`${shot}.txt`) ? interfaceProblem(readFileSync(`${shot}.txt`, 'utf8')) : 'no abre su ventana';
+if (problem) throw new Error(`La app empaquetada no funciona: ${problem}`);
 
 // 5. El instalador y los paquetes de actualización.
 const previousDir = args.previous && resolve(process.env.INIT_CWD ?? process.cwd(), args.previous);
