@@ -255,11 +255,12 @@ describe('versión sin datos (otro idioma o región)', () => {
     expect(pos.read()).toMatchObject({ x: 695 });
   });
 
-  const team = (view: MemoryView) => {
+  const partyOf = (view: MemoryView) => {
     const party = activate(prefix, view, 'IPGE').get(PARTY);
     if (isUnavailable(party)) throw new Error(party.reason);
-    return party.read();
+    return party;
   };
+  const team = (view: MemoryView) => partyOf(view).read();
 
   test('el equipo también es el actual, no el del último guardado', () => {
     const { view } = otherVersion();
@@ -267,6 +268,19 @@ describe('versión sin datos (otro idioma o región)', () => {
     const old = encodePartyPk4({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 3, hp: 9, maxHp: 14 });
     view.raw.set(old, at(0x02250000) + 0xa0 + 8);
     expect(team(view)).toMatchObject({ source: 'engine', mons: [{ level: 5, hp: 20 }] });
+  });
+
+  test('al empezar una partida nueva no enseña el equipo del último guardado', () => {
+    const { view, dv } = otherVersion();
+    staleCopy(view, 0x02250000);
+    const party = partyOf(view);
+    party.read();
+    dv.setUint32(at(LIVE) + 0xa0 + 4, 0, true); // el bloque actual ya no tiene Pokémon; la copia, sí
+    expect(party.read()).toEqual({ unavailable: true, reason: 'Todavía no hay equipo' });
+  });
+
+  test('sin equipo en ninguna parte, dice el motivo que ayuda', () => {
+    expect(team(otherVersion({ party: false }).view)).toMatchObject({ unavailable: true, reason: expect.stringMatching(/primer Pokémon/) });
   });
 
   test('si no se encuentra el bloque, el equipo se busca como en cualquier otro juego de la familia', () => {

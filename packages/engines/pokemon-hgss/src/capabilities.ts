@@ -19,26 +19,22 @@ const s32 = (view: MemoryView, addr: number) => {
   return u === null ? null : u | 0;
 };
 
-export function partyReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout): PartyReader {
+/** `fallback`: de dónde sacar el equipo mientras no se encuentra el bloque. Con el bloque, solo vale lo que diga él. */
+export function partyReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout, fallback?: PartyReader): PartyReader {
   return {
     read() {
       const view = ctx.memory();
       if (!view) return unavailable('No hay memoria del juego');
       const block = locate(view);
-      if (typeof block !== 'number') return block;
+      if (typeof block !== 'number') {
+        const party = fallback?.read();
+        return party && !isUnavailable(party) ? party : block;
+      }
       const mons = readParty(view, block + layout.party);
       return mons?.length ? { mons, source: 'engine' } : unavailable('Todavía no hay equipo');
     },
   };
 }
-
-/** Lo que diga `first` y, si no puede, lo que diga `second`. */
-export const partyOr = (first: PartyReader, second: PartyReader): PartyReader => ({
-  read() {
-    const party = first.read();
-    return isUnavailable(party) ? second.read() : party;
-  },
-});
 
 /** Cada lectura pasa una comprobación de cordura: nunca se muestran datos basura con apariencia de buenos. */
 export function positionReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout): PositionReader {
