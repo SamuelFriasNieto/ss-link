@@ -1,8 +1,8 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026) y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { SPEEDS, type StatesInfo } from '../engine/protocol';
+import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
-import { FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { ClockIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
@@ -59,6 +59,7 @@ export function Toolbar(p: ToolbarProps) {
         )}
       </label>
       <Sound settings={s} onChange={onChange} keepsSound={p.game?.keepsSound ?? true} />
+      <TimeOfDay time={s.timeOfDay} onPick={(timeOfDay) => onChange({ timeOfDay })} />
       <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
         <FullscreenIcon />
       </button>
@@ -302,6 +303,39 @@ function Sound({ settings: s, onChange, keepsSound }: { settings: Settings; onCh
               ? 'Suenan a su velocidad normal aunque el juego vaya más rápido o más lento.'
               : 'Este juego no lo permite: la música va a la velocidad del juego, con su tono normal.'}
           </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const TIMES: [DayTime, string][] = [
+  ['morning', 'Mañana'],
+  ['day', 'Día'],
+  ['evening', 'Tarde'],
+  ['night', 'Noche'],
+];
+
+/** La hora del juego. El botón dice la franja elegida: nadie debe quedarse de noche sin darse cuenta. */
+function TimeOfDay({ time, onPick }: { time: DayTime | null; onPick(time: DayTime | null): void }) {
+  const { open, setOpen, box } = useMenu();
+  const fixed = TIMES.find(([id]) => id === time)?.[1];
+  const option = (id: DayTime | null, label: string) => (
+    <button key={label} type="button" aria-pressed={time === id} onClick={() => onPick(id)}>
+      {label}
+    </button>
+  );
+  return (
+    <div className="control menu" ref={box}>
+      <button type="button" aria-expanded={open} aria-label={`Hora del juego: ${fixed ?? 'sigue a tu reloj'}`} title="Hora del juego" onClick={() => setOpen(!open)}>
+        <ClockIcon />
+        {fixed ?? 'Hora'}
+      </button>
+      {open && (
+        <div className="popover times">
+          {option(null, 'Seguir mi reloj')}
+          {TIMES.map(([id, label]) => option(id, label))}
+          <p className="muted">Cambia la hora, no la fecha.</p>
         </div>
       )}
     </div>

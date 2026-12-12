@@ -88,6 +88,39 @@ describe('Toolbar: velocidad', () => {
   });
 });
 
+describe('Toolbar: hora del juego', () => {
+  const FOLLOWS = 'Hora del juego: sigue a tu reloj';
+  const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
+
+  test('de fábrica sigue al reloj del PC, y el panel ofrece las cuatro franjas', () => {
+    show();
+    const button = screen.getByRole('button', { name: FOLLOWS });
+    expect(button.textContent).toBe('Hora');
+    expect(screen.queryByText('Mañana')).toBeNull();
+    fireEvent.click(button);
+    for (const name of ['Seguir mi reloj', 'Mañana', 'Día', 'Tarde', 'Noche']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    expect(pressed()).toEqual(['Seguir mi reloj']);
+  });
+
+  test.each([['Mañana', 'morning'], ['Día', 'day'], ['Tarde', 'evening'], ['Noche', 'night']])('«%s» se elige sin cerrar el panel', (name, timeOfDay) => {
+    const { onChange } = show();
+    fireEvent.click(screen.getByRole('button', { name: FOLLOWS }));
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(onChange).toHaveBeenCalledWith({ timeOfDay });
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  });
+
+  test('con la hora cambiada se ve sin abrir el panel, y se puede volver al reloj, también sin juego', () => {
+    const { onChange } = show({ game: null, states: null }, { timeOfDay: 'night' });
+    const button = screen.getByRole('button', { name: 'Hora del juego: Noche' });
+    expect(button.textContent).toBe('Noche');
+    fireEvent.click(button);
+    expect(pressed()).toEqual(['Noche']);
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir mi reloj' }));
+    expect(onChange).toHaveBeenCalledWith({ timeOfDay: null });
+  });
+});
+
 describe('Toolbar: sonido', () => {
   test('el altavoz silencia y vuelve', () => {
     const { onChange } = show();
