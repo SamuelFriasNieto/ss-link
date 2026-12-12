@@ -110,6 +110,46 @@ describe('checkRepo', () => {
     expect(checkRepo(root)).toEqual([]);
   });
 
+  test('la interfaz de una familia sí puede usar React (ADR 0022)', () => {
+    const root = repo({ ...base, 'packages/families/pokemon/src/ui/Card.tsx': "import { useState } from 'react';\nexport const s = useState;\n" });
+    expect(checkRepo(root)).toEqual([]);
+  });
+
+  test('fuera de src/ui, una familia sigue sin poder usar React ni plataforma', () => {
+    const root = repo({
+      ...base,
+      'packages/families/pokemon/src/card.ts': "import { useState } from 'react';\nexport const s = useState;\n",
+      'packages/families/pokemon/src/ui/fs.ts': "import { readFileSync } from 'node:fs';\nexport const r = readFileSync;\n",
+    });
+    expect(rules(checkRepo(root)).sort()).toEqual(['dom', 'platform']);
+  });
+
+  test('la interfaz de una familia (@ss-link/…/ui) cuenta como React: no se importa desde la lógica ni desde un motor', () => {
+    const famUi = "import { PartyList } from '@ss-link/family-pokemon/ui';\nexport const p = PartyList;\n";
+    const root = repo({
+      ...base,
+      'packages/features/panel/package.json': pkg('@ss-link/feature-panel', { '@ss-link/family-pokemon': 'workspace:*' }),
+      'packages/features/panel/src/logic/index.ts': famUi,
+      'packages/engines/hgss/src/ui-leak.ts': famUi,
+      'packages/families/pokemon/src/card.ts': "export { PartyList } from '@ss-link/family-pokemon/ui';\n",
+    });
+    expect(rules(checkRepo(root)).sort()).toEqual(['dom', 'dom', 'dom']);
+  });
+
+  test('desde la interfaz de una funcionalidad sí se importa la interfaz de su familia', () => {
+    const root = repo({
+      ...base,
+      'packages/features/panel/package.json': pkg('@ss-link/feature-panel', { '@ss-link/family-pokemon': 'workspace:*' }),
+      'packages/features/panel/src/ui/Panel.tsx': "import { PartyList } from '@ss-link/family-pokemon/ui';\nexport const p = PartyList;\n",
+    });
+    expect(checkRepo(root)).toEqual([]);
+  });
+
+  test('un sistema o el núcleo no pueden usar React ni en src/ui', () => {
+    const root = repo({ ...base, 'packages/core/src/ui/Card.tsx': "import { useState } from 'react';\nexport const s = useState;\n" });
+    expect(rules(checkRepo(root))).toEqual(['dom']);
+  });
+
   test('una importación relativa no puede salir del paquete', () => {
     const root = repo({ ...base, 'packages/engines/hgss/src/index.ts': "import { x } from '../../../core/src/index';\nexport const z = x;\n" });
     expect(rules(checkRepo(root))).toEqual(['escape']);

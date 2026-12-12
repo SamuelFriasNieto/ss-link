@@ -1,6 +1,6 @@
 # 0020. El equipo de PARTY trae estadísticas, IVs, EVs, naturaleza y forma, solo en local
 
-- Estado: Aceptado
+- Estado: Aceptado (su punto «Solo en local» lo sustituye 0021)
 - Fecha: 2026-12-12
 
 ## Contexto

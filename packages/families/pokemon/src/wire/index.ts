@@ -1,6 +1,6 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
-import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon } from '../gen4/pk4';
+import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
 
 export const WIRE_PROTOCOL = 1;
 
@@ -20,9 +20,18 @@ export interface WirePosition {
   y: number;
 }
 
+/** Lo que dibuja la tarjeta de un Pokémon (ADR 0021): naturaleza, forma, estadísticas, IVs y EVs. */
+export interface WireMonDetails {
+  nature: number;
+  form: number;
+  stats: StatSet;
+  ivs: StatSet;
+  evs: StatSet;
+}
+
 /**
- * Resumen de un Pokémon del equipo (ADR 0015): solo lo que se muestra. No reparte por la sala los ids del entrenador,
- * los IVs ni los movimientos, que sí van en el PK4 completo (`WirePokemon`).
+ * Resumen de un Pokémon del equipo (ADR 0015): lo que se muestra, con el detalle de su tarjeta (ADR 0021). No reparte
+ * por la sala los ids del entrenador ni los movimientos, que sí van en el PK4 completo (`WirePokemon`).
  */
 export interface WirePartyMon {
   pid: number;
@@ -31,6 +40,8 @@ export interface WirePartyMon {
   level: number;
   hp: number;
   maxHp: number;
+  /** Opcional: no lo manda una versión anterior de la app, ni nadie de un huevo. */
+  details?: WireMonDetails;
 }
 
 /** Un equipo tiene como mucho 6 Pokémon. */
@@ -43,6 +54,19 @@ type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isInt = (x: unknown, min: number, max: number): x is number => Number.isInteger(x) && (x as number) >= min && (x as number) <= max;
 
+const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const satisfies readonly (keyof StatSet)[];
+const pickStats = (s: StatSet): StatSet => ({ hp: s.hp, atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe });
+
+/** Lo que dibuja la tarjeta de un Pokémon propio. */
+const detailsOf = (m: PartyMon): WireMonDetails => ({
+  nature: m.nature,
+  form: m.form,
+  stats: pickStats(m.stats),
+  ivs: pickStats(m.ivs),
+  evs: pickStats(m.evs),
+});
+
+/** El resumen que se manda de un Pokémon propio. De un huevo no va el detalle, como en el juego. */
 export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   pid: m.pid,
   species: m.species,
@@ -50,7 +74,30 @@ export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   level: m.level,
   hp: m.hp,
   maxHp: m.maxHp,
+  ...(m.egg ? {} : { details: detailsOf(m) }),
 });
+
+const NATURES = 25;
+const FORM_MAX = 31;
+const IV_MAX = 31;
+const EV_MAX = 255;
+const STAT_MAX = 999;
+
+/** Seis valores enteros entre `min` y `max`, con solo los campos conocidos, o null. */
+function parseStats(x: unknown, min: number, max: number): StatSet | null {
+  if (!isObj(x) || !STATS.every((k) => isInt(x[k], min, max))) return null;
+  return pickStats(x as unknown as StatSet);
+}
+
+/** El detalle de la tarjeta que llega de otro jugador, o null si algo no cuadra. `maxHp` es el del resumen. */
+function parseDetails(x: unknown, maxHp: number): WireMonDetails | null {
+  if (!isObj(x) || !isInt(x.nature, 0, NATURES - 1) || !isInt(x.form, 0, FORM_MAX)) return null;
+  const stats = parseStats(x.stats, 1, STAT_MAX);
+  const ivs = parseStats(x.ivs, 0, IV_MAX);
+  const evs = parseStats(x.evs, 0, EV_MAX);
+  if (!stats || !ivs || !evs || stats.hp !== maxHp) return null;
+  return { nature: x.nature, form: x.form, stats, ivs, evs };
+}
 
 /** Un resumen de Pokémon que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
 export function parseWirePartyMon(x: unknown): WirePartyMon | null {
@@ -61,7 +108,9 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   if (typeof nickname !== 'string' || nickname.length > NICKNAME_MAX * 2) return null;
   const chars = Array.from(nickname).length;
   if (chars < 1 || chars > NICKNAME_MAX || withoutHidden(nickname) !== nickname) return null;
-  return { pid, species, nickname, level, hp, maxHp };
+  // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
+  const details = x.details === undefined ? null : parseDetails(x.details, maxHp);
+  return details ? { pid, species, nickname, level, hp, maxHp, details } : { pid, species, nickname, level, hp, maxHp };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */

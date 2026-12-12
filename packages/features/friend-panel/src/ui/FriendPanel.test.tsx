@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { FriendPanelMsg, FriendPanelRequest } from '../messages';
 import { FriendPanel } from './FriendPanel';
@@ -45,6 +45,33 @@ describe('FriendPanel', () => {
     expect(screen.getByText(/SoulSilver/)).toBeTruthy();
     expect(screen.getByText('Mapa 70 · X 1 · Y 2')).toBeTruthy();
     expect(screen.getByText('Fuego (Cyndaquil) Nv. 7 — PS 22/24')).toBeTruthy();
+  });
+
+  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0021)', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    const details = {
+      nature: 15, // Modesta: sube At. Esp., baja Ataque
+      form: 0,
+      stats: { hp: 24, atk: 12, def: 11, spa: 16, spd: 13, spe: 15 },
+      ivs: { hp: 1, atk: 2, def: 3, spa: 4, spd: 5, spe: 6 },
+      evs: { hp: 0, atk: 0, def: 0, spa: 8, spd: 0, spe: 4 },
+    };
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [{ ...fuego, details }] }] });
+    const item = screen.getByText('Fuego (Cyndaquil) Nv. 7 — PS 22/24').closest('li')!;
+    expect(item.tabIndex).toBe(0);
+    fireEvent.mouseEnter(item);
+    const card = screen.getByRole('tooltip');
+    expect(within(card).getByText('Naturaleza Modesta')).toBeTruthy();
+    expect(within(card).getByRole('rowheader', { name: 'At. Esp.' }).closest('tr')!.className).toBe('nat-up');
+  });
+
+  test('sin detalle (un huevo, o un amigo con una versión anterior de la app) no hay tarjeta', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [fuego] }] });
+    fireEvent.mouseEnter(screen.getByText('Fuego (Cyndaquil) Nv. 7 — PS 22/24').closest('li')!);
+    expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   test('los motivos, una sola vez si son el mismo', () => {

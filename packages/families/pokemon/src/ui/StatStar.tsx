@@ -1,4 +1,5 @@
-import type { NatureStat, StatSet } from '@ss-link/family-pokemon';
+import type { StatSet } from '../gen4/pk4';
+import type { NatureStat } from '../nature';
 
 /** Lo máximo que cuentan los EVs de una estadística: 252 llega al extremo (255 da lo mismo en combate). */
 export const EV_MAX_STAT = 252;

@@ -54,6 +54,9 @@ const isPlatform = (s) =>
   s.startsWith('node:') || builtinModules.includes(s.split('/')[0]) || PLATFORM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
 const isDom = (s) => DOM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
 const packageName = (s) => s.split('/').slice(0, 2).join('/');
+/** `@ss-link/x/ui` (o algo dentro): la interfaz de un paquete, que es React. */
+const isUiEntry = (s) => s.split('/')[2] === 'ui';
+const DOM_MESSAGE = (spec) => `'${spec}' es de interfaz: solo apps y src/ui/ de una funcionalidad o de una familia`;
 
 /** Todas las violaciones de las reglas de capas del repositorio en `root`. */
 export function checkRepo(root) {
@@ -84,10 +87,14 @@ export function checkRepo(root) {
           if (name !== p.name && !p.deps.includes(name)) {
             violations.push({ file: where, rule: 'undeclared', message: `importa ${name} sin declararlo en package.json` });
           }
+          // La interfaz de otro paquete (`@ss-link/x/ui`) es React: cuenta como DOM (ADR 0022).
+          if (!isTest && isUiEntry(spec) && !may.dom) {
+            violations.push({ file: where, rule: 'dom', message: DOM_MESSAGE(spec) });
+          }
         } else if (!isTest && isPlatform(spec) && !may.platform) {
           violations.push({ file: where, rule: 'platform', message: `'${spec}' es de plataforma: solo adaptadores, apps y src/desktop/ de una funcionalidad` });
         } else if (!isTest && isDom(spec) && !may.dom) {
-          violations.push({ file: where, rule: 'dom', message: `'${spec}' es de interfaz: solo apps y src/ui/ de una funcionalidad` });
+          violations.push({ file: where, rule: 'dom', message: DOM_MESSAGE(spec) });
         }
       }
     }
