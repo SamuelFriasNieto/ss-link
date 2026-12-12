@@ -649,15 +649,32 @@ select {
   box-shadow: none;
 }
 
+/* Abierta en el panel, la tarjeta ocupa todo el ancho de la columna: la tabla se estira y las estrellas crecen. */
+.encounter .mon-card-body {
+  display: block;
+}
+
+.encounter .mon-card-table,
+.encounter .mon-card-bars {
+  width: 100%;
+}
+
 .mon-card-charts {
   display: flex;
-  justify-content: space-around;
+  gap: 8px;
   margin-top: 6px;
 }
 
 .mon-card-star {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   text-align: center;
+}
+
+.mon-card-star .stat-star {
+  width: 100%;
+  height: auto;
 }
 
 .mon-card-star figcaption {
