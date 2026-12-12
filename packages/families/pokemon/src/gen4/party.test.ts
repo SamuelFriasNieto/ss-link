@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { MemoryView } from '@ss-link/core';
 import { findParties, readParty } from './party';
-import { encodePartyPk4, PK4_PARTY_SIZE } from './pk4';
+import { emptyPartyPk4, encodePartyPk4, PK4_PARTY_SIZE } from './pk4';
 const RAM_BASE = 0x02000000;
 const region = (size: number) => ({ name: 'main', base: RAM_BASE, size });
 
@@ -47,6 +47,33 @@ describe('findParties', () => {
 
   test('una cabecera sin Pokémon detrás no cuenta', () => {
     expect(findParties(ramWithParty({ headerOnly: true }))).toEqual([]);
+  });
+
+  /** El equipo de una partida recién empezada: ninguno de los 6 huecos tiene Pokémon. */
+  function emptyParty(slots = 6) {
+    const view = new MemoryView(region(0x10000), new Uint8Array(0x10000));
+    const off = PARTY_AT - RAM_BASE;
+    new DataView(view.raw.buffer).setUint32(off, 6, true);
+    for (let i = 0; i < slots; i++) view.raw.set(emptyPartyPk4(), off + 8 + i * PK4_PARTY_SIZE);
+    return view;
+  }
+
+  test('un hueco vacío no son ceros, sino un Pokémon vacío cifrado (bytes de SoulSilver España)', () => {
+    const real = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7e, 0xe9, 0x71, 0x52, 0xb0, 0x31, 0x42, 0x8e, 0xcc, 0xe2];
+    expect([...emptyPartyPk4().subarray(0, 20)]).toEqual(real);
+    expect([...emptyPartyPk4().subarray(0x88, 0x88 + 12)]).toEqual(real.slice(8)); // los datos de combate se cifran aparte
+    expect(emptyPartyPk4()).toHaveLength(PK4_PARTY_SIZE);
+  });
+
+  test('un equipo vacío solo se encuentra si se pide', () => {
+    expect(findParties(emptyParty())).toEqual([]);
+    expect(findParties(emptyParty(), { orEmpty: true })).toEqual([PARTY_AT]);
+    expect(findParties(ramWithParty(), { orEmpty: true })).toEqual([PARTY_AT]);
+  });
+
+  test('para dar por bueno un equipo vacío, los 6 huecos tienen que estarlo', () => {
+    expect(findParties(emptyParty(5), { orEmpty: true })).toEqual([]);
+    expect(findParties(emptyParty(0), { orEmpty: true })).toEqual([]);
   });
 
   test('RAM a cero', () => {

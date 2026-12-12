@@ -1,9 +1,9 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
-import { describe, expect, test } from 'vitest';
+import { emptyPartyPk4, encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
 import { identifyHgss } from './identify';
-import { loadVersions, parseVersions } from './versions';
+import { loadVersions, parseVersions, SAVE_LAYOUT } from './versions';
 
 const SS_ES_SHA1 = 'beaae88bb1dc7d09de5f393a67ef0559bde508c8';
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -20,6 +20,10 @@ describe('versiones', () => {
       saveBlockPointer: 0x021118c0,
       saveBlock: { party: 0xa0, location: 0x1244 },
     });
+  });
+
+  test('todas comparten la forma del bloque de partida, que es la que se usa con las versiones sin datos', () => {
+    for (const v of loadVersions()) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
   });
 });
 
@@ -131,6 +135,11 @@ describe('capacidades del motor', () => {
     expect(!isUnavailable(pos) && isUnavailable(pos.read())).toBe(true);
   });
 
+  test('en la pantalla de título de una partida nueva (mapa 0) aún no hay posición', () => {
+    const pos = activate(exact, realLikeRam({ mapId: 0, x: 0, y: 0 })).get(POSITION);
+    expect(!isUnavailable(pos) && pos.read()).toEqual({ unavailable: true, reason: 'La partida aún no ha empezado' });
+  });
+
   test('el mapa 999 sí es plausible', () => {
     const pos = activate(code, realLikeRam({ mapId: 999 })).get(POSITION);
     expect(!isUnavailable(pos) && pos.read()).toEqual({ world: 'johto', mapId: 999, x: 695, y: 399 });
@@ -155,10 +164,147 @@ describe('capacidades del motor', () => {
     const pos = activate(code, realLikeRam({ mapId: 0x41414141, x: 0x7fffffff })).get(POSITION);
     expect(!isUnavailable(pos) && isUnavailable(pos.read())).toBe(true);
   });
+});
 
-  test('sin datos de la versión: la posición no está, con el motivo; el equipo queda para la familia', () => {
-    const caps = activate(prefix, realLikeRam(), 'IPGE');
-    expect(caps.get(POSITION)).toEqual({ unavailable: true, reason: 'No hay datos para esta versión (IPGE)' });
-    expect(isUnavailable(caps.get(PARTY))).toBe(true);
+describe('versión sin datos (otro idioma o región)', () => {
+  const at = (addr: number) => addr - MAIN.base;
+  /** El mismo bloque de partida, con el puntero en la dirección de otra versión que no conocemos. */
+  const OTHER_POINTER = 0x0210f6e0;
+  const LIVE = 0x0227c2d8;
+
+  function otherVersion(opts: Parameters<typeof realLikeRam>[0] = {}) {
+    const view = realLikeRam({ ...opts, pointer: false });
+    const dv = new DataView(view.raw.buffer);
+    dv.setUint32(at(OTHER_POINTER), LIVE, true);
+    return { view, dv };
+  }
+
+  /** La copia del último guardado que deja el juego: igual que el bloque, con otra posición y sin nadie que la señale. */
+  function staleCopy(view: MemoryView, to: number) {
+    view.raw.copyWithin(at(to), at(LIVE), at(LIVE) + 0x1300);
+    new DataView(view.raw.buffer).setInt32(at(to) + 0x1244 + 8, 1, true);
+  }
+
+  const position = (view: MemoryView) => {
+    const pos = activate(prefix, view, 'IPGE').get(POSITION);
+    if (isUnavailable(pos)) throw new Error(pos.reason);
+    return pos;
+  };
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  test('encuentra sola la posición, sin ninguna dirección apuntada a mano', () => {
+    expect(position(otherVersion().view).read()).toEqual({ world: 'johto', mapId: 60, x: 695, y: 399 });
+  });
+
+  test.each([
+    ['antes', 0x02250000],
+    ['después', 0x02376000],
+  ])('no confunde el bloque con la copia del último guardado, aunque esté %s', (_where, to) => {
+    const { view } = otherVersion();
+    staleCopy(view, to);
+    expect(position(view).read()).toMatchObject({ x: 695 });
+  });
+
+  test('si solo hay una copia que nadie señala, no da su posición', () => {
+    const { view, dv } = otherVersion();
+    dv.setUint32(at(OTHER_POINTER), 0, true);
+    expect(isUnavailable(position(view).read())).toBe(true);
+  });
+
+  test('sigue al bloque si el juego lo coloca en otro sitio (al reiniciar la consola)', () => {
+    const { view, dv } = otherVersion();
+    const pos = position(view);
+    pos.read();
+    const moved = 0x022a0000;
+    view.raw.copyWithin(at(moved), at(LIVE), at(LIVE) + 0x1300);
+    dv.setInt32(at(moved) + 0x1244 + 8, 700, true);
+    dv.setUint32(at(OTHER_POINTER), moved, true);
+    expect(pos.read()).toMatchObject({ x: 700 });
+  });
+
+  test('si el puntero encontrado deja de señalar una partida, lo busca otra vez', () => {
+    const { view, dv } = otherVersion();
+    const pos = position(view);
+    pos.read();
+    dv.setUint32(at(OTHER_POINTER), 0x02300000, true); // ahí no hay ningún equipo
+    dv.setUint32(at(OTHER_POINTER) + 0x400, LIVE, true);
+    expect(isUnavailable(pos.read())).toBe(true);
+    vi.advanceTimersByTime(5000);
+    expect(pos.read()).toMatchObject({ x: 695 });
+  });
+
+  /** Una partida recién empezada: el equipo está, con sus 6 huecos vacíos. */
+  function newGame(view: MemoryView, block = LIVE) {
+    const dv = new DataView(view.raw.buffer);
+    dv.setUint32(at(block) + 0xa0, 6, true);
+    dv.setUint32(at(block) + 0xa4, 0, true);
+    for (let i = 0; i < 6; i++) view.raw.set(emptyPartyPk4(), at(block) + 0xa8 + i * 236);
+  }
+
+  test('en una partida nueva, da la posición desde el principio, sin ningún Pokémon', () => {
+    const { view } = otherVersion({ mapId: 64, x: 6, y: 6 });
+    newGame(view);
+    expect(position(view).read()).toEqual({ world: 'johto', mapId: 64, x: 6, y: 6 });
+    expect(team(view)).toEqual({ unavailable: true, reason: 'Todavía no hay equipo' });
+  });
+
+  test('si el juego aún no ha puesto la partida en memoria, la encuentra después', () => {
+    const { view } = otherVersion({ party: false });
+    const pos = position(view);
+    expect(isUnavailable(pos.read())).toBe(true);
+
+    newGame(view);
+    expect(isUnavailable(pos.read())).toBe(true); // recorrer toda la memoria cuesta: no se hace en cada lectura
+    vi.advanceTimersByTime(5000);
+    expect(pos.read()).toMatchObject({ mapId: 60, x: 695, y: 399 });
+  });
+
+  test('si los valores no tienen sentido, no da la posición', () => {
+    expect(isUnavailable(position(otherVersion({ mapId: 1000 }).view).read())).toBe(true);
+  });
+
+  test('de dos punteros al bloque usa el primero, que es el fijo: el otro cambia jugando', () => {
+    const { view, dv } = otherVersion();
+    const temporary = 0x022a0288;
+    dv.setUint32(at(temporary), LIVE, true);
+    const pos = position(view);
+    pos.read();
+    dv.setUint32(at(temporary), 0, true);
+    expect(pos.read()).toMatchObject({ x: 695 });
+  });
+
+  const partyOf = (view: MemoryView) => {
+    const party = activate(prefix, view, 'IPGE').get(PARTY);
+    if (isUnavailable(party)) throw new Error(party.reason);
+    return party;
+  };
+  const team = (view: MemoryView) => partyOf(view).read();
+
+  test('el equipo también es el actual, no el del último guardado', () => {
+    const { view } = otherVersion();
+    staleCopy(view, 0x02250000);
+    const old = encodePartyPk4({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 3, hp: 9, maxHp: 14 });
+    view.raw.set(old, at(0x02250000) + 0xa0 + 8);
+    expect(team(view)).toMatchObject({ source: 'engine', mons: [{ level: 5, hp: 20 }] });
+  });
+
+  test('al empezar una partida nueva no enseña el equipo del último guardado, ni aunque sea lo primero que se hace', () => {
+    const { view } = otherVersion();
+    staleCopy(view, 0x02250000); // la copia sí tiene Pokémon
+    newGame(view);
+    expect(team(view)).toEqual({ unavailable: true, reason: 'Todavía no hay equipo' });
+    expect(position(view).read()).toMatchObject({ x: 695 });
+  });
+
+  test('sin equipo ni partida en la memoria, dice el motivo que ayuda y no el genérico', () => {
+    expect(team(otherVersion({ party: false }).view)).toMatchObject({ unavailable: true, reason: expect.stringMatching(/pantalla de título/) });
+  });
+
+  test('si no se encuentra el bloque, el equipo se busca como en cualquier otro juego de la familia', () => {
+    const { view, dv } = otherVersion();
+    dv.setUint32(at(OTHER_POINTER), 0, true);
+    expect(team(view)).toMatchObject({ source: 'scan', mons: [{ level: 5 }] });
   });
 });

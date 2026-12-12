@@ -1,6 +1,18 @@
 // Versiones de HeartGold/SoulSilver como datos (ADR 0008). Para añadir una: un JSON en versions/ y una línea aquí.
 import soulSilverEs from '../../versions/soul-silver-es.json';
 
+/** Dónde está cada cosa dentro del bloque de la partida. */
+export interface SaveLayout {
+  party: number;
+  location: number;
+}
+
+/**
+ * La forma del bloque es del juego, no de la versión: HeartGold y SoulSilver la comparten en todos los idiomas. Se usa
+ * con las versiones sin datos (ADR 0018).
+ */
+export const SAVE_LAYOUT: SaveLayout = { party: 0xa0, location: 0x1244 };
+
 export interface HgssVersion {
   id: string;
   label: string;
@@ -10,7 +22,7 @@ export interface HgssVersion {
   /** Dirección fija que contiene el puntero al bloque de datos de la partida. */
   saveBlockPointer: number;
   /** Desplazamientos dentro del bloque de partida. */
-  saveBlock: { party: number; location: number };
+  saveBlock: SaveLayout;
 }
 
 export interface VersionJson {
