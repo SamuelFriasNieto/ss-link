@@ -11,7 +11,7 @@ App de escritorio (y, algún día, web) para jugar a juegos de consola con amigo
 ```
 core                 ← nada                 núcleo: puertos, capacidades, eventos, sesión, plugins
 systems/<consola>    → core                 mapa de memoria y cabecera de ROM (nds…)
-families/<familia>   → core                 lo común a juegos que hablan entre sí (pokemon…)
+families/<familia>   → core                 lo común a juegos que hablan entre sí (pokemon…); src/ui (React) opcional
 engines/<motor>      → core, systems, families   el código de un grupo de juegos + versions/*.json
 features/<función>   → core, families       src/logic (motor), src/ui (React), src/desktop (opcional)
 adapters/<adaptador> → core (+ plataforma)  libretro, almacenamiento, canal de mensajes…
@@ -19,7 +19,7 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 ```
 
 - **Plataforma** (`node:*`, `electron`, `koffi`): solo en `adapters/*`, `apps/*` y `src/desktop/` de una funcionalidad.
-- **React/DOM**: solo en `apps/*` y `src/ui/` de una funcionalidad.
+- **React/DOM**: solo en `apps/*` y en `src/ui/` de una funcionalidad o de una familia (ADR 0022).
 - Una funcionalidad o un motor **nunca importa otra funcionalidad ni otro motor** (sí su familia y su sistema, según la tabla): se hablan por capacidades, eventos y puertos del núcleo.
 - El núcleo **no sabe nada** de Pokémon ni de ninguna consola concreta.
 - Lo específico de una **versión** de un juego es **dato** (`versions/*.json`), nunca código.

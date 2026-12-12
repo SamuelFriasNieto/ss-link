@@ -1,9 +1,13 @@
 import type { UiChannel } from '@ss-link/core';
 import { speciesName } from '@ss-link/family-pokemon';
+import { PartyList } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
 
-/** Un amigo de la sala. Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML. */
+/**
+ * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
+ * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
+ */
 function Friend({ f }: { f: FriendView }) {
   const sameReason = 'reason' in f.position && 'reason' in f.party && f.position.reason === f.party.reason;
   return (
@@ -22,11 +26,14 @@ function Friend({ f }: { f: FriendView }) {
           ) : f.party.length === 0 ? (
             <p className="muted">Sin Pokémon en el equipo</p>
           ) : (
-            <ul>
-              {f.party.map((m, i) => (
-                <li key={`${m.pid}-${i}`}>{`${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} — PS ${m.hp}/${m.maxHp}`}</li>
-              ))}
-            </ul>
+            <PartyList
+              items={f.party.map((m, i) => ({
+                key: `${m.pid}-${i}`,
+                label: `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} — PS ${m.hp}/${m.maxHp}`,
+                // Sin detalle (un huevo, o un amigo con una versión anterior de la app) no hay tarjeta.
+                card: m.details ? { species: m.species, ...m.details } : null,
+              }))}
+            />
           )}
         </>
       )}

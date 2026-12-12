@@ -1,7 +1,13 @@
 import type { ReactNode } from 'react';
-import { baseStats, baseStatsTotal, natureInfo, type PartyMon, type StatSet } from '@ss-link/family-pokemon';
+import { baseStats, baseStatsTotal } from '../gen4/base-stats';
+import type { StatSet } from '../gen4/pk4';
+import { natureInfo } from '../nature';
+import type { WireMonDetails } from '../wire';
 import { StatBars } from './StatBars';
 import { EV_MAX_STAT, IV_MAX, StatStar } from './StatStar';
+
+/** Lo que dibuja la tarjeta: la especie y el detalle (un `PartyMon` propio, o el `details` de un amigo). */
+export type MonCard = WireMonDetails & { species: number };
 
 /** Cómo se dibujan los IVs y los EVs en la tarjeta. */
 export type ChartKind = 'star' | 'bars';
@@ -39,9 +45,9 @@ const CHARTS: readonly { kind: ChartKind; label: string; icon: ReactNode }[] = [
 ];
 
 /**
- * Tarjeta con el resumen de un Pokémon del equipo: naturaleza, stats base, estadísticas, IVs y EVs, con los IVs y EVs
- * dibujados como dos estrellas o como barras. Como en el juego, la estadística que sube la naturaleza va en rojo y la
- * que baja en azul. Todo el texto va como texto.
+ * Tarjeta con el resumen de un Pokémon de un equipo (el propio o el de un amigo): naturaleza, stats base,
+ * estadísticas, IVs y EVs, con los IVs y EVs dibujados como dos estrellas o como barras. Como en el juego, la
+ * estadística que sube la naturaleza va en rojo y la que baja en azul. Todo el texto va como texto.
  */
 export function MonSummary({
   mon,
@@ -49,7 +55,7 @@ export function MonSummary({
   chart,
   onChart,
 }: {
-  mon: PartyMon;
+  mon: MonCard;
   id: string;
   chart: ChartKind;
   onChart: (kind: ChartKind) => void;
@@ -65,7 +71,7 @@ export function MonSummary({
       <div className="mon-card-body">
         <table className="mon-card-table mono">
           <thead>
-            {/* La naturaleza y, en la misma fila y encima de IV y EV, el interruptor: las columnas de su izquierda no cambian, así que no se mueve. */}
+            {/* La naturaleza y, encima de IV y EV, el interruptor: lo de su izquierda no cambia, así que no se mueve. */}
             <tr className="chart-row">
               <td colSpan={3} className="mon-card-nature">
                 {natureText}

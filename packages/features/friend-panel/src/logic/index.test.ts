@@ -20,8 +20,16 @@ import type { FriendPanelMsg } from '../messages';
 import { friendPanelLogic } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
-/** Lo que viaja por la sala de chikorita: solo el resumen, sin IVs, EVs, estadísticas ni naturaleza (ADR 0015). */
-const chikoritaWire = { pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 };
+/** Lo que viaja por la sala de chikorita: el resumen y el detalle de su tarjeta (ADR 0021). */
+const chikoritaWire = {
+  pid: 7,
+  species: 152,
+  nickname: 'CHIKORITA',
+  level: 5,
+  hp: 20,
+  maxHp: 20,
+  details: { nature: 7, form: 0, stats: chikorita.stats, ivs: chikorita.ivs, evs: chikorita.evs },
+};
 const cyndaquil = { pid: 8, species: 155, nickname: 'Fuego', level: 7, hp: 22, maxHp: 24 };
 
 const game: PeerHello = {
@@ -145,6 +153,18 @@ describe('friendPanelLogic: lo que se envía', () => {
 });
 
 describe('friendPanelLogic: lo que se muestra', () => {
+  test('el detalle de la tarjeta de un amigo llega a la interfaz; uno que no cuadra se queda fuera sin perder el Pokémon', () => {
+    const s = setup();
+    s.frames(10);
+    s.setPeers([pablo]);
+    const details = chikoritaWire.details;
+    s.receive('p1', state(herePosition, [{ ...cyndaquil, details: { ...details, stats: { ...details.stats, hp: 24 } } }, { ...cyndaquil, pid: 9, details: { ...details, nature: 99 } }]));
+    const party = s.last().friends[0].party as { pid: number; details?: unknown }[];
+    expect(party.map((m) => m.pid)).toEqual([8, 9]);
+    expect(party[0].details).toEqual({ ...details, stats: { ...details.stats, hp: 24 } });
+    expect(party[1].details).toBeUndefined();
+  });
+
   test('la posición y el equipo de un amigo en el mismo mundo', () => {
     const s = setup();
     s.frames(10);

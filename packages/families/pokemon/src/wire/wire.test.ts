@@ -6,16 +6,57 @@ import { parseWirePartyMon, parseWirePosition, toWirePartyMon, WIRE_PROTOCOL, ty
 const chikorita: PartyMon = partyMon({ pid: 0xdeadbeef, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
 describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
-  test('lleva solo lo que muestra el panel y vuelve igual', () => {
+  test('lleva lo que muestran los paneles, con el detalle de la tarjeta (ADR 0021), y vuelve igual', () => {
     const w = toWirePartyMon({ ...chikorita, extra: 'no viaja' } as PartyMon);
-    expect(w).toEqual({ pid: 0xdeadbeef, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
+    expect(w).toEqual({
+      pid: 0xdeadbeef,
+      species: 152,
+      nickname: 'CHIKORITA',
+      level: 5,
+      hp: 20,
+      maxHp: 20,
+      details: { nature: chikorita.nature, form: 0, stats: chikorita.stats, ivs: chikorita.ivs, evs: chikorita.evs },
+    });
     expect(parseWirePartyMon(JSON.parse(JSON.stringify(w)))).toEqual(w);
   });
 
-  test('no reparte por la sala los IVs, los EVs, las estadísticas ni la naturaleza (ADR 0015)', () => {
-    const trained = { ...chikorita, ivs: { ...chikorita.ivs, atk: 31 }, evs: { ...chikorita.evs, spe: 252 } };
-    const w = toWirePartyMon(trained) as unknown as Record<string, unknown>;
-    for (const key of ['ivs', 'evs', 'stats', 'nature', 'egg', 'form']) expect(w).not.toHaveProperty(key);
+  test('de un huevo no viaja el detalle, como en el juego', () => {
+    expect(toWirePartyMon({ ...chikorita, egg: true })).not.toHaveProperty('details');
+  });
+
+  test('sin detalle (lo manda una versión anterior de la app) también vale', () => {
+    const old = toWirePartyMon(chikorita);
+    delete old.details;
+    expect(parseWirePartyMon(old)).toEqual(old);
+  });
+
+  test('acepta el detalle en sus extremos', () => {
+    const max = { hp: 999, atk: 999, def: 999, spa: 999, spd: 999, spe: 999 };
+    const details = { nature: 24, form: 31, stats: max, ivs: { ...max, hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, evs: { ...max, hp: 255, atk: 255, def: 0, spa: 0, spd: 0, spe: 0 } };
+    const w = { ...toWirePartyMon(chikorita), hp: 999, maxHp: 999, details };
+    expect(parseWirePartyMon(w)).toEqual(w);
+  });
+
+  const wire = toWirePartyMon(chikorita);
+  const d = wire.details!;
+  test.each([
+    ['no es un objeto', 'basura'],
+    ['naturaleza 25', { ...d, nature: 25 }],
+    ['forma 32', { ...d, form: 32 }],
+    ['un IV de 32', { ...d, ivs: { ...d.ivs, spe: 32 } }],
+    ['un EV de 256', { ...d, evs: { ...d.evs, atk: 256 } }],
+    ['un EV negativo', { ...d, evs: { ...d.evs, atk: -1 } }],
+    ['una estadística 0', { ...d, stats: { ...d.stats, def: 0 } }],
+    ['una estadística de 1000', { ...d, stats: { ...d.stats, def: 1000 } }],
+    ['PS distintos del máximo del resumen', { ...d, stats: { ...d.stats, hp: 21 } }],
+    ['le falta una estadística', { ...d, ivs: { hp: 1, atk: 1, def: 1, spa: 1, spd: 1 } }],
+  ])('un detalle con %s se descarta, pero el Pokémon se queda', (_why, details) => {
+    expect(parseWirePartyMon({ ...wire, details })).toEqual({ ...wire, details: undefined });
+  });
+
+  test('del detalle solo se quedan los campos conocidos', () => {
+    const parsed = parseWirePartyMon({ ...wire, details: { ...d, extra: 1, ivs: { ...d.ivs, extra: 2 } } });
+    expect(parsed?.details).toEqual(d);
   });
 
   test('acepta los extremos válidos', () => {
