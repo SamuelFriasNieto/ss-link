@@ -3,6 +3,19 @@ import { decodeText4, encodeText4 } from './text4';
 /** Tamaño de un Pokémon del equipo en Gen 4: 136 bytes de datos + 100 de combate. */
 export const PK4_PARTY_SIZE = 236;
 
+/** Un valor por estadística: PS, Ataque, Defensa, At. Esp., Def. Esp. y Velocidad. */
+export interface StatSet {
+  hp: number;
+  atk: number;
+  def: number;
+  spa: number;
+  spd: number;
+  spe: number;
+}
+
+/** Orden de las estadísticas en los EVs, los IVs y la zona de combate del PK4 de Gen 4. */
+const PK4_STAT_ORDER = ['hp', 'atk', 'def', 'spe', 'spa', 'spd'] as const satisfies readonly (keyof StatSet)[];
+
 export interface PartyMon {
   pid: number;
   species: number;
@@ -10,12 +23,41 @@ export interface PartyMon {
   level: number;
   hp: number;
   maxHp: number;
+  /** Forma (Deoxys, Giratina, Rotom, Unown…); 0 es la normal. Cambia las stats base de algunas especies. */
+  form: number;
+  /** Un huevo: el juego no enseña sus datos. */
+  egg: boolean;
+  /** Naturaleza, de 0 a 24 (en Gen 4, el PID módulo 25). Ver `natureInfo`. */
+  nature: number;
+  /** Estadísticas calculadas; `stats.hp` es el máximo de PS (igual que `maxHp`). */
+  stats: StatSet;
+  ivs: StatSet;
+  evs: StatSet;
 }
 
 const BLOCKS_START = 0x08;
 const BLOCKS_END = 0x88;
 const BLOCK_SIZE = 32;
-const OFF = { pid: 0x00, checksum: 0x06, species: 0x08, nickname: 0x48, level: 0x8c, hp: 0x8e, maxHp: 0x90 };
+const OFF = {
+  pid: 0x00,
+  checksum: 0x06,
+  species: 0x08,
+  evs: 0x18,
+  ivs: 0x38,
+  /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
+  form: 0x40,
+  nickname: 0x48,
+  level: 0x8c,
+  hp: 0x8e,
+  maxHp: 0x90,
+  /** Ataque, Defensa, Velocidad, At. Esp. y Def. Esp.: u16 seguidos tras el máximo de PS. */
+  stats: 0x92,
+};
+const IV_BITS = 5;
+const IV_MASK = 0x1f;
+const EGG_BIT = 30;
+const FORM_SHIFT = 3;
+const NATURES = 25;
 const NICKNAME_UNITS = 11;
 /** La última especie de Gen 4 (Arceus). */
 export const MAX_SPECIES = 493;
@@ -77,6 +119,16 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
   const nick = new Uint16Array(NICKNAME_UNITS);
   for (let i = 0; i < NICKNAME_UNITS; i++) nick[i] = dv.getUint16(OFF.nickname + i * 2, true);
 
+  const ivWord = dv.getUint32(OFF.ivs, true);
+  const evs = {} as StatSet;
+  const ivs = {} as StatSet;
+  const stats = { hp: maxHp } as StatSet;
+  PK4_STAT_ORDER.forEach((stat, i) => {
+    evs[stat] = dv.getUint8(OFF.evs + i);
+    ivs[stat] = (ivWord >>> (i * IV_BITS)) & IV_MASK;
+    if (i > 0) stats[stat] = dv.getUint16(OFF.stats + (i - 1) * 2, true);
+  });
+
   return {
     pid,
     species,
@@ -84,9 +136,16 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     level: dv.getUint8(OFF.level),
     hp: dv.getUint16(OFF.hp, true),
     maxHp,
+    egg: ((ivWord >>> EGG_BIT) & 1) === 1,
+    form: dv.getUint8(OFF.form) >>> FORM_SHIFT,
+    nature: pid % NATURES,
+    stats,
+    ivs,
+    evs,
   };
 }
 
+/** Codifica un Pokémon del equipo. La naturaleza no se escribe (en Gen 4 sale del PID) y `maxHp` manda sobre `stats.hp`. */
 export function encodePartyPk4(mon: PartyMon): Uint8Array {
   const buf = new Uint8Array(PK4_PARTY_SIZE);
   const dv = new DataView(buf.buffer);
@@ -100,6 +159,15 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
   dv.setUint8(OFF.level, mon.level);
   dv.setUint16(OFF.hp, mon.hp, true);
   dv.setUint16(OFF.maxHp, mon.maxHp, true);
+
+  let ivWord = mon.egg ? 1 << EGG_BIT : 0;
+  PK4_STAT_ORDER.forEach((stat, i) => {
+    dv.setUint8(OFF.evs + i, mon.evs[stat]);
+    ivWord |= (mon.ivs[stat] & IV_MASK) << (i * IV_BITS);
+    if (i > 0) dv.setUint16(OFF.stats + (i - 1) * 2, mon.stats[stat], true);
+  });
+  dv.setUint32(OFF.ivs, ivWord >>> 0, true);
+  dv.setUint8(OFF.form, (mon.form << FORM_SHIFT) & 0xff);
 
   const sum = checksum(buf);
   dv.setUint16(OFF.checksum, sum, true);

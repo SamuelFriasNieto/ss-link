@@ -14,11 +14,14 @@ import {
   type UiBridge,
 } from '@ss-link/core';
 import { PARTY, POSITION, type PartyMon } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
 import { friendPanelLogic } from './index';
 
-const chikorita: PartyMon = { pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 };
+const chikorita: PartyMon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
+/** Lo que viaja por la sala de chikorita: solo el resumen, sin IVs, EVs, estadísticas ni naturaleza (ADR 0015). */
+const chikoritaWire = { pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 };
 const cyndaquil = { pid: 8, species: 155, nickname: 'Fuego', level: 7, hp: 22, maxHp: 24 };
 
 const game: PeerHello = {
@@ -100,19 +103,19 @@ describe('friendPanelLogic: lo que se envía', () => {
     s.frames(9);
     expect(s.sent).toEqual([]);
     s.frames(1);
-    expect(s.sent).toEqual([{ to: '*', msg: state(herePosition, [chikorita]) }]);
+    expect(s.sent).toEqual([{ to: '*', msg: state(herePosition, [chikoritaWire]) }]);
     s.frames(20);
     expect(s.sent).toHaveLength(1);
     s.mine.position = { world: 'johto', mapId: 61, x: 5, y: 8 };
     s.frames(10);
-    expect(s.sent.at(-1)).toEqual({ to: '*', msg: state({ ...herePosition, x: 5 }, [chikorita]) });
+    expect(s.sent.at(-1)).toEqual({ to: '*', msg: state({ ...herePosition, x: 5 }, [chikoritaWire]) });
   });
 
   test('no manda los Pokémon que no pasarían la validación de los demás (para no estropear todo su estado)', () => {
     const s = setup();
     s.mine.party = [chikorita, { ...chikorita, pid: 9, level: 0 }, { ...chikorita, pid: 10, nickname: '' }];
     s.frames(10);
-    expect(s.sent).toEqual([{ to: '*', msg: state(herePosition, [chikorita]) }]);
+    expect(s.sent).toEqual([{ to: '*', msg: state(herePosition, [chikoritaWire]) }]);
   });
 
   test('sin posición o sin equipo, lo dice con null', () => {
@@ -127,7 +130,7 @@ describe('friendPanelLogic: lo que se envía', () => {
     const s = setup();
     s.frames(10);
     s.setPeers([{ ...pablo, id: 'p2', name: 'Ana', game: null }, pablo]);
-    expect(s.sent.slice(1)).toEqual([{ to: 'p1', msg: state(herePosition, [chikorita]) }]);
+    expect(s.sent.slice(1)).toEqual([{ to: 'p1', msg: state(herePosition, [chikoritaWire]) }]);
   });
 
   test('a quien carga el juego después también se lo manda, una vez', () => {
@@ -137,7 +140,7 @@ describe('friendPanelLogic: lo que se envía', () => {
     expect(s.sent).toHaveLength(1);
     s.setPeers([pablo]);
     s.setPeers([pablo]);
-    expect(s.sent.slice(1)).toEqual([{ to: 'p1', msg: state(herePosition, [chikorita]) }]);
+    expect(s.sent.slice(1)).toEqual([{ to: 'p1', msg: state(herePosition, [chikoritaWire]) }]);
   });
 });
 
