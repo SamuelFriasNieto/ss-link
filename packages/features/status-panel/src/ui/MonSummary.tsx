@@ -88,7 +88,7 @@ export function MonSummary({
                   ))}
                 </div>
               </th>
-              {bars && <td />}
+              {bars ? <td /> : <td colSpan={2} />}
             </tr>
             <tr>
               <th scope="col">Est.</th>
@@ -101,10 +101,20 @@ export function MonSummary({
                   <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
                 </th>
               )}
+              {!bars && (
+                <>
+                  <th scope="col" className="star-title">
+                    EVs
+                  </th>
+                  <th scope="col" className="star-title">
+                    IVs
+                  </th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
-            {ROWS.map(({ stat, label }) => (
+            {ROWS.map(({ stat, label }, i) => (
               <tr key={stat} className={stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined}>
                 <th scope="row">{label}</th>
                 <td>{base ? base[stat] : '—'}</td>
@@ -116,6 +126,17 @@ export function MonSummary({
                     <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
                   </td>
                 )}
+                {/* Las estrellas ocupan las filas de las estadísticas, la misma franja que las barras. */}
+                {!bars && i === 0 && (
+                  <>
+                    <td rowSpan={ROWS.length} className="chart-cell">
+                      <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />
+                    </td>
+                    <td rowSpan={ROWS.length} className="chart-cell">
+                      <StatStar title="IVs" values={mon.ivs} max={IV_MAX} up={up} down={down} />
+                    </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
@@ -126,16 +147,10 @@ export function MonSummary({
               <td />
               <td>{sum(mon.ivs)}</td>
               <td>{sum(mon.evs)}</td>
-              {bars && <td className="stat-bars" />}
+              {bars ? <td className="stat-bars" /> : <td colSpan={2} className="chart-cell" />}
             </tr>
           </tfoot>
         </table>
-        {!bars && (
-          <div className="mon-card-stars">
-            <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />
-            <StatStar title="IVs" values={mon.ivs} max={IV_MAX} up={up} down={down} />
-          </div>
-        )}
       </div>
     </div>
   );

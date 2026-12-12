@@ -29,10 +29,10 @@ const feraligatr = mon('Gator', 160, {
   evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 },
 });
 
-/** La fila de la tabla de la tarjeta para una estadística, como texto de sus celdas (sin la de las barras). */
+/** La fila de la tabla de la tarjeta para una estadística, como texto de sus celdas (sin las de las gráficas). */
 const row = (card: HTMLElement, label: string) => {
   const tr = within(card).getByRole('rowheader', { name: label }).closest('tr')!;
-  return { tr, cells: Array.from(tr.querySelectorAll('td:not(.stat-bars)'), (td) => String(td.textContent)) };
+  return { tr, cells: Array.from(tr.querySelectorAll('td:not(.stat-bars):not(.chart-cell)'), (td) => String(td.textContent)) };
 };
 
 /** Pinta el panel con ese equipo, pasa el ratón por el primero y devuelve su tarjeta. */
@@ -53,8 +53,19 @@ describe('estrellas o barras', () => {
     const card = openCard([feraligatr]);
     expect(pressed(card, 'Estrella')).toBe('true');
     expect(pressed(card, 'Barras')).toBe('false');
-    expect(Array.from(card.querySelectorAll('.stat-star figcaption'), (f) => f.textContent)).toEqual(['EVs', 'IVs']);
+    expect(card.querySelectorAll('svg.stat-star')).toHaveLength(2);
     expect(card.querySelector('.stat-bars')).toBeNull();
+  });
+
+  test('las estrellas ocupan las filas de las estadísticas, como las barras, con su título encima', () => {
+    const card = openCard([feraligatr]);
+    const titles = Array.from(card.querySelectorAll('thead tr:last-child th'), (th) => th.textContent);
+    expect(titles.slice(-2)).toEqual(['EVs', 'IVs']);
+    const cells = Array.from(card.querySelectorAll('svg.stat-star'), (svg) => svg.closest('td')!);
+    for (const td of cells) {
+      expect(td.rowSpan).toBe(6);
+      expect(td.parentElement).toBe(card.querySelector('tbody tr:first-child'));
+    }
   });
 
   test.each(['star', 'bars'])('el interruptor va encima de las columnas IV y EV, también con %s', (kind) => {

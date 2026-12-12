@@ -39,7 +39,8 @@ const ring = (t: number) => toPoints(STAR_AXES.map((_, i) => axis(i)).map(([x, y
 
 /**
  * Estrella de seis picos con escala absoluta sobre `max` (252 para los EVs, 31 para los IVs). Las etiquetas de la
- * estadística que sube la naturaleza y la que baja van en rojo y azul.
+ * estadística que sube la naturaleza y la que baja van en rojo y azul. El título lo pone quien la usa (la cabecera de
+ * la tabla); aquí solo da la clase de color.
  */
 export function StatStar({
   title,
@@ -55,27 +56,31 @@ export function StatStar({
   down: NatureStat | null;
 }) {
   return (
-    <figure className="stat-star">
-      <svg viewBox="-64 -58 128 116" width="132" height="120" aria-hidden="true">
-        {GRID.map((t) => (
-          <polygon key={t} className="star-grid" points={ring(t)} />
-        ))}
-        {STAR_AXES.map((_, i) => {
-          const [x, y] = axis(i);
-          return <line key={i} className="star-grid" x1="0" y1="0" x2={x * R} y2={y * R} />;
-        })}
-        <polygon className={`star-shape star-${title.toLowerCase()}`} points={toPoints(starPoints(values, max, R))} />
-        {STAR_AXES.map(({ stat, label }, i) => {
-          const [x, y] = axis(i);
-          const cls = stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined;
-          return (
-            <text key={stat} className={cls} x={x * LABEL_R} y={y * LABEL_R} textAnchor="middle" dominantBaseline="middle">
-              {label}
-            </text>
-          );
-        })}
-      </svg>
-      <figcaption>{title}</figcaption>
-    </figure>
+    <svg className="stat-star" viewBox="-64 -58 128 116" width="132" height="120" aria-hidden="true">
+      {GRID.map((t) => (
+        <polygon key={t} className="star-grid" points={ring(t)} />
+      ))}
+      {STAR_AXES.map((_, i) => {
+        const [x, y] = axis(i);
+        return <line key={i} className="star-grid" x1="0" y1="0" x2={x * R} y2={y * R} />;
+      })}
+      <polygon className={`star-shape star-${title.toLowerCase()}`} points={toPoints(starPoints(values, max, R))} />
+      {STAR_AXES.map(({ stat, label }, i) => {
+        const [x, y] = axis(i);
+        const cls = stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined;
+        return (
+          <text
+            key={stat}
+            className={cls}
+            x={x * LABEL_R}
+            y={y * LABEL_R}
+            textAnchor="middle"
+            dominantBaseline="middle"
+          >
+            {label}
+          </text>
+        );
+      })}
+    </svg>
   );
 }

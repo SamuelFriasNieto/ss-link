@@ -34,11 +34,10 @@ describe('estrella de stats', () => {
     expect([Math.round(x), Math.round(y)]).toEqual([0, -R]);
   });
 
-  test('las etiquetas llevan el color de la naturaleza y debajo va el título', () => {
-    const { container, getByText } = render(<StatStar title="EVs" values={evs} max={EV_MAX_STAT} up="atk" down="spa" />);
+  test('las etiquetas llevan el color de la naturaleza', () => {
+    const { container } = render(<StatStar title="EVs" values={evs} max={EV_MAX_STAT} up="atk" down="spa" />);
     expect(container.querySelector('.nat-up')?.textContent).toBe('Ata');
     expect(container.querySelector('.nat-down')?.textContent).toBe('AEs');
-    expect(getByText('EVs')).toBeTruthy();
   });
 
   test('con naturaleza neutra ninguna etiqueta lleva color', () => {
