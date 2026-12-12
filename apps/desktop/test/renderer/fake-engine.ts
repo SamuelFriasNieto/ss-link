@@ -21,6 +21,8 @@ export function engineArrives() {
   return {
     /** Lo que la ventana ha mandado al motor, de un tipo. */
     sent: (t: string) => sent.filter((m) => m.t === t),
+    /** En qué orden han salido los mensajes de esos tipos. */
+    order: (types: string[]) => sent.map((m) => m.t).filter((t) => types.includes(t)),
     engine: (m: FromEngine) => act(() => listeners.forEach((cb) => cb({ data: m }))),
   };
 }
@@ -75,7 +77,7 @@ export function stubBrowser(): { painted: Painted[]; gains: { gain: { value: num
     'AudioContext',
     class {
       destination = {};
-      createScriptProcessor = () => ({ connect() {} });
+      audioWorklet = { addModule: () => new Promise(() => {}) };
       createGain = () => {
         const node = { gain: { value: 1 }, connect() {} };
         gains.push(node);

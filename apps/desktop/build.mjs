@@ -30,6 +30,7 @@ export async function buildApp({ outDir = join(here, 'dist'), product = null } =
     build({ ...node, entryPoints: ['src/engine/entry.ts'], outfile: out('engine.js'), external: ['electron', 'koffi'] }),
     build({ ...node, entryPoints: ['src/preload/preload.ts'], outfile: out('preload.js'), external: ['electron'] }),
     build({ ...common, entryPoints: ['src/renderer/main.tsx'], outfile: out('renderer.js'), platform: 'browser', format: 'iife', jsx: 'automatic' }),
+    build({ ...common, entryPoints: ['src/renderer/speakers.ts'], outfile: out('speakers.js'), platform: 'browser', format: 'iife' }), // el hilo del sonido
   ]);
   copyFileSync(join(here, 'src/renderer/style.css'), out('style.css'));
 

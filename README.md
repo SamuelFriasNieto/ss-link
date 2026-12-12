@@ -85,7 +85,7 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 
 | Control | Qué hace | Atajo |
 |---|---|---|
-| Velocidad | De 0,5× a 5×. Si tu PC no llega, la barra dice a cuánto va | `,` baja y `.` sube |
+| Velocidad | De 0,5× a 5×. Si tu PC no llega, baja a la mayor entera que aguanta y la barra lo dice | `,` baja y `.` sube |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Tamaño y reparto | Cuánto ocupa el juego, y cuánto de eso la pantalla de arriba | |

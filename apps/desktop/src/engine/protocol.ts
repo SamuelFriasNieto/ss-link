@@ -11,7 +11,9 @@ export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5
 /** Lo que la ventana puede mandar al motor por su canal. Nunca decide qué ROM se carga ni cuándo se para. */
 export type FromWindow =
   | { t: 'input'; state: InputState }
-  /** La ventana ha pintado el último fotograma: el motor puede enviar otro. */
+  /** La pantalla se refresca: es lo que marca el ritmo del juego (ADR 0023). `at`: la hora del refresco, en el reloj de la ventana. */
+  | { t: 'refresh'; at: number }
+  /** La ventana ha pintado un fotograma: el motor puede enviar otro. */
   | { t: 'frame-ack' }
   /** Velocidad del juego y, con `normalSound`, si el sonido se queda a 1× aunque el juego vaya a otra. */
   | { t: 'playback'; speed: number; normalSound: boolean }
@@ -20,7 +22,7 @@ export type FromWindow =
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, 'frame-ack': true, playback: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, plugin: true, room: true, net: true };
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;

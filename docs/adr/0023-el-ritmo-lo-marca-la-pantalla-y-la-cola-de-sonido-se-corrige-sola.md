@@ -1,0 +1,38 @@
+# 0023. El ritmo lo marca la pantalla y la cola de sonido se corrige sola
+
+- Estado: Propuesto
+- Fecha: 2026-12-12
+
+## Contexto
+
+Tras publicar la velocidad variable (ADR 0021), el usuario notó el juego a tirones y los efectos descompensados. Medido en la app, con un Ryzen 5 5600X y una pantalla de 170 Hz:
+
+- **Imagen:** el motor pedía turno cada 4 ms, pero Windows se lo daba cada 14 de mediana y a veces cada 30. A 4× llegaban 39 imágenes por segundo, y cada una avanzaba entre 3 y 14 fotogramas. A 1× ya se perdía una de cada ocho.
+- **Sonido:** la cola entre el motor y los altavoces no tenía un tamaño fijado. Cada tirón la dejaba más llena, hasta 285 ms: a 4×, más de un segundo de juego.
+- **Efectos graves:** frenar un canal alarga su temporizador, que es de 16 bits. Los de onda cuadrada ya lo tienen largo y desde 2,5× no cabía: un golpe de 78 Hz sonaba a 128 a 4×.
+
+LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva el emulador y manteniendo la cola en una reserva fija. El tercero no lo tiene porque usa un emulador modificado que frena el chip de sonido entero.
+
+## Decisión
+
+- **El ritmo lo marca la pantalla.** La ventana avisa al motor en cada refresco, con su hora (`refresh`), y el motor avanza lo que ha pasado desde el anterior según esa hora. Da igual que el aviso llegue unos milisegundos antes o después. Si a un refresco le toca casi un número entero de fotogramas, se redondea.
+- **El bucle por tiempo queda de repuesto**, para cuando no hay refrescos: la ventana minimizada o atascada.
+- **Las imágenes esperan al refresco** en una cola de dos (`FrameQueue`), y sale una en cada uno. Si una llega tarde, la siguiente no la pisa.
+- **Si el PC no llega a la velocidad elegida, baja a una entera:** a 3,3× unos refrescos avanzarían 3 fotogramas y otros 4.
+- **La cola de sonido mantiene una reserva de 70 ms** (`SoundQueue`), acelerando o frenando el sonido un 1,5 % como mucho. Corre en el hilo del sonido (`AudioWorklet`), así que lo que haga la ventana no lo corta.
+- **Las ondas cuadradas se tocan como una muestra de 32 pasos** en vez de 8. El temporizador necesita la cuarta parte, y los graves llegan a 40 Hz incluso a 5×.
+
+## Alternativas consideradas
+
+- **Afinar el bucle por tiempo** (temporizadores más precisos, esperas activas): seguiría sin coincidir con la pantalla, y gasta un núcleo del procesador.
+- **Que el sonido marque el ritmo:** asegura que no falte, pero la imagen iría a destiempo de la pantalla.
+- **Más reserva de sonido:** aguanta tirones más largos, pero es justo el retraso que se oía.
+- **Compilar un melonDS DS que frene el chip de sonido,** como LinkCable: quitaría el límite del temporizador del todo, a cambio de mantener una versión propia del emulador.
+
+## Consecuencias
+
+- Medido igual que antes: a 1× cada imagen avanza exactamente un fotograma; simulando una pantalla de 60 Hz, cada refresco avanza lo mismo a todas las velocidades enteras. El sonido va 66 ms por detrás, siempre, y sin huecos. El golpe suena a 78 Hz de 1× a 5×.
+- En pantallas cuyo refresco no es múltiplo de 60 (144, 165, 170 Hz), los refrescos alternan entre avanzar un fotograma más o uno menos. Es inevitable sin refresco variable, y a esas frecuencias no se aprecia.
+- Un retraso de la imagen deja un refresco de espera desde entonces: es lo que absorbe el siguiente.
+- Los canales de ruido muy graves siguen teniendo el límite de 16 bits. No se ha encontrado ninguno en SoulSilver.
+- Precisa el ADR 0021: la velocidad que se mantiene es entera, y a 1× la onda ya no es idéntica byte a byte a la original, porque las ondas cuadradas se generan de otra forma. Suenan igual.

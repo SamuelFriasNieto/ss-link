@@ -66,7 +66,7 @@ describe('EngineHost: velocidad del juego', () => {
     expect(storage.puts).toEqual(['saves/juego.sav']);
   });
 
-  test('a 5× la ventana recibe como mucho unos 60 fotogramas por segundo', async () => {
+  test('con el bucle de repuesto (ventana oculta), a 5× se mandan como mucho unos 60 fotogramas por segundo', async () => {
     const { posted, run } = await loaded(5);
     await run(2000);
     const sent = posted.filter((m) => m.t === 'frame').length;
@@ -81,7 +81,7 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
     frameCosts(5); // a 5× tocan 3,3 ms por fotograma
     advance(200);
     expect(emulator.frames).toBeGreaterThan(0);
-    expect(emulator.frames).toBeLessThanOrEqual(3); // ~12 ms de trabajo
+    expect(emulator.frames).toBeLessThanOrEqual(6); // ~25 ms de trabajo
   });
 
   test('pide seguir enseguida, sin esperar al siguiente turno del bucle', async () => {
@@ -124,14 +124,14 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
   });
 
   test.each([[1], [3]])('a %s×, un tirón corto se recupera: si no, el sonido tendría un hueco', async (speed) => {
-    const { emulator, run, frameCosts } = await loaded(speed);
+    const { emulator, run, frameCosts, clock } = await loaded(speed);
     await run(500);
-    const before = emulator.frames;
+    const [before, start] = [emulator.frames, clock()];
     frameCosts(80);
-    await run(1); // un fotograma que tarda 80 ms
+    while (emulator.frames === before) await run(1); // un fotograma que tarda 80 ms
     frameCosts(0);
     await run(920);
-    expect((emulator.frames - before) / 60).toBeGreaterThan(speed * 0.98);
+    expect((emulator.frames - before) / 60).toBeGreaterThan(((clock() - start) / 1000) * speed * 0.98);
   });
 
   test('el retraso no se acumula: al volver a ir bien no corre de más', async () => {

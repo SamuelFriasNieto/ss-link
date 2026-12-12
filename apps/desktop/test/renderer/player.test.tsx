@@ -49,6 +49,15 @@ const fullscreen = (on: boolean) =>
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: on ? document.getElementById('game') : null });
     document.dispatchEvent(new Event('fullscreenchange'));
   });
+/** Una pantalla que solo se refresca cuando se le dice. */
+function fakeScreen() {
+  const waiting: FrameRequestCallback[] = [];
+  const cancelled = vi.fn();
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => waiting.push(cb));
+  vi.stubGlobal('cancelAnimationFrame', cancelled);
+  return { cancelled, refresh: (at = 0) => waiting.splice(0).forEach((cb) => cb(at)) };
+}
+const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384 });
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 describe('velocidad y sonido', () => {
@@ -100,8 +109,11 @@ describe('pantallas', () => {
   });
 
   test('cada pantalla se pinta en su lienzo con su trozo de la imagen, y se confirma', async () => {
+    const { refresh } = fakeScreen();
     const e = await playing();
-    e.engine({ t: 'frame', rgba: new ArrayBuffer(256 * 384 * 4), width: 256, height: 384 });
+    e.engine(image());
+    expect(browser.painted).toEqual([]); // se pinta con la pantalla, no cuando llega
+    refresh();
     expect(browser.painted).toEqual([
       { canvas: canvases()[0], args: [-0, -0, 0, 0, 256, 192] },
       { canvas: canvases()[1], args: [-0, -192, 0, 192, 256, 192] },
@@ -113,11 +125,44 @@ describe('pantallas', () => {
     expect(e.sent('frame-ack')).toHaveLength(1);
   });
 
+  test('cada refresco de la pantalla avisa al motor, con su hora: es lo que marca el ritmo', async () => {
+    const { refresh, cancelled } = fakeScreen();
+    const first = await playing();
+    refresh(100);
+    refresh(116.7);
+    expect(first.sent('refresh')).toEqual([
+      { t: 'refresh', at: 100 },
+      { t: 'refresh', at: 116.7 },
+    ]);
+    engineArrives(); // otra ROM: el motor anterior ya no cuenta
+    expect(cancelled).toHaveBeenCalled();
+  });
+
+  test('en cada refresco se confirma la imagen antes de pedir el siguiente avance: si no, el motor la daría por pendiente', async () => {
+    const { refresh } = fakeScreen();
+    const e = await playing();
+    e.engine(image());
+    refresh(16);
+    expect(e.order(['frame-ack', 'refresh'])).toEqual(['frame-ack', 'refresh']);
+  });
+
   test('un fotograma que llega antes que los lienzos también se confirma', async () => {
+    const { refresh } = fakeScreen();
     render(<App />);
     const e = engineArrives();
     e.engine({ t: 'frame', rgba: new ArrayBuffer(4), width: 1, height: 1 });
+    refresh();
     expect(e.sent('frame-ack')).toHaveLength(1);
+  });
+
+  test('si se juntan imágenes (ventana atascada), las que no se van a ver también se confirman', async () => {
+    const { refresh } = fakeScreen();
+    const e = await playing();
+    for (const n of [1, 2, 3, 4]) e.engine(image(n));
+    expect(e.sent('frame-ack')).toHaveLength(2);
+    refresh();
+    expect(e.sent('frame-ack')).toHaveLength(3);
+    expect(browser.painted).toHaveLength(2); // una imagen, en sus dos pantallas
   });
 
   test('la disposición y la tecla E colocan los lienzos', async () => {

@@ -30,8 +30,14 @@ const MAX_CATCH_UP = 3;
 /** Retraso que se recupera, entre varias tandas. Lo que pase de aquí se pierde: el juego no corre de más para alcanzarlo. */
 const MAX_BACKLOG_MS = 100;
 /** Lo que puede durar una tanda de fotogramas: después hay que atender los mensajes y enseñar la imagen. */
-const MAX_BATCH_MS = 12;
-/** A la ventana no se le mandan más de unos 60 fotogramas por segundo (con margen para el bucle, que va de 4 en 4 ms). */
+const MAX_BATCH_MS = 25;
+/** Sin refrescos de la ventana durante este tiempo (está oculta, o atascada), el ritmo lo lleva el bucle de repuesto. */
+const REFRESH_GONE_MS = 50;
+/** Si a un refresco le toca casi un número entero de fotogramas, se redondea: si no, de vez en cuando uno haría de más o de menos. */
+const ALMOST_WHOLE = 0.01;
+/** Imágenes que la ventana puede tener sin confirmar: las dos que guarda en espera (`FrameQueue`) y una de camino. */
+const MAX_UNCONFIRMED = 3;
+/** Con el bucle de repuesto no hay refrescos que marquen cuándo mandar una imagen: unas 60 por segundo como mucho. */
 const MIN_FRAME_GAP_MS = 13;
 const SAVE_EVERY_MS = 5000;
 const REPORT_SPEED_EVERY_MS = 1000;
@@ -50,7 +56,10 @@ export interface EngineHostDeps {
   schedule?: (tick: () => boolean) => () => void;
 }
 
-/** El bucle del motor: cada 4 ms, o en cuanto se pueda si aún queda trabajo. */
+/**
+ * El bucle de repuesto del motor: pide turno cada 4 ms, o en cuanto se pueda si aún queda trabajo. Windows lo da cuando
+ * quiere (14 ms de mediana, a veces 30), así que con la ventana a la vista el ritmo lo marca la pantalla.
+ */
 export const everyTick = (tick: () => boolean) => {
   let again: NodeJS.Immediate | null = null;
   const run = () => {
@@ -74,7 +83,11 @@ export class EngineHost {
   private cancelLoop: () => void = () => {};
   private fps = 60;
   private last = 0;
-  private acc = 0;
+  /** Fotogramas que toca emular, con su fracción. */
+  private owed = 0;
+  /** El último refresco de la ventana: su hora en el reloj de ella, y cuándo llegó. */
+  private refreshAt = NaN;
+  private refreshSeenAt = -Infinity;
   private chosen = 1;
   private readonly governor = new SpeedGovernor();
   private busyFrames = 0;
@@ -102,8 +115,8 @@ export class EngineHost {
   private stopped = false;
   /** Un proceso, una ROM (ADR 0005): una segunda carga podría guardar la partida en el archivo de la primera. */
   private loadRequested = false;
-  /** La ventana aún no ha confirmado el último fotograma enviado (y cuándo se envió). */
-  private awaitingAck = false;
+  /** Imágenes enviadas que la ventana aún no ha confirmado, y cuándo se envió la última. */
+  private unconfirmed = 0;
   private sentAt = -Infinity;
   private readonly now: () => number;
 
@@ -122,9 +135,10 @@ export class EngineHost {
     if (m.t === 'load') return this.load(m.romPath);
     if (m.t === 'input') return this.deps.emulator.setInput(m.state);
     if (m.t === 'frame-ack') {
-      this.awaitingAck = false;
+      this.unconfirmed = Math.max(0, this.unconfirmed - 1);
       return;
     }
+    if (m.t === 'refresh') return this.refresh(m.at);
     if (m.t === 'playback') {
       if (SPEEDS.includes(m.speed) && m.speed !== this.chosen) {
         this.chosen = m.speed;
@@ -191,7 +205,7 @@ export class EngineHost {
         savedAt,
       });
       this.last = this.savedAt = this.measuredAt = this.busySince = this.now();
-      this.acc = 0;
+      this.owed = 0;
       this.cancelLoop = (this.deps.schedule ?? everyTick)(() => this.step());
     } catch (err) {
       post({ t: 'error', message: `No se pudo cargar la ROM: ${message(err)}` });
@@ -237,34 +251,59 @@ export class EngineHost {
   }
 
   /**
-   * Ejecuta los fotogramas que tocan desde la última vez y envía el último a la ventana. Devuelve true si el PC no
-   * llega a la velocidad elegida y quedan fotogramas por hacer: hay que volver enseguida.
+   * Turno del bucle de repuesto. Solo hace algo si la ventana no marca el ritmo. Devuelve true si quedan fotogramas por
+   * hacer: hay que volver enseguida.
    */
   step(): boolean {
-    if (!this.session) return false;
     const t = this.now();
+    if (t - this.refreshSeenAt < REFRESH_GONE_MS) return false;
+    return this.advance((t - this.last) * this.framesPerMs(), t);
+  }
+
+  /**
+   * La pantalla se refresca: el juego avanza lo que ha pasado desde el refresco anterior, contado con la hora de la
+   * pantalla. Así cada imagen avanza lo mismo aunque el aviso llegue unos milisegundos antes o después.
+   */
+  private refresh(at: number): void {
+    const t = this.now();
+    const since = at - this.refreshAt;
+    const steady = t - this.refreshSeenAt < REFRESH_GONE_MS && since >= 0 && since < REFRESH_GONE_MS;
+    this.refreshAt = at;
+    this.refreshSeenAt = t;
+    const due = (steady ? since : t - this.last) * this.framesPerMs();
+    const whole = Math.round(due);
+    this.advance(steady && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t);
+  }
+
+  private framesPerMs(): number {
+    return (this.fps / 1000) * this.governor.target;
+  }
+
+  /** Emula `due` fotogramas más los que quedaran pendientes y manda el último a la ventana. Devuelve si aún quedan. */
+  private advance(due: number, t: number): boolean {
+    if (!this.session) return false;
     const speed = this.governor.target;
-    this.acc += (t - this.last) * speed;
+    this.owed += due;
     this.last = t;
-    const frameMs = 1000 / this.fps;
     const limit = Math.ceil(MAX_CATCH_UP * Math.max(1, speed));
     let n = 0;
-    while (this.acc >= frameMs && n < limit && (n === 0 || this.now() - t < MAX_BATCH_MS)) {
+    // El margen es por el redondeo: tres veces 1/3 no llega a 1.
+    while (this.owed >= 1 - 1e-6 && n < limit && (n === 0 || this.now() - t < MAX_BATCH_MS)) {
       this.paceSound(speed);
       this.deps.emulator.runFrame();
-      this.acc -= frameMs;
+      this.owed -= 1;
       n++;
       this.tick(this.session, speed);
     }
     this.measuredFrames += n;
-    const behind = this.acc >= frameMs;
-    this.acc = Math.min(this.acc, Math.max(frameMs, MAX_BACKLOG_MS * speed));
+    const behind = this.owed >= 1;
+    this.owed = Math.min(this.owed, Math.max(1, MAX_BACKLOG_MS * this.framesPerMs()));
     this.reportSpeed(t);
     if (t - this.savedAt >= SAVE_EVERY_MS) {
       this.savedAt = t;
       this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true }));
     }
-    this.sendFrame(t);
+    if (this.refreshSeenAt === t || t - this.sentAt >= MIN_FRAME_GAP_MS) this.sendFrame(t);
     if (n > 0) this.measure(n, t);
     return behind;
   }
@@ -297,12 +336,12 @@ export class EngineHost {
   }
 
   private sendFrame(t: number): void {
-    if (t - this.sentAt < MIN_FRAME_GAP_MS) return;
-    // La ventana va lenta: el buzón conserva solo el último. Si tarda más de 1 s, se da por perdido y se reenvía.
-    if (this.awaitingAck && t - this.sentAt < ACK_TIMEOUT_MS) return;
+    // La ventana va lenta: el buzón conserva solo el último. Si tarda más de 1 s, se dan por perdidos y se reenvía.
+    if (t - this.sentAt >= ACK_TIMEOUT_MS) this.unconfirmed = 0;
+    if (this.unconfirmed >= MAX_UNCONFIRMED) return;
     const f = this.mailbox.take();
     if (!f) return;
-    this.awaitingAck = true;
+    this.unconfirmed++;
     this.sentAt = t;
     const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
     this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height }, [copy.buffer]);
