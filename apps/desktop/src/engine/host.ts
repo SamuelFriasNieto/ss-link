@@ -356,7 +356,7 @@ export class EngineHost {
     try {
       await this.flushSave();
     } catch (err) {
-      this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true });
+      this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` });
     }
     try {
       this.session?.dispose();

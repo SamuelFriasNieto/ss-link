@@ -123,10 +123,12 @@ function useFocusBack(focusGame: () => void) {
     };
     window.addEventListener('pointerdown', down, true);
     window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
     window.addEventListener('keydown', key, true);
     return () => {
       window.removeEventListener('pointerdown', down, true);
       window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
       window.removeEventListener('keydown', key, true);
     };
   }, []);

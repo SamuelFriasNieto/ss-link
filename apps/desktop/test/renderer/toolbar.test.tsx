@@ -251,6 +251,15 @@ describe('Toolbar: el teclado vuelve al juego', () => {
     expect(focusGame).toHaveBeenCalledTimes(1);
   });
 
+  test('si el navegador corta el gesto (arrastrar con el dedo), quien llega con el tabulador puede usar la barra', () => {
+    show();
+    const size = screen.getByLabelText('Tamaño del juego');
+    fireEvent.pointerDown(size);
+    fireEvent.pointerCancel(size);
+    fireEvent.keyDown(document.body, { code: 'Tab' });
+    expect(fireEvent.keyDown(size, { code: 'ArrowRight' })).toBe(true);
+  });
+
   test('soltar el ratón sin haber tocado la barra no es cosa suya', () => {
     const { focusGame } = show();
     fireEvent.pointerDown(document.body);

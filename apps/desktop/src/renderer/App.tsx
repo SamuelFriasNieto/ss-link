@@ -158,6 +158,7 @@ export function App() {
   async function load(path: string | null) {
     if (!path) return;
     setError(null);
+    saveFailed.current = false;
     setSession(null);
     setStatus('Cargando…');
     try {

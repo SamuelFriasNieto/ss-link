@@ -180,7 +180,8 @@ describe('EngineHost', () => {
     emulator.save[0] = 1;
     await host.stop();
     expect(emulator.unloaded).toBe(true);
-    expect(posted.some((m) => m.t === 'error')).toBe(true);
+    // Este motor ya no lo reintenta: no puede decir que el siguiente guardado lo arregla.
+    expect(posted.filter((m) => m.t === 'error')).toEqual([{ t: 'error', message: 'No se pudo guardar la partida: disco lleno' }]);
     expect(posted.at(-1)).toEqual({ t: 'stopped' });
   });
 

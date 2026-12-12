@@ -216,6 +216,17 @@ describe('la partida y los ajustes', () => {
     expect(screen.getByText(/otra cosa/)).toBeTruthy();
   });
 
+  test('un guardado no quita el aviso de que otra ROM no se pudo cargar', async () => {
+    const e = await playing();
+    e.engine({ t: 'error', message: 'No se pudo guardar la partida: disco lleno', saving: true });
+    window.sslink.loadRom = async () => {
+      throw new Error('La ROM no existe');
+    };
+    await act(async () => autoload('F:/perdida.nds'));
+    await act(async () => e.engine({ t: 'saved', at: Date.now() }));
+    expect(screen.getByText(/La ROM no existe/)).toBeTruthy();
+  });
+
   test('todo se recuerda al volver a abrir la app', async () => {
     await playing();
     choose('Velocidad', '3');
