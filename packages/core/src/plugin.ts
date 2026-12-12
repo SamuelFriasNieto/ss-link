@@ -32,7 +32,7 @@ export interface SessionIdentity {
 export type CoreEvents = {
   /**
    * El juego ha avanzado; lleva la cuenta de avisos. No pasa del ritmo normal de la consola (unos 60 por segundo)
-   * aunque el juego vaya acelerado: entre dos avisos puede haber varios fotogramas emulados (ADR 0019).
+   * aunque el juego vaya acelerado: entre dos avisos puede haber varios fotogramas emulados (ADR 0021).
    */
   frame: number;
   'session:start': SessionIdentity;
@@ -49,7 +49,7 @@ export interface SessionContext {
   memory(region?: string): MemoryView | null;
 }
 
-/** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0020). */
+/** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0022). */
 export interface ScreenArea {
   x: number;
   y: number;
@@ -64,7 +64,7 @@ export interface RomPatch {
   bytes: Uint8Array;
 }
 
-/** Cómo llevar el sonido de un juego a su propio ritmo aunque el juego vaya a otro (ADR 0019). */
+/** Cómo llevar el sonido de un juego a su propio ritmo aunque el juego vaya a otro (ADR 0021). */
 export interface SoundPacing {
   /** Hay que aplicarlos antes de cargar la ROM. Mientras no se escriba ningún ritmo, el sonido va como siempre. */
   patches: RomPatch[];

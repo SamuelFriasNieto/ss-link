@@ -1,4 +1,4 @@
-// La barra del emulador (ADR 0020): velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
+// La barra del emulador (ADR 0022): velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SPEEDS } from '../engine/protocol';
 import { ago } from './ago';

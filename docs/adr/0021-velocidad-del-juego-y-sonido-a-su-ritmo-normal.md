@@ -1,4 +1,4 @@
-# 0019. Velocidad del juego y sonido a su ritmo normal
+# 0021. Velocidad del juego y sonido a su ritmo normal
 
 - Estado: Aceptado
 - Fecha: 2026-12-12

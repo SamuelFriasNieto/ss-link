@@ -1,4 +1,4 @@
-// El hueco del juego: un lienzo por pantalla, colocados según la disposición elegida (ADR 0020).
+// El hueco del juego: un lienzo por pantalla, colocados según la disposición elegida (ADR 0022).
 import type { ScreenArea } from '@ss-link/core';
 import { useEffect, useState, type RefObject } from 'react';
 import { placeScreens, type Arrangement } from './screen-layout';

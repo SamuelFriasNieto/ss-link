@@ -1,4 +1,4 @@
-// El sonido a su ritmo aunque el juego vaya a otro (ADR 0019).
+// El sonido a su ritmo aunque el juego vaya a otro (ADR 0021).
 //
 // Los juegos de DS hechos con las herramientas de Nintendo llevan en el ARM7 el mismo programa de sonido (documentado
 // en github.com/pret/pokediamond, arm7/lib/src/SND_*.c). Una alarma le marca el compás, y en cada compás calcula a qué

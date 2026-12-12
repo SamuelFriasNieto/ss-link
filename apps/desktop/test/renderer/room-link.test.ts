@@ -84,6 +84,22 @@ describe('linkRoomToEngine', () => {
     expect(r.sent).toEqual([{ to: '*', ch: 'friend-panel', msg: 2 }]);
   });
 
+  test('los canales de la app (app.*, como el chat) no llegan al motor', () => {
+    const r = fakeRoom();
+    const e = fakeEngine();
+    linkRoomToEngine(r.room, e.engine);
+    r.message('p1', 'app.chat', { v: 1, text: 'hola' });
+    expect(e.got).toEqual([]);
+  });
+
+  test('el motor no puede enviar por los canales de la app (app.*)', () => {
+    const r = fakeRoom();
+    const e = fakeEngine();
+    linkRoomToEngine(r.room, e.engine);
+    e.emit({ t: 'net-send', to: '*', ch: 'app.chat', msg: { v: 1, text: 'soy otro' } });
+    expect(r.sent).toEqual([]);
+  });
+
   test('cuando el motor para o se suelta el enlace, se retira el juego y deja de pasar nada', () => {
     const r = fakeRoom();
     const e = fakeEngine();

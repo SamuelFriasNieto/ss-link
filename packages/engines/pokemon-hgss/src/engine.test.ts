@@ -1,5 +1,6 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
 import { emptyPartyPk4, encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
 import { identifyHgss } from './identify';
@@ -83,7 +84,7 @@ function realLikeRam(opts: { mapId?: number; x?: number; y?: number; party?: boo
     const party = at(block + 0xa0);
     dv.setUint32(party, 6, true);
     dv.setUint32(party + 4, 1, true);
-    buf.set(encodePartyPk4({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 }), party + 8);
+    buf.set(encodePartyPk4(partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })), party + 8);
   }
   return new MemoryView(MAIN, buf);
 }
@@ -285,7 +286,7 @@ describe('versión sin datos (otro idioma o región)', () => {
   test('el equipo también es el actual, no el del último guardado', () => {
     const { view } = otherVersion();
     staleCopy(view, 0x02250000);
-    const old = encodePartyPk4({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 3, hp: 9, maxHp: 14 });
+    const old = encodePartyPk4(partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 3, hp: 9, maxHp: 14 }));
     view.raw.set(old, at(0x02250000) + 0xa0 + 8);
     expect(team(view)).toMatchObject({ source: 'engine', mons: [{ level: 5, hp: 20 }] });
   });

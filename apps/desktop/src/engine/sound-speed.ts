@@ -1,4 +1,4 @@
-// El sonido cuando el juego no va a 1× (ADR 0019): a la ventana siempre le llega un flujo a ritmo normal.
+// El sonido cuando el juego no va a 1× (ADR 0021): a la ventana siempre le llega un flujo a ritmo normal.
 
 /** Trozo de sonido que se conserva entero, cuánto se funde con el siguiente y cuánto se busca el mejor empalme. */
 const SEGMENT = 1300; // ~40 ms

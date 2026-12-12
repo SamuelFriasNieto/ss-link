@@ -12,6 +12,9 @@ export interface EngineLike {
   on<T extends FromEngine['t']>(t: T, cb: (m: Of<T>) => void): Disposable;
 }
 
+/** Los canales `app.*` de la sala son de la app, no de una funcionalidad (ADR 0019): ni llegan al motor ni salen de él. */
+export const isAppChannel = (ch: string) => ch.startsWith('app.');
+
 export function linkRoomToEngine(room: RoomLike, engine: EngineLike): Disposable {
   const subs = [
     engine.on('session', (m) => {
@@ -19,9 +22,9 @@ export function linkRoomToEngine(room: RoomLike, engine: EngineLike): Disposable
       engine.send({ t: 'room', peers: room.peers });
     }),
     engine.on('stopped', () => room.setGame(null)),
-    engine.on('net-send', (m) => void room.send(m.to, m.ch, m.msg)),
+    engine.on('net-send', (m) => void (isAppChannel(m.ch) || room.send(m.to, m.ch, m.msg))),
     room.onPeers((peers) => engine.send({ t: 'room', peers })),
-    room.onMessage((from, ch, msg) => engine.send({ t: 'net', from, ch, msg })),
+    room.onMessage((from, ch, msg) => void (isAppChannel(ch) || engine.send({ t: 'net', from, ch, msg }))),
   ];
   return {
     dispose: () => {

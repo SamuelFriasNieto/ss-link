@@ -92,3 +92,25 @@ test('la sala anuncia el juego del motor que arranca y lo retira si ese motor ca
   await act(async () => crashed(1));
   expect(ws.sent.at(-1)).toEqual({ t: 'game', hello: null });
 });
+
+test('en la sala, sin juego cargado, hay chat: se envía a todos y llega lo que escriben los demás', async () => {
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  roomsUrl = 'ws://127.0.0.1:8787';
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
+  fireEvent.click(screen.getByText('Crear sala'));
+  expect(screen.queryByLabelText('Mensaje')).toBeNull();
+  const ws = FakeWebSocket.last!;
+  const ana = { id: 'a1', name: 'Ana', appVersion: '0.2.0', game: null };
+  act(() => {
+    ws.onopen?.({});
+    ws.onmessage?.({ data: JSON.stringify({ t: 'welcome', you: 'p0', peers: [ana] }) });
+  });
+
+  fireEvent.change(screen.getByLabelText('Mensaje'), { target: { value: 'hola 👋' } });
+  fireEvent.keyDown(screen.getByLabelText('Mensaje'), { key: 'Enter' });
+  expect(ws.sent.at(-1)).toEqual({ t: 'send', to: '*', ch: 'app.chat', msg: { v: 1, text: 'hola 👋' } });
+
+  act(() => ws.onmessage?.({ data: JSON.stringify({ t: 'msg', from: 'a1', ch: 'app.chat', msg: { v: 1, text: '¡buenas!' } }) }));
+  expect(screen.getByText(/^: ¡buenas!$/).closest('li')!.textContent).toMatch(/^\d\d:\d\dAna: ¡buenas!$/);
+});

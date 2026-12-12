@@ -172,7 +172,7 @@ El adaptador acepta la lista de opciones que anuncia el núcleo y responde con u
 - El evento `frame` pasa a significar «el juego ha avanzado, a ritmo normal», no «un fotograma emulado».
 - El mensaje `session` lleva las pantallas, si el sonido a 1× es posible y la fecha del guardado. Cada guardado avisa con un mensaje nuevo.
 
-Dos ADR en el mismo cambio que los implementa: **0019**, velocidad y sonido a 1× (parche, factor, escritura en memoria, ritmo de `frame`); **0020**, la barra es de la app y las pantallas las declara el sistema.
+Dos ADR en el mismo cambio que los implementa: **0021**, velocidad y sonido a 1× (parche, factor, escritura en memoria, ritmo de `frame`); **0022**, la barra es de la app y las pantallas las declara el sistema.
 
 ### Ventana
 

@@ -1,4 +1,4 @@
-# 0020. Barra del emulador en la app y pantallas declaradas por la consola
+# 0022. Barra del emulador en la app y pantallas declaradas por la consola
 
 - Estado: Aceptado
 - Fecha: 2026-12-12

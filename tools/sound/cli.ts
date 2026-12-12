@@ -1,4 +1,4 @@
-// Comprueba con un juego real que el sonido a 1× aguanta a otras velocidades (ADR 0019): graba la misma música con el
+// Comprueba con un juego real que el sonido a 1× aguanta a otras velocidades (ADR 0021): graba la misma música con el
 // juego sin tocar y con el juego acelerado, y mide cuánto se parecen. Deja las grabaciones en .wav para escucharlas.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools sound -- <rom> <copia.sav> <carpeta-salida> <plan.json> [velocidades]
 // El plan (como los de tools/headless) lleva el juego, a 1×, hasta donde suene música. Usa siempre una COPIA del .sav.

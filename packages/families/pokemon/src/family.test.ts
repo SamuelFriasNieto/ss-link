@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PARTY } from './capabilities';
 import { pokemonFamily } from './family';
 import { encodePartyPk4, PK4_PARTY_SIZE } from './gen4/pk4';
+import { partyMon } from './testing';
 import { fromWire, sameWorld, toWire, WIRE_PROTOCOL, type WirePosition } from './wire';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x10000 };
@@ -23,7 +24,7 @@ function ramWithParty(): MemoryView {
   const dv = new DataView(buf.buffer);
   dv.setUint32(0x2000, 6, true);
   dv.setUint32(0x2004, 1, true);
-  buf.set(encodePartyPk4({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 }), 0x2008);
+  buf.set(encodePartyPk4(partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })), 0x2008);
   return new MemoryView(MAIN, buf);
 }
 
@@ -57,7 +58,7 @@ describe('pokemonFamily', () => {
 
 describe('formato de red', () => {
   test('un Pokémon va y vuelve igual', () => {
-    const raw = encodePartyPk4({ pid: 1, species: 155, nickname: 'Fuego', level: 5, hp: 18, maxHp: 20 });
+    const raw = encodePartyPk4(partyMon({ pid: 1, species: 155, nickname: 'Fuego', level: 5, hp: 18, maxHp: 20 }));
     expect(raw.length).toBe(PK4_PARTY_SIZE);
     expect(fromWire(toWire(raw))).toEqual(raw);
     expect(toWire(raw)).toMatchObject({ protocol: 1, format: 'pk4' });
@@ -96,7 +97,7 @@ describe('búsqueda genérica del equipo en el tiempo', () => {
       const dv = new DataView(buf.buffer);
       dv.setUint32(off, 6, true);
       dv.setUint32(off + 4, 1, true);
-      buf.set(encodePartyPk4({ pid: species, species, nickname: 'X', level: 5, hp: 1, maxHp: 1 }), off + 8);
+      buf.set(encodePartyPk4(partyMon({ pid: species, species, nickname: 'X', level: 5, hp: 1, maxHp: 1 })), off + 8);
     };
     const clear = (off: number) => buf.fill(0, off, off + 8 + PK4_PARTY_SIZE);
     pokemonFamily.activate(ctx);

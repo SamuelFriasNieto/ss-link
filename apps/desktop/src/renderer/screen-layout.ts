@@ -1,4 +1,4 @@
-// Dónde va cada pantalla de la consola dentro del hueco del juego (ADR 0020). El emulador no se entera: siempre da la
+// Dónde va cada pantalla de la consola dentro del hueco del juego (ADR 0022). El emulador no se entera: siempre da la
 // misma imagen, y aquí se decide cómo se enseña.
 import type { ScreenArea } from '@ss-link/core';
 

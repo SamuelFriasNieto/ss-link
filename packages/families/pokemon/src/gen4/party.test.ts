@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { MemoryView } from '@ss-link/core';
 import { findParties, readParty } from './party';
 import { emptyPartyPk4, encodePartyPk4, PK4_PARTY_SIZE } from './pk4';
+import { partyMon } from '../testing';
 const RAM_BASE = 0x02000000;
 const region = (size: number) => ({ name: 'main', base: RAM_BASE, size });
 
@@ -14,8 +15,8 @@ function ramWithParty(opts: { corruptSecond?: boolean; headerOnly?: boolean } = 
   dv.setUint32(off, 6, true);
   dv.setUint32(off + 4, 2, true);
   if (!opts.headerOnly) {
-    buf.set(encodePartyPk4({ pid: 0x1111, species: 155, nickname: 'Fuego', level: 5, hp: 18, maxHp: 20 }), off + 8);
-    const second = encodePartyPk4({ pid: 0x2222, species: 16, nickname: 'Pidgey', level: 3, hp: 12, maxHp: 12 });
+    buf.set(encodePartyPk4(partyMon({ pid: 0x1111, species: 155, nickname: 'Fuego', level: 5, hp: 18, maxHp: 20 })), off + 8);
+    const second = encodePartyPk4(partyMon({ pid: 0x2222, species: 16, nickname: 'Pidgey', level: 3, hp: 12, maxHp: 12 }));
     if (opts.corruptSecond) second[0x20] ^= 0xff;
     buf.set(second, off + 8 + PK4_PARTY_SIZE);
   }
