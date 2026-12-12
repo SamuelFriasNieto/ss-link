@@ -1,6 +1,6 @@
 # 0019. Velocidad del juego y sonido a su ritmo normal
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto

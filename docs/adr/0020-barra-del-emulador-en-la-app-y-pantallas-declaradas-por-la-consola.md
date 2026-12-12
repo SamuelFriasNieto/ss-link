@@ -1,6 +1,6 @@
 # 0020. Barra del emulador en la app y pantallas declaradas por la consola
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto
