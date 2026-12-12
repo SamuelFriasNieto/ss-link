@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { emptyPartyPk4, encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
@@ -332,5 +332,58 @@ describe('versión sin datos (otro idioma o región)', () => {
     const { view, dv } = otherVersion();
     dv.setUint32(at(OTHER_POINTER), 0, true);
     expect(team(view)).toMatchObject({ source: 'scan', mons: [{ level: 5 }] });
+  });
+});
+
+describe('BATTLE', () => {
+  const HG = 'eb47ab4ba0326ae842135f62c7ec68cf85c9785f';
+  const hg: EngineMatch = { engineId: 'pokemon-hgss', level: 'exact', versionId: 'heart-gold-en', label: 'HG EU' };
+  const hgByCode: EngineMatch = { ...hg, level: 'code', label: 'HG (no verificada)' };
+  const at = (addr: number) => addr - MAIN.base;
+
+  /** HeartGold EU en combate contra un Hoothoot: bloque de partida y estructura del combate como en una sesión real. */
+  function hgInBattle(battlePointerAt = 0x021d1110): MemoryView {
+    const buf = new Uint8Array(MAIN.size);
+    const dv = new DataView(buf.buffer);
+    const block = 0x0227c27c;
+    const chikorita = partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
+    const party = (addr: number, mon: ReturnType<typeof partyMon>) => {
+      dv.setUint32(at(addr), 6, true);
+      dv.setUint32(at(addr) + 4, 1, true);
+      buf.set(encodePartyPk4(mon), at(addr) + 8);
+    };
+    dv.setUint32(at(0x02111880), block, true);
+    party(block + 0xa0, chikorita);
+    dv.setUint32(at(battlePointerAt), 0x022c0284, true);
+    dv.setUint32(at(0x022c0284 + 0x68), 0x022cad0c, true);
+    dv.setUint32(at(0x022c0284 + 0x6c), 0x022cb2dc, true);
+    party(0x022cad0c, chikorita);
+    party(0x022cb2dc, partyMon({ pid: 2, species: 163, nickname: 'HOOTHOOT', level: 2, hp: 14, maxHp: 14, ability: 51 }));
+    return new MemoryView(MAIN, buf);
+  }
+
+  const battleOf = (match: EngineMatch, view: MemoryView) => {
+    const ctx: SessionContext = { rom: rom(HG, 'IPKE'), match, capabilities: new CapabilityRegistry(), ports: new PortRegistry(), events: new EventBus<CoreEvents>(), memory: () => view };
+    hgssEngine.activate(ctx, match);
+    return ctx.capabilities.get(BATTLE);
+  };
+
+  test('HeartGold Europa: el salvaje en combate, por el puntero de la versión', () => {
+    const battle = battleOf(hg, hgInBattle());
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine', opponents: [{ species: 163, ability: 51 }] });
+  });
+
+  test('coincidencia solo por código (no verificada) con el puntero vacío: busca la estructura y declara scan', () => {
+    const battle = battleOf(hgByCode, hgInBattle(0x021d1150));
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'scan', opponents: [{ species: 163 }] });
+  });
+
+  test('coincidencia por código con el puntero bueno: engine', () => {
+    const battle = battleOf(hgByCode, hgInBattle());
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine' });
+  });
+
+  test('una versión sin battlePointer (SoulSilver ES) también ofrece BATTLE, buscando', () => {
+    expect(isUnavailable(activate(exact, realLikeRam()).get(BATTLE))).toBe(false);
   });
 });
