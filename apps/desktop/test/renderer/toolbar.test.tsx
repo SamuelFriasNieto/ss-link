@@ -21,6 +21,8 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
     twoScreens: true,
     onFullscreen: vi.fn(),
     focusGame,
+    states: { slots: [null, null, null, null], canUndo: false },
+    onState: vi.fn(),
     ...props,
   };
   render(<Toolbar {...all} />);
@@ -134,6 +136,93 @@ describe('Toolbar: sonido', () => {
     openSound();
     openSound();
     expect(screen.queryByLabelText('Volumen')).toBeNull();
+  });
+});
+
+describe('Toolbar: estados de guardado', () => {
+  const today = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).getTime();
+  const openStates = () => fireEvent.click(screen.getByRole('button', { name: /^Estado \d$/ }));
+  const slot = (n: number) => screen.getByRole('button', { name: new RegExp(`^Hueco ${n}`) });
+
+  test('sin juego, el control sale desactivado', () => {
+    show({ game: null, states: null });
+    expect((screen.getByRole('button', { name: /^Estado \d$/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('dice el hueco elegido, y el desplegable enseña los 4 con su hora, su fecha o vacío', () => {
+    show({ states: { slots: [today(9, 5), null, new Date(2026, 0, 3).getTime(), null], canUndo: false } }, { stateSlot: 2 });
+    expect(screen.getByRole('button', { name: 'Estado 2' })).toBeTruthy();
+    openStates();
+    expect(slot(1).textContent).toContain('09:05');
+    expect(slot(2).textContent).toContain('vacío');
+    expect(slot(3).textContent).toContain('3/1');
+    expect(slot(2).getAttribute('aria-pressed')).toBe('true');
+    expect(slot(1).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText(/F1–F4 cargan/)).toBeTruthy();
+  });
+
+  test('elegir un hueco solo lo elige', () => {
+    const { onChange, onState } = show();
+    openStates();
+    fireEvent.click(slot(3));
+    expect(onChange).toHaveBeenLastCalledWith({ stateSlot: 3 });
+    expect(onState).not.toHaveBeenCalled();
+  });
+
+  test('guardar y cargar van al hueco elegido; cargar no se puede con el hueco vacío', () => {
+    const empty = show();
+    openStates();
+    expect((screen.getByRole('button', { name: 'Cargar estado' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar estado' }));
+    expect(empty.onState).toHaveBeenCalledWith('save');
+    cleanup();
+    const full = show({ states: { slots: [Date.now(), null, null, null], canUndo: false } });
+    openStates();
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar estado' }));
+    expect(full.onState).toHaveBeenCalledWith('load');
+  });
+
+  test('deshacer la carga solo se puede justo después de una carga', () => {
+    show();
+    openStates();
+    expect((screen.getByRole('button', { name: /Deshacer carga/ }) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    const { onState } = show({ states: { slots: [null, null, null, null], canUndo: true } });
+    openStates();
+    fireEvent.click(screen.getByRole('button', { name: /Deshacer carga/ }));
+    expect(onState).toHaveBeenCalledWith('undo');
+  });
+
+  test('tras guardar, cargar o deshacer, el desplegable se cierra y el teclado vuelve al juego', () => {
+    const { focusGame } = show();
+    openStates();
+    const save = screen.getByRole('button', { name: 'Guardar estado' });
+    fireEvent.pointerDown(save);
+    fireEvent.pointerUp(save);
+    fireEvent.click(save);
+    expect(screen.queryByRole('button', { name: 'Guardar estado' })).toBeNull();
+    expect(focusGame).toHaveBeenCalled();
+  });
+
+  test('quien lo usa con el teclado no pierde el sitio: el foco queda en el control', () => {
+    const { focusGame } = show();
+    openStates();
+    const save = screen.getByRole('button', { name: 'Guardar estado' });
+    save.focus();
+    fireEvent.keyDown(save, { key: 'Enter', code: 'Enter' });
+    fireEvent.click(save);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Estado \d$/ }));
+    expect(focusGame).not.toHaveBeenCalled();
+  });
+
+  test('se cierra con Esc o al pulsar fuera', () => {
+    show();
+    openStates();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Guardar estado' })).toBeNull();
+    openStates();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('button', { name: 'Guardar estado' })).toBeNull();
   });
 });
 

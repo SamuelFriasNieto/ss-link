@@ -42,3 +42,42 @@ test('se pueden dejar de escuchar', () => {
   press('Period');
   expect(got).toEqual([]);
 });
+
+test('F1–F4 cargan su hueco, y con la Mayús izquierda guardan en él', () => {
+  press('F1');
+  press('ShiftLeft', { shiftKey: true });
+  press('F3', { shiftKey: true });
+  press('F4', { shiftKey: true });
+  press('F5');
+  expect(got).toEqual([
+    { t: 'state', action: 'load', slot: 1 },
+    { t: 'state', action: 'save', slot: 3 },
+    { t: 'state', action: 'save', slot: 4 },
+  ]);
+});
+
+test('con la Mayús derecha (que es Select) pulsada, F1–F4 no hacen nada; al soltarla, vuelven', () => {
+  press('ShiftRight', { shiftKey: true });
+  press('F2', { shiftKey: true });
+  press('ShiftLeft', { shiftKey: true });
+  press('F2', { shiftKey: true }); // las dos a la vez: tampoco
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ShiftRight', bubbles: true }));
+  press('F2', { shiftKey: true });
+  expect(got).toEqual([{ t: 'state', action: 'save', slot: 2 }]);
+});
+
+test('si la ventana pierde el foco con la Mayús derecha pulsada, no se queda pillada', () => {
+  press('ShiftRight', { shiftKey: true });
+  window.dispatchEvent(new Event('blur')); // se soltó fuera: no llega su keyup
+  press('F2');
+  expect(got).toEqual([{ t: 'state', action: 'load', slot: 2 }]);
+});
+
+test('las teclas F de los estados no cuentan al mantenerlas, escribiendo ni con Ctrl, Alt o Windows', () => {
+  press('F1', { repeat: true });
+  press('F1', {}, document.getElementById('texto')!);
+  press('F1', { ctrlKey: true });
+  press('F1', { altKey: true });
+  press('F1', { metaKey: true });
+  expect(got).toEqual([]);
+});

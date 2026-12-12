@@ -1,5 +1,5 @@
 // Lo que el jugador elige en la barra. Se recuerda entre sesiones, para todos los juegos.
-import { SPEEDS } from '../engine/protocol';
+import { SPEEDS, STATE_SLOTS } from '../engine/protocol';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
 
 export interface Settings extends Arrangement {
@@ -11,9 +11,11 @@ export interface Settings extends Arrangement {
   normalSound: boolean;
   /** Cuánto del hueco ocupan las pantallas, de 50 a 100. */
   size: number;
+  /** El hueco de estados de guardado elegido, de 1 a 4 (ADR 0024). */
+  stateSlot: number;
 }
 
-export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false };
+export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false, stateSlot: 1 };
 
 const KEY = 'sslink.player';
 const isFlag = (v: unknown) => typeof v === 'boolean';
@@ -28,6 +30,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   direction: (v) => v === 'stacked' || v === 'side',
   split: within(SPLIT.min, SPLIT.max),
   swapped: isFlag,
+  stateSlot: (v) => Number.isInteger(v) && within(1, STATE_SLOTS)(v),
 };
 
 /** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */

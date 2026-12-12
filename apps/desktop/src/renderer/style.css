@@ -38,14 +38,14 @@ body {
 }
 
 .toolbar .control select {
-  max-width: 165px;
+  max-width: 150px;
   padding: 3px 0;
   background: #1c1f26;
   border: 0;
 }
 
 .toolbar input[type='range'] {
-  width: 76px;
+  width: 60px;
   padding: 0;
   accent-color: #7c9cff;
 }
@@ -57,13 +57,13 @@ body {
   background: #2a2e37;
 }
 
-.toolbar .sound {
+.toolbar .menu {
   position: relative;
   gap: 0;
   padding: 0;
 }
 
-.toolbar .sound > button {
+.toolbar .menu > button {
   min-height: 30px;
   background: none;
   border: 0;
@@ -106,6 +106,45 @@ body {
 .popover p {
   margin: 0;
   font-size: 12px;
+}
+
+.popover.states {
+  width: 300px;
+}
+
+.popover .slots {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.toolbar .slots button {
+  flex-direction: column;
+  gap: 0;
+  padding: 6px 2px;
+  font-size: 12px;
+}
+
+.slots b {
+  font-size: 15px;
+}
+
+.toolbar .slots button[aria-pressed='true'] {
+  border-color: #f0b45a;
+}
+
+.popover .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.toolbar .popover .actions button {
+  justify-content: center;
+}
+
+.popover .actions .undo {
+  grid-column: 1 / -1;
 }
 
 .icon {
@@ -153,6 +192,12 @@ button {
 
 button:hover {
   background: #353b4f;
+}
+
+button:disabled {
+  background: none;
+  color: #6b7180;
+  cursor: default;
 }
 
 main {
@@ -208,13 +253,16 @@ main {
   position: absolute;
   top: 24px;
   left: 50%;
+  width: max-content;
+  max-width: 90%;
   padding: 6px 16px;
   font-size: 20px;
+  text-align: center;
   background: #15171ccc;
   border-radius: 8px;
   transform: translateX(-50%);
   opacity: 0;
-  animation: notice 1.4s;
+  animation: notice; /* lo que dura lo pone GameView */
 }
 
 @keyframes notice {

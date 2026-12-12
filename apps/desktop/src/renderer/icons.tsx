@@ -49,3 +49,10 @@ export const LayoutIcon = icon(
   </>,
 );
 export const SwapIcon = icon(<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />);
+export const StateIcon = icon(
+  <>
+    <path d="M14.5 5h-5L7.5 8H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-2.5z" />
+    <circle cx="12" cy="13" r="3" />
+  </>,
+);
+export const UndoIcon = icon(<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />);

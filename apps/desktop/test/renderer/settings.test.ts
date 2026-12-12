@@ -15,11 +15,12 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1× y las pantallas c
     direction: 'stacked',
     split: 50,
     swapped: false,
+    stateSlot: 1,
   });
 });
 
 test('lo que se guarda se recupera', () => {
-  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true };
+  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3 };
   saveSettings(window.localStorage, mine);
   expect(loadSettings(window.localStorage)).toEqual(mine);
 });
@@ -41,8 +42,12 @@ test.each<[string, unknown]>([
   ['direction', 'diagonal'],
   ['split', 90],
   ['swapped', 1],
+  ['stateSlot', 0],
+  ['stateSlot', 5],
+  ['stateSlot', 2.5],
+  ['stateSlot', '2'],
 ])('un valor que no vale (%s: %s) vuelve al de fábrica sin afectar a los demás', (key, value) => {
-  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true };
+  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2 };
   raw({ ...others, [key]: value });
   expect(loadSettings(window.localStorage)).toEqual({ ...others, [key]: DEFAULTS[key as keyof typeof DEFAULTS] });
 });

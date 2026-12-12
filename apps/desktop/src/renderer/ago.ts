@@ -6,3 +6,11 @@ export function ago(at: number, now: number): string {
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `hace ${hours} h` : `hace ${Math.floor(hours / 24)} d`;
 }
+
+/** Cuándo fue algo, en corto: la hora si fue hoy, y si no la fecha (con el año si fue otro). */
+export function clock(at: number, now: number): string {
+  const [then, today] = [new Date(at), new Date(now)];
+  if (then.toDateString() === today.toDateString()) return then.toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  const year = then.getFullYear() === today.getFullYear() ? undefined : 'numeric';
+  return then.toLocaleDateString('es', { day: 'numeric', month: 'numeric', year });
+}

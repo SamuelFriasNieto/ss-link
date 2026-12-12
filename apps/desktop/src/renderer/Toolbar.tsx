@@ -1,8 +1,8 @@
 // La barra del emulador (ADR 0022): velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { SPEEDS } from '../engine/protocol';
-import { ago } from './ago';
-import { FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, SwapIcon } from './icons';
+import { SPEEDS, type StatesInfo } from '../engine/protocol';
+import { ago, clock } from './ago';
+import { FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
@@ -22,7 +22,13 @@ export interface ToolbarProps {
   onFullscreen(): void;
   /** Devuelve el teclado al juego. */
   focusGame(): void;
+  /** Los huecos de estados de guardado de este juego (ADR 0024); null sin juego. */
+  states: StatesInfo | null;
+  /** Guarda o carga el hueco elegido, o deshace la última carga. */
+  onState(action: StateAction): void;
 }
+
+export type StateAction = 'save' | 'load' | 'undo';
 
 /** Si la velocidad real se queda por debajo de esta parte de la elegida, se dice. */
 const FALLS_SHORT = 0.95;
@@ -35,6 +41,7 @@ export function Toolbar(p: ToolbarProps) {
   return (
     <header className="toolbar" {...toGame.root}>
       <Game {...p} />
+      <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />
       <span className="divider" />
       <label className="control" title="Velocidad del juego (teclas , y .)">
         <SpeedIcon />
@@ -197,7 +204,8 @@ function useNow(every: number, key: unknown): number {
   return now;
 }
 
-function Sound({ settings: s, onChange, keepsSound }: { settings: Settings; onChange(patch: Partial<Settings>): void; keepsSound: boolean }) {
+/** Un botón con un panel debajo, que se cierra con Esc o al pulsar fuera. */
+function useMenu() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -215,8 +223,61 @@ function Sound({ settings: s, onChange, keepsSound }: { settings: Settings; onCh
       window.removeEventListener('keydown', escape);
     };
   }, [open]);
+  return { open, setOpen, box };
+}
+
+/** Los estados de guardado. Elegir un hueco solo lo elige; guardar en uno ocupado no pregunta, como en LinkCable. */
+function States({ states, slot, onPick, onState }: { states: StatesInfo | null; slot: number; onPick(slot: number): void; onState(action: StateAction): void }) {
+  const { open, setOpen, box } = useMenu();
+  const button = useRef<HTMLButtonElement>(null);
+  const now = useNow(30_000, states);
+  const run = (action: StateAction) => () => {
+    onState(action);
+    setOpen(false);
+    button.current?.focus(); // lo pulsado desaparece: quien va con el teclado se queda aquí, y con el ratón vuelve al juego
+  };
   return (
-    <div className="control sound" ref={box}>
+    <div className="control menu" ref={box}>
+      <button type="button" ref={button} disabled={!states} aria-expanded={open && !!states} title="Estados de guardado: el juego tal como está ahora mismo" onClick={() => setOpen(!open)}>
+        <StateIcon />
+        Estado {slot}
+      </button>
+      {open && states && (
+        <div className="popover states">
+          <div className="slots">
+            {states.slots.map((at, i) => {
+              const when = at === null ? 'vacío' : clock(at, now);
+              return (
+                <button key={i} type="button" aria-label={`Hueco ${i + 1}, ${when}`} aria-pressed={slot === i + 1} onClick={() => onPick(i + 1)}>
+                  <b>{i + 1}</b>
+                  {when}
+                </button>
+              );
+            })}
+          </div>
+          <div className="actions">
+            <button type="button" onClick={run('save')}>
+              Guardar estado
+            </button>
+            <button type="button" disabled={states.slots[slot - 1] === null} onClick={run('load')}>
+              Cargar estado
+            </button>
+            <button type="button" className="undo" disabled={!states.canUndo} title="Vuelve a donde estabas antes de la última carga" onClick={run('undo')}>
+              <UndoIcon />
+              Deshacer carga
+            </button>
+          </div>
+          <p className="muted">F1–F4 cargan · Mayús izquierda+F1–F4 guardan</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Sound({ settings: s, onChange, keepsSound }: { settings: Settings; onChange(patch: Partial<Settings>): void; keepsSound: boolean }) {
+  const { open, setOpen, box } = useMenu();
+  return (
+    <div className="control menu" ref={box}>
       <button type="button" aria-label="Silenciar" aria-pressed={s.muted} title={s.muted ? 'Quitar el silencio' : 'Silenciar'} onClick={() => onChange({ muted: !s.muted })}>
         {s.muted ? <MutedIcon /> : <SoundIcon />}
       </button>
