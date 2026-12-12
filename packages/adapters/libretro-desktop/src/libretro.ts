@@ -123,6 +123,9 @@ export class LibretroCore {
       run: f('void retro_run()'),
       memData: f('void *retro_get_memory_data(unsigned int id)'),
       memSize: f('size_t retro_get_memory_size(unsigned int id)'),
+      serializeSize: f('size_t retro_serialize_size()'),
+      serialize: f('bool retro_serialize(void *data, size_t size)'),
+      unserialize: f('bool retro_unserialize(const void *data, size_t size)'),
     };
     this.systemDir = cString(dirs.system);
     this.saveDir = cString(dirs.save);
@@ -194,6 +197,31 @@ export class LibretroCore {
     if (!ptr || offset >= size) return false;
     writeNative(ptr, data.subarray(0, size - offset), offset);
     return true;
+  }
+
+  /** Estado de guardado del núcleo, o null si ahora no puede darlo. El tamaño se pide cada vez: solo vale con la ROM ya cargada. */
+  serialize(): Uint8Array | null {
+    if (!this.loaded) return null;
+    const size = Number(this.fn.serializeSize());
+    if (!size) return null;
+    const mem = koffi.alloc('uint8_t', size);
+    try {
+      return this.fn.serialize(mem, size) ? readNative(mem, size) : null;
+    } finally {
+      koffi.free(mem);
+    }
+  }
+
+  /** Vuelve a un estado de `serialize`. False si el núcleo lo rechaza. */
+  unserialize(data: Uint8Array): boolean {
+    if (!this.loaded || data.length === 0) return false;
+    const mem = koffi.alloc('uint8_t', data.length);
+    try {
+      writeNative(mem, data);
+      return !!this.fn.unserialize(mem, data.length);
+    } finally {
+      koffi.free(mem);
+    }
   }
 
   unload(): void {

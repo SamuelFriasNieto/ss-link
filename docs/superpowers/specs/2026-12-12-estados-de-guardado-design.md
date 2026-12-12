@@ -114,7 +114,7 @@ En la barra, un control nuevo junto al de la partida guardada, con un desplegabl
   - `saveState(): Uint8Array | null`: una copia del estado del juego, o null si ahora no se puede (sin juego o el núcleo no lo permite).
   - `loadState(data: Uint8Array): boolean`: false si el núcleo lo rechaza.
 - **Quien carga estados es la app.** Ninguna funcionalidad lo hace por su cuenta: si alguna lo necesitara, iría con su propio ADR.
-- El adaptador enlaza `retro_serialize_size`, `retro_serialize` y `retro_unserialize`, con el mismo patrón de copias por trozos que la memoria (`readNative`, `writeNative`; Electron no deja vistas directas). Pide el tamaño cuando se guarda, nunca antes del primer fotograma.
+- El adaptador enlaza `retro_serialize_size`, `retro_serialize` y `retro_unserialize`, con el mismo patrón de copias por trozos que la memoria (`readNative`, `writeNative`; Electron no deja vistas directas). Pide el tamaño cuando se guarda, con la ROM ya cargada. Como melonDS no comprueba el contenido de un estado (con uno dañado puede colgarse), el adaptador lo sella con una suma y la comprueba antes de cargarlo (lo encontró la revisión).
 
 ### Anfitrión del motor
 

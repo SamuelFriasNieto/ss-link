@@ -49,6 +49,24 @@ export class FakeEmulator implements Emulator, Memory {
     this.save.set(d.subarray(0, this.save.length));
     return true;
   }
+  /** Si false, no da estados (como el núcleo en su pantalla de error). */
+  givesStates = true;
+  /** Si true, rechaza cualquier estado que le den. */
+  rejectsStates = false;
+  /** Un estado es el fotograma y la memoria de guardado de ese momento: al cargarlo vuelven los dos, como en melonDS. */
+  saveState() {
+    if (!this.givesStates) return null;
+    const state = new Uint8Array(4 + this.save.length);
+    new DataView(state.buffer).setUint32(0, this.frames, true);
+    state.set(this.save, 4);
+    return state;
+  }
+  loadState(d: Uint8Array) {
+    if (this.rejectsStates || d.length !== 4 + this.save.length) return false;
+    this.frames = new DataView(d.buffer, d.byteOffset).getUint32(0, true);
+    this.save.set(d.subarray(4));
+    return true;
+  }
   /** Lo escrito en la memoria de la consola: [región, dirección, bytes]. */
   pokes: [string, number, Uint8Array][] = [];
   write(region: string, address: number, bytes: Uint8Array) {
