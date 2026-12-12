@@ -108,3 +108,11 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
   crypt(buf, BLOCKS_END, PK4_PARTY_SIZE, mon.pid);
   return buf;
 }
+
+/** Lo que deja el juego en un hueco del equipo sin Pokémon: no son ceros, sino un Pokémon vacío cifrado. */
+export function emptyPartyPk4(): Uint8Array {
+  const buf = new Uint8Array(PK4_PARTY_SIZE);
+  crypt(buf, BLOCKS_START, BLOCKS_END, 0);
+  crypt(buf, BLOCKS_END, PK4_PARTY_SIZE, 0);
+  return buf;
+}

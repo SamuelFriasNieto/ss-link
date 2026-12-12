@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { emptyPartyPk4, encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
 import { identifyHgss } from './identify';
@@ -135,6 +135,11 @@ describe('capacidades del motor', () => {
     expect(!isUnavailable(pos) && isUnavailable(pos.read())).toBe(true);
   });
 
+  test('en la pantalla de título de una partida nueva (mapa 0) aún no hay posición', () => {
+    const pos = activate(exact, realLikeRam({ mapId: 0, x: 0, y: 0 })).get(POSITION);
+    expect(!isUnavailable(pos) && pos.read()).toEqual({ unavailable: true, reason: 'La partida aún no ha empezado' });
+  });
+
   test('el mapa 999 sí es plausible', () => {
     const pos = activate(code, realLikeRam({ mapId: 999 })).get(POSITION);
     expect(!isUnavailable(pos) && pos.read()).toEqual({ world: 'johto', mapId: 999, x: 695, y: 399 });
@@ -230,12 +235,27 @@ describe('versión sin datos (otro idioma o región)', () => {
     expect(pos.read()).toMatchObject({ x: 695 });
   });
 
-  test('sin ningún Pokémon aún no se puede encontrar: dice por qué, y la encuentra en cuanto hay uno', () => {
+  /** Una partida recién empezada: el equipo está, con sus 6 huecos vacíos. */
+  function newGame(view: MemoryView, block = LIVE) {
+    const dv = new DataView(view.raw.buffer);
+    dv.setUint32(at(block) + 0xa0, 6, true);
+    dv.setUint32(at(block) + 0xa4, 0, true);
+    for (let i = 0; i < 6; i++) view.raw.set(emptyPartyPk4(), at(block) + 0xa8 + i * 236);
+  }
+
+  test('en una partida nueva, da la posición desde el principio, sin ningún Pokémon', () => {
+    const { view } = otherVersion({ mapId: 64, x: 6, y: 6 });
+    newGame(view);
+    expect(position(view).read()).toEqual({ world: 'johto', mapId: 64, x: 6, y: 6 });
+    expect(team(view)).toEqual({ unavailable: true, reason: 'Todavía no hay equipo' });
+  });
+
+  test('si el juego aún no ha puesto la partida en memoria, la encuentra después', () => {
     const { view } = otherVersion({ party: false });
     const pos = position(view);
-    expect(pos.read()).toMatchObject({ unavailable: true, reason: expect.stringMatching(/primer Pokémon/) });
+    expect(isUnavailable(pos.read())).toBe(true);
 
-    view.raw.set(otherVersion().view.raw);
+    newGame(view);
     expect(isUnavailable(pos.read())).toBe(true); // recorrer toda la memoria cuesta: no se hace en cada lectura
     vi.advanceTimersByTime(5000);
     expect(pos.read()).toMatchObject({ mapId: 60, x: 695, y: 399 });
@@ -270,17 +290,12 @@ describe('versión sin datos (otro idioma o región)', () => {
     expect(team(view)).toMatchObject({ source: 'engine', mons: [{ level: 5, hp: 20 }] });
   });
 
-  test('al empezar una partida nueva no enseña el equipo del último guardado', () => {
-    const { view, dv } = otherVersion();
-    staleCopy(view, 0x02250000);
-    const party = partyOf(view);
-    party.read();
-    dv.setUint32(at(LIVE) + 0xa0 + 4, 0, true); // el bloque actual ya no tiene Pokémon; la copia, sí
-    expect(party.read()).toEqual({ unavailable: true, reason: 'Todavía no hay equipo' });
-  });
-
-  test('sin equipo en ninguna parte, dice el motivo que ayuda', () => {
-    expect(team(otherVersion({ party: false }).view)).toMatchObject({ unavailable: true, reason: expect.stringMatching(/primer Pokémon/) });
+  test('al empezar una partida nueva no enseña el equipo del último guardado, ni aunque sea lo primero que se hace', () => {
+    const { view } = otherVersion();
+    staleCopy(view, 0x02250000); // la copia sí tiene Pokémon
+    newGame(view);
+    expect(team(view)).toEqual({ unavailable: true, reason: 'Todavía no hay equipo' });
+    expect(position(view).read()).toMatchObject({ x: 695 });
   });
 
   test('si no se encuentra el bloque, el equipo se busca como en cualquier otro juego de la familia', () => {

@@ -8,7 +8,6 @@ import type { SaveLayout } from './versions';
 export type LocateBlock = (view: MemoryView) => number | Unavailable;
 
 export const NO_BLOCK = 'No se encuentra el bloque de la partida (¿estás en la pantalla de título?)';
-const NOT_FOUND_YET = 'No se encuentra la partida en la memoria (hasta tener tu primer Pokémon no se puede buscar)';
 
 /** Recorrer los 4 MiB de memoria cuesta varios milisegundos: no se repite en cada lectura. */
 const RETRY_MS = 5000;
@@ -26,12 +25,12 @@ export const blockAt =
 
 /**
  * Busca el puntero al bloque de la partida sin datos de la versión (ADR 0018). El equipo se reconoce en la memoria por
- * su contenido, y está siempre a la misma distancia del principio del bloque. El juego deja además una copia del último
+ * su contenido, también vacío (así funciona desde el principio de una partida nueva), y está siempre a la misma distancia del principio del bloque. El juego deja además una copia del último
  * guardado, igual pero atrasada: se distinguen en que a la copia no la señala ningún puntero. Si hay varios, vale el
  * primero: los punteros fijos van en memoria antes que los que se crean jugando.
  */
 export function findBlockPointer(view: MemoryView, layout: SaveLayout): number | null {
-  const blocks = new Set(findParties(view).map((party) => party - layout.party));
+  const blocks = new Set(findParties(view, { orEmpty: true }).map((party) => party - layout.party));
   if (blocks.size === 0) return null;
   const { raw, region } = view;
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
@@ -52,9 +51,9 @@ export function searchBlock(layout: SaveLayout): LocateBlock {
     const block = current(view);
     if (block !== null) return block;
     const now = Date.now();
-    if (now - lastSearch < RETRY_MS) return unavailable(NOT_FOUND_YET);
+    if (now - lastSearch < RETRY_MS) return unavailable(NO_BLOCK);
     lastSearch = now;
     pointer = findBlockPointer(view, layout);
-    return current(view) ?? unavailable(NOT_FOUND_YET);
+    return current(view) ?? unavailable(NO_BLOCK);
   };
 }
