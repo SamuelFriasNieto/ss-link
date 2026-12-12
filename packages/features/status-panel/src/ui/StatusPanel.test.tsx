@@ -57,10 +57,18 @@ describe('estrellas o barras', () => {
     expect(card.querySelector('.stat-bars')).toBeNull();
   });
 
-  test('el interruptor va con la tabla de estadísticas, no con las gráficas, para no moverse al cambiar de modo', () => {
+  test.each(['star', 'bars'])('el interruptor va encima de las columnas IV y EV, también con %s', (kind) => {
+    localStorage.setItem('status-panel.chart', kind);
     const card = openCard([feraligatr]);
-    const switchGroup = within(card).getByRole('group', { name: 'Gráfica de IVs y EVs' });
-    expect(switchGroup.closest('.mon-card-stats')?.querySelector('table')).toBeTruthy();
+    const cell = within(card).getByRole('group', { name: 'Gráfica de IVs y EVs' }).closest('th')!;
+    const columnOf = (th: Element) =>
+      Array.from(th.parentElement!.children).slice(0, Array.from(th.parentElement!.children).indexOf(th)).reduce((n, c) => n + (c as HTMLTableCellElement).colSpan, 0);
+    const headers = Array.from(card.querySelectorAll('thead tr:last-child th'));
+    const iv = headers.find((th) => th.textContent === 'IV')!;
+    const ev = headers.find((th) => th.textContent === 'EV')!;
+    expect(cell.parentElement!.parentElement!.tagName).toBe('THEAD');
+    expect(columnOf(cell)).toBe(columnOf(iv));
+    expect(cell.colSpan).toBe(columnOf(ev) - columnOf(iv) + 1);
   });
 
   test('con Barras, cada estadística lleva su barra de IV (sobre 31) y de EV (sobre 252), sin estrellas', () => {

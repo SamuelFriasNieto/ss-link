@@ -351,21 +351,25 @@ select {
   color: #6ea8ff;
 }
 
-.mon-card-stats {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+/* El interruptor, centrado encima de las columnas IV y EV. */
+.mon-card-table .chart-row th {
+  padding-bottom: 3px;
 }
 
 .chart-switch {
   display: flex;
+  justify-content: center;
 }
 
 .chart-switch button {
-  padding: 1px 8px;
-  font-size: 12px;
+  display: flex;
+  padding: 2px 5px;
   border-radius: 0;
+  color: #9aa1ad;
+}
+
+.chart-switch button svg {
+  fill: currentColor;
 }
 
 .chart-switch button:first-child {
@@ -379,6 +383,7 @@ select {
 
 .chart-switch button[aria-pressed='true'] {
   background: #3a4a6b;
+  color: #e6e8ee;
   border-color: #4f6597;
 }
 

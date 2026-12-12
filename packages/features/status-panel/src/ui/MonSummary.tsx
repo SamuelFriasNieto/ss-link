@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { baseStats, baseStatsTotal, natureInfo, type PartyMon, type StatSet } from '@ss-link/family-pokemon';
 import { StatBars } from './StatBars';
 import { EV_MAX_STAT, IV_MAX, StatStar } from './StatStar';
@@ -17,9 +18,24 @@ const ROWS: readonly { stat: keyof StatSet; label: string }[] = [
 
 const sum = (s: StatSet) => ROWS.reduce((acc, { stat }) => acc + s[stat], 0);
 
-const CHARTS: readonly { kind: ChartKind; label: string }[] = [
-  { kind: 'star', label: 'Estrella' },
-  { kind: 'bars', label: 'Barras' },
+/** Los botones son iconos para que el interruptor quepa encima de las columnas IV y EV sin ensancharlas. */
+const CHARTS: readonly { kind: ChartKind; label: string; icon: ReactNode }[] = [
+  {
+    kind: 'star',
+    label: 'Estrella',
+    icon: <polygon points="6,0.5 7.6,4.2 11.5,4.5 8.5,7.1 9.4,11 6,8.9 2.6,11 3.5,7.1 0.5,4.5 4.4,4.2" />,
+  },
+  {
+    kind: 'bars',
+    label: 'Barras',
+    icon: (
+      <>
+        <rect x="0.5" y="1" width="11" height="2.4" rx="1" />
+        <rect x="0.5" y="4.8" width="7" height="2.4" rx="1" />
+        <rect x="0.5" y="8.6" width="9" height="2.4" rx="1" />
+      </>
+    ),
+  },
 ];
 
 /**
@@ -48,58 +64,71 @@ export function MonSummary({
     <div className="mon-card" role="tooltip" id={id}>
       <p className="mon-card-nature">{natureText}</p>
       <div className="mon-card-body">
-        {/* El interruptor va bajo la tabla, a la izquierda: así no se mueve al cambiar el ancho de las gráficas. */}
-        <div className="mon-card-stats">
-          <table className="mon-card-table mono">
-            <thead>
-              <tr>
-                <th scope="col">Est.</th>
-                <th scope="col">Base</th>
-                <th scope="col">Valor</th>
-                <th scope="col">IV</th>
-                <th scope="col">EV</th>
+        <table className="mon-card-table mono">
+          <thead>
+            {/* El interruptor, encima de IV y EV: las columnas de su izquierda no cambian, así que no se mueve. */}
+            <tr className="chart-row">
+              <td colSpan={3} />
+              <th colSpan={2}>
+                <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
+                  {CHARTS.map(({ kind, label, icon }) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      aria-label={label}
+                      title={label}
+                      aria-pressed={chart === kind}
+                      onClick={() => onChart(kind)}
+                    >
+                      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                        {icon}
+                      </svg>
+                    </button>
+                  ))}
+                </div>
+              </th>
+              {bars && <td />}
+            </tr>
+            <tr>
+              <th scope="col">Est.</th>
+              <th scope="col">Base</th>
+              <th scope="col">Valor</th>
+              <th scope="col">IV</th>
+              <th scope="col">EV</th>
+              {bars && (
+                <th scope="col" className="bars-legend">
+                  <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {ROWS.map(({ stat, label }) => (
+              <tr key={stat} className={stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined}>
+                <th scope="row">{label}</th>
+                <td>{base ? base[stat] : '—'}</td>
+                <td>{mon.stats[stat]}</td>
+                <td>{mon.ivs[stat]}</td>
+                <td>{mon.evs[stat]}</td>
                 {bars && (
-                  <th scope="col" className="bars-legend">
-                    <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
-                  </th>
+                  <td className="stat-bars">
+                    <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
+                  </td>
                 )}
               </tr>
-            </thead>
-            <tbody>
-              {ROWS.map(({ stat, label }) => (
-                <tr key={stat} className={stat === up ? 'nat-up' : stat === down ? 'nat-down' : undefined}>
-                  <th scope="row">{label}</th>
-                  <td>{base ? base[stat] : '—'}</td>
-                  <td>{mon.stats[stat]}</td>
-                  <td>{mon.ivs[stat]}</td>
-                  <td>{mon.evs[stat]}</td>
-                  {bars && (
-                    <td className="stat-bars">
-                      <StatBars iv={mon.ivs[stat]} ev={mon.evs[stat]} />
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row">Total</th>
-                <td>{base ? baseStatsTotal(base) : '—'}</td>
-                <td />
-                <td>{sum(mon.ivs)}</td>
-                <td>{sum(mon.evs)}</td>
-                {bars && <td className="stat-bars" />}
-              </tr>
-            </tfoot>
-          </table>
-          <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
-            {CHARTS.map(({ kind, label }) => (
-              <button key={kind} type="button" aria-pressed={chart === kind} onClick={() => onChart(kind)}>
-                {label}
-              </button>
             ))}
-          </div>
-        </div>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              <td>{base ? baseStatsTotal(base) : '—'}</td>
+              <td />
+              <td>{sum(mon.ivs)}</td>
+              <td>{sum(mon.evs)}</td>
+              {bars && <td className="stat-bars" />}
+            </tr>
+          </tfoot>
+        </table>
         {!bars && (
           <div className="mon-card-stars">
             <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />
