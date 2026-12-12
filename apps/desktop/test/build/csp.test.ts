@@ -26,4 +26,10 @@ describe('contentSecurityPolicy', () => {
       expect(directive(contentSecurityPolicy(odd), 'connect-src'), odd).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
     }
   });
+
+  test('la versión publicada solo conecta con el servidor configurado, nunca con uno local', () => {
+    const csp = contentSecurityPolicy('wss://ss-link-salas.ejemplo.workers.dev', { release: true });
+    expect(directive(csp, 'connect-src')).toBe("connect-src 'self' wss://ss-link-salas.ejemplo.workers.dev");
+    expect(directive(contentSecurityPolicy('', { release: true }), 'connect-src')).toBe("connect-src 'self'");
+  });
 });

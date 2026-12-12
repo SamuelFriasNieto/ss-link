@@ -27,6 +27,21 @@ header {
   white-space: nowrap;
 }
 
+.update {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  background: #1d2a44;
+  border-bottom: 1px solid #2f4470;
+}
+
+.update span {
+  flex: 1;
+  min-width: 280px;
+}
+
 button {
   background: #2b3040;
   color: inherit;

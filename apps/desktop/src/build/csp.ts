@@ -1,6 +1,6 @@
 // CSP de la ventana (la genera build.mjs, que carga este archivo con Node: no puede importar nada). La ventana lleva la
-// conexión con el servidor de salas (ADR 0013), así que `connect-src` deja conectar con el configurado y con uno local
-// de desarrollo; con nada más.
+// conexión con el servidor de salas (ADR 0013), así que `connect-src` deja conectar con el configurado y, en
+// desarrollo, con uno local; con nada más.
 
 /**
  * La forma de la dirección del servidor de salas publicado (ADR 0014): `wss://` y un nombre de host (con puerto), nada
@@ -18,8 +18,10 @@ export function isRoomsServerUrl(url: string): boolean {
   }
 }
 
-export function contentSecurityPolicy(roomsUrl: string): string {
+/** `release`: la versión publicada, que no deja conectar con un servidor local. */
+export function contentSecurityPolicy(roomsUrl: string, { release = false } = {}): string {
   const rooms = isRoomsServerUrl(roomsUrl) ? [new URL(roomsUrl).origin] : [];
-  const connect = ["'self'", ...rooms, 'ws://localhost:*', 'ws://127.0.0.1:*'].join(' ');
+  const local = release ? [] : ['ws://localhost:*', 'ws://127.0.0.1:*'];
+  const connect = ["'self'", ...rooms, ...local].join(' ');
   return `default-src 'self'; script-src 'self'; style-src 'self'; connect-src ${connect}`;
 }

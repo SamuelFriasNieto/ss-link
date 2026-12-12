@@ -29,6 +29,11 @@ describe('pickRoomsUrl', () => {
     expect(pickRoomsUrl('ws://localhost.malo.example', '')).toEqual({ url: null, ignoredFlag: true });
   });
 
+  test('en la versión publicada no vale ni un servidor local (su CSP lo bloquearía)', () => {
+    expect(pickRoomsUrl('ws://127.0.0.1:8787', PROD, { release: true })).toEqual({ url: PROD, ignoredFlag: true });
+    expect(pickRoomsUrl(undefined, PROD, { release: true })).toEqual({ url: PROD, ignoredFlag: false });
+  });
+
   test('la dirección de rooms.json vale: con una errata la app se quedaría sin salas sin decir por qué', () => {
     expect(url(undefined, rooms.url)).toBe(rooms.url);
   });

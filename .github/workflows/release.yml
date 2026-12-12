@@ -1,0 +1,70 @@
+# Publicación (ADR 0016): al empujar una etiqueta vX.Y.Z construye el instalador y lo deja en un borrador de GitHub.
+# No le llega a nadie hasta que una persona lo prueba y pulsa «Publish release».
+name: Publicar
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # crear el borrador y subir sus archivos
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: La etiqueta está en main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$TAG no está en main"; exit 1; }
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Núcleo melonDS DS
+        run: pnpm fetch-core
+
+      - name: Comprobaciones
+        run: pnpm lint && pnpm typecheck && pnpm build && pnpm test
+
+      - name: Versión anterior (para que actualizar baje solo lo que cambia)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p previous
+          if gh release view --json tagName --jq .tagName; then
+            gh release download --dir previous --pattern RELEASES --pattern '*-full.nupkg'
+          else
+            echo "No hay ninguna versión publicada: esta será la primera."
+          fi
+
+      - name: Instalador
+        run: |
+          if [ -n "$(ls previous)" ]; then
+            pnpm --filter @ss-link/desktop run installer --tag="$TAG" --previous="$GITHUB_WORKSPACE/previous"
+          else
+            pnpm --filter @ss-link/desktop run installer --tag="$TAG"
+          fi
+
+      - name: Borrador en GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" --draft --verify-tag --generate-notes --title "ss-link ${TAG#v}" apps/desktop/installer/"${TAG#v}"/*

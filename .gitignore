@@ -1,6 +1,7 @@
 node_modules/
 dist/
 cores/
+apps/desktop/installer/
 bios/
 .superpowers/
 melonDS DS/

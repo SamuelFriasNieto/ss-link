@@ -1,22 +1,31 @@
 // Proceso principal: ventana aislada (sin Node), un proceso de motor por ROM y el canal entre ambos (ADR 0005).
-import { app, BrowserWindow, dialog, ipcMain, MessageChannelMain, utilityProcess } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, MessageChannelMain, shell, utilityProcess } from 'electron';
+import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import rooms from '../../rooms.json';
+import type { Product } from '../build/product';
+import { Closing } from './closing';
 import { RomAccess } from './rom-access';
 import { pickRoomsUrl } from './rooms-url';
 import { lockNavigation } from './secure';
+import { squirrelShortcuts } from './shortcuts';
+import { corePath, option, startApp } from './startup';
 import { EngineSupervisor, type ChildLike } from './supervisor';
+import { Updates } from './updates';
+
+/** Qué app es la versión publicada; null en desarrollo. Lo pone build.mjs al compilar. */
+declare const __PRODUCT__: Product | null;
+const product = __PRODUCT__;
+const release = product !== null;
 
 /**
  * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana tras `--after=<ms>` y sale;
- * `--rooms-url=ws://127.0.0.1:8787` usa un servidor de salas local; `--data-dir=<carpeta>` guarda partidas y ajustes en otra
- * carpeta (para una segunda instancia que nunca toque la partida real).
+ * `--rooms-url=ws://127.0.0.1:8787` usa un servidor de salas local (no en la versión publicada); `--data-dir=<carpeta>` guarda
+ * partidas y ajustes en otra carpeta (para una segunda instancia que nunca toque la partida real).
  */
-const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
-
-const dataDir = arg('data-dir');
-if (dataDir) app.setPath('userData', resolve(dataDir)); // antes de que nada lea userData
+const arg = (name: string) => option(process.argv, name);
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
@@ -36,7 +45,7 @@ function writeConfig(c: { lastRom?: string }): void {
 /** Configuración que necesita el proceso del motor. */
 const engineConfig = () => ({
   t: 'config',
-  dll: join(app.getAppPath(), '..', '..', 'cores', 'melondsds_libretro.dll'), // cores/ está en la raíz del repositorio
+  dll: corePath({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
   system: join(app.getPath('userData'), 'system'),
   saves: join(app.getPath('userData'), 'saves'),
   storageRoot: app.getPath('userData'),
@@ -61,8 +70,11 @@ function createWindow(): BrowserWindow {
   return win;
 }
 
-app.whenReady().then(() => {
-  const win = createWindow();
+/** La ventana de la app, para traerla al frente si se intenta abrir otra vez. */
+let mainWindow: BrowserWindow | null = null;
+
+function run(): void {
+  const win = (mainWindow = createWindow());
 
   const supervisor = new EngineSupervisor(
     () => utilityProcess.fork(join(__dirname, 'engine.js'), [], { serviceName: 'ss-link-motor' }) as unknown as ChildLike,
@@ -92,21 +104,32 @@ app.whenReady().then(() => {
     load: (romPath) => supervisor.load(romPath), // si había otra ROM, su motor guarda la partida antes
   });
 
-  const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url);
-  if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1); se usa ${roomsUrl ?? 'ninguno'}`);
+  const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url, { release });
+  if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl }));
   ipcMain.handle('last-rom', () => roms.last());
   ipcMain.handle('pick-rom', () => roms.pick());
   ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));
 
   // Cerrar la ventana: primero el motor guarda la partida y para; después se cierra.
-  let closing = false;
+  const closing = new Closing(() => supervisor.stop(3000));
   win.on('close', (e) => {
-    if (closing) return;
+    if (closing.done) return;
     e.preventDefault();
-    closing = true;
-    supervisor.stop(3000).finally(() => win.destroy());
+    void closing.shutdown().then(() => {
+      if (!win.isDestroyed()) win.destroy();
+    });
   });
+
+  if (product) {
+    const updates = new Updates(autoUpdater, { ...product, onReady: (version) => win.webContents.send('update-ready', version) });
+    ipcMain.handle('update-news', () => {
+      const url = updates.newsUrl();
+      if (url) void shell.openExternal(url);
+    });
+    ipcMain.handle('update-restart', () => updates.restart({ playing: () => supervisor.running, confirm: () => confirmRestart(win), shutdown: () => closing.shutdown() }));
+    updates.start();
+  }
 
   const rom = arg('rom');
   if (rom) win.webContents.once('did-finish-load', () => win.webContents.send('autoload', roms.allow(rom)));
@@ -136,6 +159,44 @@ app.whenReady().then(() => {
       }
     }, Number(arg('after') ?? 10000));
   }
-});
+}
+
+async function confirmRestart(win: BrowserWindow): Promise<boolean> {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'question',
+    title: 'ss-link',
+    message: '¿Reiniciar para usar la versión nueva?',
+    detail: 'Se cerrará el juego. Lo que no hayas guardado dentro del juego se pierde.',
+    buttons: ['Reiniciar ahora', 'Cancelar'],
+    defaultId: 1, // Enter es Start: no debe reiniciar sin querer
+    cancelId: 1,
+    noLink: true,
+  });
+  return response === 0;
+}
 
 app.on('window-all-closed', () => app.quit());
+
+// Squirrel da este identificador a los accesos directos: con el mismo, la ventana se agrupa con su icono en la barra de tareas.
+if (product) app.setAppUserModelId(`com.squirrel.${product.id}.${product.name}`);
+
+const runFile = promisify(execFile);
+void startApp({
+  argv: process.argv,
+  shortcuts: squirrelShortcuts({
+    exe: process.execPath,
+    hasDesktopIcon: () => existsSync(join(app.getPath('desktop'), `${app.getName()}.lnk`)),
+    run: async (file, args) => void (await runFile(file, args)),
+  }),
+  setDataDir: (dir) => app.setPath('userData', resolve(dir)),
+  lock: () => app.requestSingleInstanceLock(),
+  onSecondInstance: (cb) => void app.on('second-instance', cb),
+  quit: () => app.quit(),
+  open: () => void app.whenReady().then(run),
+  focus: () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  },
+});

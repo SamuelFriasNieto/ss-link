@@ -24,6 +24,11 @@ export class EngineSupervisor {
     private readonly connect: (child: ChildLike) => void,
   ) {}
 
+  /** ¿Hay un juego abierto? */
+  get running(): boolean {
+    return this.child !== null;
+  }
+
   /** Cola de cargas: van de una en una y en orden. */
   private queue: Promise<void> = Promise.resolve();
 

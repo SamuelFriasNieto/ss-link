@@ -1,24 +1,44 @@
 // Empaqueta la app de escritorio con esbuild: proceso principal, motor, preload e interfaz.
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentSecurityPolicy } from './src/build/csp.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
-const common = { bundle: true, sourcemap: true, logLevel: 'warning', absWorkingDir: here };
-mkdirSync(`${here}dist`, { recursive: true });
 
-await Promise.all([
-  build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main.js', platform: 'node', format: 'cjs', external: ['electron'] }),
-  build({ ...common, entryPoints: ['src/engine/entry.ts'], outfile: 'dist/engine.js', platform: 'node', format: 'cjs', external: ['electron', 'koffi'] }),
-  build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload.js', platform: 'node', format: 'cjs', external: ['electron'] }),
-  build({ ...common, entryPoints: ['src/renderer/main.tsx'], outfile: 'dist/renderer.js', platform: 'browser', format: 'iife', jsx: 'automatic' }),
-]);
-copyFileSync(`${here}src/renderer/style.css`, `${here}dist/style.css`);
+/**
+ * @param {{ outDir?: string, product?: import('./src/build/product.ts').Product | null }} options `product`: qué app es la
+ * versión publicada (ADR 0016); sin él es la de desarrollo, que no busca actualizaciones y admite un servidor de salas local.
+ */
+export async function buildApp({ outDir = join(here, 'dist'), product = null } = {}) {
+  const release = product !== null;
+  const common = {
+    bundle: true,
+    sourcemap: !release,
+    minify: release,
+    logLevel: 'warning',
+    absWorkingDir: here,
+    define: { __PRODUCT__: JSON.stringify(product), ...(release && { 'process.env.NODE_ENV': '"production"' }) },
+  };
+  const node = { ...common, platform: 'node', format: 'cjs' };
+  const out = (name) => join(outDir, name);
+  mkdirSync(outDir, { recursive: true });
 
-// La CSP de la ventana deja conectar con el servidor de salas de rooms.json y con uno local (ADR 0013, 0014).
-const rooms = JSON.parse(readFileSync(`${here}rooms.json`, 'utf8'));
-const html = readFileSync(`${here}src/renderer/index.html`, 'utf8');
-const CSP = /(<meta http-equiv="Content-Security-Policy" content=")[^"]*(")/;
-if (!CSP.test(html)) throw new Error('index.html no tiene la CSP');
-writeFileSync(`${here}dist/index.html`, html.replace(CSP, `$1${contentSecurityPolicy(rooms.url ?? '')}$2`));
+  await Promise.all([
+    build({ ...node, entryPoints: ['src/main/main.ts'], outfile: out('main.js'), external: ['electron'] }),
+    build({ ...node, entryPoints: ['src/engine/entry.ts'], outfile: out('engine.js'), external: ['electron', 'koffi'] }),
+    build({ ...node, entryPoints: ['src/preload/preload.ts'], outfile: out('preload.js'), external: ['electron'] }),
+    build({ ...common, entryPoints: ['src/renderer/main.tsx'], outfile: out('renderer.js'), platform: 'browser', format: 'iife', jsx: 'automatic' }),
+  ]);
+  copyFileSync(join(here, 'src/renderer/style.css'), out('style.css'));
+
+  // La CSP de la ventana deja conectar con el servidor de salas de rooms.json y, en desarrollo, con uno local (ADR 0013, 0014).
+  const rooms = JSON.parse(readFileSync(join(here, 'rooms.json'), 'utf8'));
+  const html = readFileSync(join(here, 'src/renderer/index.html'), 'utf8');
+  const CSP = /(<meta http-equiv="Content-Security-Policy" content=")[^"]*(")/;
+  if (!CSP.test(html)) throw new Error('index.html no tiene la CSP');
+  writeFileSync(out('index.html'), html.replace(CSP, `$1${contentSecurityPolicy(rooms.url ?? '', { release })}$2`));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await buildApp();

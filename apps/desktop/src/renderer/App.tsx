@@ -9,6 +9,7 @@ import { Input } from './input';
 import { RoomPanel } from './Room';
 import { linkRoomToEngine } from './room-link';
 import { showFrame } from './screen';
+import { UpdateBar } from './UpdateBar';
 
 declare global {
   interface Window {
@@ -115,6 +116,7 @@ export function App() {
         )}
         <span id="status">{status}</span>
       </header>
+      <UpdateBar api={window.sslink} />
       {error && <p className="error">{error}</p>}
       <main>
         <canvas id="screen" ref={canvas} width={256} height={384} tabIndex={0} />
