@@ -46,7 +46,7 @@ packages/
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
-tools/                       reglas de capas, puerta del harness, núcleo fijado, ADRs, investigación de memoria
+tools/                       reglas de capas, puerta del harness, núcleo fijado, versión que toca publicar, ADRs, investigación de memoria
 docs/adr/                    decisiones de arquitectura
 ```
 
@@ -120,18 +120,13 @@ melonDS DS arranca sin BIOS reales (usa sustitutos libres). Si algún juego fall
 
 ## Publicar una versión
 
-1. Sube `version` en `apps/desktop/package.json`, en el PR que lleva los cambios, y únelo a `main`.
-2. Empuja la etiqueta, con la misma versión:
+**Se publica sola al unir a `main`** un cambio que llega a la app (ADR 0017). GitHub Actions (*Publicar*) pasa las comprobaciones, construye el instalador, ensaya la instalación y la actualización, y crea la versión en [Releases](https://github.com/SamuelFriasNieto/ss-link/releases). Las apps instaladas la descargan solas en la siguiente hora. Si algo falla, no se publica nada: arréglalo y la siguiente lo llevará todo, o relánzala desde *Actions* si fue un fallo pasajero.
 
-   ```bash
-   git switch main && git pull
-   git tag v0.3.0 && git push origin v0.3.0
-   ```
-
-3. GitHub Actions (*Publicar*) construye el instalador y lo deja en un **borrador** en [Releases](https://github.com/SamuelFriasNieto/ss-link/releases).
-4. Baja del borrador `ss-link-Setup.exe`, pruébalo y pulsa **Publish release**. Hasta entonces no le llega a nadie; después, las apps instaladas la descargan solas en la siguiente hora.
-
-No borres los archivos de la última versión publicada (`RELEASES` y `*.nupkg`): son los que bajan las apps instaladas. Si una versión sale mal, publica otra más alta; las apps nunca vuelven a una anterior.
+- **El número sube solo:** 0.3.0 → 0.3.1. Para pasar a 0.4.0, cambia `version` en `apps/desktop/package.json`.
+- **No publican** los cambios que solo tocan documentación, tests o el servidor de salas.
+- **Si cambia el protocolo de sala,** publica el servidor antes de unir el PR (`apps/rooms-server/CLAUDE.md`). Si no, la publicación se para.
+- **Si una versión sale mal,** une el arreglo: saldrá otra más alta. Las apps nunca vuelven a una anterior.
+- **No borres** los archivos de la última versión (`RELEASES` y `*.nupkg`): son los que bajan las apps instaladas.
 
 Para probar el instalador sin publicar nada y sin tocar tu app ni tus partidas:
 

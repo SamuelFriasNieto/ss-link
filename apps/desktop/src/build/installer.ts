@@ -1,12 +1,8 @@
 // Comprobaciones y textos del instalador (ADR 0016). Lo carga scripts/installer.mjs con Node: no puede importar nada.
 
-/** La versión que se publica. Con `tag` (la etiqueta de git que lanzó la publicación), comprueba que coincide. */
-export function releaseVersion(packageVersion: string, tag?: string): string {
-  if (!/^\d+\.\d+\.\d+$/.test(packageVersion)) throw new Error(`La versión tiene que ser X.Y.Z, sin sufijos: ${packageVersion}`);
-  if (tag !== undefined && tag !== `v${packageVersion}`) {
-    throw new Error(`La etiqueta ${tag} no coincide con la versión ${packageVersion} de apps/desktop/package.json (sería v${packageVersion}).`);
-  }
-  return packageVersion;
+export function releaseVersion(version: string): string {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`La versión tiene que ser X.Y.Z, sin sufijos: ${version}`);
+  return version;
 }
 
 /** Lo que nunca debe salir de este equipo: ROMs, partidas, BIOS, volcados de memoria y secretos. */

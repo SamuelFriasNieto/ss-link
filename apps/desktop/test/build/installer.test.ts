@@ -1,11 +1,9 @@
 import { expect, test } from 'vitest';
 import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion } from '../../src/build/installer';
 
-test('la versión que se publica es la de package.json, y la etiqueta tiene que decir lo mismo', () => {
+test('la versión tiene que ser X.Y.Z', () => {
   expect(releaseVersion('0.3.0')).toBe('0.3.0');
-  expect(releaseVersion('0.3.0', 'v0.3.0')).toBe('0.3.0');
-  expect(() => releaseVersion('0.3.0', 'v0.4.0')).toThrow(/v0\.4\.0.*0\.3\.0/);
-  expect(() => releaseVersion('0.3.0', '0.3.0')).toThrow(/v0\.3\.0/);
+  expect(() => releaseVersion('v0.3.0')).toThrow(/v0\.3\.0/);
   expect(() => releaseVersion('0.3')).toThrow(/0\.3/);
   expect(() => releaseVersion('0.3.0-beta.1')).toThrow(/beta/); // Squirrel ordena mal las versiones con sufijo
 });

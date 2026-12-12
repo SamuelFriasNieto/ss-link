@@ -1,6 +1,6 @@
 // Construye el instalador de Windows (ADR 0016) en apps/desktop/installer/. Uso:
-//   pnpm --filter @ss-link/desktop installer [--tag=v0.3.0] [--previous=<carpeta>] [--test [--version=0.3.1]]
-// `--tag` comprueba que la etiqueta coincide con la versión; `--previous` es una carpeta con el RELEASES y el
+//   pnpm --filter @ss-link/desktop installer [--version=0.3.1] [--previous=<carpeta>] [--test]
+// Sin `--version`, la de package.json (al publicar la elige tools/release/next.mjs, ADR 0017); `--previous` es una carpeta con el RELEASES y el
 // paquete completo (*-full.nupkg) de la versión anterior, para crear además el diferencial; `--test` hace la variante de prueba.
 import { createPackageWithOptions, listPackage } from '@electron/asar';
 import { packager } from '@electron/packager';
@@ -19,12 +19,11 @@ import { PRODUCT, TEST_PRODUCT } from '../src/build/product.ts';
 const here = fileURLToPath(new URL('..', import.meta.url));
 const root = join(here, '..', '..');
 const { values: args } = parseArgs({
-  options: { tag: { type: 'string' }, previous: { type: 'string' }, test: { type: 'boolean', default: false }, version: { type: 'string' } },
+  options: { previous: { type: 'string' }, test: { type: 'boolean', default: false }, version: { type: 'string' } },
 });
-if (args.version && !args.test) throw new Error('--version solo vale con --test: la versión publicada es la de package.json.');
 
 const pkg = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
-const version = releaseVersion(args.version ?? pkg.version, args.tag);
+const version = releaseVersion(args.version ?? pkg.version);
 const product = args.test ? TEST_PRODUCT : PRODUCT;
 const exe = `${product.name}.exe`;
 const out = join(here, 'installer', args.test ? `prueba-${version}` : version);
