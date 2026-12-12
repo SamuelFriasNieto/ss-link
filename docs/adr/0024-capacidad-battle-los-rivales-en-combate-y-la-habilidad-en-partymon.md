@@ -1,4 +1,4 @@
-# 0023. Capacidad BATTLE: los rivales en combate, y la habilidad en PartyMon
+# 0024. Capacidad BATTLE: los rivales en combate, y la habilidad en PartyMon
 
 - Estado: Propuesto
 - Fecha: 2026-12-12

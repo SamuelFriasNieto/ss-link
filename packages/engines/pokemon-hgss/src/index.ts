@@ -14,7 +14,7 @@ const versions = loadVersions();
 const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
 
 /**
- * El combate (ADR 0023): por el puntero de la versión si lo trae. Si la ROM solo coincide por código (no verificada) sus
+ * El combate (ADR 0024): por el puntero de la versión si lo trae. Si la ROM solo coincide por código (no verificada) sus
  * punteros pueden no ser los suyos: se prueba el puntero y, si no vale, se busca la estructura.
  */
 function battleLocators(version: HgssVersion, level: EngineMatch['level']): BattleLocator[] {

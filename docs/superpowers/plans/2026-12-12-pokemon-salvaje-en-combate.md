@@ -4,7 +4,7 @@
 
 **Goal:** Durante un combate contra un Pokémon salvaje en HeartGold/SoulSilver, un panel nuevo muestra su tarjeta (naturaleza, stats, IVs, EVs y habilidad).
 
-**Architecture:** La familia `pokemon` gana la habilidad en `PartyMon` y una capacidad nueva `BATTLE` (ADR 0023). El motor HG/SS la implementa leyendo la estructura del combate por un puntero de los datos de versión (`battlePointer`) o, sin él, buscándola por su forma. Una funcionalidad nueva, `encounter-panel`, lee `BATTLE` y pinta `MonSummary`.
+**Architecture:** La familia `pokemon` gana la habilidad en `PartyMon` y una capacidad nueva `BATTLE` (ADR 0024). El motor HG/SS la implementa leyendo la estructura del combate por un puntero de los datos de versión (`battlePointer`) o, sin él, buscándola por su forma. Una funcionalidad nueva, `encounter-panel`, lee `BATTLE` y pinta `MonSummary`.
 
 **Tech Stack:** TypeScript estricto, pnpm workspaces (paquetes solo-fuente), Vitest, React 19 + Testing Library, ESLint con reglas de capas.
 
@@ -35,7 +35,7 @@
 | `packages/families/pokemon/src/capabilities.ts` | `BattleReader`, `BATTLE` |
 | `packages/families/pokemon/src/ui/MonSummary.tsx` (+ test nuevo) | `MonCard.ability?`, línea "Habilidad …" |
 | `packages/families/pokemon/src/ui/PartyList.tsx` | exporta `useChartKind()` (la elección estrella/barras compartida) |
-| `docs/adr/0023-…md` | ADR de `BATTLE` y la habilidad |
+| `docs/adr/0024-…md` | ADR de `BATTLE` y la habilidad |
 | `packages/engines/pokemon-hgss/src/versions/index.ts` | `battlePointer` opcional |
 | `packages/engines/pokemon-hgss/versions/heart-gold-en.json` | versión nueva |
 | `packages/engines/pokemon-hgss/src/battle.ts` (+ `battle.test.ts`) | localizar el combate y `battleReader` |
@@ -281,11 +281,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Task 3: Capacidad `BATTLE` y ADR 0023
+### Task 3: Capacidad `BATTLE` y ADR 0024
 
 **Files:**
 - Modify: `packages/families/pokemon/src/capabilities.ts`
-- Create: `docs/adr/0023-capacidad-battle-rivales-en-combate-y-habilidad.md` (con la skill `/adr`, que da el número)
+- Create: `docs/adr/0024-capacidad-battle-los-rivales-en-combate-y-la-habilidad-en-partymon.md` (con la skill `/adr`, que da el número)
 - Modify: `packages/families/pokemon/CLAUDE.md`
 - Test: `packages/families/pokemon/src/family.test.ts`
 
@@ -344,13 +344,13 @@ export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 
   Estado: "Propuesto".
 
-- [ ] **Step 5: `CLAUDE.md` de la familia.** En "Contratos", añade `BATTLE` (rivales en el campo, sin respaldo de familia, ADR 0023). En "Gen 4", añade la habilidad a la lista de `PartyMon`. Añade `abilityName` (`data/abilities-es.json`, generado con `scripts/gen-abilities.mjs`). En la interfaz: `MonSummary` muestra la habilidad si el `MonCard` la trae, y `useChartKind` comparte la elección estrella/barras.
+- [ ] **Step 5: `CLAUDE.md` de la familia.** En "Contratos", añade `BATTLE` (rivales en el campo, sin respaldo de familia, ADR 0024). En "Gen 4", añade la habilidad a la lista de `PartyMon`. Añade `abilityName` (`data/abilities-es.json`, generado con `scripts/gen-abilities.mjs`). En la interfaz: `MonSummary` muestra la habilidad si el `MonCard` la trae, y `useChartKind` comparte la elección estrella/barras.
 
 - [ ] **Step 6: Commit** (contrato del núcleo de la familia: la puerta pedirá revisión).
 
 ```bash
 git add packages/families/pokemon docs/adr
-git commit -m "feat(family-pokemon): capacidad BATTLE con los rivales en combate (ADR 0023)
+git commit -m "feat(family-pokemon): capacidad BATTLE con los rivales en combate (ADR 0024)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
@@ -769,7 +769,7 @@ import { partyReader, positionReader } from './capabilities';
     const locate = version ? blockAt(version.saveBlockPointer) : searchBlock(SAVE_LAYOUT);
     const layout = version?.saveBlock ?? SAVE_LAYOUT;
     const party = version ? partyReader(ctx, locate, layout) : partyReader(ctx, locate, layout, scanParty(ctx));
-    // El combate: por su puntero si la versión lo trae; si no, buscando su estructura (ADR 0023).
+    // El combate: por su puntero si la versión lo trae; si no, buscando su estructura (ADR 0024).
     const battle = version?.battlePointer
       ? battleReader(ctx, party, battleVia(version.battlePointer), 'engine')
       : battleReader(ctx, party, searchBattle(), 'scan');
@@ -1033,7 +1033,7 @@ export function EncounterPanel({ channel }: { channel: UiChannel<EncounterMsg> }
 
 Funcionalidad "Rival en combate" (capa `feature`: depende de `core` y `family-pokemon`).
 
-- `src/logic` (`./logic`, corre en el motor): `encounterPanelLogic`. Cada 6 fotogramas lee `BATTLE` (ADR 0023) y envía los rivales o el motivo. Sin `BATTLE` manda el motivo, no se desactiva. Nunca DOM ni React.
+- `src/logic` (`./logic`, corre en el motor): `encounterPanelLogic`. Cada 6 fotogramas lee `BATTLE` (ADR 0024) y envía los rivales o el motivo. Sin `BATTLE` manda el motivo, no se desactiva. Nunca DOM ni React.
 - `src/ui` (`./ui`, corre en la ventana): `EncounterPanel`. Fuera de combate no enseña nada; en combate, el nombre, el nivel y el `MonSummary` de cada rival, con la elección estrella/barras común (`useChartKind`).
 - `src/messages.ts`: `EncounterMsg`, el contrato entre ambas partes. Solo local: no viaja por la sala.
 - Fase 1: solo salvajes (lo decide el motor). Los entrenadores, con su casilla, llegarán en la fase 2.

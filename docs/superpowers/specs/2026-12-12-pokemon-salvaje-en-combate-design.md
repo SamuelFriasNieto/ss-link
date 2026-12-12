@@ -24,7 +24,7 @@ Con `tools/headless` y una copia del `.sav` de HeartGold EU (Rev 10), en 5 sesio
 
 ## Diseño
 
-### 1. Familia `pokemon` (contrato, ADR 0023)
+### 1. Familia `pokemon` (contrato, ADR 0024)
 
 ```ts
 export interface BattleReader {
