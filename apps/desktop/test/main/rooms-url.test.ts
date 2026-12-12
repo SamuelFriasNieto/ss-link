@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import rooms from '../../rooms.json';
 import { pickRoomsUrl } from '../../src/main/rooms-url';
 
 const PROD = 'wss://ss-link-salas.ejemplo.workers.dev';
@@ -26,5 +27,9 @@ describe('pickRoomsUrl', () => {
     expect(pickRoomsUrl('ws://malo.example:8787', PROD)).toEqual({ url: PROD, ignoredFlag: true });
     expect(pickRoomsUrl('wss://otro.example', PROD)).toEqual({ url: PROD, ignoredFlag: true });
     expect(pickRoomsUrl('ws://localhost.malo.example', '')).toEqual({ url: null, ignoredFlag: true });
+  });
+
+  test('la dirección de rooms.json vale: con una errata la app se quedaría sin salas sin decir por qué', () => {
+    expect(url(undefined, rooms.url)).toBe(rooms.url);
   });
 });
