@@ -95,7 +95,7 @@ pnpm build
 pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot=captura.png --after=15000
 ```
 
-`--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, guarda solo el canvas del juego.
+`--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
 
 ### Jugar con un amigo (salas)
 
