@@ -15,6 +15,10 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void)
    * Select haya abierto. Con ella pulsada, las F no hacen nada.
    */
   let selectHeld = false;
+  const watchSelect = (e: KeyboardEvent, down: boolean) => {
+    if (e.code === 'ShiftRight') selectHeld = down;
+    else if (!e.shiftKey) selectHeld = false; // con las dos Mayúsculas, Windows puede no avisar de que se ha soltado la derecha
+  };
   const shortcutOf = (e: KeyboardEvent): Shortcut | null => {
     const slot = STATE_KEYS[e.code];
     if (!slot) return KEYS[e.code] ?? null;
@@ -22,15 +26,13 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void)
   };
   const onKey = (event: Event) => {
     const e = event as KeyboardEvent;
-    if (e.code === 'ShiftRight') selectHeld = true;
+    watchSelect(e, true);
     const shortcut = shortcutOf(e);
     if (!shortcut || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTyping(e)) return;
     e.preventDefault();
     run(shortcut);
   };
-  const onKeyUp = (e: Event) => {
-    if ((e as KeyboardEvent).code === 'ShiftRight') selectHeld = false;
-  };
+  const onKeyUp = (e: Event) => watchSelect(e as KeyboardEvent, false);
   const onBlur = () => {
     selectHeld = false; // si se suelta con la ventana sin foco, no llega ningún aviso
   };

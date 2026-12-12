@@ -144,7 +144,9 @@ export function App() {
   }
 
   function notify(text: string, { ms = NOTICE_MS, always = false } = {}) {
-    setNotice((n) => ({ text, ms, always, id: (n?.id ?? 0) + 1 }));
+    // Con la ventana normal, uno que no se va a ver no quita el que se está leyendo.
+    const unseen = !always && !document.fullscreenElement;
+    setNotice((n) => (unseen && n?.always ? n : { text, ms, always, id: (n?.id ?? 0) + 1 }));
   }
   useEffect(() => {
     if (!notice) return;

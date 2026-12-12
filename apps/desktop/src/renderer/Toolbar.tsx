@@ -1,4 +1,4 @@
-// La barra del emulador (ADR 0022): velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0024), velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SPEEDS, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
@@ -214,7 +214,10 @@ function useMenu() {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     const escape = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      // Lo que tenía el foco desaparece: quien va con el teclado se queda en el botón que abre el panel.
+      if (box.current?.contains(document.activeElement)) box.current.querySelector<HTMLElement>('[aria-expanded]')?.focus();
+      setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
     window.addEventListener('keydown', escape);

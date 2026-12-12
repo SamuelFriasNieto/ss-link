@@ -66,6 +66,14 @@ test('con la Mayús derecha (que es Select) pulsada, F1–F4 no hacen nada; al s
   expect(got).toEqual([{ t: 'state', action: 'save', slot: 2 }]);
 });
 
+test('si Windows no avisa de que se ha soltado la Mayús derecha (pasa con las dos pulsadas), tampoco se queda pillada', () => {
+  press('ShiftLeft', { shiftKey: true });
+  press('ShiftRight', { shiftKey: true });
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'ShiftLeft', bubbles: true })); // el de la derecha no llega
+  press('F1');
+  expect(got).toEqual([{ t: 'state', action: 'load', slot: 1 }]);
+});
+
 test('si la ventana pierde el foco con la Mayús derecha pulsada, no se queda pillada', () => {
   press('ShiftRight', { shiftKey: true });
   window.dispatchEvent(new Event('blur')); // se soltó fuera: no llega su keyup

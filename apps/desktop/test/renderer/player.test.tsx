@@ -304,6 +304,11 @@ describe('estados de guardado', () => {
     const e = await playing();
     vi.useFakeTimers();
     try {
+      act(() => void e.engine({ t: 'state-done', ok: true, text: 'Estado 1 guardado' }));
+      // La animación dura lo mismo que el aviso: sin ella no se vería nada.
+      expect(document.querySelector<HTMLElement>('#game .notice')?.style.animationDuration).toBe('1400ms');
+      act(() => void vi.advanceTimersByTime(2000));
+      expect(document.querySelector('#game .notice')).toBeNull();
       act(() => void e.engine({ t: 'state-done', ok: false, text: 'No se pudo guardar el estado 1: disco lleno' }));
       act(() => void vi.advanceTimersByTime(3000));
       expect(document.querySelector('#game .notice')?.textContent).toMatch(/disco lleno/);
@@ -312,6 +317,16 @@ describe('estados de guardado', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('con la ventana normal, cambiar la velocidad no quita un aviso que se está leyendo', async () => {
+    const e = await playing();
+    await act(async () => e.engine({ t: 'state-done', ok: false, text: 'El hueco 3 está vacío' }));
+    press('Period');
+    expect(document.querySelector('#game .notice')?.textContent).toBe('El hueco 3 está vacío');
+    fullscreen(true);
+    press('Period');
+    expect(document.querySelector('#game .notice')?.textContent).toBe('2×');
   });
 
   test('sin juego cargado, las teclas F no mandan nada ni cambian el hueco', async () => {

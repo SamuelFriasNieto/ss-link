@@ -215,6 +215,14 @@ describe('Toolbar: estados de guardado', () => {
     expect(focusGame).not.toHaveBeenCalled();
   });
 
+  test('al cerrarlo con Esc desde dentro, el foco queda en el control', () => {
+    show();
+    openStates();
+    slot(2).focus();
+    fireEvent.keyDown(slot(2), { key: 'Escape' });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Estado \d$/ }));
+  });
+
   test('se cierra con Esc o al pulsar fuera', () => {
     show();
     openStates();
