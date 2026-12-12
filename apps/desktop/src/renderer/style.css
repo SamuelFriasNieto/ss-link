@@ -483,3 +483,9 @@ select {
 .legend-ev {
   color: #f0b45a;
 }
+
+/* En el panel del rival la tarjeta no flota: va en su sitio, abierta. */
+.encounter .mon-card {
+  position: static;
+  box-shadow: none;
+}
