@@ -16,7 +16,7 @@ LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva
 ## Decisión
 
 - **El ritmo lo marca la pantalla.** La ventana avisa al motor en cada refresco, con su hora (`refresh`), y el motor avanza lo que ha pasado desde el anterior según esa hora. Da igual que el aviso llegue unos milisegundos antes o después. Si a un refresco le toca casi un número entero de fotogramas, se redondea.
-- **El bucle por tiempo queda de repuesto**, para cuando no hay refrescos: la ventana minimizada o atascada. Lo que avance mientras no lo cuenta otra vez el refresco siguiente, y si el motor se atasca y le llegan varios refrescos juntos, cada uno trae solo su parte.
+- **El bucle por tiempo queda de repuesto**, para cuando no hay refrescos: la ventana minimizada o atascada. Lo que avance mientras tanto no lo vuelven a contar los refrescos siguientes, y si el motor se atasca y le llegan varios refrescos juntos, cada uno trae solo su parte.
 - **Las imágenes esperan al refresco** en una cola de dos (`FrameQueue`), y sale una en cada uno. Si una llega tarde, la siguiente no la pisa.
 - **Si el PC no llega a la velocidad elegida, baja a una entera:** a 3,3× unos refrescos avanzarían 3 fotogramas y otros 4.
 - **La cola de sonido mantiene una reserva de 70 ms** (`SoundQueue`), acelerando o frenando el sonido un 1,5 % como mucho. Corre en el hilo del sonido (`AudioWorklet`), así que lo que haga la ventana no lo corta.
@@ -34,6 +34,7 @@ LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva
 - Medido igual que antes: a 1× cada imagen avanza exactamente un fotograma; simulando una pantalla de 60 Hz, cada refresco avanza lo mismo a todas las velocidades enteras. El sonido va 66 ms por detrás, siempre, y sin huecos. El golpe suena a 78 Hz de 1× a 5×.
 - En pantallas cuyo refresco no es múltiplo de 60 (144, 165, 170 Hz), los refrescos alternan entre avanzar un fotograma más o uno menos. Es inevitable sin refresco variable, y a esas frecuencias no se aprecia.
 - Un retraso de la imagen deja un refresco de espera desde entonces, y no se recupera: es lo que absorbe el siguiente. Nunca hay más de uno, porque la cola guarda dos imágenes como mucho.
+- Si el motor se atasca mucho (un segundo o más), los refrescos que esperaban en la cola hacen avanzar el juego de golpe, lo más rápido que da el PC, hasta alcanzar la hora de la pantalla. El sonido no se acumula: la cola tira lo que pase de dos reservas. Ya pasaba con el bucle por tiempo; no se ha visto en uso normal.
 - Los canales de ruido muy graves siguen teniendo el límite de 16 bits. No se ha encontrado ninguno en SoulSilver.
 - Para reconocer el programa de sonido hacen falta ahora también la función de las ondas cuadradas y quien las pone a sonar. Un juego que tuviera el tono y el compás pero no eso pierde el sonido a 1× entero (su música va acelerada) en vez de quedarse sin el arreglo de los graves. No se conoce ninguno.
 - Si un juego pone a mano un canal de onda cuadrada y después le cambia el temporizador (`SND_SetChannelTimer`), ese canal sonaría dos octavas más grave: el temporizador nuevo llega sin dividir. No se ha visto en SoulSilver.

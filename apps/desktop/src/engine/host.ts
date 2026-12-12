@@ -279,7 +279,8 @@ export class EngineHost {
     const regular = sensible && this.fallbackMs === 0 && since < REFRESH_GONE_MS;
     this.refreshAt = at;
     this.refreshSeenAt = t;
-    this.fallbackMs = 0;
+    // Lo que el bucle de repuesto avanzó de más que este refresco se descuenta de los siguientes que estaban esperando.
+    this.fallbackMs = sensible ? Math.max(0, this.fallbackMs - since) : 0;
     const due = ms * this.framesPerMs();
     const whole = Math.round(due);
     this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, true);

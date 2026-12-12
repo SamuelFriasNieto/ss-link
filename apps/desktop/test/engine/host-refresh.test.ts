@@ -98,15 +98,22 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
     const before = emulator.frames;
     pass(60); // el motor, atascado 60 ms: mientras, la ventana manda tres refrescos y se atienden de golpe
     for (let i = 1; i <= 3; i++) {
-      jumpClock(1000 / 60);
-      await host.handle({ t: 'refresh', at: refreshClock() });
+      await host.handle({ t: 'refresh', at: jumpClock(1000 / 60) });
       await host.handle({ t: 'frame-ack' });
     }
     expect(emulator.frames - before).toBe(3);
+  });
 
-    function refreshClock() {
-      return jumpClock(0);
+  test('y si antes del primero le da tiempo al bucle de repuesto, lo que ese avance tampoco se cuenta otra vez', async () => {
+    const { host, emulator, advance, jumpClock } = await screenAt(60, 1);
+    const before = emulator.frames;
+    advance(60); // el motor, atascado 60 ms; al salir, primero el bucle de repuesto y después los refrescos
+    for (let i = 1; i <= 3; i++) {
+      await host.handle({ t: 'refresh', at: jumpClock(1000 / 60) });
+      await host.handle({ t: 'frame-ack' });
     }
+    expect(emulator.frames - before).toBeGreaterThanOrEqual(3);
+    expect(emulator.frames - before).toBeLessThanOrEqual(4);
   });
 
   test('si la ventana se atasca, el bucle de repuesto sigue, y su tiempo no se cuenta otra vez al volver los refrescos', async () => {
