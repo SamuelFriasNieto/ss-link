@@ -1,6 +1,6 @@
 # 0014. Servidor de salas con WebSocket en Cloudflare y protocolo de sala
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-11
 
 ## Contexto

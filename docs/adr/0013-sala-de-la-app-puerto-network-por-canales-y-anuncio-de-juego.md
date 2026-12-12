@@ -1,6 +1,6 @@
 # 0013. Sala de la app, puerto NETWORK por canales y anuncio de juego
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-10
 
 ## Contexto

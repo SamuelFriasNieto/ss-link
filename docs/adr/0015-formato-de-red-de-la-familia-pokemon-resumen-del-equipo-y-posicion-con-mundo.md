@@ -1,6 +1,6 @@
 # 0015. Formato de red de la familia Pokémon: resumen del equipo y posición con mundo
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-11
 
 ## Contexto
