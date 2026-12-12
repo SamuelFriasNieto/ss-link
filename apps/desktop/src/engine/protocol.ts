@@ -8,7 +8,7 @@ export type FromMain = { t: 'load'; romPath: string } | { t: 'stop' };
 /** Las velocidades que se pueden elegir; el motor no acepta otras. */
 export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
-/** Huecos de estados de guardado (ADR 0024): del 1 al 4. */
+/** Huecos de estados de guardado (ADR 0025): del 1 al 4. */
 export const STATE_SLOTS = 4;
 
 /** Los huecos de estados: cuándo se guardó cada uno (null: vacío), y si se puede deshacer la última carga. */
@@ -26,7 +26,7 @@ export type FromWindow =
   | { t: 'frame-ack' }
   /** Velocidad del juego y, con `normalSound`, si el sonido se queda a 1× aunque el juego vaya a otra. */
   | { t: 'playback'; speed: number; normalSound: boolean }
-  /** Estados de guardado (ADR 0024): guardar o cargar un hueco (1–4), o deshacer la última carga. */
+  /** Estados de guardado (ADR 0025): guardar o cargar un hueco (1–4), o deshacer la última carga. */
   | { t: 'state'; action: 'save' | 'load'; slot: number }
   | { t: 'state'; action: 'undo' }
   | { t: 'plugin'; id: string; msg: unknown }

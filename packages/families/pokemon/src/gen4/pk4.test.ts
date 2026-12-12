@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { decodePartyPk4, encodePartyPk4, PK4_PARTY_SIZE, type PartyMon, type StatSet } from './pk4';
+import { partyMon } from '../testing';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });
 
@@ -16,6 +17,7 @@ const cyndaquil = (pid: number): PartyMon => ({
   stats: { hp: 20, atk: 11, def: 9, spa: 12, spd: 10, spe: 13 },
   ivs: { hp: 31, atk: 0, def: 15, spa: 30, spd: 1, spe: 7 },
   evs: { hp: 4, atk: 252, def: 0, spa: 1, spd: 255, spe: 128 },
+  ability: 0,
 });
 
 /**
@@ -54,6 +56,7 @@ describe('PK4 de equipo', () => {
     dv.setUint16(0x08, 158, true); // Totodile
     // EVs en el bloque A: PS, Ataque, Defensa, Velocidad, At. Esp., Def. Esp.
     [10, 20, 30, 40, 50, 60].forEach((ev, i) => dv.setUint8(0x18 + i, ev));
+    dv.setUint8(0x15, 65); // habilidad (Espesura)
     // IVs en el bloque B: 5 bits cada uno en el mismo orden; bit 30, huevo.
     const ivs = [1, 2, 3, 4, 5, 6];
     dv.setUint32(0x38, (ivs.reduce((acc, iv, i) => acc | (iv << (i * 5)), 0) | (1 << 30)) >>> 0, true);
@@ -68,6 +71,7 @@ describe('PK4 de equipo', () => {
       hp: 100,
       maxHp: 120,
       egg: true,
+      ability: 65,
       nature: 0,
       evs: { hp: 10, atk: 20, def: 30, spe: 40, spa: 50, spd: 60 },
       ivs: { hp: 1, atk: 2, def: 3, spe: 4, spa: 5, spd: 6 },
@@ -107,4 +111,9 @@ describe('PK4 de equipo', () => {
   test('tamaño incorrecto devuelve null', () => {
     expect(decodePartyPk4(new Uint8Array(10))).toBeNull();
   });
+});
+
+test('la habilidad es el byte 0x15 del PK4 (bloque A) y sobrevive a codificar y descodificar', () => {
+  const mon = partyMon({ pid: 0x1641a4af, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20, ability: 65 });
+  expect(decodePartyPk4(encodePartyPk4(mon))?.ability).toBe(65);
 });

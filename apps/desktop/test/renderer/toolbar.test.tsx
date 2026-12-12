@@ -223,6 +223,14 @@ describe('Toolbar: estados de guardado', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Estado \d$/ }));
   });
 
+  test('con el teclado en el juego, cerrarlo con Esc no se lo quita', () => {
+    show();
+    openStates();
+    (document.activeElement as HTMLElement | null)?.blur(); // tras usar el ratón, el foco está fuera de la barra
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(document.body);
+  });
+
   test('se cierra con Esc o al pulsar fuera', () => {
     show();
     openStates();

@@ -44,12 +44,12 @@ export interface Emulator {
   writeSaveRam(data: Uint8Array): boolean;
   /**
    * Estado de guardado: una copia de todo el juego tal como está, o null si ahora no se puede (sin juego, o el emulador
-   * no lo permite). Los estados los guarda y los carga la app, nunca una funcionalidad por su cuenta (ADR 0024).
+   * no lo permite). Los estados los guarda y los carga la app, nunca una funcionalidad por su cuenta (ADR 0025).
    */
   saveState(): Uint8Array | null;
   /**
    * Vuelve a un estado de `saveState`. False, sin tocar el juego, si el estado está dañado o el emulador no lo acepta.
-   * No sabe de qué juego es un estado: puede aceptar el de otra ROM. Eso lo comprueba quien carga (ADR 0024).
+   * No sabe de qué juego es un estado: puede aceptar el de otra ROM. Eso lo comprueba quien carga (ADR 0025).
    */
   loadState(data: Uint8Array): boolean;
   unload(): void;

@@ -1,4 +1,4 @@
-# 0024. Estados de guardado: el emulador los guarda y los carga, y cargar no escribe la partida guardada
+# 0025. Estados de guardado: el emulador los guarda y los carga, y cargar no escribe la partida guardada
 
 - Estado: Propuesto
 - Fecha: 2026-12-12

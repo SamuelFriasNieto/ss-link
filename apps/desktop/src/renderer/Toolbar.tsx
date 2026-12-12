@@ -1,4 +1,4 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0024), velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SPEEDS, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
@@ -22,7 +22,7 @@ export interface ToolbarProps {
   onFullscreen(): void;
   /** Devuelve el teclado al juego. */
   focusGame(): void;
-  /** Los huecos de estados de guardado de este juego (ADR 0024); null sin juego. */
+  /** Los huecos de estados de guardado de este juego (ADR 0025); null sin juego. */
   states: StatesInfo | null;
   /** Guarda o carga el hueco elegido, o deshace la última carga. */
   onState(action: StateAction): void;

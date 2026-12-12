@@ -1,4 +1,4 @@
-// Sello de los estados (ADR 0024): melonDS DS no comprueba el contenido de un estado. Con uno dañado del tamaño correcto
+// Sello de los estados (ADR 0025): melonDS DS no comprueba el contenido de un estado. Con uno dañado del tamaño correcto
 // lo acepta o se queda colgado dentro de retro_unserialize, así que se comprueba antes de dárselo.
 import { crc32 } from 'node:zlib';
 

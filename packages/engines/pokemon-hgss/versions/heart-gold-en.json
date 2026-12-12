@@ -1,0 +1,13 @@
+{
+  "id": "heart-gold-en",
+  "label": "Pokémon HeartGold (Europa, inglés)",
+  "sha1": "eb47ab4ba0326ae842135f62c7ec68cf85c9785f",
+  "gameCode": "IPKE",
+  "language": "en",
+  "saveBlockPointer": "0x02111880",
+  "saveBlock": {
+    "party": "0xA0",
+    "location": "0x1244"
+  },
+  "battlePointer": "0x021D1110"
+}

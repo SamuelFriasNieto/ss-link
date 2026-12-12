@@ -1,6 +1,6 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, peerHello, PortRegistry, type CoreEvents, type SessionContext } from '@ss-link/core';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { PARTY } from './capabilities';
+import { BATTLE, PARTY } from './capabilities';
 import { pokemonFamily } from './family';
 import { encodePartyPk4, PK4_PARTY_SIZE } from './gen4/pk4';
 import { partyMon } from './testing';
@@ -135,4 +135,8 @@ describe('búsqueda genérica del equipo en el tiempo', () => {
     vi.advanceTimersByTime(10_000);
     expect(species(live.read())).toBe(155);
   });
+});
+
+test('la capacidad de los rivales en combate se llama pokemon.battle', () => {
+  expect(BATTLE.id).toBe('pokemon.battle');
 });

@@ -1,4 +1,4 @@
-// Comprueba con un juego real los estados de guardado (ADR 0024), con el anfitrión del motor, el núcleo y el disco de
+// Comprueba con un juego real los estados de guardado (ADR 0025), con el anfitrión del motor, el núcleo y el disco de
 // verdad: que cargar vuelve exactamente al momento guardado, que la memoria de guardado vuelve a la del estado (melonDS
 // la repone), que cargar y deshacer no escriben el .sav, y que deshacer devuelve a donde se estaba.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools states -- <rom> <copia.sav> [plan.json]

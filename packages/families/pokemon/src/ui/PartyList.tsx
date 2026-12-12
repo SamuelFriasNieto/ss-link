@@ -40,13 +40,18 @@ const chartStore = (() => {
   };
 })();
 
+/** La elección de estrella o barras, compartida por todas las tarjetas de la app (listas y paneles). */
+export function useChartKind(): [ChartKind, (kind: ChartKind) => void] {
+  return [useSyncExternalStore(chartStore.subscribe, chartStore.get), chartStore.set];
+}
+
 /**
  * Un equipo como lista. Al pasar el ratón por un Pokémon (o llegar con el teclado) sale su tarjeta. Ratón y foco
  * guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la tarjeta (al
  * interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
 export function PartyList({ items }: { items: PartyListItem[] }) {
-  const chart = useSyncExternalStore(chartStore.subscribe, chartStore.get);
+  const [chart, setChart] = useChartKind();
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const baseId = useId();
@@ -79,7 +84,7 @@ export function PartyList({ items }: { items: PartyListItem[] }) {
             }}
           >
             <span>{item.label}</span>
-            {shown && item.card && <MonSummary mon={item.card} id={cardId} chart={chart} onChart={chartStore.set} />}
+            {shown && item.card && <MonSummary mon={item.card} id={cardId} chart={chart} onChart={setChart} />}
           </li>
         );
       })}

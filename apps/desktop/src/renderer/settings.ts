@@ -11,7 +11,7 @@ export interface Settings extends Arrangement {
   normalSound: boolean;
   /** Cuánto del hueco ocupan las pantallas, de 50 a 100. */
   size: number;
-  /** El hueco de estados de guardado elegido, de 1 a 4 (ADR 0024). */
+  /** El hueco de estados de guardado elegido, de 1 a 4 (ADR 0025). */
   stateSlot: number;
 }
 

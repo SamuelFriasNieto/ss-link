@@ -6,7 +6,7 @@ export type Shortcut = 'slower' | 'faster' | 'swap' | { t: 'state'; action: 'sav
 
 /** KeyboardEvent.code → atajo. Documentados en el README. */
 const KEYS: Record<string, Shortcut> = { Comma: 'slower', Period: 'faster', KeyE: 'swap' };
-/** Estados de guardado (ADR 0024): cada tecla carga su hueco, y con la Mayús izquierda guarda en él. */
+/** Estados de guardado (ADR 0025): cada tecla carga su hueco, y con la Mayús izquierda guarda en él. */
 const STATE_KEYS: Record<string, number> = { F1: 1, F2: 2, F3: 3, F4: 4 };
 
 export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void): Disposable {

@@ -1,4 +1,4 @@
-// Estados de guardado con el núcleo real (ADR 0024). Archivo aparte: cada archivo de tests corre en su propio proceso,
+// Estados de guardado con el núcleo real (ADR 0025). Archivo aparte: cada archivo de tests corre en su propio proceso,
 // y el núcleo solo carga una ROM por proceso (ADR 0005). Que melonDS repone la memoria de guardado del estado al
 // cargarlo se comprueba con el juego real (tools/), porque esta ROM no tiene memoria de guardado.
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';

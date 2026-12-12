@@ -80,7 +80,7 @@ export const everyTick = (tick: () => boolean) => {
 
 const romName = (romPath: string) => romPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '');
 const saveKey = (romPath: string) => `saves/${romName(romPath)}.sav`;
-/** Los estados de guardado de una ROM, al lado de su partida (ADR 0024). */
+/** Los estados de guardado de una ROM, al lado de su partida (ADR 0025). */
 const statesDir = (romPath: string) => `states/${romName(romPath)}`;
 type StateOrder = Extract<ToEngine, { t: 'state' }>;
 
@@ -130,7 +130,7 @@ export class EngineHost {
   private pendingBackup: Uint8Array | null = null;
   /** La partida que hay en el disco: la que se leyó al cargar o la última que se escribió. */
   private onDisk: Uint8Array | null = null;
-  /** Tras cargar un estado, el `.sav` del disco se copia en `.sav.estado.bak` antes de la primera escritura (ADR 0024). */
+  /** Tras cargar un estado, el `.sav` del disco se copia en `.sav.estado.bak` antes de la primera escritura (ADR 0025). */
   private beforeStateBackup: Uint8Array | null = null;
   /** Huella de la ROM, la de antes de preparar el sonido: va en cada estado y se comprueba al cargarlo. */
   private romSha1 = '';
@@ -375,7 +375,7 @@ export class EngineHost {
   }
 
   /**
-   * Carga un estado sin escribir el `.sav` (ADR 0024): la memoria de guardado que trae cuenta como ya escrita, así que
+   * Carga un estado sin escribir el `.sav` (ADR 0025): la memoria de guardado que trae cuenta como ya escrita, así que
    * el `.sav` solo cambia cuando el juego guarde de verdad. Antes de esa escritura se copiará el que hay en el disco.
    */
   private restore(data: Uint8Array): boolean {

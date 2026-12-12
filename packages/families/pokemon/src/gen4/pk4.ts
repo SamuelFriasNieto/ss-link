@@ -29,6 +29,8 @@ export interface PartyMon {
   egg: boolean;
   /** Naturaleza, de 0 a 24 (en Gen 4, el PID módulo 25). Ver `natureInfo`. */
   nature: number;
+  /** Habilidad (número de Gen 3-4; 0 si no tiene). Ver `abilityName`. */
+  ability: number;
   /** Estadísticas calculadas; `stats.hp` es el máximo de PS (igual que `maxHp`). */
   stats: StatSet;
   ivs: StatSet;
@@ -43,6 +45,8 @@ const OFF = {
   checksum: 0x06,
   species: 0x08,
   evs: 0x18,
+  /** Bloque A, +0x0D. */
+  ability: 0x15,
   ivs: 0x38,
   /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
   form: 0x40,
@@ -139,6 +143,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     egg: ((ivWord >>> EGG_BIT) & 1) === 1,
     form: dv.getUint8(OFF.form) >>> FORM_SHIFT,
     nature: pid % NATURES,
+    ability: dv.getUint8(OFF.ability),
     stats,
     ivs,
     evs,
@@ -157,6 +162,7 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
   if (nick.length === NICKNAME_UNITS) dv.setUint16(OFF.nickname + (NICKNAME_UNITS - 1) * 2, 0xffff, true);
 
   dv.setUint8(OFF.level, mon.level);
+  dv.setUint8(OFF.ability, mon.ability);
   dv.setUint16(OFF.hp, mon.hp, true);
   dv.setUint16(OFF.maxHp, mon.maxHp, true);
 

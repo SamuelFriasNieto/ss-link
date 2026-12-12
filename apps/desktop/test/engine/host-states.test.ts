@@ -1,4 +1,4 @@
-// Estados de guardado en el anfitrión del motor (ADR 0024).
+// Estados de guardado en el anfitrión del motor (ADR 0025).
 import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { packState, unpackState } from '../../src/engine/state-file';

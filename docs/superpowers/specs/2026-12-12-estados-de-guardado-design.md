@@ -147,7 +147,7 @@ En la barra, un control nuevo junto al de la partida guardada, con un desplegabl
 
 ### ADR
 
-**0024**, en el mismo cambio que lo implementa: el puerto `Emulator` guarda y carga estados (y solo la app los carga); los estados son de cada ROM y van con su huella; cargar un estado no escribe el `.sav` hasta que el juego guarde; y por qué no se repone la partida guardada como en LinkCable.
+**0025**, en el mismo cambio que lo implementa: el puerto `Emulator` guarda y carga estados (y solo la app los carga); los estados son de cada ROM y van con su huella; cargar un estado no escribe el `.sav` hasta que el juego guarde; y por qué no se repone la partida guardada como en LinkCable.
 
 ## Pruebas
 

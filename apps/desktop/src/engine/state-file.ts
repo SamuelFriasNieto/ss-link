@@ -1,4 +1,4 @@
-// El archivo de un estado de guardado (ADR 0024): de qué ROM es, con qué núcleo se hizo y los datos del emulador.
+// El archivo de un estado de guardado (ADR 0025): de qué ROM es, con qué núcleo se hizo y los datos del emulador.
 // Formato: "SSLS", versión (1 byte), largo de la cabecera (4 bytes, el menos significativo primero), cabecera en JSON
 // y, hasta el final, los datos tal como los dio el emulador.
 
