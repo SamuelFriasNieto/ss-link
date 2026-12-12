@@ -3,7 +3,7 @@ import type { Disposable } from '@ss-link/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import { ChatPanel, type ChatView } from '../../src/renderer/Chat';
-import type { ChatLine, ChatStatus } from '../../src/renderer/room-chat';
+import { CHAT_MAX_CHARS, type ChatLine, type ChatStatus, type SendResult } from '../../src/renderer/room-chat';
 import { CHAT_EMOJIS } from '../../src/renderer/emojis';
 
 afterEach(cleanup);
@@ -13,7 +13,7 @@ class FakeChat implements ChatView {
   lines: ChatLine[] = [];
   status: ChatStatus = 'live';
   sent: string[] = [];
-  accept = true;
+  result: SendResult = 'ok';
   private cbs = new Set<() => void>();
   onChange(cb: () => void): Disposable {
     this.cbs.add(cb);
@@ -21,7 +21,7 @@ class FakeChat implements ChatView {
   }
   send(text: string) {
     this.sent.push(text);
-    return this.accept;
+    return this.result;
   }
   set(change: Partial<Pick<FakeChat, 'lines' | 'status'>>) {
     act(() => {
@@ -93,7 +93,7 @@ describe('ChatPanel', () => {
 
   test('si no se ha podido apuntar (texto vacío), el campo se queda como estaba', () => {
     const chat = new FakeChat();
-    chat.accept = false;
+    chat.result = 'empty';
     render(<ChatPanel chat={chat} />);
     fireEvent.change(input(), { target: { value: '   ' } });
     fireEvent.keyDown(input(), { key: 'Enter' });
@@ -133,5 +133,42 @@ describe('ChatPanel', () => {
   test('los emoticonos del selector son distintos y caben en un mensaje', () => {
     expect(new Set(CHAT_EMOJIS).size).toBe(CHAT_EMOJIS.length);
     expect(CHAT_EMOJIS.length).toBeGreaterThanOrEqual(30);
+  });
+
+  test(`el campo recorta por caracteres, no por unidades UTF-16: caben ${CHAT_MAX_CHARS} emojis`, () => {
+    render(<ChatPanel chat={new FakeChat()} />);
+    expect(input().maxLength).toBe(-1);
+    fireEvent.change(input(), { target: { value: '😀'.repeat(CHAT_MAX_CHARS + 2) } });
+    expect(input().value).toBe('😀'.repeat(CHAT_MAX_CHARS));
+  });
+
+  test('con el campo lleno, el selector no pasa del límite', () => {
+    render(<ChatPanel chat={new FakeChat()} />);
+    fireEvent.change(input(), { target: { value: 'a'.repeat(CHAT_MAX_CHARS) } });
+    input().setSelectionRange(CHAT_MAX_CHARS, CHAT_MAX_CHARS);
+    fireEvent.click(screen.getByRole('button', { name: 'Emoticonos' }));
+    fireEvent.click(screen.getByRole('button', { name: '🔥' }));
+    expect(input().value).toBe('a'.repeat(CHAT_MAX_CHARS));
+  });
+
+  test('cerca del límite enseña cuántos caracteres quedan', () => {
+    render(<ChatPanel chat={new FakeChat()} />);
+    fireEvent.change(input(), { target: { value: 'a'.repeat(10) } });
+    expect(screen.queryByText(`10/${CHAT_MAX_CHARS}`)).toBeNull();
+    fireEvent.change(input(), { target: { value: 'a'.repeat(CHAT_MAX_CHARS - 20) + '👋' } });
+    expect(screen.getByText(`${CHAT_MAX_CHARS - 19}/${CHAT_MAX_CHARS}`)).toBeTruthy();
+  });
+
+  test('si se envía demasiado rápido, avisa y conserva el borrador', () => {
+    const chat = new FakeChat();
+    chat.result = 'too-fast';
+    render(<ChatPanel chat={chat} />);
+    fireEvent.change(input(), { target: { value: 'otra vez' } });
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(input().value).toBe('otra vez');
+    expect(screen.getByText(/Vas muy rápido/)).toBeTruthy();
+    chat.result = 'ok';
+    fireEvent.keyDown(input(), { key: 'Enter' });
+    expect(screen.queryByText(/Vas muy rápido/)).toBeNull();
   });
 });

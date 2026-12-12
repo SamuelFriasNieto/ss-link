@@ -2,10 +2,13 @@
 // texto, nunca como HTML.
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CHAT_EMOJIS } from './emojis';
-import { CHAT_MAX_CHARS, type ChatLine, type RoomChat } from './room-chat';
+import { CHAT_MAX_CHARS, fitChatText, type ChatLine, type RoomChat } from './room-chat';
 
 export type ChatView = Pick<RoomChat, 'lines' | 'status' | 'onChange' | 'send'>;
 
+/** A partir de cuántos caracteres se enseña el contador. */
+const COUNT_FROM = CHAT_MAX_CHARS - 50;
+const chars = (s: string) => Array.from(s).length;
 const two = (n: number) => String(n).padStart(2, '0');
 const hhmm = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
 
@@ -33,6 +36,7 @@ export function ChatPanel({ chat }: { chat: ChatView }) {
   const [, setTick] = useState(0);
   const [draft, setDraft] = useState('');
   const [picking, setPicking] = useState(false);
+  const [tooFast, setTooFast] = useState(false);
   const list = useRef<HTMLOListElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const atBottom = useRef(true);
@@ -52,8 +56,11 @@ export function ChatPanel({ chat }: { chat: ChatView }) {
   const live = chat.status === 'live';
 
   const send = () => {
-    if (chat.send(draft)) setDraft('');
+    const r = chat.send(draft);
+    setTooFast(r === 'too-fast');
+    if (r === 'ok') setDraft('');
   };
+  const edit = (value: string) => setDraft(fitChatText(value));
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -64,8 +71,10 @@ export function ChatPanel({ chat }: { chat: ChatView }) {
     const el = field.current;
     const start = el?.selectionStart ?? draft.length;
     const end = el?.selectionEnd ?? draft.length;
-    setDraft(draft.slice(0, start) + emoji + draft.slice(end));
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
     setPicking(false);
+    if (chars(next) > CHAT_MAX_CHARS) return; // no cabe: el borrador se queda como estaba
+    setDraft(next);
     requestAnimationFrame(() => {
       el?.focus();
       el?.setSelectionRange(start + emoji.length, start + emoji.length);
@@ -92,9 +101,8 @@ export function ChatPanel({ chat }: { chat: ChatView }) {
           aria-label="Mensaje"
           placeholder={live ? 'Escribe un mensaje…' : 'Reconectando…'}
           value={draft}
-          maxLength={CHAT_MAX_CHARS}
           disabled={!live}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => edit(e.target.value)}
           onKeyDown={onKey}
         />
         <button aria-label="Emoticonos" title="Emoticonos" aria-expanded={picking} onClick={() => setPicking(!picking)}>
@@ -104,6 +112,8 @@ export function ChatPanel({ chat }: { chat: ChatView }) {
           Enviar
         </button>
       </div>
+      {chars(draft) > COUNT_FROM && <p className="muted chat-count">{`${chars(draft)}/${CHAT_MAX_CHARS}`}</p>}
+      {tooFast && <p className="muted">Vas muy rápido: espera un momento antes de enviar otro mensaje.</p>}
       {picking && (
         <div
           className="chat-emojis"

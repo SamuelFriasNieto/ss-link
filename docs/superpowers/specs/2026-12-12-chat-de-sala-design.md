@@ -37,6 +37,8 @@ Lo que llega se valida igual. Si algo no cuadra, se descarta entero.
 ## Comportamiento
 
 - **Autor:** el nombre se busca por el `from` del servidor en la lista de jugadores. Lo de quien no está en la sala se descarta. Los mensajes propios salen como «Tú».
+- **Nombres repetidos:** si un nombre coincide con el de otro jugador (sin mirar mayúsculas, tildes ni espacios en los extremos) o con «Tú», lleva los 4 primeros caracteres de su id: «Ana #3fa2».
+- **Ritmo:** como mucho 5 mensajes cada 3 s. El siguiente no se envía y se avisa «Vas muy rápido», conservando el borrador.
 - **Hora:** la local al recibir el mensaje o al enviarlo.
 - **Estados:**
   - `off`: fuera de la sala, o entrando en una sala nueva. No se muestra nada.
@@ -50,7 +52,7 @@ Lo que llega se valida igual. Si algo no cuadra, se descarta entero.
 
 - Una sección «Chat» en el panel lateral, debajo de la sala.
 - Lista con desplazamiento que baja sola si ya estabas abajo.
-- Campo «Mensaje»: Intro envía, y el campo se vacía solo si el mensaje se ha podido apuntar.
+- Campo «Mensaje»: Intro envía, y el campo se vacía solo si el mensaje se ha podido apuntar. El borrador se recorta a 500 caracteres sin partir emojis (`fitChatText`), y a partir de 450 aparece un contador.
 - Botón 🙂: abre una cuadrícula de 40 emoticonos, que inserta en la posición del cursor. Se cierra al elegir uno o con Esc.
 - Todo el texto de otros jugadores va como texto, nunca como HTML.
 - Mientras se escribe, las teclas no llegan al emulador (`input.ts` ya ignora los campos de texto).

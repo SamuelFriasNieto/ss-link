@@ -1,7 +1,18 @@
 import type { RoomState } from '@ss-link/adapter-network-websocket';
 import type { Disposable, RoomPeer } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
-import { CHAT_CHANNEL, CHAT_MAX_CHARS, CHAT_MAX_LINES, cleanChatText, parseChatMsg, RoomChat, type ChatRoom } from '../../src/renderer/room-chat';
+import {
+  CHAT_BURST,
+  CHAT_BURST_MS,
+  CHAT_CHANNEL,
+  CHAT_MAX_CHARS,
+  CHAT_MAX_LINES,
+  cleanChatText,
+  fitChatText,
+  parseChatMsg,
+  RoomChat,
+  type ChatRoom,
+} from '../../src/renderer/room-chat';
 
 describe('cleanChatText', () => {
   test('quita los espacios de los extremos y deja los emojis', () => {
@@ -90,7 +101,7 @@ describe('RoomChat', () => {
     const r = fakeRoom();
     const chat = new RoomChat(r.room, clock);
     expect(chat.status).toBe('off');
-    expect(chat.send('hola')).toBe(false);
+    expect(chat.send('hola')).toBe('off');
     expect(r.sent).toEqual([]);
     expect(chat.lines).toEqual([]);
   });
@@ -127,7 +138,7 @@ describe('RoomChat', () => {
     const r = fakeRoom();
     const chat = new RoomChat(r.room, clock);
     r.enter('ABCDEF', [ana]);
-    expect(chat.send('  hola 🎮 ')).toBe(true);
+    expect(chat.send('  hola 🎮 ')).toBe('ok');
     expect(r.sent).toEqual([{ to: '*', ch: CHAT_CHANNEL, msg: { v: 1, text: 'hola 🎮' } }]);
     expect(chat.lines).toEqual([{ id: 1, kind: 'msg', at, name: 'Tú', text: 'hola 🎮', mine: true, failed: false }]);
   });
@@ -136,7 +147,7 @@ describe('RoomChat', () => {
     const r = fakeRoom();
     const chat = new RoomChat(r.room, clock);
     r.enter('ABCDEF', [ana]);
-    expect(chat.send('   ')).toBe(false);
+    expect(chat.send('   ')).toBe('empty');
     expect(r.sent).toEqual([]);
   });
 
@@ -145,7 +156,7 @@ describe('RoomChat', () => {
     const chat = new RoomChat(r.room, clock);
     r.enter('ABCDEF', [ana]);
     r.failSends();
-    expect(chat.send('hola')).toBe(true);
+    expect(chat.send('hola')).toBe('ok');
     expect(chat.lines[0]).toMatchObject({ mine: true, failed: true });
   });
 
@@ -179,7 +190,7 @@ describe('RoomChat', () => {
     r.setState({ s: 'reconnecting', code: 'ABCDEF', retryInMs: 1000 });
     r.setPeers([]);
     expect(chat.status).toBe('paused');
-    expect(chat.send('¿hola?')).toBe(false);
+    expect(chat.send('¿hola?')).toBe('off');
     r.setState({ s: 'connecting', code: 'ABCDEF' });
     expect(chat.status).toBe('paused');
     r.enter('ABCDEF', [ana], 'me2');
@@ -243,5 +254,79 @@ describe('RoomChat', () => {
     expect(chat.status).toBe('live');
     r.message('a1', CHAT_CHANNEL, { v: 1, text: 'hola' });
     expect(chat.lines).toHaveLength(1);
+  });
+});
+
+describe('cleanChatText y los sustitutos sueltos', () => {
+  test('un sustituto UTF-16 suelto (medio emoji) se quita', () => {
+    expect(cleanChatText('a' + String.fromCharCode(0xd83d) + 'b')).toBe('ab');
+  });
+});
+
+describe('fitChatText', () => {
+  test(`deja pasar hasta ${CHAT_MAX_CHARS} caracteres`, () => {
+    expect(fitChatText('hola 👋')).toBe('hola 👋');
+    expect(fitChatText('a'.repeat(CHAT_MAX_CHARS + 3))).toBe('a'.repeat(CHAT_MAX_CHARS));
+  });
+
+  test('cuenta los emojis como uno y nunca parte uno por la mitad', () => {
+    expect(fitChatText('😀'.repeat(CHAT_MAX_CHARS + 1))).toBe('😀'.repeat(CHAT_MAX_CHARS));
+    const family = '👨' + String.fromCharCode(0x200d) + '👩' + String.fromCharCode(0x200d) + '👧'; // 5 caracteres
+    const fitted = fitChatText('a'.repeat(CHAT_MAX_CHARS - 3) + family);
+    expect(fitted).toBe('a'.repeat(CHAT_MAX_CHARS - 3));
+  });
+});
+
+describe('RoomChat y los nombres repetidos', () => {
+  const ana2: RoomPeer = { id: 'b7c4e9f0', name: 'ana', appVersion: '0.2.0', game: null };
+  const ana1: RoomPeer = { id: '3fa2d1c8', name: 'Ana', appVersion: '0.2.0', game: null };
+
+  test('si dos jugadores se llaman igual (sin mirar mayúsculas ni tildes), cada uno lleva un trozo de su id', () => {
+    const r = fakeRoom();
+    const chat = new RoomChat(r.room, clock);
+    r.enter('ABCDEF', [ana1, ana2]);
+    r.message('3fa2d1c8', CHAT_CHANNEL, { v: 1, text: 'soy yo' });
+    r.message('b7c4e9f0', CHAT_CHANNEL, { v: 1, text: 'no, yo' });
+    expect(chat.lines.map((l) => l.name)).toEqual(['Ana #3fa2', 'ana #b7c4']);
+  });
+
+  test('quien entra con un nombre que ya está se anuncia con su marca', () => {
+    const r = fakeRoom();
+    const chat = new RoomChat(r.room, clock);
+    r.enter('ABCDEF', [ana1]);
+    r.setPeers([ana1, ana2]);
+    expect(chat.lines).toEqual([{ id: 1, kind: 'joined', at, name: 'ana #b7c4' }]);
+  });
+
+  test('un nombre único no lleva marca', () => {
+    const r = fakeRoom();
+    const chat = new RoomChat(r.room, clock);
+    r.enter('ABCDEF', [ana1, { ...pablo, id: 'c0ffee00' }]);
+    r.message('3fa2d1c8', CHAT_CHANNEL, { v: 1, text: 'hola' });
+    expect(chat.lines[0]).toMatchObject({ name: 'Ana' });
+  });
+
+  test('quien se llama «Tú» (o tu, TÚ…) siempre lleva marca, para no confundirse con los propios', () => {
+    const r = fakeRoom();
+    const chat = new RoomChat(r.room, clock);
+    r.enter('ABCDEF', [{ ...pablo, id: 'dead0001', name: 'TU' }]);
+    r.message('dead0001', CHAT_CHANNEL, { v: 1, text: 'hola' });
+    expect(chat.lines[0]).toMatchObject({ name: 'TU #dead' });
+  });
+});
+
+describe('RoomChat y el ritmo de envío', () => {
+  test(`como mucho ${CHAT_BURST} mensajes cada ${CHAT_BURST_MS / 1000} s: el siguiente no se envía ni se apunta`, () => {
+    const r = fakeRoom();
+    let t = at.getTime();
+    const chat = new RoomChat(r.room, () => new Date(t));
+    r.enter('ABCDEF', [ana]);
+    for (let i = 0; i < CHAT_BURST; i++) expect(chat.send(`m${i}`)).toBe('ok');
+    expect(chat.send('uno más')).toBe('too-fast');
+    expect(r.sent).toHaveLength(CHAT_BURST);
+    expect(chat.lines).toHaveLength(CHAT_BURST);
+    t += CHAT_BURST_MS;
+    expect(chat.send('ya')).toBe('ok');
+    expect(r.sent).toHaveLength(CHAT_BURST + 1);
   });
 });

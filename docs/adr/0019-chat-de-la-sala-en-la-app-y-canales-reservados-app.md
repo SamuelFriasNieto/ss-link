@@ -18,10 +18,13 @@ La sala es de la app (ADR 0013): existe sin juego cargado y sobrevive a los camb
   - `room-link.ts` no pasa al motor lo que llega por ellos y descarta lo que el motor quiera enviar por ellos (`isAppChannel`). Así ningún plugin puede leer el chat ni escribir en él.
   - Un test de la app comprueba que ninguna funcionalidad tiene un id `app.*`.
 - **El mensaje del chat:**
-  - Viaja por `app.chat` como `{ v: 1, text }`. `text` tiene de 1 a 500 caracteres y no lleva caracteres ocultos (controles, anchura cero, dirección del texto ni saltos de línea). La única excepción es la unión de anchura cero dentro de un emoji compuesto.
+  - Viaja por `app.chat` como `{ v: 1, text }`. `text` tiene de 1 a 500 caracteres (puntos de código) y no lleva caracteres ocultos: controles, anchura cero, dirección del texto, sustitutos sueltos ni saltos de línea. La única excepción es la unión de anchura cero dentro de un emoji compuesto. Las banderas de subdivisiones (🏴 de Escocia) llegan como bandera negra, porque sus etiquetas son caracteres ocultos.
+  - El campo de texto recorta el borrador a 500 caracteres sin partir nunca un emoji (`fitChatText`). Cerca del límite enseña un contador.
   - Lo que llega se valida con `parseChatMsg`, y lo que no cuadra se descarta.
   - Se muestra siempre como texto.
-- **El autor lo da el servidor, no el mensaje.** El nombre se busca por el `from` del sobre en la lista de jugadores, y se descarta lo de quien no está en la sala. Así nadie puede hacer pasar un mensaje por de otro jugador concreto. Los nombres no son únicos (el servidor admite repetidos, y alguien puede llamarse «Tú»): distinguirlos queda pendiente.
+- **El autor lo da el servidor, no el mensaje.** El nombre se busca por el `from` del sobre en la lista de jugadores, y se descarta lo de quien no está en la sala. Así nadie puede hacer pasar un mensaje por de otro jugador concreto.
+- **Nombres repetidos:** el servidor no exige nombres únicos. Si un nombre coincide con el de otro jugador de la sala (sin mirar mayúsculas, tildes ni espacios en los extremos), o con «Tú», que es como salen los propios, se muestra con un trozo de su id: «Ana #3fa2». El id lo asigna el servidor y todos lo ven igual.
+- **Ritmo de envío:** como mucho 5 mensajes de chat cada 3 s. El siguiente no se envía y se avisa, conservando el borrador. El servidor descarta en silencio lo que pase de 40 mensajes por segundo y conexión, compartidos con las funcionalidades del juego (ADR 0014), y esto deja al chat muy por debajo de ese límite.
 - **La hora es la local** al recibir el mensaje, o al enviarlo si es propio. La del otro no es de fiar y su reloj puede ir distinto.
 - **No hay historial.**
   - Se ve lo que se dice desde que entras: el servidor sigue sin guardar nada.

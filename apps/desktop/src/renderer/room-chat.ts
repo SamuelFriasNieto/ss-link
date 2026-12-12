@@ -9,6 +9,16 @@ export const CHAT_CHANNEL = 'app.chat';
 export const CHAT_MAX_CHARS = 500;
 /** Líneas que se guardan; las más antiguas se olvidan. */
 export const CHAT_MAX_LINES = 200;
+/**
+ * Ritmo de envío: como mucho `CHAT_BURST` mensajes en cada `CHAT_BURST_MS`. El servidor descarta en silencio lo que
+ * pase de 40 mensajes por segundo y conexión, compartidos con las funcionalidades del juego (ADR 0014): el chat se
+ * queda muy por debajo para que nunca se pierda un mensaje que se ve como enviado.
+ */
+export const CHAT_BURST = 5;
+export const CHAT_BURST_MS = 3000;
+
+/** `ok`: apuntado (y enviado, o marcado como no enviado). `empty`: el texto no vale. `off`: no se puede enviar ahora. `too-fast`: hay que esperar. */
+export type SendResult = 'ok' | 'empty' | 'off' | 'too-fast';
 
 export type ChatRoom = Pick<RoomClient, 'state' | 'peers' | 'onState' | 'onPeers' | 'onMessage' | 'send'>;
 
@@ -19,8 +29,8 @@ export type ChatLine =
 /** `off`: fuera de una sala. `paused`: entrando o reconectando (se ven los mensajes, no se envía). `live`: dentro. */
 export type ChatStatus = 'off' | 'paused' | 'live';
 
-/** Controles, formato invisible (anchura cero, dirección del texto) y separadores de línea y párrafo. */
-const HIDDEN = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+/** Controles, formato invisible (anchura cero, dirección del texto), sustitutos sueltos y separadores de línea y párrafo. */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\u2028\u2029]/gu;
 /** La unión de anchura cero (ZWJ) dentro de un emoji compuesto (👨‍👩‍👧, 👩🏽‍💻, ❤️‍🔥). Es lo único oculto que se deja. */
 const EMOJI_ZWJ = /(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\uFE0F?)\u200D(?=\p{Extended_Pictographic})/gu;
 const KEEP = '\uE000'; // marcador temporal: es de uso privado, no oculto
@@ -36,6 +46,36 @@ export function cleanChatText(x: unknown): string | null {
     .trim();
   const n = Array.from(text).length;
   return n >= 1 && n <= CHAT_MAX_CHARS ? text : null;
+}
+
+/** El borrador recortado a `CHAT_MAX_CHARS` puntos de código, sin partir nunca un carácter visible (un emoji compuesto entra entero o no entra). */
+export function fitChatText(s: string): string {
+  let out = '';
+  let n = 0;
+  for (const { segment } of graphemes.segment(s)) {
+    const len = Array.from(segment).length;
+    if (n + len > CHAT_MAX_CHARS) break;
+    out += segment;
+    n += len;
+  }
+  return out;
+}
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** Cómo se compara un nombre para saber si se repite: sin mayúsculas, tildes ni espacios en los extremos. */
+const nameKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+/** Los propios mensajes salen como «Tú»: quien se llame así siempre lleva marca. */
+const RESERVED = new Set([nameKey('Tú')]);
+
+/**
+ * El nombre con que se muestra un jugador. Si se repite en la sala (o es «Tú»), lleva detrás un trozo de su id, que
+ * asigna el servidor y todos ven igual: «Ana #3fa2».
+ */
+function displayName(id: string, peers: Map<string, string>): string {
+  const name = peers.get(id)!;
+  const key = nameKey(name);
+  const repeated = RESERVED.has(key) || [...peers].some(([other, n]) => other !== id && nameKey(n) === key);
+  return repeated ? `${name} #${id.slice(0, 4)}` : name;
 }
 
 /** Lo que llega por `app.chat`: `{ v: 1, text }`. Si algo no cuadra, null. */
@@ -55,6 +95,8 @@ export class RoomChat implements Disposable {
   /** Quién hay en la sala (id → nombre). null: aún no ha llegado la lista tras entrar, y la primera no se anuncia. */
   private known: Map<string, string> | null = null;
   private nextId = 1;
+  /** Cuándo se enviaron los últimos mensajes propios (ms), para el ritmo de envío. */
+  private sentAt: number[] = [];
   private readonly listeners = new Set<() => void>();
   private readonly subs: Disposable[];
 
@@ -76,13 +118,18 @@ export class RoomChat implements Disposable {
     return { dispose: () => this.listeners.delete(cb) };
   }
 
-  /** Envía un mensaje a todos. false si no se ha apuntado (fuera de la sala o texto que no vale); si la sala no lo puede enviar, se apunta como no enviado. */
-  send(raw: string): boolean {
+  /** Envía un mensaje a todos. Si la sala no lo puede enviar, se apunta como no enviado. */
+  send(raw: string): SendResult {
+    if (this.status !== 'live') return 'off';
     const text = cleanChatText(raw);
-    if (this.status !== 'live' || text === null) return false;
+    if (text === null) return 'empty';
+    const now = this.now().getTime();
+    this.sentAt = this.sentAt.filter((t) => t > now - CHAT_BURST_MS);
+    if (this.sentAt.length >= CHAT_BURST) return 'too-fast';
+    this.sentAt.push(now);
     const ok = this.room.send('*', CHAT_CHANNEL, { v: 1, text });
     this.push({ kind: 'msg', name: 'Tú', text, mine: true, failed: !ok });
-    return true;
+    return 'ok';
   }
 
   dispose(): void {
@@ -117,17 +164,16 @@ export class RoomChat implements Disposable {
     if (!before) return;
     const joined = [...now].filter(([id]) => !before.has(id));
     const left = [...before].filter(([id]) => !now.has(id));
-    joined.forEach(([, name]) => this.add({ kind: 'joined', name }));
-    left.forEach(([, name]) => this.add({ kind: 'left', name }));
+    joined.forEach(([id]) => this.add({ kind: 'joined', name: displayName(id, now) }));
+    left.forEach(([id]) => this.add({ kind: 'left', name: displayName(id, before) }));
     if (joined.length || left.length) this.changed();
   }
 
   private received(from: string, ch: string, msg: unknown): void {
     if (ch !== CHAT_CHANNEL || this.status !== 'live') return;
-    const name = this.known?.get(from);
     const m = parseChatMsg(msg);
-    if (name === undefined || !m) return;
-    this.push({ kind: 'msg', name, text: m.text, mine: false, failed: false });
+    if (!this.known?.has(from) || !m) return;
+    this.push({ kind: 'msg', name: displayName(from, this.known), text: m.text, mine: false, failed: false });
   }
 
   private reset(status: ChatStatus): void {
