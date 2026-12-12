@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dev": "esbuild src/dev.ts --bundle --platform=node --format=cjs --outfile=dist/dev.cjs --log-level=warning && node dist/dev.cjs",
+    "check": "esbuild src/check.ts --bundle --platform=node --format=cjs --outfile=dist/check.cjs --log-level=warning && node dist/check.cjs",
     "deploy": "pnpm dlx wrangler@4 deploy"
   },
   "dependencies": {

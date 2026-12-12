@@ -25,4 +25,4 @@ pnpm run deploy                # publica el Worker y crea el Durable Object (pla
 
 Al terminar, `wrangler` muestra la dirección (`https://ss-link-salas.<subdominio>.workers.dev`). La app usa la misma con `wss://`: va en `apps/desktop/rooms.json`.
 
-Si cambia el protocolo de sala, publica primero el servidor (acepta el rango `MIN_ROOM_PROTOCOL`–`ROOM_PROTOCOL`) y después actualiza la app.
+Si cambia el protocolo de sala, publica primero el servidor (acepta el rango `MIN_ROOM_PROTOCOL`–`ROOM_PROTOCOL`) y une después el PR: al unirlo se publica la app (ADR 0017). `pnpm --filter @ss-link/rooms-server run check wss://<servidor>` dice si el servidor publicado la deja entrar; la publicación lo comprueba y se para si no.

@@ -40,6 +40,7 @@ describe('classifyChange', () => {
       'tools/harness/classify.mjs',
       'tools/harness/gate.test.mjs',
       'tools/layers/check.mjs',
+      'tools/release/next.mjs',
       '.claude/settings.json',
       '.claude/agents/revisor.md',
       '.claude/skills/adr/SKILL.md',
