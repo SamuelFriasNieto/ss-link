@@ -77,6 +77,13 @@ describe('CoreClock', () => {
     expect(at('2026-12-13T09:15:31Z')).toBe('la del PC');
   });
 
+  test('al descargar el núcleo, la zona queda como estaba', () => {
+    clock.setHour(22);
+    at('2026-12-13T09:15:30Z');
+    clock.release();
+    expect(zone.west).toBeNull();
+  });
+
   test('solo escribe cuando hace falta: se llama en cada fotograma', () => {
     clock.setHour(22);
     at('2026-12-13T09:15:30Z');

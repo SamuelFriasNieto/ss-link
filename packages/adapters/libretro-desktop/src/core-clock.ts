@@ -19,13 +19,20 @@ export function msvcrtZone(): ZoneOfTheCore {
   const lib = koffi.load('msvcrt.dll');
   const timezone = lib.symbol('_timezone');
   const daylight = lib.symbol('_daylight');
-  const tzset = lib.func('void _tzset()');
+  const write = (secondsWest: number, summer: number) => {
+    koffi.encode(timezone, 'long', secondsWest);
+    koffi.encode(daylight, 'int', summer);
+  };
+  /** La del PC, leída antes de cambiarla. Pedirle que la vuelva a calcular (`_tzset`) no sirve si la variable `TZ` está definida. */
+  let original: [number, number] | null = null;
   return {
     set(secondsWest) {
-      koffi.encode(timezone, 'long', secondsWest);
-      koffi.encode(daylight, 'int', 0);
+      original ??= [koffi.decode(timezone, 'long'), koffi.decode(daylight, 'int')];
+      write(secondsWest, 0);
     },
-    restore: () => void tzset(),
+    restore() {
+      if (original) write(...original);
+    },
   };
 }
 
@@ -47,7 +54,7 @@ export class CoreClock {
 
   /**
    * Antes de cada fotograma: cada vez que el PC cambia de hora, el desfase es otro. Nunca antes de cargar el juego: la
-   * biblioteca lee la zona del PC la primera vez que se le pide la hora, y borraría la puesta.
+   * biblioteca lee la zona del PC la primera vez que se le pide la hora. Antes no se sabe cuál es, y borraría la puesta.
    */
   update(): void {
     const west = this.hour === null ? null : secondsWest(this.now(), this.hour);

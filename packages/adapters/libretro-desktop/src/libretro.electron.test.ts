@@ -55,13 +55,32 @@ test.skipIf(!existsSync(DLL))('la hora fija de la consola funciona dentro de Ele
   expect(out).toContain('app=true');
 }, 40000);
 
+// Con `TZ` definida, la biblioteca de C no vuelve a calcular la zona si se le pide: hay que devolverle la que tenía.
+test.skipIf(!existsSync(DLL))('con la variable TZ definida, al seguir otra vez al PC la consola recupera su hora', () => {
+  const out = runInElectron((TMP) => `
+    const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
+    const { consoleClock, idleRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
+    const emu = new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }]);
+    emu.load(idleRom(), 'quieta.nds');
+    const hour = (h) => { emu.setClockHour(h); emu.runFrame(); return consoleClock(emu.saveState()).hour; };
+    const other = (new Date().getUTCHours() + 12) % 24;
+    const before = new Date().getUTCHours();
+    process.stdout.write(' fija=' + (hour(other) === other));
+    const back = hour(null);
+    process.stdout.write(' vuelve=' + [before, new Date().getUTCHours()].includes(back));
+    emu.unload();
+  `, { TZ: 'UTC0' });
+  expect(out).toContain('fija=true');
+  expect(out).toContain('vuelve=true');
+}, 40000);
+
 /** Ejecuta un programa con el runtime de Electron y devuelve lo que escribe. `TMP`: una carpeta para el núcleo, que crea ahí la suya («melonDS DS»). */
-function runInElectron(program: (TMP: string) => string): string {
+function runInElectron(program: (TMP: string) => string, env: Record<string, string> = {}): string {
   const TMP = mkdtempSync(join(tmpdir(), 'sslink-'));
   try {
     return execFileSync(ELECTRON, ['-e', `require('ts-node/register/transpile-only');${program(TMP)}`], {
       // ts-node ignora el tsconfig del paquete (pensado para el empaquetador) y compila a CommonJS.
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', TS_NODE_SKIP_PROJECT: 'true', TS_NODE_COMPILER_OPTIONS: JSON.stringify({ module: 'commonjs', moduleResolution: 'node', esModuleInterop: true }) },
+      env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1', TS_NODE_SKIP_PROJECT: 'true', TS_NODE_COMPILER_OPTIONS: JSON.stringify({ module: 'commonjs', moduleResolution: 'node', esModuleInterop: true }) },
       cwd: ROOT,
       encoding: 'utf8',
       timeout: 30000,
