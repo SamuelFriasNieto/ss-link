@@ -32,6 +32,9 @@ importers:
       '@ss-link/adapter-libretro-desktop':
         specifier: workspace:*
         version: link:../../packages/adapters/libretro-desktop
+      '@ss-link/adapter-network-websocket':
+        specifier: workspace:*
+        version: link:../../packages/adapters/network-websocket
       '@ss-link/adapter-storage-fs':
         specifier: workspace:*
         version: link:../../packages/adapters/storage-fs
@@ -47,6 +50,9 @@ importers:
       '@ss-link/family-pokemon':
         specifier: workspace:*
         version: link:../../packages/families/pokemon
+      '@ss-link/feature-friend-panel':
+        specifier: workspace:*
+        version: link:../../packages/features/friend-panel
       '@ss-link/feature-memory-explorer':
         specifier: workspace:*
         version: link:../../packages/features/memory-explorer
@@ -100,6 +106,34 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
+  apps/rooms-server:
+    dependencies:
+      '@ss-link/adapter-network-websocket':
+        specifier: workspace:*
+        version: link:../../packages/adapters/network-websocket
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      ws:
+        specifier: ^8.18.3
+        version: 8.23.2
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      '@types/ws':
+        specifier: ^8.18.1
+        version: 8.18.2
+      esbuild:
+        specifier: ^0.28.2
+        version: 0.28.2
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
   packages/adapters/libretro-desktop:
     dependencies:
       '@ss-link/core':
@@ -118,6 +152,19 @@ importers:
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@26.6.11)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/adapters/network-websocket:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -188,6 +235,40 @@ importers:
         specifier: workspace:*
         version: link:../../core
     devDependencies:
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/features/friend-panel:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@ss-link/family-pokemon':
+        specifier: workspace:*
+        version: link:../../families/pokemon
+    devDependencies:
+      '@testing-library/dom':
+        specifier: ^10.4.1
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: ^16.3.0
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.2.7
+        version: 19.3.3
+      jsdom:
+        specifier: ^29.1.1
+        version: 29.1.1
+      react:
+        specifier: ^19.2.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.1
+        version: 19.3.1(react@19.3.1)
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -906,6 +987,9 @@ packages:
 
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/eslint-plugin@8.75.0':
     resolution: {integrity: sha512-v5P+L8ewNJEfnuJ7wxiSeBGsMc+iExY2nqAk5Yc57VPWBtZTh6PpNvnUlZ+KqqeWGPKjOe6S+aHkZVePCzrA/Q==}
@@ -1705,6 +1789,18 @@ packages:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
 
+  ws@8.23.2:
+    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
     engines: {node: '>=18'}
@@ -2138,6 +2234,10 @@ snapshots:
   '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.4
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 26.6.11
 
   '@typescript-eslint/eslint-plugin@8.75.0(@typescript-eslint/parser@8.75.0(eslint@10.16.0)(typescript@5.9.3))(eslint@10.16.0)(typescript@5.9.3)':
     dependencies:
@@ -2912,6 +3012,8 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   word-wrap@1.2.5: {}
+
+  ws@8.23.2: {}
 
   xml-name-validator@5.0.0: {}
 

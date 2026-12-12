@@ -4,6 +4,8 @@ import {
   EMULATOR,
   identifyRom,
   MEMORY,
+  NETWORK,
+  peerHello,
   PortRegistry,
   STORAGE,
   startSession,
@@ -15,6 +17,7 @@ import {
   type Session,
   type Storage,
 } from '@ss-link/core';
+import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
 import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
 import type { FromEngine, ToEngine } from './protocol';
@@ -82,8 +85,8 @@ export class EngineHost {
       this.awaitingAck = false;
       return;
     }
-    if (m.t === 'plugin') {
-      for (const cb of this.pluginListeners) cb(m);
+    if (m.t === 'plugin' || m.t === 'room' || m.t === 'net') {
+      for (const cb of this.pluginListeners) cb(m); // cada adaptador se queda con los suyos
       return;
     }
     if (m.t === 'stop') return this.stop();
@@ -117,7 +120,9 @@ export class EngineHost {
       ports.set(EMULATOR, emulator);
       ports.set(MEMORY, emulator);
       ports.set(STORAGE, storage);
-      ports.set(UI_BRIDGE, createUiBridge({ postMessage: (msg) => post(msg as FromEngine), on: (cb) => this.listen(cb) }));
+      const toWindow = { postMessage: (msg: unknown) => post(msg as FromEngine), on: (cb: (m: unknown) => void) => this.listen(cb) };
+      ports.set(UI_BRIDGE, createUiBridge(toWindow));
+      ports.set(NETWORK, createNetworkProxy(toWindow)); // la sala la lleva la ventana (ADR 0013)
       this.session = startSession(id, plugins, ports);
 
       post({ t: 'av', av });
@@ -127,6 +132,7 @@ export class EngineHost {
         level: id.match?.level ?? null,
         gameCode: id.rom.header.gameCode,
         features: this.session.features,
+        hello: peerHello(id, plugins, this.session.features),
       });
       this.last = this.now();
       this.acc = 0;

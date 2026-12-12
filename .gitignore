@@ -13,3 +13,5 @@ melonDS DS/
 .claude/settings.local.json
 .claude/worktrees/
 *.ram
+.wrangler/
+.pruebas/

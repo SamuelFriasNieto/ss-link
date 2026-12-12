@@ -7,6 +7,11 @@ const LOCATION = { mapId: 0, x: 8, y: 12 };
 // Valores plausibles: HG/SS tiene unos 540 mapas; las coordenadas son casillas.
 const MAX_MAP_ID = 1000;
 const MAX_COORD = 0xffff;
+/**
+ * Mundo de la posición (ADR 0015). Todos los mapas de HG/SS, también Kanto, comparten numeración: dos jugadores de
+ * HeartGold o SoulSilver, de cualquier versión, se ven en el mapa. Como en LinkCable, se llama como la región del juego.
+ */
+const WORLD = 'johto';
 
 const NO_BLOCK = 'No se encuentra el bloque de la partida (¿estás en la pantalla de título?)';
 
@@ -47,7 +52,7 @@ export function positionReader(ctx: SessionContext, v: HgssVersion): PositionRea
       const y = s32(view, at + LOCATION.y);
       if (mapId === null || x === null || y === null) return unavailable(NO_BLOCK);
       const plausible = mapId >= 0 && mapId < MAX_MAP_ID && x >= 0 && x <= MAX_COORD && y >= 0 && y <= MAX_COORD;
-      return plausible ? { mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
+      return plausible ? { world: WORLD, mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
     },
   };
 }

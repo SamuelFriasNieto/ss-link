@@ -1,0 +1,135 @@
+// Panel de amigos (fase 2): manda por la sala la posición y el equipo propios cuando cambian, y enseña los de los
+// demás jugadores. Solo lectura: nunca escribe en la memoria del juego.
+import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, UI_BRIDGE } from '@ss-link/core';
+import {
+  PARTY,
+  parseWirePartyMon,
+  pokemonFamily,
+  POSITION,
+  sameWorld,
+  toWirePartyMon,
+  WIRE_PARTY_MAX,
+  WIRE_PROTOCOL,
+  type WirePartyMon,
+} from '@ss-link/family-pokemon';
+import type { FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
+import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
+
+export const FRIEND_PANEL_ID = 'friend-panel';
+/** Cada cuántos fotogramas se leen posición y equipo (~6 veces por segundo). Solo se mandan si han cambiado. */
+const READ_EVERY_FRAMES = 10;
+
+const UNREADABLE = 'Ha enviado datos que no se entienden';
+
+/** Por qué no se puede trabajar con ese jugador, o null si se puede (ADR 0013). */
+function incompatibility(peer: RoomPeer): string | null {
+  const game = peer.game;
+  if (!game) return 'Sin juego cargado';
+  if (!game.features.includes(FRIEND_PANEL_ID)) return 'Su app no tiene el panel de amigos';
+  if (game.familyId === null || game.familyId !== pokemonFamily.id) return 'Juega a un juego de otra familia';
+  if (game.familyWire !== WIRE_PROTOCOL) return `Usa otro formato de datos de Pokémon (versión ${game.familyWire ?? 'desconocida'})`;
+  return null;
+}
+
+export const friendPanelLogic: FeaturePlugin = {
+  kind: 'feature',
+  id: FRIEND_PANEL_ID,
+  name: 'Panel de amigos',
+  requires: [], // muestra los motivos en vez de desactivarse
+  requiresPorts: [UI_BRIDGE, NETWORK],
+  activate(ctx) {
+    const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMsg | FriendPanelRequest>(FRIEND_PANEL_ID);
+    const net = ctx.ports.get(NETWORK)!;
+    const channel = net.channel(FRIEND_PANEL_ID);
+
+    let mine: FriendState | null = null;
+    let mineJson = '';
+    /** Lo último que ha mandado cada jugador (o que no se entendía). */
+    const received = new Map<string, FriendState | typeof UNREADABLE>();
+    /** Jugadores compatibles que ya tienen nuestro estado (o lo tendrán con el siguiente envío a todos). */
+    const greeted = new Set<string>();
+    let lastUi = '';
+
+    const readMine = (): FriendState => {
+      const positionCap = ctx.capabilities.get(POSITION);
+      const partyCap = ctx.capabilities.get(PARTY);
+      const position = isUnavailable(positionCap) ? positionCap : positionCap.read();
+      const party = isUnavailable(partyCap) ? partyCap : partyCap.read();
+      return {
+        v: FRIEND_STATE_VERSION,
+        position: isUnavailable(position) ? null : { protocol: WIRE_PROTOCOL, world: position.world, mapId: position.mapId, x: position.x, y: position.y },
+        // Solo los que pasarían la validación de los demás: uno raro estropearía todo nuestro estado para ellos.
+        party: isUnavailable(party)
+          ? null
+          : party.mons
+              .slice(0, WIRE_PARTY_MAX)
+              .map((m) => parseWirePartyMon(toWirePartyMon(m)))
+              .filter((m): m is WirePartyMon => m !== null),
+      };
+    };
+
+    const view = (peer: RoomPeer): FriendView => {
+      const base = { id: peer.id, name: peer.name, game: peer.game?.label ?? null };
+      const reason = incompatibility(peer) ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
+      const got = received.get(peer.id);
+      if (reason !== null || got === undefined) return { ...base, position: { reason: reason! }, party: { reason: reason! } };
+      if (got === UNREADABLE) return { ...base, position: { reason: UNREADABLE }, party: { reason: UNREADABLE } };
+      let position: FriendView['position'];
+      if (!got.position) position = { reason: 'Su posición no está disponible' };
+      else if (!mine?.position) position = { reason: 'Tu posición no está disponible' };
+      else if (!sameWorld(mine.position, got.position)) position = { reason: `En otro mundo (${got.position.world})` };
+      else position = { mapId: got.position.mapId, x: got.position.x, y: got.position.y };
+      return { ...base, position, party: got.party ?? { reason: 'Su equipo no está disponible' } };
+    };
+
+    /** Avisa a la interfaz, solo si algo ha cambiado. */
+    const publish = () => {
+      const msg: FriendPanelMsg = { friends: net.peers().map(view) };
+      const json = JSON.stringify(msg);
+      if (json === lastUi) return;
+      lastUi = json;
+      ui.post(msg);
+    };
+
+    const subs = [
+      net.onPeers((peers) => {
+        const ids = new Set(peers.map((p) => p.id));
+        for (const id of [...received.keys()]) if (!ids.has(id)) received.delete(id);
+        for (const peer of peers) {
+          if (incompatibility(peer) !== null) {
+            greeted.delete(peer.id); // si luego carga un juego compatible, se le vuelve a mandar
+            received.delete(peer.id); // y no se enseñan sus datos viejos con su juego nuevo
+            continue;
+          }
+          if (greeted.has(peer.id)) continue;
+          greeted.add(peer.id);
+          if (mine) channel.send(peer.id, mine);
+        }
+        for (const id of [...greeted]) if (!ids.has(id)) greeted.delete(id);
+        publish();
+      }),
+      ui.on((m) => {
+        if (typeof m === 'object' && m !== null && 't' in m && m.t === 'ready') {
+          lastUi = ''; // la interfaz acaba de montarse: el estado actual, aunque no haya cambiado
+          publish();
+        }
+      }),
+      channel.on((from, msg) => {
+        received.set(from, parseFriendState(msg) ?? UNREADABLE);
+        publish();
+      }),
+      ctx.events.on('frame', (n) => {
+        if (n % READ_EVERY_FRAMES !== 0) return;
+        const next = readMine();
+        const json = JSON.stringify(next);
+        if (json === mineJson) return;
+        mine = next;
+        mineJson = json;
+        channel.send('*', next);
+        publish(); // cambiar de mundo cambia lo que se ve de los demás
+      }),
+    ];
+    publish();
+    return { dispose: () => subs.forEach((s) => s.dispose()) };
+  },
+};

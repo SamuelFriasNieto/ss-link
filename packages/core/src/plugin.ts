@@ -59,6 +59,8 @@ export interface FamilyPlugin {
   kind: 'family';
   id: string;
   name: string;
+  /** Versión del formato común de red de la familia (ADR 0006, 0013), si tiene. Va en el anuncio de juego. */
+  wireVersion?: number;
   appliesTo(rom: RomInfo): boolean;
   activate(ctx: SessionContext): Disposable;
 }

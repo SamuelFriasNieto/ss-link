@@ -1,6 +1,7 @@
 import { type FamilyPlugin, unavailable } from '@ss-link/core';
 import { PARTY, type PartyReader } from './capabilities';
 import { findParties, readParty } from './gen4/party';
+import { WIRE_PROTOCOL } from './wire';
 
 const RETRY_MS = 2000;
 
@@ -12,6 +13,7 @@ export const pokemonFamily: FamilyPlugin = {
   kind: 'family',
   id: 'pokemon',
   name: 'Pokémon',
+  wireVersion: WIRE_PROTOCOL,
   appliesTo: (rom) => rom.systemId === 'nds',
   activate(ctx) {
     let addr: number | null = null;

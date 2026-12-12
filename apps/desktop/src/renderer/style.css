@@ -136,11 +136,6 @@ select {
   font-size: 12px;
 }
 
-#panel ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
 #root {
   display: contents;
 }
@@ -156,4 +151,44 @@ select {
 .features {
   margin: 0;
   padding-left: 18px;
+}
+
+.room-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 8px;
+  align-items: end;
+}
+
+.room-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #9aa1ad;
+  font-size: 12px;
+}
+
+.room-code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #11131a;
+  user-select: all;
+}
+
+#side ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.friend + .friend {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #2a2e37;
+}
+
+.friend p {
+  margin: 0 0 4px;
 }

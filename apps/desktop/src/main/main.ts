@@ -1,13 +1,22 @@
 // Proceso principal: ventana aislada (sin Node), un proceso de motor por ROM y el canal entre ambos (ADR 0005).
 import { app, BrowserWindow, dialog, ipcMain, MessageChannelMain, utilityProcess } from 'electron';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import rooms from '../../rooms.json';
 import { RomAccess } from './rom-access';
+import { pickRoomsUrl } from './rooms-url';
 import { lockNavigation } from './secure';
 import { EngineSupervisor, type ChildLike } from './supervisor';
 
-/** Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana tras `--after=<ms>` y sale. */
+/**
+ * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana tras `--after=<ms>` y sale;
+ * `--rooms-url=ws://127.0.0.1:8787` usa un servidor de salas local; `--data-dir=<carpeta>` guarda partidas y ajustes en otra
+ * carpeta (para una segunda instancia que nunca toque la partida real).
+ */
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+
+const dataDir = arg('data-dir');
+if (dataDir) app.setPath('userData', resolve(dataDir)); // antes de que nada lea userData
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
@@ -83,6 +92,9 @@ app.whenReady().then(() => {
     load: (romPath) => supervisor.load(romPath), // si había otra ROM, su motor guarda la partida antes
   });
 
+  const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url);
+  if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1); se usa ${roomsUrl ?? 'ninguno'}`);
+  ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl }));
   ipcMain.handle('last-rom', () => roms.last());
   ipcMain.handle('pick-rom', () => roms.pick());
   ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));

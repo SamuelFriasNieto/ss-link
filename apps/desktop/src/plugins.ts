@@ -5,10 +5,11 @@ import { pokemonFamily } from '@ss-link/family-pokemon';
 import { memoryExplorerLogic } from '@ss-link/feature-memory-explorer/logic';
 import { statusPanelLogic } from '@ss-link/feature-status-panel/logic';
 import { ndsSystem } from '@ss-link/system-nds';
+import { friendPanelLogic } from '@ss-link/feature-friend-panel/logic';
 
 export const plugins: Plugins = {
   systems: [ndsSystem],
   families: [pokemonFamily],
   engines: [hgssEngine],
-  features: [statusPanelLogic, memoryExplorerLogic],
+  features: [statusPanelLogic, memoryExplorerLogic, friendPanelLogic],
 };

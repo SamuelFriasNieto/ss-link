@@ -17,7 +17,8 @@ const BLOCKS_END = 0x88;
 const BLOCK_SIZE = 32;
 const OFF = { pid: 0x00, checksum: 0x06, species: 0x08, nickname: 0x48, level: 0x8c, hp: 0x8e, maxHp: 0x90 };
 const NICKNAME_UNITS = 11;
-const MAX_SPECIES = 493;
+/** La última especie de Gen 4 (Arceus). */
+export const MAX_SPECIES = 493;
 
 /** Orden en que aparecen guardados los bloques A-D, según ((pid & 0x3E000) >> 13) % 24. */
 const ORDERS = [

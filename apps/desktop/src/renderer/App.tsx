@@ -1,3 +1,4 @@
+import { RoomClient } from '@ss-link/adapter-network-websocket';
 import type { FeatureStatus } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
 import type { SslinkApi } from '../preload/preload';
@@ -5,6 +6,8 @@ import { Audio } from './audio';
 import { EngineClient } from './engine-client';
 import { features as featureUis } from './features';
 import { Input } from './input';
+import { RoomPanel } from './Room';
+import { linkRoomToEngine } from './room-link';
 import { showFrame } from './screen';
 
 declare global {
@@ -29,6 +32,8 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [lastRom, setLastRom] = useState<string | null>(null);
+  // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
+  const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
 
   // El canal con cada proceso de motor nuevo llega por window.postMessage desde el preload.
   useEffect(() => {
@@ -36,9 +41,15 @@ export function App() {
       if (e.data === 'engine-port' && e.ports[0]) setClient(new EngineClient(e.ports[0]));
     };
     window.addEventListener('message', onPort);
-    window.sslink.onEngineCrashed((code) => setError(`El motor se ha cerrado inesperadamente (código ${code}). Puedes volver a cargar la ROM.`));
+    window.sslink.onEngineCrashed((code) => {
+      setError(`El motor se ha cerrado inesperadamente (código ${code}). Puedes volver a cargar la ROM.`);
+      setClient(null); // ese motor ya no existe: la sala deja de anunciar su juego
+    });
     window.sslink.onAutoload((path) => void load(path));
     void window.sslink.lastRom().then(setLastRom);
+    void window.sslink.appInfo().then(({ version, roomsUrl }) =>
+      setRoom({ client: roomsUrl ? new RoomClient({ serverUrl: roomsUrl, appVersion: version }) : null, version }),
+    );
     return () => window.removeEventListener('message', onPort);
   }, []);
 
@@ -72,6 +83,13 @@ export function App() {
     };
   }, [client]);
 
+  // La sala habla con el motor de la ROM cargada en cada momento.
+  useEffect(() => {
+    if (!room?.client || !client) return;
+    const link = linkRoomToEngine(room.client, client);
+    return () => link.dispose();
+  }, [room, client]);
+
   async function load(path: string | null) {
     if (!path) return;
     setError(null);
@@ -101,6 +119,11 @@ export function App() {
       <main>
         <canvas id="screen" ref={canvas} width={256} height={384} tabIndex={0} />
         <aside id="side">
+          {room && (
+            <section>
+              <RoomPanel room={room.client} appVersion={room.version} store={window.localStorage} />
+            </section>
+          )}
           {session && (
             <section>
               <h2>{session.label}</h2>

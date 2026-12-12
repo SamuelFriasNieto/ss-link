@@ -1,0 +1,13 @@
+# Servidor de salas en Cloudflare (ADR 0014). Publicarlo lo hace el usuario: ver CLAUDE.md de este paquete.
+name = "ss-link-salas"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomObject"
+
+# Durable Objects con SQLite: los que entran en el plan gratuito.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomObject"]

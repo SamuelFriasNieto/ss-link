@@ -114,6 +114,17 @@ describe('runEngineProcess', () => {
     expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(6);
   });
 
+  test('la ventana puede pasar al motor quién hay en la sala y lo que llega por ella', async () => {
+    const got: unknown[] = [];
+    const { parent, port } = start(() => ({ handle: async (m) => void got.push(m), stop: async () => {} }));
+    parent.send({ t: 'load', romPath: 'a.nds' });
+    port.receive({ t: 'room', peers: [] });
+    port.receive({ t: 'net', from: 'p1', ch: 'x', msg: 1 });
+    await flush();
+    expect(got).toEqual([{ t: 'load', romPath: 'a.nds' }, { t: 'room', peers: [] }, { t: 'net', from: 'p1', ch: 'x', msg: 1 }]);
+    expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(0);
+  });
+
   test('parar sin motor también avisa (para no hacer esperar al proceso principal)', async () => {
     const { parent } = start(() => {
       throw new Error('no debería crearse');
