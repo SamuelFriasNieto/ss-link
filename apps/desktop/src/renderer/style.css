@@ -654,9 +654,18 @@ select {
   display: block;
 }
 
-.encounter .mon-card-table,
-.encounter .mon-card-bars {
+.encounter .mon-card-table {
   width: 100%;
+}
+
+/* Con la tabla estirada, el interruptor se alinea con el borde derecho de los números, como la naturaleza con el izquierdo. */
+.encounter .chart-switch {
+  justify-content: flex-end;
+}
+
+/* Las barras, con su ancho natural y centradas en la tarjeta. */
+.encounter .mon-card-bars {
+  margin: 0 auto;
 }
 
 .mon-card-charts {
