@@ -49,6 +49,7 @@ describe.skipIf(!existsSync(DLL))('LibretroEmulator con el núcleo real', () => 
     expect(emu.saveRam()).toBeNull();
     expect(emu.writeSaveRam(new Uint8Array(4))).toBe(false);
     expect(emu.write('main', 0x02000000, new Uint8Array(4))).toBe(false);
+    expect(emu.coreVersion()).toMatch(/^melonDS DS \d/);
     expect(emu.saveState()).toBeNull();
     expect(emu.loadState(new Uint8Array(16))).toBe(false);
     emu.unload();

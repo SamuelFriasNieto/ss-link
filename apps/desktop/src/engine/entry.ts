@@ -14,8 +14,10 @@ declare const __PRODUCT__: object | null;
 runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => {
   if (!existsSync(config.dll)) throw new Error(missingCoreMessage(config.dll, { release: __PRODUCT__ !== null }));
   const system = plugins.systems.find((s) => s.id === 'nds')!;
+  const emulator = new LibretroEmulator(config.dll, { system: config.system, save: config.saves }, system.memoryMap);
   return new EngineHost({
-    emulator: new LibretroEmulator(config.dll, { system: config.system, save: config.saves }, system.memoryMap),
+    emulator,
+    coreVersion: emulator.coreVersion(),
     storage: new FsStorage(config.storageRoot),
     plugins,
     // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, asumible).

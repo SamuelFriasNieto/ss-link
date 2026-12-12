@@ -23,7 +23,8 @@ import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
 import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
-import { SPEEDS, type FromEngine, type ToEngine } from './protocol';
+import { SPEEDS, STATE_SLOTS, type FromEngine, type ToEngine } from './protocol';
+import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
 const MAX_CATCH_UP = 3;
@@ -56,6 +57,8 @@ export interface EngineHostDeps {
   now?: () => number;
   /** Arranca el bucle llamando a `tick` a menudo, y enseguida si responde que aún le queda trabajo; devuelve cómo pararlo. */
   schedule?: (tick: () => boolean) => () => void;
+  /** El núcleo del emulador y su versión: se apunta en cada estado de guardado, para diagnosticar. */
+  coreVersion?: string;
 }
 
 /**
@@ -75,7 +78,18 @@ export const everyTick = (tick: () => boolean) => {
   };
 };
 
-const saveKey = (romPath: string) => `saves/${romPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '')}.sav`;
+const romName = (romPath: string) => romPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '');
+const saveKey = (romPath: string) => `saves/${romName(romPath)}.sav`;
+/** Los estados de guardado de una ROM, al lado de su partida (ADR 0024). */
+const statesDir = (romPath: string) => `states/${romName(romPath)}`;
+type StateOrder = Extract<ToEngine, { t: 'state' }>;
+
+/** La orden tal como la entiende el motor, o null si no es válida. */
+function validStateOrder(m: StateOrder): { action: 'save' | 'load'; slot: number } | { action: 'undo' } | null {
+  if (m.action === 'undo') return { action: 'undo' };
+  if (m.action !== 'save' && m.action !== 'load') return null;
+  return Number.isInteger(m.slot) && m.slot >= 1 && m.slot <= STATE_SLOTS ? { action: m.action, slot: m.slot } : null;
+}
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err)) || 'error sin mensaje';
 
 export class EngineHost {
@@ -114,6 +128,21 @@ export class EngineHost {
   private lastSaved: Uint8Array | null = null;
   /** La partida tal como estaba al cargar: se copia en `.sav.bak` antes de la primera escritura de la sesión. */
   private pendingBackup: Uint8Array | null = null;
+  /** La partida que hay en el disco: la que se leyó al cargar o la última que se escribió. */
+  private onDisk: Uint8Array | null = null;
+  /** Tras cargar un estado, el `.sav` del disco se copia en `.sav.estado.bak` antes de la primera escritura (ADR 0024). */
+  private beforeStateBackup: Uint8Array | null = null;
+  /** Huella de la ROM, la de antes de preparar el sonido: va en cada estado y se comprueba al cargarlo. */
+  private romSha1 = '';
+  private statesDir = '';
+  /** Cuándo se guardó el estado de cada hueco (null: vacío). */
+  private slots: (number | null)[] = new Array<number | null>(STATE_SLOTS).fill(null);
+  /** El juego justo antes de la última carga, para «Deshacer carga». Solo en memoria: se pierde al cerrar. */
+  private undo: Uint8Array | null = null;
+  /** Las órdenes de estados van de una en una. */
+  private stateOrders: Promise<void> = Promise.resolve();
+  /** Una carga espera a que se escriba la partida guardada: mientras, el juego no avanza (no puede volver a guardar). */
+  private settling = false;
   /** Cola de guardados: nunca se solapan dos escrituras de la partida. */
   private saving: Promise<void> = Promise.resolve();
   private stopped = false;
@@ -154,6 +183,7 @@ export class EngineHost {
       this.wantsNormalSound = m.normalSound !== false;
       return;
     }
+    if (m.t === 'state') return this.stateOrder(m);
     if (m.t === 'plugin' || m.t === 'room' || m.t === 'net') {
       for (const cb of this.pluginListeners) cb(m); // cada adaptador se queda con los suyos
       return;
@@ -180,11 +210,15 @@ export class EngineHost {
       const saved = await storage.get(key);
       const savedAt = await this.lastSave(key);
       if (this.stopped) return; // llegó stop mientras se leía: no arrancar ni guardar nada
+      this.statesDir = statesDir(romPath);
+      this.slots = await this.stateTimes();
+      if (this.stopped) return;
       if (saved && !emulator.writeSaveRam(saved)) {
         return post({ t: 'error', message: 'El núcleo no aceptó la partida guardada; no se carga para no sobrescribirla' });
       }
       this.lastSaved = emulator.saveRam();
-      this.pendingBackup = saved;
+      this.pendingBackup = this.onDisk = saved;
+      this.romSha1 = id.rom.sha1;
       this.key = key; // a partir de aquí ya se puede guardar
 
       const ports = new PortRegistry();
@@ -207,6 +241,7 @@ export class EngineHost {
         keepsSound: this.pacing !== null,
         screens: plugins.systems.find((s) => s.id === id.rom.systemId)?.screens ?? [],
         savedAt,
+        states: this.states(),
       });
       this.last = this.savedAt = this.measuredAt = this.busySince = this.now();
       this.owed = 0;
@@ -224,6 +259,132 @@ export class EngineHost {
       console.error('No se pudo saber cuándo se guardó la partida:', err);
       return null;
     }
+  }
+
+  /** Cuándo se guardó cada hueco. Solo informa: si no se puede saber, el hueco sale vacío. */
+  private stateTimes(): Promise<(number | null)[]> {
+    const slots = Array.from({ length: STATE_SLOTS }, (_, i) => this.stateKey(i + 1));
+    return Promise.all(
+      slots.map((key) =>
+        this.deps.storage.savedAt(key).catch((err) => {
+          console.error(`No se pudo saber cuándo se guardó ${key}:`, err);
+          return null;
+        }),
+      ),
+    );
+  }
+
+  private stateKey(slot: number): string {
+    return `${this.statesDir}/${slot}.state`;
+  }
+
+  private states() {
+    return { slots: [...this.slots], canUndo: this.undo !== null };
+  }
+
+  /**
+   * Una orden de estados. Van de una en una, y la siguiente sale aunque esta falle. Lo que llega de la ventana se vuelve
+   * a validar: una acción desconocida o un hueco fuera de 1–4 se ignoran (deshacer, sobre todo, no tiene vuelta atrás).
+   */
+  private stateOrder(m: StateOrder): Promise<void> {
+    const order = validStateOrder(m);
+    if (!order) return Promise.resolve();
+    const run = this.stateOrders.then(() => {
+      if (!this.session || this.stopped) return;
+      switch (order.action) {
+        case 'save':
+          return this.saveState(order.slot);
+        case 'load':
+          return this.loadState(order.slot);
+        case 'undo':
+          return this.undoLoad();
+      }
+    });
+    this.stateOrders = run.catch((err) => console.error('Error en una orden de estados:', err));
+    return run;
+  }
+
+  private stateDone(ok: boolean, text: string): void {
+    this.deps.post({ t: 'state-done', ok, text });
+  }
+
+  private async saveState(slot: number): Promise<void> {
+    const data = this.deps.emulator.saveState(); // entre dos tandas de fotogramas: nunca a mitad de una
+    if (!data) return this.stateDone(false, 'No se puede guardar un estado ahora');
+    try {
+      await this.deps.storage.put(this.stateKey(slot), packState({ rom: this.romSha1, core: this.deps.coreVersion ?? '' }, data));
+    } catch (err) {
+      return this.stateDone(false, `No se pudo guardar el estado ${slot}: ${message(err)}`);
+    }
+    this.slots[slot - 1] = Date.now();
+    this.deps.post({ t: 'states', ...this.states() });
+    this.stateDone(true, `Estado ${slot} guardado`);
+  }
+
+  private async loadState(slot: number): Promise<void> {
+    let file: Uint8Array | null;
+    try {
+      file = await this.deps.storage.get(this.stateKey(slot));
+    } catch (err) {
+      return this.stateDone(false, `No se pudo leer el estado ${slot}: ${message(err)}`);
+    }
+    if (!file) return this.stateDone(false, `El hueco ${slot} está vacío`);
+    const state = unpackState(file);
+    if (!state) return this.stateDone(false, `El estado ${slot} no se entiende: el archivo está dañado`);
+    if (state.meta.rom !== this.romSha1) return this.stateDone(false, `El estado ${slot} es de otra ROM`);
+    await this.withSaveWritten(`No se cargó el estado ${slot}`, () => {
+      const before = this.deps.emulator.saveState();
+      if (!before) return this.stateDone(false, 'No se puede cargar un estado ahora');
+      if (!this.restore(state.data)) {
+        this.deps.emulator.loadState(before); // por si el emulador se quedó a medias
+        return this.stateDone(false, `No se pudo cargar el estado ${slot}: el emulador no lo acepta`);
+      }
+      this.undo = before;
+      this.deps.post({ t: 'states', ...this.states() });
+      this.stateDone(true, `Estado ${slot} cargado`);
+    });
+  }
+
+  private async undoLoad(): Promise<void> {
+    const before = this.undo;
+    if (!before) return this.stateDone(false, 'No hay ninguna carga que deshacer');
+    await this.withSaveWritten('No se deshizo la carga', () => {
+      if (!this.restore(before)) return this.stateDone(false, 'No se pudo deshacer la carga: el emulador no la acepta');
+      this.undo = null;
+      this.deps.post({ t: 'states', ...this.states() });
+      this.stateDone(true, 'Carga deshecha');
+    });
+  }
+
+  /**
+   * Carga (`load`) con la partida ya escrita: antes lleva al disco lo que el juego haya guardado y aún no se haya
+   * escrito (el guardado periódico tarda hasta 5 s), porque después de cargar ya no se escribiría. Mientras, el juego no
+   * avanza, así que no puede volver a guardar a medias. Si esa escritura falla, no carga y lo avisa con `why`; si
+   * entretanto se ha parado el motor, tampoco carga.
+   */
+  private async withSaveWritten(why: string, load: () => void): Promise<void> {
+    this.settling = true;
+    try {
+      // Va detrás de las escrituras que ya estén en cola, y con el juego parado no se añade ninguna.
+      const failure = await this.flushSave().then(() => null, message);
+      if (failure !== null) return this.stateDone(false, `${why}: antes había que escribir la partida guardada y no se pudo (${failure})`);
+      if (this.session && !this.stopped) load();
+    } finally {
+      this.settling = false;
+    }
+  }
+
+  /**
+   * Carga un estado sin escribir el `.sav` (ADR 0024): la memoria de guardado que trae cuenta como ya escrita, así que
+   * el `.sav` solo cambia cuando el juego guarde de verdad. Antes de esa escritura se copiará el que hay en el disco.
+   */
+  private restore(data: Uint8Array): boolean {
+    if (!this.deps.emulator.loadState(data)) return false;
+    this.lastSaved = this.deps.emulator.saveRam();
+    this.beforeStateBackup = this.onDisk;
+    this.last = this.now(); // el juego sigue desde aquí: lo que tardó la carga no se recupera
+    this.owed = 0;
+    return true;
   }
 
   /** Prepara la copia de la ROM para poder llevar el sonido a su ritmo. Si algo falla, el juego va como siempre. */
@@ -296,6 +457,10 @@ export class EngineHost {
    */
   private advance(due: number, t: number, onRefresh: boolean): boolean {
     if (!this.session || this.stopped) return false; // al parar, el juego se queda como se va a guardar
+    if (this.settling) {
+      this.last = t; // una carga espera a que se escriba la partida: este tiempo no se recupera
+      return false;
+    }
     const speed = this.governor.target;
     this.owed += due;
     this.last = t;
@@ -375,6 +540,7 @@ export class EngineHost {
     const same = this.lastSaved && this.lastSaved.length === data.length && this.lastSaved.every((b, i) => b === data[i]);
     if (same) return;
     await this.backupOnce();
+    await this.backupBeforeState();
     // Se apunta antes de esperar: así dos guardados seguidos no escriben lo mismo dos veces.
     const previous = this.lastSaved;
     this.lastSaved = data;
@@ -384,6 +550,7 @@ export class EngineHost {
       this.lastSaved = previous; // no se guardó: el próximo intento debe volver a escribir
       throw err;
     }
+    this.onDisk = data;
     this.deps.post({ t: 'saved', at: Date.now() });
   }
 
@@ -402,6 +569,21 @@ export class EngineHost {
     this.pendingBackup = null;
   }
 
+  /** Tras cargar un estado, antes de la primera escritura copia el `.sav` del disco en `.sav.estado.bak`. Si falla, no se toca el `.sav`. */
+  private async backupBeforeState(): Promise<void> {
+    if (!this.beforeStateBackup) return;
+    try {
+      await this.deps.storage.put(`${this.key}.estado.bak`, this.beforeStateBackup);
+    } catch (err) {
+      throw new Error(
+        `no se pudo hacer la copia de seguridad de antes del estado (${message(err)}); la partida guardada no se ha tocado. ` +
+          'Libera espacio o cierra el programa que tenga abierto el .sav.estado.bak; se reintenta en unos segundos',
+        { cause: err },
+      );
+    }
+    this.beforeStateBackup = null;
+  }
+
   /** Para el bucle, escribe la partida si ha cambiado y descarga todo. Siempre termina avisando con `stopped`. */
   async stop(): Promise<void> {
     this.stopped = true;
@@ -411,6 +593,7 @@ export class EngineHost {
     } catch (err) {
       this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` });
     }
+    await this.stateOrders; // un estado que se estaba escribiendo termina antes de cerrar
     try {
       this.session?.dispose();
     } catch (err) {

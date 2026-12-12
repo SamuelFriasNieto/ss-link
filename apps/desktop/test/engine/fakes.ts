@@ -51,8 +51,10 @@ export class FakeEmulator implements Emulator, Memory {
   }
   /** Si false, no da estados (como el núcleo en su pantalla de error). */
   givesStates = true;
-  /** Si true, rechaza cualquier estado que le den. */
-  rejectsStates = false;
+  /** Si true, rechaza el siguiente estado que le den. */
+  rejectsNextState = false;
+  /** Al rechazarlo, lo ha cargado a medias: el juego queda roto. */
+  halfLoadsOnReject = false;
   /** Un estado es el fotograma y la memoria de guardado de ese momento: al cargarlo vuelven los dos, como en melonDS. */
   saveState() {
     if (!this.givesStates) return null;
@@ -62,7 +64,12 @@ export class FakeEmulator implements Emulator, Memory {
     return state;
   }
   loadState(d: Uint8Array) {
-    if (this.rejectsStates || d.length !== 4 + this.save.length) return false;
+    if (this.rejectsNextState) {
+      this.rejectsNextState = false;
+      if (this.halfLoadsOnReject) this.frames = -1;
+      return false;
+    }
+    if (d.length !== 4 + this.save.length) return false;
     this.frames = new DataView(d.buffer, d.byteOffset).getUint32(0, true);
     this.save.set(d.subarray(4));
     return true;
@@ -108,7 +115,7 @@ export function romWithCode(code: string): Uint8Array {
   return rom;
 }
 
-export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; system?: Partial<SystemPlugin> } = {}) {
+export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; system?: Partial<SystemPlugin>; coreVersion?: string } = {}) {
   let scheduled = 0;
   const emulator = new FakeEmulator();
   const storage = new FakeStorage();
@@ -121,6 +128,7 @@ export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; syst
     plugins,
     post: (m) => posted.push(m),
     readRom: async () => opts.rom ?? romWithCode('IPGS'),
+    coreVersion: opts.coreVersion,
     now: () => now,
     schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()
   });

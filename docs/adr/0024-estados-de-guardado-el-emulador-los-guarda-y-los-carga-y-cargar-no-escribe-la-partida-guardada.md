@@ -24,6 +24,7 @@ El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y desh
   - Un estado con otra huella no se carga.
   - La versión del núcleo se apunta, pero no se exige. Un estado de otra versión del núcleo se le da igualmente: melonDS rechaza otro tamaño u otra versión mayor de su formato, y el sello garantiza que el archivo está entero. Si aun así no sale bien, queda «Deshacer carga».
 - **Cargar un estado no escribe el `.sav` hasta que el juego guarde.**
+  - Antes de cargar (o de deshacer), se escribe lo que el juego haya guardado y aún no esté en el disco: tras la carga ya no se escribiría. Mientras, el juego se para, para que no vuelva a guardar a medias. Si esa escritura falla, no se carga.
   - El juego cargado usa la memoria de guardado del estado, coherente con su RAM.
   - Justo después de cargar, esa memoria cuenta como ya escrita, así que el guardado periódico y el del cierre no escriben nada hasta que el juego guarde de verdad.
   - Antes de esa primera escritura, el `.sav` del disco se copia en un archivo de seguridad aparte.

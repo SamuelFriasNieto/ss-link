@@ -112,7 +112,7 @@ En la barra, un control nuevo junto al de la partida guardada, con un desplegabl
 
 - El puerto `Emulator` gana dos métodos:
   - `saveState(): Uint8Array | null`: una copia del estado del juego, o null si ahora no se puede (sin juego o el núcleo no lo permite).
-  - `loadState(data: Uint8Array): boolean`: false si el núcleo lo rechaza.
+  - `loadState(data: Uint8Array): boolean`: false, sin tocar el juego, si el estado está dañado o el núcleo lo rechaza. No sabe de qué ROM es un estado: eso lo comprueba el anfitrión.
 - **Quien carga estados es la app.** Ninguna funcionalidad lo hace por su cuenta: si alguna lo necesitara, iría con su propio ADR.
 - El adaptador enlaza `retro_serialize_size`, `retro_serialize` y `retro_unserialize`, con el mismo patrón de copias por trozos que la memoria (`readNative`, `writeNative`; Electron no deja vistas directas). Pide el tamaño cuando se guarda, con la ROM ya cargada. Como melonDS no comprueba el contenido de un estado (con uno dañado puede colgarse), el adaptador lo sella con una suma y la comprueba antes de cargarlo (lo encontró la revisión).
 
@@ -123,11 +123,11 @@ En la barra, un control nuevo junto al de la partida guardada, con un desplegabl
 - **La versión del núcleo se apunta, pero no se exige.** Va en el archivo para poder diagnosticar. Exigirla dejaría inservibles los estados de todos en cada actualización del núcleo, que se publica sola. Decide melonDS: rechaza un estado de otro tamaño o de otra versión mayor de su formato. Si aun así una carga sale mal, quedan la vuelta automática del paso 3 y «Deshacer carga». *(Decisión de diseño.)*
 - **Guardar:** entre dos tandas de fotogramas (nunca a mitad de una), `saveState()` y se escribe el hueco. Avisa a la ventana con las horas nuevas de los huecos.
 - **Cargar:**
-  1. espera a que termine un guardado del `.sav` en curso;
+  1. escribe en el `.sav` lo que el juego haya guardado y aún no esté en el disco (el guardado periódico tarda hasta 5 s, y tras cargar ya no se escribiría), y espera a que no quede ninguna escritura en curso. Mientras, el juego se para (unos milisegundos), para que no vuelva a guardar a medias. Si esa escritura falla, no carga (lo encontró la revisión);
   2. guarda en memoria el estado actual, que es el de «deshacer»;
   3. `loadState()`. Si falla, vuelve enseguida al estado del paso 2, por si el núcleo se quedó a medias;
   4. el `.sav` no se toca hasta que el juego guarde (abajo);
-  5. el juego sigue desde ahí, sin intentar recuperar el tiempo que tardó la carga.
+  5. el juego sigue desde ahí, sin intentar recuperar el tiempo que tardó la carga. Con la ventana a la vista, los refrescos que llegaron mientras el motor cargaba avanzan cada uno lo suyo: son unas decenas de milisegundos.
 - **Deshacer carga:** carga el estado guardado en el paso 2, con las mismas reglas del `.sav`, y lo descarta. Vive solo en memoria: se pierde al cerrar o cambiar de ROM, como en LinkCable.
 - **El `.sav` no se toca hasta que el juego guarde (enfoque c).** Justo después de cargar (o deshacer), lo que hay en la memoria de guardado pasa a contar como ya escrito. El guardado periódico, que solo escribe lo que ha cambiado, no escribe nada hasta que el juego guarde de verdad. Al cerrar, igual.
 - **Copia de seguridad tras una carga.** Antes de la primera escritura del `.sav` después de cargar un estado, se copia el `.sav` que había en el disco en un archivo de seguridad aparte. Es distinto del `.sav.bak` de cada sesión, y solo se guarda el último. Si la copia falla, no se toca el `.sav`, como hoy con el `.sav.bak`.
@@ -160,7 +160,7 @@ Con TDD, como siempre. Lo que no puede faltar:
   - la carga espera a un guardado en curso;
   - una huella distinta o un rechazo del núcleo dejan el juego como estaba;
   - un hueco fuera de 1–4 se ignora.
-- **Adaptador** (con la DLL real, se salta si no está): guardar, cargar y volver al mismo punto; un estado de otro tamaño se rechaza; tras cargar, la memoria de guardado es la del estado.
+- **Adaptador** (con la DLL real, se salta si no está): guardar, cargar y volver al mismo punto; un estado dañado del mismo tamaño y uno de otro tamaño se rechazan sin tocar el juego. Que tras cargar la memoria de guardado es la del estado lo comprueba el script con el juego real: la ROM mínima de los tests no tiene memoria de guardado.
 - **Ventana:** atajos con y sin Mayús, al escribir y a pantalla completa; foco tras usar el control con el ratón; hueco guardado corrupto en los ajustes.
 - **Con el juego real** (en local; la integración continua no tiene ROM): un script en `tools/` con la ROM y una **copia** del `.sav`. Comprueba que guardar y cargar vuelve al mismo punto (misma memoria tras los mismos fotogramas), que tras cargar la memoria de guardado es la del estado y que el `.sav` no se escribe. No intenta guardar dentro del juego: llevar el menú con pulsaciones es frágil y depende de dónde esté la partida. *(Decisión de diseño.)*
 

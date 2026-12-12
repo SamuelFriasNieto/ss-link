@@ -183,6 +183,14 @@ El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprob
 pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
 ```
 
+## Comprobar los estados de guardado
+
+Los estados de guardado no deben tocar la partida guardada (ADR 0024). Para comprobarlo con un juego real, `tools/states` usa el motor de la app con el núcleo y el disco de verdad, en una carpeta temporal con otra copia de tu `.sav`. Guarda un estado, deja pasar unos segundos y lo carga. Comprueba que la memoria vuelve exactamente al momento guardado, que la memoria de guardado vuelve a la del estado y que el `.sav` no cambia al cargar, al deshacer ni al cerrar. El plan de pulsaciones, opcional, lleva el juego a donde quieras probar:
+
+```bash
+pnpm --filter @ss-link/tools states -- "ruta/a/la.rom.nds" copia.sav [plan.json]
+```
+
 ## Licencia
 
 GPLv3 (el núcleo melonDS DS también lo es).

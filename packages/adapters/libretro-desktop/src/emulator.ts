@@ -47,6 +47,12 @@ export class LibretroEmulator implements Emulator, Memory {
     });
   }
 
+  /** Nombre y versión del núcleo («melonDS DS 1.4.0»): va en cada estado de guardado, para diagnosticar. */
+  coreVersion(): string {
+    const { name, version } = this.core.systemInfo();
+    return `${name} ${version}`;
+  }
+
   load(rom: Uint8Array, path: string): AvInfo {
     if (!this.alive) throw new Error('El emulador ya se descargó: cada ROM necesita un proceso nuevo');
     const av = this.core.loadGame(path, rom);

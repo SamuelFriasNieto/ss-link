@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { LibretroEmulator } from './emulator';
+import { seal } from './state-seal';
 import { idleRom } from './test-rom';
 
 const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
@@ -54,7 +55,7 @@ describe.skipIf(!existsSync(DLL))('estados de guardado con el núcleo real', () 
 
   test('un estado de otro tamaño se rechaza y el juego sigue como estaba', () => {
     emu.write('main', MARK, Uint8Array.of(3, 3, 3, 3));
-    expect(emu.loadState(new Uint8Array(1024))).toBe(false);
+    expect(emu.loadState(seal(new Uint8Array(1024)))).toBe(false); // sellado: lo tiene que rechazar el núcleo
     expect(emu.read('main')!.u32(MARK)).toBe(0x03030303);
   });
 });

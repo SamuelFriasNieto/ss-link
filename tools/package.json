@@ -8,7 +8,8 @@
     "test": "vitest run",
     "headless": "tsx headless/cli.ts",
     "sound": "tsx sound/cli.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "states": "tsx states/cli.ts"
   },
   "devDependencies": {
     "vitest": "^5.1.2",
@@ -20,6 +21,7 @@
     "@ss-link/core": "workspace:*",
     "@ss-link/system-nds": "workspace:*",
     "@ss-link/engine-pokemon-hgss": "workspace:*",
-    "@ss-link/adapter-libretro-desktop": "workspace:*"
+    "@ss-link/adapter-libretro-desktop": "workspace:*",
+    "@ss-link/adapter-storage-fs": "workspace:*"
   }
 }
