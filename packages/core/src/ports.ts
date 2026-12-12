@@ -49,6 +49,11 @@ export interface Memory {
   regions(): MemoryRegion[];
   /** Copia actual de una región, o null si no existe o no hay juego cargado. */
   read(region: string): MemoryView | null;
+  /**
+   * Escribe en la memoria de la consola. False, sin escribir nada, si no hay juego cargado o si no cabe entero en la
+   * región. No sirve para cambiar código que el juego ya haya ejecutado: el emulador puede tener una copia (ADR 0019).
+   */
+  write(region: string, address: number, bytes: Uint8Array): boolean;
 }
 
 export interface Storage {

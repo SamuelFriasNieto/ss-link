@@ -1,0 +1,42 @@
+# 0019. Velocidad del juego y sonido a su ritmo normal
+
+- Estado: Propuesto
+- Fecha: 2026-12-12
+
+## Contexto
+
+La barra del emulador (`docs/superpowers/specs/2026-12-12-barra-emulador-design.md`) deja jugar entre 0,5× y 5×, y el usuario quiere que la música y los efectos suenen a 1× aunque el juego vaya acelerado. El núcleo libretro solo da el sonido ya mezclado, a la velocidad del juego.
+
+Además, las funcionalidades cuentan fotogramas para saber cuándo leer y cuándo mandar datos a la sala: a 5×, mandarían cinco veces más mensajes al servidor.
+
+## Decisión
+
+**Velocidad.** El anfitrión del motor decide cuántos fotogramas emular (mensaje `playback`, solo con las velocidades de `SPEEDS`). Si el PC no llega a la elegida, baja a una algo menor que pueda mantener: ir estable importa más que ir al máximo, porque el sonido la sigue. Para que el PC llegue, el adaptador libretro acepta las opciones que anuncia el núcleo: al rechazarlas, melonDS DS arrancaba sin JIT.
+
+**El evento `frame` significa «el juego ha avanzado».** No pasa del ritmo normal de la consola aunque se emulen más fotogramas. Las funcionalidades no saben que existe la velocidad. El guardado de la partida va por reloj, cada 5 segundos.
+
+**Sonido.** El sistema puede ofrecer `soundPacing(rom)`: los cambios que hay que hacer a la copia en memoria de la ROM (nunca al archivo) y qué escribir en la memoria de la consola para que el sonido vaya N veces más lento que el juego. Acelerado N veces, queda como a 1×. El puerto `Memory` gana `write` para eso.
+
+En DS se apoya en el programa de sonido de Nintendo, que corre en el ARM7 y es común a muchos juegos:
+
+- Se reconoce por la huella de `SND_CalcTimer`, el aviso del compás y la alarma que lo lanza. Si algo falta, sobra o no cuadra, no se toca nada.
+- `SND_CalcTimer` se sustituye por una versión más corta que multiplica por el ritmo. En el hueco que deja va el código que ajusta la alarma, así que no se ocupa memoria del juego con código.
+- El ritmo es una palabra de la zona compartida de la RAM principal (`0x023FF7F0`). Con 0 vale 1×: la ROM cambiada funciona aunque nadie escriba.
+- La ROM se identifica **antes** de cambiarla: su huella es la de siempre.
+
+Si el juego no lo permite, o si el jugador prefiere oír la música acelerada, el motor comprime el sonido en el tiempo sin cambiar el tono.
+
+## Alternativas consideradas
+
+- **Reproducir trozos a 1× y saltarse el resto:** vale para cualquier juego, pero la música suena a cortes y los efectos llegan tarde.
+- **Sintetizar la música por nuestra cuenta** desde la ROM: es reescribir el programa de sonido entero y saber, juego a juego, qué suena.
+- **Compilar un núcleo propio:** el compás lo marca código del juego, así que no evita el parche, y obliga a mantener una rama de melonDS DS.
+- **Que cada funcionalidad tenga en cuenta la velocidad:** todas tendrían que acordarse, también las futuras.
+
+## Consecuencias
+
+- Comprobado con SoulSilver España (`tools/sound`): el parecido con el juego sin tocar es de 0,94 a 0,99 entre 0,5× y 5×; con la música acelerada, 0,16. A 1×, con la ROM preparada, la onda es idéntica a la original. Los gritos también salen con su tono.
+- El programa de sonido del SoulSilver inglés es el mismo. **Los juegos hechos con otra versión de las herramientas de Nintendo no se reconocerán** hasta añadir su huella en `systems/nds`; mientras, su música va acelerada.
+- Cuando un juego espera a que acabe una melodía, esa espera dura lo mismo que a 1×.
+- `Memory.write` no sirve para cambiar código que el juego ya haya ejecutado: el JIT puede tener una copia.
+- Con el JIT, las mismas pulsaciones en los mismos fotogramas pueden no dar exactamente la misma pantalla que antes. Los planes de `tools/headless` ajustados al fotograma pueden necesitar retoques.

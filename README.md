@@ -161,6 +161,14 @@ pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida to
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 ```
 
+## Comprobar el sonido acelerado
+
+El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0019). Para comprobarlo con un juego real, `tools/sound` graba la misma música con el juego sin tocar y acelerado, y mide cuánto se parecen. Las grabaciones quedan en la carpeta de salida, para escucharlas. El plan de pulsaciones lleva el juego hasta donde suene música:
+
+```bash
+pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
+```
+
 ## Licencia
 
 GPLv3 (el núcleo melonDS DS también lo es).

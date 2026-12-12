@@ -18,6 +18,10 @@ describe('ndsSystem', () => {
     expect(ndsSystem.readHeader(header('POKEMON SS', 'IPGS'))).toEqual({ title: 'POKEMON SS', gameCode: 'IPGS' });
   });
 
+  test('dice cómo llevar el sonido a su ritmo, si reconoce el programa de sonido del juego', () => {
+    expect(ndsSystem.soundPacing?.(header('POKEMON SS', 'IPGS'))).toBeNull();
+  });
+
   test('una cabecera demasiado corta o sin código válido no es una ROM de DS', () => {
     expect(ndsSystem.readHeader(new Uint8Array(8))).toBeNull();
     expect(ndsSystem.readHeader(new Uint8Array(0x200))).toBeNull();

@@ -15,6 +15,12 @@ export function inputValue(state: InputState, port: number, device: number, id: 
   return 0;
 }
 
+/** Dónde cae dentro de la región una escritura de `length` bytes, o null si no cabe entera. */
+export function offsetInRegion(region: MemoryRegion, address: number, length: number): number | null {
+  const offset = address - region.base;
+  return Number.isInteger(offset) && offset >= 0 && offset + length <= region.size ? offset : null;
+}
+
 /**
  * Puertos Emulator y Memory sobre un núcleo libretro de escritorio (DLL con koffi).
  * Un proceso, una ROM (ADR 0005): tras `unload()` no se vuelve a cargar.
@@ -80,6 +86,13 @@ export class LibretroEmulator implements Emulator, Memory {
     if (!this.loaded || !region || region.name !== name) return null;
     const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
     return bytes ? new MemoryView(region, bytes) : null;
+  }
+
+  write(name: string, address: number, bytes: Uint8Array): boolean {
+    const region = this.memoryMap[0];
+    if (!this.loaded || !region || region.name !== name) return false;
+    const offset = offsetInRegion(region, address, bytes.length);
+    return offset !== null && this.core.writeMemory(MEMORY_SYSTEM_RAM, bytes, offset);
   }
 
   unload(): void {

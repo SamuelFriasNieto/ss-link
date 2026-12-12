@@ -47,6 +47,7 @@ describe.skipIf(!existsSync(DLL))('LibretroEmulator con el núcleo real', () => 
     expect(emu.read('main')).toBeNull();
     expect(emu.saveRam()).toBeNull();
     expect(emu.writeSaveRam(new Uint8Array(4))).toBe(false);
+    expect(emu.write('main', 0x02000000, new Uint8Array(4))).toBe(false);
     emu.unload();
     emu.unload();
   });

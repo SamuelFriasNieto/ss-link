@@ -1,0 +1,21 @@
+import { expect, test } from 'vitest';
+import { similarity } from './similarity';
+
+const RATE = 32728;
+/** Una melodía: cada nota dura `note` segundos. */
+function tune(notes: number[], note: number): Float64Array {
+  const per = Math.round(note * RATE);
+  return Float64Array.from({ length: notes.length * per }, (_, i) => 8000 * Math.sin((2 * Math.PI * notes[Math.floor(i / per)] * i) / RATE));
+}
+const SONG = [440, 660, 550, 330, 880, 440, 590, 740, 500, 620, 350, 700, 470, 810, 390, 560];
+
+test('una melodía se parece a sí misma, aunque la otra grabación empiece antes', () => {
+  const reference = tune([300, 900, ...SONG, 450], 0.25);
+  expect(similarity(reference, tune(SONG, 0.25), RATE)).toBeGreaterThan(0.95);
+});
+
+test('se parece bastante menos a la misma más rápida, o más aguda', () => {
+  const reference = tune([...SONG, ...SONG], 0.25);
+  expect(similarity(reference, tune([...SONG, ...SONG, ...SONG], 0.1), RATE)).toBeLessThan(0.75);
+  expect(similarity(reference, tune(SONG.map((hz) => hz * 2), 0.25), RATE)).toBeLessThan(0.75);
+});

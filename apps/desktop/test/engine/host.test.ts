@@ -1,93 +1,7 @@
-import { MemoryView, NETWORK, UI_BRIDGE, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type VideoFrame } from '@ss-link/core';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { pokemonFamily } from '@ss-link/family-pokemon';
-import { ndsSystem } from '@ss-link/system-nds';
+import { NETWORK, UI_BRIDGE, type FeaturePlugin } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FrameMailbox } from '../../src/engine/frame-mailbox';
-import { EngineHost } from '../../src/engine/host';
-import type { FromEngine } from '../../src/engine/protocol';
-
-const MAIN = { name: 'main', base: 0x02000000, size: 0x1000 };
-
-class FakeEmulator implements Emulator, Memory {
-  frames = 0;
-  inputs: InputState[] = [];
-  written: Uint8Array[] = [];
-  save = new Uint8Array(8);
-  unloaded = false;
-  private video: (f: VideoFrame) => void = () => {};
-  load(): AvInfo {
-    return { fps: 60, sampleRate: 32768, width: 256, height: 384 };
-  }
-  runFrame() {
-    this.frames++;
-    this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
-  }
-  setInput(s: InputState) {
-    this.inputs.push(s);
-  }
-  onVideo(cb: (f: VideoFrame) => void) {
-    this.video = cb;
-  }
-  onAudio() {}
-  saveRam() {
-    return this.save.slice();
-  }
-  writeSaveRam(d: Uint8Array) {
-    this.written.push(d.slice());
-    this.save.set(d.subarray(0, this.save.length));
-    return true;
-  }
-  regions() {
-    return [MAIN];
-  }
-  read() {
-    return new MemoryView(MAIN, new Uint8Array(MAIN.size));
-  }
-  unload() {
-    this.unloaded = true;
-  }
-}
-
-class FakeStorage implements Storage {
-  data = new Map<string, Uint8Array>();
-  puts: string[] = [];
-  async get(key: string) {
-    return this.data.get(key) ?? null;
-  }
-  async put(key: string, d: Uint8Array) {
-    this.puts.push(key);
-    this.data.set(key, d.slice());
-  }
-}
-
-function romWithCode(code: string): Uint8Array {
-  const rom = new Uint8Array(0x200);
-  rom.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
-  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
-  return rom;
-}
-
-function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[] } = {}) {
-  let scheduled = 0;
-  const emulator = new FakeEmulator();
-  const storage = new FakeStorage();
-  const posted: FromEngine[] = [];
-  let now = 0;
-  const plugins: Plugins = { systems: [ndsSystem], families: [pokemonFamily], engines: [hgssEngine], features: opts.features ?? [] };
-  const host = new EngineHost({
-    emulator,
-    storage,
-    plugins,
-    post: (m) => posted.push(m),
-    readRom: async () => opts.rom ?? romWithCode('IPGS'),
-    now: () => now,
-    schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()
-  });
-  return { host, emulator, storage, posted, advance: (ms: number) => ((now += ms), host.step()), scheduled: () => scheduled };
-}
-
-const PATH = 'F:\\Descargas\\juego.nds';
+import { PATH, setup } from './fakes';
 
 describe('FrameMailbox', () => {
   test('se queda solo con el fotograma más reciente', () => {
@@ -157,7 +71,7 @@ describe('EngineHost', () => {
     expect(last && last.t === 'frame' && new Uint8Array(last.rgba)[0]).toBe(4);
   });
 
-  test('guarda la partida cada 300 fotogramas si ha cambiado, y no si no ha cambiado', async () => {
+  test('guarda la partida cada 5 segundos si ha cambiado, y no si no ha cambiado', async () => {
     const { host, emulator, storage, advance } = setup();
     const runUntil = async (frames: number) => {
       while (emulator.frames < frames) advance(17);
