@@ -3,14 +3,23 @@ import type { ScreenArea } from '@ss-link/core';
 import { useEffect, useState, type RefObject } from 'react';
 import { placeScreens, type Arrangement } from './screen-layout';
 
+/** Lo que se dice un momento encima del juego. */
+export interface Notice {
+  text: string;
+  id: number;
+  /** Cuánto dura, en ms. */
+  ms: number;
+  /** También con la ventana normal. Sin esto, solo a pantalla completa: lo que dice ya se ve en la barra. */
+  always: boolean;
+}
+
 export interface GameViewProps {
   /** Las pantallas de la consola; vacío si no hay juego. */
   screens: ScreenArea[];
   arrangement: Arrangement;
   /** Cuánto del hueco ocupan, en %. */
   size: number;
-  /** Lo que se dice un momento encima del juego. Solo a pantalla completa, donde no hay barra. */
-  notice: { text: string; id: number } | null;
+  notice: Notice | null;
   /** También solo a pantalla completa: fuera ya sale bajo la barra. */
   error: string | null;
   box: RefObject<HTMLDivElement | null>;
@@ -48,8 +57,8 @@ export function GameView({ screens, arrangement, size, notice, error, box, canva
         />
       ))}
       {full && error && <p className="alert">{error}</p>}
-      {full && notice && (
-        <span className="notice" key={notice.id}>
+      {notice && (full || notice.always) && (
+        <span className="notice" key={notice.id} style={{ animationDuration: `${notice.ms}ms` }}>
           {notice.text}
         </span>
       )}

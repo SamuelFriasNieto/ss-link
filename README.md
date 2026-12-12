@@ -85,6 +85,7 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 
 | Control | Qué hace | Atajo |
 |---|---|---|
+| Estados | Guarda el juego tal como está en uno de 4 huecos, y vuelve a él cuando quieras. **Deshacer carga** vuelve a donde estabas antes de la última carga | `F1`–`F4` cargan el hueco 1–4; con `Shift` izquierdo, guardan en él |
 | Velocidad | De 0,5× a 5×. Si tu PC no llega, baja a la mayor entera que aguanta y la barra lo dice | `,` baja y `.` sube |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
@@ -100,6 +101,10 @@ La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` ca
 1. Cierra la app.
 2. En `%APPDATA%\ss-link\saves\`, aparta `<juego>.sav` (muévelo a otra carpeta o cámbiale el nombre). Ojo: el Explorador oculta las extensiones por defecto, así que `<juego>.sav.bak` aparece como `<juego>.sav`; mira la columna *Tipo* o activa *Vista → Extensiones de nombre de archivo*.
 3. Renombra `<juego>.sav.bak` a `<juego>.sav`.
+
+**Los estados no sustituyen a guardar dentro del juego.** Son una foto del momento, uno por hueco y por ROM, y están en `%APPDATA%\ss-link\states\` (unos 18 MB cada uno). Guardar en un hueco ocupado lo sustituye sin preguntar, y *Deshacer carga* solo recuerda la última carga, hasta que cierras la app o cambias de ROM.
+
+Cargar un estado no toca tu partida guardada: si lo cargas y cierras, sigue ahí lo último que guardaste dentro del juego. Si después de cargar guardas dentro del juego, esa pasa a ser tu partida, como en una consola, y la que había queda en `<juego>.sav.estado.bak` (solo la última). Se recupera igual que el `.sav.bak`.
 
 Opciones de desarrollo (útiles para probar sin hacer clic):
 
@@ -181,6 +186,14 @@ El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprob
 
 ```bash
 pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
+```
+
+## Comprobar los estados de guardado
+
+Los estados de guardado no deben tocar la partida guardada (ADR 0025). Para comprobarlo con un juego real, `tools/states` usa el motor de la app con el núcleo y el disco de verdad, en una carpeta temporal con otra copia de tu `.sav`. Guarda un estado, deja pasar unos segundos y lo carga. Comprueba que la memoria vuelve exactamente al momento guardado, que la memoria de guardado vuelve a la del estado y que el `.sav` no cambia al cargar, al deshacer ni al cerrar. El plan de pulsaciones, opcional, lleva el juego a donde quieras probar:
+
+```bash
+pnpm --filter @ss-link/tools states -- "ruta/a/la.rom.nds" copia.sav [plan.json]
 ```
 
 ## Licencia

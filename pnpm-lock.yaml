@@ -423,6 +423,9 @@ importers:
       '@ss-link/adapter-libretro-desktop':
         specifier: workspace:*
         version: link:../packages/adapters/libretro-desktop
+      '@ss-link/adapter-storage-fs':
+        specifier: workspace:*
+        version: link:../packages/adapters/storage-fs
       '@ss-link/core':
         specifier: workspace:*
         version: link:../packages/core

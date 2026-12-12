@@ -7,7 +7,7 @@ import { ChatPanel } from './Chat';
 import { EngineClient } from './engine-client';
 import { features as featureUis } from './features';
 import { FrameQueue } from './frame-queue';
-import { GameView } from './GameView';
+import { GameView, type Notice } from './GameView';
 import { Input } from './input';
 import { RoomPanel } from './Room';
 import { RoomChat } from './room-chat';
@@ -27,8 +27,9 @@ declare global {
 
 type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 
-/** Lo que dura el aviso sobre el juego (como la animación de `.notice`). */
+/** Lo que dura el aviso sobre el juego. Un fallo, más: hay que leerlo. */
 const NOTICE_MS = 1400;
+const FAILURE_MS = 5000;
 
 const LEVEL_TEXT: Record<string, string> = { exact: 'versión conocida', code: 'versión no verificada', prefix: 'otra versión del juego' };
 
@@ -47,7 +48,7 @@ export function App() {
   const [lastRom, setLastRom] = useState<string | null>(null);
   const [settings, setSettings] = useState(() => loadSettings(window.localStorage));
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
-  const [notice, setNotice] = useState<{ text: string; id: number } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
 
@@ -90,6 +91,8 @@ export function App() {
         if (saveFailed.current) setError(null);
         saveFailed.current = false;
       }),
+      client.on('states', ({ slots, canUndo }) => setSession((s) => s && { ...s, states: { slots, canUndo } })),
+      client.on('state-done', (m) => notify(m.text, { ms: m.ok ? NOTICE_MS : FAILURE_MS, always: true })),
       client.on('speed', (m) => setRealSpeed(m.real)),
       client.on('error', (m) => {
         setError(m.message);
@@ -140,18 +143,28 @@ export function App() {
     setSettings((s) => ({ ...s, ...patch }));
   }
 
+  function notify(text: string, { ms = NOTICE_MS, always = false } = {}) {
+    // Con la ventana normal, uno que no se va a ver no quita el que se está leyendo.
+    const unseen = !always && !document.fullscreenElement;
+    setNotice((n) => (unseen && n?.always ? n : { text, ms, always, id: (n?.id ?? 0) + 1 }));
+  }
   useEffect(() => {
     if (!notice) return;
-    const id = setTimeout(() => setNotice(null), NOTICE_MS);
+    const id = setTimeout(() => setNotice(null), notice.ms);
     return () => clearTimeout(id);
   }, [notice]);
 
   const shortcuts = useRef<Parameters<typeof listenShortcuts>[1]>(() => {});
   shortcuts.current = (shortcut) => {
+    if (typeof shortcut === 'object') {
+      if (!started) return;
+      change({ stateSlot: shortcut.slot });
+      return client?.send(shortcut);
+    }
     if (shortcut === 'swap') return change(swap({ direction: settings.direction, split: settings.split, swapped: settings.swapped }));
     const speed = SPEEDS[SPEEDS.indexOf(settings.speed) + (shortcut === 'faster' ? 1 : -1)] ?? settings.speed;
     change({ speed });
-    setNotice((n) => ({ text: times(speed), id: (n?.id ?? 0) + 1 }));
+    notify(times(speed));
   };
   useEffect(() => {
     const sub = listenShortcuts(window, (s) => shortcuts.current(s));
@@ -207,6 +220,8 @@ export function App() {
         twoScreens={session?.screens.length !== 1}
         onFullscreen={() => void game.current?.requestFullscreen()}
         focusGame={() => game.current?.focus()}
+        states={session?.states ?? null}
+        onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
       />
       <UpdateBar api={window.sslink} />
       {error && <p className="error">{error}</p>}

@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { ago } from '../../src/renderer/ago';
+import { describe, expect, test } from 'vitest';
+import { ago, clock } from '../../src/renderer/ago';
 
 const MIN = 60_000;
 test.each([
@@ -14,4 +14,15 @@ test.each([
   [-5 * MIN, 'ahora mismo'], // el reloj del PC se ha movido
 ])('hace %s ms: %s', (ms, text) => {
   expect(ago(1_000_000_000_000 - ms, 1_000_000_000_000)).toBe(text);
+});
+
+describe('clock: cuándo, en corto, para los huecos de estados', () => {
+  const now = new Date(2026, 11, 12, 18, 0).getTime();
+  test('si fue hoy, la hora', () => {
+    expect(clock(new Date(2026, 11, 12, 9, 5).getTime(), now)).toBe('09:05');
+  });
+  test('si fue otro día, la fecha', () => {
+    expect(clock(new Date(2026, 11, 11, 23, 59).getTime(), now)).toBe('11/12');
+    expect(clock(new Date(2025, 11, 12, 18, 0).getTime(), now)).toBe('12/12/2025');
+  });
 });

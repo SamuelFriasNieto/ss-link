@@ -255,6 +255,97 @@ describe('pantallas', () => {
   });
 });
 
+describe('estados de guardado', () => {
+  const pressF = (code: string, init: KeyboardEventInit = {}) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init })));
+
+  test('F2 carga el hueco 2 y lo deja elegido; con la Mayús izquierda, guarda', async () => {
+    const e = await playing();
+    pressF('F2');
+    pressF('ShiftLeft', { shiftKey: true });
+    pressF('F4', { shiftKey: true });
+    expect(e.sent('state')).toEqual([
+      { t: 'state', action: 'load', slot: 2 },
+      { t: 'state', action: 'save', slot: 4 },
+    ]);
+    expect(screen.getByRole('button', { name: 'Estado 4' })).toBeTruthy();
+  });
+
+  test('la barra manda guardar, cargar y deshacer con el hueco elegido', async () => {
+    const e = await playing(sessionOf({ states: { slots: [null, Date.now(), null, null], canUndo: true } }));
+    const open = () => fireEvent.click(screen.getByRole('button', { name: /^Estado \d$/ }));
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Hueco 2/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cargar estado' }));
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /Deshacer carga/ }));
+    expect(e.sent('state')).toEqual([
+      { t: 'state', action: 'load', slot: 2 },
+      { t: 'state', action: 'undo' },
+    ]);
+  });
+
+  test('los huecos se actualizan con cada aviso del motor', async () => {
+    const e = await playing();
+    await act(async () => e.engine({ t: 'states', slots: [null, null, Date.now(), null], canUndo: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^Estado \d$/ }));
+    expect(screen.getByRole('button', { name: /^Hueco 3/ }).textContent).not.toContain('vacío');
+    expect((screen.getByRole('button', { name: /Deshacer carga/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test('el resultado de cada orden se avisa sobre el juego, también fuera de pantalla completa', async () => {
+    const e = await playing();
+    await act(async () => e.engine({ t: 'state-done', ok: true, text: 'Estado 2 guardado' }));
+    expect(document.querySelector('#game .notice')?.textContent).toBe('Estado 2 guardado');
+    await act(async () => e.engine({ t: 'state-done', ok: false, text: 'El hueco 3 está vacío' }));
+    expect(document.querySelector('#game .notice')?.textContent).toBe('El hueco 3 está vacío');
+  });
+
+  test('un fallo se queda más rato: es un texto más largo', async () => {
+    const e = await playing();
+    vi.useFakeTimers();
+    try {
+      act(() => void e.engine({ t: 'state-done', ok: true, text: 'Estado 1 guardado' }));
+      // La animación dura lo mismo que el aviso: sin ella no se vería nada.
+      expect(document.querySelector<HTMLElement>('#game .notice')?.style.animationDuration).toBe('1400ms');
+      act(() => void vi.advanceTimersByTime(2000));
+      expect(document.querySelector('#game .notice')).toBeNull();
+      act(() => void e.engine({ t: 'state-done', ok: false, text: 'No se pudo guardar el estado 1: disco lleno' }));
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(document.querySelector('#game .notice')?.textContent).toMatch(/disco lleno/);
+      act(() => void vi.advanceTimersByTime(3000));
+      expect(document.querySelector('#game .notice')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('con la ventana normal, cambiar la velocidad no quita un aviso que se está leyendo', async () => {
+    const e = await playing();
+    await act(async () => e.engine({ t: 'state-done', ok: false, text: 'El hueco 3 está vacío' }));
+    press('Period');
+    expect(document.querySelector('#game .notice')?.textContent).toBe('El hueco 3 está vacío');
+    fullscreen(true);
+    press('Period');
+    expect(document.querySelector('#game .notice')?.textContent).toBe('2×');
+  });
+
+  test('sin juego cargado, las teclas F no mandan nada ni cambian el hueco', async () => {
+    render(<App />);
+    const e = engineArrives();
+    pressF('F3');
+    expect(e.sent('state')).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Estado 1' })).toBeTruthy();
+  });
+
+  test('el hueco elegido se recuerda al volver a abrir la app', async () => {
+    await playing();
+    pressF('F3');
+    cleanup();
+    await playing();
+    expect(screen.getByRole('button', { name: 'Estado 3' })).toBeTruthy();
+  });
+});
+
 describe('la partida y los ajustes', () => {
   test('cuándo se guardó: al cargar, y en cada guardado', async () => {
     const e = await playing(sessionOf({ savedAt: Date.now() - 2 * 24 * 3600_000 }));

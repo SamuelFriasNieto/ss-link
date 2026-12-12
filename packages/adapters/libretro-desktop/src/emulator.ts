@@ -2,6 +2,7 @@ import type { AvInfo, Emulator, InputState, Memory, MemoryRegion, VideoFrame } f
 import { MemoryView } from '@ss-link/core';
 import { LibretroCore } from './libretro';
 import { DEVICE_JOYPAD, DEVICE_POINTER, MEMORY_SAVE_RAM, MEMORY_SYSTEM_RAM, POINTER } from './libretro-types';
+import { seal, unseal } from './state-seal';
 
 /** Valor de entrada que pide el núcleo libretro, a partir del estado de los mandos. */
 export function inputValue(state: InputState, port: number, device: number, id: number): number {
@@ -46,6 +47,12 @@ export class LibretroEmulator implements Emulator, Memory {
     });
   }
 
+  /** Nombre y versión del núcleo («melonDS DS 1.4.0»): va en cada estado de guardado, para diagnosticar. */
+  coreVersion(): string {
+    const { name, version } = this.core.systemInfo();
+    return `${name} ${version}`;
+  }
+
   load(rom: Uint8Array, path: string): AvInfo {
     if (!this.alive) throw new Error('El emulador ya se descargó: cada ROM necesita un proceso nuevo');
     const av = this.core.loadGame(path, rom);
@@ -75,6 +82,18 @@ export class LibretroEmulator implements Emulator, Memory {
 
   writeSaveRam(data: Uint8Array): boolean {
     return this.loaded ? this.core.writeMemory(MEMORY_SAVE_RAM, data) : false;
+  }
+
+  /** El estado del núcleo, sellado: melonDS no comprueba lo que se le da a cargar. */
+  saveState(): Uint8Array | null {
+    const state = this.loaded ? this.core.serialize() : null;
+    return state && seal(state);
+  }
+
+  /** Un estado dañado no llega al núcleo, que podría aceptarlo o quedarse colgado. */
+  loadState(data: Uint8Array): boolean {
+    const state = this.loaded ? unseal(data) : null;
+    return state !== null && this.core.unserialize(state);
   }
 
   regions(): MemoryRegion[] {

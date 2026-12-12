@@ -8,6 +8,15 @@ export type FromMain = { t: 'load'; romPath: string } | { t: 'stop' };
 /** Las velocidades que se pueden elegir; el motor no acepta otras. */
 export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
+/** Huecos de estados de guardado (ADR 0025): del 1 al 4. */
+export const STATE_SLOTS = 4;
+
+/** Los huecos de estados: cuándo se guardó cada uno (null: vacío), y si se puede deshacer la última carga. */
+export interface StatesInfo {
+  slots: (number | null)[];
+  canUndo: boolean;
+}
+
 /** Lo que la ventana puede mandar al motor por su canal. Nunca decide qué ROM se carga ni cuándo se para. */
 export type FromWindow =
   | { t: 'input'; state: InputState }
@@ -17,12 +26,15 @@ export type FromWindow =
   | { t: 'frame-ack' }
   /** Velocidad del juego y, con `normalSound`, si el sonido se queda a 1× aunque el juego vaya a otra. */
   | { t: 'playback'; speed: number; normalSound: boolean }
+  /** Estados de guardado (ADR 0025): guardar o cargar un hueco (1–4), o deshacer la última carga. */
+  | { t: 'state'; action: 'save' | 'load'; slot: number }
+  | { t: 'state'; action: 'undo' }
   | { t: 'plugin'; id: string; msg: unknown }
   /** La sala que lleva la ventana (ADR 0013): quién hay y lo que llega. El motor lo vuelve a validar. */
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, plugin: true, room: true, net: true };
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;
@@ -35,7 +47,8 @@ export type FromEngine =
   | { t: 'speed'; real: number }
   /**
    * `hello`: el anuncio de juego que la ventana manda a la sala. `keepsSound`: con este juego, el sonido se puede quedar
-   * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay.
+   * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay. `states`: los huecos de
+   * estados de esta ROM.
    */
   | {
       t: 'session';
@@ -47,9 +60,14 @@ export type FromEngine =
       keepsSound: boolean;
       screens: ScreenArea[];
       savedAt: number | null;
+      states: StatesInfo;
     }
   /** La partida se acaba de escribir en el disco. */
   | { t: 'saved'; at: number }
+  /** Los huecos de estados han cambiado: se ha guardado, cargado o deshecho. */
+  | ({ t: 'states' } & StatesInfo)
+  /** Cómo ha ido una orden de estados, con el aviso para el jugador. */
+  | { t: 'state-done'; ok: boolean; text: string }
   | { t: 'plugin'; id: string; msg: unknown }
   | NetSend
   /** `saving`: no se ha podido guardar la partida. Se reintenta solo, y el siguiente `saved` dice que ya está. */
