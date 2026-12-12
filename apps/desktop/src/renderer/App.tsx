@@ -24,7 +24,7 @@ interface SessionInfo {
   features: FeatureStatus[];
 }
 
-const LEVEL_TEXT: Record<string, string> = { exact: 'versión conocida', code: 'versión no verificada', prefix: 'sin datos de esta versión' };
+const LEVEL_TEXT: Record<string, string> = { exact: 'versión conocida', code: 'versión no verificada', prefix: 'otra versión del juego' };
 
 export function App() {
   const canvas = useRef<HTMLCanvasElement>(null);

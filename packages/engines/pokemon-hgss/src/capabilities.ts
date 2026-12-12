@@ -1,6 +1,7 @@
-import { type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
+import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { readParty, type PartyReader, type PositionReader } from '@ss-link/family-pokemon';
-import type { HgssVersion } from './versions';
+import { NO_BLOCK, type LocateBlock } from './save-block';
+import type { SaveLayout } from './versions';
 
 // Posición actual dentro del bloque de partida: mapa, punto de entrada, x, y (s32 cada uno).
 const LOCATION = { mapId: 0, x: 8, y: 12 };
@@ -13,40 +14,41 @@ const MAX_COORD = 0xffff;
  */
 const WORLD = 'johto';
 
-const NO_BLOCK = 'No se encuentra el bloque de la partida (¿estás en la pantalla de título?)';
-
-function saveBlock(view: MemoryView, v: HgssVersion): number | Unavailable {
-  const ptr = view.u32(v.saveBlockPointer);
-  return ptr !== null && ptr !== 0 && view.contains(ptr) ? ptr : unavailable(NO_BLOCK);
-}
-
 const s32 = (view: MemoryView, addr: number) => {
   const u = view.u32(addr);
   return u === null ? null : u | 0;
 };
 
-export function partyReader(ctx: SessionContext, v: HgssVersion): PartyReader {
+export function partyReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout): PartyReader {
   return {
     read() {
       const view = ctx.memory();
       if (!view) return unavailable('No hay memoria del juego');
-      const block = saveBlock(view, v);
+      const block = locate(view);
       if (typeof block !== 'number') return block;
-      const mons = readParty(view, block + v.saveBlock.party);
+      const mons = readParty(view, block + layout.party);
       return mons?.length ? { mons, source: 'engine' } : unavailable('Todavía no hay equipo');
     },
   };
 }
 
+/** Lo que diga `first` y, si no puede, lo que diga `second`. */
+export const partyOr = (first: PartyReader, second: PartyReader): PartyReader => ({
+  read() {
+    const party = first.read();
+    return isUnavailable(party) ? second.read() : party;
+  },
+});
+
 /** Cada lectura pasa una comprobación de cordura: nunca se muestran datos basura con apariencia de buenos. */
-export function positionReader(ctx: SessionContext, v: HgssVersion): PositionReader {
+export function positionReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout): PositionReader {
   return {
     read() {
       const view = ctx.memory();
       if (!view) return unavailable('No hay memoria del juego');
-      const block = saveBlock(view, v);
+      const block = locate(view);
       if (typeof block !== 'number') return block;
-      const at = block + v.saveBlock.location;
+      const at = block + layout.location;
       const mapId = s32(view, at + LOCATION.mapId);
       const x = s32(view, at + LOCATION.x);
       const y = s32(view, at + LOCATION.y);
