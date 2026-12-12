@@ -61,6 +61,7 @@ describe('findParties', () => {
   test('un hueco vacío no son ceros, sino un Pokémon vacío cifrado (bytes de SoulSilver España)', () => {
     const real = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x7e, 0xe9, 0x71, 0x52, 0xb0, 0x31, 0x42, 0x8e, 0xcc, 0xe2];
     expect([...emptyPartyPk4().subarray(0, 20)]).toEqual(real);
+    expect([...emptyPartyPk4().subarray(0x88, 0x88 + 12)]).toEqual(real.slice(8)); // los datos de combate se cifran aparte
     expect(emptyPartyPk4()).toHaveLength(PK4_PARTY_SIZE);
   });
 

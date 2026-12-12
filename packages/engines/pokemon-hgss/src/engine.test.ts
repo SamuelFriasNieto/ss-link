@@ -298,6 +298,10 @@ describe('versión sin datos (otro idioma o región)', () => {
     expect(position(view).read()).toMatchObject({ x: 695 });
   });
 
+  test('sin equipo ni partida en la memoria, dice el motivo que ayuda y no el genérico', () => {
+    expect(team(otherVersion({ party: false }).view)).toMatchObject({ unavailable: true, reason: expect.stringMatching(/pantalla de título/) });
+  });
+
   test('si no se encuentra el bloque, el equipo se busca como en cualquier otro juego de la familia', () => {
     const { view, dv } = otherVersion();
     dv.setUint32(at(OTHER_POINTER), 0, true);

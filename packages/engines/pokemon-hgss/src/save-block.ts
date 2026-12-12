@@ -25,9 +25,10 @@ export const blockAt =
 
 /**
  * Busca el puntero al bloque de la partida sin datos de la versión (ADR 0018). El equipo se reconoce en la memoria por
- * su contenido, también vacío (así funciona desde el principio de una partida nueva), y está siempre a la misma distancia del principio del bloque. El juego deja además una copia del último
- * guardado, igual pero atrasada: se distinguen en que a la copia no la señala ningún puntero. Si hay varios, vale el
- * primero: los punteros fijos van en memoria antes que los que se crean jugando.
+ * su contenido, también vacío (así funciona desde el principio de una partida nueva), y está siempre a la misma
+ * distancia del principio del bloque. El juego deja además una copia del último guardado, igual pero atrasada: se
+ * distinguen en que a la copia no la señala ningún puntero. Si hay varios, vale el primero: los punteros fijos van en
+ * memoria antes que los que se crean jugando.
  */
 export function findBlockPointer(view: MemoryView, layout: SaveLayout): number | null {
   const blocks = new Set(findParties(view, { orEmpty: true }).map((party) => party - layout.party));
