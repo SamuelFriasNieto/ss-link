@@ -1,6 +1,6 @@
 # 0016. Instalador y actualizaciones con Squirrel y GitHub Releases
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto
