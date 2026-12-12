@@ -15,5 +15,15 @@ export interface PositionReader {
   read(): { world: string; mapId: number; x: number; y: number } | Unavailable;
 }
 
+export interface BattleReader {
+  /**
+   * Los rivales que están en el campo en este momento (1 en un combate individual, 2 en uno doble). Sin combate,
+   * no disponible con motivo. `engine`: leído con los datos de la versión; `scan`: estructura encontrada buscando.
+   * Dónde está el combate depende de cada juego: no hay respaldo genérico de familia.
+   */
+  read(): { opponents: PartyMon[]; source: 'engine' | 'scan' } | Unavailable;
+}
+
 export const PARTY = defineKey<PartyReader>('pokemon.party');
 export const POSITION = defineKey<PositionReader>('pokemon.position');
+export const BATTLE = defineKey<BattleReader>('pokemon.battle');

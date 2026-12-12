@@ -1,3 +1,4 @@
+export * from './ability';
 export * from './capabilities';
 export * from './family';
 export * from './gen4/base-stats';
