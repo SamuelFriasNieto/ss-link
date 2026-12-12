@@ -1,6 +1,6 @@
 # 0022. Las familias pueden tener interfaz en src/ui
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto

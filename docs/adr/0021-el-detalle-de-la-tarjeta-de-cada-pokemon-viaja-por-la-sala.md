@@ -1,6 +1,6 @@
 # 0021. El detalle de la tarjeta de cada Pokémon viaja por la sala
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto
