@@ -10,11 +10,22 @@ import { MonSummary } from './MonSummary';
  */
 export function StatusPanel({ channel }: { channel: UiChannel<StatusMsg> }) {
   const [msg, setMsg] = useState<StatusMsg | null>(null);
-  /** El hueco del equipo cuyo resumen se ve; sigue abierto aunque lleguen mensajes nuevos. */
-  const [open, setOpen] = useState<number | null>(null);
+  /**
+   * El hueco bajo el ratón y el que tiene el foco del teclado, por separado para que uno no cierre la tarjeta del otro.
+   * Siguen abiertos aunque lleguen mensajes nuevos, y se olvidan si la lista desaparece (sin ella no hay `mouseleave`).
+   */
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [focused, setFocused] = useState<number | null>(null);
+  const open = hovered ?? focused;
   const baseId = useId();
   useEffect(() => {
-    const sub = channel.on(setMsg);
+    const sub = channel.on((m) => {
+      setMsg(m);
+      if ('reason' in m.party) {
+        setHovered(null);
+        setFocused(null);
+      }
+    });
     return () => sub.dispose();
   }, [channel]);
 
@@ -38,10 +49,10 @@ export function StatusPanel({ channel }: { channel: UiChannel<StatusMsg> }) {
                   className="party-mon"
                   tabIndex={0}
                   aria-describedby={shown ? cardId : undefined}
-                  onMouseEnter={() => setOpen(i)}
-                  onMouseLeave={() => setOpen(null)}
-                  onFocus={() => setOpen(i)}
-                  onBlur={() => setOpen(null)}
+                  onMouseEnter={() => setHovered(i)}
+                  onMouseLeave={() => setHovered(null)}
+                  onFocus={() => setFocused(i)}
+                  onBlur={() => setFocused(null)}
                 >
                   <span>{`${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} — PS ${m.hp}/${m.maxHp}`}</span>
                   {shown && <MonSummary mon={m} id={cardId} />}

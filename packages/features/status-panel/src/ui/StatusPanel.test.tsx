@@ -94,6 +94,27 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  test('el ratón no cierra la tarjeta del Pokémon que tiene el foco del teclado', () => {
+    const { ch, send } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ position: at, party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
+    fireEvent.focus(screen.getByText(/^Gator/).closest('li')!);
+    const other = screen.getByText(/^Pidgey/).closest('li')!;
+    fireEvent.mouseEnter(other);
+    fireEvent.mouseLeave(other);
+    expect(within(screen.getByRole('tooltip')).getByText('Naturaleza Firme')).toBeTruthy();
+  });
+
+  test('si el equipo deja de estar disponible, al volver la tarjeta no reaparece abierta', () => {
+    const { ch, send } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    fireEvent.mouseEnter(screen.getByText(/^Gator/).closest('li')!);
+    send({ position: at, party: { reason: 'Todavía no hay equipo' } });
+    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   test('la tarjeta sigue abierta aunque llegue el siguiente mensaje del motor', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
