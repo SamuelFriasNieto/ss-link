@@ -124,7 +124,8 @@ export class RoomChat implements Disposable {
     const text = cleanChatText(raw);
     if (text === null) return 'empty';
     const now = this.now().getTime();
-    this.sentAt = this.sentAt.filter((t) => t > now - CHAT_BURST_MS);
+    // Lo que parece futuro es que el reloj se ha atrasado: no cuenta, para no bloquear el envío.
+    this.sentAt = this.sentAt.filter((t) => t > now - CHAT_BURST_MS && t <= now);
     if (this.sentAt.length >= CHAT_BURST) return 'too-fast';
     this.sentAt.push(now);
     const ok = this.room.send('*', CHAT_CHANNEL, { v: 1, text });

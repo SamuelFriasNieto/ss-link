@@ -330,3 +330,15 @@ describe('RoomChat y el ritmo de envío', () => {
     expect(r.sent).toHaveLength(CHAT_BURST + 1);
   });
 });
+
+describe('RoomChat y un reloj que se atrasa', () => {
+  test('si la hora del sistema va hacia atrás, el ritmo de envío no se queda bloqueado', () => {
+    const r = fakeRoom();
+    let t = at.getTime();
+    const chat = new RoomChat(r.room, () => new Date(t));
+    r.enter('ABCDEF', [ana]);
+    for (let i = 0; i < CHAT_BURST; i++) chat.send(`m${i}`);
+    t -= 60 * 60 * 1000; // el reloj se atrasa una hora
+    expect(chat.send('sigo aquí')).toBe('ok');
+  });
+});
