@@ -1,6 +1,6 @@
 // Mensajes entre el proceso del motor y la ventana (ADR 0005).
 import type { NetSend, RoomToEngine } from '@ss-link/adapter-network-websocket';
-import type { AvInfo, EngineMatch, FeatureStatus, InputState, PeerHello } from '@ss-link/core';
+import type { AvInfo, EngineMatch, FeatureStatus, InputState, PeerHello, ScreenArea } from '@ss-link/core';
 
 /** Órdenes que solo da el proceso principal (por `parentPort`): qué ROM se carga y cuándo se para. */
 export type FromMain = { t: 'load'; romPath: string } | { t: 'stop' };
@@ -33,7 +33,7 @@ export type FromEngine =
   | { t: 'speed'; real: number }
   /**
    * `hello`: el anuncio de juego que la ventana manda a la sala. `keepsSound`: con este juego, el sonido se puede quedar
-   * a 1× a otras velocidades.
+   * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay.
    */
   | {
       t: 'session';
@@ -43,8 +43,13 @@ export type FromEngine =
       features: FeatureStatus[];
       hello: PeerHello;
       keepsSound: boolean;
+      screens: ScreenArea[];
+      savedAt: number | null;
     }
+  /** La partida se acaba de escribir en el disco. */
+  | { t: 'saved'; at: number }
   | { t: 'plugin'; id: string; msg: unknown }
   | NetSend
-  | { t: 'error'; message: string }
+  /** `saving`: no se ha podido guardar la partida. Se reintenta solo, y el siguiente `saved` dice que ya está. */
+  | { t: 'error'; message: string; saving?: boolean }
   | { t: 'stopped' };

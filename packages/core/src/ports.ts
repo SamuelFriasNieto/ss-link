@@ -59,6 +59,8 @@ export interface Memory {
 export interface Storage {
   get(key: string): Promise<Uint8Array | null>;
   put(key: string, data: Uint8Array): Promise<void>;
+  /** Cuándo se escribió por última vez (milisegundos desde 1970), también en otra sesión, o null si no existe. */
+  savedAt(key: string): Promise<number | null>;
 }
 
 export interface UiChannel<M> {

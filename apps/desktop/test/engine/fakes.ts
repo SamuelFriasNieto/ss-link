@@ -72,6 +72,11 @@ export class FakeStorage implements Storage {
   async get(key: string) {
     return this.data.get(key) ?? null;
   }
+  /** Cuándo se guardó cada clave en una sesión anterior. */
+  dates = new Map<string, number>();
+  async savedAt(key: string) {
+    return this.dates.get(key) ?? null;
+  }
   async put(key: string, d: Uint8Array) {
     this.puts.push(key);
     this.data.set(key, d.slice());

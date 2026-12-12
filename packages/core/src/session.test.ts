@@ -13,6 +13,7 @@ const system: SystemPlugin = {
   id: 'sys',
   name: 'Sistema',
   extensions: ['.rom'],
+  screens: [],
   memoryMap: [MAIN],
   readHeader: (rom) => (rom[0] === 0x53 ? { title: 'T', gameCode: String.fromCharCode(...rom.subarray(1, 5)) } : null),
 };

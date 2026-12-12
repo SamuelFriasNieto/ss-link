@@ -24,7 +24,7 @@ describe('EngineClient', () => {
     client.on('session', (m) => sessions.push(m.label));
     client.on('error', (m) => errors.push(m.message));
     const hello = { systemId: 'nds', familyId: null, engineId: null, versionId: null, label: 'SS', familyWire: null, features: [] };
-    engine({ t: 'session', label: 'SS', level: 'exact', gameCode: 'IPGS', features: [], hello, keepsSound: true });
+    engine({ t: 'session', label: 'SS', level: 'exact', gameCode: 'IPGS', features: [], hello, keepsSound: true, screens: [], savedAt: null });
     await tick();
     expect(sessions).toEqual(['SS']);
     expect(errors).toEqual([]);

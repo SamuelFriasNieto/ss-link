@@ -105,12 +105,33 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
     for (const r of real.slice(1)) expect(Math.abs(r - 3)).toBeLessThan(0.1);
   });
 
+  test('al cambiar de velocidad se mide desde cero: no se mezcla con la de antes', async () => {
+    const { host, posted, run } = await loaded(1);
+    await run(900);
+    await host.handle(play(4));
+    await run(1100);
+    const real = posted.filter((m) => m.t === 'speed').map((m) => m.real);
+    expect(real).toHaveLength(1);
+    expect(real[0]).toBeCloseTo(4, 1);
+  });
+
   test('cuando sí llega, la velocidad real es la elegida', async () => {
     const { posted, run } = await loaded(3);
     await run(3100);
     const real = posted.filter((m) => m.t === 'speed').map((m) => m.real);
     expect(real).toHaveLength(3);
     for (const r of real) expect(r).toBeCloseTo(3, 1);
+  });
+
+  test.each([[1], [3]])('a %s×, un tirón corto se recupera: si no, el sonido tendría un hueco', async (speed) => {
+    const { emulator, run, frameCosts } = await loaded(speed);
+    await run(500);
+    const before = emulator.frames;
+    frameCosts(80);
+    await run(1); // un fotograma que tarda 80 ms
+    frameCosts(0);
+    await run(920);
+    expect((emulator.frames - before) / 60).toBeGreaterThan(speed * 0.98);
   });
 
   test('el retraso no se acumula: al volver a ir bien no corre de más', async () => {
@@ -120,6 +141,6 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
     frameCosts(0);
     const before = emulator.frames;
     await run(1000);
-    expect((emulator.frames - before) / 60).toBeLessThan(5.2); // la tanda en curso, y nada más
+    expect((emulator.frames - before) / 60).toBeLessThan(5.6); // la décima de segundo que se recupera, y nada más
   });
 });

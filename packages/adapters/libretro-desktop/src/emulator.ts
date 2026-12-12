@@ -24,7 +24,7 @@ export function offsetInRegion(region: MemoryRegion, address: number, length: nu
 /**
  * Puertos Emulator y Memory sobre un núcleo libretro de escritorio (DLL con koffi).
  * Un proceso, una ROM (ADR 0005): tras `unload()` no se vuelve a cargar.
- * Solo la región principal del sistema se lee (`retro_get_memory_data(SYSTEM_RAM)`).
+ * Solo se lee y se escribe la región principal del sistema (`retro_get_memory_data(SYSTEM_RAM)`).
  */
 export class LibretroEmulator implements Emulator, Memory {
   private readonly core: LibretroCore;

@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+// La ventana con un juego en marcha: lo que se manda al motor, lo que se pinta y lo que se recuerda.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { SslinkApi } from '../../src/preload/preload';
+import { App } from '../../src/renderer/App';
+import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
+
+let browser: ReturnType<typeof stubBrowser>;
+let autoload: (path: string) => void;
+let crashed: (code: number) => void;
+
+beforeEach(() => {
+  window.localStorage.clear();
+  browser = stubBrowser();
+  const api: SslinkApi = {
+    pickRom: async () => null,
+    lastRom: async () => 'F:/anterior.nds',
+    loadRom: async () => {},
+    onEngineCrashed: (cb) => void (crashed = cb),
+    onAutoload: (cb) => void (autoload = cb),
+    appInfo: async () => ({ version: '0.3.0', roomsUrl: null }),
+    onUpdateReady: () => {},
+    openUpdateNews: async () => {},
+    restartToUpdate: async () => {},
+  };
+  window.sslink = api;
+});
+afterEach(() => {
+  fullscreen(false);
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+async function playing(session = sessionOf()) {
+  render(<App />);
+  await act(async () => autoload('F:/juego.nds'));
+  const e = engineArrives();
+  await act(async () => e.engine({ t: 'av', av: { fps: 60, sampleRate: 32728, width: 256, height: 384 } }));
+  await act(async () => e.engine(session));
+  return e;
+}
+const canvases = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('#game canvas'));
+const box = (c: HTMLCanvasElement) => [c.style.left, c.style.top, c.style.width, c.style.height];
+const press = (code: string, on: EventTarget = window) => act(() => void on.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true })));
+/** Lo que hace el navegador al entrar en pantalla completa o salir. */
+const fullscreen = (on: boolean) =>
+  act(() => {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: on ? document.getElementById('game') : null });
+    document.dispatchEvent(new Event('fullscreenchange'));
+  });
+const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+describe('velocidad y sonido', () => {
+  test('al arrancar un juego, el motor recibe lo elegido; y otra vez en cada cambio', async () => {
+    const e = await playing();
+    expect(e.sent('playback')).toEqual([{ t: 'playback', speed: 1, normalSound: true }]);
+    choose('Velocidad', '4');
+    expect(e.sent('playback').at(-1)).toEqual({ t: 'playback', speed: 4, normalSound: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Sonido' }));
+    fireEvent.click(screen.getByLabelText('Música y efectos a 1×'));
+    expect(e.sent('playback').at(-1)).toEqual({ t: 'playback', speed: 4, normalSound: false });
+  });
+
+  test('las teclas , y . bajan y suben un escalón, sin salirse', async () => {
+    const e = await playing();
+    press('Period');
+    expect(e.sent('playback').at(-1)).toMatchObject({ speed: 1.5 });
+    for (let i = 0; i < 3; i++) press('Comma');
+    expect(e.sent('playback').at(-1)).toMatchObject({ speed: 0.5 });
+    for (let i = 0; i < 15; i++) press('Period');
+    expect(e.sent('playback').at(-1)).toMatchObject({ speed: 5 });
+  });
+
+  test('si el motor no llega, se ve a cuánto va; al cambiar de velocidad se olvida', async () => {
+    const e = await playing();
+    choose('Velocidad', '5');
+    e.engine({ t: 'speed', real: 3.2 });
+    expect(screen.getByText('va a 3,2×')).toBeTruthy();
+    choose('Velocidad', '4');
+    expect(screen.queryByText(/va a/)).toBeNull();
+  });
+
+  test('el volumen y el silencio llegan al sonido', async () => {
+    await playing();
+    const gain = browser.gains.at(-1)!.gain;
+    expect(gain.value).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
+    expect(gain.value).toBe(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
+    expect(gain.value).toBe(1);
+  });
+});
+
+describe('pantallas', () => {
+  test('sin juego no hay lienzos, y se dice qué hacer', async () => {
+    render(<App />);
+    expect(await screen.findByText(/Carga una ROM/)).toBeTruthy();
+    expect(canvases()).toEqual([]);
+  });
+
+  test('cada pantalla se pinta en su lienzo con su trozo de la imagen, y se confirma', async () => {
+    const e = await playing();
+    e.engine({ t: 'frame', rgba: new ArrayBuffer(256 * 384 * 4), width: 256, height: 384 });
+    expect(browser.painted).toEqual([
+      { canvas: canvases()[0], args: [-0, -0, 0, 0, 256, 192] },
+      { canvas: canvases()[1], args: [-0, -192, 0, 192, 256, 192] },
+    ]);
+    expect(canvases().map((c) => [c.width, c.height])).toEqual([
+      [256, 192],
+      [256, 192],
+    ]);
+    expect(e.sent('frame-ack')).toHaveLength(1);
+  });
+
+  test('un fotograma que llega antes que los lienzos también se confirma', async () => {
+    render(<App />);
+    const e = engineArrives();
+    e.engine({ t: 'frame', rgba: new ArrayBuffer(4), width: 1, height: 1 });
+    expect(e.sent('frame-ack')).toHaveLength(1);
+  });
+
+  test('la disposición y la tecla E colocan los lienzos', async () => {
+    await playing();
+    expect(canvases().map(box)).toEqual([
+      ['244px', '0px', '512px', '384px'],
+      ['244px', '384px', '512px', '384px'],
+    ]);
+    press('KeyE');
+    expect(canvases().map((c) => c.style.top)).toEqual(['384px', '0px']);
+    choose('Disposición', 'side');
+    expect(canvases().map((c) => c.style.left)).toEqual(['0px', '500px']);
+  });
+
+  test('el táctil funciona en el lienzo de abajo y no en el de arriba', async () => {
+    const e = await playing();
+    const [top, touch] = canvases();
+    for (const c of [top, touch]) c.getBoundingClientRect = () => ({ left: 0, top: 0, width: 256, height: 192 }) as DOMRect;
+    fireEvent.mouseDown(top, { clientX: 10, clientY: 10, button: 0 });
+    expect(e.sent('input')).toEqual([]);
+    fireEvent.mouseDown(touch, { clientX: 0, clientY: 0, button: 0 });
+    expect(e.sent('input').at(-1)).toMatchObject({ state: { pointer: { y: 0, pressed: true } } });
+  });
+
+  test('con otra ROM, el motor anterior deja de recibir los controles', async () => {
+    const first = await playing();
+    const second = engineArrives();
+    press('KeyX');
+    expect(first.sent('input')).toEqual([]);
+    expect(second.sent('input')).toHaveLength(1);
+  });
+
+  test('una consola de una pantalla no ofrece disposiciones', async () => {
+    await playing(sessionOf({ screens: [{ x: 0, y: 0, width: 240, height: 160, touch: false }] }));
+    expect(canvases()).toHaveLength(1);
+    expect(screen.queryByLabelText('Disposición')).toBeNull();
+    expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
+  });
+
+  test('pantalla completa: solo el juego, y el cambio de velocidad se avisa encima', async () => {
+    const e = await playing();
+    const game = document.getElementById('game')!;
+    const full = vi.fn(async () => {});
+    game.requestFullscreen = full;
+    fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
+    expect(full).toHaveBeenCalledTimes(1);
+    press('Period');
+    expect(game.querySelector('.notice')).toBeNull(); // con la barra a la vista no hace falta
+    press('Comma');
+    fullscreen(true);
+    press('Period');
+    expect(game.querySelector('.notice')?.textContent).toBe('1,5×');
+    expect(e.sent('playback').at(-1)).toMatchObject({ speed: 1.5 });
+  });
+
+  test('el aviso dura un momento: no vuelve a salir al entrar otra vez en pantalla completa', async () => {
+    await playing();
+    fullscreen(true);
+    vi.useFakeTimers();
+    try {
+      press('Period');
+      press('Period');
+      expect(document.querySelector('#game .notice')?.textContent).toBe('2×');
+      act(() => void vi.advanceTimersByTime(2000));
+      expect(document.querySelector('#game .notice')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a pantalla completa, los errores también se ven: puede ser que la partida no se esté guardando', async () => {
+    const e = await playing();
+    e.engine({ t: 'error', message: 'No se pudo guardar la partida: disco lleno' });
+    expect(document.querySelector('#game .alert')).toBeNull();
+    fullscreen(true);
+    expect(document.querySelector('#game .alert')?.textContent).toMatch(/disco lleno/);
+  });
+});
+
+describe('la partida y los ajustes', () => {
+  test('cuándo se guardó: al cargar, y en cada guardado', async () => {
+    const e = await playing(sessionOf({ savedAt: Date.now() - 2 * 24 * 3600_000 }));
+    expect(screen.getByText('Guardado hace 2 d')).toBeTruthy();
+    await act(async () => e.engine({ t: 'saved', at: Date.now() }));
+    expect(screen.getByText('Guardado ahora mismo')).toBeTruthy();
+  });
+
+  test('el aviso de que no se pudo guardar se quita cuando sí se guarda; los demás, no', async () => {
+    const e = await playing();
+    e.engine({ t: 'error', message: 'No se pudo guardar la partida: disco lleno', saving: true });
+    expect(screen.getByText(/disco lleno/)).toBeTruthy();
+    await act(async () => e.engine({ t: 'saved', at: Date.now() }));
+    expect(screen.queryByText(/disco lleno/)).toBeNull();
+    e.engine({ t: 'error', message: 'Error en el motor: otra cosa' });
+    await act(async () => e.engine({ t: 'saved', at: Date.now() }));
+    expect(screen.getByText(/otra cosa/)).toBeTruthy();
+  });
+
+  test('todo se recuerda al volver a abrir la app', async () => {
+    await playing();
+    choose('Velocidad', '3');
+    choose('Disposición', 'side-top');
+    choose('Tamaño del juego', '80');
+    cleanup();
+    const e = await playing();
+    expect(e.sent('playback')).toEqual([{ t: 'playback', speed: 3, normalSound: true }]);
+    expect((screen.getByLabelText('Disposición') as HTMLSelectElement).value).toBe('side-top');
+    expect((screen.getByLabelText('Tamaño del juego') as HTMLInputElement).value).toBe('80');
+  });
+
+  test('si la ROM no se puede cargar, se dice por qué y deja de poner que está cargando', async () => {
+    render(<App />);
+    await act(async () => autoload('F:/rota.nds'));
+    expect(screen.getByText('Cargando…')).toBeTruthy();
+    engineArrives().engine({ t: 'error', message: 'Ningún sistema reconoce esta ROM' });
+    expect(screen.getByText('Ningún sistema reconoce esta ROM')).toBeTruthy();
+    expect(screen.queryByText('Cargando…')).toBeNull();
+  });
+
+  test('si el motor cae, se puede volver a cargar la misma ROM', async () => {
+    await playing();
+    expect(screen.queryByText('Última ROM')).toBeNull();
+    await act(async () => crashed(1));
+    expect(screen.getByText('Última ROM').title).toBe('F:/juego.nds');
+    expect(screen.queryByText('Cargando…')).toBeNull();
+  });
+});

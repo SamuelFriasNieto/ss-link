@@ -1,14 +1,19 @@
 import { RoomClient } from '@ss-link/adapter-network-websocket';
-import type { FeatureStatus } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
+import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
 import { EngineClient } from './engine-client';
 import { features as featureUis } from './features';
+import { GameView } from './GameView';
 import { Input } from './input';
 import { RoomPanel } from './Room';
 import { linkRoomToEngine } from './room-link';
-import { showFrame } from './screen';
+import { frameSize, paintScreens, showFrame } from './screen';
+import { swap } from './screen-layout';
+import { loadSettings, saveSettings, type Settings } from './settings';
+import { listenShortcuts } from './shortcuts';
+import { times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
 
 declare global {
@@ -17,22 +22,29 @@ declare global {
   }
 }
 
-interface SessionInfo {
-  label: string;
-  level: string | null;
-  gameCode: string;
-  features: FeatureStatus[];
-}
+type SessionInfo = Extract<FromEngine, { t: 'session' }>;
+
+/** Lo que dura el aviso sobre el juego (como la animación de `.notice`). */
+const NOTICE_MS = 1400;
 
 const LEVEL_TEXT: Record<string, string> = { exact: 'versión conocida', code: 'versión no verificada', prefix: 'otra versión del juego' };
 
 export function App() {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const game = useRef<HTMLDivElement>(null);
+  const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  const screens = useRef<SessionInfo['screens']>([]);
+  const audio = useRef<Audio | null>(null);
+  /** El error que se ve es de un guardado: el siguiente que salga bien lo quita. */
+  const saveFailed = useRef(false);
   const [client, setClient] = useState<EngineClient | null>(null);
-  const [status, setStatus] = useState('Sin ROM cargada');
+  const [input, setInput] = useState<Input | null>(null);
+  const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [lastRom, setLastRom] = useState<string | null>(null);
+  const [settings, setSettings] = useState(() => loadSettings(window.localStorage));
+  const [realSpeed, setRealSpeed] = useState<number | null>(null);
+  const [notice, setNotice] = useState<{ text: string; id: number } | null>(null);
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
 
@@ -45,6 +57,7 @@ export function App() {
     window.sslink.onEngineCrashed((code) => {
       setError(`El motor se ha cerrado inesperadamente (código ${code}). Puedes volver a cargar la ROM.`);
       setClient(null); // ese motor ya no existe: la sala deja de anunciar su juego
+      setSession(null);
     });
     window.sslink.onAutoload((path) => void load(path));
     void window.sslink.lastRom().then(setLastRom);
@@ -56,33 +69,84 @@ export function App() {
 
   // Conecta imagen, sonido, controles y estado con el motor actual.
   useEffect(() => {
-    if (!client || !canvas.current) return;
-    const cv = canvas.current;
-    const ctx = cv.getContext('2d')!;
-    const audio = new Audio();
+    if (!client) return;
+    const sound = (audio.current = new Audio());
     const subs = [
-      client.on('av', (m) => audio.start(m.av.sampleRate)),
-      client.on('audio', (m) => audio.push(new Int16Array(m.samples))),
+      client.on('av', (m) => sound.start(m.av.sampleRate)),
+      client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
       client.on('frame', (m) =>
         showFrame(
           m,
-          (rgba, width, height) => {
-            if (cv.width !== width || cv.height !== height) [cv.width, cv.height] = [width, height];
-            ctx.putImageData(new ImageData(rgba, width, height), 0, 0);
-          },
+          (rgba, width, height) => paintScreens(new ImageData(rgba, width, height), screens.current, canvases.current),
           () => client.send({ t: 'frame-ack' }),
         ),
       ),
-      client.on('session', (m) => setSession(m)),
-      client.on('error', (m) => setError(m.message)),
+      client.on('session', (m) => {
+        screens.current = m.screens;
+        setSession(m);
+        setStatus('');
+      }),
+      client.on('saved', (m) => {
+        setSession((s) => s && { ...s, savedAt: m.at });
+        if (saveFailed.current) setError(null);
+        saveFailed.current = false;
+      }),
+      client.on('speed', (m) => setRealSpeed(m.real)),
+      client.on('error', (m) => {
+        setError(m.message);
+        saveFailed.current = m.saving ?? false;
+        setStatus('');
+      }),
     ];
-    const input = new Input(window, cv, (state) => client.send({ t: 'input', state }));
-    void input;
+    const controls = new Input(window, (state) => client.send({ t: 'input', state }));
+    setInput(controls);
     return () => {
       subs.forEach((s) => s.dispose());
-      audio.stop();
+      controls.dispose();
+      sound.stop();
+      setRealSpeed(null);
     };
   }, [client]);
+
+  // El táctil, en el lienzo de la pantalla táctil de la consola.
+  useEffect(() => {
+    const i = session?.screens.findIndex((s) => s.touch) ?? -1;
+    const canvas = canvases.current[i];
+    if (!input || !session || !canvas) return;
+    const touch = input.touch(canvas, session.screens[i], frameSize(session.screens));
+    return () => touch.dispose();
+  }, [input, session?.screens]);
+
+  // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
+  useEffect(() => saveSettings(window.localStorage, settings), [settings]);
+  useEffect(() => audio.current?.setVolume(settings.muted ? 0 : settings.volume), [client, settings.muted, settings.volume]);
+  const started = session !== null;
+  useEffect(() => {
+    if (started) client?.send({ t: 'playback', speed: settings.speed, normalSound: settings.normalSound });
+  }, [client, started, settings.speed, settings.normalSound]);
+
+  function change(patch: Partial<Settings>) {
+    if (patch.speed !== undefined) setRealSpeed(null); // lo medido era a otra velocidad
+    setSettings((s) => ({ ...s, ...patch }));
+  }
+
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(id);
+  }, [notice]);
+
+  const shortcuts = useRef<Parameters<typeof listenShortcuts>[1]>(() => {});
+  shortcuts.current = (shortcut) => {
+    if (shortcut === 'swap') return change(swap({ direction: settings.direction, split: settings.split, swapped: settings.swapped }));
+    const speed = SPEEDS[SPEEDS.indexOf(settings.speed) + (shortcut === 'faster' ? 1 : -1)] ?? settings.speed;
+    change({ speed });
+    setNotice((n) => ({ text: times(speed), id: (n?.id ?? 0) + 1 }));
+  };
+  useEffect(() => {
+    const sub = listenShortcuts(window, (s) => shortcuts.current(s));
+    return () => sub.dispose();
+  }, []);
 
   // La sala habla con el motor de la ROM cargada en cada momento.
   useEffect(() => {
@@ -98,28 +162,33 @@ export function App() {
     setStatus('Cargando…');
     try {
       await window.sslink.loadRom(path);
-      setStatus(path);
-      canvas.current?.focus();
+      setLastRom(path);
+      game.current?.focus();
     } catch (err) {
+      setStatus('');
       setError(`No se pudo cargar: ${(err as Error).message}`);
     }
   }
 
   return (
     <>
-      <header>
-        <button onClick={async () => load(await window.sslink.pickRom())}>Cargar ROM</button>
-        {lastRom && (
-          <button title={lastRom} onClick={() => load(lastRom)}>
-            Última ROM
-          </button>
-        )}
-        <span id="status">{status}</span>
-      </header>
+      <Toolbar
+        game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
+        status={status}
+        lastRom={lastRom}
+        onPick={async () => load(await window.sslink.pickRom())}
+        onLast={() => load(lastRom)}
+        settings={settings}
+        onChange={change}
+        realSpeed={realSpeed}
+        twoScreens={session?.screens.length !== 1}
+        onFullscreen={() => void game.current?.requestFullscreen()}
+        focusGame={() => game.current?.focus()}
+      />
       <UpdateBar api={window.sslink} />
       {error && <p className="error">{error}</p>}
       <main>
-        <canvas id="screen" ref={canvas} width={256} height={384} tabIndex={0} />
+        <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
         <aside id="side">
           {room && (
             <section>

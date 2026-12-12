@@ -49,6 +49,15 @@ export interface SessionContext {
   memory(region?: string): MemoryView | null;
 }
 
+/** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0020). */
+export interface ScreenArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  touch: boolean;
+}
+
 /** Un cambio en la copia de la ROM que se le da al emulador. El archivo del jugador nunca se toca. */
 export interface RomPatch {
   offset: number;
@@ -70,6 +79,8 @@ export interface SystemPlugin {
   /** Extensiones de archivo en minúsculas, con punto. */
   extensions: string[];
   memoryMap: MemoryRegion[];
+  /** Sus pantallas, empezando por la principal. Cómo se colocan lo decide la app. */
+  screens: ScreenArea[];
   readHeader(rom: Uint8Array): RomHeader | null;
   /** Null si no se reconoce cómo genera el sonido este juego. Sin este método, la consola no lo permite. */
   soundPacing?(rom: Uint8Array): SoundPacing | null;

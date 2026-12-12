@@ -88,6 +88,56 @@ describe('EngineHost', () => {
     expect(storage.puts).toEqual(['saves/juego.sav', 'saves/juego.sav']);
   });
 
+  test('la sesión dice cuándo se guardó la partida por última vez', async () => {
+    const { host, storage, posted } = setup();
+    storage.data.set('saves/juego.sav', Uint8Array.of(7));
+    storage.dates.set('saves/juego.sav', 1234);
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ savedAt: 1234 });
+  });
+
+  test('sin partida, o si no se puede saber la fecha, no dice ninguna y el juego arranca igual', async () => {
+    const nothing = setup();
+    await nothing.host.handle({ t: 'load', romPath: PATH });
+    expect(nothing.posted.find((m) => m.t === 'session')).toMatchObject({ savedAt: null });
+    const broken = setup();
+    broken.storage.savedAt = async () => {
+      throw new Error('disco raro');
+    };
+    await broken.host.handle({ t: 'load', romPath: PATH });
+    expect(broken.posted.find((m) => m.t === 'session')).toMatchObject({ savedAt: null });
+  });
+
+  test('cada vez que la partida se escribe, avisa con la hora; si no ha cambiado o falla, no', async () => {
+    const { host, emulator, storage, posted, advance } = setup();
+    const after5s = async () => {
+      for (let i = 0; i < 300; i++) advance(17);
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    const saved = () => posted.filter((m) => m.t === 'saved').map((m) => m.at);
+    await host.handle({ t: 'load', romPath: PATH });
+    await after5s();
+    expect(saved()).toEqual([]);
+    emulator.save[0] = 1;
+    const before = Date.now();
+    await after5s();
+    expect(saved()).toHaveLength(1);
+    expect(saved()[0]).toBeGreaterThanOrEqual(before);
+    expect(saved()[0]).toBeLessThanOrEqual(Date.now());
+    storage.put = async () => {
+      throw new Error('disco lleno');
+    };
+    emulator.save[0] = 2;
+    await after5s();
+    expect(saved()).toHaveLength(1);
+  });
+
+  test('la sesión lleva las pantallas de la consola', async () => {
+    const { host, posted } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ screens: [{ y: 0, touch: false }, { y: 192, touch: true }] });
+  });
+
   test('si falla un guardado periódico, avisa del error sin tumbar el motor', async () => {
     const { host, emulator, storage, posted, advance } = setup();
     await host.handle({ t: 'load', romPath: PATH });
@@ -97,7 +147,7 @@ describe('EngineHost', () => {
     emulator.save[0] = 1;
     while (emulator.frames < 300) advance(17);
     await new Promise((r) => setTimeout(r, 0));
-    expect(posted.some((m) => m.t === 'error' && /disco lleno/.test(m.message))).toBe(true);
+    expect(posted.some((m) => m.t === 'error' && m.saving && /disco lleno/.test(m.message))).toBe(true);
   });
 
   test('al parar escribe la partida si ha cambiado, descarga el emulador y avisa al final', async () => {
@@ -221,6 +271,19 @@ describe('EngineHost: la partida guardada nunca se pisa', () => {
     expect(posted.some((m) => m.t === 'session')).toBe(false);
     expect(scheduled()).toBe(0);
     expect(storage.puts).toEqual([]);
+  });
+
+  test('si llega stop mientras se mira la fecha del guardado, tampoco arranca', async () => {
+    const { host, storage, posted, scheduled } = setup();
+    let release: (v: number | null) => void = () => {};
+    storage.savedAt = () => new Promise((r) => (release = r));
+    const loading = host.handle({ t: 'load', romPath: PATH });
+    await new Promise((r) => setTimeout(r, 0));
+    await host.stop();
+    release(1234);
+    await loading;
+    expect(posted.at(-1)).toEqual({ t: 'stopped' });
+    expect(scheduled()).toBe(0);
   });
 
   test('los guardados van en orden: el final no empieza hasta que termina el anterior', async () => {

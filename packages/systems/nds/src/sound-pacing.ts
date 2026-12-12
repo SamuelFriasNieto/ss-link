@@ -137,11 +137,11 @@ const findAll = (code: Uint32Array, words: number[]) => [...code.keys()].filter(
  * Los compases reconocidos: el aviso, y la alarma que lo lanza. La alarma sale de donde el juego la pone en marcha, con
  * tres datos seguidos: a quién avisa, cada cuánto y la propia alarma.
  */
-function findBeats(code: Uint32Array): { at: number; alarm: number }[] {
+function findBeats(code: Uint32Array): { at: number; alarm: number; loadedAt: number }[] {
   const starts = findAll(code, [BEAT_PERIOD])
     .map((i) => ({ callback: code[i - 1], alarm: code[i + 1] }))
     .filter((s) => inArm7Ram(s.callback) && inArm7Ram(s.alarm));
-  return findAll(code, BEAT).flatMap((at) => starts.filter((s) => isBeatOf(code, at, s.callback)).map((s) => ({ at, alarm: s.alarm })));
+  return findAll(code, BEAT).flatMap((at) => starts.filter((s) => isBeatOf(code, at, s.callback)).map((s) => ({ at, alarm: s.alarm, loadedAt: s.callback - at * 4 })));
 }
 
 /**
@@ -163,6 +163,8 @@ export function soundPacing(rom: Uint8Array, known = NITRO_TIMER): SoundPacing |
   if (timers.length !== 1 || beats.length !== 1) return null;
   const [timer] = timers;
   const [beat] = beats;
+  // El ARM7 se carga por bloques. De una función se salta a la otra, así que tienen que estar en el mismo.
+  if (!inArm7Ram(beat.loadedAt + timer * 4)) return null;
 
   const call = code[timer + known.pitchTableCall];
   if (call >>> 24 !== 0xeb) return null;

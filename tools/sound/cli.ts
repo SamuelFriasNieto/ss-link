@@ -23,6 +23,7 @@ const root = resolve(__dirname, '..', '..');
 /** Graba `seconds` de sonido al acabar el plan. `how`: sin tocar la ROM, frenando la consola o comprimiendo. */
 function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds: number, file: string): void {
   const work = mkdtempSync(join(outDir, 'core-'));
+  process.on('exit', () => rmSync(work, { recursive: true, force: true })); // también si la grabación falla
   const rom = new Uint8Array(readFileSync(romPath));
   const pacing = how === 'slowed' ? ndsSystem.soundPacing!(rom) : null;
   if (how === 'slowed' && !pacing) throw new Error('No se reconoce el programa de sonido de este juego');
@@ -58,7 +59,6 @@ function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds
   recording = true;
   run(Math.round(seconds * av.fps * speed));
   emu.unload();
-  rmSync(work, { recursive: true, force: true });
   writeWav(file, parts, Math.round(av.sampleRate));
 }
 

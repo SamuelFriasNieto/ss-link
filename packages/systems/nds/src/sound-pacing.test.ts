@@ -146,6 +146,8 @@ describe('soundPacing: solo toca lo que reconoce', () => {
     ['sin dónde se pone la alarma', [DRIVER[0], DRIVER[1], DRIVER[3]]],
     ['con un compás que llama a algo que no es una función', DRIVER.slice(0, 3)],
     ['con la función del tono cambiada por dentro', [...DRIVER, [TIMER_AT, other(40)]]],
+    // El ARM7 se carga por bloques: aquí, el aviso dice que el programa empieza tan arriba que el tono caería fuera.
+    ['con las dos funciones en bloques distintos', [DRIVER[0], [BEAT_AT, [...beatWords.slice(0, 5), LOADED_AT - BEAT_AT + SEND_AT, QUEUE]], [START_AT, [LOADED_AT, 0xaa8, ALARM]], DRIVER[3]]],
     ['con la función del tono repetida', [...DRIVER, [0x400, timerWords]]],
     ['con dos compases posibles', [...DRIVER, [0x540, beatWords], [0x580, [LOADED_AT + 0x540, 0xaa8, ALARM]]]],
     ['con una alarma fuera de la memoria del sonido', [...DRIVER, [START_AT, [LOADED_AT + BEAT_AT, 0xaa8, 0x1234]]]],

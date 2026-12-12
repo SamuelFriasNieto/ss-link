@@ -32,6 +32,21 @@ describe('EngineHost: el sonido a 1× aunque el juego vaya a otra velocidad', ()
     expect(posted.find((m) => m.t === 'session')).toMatchObject({ keepsSound: false });
   });
 
+  test.each<[string, () => SoundPacing]>([
+    [
+      'falla',
+      () => {
+        throw new Error('ROM rara');
+      },
+    ],
+    ['pide un cambio que no cabe en la ROM', () => ({ ...pacing, patches: [...pacing.patches, { offset: 0x1ff, bytes: Uint8Array.of(1, 2) }] })],
+  ])('si preparar el sonido %s, el juego arranca con su ROM intacta', async (_why, soundPacing) => {
+    const s = setup({ system: { soundPacing } });
+    await s.host.handle({ t: 'load', romPath: PATH });
+    expect(s.emulator.rom).toEqual(romWithCode('IPGS'));
+    expect(s.posted.find((m) => m.t === 'session')).toMatchObject({ keepsSound: false });
+  });
+
   test('el ritmo se escribe antes de cada fotograma', async () => {
     const s = await playing(4, true);
     const order: string[] = [];

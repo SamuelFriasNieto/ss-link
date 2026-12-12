@@ -27,6 +27,8 @@ import { SPEEDS, type FromEngine, type ToEngine } from './protocol';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
 const MAX_CATCH_UP = 3;
+/** Retraso que se recupera, entre varias tandas. Lo que pase de aquí se pierde: el juego no corre de más para alcanzarlo. */
+const MAX_BACKLOG_MS = 100;
 /** Lo que puede durar una tanda de fotogramas: después hay que atender los mensajes y enseñar la imagen. */
 const MAX_BATCH_MS = 12;
 /** A la ventana no se le mandan más de unos 60 fotogramas por segundo (con margen para el bucle, que va de 4 en 4 ms). */
@@ -48,7 +50,8 @@ export interface EngineHostDeps {
   schedule?: (tick: () => boolean) => () => void;
 }
 
-const defaultSchedule = (tick: () => boolean) => {
+/** El bucle del motor: cada 4 ms, o en cuanto se pueda si aún queda trabajo. */
+export const everyTick = (tick: () => boolean) => {
   let again: NodeJS.Immediate | null = null;
   const run = () => {
     if (again) clearImmediate(again);
@@ -72,6 +75,7 @@ export class EngineHost {
   private fps = 60;
   private last = 0;
   private acc = 0;
+  private chosen = 1;
   private readonly governor = new SpeedGovernor();
   private busyFrames = 0;
   private busyMs = 0;
@@ -122,7 +126,13 @@ export class EngineHost {
       return;
     }
     if (m.t === 'playback') {
-      if (SPEEDS.includes(m.speed)) this.governor.choose(m.speed);
+      if (SPEEDS.includes(m.speed) && m.speed !== this.chosen) {
+        this.chosen = m.speed;
+        this.governor.choose(m.speed);
+        // La velocidad real se mide desde aquí: mezclada con la de antes, no diría nada.
+        this.measuredAt = this.now();
+        this.measuredFrames = 0;
+      }
       this.wantsNormalSound = m.normalSound !== false;
       return;
     }
@@ -150,6 +160,7 @@ export class EngineHost {
       this.fps = av.fps;
       const key = saveKey(romPath);
       const saved = await storage.get(key);
+      const savedAt = await this.lastSave(key);
       if (this.stopped) return; // llegó stop mientras se leía: no arrancar ni guardar nada
       if (saved && !emulator.writeSaveRam(saved)) {
         return post({ t: 'error', message: 'El núcleo no aceptó la partida guardada; no se carga para no sobrescribirla' });
@@ -176,12 +187,24 @@ export class EngineHost {
         features: this.session.features,
         hello: peerHello(id, plugins, this.session.features),
         keepsSound: this.pacing !== null,
+        screens: plugins.systems.find((s) => s.id === id.rom.systemId)?.screens ?? [],
+        savedAt,
       });
       this.last = this.savedAt = this.measuredAt = this.busySince = this.now();
       this.acc = 0;
-      this.cancelLoop = (this.deps.schedule ?? defaultSchedule)(() => this.step());
+      this.cancelLoop = (this.deps.schedule ?? everyTick)(() => this.step());
     } catch (err) {
       post({ t: 'error', message: `No se pudo cargar la ROM: ${message(err)}` });
+    }
+  }
+
+  /** Solo informa al jugador: si no se puede saber, no pasa nada. */
+  private async lastSave(key: string): Promise<number | null> {
+    try {
+      return await this.deps.storage.savedAt(key);
+    } catch (err) {
+      console.error('No se pudo saber cuándo se guardó la partida:', err);
+      return null;
     }
   }
 
@@ -189,7 +212,10 @@ export class EngineHost {
   private prepareSound(rom: Uint8Array, systemId: string): SoundPacing | null {
     try {
       const pacing = this.deps.plugins.systems.find((s) => s.id === systemId)?.soundPacing?.(rom) ?? null;
-      for (const p of pacing?.patches ?? []) rom.set(p.bytes, p.offset);
+      const patches = pacing?.patches ?? [];
+      const outside = patches.find((p) => p.offset < 0 || p.offset + p.bytes.length > rom.length);
+      if (outside) throw new Error(`cambio fuera de la ROM, en ${outside.offset}`); // todos o ninguno: nunca a medias
+      for (const p of patches) rom.set(p.bytes, p.offset);
       return pacing;
     } catch (err) {
       console.error('No se pudo preparar el sonido:', err);
@@ -232,11 +258,11 @@ export class EngineHost {
     }
     this.measuredFrames += n;
     const behind = this.acc >= frameMs;
-    if (behind) this.acc = frameMs; // la máquina va lenta: no acumular retraso
+    this.acc = Math.min(this.acc, Math.max(frameMs, MAX_BACKLOG_MS * speed));
     this.reportSpeed(t);
     if (t - this.savedAt >= SAVE_EVERY_MS) {
       this.savedAt = t;
-      this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` }));
+      this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true }));
     }
     this.sendFrame(t);
     if (n > 0) this.measure(n, t);
@@ -305,6 +331,7 @@ export class EngineHost {
       this.lastSaved = previous; // no se guardó: el próximo intento debe volver a escribir
       throw err;
     }
+    this.deps.post({ t: 'saved', at: Date.now() });
   }
 
   /** Antes de la primera escritura de la sesión, copia en `.sav.bak` la partida que había al cargar. Si falla, no se toca el `.sav`. */
@@ -329,7 +356,7 @@ export class EngineHost {
     try {
       await this.flushSave();
     } catch (err) {
-      this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` });
+      this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true });
     }
     try {
       this.session?.dispose();

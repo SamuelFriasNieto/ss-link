@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SslinkApi } from '../../src/preload/preload';
 import { App } from '../../src/renderer/App';
+import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
 
 let crashed: (code: number) => void = () => {};
 let roomsUrl: string | null = null;
@@ -14,7 +15,7 @@ beforeEach(() => {
   roomsUrl = null;
   cleanup();
   window.localStorage.clear();
-  HTMLCanvasElement.prototype.getContext = (() => null) as never;
+  stubBrowser();
   const api: SslinkApi = {
     pickRom: async () => null,
     lastRom: async () => null,
@@ -71,17 +72,6 @@ class FakeWebSocket {
   close() {}
 }
 
-/** El canal con un proceso de motor de mentira, como el que entrega el preload. */
-function engineArrives() {
-  const listeners: ((e: { data: unknown }) => void)[] = [];
-  const port = { addEventListener: (_t: string, cb: (e: { data: unknown }) => void) => void listeners.push(cb), start() {}, postMessage() {} };
-  const ev = new Event('message');
-  Object.defineProperty(ev, 'data', { value: 'engine-port' });
-  Object.defineProperty(ev, 'ports', { value: [port] });
-  act(() => void window.dispatchEvent(ev));
-  return (m: unknown) => act(() => listeners.forEach((cb) => cb({ data: m })));
-}
-
 test('la sala anuncia el juego del motor que arranca y lo retira si ese motor cae', async () => {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
@@ -94,9 +84,9 @@ test('la sala anuncia el juego del motor que arranca y lo retira si ese motor ca
     ws.onmessage?.({ data: JSON.stringify({ t: 'welcome', you: 'p0', peers: [] }) });
   });
 
-  const engine = engineArrives();
+  const { engine } = engineArrives();
   const hello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: 'soul-silver-es', label: 'SoulSilver', familyWire: 1, features: [] };
-  engine({ t: 'session', label: 'SoulSilver', level: 'exact', gameCode: 'IPGS', features: [], hello });
+  engine(sessionOf({ hello }));
   expect(ws.sent.at(-1)).toEqual({ t: 'game', hello });
 
   await act(async () => crashed(1));
