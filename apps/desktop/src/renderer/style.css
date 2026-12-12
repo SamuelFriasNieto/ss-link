@@ -316,6 +316,10 @@ select {
   white-space: nowrap;
 }
 
+.mon-card-ability {
+  margin: 0 0 4px;
+}
+
 .mon-card-body {
   display: flex;
   gap: 12px;

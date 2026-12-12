@@ -1,13 +1,17 @@
 import type { ReactNode } from 'react';
 import { baseStats, baseStatsTotal } from '../gen4/base-stats';
 import type { StatSet } from '../gen4/pk4';
+import { abilityName } from '../ability';
 import { natureInfo } from '../nature';
 import type { WireMonDetails } from '../wire';
 import { StatBars } from './StatBars';
 import { EV_MAX_STAT, IV_MAX, StatStar } from './StatStar';
 
-/** Lo que dibuja la tarjeta: la especie y el detalle (un `PartyMon` propio, o el `details` de un amigo). */
-export type MonCard = WireMonDetails & { species: number };
+/**
+ * Lo que dibuja la tarjeta: la especie y el detalle (un `PartyMon` propio, o el `details` de un amigo). `ability` solo
+ * la traen los Pokémon propios y los rivales: no viaja por la sala.
+ */
+export type MonCard = WireMonDetails & { species: number; ability?: number };
 
 /** Cómo se dibujan los IVs y los EVs en la tarjeta. */
 export type ChartKind = 'star' | 'bars';
@@ -68,6 +72,9 @@ export function MonSummary({
   const bars = chart === 'bars';
   return (
     <div className="mon-card" role="tooltip" id={id}>
+      {mon.ability !== undefined && mon.ability > 0 && (
+        <p className="mon-card-ability">Habilidad {abilityName(mon.ability) ?? `#${mon.ability}`}</p>
+      )}
       <div className="mon-card-body">
         <table className="mon-card-table mono">
           <thead>

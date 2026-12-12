@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { MonCard } from './MonSummary';
-import { CHART_STORAGE_KEY, PartyList, type PartyListItem } from './PartyList';
+import { CHART_STORAGE_KEY, PartyList, type PartyListItem, useChartKind } from './PartyList';
 
 afterEach(() => {
   cleanup();
@@ -80,4 +80,24 @@ describe('lista de un equipo con su tarjeta', () => {
       Object.defineProperty(window, 'localStorage', original);
     }
   });
+});
+
+test('useChartKind comparte la elección con las listas', () => {
+  function Probe() {
+    const [chart, setChart] = useChartKind();
+    return <button onClick={() => setChart('bars')}>{'elegida:' + chart}</button>;
+  }
+  render(
+    <>
+      <Probe />
+      <PartyList items={[items[0]]} />
+    </>,
+  );
+  // La elección de otros tests persiste en el módulo: se parte de estrella para que el cambio a barras se note.
+  fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
+  fireEvent.click(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Estrella' }));
+  expect(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(screen.getByRole('button', { name: /^elegida:/ }));
+  fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
+  expect(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
 });
