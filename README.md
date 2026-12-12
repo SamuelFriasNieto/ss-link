@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido y la colocación de las pantallas; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -88,6 +88,7 @@ Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Últ
 | Estados | Guarda el juego tal como está en uno de 4 huecos, y vuelve a él cuando quieras. **Deshacer carga** vuelve a donde estabas antes de la última carga | `F1`–`F4` cargan el hueco 1–4; con `Shift` izquierdo, guardan en él |
 | Velocidad | De 0,5× a 5×. Si tu PC no llega, baja a la mayor entera que aguanta y la barra lo dice | `,` baja y `.` sube |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
+| Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Tamaño y reparto | Cuánto ocupa el juego, y cuánto de eso la pantalla de arriba | |
 | Disposición | Apiladas o lado a lado, con la de arriba o la táctil mayor | `E` intercambia las dos |

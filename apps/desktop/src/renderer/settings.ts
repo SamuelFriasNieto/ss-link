@@ -1,5 +1,5 @@
 // Lo que el jugador elige en la barra. Se recuerda entre sesiones, para todos los juegos.
-import { SPEEDS, STATE_SLOTS } from '../engine/protocol';
+import { DAY_TIMES, SPEEDS, STATE_SLOTS, type DayTime } from '../engine/protocol';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
 
 export interface Settings extends Arrangement {
@@ -13,9 +13,11 @@ export interface Settings extends Arrangement {
   size: number;
   /** El hueco de estados de guardado elegido, de 1 a 4 (ADR 0025). */
   stateSlot: number;
+  /** La franja del día en la que se queda el juego; null: sigue a la hora del PC (ADR 0026). */
+  timeOfDay: DayTime | null;
 }
 
-export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false, stateSlot: 1 };
+export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false, stateSlot: 1, timeOfDay: null };
 
 const KEY = 'sslink.player';
 const isFlag = (v: unknown) => typeof v === 'boolean';
@@ -31,6 +33,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   split: within(SPLIT.min, SPLIT.max),
   swapped: isFlag,
   stateSlot: (v) => Number.isInteger(v) && within(1, STATE_SLOTS)(v),
+  timeOfDay: (v) => v === null || (typeof v === 'string' && Object.hasOwn(DAY_TIMES, v)),
 };
 
 /** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */

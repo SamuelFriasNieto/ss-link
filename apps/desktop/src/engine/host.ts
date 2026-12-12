@@ -23,7 +23,7 @@ import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
 import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
-import { SPEEDS, STATE_SLOTS, type FromEngine, type ToEngine } from './protocol';
+import { DAY_TIMES, SPEEDS, STATE_SLOTS, type FromEngine, type ToEngine } from './protocol';
 import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
@@ -181,6 +181,11 @@ export class EngineHost {
         this.measuredFrames = 0;
       }
       this.wantsNormalSound = m.normalSound !== false;
+      return;
+    }
+    if (m.t === 'clock') {
+      if (m.time === null) this.deps.emulator.setClockHour(null);
+      else if (Object.hasOwn(DAY_TIMES, m.time)) this.deps.emulator.setClockHour(DAY_TIMES[m.time]);
       return;
     }
     if (m.t === 'state') return this.stateOrder(m);

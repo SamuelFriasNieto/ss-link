@@ -11,17 +11,7 @@ const ELECTRON: string = require('electron') as unknown as string; // en Node, e
 // Electron prohíbe las vistas directas sobre memoria nativa (koffi.view); en Node sí funcionan.
 // Este test ejecuta el anfitrión con el runtime de Electron para cazar ese tipo de fallo.
 test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () => {
-  const TMP = mkdtempSync(join(tmpdir(), 'sslink-')); // el núcleo crea aquí su carpeta "melonDS DS"
-  try {
-    runInElectron(TMP);
-  } finally {
-    rmSync(TMP, { recursive: true, force: true });
-  }
-}, 40000);
-
-function runInElectron(TMP: string) {
-  const script = `
-    require('ts-node/register/transpile-only');
+  const out = runInElectron((TMP) => `
     const koffi = require('koffi');
     const { LibretroCore, readNative, writeNative } = require(${JSON.stringify(join(__dirname, 'libretro.ts'))});
     const c = new LibretroCore(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, { video() {}, audio() {}, input() { return 0; } });
@@ -37,15 +27,46 @@ function runInElectron(TMP: string) {
       koffi.free(mem);
       process.stdout.write(' copy' + size + '=' + back[0] + ',' + back[size - 1]);
     }
-  `;
-  const out = execFileSync(ELECTRON, ['-e', script], {
-    // ts-node ignora el tsconfig del paquete (pensado para el empaquetador) y compila a CommonJS.
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', TS_NODE_SKIP_PROJECT: 'true', TS_NODE_COMPILER_OPTIONS: JSON.stringify({ module: 'commonjs', moduleResolution: 'node', esModuleInterop: true }) },
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 30000,
-  });
+  `);
   expect(out).toMatch(/melonDS/i);
   expect(out).toContain('copy16=7,9');
   expect(out).toContain(`copy${128 << 20}=7,9`);
+}, 40000);
+
+// El truco de la hora (ADR 0026) escribe en la biblioteca de C del núcleo: la hora de Electron no puede cambiar con ella.
+test.skipIf(!existsSync(DLL))('la hora fija de la consola funciona dentro de Electron, y la de la app no cambia', () => {
+  const out = runInElectron((TMP) => `
+    const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
+    const { consoleClock, idleRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
+    const emu = new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }]);
+    emu.load(idleRom(), 'quieta.nds');
+    const zone = () => [new Date().getTimezoneOffset(), new Date(0).getHours(), process.env.TZ].join();
+    const before = zone();
+    for (const hour of [8, 22]) {
+      emu.setClockHour(hour);
+      emu.runFrame();
+      process.stdout.write(' consola=' + consoleClock(emu.saveState()).hour);
+    }
+    process.stdout.write(' app=' + (zone() === before));
+    emu.unload();
+  `);
+  expect(out).toContain('consola=8');
+  expect(out).toContain('consola=22');
+  expect(out).toContain('app=true');
+}, 40000);
+
+/** Ejecuta un programa con el runtime de Electron y devuelve lo que escribe. `TMP`: una carpeta para el núcleo, que crea ahí la suya («melonDS DS»). */
+function runInElectron(program: (TMP: string) => string): string {
+  const TMP = mkdtempSync(join(tmpdir(), 'sslink-'));
+  try {
+    return execFileSync(ELECTRON, ['-e', `require('ts-node/register/transpile-only');${program(TMP)}`], {
+      // ts-node ignora el tsconfig del paquete (pensado para el empaquetador) y compila a CommonJS.
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', TS_NODE_SKIP_PROJECT: 'true', TS_NODE_COMPILER_OPTIONS: JSON.stringify({ module: 'commonjs', moduleResolution: 'node', esModuleInterop: true }) },
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 30000,
+    });
+  } finally {
+    rmSync(TMP, { recursive: true, force: true });
+  }
 }

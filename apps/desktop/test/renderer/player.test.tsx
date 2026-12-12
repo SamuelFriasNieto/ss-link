@@ -71,6 +71,16 @@ describe('velocidad y sonido', () => {
     expect(e.sent('playback').at(-1)).toEqual({ t: 'playback', speed: 4, normalSound: false });
   });
 
+  test('al arrancar un juego, el motor sabe en qué hora dejarlo; y otra vez en cada cambio', async () => {
+    const e = await playing();
+    expect(e.sent('clock')).toEqual([{ t: 'clock', time: null }]);
+    fireEvent.click(screen.getByRole('button', { name: 'Hora del juego: sigue a tu reloj' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Noche' }));
+    expect(e.sent('clock').at(-1)).toEqual({ t: 'clock', time: 'night' });
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir mi reloj' }));
+    expect(e.sent('clock').at(-1)).toEqual({ t: 'clock', time: null });
+  });
+
   test('las teclas , y . bajan y suben un escalón, sin salirse', async () => {
     const e = await playing();
     press('Period');
@@ -381,8 +391,11 @@ describe('la partida y los ajustes', () => {
     choose('Velocidad', '3');
     choose('Disposición', 'side-top');
     choose('Tamaño del juego', '80');
+    fireEvent.click(screen.getByRole('button', { name: 'Hora del juego: sigue a tu reloj' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Noche' }));
     cleanup();
     const e = await playing();
+    expect(e.sent('clock')).toEqual([{ t: 'clock', time: 'night' }]);
     expect(e.sent('playback')).toEqual([{ t: 'playback', speed: 3, normalSound: true }]);
     expect((screen.getByLabelText('Disposición') as HTMLSelectElement).value).toBe('side-top');
     expect((screen.getByLabelText('Tamaño del juego') as HTMLInputElement).value).toBe('80');

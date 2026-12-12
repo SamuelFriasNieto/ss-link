@@ -80,6 +80,11 @@ export class FakeEmulator implements Emulator, Memory {
     this.pokes.push([region, address, bytes.slice()]);
     return true;
   }
+  /** La hora en la que se ha dejado la consola; null: la del PC. */
+  clockHour: number | null = null;
+  setClockHour(hour: number | null) {
+    this.clockHour = hour;
+  }
   regions() {
     return [MAIN];
   }

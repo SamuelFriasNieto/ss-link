@@ -1,5 +1,7 @@
 import type { AvInfo, Emulator, InputState, Memory, MemoryRegion, VideoFrame } from '@ss-link/core';
 import { MemoryView } from '@ss-link/core';
+import { CoreClock, msvcrtZone, SYNCED_CLOCK } from './core-clock';
+import { CoreOptions } from './core-options';
 import { LibretroCore } from './libretro';
 import { DEVICE_JOYPAD, DEVICE_POINTER, MEMORY_SAVE_RAM, MEMORY_SYSTEM_RAM, POINTER } from './libretro-types';
 import { seal, unseal } from './state-seal';
@@ -29,6 +31,7 @@ export function offsetInRegion(region: MemoryRegion, address: number, length: nu
  */
 export class LibretroEmulator implements Emulator, Memory {
   private readonly core: LibretroCore;
+  private readonly clock = new CoreClock(msvcrtZone());
   private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
   private videoCb: (f: VideoFrame) => void = () => {};
   private audioCb: (s: Int16Array) => void = () => {};
@@ -44,7 +47,7 @@ export class LibretroEmulator implements Emulator, Memory {
       video: (rgba, width, height) => this.videoCb({ rgba, width, height }),
       audio: (samples) => this.audioCb(samples),
       input: (port, device, _index, id) => inputValue(this.input, port, device, id),
-    });
+    }, new CoreOptions(SYNCED_CLOCK));
   }
 
   /** Nombre y versión del núcleo («melonDS DS 1.4.0»): va en cada estado de guardado, para diagnosticar. */
@@ -61,7 +64,9 @@ export class LibretroEmulator implements Emulator, Memory {
   }
 
   runFrame(): void {
-    if (this.loaded) this.core.runFrame();
+    if (!this.loaded) return;
+    this.clock.update();
+    this.core.runFrame();
   }
 
   setInput(state: InputState): void {
@@ -96,6 +101,10 @@ export class LibretroEmulator implements Emulator, Memory {
     return state !== null && this.core.unserialize(state);
   }
 
+  setClockHour(hour: number | null): void {
+    this.clock.setHour(hour);
+  }
+
   regions(): MemoryRegion[] {
     return this.memoryMap;
   }
@@ -119,5 +128,6 @@ export class LibretroEmulator implements Emulator, Memory {
     this.alive = false;
     this.loaded = false;
     this.core.unload();
+    this.clock.release();
   }
 }

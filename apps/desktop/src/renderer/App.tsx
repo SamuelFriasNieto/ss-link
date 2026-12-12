@@ -137,6 +137,9 @@ export function App() {
   useEffect(() => {
     if (started) client?.send({ t: 'playback', speed: settings.speed, normalSound: settings.normalSound });
   }, [client, started, settings.speed, settings.normalSound]);
+  useEffect(() => {
+    if (started) client?.send({ t: 'clock', time: settings.timeOfDay });
+  }, [client, started, settings.timeOfDay]);
 
   function change(patch: Partial<Settings>) {
     if (patch.speed !== undefined) setRealSpeed(null); // lo medido era a otra velocidad

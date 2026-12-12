@@ -52,6 +52,11 @@ export interface Emulator {
    * No sabe de qué juego es un estado: puede aceptar el de otra ROM. Eso lo comprueba quien carga (ADR 0025).
    */
   loadState(data: Uint8Array): boolean;
+  /**
+   * La hora del reloj de la consola. Con null, sigue a la del PC a cualquier velocidad del juego. Con un número de 0 a
+   * 23, se queda en esa hora: la fecha, los minutos y los segundos siguen siendo los del PC (ADR 0026).
+   */
+  setClockHour(hour: number | null): void;
   unload(): void;
 }
 

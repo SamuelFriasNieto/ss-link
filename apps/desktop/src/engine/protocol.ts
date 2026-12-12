@@ -11,6 +11,10 @@ export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5
 /** Huecos de estados de guardado (ADR 0025): del 1 al 4. */
 export const STATE_SLOTS = 4;
 
+/** Las franjas del día en las que se puede dejar el juego, con la hora a la que se queda en cada una (ADR 0026). */
+export const DAY_TIMES = { morning: 8, day: 13, evening: 18, night: 22 } as const;
+export type DayTime = keyof typeof DAY_TIMES;
+
 /** Los huecos de estados: cuándo se guardó cada uno (null: vacío), y si se puede deshacer la última carga. */
 export interface StatesInfo {
   slots: (number | null)[];
@@ -29,12 +33,14 @@ export type FromWindow =
   /** Estados de guardado (ADR 0025): guardar o cargar un hueco (1–4), o deshacer la última carga. */
   | { t: 'state'; action: 'save' | 'load'; slot: number }
   | { t: 'state'; action: 'undo' }
+  /** La hora del juego: fija en una franja del día, o null para seguir a la del PC (ADR 0026). */
+  | { t: 'clock'; time: DayTime | null }
   | { t: 'plugin'; id: string; msg: unknown }
   /** La sala que lleva la ventana (ADR 0013): quién hay y lo que llega. El motor lo vuelve a validar. */
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, clock: true, plugin: true, room: true, net: true };
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;
