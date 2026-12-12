@@ -76,6 +76,15 @@ describe('EngineSupervisor', () => {
     ]);
   });
 
+  test('sabe si hay un juego abierto', async () => {
+    const { sup, children } = setup();
+    expect(sup.running).toBe(false);
+    await sup.load('a.nds');
+    expect(sup.running).toBe(true);
+    children[0].emit('exit', 1);
+    expect(sup.running).toBe(false);
+  });
+
   test('si el proceso del motor cae, avisa con su código', async () => {
     const { sup, children, events } = setup();
     await sup.load('a.nds');

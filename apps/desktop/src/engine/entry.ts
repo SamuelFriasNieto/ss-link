@@ -5,10 +5,14 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { plugins } from '../plugins';
 import { EngineHost } from './host';
+import { missingCoreMessage } from './missing-core';
 import { runEngineProcess, type ParentLike } from './process';
 
+/** Null en desarrollo. Lo pone build.mjs al compilar. */
+declare const __PRODUCT__: object | null;
+
 runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => {
-  if (!existsSync(config.dll)) throw new Error(`No se encuentra el núcleo del emulador (${config.dll}). Ejecuta "pnpm fetch-core".`);
+  if (!existsSync(config.dll)) throw new Error(missingCoreMessage(config.dll, { release: __PRODUCT__ !== null }));
   const system = plugins.systems.find((s) => s.id === 'nds')!;
   return new EngineHost({
     emulator: new LibretroEmulator(config.dll, { system: config.system, save: config.saves }, system.memoryMap),

@@ -9,8 +9,9 @@ const trim = (url: string) => url.replace(/\/+$/, '');
 /**
  * La dirección de `--rooms-url` si es un servidor local; si no, la configurada (solo `wss://` y un host); null si no
  * hay. `ignoredFlag`: se pasó `--rooms-url` y no vale (quien crea estar probando en local acabaría en la sala real).
+ * `release`: la versión publicada, cuya CSP no deja conectar con un servidor local.
  */
-export function pickRoomsUrl(flag: string | undefined, configured: string): { url: string | null; ignoredFlag: boolean } {
-  if (flag !== undefined && LOCAL.test(flag)) return { url: trim(flag), ignoredFlag: false };
+export function pickRoomsUrl(flag: string | undefined, configured: string, { release = false } = {}): { url: string | null; ignoredFlag: boolean } {
+  if (flag !== undefined && !release && LOCAL.test(flag)) return { url: trim(flag), ignoredFlag: false };
   return { url: isRoomsServerUrl(configured) ? trim(configured) : null, ignoredFlag: flag !== undefined };
 }

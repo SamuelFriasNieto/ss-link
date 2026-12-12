@@ -9,6 +9,12 @@ export interface SslinkApi {
   onAutoload(cb: (path: string) => void): void;
   /** Versión de la app y servidor de salas (null si no hay ninguno configurado). */
   appInfo(): Promise<{ version: string; roomsUrl: string | null }>;
+  /** Hay una versión nueva descargada, lista para usarse. */
+  onUpdateReady(cb: (version: string) => void): void;
+  /** Abre en el navegador la página de la versión lista (la dirección la pone el proceso principal). */
+  openUpdateNews(): Promise<void>;
+  /** Guarda la partida, cierra y abre la versión nueva. Con un juego abierto, antes pregunta. */
+  restartToUpdate(): Promise<void>;
 }
 
 const api: SslinkApi = {
@@ -18,6 +24,9 @@ const api: SslinkApi = {
   onEngineCrashed: (cb) => void ipcRenderer.on('engine-crashed', (_e, code: number) => cb(code)),
   onAutoload: (cb) => void ipcRenderer.on('autoload', (_e, path: string) => cb(path)),
   appInfo: () => ipcRenderer.invoke('app-info'),
+  onUpdateReady: (cb) => void ipcRenderer.on('update-ready', (_e, version: string) => cb(version)),
+  openUpdateNews: () => ipcRenderer.invoke('update-news'),
+  restartToUpdate: () => ipcRenderer.invoke('update-restart'),
 };
 
 contextBridge.exposeInMainWorld('sslink', api);

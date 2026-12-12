@@ -2,10 +2,23 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones.
-- **Siguiente:** red y salas para jugar con amigos (fase 2).
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo; un instalador para Windows que se actualiza solo.
 
-## Requisitos
+## Instalar
+
+Para Windows 10 u 11 de 64 bits. No hace falta nada más que tu propia ROM.
+
+1. Baja `ss-link-Setup.exe` de la [última versión](https://github.com/SamuelFriasNieto/ss-link/releases/latest) y ábrelo.
+2. Windows avisa de que no conoce al editor, porque la app no lleva firma digital: pulsa **Más información → Ejecutar de todas formas**.
+3. La app se instala y se abre sola. Queda en el escritorio y en el menú Inicio.
+
+Si Windows la bloquea sin dar esa opción, tienes activado el *Control inteligente de aplicaciones* (Seguridad de Windows → Control de aplicaciones y navegador), que no deja pasar apps sin firma. Antes de desactivarlo, mira lo que dice Windows en esa pantalla: en algunas versiones no se puede volver a activar sin reinstalar el sistema.
+
+**Versiones nuevas:** se descargan solas. Cuando hay una lista, la app lo dice y la usa la próxima vez que la abras, o al momento con **Reiniciar ahora**. Guarda antes dentro del juego: lo que no esté guardado ahí se pierde, como al apagar la consola.
+
+**Desinstalar** (Configuración → Aplicaciones) quita la app, pero deja tus partidas en `%APPDATA%\ss-link\`. A veces quedan archivos de la app en `%LOCALAPPDATA%\sslink\`; puedes borrar esa carpeta, que no tiene partidas.
+
+## Requisitos para desarrollar
 
 - Windows 11 x64, Node 24, pnpm 10.
 - Tu propia ROM (p. ej. Pokémon SoulSilver España, código `IPGS`). **Las ROMs no se incluyen ni se suben al repositorio.**
@@ -15,7 +28,7 @@ App de escritorio propia para jugar a juegos de consola con amigos por internet,
 ```bash
 npm i -g pnpm      # una vez, si no tienes pnpm
 pnpm install       # también instala el gancho pre-commit de git
-pnpm fetch-core    # descarga el núcleo melonDS DS a cores/
+pnpm fetch-core    # descarga el núcleo melonDS DS a cores/ (versión fija, ADR 0016)
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
@@ -33,7 +46,7 @@ packages/
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
-tools/                       reglas de capas, puerta del harness, ADRs, investigación de memoria
+tools/                       reglas de capas, puerta del harness, núcleo fijado, ADRs, investigación de memoria
 docs/adr/                    decisiones de arquitectura
 ```
 
@@ -51,6 +64,8 @@ Las reglas de qué capa puede usar qué, y cómo se trabaja en el proyecto (con 
 ```bash
 pnpm --filter @ss-link/desktop start
 ```
+
+(O abre la app instalada; las dos comparten partidas, así que no pueden estar abiertas a la vez.)
 
 Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
 
@@ -80,7 +95,7 @@ pnpm build
 pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot=captura.png --after=15000
 ```
 
-`--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, guarda el canvas del juego y el texto de la interfaz (`.txt`).
+`--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
 
 ### Jugar con un amigo (salas)
 
@@ -97,11 +112,35 @@ pnpm exec electron . --rooms-url=ws://127.0.0.1:8787 --data-dir=../../.pruebas/a
 pnpm exec electron . --rooms-url=ws://127.0.0.1:8787 --data-dir=../../.pruebas/b
 ```
 
-`--data-dir` guarda partidas y ajustes en otra carpeta: copia ahí (`<carpeta>/saves/`) una **copia** de tu `.sav`, nunca el original. `--rooms-url` solo acepta un servidor local (`ws://localhost` o `ws://127.0.0.1`).
+`--data-dir` guarda partidas y ajustes en otra carpeta: copia ahí (`<carpeta>/saves/`) una **copia** de tu `.sav`, nunca el original. `--rooms-url` solo acepta un servidor local (`ws://localhost` o `ws://127.0.0.1`), y la app instalada lo ignora. Con la misma carpeta de datos no se pueden abrir dos: la segunda trae al frente la primera.
 
 ### BIOS
 
 melonDS DS arranca sin BIOS reales (usa sustitutos libres). Si algún juego falla, copia tus propios `bios7.bin`, `bios9.bin` y `firmware.bin` a `%APPDATA%\ss-link\system\`.
+
+## Publicar una versión
+
+1. Sube `version` en `apps/desktop/package.json`, en el PR que lleva los cambios, y únelo a `main`.
+2. Empuja la etiqueta, con la misma versión:
+
+   ```bash
+   git switch main && git pull
+   git tag v0.3.0 && git push origin v0.3.0
+   ```
+
+3. GitHub Actions (*Publicar*) construye el instalador y lo deja en un **borrador** en [Releases](https://github.com/SamuelFriasNieto/ss-link/releases).
+4. Baja del borrador `ss-link-Setup.exe`, pruébalo y pulsa **Publish release**. Hasta entonces no le llega a nadie; después, las apps instaladas la descargan solas en la siguiente hora.
+
+No borres los archivos de la última versión publicada (`RELEASES` y `*.nupkg`): son los que bajan las apps instaladas. Si una versión sale mal, publica otra más alta; las apps nunca vuelven a una anterior.
+
+Para probar el instalador sin publicar nada y sin tocar tu app ni tus partidas:
+
+```bash
+pnpm --filter @ss-link/desktop run installer --test   # ss-link-prueba, en apps/desktop/installer/
+pnpm --filter @ss-link/desktop run installer --test --version=0.3.1 --previous=apps/desktop/installer/prueba-0.3.0   # y una actualización
+```
+
+La app de prueba busca las actualizaciones en `http://127.0.0.1:8799`: sirve ahí la carpeta de la versión nueva.
 
 ## Añadir una versión de un juego
 

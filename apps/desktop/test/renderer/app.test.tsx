@@ -6,6 +6,7 @@ import { App } from '../../src/renderer/App';
 
 let crashed: (code: number) => void = () => {};
 let roomsUrl: string | null = null;
+let updateReady: (version: string) => void = () => {};
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,6 +22,9 @@ beforeEach(() => {
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: () => {},
     appInfo: async () => ({ version: '0.2.0', roomsUrl }),
+    onUpdateReady: (cb) => void (updateReady = cb),
+    openUpdateNews: async () => {},
+    restartToUpdate: async () => {},
   };
   window.sslink = api;
 });
@@ -30,6 +34,12 @@ test('si el motor cae, la ventana lo dice y se puede volver a cargar', async () 
   await act(async () => crashed(3221225477));
   expect(screen.getByText(/El motor se ha cerrado inesperadamente \(código 3221225477\)/)).toBeTruthy();
   expect(screen.getByText('Cargar ROM')).toBeTruthy();
+});
+
+test('la ventana avisa cuando hay una versión nueva lista', async () => {
+  render(<App />);
+  await act(async () => updateReady('0.4.0'));
+  expect(screen.getByText(/La versión 0\.4\.0 está lista/)).toBeTruthy();
 });
 
 test('la sala se puede usar sin haber cargado ninguna ROM', async () => {
