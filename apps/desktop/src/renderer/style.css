@@ -207,3 +207,73 @@ select {
 .friend p {
   margin: 0 0 4px;
 }
+
+/* Chat de la sala */
+.chat-lines {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: 6px;
+  background: #11131a;
+  overflow-wrap: anywhere;
+}
+
+.chat-lines:empty {
+  display: none;
+}
+
+.chat-lines li {
+  padding: 1px 0;
+}
+
+.chat-time {
+  color: #9aa1ad;
+  font-size: 11px;
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-name {
+  font-weight: 600;
+}
+
+.chat-mine .chat-name {
+  color: #8fb8ff;
+}
+
+.chat-notice {
+  color: #9aa1ad;
+  font-style: italic;
+}
+
+.chat-failed {
+  color: #ffb4b4;
+}
+
+.chat-form {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px;
+}
+
+.chat-emojis {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  margin-top: 6px;
+  padding: 4px;
+  border-radius: 6px;
+  background: #11131a;
+}
+
+.chat-emojis button {
+  padding: 2px;
+  font-size: 18px;
+  background: transparent;
+}
+
+.chat-emojis button:hover {
+  background: #2b3040;
+}

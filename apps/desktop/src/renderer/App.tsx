@@ -3,10 +3,12 @@ import type { FeatureStatus } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
+import { ChatPanel } from './Chat';
 import { EngineClient } from './engine-client';
 import { features as featureUis } from './features';
 import { Input } from './input';
 import { RoomPanel } from './Room';
+import { RoomChat } from './room-chat';
 import { linkRoomToEngine } from './room-link';
 import { showFrame } from './screen';
 import { UpdateBar } from './UpdateBar';
@@ -84,6 +86,18 @@ export function App() {
     };
   }, [client]);
 
+  // El chat es de la sala, no del juego (ADR 0019): vive mientras viva el cliente de la sala.
+  const [chat, setChat] = useState<RoomChat | null>(null);
+  useEffect(() => {
+    if (!room?.client) return;
+    const c = new RoomChat(room.client);
+    setChat(c);
+    return () => {
+      c.dispose();
+      setChat(null);
+    };
+  }, [room]);
+
   // La sala habla con el motor de la ROM cargada en cada momento.
   useEffect(() => {
     if (!room?.client || !client) return;
@@ -126,6 +140,7 @@ export function App() {
               <RoomPanel room={room.client} appVersion={room.version} store={window.localStorage} />
             </section>
           )}
+          {chat && <ChatPanel chat={chat} />}
           {session && (
             <section>
               <h2>{session.label}</h2>
