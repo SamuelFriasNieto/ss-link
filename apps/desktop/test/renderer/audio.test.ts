@@ -20,7 +20,8 @@ class FakeNode {
   static made: FakeNode[] = [];
   to: unknown = null;
   got: Int16Array[] = [];
-  port = { postMessage: (m: Int16Array) => void this.got.push(m) };
+  transfers: unknown[][] = [];
+  port = { postMessage: (m: Int16Array, transfer: unknown[] = []) => void (this.got.push(m), this.transfers.push(transfer)) };
   constructor(
     readonly ctx: unknown,
     readonly name: string,
@@ -62,6 +63,7 @@ test('lo que manda el motor llega al hilo del sonido', async () => {
   const samples = Int16Array.of(1, 2);
   audio.push(samples);
   expect(FakeNode.made[0].got).toEqual([samples]);
+  expect(FakeNode.made[0].transfers).toEqual([[samples.buffer]]); // sin copiarlo: el motor ya no lo usa
 });
 
 test('lo que llega antes de estar listo se descarta: sería retraso', async () => {

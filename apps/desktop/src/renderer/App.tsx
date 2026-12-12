@@ -103,10 +103,10 @@ export function App() {
     // ha pasado desde el anterior.
     let next = 0;
     const refresh = (at: number) => {
+      next = requestAnimationFrame(refresh); // lo primero: si algo de lo que sigue falla, el próximo refresco llega igual
       const image = images.next();
       if (image) showFrame(image, (rgba, width, height) => paintScreens(new ImageData(rgba, width, height), screens.current, canvases.current), ack);
       client.send({ t: 'refresh', at }); // después de confirmar: si no, el motor contaría esa imagen como pendiente
-      next = requestAnimationFrame(refresh);
     };
     next = requestAnimationFrame(refresh);
     return () => {

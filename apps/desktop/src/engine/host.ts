@@ -35,6 +35,8 @@ const MAX_BATCH_MS = 25;
 const REFRESH_GONE_MS = 50;
 /** Si a un refresco le toca casi un número entero de fotogramas, se redondea: si no, de vez en cuando uno haría de más o de menos. */
 const ALMOST_WHOLE = 0.01;
+/** Entre dos refrescos no pasa más que esto: una hora más lejana no tiene sentido, y se cuenta con el reloj del motor. */
+const REFRESH_MAX_GAP_MS = 5000;
 /** Imágenes que la ventana puede tener sin confirmar: las dos que guarda en espera (`FrameQueue`) y una de camino. */
 const MAX_UNCONFIRMED = 3;
 /** Con el bucle de repuesto no hay refrescos que marquen cuándo mandar una imagen: unas 60 por segundo como mucho. */
@@ -88,6 +90,8 @@ export class EngineHost {
   /** El último refresco de la ventana: su hora en el reloj de ella, y cuándo llegó. */
   private refreshAt = NaN;
   private refreshSeenAt = -Infinity;
+  /** Lo que ha avanzado el bucle de repuesto desde el último refresco: el siguiente no lo vuelve a contar. */
+  private fallbackMs = 0;
   private chosen = 1;
   private readonly governor = new SpeedGovernor();
   private busyFrames = 0;
@@ -257,31 +261,40 @@ export class EngineHost {
   step(): boolean {
     const t = this.now();
     if (t - this.refreshSeenAt < REFRESH_GONE_MS) return false;
-    return this.advance((t - this.last) * this.framesPerMs(), t);
+    this.fallbackMs += t - this.last;
+    return this.advance((t - this.last) * this.framesPerMs(), t, false);
   }
 
   /**
    * La pantalla se refresca: el juego avanza lo que ha pasado desde el refresco anterior, contado con la hora de la
-   * pantalla. Así cada imagen avanza lo mismo aunque el aviso llegue unos milisegundos antes o después.
+   * pantalla. Así cada imagen avanza lo mismo aunque el aviso llegue unos milisegundos antes o después, y si el motor
+   * se atasca y le llegan varios juntos, cada uno trae solo su parte.
    */
   private refresh(at: number): void {
     const t = this.now();
     const since = at - this.refreshAt;
-    const steady = t - this.refreshSeenAt < REFRESH_GONE_MS && since >= 0 && since < REFRESH_GONE_MS;
+    const sensible = since >= 0 && since < REFRESH_MAX_GAP_MS;
+    // Lo que avanzó el bucle de repuesto mientras no había refrescos ya está contado.
+    const ms = sensible ? Math.max(0, since - this.fallbackMs) : t - this.last;
+    const regular = sensible && this.fallbackMs === 0 && since < REFRESH_GONE_MS;
     this.refreshAt = at;
     this.refreshSeenAt = t;
-    const due = (steady ? since : t - this.last) * this.framesPerMs();
+    this.fallbackMs = 0;
+    const due = ms * this.framesPerMs();
     const whole = Math.round(due);
-    this.advance(steady && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t);
+    this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, true);
   }
 
   private framesPerMs(): number {
     return (this.fps / 1000) * this.governor.target;
   }
 
-  /** Emula `due` fotogramas más los que quedaran pendientes y manda el último a la ventana. Devuelve si aún quedan. */
-  private advance(due: number, t: number): boolean {
-    if (!this.session) return false;
+  /**
+   * Emula `due` fotogramas más los que quedaran pendientes y manda el último a la ventana. Devuelve si aún quedan.
+   * `onRefresh`: lo pide un refresco, que es cuando la ventana quiere una imagen.
+   */
+  private advance(due: number, t: number, onRefresh: boolean): boolean {
+    if (!this.session || this.stopped) return false; // al parar, el juego se queda como se va a guardar
     const speed = this.governor.target;
     this.owed += due;
     this.last = t;
@@ -303,7 +316,7 @@ export class EngineHost {
       this.savedAt = t;
       this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true }));
     }
-    if (this.refreshSeenAt === t || t - this.sentAt >= MIN_FRAME_GAP_MS) this.sendFrame(t);
+    if (onRefresh || t - this.sentAt >= MIN_FRAME_GAP_MS) this.sendFrame(t);
     if (n > 0) this.measure(n, t);
     return behind;
   }

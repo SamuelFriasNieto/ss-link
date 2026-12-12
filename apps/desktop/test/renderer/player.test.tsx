@@ -146,6 +146,21 @@ describe('pantallas', () => {
     expect(e.order(['frame-ack', 'refresh'])).toEqual(['frame-ack', 'refresh']);
   });
 
+  test('si un refresco falla, el siguiente llega igual: la imagen no se congela', async () => {
+    const { refresh } = fakeScreen();
+    const e = await playing();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    e.failOnce('refresh');
+    try {
+      refresh(16);
+    } catch {
+      // que el error salga o no es cosa del navegador; lo que importa es lo siguiente
+    }
+    refresh(33);
+    expect(e.sent('refresh')).toEqual([{ t: 'refresh', at: 33 }]);
+    error.mockRestore();
+  });
+
   test('un fotograma que llega antes que los lienzos también se confirma', async () => {
     const { refresh } = fakeScreen();
     render(<App />);

@@ -25,6 +25,7 @@ async function screenAt(hz: number, speed: number) {
   };
   await refresh(5);
   const images = () => s.posted.filter((m) => m.t === 'frame').length;
+  /** Adelanta el reloj de la ventana y devuelve su hora. */
   return { ...s, refresh, images, jumpClock: (ms: number) => (at += ms) };
 }
 const only = (a: number[]) => [...new Set(a)].sort((x, y) => x - y);
@@ -90,6 +91,43 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
     await refresh(60);
     expect(emulator.frames - before).toBeGreaterThan(55);
     expect(emulator.frames - before).toBeLessThan(66);
+  });
+
+  test('si el motor se atasca y le llegan varios refrescos juntos, el tiempo se cuenta una vez', async () => {
+    const { host, emulator, pass, jumpClock } = await screenAt(60, 1);
+    const before = emulator.frames;
+    pass(60); // el motor, atascado 60 ms: mientras, la ventana manda tres refrescos y se atienden de golpe
+    for (let i = 1; i <= 3; i++) {
+      jumpClock(1000 / 60);
+      await host.handle({ t: 'refresh', at: refreshClock() });
+      await host.handle({ t: 'frame-ack' });
+    }
+    expect(emulator.frames - before).toBe(3);
+
+    function refreshClock() {
+      return jumpClock(0);
+    }
+  });
+
+  test('si la ventana se atasca, el bucle de repuesto sigue, y su tiempo no se cuenta otra vez al volver los refrescos', async () => {
+    const { host, emulator, run, jumpClock } = await screenAt(60, 1);
+    const before = emulator.frames;
+    await run(200); // la ventana no refresca: avanza el repuesto
+    await host.handle({ t: 'refresh', at: jumpClock(200) });
+    expect((emulator.frames - before) / 12).toBeCloseTo(1, 1);
+  });
+
+  test('tras pedir que pare, los refrescos ya no mueven el juego', async () => {
+    const { host, emulator, refresh, storage } = await screenAt(60, 1);
+    let release: () => void = () => {};
+    storage.put = () => new Promise<void>((r) => (release = r));
+    emulator.save[0] = 1;
+    const stopping = host.stop(); // el último guardado tarda
+    const before = emulator.frames;
+    await refresh(30);
+    expect(emulator.frames).toBe(before);
+    release();
+    await stopping;
   });
 
   test('antes de cargar el juego no hace nada', async () => {

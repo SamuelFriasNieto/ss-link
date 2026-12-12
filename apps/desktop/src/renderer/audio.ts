@@ -34,8 +34,9 @@ export class Audio {
     if (this.gain) this.gain.gain.value = this.level;
   }
 
+  /** Se queda con `samples`: pasan al hilo del sonido sin copiarse. */
   push(samples: Int16Array): void {
-    this.speakers?.port.postMessage(samples);
+    this.speakers?.port.postMessage(samples, [samples.buffer]);
   }
 
   stop(): void {
