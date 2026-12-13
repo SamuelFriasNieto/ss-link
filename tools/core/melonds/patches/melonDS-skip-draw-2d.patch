@@ -1,13 +1,10 @@
 diff --git a/src/GPU.cpp b/src/GPU.cpp
-index b695ee9..2577da7 100644
+index b695ee9..1ba4dc7 100644
 --- a/src/GPU.cpp
 +++ b/src/GPU.cpp
-@@ -1153,9 +1153,9 @@ void GPU::StartHBlank(u32 line) noexcept
-     {
-         // draw
+@@ -1155,7 +1155,7 @@ void GPU::StartHBlank(u32 line) noexcept
          // note: this should start 48 cycles after the scanline start
--        if (line < 192)
-+        if (line < 192 && (!SkipDraw2D || CaptureEnable))
+         if (line < 192)
              Rend->DrawScanline(line);
 -        if (line < 191)
 +        if (line < 191 && (!SkipDraw2D || CaptureEnable))
@@ -23,19 +20,37 @@ index b695ee9..2577da7 100644
      }
  
 diff --git a/src/GPU.h b/src/GPU.h
-index b0e1faf..2992a19 100644
+index b0e1faf..61da69c 100644
 --- a/src/GPU.h
 +++ b/src/GPU.h
-@@ -65,6 +65,12 @@ public:
+@@ -65,6 +65,13 @@ public:
      void DoSavestate(Savestate* file) noexcept;
  
      void SetRenderer(std::unique_ptr<Renderer>&& renderer) noexcept;
 +
-+    // ss-link: while true, the 2D engines don't draw (scanlines and sprites), except while a display capture runs:
-+    // the capture is done while drawing and writes to VRAM, so the game sees no difference. 3D carries on as usual.
-+    // For frames the frontend won't show. Not part of savestates.
++    // ss-link: while true, the 2D engines don't compose scanlines nor draw sprites, except while a display capture runs:
++    // the capture is done while drawing and writes to VRAM, so the game sees no difference. 3D carries on as usual, and
++    // each line still waits for the 3D renderer (SoftRenderer::DrawScanline). For frames the frontend won't show.
++    // Software renderer only. Not part of savestates.
 +    bool SkipDraw2D = false;
 +
      const Renderer& GetRenderer() const noexcept { return *Rend; }
      Renderer& GetRenderer() noexcept { return *Rend; }
  
+diff --git a/src/GPU_Soft.cpp b/src/GPU_Soft.cpp
+index 861c1a6..548d7b8 100644
+--- a/src/GPU_Soft.cpp
++++ b/src/GPU_Soft.cpp
+@@ -114,6 +114,12 @@ void SoftRenderer::DrawScanline(u32 line)
+         // retrieve 3D output
+         Output3D = Rend3D->GetLine(line);
+ 
++        // ss-link: a frame the frontend won't show doesn't compose its 2D. Only after GetLine: with the threaded 3D
++        // renderer it waits for this line, and skipping that wait would let later frames read lines not yet rendered.
++        // Not while capturing: the capture is done here and writes to VRAM.
++        if (GPU.SkipDraw2D && !GPU.CaptureEnable)
++            return;
++
+         // draw BG/OBJ layers
+         Rend2D_A->DrawScanline(line);
+         Rend2D_B->DrawScanline(line);

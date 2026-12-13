@@ -9,7 +9,7 @@ en la VRAM de la consola, así que el juego no nota la diferencia (`capture.test
 | Archivo | Qué es |
 |---|---|
 | `source.env` | De qué código sale: los dos repositorios, sus commits y el número de compilación (`SSLINK_BUILD`) |
-| `patches/melonDS-skip-draw-2d.patch` | En melonDS: `GPU::SkipDraw2D`, que deja sin dibujar las líneas y los sprites del 2D |
+| `patches/melonDS-skip-draw-2d.patch` | En melonDS: `GPU::SkipDraw2D`, que deja sin componer las líneas y sin dibujar los sprites del 2D. Cada línea sigue esperando al hilo del 3D: sin esa espera salen franjas negras en el siguiente fotograma que se ve (`skip-draw-3d.test.ts` del adaptador) |
 | `patches/melonds-ds-audio-video-enable.patch` | En melonDS DS: pregunta `GET_AUDIO_VIDEO_ENABLE` antes de cada fotograma, y el sufijo `-sslink.N` de la versión |
 | `build.sh` | Lo compila como la versión oficial (MSYS2 MINGW64) y lo empaqueta con su licencia, los parches y `FUENTES.txt` |
 

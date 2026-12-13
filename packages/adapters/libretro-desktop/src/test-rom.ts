@@ -17,10 +17,40 @@ export function idleRom(): Uint8Array {
   return rom;
 }
 
-/** En la ROM de la captura, el test deja aquí el color de fondo (BGR555) que quiere que se capture… */
+/** En las ROMs de abajo, el test deja aquí el color (BGR555) con el que quiere que se pinte… */
 export const CAPTURE_COLOR_AT = 0x02100010;
-/** …y el ARM9 deja aquí el primer píxel de lo capturado (con el bit 15 puesto). */
+/** …y en la de la captura, el ARM9 deja aquí el primer píxel de lo capturado (con el bit 15 puesto). */
 export const CAPTURED_AT = 0x02100000;
+
+const [STR, LDR, STRH, LDRH, STRB] = [0xe5800000, 0xe5900000, 0xe1c000b0, 0xe1d000b0, 0xe5c00000];
+
+/** Un ensamblador mínimo de ARM para el programa del ARM9 de `idleRom`: `ldr` de constantes, cargas y guardados, saltos. */
+function arm9Rom(write: (a: { ldr: (rd: number, value: number) => void; op: (base: number, rd: number, rn: number) => void; here: () => number; raw: (word: number) => void; branch: (to: number, cond?: number) => void }) => void): Uint8Array {
+  const rom = idleRom();
+  const view = new DataView(rom.buffer);
+  const code: number[] = [];
+  const pool: number[] = [];
+  const literals: { at: number; value: number }[] = [];
+  write({
+    ldr: (rd, value) => {
+      literals.push({ at: code.length, value });
+      code.push(0xe59f0000 | (rd << 12)); // ldr rd, [pc, #…]: el desplazamiento se pone al final
+    },
+    op: (base, rd, rn) => code.push(base | (rn << 16) | (rd << 12)),
+    here: () => code.length,
+    raw: (word) => code.push(word),
+    branch: (to, cond = 0xe) => code.push(((cond << 28) | 0x0a000000 | ((to - code.length - 2) & 0xffffff)) >>> 0),
+  });
+  for (const { at, value } of literals) {
+    let slot = pool.indexOf(value);
+    if (slot < 0) slot = pool.push(value) - 1;
+    const literalAt = (code.length + slot) * 4;
+    code[at] = (code[at] | (literalAt - (at * 4 + 8))) >>> 0;
+  }
+  if ((code.length + pool.length) * 4 > 0x200) throw new Error('El programa no cabe en la ROM de prueba');
+  [...code, ...pool].forEach((word, i) => view.setUint32(0x200 + i * 4, word >>> 0, true));
+  return rom;
+}
 
 /**
  * Una ROM que usa la captura de pantalla de la DS en cada fotograma: el ARM9 pinta el fondo de la pantalla A con el color
@@ -28,35 +58,62 @@ export const CAPTURED_AT = 0x02100000;
  * hace el motor 2D al dibujar cada línea, así que dice si un núcleo sigue capturando cuando no dibuja (ADR 0032).
  */
 export function captureRom(): Uint8Array {
-  const rom = idleRom();
-  const view = new DataView(rom.buffer);
-  const code: number[] = [];
-  const pool: number[] = [];
-  const literals: { at: number; value: number }[] = [];
-  const ldr = (rd: number, value: number) => {
-    literals.push({ at: code.length, value });
-    code.push(0xe59f0000 | (rd << 12)); // ldr rd, [pc, #…]: el desplazamiento se pone al final
-  };
-  const op = (base: number, rd: number, rn: number) => code.push(base | (rn << 16) | (rd << 12));
-  const [STR, LDR, STRH, LDRH, STRB] = [0xe5800000, 0xe5900000, 0xe1c000b0, 0xe1d000b0, 0xe5c00000];
+  return backdropRom({ capture: true });
+}
 
-  ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); //  POWCNT1: pantallas, 2D A y B, 3D
-  ldr(0, 0x04000240); ldr(1, 0x80); op(STRB, 1, 0); //   VRAMCNT_A: banco A activo, para la CPU (LCDC)
-  ldr(0, 0x04000000); ldr(1, 0x10000); op(STR, 1, 0); // DISPCNT A: modo gráfico, sin fondos: solo el color de fondo
-  const loop = code.length;
-  ldr(0, 0x05000000); ldr(2, CAPTURE_COLOR_AT); op(LDRH, 1, 2); op(STRH, 1, 0); // color de fondo = el del test
-  ldr(0, 0x04000064); ldr(1, 0x80000000); op(STR, 1, 0); //                       DISPCAPCNT: capturar al banco A
-  ldr(0, 0x06800000); op(LDR, 1, 0); ldr(2, CAPTURED_AT); op(STR, 1, 2); //      copiar lo capturado a la RAM
-  code.push(0xea000000 | (((loop - code.length - 2) & 0xffffff) >>> 0)); //       b loop
+/**
+ * Una ROM que pinta el fondo de la pantalla A, sin nada encima, con el color de `CAPTURE_COLOR_AT` (se lee en cada vuelta
+ * del bucle). Con `capture`, además captura en cada fotograma (ver `captureRom`).
+ */
+export function backdropRom({ capture }: { capture: boolean }): Uint8Array {
+  return arm9Rom(({ ldr, op, here, branch }) => {
+    ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); //  POWCNT1: pantallas, 2D A y B, 3D; la A arriba
+    ldr(0, 0x04000240); ldr(1, 0x80); op(STRB, 1, 0); //   VRAMCNT_A: banco A activo, para la CPU (LCDC)
+    ldr(0, 0x04000000); ldr(1, 0x10000); op(STR, 1, 0); // DISPCNT A: modo gráfico, sin fondos: solo el color de fondo
+    const loop = here();
+    ldr(0, 0x05000000); ldr(2, CAPTURE_COLOR_AT); op(LDRH, 1, 2); op(STRH, 1, 0); // color de fondo = el del test
+    if (capture) {
+      ldr(0, 0x04000064); ldr(1, 0x80000000); op(STR, 1, 0); //                     DISPCAPCNT: capturar al banco A
+      ldr(0, 0x06800000); op(LDR, 1, 0); ldr(2, CAPTURED_AT); op(STR, 1, 2); //    copiar lo capturado a la RAM
+    }
+    branch(loop);
+  });
+}
 
-  for (const { at, value } of literals) {
-    let slot = pool.indexOf(value);
-    if (slot < 0) slot = pool.push(value) - 1;
-    const literalAt = (code.length + slot) * 4;
-    code[at] = (code[at] | (literalAt - (at * 4 + 8))) >>> 0;
-  }
-  [...code, ...pool].forEach((word, i) => view.setUint32(0x200 + i * 4, word >>> 0, true));
-  return rom;
+/** Cuadrados que tapan la pantalla en cada fotograma de `polygonsRom`: los justos para que dibujarlos lleve un rato. */
+export const POLYGONS = 200;
+
+/**
+ * Una ROM que pinta con el 3D la pantalla A entera, en cada fotograma, con `POLYGONS` cuadrados del color de
+ * `CAPTURE_COLOR_AT`, sobre fondo negro. melonDS dibuja el 3D en otro hilo y el 2D recoge cada línea cuando la compone:
+ * dice si un núcleo sigue esperando a ese hilo después de fotogramas sin dibujar (ADR 0032).
+ */
+export function polygonsRom(): Uint8Array {
+  return arm9Rom(({ ldr, op, here, raw, branch }) => {
+    const store = (address: number, value: number) => { ldr(0, address); ldr(1, value); op(STR, 1, 0); };
+    ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); // POWCNT1: pantallas, 2D A y B, 3D; la A arriba
+    store(0x04000000, 0x10108); //                         DISPCNT A: modo gráfico, BG0 visible y hecho con el 3D
+    store(0x04000350, 0x001f0000); //                       color de borrado: negro, opaco
+    store(0x04000354, 0x7fff); //                           profundidad de borrado: la más lejana
+    store(0x04000580, 0xbfff0000); //                       viewport: la pantalla entera
+    store(0x04000440, 0); store(0x04000454, 0); //          proyección: identidad
+    store(0x04000440, 2); store(0x04000454, 0); //          posición y vector: identidad
+    const frame = here();
+    ldr(3, POLYGONS);
+    const polygon = here();
+    store(0x040004a4, 0x001f00c0); //                       POLYGON_ATTR: opaco, las dos caras
+    store(0x04000500, 1); //                                BEGIN_VTXS: cuadrados
+    ldr(0, 0x04000480); ldr(2, CAPTURE_COLOR_AT); op(LDRH, 1, 2); op(STR, 1, 0); // COLOR: el del test
+    for (const xy of [0xf000f000, 0xf0001000, 0x10001000, 0x1000f000]) {
+      store(0x0400048c, xy); //                             VTX_16: x e y…
+      store(0x0400048c, 0); //                              …y z
+    }
+    store(0x04000504, 0); //                                END_VTXS
+    raw(0xe2533001); //                                     subs r3, r3, #1
+    branch(polygon, 0x1); //                                bne
+    store(0x04000540, 0); //                                SWAP_BUFFERS: se dibuja en el fotograma siguiente
+    branch(frame);
+  });
 }
 
 const fromBcd = (v: number) => (v & 0x0f) + (v >> 4) * 10;

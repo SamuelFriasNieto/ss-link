@@ -18,7 +18,8 @@ SoulSilver España, en la habitación de casa, corriendo, 600 fotogramas por tan
 | melonDS DS 1.4.0 oficial (el que fija `pinned-core.mjs`) | ~3,47 ms (≈ 4,8×) | ~3,1 ms (≈ 5,4×) |
 | `1.4.0-sslink.1` (compilado aquí, sin dibujar el 2D que no se ve) | ~3,45 ms (≈ 4,8×) | ~2,27 ms (≈ 7,3×) |
 
-Compilado aquí sin cambios va igual que el oficial: la mejora viene de no dibujar el 2D.
+Compilado aquí sin cambios va igual que el oficial: la mejora viene de no dibujar el 2D. Vuelto a medir con la versión
+final del parche, la que sigue esperando al hilo del 3D en cada línea: ~2,28 ms a 3×, lo mismo.
 
 Antes, sin repartir los hilos, el DeSmuME de libretro (con JIT) tardaba en la misma escena un 50 % más que melonDS.
 
@@ -32,6 +33,12 @@ Sin dibujar el 3D el juego se cuelga: melonDS espera al hilo que lo dibuja.
     consola: sin ella, el juego cambiaría. Así el juego no nota la diferencia, y el 3D sigue igual. Los sprites de la
     primera línea del fotograma siguiente se preparan siempre, porque ese fotograma puede dibujarse. `capture.test.ts`
     lo comprueba con una ROM de prueba que captura en cada fotograma;
+  - **cada línea sigue esperando al hilo del 3D.** melonDS dibuja el 3D en otro hilo, que avisa al terminar cada línea, y
+    el 2D recoge un aviso por línea al componerla (`SoftRenderer::DrawScanline`, `GetLine`). Por eso el salto se hace
+    dentro de `DrawScanline`, después de recoger la línea: si no se recogieran, los avisos se acumularían y en el
+    siguiente fotograma que se ve el 2D cogería líneas que el 3D aún no ha pintado (franjas negras, que vimos con el
+    juego real en la primera versión del parche). `skip-draw-3d.test.ts` lo comprueba con una ROM de prueba que pinta la
+    pantalla con 200 polígonos en cada fotograma (con aquel parche fallaba: 181 líneas sin pintar);
   - en melonDS DS, antes de cada fotograma se pregunta `GET_AUDIO_VIDEO_ENABLE`. Si el frontend no quiere imagen, se pone
     `SkipDraw2D`, y si no contesta, se dibuja. La versión lleva el sufijo `-sslink.N` (`melonDS DS 1.4.0-sslink.1`).
 - **De qué código sale lo fija `source.env`:** los commits de melonDS DS (el de la v1.4.0) y de melonDS (la rama que usa
