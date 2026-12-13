@@ -83,6 +83,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   run: () => (game.started ? lira : unavailable('En la pantalla de título')),
   beaten: () => [],
   boss: () => null,
+  trainers: () => [],
   catchUp: () => [],
 });
 
@@ -293,7 +294,7 @@ describe('friendPanelLogic: lo que se muestra', () => {
 });
 
 describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
-  const duoState = (run: unknown, partner: unknown = null) => ({ v: 1, t: 'state', run, partner, beaten: [] });
+  const duoState = (run: unknown, partner: unknown = null) => ({ v: 1, t: 'state', run, partner, beaten: [], trainers: [] });
 
   /** Con tu partida de SoulSilver y Pablo en la sala con la suya. */
   const withPablo = () => {

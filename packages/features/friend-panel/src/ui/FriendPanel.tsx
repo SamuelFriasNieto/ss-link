@@ -114,6 +114,7 @@ function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: 
       <Dialog title="¿Hacer la historia en pareja?" onEscape={no}>
         <p>{`${duo.asked.name} quiere hacer la historia contigo en esta partida.`}</p>
         <p>Lo que gane cada uno contra un jefe contará en la partida del otro.</p>
+        <p>Los entrenadores que venza cada uno contarán en la partida del otro.</p>
         <div className="actions">
           <button type="button" onClick={no}>
             Rechazar

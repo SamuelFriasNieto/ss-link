@@ -57,7 +57,10 @@ interface Visit {
   with?: 'B';
 }
 interface Case {
+  /** El jefe, o un nombre para un grupo de entrenadores corrientes (`trainers`). */
   boss: string;
+  /** Entrenadores corrientes que se dan en vez de un jefe (ADR 0033): no se cuentan, solo dejan de retarte. */
+  trainers?: number[];
   /** El punto de la historia en el que el juego te enfrentaría a él. */
   vars?: [number, number][];
   flags?: number[];
@@ -73,6 +76,14 @@ const appears = { before: false, after: true };
 
 // Los sitios y los números salen de los datos de los mapas de github.com/pret/pokeheartgold.
 const CASES: Case[] = [
+  {
+    boss: 'entrenadores',
+    trainers: [51, 52],
+    visits: [
+      { what: 'el sabio Nicolás, en la Torre Bellsprout', map: 155, x: 20, y: 16, walk: ['UP', 1], scene: gone },
+      { what: 'el sabio Edmundo, en la Torre Bellsprout', map: 155, x: 9, y: 27, walk: ['RIGHT', 1], scene: gone },
+    ],
+  },
   {
     boss: 'gym-clair',
     vars: [[0x410c, 3]],
@@ -318,7 +329,11 @@ async function main(): Promise<number> {
             // Como si estuviera en otro sitio: donde está guardada la copia podría ser uno en el que ese jefe espera.
             const map = view().u32(locationAt())!;
             write32(locationAt(), NOWHERE);
-            gifts = story.catchUp([c.boss]).length;
+            if (c.trainers) {
+              story.catchUp([], c.trainers);
+              const now = story.trainers();
+              gifts = !isUnavailable(now) && c.trainers.every((t) => now.includes(t)) ? 1 : 0;
+            } else gifts = story.catchUp([c.boss]).length;
             write32(locationAt(), map);
             emu.runFrame();
           }
@@ -340,14 +355,14 @@ async function main(): Promise<number> {
         }
         let scene = inScene();
         present.push(people());
-        if (!given && !scene && !v.open) {
+        if (!given && !scene && !v.open && !c.trainers) {
           let gifts = 0;
           for (let i = 0; i < 60; i++) {
             gifts += story.catchUp([c.boss]).length;
             emu.runFrame();
           }
           check(gifts === 0, `${name}: estando ya allí, no se da`);
-        } else if (!given && !v.open) console.log(`\n      ${name}: la escena salta al entrar; no se puede mirar si, estando ya allí, se da`);
+        } else if (!given && !v.open && !c.trainers) console.log(`\n      ${name}: la escena salta al entrar; no se puede mirar si, estando ya allí, se da`);
         for (let i = 0; i < (v.walk?.[1] ?? 0) && !scene; i++) {
           press(v.walk![0], 16, 2);
           scene = inScene();

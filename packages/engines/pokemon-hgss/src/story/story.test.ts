@@ -7,6 +7,7 @@ import { FakeGame } from '../test/fake-game';
 import { SAVE_LAYOUT } from '../versions';
 import { BOSSES, type Changes } from './bosses';
 import { createStory } from './story';
+import { ORDINARY_TRAINERS } from './trainers';
 
 const POINTER = 0x021118c0;
 const BLOCK = 0x02270000;
@@ -764,5 +765,69 @@ describe('lo que las versiones 0.3.14 a 0.3.17 dejaron fuera de su bolsillo', ()
     expect(s.story.catchUp(['gym-falkner'])).toEqual([]);
     expect(s.badges()).toBe(0);
     expect(s.tms()).toEqual([[17, 5]]);
+  });
+});
+
+describe('los entrenadores corrientes (ADR 0033)', () => {
+  const JOEY = 8;
+  const EDMOND = 52;
+  const ready = () => {
+    const s = start();
+    for (let i = 0; i < 3; i++) {
+      s.story.run();
+      vi.advanceTimersByTime(1000);
+    }
+    return s;
+  };
+
+  test('dice a cuáles ha vencido esta partida', () => {
+    const s = ready();
+    expect(s.story.trainers()).toEqual([]);
+    s.setFlag(trainerFlag(EDMOND));
+    s.setFlag(trainerFlag(JOEY));
+    expect(s.story.trainers()).toEqual([JOEY, EDMOND]);
+  });
+
+  test('los que ha vencido la pareja dejan de retarte, sin contarlo como un jefe', () => {
+    const s = ready();
+    expect(s.story.catchUp([], [JOEY, EDMOND])).toEqual([]);
+    expect(s.story.trainers()).toEqual([JOEY, EDMOND]);
+  });
+
+  test('nunca quita a los que ya habías vencido', () => {
+    const s = ready();
+    s.setFlag(trainerFlag(JOEY));
+    s.story.catchUp([], [EDMOND]);
+    expect(s.story.trainers()).toEqual([JOEY, EDMOND]);
+  });
+
+  test('en medio de algo (un menú, él mismo retándote), espera', () => {
+    const s = ready();
+    s.game.busy = true;
+    s.story.catchUp([], [JOEY]);
+    s.game.busy = false;
+    expect(s.story.trainers()).toEqual([]);
+  });
+
+  test('un número que no es de un entrenador corriente no toca nada: ni jefes, ni revanchas, ni marcas del juego', () => {
+    const s = ready();
+    const write = vi.spyOn(s.game.memory, 'write');
+    s.story.catchUp([], [20, 486, 737, 1040, 5000, -3]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  test('los dos reclutas de la contraseña no se comparten: con los dos vencidos, la guarida se salta la escena de Lance', () => {
+    const s = ready();
+    for (const t of [404, 222]) {
+      expect(ORDINARY_TRAINERS.has(t)).toBe(false);
+      s.setFlag(trainerFlag(t));
+    }
+    expect(s.story.trainers()).toEqual([]);
+  });
+
+  test('los de cada gimnasio están entre ellos, y ningún jefe', () => {
+    for (const b of BOSSES) for (const t of b.gym ?? []) expect(ORDINARY_TRAINERS.has(t), `${b.key}: ${t}`).toBe(true);
+    for (const leader of [20, 21, 30, 31, 34, 33, 32, 35, 253, 254, 255, 256, 257, 258, 259, 261, 260, 486]) expect(ORDINARY_TRAINERS.has(leader)).toBe(false);
+    expect(Math.max(...ORDINARY_TRAINERS)).toBeLessThanOrEqual(737);
   });
 });

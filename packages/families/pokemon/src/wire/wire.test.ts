@@ -4,12 +4,14 @@ import type { PartyMon } from '../gen4/pk4';
 import { partyMon } from '../testing';
 import {
   parseStoryKeys,
+  parseTrainerNumbers,
   parseWireActor,
   parseWirePartyMon,
   parseWirePosition,
   parseWireRun,
   sameRun,
   STORY_KEYS_MAX,
+  TRAINERS_MAX,
   toWireActor,
   toWirePartyMon,
   toWireRun,
@@ -204,5 +206,23 @@ describe('las claves de los jefes vencidos (ADR 0031)', () => {
     ['demasiadas claves', Array.from({ length: STORY_KEYS_MAX + 1 }, (_, i) => `jefe-${i}`)],
   ])('se descarta con %s', (_what, x) => {
     expect(parseStoryKeys(x)).toBeNull();
+  });
+});
+
+describe('los entrenadores corrientes vencidos (ADR 0033)', () => {
+  test('una lista de números vale, ordenada y sin repetidos', () => {
+    expect(parseTrainerNumbers([52, 8, 52])).toEqual([8, 52]);
+    expect(parseTrainerNumbers([])).toEqual([]);
+  });
+
+  test.each([
+    ['algo que no es una lista', '52'],
+    ['el número 0, que no es de nadie', [0]],
+    ['un número disparatado', [5000]],
+    ['decimales', [1.5]],
+    ['texto', ['52']],
+    ['demasiados', Array.from({ length: TRAINERS_MAX + 1 }, () => 1)],
+  ])('se descarta con %s', (_what, x) => {
+    expect(parseTrainerNumbers(x)).toBeNull();
   });
 });

@@ -140,6 +140,7 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 - La pareja se recuerda en este PC, para esa partida. **Deshacer pareja** deja de compartir; lo que ya tienes se queda.
 - Si vas por detrás, algunos te esperan hasta que llegas a ese punto de la historia, para que no te saltes nada que haga falta, como Surf.
 - El Alto Mando y Lance no se comparten: cada uno gana su Liga.
+- Los entrenadores que vence uno por las rutas y los gimnasios dejan de retar al otro.
 
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 

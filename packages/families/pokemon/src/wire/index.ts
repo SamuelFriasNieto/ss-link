@@ -202,3 +202,13 @@ export function parseStoryKeys(x: unknown): string[] | null {
   if (!x.every((k): k is string => typeof k === 'string' && STORY_KEY.test(k))) return null;
   return [...new Set(x)];
 }
+
+/** Como mucho, cuántos entrenadores viajan en una lista: HG/SS tiene unos 400 por sus mapas. */
+export const TRAINERS_MAX = 1000;
+const TRAINER_NUMBER_MAX = 1023;
+
+/** Los números de los entrenadores corrientes vencidos que llegan de otro jugador, en orden y sin repetidos, o null. */
+export function parseTrainerNumbers(x: unknown): number[] | null {
+  if (!Array.isArray(x) || x.length > TRAINERS_MAX || !x.every((n) => isInt(n, 1, TRAINER_NUMBER_MAX))) return null;
+  return [...new Set(x as number[])].sort((a, b) => a - b);
+}

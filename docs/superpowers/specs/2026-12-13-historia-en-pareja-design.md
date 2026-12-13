@@ -63,7 +63,7 @@ Tu pareja en esta partida: Ana · no está en la sala      [Deshacer pareja]
 - **Qué cuenta como jefe** (propuesta, la lista de LinkCable). Por orden de construcción:
   1. Los 16 líderes: medalla, MT, los entrenadores de su gimnasio marcados como vencidos y lo que el juego hace al acabar. La medalla de Blanca y la de Débora llegan en el acto, sin esperar a lo que el juego exige después.
   2. El rival, el Team Rocket (Pozo Slowpoke, Guarida, Torre Radio), las chicas kimono (Campana Clara o Campana Oleaje, según el juego de cada uno) y Rojo. *Cambiado al desarrollar:* el Alto Mando y Lance no se comparten; cada uno gana su Liga (ADR 0032).
-- **Los entrenadores de ruta no se comparten** (propuesta): sin combates juntos, el otro se quedaría sin su experiencia.
+- **Los entrenadores corrientes también se comparten.** *Cambiado tras probarlo:* el diseño los dejaba fuera para no quitar experiencia al otro, pero el usuario vio que seguían retando a su pareja y prefiere que cuenten (ADR 0033).
 - **Cuándo llega.** Solo con el protagonista en el mapa y libre, nunca en un combate, un menú o un diálogo. Llega en segundos, y el panel lo dice debajo de tu pareja. **Hay que guardar la partida** para conservarlo. Si se cierra sin guardar o se carga un estado anterior, se vuelve a dar.
 - **Deshacer pareja** pide confirmación con el mismo diálogo (propuesta): «¿Deshacer la pareja con Ana? Lo que ya tienes se queda en tu partida. [No] [Deshacer]». Al otro se le avisa en cuanto coincidáis en una sala.
 

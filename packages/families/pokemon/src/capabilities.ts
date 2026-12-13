@@ -85,14 +85,22 @@ export interface Story {
   run(): StoryRun | Unavailable;
   /** Los jefes vencidos en esta partida, en el orden de la historia. */
   beaten(): StoryBoss[] | Unavailable;
+  /**
+   * Los entrenadores corrientes (los que están por las rutas y los gimnasios) que ha vencido esta partida, por el número
+   * que les da su juego, en orden. No disponible en los mismos casos que `beaten` (ADR 0033).
+   */
+  trainers(): number[] | Unavailable;
   /** El jefe con esa clave en esta historia, o null si no es de ella. */
   boss(key: string): StoryBoss | null;
   /**
    * Los jefes que esta partida debe tener vencidos: la lista completa cada vez, también vacía (sin pareja), y a menudo.
    * Quien la implementa da lo que falte solo cuando es seguro para el juego, nunca quita nada y nunca da dos veces lo
    * mismo. Lo que no es de esta historia se ignora. Devuelve lo que ha dado en esta llamada.
+   *
+   * `trainers`: los entrenadores corrientes que esta partida debe tener vencidos, con las mismas reglas. Dejan de retarla,
+   * sin nada que contar: no salen en lo que devuelve.
    */
-  catchUp(keys: readonly string[]): StoryGift[];
+  catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
 export const PARTY = defineKey<PartyReader>('pokemon.party');
