@@ -1,6 +1,6 @@
 # 0029. Formato de red del personaje en el mapa
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto

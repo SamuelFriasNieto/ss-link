@@ -1,6 +1,6 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
