@@ -6,7 +6,7 @@
 
 ## Contexto
 
-Con el ADR 0012, cada commit de Claude Code con 20 líneas de código o más desde la última revisión pedía el `revisor` (Opus, sin contexto). Al medir las sesiones guardadas salieron 59 revisiones, de unos 5 minutos cada una y con 20–120 llamadas a herramientas. Hubo sesiones de 12 y 15 revisiones. Cerca del 40 % bloqueaban, y cada arreglo pedía otra revisión completa aunque fueran 5 líneas que el propio informe ya dictaba. Además, el gancho `Stop` pasaba lint y typecheck al final de cada turno con cambios pendientes (unos 13 s). Las comprobaciones del commit, en cambio, tardan unos 30 s y no son el problema. Los hallazgos de las revisiones sí eran fallos reales, así que se trata de revisar menos veces y más barato, no de dejar de revisar.
+Con el ADR 0012, cada commit de Claude Code con 20 líneas de código o más desde la última revisión pedía el `revisor` (Opus, sin contexto). Al medir las sesiones guardadas salieron 59 revisiones, de unos 5 minutos cada una y con 20–120 llamadas a herramientas. Son el 18 % del tiempo activo de las sesiones, con hasta 9 revisiones en una sola. Cerca del 35 % de los informes bloqueaban, y cada arreglo pedía otra revisión completa aunque fueran 5 líneas que el propio informe ya dictaba. Además, el gancho `Stop` pasaba lint y typecheck al final de cada turno con cambios pendientes (unos 13 s). Las comprobaciones del commit, en cambio, tardan unos 30 s y no son el problema. Los hallazgos de las revisiones sí eran fallos reales, así que se trata de revisar menos veces y más barato, no de dejar de revisar.
 
 ## Decisión
 
