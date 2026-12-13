@@ -41,7 +41,7 @@ packages/
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
   engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
-  features/friend-panel/     panel de amigos: posición y equipo de los demás jugadores de la sala
+  features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)

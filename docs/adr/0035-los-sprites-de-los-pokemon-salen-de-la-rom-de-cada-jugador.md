@@ -1,6 +1,6 @@
 # 0035. Los sprites de los Pokémon salen de la ROM de cada jugador
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto

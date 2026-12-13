@@ -191,32 +191,15 @@ describe('friendPanelLogic: lo que se muestra', () => {
     expect(party[1].details).toBeUndefined();
   });
 
-  test('la posición y el equipo de un amigo en el mismo mundo', () => {
+  // Su posición sigue viajando (las versiones anteriores de la app la enseñan), pero son números internos del juego.
+  test('el equipo de un amigo, sin su posición, esté en el mundo que esté', () => {
     const s = setup();
     s.frames(10);
     s.setPeers([pablo]);
-    s.receive('p1', state({ ...herePosition, mapId: 70, x: 1, y: 2 }, [cyndaquil]));
-    expect(s.last()).toEqual({
-      friends: [{ id: 'p1', name: 'Pablo', game: game.label, position: { mapId: 70, x: 1, y: 2 }, party: [cyndaquil] }],
-    });
-  });
-
-  test('en otro mundo, su posición no se muestra', () => {
-    const s = setup();
-    s.frames(10);
-    s.setPeers([pablo]);
-    s.receive('p1', state({ ...herePosition, world: 'sinnoh' }, [cyndaquil]));
-    expect(s.last().friends[0].position).toEqual({ reason: 'En otro mundo (sinnoh)' });
-    expect(s.last().friends[0].party).toEqual([cyndaquil]);
-  });
-
-  test('sin tu posición no se sabe si estáis en el mismo mundo', () => {
-    const s = setup();
-    s.mine.position = null;
-    s.frames(10);
-    s.setPeers([pablo]);
-    s.receive('p1', state(herePosition, [cyndaquil]));
-    expect(s.last().friends[0].position).toEqual({ reason: 'Tu posición no está disponible' });
+    for (const world of ['johto', 'sinnoh']) {
+      s.receive('p1', state({ ...herePosition, world }, [cyndaquil]));
+      expect(s.last()).toEqual({ friends: [{ id: 'p1', name: 'Pablo', game: game.label, party: [cyndaquil] }] });
+    }
   });
 
   test.each([
@@ -230,20 +213,20 @@ describe('friendPanelLogic: lo que se muestra', () => {
     s.frames(10);
     s.setPeers([peer]);
     s.receive('p1', state(herePosition, [cyndaquil]));
-    expect(s.last().friends[0]).toMatchObject({ position: { reason }, party: { reason } });
+    expect(s.last().friends[0]).toMatchObject({ party: { reason } });
   });
 
   test('antes de que mande nada, y si manda algo que no se entiende', () => {
     const s = setup();
     s.frames(10);
     s.setPeers([pablo]);
-    expect(s.last().friends[0]).toMatchObject({ position: { reason: 'Aún no ha enviado datos' }, party: { reason: 'Aún no ha enviado datos' } });
+    expect(s.last().friends[0]).toMatchObject({ party: { reason: 'Aún no ha enviado datos' } });
     for (const bad of [null, 'basura', state(herePosition, 'x'), state({ ...herePosition, mapId: -1 }, []), { v: 2, position: null, party: null }]) {
       s.receive('p1', bad);
-      expect(s.last().friends[0]).toMatchObject({ position: { reason: 'Ha enviado datos que no se entienden' } });
+      expect(s.last().friends[0]).toMatchObject({ party: { reason: 'Ha enviado datos que no se entienden' } });
     }
     s.receive('p1', state(null, null));
-    expect(s.last().friends[0]).toMatchObject({ position: { reason: 'Su posición no está disponible' }, party: { reason: 'Su equipo no está disponible' } });
+    expect(s.last().friends[0]).toMatchObject({ party: { reason: 'Su equipo no está disponible' } });
   });
 
   test('más de 6 Pokémon o uno mal formado invalidan el equipo entero', () => {

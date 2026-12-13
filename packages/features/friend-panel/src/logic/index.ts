@@ -1,4 +1,4 @@
-// Panel de amigos (fase 2): manda por la sala la posición y el equipo propios cuando cambian, y enseña los de los
+// Panel de amigos (fase 2): manda por la sala la posición y el equipo propios cuando cambian, y enseña el equipo de los
 // demás jugadores. Desde él se hace también la historia en pareja (ADR 0030 y 0031, `duo/`): el panel no escribe en la
 // memoria del juego, pero pide al motor, por `STORY`, que la partida alcance a la de la pareja.
 import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, STORAGE, UI_BRIDGE } from '@ss-link/core';
@@ -7,7 +7,6 @@ import {
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
-  sameWorld,
   serveSprites,
   SPRITES,
   STORY,
@@ -67,6 +66,7 @@ export const friendPanelLogic: FeaturePlugin = {
     const greeted = new Set<string>();
     let lastUi = '';
 
+    /** La posición va para las versiones anteriores de la app, que la enseñan; esta no. */
     const readMine = (): FriendState => {
       const positionCap = ctx.capabilities.get(POSITION);
       const partyCap = ctx.capabilities.get(PARTY);
@@ -92,14 +92,9 @@ export const friendPanelLogic: FeaturePlugin = {
       const base = { id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(pair ? { duo: pair } : {}) };
       const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       const got = received.get(peer.id);
-      if (reason !== null || got === undefined) return { ...base, position: { reason: reason! }, party: { reason: reason! } };
-      if (got === UNREADABLE) return { ...base, position: { reason: UNREADABLE }, party: { reason: UNREADABLE } };
-      let position: FriendView['position'];
-      if (!got.position) position = { reason: 'Su posición no está disponible' };
-      else if (!mine?.position) position = { reason: 'Tu posición no está disponible' };
-      else if (!sameWorld(mine.position, got.position)) position = { reason: `En otro mundo (${got.position.world})` };
-      else position = { mapId: got.position.mapId, x: got.position.x, y: got.position.y };
-      return { ...base, position, party: got.party ?? { reason: 'Su equipo no está disponible' } };
+      if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
+      if (got === UNREADABLE) return { ...base, party: { reason: UNREADABLE } };
+      return { ...base, party: got.party ?? { reason: 'Su equipo no está disponible' } };
     };
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
@@ -158,7 +153,6 @@ export const friendPanelLogic: FeaturePlugin = {
         mine = next;
         mineJson = json;
         channel.send('*', next);
-        publish(); // cambiar de mundo cambia lo que se ve de los demás
       }),
     ];
     publish();

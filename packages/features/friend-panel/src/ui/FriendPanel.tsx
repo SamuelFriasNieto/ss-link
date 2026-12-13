@@ -71,7 +71,6 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
 function Friend({ f, news, send, onEnd, channel }: { f: FriendView; news?: string; send: Send; onEnd: () => void; channel: SpriteChannel }) {
-  const sameReason = 'reason' in f.position && 'reason' in f.party && f.position.reason === f.party.reason;
   return (
     <div className="friend">
       <p>
@@ -80,19 +79,12 @@ function Friend({ f, news, send, onEnd, channel }: { f: FriendView; news?: strin
         <FriendDuo f={f} send={send} onEnd={onEnd} />
       </p>
       {news && <p>{news}</p>}
-      {sameReason ? (
-        <p className="muted">{(f.party as { reason: string }).reason}</p>
+      {'reason' in f.party ? (
+        <p className="muted">{f.party.reason}</p>
+      ) : f.party.length === 0 ? (
+        <p className="muted">Sin Pokémon en el equipo</p>
       ) : (
-        <>
-          <p className="mono">{'reason' in f.position ? f.position.reason : `Mapa ${f.position.mapId} · X ${f.position.x} · Y ${f.position.y}`}</p>
-          {'reason' in f.party ? (
-            <p className="muted">{f.party.reason}</p>
-          ) : f.party.length === 0 ? (
-            <p className="muted">Sin Pokémon en el equipo</p>
-          ) : (
-            <PartyList mons={f.party} channel={channel} />
-          )}
-        </>
+        <PartyList mons={f.party} channel={channel} />
       )}
     </div>
   );

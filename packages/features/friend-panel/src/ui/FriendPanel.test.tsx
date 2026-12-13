@@ -27,7 +27,7 @@ describe('FriendPanel', () => {
   test('un equipo vacío lo dice', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [] }] });
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [] }] });
     expect(screen.getByText('Sin Pokémon en el equipo')).toBeTruthy();
   });
 
@@ -38,13 +38,13 @@ describe('FriendPanel', () => {
     expect(screen.getByText(/No hay nadie más en la sala/)).toBeTruthy();
   });
 
-  test('de cada amigo: nombre, juego, posición y equipo', () => {
+  test('de cada amigo: nombre, juego y equipo, sin mapa ni coordenadas', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 70, x: 1, y: 2 }, party: [fuego] }] });
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [fuego] }] });
     expect(screen.getByText('Pablo')).toBeTruthy();
     expect(screen.getByText(/SoulSilver/)).toBeTruthy();
-    expect(screen.getByText('Mapa 70 · X 1 · Y 2')).toBeTruthy();
+    expect(screen.queryByText(/Mapa|X \d/)).toBeNull();
     expect(within(screen.getByText('Fuego').closest('li')!).getByRole('meter', { name: 'PS 22 de 24' })).toBeTruthy();
   });
 
@@ -53,7 +53,7 @@ describe('FriendPanel', () => {
     const { ch, asked, send } = channel();
     render(<FriendPanel channel={ch} />);
     const egg = { ...fuego, egg: true as const };
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [egg] }] });
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [egg] }] });
     expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
   });
 
@@ -67,7 +67,7 @@ describe('FriendPanel', () => {
       ivs: { hp: 1, atk: 2, def: 3, spa: 4, spd: 5, spe: 6 },
       evs: { hp: 0, atk: 0, def: 0, spa: 8, spd: 0, spe: 4 },
     };
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [{ ...fuego, details }] }] });
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [{ ...fuego, details }] }] });
     const item = screen.getByText('Fuego').closest('li')!;
     expect(item.tabIndex).toBe(0);
     fireEvent.mouseEnter(item);
@@ -79,37 +79,36 @@ describe('FriendPanel', () => {
   test('sin detalle (un huevo, o un amigo con una versión anterior de la app) no hay tarjeta', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [fuego] }] });
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [fuego] }] });
     fireEvent.mouseEnter(screen.getByText('Fuego').closest('li')!);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
-  test('los motivos, una sola vez si son el mismo', () => {
+  test('si no hay equipo, el motivo', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
     send({
       friends: [
-        { id: 'p1', name: 'Ana', game: null, position: { reason: 'Sin juego cargado' }, party: { reason: 'Sin juego cargado' } },
-        { id: 'p2', name: 'Pablo', game: 'SoulSilver', position: { reason: 'En otro mundo (sinnoh)' }, party: { reason: 'Su equipo no está disponible' } },
+        { id: 'p1', name: 'Ana', game: null, party: { reason: 'Sin juego cargado' } },
+        { id: 'p2', name: 'Pablo', game: 'SoulSilver', party: { reason: 'Su equipo no está disponible' } },
       ],
     });
     expect(screen.getAllByText('Sin juego cargado')).toHaveLength(1);
     expect(screen.getByText(/sin juego/)).toBeTruthy();
-    expect(screen.getByText('En otro mundo (sinnoh)')).toBeTruthy();
     expect(screen.getByText('Su equipo no está disponible')).toBeTruthy();
   });
 
   test('nombres, juegos y motes se muestran como texto, nunca como HTML', () => {
     const { ch, send } = channel();
     const { container } = render(<FriendPanel channel={ch} />);
-    send({ friends: [{ id: 'p1', name: '<b>P</b>', game: '<i>J</i>', position: { mapId: 1, x: 1, y: 1 }, party: [{ ...fuego, nickname: '<u>M</u>' }] }] });
+    send({ friends: [{ id: 'p1', name: '<b>P</b>', game: '<i>J</i>', party: [{ ...fuego, nickname: '<u>M</u>' }] }] });
     expect(container.querySelector('b, i, u')).toBeNull();
     expect(screen.getByText('<b>P</b>')).toBeTruthy();
   });
 });
 
 describe('FriendPanel: la historia en pareja', () => {
-  const pablo = { id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [] };
+  const pablo = { id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [] };
 
   test('junto a quien puede emparejarse sale «Emparejar», y pulsarlo lo pide', () => {
     const { ch, send, asked } = channel();

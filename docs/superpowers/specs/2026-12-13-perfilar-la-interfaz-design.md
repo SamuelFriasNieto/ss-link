@@ -138,6 +138,8 @@ Un ADR nuevo, «Los sprites de los Pokémon salen de la ROM de cada jugador», c
 - La barra cabe en una línea a 1280 px.
 - Añadir una versión de un juego sigue siendo posible sin el explorador.
 
+Después, el usuario pidió quitar también el mapa y las coordenadas del panel de amigos (2026-12-13).
+
 ## Fuera de esto
 
 - Sprites animados, iconos del menú de equipo o sprites en el panel del rival (pueden venir después).
