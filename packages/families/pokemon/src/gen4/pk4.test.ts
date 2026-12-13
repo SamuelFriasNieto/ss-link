@@ -20,6 +20,7 @@ const cyndaquil = (pid: number): PartyMon => ({
   ability: 0,
   shiny: false,
   female: false,
+  item: 249,
 });
 
 /**
@@ -104,6 +105,13 @@ describe('PK4 de equipo', () => {
     dv.setUint16(0x90, 50, true);
     return plain;
   }
+
+  test('el objeto que lleva está en 0x0A (bloque A); 0 es ninguno', () => {
+    const plain = plainWith({});
+    expect(decodePartyPk4(encryptPid0(plain))?.item).toBe(0);
+    new DataView(plain.buffer).setUint16(0x0a, 234, true);
+    expect(decodePartyPk4(encryptPid0(plain))?.item).toBe(234);
+  });
 
   test('hembra es el bit 1 del byte 0x40', () => {
     expect(decodePartyPk4(encryptPid0(plainWith({ flags: 0b010 })))?.female).toBe(true);

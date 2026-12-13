@@ -39,6 +39,8 @@ export interface PartyMon {
   shiny: boolean;
   /** Hembra (bit 1 del byte 0x40). Algunas especies tienen sprite de hembra (ADR 0035). */
   female: boolean;
+  /** El objeto que lleva, por su número en los juegos de la cuarta generación; 0 es ninguno. Ver `itemName`. */
+  item: number;
 }
 
 const BLOCKS_START = 0x08;
@@ -48,6 +50,7 @@ const OFF = {
   pid: 0x00,
   checksum: 0x06,
   species: 0x08,
+  item: 0x0a,
   /** Bloque A: ID y ID secreto del entrenador original. */
   trainerId: 0x0c,
   secretId: 0x0e,
@@ -169,6 +172,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     evs,
     shiny: (dv.getUint16(OFF.trainerId, true) ^ dv.getUint16(OFF.secretId, true) ^ (pid >>> 16) ^ (pid & 0xffff)) < SHINY_BELOW,
     female: (dv.getUint8(OFF.form) & FEMALE_BIT) !== 0,
+    item: dv.getUint16(OFF.item, true),
   };
 }
 
@@ -181,6 +185,7 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
   const dv = new DataView(buf.buffer);
   dv.setUint32(OFF.pid, mon.pid >>> 0, true);
   dv.setUint16(OFF.species, mon.species, true);
+  dv.setUint16(OFF.item, mon.item, true);
 
   const nick = encodeText4(mon.nickname).subarray(0, NICKNAME_UNITS);
   for (let i = 0; i < NICKNAME_UNITS; i++) dv.setUint16(OFF.nickname + i * 2, nick[i] ?? 0xffff, true);

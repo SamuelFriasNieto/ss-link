@@ -24,6 +24,8 @@ El usuario quiere ver en «Tu equipo» el sprite de cada Pokémon, el mismo que 
 
 **`PartyMon` gana `shiny` y `female`**, y **`WirePartyMon` gana `shiny`, `female` y `egg`**, opcionales y solo cuando son ciertos. El sprite de un amigo se dibuja con la ROM de quien lo ve: por la sala no viaja ninguna imagen. `WIRE_PROTOCOL` no cambia: una versión anterior de la app ignora los campos nuevos, y lo que ella manda sale con el sprite normal.
 
+**La fila de cada Pokémon enseña también el objeto que lleva** (lo pidió el usuario, con una captura de LinkCable). `PartyMon` y `WirePartyMon` ganan `item`, su número en los juegos de la cuarta generación; en la red es opcional, va solo si lleva uno y, si no existe, se descarta solo él. El nombre sale de `itemName` (`data/items-es.json`), no de la ROM.
+
 ## Alternativas consideradas
 
 - **Meter los sprites en la app:** repartiría dibujos de Nintendo en el instalador y en el repositorio.

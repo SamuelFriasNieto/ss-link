@@ -64,9 +64,11 @@ const hover = (name: string) => fireEvent.mouseEnter(cell(name));
 const card = () => within(screen.getByRole('tooltip'));
 
 describe('un equipo', () => {
-  test('cada Pokémon es una celda con su mote, su nivel y su barra de PS', () => {
-    render(<PartyList mons={[gator]} channel={quiet} />);
+  test('cada Pokémon es una fila con su mote, su nivel, el objeto que lleva y sus PS, en barra y en número', () => {
+    render(<PartyList mons={[{ ...gator, item: 249 }]} channel={quiet} />);
     expect(within(cell('Gator')).getByText('Nv. 50')).toBeTruthy();
+    expect(within(cell('Gator')).getByText('Carbón').title).toBe('Carbón'); // si no cabe, se lee al pasar el ratón
+    expect(within(cell('Gator')).getByText('100/231')).toBeTruthy();
     const hp = within(cell('Gator')).getByRole<HTMLMeterElement>('meter', { name: 'PS 100 de 231' });
     expect([hp.value, hp.min, hp.max]).toEqual([100, 0, 231]);
   });
@@ -88,6 +90,11 @@ describe('un equipo', () => {
     expect(bar.value >= bar.high ? 'verde' : bar.value >= bar.low ? 'amarilla' : 'roja').toBe(color);
   });
 
+  test('sin objeto, o con uno que no se conoce, su sitio queda vacío', () => {
+    render(<PartyList mons={[gator, { ...gator, nickname: 'Otro', item: 9999 }]} channel={quiet} />);
+    for (const name of ['Gator', 'Otro']) expect(cell(name).querySelector('.mon-item')!.textContent).toBe('');
+  });
+
   test('al pasar el ratón sale su tarjeta, con mote, especie, nivel y PS arriba', () => {
     render(<PartyList mons={[gator]} channel={quiet} />);
     hover('Gator');
@@ -95,8 +102,8 @@ describe('un equipo', () => {
     expect(card().getByText('Naturaleza Firme')).toBeTruthy();
   });
 
-  test('un huevo pone «Huevo», sin nivel, sin PS y sin tarjeta', () => {
-    render(<PartyList mons={[egg]} channel={quiet} />);
+  test('un huevo pone «Huevo», sin nivel, sin objeto, sin PS y sin tarjeta', () => {
+    render(<PartyList mons={[{ ...egg, item: 249 }]} channel={quiet} />);
     hover('Huevo');
     fireEvent.focus(cell('Huevo'));
     expect(screen.queryByRole('tooltip')).toBeNull();
@@ -105,8 +112,9 @@ describe('un equipo', () => {
   });
 
   test('el equipo de un amigo se ve igual que el propio', () => {
-    render(<PartyList mons={[toWirePartyMon(gator), toWirePartyMon(egg)]} channel={quiet} />);
+    render(<PartyList mons={[toWirePartyMon({ ...gator, item: 234 }), toWirePartyMon(egg)]} channel={quiet} />);
     expect(cell('Huevo')).toBeTruthy();
+    expect(within(cell('Gator')).getByText('Restos')).toBeTruthy();
     hover('Gator');
     expect(card().getByText('Naturaleza Firme')).toBeTruthy();
   });

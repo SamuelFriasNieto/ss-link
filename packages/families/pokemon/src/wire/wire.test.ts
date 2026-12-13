@@ -53,6 +53,19 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
     for (const bad of [false, 'sí', 1, null]) expect(parseWirePartyMon({ ...w, [k]: bad })).toEqual(w);
   });
 
+  test('el objeto que lleva viaja solo si lleva uno, y vuelve igual', () => {
+    const w = toWirePartyMon({ ...chikorita, item: 249 });
+    expect(w).toMatchObject({ item: 249 });
+    expect(parseWirePartyMon(JSON.parse(JSON.stringify(w)))).toEqual(w);
+    expect(toWirePartyMon(chikorita)).not.toHaveProperty('item');
+    expect(toWirePartyMon({ ...chikorita, item: 249, egg: true })).not.toHaveProperty('item');
+  });
+
+  test.each([0, -1, 537, 1.5, '249', null])('un objeto que no existe (%j) se descarta solo él', (item) => {
+    const w = toWirePartyMon(chikorita);
+    expect(parseWirePartyMon({ ...w, item })).toEqual(w);
+  });
+
   test('de un huevo no viaja el detalle, como en el juego', () => {
     expect(toWirePartyMon({ ...chikorita, egg: true })).not.toHaveProperty('details');
   });

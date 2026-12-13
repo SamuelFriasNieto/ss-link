@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { PartyMon } from '../gen4/pk4';
+import { itemName } from '../item';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
 import type { WirePartyMon } from '../wire';
@@ -60,8 +61,8 @@ function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
 }
 
 /**
- * Un equipo, el propio o el de un amigo: una celda por Pokémon con su sprite (que pide por el canal de la funcionalidad,
- * ADR 0035), su mote, su nivel y sus PS. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta. Ratón y
+ * Un equipo, el propio o el de un amigo: una fila por Pokémon con su sprite (que pide por el canal de la funcionalidad,
+ * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta. Ratón y
  * foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la tarjeta (al
  * interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
@@ -84,6 +85,7 @@ export function PartyList({ mons, channel }: { mons: readonly (PartyMon | WirePa
     <ul className="party">
       {mons.map((mon, i) => {
         const card = cardOf(mon);
+        const item = itemName(mon.item ?? 0);
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
         const title = `${mon.nickname} (${speciesName(mon.species)}) · Nv. ${mon.level} · PS ${mon.hp}/${mon.maxHp}`;
@@ -106,8 +108,12 @@ export function PartyList({ mons, channel }: { mons: readonly (PartyMon | WirePa
             <span className="mon-name">{mon.egg ? 'Huevo' : mon.nickname}</span>
             {!mon.egg && (
               <>
-                <span className="mon-level muted">{`Nv. ${mon.level}`}</span>
+                <span className="mon-level">{`Nv. ${mon.level}`}</span>
+                <span className="mon-item" title={item ?? undefined}>
+                  {item}
+                </span>
                 <Hp hp={mon.hp} maxHp={mon.maxHp} />
+                <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
               </>
             )}
             {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} />}

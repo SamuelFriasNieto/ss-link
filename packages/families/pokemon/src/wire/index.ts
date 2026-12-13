@@ -2,6 +2,7 @@
 import { isRoomId, withoutHidden } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, StoryRun } from '../capabilities';
 import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
+import { ITEM_MAX } from '../item';
 
 export const WIRE_PROTOCOL = 1;
 
@@ -47,6 +48,8 @@ export interface WirePartyMon {
   shiny?: true;
   female?: true;
   egg?: true;
+  /** El objeto que lleva, si lleva uno. De un huevo no va, como el detalle. */
+  item?: number;
 }
 
 /** Un equipo tiene como mucho 6 Pokémon. */
@@ -78,6 +81,9 @@ const looksOf = (m: { shiny?: boolean; female?: boolean; egg?: boolean }) => ({
   ...(m.egg === true ? { egg: true as const } : {}),
 });
 
+/** El objeto, solo si es uno de verdad. */
+const itemOf = (m: { item?: unknown }) => (isInt(m.item, 1, ITEM_MAX) ? { item: m.item } : {});
+
 /** El resumen que se manda de un Pokémon propio. De un huevo no va el detalle, como en el juego. */
 export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   pid: m.pid,
@@ -88,6 +94,7 @@ export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   maxHp: m.maxHp,
   ...(m.egg ? {} : { details: detailsOf(m) }),
   ...looksOf(m),
+  ...(m.egg ? {} : itemOf(m)),
 });
 
 const NATURES = 25;
@@ -123,8 +130,8 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   if (chars < 1 || chars > NICKNAME_MAX || withoutHidden(nickname) !== nickname) return null;
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp);
-  // Igual que el detalle: lo que no es `true` se descarta solo, y el Pokémon se sigue viendo.
-  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...looksOf(x) };
+  // Igual que el detalle: de lo demás, lo que no cuadra se descarta solo, y el Pokémon se sigue viendo.
+  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...looksOf(x), ...itemOf(x) };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
