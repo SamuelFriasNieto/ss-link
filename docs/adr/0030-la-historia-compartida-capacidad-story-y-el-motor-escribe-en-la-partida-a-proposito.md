@@ -1,6 +1,6 @@
 # 0030. La historia compartida: capacidad STORY y el motor escribe en la partida a propósito
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto

@@ -1,6 +1,6 @@
 # 0031. Formato de red de la pareja
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
