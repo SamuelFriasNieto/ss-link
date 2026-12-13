@@ -95,6 +95,7 @@ export class LibretroCore {
   private readonly saveDir: any;
   private pixelFormat: number = 0; // 0RGB1555 por defecto; el núcleo suele pedir XRGB8888
   private frame: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0);
+  private drawing = true;
   private romMem: any = null;
   private loaded = false;
   private alive = true;
@@ -178,7 +179,9 @@ export class LibretroCore {
     };
   }
 
-  runFrame(): void {
+  /** Con `draw` a false no se prepara la imagen ni se avisa a `video`: el fotograma no se va a ver. */
+  runFrame(draw = true): void {
+    this.drawing = draw;
     this.fn.run();
   }
 
@@ -262,6 +265,7 @@ export class LibretroCore {
   }
 
   private video(data: any, width: number, height: number, pitch: number): void {
+    if (!this.drawing) return; // copiarla y convertirla cuesta más de un 10 % del fotograma
     if (!data) return; // fotograma repetido: la pantalla mantiene el anterior
     const need = width * height * 4;
     if (this.frame.length !== need) this.frame = new Uint8ClampedArray(need);

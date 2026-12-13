@@ -25,10 +25,14 @@ export class FakeEmulator implements Emulator, Memory {
     this.rom = rom.slice();
     return { fps: 60, sampleRate: 32768, width: 256, height: 384 };
   }
-  runFrame() {
+  /** Los fotogramas que se han pedido con imagen. */
+  drawn: number[] = [];
+  runFrame(draw = true) {
     this.frames++;
     this.onRun();
     this.audio(new Int16Array(547 * 2).fill(1000)); // lo que suena en un fotograma
+    if (!draw) return;
+    this.drawn.push(this.frames);
     this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
   }
   setInput(s: InputState) {

@@ -1,5 +1,5 @@
 // Punto de entrada del proceso del motor (utilityProcess de Electron): conecta runEngineProcess con Electron.
-import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { LibretroEmulator, separateCoreThreads } from '@ss-link/adapter-libretro-desktop';
 import { FsStorage } from '@ss-link/adapter-storage-fs';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -10,6 +10,8 @@ import { runEngineProcess, type ParentLike } from './process';
 
 /** Null en desarrollo. Lo pone build.mjs al compilar. */
 declare const __PRODUCT__: object | null;
+
+separateCoreThreads(); // antes de cargar el núcleo, que crea el hilo que dibuja
 
 runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => {
   if (!existsSync(config.dll)) throw new Error(missingCoreMessage(config.dll, { release: __PRODUCT__ !== null }));

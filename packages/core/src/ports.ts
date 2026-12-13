@@ -36,7 +36,12 @@ export interface InputState {
 
 export interface Emulator {
   load(rom: Uint8Array, path: string): AvInfo;
-  runFrame(): void;
+  /**
+   * Avanza un fotograma. Con `draw` a false, su imagen no se va a ver (el juego va acelerado): el juego avanza exactamente
+   * igual, y quien emula puede ahorrarse prepararla y no avisar a `onVideo`. Es una ayuda para ir más rápido, no una
+   * obligación. Por defecto se dibuja (ADR 0027).
+   */
+  runFrame(draw?: boolean): void;
   setInput(state: InputState): void;
   onVideo(cb: (frame: VideoFrame) => void): void;
   onAudio(cb: (samples: Int16Array) => void): void;

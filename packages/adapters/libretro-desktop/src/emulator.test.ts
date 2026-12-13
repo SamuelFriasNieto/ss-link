@@ -71,6 +71,23 @@ describe.skipIf(!existsSync(DLL))('LibretroEmulator con el núcleo real', () => 
     emu.unload();
   });
 
+  test('un fotograma que no se va a ver no da imagen, pero el juego avanza y suena igual', () => {
+    const dir = tempDir();
+    const emu = new LibretroEmulator(DLL, { system: dir, save: dir }, [MAIN]);
+    let [images, sounds] = [0, 0];
+    emu.onVideo(() => images++);
+    emu.onAudio(() => sounds++);
+    emu.load(idleRom(), 'quieta.nds');
+    emu.runFrame();
+    expect([images, sounds]).toEqual([1, 1]);
+    emu.runFrame(false);
+    emu.runFrame(false);
+    expect([images, sounds]).toEqual([1, 3]);
+    emu.runFrame(true);
+    expect([images, sounds]).toEqual([2, 4]);
+    emu.unload();
+  });
+
   test('una región que no existe no se puede leer', () => {
     const dir = tempDir();
     const emu = new LibretroEmulator(DLL, { system: dir, save: dir }, [MAIN]);
