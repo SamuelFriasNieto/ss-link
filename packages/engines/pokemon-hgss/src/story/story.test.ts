@@ -575,6 +575,7 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
   test('ningún jefe se da en un mapa cuya escena deja lista: saltaría con los personajes sin cargar, y el juego se cuelga', () => {
     // Las escenas que saltan por casilla o al entrar, de los datos de los mapas de pret: [mapa, variable, valor].
     // Solo las de variables que toca algún jefe. Si un jefe nuevo toca otra, hay que añadir las suyas.
+    // Faltan a propósito las de los contadores de medallas (`add`): con la cuarta de mitad de Johto solo llama Elm.
     const SCENES: [number, number, number][] = [
       [7, 0x40a6, 0], // BURNED_TOWER_1F
       [29, 0x4089, 1], // ROUTE_25
@@ -590,9 +591,9 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
       [87, 0x407a, 0], // MAHOGANY
       [102, 0x40da, 0], // ROUTE_35_NATIONAL_PARK_POKEATHALON_GATEHOUSE
       [112, 0x4077, 3], // GOLDENROD_RADIO_TOWER_1F
-      [117, 0x4099, NaN], // ILEX_FOREST
-      [117, 0x409b, NaN], // ILEX_FOREST
-      [117, 0x409e, NaN], // ILEX_FOREST
+      [117, 0x4099, 1], // ILEX_FOREST
+      [117, 0x409b, 1], // ILEX_FOREST
+      [117, 0x409e, 1], // ILEX_FOREST
       [117, 0x40f4, 1], // ILEX_FOREST
       [137, 0x410a, 1], // GOLDENROD_GYM
       [179, 0x40c5, 0], // VICTORY_ROAD_3F

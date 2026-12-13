@@ -331,7 +331,7 @@ async function main(): Promise<number> {
             emu.runFrame();
           }
           check(gifts === 0, `${name}: estando ya allí, no se da`);
-        }
+        } else if (!given && !v.open) console.log(`\n      ${name}: la escena salta al entrar; no se puede mirar si, estando ya allí, se da`);
         for (let i = 0; i < (v.walk?.[1] ?? 0) && !scene; i++) {
           press(v.walk![0], 16, 2);
           scene = inScene();
