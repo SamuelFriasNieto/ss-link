@@ -65,7 +65,6 @@ export function App() {
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
 
-
   // El canal con cada proceso de motor nuevo llega por window.postMessage desde el preload.
   useEffect(() => {
     const onPort = (e: MessageEvent) => {
@@ -152,6 +151,7 @@ export function App() {
   useEffect(() => input?.setKeys(controls.keyboard), [input, controls.keyboard]);
   useEffect(() => shortcutKeys.current?.setKeys(controls.keyboard), [controls.keyboard]);
   useEffect(() => input?.setSuspended(controlsOpen), [input, controlsOpen]);
+  useEffect(() => shortcutKeys.current?.setSuspended(controlsOpen), [controlsOpen]);
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
   useEffect(() => saveSettings(window.localStorage, settings), [settings]);
@@ -196,6 +196,7 @@ export function App() {
   useEffect(() => {
     const sub = listenShortcuts(window, (s) => shortcuts.current(s), live.current.controls.keyboard);
     shortcutKeys.current = sub;
+    sub.setSuspended(live.current.controlsOpen);
     return () => {
       shortcutKeys.current = null;
       sub.dispose();
@@ -258,6 +259,7 @@ export function App() {
   return (
     <>
       <Toolbar
+        inert={controlsOpen}
         game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
         status={status}
         lastRom={lastRom}
@@ -273,9 +275,13 @@ export function App() {
         onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
         onControls={() => setControlsOpen(true)}
       />
-      <UpdateBar api={window.sslink} />
-      {error && <p className="error">{error}</p>}
-      <main>
+      <UpdateBar api={window.sslink} inert={controlsOpen} />
+      {error && (
+        <p className="error" inert={controlsOpen}>
+          {error}
+        </p>
+      )}
+      <main inert={controlsOpen}>
         <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
         <aside id="side">
           {room && (

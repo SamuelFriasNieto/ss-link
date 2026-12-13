@@ -7,6 +7,8 @@ import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from 
 import type { Settings } from './settings';
 
 export interface ToolbarProps {
+  /** Con la ventana Controles abierta, la barra no recibe foco ni clics. */
+  inert?: boolean;
   /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
   game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
   /** Lo que pasa mientras no hay juego («Cargando…»). */
@@ -41,7 +43,7 @@ export function Toolbar(p: ToolbarProps) {
   const toGame = useFocusBack(p.focusGame);
   const slow = p.realSpeed !== null && s.speed > 1 && p.realSpeed < s.speed * FALLS_SHORT;
   return (
-    <header className="toolbar" {...toGame.root}>
+    <header className="toolbar" inert={p.inert} {...toGame.root}>
       <Game {...p} />
       <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />
       <span className="divider" />

@@ -43,8 +43,8 @@ describe('assign', () => {
     expect(assign(DEFAULT_CONTROLS, 'gamepad', 'swap', null).controls.gamepad.swap).toBeNull();
   });
 
-  test('Esc y F1–F4 no se pueden asignar: no cambia nada', () => {
-    for (const code of ['Escape', 'F1', 'F4']) expect(assign(DEFAULT_CONTROLS, 'keyboard', 'a', code)).toEqual({ controls: DEFAULT_CONTROLS, lost: null });
+  test('Esc, F1–F4 y la Mayús izquierda no se pueden asignar: no cambia nada', () => {
+    for (const code of ['Escape', 'F1', 'F4', 'ShiftLeft']) expect(assign(DEFAULT_CONTROLS, 'keyboard', 'a', code)).toEqual({ controls: DEFAULT_CONTROLS, lost: null });
   });
 });
 
@@ -55,8 +55,8 @@ describe('loadControls', () => {
   });
 
   test('cada entrada que no se entienda vuelve a la de fábrica, sin afectar a las demás', () => {
-    const c = loadControls(store({ keyboard: { a: 'KeyP', b: 7, x: '', y: 'Escape' }, gamepad: { a: 2.5, b: -1, l: 40, r: 6 } }));
-    expect(c.keyboard).toMatchObject({ a: 'KeyP', b: 'KeyZ', x: 'KeyS', y: 'KeyA' });
+    const c = loadControls(store({ keyboard: { a: 'KeyP', b: 7, x: '', y: 'Escape', l: 'ShiftLeft' }, gamepad: { a: 2.5, b: -1, l: 40, r: 6 } }));
+    expect(c.keyboard).toMatchObject({ a: 'KeyP', b: 'KeyZ', x: 'KeyS', y: 'KeyA', l: 'KeyQ' });
     expect(c.gamepad).toMatchObject({ a: 1, b: 0, l: 4, r: 6 });
   });
 

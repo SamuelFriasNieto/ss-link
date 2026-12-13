@@ -18,6 +18,21 @@ test('coma y punto cambian la velocidad, y E intercambia las pantallas', () => {
   expect(got).toEqual(['slower', 'faster', 'swap']);
 });
 
+test('suspendidos, ni se ejecutan ni se les quita su efecto a las teclas; al reanudar, vuelven', () => {
+  const down = (code: string) => {
+    const e = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(e);
+    return e;
+  };
+  sub.setSuspended(true);
+  expect(down('Period').defaultPrevented).toBe(false);
+  expect(down('F2').defaultPrevented).toBe(false);
+  expect(got).toEqual([]);
+  sub.setSuspended(false);
+  expect(down('Period').defaultPrevented).toBe(true);
+  expect(got).toEqual(['faster']);
+});
+
 test('mantener la tecla cuenta una vez', () => {
   press('Period');
   press('Period', { repeat: true });

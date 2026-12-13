@@ -133,7 +133,7 @@ export function ControlsWindow(p: ControlsWindowProps) {
             {APP_SHORTCUTS.map(row)}
           </tbody>
         </table>
-        <p className="muted">Esc cancela. Esc y F1–F4 (estados de guardado) no se pueden asignar.</p>
+        <p className="muted">Esc cancela. Esc, F1–F4 (estados de guardado) y Mayús izquierda no se pueden asignar.</p>
         <div className="actions">
           <button
             type="button"

@@ -9,6 +9,8 @@ export type Shortcut = AppShortcut | { t: 'state'; action: 'save' | 'load'; slot
 export interface ShortcutListener extends Disposable {
   /** Otras teclas (ventana Controles). */
   setKeys(keyboard: Controls['keyboard']): void;
+  /** Mientras la ventana Controles está abierta, las teclas no son atajos ni se les quita su efecto. */
+  setSuspended(on: boolean): void;
 }
 
 /** Estados de guardado (ADR 0025): cada tecla carga su hueco, y con la Mayús izquierda guarda en él. */
@@ -16,6 +18,7 @@ const STATE_KEYS: Record<string, number> = { F1: 1, F2: 2, F3: 3, F4: 4 };
 
 export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void, keyboard: Controls['keyboard'] = DEFAULT_CONTROLS.keyboard): ShortcutListener {
   let keys = keyboard;
+  let suspended = false;
   /**
    * La tecla de Select ya le ha llegado al juego cuando se pulsa la F: el estado se guardaría con lo que Select haya
    * abierto. Con ella pulsada, las F no hacen nada.
@@ -34,6 +37,7 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void,
   const onKey = (event: Event) => {
     const e = event as KeyboardEvent;
     watchSelect(e, true);
+    if (suspended) return;
     const shortcut = shortcutOf(e);
     if (!shortcut || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTyping(e)) return;
     e.preventDefault();
@@ -50,6 +54,9 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void,
     setKeys(keyboard) {
       keys = keyboard;
       selectHeld = false;
+    },
+    setSuspended(on) {
+      suspended = on;
     },
     dispose: () => {
       target.removeEventListener('keydown', onKey);

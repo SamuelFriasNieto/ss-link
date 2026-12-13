@@ -59,10 +59,10 @@ interface Controls {
 - **Una tecla por acción y una acción por tecla** (lo mismo en el mando). `assign(controls, device, action, code)`
   devuelve unas asignaciones nuevas en las que, si `code` ya era de otra acción, esa otra acción se queda en `null`.
   También devuelve qué acción lo ha perdido, para que la ventana lo señale.
-- No se pueden asignar en teclado `Escape` (sale de la pantalla completa y cancela una captura) ni `F1`–`F4` (estados
-  de guardado, que siguen fijos).
+- No se pueden asignar en teclado `Escape` (sale de la pantalla completa y cancela una captura), `F1`–`F4` (estados
+  de guardado, que siguen fijos) ni `ShiftLeft` (el modificador que guarda el estado).
 - Persistencia en `localStorage`, clave `sslink.controls`, con el criterio de `settings.ts`: `loadControls` valida cada
-  entrada por separado (teclado: cadena no vacía que no sea `Escape` ni `F1`–`F4`; mando: entero de 0 a 31) y la que no se entienda
+  entrada por separado (teclado: cadena no vacía que no sea `Escape`, `F1`–`F4` ni `ShiftLeft`; mando: entero de 0 a 31) y la que no se entienda
   vuelve a su valor de fábrica sin afectar a las demás. Si al cargar dos acciones comparten la misma tecla, se queda con
   ella la primera en el orden de la tabla y la otra se queda en `null`.
   `saveControls` registra el error en consola si no puede guardar, como `saveSettings`.
@@ -107,7 +107,7 @@ hace nada.
 
 ### Teclado y unión (`renderer/input.ts`)
 
-- `Input` deja de usar `DEFAULT_KEYS`: recibe las asignaciones de teclado (y `setControls()` para cambiarlas).
+- `Input` deja de usar `DEFAULT_KEYS`: recibe las asignaciones de teclado (y `setKeys()` para cambiarlas).
 - Guarda por separado la máscara del teclado y la del mando, y el `InputState` que manda al motor lleva las dos unidas
   (OR). Solo avisa (`onChange`) cuando el resultado cambia, como hoy.
 - El `blur` suelta el teclado, como hoy. El mando sigue lo que diga la API. **A comprobar con un mando real**: si
@@ -115,13 +115,16 @@ hace nada.
 
 ### Atajos (`renderer/shortcuts.ts`)
 
-- `listenShortcuts` lee frenar, acelerar e intercambiar de las asignaciones de teclado (con `setControls()` para
+- `listenShortcuts` lee frenar, acelerar e intercambiar de las asignaciones de teclado (con `setKeys()` para
   cambiarlas). Los estados (`F1`–`F4`) siguen como están.
 - La guarda actual «con Select pulsado, las F no hacen nada» mira la tecla que tenga asignada Select, no `ShiftRight`
   fija.
+- Con la ventana Controles abierta, los atajos se **suspenden** (`setSuspended()`, como `Input`): el teclado no los ejecuta
+  ni les quita su efecto (`preventDefault`), para que Enter, Espacio o Tab sigan sirviendo en la ventana; los del mando
+  se descartan en la app.
 - Los atajos del mando salen de `GamepadReader.poll().shortcuts` y llegan por el mismo `run(shortcut)`.
 
-## Ventana Controles (`renderer/Controls.tsx`)
+## Ventana Controles (`renderer/ControlsWindow.tsx`)
 
 - **Botón en la barra** (`Toolbar.tsx`) con icono de mando y título «Controles». Funciona también sin juego cargado.
 - **Ventana modal** encima del juego:
@@ -157,7 +160,7 @@ hace nada.
 ## Pruebas (TDD: cada test se ve fallar antes de implementar)
 
 - `controls.test.ts`: valores de fábrica; `loadControls` con JSON roto, entradas inválidas o duplicadas; `assign` quita
-  la tecla o el botón a la otra acción y dice cuál; `Escape` y `F1`–`F4` no se asignan; `saveControls` y `loadControls` de ida y
+  la tecla o el botón a la otra acción y dice cuál; `Escape`, `F1`–`F4` y `ShiftLeft` no se asignan; `saveControls` y `loadControls` de ida y
   vuelta.
 - `gamepad.test.ts` (con `getGamepads` falso): botones → máscara; gatillo por `value`; stick dentro y fuera de la zona
   muerta; dos mandos; atajo solo en el flanco de subida; sin mandos → nada; `setControls` en caliente.

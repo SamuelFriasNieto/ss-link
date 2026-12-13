@@ -437,6 +437,41 @@ describe('controles', () => {
     expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 1 << 8 } }); // A
   });
 
+  test('con la ventana abierta, un atajo asignado a Enter no le quita su efecto al teclado', async () => {
+    window.localStorage.setItem('sslink.controls', JSON.stringify({ keyboard: { faster: 'Enter' } }));
+    await playing();
+    openControls();
+    const enter = new KeyboardEvent('keydown', { code: 'Enter', bubbles: true, cancelable: true });
+    act(() => void window.dispatchEvent(enter));
+    expect(enter.defaultPrevented).toBe(false);
+  });
+
+  test('con la ventana abierta, el resto de la página es inerte; al cerrarla, no', async () => {
+    await playing();
+    const bar = document.querySelector('header.toolbar')!;
+    expect(bar.hasAttribute('inert')).toBe(false);
+    openControls();
+    expect(bar.hasAttribute('inert')).toBe(true);
+    expect(document.querySelector('main')!.hasAttribute('inert')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(bar.hasAttribute('inert')).toBe(false);
+  });
+
+  test('con la ventana abierta, los atajos del mando no hacen nada', async () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'Mando', buttons, axes: [0, 0, 0, 0] }] });
+    try {
+      const { refresh } = fakeScreen();
+      const e = await playing();
+      openControls();
+      buttons[7] = { pressed: true, value: 1 }; // RT: acelerar
+      act(() => refresh());
+      expect(e.sent('playback')).toHaveLength(1);
+    } finally {
+      delete (navigator as { getGamepads?: unknown }).getGamepads;
+    }
+  });
+
   test('una tecla cambiada en Controles se usa en el juego y se recuerda', async () => {
     const e = await playing();
     openControls();

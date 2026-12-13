@@ -117,6 +117,14 @@ describe('ventana Controles', () => {
     expect(w.onClose).toHaveBeenCalledTimes(1);
   });
 
+  test('la Mayús izquierda no se asigna: se sigue esperando otra tecla', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    key('ShiftLeft');
+    expect(screen.getByText('Pulsa una tecla…')).toBeTruthy();
+    expect(w.controls().keyboard.a).toBe('KeyX');
+  });
+
   test('F1–F4 no se asignan: se sigue esperando otra tecla', () => {
     const w = show();
     fireEvent.click(cell('A, teclado: X'));

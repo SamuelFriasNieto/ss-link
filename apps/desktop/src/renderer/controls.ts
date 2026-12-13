@@ -58,8 +58,8 @@ export const DEFAULT_CONTROLS: Controls = {
   gamepad: { a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, start: 9, select: 8, up: 12, down: 13, left: 14, right: 15, slower: 6, faster: 7, swap: 11 },
 };
 
-/** Teclas que no se pueden asignar: Esc sale de la pantalla completa y cancela; F1–F4 son los estados de guardado. */
-export const RESERVED_KEYS: readonly string[] = ['Escape', 'F1', 'F2', 'F3', 'F4'];
+/** Teclas que no se pueden asignar: Esc sale de la pantalla completa y cancela; F1–F4 son los estados de guardado; la Mayús izquierda los guarda. */
+export const RESERVED_KEYS: readonly string[] = ['Escape', 'F1', 'F2', 'F3', 'F4', 'ShiftLeft'];
 const MAX_BUTTON = 31;
 
 const valid: Record<Device, (v: unknown) => boolean> = {
