@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { listenShortcuts, type Shortcut } from '../../src/renderer/shortcuts';
+import { assign, DEFAULT_CONTROLS } from '../../src/renderer/controls';
 
 let got: Shortcut[];
-let sub: { dispose(): void };
+let sub: ReturnType<typeof listenShortcuts>;
 beforeEach(() => {
   document.body.innerHTML = '<input id="texto"><select id="lista"></select><button id="boton"></button>';
   got = [];
@@ -15,6 +16,21 @@ const press = (code: string, init: KeyboardEventInit = {}, on: EventTarget = doc
 test('coma y punto cambian la velocidad, y E intercambia las pantallas', () => {
   for (const code of ['Comma', 'Period', 'KeyE', 'KeyX']) press(code);
   expect(got).toEqual(['slower', 'faster', 'swap']);
+});
+
+test('suspendidos, ni se ejecutan ni se les quita su efecto a las teclas; al reanudar, vuelven', () => {
+  const down = (code: string) => {
+    const e = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(e);
+    return e;
+  };
+  sub.setSuspended(true);
+  expect(down('Period').defaultPrevented).toBe(false);
+  expect(down('F2').defaultPrevented).toBe(false);
+  expect(got).toEqual([]);
+  sub.setSuspended(false);
+  expect(down('Period').defaultPrevented).toBe(true);
+  expect(got).toEqual(['faster']);
 });
 
 test('mantener la tecla cuenta una vez', () => {
@@ -87,5 +103,36 @@ test('las teclas F de los estados no cuentan al mantenerlas, escribiendo ni con 
   press('F1', { ctrlKey: true });
   press('F1', { altKey: true });
   press('F1', { metaKey: true });
+  expect(got).toEqual([]);
+});
+
+test('las teclas de los atajos salen de las asignaciones, también al cambiarlas', () => {
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'faster', 'KeyF').controls.keyboard);
+  press('Period');
+  press('KeyF');
+  expect(got).toEqual(['faster']);
+});
+
+test('un atajo sin tecla no se dispara con ninguna', () => {
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'swap', null).controls.keyboard);
+  press('KeyE');
+  expect(got).toEqual([]);
+});
+
+test('la guarda de las F sigue a la tecla que tenga Select', () => {
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'select', 'KeyP').controls.keyboard);
+  press('KeyP');
+  press('F1'); // con Select (P) pulsado, nada
+  press('ShiftRight', { shiftKey: true }); // ya no es Select
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyP', bubbles: true }));
+  press('F2', { shiftKey: true });
+  expect(got).toEqual([{ t: 'state', action: 'save', slot: 2 }]);
+});
+
+test('con Select en una tecla que no es Mayús, pulsar otra sin Mayús no la da por soltada', () => {
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'select', 'KeyP').controls.keyboard);
+  press('KeyP');
+  press('ArrowUp');
+  press('F1');
   expect(got).toEqual([]);
 });

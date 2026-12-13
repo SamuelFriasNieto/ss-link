@@ -775,3 +775,88 @@ select {
 .mon-card-bars tr.nat-down th {
   color: #6ea8ff;
 }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #0009;
+}
+
+.modal {
+  display: grid;
+  gap: 10px;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 16px;
+  background: #1c1f26;
+  border: 1px solid #3a4052;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0008;
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.modal p {
+  margin: 0;
+  font-size: 12px;
+}
+
+.modal .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.controls table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.controls th,
+.controls td {
+  padding: 3px 6px;
+  text-align: left;
+  font-weight: normal;
+}
+
+.controls thead th,
+.controls th[colspan] {
+  padding-top: 8px;
+  font-size: 12px;
+  color: #9aa3b5;
+}
+
+.controls .binding {
+  display: flex;
+  gap: 4px;
+}
+
+.controls .binding button:first-child {
+  flex: 1;
+  text-align: left;
+}
+
+.controls button[aria-pressed='true'] {
+  color: #f0b45a;
+  border-color: #f0b45a;
+}
+
+.controls tr.flash > * {
+  background: #f0b45a22;
+}
+
+.controls :focus-visible {
+  outline: 2px solid #7c9cff;
+  outline-offset: 1px;
+}

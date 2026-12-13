@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { InputState } from '@ss-link/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { assign, DEFAULT_CONTROLS } from '../../src/renderer/controls';
 import { Input, JOYPAD } from '../../src/renderer/input';
 
 // Las pantallas de DS: la táctil es la mitad de abajo de la imagen.
@@ -109,4 +110,54 @@ test('al cerrarse deja de escuchar el teclado', () => {
   input.dispose();
   window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
   expect(changes).toEqual([]);
+});
+
+describe('teclas asignables y mando', () => {
+  test('las teclas salen de las asignaciones, también al cambiarlas en caliente', () => {
+    input.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'a', 'KeyP').controls.keyboard);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+    expect(pressed(JOYPAD.A)).toBe(0);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP' }));
+    expect(pressed(JOYPAD.A)).toBe(1);
+  });
+
+  test('al cambiar las teclas se sueltan las que estaban pulsadas', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+    input.setKeys(DEFAULT_CONTROLS.keyboard);
+    expect(pressed(JOYPAD.A)).toBe(0);
+  });
+
+  test('el mando y el teclado se suman', () => {
+    input.setPad(1 << JOYPAD.B);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+    expect(input.state.buttons).toBe((1 << JOYPAD.A) | (1 << JOYPAD.B));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyX' }));
+    expect(input.state.buttons).toBe(1 << JOYPAD.B);
+  });
+
+  test('el mando solo avisa cuando cambia el resultado', () => {
+    input.setPad(1 << JOYPAD.B);
+    input.setPad(1 << JOYPAD.B);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })); // B, que ya estaba
+    expect(changes.map((s) => s.buttons)).toEqual([1 << JOYPAD.B]);
+  });
+
+  test('perder el foco suelta el teclado, no el mando', () => {
+    input.setPad(1 << JOYPAD.B);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+    window.dispatchEvent(new Event('blur'));
+    expect(input.state.buttons).toBe(1 << JOYPAD.B);
+  });
+
+  test('suspendido (ventana Controles abierta), el juego no recibe nada; al volver, solo lo que siga pulsado en el mando', () => {
+    input.setPad(1 << JOYPAD.B);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
+    input.setSuspended(true);
+    expect(input.state.buttons).toBe(0);
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
+    input.setPad(1 << JOYPAD.Y);
+    expect(input.state.buttons).toBe(0);
+    input.setSuspended(false);
+    expect(input.state.buttons).toBe(1 << JOYPAD.Y);
+  });
 });

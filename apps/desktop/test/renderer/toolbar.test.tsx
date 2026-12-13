@@ -23,6 +23,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
     focusGame,
     states: { slots: [null, null, null, null], canUndo: false },
     onState: vi.fn(),
+    onControls: vi.fn(),
     ...props,
   };
   render(<Toolbar {...all} />);
@@ -435,4 +436,10 @@ describe('Toolbar: el teclado vuelve al juego', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
     expect(focusGame).not.toHaveBeenCalled();
   });
+});
+
+test('Toolbar: el botón Controles abre la ventana, también sin juego', () => {
+  const { onControls } = show({ game: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Controles' }));
+  expect(onControls).toHaveBeenCalledTimes(1);
 });
