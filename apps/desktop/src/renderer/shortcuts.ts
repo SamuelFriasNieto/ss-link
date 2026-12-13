@@ -1,27 +1,34 @@
-// Atajos de la app: no son botones de la consola (esos están en input.ts).
+// Atajos de la app: no son botones de la consola (esos están en input.ts). Las teclas de frenar, acelerar e intercambiar
+// salen de las asignaciones (controls.ts); las de los estados de guardado son fijas.
 import type { Disposable } from '@ss-link/core';
+import { APP_SHORTCUTS, DEFAULT_CONTROLS, type AppShortcut, type Controls } from './controls';
 import { isTyping } from './input';
 
-export type Shortcut = 'slower' | 'faster' | 'swap' | { t: 'state'; action: 'save' | 'load'; slot: number };
+export type Shortcut = AppShortcut | { t: 'state'; action: 'save' | 'load'; slot: number };
 
-/** KeyboardEvent.code → atajo. Documentados en el README. */
-const KEYS: Record<string, Shortcut> = { Comma: 'slower', Period: 'faster', KeyE: 'swap' };
+export interface ShortcutListener extends Disposable {
+  /** Otras teclas (ventana Controles). */
+  setKeys(keyboard: Controls['keyboard']): void;
+}
+
 /** Estados de guardado (ADR 0025): cada tecla carga su hueco, y con la Mayús izquierda guarda en él. */
 const STATE_KEYS: Record<string, number> = { F1: 1, F2: 2, F3: 3, F4: 4 };
 
-export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void): Disposable {
+export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void, keyboard: Controls['keyboard'] = DEFAULT_CONTROLS.keyboard): ShortcutListener {
+  let keys = keyboard;
   /**
-   * La Mayús derecha es Select, y ya le ha llegado al juego cuando se pulsa la F: el estado se guardaría con lo que
-   * Select haya abierto. Con ella pulsada, las F no hacen nada.
+   * La tecla de Select ya le ha llegado al juego cuando se pulsa la F: el estado se guardaría con lo que Select haya
+   * abierto. Con ella pulsada, las F no hacen nada.
    */
   let selectHeld = false;
   const watchSelect = (e: KeyboardEvent, down: boolean) => {
-    if (e.code === 'ShiftRight') selectHeld = down;
-    else if (!e.shiftKey) selectHeld = false; // con las dos Mayúsculas, Windows puede no avisar de que se ha soltado la derecha
+    if (keys.select !== null && e.code === keys.select) selectHeld = down;
+    // Con las dos Mayúsculas, Windows puede no avisar de que se ha soltado una: sin Mayús, Select (si es una) no está.
+    else if (keys.select?.startsWith('Shift') && !e.shiftKey) selectHeld = false;
   };
   const shortcutOf = (e: KeyboardEvent): Shortcut | null => {
     const slot = STATE_KEYS[e.code];
-    if (!slot) return KEYS[e.code] ?? null;
+    if (!slot) return APP_SHORTCUTS.find((s) => keys[s] === e.code) ?? null;
     return selectHeld ? null : { t: 'state', action: e.shiftKey ? 'save' : 'load', slot };
   };
   const onKey = (event: Event) => {
@@ -40,6 +47,10 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void)
   target.addEventListener('keyup', onKeyUp);
   target.addEventListener('blur', onBlur);
   return {
+    setKeys(keyboard) {
+      keys = keyboard;
+      selectHeld = false;
+    },
     dispose: () => {
       target.removeEventListener('keydown', onKey);
       target.removeEventListener('keyup', onKeyUp);
