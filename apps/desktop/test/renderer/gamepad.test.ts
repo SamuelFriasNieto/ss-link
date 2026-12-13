@@ -1,0 +1,123 @@
+import { beforeEach, expect, test } from 'vitest';
+import { assign, DEFAULT_CONTROLS, JOYPAD } from '../../src/renderer/controls';
+import { GamepadReader, type PadLike } from '../../src/renderer/gamepad';
+
+/** Un mando de mentira con 17 botones y 4 ejes, todo suelto. Mutable, para poder cambiarlo en los tests. */
+type FakePad = Omit<PadLike, 'buttons' | 'axes'> & {
+  buttons: { pressed: boolean; value: number }[];
+  axes: number[];
+  press(i: number, on?: boolean): void;
+};
+function pad(id = 'Xbox Controller (STANDARD GAMEPAD)') {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+  const axes = [0, 0, 0, 0];
+  const p: FakePad = {
+    id,
+    buttons,
+    axes,
+    press(i, on = true) {
+      buttons[i] = { pressed: on, value: on ? 1 : 0 };
+    },
+  };
+  return p;
+}
+
+let pads: (PadLike | null)[];
+let reader: GamepadReader;
+beforeEach(() => {
+  pads = [];
+  reader = new GamepadReader(() => pads, DEFAULT_CONTROLS);
+});
+const bit = (b: number) => 1 << b;
+
+test('sin mandos no hay nada pulsado ni nombre', () => {
+  expect(reader.poll()).toEqual({ buttons: 0, shortcuts: [], pressed: [], name: null });
+});
+
+test('los huecos vacíos de getGamepads no cuentan', () => {
+  const p = pad();
+  pads = [null, p];
+  p.press(1);
+  expect(reader.poll()).toMatchObject({ buttons: bit(JOYPAD.A), name: p.id });
+});
+
+test('botón derecho (1) es A, el de abajo (0) es B y la cruceta es la cruceta', () => {
+  const p = pad();
+  pads = [p];
+  p.press(1);
+  p.press(0);
+  p.press(12);
+  expect(reader.poll().buttons).toBe(bit(JOYPAD.A) | bit(JOYPAD.B) | bit(JOYPAD.UP));
+});
+
+test('un gatillo cuenta si se aprieta más de la mitad, aunque no diga pressed', () => {
+  const p = pad();
+  pads = [p];
+  const custom = assign(DEFAULT_CONTROLS, 'gamepad', 'l', 6).controls;
+  reader.setControls(custom);
+  p.buttons[6] = { pressed: false, value: 0.4 };
+  expect(reader.poll().buttons).toBe(0);
+  p.buttons[6] = { pressed: false, value: 0.6 };
+  expect(reader.poll().buttons).toBe(bit(JOYPAD.L));
+});
+
+test('el stick izquierdo hace de cruceta fuera de la zona muerta', () => {
+  const p = pad();
+  pads = [p];
+  p.axes[0] = 0.4;
+  p.axes[1] = -0.4;
+  expect(reader.poll().buttons).toBe(0);
+  p.axes[0] = 0.6;
+  p.axes[1] = -0.9;
+  expect(reader.poll().buttons).toBe(bit(JOYPAD.RIGHT) | bit(JOYPAD.UP));
+  p.axes[0] = -0.7;
+  p.axes[1] = 0.7;
+  expect(reader.poll().buttons).toBe(bit(JOYPAD.LEFT) | bit(JOYPAD.DOWN));
+});
+
+test('dos mandos a la vez se suman; el nombre es el del primero', () => {
+  const one = pad('uno');
+  const two = pad('dos');
+  pads = [one, two];
+  one.press(1);
+  two.press(0);
+  expect(reader.poll()).toMatchObject({ buttons: bit(JOYPAD.A) | bit(JOYPAD.B), name: 'uno' });
+});
+
+test('un atajo cuenta al pulsarlo, no mientras se mantiene; y vuelve a contar tras soltarlo', () => {
+  const p = pad();
+  pads = [p];
+  p.press(7);
+  expect(reader.poll().shortcuts).toEqual(['faster']);
+  expect(reader.poll().shortcuts).toEqual([]);
+  p.press(7, false);
+  reader.poll();
+  p.press(7);
+  expect(reader.poll().shortcuts).toEqual(['faster']);
+});
+
+test('pressed: los botones que se acaban de pulsar, sean de lo que sean (para capturar)', () => {
+  const p = pad();
+  pads = [p];
+  p.press(16);
+  p.press(2);
+  expect(reader.poll().pressed.sort()).toEqual([16, 2].sort());
+  expect(reader.poll().pressed).toEqual([]);
+});
+
+test('al desconectarse con un botón pulsado, se suelta', () => {
+  const p = pad();
+  pads = [p];
+  p.press(1);
+  reader.poll();
+  pads = [];
+  expect(reader.poll().buttons).toBe(0);
+});
+
+test('setControls cambia las asignaciones en caliente', () => {
+  const p = pad();
+  pads = [p];
+  p.press(0);
+  reader.setControls(assign(DEFAULT_CONTROLS, 'gamepad', 'a', 0).controls);
+  expect(reader.poll().buttons).toBe(bit(JOYPAD.A)); // B se ha quedado sin botón
+});

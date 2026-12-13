@@ -1,0 +1,65 @@
+// El mando, con la API Gamepad del navegador. Chromium da los mandos habituales (Xbox, PlayStation, Switch Pro…) en la
+// distribución estándar, así que una sola asignación por índice de botón sirve para todos.
+import { APP_SHORTCUTS, BUTTON_BIT, DS_BUTTONS, type AppShortcut, type Controls } from './controls';
+
+/** Lo que se usa de cada `Gamepad`: así los tests pueden dar mandos de mentira. */
+export interface PadLike {
+  id: string;
+  buttons: readonly { pressed: boolean; value: number }[];
+  axes: readonly number[];
+}
+export type GetGamepads = () => readonly (PadLike | null)[];
+
+/** Cuánto hay que inclinar el stick (de 0 a 1) para que haga de cruceta. */
+export const DEAD_ZONE = 0.5;
+/** Cuánto hay que apretar un gatillo analógico para que cuente. */
+const TRIGGER = 0.5;
+
+export interface PadReading {
+  /** Máscara libretro de los botones de la DS pulsados, sumando todos los mandos. */
+  buttons: number;
+  /** Atajos cuyo botón se acaba de pulsar en esta lectura. */
+  shortcuts: AppShortcut[];
+  /** Botones (por índice) que se acaban de pulsar en esta lectura, en cualquier mando: para capturar. */
+  pressed: number[];
+  /** El nombre del primer mando conectado, o null. */
+  name: string | null;
+}
+
+export class GamepadReader {
+  private held = new Set<number>();
+
+  constructor(
+    private readonly getGamepads: GetGamepads,
+    private controls: Controls,
+  ) {}
+
+  setControls(controls: Controls): void {
+    this.controls = controls;
+  }
+
+  poll(): PadReading {
+    const pads = Array.from(this.getGamepads()).filter((p): p is PadLike => !!p);
+    const now = new Set<number>();
+    let buttons = 0;
+    for (const pad of pads) {
+      pad.buttons.forEach((b, i) => {
+        if (b.pressed || b.value > TRIGGER) now.add(i);
+      });
+      const [x = 0, y = 0] = pad.axes;
+      if (x <= -DEAD_ZONE) buttons |= 1 << BUTTON_BIT.left;
+      if (x >= DEAD_ZONE) buttons |= 1 << BUTTON_BIT.right;
+      if (y <= -DEAD_ZONE) buttons |= 1 << BUTTON_BIT.up;
+      if (y >= DEAD_ZONE) buttons |= 1 << BUTTON_BIT.down;
+    }
+    const pressed = [...now].filter((i) => !this.held.has(i));
+    this.held = now;
+    const map = this.controls.gamepad;
+    for (const b of DS_BUTTONS) {
+      const i = map[b];
+      if (i !== null && now.has(i)) buttons |= 1 << BUTTON_BIT[b];
+    }
+    const shortcuts = APP_SHORTCUTS.filter((s) => map[s] !== null && pressed.includes(map[s]!));
+    return { buttons, shortcuts, pressed, name: pads[0]?.id ?? null };
+  }
+}
