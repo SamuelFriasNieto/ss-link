@@ -1,0 +1,120 @@
+// El mapa en marcha y sus personajes, tal como los guarda el juego. Los nombres y la forma son los de
+// github.com/pret/pokeheartgold (`FieldSystem`, `MapObjectManager`, `LocalMapObject`), iguales en todas las versiones.
+import type { Memory, MemoryView } from '@ss-link/core';
+
+/** Desplazamientos dentro de cada estructura. */
+const FIELD = { size: 0x70, taskman: 0x10, location: 0x20, matrix: 0x30, objects: 0x3c, running: 0x6c };
+const LOCATION = { size: 16, map: 0, x: 8, z: 12 };
+const MANAGER = { size: 0x128, count: 4, objects: 0x124 };
+const OBJECT = { size: 300, flags: 0, id: 8, map: 12, sprite: 16, facing: 40, x: 100, z: 108, order: 0xa4, step: 0xa8, task: 0xb0 };
+const TASK = { size: 28, data: 16 };
+/** Las coordenadas del mapa número 0, el grande de exteriores, siguen de una zona a la de al lado. */
+const OUTDOORS_MATRIX = 0;
+const MAX_OBJECTS = 64;
+
+export const PLAYER_ID = 255;
+/** Marcas de un personaje. */
+export const FLAG = { active: 1, stepping: 1 << 1, ordered: 1 << 4, orderDone: 1 << 5, hidden: 1 << 9, noCollision: 1 << 18 };
+
+/** Un personaje del mapa. */
+export interface MapCharacter {
+  at: number;
+  flags: number;
+  id: number;
+  sprite: number;
+  /** 0 arriba, 1 abajo, 2 izquierda, 3 derecha. */
+  facing: number;
+  x: number;
+  z: number;
+  /** La última orden de movimiento. */
+  order: number;
+}
+
+export interface Field {
+  map: number;
+  outdoors: boolean;
+  /** Hay una tarea del mapa en marcha: un menú, un diálogo, una puerta, un combate que empieza… */
+  busy: boolean;
+  /** El gestor de personajes del juego. */
+  manager: number;
+  player: MapCharacter;
+  /** La tarea que mueve al protagonista en cada fotograma. */
+  playerTask: number;
+  /** Dónde dice el mapa que está el jugador. */
+  location: { x: number; z: number };
+  characters: MapCharacter[];
+}
+
+/** Null si no hay ningún mapa en marcha o si lo que hay no tiene la forma que debe. */
+export function readField(memory: Memory, region: string, fieldPointer: number): Field | null {
+  const part = (address: number | null | undefined, length: number): MemoryView | null =>
+    address ? memory.read(region, { address, length }) : null;
+
+  const at = part(fieldPointer, 4)?.u32(fieldPointer);
+  const field = part(at, FIELD.size);
+  if (!at || !field || !field.u32(at + FIELD.running)) return null;
+
+  const locationAt = field.u32(at + FIELD.location)!;
+  const matrixAt = field.u32(at + FIELD.matrix)!;
+  const manager = field.u32(at + FIELD.objects)!;
+  const location = part(locationAt, LOCATION.size);
+  const matrix = part(matrixAt, 4);
+  const header = part(manager, MANAGER.size);
+  if (!location || !matrix || !header) return null;
+
+  const count = header.u32(manager + MANAGER.count)!;
+  const first = header.u32(manager + MANAGER.objects)!;
+  if (count < 1 || count > MAX_OBJECTS) return null;
+  const objects = part(first, count * OBJECT.size);
+  if (!objects) return null;
+
+  const characters: MapCharacter[] = [];
+  for (let i = 0; i < count; i++) {
+    const o = first + i * OBJECT.size;
+    const u32 = (offset: number) => objects.u32(o + offset)!;
+    if (!(u32(OBJECT.flags) & FLAG.active)) continue;
+    characters.push({
+      at: o,
+      flags: u32(OBJECT.flags),
+      id: u32(OBJECT.id),
+      sprite: u32(OBJECT.sprite),
+      facing: u32(OBJECT.facing) & 3,
+      x: u32(OBJECT.x) | 0,
+      z: u32(OBJECT.z) | 0,
+      order: u32(OBJECT.order),
+    });
+  }
+  const players = characters.filter((c) => c.id === PLAYER_ID);
+  if (players.length !== 1) return null;
+  const [player] = players;
+  const playerTask = objects.u32(player.at + OBJECT.task)!;
+  if (part(playerTask, TASK.size)?.u32(playerTask + TASK.data) !== player.at) return null;
+
+  return {
+    map: location.u32(locationAt + LOCATION.map)!,
+    outdoors: matrix.u8(matrixAt + 2) === OUTDOORS_MATRIX,
+    busy: field.u32(at + FIELD.taskman) !== 0,
+    manager,
+    player,
+    playerTask,
+    location: { x: location.u32(locationAt + LOCATION.x)! | 0, z: location.u32(locationAt + LOCATION.z)! | 0 },
+    characters,
+  };
+}
+
+/** Da una orden de movimiento a un personaje, como las que da el juego a los suyos. */
+export function giveOrder(memory: Memory, region: string, c: MapCharacter, order: number): void {
+  const write = (address: number, ...values: number[]) => memory.write(region, address, new Uint8Array(Uint32Array.from(values).buffer));
+  write(c.at + OBJECT.order, order, 0); // la orden y, detrás, por qué paso va
+  write(c.at + OBJECT.flags, (c.flags | FLAG.ordered) & ~FLAG.orderDone);
+}
+
+export function addFlags(memory: Memory, region: string, c: MapCharacter, flags: number): void {
+  memory.write(region, c.at + OBJECT.flags, new Uint8Array(Uint32Array.of(c.flags | flags).buffer));
+}
+
+/** Donde está su número, para comprobar que sigue siendo él. */
+export const idAddress = (c: MapCharacter) => c.at + OBJECT.id;
+
+/** Ha terminado lo que se le mandó y admite otra orden. */
+export const isIdle = ({ flags }: MapCharacter) => !(flags & FLAG.stepping) && (!(flags & FLAG.ordered) || (flags & FLAG.orderDone) !== 0);

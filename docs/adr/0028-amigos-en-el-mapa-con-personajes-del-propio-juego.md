@@ -1,0 +1,52 @@
+# 0028. Amigos en el mapa, con personajes del propio juego
+
+- Estado: Propuesto
+- Fecha: 2026-12-13
+
+## Contexto
+
+El usuario quiere ver a los demás jugadores de la sala andando por su mapa, como en LinkCable, y que funcione entre versiones de HeartGold y SoulSilver (`docs/superpowers/specs/2026-12-13-amigos-en-el-mapa-design.md`).
+
+- **Para que se vean bien tienen que ser personajes del juego.** Dibujados encima de la imagen taparían casas, árboles y menús.
+- **Crear un personaje exige llamar a funciones del juego.** Moverlo no: basta con escribirle órdenes en su memoria. LinkCable las llama desde un DeSmuME modificado; melonDS DS no lo permite, y el usuario decidió seguir con él.
+- **`Memory.write` no sirve para cambiar código que el juego ya ha ejecutado** (ADR 0021), pero sí para poner código nuevo donde nunca ha habido.
+- **El juego guarda en la partida a todos los personajes que hay en el mapa.** Comprobado: con uno nuestro delante al guardar, al reabrir la partida sigue ahí, plantado y sólido.
+- **Las direcciones cambian de una versión a otra,** y no tenemos las ROMs para comprobarlas.
+
+## Decisión
+
+**La familia Pokémon gana la capacidad `OVERWORLD`** (`Overworld`), sin respaldo genérico: la ofrece cada motor que sepa.
+
+- `self()` da cómo se te ve: mundo, mapa, casilla, si es exterior, hacia dónde miras, aspecto y paso.
+- `show(friends)` recibe en cada `frame` la lista completa de quién debe verse, y devuelve a quién se ve.
+- Quien pide decide **a quién** enseñar. El motor decide **cuándo y cómo** es seguro, porque de eso depende la partida.
+
+**El motor HG/SS la implementa así** (`packages/engines/pokemon-hgss/src/overworld/`):
+
+- **Encuentra las funciones por su huella** (`game-code.ts`): sus primeras instrucciones, sin los saltos, que son lo que cambia. Si alguna no aparece **exactamente una vez**, en esa versión no se escribe nada. Las huellas son del juego, no de una versión, como la forma del bloque de la partida (ADR 0018).
+- **Llama al juego con un trocito de código y un buzón** (`game-call.ts`). Van en los últimos 256 bytes de la memoria que el sistema del juego declara libre. El código se engancha a la tarea que mueve al protagonista, se ejecuta una vez dentro del bucle normal del juego y deja la tarea como estaba.
+- **Cada amigo es un personaje con un número propio** (del 232 al 238, los de LinkCable), atravesable y no permanente. El propio código lo marca al crearlo, así que nunca hay uno nuestro sin marca.
+- **Con una tarea del mapa en marcha no hay amigos.** Un menú, un diálogo, una puerta o el principio de un combate los quitan a todos, y vuelven al terminar. El juego solo guarda dentro de una tarea de esas, también cuando guarda la historia.
+- **Lo que tenga uno de esos números y no toque se borra**, aunque no haya sala: restos de un estado de guardado, de un combate o de una partida.
+- Antes del primer cambio se comprueba que el protagonista está donde dice el mapa.
+
+**`Memory.read` y `SessionContext.memory` pueden leer solo un trozo** (`MemoryPart`). Esto lee en cada fotograma, y copiar los 4 MB costaba 0,65 ms cada vez.
+
+## Alternativas consideradas
+
+- **Cambiar al DeSmuME de LinkCable, o compilar un melonDS DS propio:** habría que mantener un emulador, y los estados de guardado actuales no valdrían con el primero. No hace falta: desde dentro se puede llamar a cualquier función.
+- **Las direcciones de cada versión en `versions/*.json`:** solo valdría para las versiones de la lista, y sin las ROMs no se pueden comprobar.
+- **Cambiar la ROM al cargarla, como con el sonido (ADR 0021):** el código del ARM9 va comprimido.
+- **Quitar a los amigos solo al guardar:** no hay una señal común a todos los guardados.
+- **Limpiar solo al cargar, como LinkCable:** la partida abierta en otro emulador o en una consola tendría un personaje de más.
+
+## Consecuencias
+
+- Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A, la partida sale limpia. **Falta HeartGold y cualquier otro idioma.**
+- `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
+- Cuesta 0,17 ms por fotograma con siete amigos.
+- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` no se exporta: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.
+- Al hablar con alguien, los amigos desaparecen un momento.
+- Un personaje del juego con un número del 232 al 238 se borraría. No se conoce ninguno.
+- Los estados de guardado pueden llevar dentro nuestro código y algún amigo. Al cargarlos, se limpia el amigo y se actualiza el código.
+- Quien implemente `Memory` (la web, ADR 0007) tiene que aceptar `part`.

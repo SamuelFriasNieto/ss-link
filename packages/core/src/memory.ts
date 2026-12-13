@@ -5,7 +5,13 @@ export interface MemoryRegion {
   size: number;
 }
 
-/** Vista de solo lectura sobre una región, direccionada como la ve el juego (little-endian). */
+/** Un trozo de una región, con la dirección en la que lo ve el juego. */
+export interface MemoryPart {
+  address: number;
+  length: number;
+}
+
+/** Vista de solo lectura sobre una región (o un trozo de ella), direccionada como la ve el juego (little-endian). */
 export class MemoryView {
   private readonly dv: DataView;
 

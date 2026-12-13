@@ -56,7 +56,7 @@ export function startSession(id: SessionIdentity, plugins: Plugins, ports: PortR
     capabilities: new CapabilityRegistry(),
     ports,
     events,
-    memory: (region) => ports.get(MEMORY)?.read(region ?? system?.memoryMap[0]?.name ?? 'main') ?? null,
+    memory: (region, part) => ports.get(MEMORY)?.read(region ?? system?.memoryMap[0]?.name ?? 'main', part) ?? null,
   };
   const active: Disposable[] = [];
   const tryActivate = (what: string, fn: () => Disposable): string | null => {

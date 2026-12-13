@@ -7,10 +7,11 @@ import { statusPanelLogic } from '@ss-link/feature-status-panel/logic';
 import { ndsSystem } from '@ss-link/system-nds';
 import { friendPanelLogic } from '@ss-link/feature-friend-panel/logic';
 import { encounterPanelLogic } from '@ss-link/feature-encounter-panel/logic';
+import { friendsOnMapLogic } from '@ss-link/feature-friends-on-map/logic';
 
 export const plugins: Plugins = {
   systems: [ndsSystem],
   families: [pokemonFamily],
   engines: [hgssEngine],
-  features: [statusPanelLogic, memoryExplorerLogic, friendPanelLogic, encounterPanelLogic],
+  features: [statusPanelLogic, memoryExplorerLogic, friendPanelLogic, friendsOnMapLogic, encounterPanelLogic],
 };

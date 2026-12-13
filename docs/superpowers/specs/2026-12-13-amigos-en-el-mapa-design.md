@@ -1,7 +1,7 @@
 # Amigos en el mapa (diseño)
 
 - Fecha: 2026-12-13
-- Estado: propuesto
+- Estado: aprobado (2026-12-13)
 - Parte de: `main` con el PR #17 integrado
 
 ## Intención
@@ -76,7 +76,7 @@ Lleva dos ADR, en el mismo cambio: uno para la capacidad, el código en memoria 
 
 ### La capacidad `OVERWORLD`
 
-- `self()`: tu personaje (mundo, mapa, casilla, si es exterior, hacia dónde mira, aspecto y paso), `hidden` si hace Surf o Vuelo, o no disponible con su motivo.
+- `self()`: tu personaje (mundo, mapa, casilla, si es exterior, hacia dónde mira, aspecto y paso), `hidden` si hace Surf o Vuelo, `away` si no hay mapa (un combate), o no disponible con su motivo.
 - `show(friends)`: la lista completa de amigos que deben verse. Se llama en cada `frame`. El motor crea, mueve y quita lo que haga falta, y dice si en esta versión no se puede.
 
 La funcionalidad decide **quién** (sala, interruptor). El motor decide **cuándo y cómo** (distancia, menús, limpieza), porque de eso depende la partida.
@@ -99,7 +99,7 @@ La funcionalidad decide **quién** (sala, interruptor). El motor decide **cuánd
 
 **Limpiar.**
 - En cuanto empieza una tarea del mapa, se quitan todos.
-- Cada medio segundo se borra cualquier personaje con esos números que no sea de ahora: restos de un estado, de un combate o de una partida. Se hace siempre que la versión se reconozca, aunque el interruptor esté apagado o no haya sala.
+- En cada `frame` se borra cualquier personaje con esos números que no sea de ahora: restos de un estado, de un combate o de una partida. Se hace siempre que la versión se reconozca, aunque el interruptor esté apagado o no haya sala.
 
 ### La red
 

@@ -61,12 +61,12 @@ const T = (() => {
 const CHUNK = 32 << 20;
 
 /** Copia `len` bytes de memoria nativa a un Uint8Array de JavaScript. */
-export function readNative(ptr: any, len: number): Uint8Array<ArrayBuffer> {
-  if (len <= CHUNK) return koffi.decode(ptr, koffi.array('uint8_t', len, 'Typed')) as Uint8Array<ArrayBuffer>;
+export function readNative(ptr: any, len: number, at = 0): Uint8Array<ArrayBuffer> {
+  if (len <= CHUNK) return koffi.decode(ptr, at, koffi.array('uint8_t', len, 'Typed')) as Uint8Array<ArrayBuffer>;
   const out = new Uint8Array(len);
   for (let off = 0; off < len; off += CHUNK) {
     const n = Math.min(CHUNK, len - off);
-    out.set(koffi.decode(ptr, off, koffi.array('uint8_t', n, 'Typed')) as Uint8Array, off);
+    out.set(koffi.decode(ptr, at + off, koffi.array('uint8_t', n, 'Typed')) as Uint8Array, off);
   }
   return out;
 }
@@ -185,12 +185,13 @@ export class LibretroCore {
     this.fn.run();
   }
 
-  /** Copia de una zona de memoria del núcleo. 0 = guardado, 2 = RAM principal. */
-  memory(id: 0 | 2): Uint8Array | null {
+  /** Copia de una zona de memoria del núcleo, o de un trozo. 0 = guardado, 2 = RAM principal. Null si no hay o no cabe. */
+  memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null {
     const ptr = this.fn.memData(id);
     const size = Number(this.fn.memSize(id));
     if (!ptr || !size) return null;
-    return readNative(ptr, size);
+    if (!part) return readNative(ptr, size);
+    return part.offset + part.length <= size ? readNative(ptr, part.length, part.offset) : null;
   }
 
   /** Escribe en una zona de memoria del núcleo, desde `offset`. Lo que no cabe se descarta. */
