@@ -9,6 +9,13 @@ const CONTRACT = [
   /^packages\/core\/src\//,
   /^packages\/families\/[^/]+\/src\/capabilities\.ts$/,
   /^packages\/families\/[^/]+\/src\/wire\//,
+  // formatos de red que no están en la familia: un fallo deja sin entenderse a amigos con versiones distintas de la app
+  /^packages\/adapters\/network-[^/]+\/src\/protocol\.ts$/,
+  /^apps\/rooms-server\/src\/room\.ts$/,
+  /^packages\/features\/.+\/wire\.ts$/,
+  /^packages\/features\/friend-panel\/src\/logic\/state\.ts$/,
+  /^packages\/features\/friends-on-map\/src\/logic\/index\.ts$/,
+  /^apps\/desktop\/src\/renderer\/room-chat\.ts$/,
   /^packages\/adapters\/storage-[^/]+\/src\//, // escribe la partida guardada
 ];
 
@@ -32,8 +39,8 @@ const HARNESS = [
 /** Rutas que no cuentan como líneas de código. */
 const NOT_CODE = [/\.md$/i, /^docs\//, /(^|\/)pnpm-lock\.yaml$/, /\.test\.[a-z]+$/, /(^|\/)test\//, /(^|\/)fixtures\//];
 
-/** Interfaz: React de una funcionalidad o familia, la ventana de la app y sus estilos. */
-const UI = [/\/src\/ui\//, /^apps\/[^/]+\/src\/renderer\//, /\.css$/i];
+/** Interfaz: lo que se ve al probar la app (componentes y estilos). La lógica de la ventana (`renderer/*.ts`) no. */
+const UI = [/\/src\/ui\/.+\.tsx$/, /^apps\/[^/]+\/src\/renderer\/.+\.(tsx|html)$/, /\.css$/i];
 
 const isNewPackage = (c) => c.status === 'A' && /^packages\/.+\/package\.json$/.test(c.path);
 const isContract = (c) => isNewPackage(c) || (!NOT_CODE.some((re) => re.test(c.path)) && CONTRACT.some((re) => re.test(c.path)));

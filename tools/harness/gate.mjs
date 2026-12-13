@@ -57,6 +57,21 @@ function checks(deps, base, which) {
 
 const AGENT = { light: 'revisor-ligero', full: 'revisor' };
 
+/**
+ * Hasta qué árbol está la rama bien revisada según `report`. Un informe ligero sobre algo que pedía el completo no
+ * cuenta: se vuelve a su base (que puede ser otro informe igual de insuficiente) para que eso se siga midiendo.
+ */
+function reviewedUpTo(deps, dir, report) {
+  let from = report.tree;
+  const seen = new Set();
+  for (let r = report; r && r.level === 'light' && !seen.has(r.tree); r = reportFor(dir, from)) {
+    seen.add(r.tree);
+    if (classifyChange(diffNumstat(deps.git, r.base, r.tree)).level !== 'full') break;
+    from = r.base;
+  }
+  return from;
+}
+
 /** ¿Puede publicarse `tree` en la rama `branch`? Revisión de lo acumulado desde la última revisión (ADR 0034). */
 function review(deps, branch, base, tree) {
   const folder = branchFolder(branch);
@@ -71,13 +86,12 @@ function review(deps, branch, base, tree) {
     };
   }
 
-  const last = latestReport(dir);
-  const from = own ? own.base : (last?.tree ?? base);
+  const last = own ?? latestReport(dir);
+  const from = last ? reviewedUpTo(deps, dir, last) : base;
   const change = classifyChange(diffNumstat(deps.git, from, tree));
   // Los arreglos de una revisión con hallazgos se revisan siempre, con el ligero salvo que toquen algo que pida el completo.
-  const fixes = !own && last?.blocking;
+  const fixes = last?.blocking;
   const level = fixes ? maxLevel('light', change.level) : change.level;
-  if (own && maxLevel(own.level, level) === own.level) return { exit: 0, message: '' };
   if (level === 'none') return { exit: 0, message: '' };
   const reason = fixes ? `son arreglos de una revisión con hallazgos (${change.reason})` : change.reason;
 
@@ -96,7 +110,7 @@ function review(deps, branch, base, tree) {
     message: [
       `Push bloqueado: hace falta revisión antes de publicar la rama (${reason}).`,
       `Lanza el subagente \`${AGENT[level]}\` (sin contexto previo) con exactamente estos valores:`,
-      `  base=${own ? own.base : from} tree=${tree} round=${own ? own.round : round} report=${reportPath}`,
+      `  base=${from} tree=${tree} round=${round} report=${reportPath}`,
       'Cuando haya escrito su informe, arregla los hallazgos críticos e importantes si los hay (con commit) y vuelve a hacer el push.',
     ].join('\n'),
   };
@@ -149,14 +163,6 @@ export function runGate(mode, input, deps) {
   }
 }
 
-function readStdin() {
-  try {
-    return readFileSync(0, 'utf8');
-  } catch {
-    return '';
-  }
-}
-
 /**
  * Lanza una comprobación. Sin las variables `GIT_*` que git pasa a los ganchos: en un worktree apuntan al repositorio
  * real (`GIT_DIR`, `GIT_INDEX_FILE`), y los tests que crean repositorios temporales escribirían en él.
@@ -176,8 +182,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mode = process.argv[2] === 'push' ? 'push' : 'commit';
   const root = realGit(process.cwd())(['rev-parse', '--show-toplevel']).trim();
   const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews') };
-  const pushes = mode === 'push' ? parsePushes(readStdin()) : [];
-  const { exit, message } = runGate(mode, { agent: process.env.CLAUDECODE === '1', pushes }, deps);
+  const input = {
+    agent: process.env.CLAUDECODE === '1',
+    // se lee dentro de la puerta: si falla, avisa como cualquier otro fallo suyo
+    get pushes() {
+      return parsePushes(readFileSync(0, 'utf8'));
+    },
+  };
+  const { exit, message } = runGate(mode, input, deps);
   if (message) process.stderr.write(`${message}\n`);
   process.exit(exit === 2 ? 1 : 0);
 }

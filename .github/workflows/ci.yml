@@ -1,4 +1,4 @@
-# Comprobaciones de cada PR y de main (ADR 0012). Es la comprobación que manda: si falla, el PR no se une.
+# Comprobaciones de cada PR y de main (ADR 0034). Es la comprobación que manda: si falla, el PR no se une.
 name: CI
 
 on:

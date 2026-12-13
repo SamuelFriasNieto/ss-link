@@ -28,8 +28,8 @@
       "PowerShell(git commit --no-verify:*)",
       "PowerShell(git commit -n:*)",
       "PowerShell(git config core.hooksPath:*)",
-      "Bash(git push --no-verify:*)",
-      "PowerShell(git push --no-verify:*)"
+      "Bash(git push *--no-verify*)",
+      "PowerShell(git push *--no-verify*)"
     ]
   }
 }

@@ -38,6 +38,19 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
     expect(level([change('packages/families/pokemon/src/wire/index.ts', 1)])).toBe('full');
   });
 
+  test('todo formato de red es contrato, esté donde esté', () => {
+    for (const path of [
+      'packages/adapters/network-websocket/src/protocol.ts',
+      'apps/rooms-server/src/room.ts',
+      'packages/features/friend-panel/src/logic/duo/wire.ts',
+      'packages/features/friend-panel/src/logic/state.ts',
+      'packages/features/friends-on-map/src/logic/index.ts',
+      'apps/desktop/src/renderer/room-chat.ts',
+    ]) {
+      expect(level([change(path, 1)]), path).toBe('full');
+    }
+  });
+
   test('el adaptador que escribe la partida guardada pide la revisión completa', () => {
     expect(level([change('packages/adapters/storage-fs/src/index.ts', 2)])).toBe('full');
   });
@@ -89,6 +102,10 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
 
   test('un cambio de interfaz de 80 líneas o más pide la revisión ligera', () => {
     expect(level([change('packages/features/x/src/ui/Panel.tsx', 80)])).toBe('light');
+  });
+
+  test('la lógica de la ventana no es interfaz: no se ve al probar la app', () => {
+    expect(level([change('apps/desktop/src/renderer/sound-queue.ts', 30)])).toBe('light');
   });
 
   test('interfaz y lógica juntas cuentan como código corriente', () => {

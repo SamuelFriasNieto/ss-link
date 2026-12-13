@@ -36,11 +36,12 @@ function writeReports(dir, reports) {
 /**
  * Dependencias falsas de la puerta.
  * - changes: cambios desde la última revisión de la rama (o la base) hasta TREE
+ * - between: cambios entre dos árboles concretos, { 'desde..hasta': [...] }; si no están, valen `changes`
  * - reports: informes de esta rama [{ tree, base, round, blocking, level? }], del más antiguo al más reciente
  * - otherBranchReports: informes de otra rama, que no deben contar
  * - unstaged / untracked: archivos del disco que no van en el commit (modificados sin `git add`, o nuevos sin añadir)
  */
-function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [] } = {}) {
+function deps({ checksFail = false, changes = [], between = {}, reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [] } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'sslink-gate-'));
   dirs.push(tmp);
   const reviewsRoot = join(tmp, 'reviews');
@@ -54,8 +55,10 @@ function deps({ checksFail = false, changes = [], reports = [], otherBranchRepor
     if (key === `rev-parse ${SHA}^{tree}`) return TREE;
     if (key.startsWith('diff --name-only')) return unstaged.join('\n');
     if (key.startsWith('ls-files --others')) return untracked.join('\n');
-    if (key.includes('--numstat')) return numstat(changes);
-    if (key.includes('--name-status')) return nameStatus(changes);
+    const [from, to] = args.slice(-2);
+    const diff = from === to ? [] : (between[`${from}..${to}`] ?? changes);
+    if (key.includes('--numstat')) return numstat(diff);
+    if (key.includes('--name-status')) return nameStatus(diff);
     throw new Error(`git ${key}`);
   };
   const run = (cmd) => {
@@ -176,6 +179,18 @@ describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () =>
     expect(r.message).toMatch(/`revisor`/);
   });
 
+  test('un informe ligero insuficiente tampoco vale de punto de partida tras otro commit', () => {
+    const between = { [`${BASE}..T1`]: port, [`T1..${TREE}`]: readme3, [`${BASE}..${TREE}`]: [...port, ...readme3] };
+    const r = runGate('push', push(), deps({ between, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: false, level: 'ligero' }] }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(new RegExp(`\`revisor\`[\\s\\S]*base=${BASE} `));
+  });
+
+  test('un informe ligero suficiente sí vale de punto de partida', () => {
+    const between = { [`${BASE}..T1`]: big, [`T1..${TREE}`]: readme3 };
+    expect(runGate('push', push(), deps({ between, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: false, level: 'ligero' }] })).exit).toBe(0);
+  });
+
   test('con un informe bloqueante para este estado, no pasa', () => {
     const r = runGate('push', push(), deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: true }] }));
     expect(r.exit).toBe(2);
@@ -231,6 +246,13 @@ describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () =>
 
   test('si la propia puerta falla, nunca bloquea', () => {
     expect(runGate('push', push(), deps({ gitThrows: true })).exit).toBe(0);
+  });
+
+  test('si no se puede leer lo que se publica, avisa en vez de callar', () => {
+    const input = { agent: true, get pushes() { throw new Error('sin entrada'); } };
+    const r = runGate('push', input, deps());
+    expect(r.exit).toBe(0);
+    expect(r.message).toMatch(/puerta ha fallado.*sin entrada/);
   });
 
   test('una persona publica sin revisión', () => {

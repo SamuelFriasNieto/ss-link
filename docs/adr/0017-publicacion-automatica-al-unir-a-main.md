@@ -24,7 +24,7 @@ Sin una persona delante, algo tiene que cubrir lo que esa persona comprobaba: qu
   Si algo falla, no se publica nada.
 - **El permiso de escritura** lo tiene solo el trabajo que crea la versión, que no ejecuta código del repositorio ni de sus dependencias.
 - **Los PR que tocan la publicación** ensayan todo lo anterior sin publicar, aunque no toquen la app.
-- **`tools/release/` pasa siempre por revisión**, como el resto del harness (ADR 0012): decide qué se reparte.
+- **`tools/release/` pasa siempre por revisión**, como el resto del harness (ADR 0034): decide qué se reparte.
 
 ## Alternativas consideradas
 
