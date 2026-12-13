@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "states": "tsx states/cli.ts",
     "overworld": "tsx overworld/cli.ts",
-    "story": "tsx story/cli.ts"
+    "story": "tsx story/cli.ts",
+    "story-scenes": "tsx story/scenes.ts"
   },
   "devDependencies": {
     "vitest": "^5.1.2",

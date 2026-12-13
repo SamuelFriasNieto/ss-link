@@ -6,7 +6,7 @@ import { decodeText4, type Story, type StoryBoss, type StoryGift, type StoryRun 
 import type { FieldWatch } from '../overworld/field-watch';
 import type { LocateBlock } from '../save-block';
 import type { SaveLayout } from '../versions';
-import { type Boss, BOSSES } from './bosses';
+import { type Boss, BOSSES, type Changes, type Condition } from './bosses';
 
 /**
  * Dónde está cada cosa dentro del bloque de la partida. Como el resto del bloque, es del juego y no de cada versión
@@ -17,9 +17,11 @@ const PROFILE = { at: 0x74, name: 0, nameChars: 8, id: 16, version: 28, johtoBad
 const VARS_FLAGS = { at: 0xdf4, vars: 368, varBase: 0x4000, flags: 2912 };
 const FLAGS_AT = VARS_FLAGS.at + VARS_FLAGS.vars * 2;
 const VARS_FLAGS_SIZE = VARS_FLAGS.vars * 2 + VARS_FLAGS.flags / 8;
+const KEY_POCKET = { at: 0x634 + 0x294, slots: 50 };
 const TM_POCKET = { at: 0x634 + 0x35c, slots: 101 };
-/** La partida de cada juego lleva su número: 7 HeartGold, 8 SoulSilver. Otro valor: no es una partida de HG/SS. */
-const VERSIONS = [7, 8];
+/** La partida de cada juego lleva su número. Otro valor: no es una partida de HG/SS. */
+const VERSION = { heartGold: 7, soulSilver: 8 };
+const VERSIONS = Object.values(VERSION);
 const TRAINER_FLAG_BASE = 0x550;
 const QUANTITY_MAX = 99;
 const EOS = 0xffff;
@@ -33,6 +35,7 @@ const SAVE_SIZE = FLAGS_AT + VARS_FLAGS.flags / 8;
 /** Los trozos que se pueden cambiar: se escribe de vuelta solo el que haya cambiado, entero. */
 const PARTS = [
   [PROFILE.at, PROFILE.size],
+  [KEY_POCKET.at, KEY_POCKET.slots * 4],
   [TM_POCKET.at, TM_POCKET.slots * 4],
   [VARS_FLAGS.at, VARS_FLAGS_SIZE],
 ] as const;
@@ -83,6 +86,8 @@ class Save {
     return { story: STORY_ID, name, trainerId: this.dv.getUint32(PROFILE.at + PROFILE.id, true) };
   }
 
+  isHeartGold = () => this.u8(PROFILE.at + PROFILE.version) === VERSION.heartGold;
+
   badges = () => this.u8(PROFILE.at + PROFILE.johtoBadges) | (this.u8(PROFILE.at + PROFILE.kantoBadges) << 8);
   giveBadge(bit: number): void {
     const [offset, mask] = bit < 8 ? [PROFILE.johtoBadges, 1 << bit] : [PROFILE.kantoBadges, 1 << (bit - 8)];
@@ -102,6 +107,23 @@ class Save {
   setVar(id: number, value: number): void {
     if (id < VARS_FLAGS.varBase || id >= VARS_FLAGS.varBase + VARS_FLAGS.vars) return;
     this.put16(this.varAt(id), value);
+  }
+
+  private keyItem = (slot: number) => this.u16(KEY_POCKET.at + 4 * slot);
+  private keySlot = (item: number) => Array.from({ length: KEY_POCKET.slots }, (_, i) => i).find((i) => this.keyItem(i) === item) ?? null;
+  hasKeyItem = (item: number) => this.keySlot(item) !== null;
+  roomForKeyItems = () => Array.from({ length: KEY_POCKET.slots }, (_, i) => i).filter((i) => this.keyItem(i) === 0).length;
+  /** Mete un objeto clave en el primer hueco, como el juego: ese bolsillo no se ordena. */
+  addKeyItem(item: number): void {
+    const slot = this.keySlot(0);
+    if (slot === null) return;
+    this.put16(KEY_POCKET.at + 4 * slot, item);
+    this.put16(KEY_POCKET.at + 4 * slot + 2, 1);
+  }
+
+  holds(c: Condition): boolean {
+    if ('badge' in c) return ((this.badges() >> c.badge) & 1) === 1;
+    return 'flag' in c ? this.flag(c.flag) === 1 : this.variable(c.var) >= c.min;
   }
 
   /** Mete una MT en su bolsillo como el juego: si ya hay, suma; si no, ocupa un hueco; y lo ordena por número. False si no cabe. */
@@ -131,7 +153,16 @@ const bossOf = (b: Boss): StoryBoss => ({ key: b.key, name: b.name });
  * Cuenta como vencido en esta partida. Un líder, solo cuando tiene la medalla: Blanca y Débora la dan más tarde, y una
  * victoria a medias no debe llegar a la pareja (ni volver de ella adelantando la medalla).
  */
-const beatenIn = (save: Save, b: Boss) => (b.badge ? (save.badges() >> b.badge.bit) & 1 : b.trainers.some((t) => save.flag(trainerFlag(t)))) === 1;
+const beatenIn = (save: Save, b: Boss) => save.holds(b.badge ? { badge: b.badge.bit } : b.done!);
+
+/** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
+const changesFor = (save: Save, b: Boss): Changes[] =>
+  [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, (save.isHeartGold() ? b.hg : b.ss) ?? {}];
+const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasKeyItem(item));
+
+/** ¿Se le puede dar ya? Los objetos clave tienen que caber: sin ellos, la historia se atascaría. */
+const readyIn = (save: Save, b: Boss, map: number | null) =>
+  (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && newItems(save, b).length <= save.roomForKeyItems();
 
 /** Le da a la partida lo que trae haber vencido al jefe, y dice qué. */
 function grant(save: Save, b: Boss): string[] {
@@ -140,12 +171,19 @@ function grant(save: Save, b: Boss): string[] {
     save.giveBadge(b.badge.bit);
     got.push(`la ${b.badge.name}`);
   }
-  for (const t of [...b.trainers, ...b.gym]) save.setFlag(trainerFlag(t));
-  for (const f of b.set) save.setFlag(f);
-  for (const f of b.clear) save.setFlag(f, false);
-  for (const [id, value] of b.vars) if (save.variable(id) < value) save.setVar(id, value);
-  for (const id of b.add) save.setVar(id, save.variable(id) + 1);
-  if (b.then && save.variable(b.then.if[0]) === b.then.if[1]) save.setVar(...b.then.set);
+  for (const t of b.gym ?? []) save.setFlag(trainerFlag(t));
+  const items = newItems(save, b);
+  for (const c of changesFor(save, b)) {
+    for (const f of c.set ?? []) save.setFlag(f);
+    for (const f of c.clear ?? []) save.setFlag(f, false);
+    for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
+    for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
+    if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
+  }
+  for (const { item, name } of items) {
+    save.addKeyItem(item);
+    got.push(name);
+  }
   if (b.tm && !save.flag(b.tm.flag) && save.addTm(b.tm.item)) {
     save.setFlag(b.tm.flag);
     got.push(`la ${b.tm.name}`);
@@ -197,7 +235,7 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       const { save, map } = opened;
       const gifts: StoryGift[] = [];
       for (const b of BOSSES) {
-        if (!keys.includes(b.key) || beatenIn(save, b) || (map !== null && b.awayFrom.includes(map))) continue;
+        if (!keys.includes(b.key) || beatenIn(save, b) || !readyIn(save, b, map)) continue;
         gifts.push({ boss: bossOf(b), got: grant(save, b) });
       }
       save.commit((address, bytes) => memory.write(region, address, bytes));

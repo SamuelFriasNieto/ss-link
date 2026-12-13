@@ -59,10 +59,10 @@ Tu pareja en esta partida: Ana · no está en la sala      [Deshacer pareja]
 - **La pareja es de una partida**, no del jugador. Se reconoce por el nombre y el ID del entrenador, así que vale en otra sala, otro día o tras cargar un estado. Con otra partida cargada no hay pareja, y se puede tener otra distinta.
 - **Solo dos jugadores**, los dos con HeartGold o SoulSilver de cualquier idioma, y con una partida empezada. Cada partida tiene como mucho una pareja.
 - **Un jefe que gane cualquiera de los dos cuenta para los dos**, aunque el otro no esté conectado (propuesta). Cuando la fase 2 traiga los combates juntos, se podrá exigir ganarlo juntos.
-- **Se da aunque el compañero vaya por detrás:** la partida salta hacia delante (propuesta, como LinkCable). **Nunca va hacia atrás:** lo que ya tiene no se quita.
+- **Si el compañero va por detrás, le llega cuando alcanza ese punto de la historia.** *Cambiado al desarrollar:* el diseño decía que la partida saltaba hacia delante, como en LinkCable, pero eso podía dejarla atascada (por ejemplo, sin Surf; ADR 0032). **Nunca va hacia atrás:** lo que ya tiene no se quita.
 - **Qué cuenta como jefe** (propuesta, la lista de LinkCable). Por orden de construcción:
   1. Los 16 líderes: medalla, MT, los entrenadores de su gimnasio marcados como vencidos y lo que el juego hace al acabar. La medalla de Blanca y la de Débora llegan en el acto, sin esperar a lo que el juego exige después.
-  2. El rival, el Team Rocket (Pozo Slowpoke, Guarida, Torre Radio), las chicas kimono (Campana Clara o Campana Marea, según el juego de cada uno), el Alto Mando, Lance y Rojo.
+  2. El rival, el Team Rocket (Pozo Slowpoke, Guarida, Torre Radio), las chicas kimono (Campana Clara o Campana Oleaje, según el juego de cada uno) y Rojo. *Cambiado al desarrollar:* el Alto Mando y Lance no se comparten; cada uno gana su Liga (ADR 0032).
 - **Los entrenadores de ruta no se comparten** (propuesta): sin combates juntos, el otro se quedaría sin su experiencia.
 - **Cuándo llega.** Solo con el protagonista en el mapa y libre, nunca en un combate, un menú o un diálogo. Llega en segundos, y el panel lo dice debajo de tu pareja. **Hay que guardar la partida** para conservarlo. Si se cierra sin guardar o se carga un estado anterior, se vuelve a dar.
 - **Deshacer pareja** pide confirmación con el mismo diálogo (propuesta): «¿Deshacer la pareja con Ana? Lo que ya tienes se queda en tu partida. [No] [Deshacer]». Al otro se le avisa en cuanto coincidáis en una sala.
