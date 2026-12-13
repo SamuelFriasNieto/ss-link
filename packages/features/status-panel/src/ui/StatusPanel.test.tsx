@@ -19,8 +19,6 @@ function channel() {
 const mon = (nickname: string, species: number, extra: Partial<PartyMon> = {}) =>
   partyMon({ pid: 1, species, nickname, level: 5, hp: 18, maxHp: 20, ...extra });
 
-const at = { world: 'johto', mapId: 1, x: 1, y: 1 };
-
 /** Feraligatr Firme (sube Ataque, baja At. Esp.) con su reparto de EVs. */
 const feraligatr = mon('Gator', 160, {
   nature: 3,
@@ -39,7 +37,7 @@ const row = (card: HTMLElement, label: string) => {
 function openCard(mons: PartyMon[]): HTMLElement {
   const { ch, send } = channel();
   render(<StatusPanel channel={ch} />);
-  send({ position: at, party: { mons, source: 'engine' } });
+  send({ party: { mons, source: 'engine' } });
   fireEvent.mouseEnter(screen.getAllByRole('listitem')[0]);
   return screen.getByRole('tooltip');
 }
@@ -107,7 +105,7 @@ describe('estrellas o barras', () => {
   test('con el teclado se llega al interruptor: el foco que pasa del Pokémon a su tarjeta no la cierra', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
+    send({ party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
     const [item, other] = screen.getAllByRole('listitem');
     fireEvent.focus(item);
     const button = within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' });
@@ -135,7 +133,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('no se ve hasta que pasas el ratón, y se va al salir', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    send({ party: { mons: [feraligatr], source: 'engine' } });
     const item = screen.getByText(/^Gator/).closest('li')!;
     expect(screen.queryByRole('tooltip')).toBeNull();
     fireEvent.mouseEnter(item);
@@ -147,7 +145,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('también se abre con el teclado', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    send({ party: { mons: [feraligatr], source: 'engine' } });
     const item = screen.getByText(/^Gator/).closest('li')!;
     expect(item.tabIndex).toBe(0);
     fireEvent.focus(item);
@@ -159,7 +157,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('enseña estadísticas, IVs y EVs, con la que sube en rojo y la que baja en azul', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    send({ party: { mons: [feraligatr], source: 'engine' } });
     fireEvent.mouseEnter(screen.getByText(/^Gator/).closest('li')!);
     const card = screen.getByRole('tooltip');
 
@@ -191,7 +189,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('con naturaleza neutra lo dice y no colorea nada', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [{ ...feraligatr, nature: 12 }], source: 'engine' } });
+    send({ party: { mons: [{ ...feraligatr, nature: 12 }], source: 'engine' } });
     fireEvent.mouseEnter(screen.getByText(/^Gator/).closest('li')!);
     const card = screen.getByRole('tooltip');
     expect(within(card).getByText('Naturaleza Seria (neutra)')).toBeTruthy();
@@ -201,7 +199,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('un huevo no enseña sus datos, como en el juego', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [{ ...feraligatr, egg: true }], source: 'engine' } });
+    send({ party: { mons: [{ ...feraligatr, egg: true }], source: 'engine' } });
     fireEvent.mouseEnter(screen.getByText(/^Gator/).closest('li')!);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
@@ -209,7 +207,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('el ratón no cierra la tarjeta del Pokémon que tiene el foco del teclado', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
+    send({ party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
     fireEvent.focus(screen.getByText(/^Gator/).closest('li')!);
     const other = screen.getByText(/^Pidgey/).closest('li')!;
     fireEvent.mouseEnter(other);
@@ -220,28 +218,29 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
   test('si el equipo deja de estar disponible, al volver la tarjeta no reaparece abierta', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    send({ party: { mons: [feraligatr], source: 'engine' } });
     fireEvent.mouseEnter(screen.getByText(/^Gator/).closest('li')!);
-    send({ position: at, party: { reason: 'Todavía no hay equipo' } });
-    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    send({ party: { reason: 'Todavía no hay equipo' } });
+    send({ party: { mons: [feraligatr], source: 'engine' } });
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
   test('la tarjeta sigue abierta aunque llegue el siguiente mensaje del motor', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
-    send({ position: at, party: { mons: [feraligatr], source: 'engine' } });
+    send({ party: { mons: [feraligatr], source: 'engine' } });
     fireEvent.mouseEnter(screen.getByText(/^Gator/).closest('li')!);
-    send({ position: at, party: { mons: [{ ...feraligatr, hp: 100 }], source: 'engine' } });
+    send({ party: { mons: [{ ...feraligatr, hp: 100 }], source: 'engine' } });
     expect(screen.getByRole('tooltip')).toBeTruthy();
   });
 });
 
-test('muestra mapa, posición y equipo como en la fase 1', () => {
+test('se llama «Tu equipo» y enseña el equipo, sin mapa ni coordenadas', () => {
   const { ch, send } = channel();
-  render(<StatusPanel channel={ch} />);
-  send({ position: { world: 'johto', mapId: 60, x: 695, y: 399 }, party: { mons: [mon('CHIKORITA', 152)], source: 'engine' } });
-  expect(screen.getByText('Mapa 60 · X 695 · Y 399')).toBeTruthy();
+  const { container } = render(<StatusPanel channel={ch} />);
+  send({ party: { mons: [mon('CHIKORITA', 152)], source: 'engine' } });
+  expect(screen.getByRole('heading', { name: 'Tu equipo' })).toBeTruthy();
+  expect(container.textContent).not.toMatch(/Mapa|X \d/);
   expect(screen.getByText('CHIKORITA (Chikorita) Nv. 5 — PS 18/20')).toBeTruthy();
   expect(screen.queryByText(/automáticamente/)).toBeNull();
 });
@@ -249,27 +248,27 @@ test('muestra mapa, posición y equipo como en la fase 1', () => {
 test('marca el equipo encontrado buscando en la memoria', () => {
   const { ch, send } = channel();
   render(<StatusPanel channel={ch} />);
-  send({ position: { world: 'johto', mapId: 1, x: 1, y: 1 }, party: { mons: [mon('Fuego', 155)], source: 'scan' } });
+  send({ party: { mons: [mon('Fuego', 155)], source: 'scan' } });
   expect(screen.getByText('equipo encontrado automáticamente')).toBeTruthy();
 });
 
-test('muestra los motivos cuando algo no está disponible', () => {
+test('si no hay equipo, dice por qué', () => {
   const { ch, send } = channel();
   render(<StatusPanel channel={ch} />);
-  send({ position: { reason: 'No hay datos para esta versión (IPGE)' }, party: { reason: 'Todavía no hay equipo' } });
-  expect(screen.getByText('No hay datos para esta versión (IPGE)')).toBeTruthy();
+  send({ party: { reason: 'Todavía no hay equipo' } });
   expect(screen.getByText('Todavía no hay equipo')).toBeTruthy();
 });
 
 test('no interpreta HTML en los motes', () => {
   const { ch, send } = channel();
   const { container } = render(<StatusPanel channel={ch} />);
-  send({ position: { world: 'johto', mapId: 1, x: 1, y: 1 }, party: { mons: [mon('<b>x</b>', 1)], source: 'engine' } });
+  send({ party: { mons: [mon('<b>x</b>', 1)], source: 'engine' } });
   expect(container.querySelector('b')).toBeNull();
 });
 
-test('antes del primer mensaje, espera sin errores', () => {
+test('antes del primer mensaje, espera sin errores y con su título', () => {
   const { ch } = channel();
   render(<StatusPanel channel={ch} />);
+  expect(screen.getByRole('heading', { name: 'Tu equipo' })).toBeTruthy();
   expect(screen.getByText(/Esperando/)).toBeTruthy();
 });

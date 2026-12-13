@@ -69,6 +69,10 @@ body {
   border: 0;
 }
 
+.toolbar .column-toggle {
+  margin-left: auto;
+}
+
 .toolbar button[aria-pressed='true'] {
   color: #f0b45a;
 }
@@ -145,6 +149,24 @@ body {
 
 .popover .actions .undo {
   grid-column: 1 / -1;
+}
+
+/* «Pantallas»: cada control, en su fila entera; los textos, a la misma anchura, para que los deslizadores se alineen. */
+.popover.screens {
+  width: 280px;
+}
+
+.popover.screens label > span {
+  flex: none;
+  width: 52px;
+}
+
+.toolbar .popover.screens select {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+  padding: 3px 6px;
+  border: 1px solid #3a4052;
 }
 
 .popover.times {
@@ -300,6 +322,21 @@ main {
   overflow: auto;
 }
 
+/*
+ * Oculta, la columna no ocupa sitio ni se ve, pero sigue montada. Sus diálogos (la pregunta de pareja) son fijos: no
+ * los corta el desbordamiento y vuelven a ser visibles. El margen negativo se come el hueco entre el juego y ella.
+ */
+#side.collapsed {
+  width: 0;
+  margin-left: -12px;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+#side.collapsed .modal-backdrop {
+  visibility: visible;
+}
+
 #side section:empty {
   display: none;
 }
@@ -332,14 +369,6 @@ h2 {
   color: #9aa1ad;
 }
 
-.ex-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  margin-bottom: 6px;
-}
-
 input,
 select {
   background: #11131a;
@@ -348,26 +377,6 @@ select {
   border-radius: 6px;
   padding: 3px 6px;
   font: inherit;
-}
-
-.ex-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 6px;
-}
-
-.ex-table th,
-.ex-table td {
-  text-align: left;
-  padding: 2px 6px;
-  border-bottom: 1px solid #2a2e37;
-}
-
-.ex-table button,
-.ex-pointers button {
-  padding: 1px 6px;
-  margin-left: 4px;
-  font-size: 12px;
 }
 
 #root {
@@ -382,9 +391,30 @@ select {
   color: #ffb4b4;
 }
 
-.features {
+/* El aviso de arriba de la columna: solo sale si algo del juego no va a funcionar. */
+#side .game-warning {
+  background: #33291a;
+  border-color: #5a4422;
+  color: #f0c98a;
+}
+
+.game-warning p {
   margin: 0;
-  padding-left: 18px;
+}
+
+.game-warning p + p {
+  margin-top: 4px;
+}
+
+/* Lo que va dentro de la sección de la sala, debajo de la lista de jugadores (la casilla de los amigos en el mapa). */
+.in-room {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #2a2e37;
+}
+
+.in-room p {
+  margin: 4px 0 0;
 }
 
 .room-form {

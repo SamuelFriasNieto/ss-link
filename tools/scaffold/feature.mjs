@@ -67,6 +67,8 @@ function register(root, id) {
   let features = readFileSync(featuresPath, 'utf8');
   features = features.replace(/((?:^import .*\n)+)/m, `$1import { ${Name} } from '@ss-link/feature-${id}/ui';\n`);
   features = features.replace(/(export const features: Record<string, FeatureUi> = \{[\s\S]*?)(\n\};)/, `$1\n  '${id}': ${Name} as FeatureUi,$2`);
+  // Sin sitio en la columna, la app no la pinta: va justo antes del chat, y se mueve cambiando COLUMN o IN_ROOM.
+  features = features.replace(/(export const COLUMN: readonly string\[\] = \[[^\]]*?)('chat'\])/, `$1'${id}', $2`);
   writeFileSync(featuresPath, features);
 
   const pkgPath = join(root, 'apps/desktop/package.json');
@@ -95,5 +97,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const id = process.argv[2];
   const root = fileURLToPath(new URL('../..', import.meta.url));
   for (const f of scaffoldFeature(root, id, { desktop: process.argv.includes('--desktop') })) console.log(f);
-  console.log('Registrada en apps/desktop/src/plugins.ts y renderer/features.ts. Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".');
+  console.log('Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes del chat). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".');
 }

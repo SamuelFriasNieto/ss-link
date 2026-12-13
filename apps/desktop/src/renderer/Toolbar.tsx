@@ -1,8 +1,9 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), controles y pantallas. Es de la app, no de un juego: existe sin ROM.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), controles,
+// pantallas y la columna. Es de la app, no de un juego: existe sin ROM.
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
-import { ClockIcon, ControlsIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { ClockIcon, ColumnIcon, ControlsIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, ScreensIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
@@ -70,25 +71,18 @@ export function Toolbar(p: ToolbarProps) {
       <button type="button" aria-label="Controles" title="Controles: teclado y mando" onClick={p.onControls}>
         <ControlsIcon />
       </button>
-      <Slider label="Tamaño del juego" icon={<SizeIcon />} {...SIZE} value={s.size} onChange={(size) => onChange({ size })} />
-      {p.twoScreens && (
-        <>
-          <Slider label="Pantalla de arriba" title="Cuánto ocupa la pantalla de arriba" icon={<SplitIcon />} {...SPLIT} value={s.split} onChange={(split) => onChange({ split })} />
-          <label className="control" title="Cómo se colocan las pantallas">
-            <LayoutIcon />
-            <select aria-label="Disposición" value={presetOf(s)} onChange={toGame.after((e) => onChange(withPreset(e.target.value as PresetId)))}>
-              {PRESETS.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" aria-label="Intercambiar pantallas" title="Intercambiar pantallas (tecla E)" onClick={() => onChange(swap({ direction: s.direction, split: s.split, swapped: s.swapped }))}>
-            <SwapIcon />
-          </button>
-        </>
-      )}
+      <Screens settings={s} onChange={onChange} twoScreens={p.twoScreens} after={toGame.after} />
+      <button
+        type="button"
+        className="column-toggle"
+        aria-label={s.column ? 'Ocultar la columna' : 'Mostrar la columna'}
+        aria-expanded={s.column}
+        aria-controls="side"
+        title={s.column ? 'Ocultar la columna de la derecha: el juego ocupa su hueco' : 'Mostrar la columna de la derecha'}
+        onClick={() => onChange({ column: !s.column })}
+      >
+        <ColumnIcon />
+      </button>
     </header>
   );
 }
@@ -349,11 +343,54 @@ function TimeOfDay({ time, onPick }: { time: DayTime | null; onPick(time: DayTim
   );
 }
 
-function Slider({ label, title, icon, min, max, value, onChange }: { label: string; title?: string; icon: ReactNode; min: number; max: number; value: number; onChange(v: number): void }) {
+type After = <E>(run: (e: E) => void) => (e: E) => void;
+
+/** Tamaño y colocación de las pantallas, en un panel: sueltos en la barra no cabían en una línea. */
+function Screens({ settings: s, onChange, twoScreens, after }: { settings: Settings; onChange(patch: Partial<Settings>): void; twoScreens: boolean; after: After }) {
+  const { open, setOpen, box } = useMenu();
   return (
-    <label className="control" title={title ?? label}>
-      {icon}
-      <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-    </label>
+    <div className="control menu" ref={box}>
+      <button type="button" aria-expanded={open} title="Tamaño y colocación de las pantallas" onClick={() => setOpen(!open)}>
+        <ScreensIcon />
+        Pantallas
+      </button>
+      {open && (
+        <div className="popover screens">
+          <label title="Cuánto ocupan las pantallas en su hueco">
+            <SizeIcon />
+            <span>Tamaño</span>
+            <input type="range" aria-label="Tamaño del juego" {...SIZE} value={s.size} onChange={(e) => onChange({ size: Number(e.target.value) })} />
+          </label>
+          {twoScreens && (
+            <>
+              <label title="Cuánto ocupa la pantalla de arriba">
+                <SplitIcon />
+                <span>Arriba</span>
+                <input type="range" aria-label="Pantalla de arriba" {...SPLIT} value={s.split} onChange={(e) => onChange({ split: Number(e.target.value) })} />
+              </label>
+              <label title="Cómo se colocan las pantallas">
+                <LayoutIcon />
+                <select aria-label="Disposición" value={presetOf(s)} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange(withPreset(e.target.value as PresetId)))}>
+                  {PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                aria-label="Intercambiar pantallas"
+                title="Intercambiar pantallas (tecla E)"
+                onClick={() => onChange(swap({ direction: s.direction, split: s.split, swapped: s.swapped }))}
+              >
+                <SwapIcon />
+                Intercambiar
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

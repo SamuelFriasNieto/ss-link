@@ -23,7 +23,6 @@
     "@ss-link/family-pokemon": "workspace:*",
     "@ss-link/feature-encounter-panel": "workspace:*",
     "@ss-link/feature-friend-panel": "workspace:*",
-    "@ss-link/feature-memory-explorer": "workspace:*",
     "@ss-link/feature-status-panel": "workspace:*",
     "@ss-link/system-nds": "workspace:*",
     "koffi": "^3.4.1",

@@ -48,6 +48,18 @@ export const LayoutIcon = icon(
     <rect x="12.5" y="5" width="8.5" height="14" rx="1.5" />
   </>,
 );
+export const ScreensIcon = icon(
+  <>
+    <rect x="5" y="2.5" width="14" height="8.5" rx="1.5" />
+    <rect x="5" y="13" width="14" height="8.5" rx="1.5" />
+  </>,
+);
+export const ColumnIcon = icon(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
+  </>,
+);
 export const SwapIcon = icon(<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />);
 export const StateIcon = icon(
   <>

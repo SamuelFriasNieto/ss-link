@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y oculta la columna de la derecha; un panel muestra en directo tu equipo; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -40,8 +40,7 @@ packages/
   systems/nds/               Nintendo DS: mapa de memoria y cabecera de ROM
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
   engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
-  features/status-panel/     panel de estado (logic en el motor + ui React)
-  features/memory-explorer/  explorador de memoria (logic + ui)
+  features/status-panel/     «Tu equipo» (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: posición y equipo de los demás jugadores de la sala
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
@@ -96,8 +95,8 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
 | Controles | Qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo. Pulsa una casilla y luego la tecla o el botón; `Esc` cancela | |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
-| Tamaño y reparto | Cuánto ocupa el juego, y cuánto de eso la pantalla de arriba | |
-| Disposición | Apiladas o lado a lado, con la de arriba o la táctil mayor | `E` (en el mando, R3) intercambia las dos |
+| Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
+| Columna | El último botón oculta la columna de la derecha (sala, amigos, tu equipo y chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
 
 Todo se recuerda para la próxima vez. Con el sonido a 1×, cuando el juego espera a que acabe una melodía, esa espera no se acelera.
 
@@ -131,7 +130,7 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
 - Al que hace Surf o Vuelo no se le ve.
-- Se apaga en el panel **Amigos en el mapa**. Los demás te siguen viendo a ti.
+- Se apaga con la casilla **Ver a mis amigos en el juego**, en el panel **Sala**. Los demás te siguen viendo a ti.
 
 **La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento. También cuentan el rival, el Team Rocket, las chicas kimono y Rojo: lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
 
@@ -186,19 +185,20 @@ Las versiones son **datos** (ADR 0008): `packages/engines/pokemon-hgss/versions/
 
 El juego coloca sus datos en un sitio distinto en cada carga, así que cada dato se guarda como una **cadena de punteros**: una dirección fija que contiene un puntero, más desplazamientos.
 
-**1. Encontrar el valor con el explorador** (panel derecho de la app):
+Todo se hace con `tools/` y una **copia** de tu `.sav`, nunca el original.
 
-1. **Nueva búsqueda** con el ancho adecuado (16 bits para coordenadas).
-2. Haz que el valor cambie y filtra: *Ha subido* / *Ha bajado* (con "en 1" para quitar ruido) / *No ha cambiado*.
-3. Repite hasta que queden pocos candidatos.
-
-**2. Hacerla estable.** Una dirección encontrada así suele dejar de valer al recargar el juego. Dos formas:
-
-- **En la app:** *Punteros* sobre el candidato y luego *Punteros a este* para subir niveles. Prueba la cadena tras reiniciar.
-- **Con `tools/`** (más fiable): `tools/headless` arranca el juego sin ventana con una **copia** de tu `.sav`, sigue un plan de pulsaciones (ver `tools/headless/plan-ejemplo.json`) y vuelca la RAM. Hazlo en 2-3 sesiones con tiempos distintos y pasa los volcados a `tools/chains.py`, que lista los punteros que llegan al dato en **todas** las sesiones:
+**1. Encontrar el valor.** `tools/headless` arranca el juego sin ventana, sigue un plan de pulsaciones y vuelca la RAM en los pasos `dump`. En cada paso `shot` guarda una captura y dice qué lee el motor: mapa, casilla y equipo. `tools/scan` busca en esos volcados las direcciones cuyo valor cambia como le digas. Entre cada dos volcados va una relación: `sube`, `baja`, `igual`, `cambia`, `+N` o `-N`. Un volcado puede llevar su valor conocido (`runA-a=483`). `plan-ejemplo.json` vuelca quieto, tras dos pasos a la derecha y tras uno abajo; así se busca la X:
 
 ```bash
 pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida tools/headless/plan-ejemplo.json
+pnpm --filter @ss-link/tools scan -- salida 16 runA-a sube runA-b sube runA-c igual runA-d
+```
+
+Si quedan muchos candidatos, añade más pasos al plan o di el valor que esperas.
+
+**2. Hacerla estable.** Una dirección encontrada así suele dejar de valer al recargar el juego. Repite el plan en 2-3 sesiones con tiempos distintos (cambia los `wait`) y busca el dato en cada una. Después pasa los volcados a `tools/chains.py`, que lista los punteros que llegan al dato en **todas** las sesiones:
+
+```bash
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 ```
 

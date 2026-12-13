@@ -1,14 +1,17 @@
-// Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas.
+// Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
+// captura imprime lo que lee el motor (mapa, casilla y equipo), para comprobar una versión sin abrir la app.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json>
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, type VideoFrame } from '@ss-link/core';
+import { identifyRom, MEMORY, PortRegistry, startSession, type Plugins, type VideoFrame } from '@ss-link/core';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { PARTY, POSITION, pokemonFamily } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parsePlan } from './plan';
 import { png } from './png';
+import { describeGame } from './report';
 
 // pnpm deja pasar el separador "--" y ejecuta el script desde tools/: las rutas relativas son respecto a donde se lanzó.
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -28,7 +31,8 @@ const work = mkdtempSync(join(outDir, 'core-'));
 
 async function main() {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
+  const plugins: Plugins = { systems: [ndsSystem], families: [pokemonFamily], engines: [hgssEngine], features: [] };
+  const id = await identifyRom(rom, romPath, plugins);
   console.log(`ROM: ${id?.rom.header.gameCode ?? '?'} · ${id?.match ? `${id.match.label} (${id.match.level})` : 'sin motor'} · sha1 ${id?.rom.sha1 ?? '?'}`);
 
   const emu = new LibretroEmulator(join(root, 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -36,6 +40,16 @@ async function main() {
   emu.onVideo((f) => (frame = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
+  const ports = new PortRegistry();
+  ports.set(MEMORY, emu);
+  const session = id ? startSession(id, plugins, ports) : null;
+  /** Lo que lee el motor ahora mismo (o la familia, si el motor no sabe). */
+  const game = () => {
+    const position = session?.ctx.capabilities.get(POSITION);
+    const party = session?.ctx.capabilities.get(PARTY);
+    const read = <T,>(cap: { read(): T } | { unavailable: true; reason: string } | undefined) => (cap === undefined ? null : 'read' in cap ? cap.read() : cap);
+    return describeGame(read(position), read(party));
+  };
 
   let frames = 0;
   const run = (n: number) => {
@@ -49,13 +63,17 @@ async function main() {
       run(step.frames);
       emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
       run(step.after);
-    } else if ('shot' in step && frame) png(join(outDir, `${step.shot}.png`), frame);
+    } else if ('shot' in step) {
+      if (frame) png(join(outDir, `${step.shot}.png`), frame);
+      console.log(`${step.shot}: ${game()}`);
+    }
     else if ('dump' in step) {
       const view = emu.read('main');
       if (view) writeFileSync(join(outDir, `${step.dump}.ram`), view.raw);
     }
   }
   console.log(`fotogramas: ${frames} · RAM: ${emu.read('main')?.size ?? 0} bytes`);
+  session?.dispose();
   emu.unload();
   rmSync(work, { recursive: true, force: true });
 }

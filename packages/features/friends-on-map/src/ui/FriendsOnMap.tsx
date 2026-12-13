@@ -28,7 +28,7 @@ function status({ seen, reason }: FriendsOnMapMsg): string {
   return seen.length > 0 ? `Ves a ${names.format(seen)}.` : 'Ahora no ves a ningún amigo.';
 }
 
-/** El interruptor de los amigos en el mapa, y a quién se ve ahora. */
+/** El interruptor de los amigos en el mapa, y a quién se ve ahora. Va dentro de la sección de la sala: sin título propio. */
 export function FriendsOnMap({ channel }: { channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> }) {
   const [enabled, setEnabled] = useState(loadEnabled);
   const [msg, setMsg] = useState<FriendsOnMapMsg | null>(null);
@@ -44,7 +44,6 @@ export function FriendsOnMap({ channel }: { channel: UiChannel<FriendsOnMapMsg |
 
   return (
     <>
-      <h2>Amigos en el mapa</h2>
       <label onPointerDown={() => (byMouse.current = true)} onKeyDown={() => (byMouse.current = false)}>
         <input
           type="checkbox"

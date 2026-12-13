@@ -59,6 +59,8 @@ function fakeScreen() {
 }
 const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384 });
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Tamaño, reparto, disposición e intercambio están en el panel «Pantallas» de la barra. */
+const openScreens = () => fireEvent.click(screen.getByRole('button', { name: 'Pantallas' }));
 
 describe('velocidad y sonido', () => {
   test('al arrancar un juego, el motor recibe lo elegido; y otra vez en cada cambio', async () => {
@@ -196,6 +198,7 @@ describe('pantallas', () => {
     ]);
     press('KeyE');
     expect(canvases().map((c) => c.style.top)).toEqual(['384px', '0px']);
+    openScreens();
     choose('Disposición', 'side');
     expect(canvases().map((c) => c.style.left)).toEqual(['0px', '500px']);
   });
@@ -221,6 +224,7 @@ describe('pantallas', () => {
   test('una consola de una pantalla no ofrece disposiciones', async () => {
     await playing(sessionOf({ screens: [{ x: 0, y: 0, width: 240, height: 160, touch: false }] }));
     expect(canvases()).toHaveLength(1);
+    openScreens();
     expect(screen.queryByLabelText('Disposición')).toBeNull();
     expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
   });
@@ -389,6 +393,7 @@ describe('la partida y los ajustes', () => {
   test('todo se recuerda al volver a abrir la app', async () => {
     await playing();
     choose('Velocidad', '3');
+    openScreens();
     choose('Disposición', 'side-top');
     choose('Tamaño del juego', '80');
     fireEvent.click(screen.getByRole('button', { name: 'Hora del juego: sigue a tu reloj' }));
@@ -397,6 +402,7 @@ describe('la partida y los ajustes', () => {
     const e = await playing();
     expect(e.sent('clock')).toEqual([{ t: 'clock', time: 'night' }]);
     expect(e.sent('playback')).toEqual([{ t: 'playback', speed: 3, normalSound: true }]);
+    openScreens();
     expect((screen.getByLabelText('Disposición') as HTMLSelectElement).value).toBe('side-top');
     expect((screen.getByLabelText('Tamaño del juego') as HTMLInputElement).value).toBe('80');
   });

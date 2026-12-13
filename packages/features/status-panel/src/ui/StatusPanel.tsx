@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { StatusMsg } from '../messages';
 
 /**
- * Interfaz del panel de estado. El equipo va en la lista común de la familia: al pasar el ratón por un Pokémon (o
+ * «Tu equipo». El equipo va en la lista común de la familia: al pasar el ratón por un Pokémon (o
  * llegar con el teclado) enseña su tarjeta, salvo si es un huevo. Todo el texto va como texto.
  */
 export function StatusPanel({ channel }: { channel: UiChannel<StatusMsg> }) {
@@ -15,13 +15,13 @@ export function StatusPanel({ channel }: { channel: UiChannel<StatusMsg> }) {
     return () => sub.dispose();
   }, [channel]);
 
-  if (!msg) return <p className="muted">Esperando datos del juego…</p>;
-  const { position, party } = msg;
+  const party = msg?.party;
   return (
     <>
-      <h2>Estado</h2>
-      <p className="mono">{'reason' in position ? position.reason : `Mapa ${position.mapId} · X ${position.x} · Y ${position.y}`}</p>
-      {'reason' in party ? (
+      <h2>Tu equipo</h2>
+      {!party ? (
+        <p className="muted">Esperando datos del juego…</p>
+      ) : 'reason' in party ? (
         <p className="muted">{party.reason}</p>
       ) : (
         <>

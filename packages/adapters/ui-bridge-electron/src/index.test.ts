@@ -26,14 +26,14 @@ describe('createUiBridge', () => {
     const engine = createUiBridge(portLike(port1));
     const ui = createUiBridge(portLike(port2));
     const panel: unknown[] = [];
-    const explorer: unknown[] = [];
+    const friends: unknown[] = [];
     ui.channel('status-panel').on((m) => panel.push(m));
-    ui.channel('memory-explorer').on((m) => explorer.push(m));
+    ui.channel('friend-panel').on((m) => friends.push(m));
 
     engine.channel<{ x: number }>('status-panel').post({ x: 1 });
     await nextTick();
     expect(panel).toEqual([{ x: 1 }]);
-    expect(explorer).toEqual([]);
+    expect(friends).toEqual([]);
   });
 
   test('funciona en los dos sentidos y se puede dejar de escuchar', async () => {
@@ -41,11 +41,11 @@ describe('createUiBridge', () => {
     const engine = createUiBridge(portLike(port1));
     const ui = createUiBridge(portLike(port2));
     const got: unknown[] = [];
-    const sub = engine.channel('memory-explorer').on((m) => got.push(m));
-    ui.channel('memory-explorer').post({ t: 'start' });
+    const sub = engine.channel('friend-panel').on((m) => got.push(m));
+    ui.channel('friend-panel').post({ t: 'start' });
     await nextTick();
     sub.dispose();
-    ui.channel('memory-explorer').post({ t: 'otra' });
+    ui.channel('friend-panel').post({ t: 'otra' });
     await nextTick();
     expect(got).toEqual([{ t: 'start' }]);
   });

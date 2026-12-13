@@ -31,6 +31,8 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
 }
 const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement | HTMLSelectElement).value;
 const openSound = () => fireEvent.click(screen.getByRole('button', { name: 'Sonido' }));
+const openScreens = () => fireEvent.click(screen.getByRole('button', { name: 'Pantallas' }));
+const SCREEN_CONTROLS = ['Tamaño del juego', 'Pantalla de arriba', 'Disposición', 'Intercambiar pantallas'];
 
 describe('Toolbar: el juego', () => {
   test('sin juego ofrece cargar una ROM, o la última', () => {
@@ -277,8 +279,16 @@ describe('Toolbar: estados de guardado', () => {
 });
 
 describe('Toolbar: pantallas', () => {
-  test('tamaño, reparto, disposición, intercambio y pantalla completa', () => {
-    const { onChange, onFullscreen } = show({}, { size: 90, split: 65 });
+  test('tamaño, reparto, disposición e intercambio van en el panel Pantallas, que empieza cerrado', () => {
+    show();
+    for (const label of SCREEN_CONTROLS) expect(screen.queryByLabelText(label)).toBeNull();
+    openScreens();
+    for (const label of SCREEN_CONTROLS) expect(screen.getByLabelText(label)).toBeTruthy();
+  });
+
+  test('tamaño, reparto, disposición e intercambio', () => {
+    const { onChange } = show({}, { size: 90, split: 65 });
+    openScreens();
     expect(value('Tamaño del juego')).toBe('90');
     fireEvent.change(screen.getByLabelText('Tamaño del juego'), { target: { value: '60' } });
     expect(onChange).toHaveBeenLastCalledWith({ size: 60 });
@@ -293,16 +303,54 @@ describe('Toolbar: pantallas', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Intercambiar pantallas' }));
     expect(onChange).toHaveBeenLastCalledWith({ direction: 'stacked', split: 35, swapped: true });
+  });
 
+  test('la pantalla completa sigue en la barra, sin abrir nada', () => {
+    const { onFullscreen } = show();
     fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     expect(onFullscreen).toHaveBeenCalledTimes(1);
   });
 
-  test('con una consola de una pantalla, solo el tamaño y la pantalla completa', () => {
+  test('con una consola de una pantalla, el panel solo tiene el tamaño', () => {
     show({ twoScreens: false });
+    openScreens();
     expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Pantalla completa' })).toBeTruthy();
-    for (const label of ['Pantalla de arriba', 'Disposición', 'Intercambiar pantallas']) expect(screen.queryByLabelText(label)).toBeNull();
+    for (const label of SCREEN_CONTROLS.slice(1)) expect(screen.queryByLabelText(label)).toBeNull();
+  });
+
+  test('se cierra con Esc, al volver a pulsar o al pulsar fuera, pero no al usarlo', () => {
+    const { onChange } = show();
+    openScreens();
+    fireEvent.click(screen.getByRole('button', { name: 'Intercambiar pantallas' }));
+    expect(onChange).toHaveBeenCalled();
+    expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByLabelText('Tamaño del juego')).toBeNull();
+    openScreens();
+    openScreens();
+    expect(screen.queryByLabelText('Tamaño del juego')).toBeNull();
+    openScreens();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByLabelText('Tamaño del juego')).toBeNull();
+  });
+});
+
+describe('Toolbar: la columna', () => {
+  test('el último botón de la barra oculta la columna', () => {
+    const { onChange } = show();
+    const last = screen.getAllByRole('button').at(-1)!;
+    expect(last.getAttribute('aria-label')).toBe('Ocultar la columna');
+    expect(last.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(last);
+    expect(onChange).toHaveBeenLastCalledWith({ column: false });
+  });
+
+  test('oculta, el mismo botón la vuelve a mostrar, también sin juego', () => {
+    const { onChange } = show({ game: null }, { column: false });
+    const button = screen.getByRole('button', { name: 'Mostrar la columna' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(onChange).toHaveBeenLastCalledWith({ column: true });
   });
 });
 
@@ -317,6 +365,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('al soltar un deslizador', () => {
     const { focusGame } = show();
+    openScreens();
     const size = screen.getByLabelText('Tamaño del juego');
     fireEvent.pointerDown(size);
     fireEvent.change(size, { target: { value: '70' } });
@@ -343,6 +392,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
   ])('al pulsar %s', (_what, label, around) => {
     const { focusGame } = show();
     openSound();
+    openScreens();
     const control = screen.getByLabelText(label);
     const order: string[] = [];
     control.addEventListener('click', () => order.push('foco en el control'));
@@ -363,6 +413,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
   ])('al usar %s con una tecla del juego mantenida', (_what, label, part) => {
     const { focusGame } = show();
     openSound();
+    openScreens();
     const control = screen.getByLabelText(label);
     const order: string[] = [];
     control.addEventListener('click', () => order.push('foco en el control'));
@@ -378,6 +429,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('con una flecha mantenida, el deslizador que se está arrastrando no se mueve por su cuenta', () => {
     show();
+    openScreens();
     const size = screen.getByLabelText('Tamaño del juego');
     fireEvent.pointerDown(size);
     expect(fireEvent.keyDown(size, { code: 'ArrowRight', repeat: true })).toBe(false); // cancelada
@@ -392,6 +444,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('si el navegador corta el gesto (arrastrar con el dedo), quien llega con el tabulador puede usar la barra', () => {
     show();
+    openScreens();
     const size = screen.getByLabelText('Tamaño del juego');
     fireEvent.pointerDown(size);
     fireEvent.pointerCancel(size);

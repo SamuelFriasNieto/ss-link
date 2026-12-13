@@ -21,3 +21,8 @@ test('los ids de sistemas, familias, motores, versiones y funcionalidades caben 
 test('ninguna funcionalidad usa un id de canal reservado a la app', () => {
   for (const f of plugins.features) expect(isAppChannel(f.id), f.id).toBe(false);
 });
+
+// El explorador de memoria era una herramienta de desarrollo: para buscar direcciones están las de `tools/`.
+test('la app no lleva el explorador de memoria', () => {
+  expect(plugins.features.map((f) => f.id)).not.toContain('memory-explorer');
+});

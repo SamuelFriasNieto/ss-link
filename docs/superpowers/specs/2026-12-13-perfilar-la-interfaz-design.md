@@ -54,14 +54,14 @@ Se hace en **dos cambios**, cada uno en su rama y con su PR:
 
 - Desaparece la sección con el título, el código del juego, el nivel de reconocimiento y la lista de funciones. El nombre del juego sigue en la barra.
 - **Ese panel era el único que decía por qué algo no funciona.** «Amigos en el mapa» es la única funcionalidad que se desactiva entera (pide `OVERWORLD`), y sin el panel desaparecería sin explicación. Por eso, arriba de la columna sale un aviso **solo cuando hace falta** (propuesta):
-  - juego no reconocido: «Este juego no se reconoce: solo puedes jugar y usar la sala.»;
+  - juego no reconocido: «Este juego no se reconoce: algunas funciones no van a estar.» (no «solo puedes jugar y usar la sala»: la familia puede seguir encontrando el equipo);
   - otra versión del juego (`prefix`) o versión no verificada (`code`): «Esta versión del juego no está comprobada: puede que algo no funcione bien.»;
   - después, una línea por cada funcionalidad que no está disponible: «Amigos en el mapa: <motivo>».
 - Con un juego reconocido y todo disponible, no sale nada.
 
 ### «Tu equipo»
 
-- El panel de estado pasa a llamarse **«Tu equipo»** (el título y el `name` del plugin; el id `status-panel` no cambia, porque de él cuelgan claves guardadas).
+- El panel de estado pasa a llamarse **«Tu equipo»** (el título y el `name` del plugin; el id `status-panel` no cambia).
 - Se quita la línea «Mapa · X · Y». La lógica deja de leer `POSITION` (copiaba memoria cada 6 fotogramas para nada), y `StatusMsg` pierde `position`. Es un mensaje local que no viaja por la sala.
 - El resto sigue igual hasta el cambio 2: la lista, la tarjeta al pasar el ratón y «equipo encontrado automáticamente».
 

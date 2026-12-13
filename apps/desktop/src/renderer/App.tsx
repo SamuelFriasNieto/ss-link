@@ -7,8 +7,9 @@ import { ChatPanel } from './Chat';
 import { ControlsWindow } from './ControlsWindow';
 import { loadControls, saveControls } from './controls';
 import { EngineClient } from './engine-client';
-import { features as featureUis } from './features';
+import { COLUMN, features as featureUis, IN_ROOM } from './features';
 import { FrameQueue } from './frame-queue';
+import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView, type Notice } from './GameView';
 import { Input } from './input';
@@ -33,8 +34,6 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura el aviso sobre el juego. Un fallo, más: hay que leerlo. */
 const NOTICE_MS = 1400;
 const FAILURE_MS = 5000;
-
-const LEVEL_TEXT: Record<string, string> = { exact: 'versión conocida', code: 'versión no verificada', prefix: 'otra versión del juego' };
 
 export function App() {
   const game = useRef<HTMLDivElement>(null);
@@ -256,6 +255,14 @@ export function App() {
     }
   }
 
+  /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
+  const available = (id: string) => !!client && !!featureUis[id] && !!session?.features.some((f) => f.id === id && f.available);
+  const featureUi = (id: string) => {
+    const Ui = featureUis[id];
+    return <Ui channel={client!.channel(id)} />;
+  };
+  const warnings = session ? gameWarnings(session) : [];
+
   return (
     <>
       <Toolbar
@@ -283,40 +290,32 @@ export function App() {
       )}
       <main inert={controlsOpen}>
         <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
-        <aside id="side">
-          {room && (
-            <section>
-              <RoomPanel room={room.client} appVersion={room.version} store={window.localStorage} />
+        {/* Oculta, la columna sigue montada: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
+        <aside id="side" className={settings.column ? undefined : 'collapsed'}>
+          {warnings.length > 0 && (
+            <section className="game-warning">
+              {warnings.map((w) => (
+                <p key={w}>{w}</p>
+              ))}
             </section>
           )}
-          {chat && <ChatPanel chat={chat} />}
-          {session && (
-            <section>
-              <h2>{session.label}</h2>
-              <p className="muted">
-                {session.gameCode} · {session.level ? LEVEL_TEXT[session.level] : 'juego no reconocido'}
-              </p>
-              <ul className="features">
-                {session.features.map((f) => (
-                  <li key={f.id} className={f.available ? '' : 'muted'}>
-                    {f.name}
-                    {!f.available && ` — ${f.reason}`}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {client &&
-            session?.features
-              .filter((f) => f.available && featureUis[f.id])
-              .map((f) => {
-                const Ui = featureUis[f.id];
-                return (
-                  <section key={f.id}>
-                    <Ui channel={client.channel(f.id)} />
+          {COLUMN.map((item) => {
+            if (item === 'chat') return chat && <ChatPanel key="chat" chat={chat} />;
+            if (item === 'room')
+              return (
+                room && (
+                  <section key="room">
+                    <RoomPanel room={room.client} appVersion={room.version} store={window.localStorage} />
+                    {IN_ROOM.filter(available).map((id) => (
+                      <div key={id} className="in-room">
+                        {featureUi(id)}
+                      </div>
+                    ))}
                   </section>
-                );
-              })}
+                )
+              );
+            return available(item) && <section key={item}>{featureUi(item)}</section>;
+          })}
         </aside>
       </main>
       {controlsOpen && (

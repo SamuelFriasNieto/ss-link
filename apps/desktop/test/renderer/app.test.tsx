@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { partyMon } from '@ss-link/family-pokemon/testing';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SslinkApi } from '../../src/preload/preload';
 import { App } from '../../src/renderer/App';
@@ -113,4 +114,97 @@ test('en la sala, sin juego cargado, hay chat: se envía a todos y llega lo que 
 
   act(() => ws.onmessage?.({ data: JSON.stringify({ t: 'msg', from: 'a1', ch: 'app.chat', msg: { v: 1, text: '¡buenas!' } }) }));
   expect(screen.getByText(/^: ¡buenas!$/).closest('li')!.textContent).toMatch(/^\d\d:\d\dAna: ¡buenas!$/);
+});
+
+/** Las cuatro funcionalidades de la app, disponibles. */
+const ALL = [
+  { id: 'status-panel', name: 'Tu equipo', available: true },
+  { id: 'friend-panel', name: 'Panel de amigos', available: true },
+  { id: 'friends-on-map', name: 'Amigos en el mapa', available: true },
+  { id: 'encounter-panel', name: 'Rival en combate', available: true },
+];
+
+const headings = () => Array.from(document.querySelectorAll('#side h2'), (h) => h.textContent);
+
+test('la columna no enseña la versión del juego ni la lista de funciones', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine } = engineArrives();
+  engine(sessionOf({ label: 'Pokémon Edición Plata SoulSilver (España)', gameCode: 'IPGS', features: ALL }));
+  const side = document.querySelector('#side') as HTMLElement;
+  expect(within(side).queryByText(/IPGS/)).toBeNull();
+  expect(within(side).queryByText(/versión conocida/)).toBeNull();
+  expect(within(side).queryByText('Pokémon Edición Plata SoulSilver (España)')).toBeNull();
+  expect(within(side).queryByText('Rival en combate')).toBeNull();
+});
+
+test('con un juego reconocido y todo disponible, no hay aviso', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine } = engineArrives();
+  engine(sessionOf({ level: 'exact', features: ALL }));
+  expect(document.querySelector('.game-warning')).toBeNull();
+});
+
+test('si algo no va a funcionar, un aviso arriba de la columna dice qué y por qué', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine } = engineArrives();
+  const off = { id: 'friends-on-map', name: 'Amigos en el mapa', available: false, reason: 'Le falta la capacidad overworld' };
+  engine(sessionOf({ level: null, features: [ALL[0], off] }));
+  const warning = document.querySelector('#side > .game-warning') as HTMLElement;
+  expect(document.querySelector('#side')!.firstElementChild).toBe(warning);
+  expect(within(warning).getByText('Este juego no se reconoce: algunas funciones no van a estar.')).toBeTruthy();
+  expect(within(warning).getByText('Amigos en el mapa: Le falta la capacidad overworld.')).toBeTruthy();
+});
+
+test('la columna va en el orden del jugador: rival, sala, amigos, tu equipo y chat', async () => {
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  roomsUrl = 'ws://127.0.0.1:8787';
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
+  fireEvent.click(screen.getByText('Crear sala')); // el chat solo sale dentro de una sala
+  act(() => {
+    FakeWebSocket.last!.onopen?.({});
+    FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'welcome', you: 'p0', peers: [] }) });
+  });
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  const wild = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
+  engine({ t: 'plugin', id: 'encounter-panel', msg: { opponents: [wild] } });
+  expect(headings()).toEqual(['Chikorita salvaje', 'Sala', 'Amigos', 'Tu equipo', 'Chat']);
+});
+
+test('la casilla de los amigos en el mapa va dentro de la sala, sin título propio', async () => {
+  roomsUrl = 'ws://127.0.0.1:8787';
+  render(<App />);
+  await screen.findByText('Crear sala');
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  const box = screen.getByRole('checkbox', { name: 'Ver a mis amigos en el juego' });
+  expect(within(box.closest('section')!).getByRole('heading').textContent).toBe('Sala');
+  expect(headings()).not.toContain('Amigos en el mapa');
+});
+
+test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que sus diálogos salgan igual', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const side = document.querySelector('#side') as HTMLElement;
+  expect(side.classList.contains('collapsed')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar la columna' }));
+  expect(side.classList.contains('collapsed')).toBe(true);
+  expect(within(side).getByText(/Servidor de salas sin configurar/)).toBeTruthy();
+  expect(JSON.parse(window.localStorage.getItem('sslink.player')!).column).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar la columna' }));
+  expect(side.classList.contains('collapsed')).toBe(false);
+});
+
+test('sin amigos en el mapa disponibles, la sala no enseña su casilla', async () => {
+  roomsUrl = 'ws://127.0.0.1:8787';
+  render(<App />);
+  await screen.findByText('Crear sala');
+  const { engine } = engineArrives();
+  const off = { id: 'friends-on-map', name: 'Amigos en el mapa', available: false, reason: 'Le falta la capacidad overworld' };
+  engine(sessionOf({ features: [ALL[0], ALL[1], off, ALL[3]] }));
+  expect(screen.queryByRole('checkbox', { name: 'Ver a mis amigos en el juego' })).toBeNull();
 });
