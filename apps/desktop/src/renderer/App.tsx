@@ -4,9 +4,12 @@ import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
 import { ChatPanel } from './Chat';
+import { ControlsWindow } from './ControlsWindow';
+import { loadControls, saveControls } from './controls';
 import { EngineClient } from './engine-client';
 import { features as featureUis } from './features';
 import { FrameQueue } from './frame-queue';
+import { GamepadReader } from './gamepad';
 import { GameView, type Notice } from './GameView';
 import { Input } from './input';
 import { RoomPanel } from './Room';
@@ -15,7 +18,7 @@ import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
 import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
-import { listenShortcuts } from './shortcuts';
+import { listenShortcuts, type ShortcutListener } from './shortcuts';
 import { times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
 
@@ -51,6 +54,16 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
+  // Teclado y mando: qué hace cada tecla y cada botón (se recuerda), y la ventana para cambiarlo.
+  const [controls, setControls] = useState(() => loadControls(window.localStorage));
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [padName, setPadName] = useState<string | null>(null);
+  /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
+  const live = useRef({ controls, controlsOpen });
+  live.current = { controls, controlsOpen };
+  const inputNow = useRef<Input | null>(null);
+  const padPress = useRef(new Set<(button: number) => void>());
+  const shortcutKeys = useRef<ShortcutListener | null>(null);
 
   // El canal con cada proceso de motor nuevo llega por window.postMessage desde el preload.
   useEffect(() => {
@@ -100,8 +113,10 @@ export function App() {
         setStatus('');
       }),
     ];
-    const controls = new Input(window, (state) => client.send({ t: 'input', state }));
-    setInput(controls);
+    const inputs = new Input(window, (state) => client.send({ t: 'input', state }), live.current.controls.keyboard);
+    inputs.setSuspended(live.current.controlsOpen);
+    inputNow.current = inputs;
+    setInput(inputs);
     // El ritmo del juego lo marca la pantalla (ADR 0023): en cada refresco se enseña una imagen, y el motor avanza lo que
     // ha pasado desde el anterior.
     let next = 0;
@@ -115,7 +130,8 @@ export function App() {
     return () => {
       cancelAnimationFrame(next);
       subs.forEach((s) => s.dispose());
-      controls.dispose();
+      inputNow.current = null;
+      inputs.dispose();
       sound.stop();
       setRealSpeed(null);
     };
@@ -129,6 +145,13 @@ export function App() {
     const touch = input.touch(canvas, session.screens[i], frameSize(session.screens));
     return () => touch.dispose();
   }, [input, session?.screens]);
+
+  // Los controles: se recuerdan y llegan al teclado del juego y a los atajos. Con la ventana abierta, el juego no recibe nada.
+  useEffect(() => saveControls(window.localStorage, controls), [controls]);
+  useEffect(() => input?.setKeys(controls.keyboard), [input, controls.keyboard]);
+  useEffect(() => shortcutKeys.current?.setKeys(controls.keyboard), [controls.keyboard]);
+  useEffect(() => input?.setSuspended(controlsOpen), [input, controlsOpen]);
+  useEffect(() => shortcutKeys.current?.setSuspended(controlsOpen), [controlsOpen]);
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
   useEffect(() => saveSettings(window.localStorage, settings), [settings]);
@@ -159,6 +182,7 @@ export function App() {
 
   const shortcuts = useRef<Parameters<typeof listenShortcuts>[1]>(() => {});
   shortcuts.current = (shortcut) => {
+    if (live.current.controlsOpen) return; // las teclas y los botones son para asignar
     if (typeof shortcut === 'object') {
       if (!started) return;
       change({ stateSlot: shortcut.slot });
@@ -170,8 +194,31 @@ export function App() {
     notify(times(speed));
   };
   useEffect(() => {
-    const sub = listenShortcuts(window, (s) => shortcuts.current(s));
-    return () => sub.dispose();
+    const sub = listenShortcuts(window, (s) => shortcuts.current(s), live.current.controls.keyboard);
+    shortcutKeys.current = sub;
+    sub.setSuspended(live.current.controlsOpen);
+    return () => {
+      shortcutKeys.current = null;
+      sub.dispose();
+    };
+  }, []);
+
+  // El mando (API Gamepad), en cada refresco de la pantalla, haya juego o no. Donde no hay API (los tests), nada.
+  useEffect(() => {
+    if (typeof navigator.getGamepads !== 'function') return;
+    const reader = new GamepadReader(() => navigator.getGamepads(), live.current.controls);
+    let next = 0;
+    const poll = () => {
+      next = requestAnimationFrame(poll);
+      reader.setControls(live.current.controls);
+      const read = reader.poll();
+      inputNow.current?.setPad(read.buttons);
+      read.shortcuts.forEach((s) => shortcuts.current(s));
+      read.pressed.forEach((b) => padPress.current.forEach((cb) => cb(b)));
+      setPadName(read.name);
+    };
+    next = requestAnimationFrame(poll);
+    return () => cancelAnimationFrame(next);
   }, []);
 
   // El chat es de la sala, no del juego (ADR 0019): vive mientras viva el cliente de la sala.
@@ -212,6 +259,7 @@ export function App() {
   return (
     <>
       <Toolbar
+        inert={controlsOpen}
         game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
         status={status}
         lastRom={lastRom}
@@ -225,10 +273,15 @@ export function App() {
         focusGame={() => game.current?.focus()}
         states={session?.states ?? null}
         onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
+        onControls={() => setControlsOpen(true)}
       />
-      <UpdateBar api={window.sslink} />
-      {error && <p className="error">{error}</p>}
-      <main>
+      <UpdateBar api={window.sslink} inert={controlsOpen} />
+      {error && (
+        <p className="error" inert={controlsOpen}>
+          {error}
+        </p>
+      )}
+      <main inert={controlsOpen}>
         <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
         <aside id="side">
           {room && (
@@ -266,6 +319,21 @@ export function App() {
               })}
         </aside>
       </main>
+      {controlsOpen && (
+        <ControlsWindow
+          controls={controls}
+          onChange={setControls}
+          padName={padName}
+          onPadPress={(cb) => {
+            padPress.current.add(cb);
+            return { dispose: () => padPress.current.delete(cb) };
+          }}
+          onClose={() => {
+            setControlsOpen(false);
+            game.current?.focus();
+          }}
+        />
+      )}
     </>
   );
 }

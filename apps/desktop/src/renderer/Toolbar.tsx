@@ -1,12 +1,14 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026) y pantallas. Es de la app, no de un juego: existe sin ROM.
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), controles y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
-import { ClockIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { ClockIcon, ControlsIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
 export interface ToolbarProps {
+  /** Con la ventana Controles abierta, la barra no recibe foco ni clics. */
+  inert?: boolean;
   /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
   game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
   /** Lo que pasa mientras no hay juego («Cargando…»). */
@@ -26,6 +28,8 @@ export interface ToolbarProps {
   states: StatesInfo | null;
   /** Guarda o carga el hueco elegido, o deshace la última carga. */
   onState(action: StateAction): void;
+  /** Abre la ventana Controles. */
+  onControls(): void;
 }
 
 export type StateAction = 'save' | 'load' | 'undo';
@@ -39,7 +43,7 @@ export function Toolbar(p: ToolbarProps) {
   const toGame = useFocusBack(p.focusGame);
   const slow = p.realSpeed !== null && s.speed > 1 && p.realSpeed < s.speed * FALLS_SHORT;
   return (
-    <header className="toolbar" {...toGame.root}>
+    <header className="toolbar" inert={p.inert} {...toGame.root}>
       <Game {...p} />
       <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />
       <span className="divider" />
@@ -62,6 +66,9 @@ export function Toolbar(p: ToolbarProps) {
       <TimeOfDay time={s.timeOfDay} onPick={(timeOfDay) => onChange({ timeOfDay })} />
       <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
         <FullscreenIcon />
+      </button>
+      <button type="button" aria-label="Controles" title="Controles: teclado y mando" onClick={p.onControls}>
+        <ControlsIcon />
       </button>
       <Slider label="Tamaño del juego" icon={<SizeIcon />} {...SIZE} value={s.size} onChange={(size) => onChange({ size })} />
       {p.twoScreens && (
