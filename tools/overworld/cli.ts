@@ -184,7 +184,38 @@ async function main(): Promise<void> {
     friends = new Map();
   }
 
+  // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A.
+  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }]));
+  run(30);
+  check(inTheGame() === 7, 'caben siete amigos');
+  speed = 5;
+  const before = emu.saveRam()!.slice();
+  const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
+  // Las cuentas empiezan al tocar Guardar.
+  let frames = tap(129, 76, 4);
+  let clean: number | null = null;
+  for (; frames < 3000 && !saved(); frames += 4) {
+    press(['A'], 2, 2);
+    if (clean === null && inTheGame() === 0) clean = frames + 4;
+  }
+  check(saved(), 'la partida se guarda');
+  console.log(`      tras tocar Guardar, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
+  check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
+  shot('5-guardando');
+  run(900);
+  for (let i = 0; i < 4; i++) press(['B'], 4, 60);
+  run(120);
+  shot('6-despues');
+  check(inTheGame() === 7, 'al terminar, vuelven todos');
+
+  const counted = inTheSave();
+  check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);
+
+  // Va lo último: usado suelto, el guion de guardar deja escondido el menú de abajo.
   if (talkPlan.length > 0) {
+    speed = 1;
+    friends = new Map();
+    run(60);
     follow(talkPlan);
     const now = overworld.self();
     const npc = talkingTo();
@@ -229,37 +260,8 @@ async function main(): Promise<void> {
     check(talkingTo() === null, '  el guion de guardar acaba');
     const left = inTheSave();
     check(left === '0', `  la partida está limpia (amigos dentro: ${left})`);
-    speed = 1;
-    run(60);
   }
-
-  // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A.
-  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }]));
-  run(30);
-  check(inTheGame() === 7, 'caben siete amigos');
-  speed = 5;
-  const before = emu.saveRam()!.slice();
-  const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
-  // Las cuentas empiezan al tocar Guardar.
-  let frames = tap(129, 76, 4);
-  let clean: number | null = null;
-  for (; frames < 3000 && !saved(); frames += 4) {
-    press(['A'], 2, 2);
-    if (clean === null && inTheGame() === 0) clean = frames + 4;
-  }
-  check(saved(), 'la partida se guarda');
-  console.log(`      tras tocar Guardar, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
-  check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
-  shot('5-guardando');
-  run(900);
-  for (let i = 0; i < 4; i++) press(['B'], 4, 60);
-  run(120);
-  shot('6-despues');
-  check(inTheGame() === 7, 'al terminar, vuelven todos');
-
-  const counted = inTheSave();
   emu.unload();
-  check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);
 }
 
 void main().then(

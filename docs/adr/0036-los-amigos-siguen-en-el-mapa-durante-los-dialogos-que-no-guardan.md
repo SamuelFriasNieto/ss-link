@@ -32,7 +32,7 @@ La historia compartida (ADR 0030) no cambia: sigue esperando a que no haya ningu
 
 ## Consecuencias
 
-- Comprobado con SoulSilver España: el amigo sigue y anda durante un diálogo. Hablando con alguien que guarda, con siete amigos, a 5× y sin soltar la A, se van en 36 fotogramas, la partida empieza a escribirse a los 352 y sale limpia. Sin esta comprobación, quedan los siete dentro.
+- Comprobado con SoulSilver España: el amigo sigue y anda durante un diálogo. Hablando con alguien que guarda, con siete amigos, a 5× y sin soltar la A, se van en 40 fotogramas, la partida empieza a escribirse a los 352 y sale limpia. Sin esta comprobación, quedan los siete dentro.
 - `tools/overworld` lo repite con `--dialogo <plan.json>`. Hay que pasarla al tocar `script.ts`.
 - En los mapas donde se puede guardar hablando, los amigos siguen desapareciendo en todos los diálogos del mapa. También en los de algún otro cuyo archivo tiene por casualidad los mismos bytes.
 - Si un diálogo abre otra cosa (un combate, ponerle nombre a un Pokémon, cambiar de mapa), se van mientras dura.
