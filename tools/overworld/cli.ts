@@ -145,7 +145,7 @@ async function main(): Promise<void> {
   shot('4-bici');
   check(seen.includes('ana') && inTheGame() === 1, 'corre y se sube a la bici');
   put({ x: ana.x - 100 }, 10);
-  check(seen.length === (me.outdoors ? 1 : seen.length) && inTheGame() <= 1, 'al irse lejos de golpe no deja a nadie atrás');
+  check(seen.includes('ana') && inTheGame() === 1, 'al irse lejos de golpe no deja a nadie atrás');
   put({}, 10);
 
   const state = emu.saveState()!;
@@ -161,22 +161,29 @@ async function main(): Promise<void> {
     friends = new Map();
   }
 
-  // Lo peor que puede pasar: a 5× y guardando sin soltar la A.
-  put({}, 10);
+  // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A.
+  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }]));
+  run(30);
+  check(inTheGame() === 7, 'caben siete amigos');
   speed = 5;
   const before = emu.saveRam()!.slice();
   const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
   tap(129, 76, 4);
   let frames = 0;
-  for (; frames < 3000 && !saved(); frames += 4) press(['A'], 2, 2);
-  check(saved(), `la partida se guarda (${frames} fotogramas después de tocar Guardar)`);
+  let clean: number | null = null;
+  for (; frames < 3000 && !saved(); frames += 4) {
+    press(['A'], 2, 2);
+    if (clean === null && inTheGame() === 0) clean = frames + 4;
+  }
+  check(saved(), 'la partida se guarda');
+  console.log(`      tras tocar Guardar, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
   check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
   shot('5-guardando');
   run(900);
   for (let i = 0; i < 4; i++) press(['B'], 4, 60);
   run(120);
   shot('6-despues');
-  check(inTheGame() === 1, 'al terminar, el amigo vuelve');
+  check(inTheGame() === 7, 'al terminar, vuelven todos');
 
   const copy = join(work, 'guardada.sav');
   writeFileSync(copy, emu.saveRam()!);

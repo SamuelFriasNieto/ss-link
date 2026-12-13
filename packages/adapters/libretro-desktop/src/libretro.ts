@@ -55,7 +55,7 @@ const T = (() => {
 })();
 
 // Electron no permite vistas directas sobre memoria nativa (koffi.view): siempre se copia.
-// Copiar 4 MiB tarda ~0,5 ms, así que no importa.
+// Copiar 4 MiB tarda ~0,5 ms: quien lea en cada fotograma, que pida solo un trozo (ADR 0028).
 
 // koffi no admite arrays de más de 64 Mi elementos: las copias grandes (la ROM, 128 MiB) van por trozos.
 const CHUNK = 32 << 20;

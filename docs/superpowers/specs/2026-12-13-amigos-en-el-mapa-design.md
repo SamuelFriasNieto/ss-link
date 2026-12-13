@@ -90,7 +90,7 @@ La funcionalidad decide **quién** (sala, interruptor). El motor decide **cuánd
 **Llamar al juego.**
 - El código y un buzón (función, datos, resultado y «hecho») van al final de la memoria que el juego declara libre (límites en `0x023FFDA0` y `0x023FFDC4`). Si no hay sitio o no está a cero, no se ofrece la capacidad.
 - Para llamar, se rellena el buzón y se engancha el código a la tarea del protagonista. Se ejecuta una vez, deja la tarea como estaba y sigue con lo suyo.
-- Una llamada cada vez. Si la tarea ya tiene nuestro código, **no se engancha otra vez**: se apuntaría a sí misma y el juego se colgaría. Si no termina en un segundo, se da por perdida.
+- Una llamada cada vez. Si la tarea ya tiene nuestro código, **no se engancha otra vez**: se apuntaría a sí misma y el juego se colgaría. Si el juego deshace la tarea antes de ejecutarla, se da por perdida: al deshacerla borra también el enganche.
 
 **Mover.**
 - Cada amigo lleva un número propio (232 a 238, uno por jugador) y la marca de atravesable. No lleva la de permanente, así el juego lo quita solo al cambiar de mapa.

@@ -30,12 +30,16 @@ const FIRST_ID = 232;
 const MAX_FRIENDS = 7;
 /** De una zona de exteriores a otra, a cuántas casillas se ve a alguien. */
 const SIGHT = 20;
+/** En el mismo mapa se ve a cualquier distancia, salvo que sea absurda: la casilla la escribe otro jugador. */
+const SAME_MAP_SIGHT = 256;
 /** Si el juego no puede crear a alguien, cuántos fotogramas se espera para volver a pedirlo. */
 const RETRY_FRAMES = 60;
 
 /** El código del juego llega a la memoria al arrancar: se busca un rato y, si no está, es que esta versión es otra. */
 const SEARCHES = 10;
 const SEARCH_EVERY_MS = 1000;
+/** Con un mapa en marcha que nunca ha cuadrado, cuánto se espera antes de decir que esta versión es otra. */
+const DOUBT_MS = 10_000;
 
 const isOurs = (c: MapCharacter) => c.id >= FIRST_ID && c.id < FIRST_ID + MAX_FRIENDS;
 const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' ? 'bike' : 'foot'];
@@ -44,8 +48,8 @@ const distance = (c: MapCharacter, a: Actor) => Math.abs(a.x - c.x) + Math.abs(a
 /** ¿Cae dentro de lo que se ve desde donde está el jugador? */
 function inSight(field: Field, a: Actor): boolean {
   if (a.world !== WORLD) return false;
-  if (a.mapId === field.map) return true;
-  return a.outdoors && field.outdoors && Math.max(Math.abs(a.x - field.player.x), Math.abs(a.y - field.player.z)) <= SIGHT;
+  const away = Math.max(Math.abs(a.x - field.player.x), Math.abs(a.y - field.player.z));
+  return a.mapId === field.map ? away <= SAME_MAP_SIGHT : a.outdoors && field.outdoors && away <= SIGHT;
 }
 
 /** La orden para acercarse a su sitio, o para mirar hacia donde mira; null si ya está. */
@@ -71,6 +75,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>): Overworld {
   let lastSearch = -Infinity;
   /** Lo encontrado se ha comprobado una vez con el mapa en marcha. */
   let trusted = false;
+  /** Desde cuándo hay un mapa que no cuadra, si aún no se ha comprobado. */
+  let doubtSince: number | null = null;
 
   const field = (): Field | null => {
     if (!code) {
@@ -82,9 +88,11 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>): Overworld {
       code = view && findGameCode(view);
       if (!code) return null;
     }
-    const found = readField(memory, region, code.fieldPointer);
+    const read = readField(memory, region, code.fieldPointer);
+    const found = typeof read === 'string' ? null : read;
     // Antes de fiarse: el protagonista tiene que estar donde dice el mapa (a media casilla, uno va un paso por detrás).
     if (found && !trusted) trusted = Math.abs(found.player.x - found.location.x) + Math.abs(found.player.z - found.location.z) <= 1;
+    doubtSince = trusted || read === 'none' ? null : (doubtSince ?? Date.now());
     return trusted ? found : null;
   };
 
@@ -116,7 +124,9 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>): Overworld {
   return {
     self() {
       const f = field();
-      if (!code) return unavailable(searches >= SEARCHES ? 'Esta versión del juego no se reconoce' : 'El juego aún está arrancando');
+      const unknown = code ? doubtSince !== null && Date.now() - doubtSince >= DOUBT_MS : searches >= SEARCHES;
+      if (unknown) return unavailable('Esta versión del juego no se reconoce');
+      if (!code) return unavailable('El juego aún está arrancando');
       if (!f) return 'away';
       const { sprite, order, flags, x, z, facing } = f.player;
       const base = order & ~3;

@@ -28,7 +28,8 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 - **Cada amigo es un personaje con un número propio** (del 232 al 238, los de LinkCable), atravesable y no permanente. El propio código lo marca al crearlo, así que nunca hay uno nuestro sin marca.
 - **Con una tarea del mapa en marcha no hay amigos.** Un menú, un diálogo, una puerta o el principio de un combate los quitan a todos, y vuelven al terminar. El juego solo guarda dentro de una tarea de esas, también cuando guarda la historia.
 - **Lo que tenga uno de esos números y no toque se borra**, aunque no haya sala: restos de un estado de guardado, de un combate o de una partida.
-- Antes del primer cambio se comprueba que el protagonista está donde dice el mapa.
+- Antes del primer cambio se comprueba que el protagonista está donde dice el mapa. Si con un mapa en marcha no cuadra durante 10 segundos, se dice que la versión no se reconoce.
+- En el mismo mapa se ve a los amigos hasta a 256 casillas: la casilla la escribe otro jugador, y una disparatada no debe llegar al juego.
 
 **`Memory.read` y `SessionContext.memory` pueden leer solo un trozo** (`MemoryPart`). Esto lee en cada fotograma, y copiar los 4 MB costaba 0,65 ms cada vez.
 
@@ -42,7 +43,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 
 ## Consecuencias
 
-- Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A, la partida sale limpia. **Falta HeartGold y cualquier otro idioma.**
+- Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A y con siete amigos, la partida sale limpia: se van en 32 fotogramas, y no empieza a escribirse hasta los 316. **Falta HeartGold y cualquier otro idioma.**
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.
 - **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` no se exporta: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.

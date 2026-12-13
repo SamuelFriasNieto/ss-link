@@ -199,6 +199,13 @@ describe('show: los amigos en tu mapa', () => {
     expect(game.friends).toEqual([]);
   });
 
+  test('una casilla disparatada (la escribe otro jugador) no llega al juego, aunque diga que está en tu mapa', () => {
+    const { game, play } = start();
+    expect(play(5, { ana: { ...ana, x: 65535, y: 65535 } })).toEqual([]);
+    expect(game.friends).toEqual([]);
+    expect(play(5, { ana: { ...ana, x: 554 } })).toEqual(['ana']); // lejos, pero en el mismo mapa
+  });
+
   test('dentro de la misma casa sí', () => {
     const { game, play } = start();
     game.enterMap(70, 4, 8, 97);
@@ -319,6 +326,36 @@ describe('si algo no cuadra, no se escribe nada', () => {
     vi.advanceTimersByTime(60_000);
     expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
     expect(reads).not.toHaveBeenCalled();
+  });
+
+  test('con un mapa en marcha que no tiene la forma esperada, acaba diciendo que no se reconoce', () => {
+    const { game, overworld } = start();
+    game.w(0x022a1004, 5000); // la lista de personajes
+    expect(overworld.self()).toBe('away'); // puede ser un momento raro: un cambio de mapa
+    vi.advanceTimersByTime(9000);
+    expect(overworld.self()).toBe('away');
+    vi.advanceTimersByTime(2000);
+    expect(overworld.self()).toMatchObject({ reason: 'Esta versión del juego no se reconoce' });
+    game.enterMap(33, 654, 408); // si luego cuadra, vale
+    expect(overworld.self()).toMatchObject({ mapId: 33 });
+  });
+
+  test('en la pantalla de título, el tiempo que sea, solo está ausente', () => {
+    const { game, overworld } = start();
+    game.leaveMap();
+    for (let i = 0; i < 5; i++) {
+      expect(overworld.self()).toBe('away');
+      vi.advanceTimersByTime(10_000);
+    }
+  });
+
+  test('un mapa raro después de haberlo reconocido es solo un momento', () => {
+    const { game, overworld } = start();
+    expect(overworld.self()).toMatchObject({ mapId: 33 });
+    game.w(0x022a1004, 5000);
+    expect(overworld.self()).toBe('away');
+    vi.advanceTimersByTime(60_000);
+    expect(overworld.self()).toBe('away');
   });
 
   test('el código del juego tarda un poco en estar en la memoria: se busca hasta que aparece', () => {

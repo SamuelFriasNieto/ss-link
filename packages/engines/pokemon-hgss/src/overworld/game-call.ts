@@ -74,10 +74,9 @@ export class GameCaller {
     if (this.running()) return false;
     const original = this.u32(task + TASK_FUNC);
     if (original === null || original < RAM.from || original >= RAM.to) return false;
-    const base = this.place();
-    if (base === null) return false;
-    // Nuestro propio código como «original» se llamaría a sí mismo sin parar.
-    if (original === this.hook(base)) return false;
+    const base = this.freePlace();
+    // Nuestro propio código como «original» se llamaría a sí mismo sin parar; y, si está enganchado, no se puede cambiar.
+    if (base === null || original === this.hook(base) || !this.install(base)) return false;
     const box = new Array<number>(BOX.original + 1).fill(0);
     box[BOX.func] = call.func | 1;
     call.args.forEach((v, i) => (box[BOX.args + i] = v));
@@ -97,20 +96,25 @@ export class GameCaller {
 
   private hook = (base: number) => (base + CODE_AT) | 1;
 
-  /** Pone el código si no está. Null si no hay sitio: solo vale memoria que el juego declare libre y que siga a cero. */
-  private place(): number | null {
+  /** Dónde va lo nuestro: al final de la memoria que el juego declara libre. Null si no hay sitio. */
+  private freePlace(): number | null {
     const [from, to] = [this.u32(FREE_FROM), this.u32(FREE_TO)];
     if (from === null || to === null || from < RAM.from || to > RAM.to || to - from < SIZE) return null;
-    const base = (to - SIZE) & ~3;
+    return (to - SIZE) & ~3;
+  }
+
+  /** Pone el código si no está. False si ahí hay algo que no es nuestro. */
+  private install(base: number): boolean {
     const now = this.memory.read(this.region, { address: base, length: SIZE });
-    if (!now) return null;
+    if (!now) return false;
     const code = words([MARK, ...this.code(base)]);
     if (now.u32(base) === MARK) {
       // Un estado guardado puede traer el de otra versión de la app.
       if (code.some((b, i) => b !== now.raw[i])) this.memory.write(this.region, base, code);
     } else if (now.raw.every((b) => b === 0)) this.memory.write(this.region, base, code);
-    else return null;
-    return (this.base = base);
+    else return false;
+    this.base = base;
+    return true;
   }
 
   /** El código en palabras, con la dirección del buzón detrás. */

@@ -137,6 +137,17 @@ describe('GameCaller: pedirle al juego que ejecute una de sus funciones', () => 
     expect(game.friends.map((f) => f.id)).toContain(235);
   });
 
+  test('el código de otra versión, si está enganchado, no se cambia: primero tiene que acabar', () => {
+    const { game, task, create } = start();
+    create();
+    const at = FREE.to - 0x100 - 0x02000000;
+    game.ram.fill(0xff, at + 8, at + 12);
+    const before = game.ram.slice();
+    const other = new GameCaller(game.memory, 'main');
+    expect(other.start(task(), { func: CREATE, args: [MANAGER, 1, 1, 1, 0, 0, 33] })).toBe(false);
+    expect(game.ram).toEqual(before);
+  });
+
   test('una tarea que no tiene forma de tarea no se toca', () => {
     const { game, caller } = start();
     const call = { func: CREATE, args: [MANAGER, 1, 1, 1, 0, 0, 33] };

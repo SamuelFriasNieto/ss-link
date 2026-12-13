@@ -45,14 +45,16 @@ export interface Field {
   characters: MapCharacter[];
 }
 
-/** Null si no hay ningún mapa en marcha o si lo que hay no tiene la forma que debe. */
-export function readField(memory: Memory, region: string, fieldPointer: number): Field | null {
+/** `none`: no hay ningún mapa en marcha. `odd`: lo hay, pero no tiene la forma que debe. */
+export function readField(memory: Memory, region: string, fieldPointer: number): Field | 'none' | 'odd' {
   const part = (address: number | null | undefined, length: number): MemoryView | null =>
     address ? memory.read(region, { address, length }) : null;
 
   const at = part(fieldPointer, 4)?.u32(fieldPointer);
   const field = part(at, FIELD.size);
-  if (!at || !field || !field.u32(at + FIELD.running)) return null;
+  if (!at) return 'none';
+  if (!field) return 'odd';
+  if (!field.u32(at + FIELD.running)) return 'none';
 
   const locationAt = field.u32(at + FIELD.location)!;
   const matrixAt = field.u32(at + FIELD.matrix)!;
@@ -60,13 +62,13 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
   const location = part(locationAt, LOCATION.size);
   const matrix = part(matrixAt, 4);
   const header = part(manager, MANAGER.size);
-  if (!location || !matrix || !header) return null;
+  if (!location || !matrix || !header) return 'odd';
 
   const count = header.u32(manager + MANAGER.count)!;
   const first = header.u32(manager + MANAGER.objects)!;
-  if (count < 1 || count > MAX_OBJECTS) return null;
+  if (count < 1 || count > MAX_OBJECTS) return 'odd';
   const objects = part(first, count * OBJECT.size);
-  if (!objects) return null;
+  if (!objects) return 'odd';
 
   const characters: MapCharacter[] = [];
   for (let i = 0; i < count; i++) {
@@ -85,10 +87,10 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
     });
   }
   const players = characters.filter((c) => c.id === PLAYER_ID);
-  if (players.length !== 1) return null;
+  if (players.length !== 1) return 'odd';
   const [player] = players;
   const playerTask = objects.u32(player.at + OBJECT.task)!;
-  if (part(playerTask, TASK.size)?.u32(playerTask + TASK.data) !== player.at) return null;
+  if (part(playerTask, TASK.size)?.u32(playerTask + TASK.data) !== player.at) return 'odd';
 
   return {
     map: location.u32(locationAt + LOCATION.map)!,
