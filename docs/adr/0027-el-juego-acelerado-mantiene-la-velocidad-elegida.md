@@ -41,7 +41,7 @@ Precisa los ADR 0021 (velocidad del juego) y 0023: la velocidad que se mantiene 
   | 12 (todos) | 2,04× | de 3,0 a 3,5× |
 
   Con el PC muy cargado, cada pasada da una cosa: son dos de cada. A 5×, con el PC tranquilo, se mantiene todo el recorrido; antes, en una prueba más corta, se quedaba en 4×.
-- **Sigue pudiendo bajar** si el PC de verdad no llega, y la barra lo dice. Antes de bajar, el juego va alrededor de un segundo y medio por debajo de lo elegido y el sonido puede tener huecos.
+- **Sigue pudiendo bajar** si el PC de verdad no llega, y la barra lo dice. Antes de bajar, el juego va alrededor de un segundo y medio por debajo de lo elegido (hasta unos tres si el PC se carga de golpe, porque entonces puede bajar en dos pasos) y el sonido puede tener huecos.
 - Un PC que se quede justo entre el 97 % y el 100 % de la velocidad no baja, y los controles le responden unos 90 ms más tarde mientras dure. Tirar de golpe toda la cola lo evitaría, pero cada vez dejaría un hueco en el sonido.
 - No se han medido combates: la partida de prueba aún no puede salir del pueblo.
 - Otro adaptador del emulador puede no hacer caso de `draw` y avisar siempre a `onVideo`: el resultado es el mismo, más lento.
