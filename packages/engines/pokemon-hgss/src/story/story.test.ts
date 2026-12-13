@@ -261,6 +261,29 @@ describe('alcanzar a la otra partida', () => {
     expect(isUnavailable(s.story.beaten())).toBe(true);
   });
 
+  test('lo nota sola, aunque nadie le pida alcanzar a nadie (sin pareja, sin amigos en el mapa)', () => {
+    const s = start();
+    s.game.w(0x0203e324, 0);
+    for (let i = 0; i < 12; i++) {
+      s.story.run();
+      vi.advanceTimersByTime(1000);
+    }
+    expect(isUnavailable(s.story.run())).toBe(true);
+  });
+
+  test('si el mapa estaba a medio cargar al mirarlo, se sigue ofreciendo cuando ya cuadra', () => {
+    const s = start();
+    const count = s.game.r(0x022a1004);
+    s.game.w(0x022a1004, 0); // el gestor de personajes, aún sin nadie
+    s.story.run();
+    s.game.w(0x022a1004, count);
+    for (let i = 0; i < 30; i++) {
+      vi.advanceTimersByTime(1000);
+      s.story.run();
+    }
+    expect(s.story.run()).toMatchObject({ name: 'LIRA' });
+  });
+
   test('con una versión que no se reconoce no escribe nada', () => {
     const s = start();
     s.game.w(0x0203e324, 0); // su código no está donde debe

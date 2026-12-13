@@ -163,6 +163,9 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
 
   /** La partida, y en qué mapa está el jugador. Si no se podrá escribir en ella, no se ofrece: emparejarse no serviría. */
   const open = (): { save: Save; map: number | null } | Unavailable => {
+    // El vigilante solo sabe lo que ha mirado: sin pareja ni amigos en el mapa, nadie más lo haría, y no se sabría nunca
+    // si esta versión se reconoce, o se quedaría con la duda de un mapa a medio cargar.
+    watch?.read();
     if (!watch || watch.unknown()) return unavailable('En esta versión del juego no se puede escribir en la partida');
     const view = ctx.memory();
     if (!view) return unavailable('No hay memoria del juego');

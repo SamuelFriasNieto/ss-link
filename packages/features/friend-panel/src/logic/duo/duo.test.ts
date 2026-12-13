@@ -276,6 +276,77 @@ describe('nadie se empareja sin pedirlo o aceptarlo', () => {
     expect(c.duo.view('a')).toEqual({ state: 'none', note: 'Ana ya tiene pareja en su partida' });
   });
 
+  test('si aceptas a otro mientras esperas una respuesta, tu petición se retira', async () => {
+    const { r, a, b } = await pair();
+    const c = r.add('c', 'Carla', kris);
+    r.meet();
+    await r.tick(2);
+    a.duo.ask('b');
+    c.duo.ask('a');
+    await r.tick();
+    a.duo.answer(true);
+    await r.tick(2);
+    expect(a.duo.view('c')).toEqual({ state: 'partner' });
+    expect(b.duo.panel().asked).toBeNull();
+  });
+
+  test('un sí que llega mucho después de pedirlo ya no empareja', async () => {
+    const { r, a } = await pair();
+    a.duo.ask('b');
+    await r.tick();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await r.tick();
+    a.duo.receive('b', { v: DUO_VERSION, t: 'answer', yes: true, taken: false });
+    await r.tick(2);
+    expect(a.duo.panel().partner).toBeNull();
+  });
+
+  test('tras cargar otra partida, un sí a lo que se pidió con la anterior no empareja', async () => {
+    const { r, a } = await pair();
+    a.duo.ask('b');
+    await r.tick();
+    a.story.who = kris;
+    await r.tick(2);
+    a.duo.receive('b', { v: DUO_VERSION, t: 'answer', yes: true, taken: false });
+    await r.tick(2);
+    expect(a.duo.panel().partner).toBeNull();
+  });
+
+  test('si quien recibe la pregunta cambia de partida, se cierra y a quien pidió le llega que no', async () => {
+    const { r, a, b } = await pair();
+    a.duo.ask('b');
+    await r.tick();
+    b.story.who = null;
+    await r.tick(2);
+    expect(b.duo.panel().asked).toBeNull();
+    b.story.who = eco;
+    await r.tick(3);
+    expect(a.duo.view('b')).toEqual({ state: 'none', note: 'Bea no ha aceptado' });
+  });
+
+  test('si quien pidió cambia de partida, al otro se le cierra la pregunta', async () => {
+    const { r, a, b } = await pair();
+    a.duo.ask('b');
+    await r.tick();
+    a.story.who = kris;
+    await r.tick(2);
+    expect(b.duo.panel().asked).toBeNull();
+    expect(a.duo.view('b')).toEqual({ state: 'none' });
+  });
+
+  test('si no se puede leer la pareja guardada, la ventana también se entera de que ya se puede emparejar', async () => {
+    const storage = new MemoryStorage();
+    storage.get = () => Promise.reject(new Error('disco'));
+    const duo = new Duo({ story: () => new FakeStory(lira), storage, send: () => {} });
+    duo.peers([{ id: 'b', name: 'Bea' }]);
+    duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: null, beaten: [] });
+    let seen: unknown;
+    duo.onChange(() => (seen = duo.view('b')));
+    duo.tick();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(seen).toEqual({ state: 'none' });
+  });
+
   test('un archivo de pareja dañado cuenta como sin pareja', async () => {
     const storage = new MemoryStorage();
     storage.files.set('duo/hgss-1-4c697261.json', new TextEncoder().encode('{ esto no es'));

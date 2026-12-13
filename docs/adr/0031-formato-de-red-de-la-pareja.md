@@ -39,6 +39,6 @@ Para la historia en pareja (ADR 0030) dos jugadores tienen que poder emparejarse
 - Con una app anterior no pasa nada: no manda `state` por este canal, así que junto a ella no sale el botón.
 - El estado solo se manda cuando cambia y pesa poco: no cuenta en el límite de mensajes.
 - La pareja vive en el PC: en otro PC no se recuerda.
-- **Nadie se empareja sin pedirlo o aceptarlo.** Un «sí» solo empareja si va dirigido a quien lo pidió y la petición no se canceló, aunque llegue tarde; cualquier otro se contesta con `end`.
+- **Nadie se empareja sin pedirlo o aceptarlo.** Un «sí» solo empareja si contesta a una petición que no se ha cancelado, y como mucho 10 s después de que caduque. Cambiar de partida o emparejarse con otro retira la petición. Cualquier otro «sí» se contesta con `end`.
 - Cualquiera puede decir que juega una partida con un nombre y un ID. Quien se hiciera pasar por la partida de tu pareja, con su nombre y su ID, podría darte sus jefes. Entre amigos basta.
 - Un juego con otra historia (Platino) necesitará su propio valor de `story`: dos partidas solo se emparejan si coincide.

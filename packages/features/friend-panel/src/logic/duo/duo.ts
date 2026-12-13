@@ -17,6 +17,8 @@ export const ASK_MS = 60_000;
  * le llegue la respuesta, su estado aún no la tiene.
  */
 const GRACE_MS = 10_000;
+/** Tras caducar una petición, cuánto vale aún un sí que se cruzó con la cancelación. */
+const LATE_MS = 10_000;
 
 export interface DuoDeps {
   /** La historia de la partida cargada, o null si el juego no la ofrece. */
@@ -82,10 +84,11 @@ export class Duo {
   private pairedAt = -Infinity;
   private asking: { id: string; until: number } | null = null;
   /**
-   * A quién se le ha pedido por última vez, aunque la petición haya caducado: si acepta tarde, os emparejáis. Se olvida
-   * al cancelar o al recibir un no. Un sí de cualquier otro no empareja: nadie se empareja sin pedirlo o aceptarlo.
+   * A quién se le ha pedido por última vez y hasta cuándo vale su sí: un poco más que la petición, por si acepta justo
+   * cuando caduca. Se olvida al cancelar, al recibir un no, al emparejarse y al cambiar de partida. Un sí de cualquier
+   * otro no empareja: nadie se empareja sin pedirlo o aceptarlo.
    */
-  private askedOf: string | null = null;
+  private askedOf: { id: string; until: number } | null = null;
   private incoming: { id: string; until: number } | null = null;
   private news: string | undefined;
   private sent = '';
@@ -181,7 +184,7 @@ export class Duo {
   ask(id: string): void {
     if (this.view(id)?.state !== 'none' || this.asking) return;
     this.asking = { id, until: Date.now() + ASK_MS };
-    this.askedOf = id;
+    this.askedOf = { id, until: this.asking.until + LATE_MS };
     this.notes.delete(id);
     this.deps.send(id, { v: DUO_VERSION, t: 'ask' });
     this.changed();
@@ -248,11 +251,13 @@ export class Duo {
     this.recordOf = key;
     this.news = undefined;
     this.pairedAt = -Infinity;
-    if (!run || !this.deps.storage) {
-      this.record = null;
-      return;
-    }
-    this.record = undefined;
+    // Lo que se pidió o se preguntó con la partida de antes ya no vale con esta.
+    if (this.asking) this.deps.send(this.asking.id, { v: DUO_VERSION, t: 'cancel' });
+    if (this.incoming) this.deps.send(this.incoming.id, { v: DUO_VERSION, t: 'answer', yes: false, taken: false });
+    this.asking = this.incoming = this.askedOf = null;
+    this.record = run && this.deps.storage ? undefined : null;
+    this.changed(); // se cierra la pregunta que hubiera en la ventana, y los botones son los de esta partida
+    if (!run || !this.deps.storage) return;
     this.deps.storage.get(key).then(
       (bytes) => {
         if (this.recordOf !== key) return;
@@ -264,6 +269,7 @@ export class Duo {
         if (this.recordOf !== key) return;
         this.record = null;
         this.flush();
+        this.changed();
       },
     );
   }
@@ -290,7 +296,9 @@ export class Duo {
     this.record = { v: 1, partner: run, name: this.name(id), beaten: this.theirs.get(id)?.beaten ?? [] };
     this.pairedAt = Date.now();
     this.notes.delete(id);
-    if (this.asking?.id === id) this.asking = null;
+    // La petición que estuviera esperando a otro se retira: ya no puede ser su pareja.
+    if (this.asking && this.asking.id !== id) this.deps.send(this.asking.id, { v: DUO_VERSION, t: 'cancel' });
+    this.asking = null;
     this.askedOf = null;
     // Ya no se puede aceptar otra: la pregunta que hubiera abierta se cierra y su autor lo sabe.
     if (this.incoming && this.incoming.id !== id) this.deps.send(this.incoming.id, { v: DUO_VERSION, t: 'answer', yes: false, taken: true });
@@ -326,7 +334,7 @@ export class Duo {
 
   private answered(from: string, yes: boolean, taken: boolean): void {
     const wasAsking = this.asking?.id === from;
-    const askedThem = this.askedOf === from;
+    const askedThem = this.askedOf?.id === from && Date.now() <= this.askedOf.until;
     if (wasAsking) this.asking = null;
     if (askedThem && !yes) this.askedOf = null;
     const theirs = this.theirs.get(from)?.run;

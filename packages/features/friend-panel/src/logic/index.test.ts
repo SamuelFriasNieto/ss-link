@@ -79,8 +79,8 @@ function fakeNetwork() {
 /** Una partida de SoulSilver con su historia, sin jefes vencidos. */
 const lira = { story: 'hgss', name: 'Lira', trainerId: 1 };
 const eco = { story: 'hgss', name: 'Eco', trainerId: 2 };
-const fakeStory = (): Story => ({
-  run: () => lira,
+const fakeStory = (game: { started: boolean }): Story => ({
+  run: () => (game.started ? lira : unavailable('En la pantalla de título')),
   beaten: () => [],
   boss: () => null,
   catchUp: () => [],
@@ -111,13 +111,15 @@ function setup({ story = false } = {}) {
   };
   ctx.capabilities.provide(POSITION, { read: () => mine.position ?? unavailable('sin posición') }, 'engine');
   ctx.capabilities.provide(PARTY, { read: () => (mine.party ? { mons: mine.party, source: 'engine' } : unavailable('sin equipo')) }, 'engine');
-  if (story) ctx.capabilities.provide(STORY, fakeStory(), 'engine');
+  /** Con `started` a false, el juego vuelve a la pantalla de título. */
+  const playing = { started: true };
+  if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', ++count);
   };
   friendPanelLogic.activate(ctx);
-  return { ...room, posted, mine, frames, last: () => posted.at(-1)!, ui: (m: unknown) => fromUi(m) };
+  return { ...room, posted, mine, playing, frames, last: () => posted.at(-1)!, ui: (m: unknown) => fromUi(m) };
 }
 
 const state = (position: unknown, party: unknown) => ({ v: 1, position, party });
@@ -335,6 +337,16 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'answer', yes: true, taken: false } });
     expect(s.last().friends[0].duo).toEqual({ state: 'partner' });
     expect(s.last().duo).toEqual({ asked: null, partner: { name: 'Pablo', here: true } });
+  });
+
+  test('si vuelves a la pantalla de título con la pregunta abierta, el diálogo se cierra y el otro lo sabe', () => {
+    const s = withPablo();
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    expect(s.last().duo?.asked).toEqual({ id: 'p1', name: 'Pablo' });
+    s.playing.started = false;
+    s.frames(30);
+    expect(s.last().duo?.asked).toBeUndefined();
+    expect(s.duoSent).toContainEqual({ to: 'p1', msg: { v: 1, t: 'answer', yes: false, taken: false } });
   });
 
   test('deshacer la pareja desde la ventana se lo dice al otro', () => {
