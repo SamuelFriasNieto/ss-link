@@ -1,0 +1,176 @@
+// Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
+// jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí.
+// Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
+// Sin jefes, da a Pegaso. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
+// vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
+// igualmente una COPIA.
+import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
+import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { OVERWORLD, STORY, type StoryGift } from '@ss-link/family-pokemon';
+import { ndsSystem } from '@ss-link/system-nds';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parsePlan, type PlanStep } from '../headless/plan';
+import { png } from '../headless/png';
+
+/** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
+const LIST_ONLY = '--listar';
+const from = process.env.INIT_CWD ?? process.cwd();
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const option = (name: string): string => {
+  const i = args.indexOf(name);
+  if (i < 0) return '';
+  const [, value] = args.splice(i, 2);
+  return value ? resolve(from, value) : '';
+};
+const shotsDir = option('--capturas');
+const planPath = option('--plan');
+const listOnly = args[0] === LIST_ONLY;
+const [romArg, savArg, ...bossArgs] = args.slice(listOnly ? 1 : 0);
+if (!savArg) {
+  console.error('Uso: pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>] [--plan <plan.json>]');
+  process.exit(1);
+}
+const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
+const bosses = bossArgs.length ? bossArgs : ['gym-falkner'];
+
+const TO_THE_MAP: unknown = [
+  { wait: 400 },
+  { press: 'START', after: 120 },
+  { press: 'A', after: 120 },
+  { press: 'A', after: 120 },
+  { press: 'A', after: 200 },
+  { press: 'A', after: 300 },
+  { press: 'B', after: 60 },
+];
+const plan: PlanStep[] = parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : TO_THE_MAP);
+
+const work = mkdtempSync(join(tmpdir(), 'sslink-historia-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+
+let failed = false;
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? 'OK   ' : 'FALLO'} ${what}`);
+  failed ||= !ok;
+};
+
+async function main(): Promise<void> {
+  const rom = new Uint8Array(readFileSync(romPath));
+  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
+  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  let image: VideoFrame | null = null;
+  emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
+  emu.load(rom, romPath);
+  emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
+
+  const ports = new PortRegistry();
+  ports.set(MEMORY, emu);
+  const capabilities = new CapabilityRegistry();
+  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const story = capabilities.get(STORY);
+  const overworld = capabilities.get(OVERWORLD);
+  if (isUnavailable(story)) throw new Error(story.reason);
+  if (isUnavailable(overworld)) throw new Error(overworld.reason);
+
+  const run = (frames: number) => {
+    for (let i = 0; i < frames; i++) emu.runFrame();
+  };
+  const still = { x: 0, y: 0, pressed: false };
+  const press = (buttons: (keyof typeof JOYPAD)[], frames: number, after: number) => {
+    emu.setInput({ buttons: buttons.reduce((m, b) => m | (1 << JOYPAD[b]), 0), pointer: still });
+    run(frames);
+    emu.setInput({ buttons: 0, pointer: still });
+    run(after);
+  };
+  /** Toca la pantalla de abajo. Devuelve los fotogramas que han pasado. */
+  const tap = (x: number, y: number, frames: number): number => {
+    const at = { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff) };
+    emu.setInput({ buttons: 0, pointer: { ...at, pressed: true } });
+    run(frames);
+    emu.setInput({ buttons: 0, pointer: { ...at, pressed: false } });
+    run(2);
+    return frames + 2;
+  };
+  const shot = (name: string) => {
+    if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
+  };
+  const beaten = () => {
+    const list = story.beaten();
+    return isUnavailable(list) ? [] : list.map((b) => b.key);
+  };
+
+  for (const step of plan) {
+    if ('wait' in step) run(step.wait);
+    else if ('press' in step) press(step.press, step.frames, step.after);
+  }
+  const me = overworld.self();
+  if (isUnavailable(me) || typeof me === 'string') throw new Error(`El plan no ha llegado al mapa: ${typeof me === 'string' ? me : me.reason}`);
+  if (listOnly) {
+    console.log(`jefes vencidos: ${beaten().join(' ') || '(ninguno)'}`);
+    emu.unload();
+    return;
+  }
+  const who = story.run();
+  console.log(`${id.match.label} · ${isUnavailable(who) ? who.reason : `${who.name}, ID ${who.trainerId & 0xffff}`} · mapa ${me.mapId}`);
+  console.log(`      ya vencidos: ${beaten().join(' ') || '(ninguno)'}`);
+  const missing = bosses.filter((b) => !beaten().includes(b));
+  check(missing.length > 0, `la partida aún no tiene a ${bosses.join(', ')} (si no, la prueba no prueba nada)`);
+
+  // Como la app: se pide en cada vuelta hasta que el motor encuentra el mapa y lo da.
+  const gifts: StoryGift[] = [];
+  for (let frame = 0; frame < 600 && gifts.length < missing.length; frame++) {
+    gifts.push(...story.catchUp(bosses));
+    emu.runFrame();
+  }
+  for (const g of gifts) console.log(`      ${g.boss.name}: ${g.got.join(', ')}`);
+  check(
+    missing.every((b) => beaten().includes(b)),
+    'se le dan los jefes que le faltaban',
+  );
+  check(story.catchUp(bosses).length === 0, 'pedirlo otra vez no da nada más');
+  shot('1-dado');
+
+  // El juego sigue: andar, abrir y cerrar el menú.
+  for (const dir of ['DOWN', 'UP', 'LEFT', 'RIGHT'] as const) press([dir], 16, 20);
+  press(['X'], 4, 60);
+  shot('2-menu');
+  press(['B'], 4, 60);
+  const after = overworld.self();
+  check(!isUnavailable(after) && typeof after !== 'string', 'el juego sigue: anda y abre el menú');
+
+  const before = emu.saveRam()!.slice();
+  const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
+  let frames = tap(129, 76, 4);
+  for (; frames < 3000 && !saved(); frames += 4) press(['A'], 2, 2);
+  check(saved(), 'la partida se guarda');
+  run(900);
+  for (let i = 0; i < 4; i++) press(['B'], 4, 60);
+  shot('3-guardada');
+
+  const copy = join(work, 'guardada.sav');
+  writeFileSync(copy, emu.saveRam()!);
+  emu.unload();
+  // Otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005).
+  const child = spawnSync(process.execPath, [...process.execArgv, __filename, LIST_ONLY, romPath, copy, ...(planPath ? ['--plan', planPath] : [])], {
+    encoding: 'utf8',
+  });
+  const reopened = /jefes vencidos: (.*)/.exec(child.stdout)?.[1] ?? '';
+  check(
+    missing.every((b) => reopened.split(' ').includes(b)),
+    `al volver a abrir la partida, siguen ahí (${reopened || 'no se ha podido abrir'})`,
+  );
+}
+
+void main().then(
+  () => process.exit(failed ? 1 : 0),
+  (err) => {
+    console.error(err instanceof Error ? err.message : err);
+    process.exit(1);
+  },
+);

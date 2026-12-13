@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, OVERWORLD, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, OVERWORLD, PARTY, POSITION, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
@@ -115,12 +115,20 @@ function realLikeRam(opts: { mapId?: number; x?: number; y?: number; party?: boo
   return new MemoryView(MAIN, buf);
 }
 
-function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS') {
+/** `writable`: con la memoria del juego como puerto, para que el motor pueda escribir (la historia, ADR 0030). */
+function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS', writable = true) {
+  const ports = new PortRegistry();
+  if (view && writable)
+    ports.set(MEMORY, {
+      regions: () => [MAIN],
+      read: () => view,
+      write: (_region, address, bytes) => (view.raw.set(bytes, address - MAIN.base), true),
+    });
   const ctx: SessionContext = {
     rom: rom(SS_ES_SHA1, gameCode),
     match,
     capabilities: new CapabilityRegistry(),
-    ports: new PortRegistry(),
+    ports,
     events: new EventBus<CoreEvents>(),
     memory: () => view,
   };
@@ -190,6 +198,37 @@ describe('capacidades del motor', () => {
   test('una versión no verificada con basura en memoria no da datos falsos', () => {
     const pos = activate(code, realLikeRam({ mapId: 0x41414141, x: 0x7fffffff })).get(POSITION);
     expect(!isUnavailable(pos) && isUnavailable(pos.read())).toBe(true);
+  });
+});
+
+describe('la historia de la partida (ADR 0030)', () => {
+  /** El perfil del entrenador, como lo guarda SoulSilver. */
+  function withProfile(view: MemoryView, block = 0x0227c2d8): MemoryView {
+    const dv = new DataView(view.raw.buffer);
+    const profile = block + 0x74 - MAIN.base;
+    [...encodeText4('LIRA'), 0xffff].forEach((c, i) => dv.setUint16(profile + i * 2, c, true));
+    dv.setUint32(profile + 16, 0x374cacc9, true);
+    dv.setUint8(profile + 28, 8);
+    return view;
+  }
+
+  test('con la versión exacta, la ofrece y lee de quién es la partida', () => {
+    const story = activate(exact, withProfile(realLikeRam())).get(STORY);
+    expect(!isUnavailable(story) && story.run()).toEqual({ story: 'hgss', name: 'LIRA', trainerId: 0x374cacc9 });
+  });
+
+  test('sin datos de la versión también, encontrando sola la partida', () => {
+    const view = realLikeRam({ pointer: false });
+    new DataView(view.raw.buffer).setUint32(0x0210f6e0 - MAIN.base, 0x0227c2d8, true);
+    const story = activate(prefix, withProfile(view), 'IPGE').get(STORY);
+    expect(!isUnavailable(story) && story.run()).toMatchObject({ name: 'LIRA' });
+  });
+
+  test('sin memoria donde escribir, no ofrece la partida ni da nada (sin lanzar)', () => {
+    const story = activate(exact, withProfile(realLikeRam()), 'IPGS', false).get(STORY);
+    if (isUnavailable(story)) throw new Error(story.reason);
+    expect(isUnavailable(story.run())).toBe(true);
+    expect(story.catchUp(['gym-falkner'])).toEqual([]);
   });
 });
 

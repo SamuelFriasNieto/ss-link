@@ -3,9 +3,9 @@
 import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, Overworld } from '@ss-link/family-pokemon';
 import { WORLD } from '../capabilities';
-import { addFlags, type Field, FLAG, giveOrder, idAddress, isIdle, type MapCharacter, readField } from './field';
+import { addFlags, type Field, FLAG, giveOrder, idAddress, isIdle, type MapCharacter } from './field';
+import { type FieldWatch, watchField } from './field-watch';
 import { GameCaller } from './game-call';
-import { CODE_PART, findGameCode, type GameCode } from './game-code';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 
@@ -35,12 +35,6 @@ const SAME_MAP_SIGHT = 256;
 /** Si el juego no puede crear a alguien, cuántos fotogramas se espera para volver a pedirlo. */
 const RETRY_FRAMES = 60;
 
-/** El código del juego llega a la memoria al arrancar: se busca un rato y, si no está, es que esta versión es otra. */
-const SEARCHES = 10;
-const SEARCH_EVERY_MS = 1000;
-/** Con un mapa en marcha que nunca ha cuadrado, cuánto se espera antes de decir que esta versión es otra. */
-const DOUBT_MS = 10_000;
-
 const isOurs = (c: MapCharacter) => c.id >= FIRST_ID && c.id < FIRST_ID + MAX_FRIENDS;
 const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' ? 'bike' : 'foot'];
 const distance = (c: MapCharacter, a: Actor) => Math.abs(a.x - c.x) + Math.abs(a.y - c.z);
@@ -64,37 +58,14 @@ function nextOrder(c: MapCharacter, a: Actor): number | null {
   return STEPS[a.pace][Math.min(far, MAX_BEHIND) - 1] + toward;
 }
 
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>): Overworld {
+/** `shared`: el vigilante del mapa, si lo comparte con otras partes del motor. */
+export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: FieldWatch): Overworld {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) return { self: () => unavailable('No hay memoria del juego'), show: () => [] };
 
   const caller = new GameCaller(memory, region);
-  let code: GameCode | null = null;
-  let searches = 0;
-  let lastSearch = -Infinity;
-  /** Lo encontrado se ha comprobado una vez con el mapa en marcha. */
-  let trusted = false;
-  /** Desde cuándo hay un mapa que no cuadra, si aún no se ha comprobado. */
-  let doubtSince: number | null = null;
-
-  const field = (): Field | null => {
-    if (!code) {
-      const now = Date.now();
-      if (searches >= SEARCHES || now - lastSearch < SEARCH_EVERY_MS) return null;
-      searches++;
-      lastSearch = now;
-      const view = memory.read(region, CODE_PART);
-      code = view && findGameCode(view);
-      if (!code) return null;
-    }
-    const read = readField(memory, region, code.fieldPointer);
-    const found = typeof read === 'string' ? null : read;
-    // Antes de fiarse: el protagonista tiene que estar donde dice el mapa (a media casilla, uno va un paso por detrás).
-    if (found && !trusted) trusted = Math.abs(found.player.x - found.location.x) + Math.abs(found.player.z - found.location.z) <= 1;
-    doubtSince = trusted || read === 'none' ? null : (doubtSince ?? Date.now());
-    return trusted ? found : null;
-  };
+  const watch = shared ?? watchField(memory, region);
 
   let look: ActorLook | null = null;
   let walked: ActorPace = 'walk';
@@ -123,10 +94,9 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>): Overworld {
 
   return {
     self() {
-      const f = field();
-      const unknown = code ? doubtSince !== null && Date.now() - doubtSince >= DOUBT_MS : searches >= SEARCHES;
-      if (unknown) return unavailable('Esta versión del juego no se reconoce');
-      if (!code) return unavailable('El juego aún está arrancando');
+      const f = watch.read();
+      if (watch.unknown()) return unavailable('Esta versión del juego no se reconoce');
+      if (!watch.code()) return unavailable('El juego aún está arrancando');
       if (!f) return 'away';
       const { sprite, order, flags, x, z, facing } = f.player;
       const base = order & ~3;
@@ -141,7 +111,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>): Overworld {
 
     show(friends) {
       frame++;
-      const f = field();
+      const f = watch.read();
+      const code = watch.code();
       if (!f || !code) return [];
       const wanted = new Map([...numbered(friends)].filter(([, a]) => !f.busy && inSight(f, a)));
 

@@ -97,3 +97,118 @@ describe('FriendPanel', () => {
     expect(screen.getByText('<b>P</b>')).toBeTruthy();
   });
 });
+
+describe('FriendPanel: la historia en pareja', () => {
+  const pablo = { id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [] };
+
+  test('junto a quien puede emparejarse sale «Emparejar», y pulsarlo lo pide', () => {
+    const { ch, send, asked } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'none' } }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Emparejar' }));
+    expect(asked.at(-1)).toEqual({ t: 'duo-ask', id: 'p1' });
+  });
+
+  test('junto a quien no puede, no hay botón', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [pablo] });
+    expect(screen.queryByRole('button', { name: 'Emparejar' })).toBeNull();
+  });
+
+  test('el aviso de la última vez sale junto al botón', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'none', note: 'Pablo no ha aceptado' } }] });
+    expect(screen.getByText('Pablo no ha aceptado')).toBeTruthy();
+  });
+
+  test('mientras espera, lo dice y se puede cancelar', () => {
+    const { ch, send, asked } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'asking' } }] });
+    expect(screen.getByText('Esperando a que Pablo conteste…')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(asked.at(-1)).toEqual({ t: 'duo-cancel' });
+  });
+
+  test('a quien le piden, le sale un diálogo para aceptar o rechazar', () => {
+    const { ch, send, asked } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'none' } }], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
+    const dialog = screen.getByRole('dialog', { name: '¿Hacer la historia en pareja?' });
+    expect(within(dialog).getByText('Pablo quiere hacer la historia contigo en esta partida.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Aceptar' }));
+    expect(asked.at(-1)).toEqual({ t: 'duo-answer', yes: true });
+  });
+
+  test('rechazar, o cerrarlo con Esc, es decir que no', () => {
+    const { ch, send, asked } = channel();
+    render(<FriendPanel channel={ch} />);
+    const question: FriendPanelMsg = { friends: [pablo], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } };
+    send(question);
+    fireEvent.click(screen.getByRole('button', { name: 'Rechazar' }));
+    expect(asked.at(-1)).toEqual({ t: 'duo-answer', yes: false });
+    send({ friends: [pablo] }); // la lógica ya no tiene pregunta
+    send(question); // y llega otra
+    asked.length = 0;
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' });
+    expect(asked.at(-1)).toEqual({ t: 'duo-answer', yes: false });
+  });
+
+  test('con el diálogo abierto, las teclas no llegan al juego', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [pablo], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
+    const game: string[] = [];
+    const listen = (e: KeyboardEvent) => void game.push(e.code);
+    window.addEventListener('keydown', listen);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'x', code: 'KeyX' });
+    window.removeEventListener('keydown', listen);
+    expect(game).toEqual([]);
+  });
+
+  test('un clic fuera del diálogo no le quita el teclado', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [pablo], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
+    const backdrop = screen.getByRole('dialog').parentElement!;
+    expect(fireEvent.mouseDown(backdrop)).toBe(false); // sin su efecto de siempre: quitar el foco
+  });
+
+  test('si la pregunta se cierra sola (caduca o el otro cancela), el diálogo desaparece', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [pablo], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
+    send({ friends: [pablo] });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('con pareja: lo dice junto al amigo, con lo último que ha llegado, y se puede deshacer confirmándolo', () => {
+    const { ch, send, asked } = channel();
+    render(<FriendPanel channel={ch} />);
+    const news = 'Pablo ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.';
+    send({ friends: [{ ...pablo, duo: { state: 'partner' } }], duo: { asked: null, partner: { name: 'Pablo', here: true, news } } });
+    expect(screen.getByText('· tu pareja')).toBeTruthy();
+    expect(screen.getByText(news)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer pareja' }));
+    const dialog = screen.getByRole('dialog', { name: '¿Deshacer la pareja con Pablo?' });
+    expect(within(dialog).getByText('Lo que ya tienes se queda en tu partida.')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'No' }));
+    expect(asked.at(-1)).toEqual({ t: 'ready' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer pareja' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(asked.at(-1)).toEqual({ t: 'duo-end' });
+  });
+
+  test('si tu pareja no está en la sala, una línea arriba lo dice y deja deshacerla', () => {
+    const { ch, send, asked } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [], duo: { asked: null, partner: { name: 'Pablo', here: false } } });
+    expect(screen.getByText('Tu pareja en esta partida: Pablo · no está en la sala')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer pareja' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(asked.at(-1)).toEqual({ t: 'duo-end' });
+  });
+});

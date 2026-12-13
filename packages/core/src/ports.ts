@@ -123,7 +123,10 @@ export interface RoomPeer {
   game: PeerHello | null;
 }
 
-/** Canal de una funcionalidad con las mismas funcionalidades de los demás jugadores. Lo que llega no es de fiar: valídalo. */
+/**
+ * Canal de una funcionalidad con las mismas funcionalidades de los demás jugadores. Lo que llega no es de fiar: valídalo.
+ * Una funcionalidad puede tener varios: su id, o su id seguido de `.` y un nombre (`friend-panel.duo`, ADR 0031).
+ */
 export interface NetChannel {
   /**
    * A un jugador (su `id`) o a todos (`'*'`), nunca a uno mismo. Fuera de una sala, a un id que ya no está o si
@@ -142,6 +145,7 @@ export interface Network {
   peers(): RoomPeer[];
   /** Avisa con la lista nueva cada vez que cambia: alguien entra, sale o cambia de juego. No avisa al suscribirse. */
   onPeers(cb: (peers: RoomPeer[]) => void): Disposable;
+  /** `featureId`: el id de la funcionalidad, o el id seguido de `.` y un nombre. `app.` es de la app (ADR 0019). */
   channel(featureId: string): NetChannel;
 }
 
