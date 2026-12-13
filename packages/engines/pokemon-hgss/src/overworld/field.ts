@@ -14,7 +14,7 @@ const MAX_OBJECTS = 64;
 
 export const PLAYER_ID = 255;
 /** Marcas de un personaje. */
-export const FLAG = { active: 1, stepping: 1 << 1, ordered: 1 << 4, orderDone: 1 << 5, hidden: 1 << 9, noCollision: 1 << 18 };
+export const FLAG = { active: 1, stepping: 1 << 1, ordered: 1 << 4, orderDone: 1 << 5, paused: 1 << 6, hidden: 1 << 9, noCollision: 1 << 18 };
 
 /** Un personaje del mapa. */
 export interface MapCharacter {
@@ -31,10 +31,13 @@ export interface MapCharacter {
 }
 
 export interface Field {
+  at: number;
   map: number;
   outdoors: boolean;
   /** Hay una tarea del mapa en marcha: un menú, un diálogo, una puerta, un combate que empieza… */
   busy: boolean;
+  /** Esa tarea, o 0. */
+  task: number;
   /** El gestor de personajes del juego. */
   manager: number;
   player: MapCharacter;
@@ -92,10 +95,13 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
   const playerTask = objects.u32(player.at + OBJECT.task)!;
   if (part(playerTask, TASK.size)?.u32(playerTask + TASK.data) !== player.at) return 'odd';
 
+  const task = field.u32(at + FIELD.taskman)!;
   return {
+    at,
     map: location.u32(locationAt + LOCATION.map)!,
     outdoors: matrix.u8(matrixAt + 2) === OUTDOORS_MATRIX,
-    busy: field.u32(at + FIELD.taskman) !== 0,
+    busy: task !== 0,
+    task,
     manager,
     player,
     playerTask,
@@ -111,8 +117,8 @@ export function giveOrder(memory: Memory, region: string, c: MapCharacter, order
   write(c.at + OBJECT.flags, (c.flags | FLAG.ordered) & ~FLAG.orderDone);
 }
 
-export function addFlags(memory: Memory, region: string, c: MapCharacter, flags: number): void {
-  memory.write(region, c.at + OBJECT.flags, new Uint8Array(Uint32Array.of(c.flags | flags).buffer));
+export function setFlags(memory: Memory, region: string, c: MapCharacter, flags: number): void {
+  memory.write(region, c.at + OBJECT.flags, new Uint8Array(Uint32Array.of(flags).buffer));
 }
 
 /** Donde está su número, para comprobar que sigue siendo él. */

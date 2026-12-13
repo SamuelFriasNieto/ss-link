@@ -7,6 +7,7 @@ import { createOverworld } from './overworld';
 const NOCLIP = 1 << 18;
 const KEEP = 1 << 10;
 const HIDE = 1 << 9;
+const PAUSED = 1 << 6;
 
 const ana: Actor = { world: 'johto', mapId: 33, x: 652, y: 407, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
 
@@ -240,7 +241,7 @@ describe('show: los amigos en tu mapa', () => {
 });
 
 describe('show: que nadie se quede en la partida', () => {
-  test('en cuanto empieza un menú o un diálogo se quitan todos, y vuelven al terminar', () => {
+  test('en cuanto empieza un menú, una puerta o un combate se quitan todos, y vuelven al terminar', () => {
     const { game, play } = start();
     const leo = { ...ana, x: 650 };
     play(6, { ana, leo });
@@ -293,6 +294,92 @@ describe('show: que nadie se quede en la partida', () => {
     expect(game.friends).toEqual([]);
     expect(play(3, { ana: { ...ana, x: 577, y: 400 } })).toEqual(['ana']);
     expect(game.friends).toMatchObject([{ map: 67, x: 577 }]);
+  });
+});
+
+describe('show: mientras hablas (un diálogo, un cartel, un entrenador)', () => {
+  /** Guiones que no guardan: mensaje, esperar a un botón y cerrar. */
+  const CHAT = '2d 00 01 32 00 35 00 02 00';
+  const SAVE = 'fe 00 0c 80';
+  const COPY = '43 02 2f 03 00';
+  const CALL_SAVE = '14 00 d6 07';
+
+  test('el amigo sigue ahí, y es el mismo', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    const at = game.friends[0].at;
+    game.talk({ number: 2, files: [CHAT] });
+    for (let i = 0; i < 60; i++) {
+      expect(play(1, { ana })).toEqual(['ana']);
+      expect(game.friends).toMatchObject([{ at }]);
+    }
+  });
+
+  test('y sigue andando, aunque el juego deje quietos a los suyos', () => {
+    const { game, play } = start();
+    const npc = game.put(4, 33, 317, 650, 400, 2)!;
+    play(3, { ana });
+    game.talk({ number: 2, files: [CHAT] });
+    play(20, { ana: { ...ana, x: 651 } });
+    expect(game.friends).toMatchObject([{ x: 651 }]);
+    expect(game.r(npc) & PAUSED).toBe(PAUSED);
+  });
+
+  test('el que llega mientras hablas aparece, y el que se va desaparece', () => {
+    const { game, play } = start();
+    game.talk({ number: 2, files: [CHAT] });
+    expect(play(4, { ana })).toEqual(['ana']);
+    expect(play(4)).toEqual([]);
+    expect(game.friends).toEqual([]);
+  });
+
+  test.each([
+    ['un entrenador', 3004, [CHAT]],
+    ['la enfermera, que está en el mismo archivo que el guion de guardar', 2002, [`${CHAT} ${SAVE}`]],
+    ['alguien que llama a un guion de ese archivo (un cartel, recibir un objeto)', 2, [CHAT, `${CHAT} ${SAVE}`]],
+    ['un guion que aún no ha cargado su archivo', 2, []],
+  ])('con %s sigue ahí', (_who, number, files) => {
+    const { play, game } = start();
+    play(3, { ana });
+    game.talk({ number, files });
+    expect(play(30, { ana })).toEqual(['ana']);
+  });
+
+  test.each([
+    ['el de guardar', 2006, [`${CHAT} ${SAVE}`]],
+    ['el de guardar, recién empezado', 2006, []],
+    ['el otro que usa su código', 2005, [`${CHAT} ${SAVE}`]],
+    ['uno del mapa que guarda', 2, [`${CHAT} ${SAVE}`]],
+    ['uno que copia los personajes a la partida', 2, [`${CHAT} ${COPY}`]],
+    ['uno que llama al de guardar', 2, [`${CHAT} ${CALL_SAVE}`]],
+    ['uno que llama a otro que llama al de guardar', 2, [CHAT, `${CHAT} ${CALL_SAVE}`]],
+  ])('con un guion que puede guardar se quitan todos: %s', (_which, number, files) => {
+    const { play, game } = start();
+    const leo = { ...ana, x: 650 };
+    play(6, { ana, leo });
+    game.talk({ number, files });
+    expect(play(4, { ana, leo })).toEqual([]);
+    expect(game.friends).toEqual([]);
+    game.busy = false;
+    expect(play(6, { ana, leo })).toEqual(['ana', 'leo']);
+  });
+
+  test.each([
+    ['lo ha empezado otra tarea, que puede guardar después', 'caller', 0x022a0c00],
+    ['es de otro mapa', 'field', 0x022a0c00],
+    ['no lleva la marca de los guiones', 'check', 1],
+    ['el juego tiene otras órdenes', 'commands', 900],
+    ['su archivo no está en memoria', 'file', 0],
+    ['no se sabe dónde acaba su archivo', 'block', 0],
+    ['su archivo es más pequeño que su cabecera', 'size', 8],
+    ['su archivo es desmesurado', 'size', 0x100000],
+  ] as const)('si el guion no cuadra, tampoco se arriesga: %s', (_why, what, value) => {
+    const { play, game } = start();
+    play(3, { ana });
+    game.talk({ number: 2, files: [CHAT] });
+    game.spoilScript(what, value);
+    expect(play(4, { ana })).toEqual([]);
+    expect(game.friends).toEqual([]);
   });
 });
 

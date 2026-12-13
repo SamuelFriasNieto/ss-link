@@ -3,9 +3,10 @@
 import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, Overworld } from '@ss-link/family-pokemon';
 import { WORLD } from '../capabilities';
-import { addFlags, type Field, FLAG, giveOrder, idAddress, isIdle, type MapCharacter } from './field';
+import { type Field, FLAG, giveOrder, idAddress, isIdle, type MapCharacter, setFlags } from './field';
 import { type FieldWatch, watchField } from './field-watch';
 import { GameCaller } from './game-call';
+import { isHarmlessScript } from './script';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 
@@ -114,7 +115,9 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
       const f = watch.read();
       const code = watch.code();
       if (!f || !code) return [];
-      const wanted = new Map([...numbered(friends)].filter(([, a]) => !f.busy && inSight(f, a)));
+      // Con una tarea del mapa en marcha, solo si es un guion que no guarda: lo que haya en el mapa al guardar, se queda.
+      const welcome = !f.busy || isHarmlessScript(memory, region, f);
+      const wanted = new Map([...numbered(friends)].filter(([, a]) => welcome && inSight(f, a)));
 
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
@@ -144,9 +147,10 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
 
       for (const [id, c] of present) {
         const order = isIdle(c) ? nextOrder(c, wanted.get(id)!) : null;
-        const now = c.flags | FLAG.noCollision;
+        // Al hablar, el juego deja quietos a todos: a los nuestros no, que los mueve otro jugador.
+        const now = (c.flags | FLAG.noCollision) & ~FLAG.paused;
         if (order !== null) giveOrder(memory, region, { ...c, flags: now }, order);
-        else if (now !== c.flags) addFlags(memory, region, c, FLAG.noCollision);
+        else if (now !== c.flags) setFlags(memory, region, c, now);
       }
       return [...ids].filter(([, id]) => present.has(id)).map(([player]) => player);
     },

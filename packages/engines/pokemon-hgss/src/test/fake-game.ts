@@ -17,11 +17,22 @@ const PROCESS = 0x022a0800;
 const LOCATION = 0x022a0900;
 const MATRIX = 0x022a0a00;
 const STACK = 0x027e3000;
+const TASK = 0x022a0b00;
+const SCRIPT = { env: 0x022b0000, contexts: 0x022b0200, files: 0x022b1000, fileRoom: 0x1000 };
 const SLOT = 300;
+const PAUSED = 1 << 6;
 export const FREE = { from: 0x023c00f8, to: 0x023e0000 };
 
 /** Cuántos fotogramas dura un paso, según la orden (medido en el juego real). */
 const STEP_FRAMES: [number, number][] = [[8, 32], [12, 16], [76, 12], [16, 8], [80, 6], [20, 4], [84, 2], [88, 8]];
+
+/** Un guion del juego en marcha: un diálogo, un cartel, una escena… */
+export interface FakeScript {
+  /** Su número; los de 2000 en adelante son comunes a todos los mapas. */
+  number: number;
+  /** El archivo de cada guion en marcha, en hexadecimal: el que empezó y los que ha llamado. */
+  files: string[];
+}
 
 export interface FakeObject {
   at: number;
@@ -109,9 +120,37 @@ export class FakeGame {
     this.w(this.player.at + 108, z);
   }
 
-  /** Empieza o acaba un menú, un diálogo, una puerta… */
+  /** Empieza o acaba una tarea del mapa que no es un guion: un menú, una puerta, un combate que empieza… */
   set busy(on: boolean) {
-    this.w(FIELD + 16, on ? 0x022a0b00 : 0);
+    this.ram.fill(0, TASK - MAIN.base, TASK - MAIN.base + 32);
+    this.w(FIELD + 16, on ? TASK : 0);
+  }
+
+  /** Empieza un guion. Como el juego al hablar con alguien, deja quietos a todos los personajes. */
+  talk({ number, files }: FakeScript): void {
+    this.busy = true;
+    this.w(TASK + 12, SCRIPT.env);
+    this.w(TASK + 24, FIELD);
+    this.ram.fill(0, SCRIPT.env - MAIN.base, SCRIPT.files + 3 * SCRIPT.fileRoom - MAIN.base);
+    this.w(SCRIPT.env, 222271);
+    this.w(SCRIPT.env + 8, (number << 16) | (files.length << 8));
+    files.forEach((file, i) => {
+      const [context, at] = [SCRIPT.contexts + i * 0x100, SCRIPT.files + 0x20 + i * SCRIPT.fileRoom];
+      const bytes = file.split(' ').map((h) => parseInt(h, 16));
+      this.w(SCRIPT.env + 0x38 + i * 4, context);
+      this.w(context + 0x60, 853);
+      this.w(context + 0x7c, at);
+      this.w(at - 0x20, 0x5544); // el bloque de memoria donde lo carga el juego
+      this.w(at - 0x1c, bytes.length + 16);
+      this.ram.set(bytes, at - MAIN.base);
+    });
+    for (const o of this.objects()) this.w(o.at, o.flags | PAUSED);
+  }
+
+  /** Cambia una palabra del guion en marcha, para ver qué pasa si no tiene la forma esperada. */
+  spoilScript(what: 'caller' | 'field' | 'check' | 'commands' | 'block' | 'size' | 'file', value: number): void {
+    const at = { caller: TASK, field: TASK + 24, check: SCRIPT.env, commands: SCRIPT.contexts + 0x60, file: SCRIPT.contexts + 0x7c, block: SCRIPT.files, size: SCRIPT.files + 4 };
+    this.w(at[what], value);
   }
 
   put(id: number, map: number, sprite: number, x: number, z: number, facing: number): number | null {
