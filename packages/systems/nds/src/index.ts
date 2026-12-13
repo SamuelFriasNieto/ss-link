@@ -29,4 +29,4 @@ export const ndsSystem: SystemPlugin = {
   soundPacing: (rom) => soundPacing(rom),
 };
 
-export { ncgr, nclr, openNarc, romFiles, type Narc, type Ncgr, type RomFiles } from './files';
+export { ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } from './files';

@@ -87,10 +87,10 @@ export function narcFile(files: Uint8Array[]): Uint8Array {
   return new Uint8Array([...ascii('NARC'), 0xfe, 0xff, 0, 1, ...u32(16 + body.length), ...u16(16), ...u16(3), ...body]);
 }
 
-/** Un NCGR de 4 bits por píxel, en orden de filas (no en baldosas), de `width`×`height` píxeles. */
-export function ncgrFile(width: number, height: number, pixels: Uint8Array): Uint8Array {
-  const section = [...ascii('RAHC'), ...u32(0x20 + pixels.length), ...u16(height / 8), ...u16(width / 8), ...u32(3), ...u32(0), ...u32(1), ...u32(pixels.length), ...u32(0x18)];
-  return new Uint8Array([...ascii('RGCN'), 0xff, 0xfe, 0, 1, ...u32(0x10 + section.length + pixels.length), ...u16(0x10), ...u16(1), ...section, ...pixels]);
+/** Un NCGR de 4 bits por píxel con esas baldosas de 8×8 (32 bytes cada una). Sin tamaño, como los iconos. */
+export function ncgrFile(tiles: Uint8Array): Uint8Array {
+  const section = [...ascii('RAHC'), ...u32(0x20 + tiles.length), ...u16(0xffff), ...u16(0xffff), ...u32(3), ...u32(0x10), ...u32(0), ...u32(tiles.length), ...u32(0x18)];
+  return new Uint8Array([...ascii('RGCN'), 0xff, 0xfe, 0, 1, ...u32(0x10 + section.length + tiles.length), ...u16(0x10), ...u16(1), ...section, ...tiles]);
 }
 
 /** Un NCLR con esos colores (BGR555 de la DS). */

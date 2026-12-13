@@ -110,24 +110,19 @@ export async function openNarc(rom: RomReader): Promise<Narc | null> {
   };
 }
 
-/** Una imagen NCGR de 4 bits por píxel: su tamaño en píxeles y sus datos, dos píxeles por byte (el de la izquierda abajo). */
-export interface Ncgr {
-  width: number;
-  height: number;
-  data: Uint8Array;
-}
-
-/** Null si no es un NCGR de 4 bits por píxel. */
-export function ncgr(bytes: Uint8Array): Ncgr | null {
+/**
+ * Las baldosas de una imagen NCGR de 4 bits por píxel: 8×8 píxeles en 32 bytes cada una, dos píxeles por byte (el de la
+ * izquierda, en los bits bajos). Cómo se colocan lo sabe quien la usa: muchas no dicen su tamaño. Null si no lo es, o si
+ * va por filas en vez de en baldosas.
+ */
+export function ncgr(bytes: Uint8Array): Uint8Array | null {
   if (bytes.length < 0x30 || magic(bytes, 0) !== 'RGCN' || magic(bytes, 0x10) !== 'RAHC') return null;
   const v = dv(bytes);
-  if (v.getUint32(0x1c, true) !== 3) return null;
-  const height = v.getUint16(0x18, true) * 8;
-  const width = v.getUint16(0x1a, true) * 8;
+  const fourBits = v.getUint32(0x1c, true) === 3;
+  const byRows = (v.getUint32(0x24, true) & 0xff) === 1;
   const size = v.getUint32(0x28, true);
   const at = 0x18 + v.getUint32(0x2c, true);
-  if (at + size > bytes.length || size < (width * height) / 2) return null;
-  return { width, height, data: bytes.subarray(at, at + size) };
+  return fourBits && !byRows && at + size <= bytes.length ? bytes.subarray(at, at + size) : null;
 }
 
 /** Una paleta NCLR, como colores RGB de 8 bits. Null si no lo es. */

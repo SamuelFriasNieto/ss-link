@@ -536,7 +536,7 @@ select {
 /* El sprite a la izquierda; arriba mote, nivel y objeto, y debajo los PS. Las columnas, iguales en todas las filas. */
 .party-mon {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 44px 100px;
+  grid-template-columns: 32px minmax(0, 1fr) 44px 100px;
   column-gap: 8px;
   row-gap: 2px;
   align-items: center;
@@ -545,20 +545,16 @@ select {
   border-radius: 6px;
 }
 
-/*
- * El hueco está desde el principio: al llegar los sprites no se mueve nada. Miden 80 px y se enseñan a la mitad,
- * suavizados: con `pixelated` se perdería una de cada dos filas.
- */
+/* El hueco está desde el principio: al llegar los iconos no se mueve nada. Miden 32 px: se ven a su tamaño. */
 .mon-sprite {
   grid-row: 1 / 3;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
 }
 
 .mon-sprite canvas {
   display: block;
-  width: 100%;
-  height: 100%;
+  image-rendering: pixelated; /* con la ventana ampliada */
 }
 
 .mon-name,

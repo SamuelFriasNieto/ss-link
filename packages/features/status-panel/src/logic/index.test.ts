@@ -85,7 +85,7 @@ describe('statusPanelLogic', () => {
   test('contesta con los sprites que pide la interfaz', async () => {
     const { c, posted, ui } = ctx();
     const sprite = { width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 255]) };
-    c.capabilities.provide(SPRITES, { front: async () => sprite }, 'engine');
+    c.capabilities.provide(SPRITES, { icon: async () => sprite }, 'engine');
     statusPanelLogic.activate(c);
     await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
     expect(posted).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite }]);

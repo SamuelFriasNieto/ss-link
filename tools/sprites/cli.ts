@@ -1,6 +1,6 @@
-// Comprueba los sprites (ADR 0035) con el juego real. Saca de la ROM todas las especies, formas y huevos, en hojas PNG
-// para mirarlas; y, en una COPIA de una partida, cambia el equipo en la memoria por uno inventado, abre la pantalla de
-// datos de cada uno y busca su sprite, píxel a píxel, en lo que pinta el juego.
+// Comprueba los iconos de los Pokémon (ADR 0035) con el juego real. Saca de la ROM los de todas las especies, formas y
+// huevos, en hojas PNG para mirarlos; y, en una COPIA de una partida, cambia el equipo en la memoria por otros
+// inventados, abre el menú de equipo y busca el icono de cada uno, píxel a píxel, en lo que pinta el juego.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools sprites -- <rom> <copia.sav> <carpeta-salida>
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
@@ -24,26 +24,30 @@ if (!outDir) {
 mkdirSync(outDir, { recursive: true });
 const work = mkdtempSync(join(outDir, 'core-'));
 
-const look = (species: number, over: Partial<MonLook> = {}): MonLook => ({ species, form: 0, female: false, shiny: false, egg: false, ...over });
-const FORMS: [number, number][] = [[201, 28], [386, 4], [351, 4], [412, 3], [413, 3], [422, 2], [423, 2], [421, 2], [493, 18], [492, 2], [479, 6], [487, 2], [172, 2]];
+const look = (species: number, over: Partial<MonLook> = {}): MonLook => ({ species, form: 0, egg: false, ...over });
+const FORMS: [number, number][] = [[201, 28], [386, 4], [412, 3], [413, 3], [422, 2], [423, 2], [492, 2], [479, 6], [487, 2]];
 
-/** El juego saca el sexo del byte bajo del PID (cuanto más alto, macho): tiene que cuadrar con `female`. */
 const mon = (species: number, over: Partial<PartyMon> = {}) =>
-  partyMon({ pid: 0x12000000 + species * 0x100 + (over.female ? 0x10 : 0xf0), species, nickname: 'PRUEBA', level: 20, hp: 30, maxHp: 50, ...over });
-/** Dos equipos con algo de cada: normal, hembra, variocolor, un solo sexo, formas y huevos. */
+  partyMon({ pid: 0x12000000 + species * 0x100 + 0xf0, species, nickname: 'PRUEBA', level: 20, hp: 50, maxHp: 50, ...over });
+/** Equipos con algo de cada: las tres paletas, formas y huevos. */
 const TEAMS: PartyMon[][] = [
-  [mon(152), mon(25, { female: true }), mon(25, { shiny: true }), mon(113, { female: true }), mon(201, { form: 27 }), mon(152, { egg: true })],
-  [mon(386, { form: 3, shiny: true }), mon(412, { form: 2 }), mon(413, { form: 1, female: true, shiny: true }), mon(422, { form: 1 }), mon(479, { form: 5 }), mon(490, { egg: true })],
+  [mon(152), mon(25), mon(249), mon(130), mon(201, { form: 27 }), mon(152, { egg: true })],
+  [mon(386, { form: 3 }), mon(412, { form: 2 }), mon(413, { form: 1 }), mon(422, { form: 1 }), mon(479, { form: 5 }), mon(490, { egg: true })],
+  [mon(157), mon(423, { form: 1 }), mon(492, { form: 1 }), mon(6), mon(23), mon(175)],
 ];
+/** Los iconos se mueven: se mira un rato, hasta ver cada uno en su primer fotograma. */
+const LOOKS = 40;
+
+const SIZE = 32;
 
 /** Una hoja con los sprites en filas de `columns`. */
 function sheet(file: string, sprites: (Sprite | null)[], columns: number): void {
-  const width = columns * 80;
-  const height = Math.ceil(sprites.length / columns) * 80;
+  const width = columns * SIZE;
+  const height = Math.ceil(sprites.length / columns) * SIZE;
   const rgba = new Uint8ClampedArray(width * height * 4).fill(255);
   sprites.forEach((s, n) => {
-    for (let i = 0; s && i < 80 * 80; i++) {
-      const at = ((Math.floor(n / columns) * 80 + Math.floor(i / 80)) * width + (n % columns) * 80 + (i % 80)) * 4;
+    for (let i = 0; s && i < SIZE * SIZE; i++) {
+      const at = ((Math.floor(n / columns) * SIZE + Math.floor(i / SIZE)) * width + (n % columns) * SIZE + (i % SIZE)) * 4;
       if (s.rgba[i * 4 + 3]) rgba.set(s.rgba.subarray(i * 4, i * 4 + 4), at);
     }
   });
@@ -66,13 +70,11 @@ async function main(): Promise<number> {
   if (isUnavailable(sprites)) throw new Error(sprites.reason);
 
   let failures = 0;
-  const all = (looks: MonLook[]) => Promise.all(looks.map((l) => sprites.front(l)));
+  const all = (looks: MonLook[]) => Promise.all(looks.map((l) => sprites.icon(l)));
   const species = Array.from({ length: 493 }, (_, i) => i + 1);
   for (const [name, looks, columns] of [
     ['especies', species.map((s) => look(s)), 25],
-    ['especies-hembra-variocolor', species.map((s) => look(s, { female: true, shiny: true })), 25],
     ['formas-y-huevos', [...FORMS.flatMap(([s, n]) => Array.from({ length: n }, (_, form) => look(s, { form }))), look(1, { egg: true }), look(490, { egg: true })], 14],
-    ['formas-variocolor', FORMS.flatMap(([s, n]) => Array.from({ length: n }, (_, form) => look(s, { form, shiny: true }))), 14],
   ] as const) {
     const found = await all([...looks]);
     const missing = looks.filter((_, i) => !found[i]);
@@ -122,21 +124,19 @@ async function main(): Promise<number> {
     press('X', 60); // menú: la Pokédex, y debajo el equipo. La segunda vez el cursor ya está en él.
     if (t === 0) press('DOWN', 20);
     press('A', 150);
-    press('A', 40);
-    press('A', 200); // Datos
-    for (const [i, m] of team.entries()) {
-      if (i > 0) press('DOWN', 150);
-      const name = `${t + 1}-${i + 1}-${m.egg ? 'huevo-' : ''}${m.species}`;
-      if (frame) png(join(outDir, `${name}.png`), frame);
-      const sprite = await sprites.front(lookOf(m));
-      const at = sprite && frame ? findSprite(frame, sprite) : null;
-      const ok = at !== null && at.missed === 0 && at.visible > 0;
-      if (!ok) failures++;
-      console.log(`${ok ? 'bien' : 'MAL '} ${name} ${speciesName(m.species)} forma ${m.form}${m.female ? ' hembra' : ''}${m.shiny ? ' variocolor' : ''}: ${at ? `${at.visible - at.missed} de ${at.visible} píxeles en (${at.x}, ${at.y})` : 'sin sprite'}`);
+    const best = team.map(() => Infinity);
+    const icons = await Promise.all(team.map((m) => sprites.icon(lookOf(m))));
+    if (frame) png(join(outDir, `equipo-${t + 1}.png`), frame);
+    for (let n = 0; n < LOOKS && best.some((b) => b > 0); n++, run(3)) {
+      const now = frame;
+      if (now) icons.forEach((icon, i) => icon && best[i] > 0 && (best[i] = Math.min(best[i], findSprite(now, icon).missed)));
     }
+    team.forEach((m, i) => {
+      const ok = best[i] === 0;
+      if (!ok) failures++;
+      console.log(`${ok ? 'bien' : 'MAL '} ${t + 1}-${i + 1} ${m.egg ? 'huevo de ' : ''}${speciesName(m.species)} forma ${m.form}${ok ? '' : `: le faltan ${best[i]} píxeles`}`);
+    });
     press('B', 150);
-    press('B', 150);
-    press('B', 90);
     press('B', 60);
   }
   emu.unload();

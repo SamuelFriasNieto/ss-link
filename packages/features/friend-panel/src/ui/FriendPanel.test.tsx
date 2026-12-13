@@ -52,9 +52,9 @@ describe('FriendPanel', () => {
   test('pide los sprites del equipo de un amigo a su propia lógica', () => {
     const { ch, asked, send } = channel();
     render(<FriendPanel channel={ch} />);
-    const shiny = { ...fuego, shiny: true as const };
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [shiny] }] });
-    expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(shiny)] });
+    const egg = { ...fuego, egg: true as const };
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [egg] }] });
+    expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
   });
 
   test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0021)', () => {

@@ -1,38 +1,32 @@
-// Los sprites de la pantalla de datos, sacados de la ROM (ADR 0035): el primer fotograma del sprite frontal de combate.
+// Los iconos del menú de equipo, sacados de la ROM (ADR 0035): el primero de sus dos fotogramas.
 import type { RomReader } from '@ss-link/core';
 import type { Sprite, SpriteReader } from '@ss-link/family-pokemon';
-import { type Narc, ncgr, nclr, openNarc, romFiles, type RomFiles } from '@ss-link/system-nds';
-import { filesOf, type SpriteFiles } from './files-of';
+import { type Narc, ncgr, nclr, openNarc, romFiles } from '@ss-link/system-nds';
+import { type Icon, iconOf } from './icon-of';
 
-/** Un fotograma. La imagen trae dos, uno al lado del otro; el segundo es el de la animación. */
-const SIZE = 80;
+/** El paquete de iconos (`poke_icon`), en el mismo sitio en todas las versiones. */
+const ARCHIVE = 'a/0/2/0';
+/** El archivo del paquete con las paletas de todos los iconos, de 16 colores cada una. */
+const PALETTE_FILE = 0;
+const COLORS = 16;
 
-/**
- * Las imágenes van cifradas: cada palabra de 16 bits, XOR con un generador que empieza en la primera. Es el cifrado de
- * Platino, HeartGold y SoulSilver; en Diamante y Perla va del final al principio.
- */
-function decrypt(data: Uint8Array): Uint8Array {
-  const out = data.slice(0, data.length & ~1);
-  const v = new DataView(out.buffer);
-  let seed = out.length ? v.getUint16(0, true) : 0;
-  for (let i = 0; i < out.length; i += 2) {
-    v.setUint16(i, v.getUint16(i, true) ^ (seed & 0xffff), true);
-    seed = (Math.imul(seed, 0x41c64e6d) + 0x6073) >>> 0;
-  }
-  return out;
-}
+/** Un fotograma, en baldosas de 8×8. El segundo va detrás. */
+const SIZE = 32;
+const TILE = 8;
+const TILE_BYTES = (TILE * TILE) / 2;
+const FRAME_BYTES = (SIZE * SIZE) / 2;
 
-/** El primer fotograma con su paleta. El color 0 es el fondo: transparente. Null si la imagen o la paleta no valen. */
-function draw(image: Uint8Array, palette: Uint8Array): Sprite | null {
-  const picture = ncgr(image);
-  const colors = nclr(palette);
-  if (!picture || !colors || colors.length < 16 || picture.width < SIZE || picture.height < SIZE) return null;
-  const pixels = decrypt(picture.data);
+/** El primer fotograma. El color 0 es el fondo: transparente. Null si la imagen o la paleta no valen. */
+function draw(image: Uint8Array, palettes: Uint8Array, palette: number): Sprite | null {
+  const tiles = ncgr(image);
+  const colors = nclr(palettes)?.slice(palette * COLORS, (palette + 1) * COLORS);
+  if (!tiles || tiles.length < FRAME_BYTES || colors?.length !== COLORS) return null;
   const rgba = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++) {
-      const at = y * picture.width + x;
-      const color = (pixels[at >> 1] >> ((at & 1) * 4)) & 0xf;
+      const tile = Math.floor(y / TILE) * (SIZE / TILE) + Math.floor(x / TILE);
+      const inTile = (y % TILE) * TILE + (x % TILE);
+      const color = (tiles[tile * TILE_BYTES + (inTile >> 1)] >> ((inTile & 1) * 4)) & 0xf;
       if (color) rgba.set([...colors[color], 255], (y * SIZE + x) * 4);
     }
   return { width: SIZE, height: SIZE, rgba };
@@ -49,29 +43,23 @@ function remember<T>(known: Map<string, Promise<T>>, key: string, load: () => Pr
 }
 
 export function spriteReader(rom: RomReader): SpriteReader {
-  const files = new Map<string, Promise<RomFiles>>();
   const archives = new Map<string, Promise<Narc | null>>();
   const sprites = new Map<string, Promise<Sprite | null>>();
 
-  const archiveAt = (path: string) =>
-    remember(archives, path, async () => {
-      const file = (await remember(files, 'rom', () => romFiles(rom))).open(path);
+  async function read({ image, palette }: Icon): Promise<Sprite | null> {
+    const archive = await remember(archives, ARCHIVE, async () => {
+      const file = (await romFiles(rom)).open(ARCHIVE);
       return file && openNarc(file);
     });
-
-  async function read(which: SpriteFiles): Promise<Sprite | null> {
-    const archive = await archiveAt(which.archive);
-    if (!archive) return null;
-    const own = await archive.file(which.image);
-    const image = own?.length ? own : await archive.file(which.otherImage);
-    const palette = await archive.file(which.palette);
-    return image && palette && draw(image, palette);
+    const tiles = await archive?.file(image);
+    const palettes = await archive?.file(PALETTE_FILE);
+    return tiles && palettes ? draw(tiles, palettes, palette) : null;
   }
   return {
-    front(look) {
-      // Por sus archivos y no por cómo es: los que se ven igual comparten sprite, y no puede haber más que en la ROM.
-      const which = filesOf(look);
-      return remember(sprites, `${which.archive}:${which.image}:${which.palette}`, () => read(which)).catch(() => null);
+    icon(look) {
+      // Por su archivo y no por cómo es: los que se ven igual comparten icono, y no puede haber más que en la ROM.
+      const which = iconOf(look);
+      return remember(sprites, String(which.image), () => read(which)).catch(() => null);
     },
   };
 }

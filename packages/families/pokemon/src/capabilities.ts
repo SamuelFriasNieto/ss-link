@@ -107,8 +107,6 @@ export interface Story {
 export interface MonLook {
   species: number;
   form: number;
-  female: boolean;
-  shiny: boolean;
   egg: boolean;
 }
 
@@ -121,8 +119,8 @@ export interface Sprite {
 
 /** Los sprites del propio juego, sacados de la ROM de quien los ve (ADR 0035). */
 export interface SpriteReader {
-  /** El de la pantalla de datos: el frontal de combate, quieto. Null si no se puede sacar. */
-  front(look: MonLook): Promise<Sprite | null>;
+  /** El icono del menú de equipo, quieto. Null si no se puede sacar. */
+  icon(look: MonLook): Promise<Sprite | null>;
 }
 
 export const PARTY = defineKey<PartyReader>('pokemon.party');

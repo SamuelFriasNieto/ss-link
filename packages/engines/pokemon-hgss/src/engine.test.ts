@@ -479,8 +479,8 @@ describe('los sprites (SPRITES, ADR 0035)', () => {
     ports.set(ROM, { read: async () => new Uint8Array(0) });
     const { ctx, active } = activate(ports, versionId);
     const sprites = ctx.capabilities.get(SPRITES);
-    const look = { species: 152, form: 0, female: false, shiny: false, egg: false };
-    expect(isUnavailable(sprites) ? sprites : await sprites.front(look)).toBeNull(); // esa ROM está vacía
+    const look = { species: 152, form: 0, egg: false };
+    expect(isUnavailable(sprites) ? sprites : await sprites.icon(look)).toBeNull(); // esa ROM está vacía
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
   });

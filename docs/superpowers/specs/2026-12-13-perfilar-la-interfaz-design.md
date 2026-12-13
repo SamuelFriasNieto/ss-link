@@ -93,6 +93,8 @@ De arriba abajo (propuesta):
 
 ## Cambio 2: los sprites del equipo
 
+> **Cambiado después de verlo en la app (2026-12-13):** el usuario prefirió los **iconos del menú de equipo** (32×32) a los sprites de la pantalla de datos, en una fila por Pokémon con el objeto que lleva. Sobran, por tanto, el variocolor y el sexo, también en la red: solo queda `egg`. Lo vigente está en el ADR 0035; lo que sigue se conserva como se decidió entonces.
+
 ### Lo que se ha comprobado
 
 Con una copia de la partida del usuario en `tools/headless`, se abrió la pantalla de datos de su Chikorita. El sprite que pinta el juego coincide **píxel a píxel** (904 de 904 píxeles visibles) con el primer fotograma del **sprite frontal de combate** de la ROM:

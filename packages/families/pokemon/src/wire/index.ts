@@ -44,9 +44,7 @@ export interface WirePartyMon {
   maxHp: number;
   /** Opcional: no lo manda una versión anterior de la app, ni nadie de un huevo. */
   details?: WireMonDetails;
-  /** Cómo se ve, para dibujar su sprite con la ROM de quien lo ve (ADR 0035). Solo van si lo son. */
-  shiny?: true;
-  female?: true;
+  /** Solo si lo es: para dibujar el icono del huevo y no el del Pokémon que lleva dentro (ADR 0035). */
   egg?: true;
   /** El objeto que lleva, si lleva uno. De un huevo no va, como el detalle. */
   item?: number;
@@ -74,13 +72,6 @@ const detailsOf = (m: PartyMon): WireMonDetails => ({
   evs: pickStats(m.evs),
 });
 
-/** Variocolor, hembra y huevo, solo si lo son: así lo que manda la app no crece para quien no lo es. */
-const looksOf = (m: { shiny?: boolean; female?: boolean; egg?: boolean }) => ({
-  ...(m.shiny === true ? { shiny: true as const } : {}),
-  ...(m.female === true ? { female: true as const } : {}),
-  ...(m.egg === true ? { egg: true as const } : {}),
-});
-
 /** El objeto, solo si es uno de verdad. */
 const itemOf = (m: { item?: unknown }) => (isInt(m.item, 1, ITEM_MAX) ? { item: m.item } : {});
 
@@ -93,8 +84,7 @@ export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   hp: m.hp,
   maxHp: m.maxHp,
   ...(m.egg ? {} : { details: detailsOf(m) }),
-  ...looksOf(m),
-  ...(m.egg ? {} : itemOf(m)),
+  ...(m.egg ? { egg: true } : itemOf(m)),
 });
 
 const NATURES = 25;
@@ -131,7 +121,7 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp);
   // Igual que el detalle: de lo demás, lo que no cuadra se descarta solo, y el Pokémon se sigue viendo.
-  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...looksOf(x), ...itemOf(x) };
+  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...(x.egg === true ? { egg: true } : {}), ...itemOf(x) };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */

@@ -114,7 +114,7 @@ function setup({ story = false, sprites = false } = {}) {
   ctx.capabilities.provide(PARTY, { read: () => (mine.party ? { mons: mine.party, source: 'engine' } : unavailable('sin equipo')) }, 'engine');
   /** Con `started` a false, el juego vuelve a la pantalla de título. */
   const playing = { started: true };
-  if (sprites) ctx.capabilities.provide(SPRITES, { front: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
+  if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
   const frames = (n: number) => {
@@ -306,11 +306,11 @@ describe('friendPanelLogic: los sprites (ADR 0035)', () => {
     expect(s.sent).toEqual([]);
   });
 
-  test('a los demás les llega si los tuyos son variocolor, hembra o huevo, para que los dibujen', () => {
+  test('a los demás les llega si alguno de los tuyos es un huevo, para que lo dibujen', () => {
     const s = setup();
-    s.mine.party = [{ ...chikorita, shiny: true }, { ...chikorita, female: true }, { ...chikorita, egg: true }];
+    s.mine.party = [{ ...chikorita, egg: true }];
     s.frames(10);
-    expect((s.sent.at(-1)!.msg as { party: object[] }).party).toMatchObject([{ shiny: true }, { female: true }, { egg: true }]);
+    expect((s.sent.at(-1)!.msg as { party: object[] }).party).toMatchObject([{ egg: true }]);
   });
 });
 

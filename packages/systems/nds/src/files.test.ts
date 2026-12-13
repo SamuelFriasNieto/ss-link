@@ -63,25 +63,27 @@ describe('openNarc', () => {
 
   test('lo que no es un NARC es null', async () => {
     expect(await openNarc(reader(new Uint8Array([1, 2, 3, 4])).read)).toBeNull();
-    expect(await openNarc(reader(ncgrFile(8, 8, new Uint8Array(32))).read)).toBeNull();
+    expect(await openNarc(reader(ncgrFile(new Uint8Array(32))).read)).toBeNull();
     const cut = narcFile([new Uint8Array([1, 2, 3, 4])]);
     expect(await openNarc(reader(cut.slice(0, 0x1e)).read)).toBeNull();
   });
 });
 
 describe('ncgr', () => {
-  test('da el tamaño en píxeles y los datos de 4 bits por píxel', () => {
-    const pixels = new Uint8Array(16 * 8 / 2).map((_, i) => i);
-    const image = ncgr(ncgrFile(16, 8, pixels))!;
-    expect(image).toMatchObject({ width: 16, height: 8 });
-    expect([...image.data]).toEqual([...pixels]);
+  test('da las baldosas, de 4 bits por píxel', () => {
+    const tiles = new Uint8Array(64).map((_, i) => i);
+    expect([...ncgr(ncgrFile(tiles))!]).toEqual([...tiles]);
   });
 
-  test('lo que no es un NCGR de 4 bits es null', () => {
+  test('lo que no es un NCGR de 4 bits en baldosas es null', () => {
     expect(ncgr(nclrFile([0]))).toBeNull();
-    const eight = ncgrFile(8, 8, new Uint8Array(32));
+    const eight = ncgrFile(new Uint8Array(32));
     eight[0x1c] = 4; // 8 bits por píxel
     expect(ncgr(eight)).toBeNull();
+    const rows = ncgrFile(new Uint8Array(32));
+    rows[0x24] = 1; // por filas, como los sprites de combate
+    expect(ncgr(rows)).toBeNull();
+    expect(ncgr(ncgrFile(new Uint8Array(32)).slice(0, 0x40))).toBeNull(); // cortado
   });
 });
 
