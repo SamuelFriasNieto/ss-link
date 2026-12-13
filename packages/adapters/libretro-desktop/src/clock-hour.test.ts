@@ -37,9 +37,9 @@ describe.skipIf(!existsSync(DLL))('la hora de la consola con el núcleo real', (
   };
 
   test('sin elegir hora, sigue a la del PC aunque el juego vaya acelerado', () => {
-    const started = Date.now();
-    run(1200); // 20 segundos de juego
-    expect(Date.now() - started).toBeLessThan(15_000); // si no, la prueba no diría nada
+    // 5 segundos de juego: sin sincronizar, el reloj se adelantaría todo lo que el PC tarde de menos en emularlos. No más:
+    // los servidores de la integración continua emulan unos 200 fotogramas por segundo, y cada test tiene 5 segundos.
+    run(300);
     expect(behind()).toBeLessThanOrEqual(2);
   });
 
