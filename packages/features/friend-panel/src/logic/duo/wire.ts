@@ -1,13 +1,16 @@
 // Lo que la pareja manda por la sala (ADR 0031), en su propio canal: así una app que aún no la tiene no ve mensajes que
 // no entiende en el del panel. Lo que llega de otro jugador se valida entero o se descarta entero.
-import { parseStoryKeys, parseWireRun, type WireRun } from '@ss-link/family-pokemon';
+import { parseStoryKeys, parseTrainerNumbers, parseWireRun, type WireRun } from '@ss-link/family-pokemon';
 
 export const DUO_CHANNEL = 'friend-panel.duo';
 export const DUO_VERSION = 1;
 
 export type DuoMsg =
-  /** Mi partida (null sin partida de una historia que se pueda compartir), mi pareja en ella y los jefes que he vencido. */
-  | { v: typeof DUO_VERSION; t: 'state'; run: WireRun | null; partner: WireRun | null; beaten: string[] }
+  /**
+   * Mi partida (null sin partida de una historia que se pueda compartir), mi pareja en ella, y los jefes y los
+   * entrenadores corrientes que he vencido (ADR 0033: una app anterior no manda estos, y no los entiende).
+   */
+  | { v: typeof DUO_VERSION; t: 'state'; run: WireRun | null; partner: WireRun | null; beaten: string[]; trainers: number[] }
   /** ¿Hacemos la historia en pareja? Con la partida que dice mi último `state`. */
   | { v: typeof DUO_VERSION; t: 'ask' }
   /** Retiro la petición. */
@@ -31,7 +34,9 @@ export function parseDuoMsg(x: unknown): DuoMsg | null {
       const run = runOrNull(x.run);
       const partner = runOrNull(x.partner);
       const beaten = parseStoryKeys(x.beaten);
-      return run === undefined || partner === undefined || beaten === null ? null : { v, t: 'state', run, partner, beaten };
+      const trainers = x.trainers === undefined ? [] : parseTrainerNumbers(x.trainers);
+      if (run === undefined || partner === undefined || beaten === null || trainers === null) return null;
+      return { v, t: 'state', run, partner, beaten, trainers };
     }
     case 'ask':
     case 'cancel':

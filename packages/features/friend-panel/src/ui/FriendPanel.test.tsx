@@ -138,6 +138,7 @@ describe('FriendPanel: la historia en pareja', () => {
     send({ friends: [{ ...pablo, duo: { state: 'none' } }], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
     const dialog = screen.getByRole('dialog', { name: '¿Hacer la historia en pareja?' });
     expect(within(dialog).getByText('Pablo quiere hacer la historia contigo en esta partida.')).toBeTruthy();
+    expect(within(dialog).getByText('Los entrenadores que venza cada uno contarán en la partida del otro.')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Aceptar' }));
     expect(asked.at(-1)).toEqual({ t: 'duo-answer', yes: true });
   });

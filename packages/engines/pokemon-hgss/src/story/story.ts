@@ -7,6 +7,7 @@ import type { FieldWatch } from '../overworld/field-watch';
 import type { LocateBlock } from '../save-block';
 import type { SaveLayout } from '../versions';
 import { type Boss, BOSSES, type Changes, type Condition } from './bosses';
+import { ORDINARY_TRAINERS } from './trainers';
 
 /**
  * Dónde está cada cosa dentro del bloque de la partida. Como el resto del bloque, es del juego y no de cada versión
@@ -264,17 +265,22 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       const opened = open();
       return isUnavailable(opened) ? opened : BOSSES.filter((b) => beatenIn(opened.save, b)).map(bossOf);
     },
+    trainers() {
+      const opened = open();
+      return isUnavailable(opened) ? opened : [...ORDINARY_TRAINERS].filter((t) => opened.save.flag(trainerFlag(t)) === 1);
+    },
     boss(key) {
       const b = BOSSES.find((x) => x.key === key);
       return b ? bossOf(b) : null;
     },
-    catchUp(keys) {
+    catchUp(keys, trainers = []) {
       const field = watch?.read();
       if (!field || field.busy) return [];
       const opened = open();
       if (isUnavailable(opened) || !memory || region === undefined) return [];
       const { save, map } = opened;
       save.repairBag();
+      for (const t of trainers) if (ORDINARY_TRAINERS.has(t)) save.setFlag(trainerFlag(t));
       const gifts: StoryGift[] = [];
       for (const b of BOSSES) {
         if (!keys.includes(b.key) || beatenIn(save, b) || !readyIn(save, b, map)) continue;
