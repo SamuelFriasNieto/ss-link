@@ -1,4 +1,4 @@
-import type { AvInfo, Emulator, InputState, Memory, MemoryRegion, VideoFrame } from '@ss-link/core';
+import type { AvInfo, Emulator, InputState, Memory, MemoryPart, MemoryRegion, VideoFrame } from '@ss-link/core';
 import { MemoryView } from '@ss-link/core';
 import { CoreClock, msvcrtZone, SYNCED_CLOCK } from './core-clock';
 import { CoreOptions } from './core-options';
@@ -18,7 +18,7 @@ export function inputValue(state: InputState, port: number, device: number, id: 
   return 0;
 }
 
-/** Dónde cae dentro de la región una escritura de `length` bytes, o null si no cabe entera. */
+/** Dónde caen dentro de la región `length` bytes, o null si no cabe entera. */
 export function offsetInRegion(region: MemoryRegion, address: number, length: number): number | null {
   const offset = address - region.base;
   return Number.isInteger(offset) && offset >= 0 && offset + length <= region.size ? offset : null;
@@ -109,11 +109,16 @@ export class LibretroEmulator implements Emulator, Memory {
     return this.memoryMap;
   }
 
-  read(name: string): MemoryView | null {
+  read(name: string, part?: MemoryPart): MemoryView | null {
     const region = this.memoryMap[0];
     if (!this.loaded || !region || region.name !== name) return null;
-    const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
-    return bytes ? new MemoryView(region, bytes) : null;
+    if (!part) {
+      const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
+      return bytes ? new MemoryView(region, bytes) : null;
+    }
+    const offset = offsetInRegion(region, part.address, part.length);
+    const bytes = offset === null ? null : this.core.memory(MEMORY_SYSTEM_RAM, { offset, length: part.length });
+    return bytes ? new MemoryView({ name, base: part.address, size: part.length }, bytes) : null;
   }
 
   write(name: string, address: number, bytes: Uint8Array): boolean {

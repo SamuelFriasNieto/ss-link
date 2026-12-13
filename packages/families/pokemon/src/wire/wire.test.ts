@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
+import type { Actor } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
 import { partyMon } from '../testing';
-import { parseWirePartyMon, parseWirePosition, toWirePartyMon, WIRE_PROTOCOL, type WirePartyMon, type WirePosition } from './index';
+import { parseWireActor, parseWirePartyMon, parseWirePosition, toWireActor, toWirePartyMon, WIRE_PROTOCOL, type WirePartyMon, type WirePosition } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 0xdeadbeef, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
@@ -106,5 +107,36 @@ describe('posición en la red (WirePosition)', () => {
     ['no es un objeto', null],
   ])('rechaza %s', (_why, x) => {
     expect(parseWirePosition(x)).toBeNull();
+  });
+});
+
+describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)', () => {
+  const actor: Actor = { world: 'johto', mapId: 33, x: 654, y: 408, outdoors: true, facing: 'left', look: 'girl', pace: 'run' };
+
+  test('lo que se manda se entiende al otro lado', () => {
+    expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor(actor))))).toEqual({ protocol: 1, ...actor });
+  });
+
+  test('solo con los campos conocidos', () => {
+    expect(parseWireActor({ ...toWireActor(actor), otra: 'cosa' })).toEqual(toWireActor(actor));
+    expect(toWireActor({ ...actor, otra: 'cosa' } as Actor)).toEqual(toWireActor(actor));
+  });
+
+  test.each([
+    ['otro protocolo', { protocol: 2 }],
+    ['un mundo vacío', { world: '' }],
+    ['una casilla fuera de rango', { x: 70000 }],
+    ['una casilla con decimales', { y: 1.5 }],
+    ['exterior que no es sí o no', { outdoors: 1 }],
+    ['una dirección que no existe', { facing: 'norte' }],
+    ['un aspecto que no existe', { look: 'toString' }],
+    ['un paso que no existe', { pace: 'fly' }],
+    ['un paso que falta', { pace: undefined }],
+  ])('con %s se descarta entero', (_name, change) => {
+    expect(parseWireActor({ ...toWireActor(actor), ...change })).toBeNull();
+  });
+
+  test.each([null, undefined, 'x', 3, []])('%j no es un personaje', (x) => {
+    expect(parseWireActor(x)).toBeNull();
   });
 });

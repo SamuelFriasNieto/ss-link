@@ -2,7 +2,7 @@
 import type { CapabilityRegistry } from './capabilities';
 import type { EventBus } from './events';
 import type { Disposable, Key } from './keys';
-import type { MemoryRegion, MemoryView } from './memory';
+import type { MemoryPart, MemoryRegion, MemoryView } from './memory';
 import type { PortRegistry } from './ports';
 
 export interface RomHeader {
@@ -45,8 +45,8 @@ export interface SessionContext {
   capabilities: CapabilityRegistry;
   ports: PortRegistry;
   events: EventBus<CoreEvents>;
-  /** Copia actual de una región (por defecto, la primera del sistema), o null. */
-  memory(region?: string): MemoryView | null;
+  /** Copia actual de una región (por defecto, la primera del sistema) o de un trozo de ella, o null. */
+  memory(region?: string, part?: MemoryPart): MemoryView | null;
 }
 
 /** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0022). */

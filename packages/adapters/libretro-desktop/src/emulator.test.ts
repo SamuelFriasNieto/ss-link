@@ -66,6 +66,12 @@ describe.skipIf(!existsSync(DLL))('LibretroEmulator con el núcleo real', () => 
     expect(view.u32(0x02100000)).toBe(0x04030201);
     expect(view.u32(0x020ffffc)).toBe(0);
     expect(view.u32(0x02100004)).toBe(0);
+    // Solo un trozo: se lee con las mismas direcciones, y fuera de él no hay nada.
+    const part = emu.read('main', { address: 0x02100000, length: 4 })!;
+    expect(part.u32(0x02100000)).toBe(0x04030201);
+    expect([part.size, part.u32(0x02100004), part.u32(0x020ffffc)]).toEqual([4, null, null]);
+    expect(emu.read('main', { address: 0x023ffffe, length: 4 })).toBeNull();
+    expect(emu.read('main', { address: 0x01fffffe, length: 4 })).toBeNull();
     expect(emu.write('iwram', 0x02100000, Uint8Array.of(1))).toBe(false);
     expect(emu.write('main', 0x02400000, Uint8Array.of(1))).toBe(false);
     emu.unload();

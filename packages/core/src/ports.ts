@@ -1,6 +1,6 @@
 // Puertos del núcleo (ADR 0001): interfaces que implementan los adaptadores. Cambiar algo aquí necesita ADR.
 import { defineKey, type Disposable, type Key } from './keys';
-import type { MemoryRegion, MemoryView } from './memory';
+import type { MemoryPart, MemoryRegion, MemoryView } from './memory';
 
 /** Registro de puertos. Un puerto puede no existir en una plataforma (ADR 0007). */
 export class PortRegistry {
@@ -67,8 +67,12 @@ export interface Emulator {
 
 export interface Memory {
   regions(): MemoryRegion[];
-  /** Copia actual de una región, o null si no existe o no hay juego cargado. */
-  read(region: string): MemoryView | null;
+  /**
+   * Copia actual de una región, o null si no existe o no hay juego cargado. Con `part`, solo ese trozo, con las mismas
+   * direcciones; null si no cabe entero en la región. Copiar una región entera cuesta: quien lea en cada fotograma, que
+   * pida solo lo que necesita (ADR 0028).
+   */
+  read(region: string, part?: MemoryPart): MemoryView | null;
   /**
    * Escribe en la memoria de la consola. False, sin escribir nada, si no hay juego cargado o si no cabe entero en la
    * región. No sirve para cambiar código que el juego ya haya ejecutado: el emulador puede tener una copia (ADR 0021).

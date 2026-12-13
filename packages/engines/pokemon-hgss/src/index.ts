@@ -1,8 +1,9 @@
 import type { Disposable, EngineMatch, EnginePlugin } from '@ss-link/core';
-import { BATTLE, PARTY, POSITION, scanParty } from '@ss-link/family-pokemon';
+import { BATTLE, OVERWORLD, PARTY, POSITION, scanParty } from '@ss-link/family-pokemon';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { ENGINE_ID, identifyHgss } from './identify';
+import { createOverworld } from './overworld/overworld';
 import { blockAt, searchBlock } from './save-block';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT } from './versions';
 
@@ -33,7 +34,8 @@ export const hgssEngine: EnginePlugin = {
   identify: (rom) => identifyHgss(rom, versions),
   activate(ctx, match) {
     const version = versions.find((v) => v.id === match.versionId);
-    const provided: Disposable[] = [];
+    // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028).
+    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx), 'engine')];
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
       const party = partyReader(ctx, locate, version.saveBlock);

@@ -11,4 +11,9 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core` y `family-
 - Fase 1: solo cuando el equipo rival tiene un Pokémon (un salvaje).
 - Versiones: `heart-gold-en.json` (con `battlePointer`). SoulSilver ES sin `battlePointer` (por confirmar: probablemente `0x021D1150`).
 - Posición dentro del bloque: mapa, entrada, x, y (s32). El mundo es siempre `johto` (ADR 0015): todos los mapas de HG/SS, también Kanto, comparten numeración.
+- **El mapa** (`overworld/`, ADR 0028): `OVERWORLD`, los amigos de la sala como personajes del juego. Es la única parte que **escribe en el juego y ejecuta código en él**:
+  - `game-code.ts`: las funciones del juego, por su huella. Si una no aparece exactamente una vez, en esa versión no se toca nada.
+  - `game-call.ts`: pide al juego que ejecute una función. El código va en Thumb a mano; `src/test/thumb.ts` lo ejecuta en los tests. Nunca se engancha dos veces: se llamaría a sí mismo.
+  - `field.ts`: la forma del mapa y de sus personajes. `overworld.ts`: a quién crear, mover o quitar.
+  - **Ningún amigo puede acabar en el `.sav`:** con una tarea del mapa en marcha no hay ninguno. Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools overworld` con una copia de una partida.
 - Cómo encontrar direcciones de una versión nueva: README, "Cómo encontrar direcciones" (`tools/`).

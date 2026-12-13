@@ -1,0 +1,398 @@
+import { isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
+import type { Actor } from '@ss-link/family-pokemon';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { FakeGame } from '../test/fake-game';
+import { createOverworld } from './overworld';
+
+const NOCLIP = 1 << 18;
+const KEEP = 1 << 10;
+const HIDE = 1 << 9;
+
+const ana: Actor = { world: 'johto', mapId: 33, x: 652, y: 407, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
+
+const start = (slots?: number) => {
+  const game = new FakeGame(slots);
+  game.enterMap(33, 654, 408);
+  const ports = new PortRegistry();
+  ports.set(MEMORY, game.memory);
+  const overworld = createOverworld({ ports });
+  /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
+  const play = (frames: number, friends: Record<string, Actor> = {}) => {
+    let seen: string[] = [];
+    for (let i = 0; i < frames; i++) {
+      seen = overworld.show(new Map(Object.entries(friends)));
+      game.tick();
+    }
+    return seen;
+  };
+  return { game, overworld, play };
+};
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+describe('self: cómo te ven los demás', () => {
+  test('mapa, casilla, exterior, hacia dónde miras y aspecto', () => {
+    const { overworld } = start();
+    expect(overworld.self()).toEqual({ world: 'johto', mapId: 33, x: 654, y: 408, outdoors: true, facing: 'down', look: 'boy', pace: 'walk' });
+  });
+
+  test('dentro de una casa no es exterior', () => {
+    const { game, overworld } = start();
+    game.enterMap(70, 4, 8, 97);
+    expect(overworld.self()).toMatchObject({ mapId: 70, x: 4, y: 8, outdoors: false });
+  });
+
+  test.each([
+    [0, 'up'],
+    [1, 'down'],
+    [2, 'left'],
+    [3, 'right'],
+  ])('mirando hacia %i', (code, facing) => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 40, code);
+    expect(overworld.self()).toMatchObject({ facing });
+  });
+
+  test('la casilla es la del personaje, que cambia al empezar el paso', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 100, 655); // la que apunta la partida va un poco por detrás
+    expect(overworld.self()).toMatchObject({ x: 655, y: 408 });
+  });
+
+  test('en bici, corriendo y andando; parado, sigue con el último paso', () => {
+    const { game, overworld } = start();
+    const order = (o: number) => game.w(game.player.at + 0xa4, o);
+    order(91);
+    expect(overworld.self()).toMatchObject({ pace: 'run' });
+    order(255);
+    expect(overworld.self()).toMatchObject({ pace: 'run' });
+    order(15);
+    expect(overworld.self()).toMatchObject({ pace: 'walk' });
+    game.w(game.player.at + 16, 98);
+    expect(overworld.self()).toMatchObject({ pace: 'bike', look: 'girl' });
+  });
+
+  test.each([178, 179])('haciendo Surf (aspecto %i) no se le dibuja', (sprite) => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 16, sprite);
+    expect(overworld.self()).toBe('hidden');
+  });
+
+  test('si el juego lo esconde (Vuelo, una puerta), tampoco', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at, game.player.flags | HIDE);
+    expect(overworld.self()).toBe('hidden');
+  });
+
+  test('con un aspecto pasajero (pescar, guardar) sigue con el que tenía', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 16, 97);
+    overworld.self();
+    game.w(game.player.at + 16, 189);
+    expect(overworld.self()).toMatchObject({ look: 'girl', pace: 'walk' });
+  });
+
+  test('fuera del mapa (un combate, el título) está ausente, que no es lo mismo que no poder', () => {
+    const { game, overworld } = start();
+    game.leaveMap();
+    expect(overworld.self()).toBe('away');
+  });
+});
+
+describe('show: los amigos en tu mapa', () => {
+  test('un amigo aparece donde está, atravesable y sin quedarse para siempre', () => {
+    const { game, play } = start();
+    expect(play(3, { ana })).toEqual(['ana']);
+    expect(game.friends).toMatchObject([{ map: 33, sprite: 97, x: 652, z: 407, facing: 1 }]);
+    expect(game.friends[0].flags & NOCLIP).toBe(NOCLIP);
+    expect(game.friends[0].flags & KEEP).toBe(0);
+  });
+
+  test('anda de casilla en casilla hasta donde está ahora, y acaba mirando hacia donde mira', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    const there: Actor = { ...ana, x: 651, facing: 'up' };
+    play(8, { ana: there });
+    expect(game.friends[0]).toMatchObject({ x: 651, facing: 2 }); // a medio paso, mirando a la izquierda
+    play(12, { ana: there });
+    expect(game.friends[0]).toMatchObject({ x: 651, z: 407, facing: 0 });
+  });
+
+  test('siempre es el mismo personaje: andar no lo crea otra vez', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    const at = game.friends[0].at;
+    for (let i = 1; i <= 5; i++) play(17, { ana: { ...ana, x: ana.x - i } });
+    expect(game.friends).toMatchObject([{ at, x: 647 }]);
+  });
+
+  test.each([
+    ['walk', 12],
+    ['run', 88],
+    ['bike', 16],
+  ] as const)('su paso (%s) es el suyo', (pace, order) => {
+    const { game, play } = start();
+    play(3, { ana: { ...ana, pace } });
+    play(2, { ana: { ...ana, pace, x: 653 } });
+    expect(game.r(game.friends[0].at + 0xa4)).toBe(order + 3);
+  });
+
+  test('con retraso va más deprisa, y alcanza su sitio', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    play(2, { ana: { ...ana, x: 649 } });
+    expect(game.r(game.friends[0].at + 0xa4)).toBe(20 + 2);
+    play(40, { ana: { ...ana, x: 649 } });
+    expect(game.friends[0]).toMatchObject({ x: 649 });
+  });
+
+  test.each([
+    ['walk', 16],
+    ['run', 8],
+    ['bike', 4],
+  ] as const)('sigue a quien no para (%s, una casilla cada %i fotogramas) sin quedarse atrás ni dar saltos', (pace, frames) => {
+    const { game, play } = start();
+    play(3, { ana: { ...ana, pace } });
+    const at = game.friends[0].at;
+    let behind = 0;
+    let arrives = { ...ana, pace } as Actor;
+    for (let f = 0; f < frames * 40; f++) {
+      const now: Actor = { ...ana, pace, facing: 'left', x: ana.x - Math.floor(f / frames) };
+      if (f % 4 === 0) arrives = now; // por la sala llega como mucho 15 veces por segundo
+      play(1, { ana: arrives });
+      behind = Math.max(behind, Math.abs(game.friends[0]?.x - now.x));
+    }
+    play(60, { ana: arrives });
+    expect(game.friends).toMatchObject([{ at, x: arrives.x }]);
+    expect(behind).toBeLessThanOrEqual(2);
+  });
+
+  test('si está a más de tres casillas de su sitio, aparece allí en vez de cruzar el mapa', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    play(5, { ana: { ...ana, x: 660, y: 400 } });
+    expect(game.friends).toMatchObject([{ x: 660, z: 400 }]);
+  });
+
+  test('al subirse a la bici cambia de aspecto', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    play(5, { ana: { ...ana, pace: 'bike' } });
+    expect(game.friends).toMatchObject([{ sprite: 98 }]);
+  });
+
+  test('en otra zona de exteriores se ve si está a 20 casillas o menos; las coordenadas siguen', () => {
+    const { game, play } = start();
+    expect(play(3, { ana: { ...ana, mapId: 67, x: 634 } })).toEqual(['ana']);
+    expect(game.friends).toMatchObject([{ map: 33, x: 634 }]);
+    expect(play(5, { ana: { ...ana, mapId: 67, x: 633 } })).toEqual([]);
+    expect(game.friends).toEqual([]);
+  });
+
+  test.each([
+    ['en otra casa, aunque coincida la casilla', { mapId: 70, outdoors: false }],
+    ['en otro mundo', { world: 'sinnoh' }],
+  ])('%s no se ve', (_where, change) => {
+    const { game, play } = start();
+    expect(play(5, { ana: { ...ana, ...change } })).toEqual([]);
+    expect(game.friends).toEqual([]);
+  });
+
+  test('una casilla disparatada (la escribe otro jugador) no llega al juego, aunque diga que está en tu mapa', () => {
+    const { game, play } = start();
+    expect(play(5, { ana: { ...ana, x: 65535, y: 65535 } })).toEqual([]);
+    expect(game.friends).toEqual([]);
+    expect(play(5, { ana: { ...ana, x: 554 } })).toEqual(['ana']); // lejos, pero en el mismo mapa
+  });
+
+  test('dentro de la misma casa sí', () => {
+    const { game, play } = start();
+    game.enterMap(70, 4, 8, 97);
+    expect(play(3, { ana: { ...ana, mapId: 70, x: 5, y: 7, outdoors: false } })).toEqual(['ana']);
+  });
+
+  test('varios a la vez, cada uno a lo suyo; si uno se va, los demás siguen', () => {
+    const { game, play } = start();
+    const leo: Actor = { ...ana, x: 650, look: 'boy' };
+    expect(play(6, { ana, leo })).toEqual(['ana', 'leo']);
+    expect(new Set(game.friends.map((f) => f.id)).size).toBe(2);
+    const leoAt = game.friends.find((f) => f.x === 650)!.at;
+    expect(play(4, { leo })).toEqual(['leo']);
+    expect(game.friends).toMatchObject([{ at: leoAt, sprite: 0 }]);
+  });
+
+  test('siete como mucho', () => {
+    const { game, play } = start(20);
+    const many = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`p${i}`, { ...ana, x: 640 + i }]));
+    expect(play(30, many)).toHaveLength(7);
+    expect(game.friends).toHaveLength(7);
+  });
+
+  test('si el juego no puede crear a nadie más, lo reintenta al segundo, no en cada fotograma', () => {
+    const { game, play } = start();
+    game.roomForMore = false;
+    play(30, { ana });
+    game.roomForMore = true;
+    expect(play(10, { ana })).toEqual([]);
+    expect(play(40, { ana })).toEqual(['ana']);
+  });
+});
+
+describe('show: que nadie se quede en la partida', () => {
+  test('en cuanto empieza un menú o un diálogo se quitan todos, y vuelven al terminar', () => {
+    const { game, play } = start();
+    const leo = { ...ana, x: 650 };
+    play(6, { ana, leo });
+    game.busy = true;
+    expect(play(4, { ana, leo })).toEqual([]);
+    expect(game.friends).toEqual([]);
+    play(60, { ana, leo });
+    expect(game.friends).toEqual([]);
+    game.busy = false;
+    expect(play(6, { ana, leo })).toEqual(['ana', 'leo']);
+  });
+
+  test('un resto de un estado, un combate o una partida se borra, aunque no haya nadie en la sala', () => {
+    const { game, play } = start();
+    game.put(234, 33, 97, 600, 400, 1);
+    game.put(232, 33, 0, 601, 400, 1);
+    play(6);
+    expect(game.friends).toEqual([]);
+  });
+
+  test('si quedan dos con el mismo número, sobra uno', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    game.put(game.friends[0].id, 33, 97, 600, 400, 1);
+    play(4, { ana });
+    expect(game.friends).toMatchObject([{ x: 652 }]);
+  });
+
+  test('el que vuelve de un combate se sigue atravesando', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    game.w(game.friends[0].at, game.friends[0].flags & ~NOCLIP); // el juego quita esa marca al rehacer el mapa
+    play(1, { ana });
+    expect(game.friends[0].flags & NOCLIP).toBe(NOCLIP);
+  });
+
+  test('los personajes del juego no se tocan', () => {
+    const { game, play } = start();
+    const npc = game.put(4, 33, 317, 650, 400, 2)!;
+    const before = game.ram.slice(npc - 0x02000000, npc - 0x02000000 + 300);
+    play(20, { ana });
+    play(20);
+    expect(game.ram.slice(npc - 0x02000000, npc - 0x02000000 + 300)).toEqual(before);
+  });
+
+  test('al cruzar a otra zona el juego lo quita, y vuelve a aparecer en la nueva', () => {
+    const { game, play } = start();
+    play(3, { ana });
+    game.crossTo(67, 575, 400);
+    expect(game.friends).toEqual([]);
+    expect(play(3, { ana: { ...ana, x: 577, y: 400 } })).toEqual(['ana']);
+    expect(game.friends).toMatchObject([{ map: 67, x: 577 }]);
+  });
+});
+
+describe('si algo no cuadra, no se escribe nada', () => {
+  const untouched = (change: (game: FakeGame) => void) => {
+    const { game, play } = start();
+    change(game);
+    const before = game.ram.slice();
+    expect(play(5, { ana })).toEqual([]);
+    expect(game.ram).toEqual(before);
+  };
+
+  test('fuera del mapa', () => untouched((g) => g.leaveMap()));
+  test('una lista de personajes desmesurada', () => untouched((g) => g.w(0x022a1004, 5000)));
+  test('sin protagonista', () => untouched((g) => g.w(g.player.at + 8, 3)));
+  test('con dos protagonistas', () => untouched((g) => g.put(255, 1, 0, 1, 1, 1)));
+  test('el protagonista lejos de donde dice el mapa', () => untouched((g) => g.w(g.player.at + 100, 10)));
+  test('su tarea es de otro', () => untouched((g) => g.w(g.r(g.player.at + 0xb0) + 16, 0x02200000)));
+
+  test('una versión que no se reconoce: se dice, y deja de buscar', () => {
+    const { game, overworld, play } = start();
+    game.ram.fill(0, 0x5e294, 0x5e2b4);
+    play(1, { ana });
+    expect(overworld.self()).toMatchObject({ reason: 'El juego aún está arrancando' });
+    for (let i = 0; i < 15; i++) {
+      vi.advanceTimersByTime(1000);
+      overworld.self();
+    }
+    expect(overworld.self()).toMatchObject({ reason: 'Esta versión del juego no se reconoce' });
+    const reads = vi.spyOn(game.memory, 'read');
+    vi.advanceTimersByTime(60_000);
+    expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
+    expect(reads).not.toHaveBeenCalled();
+  });
+
+  test('con un mapa en marcha que no tiene la forma esperada, acaba diciendo que no se reconoce', () => {
+    const { game, overworld } = start();
+    game.w(0x022a1004, 5000); // la lista de personajes
+    expect(overworld.self()).toBe('away'); // puede ser un momento raro: un cambio de mapa
+    vi.advanceTimersByTime(9000);
+    expect(overworld.self()).toBe('away');
+    vi.advanceTimersByTime(2000);
+    expect(overworld.self()).toMatchObject({ reason: 'Esta versión del juego no se reconoce' });
+    game.enterMap(33, 654, 408); // si luego cuadra, vale
+    expect(overworld.self()).toMatchObject({ mapId: 33 });
+  });
+
+  test('si el protagonista nunca está donde dice el mapa, también acaba diciendo que no se reconoce', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 100, 10);
+    expect(overworld.self()).toBe('away');
+    vi.advanceTimersByTime(11_000);
+    expect(overworld.self()).toMatchObject({ reason: 'Esta versión del juego no se reconoce' });
+  });
+
+  test('salir del mapa vuelve a empezar la espera', () => {
+    const { game, overworld } = start();
+    game.w(0x022a1004, 5000);
+    overworld.self();
+    vi.advanceTimersByTime(9000);
+    game.leaveMap();
+    expect(overworld.self()).toBe('away');
+    game.enterMap(33, 654, 408);
+    game.w(0x022a1004, 5000);
+    overworld.self();
+    vi.advanceTimersByTime(2000);
+    expect(overworld.self()).toBe('away');
+  });
+
+  test('en la pantalla de título, el tiempo que sea, solo está ausente', () => {
+    const { game, overworld } = start();
+    game.leaveMap();
+    for (let i = 0; i < 5; i++) {
+      expect(overworld.self()).toBe('away');
+      vi.advanceTimersByTime(10_000);
+    }
+  });
+
+  test('un mapa raro después de haberlo reconocido es solo un momento', () => {
+    const { game, overworld } = start();
+    expect(overworld.self()).toMatchObject({ mapId: 33 });
+    game.w(0x022a1004, 5000);
+    expect(overworld.self()).toBe('away');
+    vi.advanceTimersByTime(60_000);
+    expect(overworld.self()).toBe('away');
+  });
+
+  test('el código del juego tarda un poco en estar en la memoria: se busca hasta que aparece', () => {
+    const { game, overworld } = start();
+    const code = game.ram.slice(0x5e294, 0x5e2b4);
+    game.ram.fill(0, 0x5e294, 0x5e2b4);
+    expect(isUnavailable(overworld.self())).toBe(true);
+    game.ram.set(code, 0x5e294);
+    vi.advanceTimersByTime(1000);
+    expect(overworld.self()).toMatchObject({ mapId: 33 });
+  });
+
+  test('sin memoria no está disponible', () => {
+    const overworld = createOverworld({ ports: new PortRegistry() });
+    expect(isUnavailable(overworld.self())).toBe(true);
+    expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
+  });
+});

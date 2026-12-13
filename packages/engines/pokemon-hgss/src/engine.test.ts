@@ -1,9 +1,10 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, OVERWORLD, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
 import { identifyHgss } from './identify';
+import { FakeGame } from './test/fake-game';
 import { loadVersions, parseVersions, SAVE_LAYOUT } from './versions';
 
 const SS_ES_SHA1 = 'beaae88bb1dc7d09de5f393a67ef0559bde508c8';
@@ -385,5 +386,28 @@ describe('BATTLE', () => {
 
   test('una versión sin battlePointer (SoulSilver ES) también ofrece BATTLE, buscando', () => {
     expect(isUnavailable(activate(exact, realLikeRam()).get(BATTLE))).toBe(false);
+  });
+});
+
+describe('el mapa (OVERWORLD, ADR 0028)', () => {
+  test.each(['soul-silver-es', null])('lo ofrece con cualquier versión: %s', (versionId) => {
+    const game = new FakeGame();
+    game.enterMap(33, 654, 408);
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    const ctx: SessionContext = {
+      rom: rom('x', 'IPGX'),
+      match: null,
+      capabilities: new CapabilityRegistry(),
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: (region, part) => game.memory.read(region ?? 'main', part),
+    };
+    const match: EngineMatch = { engineId: 'pokemon-hgss', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' };
+    const active = hgssEngine.activate(ctx, match);
+    const overworld = ctx.capabilities.get(OVERWORLD);
+    expect(isUnavailable(overworld) ? overworld : overworld.self()).toMatchObject({ mapId: 33, x: 654, y: 408 });
+    active.dispose();
+    expect(isUnavailable(ctx.capabilities.get(OVERWORLD))).toBe(true);
   });
 });

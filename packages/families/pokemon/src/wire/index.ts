@@ -1,5 +1,6 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
+import type { Actor, ActorLook, ActorPace, Facing } from '../capabilities';
 import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
 
 export const WIRE_PROTOCOL = 1;
@@ -119,6 +120,34 @@ export function parseWirePosition(x: unknown): WirePosition | null {
   const { mapId, x: px, y } = x;
   if (!isInt(mapId, 0, MAX_COORD) || !isInt(px, 0, MAX_COORD) || !isInt(y, 0, MAX_COORD)) return null;
   return { protocol: WIRE_PROTOCOL, world: x.world, mapId, x: px, y };
+}
+
+/** Cómo se ve un jugador en el mapa de los demás (ADR 0029). Quien lo manda es quien lo mueve: no es de fiar. */
+export type WireActor = { protocol: 1 } & Actor;
+
+const FACINGS: readonly unknown[] = ['up', 'down', 'left', 'right'] satisfies Facing[];
+const LOOKS: readonly unknown[] = ['boy', 'girl'] satisfies ActorLook[];
+const PACES: readonly unknown[] = ['walk', 'run', 'bike'] satisfies ActorPace[];
+
+export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace }: Actor): WireActor => ({
+  protocol: WIRE_PROTOCOL,
+  world,
+  mapId,
+  x,
+  y,
+  outdoors,
+  facing,
+  look,
+  pace,
+});
+
+/** Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
+export function parseWireActor(x: unknown): WireActor | null {
+  const at = parseWirePosition(x);
+  if (!at) return null;
+  const { outdoors, facing, look, pace } = x as Obj;
+  if (typeof outdoors !== 'boolean' || !FACINGS.includes(facing) || !LOOKS.includes(look) || !PACES.includes(pace)) return null;
+  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace };
 }
 
 const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));

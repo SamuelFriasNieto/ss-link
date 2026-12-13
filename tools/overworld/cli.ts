@@ -1,0 +1,204 @@
+// Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
+// bici, que se limpia al cargar un estado y, sobre todo, que no se queda en la partida al guardar lo más deprisa posible.
+// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json]
+// El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él, vale para una partida
+// normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
+import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
+import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { type Actor, OVERWORLD } from '@ss-link/family-pokemon';
+import { ndsSystem } from '@ss-link/system-nds';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { parsePlan, type PlanStep } from '../headless/plan';
+import { png } from '../headless/png';
+
+/** Con esto delante, solo abre la partida y dice cuántos amigos hay en ella. */
+const COUNT_ONLY = '--contar';
+const from = process.env.INIT_CWD ?? process.cwd();
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const countOnly = args[0] === COUNT_ONLY;
+const [romPath, savPath, shotsDir, planPath] = args.slice(countOnly ? 1 : 0).map((a) => (a ? resolve(from, a) : ''));
+if (!savPath) {
+  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json]');
+  process.exit(1);
+}
+
+const TO_THE_MAP: unknown = [
+  { wait: 400 },
+  { press: 'START', after: 120 },
+  { press: 'A', after: 120 },
+  { press: 'A', after: 120 },
+  { press: 'A', after: 200 },
+  { press: 'A', after: 300 },
+  { press: 'B', after: 60 },
+];
+const plan: PlanStep[] = parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : TO_THE_MAP);
+
+const work = mkdtempSync(join(tmpdir(), 'sslink-mapa-'));
+process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
+
+let failed = false;
+const check = (ok: boolean, what: string) => {
+  console.log(`${ok ? 'OK   ' : 'FALLO'} ${what}`);
+  failed ||= !ok;
+};
+
+async function main(): Promise<void> {
+  const rom = new Uint8Array(readFileSync(romPath));
+  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
+  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  let image: VideoFrame | null = null;
+  emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
+  emu.load(rom, romPath);
+  emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
+
+  const ports = new PortRegistry();
+  ports.set(MEMORY, emu);
+  const capabilities = new CapabilityRegistry();
+  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const overworld = capabilities.get(OVERWORLD);
+  if (isUnavailable(overworld)) throw new Error(overworld.reason);
+
+  let friends = new Map<string, Actor>();
+  let seen: string[] = [];
+  /** El mapa solo se atiende mientras se prueba: contar una partida es mirarla tal como está. */
+  let watching = false;
+  let speed = 1;
+  let ticks = 0;
+  const run = (frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      // Como en la app: acelerado, entre dos avisos pasan varios fotogramas del juego.
+      if (watching && ticks++ % speed === 0) seen = overworld.show(friends);
+      emu.runFrame();
+    }
+  };
+  const still = { x: 0, y: 0, pressed: false };
+  const press = (buttons: (keyof typeof JOYPAD)[], frames: number, after: number) => {
+    emu.setInput({ buttons: buttons.reduce((m, b) => m | (1 << JOYPAD[b]), 0), pointer: still });
+    run(frames);
+    emu.setInput({ buttons: 0, pointer: still });
+    run(after);
+  };
+  /** Toca la pantalla de abajo. Devuelve los fotogramas que han pasado. */
+  const tap = (x: number, y: number, frames: number): number => {
+    const at = { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff) };
+    emu.setInput({ buttons: 0, pointer: { ...at, pressed: true } });
+    run(frames);
+    emu.setInput({ buttons: 0, pointer: { ...at, pressed: false } });
+    run(2);
+    return frames + 2;
+  };
+  const shot = (name: string) => {
+    if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
+  };
+  /**
+   * Cuántos personajes nuestros hay en la memoria. No usa el código del motor, para no repetir sus errores: busca en toda
+   * la memoria algo activo, con un número nuestro y con una tarea que le apunte.
+   */
+  const inTheGame = (): number => {
+    const view = emu.read('main')!;
+    let count = 0;
+    for (let a = 0x02200000; a < 0x023c0000; a += 4) {
+      const n = view.u32(a + 8)!;
+      const task = view.u32(a + 0xb0)!;
+      if (n >= 232 && n <= 238 && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) count++;
+    }
+    return count;
+  };
+
+  for (const step of plan) {
+    if ('wait' in step) run(step.wait);
+    else if ('press' in step) press(step.press, step.frames, step.after);
+  }
+
+  const me = overworld.self();
+  if (isUnavailable(me) || typeof me === 'string') throw new Error(`El plan no ha llegado al mapa: ${typeof me === 'string' ? me : me.reason}`);
+  if (countOnly) {
+    console.log(`amigos en la partida: ${inTheGame()}`);
+    emu.unload();
+    return;
+  }
+  console.log(`${id.match.label} · mapa ${me.mapId} (${me.x}, ${me.y}) · ${me.outdoors ? 'exterior' : 'interior'}`);
+
+  watching = true;
+  const ana: Actor = { ...me, x: me.x - 1, y: me.y - 1, facing: 'down', look: 'girl', pace: 'walk' };
+  const put = (change: Partial<Actor>, frames: number) => {
+    friends = new Map([['ana', { ...ana, ...change }]]);
+    run(frames);
+  };
+  put({}, 10);
+  shot('1-aparece');
+  check(seen.includes('ana') && inTheGame() === 1, 'el amigo aparece');
+  put({ x: ana.x - 1 }, 8);
+  shot('2-andando');
+  run(12);
+  for (let i = 2; i <= 4; i++) put({ x: ana.x - i }, 18);
+  check(seen.includes('ana') && inTheGame() === 1, 'anda cuatro casillas sin perderse ni duplicarse');
+  for (let i = 3; i >= 0; i--) put({ x: ana.x - i, pace: 'run' }, 10);
+  shot('3-corriendo');
+  put({ pace: 'bike' }, 10);
+  shot('4-bici');
+  check(seen.includes('ana') && inTheGame() === 1, 'corre y se sube a la bici');
+  put({ x: ana.x - 100 }, 10);
+  check(seen.includes('ana') && inTheGame() === 1, 'al irse lejos de golpe no deja a nadie atrás');
+  put({}, 10);
+
+  const state = emu.saveState()!;
+  friends = new Map();
+  run(10);
+  check(inTheGame() === 0, 'al irse de la sala desaparece');
+  for (let i = 0; i < 3; i++) {
+    check(emu.loadState(state), `carga un estado que lo tiene dentro (${i + 1})`);
+    run(10);
+    check(inTheGame() === 0, '  y lo limpia');
+    put({}, 10);
+    check(inTheGame() === 1, '  y puede volver a aparecer');
+    friends = new Map();
+  }
+
+  // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A.
+  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }]));
+  run(30);
+  check(inTheGame() === 7, 'caben siete amigos');
+  speed = 5;
+  const before = emu.saveRam()!.slice();
+  const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
+  // Las cuentas empiezan al tocar Guardar.
+  let frames = tap(129, 76, 4);
+  let clean: number | null = null;
+  for (; frames < 3000 && !saved(); frames += 4) {
+    press(['A'], 2, 2);
+    if (clean === null && inTheGame() === 0) clean = frames + 4;
+  }
+  check(saved(), 'la partida se guarda');
+  console.log(`      tras tocar Guardar, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
+  check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
+  shot('5-guardando');
+  run(900);
+  for (let i = 0; i < 4; i++) press(['B'], 4, 60);
+  run(120);
+  shot('6-despues');
+  check(inTheGame() === 7, 'al terminar, vuelven todos');
+
+  const copy = join(work, 'guardada.sav');
+  writeFileSync(copy, emu.saveRam()!);
+  emu.unload();
+  // Otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005).
+  const child = spawnSync(process.execPath, [...process.execArgv, __filename, COUNT_ONLY, romPath, copy, '', planPath ?? ''], { encoding: 'utf8' });
+  const counted = /amigos en la partida: (\d+)/.exec(child.stdout)?.[1];
+  check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted ?? 'no se ha podido abrir'})`);
+}
+
+void main().then(
+  () => process.exit(failed ? 1 : 0),
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

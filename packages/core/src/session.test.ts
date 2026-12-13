@@ -122,6 +122,19 @@ describe('startSession', () => {
     expect(startSession(identity(null), plugins(), new PortRegistry()).ctx.memory()).toBeNull();
   });
 
+  test('ctx.memory puede pedir solo un trozo de una región', () => {
+    const asked: unknown[] = [];
+    const ports = new PortRegistry();
+    ports.set(MEMORY, { regions: () => [], write: () => false, read: (...args) => (asked.push(args), null) });
+    const { ctx } = startSession(identity(null), plugins(), ports);
+    ctx.memory(undefined, { address: 0x02000010, length: 4 });
+    ctx.memory('otra', { address: 8, length: 2 });
+    expect(asked).toEqual([
+      ['main', { address: 0x02000010, length: 4 }],
+      ['otra', { address: 8, length: 2 }],
+    ]);
+  });
+
   test('sin puerto Memory las capacidades siguen consultables', () => {
     const s = startSession(identity(null), plugins(), new PortRegistry());
     expect(isUnavailable(s.ctx.capabilities.get(CAP))).toBe(true);

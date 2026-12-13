@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas; un panel muestra en directo mapa, coordenadas y equipo; un explorador de memoria ayuda a encontrar direcciones; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -43,6 +43,7 @@ packages/
   features/status-panel/     panel de estado (logic en el motor + ui React)
   features/memory-explorer/  explorador de memoria (logic + ui)
   features/friend-panel/     panel de amigos: posición y equipo de los demás jugadores de la sala
+  features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
@@ -126,6 +127,12 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
+**Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar.
+
+- Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
+- Al que hace Surf o Vuelo no se le ve.
+- Se apaga en el panel **Amigos en el mapa**. Los demás te siguen viendo a ti.
+
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 
 Para probar con dos instancias en el mismo PC, con un servidor local y **sin tocar tu partida real**:
@@ -184,6 +191,14 @@ El juego coloca sus datos en un sitio distinto en cada carga, así que cada dato
 ```bash
 pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida tools/headless/plan-ejemplo.json
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
+```
+
+## Comprobar los amigos en el mapa
+
+Los amigos son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, carga estados, guarda a 5× sin soltar la A y reabre la partida guardada para ver que no hay nadie. La carpeta de capturas es opcional.
+
+```bash
+pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav capturas
 ```
 
 ## Comprobar el sonido acelerado

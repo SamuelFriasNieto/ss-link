@@ -1,0 +1,206 @@
+// Un HeartGold/SoulSilver de mentira para los tests: la memoria, con su código reconocible, el mapa, los personajes y sus
+// tareas. Cada `tick` es un fotograma: hace lo que haría el juego con cada personaje, y ejecuta el código que se le meta.
+import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
+import { runThumb } from './thumb';
+
+const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
+const FIELD_CODE = 0x0203e324;
+const CREATE = 0x0205e294;
+const REMOVE = 0x0205e400;
+const UPDATE = 0x0205f12c;
+const FIELD_POINTER = 0x021d4198;
+const FIELD = 0x022a0000;
+const MANAGER = 0x022a1000;
+const OBJECTS = 0x022a2000;
+const TASKS = 0x023bc000;
+const PROCESS = 0x022a0800;
+const LOCATION = 0x022a0900;
+const MATRIX = 0x022a0a00;
+const STACK = 0x027e3000;
+const SLOT = 300;
+export const FREE = { from: 0x023c00f8, to: 0x023e0000 };
+
+/** Cuántos fotogramas dura un paso, según la orden (medido en el juego real). */
+const STEP_FRAMES: [number, number][] = [[8, 32], [12, 16], [76, 12], [16, 8], [80, 6], [20, 4], [84, 2], [88, 8]];
+
+export interface FakeObject {
+  at: number;
+  id: number;
+  map: number;
+  sprite: number;
+  x: number;
+  z: number;
+  facing: number;
+  flags: number;
+}
+
+export class FakeGame {
+  readonly ram = new Uint8Array(MAIN.size);
+  private readonly dv = new DataView(this.ram.buffer);
+  private readonly stack = new Map<number, number>();
+  private readonly moving = new Map<number, number>();
+  /** Con false, el juego no tiene sitio para otro personaje. */
+  roomForMore = true;
+  ticks = 0;
+
+  constructor(readonly slots = 12) {
+    const code = (at: number, text: string) => text.split(' ').forEach((h, i) => this.dv.setUint16(at - MAIN.base + i * 2, parseInt(h, 16), true));
+    code(FIELD_CODE, '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0');
+    this.w(FIELD_CODE + 20, FIELD_POINTER);
+    code(CREATE, 'b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 f000 f803 b006 bd10');
+    code(REMOVE, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
+    this.w(0x023ffda0, FREE.from);
+    this.w(0x023ffdc4, FREE.to);
+  }
+
+  r = (at: number) => this.dv.getUint32(at - MAIN.base, true);
+  w = (at: number, v: number) => this.dv.setUint32(at - MAIN.base, v >>> 0, true);
+
+  readonly memory: Memory = {
+    regions: () => [MAIN],
+    read: (region: string, part?: MemoryPart) => {
+      if (region !== 'main') return null;
+      if (!part) return new MemoryView(MAIN, this.ram.slice());
+      const off = part.address - MAIN.base;
+      if (off < 0 || off + part.length > MAIN.size) return null;
+      return new MemoryView({ name: 'main', base: part.address, size: part.length }, this.ram.slice(off, off + part.length));
+    },
+    write: (region: string, address: number, bytes: Uint8Array) => {
+      const off = address - MAIN.base;
+      if (region !== 'main' || off < 0 || off + bytes.length > MAIN.size) return false;
+      this.ram.set(bytes, off);
+      return true;
+    },
+  };
+
+  /** El jugador aparece en un mapa. `matrix` 0 es el mapa grande de exteriores. */
+  enterMap(map: number, x: number, z: number, matrix = 0): void {
+    this.ram.fill(0, OBJECTS - MAIN.base, OBJECTS - MAIN.base + this.slots * SLOT);
+    this.ram.fill(0, TASKS - MAIN.base, TASKS - MAIN.base + this.slots * 28);
+    this.moving.clear();
+    this.w(FIELD_POINTER, FIELD);
+    this.w(FIELD, PROCESS);
+    this.w(PROCESS + 8, 0);
+    this.w(FIELD + 16, 0);
+    this.w(FIELD + 32, LOCATION);
+    this.w(FIELD + 0x30, MATRIX);
+    this.ram[MATRIX + 2 - MAIN.base] = matrix;
+    this.w(FIELD + 60, MANAGER);
+    this.w(FIELD + 108, 1);
+    this.w(MANAGER + 4, this.slots);
+    this.w(MANAGER + 292, OBJECTS);
+    [map, 0xffffffff, x, z, 1].forEach((v, i) => this.w(LOCATION + i * 4, v));
+    this.put(255, 1, 0, x, z, 1);
+  }
+
+  leaveMap(): void {
+    this.w(FIELD_POINTER, 0);
+  }
+
+  /** El jugador cruza andando a la zona de al lado: el juego quita a los personajes de la otra que no sean permanentes. */
+  crossTo(map: number, x: number, z: number): void {
+    this.movePlayer(x, z, map);
+    for (const o of this.objects()) if (o.id !== 255 && o.map !== map && !(o.flags & 0x400)) this.free(o.at);
+  }
+
+  movePlayer(x: number, z: number, map = this.r(LOCATION)): void {
+    [map, 0xffffffff, x, z].forEach((v, i) => this.w(LOCATION + i * 4, v));
+    this.w(this.player.at + 100, x);
+    this.w(this.player.at + 108, z);
+  }
+
+  /** Empieza o acaba un menú, un diálogo, una puerta… */
+  set busy(on: boolean) {
+    this.w(FIELD + 16, on ? 0x022a0b00 : 0);
+  }
+
+  put(id: number, map: number, sprite: number, x: number, z: number, facing: number): number | null {
+    const i = Array.from({ length: this.slots }, (_, n) => n).find((n) => !(this.r(OBJECTS + n * SLOT) & 1));
+    if (i === undefined || !this.roomForMore) return null;
+    const at = OBJECTS + i * SLOT;
+    const task = TASKS + i * 28;
+    this.ram.fill(0, at - MAIN.base, at - MAIN.base + SLOT);
+    for (const [off, v] of [[0, 0x4021], [8, id], [12, map], [16, sprite], [40, facing], [100, x], [108, z], [0xa4, 255], [0xb0, task], [0xb4, MANAGER]]) this.w(at + off, v);
+    this.w(task + 16, at);
+    this.w(task + 20, UPDATE | 1);
+    return at;
+  }
+
+  private free(at: number): void {
+    const task = this.r(at + 0xb0);
+    this.ram.fill(0, at - MAIN.base, at - MAIN.base + SLOT);
+    this.ram.fill(0, task - MAIN.base, task - MAIN.base + 28);
+    this.moving.delete(at);
+  }
+
+  objects(): FakeObject[] {
+    return Array.from({ length: this.slots }, (_, i) => OBJECTS + i * SLOT)
+      .filter((at) => this.r(at) & 1)
+      .map((at) => ({ at, id: this.r(at + 8), map: this.r(at + 12), sprite: this.r(at + 16), x: this.r(at + 100), z: this.r(at + 108), facing: this.r(at + 40), flags: this.r(at) }));
+  }
+
+  get player(): FakeObject {
+    return this.objects().find((o) => o.id === 255)!;
+  }
+
+  /** Los personajes que no son del juego. */
+  get friends(): FakeObject[] {
+    return this.objects().filter((o) => o.id >= 232 && o.id <= 238);
+  }
+
+  /** Un fotograma del juego. */
+  tick(n = 1): void {
+    for (; n > 0; n--) {
+      this.ticks++;
+      if (!this.r(FIELD_POINTER)) continue;
+      for (let i = 0; i < this.slots; i++) {
+        const task = TASKS + i * 28;
+        const func = this.r(task + 20);
+        if (func === (UPDATE | 1)) this.update(this.r(task + 16));
+        else if (func) this.run(func, task, this.r(task + 16));
+      }
+    }
+  }
+
+  private update(at: number): void {
+    const flags = this.r(at);
+    if (!(flags & 1) || !(flags & 16) || flags & 32) return;
+    const order = this.r(at + 0xa4);
+    const facing = order & 3;
+    const left = this.moving.get(at);
+    if (left === undefined) {
+      this.w(at + 40, facing);
+      const frames = STEP_FRAMES.find(([base]) => order >= base && order < base + 4)?.[1];
+      if (frames !== undefined) {
+        this.w(at + 100, this.r(at + 100) + [0, 0, -1, 1][facing]);
+        this.w(at + 108, this.r(at + 108) + [-1, 1, 0, 0][facing]);
+      }
+      this.moving.set(at, (frames ?? 1) - 1);
+    } else this.moving.set(at, left - 1);
+    if (this.moving.get(at)! > 0) return;
+    this.moving.delete(at);
+    this.w(at, this.r(at) | 32);
+    this.w(at + 0xa4, 255);
+  }
+
+  private run(func: number, task: number, data: number): void {
+    const inStack = (a: number) => a > STACK - 0x400 && a <= STACK;
+    const r = new Uint32Array(16);
+    [r[0], r[1], r[4], r[5], r[6], r[7], r[13]] = [task, data, 41, 51, 61, 71, STACK - 64];
+    const load32 = (a: number) => (inStack(a) ? (this.stack.get(a) ?? 0) : this.r(a));
+    runThumb(
+      {
+        r,
+        load16: (a) => this.dv.getUint16(a - MAIN.base, true),
+        load32,
+        store32: (a, v) => void (inStack(a) ? this.stack.set(a, v) : this.w(a, v)),
+        calls: new Map<number, (r: Uint32Array) => number | void>([
+          [CREATE, (a) => (a[0] === MANAGER ? (this.put(0, load32(a[13] + 8), load32(a[13]), a[1], a[2], a[3]) ?? 0) : 0)],
+          [REMOVE, (a) => void (this.r(a[0]) & 1 && this.free(a[0]))],
+          [UPDATE, (a) => this.update(a[1])],
+        ]),
+      },
+      func,
+    );
+  }
+}
