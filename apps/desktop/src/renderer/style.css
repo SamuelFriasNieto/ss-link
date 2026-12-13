@@ -625,7 +625,10 @@ select {
   position: fixed;
   position-anchor: --party;
   right: 24px;
-  /* Pegada al equipo: con un hueco, el ratón saldría antes de llegar al interruptor. Si no cabe debajo, va encima. */
+  /*
+   * Pegada al equipo. Si no cabe debajo, va encima. Desde la fila que no la toca, al llevar el ratón hasta ella sale la de
+   * otro Pokémon; no importa, porque su interruptor (estrella o barras) vale para todos.
+   */
   top: anchor(bottom);
   position-try-fallbacks: flip-block;
   z-index: 10;

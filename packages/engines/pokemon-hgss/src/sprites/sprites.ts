@@ -1,8 +1,8 @@
 // Los sprites de la pantalla de datos, sacados de la ROM (ADR 0035): el primer fotograma del sprite frontal de combate.
 import type { RomReader } from '@ss-link/core';
-import { type MonLook, type Sprite, spriteKey, type SpriteReader } from '@ss-link/family-pokemon';
+import type { Sprite, SpriteReader } from '@ss-link/family-pokemon';
 import { type Narc, ncgr, nclr, openNarc, romFiles, type RomFiles } from '@ss-link/system-nds';
-import { filesOf } from './files-of';
+import { filesOf, type SpriteFiles } from './files-of';
 
 /** Un fotograma. La imagen trae dos, uno al lado del otro; el segundo es el de la animación. */
 const SIZE = 80;
@@ -59,8 +59,7 @@ export function spriteReader(rom: RomReader): SpriteReader {
       return file && openNarc(file);
     });
 
-  async function read(look: MonLook): Promise<Sprite | null> {
-    const which = filesOf(look);
+  async function read(which: SpriteFiles): Promise<Sprite | null> {
     const archive = await archiveAt(which.archive);
     if (!archive) return null;
     const own = await archive.file(which.image);
@@ -68,5 +67,11 @@ export function spriteReader(rom: RomReader): SpriteReader {
     const palette = await archive.file(which.palette);
     return image && palette && draw(image, palette);
   }
-  return { front: (look) => remember(sprites, spriteKey(look), () => read(look)).catch(() => null) };
+  return {
+    front(look) {
+      // Por sus archivos y no por cómo es: los que se ven igual comparten sprite, y no puede haber más que en la ROM.
+      const which = filesOf(look);
+      return remember(sprites, `${which.archive}:${which.image}:${which.palette}`, () => read(which)).catch(() => null);
+    },
+  };
 }

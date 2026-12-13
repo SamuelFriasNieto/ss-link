@@ -12,23 +12,28 @@ export interface SpriteChannel {
 const isSprite = (m: unknown): m is SpriteMsg => typeof m === 'object' && m !== null && (m as { t?: unknown }).t === 'sprite';
 
 /**
- * Los sprites de esos Pokémon (ADR 0035). Pide a la lógica los que falten, cada uno una vez, y los guarda mientras la
- * lista siga montada. Devuelve cómo encontrarlos; null: todavía no ha llegado, o no lo hay.
+ * Los sprites de esos Pokémon (ADR 0035). Pide a la lógica los que falten, cada uno una vez, y guarda solo los de quien
+ * está: la especie y la forma de un amigo las dice él, y guardarlo todo crecería sin límite. Devuelve cómo encontrarlos;
+ * null: todavía no ha llegado, o no lo hay.
  */
 export function useSprites(channel: SpriteChannel, looks: MonLook[]): (look: MonLook) => Sprite | null {
   const [known, setKnown] = useState<ReadonlyMap<string, Sprite | null>>(new Map());
-  const asked = useRef(new Set<string>());
+  /** Los de ahora, ya pedidos. */
+  const asked = useRef<ReadonlySet<string>>(new Set());
   useEffect(() => {
     const sub = channel.on((m) => {
-      if (isSprite(m)) setKnown((before) => new Map(before).set(m.key, m.sprite));
+      if (isSprite(m)) setKnown((before) => new Map([...before, [m.key, m.sprite] as const].filter(([key]) => asked.current.has(key))));
     });
     return () => sub.dispose();
   }, [channel]);
-  // En cada pintado: el equipo cambia a menudo y casi nunca falta ninguno.
+  const wanted = new Map(looks.map((l) => [spriteKey(l), l]));
+  // Solo cuando cambia quién está: el equipo llega muchas veces por segundo.
   useEffect(() => {
-    const missing = looks.filter((l) => !asked.current.has(spriteKey(l)) && asked.current.add(spriteKey(l)));
+    const missing = [...wanted].filter(([key]) => !asked.current.has(key)).map(([, look]) => look);
+    asked.current = new Set(wanted.keys());
+    setKnown((before) => new Map([...before].filter(([key]) => wanted.has(key))));
     if (missing.length) channel.post({ t: 'sprites', looks: missing });
-  });
+  }, [channel, [...wanted.keys()].join()]);
   return (look) => known.get(spriteKey(look)) ?? null;
 }
 

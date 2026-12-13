@@ -107,6 +107,14 @@ describe('spriteReader', () => {
     expect(reads).toHaveLength(before);
   });
 
+  // La forma de un Pokémon de un amigo la dice él: una que no existe no puede ocupar memoria aparte.
+  test('dos que se ven igual son el mismo sprite', async () => {
+    const sprites = spriteReader(rom().reader);
+    const normal = await sprites.front(look(1));
+    expect(normal).not.toBeNull();
+    for (const form of [1, 30]) expect(await sprites.front(look(1, { form }))).toBe(normal);
+  });
+
   test('lo que no está o no se entiende es null, nunca basura', async () => {
     const sprites = spriteReader(rom({ male: new Uint8Array([1, 2, 3]), female: new Uint8Array([4]) }).reader);
     expect(await sprites.front(look(1))).toBeNull(); // imágenes rotas

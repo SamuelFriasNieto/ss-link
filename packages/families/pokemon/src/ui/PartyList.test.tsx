@@ -71,11 +71,21 @@ describe('un equipo', () => {
     expect([hp.value, hp.min, hp.max]).toEqual([100, 0, 231]);
   });
 
-  // Como en el juego: verde por encima de la mitad, amarilla hasta un quinto y roja por debajo.
-  test('los límites de color de la barra son la mitad y un quinto', () => {
-    render(<PartyList mons={[{ ...gator, hp: 10, maxHp: 50 }]} channel={quiet} />);
-    const hp = screen.getByRole<HTMLMeterElement>('meter');
-    expect([hp.low, hp.high, hp.optimum]).toEqual([10, 25, 50]);
+  // Como en el juego: verde con más de la mitad, amarilla con más de un quinto y roja con el resto. En `<meter>`, el valor
+  // que está justo en un límite tiene el color de arriba.
+  test.each([
+    [26, 50, 'verde'],
+    [25, 50, 'amarilla'],
+    [11, 50, 'amarilla'],
+    [10, 50, 'roja'],
+    [28, 55, 'verde'],
+    [27, 55, 'amarilla'],
+    [1, 1, 'verde'], // Shedinja
+  ])('con %i de %i PS, la barra es %s', (hp, maxHp, color) => {
+    render(<PartyList mons={[{ ...gator, hp, maxHp }]} channel={quiet} />);
+    const bar = screen.getByRole<HTMLMeterElement>('meter');
+    expect(bar.optimum).toBe(maxHp);
+    expect(bar.value >= bar.high ? 'verde' : bar.value >= bar.low ? 'amarilla' : 'roja').toBe(color);
   });
 
   test('al pasar el ratón sale su tarjeta, con mote, especie, nivel y PS arriba', () => {
@@ -131,6 +141,19 @@ describe('los sprites (ADR 0035)', () => {
     expect(painted).toHaveLength(2);
     rerender(<PartyList mons={[gator, egg]} channel={ch} />);
     expect(asked[1]).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
+  });
+
+  // La especie y la forma de un amigo las dice él: guardarlo todo crecería sin límite.
+  test('solo guarda los de quien está en el equipo: si vuelve, lo pide otra vez', () => {
+    const { ch, asked, answer } = channel();
+    const { rerender } = render(<PartyList mons={[gator]} channel={ch} />);
+    answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
+    rerender(<PartyList mons={[egg]} channel={ch} />);
+    rerender(<PartyList mons={[gator]} channel={ch} />);
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(asked.map((r) => r.looks)).toEqual([[lookOf(gator)], [lookOf(egg)], [lookOf(gator)]]);
+    answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
+    expect(document.querySelector('canvas')).toBeTruthy();
   });
 
   test('si no hay sprite, la celda sale igual, sin imagen', () => {
