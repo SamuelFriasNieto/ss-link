@@ -20,6 +20,12 @@ function setup() {
 }
 
 describe('FriendsOnMap', () => {
+  // Va dentro de la sección de la sala: es una casilla, no un panel.
+  test('no tiene título propio', () => {
+    setup();
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
   test('viene encendido y se lo dice a la lógica al montarse', () => {
     const { asked, box } = setup();
     expect(box().checked).toBe(true);

@@ -73,4 +73,4 @@ El ADR va en el mismo cambio que lo implementa. El revisor comprueba que no falt
 
 ## Investigar la memoria de un juego
 
-`tools/` tiene un arranque sin ventana con volcados de RAM y un buscador de cadenas de punteros estables. Ver "Cómo encontrar direcciones" en el README.
+`tools/` tiene un arranque sin ventana con volcados de RAM (que dice qué lee el motor en cada captura), una búsqueda de valores entre volcados y un buscador de cadenas de punteros estables. Ver "Cómo encontrar direcciones" en el README.

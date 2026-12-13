@@ -40,6 +40,22 @@ describe('scaffoldFeature', () => {
     expect(JSON.parse(readFileSync(join(root, 'apps/desktop/package.json'), 'utf8')).dependencies['@ss-link/feature-contador']).toBe('workspace:*');
   });
 
+  // La app solo pinta las interfaces que tienen sitio en la columna (apps/desktop/src/renderer/features.ts).
+  test('pone la interfaz nueva en la columna, justo antes del chat', () => {
+    const root = miniRepo();
+    scaffoldFeature(root, 'contador', { desktop: false });
+    const features = readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8');
+    const column = features.match(/export const COLUMN: readonly string\[\] = \[([^\]]*)\]/)?.[1] ?? '';
+    expect(column).toMatch(/'contador', 'chat'$/);
+  });
+
+  test('si no encuentra dónde poner la interfaz en la columna, lo dice en vez de dejarla sin sitio', () => {
+    const root = miniRepo();
+    const path = join(root, 'apps/desktop/src/renderer/features.ts');
+    writeFileSync(path, readFileSync(path, 'utf8').replace(/export const COLUMN[^\n]*\n/, ''));
+    expect(() => scaffoldFeature(root, 'contador', { desktop: false })).toThrow(/COLUMN/);
+  });
+
   test('lo que genera cumple las reglas de capas', () => {
     const root = miniRepo();
     scaffoldFeature(root, 'estado-discord', { desktop: true });

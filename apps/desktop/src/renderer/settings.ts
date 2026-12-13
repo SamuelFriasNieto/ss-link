@@ -15,9 +15,11 @@ export interface Settings extends Arrangement {
   stateSlot: number;
   /** La franja del día en la que se queda el juego; null: sigue a la hora del PC (ADR 0026). */
   timeOfDay: DayTime | null;
+  /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
+  column: boolean;
 }
 
-export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false, stateSlot: 1, timeOfDay: null };
+export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false, stateSlot: 1, timeOfDay: null, column: true };
 
 const KEY = 'sslink.player';
 const isFlag = (v: unknown) => typeof v === 'boolean';
@@ -34,6 +36,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   swapped: isFlag,
   stateSlot: (v) => Number.isInteger(v) && within(1, STATE_SLOTS)(v),
   timeOfDay: (v) => v === null || (typeof v === 'string' && Object.hasOwn(DAY_TIMES, v)),
+  column: isFlag,
 };
 
 /** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */

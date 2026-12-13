@@ -1,0 +1,31 @@
+import { unavailable } from '@ss-link/core';
+import { partyMon } from '@ss-link/family-pokemon/testing';
+import { describe, expect, test } from 'vitest';
+import { describeGame } from './report';
+
+const chikorita = partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 9, hp: 17, maxHp: 28 });
+
+describe('describeGame', () => {
+  test('el mapa, la casilla y el equipo que lee el motor', () => {
+    expect(describeGame({ world: 'johto', mapId: 60, x: 695, y: 399 }, { mons: [chikorita], source: 'engine' })).toBe(
+      'mapa 60 (johto) · X 695 · Y 399 | equipo: CHIKORITA (Chikorita) Nv. 9 PS 17/28',
+    );
+  });
+
+  test('dice si el equipo se ha encontrado buscando en la memoria, y los huevos', () => {
+    const egg = partyMon({ pid: 2, species: 175, nickname: 'HUEVO', level: 1, hp: 10, maxHp: 10, egg: true });
+    expect(describeGame({ world: 'johto', mapId: 1, x: 2, y: 3 }, { mons: [chikorita, egg], source: 'scan' })).toBe(
+      'mapa 1 (johto) · X 2 · Y 3 | equipo (buscado en la memoria): CHIKORITA (Chikorita) Nv. 9 PS 17/28, huevo',
+    );
+  });
+
+  test('lo que no está, con su motivo', () => {
+    expect(describeGame(unavailable('La partida aún no ha empezado'), unavailable('Todavía no hay equipo'))).toBe(
+      'posición: La partida aún no ha empezado | equipo: Todavía no hay equipo',
+    );
+  });
+
+  test('sin la capacidad', () => {
+    expect(describeGame(null, null)).toBe('posición: no hay quien la lea | equipo: no hay quien lo lea');
+  });
+});

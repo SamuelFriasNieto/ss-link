@@ -1,0 +1,21 @@
+// Lo que lee el motor, en una línea: así se comprueba una versión del juego sin abrir la app.
+import { isUnavailable, type Unavailable } from '@ss-link/core';
+import { speciesName, type PartyMon } from '@ss-link/family-pokemon';
+
+type Position = { world: string; mapId: number; x: number; y: number } | Unavailable | null;
+type Party = { mons: PartyMon[]; source: 'engine' | 'scan' } | Unavailable | null;
+
+const mon = (m: PartyMon) => (m.egg ? 'huevo' : `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} PS ${m.hp}/${m.maxHp}`);
+
+/** `null`: no hay quien lo lea porque la ROM no se ha identificado (no hay sesión). Sin capacidad, llega su motivo. */
+export function describeGame(position: Position, party: Party): string {
+  const where =
+    position === null ? 'posición: no hay quien la lea' : isUnavailable(position) ? `posición: ${position.reason}` : `mapa ${position.mapId} (${position.world}) · X ${position.x} · Y ${position.y}`;
+  const team =
+    party === null
+      ? 'equipo: no hay quien lo lea'
+      : isUnavailable(party)
+        ? `equipo: ${party.reason}`
+        : `equipo${party.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${party.mons.map(mon).join(', ')}`;
+  return `${where} | ${team}`;
+}

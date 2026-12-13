@@ -8,5 +8,5 @@ Funcionalidad "Amigos en el mapa" (capa `feature`: depende de `core` y `family-p
   - Fuera del mapa (un combate) no manda nada: para los demás sigues donde estabas.
   - Si la versión del juego no se reconoce, manda lo que sabe por `POSITION`: mapa, casilla y último paso, con aspecto de chico.
   - Solo con jugadores cuyo anuncio incluye `friends-on-map`, de la familia Pokémon y con el mismo `familyWire` (ADR 0013).
-- `src/ui` (`./ui`, corre en la ventana): `FriendsOnMap`, el interruptor (en `localStorage`, `friends-on-map.enabled`, encendido de fábrica) y a quién se ve. Tras usarlo con el ratón suelta el foco: con el foco en la casilla, el teclado no llega al juego.
+- `src/ui` (`./ui`, corre en la ventana): `FriendsOnMap`, el interruptor (en `localStorage`, `friends-on-map.enabled`, encendido de fábrica) y a quién se ve. Sin título propio: la app lo pone dentro de la sección de la sala. Tras usarlo con el ratón suelta el foco: con el foco en la casilla, el teclado no llega al juego.
 - `src/messages.ts`: el contrato entre ambas partes. La interfaz manda `{ enabled }` al montarse y en cada cambio; hasta entonces no se enseña a nadie.
