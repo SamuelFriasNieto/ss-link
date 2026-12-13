@@ -1,5 +1,5 @@
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
-import { readParty, type PartyReader, type PositionReader } from '@ss-link/family-pokemon';
+import { type PartyMon, readParty, type PartyReader, type PositionReader } from '@ss-link/family-pokemon';
 import { NO_BLOCK, type LocateBlock } from './save-block';
 import type { SaveLayout } from './versions';
 
@@ -23,6 +23,7 @@ const s32 = (view: MemoryView, addr: number) => {
 
 /** `fallback`: de dónde sacar el equipo mientras no se encuentra el bloque. Con el bloque, solo vale lo que diga él. */
 export function partyReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout, fallback?: PartyReader): PartyReader {
+  let before: PartyMon[] = [];
   return {
     read() {
       const view = ctx.memory();
@@ -32,7 +33,8 @@ export function partyReader(ctx: SessionContext, locate: LocateBlock, layout: Sa
         const party = fallback?.read();
         return party && !isUnavailable(party) ? party : block;
       }
-      const mons = readParty(view, block + layout.party);
+      const mons = readParty(view, block + layout.party, before);
+      before = mons ?? [];
       return mons?.length ? { mons, source: 'engine' } : unavailable('Todavía no hay equipo');
     },
   };

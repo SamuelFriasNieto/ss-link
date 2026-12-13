@@ -103,6 +103,28 @@ export interface Story {
   catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
+/** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */
+export interface MonLook {
+  species: number;
+  form: number;
+  female: boolean;
+  shiny: boolean;
+  egg: boolean;
+}
+
+/** Una imagen RGBA por filas, transparente donde no hay Pokémon. */
+export interface Sprite {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+/** Los sprites del propio juego, sacados de la ROM de quien los ve (ADR 0035). */
+export interface SpriteReader {
+  /** El de la pantalla de datos: el frontal de combate, quieto. Null si no se puede sacar. */
+  front(look: MonLook): Promise<Sprite | null>;
+}
+
 export const PARTY = defineKey<PartyReader>('pokemon.party');
 export const POSITION = defineKey<PositionReader>('pokemon.position');
 export const BATTLE = defineKey<BattleReader>('pokemon.battle');
@@ -110,3 +132,5 @@ export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 export const OVERWORLD = defineKey<Overworld>('pokemon.overworld');
 /** La ofrece cada motor que sepa leer y escribir la historia de su juego: no hay respaldo genérico de familia. */
 export const STORY = defineKey<Story>('pokemon.story');
+/** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
+export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');

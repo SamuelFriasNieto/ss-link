@@ -13,7 +13,7 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { PARTY, POSITION, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import { lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
@@ -87,7 +87,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ story = false } = {}) {
+function setup({ story = false, sprites = false } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -114,6 +114,7 @@ function setup({ story = false } = {}) {
   ctx.capabilities.provide(PARTY, { read: () => (mine.party ? { mons: mine.party, source: 'engine' } : unavailable('sin equipo')) }, 'engine');
   /** Con `started` a false, el juego vuelve a la pantalla de título. */
   const playing = { started: true };
+  if (sprites) ctx.capabilities.provide(SPRITES, { front: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
   const frames = (n: number) => {
@@ -290,6 +291,26 @@ describe('friendPanelLogic: lo que se muestra', () => {
     expect(s.posted).toEqual([{ friends: [] }]);
     s.frames(30);
     expect(s.posted).toHaveLength(1);
+  });
+});
+
+describe('friendPanelLogic: los sprites (ADR 0035)', () => {
+  const look = lookOf(chikorita);
+
+  test('los que pide la interfaz salen de la ROM propia: por la sala no viaja nada', async () => {
+    const s = setup({ sprites: true });
+    const before = s.posted.length;
+    s.ui({ t: 'sprites', looks: [look] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(s.posted.slice(before)).toEqual([{ t: 'sprite', key: spriteKey(look), sprite: { width: 1, height: 1, rgba: new Uint8Array([152, 0, 0, 255]) } }]);
+    expect(s.sent).toEqual([]);
+  });
+
+  test('a los demás les llega si los tuyos son variocolor, hembra o huevo, para que los dibujen', () => {
+    const s = setup();
+    s.mine.party = [{ ...chikorita, shiny: true }, { ...chikorita, female: true }, { ...chikorita, egg: true }];
+    s.frames(10);
+    expect((s.sent.at(-1)!.msg as { party: object[] }).party).toMatchObject([{ shiny: true }, { female: true }, { egg: true }]);
   });
 });
 

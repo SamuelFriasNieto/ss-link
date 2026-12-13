@@ -35,6 +35,10 @@ export interface PartyMon {
   stats: StatSet;
   ivs: StatSet;
   evs: StatSet;
+  /** Variocolor: el ID y el ID secreto del entrenador original con el PID. Los ids no salen de aquí (ADR 0015). */
+  shiny: boolean;
+  /** Hembra (bit 1 del byte 0x40). Algunas especies tienen sprite de hembra (ADR 0035). */
+  female: boolean;
 }
 
 const BLOCKS_START = 0x08;
@@ -44,6 +48,9 @@ const OFF = {
   pid: 0x00,
   checksum: 0x06,
   species: 0x08,
+  /** Bloque A: ID y ID secreto del entrenador original. */
+  trainerId: 0x0c,
+  secretId: 0x0e,
   evs: 0x18,
   /** Bloque A, +0x0D. */
   ability: 0x15,
@@ -51,6 +58,8 @@ const OFF = {
   /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
   form: 0x40,
   nickname: 0x48,
+  /** Zona de combate: estado (dormido, envenenado…), u32. Es lo primero de ella. */
+  status: 0x88,
   level: 0x8c,
   hp: 0x8e,
   maxHp: 0x90,
@@ -59,8 +68,13 @@ const OFF = {
 };
 const IV_BITS = 5;
 const IV_MASK = 0x1f;
+/** Los estados caben en 12 bits; los 4 de arriba son el contador de la intoxicación. */
+const STATUS_MAX = 0xfff;
 const EGG_BIT = 30;
 const FORM_SHIFT = 3;
+const FEMALE_BIT = 0b10;
+/** Variocolor en Gen 4: ID ^ ID secreto ^ las dos mitades del PID por debajo de esto. */
+const SHINY_BELOW = 8;
 const NATURES = 25;
 const NICKNAME_UNITS = 11;
 /** La última especie de Gen 4 (Arceus). */
@@ -104,6 +118,11 @@ function shuffle(buf: Uint8Array, pid: number, toPlain: boolean): void {
   }
 }
 
+/**
+ * Descodifica un Pokémon del equipo, o null si no lo es o si el juego lo tiene a medias: lo descifra en su sitio, lo usa y
+ * lo vuelve a cifrar. Empieza por la zona de combate, que no tiene suma de comprobación: se nota en su primer dato, el
+ * estado, que sale disparatado.
+ */
 export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
   if (raw.length !== PK4_PARTY_SIZE) return null;
   const buf = raw.slice();
@@ -115,6 +134,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
   shuffle(buf, pid, true);
   if (checksum(buf) !== sum) return null;
   crypt(buf, BLOCKS_END, PK4_PARTY_SIZE, pid);
+  if (dv.getUint32(OFF.status, true) > STATUS_MAX) return null;
 
   const species = dv.getUint16(OFF.species, true);
   const maxHp = dv.getUint16(OFF.maxHp, true);
@@ -147,10 +167,15 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     stats,
     ivs,
     evs,
+    shiny: (dv.getUint16(OFF.trainerId, true) ^ dv.getUint16(OFF.secretId, true) ^ (pid >>> 16) ^ (pid & 0xffff)) < SHINY_BELOW,
+    female: (dv.getUint8(OFF.form) & FEMALE_BIT) !== 0,
   };
 }
 
-/** Codifica un Pokémon del equipo. La naturaleza no se escribe (en Gen 4 sale del PID) y `maxHp` manda sobre `stats.hp`. */
+/**
+ * Codifica un Pokémon del equipo. La naturaleza no se escribe (en Gen 4 sale del PID) y `maxHp` manda sobre `stats.hp`.
+ * Los ids del entrenador se inventan para que el variocolor salga como se pide (el ID secreto queda a 0).
+ */
 export function encodePartyPk4(mon: PartyMon): Uint8Array {
   const buf = new Uint8Array(PK4_PARTY_SIZE);
   const dv = new DataView(buf.buffer);
@@ -173,7 +198,9 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
     if (i > 0) dv.setUint16(OFF.stats + (i - 1) * 2, mon.stats[stat], true);
   });
   dv.setUint32(OFF.ivs, ivWord >>> 0, true);
-  dv.setUint8(OFF.form, (mon.form << FORM_SHIFT) & 0xff);
+  dv.setUint8(OFF.form, ((mon.form << FORM_SHIFT) | (mon.female ? FEMALE_BIT : 0)) & 0xff);
+  const halves = (mon.pid >>> 16) ^ (mon.pid & 0xffff);
+  dv.setUint16(OFF.trainerId, mon.shiny ? halves : halves ^ SHINY_BELOW, true);
 
   const sum = checksum(buf);
   dv.setUint16(OFF.checksum, sum, true);

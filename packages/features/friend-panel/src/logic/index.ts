@@ -8,13 +8,15 @@ import {
   pokemonFamily,
   POSITION,
   sameWorld,
+  serveSprites,
+  SPRITES,
   STORY,
   toWirePartyMon,
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
-import type { FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
+import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
 import { Duo } from './duo/duo';
 import { DUO_CHANNEL } from './duo/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
@@ -44,7 +46,7 @@ export const friendPanelLogic: FeaturePlugin = {
   requires: [], // muestra los motivos en vez de desactivarse
   requiresPorts: [UI_BRIDGE, NETWORK],
   activate(ctx) {
-    const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMsg | FriendPanelRequest>(FRIEND_PANEL_ID);
+    const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMessage>(FRIEND_PANEL_ID);
     const net = ctx.ports.get(NETWORK)!;
     const channel = net.channel(FRIEND_PANEL_ID);
     const duoChannel = net.channel(DUO_CHANNEL);
@@ -138,6 +140,8 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'duo-cancel') duo.cancel();
         else if (r.t === 'duo-answer' && typeof r.yes === 'boolean') duo.answer(r.yes);
         else if (r.t === 'duo-end') duo.end();
+        // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
+        else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),

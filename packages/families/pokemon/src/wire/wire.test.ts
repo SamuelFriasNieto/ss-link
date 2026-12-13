@@ -37,6 +37,22 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
     expect(parseWirePartyMon(JSON.parse(JSON.stringify(w)))).toEqual(w);
   });
 
+  // Para dibujar su sprite con la ROM de quien lo ve (ADR 0035). Solo van si lo son: una app anterior no los manda.
+  test('variocolor, hembra y huevo viajan solo si lo son, y vuelven igual', () => {
+    const w = toWirePartyMon({ ...chikorita, shiny: true, female: true });
+    expect(w).toMatchObject({ shiny: true, female: true });
+    expect(w).not.toHaveProperty('egg');
+    expect(parseWirePartyMon(JSON.parse(JSON.stringify(w)))).toEqual(w);
+    expect(toWirePartyMon({ ...chikorita, egg: true })).toMatchObject({ egg: true });
+    const plain = toWirePartyMon(chikorita);
+    for (const k of ['shiny', 'female', 'egg']) expect(plain).not.toHaveProperty(k);
+  });
+
+  test.each(['shiny', 'female', 'egg'])('un %s que no es true se descarta solo él: el Pokémon se sigue viendo', (k) => {
+    const w = toWirePartyMon(chikorita);
+    for (const bad of [false, 'sí', 1, null]) expect(parseWirePartyMon({ ...w, [k]: bad })).toEqual(w);
+  });
+
   test('de un huevo no viaja el detalle, como en el juego', () => {
     expect(toWirePartyMon({ ...chikorita, egg: true })).not.toHaveProperty('details');
   });

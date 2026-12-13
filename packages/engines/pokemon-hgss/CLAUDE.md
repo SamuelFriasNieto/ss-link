@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-hgss
 
-Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core` y `family-pokemon`).
+Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core`, `system-nds` y `family-pokemon`).
 
 - **Versiones como datos** (ADR 0008): `versions/*.json` (huella SHA-1, código, idioma, puntero al bloque de partida, desplazamientos, `battlePointer` opcional). Para añadir una versión: un JSON nuevo y una línea en `src/versions/index.ts`. **Nunca** código por versión.
 - `identifyHgss`: exacta (huella) → código completo (`code`, "no verificada") → prefijo `IPG`/`IPK` (`prefix`, sin datos).
@@ -25,4 +25,5 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core` y `family-
   - `trainers.ts` (ADR 0033): los entrenadores corrientes que se comparten, por su número. Quedan fuera los dos reclutas de la contraseña de la guarida, las revanchas por teléfono y los combates de historia sin marca: el juego decide algo más que no retarte con sus marcas.
   - `bosses.ts`: los jefes, como dato del juego sacado de los guiones de pret (con el nombre de cada número al lado). El juego **no marca** a los jefes como vencidos: `done` dice en qué se nota. `ready` es hasta cuándo espera: el punto en que el juego ya te enfrentaría a él. **Un jefe dado antes de tiempo puede atascar la partida** (sin Surf, por ejemplo): para poner uno, lee su guion entero (también las llamadas con condición), lo que pasa entre llegar a él y pelear (`steps`) y los que vienen después.
   - **Un jefe nuevo, o cambiar uno, pide pasar las dos pruebas con el juego real:** `pnpm --filter @ss-link/tools story -- <rom> <copia.sav> <clave>` (da, abre la mochila y la lee por donde dice el juego, anda, guarda y reabre) y, si tiene escena, `story-scenes` (la lleva al sitio: sin darlo salta, dado no). `story-scenes` sabe ponerse en cualquier punto de la historia: no hacen falta partidas de cada momento.
+- **Los sprites** (`sprites/`, ADR 0035): `SPRITES`, los de la pantalla de datos, leídos de la ROM por el puerto `ROM`; sin él no se ofrece. `files-of.ts`: qué archivos son los de cada Pokémon (especies en `a/0/0/4`, formas y huevos en `a/1/1/4`), como dato del juego sacado de pret. `sprites.ts`: descifra la imagen, se queda con el primer fotograma y le pone su paleta. Lo que no está o no cuadra es null. A Spinda le faltan las manchas, que el juego pinta según el PID. Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools sprites`. **En el repositorio no entra ningún dibujo:** los tests usan ROMs de mentira.
 - Cómo encontrar direcciones de una versión nueva: README, "Cómo encontrar direcciones" (`tools/`).

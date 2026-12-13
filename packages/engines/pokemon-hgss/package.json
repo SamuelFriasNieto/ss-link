@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@ss-link/core": "workspace:*",
-    "@ss-link/family-pokemon": "workspace:*"
+    "@ss-link/family-pokemon": "workspace:*",
+    "@ss-link/system-nds": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

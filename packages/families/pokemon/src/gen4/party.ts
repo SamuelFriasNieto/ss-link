@@ -12,14 +12,26 @@ function header(view: MemoryView, addr: number): number | null {
   return view.contains(addr, HEADER + PARTY_CAPACITY * PK4_PARTY_SIZE) ? count : null;
 }
 
-/** Lee el equipo en `addr`. Devuelve null si la cabecera no cuadra; omite los Pokémon que no se descifran. */
-export function readParty(view: MemoryView, addr: number): PartyMon[] | null {
+/** Marcas del juego en +0x04 de cada Pokémon: la del bit 2 es que sus datos están rotos («Huevo malo»). */
+const FLAGS = 4;
+const BROKEN = 0b100;
+
+/**
+ * Lee el equipo en `addr`. Devuelve null si la cabecera no cuadra; omite los Pokémon que no se descifran.
+ *
+ * El juego descifra un Pokémon en su sitio, lo usa y lo vuelve a cifrar, y con varios en el equipo es fácil mirar justo a
+ * medias (comprobado con seis: 4 de cada 10 fotogramas). Con `before`, la lectura anterior, ese Pokémon sigue como estaba en ella:
+ * se reconoce por su PID, que no va cifrado.
+ */
+export function readParty(view: MemoryView, addr: number, before: readonly PartyMon[] = []): PartyMon[] | null {
   const count = header(view, addr);
   if (count === null) return null;
   const mons: PartyMon[] = [];
   for (let i = 0; i < count; i++) {
-    const raw = view.bytes(addr + HEADER + i * PK4_PARTY_SIZE, PK4_PARTY_SIZE);
-    const mon = raw && decodePartyPk4(raw);
+    const at = addr + HEADER + i * PK4_PARTY_SIZE;
+    const raw = view.bytes(at, PK4_PARTY_SIZE);
+    const broken = raw !== null && (raw[FLAGS] & BROKEN) !== 0;
+    const mon = raw && (decodePartyPk4(raw) ?? (broken ? null : before.find((m) => m.pid === view.u32(at))));
     if (mon) mons.push(mon);
   }
   return mons;

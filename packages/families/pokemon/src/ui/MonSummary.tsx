@@ -61,12 +61,15 @@ const CHARTS: readonly { kind: ChartKind; label: string; icon: ReactNode }[] = [
  */
 export function MonSummary({
   mon,
+  title,
   id,
   chart,
   onChart,
   layout = 'beside',
 }: {
   mon: MonCard;
+  /** La línea de arriba: quién es. Sin ella, ya lo dice quien la enseña. */
+  title?: string;
   id: string;
   chart: ChartKind;
   onChart: (kind: ChartKind) => void;
@@ -84,6 +87,7 @@ export function MonSummary({
   const sideStars = side && !bars;
   return (
     <div className="mon-card" role="tooltip" id={id}>
+      {title && <p className="mon-card-title">{title}</p>}
       {mon.ability !== undefined && mon.ability > 0 && (
         <p className="mon-card-ability">Habilidad {abilityName(mon.ability) ?? `#${mon.ability}`}</p>
       )}

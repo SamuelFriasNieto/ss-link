@@ -32,6 +32,30 @@ describe('readParty', () => {
     expect(readParty(ramWithParty({ corruptSecond: true }), PARTY_AT)!.map((m) => m.species)).toEqual([155]);
   });
 
+  // El juego descifra un Pokémon en su sitio, lo usa y lo vuelve a cifrar. Con seis en el equipo, en torno al 40 % de
+  // los fotogramas acaba con uno a medias: sin esto, desaparecería del panel un momento sí y otro no.
+  describe('un Pokémon que el juego tiene a medio descifrar', () => {
+    const half = ramWithParty({ corruptSecond: true });
+
+    test('es el de la última lectura, si su PID (que no va cifrado) es el mismo', () => {
+      const before = readParty(ramWithParty(), PARTY_AT)!;
+      expect(readParty(half, PARTY_AT, before)).toEqual(before);
+      expect(readParty(half, PARTY_AT, [...before].reverse())).toEqual(before); // aunque los hayan cambiado de orden
+    });
+
+    test('si no se conoce, se omite', () => {
+      const other = [partyMon({ pid: 0x3333, species: 25, nickname: 'PIKACHU', level: 5, hp: 20, maxHp: 20 })];
+      expect(readParty(half, PARTY_AT, other)!.map((m) => m.species)).toEqual([155]);
+    });
+
+    test('uno que el juego da por roto («Huevo malo») se omite aunque se conociera', () => {
+      const before = readParty(ramWithParty(), PARTY_AT)!;
+      const bad = ramWithParty({ corruptSecond: true });
+      bad.raw[PARTY_AT - RAM_BASE + 8 + PK4_PARTY_SIZE + 4] |= 0b100;
+      expect(readParty(bad, PARTY_AT, before)!.map((m) => m.species)).toEqual([155]);
+    });
+  });
+
   test('cabecera inválida devuelve null', () => {
     expect(readParty(ramWithParty(), PARTY_AT + 4)).toBeNull();
   });

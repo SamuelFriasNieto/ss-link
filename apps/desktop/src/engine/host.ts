@@ -7,6 +7,7 @@ import {
   NETWORK,
   peerHello,
   PortRegistry,
+  ROM,
   STORAGE,
   startSession,
   UI_BRIDGE,
@@ -14,6 +15,7 @@ import {
   type Emulator,
   type Memory,
   type Plugins,
+  type RomReader,
   type Session,
   type SoundPacing,
   type Storage,
@@ -59,6 +61,8 @@ export interface EngineHostDeps {
   plugins: Plugins;
   post: (m: FromEngine, transfer?: Transferable[]) => void;
   readRom: (path: string) => Promise<Uint8Array>;
+  /** La ROM para los plugins, a trozos (puerto `ROM`, ADR 0035). */
+  romReader: (path: string) => RomReader;
   now?: () => number;
   /** Arranca el bucle llamando a `tick` a menudo, y enseguida si responde que aún le queda trabajo; devuelve cómo pararlo. */
   schedule?: (tick: () => boolean) => () => void;
@@ -242,6 +246,7 @@ export class EngineHost {
       ports.set(EMULATOR, emulator);
       ports.set(MEMORY, emulator);
       ports.set(STORAGE, storage);
+      ports.set(ROM, this.deps.romReader(romPath));
       const toWindow = { postMessage: (msg: unknown) => post(msg as FromEngine), on: (cb: (m: unknown) => void) => this.listen(cb) };
       ports.set(UI_BRIDGE, createUiBridge(toWindow));
       ports.set(NETWORK, createNetworkProxy(toWindow)); // la sala la lleva la ventana (ADR 0013)

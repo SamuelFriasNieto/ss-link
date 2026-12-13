@@ -527,16 +527,81 @@ select {
   background: #2b3040;
 }
 
-/* Equipo del panel de estado: al pasar el ratón (o con el teclado) sale el resumen de cada Pokémon. */
-.party {
-  margin: 0;
-  padding-left: 18px;
+/* Un equipo, el tuyo o el de un amigo: una celda por Pokémon. Al pasar el ratón (o con el teclado) sale su tarjeta. */
+#side .party {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0;
+  list-style: none;
 }
 
 .party-mon {
-  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start; /* un huevo tiene menos filas: su nombre, a la altura de los demás */
+  gap: 2px;
+  padding: 4px 8px 8px;
   cursor: default;
-  border-radius: 4px;
+  border-radius: 6px;
+}
+
+/* El hueco está desde el principio: al llegar los sprites no se mueve nada. */
+.mon-sprite {
+  width: 80px;
+  height: 80px;
+}
+
+.mon-sprite canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.mon-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mon-level {
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+
+.hp {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: #11131a;
+}
+
+.hp::-webkit-meter-inner-element {
+  display: block;
+}
+
+.hp::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: #11131a;
+}
+
+.hp::-webkit-meter-optimum-value {
+  border-radius: 3px;
+  background: #4fc26b;
+}
+
+.hp::-webkit-meter-suboptimum-value {
+  border-radius: 3px;
+  background: #e8b93f;
+}
+
+.hp::-webkit-meter-even-less-good-value {
+  border-radius: 3px;
+  background: #e0584f;
 }
 
 .party-mon:hover,
@@ -545,16 +610,22 @@ select {
   outline: none;
 }
 
-.party-mon:has(.mon-card) {
-  anchor-name: --party-mon;
+/* La tarjeta cuelga del equipo entero, no de la celda: así no tapa a los demás Pokémon. */
+.party:has(.mon-card) {
+  anchor-name: --party;
+}
+
+.mon-card-title {
+  margin: 0 0 6px;
+  font-weight: 600;
 }
 
 .mon-card {
   /* Es más ancha que la columna de paneles, que se desplaza y la cortaría: sale de ella y tapa parte del juego. */
   position: fixed;
-  position-anchor: --party-mon;
+  position-anchor: --party;
   right: 24px;
-  /* Pegada al Pokémon: con un hueco, el ratón saldría antes de llegar al interruptor. Si no cabe debajo, va encima. */
+  /* Pegada al equipo: con un hueco, el ratón saldría antes de llegar al interruptor. Si no cabe debajo, va encima. */
   top: anchor(bottom);
   position-try-fallbacks: flip-block;
   z-index: 10;

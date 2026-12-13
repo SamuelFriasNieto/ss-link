@@ -1,4 +1,4 @@
-import { NETWORK, UI_BRIDGE, type FeaturePlugin } from '@ss-link/core';
+import { NETWORK, ROM, UI_BRIDGE, type FeaturePlugin } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FrameMailbox } from '../../src/engine/frame-mailbox';
 import { PATH, setup } from './fakes';
@@ -34,6 +34,27 @@ describe('EngineHost', () => {
     expect(session).toMatchObject({
       hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: 'soul-silver-es', familyWire: 1, features: ['quieta'] },
     });
+  });
+
+  // Los plugins leen de la ROM lo que el juego no tiene en memoria, como los sprites (ADR 0035).
+  test('los plugins pueden leer la ROM cargada, a trozos', async () => {
+    let read: number[] = [];
+    const reader: FeaturePlugin = {
+      kind: 'feature',
+      id: 'lectora',
+      name: 'Lectora',
+      requires: [],
+      requiresPorts: [ROM],
+      activate: (ctx) => {
+        void ctx.ports.get(ROM)!.read(0x0c, 4).then((b) => (read = [...b]));
+        return { dispose: () => {} };
+      },
+    };
+    const { host, posted } = setup({ features: [reader] });
+    await host.handle({ t: 'load', romPath: PATH });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ features: [{ id: 'lectora', available: true }] });
+    expect(String.fromCharCode(...read)).toBe('IPGS');
   });
 
   test('restaura la partida guardada antes de empezar', async () => {

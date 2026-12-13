@@ -123,11 +123,11 @@ Con una copia de la partida del usuario en `tools/headless`, se abrió la pantal
 ### Formato de red
 
 - Para dibujar el equipo de un amigo hace falta saber si cada Pokémon es variocolor y si es hembra. Hoy no viaja, y los ids del entrenador no se mandan a propósito (ADR 0015).
-- **`WirePartyMon` gana dos campos opcionales**, `shiny` y `female`, que no dicen nada de los ids. Una app anterior no los manda (sale el sprite normal) y no los lee. Es un cambio del formato de red (ADR).
+- **`WirePartyMon` gana tres campos opcionales**, `shiny`, `female` y `egg` (sin él, el huevo de un amigo saldría como el Pokémon que lleva dentro), que no dicen nada de los ids. Una app anterior no los manda (sale el sprite normal) y no los lee. Es un cambio del formato de red (ADR).
 
 ### ADR
 
-Un ADR nuevo, «Los sprites de los Pokémon salen de la ROM de cada jugador», con el acceso del núcleo a la ROM, la capacidad nueva y los dos campos de red. Va en el mismo cambio.
+Un ADR nuevo, «Los sprites de los Pokémon salen de la ROM de cada jugador», con el acceso del núcleo a la ROM, la capacidad nueva y los campos de red. Va en el mismo cambio.
 
 ## Objetivos
 

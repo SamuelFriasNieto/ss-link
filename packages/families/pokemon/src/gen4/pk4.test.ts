@@ -18,6 +18,8 @@ const cyndaquil = (pid: number): PartyMon => ({
   ivs: { hp: 31, atk: 0, def: 15, spa: 30, spd: 1, spe: 7 },
   evs: { hp: 4, atk: 252, def: 0, spa: 1, spd: 255, spe: 128 },
   ability: 0,
+  shiny: false,
+  female: false,
 });
 
 /**
@@ -89,6 +91,47 @@ describe('PK4 de equipo', () => {
     expect(decodePartyPk4(encryptPid0(plain))?.form).toBe(3);
   });
 
+  /** Un PK4 en claro con PID 0, de esa especie, con el byte 0x40 y los ids del entrenador (bloque A, 0x0C y 0x0E). */
+  function plainWith({ flags = 0, tid = 0, sid = 0, pid = 0 }: { flags?: number; tid?: number; sid?: number; pid?: number }) {
+    const plain = new Uint8Array(PK4_PARTY_SIZE);
+    const dv = new DataView(plain.buffer);
+    dv.setUint32(0x00, pid, true);
+    dv.setUint16(0x08, 25, true); // Pikachu
+    dv.setUint16(0x0c, tid, true);
+    dv.setUint16(0x0e, sid, true);
+    dv.setUint8(0x40, flags);
+    dv.setUint16(0x48, 0xffff, true);
+    dv.setUint16(0x90, 50, true);
+    return plain;
+  }
+
+  test('hembra es el bit 1 del byte 0x40', () => {
+    expect(decodePartyPk4(encryptPid0(plainWith({ flags: 0b010 })))?.female).toBe(true);
+    expect(decodePartyPk4(encryptPid0(plainWith({ flags: 0b101 })))?.female).toBe(false);
+  });
+
+  // Variocolor en Gen 4: ID ^ ID secreto ^ las dos mitades del PID < 8. Con PID 0, ID ^ ID secreto < 8.
+  test.each([
+    [0x1234, 0x1234, true],
+    [0x1234, 0x1233, true],
+    [0x1234, 0x123c, false],
+    [54321, 0, false],
+  ])('variocolor con ID %s e ID secreto %s: %s', (tid, sid, shiny) => {
+    expect(decodePartyPk4(encryptPid0(plainWith({ tid, sid })))?.shiny).toBe(shiny);
+  });
+
+  test.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('variocolor (%s) y hembra (%s) sobreviven a codificar y descodificar', (shiny, female) => {
+    for (const pid of [0, 0xdeadbeef]) {
+      const mon = { ...cyndaquil(pid), shiny, female };
+      expect(decodePartyPk4(encodePartyPk4(mon))).toEqual(mon);
+    }
+  });
+
   test('la naturaleza es el PID módulo 25, también con PID por encima de 2^31', () => {
     expect(decodePartyPk4(encodePartyPk4(cyndaquil(0xdeadbeef)))?.nature).toBe(0xdeadbeef % 25);
   });
@@ -102,6 +145,25 @@ describe('PK4 de equipo', () => {
     const bad = encodePartyPk4(cyndaquil(1));
     bad[0x10] ^= 0xff;
     expect(decodePartyPk4(bad)).toBeNull();
+  });
+
+  // El juego descifra en el sitio, y empieza por la zona de combate, que no tiene suma de comprobación: a medias, el
+  // Pokémon parecía bueno con un nivel y unos PS de basura (comprobado con el juego real: 1 de cada 13 fotogramas).
+  test.each([2, 4, 8, 100])('con los %i primeros bytes de la zona de combate ya descifrados por el juego, devuelve null', (done) => {
+    const raw = encodePartyPk4(cyndaquil(0xdeadbeef));
+    const dv = new DataView(raw.buffer);
+    let s = 0xdeadbeef;
+    for (let i = 0x88; i < 0x88 + done; i += 2) {
+      s = (Math.imul(s, 0x41c64e6d) + 0x6073) >>> 0;
+      dv.setUint16(i, dv.getUint16(i, true) ^ (s >>> 16), true);
+    }
+    expect(decodePartyPk4(raw)).toBeNull();
+  });
+
+  test.each([0, 0b111, 0x80, 0xf88])('con cualquier estado del juego (%i: dormido, intoxicado…) se lee', (status) => {
+    const plain = plainWith({});
+    new DataView(plain.buffer).setUint32(0x88, status, true);
+    expect(decodePartyPk4(encryptPid0(plain))).not.toBeNull();
   });
 
   test('ranura vacía (todo ceros) devuelve null', () => {

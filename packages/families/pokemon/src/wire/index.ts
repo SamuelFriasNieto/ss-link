@@ -43,6 +43,10 @@ export interface WirePartyMon {
   maxHp: number;
   /** Opcional: no lo manda una versión anterior de la app, ni nadie de un huevo. */
   details?: WireMonDetails;
+  /** Cómo se ve, para dibujar su sprite con la ROM de quien lo ve (ADR 0035). Solo van si lo son. */
+  shiny?: true;
+  female?: true;
+  egg?: true;
 }
 
 /** Un equipo tiene como mucho 6 Pokémon. */
@@ -67,6 +71,13 @@ const detailsOf = (m: PartyMon): WireMonDetails => ({
   evs: pickStats(m.evs),
 });
 
+/** Variocolor, hembra y huevo, solo si lo son: así lo que manda la app no crece para quien no lo es. */
+const looksOf = (m: { shiny?: boolean; female?: boolean; egg?: boolean }) => ({
+  ...(m.shiny === true ? { shiny: true as const } : {}),
+  ...(m.female === true ? { female: true as const } : {}),
+  ...(m.egg === true ? { egg: true as const } : {}),
+});
+
 /** El resumen que se manda de un Pokémon propio. De un huevo no va el detalle, como en el juego. */
 export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   pid: m.pid,
@@ -76,6 +87,7 @@ export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   hp: m.hp,
   maxHp: m.maxHp,
   ...(m.egg ? {} : { details: detailsOf(m) }),
+  ...looksOf(m),
 });
 
 const NATURES = 25;
@@ -111,7 +123,8 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   if (chars < 1 || chars > NICKNAME_MAX || withoutHidden(nickname) !== nickname) return null;
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp);
-  return details ? { pid, species, nickname, level, hp, maxHp, details } : { pid, species, nickname, level, hp, maxHp };
+  // Igual que el detalle: lo que no es `true` se descarta solo, y el Pokémon se sigue viendo.
+  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...looksOf(x) };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */

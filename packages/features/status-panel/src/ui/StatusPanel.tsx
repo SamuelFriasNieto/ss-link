@@ -1,17 +1,18 @@
 import type { UiChannel } from '@ss-link/core';
-import { speciesName } from '@ss-link/family-pokemon';
 import { PartyList } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
-import type { StatusMsg } from '../messages';
+import type { StatusMsg, StatusPanelMessage } from '../messages';
 
 /**
- * «Tu equipo». El equipo va en la lista común de la familia: al pasar el ratón por un Pokémon (o
- * llegar con el teclado) enseña su tarjeta, salvo si es un huevo. Todo el texto va como texto.
+ * «Tu equipo»: el sprite, el mote, el nivel y los PS de cada Pokémon, en la lista común de la familia. Al pasar el ratón
+ * por uno (o llegar con el teclado) sale su tarjeta, salvo si es un huevo. Todo el texto va como texto.
  */
-export function StatusPanel({ channel }: { channel: UiChannel<StatusMsg> }) {
+export function StatusPanel({ channel }: { channel: UiChannel<StatusPanelMessage> }) {
   const [msg, setMsg] = useState<StatusMsg | null>(null);
   useEffect(() => {
-    const sub = channel.on(setMsg);
+    const sub = channel.on((m) => {
+      if ('party' in m) setMsg(m);
+    });
     return () => sub.dispose();
   }, [channel]);
 
@@ -25,13 +26,7 @@ export function StatusPanel({ channel }: { channel: UiChannel<StatusMsg> }) {
         <p className="muted">{party.reason}</p>
       ) : (
         <>
-          <PartyList
-            items={party.mons.map((m, i) => ({
-              key: `${m.pid}-${i}`,
-              label: `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} — PS ${m.hp}/${m.maxHp}`,
-              card: m.egg ? null : m,
-            }))}
-          />
+          <PartyList mons={party.mons} channel={channel} />
           {party.source === 'scan' && <p className="muted">equipo encontrado automáticamente</p>}
         </>
       )}

@@ -2,16 +2,17 @@
 import type { UiChannel } from '@ss-link/core';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
-import type { FriendPanelMsg, FriendPanelRequest } from '../messages';
+import { lookOf } from '@ss-link/family-pokemon';
+import type { FriendPanelMessage, FriendPanelMsg } from '../messages';
 import { FriendPanel } from './FriendPanel';
 
 afterEach(cleanup);
 
 function channel() {
-  let cb: (m: FriendPanelMsg | FriendPanelRequest) => void = () => {};
+  const listeners = new Set<(m: FriendPanelMessage) => void>();
   const asked: unknown[] = [];
-  const ch: UiChannel<FriendPanelMsg | FriendPanelRequest> = { post: (m) => void asked.push(m), on: (c) => ((cb = c), { dispose() {} }) };
-  return { ch, asked, send: (m: FriendPanelMsg) => act(() => cb(m)) };
+  const ch: UiChannel<FriendPanelMessage> = { post: (m) => void asked.push(m), on: (c) => (listeners.add(c), { dispose: () => void listeners.delete(c) }) };
+  return { ch, asked, send: (m: FriendPanelMessage) => act(() => listeners.forEach((cb) => cb(m))) };
 }
 
 const fuego = { pid: 8, species: 155, nickname: 'Fuego', level: 7, hp: 22, maxHp: 24 };
@@ -44,7 +45,16 @@ describe('FriendPanel', () => {
     expect(screen.getByText('Pablo')).toBeTruthy();
     expect(screen.getByText(/SoulSilver/)).toBeTruthy();
     expect(screen.getByText('Mapa 70 · X 1 · Y 2')).toBeTruthy();
-    expect(screen.getByText('Fuego (Cyndaquil) Nv. 7 — PS 22/24')).toBeTruthy();
+    expect(within(screen.getByText('Fuego').closest('li')!).getByRole('meter', { name: 'PS 22 de 24' })).toBeTruthy();
+  });
+
+  // Salen de la ROM de quien los ve (ADR 0035): por la sala no viaja ningún dibujo.
+  test('pide los sprites del equipo de un amigo a su propia lógica', () => {
+    const { ch, asked, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    const shiny = { ...fuego, shiny: true as const };
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [shiny] }] });
+    expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(shiny)] });
   });
 
   test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0021)', () => {
@@ -58,7 +68,7 @@ describe('FriendPanel', () => {
       evs: { hp: 0, atk: 0, def: 0, spa: 8, spd: 0, spe: 4 },
     };
     send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [{ ...fuego, details }] }] });
-    const item = screen.getByText('Fuego (Cyndaquil) Nv. 7 — PS 22/24').closest('li')!;
+    const item = screen.getByText('Fuego').closest('li')!;
     expect(item.tabIndex).toBe(0);
     fireEvent.mouseEnter(item);
     const card = screen.getByRole('tooltip');
@@ -70,7 +80,7 @@ describe('FriendPanel', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
     send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', position: { mapId: 1, x: 1, y: 1 }, party: [fuego] }] });
-    fireEvent.mouseEnter(screen.getByText('Fuego (Cyndaquil) Nv. 7 — PS 22/24').closest('li')!);
+    fireEvent.mouseEnter(screen.getByText('Fuego').closest('li')!);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 

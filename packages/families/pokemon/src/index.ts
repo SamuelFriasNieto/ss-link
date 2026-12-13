@@ -7,4 +7,5 @@ export * from './gen4/pk4';
 export * from './gen4/text4';
 export * from './nature';
 export * from './species';
+export * from './sprites';
 export * from './wire';

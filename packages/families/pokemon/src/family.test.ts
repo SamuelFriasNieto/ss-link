@@ -43,6 +43,17 @@ describe('pokemonFamily', () => {
     expect(party.read()).toMatchObject({ source: 'scan', mons: [{ species: 152, nickname: 'CHIKORITA', level: 5 }] });
   });
 
+  test('un Pokémon que el juego tiene a medio descifrar sigue en el equipo', () => {
+    const view = ramWithParty();
+    const ctx = ctxWith(view);
+    pokemonFamily.activate(ctx);
+    const party = ctx.capabilities.get(PARTY);
+    const before = !isUnavailable(party) && party.read();
+    view.raw[0x2008 + 0x20] ^= 0xff;
+    expect(before).toMatchObject({ mons: [{ species: 152 }] });
+    expect(!isUnavailable(party) && party.read()).toEqual(before);
+  });
+
   test('sin memoria o sin equipo, el equipo no está disponible con un motivo', () => {
     const noMemory = ctxWith(null);
     pokemonFamily.activate(noMemory);
