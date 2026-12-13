@@ -57,8 +57,48 @@ export interface Overworld {
   show(friends: ReadonlyMap<string, Actor>): string[];
 }
 
+/** De quién es una partida: la reconoce en otra sala, otro día o tras cargar un estado (ADR 0030). */
+export interface StoryRun {
+  /** La historia de la partida: dos partidas solo comparten jefes si es la misma (`hgss`, la de HeartGold y SoulSilver). */
+  story: string;
+  /** El nombre del entrenador, ya como texto. */
+  name: string;
+  /** El ID del entrenador con su parte secreta (32 bits sin signo). El que enseña el juego es la mitad baja. */
+  trainerId: number;
+}
+
+/** Un jefe de la historia: su clave, igual en todas las versiones del juego, y su nombre para la interfaz. */
+export interface StoryBoss {
+  key: string;
+  name: string;
+}
+
+/** Lo que una partida acaba de recibir por un jefe, para contarlo: `['la Medalla Céfiro', 'la MT51']`. */
+export interface StoryGift {
+  boss: StoryBoss;
+  got: string[];
+}
+
+/** La historia de una partida: qué jefes ha vencido, y alcanzar a otra que va por delante (ADR 0030). */
+export interface Story {
+  /** De quién es la partida cargada. No disponible sin partida empezada, o con una versión que no se reconoce. */
+  run(): StoryRun | Unavailable;
+  /** Los jefes vencidos en esta partida, en el orden de la historia. */
+  beaten(): StoryBoss[] | Unavailable;
+  /** El jefe con esa clave en esta historia, o null si no es de ella. */
+  boss(key: string): StoryBoss | null;
+  /**
+   * Los jefes que esta partida debe tener vencidos: la lista completa cada vez, también vacía, y a menudo (en `frame`).
+   * Quien la implementa da lo que falte solo cuando es seguro para el juego, nunca quita nada y nunca da dos veces lo
+   * mismo. Lo que no es de esta historia se ignora. Devuelve lo que ha dado en esta llamada.
+   */
+  catchUp(keys: readonly string[]): StoryGift[];
+}
+
 export const PARTY = defineKey<PartyReader>('pokemon.party');
 export const POSITION = defineKey<PositionReader>('pokemon.position');
 export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 /** La ofrece cada motor que sepa hacerlo en la versión cargada: no hay respaldo genérico de familia. */
 export const OVERWORLD = defineKey<Overworld>('pokemon.overworld');
+/** La ofrece cada motor que sepa leer y escribir la historia de su juego: no hay respaldo genérico de familia. */
+export const STORY = defineKey<Story>('pokemon.story');

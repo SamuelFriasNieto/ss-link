@@ -1,6 +1,6 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
-import type { Actor, ActorLook, ActorPace, Facing } from '../capabilities';
+import type { Actor, ActorLook, ActorPace, Facing, StoryRun } from '../capabilities';
 import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
 
 export const WIRE_PROTOCOL = 1;
@@ -168,4 +168,37 @@ export function fromWire(w: WirePokemon): Uint8Array {
 /** La presencia en el mapa solo se muestra si los dos jugadores están en el mismo mundo. */
 export function sameWorld(a: WirePosition, b: WirePosition): boolean {
   return a.world === b.world;
+}
+
+/** De quién es una partida, tal como viaja (ADR 0031). Lo manda quien la juega: no es de fiar. */
+export type WireRun = StoryRun;
+
+/** Un nombre de entrenador de Gen 4 tiene 7 letras; se deja margen para otros juegos. */
+const TRAINER_NAME_MAX = 12;
+const STORY_ID = /^[a-z0-9-]{1,16}$/;
+
+export const toWireRun = ({ story, name, trainerId }: StoryRun): WireRun => ({ story, name, trainerId });
+
+/** Una partida que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
+export function parseWireRun(x: unknown): WireRun | null {
+  if (!isObj(x)) return null;
+  const { story, name, trainerId } = x;
+  if (typeof story !== 'string' || !STORY_ID.test(story) || !isInt(trainerId, 0, 0xffffffff)) return null;
+  if (typeof name !== 'string' || name.length > TRAINER_NAME_MAX * 2) return null;
+  const chars = Array.from(name).length;
+  if (chars < 1 || chars > TRAINER_NAME_MAX || withoutHidden(name) !== name) return null;
+  return { story, name, trainerId };
+}
+
+export const sameRun = (a: StoryRun, b: StoryRun) => a.story === b.story && a.name === b.name && a.trainerId === b.trainerId;
+
+/** Como mucho, cuántos jefes viajan en una lista: los de HG/SS no llegan a 50. */
+export const STORY_KEYS_MAX = 100;
+const STORY_KEY = /^[a-z0-9-]{1,32}$/;
+
+/** Las claves de los jefes que llegan de otro jugador, sin repetidas, o null si algo no cuadra. */
+export function parseStoryKeys(x: unknown): string[] | null {
+  if (!Array.isArray(x) || x.length > STORY_KEYS_MAX) return null;
+  if (!x.every((k): k is string => typeof k === 'string' && STORY_KEY.test(k))) return null;
+  return [...new Set(x)];
 }

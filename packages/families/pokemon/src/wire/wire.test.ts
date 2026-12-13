@@ -2,7 +2,21 @@ import { describe, expect, test } from 'vitest';
 import type { Actor } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
 import { partyMon } from '../testing';
-import { parseWireActor, parseWirePartyMon, parseWirePosition, toWireActor, toWirePartyMon, WIRE_PROTOCOL, type WirePartyMon, type WirePosition } from './index';
+import {
+  parseStoryKeys,
+  parseWireActor,
+  parseWirePartyMon,
+  parseWirePosition,
+  parseWireRun,
+  sameRun,
+  STORY_KEYS_MAX,
+  toWireActor,
+  toWirePartyMon,
+  toWireRun,
+  WIRE_PROTOCOL,
+  type WirePartyMon,
+  type WirePosition,
+} from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 0xdeadbeef, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
@@ -138,5 +152,57 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
 
   test.each([null, undefined, 'x', 3, []])('%j no es un personaje', (x) => {
     expect(parseWireActor(x)).toBeNull();
+  });
+});
+
+describe('de quién es una partida (WireRun, ADR 0031)', () => {
+  const run = { story: 'hgss', name: 'Lira', trainerId: 0x374cacc9 };
+
+  test('viaja tal cual y vuelve igual, solo con los campos conocidos', () => {
+    expect(parseWireRun(JSON.parse(JSON.stringify(toWireRun(run))))).toEqual(run);
+    expect(parseWireRun({ ...run, otra: 'cosa' })).toEqual(run);
+    expect(toWireRun({ ...run, otra: 'cosa' } as typeof run)).toEqual(run);
+  });
+
+  test('un nombre de Gen 4 con letras de otros idiomas vale', () => {
+    expect(parseWireRun({ ...run, name: 'Ñandú' })).toEqual({ ...run, name: 'Ñandú' });
+  });
+
+  test.each([
+    ['sin historia', { story: '' }],
+    ['una historia con mayúsculas', { story: 'HGSS' }],
+    ['un nombre vacío', { name: '' }],
+    ['un nombre demasiado largo', { name: 'Abcdefghijklm' }],
+    ['un nombre con caracteres invisibles', { name: 'Li​ra' }],
+    ['un ID negativo', { trainerId: -1 }],
+    ['un ID de más de 32 bits', { trainerId: 2 ** 32 }],
+    ['un ID con decimales', { trainerId: 1.5 }],
+  ])('se descarta con %s', (_what, change) => {
+    expect(parseWireRun({ ...run, ...change })).toBeNull();
+  });
+
+  test('dos partidas son la misma si coinciden historia, nombre e ID', () => {
+    expect(sameRun(run, { ...run })).toBe(true);
+    expect(sameRun(run, { ...run, name: 'Eco' })).toBe(false);
+    expect(sameRun(run, { ...run, trainerId: 1 })).toBe(false);
+    expect(sameRun(run, { ...run, story: 'pt' })).toBe(false);
+  });
+});
+
+describe('las claves de los jefes vencidos (ADR 0031)', () => {
+  test('una lista de claves cortas vale, sin repetidas', () => {
+    expect(parseStoryKeys(['gym-falkner', 'rival-azalea', 'gym-falkner'])).toEqual(['gym-falkner', 'rival-azalea']);
+    expect(parseStoryKeys([])).toEqual([]);
+  });
+
+  test.each([
+    ['algo que no es una lista', 'gym-falkner'],
+    ['una clave vacía', ['']],
+    ['una clave con mayúsculas', ['Gym-Falkner']],
+    ['una clave larguísima', ['a'.repeat(33)]],
+    ['algo que no es texto', [1]],
+    ['demasiadas claves', Array.from({ length: STORY_KEYS_MAX + 1 }, (_, i) => `jefe-${i}`)],
+  ])('se descarta con %s', (_what, x) => {
+    expect(parseStoryKeys(x)).toBeNull();
   });
 });

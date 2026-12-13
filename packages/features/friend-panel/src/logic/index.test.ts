@@ -13,11 +13,12 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { PARTY, POSITION, type PartyMon } from '@ss-link/family-pokemon';
+import { PARTY, POSITION, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
-import { friendPanelLogic } from './index';
+import { DUO_CHANNEL } from './duo/wire';
+import { FRIEND_PANEL_ID, friendPanelLogic } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 /** Lo que viaja por la sala de chikorita: el resumen y el detalle de su tarjeta (ADR 0021). */
@@ -47,25 +48,45 @@ const pablo: RoomPeer = { id: 'p1', name: 'Pablo', appVersion: '0.2.0', game };
 function fakeNetwork() {
   let peers: RoomPeer[] = [];
   const peerCbs = new Set<(p: RoomPeer[]) => void>();
-  const msgCbs = new Set<(from: string, msg: unknown) => void>();
-  const sent: { to: string; msg: unknown }[] = [];
+  const msgCbs = new Map<string, Set<(from: string, msg: unknown) => void>>();
+  /** Lo enviado por cada canal: el del panel y el de la pareja. */
+  const sentOn = new Map<string, { to: string; msg: unknown }[]>([
+    [FRIEND_PANEL_ID, []],
+    [DUO_CHANNEL, []],
+  ]);
   const net: Network = {
     peers: () => peers,
     onPeers: (cb): Disposable => (peerCbs.add(cb), { dispose: () => peerCbs.delete(cb) }),
     channel: (id) => ({
-      send: (to, msg) => void sent.push({ to, msg: JSON.parse(JSON.stringify({ id, msg })).msg }),
-      on: (cb): Disposable => (msgCbs.add(cb), { dispose: () => msgCbs.delete(cb) }),
+      send: (to, msg) => void sentOn.get(id)!.push({ to, msg: JSON.parse(JSON.stringify(msg)) }),
+      on: (cb): Disposable => {
+        const set = msgCbs.get(id) ?? new Set();
+        msgCbs.set(id, set.add(cb));
+        return { dispose: () => set.delete(cb) };
+      },
     }),
   };
   return {
     net,
-    sent,
+    sent: sentOn.get(FRIEND_PANEL_ID)!,
+    duoSent: sentOn.get(DUO_CHANNEL)!,
     setPeers: (p: RoomPeer[]) => ((peers = p), peerCbs.forEach((cb) => cb(p))),
-    receive: (from: string, msg: unknown) => msgCbs.forEach((cb) => cb(from, msg)),
+    receive: (from: string, msg: unknown) => msgCbs.get(FRIEND_PANEL_ID)?.forEach((cb) => cb(from, msg)),
+    receiveDuo: (from: string, msg: unknown) => msgCbs.get(DUO_CHANNEL)?.forEach((cb) => cb(from, msg)),
   };
 }
 
-function setup() {
+/** Una partida de SoulSilver con su historia, sin jefes vencidos. */
+const lira = { story: 'hgss', name: 'Lira', trainerId: 1 };
+const eco = { story: 'hgss', name: 'Eco', trainerId: 2 };
+const fakeStory = (): Story => ({
+  run: () => lira,
+  beaten: () => [],
+  boss: () => null,
+  catchUp: () => [],
+});
+
+function setup({ story = false } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -90,6 +111,7 @@ function setup() {
   };
   ctx.capabilities.provide(POSITION, { read: () => mine.position ?? unavailable('sin posición') }, 'engine');
   ctx.capabilities.provide(PARTY, { read: () => (mine.party ? { mons: mine.party, source: 'engine' } : unavailable('sin equipo')) }, 'engine');
+  if (story) ctx.capabilities.provide(STORY, fakeStory(), 'engine');
   let count = 0;
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', ++count);
@@ -265,5 +287,70 @@ describe('friendPanelLogic: lo que se muestra', () => {
     expect(s.posted).toEqual([{ friends: [] }]);
     s.frames(30);
     expect(s.posted).toHaveLength(1);
+  });
+});
+
+describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
+  const duoState = (run: unknown, partner: unknown = null) => ({ v: 1, t: 'state', run, partner, beaten: [] });
+
+  /** Con tu partida de SoulSilver y Pablo en la sala con la suya. */
+  const withPablo = () => {
+    const s = setup({ story: true });
+    s.frames(30);
+    s.setPeers([pablo]);
+    s.receiveDuo('p1', duoState(eco));
+    return s;
+  };
+
+  test('sin la historia de la partida (otro juego), ni manda nada por su canal ni hay botones', () => {
+    const s = setup();
+    s.frames(60);
+    s.setPeers([pablo]);
+    s.receiveDuo('p1', duoState(eco));
+    expect(s.duoSent).toEqual([]);
+    expect(s.last().friends[0]).not.toHaveProperty('duo');
+    expect(s.last()).not.toHaveProperty('duo');
+  });
+
+  test('con una partida de HG/SS manda su estado, y junto a quien también puede sale el botón', () => {
+    const s = withPablo();
+    expect(s.duoSent).toContainEqual({ to: '*', msg: duoState(lira) });
+    expect(s.last().friends[0].duo).toEqual({ state: 'none' });
+  });
+
+  test('pedirlo desde la ventana manda la petición y deja al amigo esperando', () => {
+    const s = withPablo();
+    s.ui({ t: 'duo-ask', id: 'p1' });
+    expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'ask' } });
+    expect(s.last().friends[0].duo).toEqual({ state: 'asking' });
+    s.ui({ t: 'duo-cancel' });
+    expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'cancel' } });
+  });
+
+  test('la pregunta de otro llega a la ventana, y aceptar os empareja', () => {
+    const s = withPablo();
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    expect(s.last().duo).toEqual({ asked: { id: 'p1', name: 'Pablo' }, partner: null });
+    s.ui({ t: 'duo-answer', yes: true });
+    expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'answer', yes: true, taken: false } });
+    expect(s.last().friends[0].duo).toEqual({ state: 'partner' });
+    expect(s.last().duo).toEqual({ asked: null, partner: { name: 'Pablo', here: true } });
+  });
+
+  test('deshacer la pareja desde la ventana se lo dice al otro', () => {
+    const s = withPablo();
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    s.ui({ t: 'duo-answer', yes: true });
+    s.ui({ t: 'duo-end' });
+    expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'end' } });
+    expect(s.last().friends[0].duo).toEqual({ state: 'none' });
+  });
+
+  test('lo que pide la ventana y no se entiende se ignora', () => {
+    const s = withPablo();
+    const before = s.duoSent.length;
+    s.ui({ t: 'duo-ask' });
+    s.ui({ t: 'duo-answer', yes: 'sí' });
+    expect(s.duoSent).toHaveLength(before);
   });
 });

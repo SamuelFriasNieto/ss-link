@@ -11,9 +11,14 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core` y `family-
 - Fase 1: solo cuando el equipo rival tiene un Pokémon (un salvaje).
 - Versiones: `heart-gold-en.json` (con `battlePointer`). SoulSilver ES sin `battlePointer` (por confirmar: probablemente `0x021D1150`).
 - Posición dentro del bloque: mapa, entrada, x, y (s32). El mundo es siempre `johto` (ADR 0015): todos los mapas de HG/SS, también Kanto, comparten numeración.
-- **El mapa** (`overworld/`, ADR 0028): `OVERWORLD`, los amigos de la sala como personajes del juego. Es la única parte que **escribe en el juego y ejecuta código en él**:
+- **El mapa** (`overworld/`, ADR 0028): `OVERWORLD`, los amigos de la sala como personajes del juego. Es la única parte que **ejecuta código en el juego**:
   - `game-code.ts`: las funciones del juego, por su huella. Si una no aparece exactamente una vez, en esa versión no se toca nada.
   - `game-call.ts`: pide al juego que ejecute una función. El código va en Thumb a mano; `src/test/thumb.ts` lo ejecuta en los tests. Nunca se engancha dos veces: se llamaría a sí mismo.
   - `field.ts`: la forma del mapa y de sus personajes. `overworld.ts`: a quién crear, mover o quitar.
+  - `field-watch.ts`: encuentra y vigila el mapa en marcha. Uno solo por sesión, compartido con la historia.
   - **Ningún amigo puede acabar en el `.sav`:** con una tarea del mapa en marcha no hay ninguno. Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools overworld` con una copia de una partida.
+- **La historia** (`story/`, ADR 0030): `STORY`, para la historia en pareja. Es la única parte que **escribe en la partida a propósito**, para que se quede al guardar:
+  - `story.ts`: lee el perfil (`+0x74`: nombre, ID, medallas) y las banderas y variables (`+0xDF4`) del bloque de la partida, y escribe medallas, banderas, variables y la MT en su bolsillo (`+0x634 + 0x35C`, ordenado como lo deja el juego). Trabaja sobre una copia y escribe de vuelta solo las partes que cambian.
+  - **Solo escribe con el mapa en marcha y libre** (el mismo `watchField` del mapa), y nunca en un mapa cuya escena cambie el jefe (`awayFrom`). Nunca baja una variable ni da dos veces lo mismo: un jefe con su medalla ya no se toca.
+  - `bosses.ts`: los jefes, como dato del juego sacado de los guiones de pret (con el nombre de cada número al lado). **Un jefe nuevo, o cambiar uno, pide pasar `pnpm --filter @ss-link/tools story -- <rom> <copia.sav> <clave>`** con una partida de antes de ese jefe: da, anda, guarda y reabre.
 - Cómo encontrar direcciones de una versión nueva: README, "Cómo encontrar direcciones" (`tools/`).

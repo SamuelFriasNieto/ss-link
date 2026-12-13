@@ -10,15 +10,36 @@ export interface FriendView {
   position: { mapId: number; x: number; y: number } | { reason: string };
   /** Su equipo, o el motivo de no tenerlo. */
   party: WirePartyMon[] | { reason: string };
+  /** La pareja con él (ADR 0030). Sin esto, no hay botón: no puede emparejarse contigo. */
+  duo?: DuoView;
+}
+
+/** La pareja vista desde la línea de un amigo. `none`: se le puede pedir, con un aviso si lo hay. */
+export type DuoView = { state: 'none'; note?: string } | { state: 'asking' } | { state: 'partner' };
+
+/** La pareja vista desde el panel entero. */
+export interface DuoPanel {
+  /** Quién te está pidiendo ser tu pareja ahora mismo: la ventana lo pregunta con un diálogo. */
+  asked: { id: string; name: string } | null;
+  /** Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. */
+  partner: { name: string; here: boolean; news?: string } | null;
 }
 
 /** Lo que la lógica (motor) envía a la interfaz (ventana). */
 export interface FriendPanelMsg {
   friends: FriendView[];
+  /** Solo si hay algo que enseñar: una pregunta o una pareja. */
+  duo?: DuoPanel;
 }
 
 /**
  * Lo que la interfaz pide a la lógica. `ready`: se acaba de montar y quiere el estado actual (el primer mensaje de la
  * lógica sale antes de que la ventana monte el panel, y el canal no guarda nada para quien escucha tarde).
  */
-export type FriendPanelRequest = { t: 'ready' };
+export type FriendPanelRequest =
+  | { t: 'ready' }
+  /** Pedir a un amigo ser su pareja, retirar la petición, contestar a la de otro o deshacer la pareja. */
+  | { t: 'duo-ask'; id: string }
+  | { t: 'duo-cancel' }
+  | { t: 'duo-answer'; yes: boolean }
+  | { t: 'duo-end' };

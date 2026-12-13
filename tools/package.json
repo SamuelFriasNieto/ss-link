@@ -10,7 +10,8 @@
     "sound": "tsx sound/cli.ts",
     "typecheck": "tsc --noEmit",
     "states": "tsx states/cli.ts",
-    "overworld": "tsx overworld/cli.ts"
+    "overworld": "tsx overworld/cli.ts",
+    "story": "tsx story/cli.ts"
   },
   "devDependencies": {
     "vitest": "^5.1.2",

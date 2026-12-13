@@ -1,23 +1,29 @@
 // Panel de amigos (fase 2): manda por la sala la posición y el equipo propios cuando cambian, y enseña los de los
-// demás jugadores. Solo lectura: nunca escribe en la memoria del juego.
-import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, UI_BRIDGE } from '@ss-link/core';
+// demás jugadores. Desde él se hace también la historia en pareja (ADR 0030 y 0031, `duo/`): el panel no escribe en la
+// memoria del juego, pero pide al motor, por `STORY`, que la partida alcance a la de la pareja.
+import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, STORAGE, UI_BRIDGE } from '@ss-link/core';
 import {
   PARTY,
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
   sameWorld,
+  STORY,
   toWirePartyMon,
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
 import type { FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
+import { Duo } from './duo/duo';
+import { DUO_CHANNEL } from './duo/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
 
 export const FRIEND_PANEL_ID = 'friend-panel';
 /** Cada cuántos fotogramas se leen posición y equipo (~6 veces por segundo). Solo se mandan si han cambiado. */
 const READ_EVERY_FRAMES = 10;
+/** Cada cuántos fotogramas mira la pareja la historia de la partida (~2 veces por segundo). */
+const DUO_EVERY_FRAMES = 30;
 
 const UNREADABLE = 'Ha enviado datos que no se entienden';
 
@@ -41,6 +47,15 @@ export const friendPanelLogic: FeaturePlugin = {
     const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMsg | FriendPanelRequest>(FRIEND_PANEL_ID);
     const net = ctx.ports.get(NETWORK)!;
     const channel = net.channel(FRIEND_PANEL_ID);
+    const duoChannel = net.channel(DUO_CHANNEL);
+    const duo = new Duo({
+      story: () => {
+        const story = ctx.capabilities.get(STORY);
+        return isUnavailable(story) ? null : story;
+      },
+      send: (to, msg) => duoChannel.send(to, msg),
+      storage: ctx.ports.get(STORAGE) ?? null,
+    });
 
     let mine: FriendState | null = null;
     let mineJson = '';
@@ -69,8 +84,11 @@ export const friendPanelLogic: FeaturePlugin = {
     };
 
     const view = (peer: RoomPeer): FriendView => {
-      const base = { id: peer.id, name: peer.name, game: peer.game?.label ?? null };
-      const reason = incompatibility(peer) ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
+      const incompatible = incompatibility(peer);
+      // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
+      const pair = incompatible === null ? duo.view(peer.id) : null;
+      const base = { id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(pair ? { duo: pair } : {}) };
+      const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       const got = received.get(peer.id);
       if (reason !== null || got === undefined) return { ...base, position: { reason: reason! }, party: { reason: reason! } };
       if (got === UNREADABLE) return { ...base, position: { reason: UNREADABLE }, party: { reason: UNREADABLE } };
@@ -84,7 +102,8 @@ export const friendPanelLogic: FeaturePlugin = {
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
     const publish = () => {
-      const msg: FriendPanelMsg = { friends: net.peers().map(view) };
+      const panel = duo.panel();
+      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner ? { duo: panel } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;
@@ -106,19 +125,28 @@ export const friendPanelLogic: FeaturePlugin = {
           if (mine) channel.send(peer.id, mine);
         }
         for (const id of [...greeted]) if (!ids.has(id)) greeted.delete(id);
+        duo.peers(peers.filter((p) => incompatibility(p) === null).map(({ id, name }) => ({ id, name })));
         publish();
       }),
       ui.on((m) => {
-        if (typeof m === 'object' && m !== null && 't' in m && m.t === 'ready') {
+        if (typeof m !== 'object' || m === null || !('t' in m)) return;
+        const r = m as Record<string, unknown>;
+        if (r.t === 'ready') {
           lastUi = ''; // la interfaz acaba de montarse: el estado actual, aunque no haya cambiado
           publish();
-        }
+        } else if (r.t === 'duo-ask' && typeof r.id === 'string') duo.ask(r.id);
+        else if (r.t === 'duo-cancel') duo.cancel();
+        else if (r.t === 'duo-answer' && typeof r.yes === 'boolean') duo.answer(r.yes);
+        else if (r.t === 'duo-end') duo.end();
       }),
+      duoChannel.on((from, msg) => duo.receive(from, msg)),
+      duo.onChange(publish),
       channel.on((from, msg) => {
         received.set(from, parseFriendState(msg) ?? UNREADABLE);
         publish();
       }),
       ctx.events.on('frame', (n) => {
+        if (n % DUO_EVERY_FRAMES === 0) duo.tick();
         if (n % READ_EVERY_FRAMES !== 0) return;
         const next = readMine();
         const json = JSON.stringify(next);

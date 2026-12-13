@@ -1,7 +1,7 @@
 # Historia en pareja (diseño)
 
 - Fecha: 2026-12-13
-- Estado: propuesta
+- Estado: aprobado (2026-12-13)
 - Parte de: `main` con el PR #18 integrado (amigos en el mapa)
 
 ## Intención
@@ -95,7 +95,7 @@ Dónde se guarda la pareja:
 | Capa | Qué gana |
 |---|---|
 | `families/pokemon` | La capacidad `STORY` y el formato de red de la historia |
-| `engines/pokemon-hgss` | La implementación: leer y escribir la partida, la tabla de jefes y dar la MT llamando al juego |
+| `engines/pokemon-hgss` | La implementación: leer y escribir la partida, la tabla de jefes y meter la MT en la mochila |
 | `features/friend-panel` | La pareja: los botones, la petición, lo que se manda por la sala, lo que se guarda y a quién dar qué |
 | `tools/story` | La prueba con el juego real, para repetirla |
 
@@ -106,8 +106,8 @@ Lleva dos ADR, en el mismo cambio: uno para la capacidad y para que el motor esc
 ### La capacidad `STORY`
 
 - `run()`: de quién es la partida cargada (la historia, `hgss`; el nombre y el ID del entrenador), o no disponible con su motivo: sin partida empezada, o con una versión que no se reconoce.
-- `beaten()`: los jefes vencidos en esta partida, cada uno con una clave estable (`gym-morty`, `rival-azalea`…) y su nombre para la interfaz.
-- `grant(keys)`: pide que esta partida tenga lo que traen esos jefes. Quien la implementa lo hace cuando es seguro y dice qué ha dado (con lo que el panel cuenta: «tienes la Medalla Niebla y la MT30»). Lo que ya tiene no se toca.
+- `beaten()`: los jefes vencidos en esta partida, cada uno con una clave estable (`gym-morty`, `rival-azalea`…) y su nombre para la interfaz. `boss(key)` da el nombre de uno.
+- `catchUp(keys)`: la lista completa de jefes que esta partida debe tener, a menudo. Quien la implementa da lo que falte cuando es seguro y dice qué ha dado (con lo que el panel cuenta: «tienes la Medalla Niebla y la MT30»). Lo que ya tiene no se toca.
 
 La funcionalidad decide **qué** dar (pareja, sala). El motor decide **cuándo y cómo**, porque de eso depende la partida.
 
@@ -134,12 +134,13 @@ Se saca de los guiones de pret/pokeheartgold, y la de LinkCable sirve para contr
 
 - Solo con la tarea del protagonista corriendo y sin ninguna tarea del mapa, la misma condición que los amigos del mapa (ADR 0028): el juego no está en una escena ni guardando.
 - Medalla, banderas y variables se escriben en la partida. Las variables **solo suben**, y si la partida ya tiene al jefe vencido, no se toca nada de él.
-- La MT se mete con la función del propio juego que añade objetos a la mochila, encontrada por su huella como las del mapa. Su bandera de entregada se pone solo si el juego dice que la ha añadido. Si no se encuentra la función, se da todo menos la MT y el panel lo dice.
-- **Un solo `GameCaller` en el motor**, compartido con el mapa, porque engancharse dos veces colgaría el juego. Una llamada cada vez: la historia espera turno.
+- La MT se escribe en su bolsillo de la mochila tal como lo deja el juego: si ya la hay, suma, y si no, ocupa un hueco; el bolsillo queda ordenado por número. Su bandera de entregada solo se pone si cabe. *Cambiado al desarrollar:* el diseño decía llamar a la función del juego con `GameCaller`, pero la partida real confirmó dónde está el bolsillo, y así no se ejecuta código ni se comparte el enganche con el mapa (ADR 0030).
+- **El vigilante del mapa es uno solo** (`watchField`), compartido con los amigos del mapa.
+- Se trabaja sobre una copia de la partida, y se escriben de vuelta, enteras, solo las partes que hayan cambiado.
 
 ### La pareja y la red
 
-Por el canal del panel de amigos, junto a lo que ya manda (`FriendState`), viajan mensajes nuevos, con `v: 1`. Una app anterior no los entiende y los descarta, como cualquier mensaje que no cuadra. Por eso el botón solo sale junto a quien ha mandado su `state`:
+Por un canal propio del panel, `friend-panel.duo`, viajan mensajes con `v: 1`. *Cambiado al desarrollar:* el diseño los mandaba por el canal del panel, pero una app anterior habría dejado de enseñar los datos del amigo al no entenderlos (ADR 0031). El botón solo sale junto a quien ha mandado su `state`:
 
 - `state`: mi partida (`run`), la de mi pareja o `null`, y los jefes que he vencido. Se manda cuando cambia y a quien entra en la sala.
 - `ask`, `cancel`, `answer` (`yes`, o `taken` si ya tiene pareja) y `end`: pedir, retirar la petición, contestar y deshacer. Una petición caduca al minuto o si quien la hizo se va (propuesta, como LinkCable). Solo vale una petición abierta por jugador; otra del mismo sustituye a la anterior.

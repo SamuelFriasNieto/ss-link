@@ -1,0 +1,47 @@
+# 0030. La historia compartida: capacidad STORY y el motor escribe en la partida a propósito
+
+- Estado: Propuesto
+- Fecha: 2026-12-13
+
+## Contexto
+
+El usuario quiere hacerse la historia con su compañero, como en el modo Co-op de LinkCable (`docs/superpowers/specs/2026-12-13-historia-en-pareja-design.md`). En esta primera fase: dos jugadores se emparejan para una partida, y lo que uno vence contra un jefe (medalla, MT y la historia que sigue) llega a la partida del otro.
+
+- **Hay que reconocer una partida** en otra sala, otro día o tras cargar un estado. ss-link no tiene cuentas.
+- **Hay que saber qué jefes ha vencido una partida, y dárselos a otra.** El juego lo guarda todo en la partida: las medallas en el perfil del entrenador, y los entrenadores vencidos y la historia en sus banderas y variables.
+- **Esta vez lo escrito tiene que quedarse en el `.sav`.** Los amigos del mapa (ADR 0028) no deben acabar en la partida; esto sí.
+- **LinkCable** lo da escribiendo en las banderas y variables y mete la MT llamando a la función del juego que añade objetos. Sus tablas coinciden con los guiones de pret/pokeheartgold.
+
+## Decisión
+
+**La familia Pokémon gana la capacidad `STORY` (`Story`),** sin respaldo de familia: la ofrece cada motor que sepa.
+
+- `run()`: de quién es la partida (`StoryRun`: la historia, `hgss`; el nombre y el ID del entrenador con su parte secreta).
+- `beaten()`: los jefes vencidos, con una clave estable (`gym-falkner`) y su nombre para la interfaz. `boss(key)` da el nombre de uno.
+- `catchUp(keys)`: la lista completa de jefes que la partida debe tener vencidos, a menudo. El motor da lo que falte cuando es seguro, nunca quita nada, nunca da dos veces lo mismo y devuelve lo que ha dado (`StoryGift`).
+- Quien pide decide **qué** jefes (la pareja). El motor decide **cuándo y cómo**, porque de eso depende la partida.
+
+**El motor HG/SS la implementa en `story/`:**
+
+- **Lee y escribe en el bloque de la partida** (ADR 0018): el perfil (`PlayerProfile`, en `+0x74`), la mochila (`+0x634`) y las banderas y variables (`SaveVarsFlags`, en `+0xDF4`). Cada parte va seguida de 4 bytes de control. Como el resto del bloque, es del juego y no de cada versión. Comprobado con SoulSilver España.
+- **La tabla de jefes es dato del juego** (`bosses.ts`), sacada de los guiones de pret y contrastada con la de LinkCable: números de entrenador, medalla, MT con su bandera de entregada, entrenadores del gimnasio, banderas que pone y quita, variables que alcanzan, contadores de medallas y los mapas en los que no se da. Por ahora, los 16 líderes.
+- **Dar un jefe** es poner el bit de la medalla y marcar como vencidos al jefe y a los de su gimnasio. También pone y quita sus banderas y sube sus variables, que nunca bajan. Si la partida ya tiene la medalla, no se toca nada de ese jefe.
+- **La MT se escribe en su bolsillo como lo deja el juego:** suma si ya la hay, si no ocupa un hueco, y el bolsillo queda ordenado por número. Su bandera de entregada solo se pone si cabe. No se ejecuta código del juego.
+- **Solo se escribe con el mapa en marcha, comprobado y sin ninguna tarea suya,** la condición de los amigos del mapa (ADR 0028). Así el juego no está en una escena ni guardando. El vigilante del mapa (`watchField`) es uno solo y lo comparten los dos.
+- **No se da mientras el jugador esté en un mapa cuya escena cambia** (`awayFrom`). Por ejemplo, el laboratorio de Elm con Pegaso.
+- **Se trabaja sobre una copia** y se escriben de vuelta, enteras, solo las partes que han cambiado: perfil, bolsillo de MT o banderas y variables.
+
+## Alternativas consideradas
+
+- **Meter la MT llamando a `Bag_AddItem` con `GameCaller`, como LinkCable:** habría que buscar otra huella y compartir el código que se engancha al protagonista con los amigos del mapa. Hacer lo mismo que hace el juego con el bolsillo basta, y no ejecuta nada.
+- **Saber qué jefe ha caído mirando el final de cada combate:** habría que enganchar el combate. El juego ya lo deja apuntado en la partida.
+- **Copiar las tablas de LinkCable:** son trabajo suyo. Las nuestras salen de pret, que es público, y las suyas sirven para contrastar.
+- **Una lista de direcciones por versión:** la forma del bloque es la misma en todas, como ya decidió el ADR 0018.
+
+## Consecuencias
+
+- **Es la primera parte de la app que cambia la partida a propósito, y no se puede deshacer.** Un dato mal puesto en la tabla podría dejar una historia incoherente. Cada jefe tiene que pasar `pnpm --filter @ss-link/tools story` con una copia de una partida real antes de darlo por bueno.
+- Comprobado con SoulSilver España y Pegaso: medalla y MT51, andar, abrir el menú, guardar y reabrir. **Faltan los otros 15 líderes con el juego real, HeartGold y los demás idiomas.**
+- El rival, el Team Rocket, las chicas kimono, el Alto Mando, Lance y Rojo se añaden después, como datos de la tabla.
+- Lo que se da está en la memoria hasta que el jugador guarde. Si no guarda, la pareja se lo vuelve a dar.
+- Quien implemente `STORY` en otro motor (Platino, la web) debe cumplir lo mismo: nunca bajar nada, nunca dar dos veces, solo cuando el juego está libre.
