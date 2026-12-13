@@ -1,0 +1,30 @@
+// Lo que hay en la mochila según el propio juego. Al abrirla, el juego apunta en memoria dónde empieza cada bolsillo
+// (`BagView` en github.com/pret/pokeheartgold): se lee por ahí, sin usar las posiciones del motor. Con ellas, un error de
+// 32 bytes pasó todas las pruebas: se escribía y se leía en el mismo sitio equivocado (ADR 0030).
+import type { MemoryView } from '@ss-link/core';
+
+/** Los bolsillos, en el orden en que los enseña el juego. */
+export const POCKET = { items: 0, medicine: 1, balls: 2, machines: 3, berries: 4, mail: 5, battle: 6, key: 7 } as const;
+const SLOTS = { [POCKET.machines]: 101, [POCKET.key]: 50, [POCKET.items]: 165 };
+const POCKETS = 8;
+const ENTRY = 12;
+
+/** Los objetos de un bolsillo, por su número, con la mochila abierta en pantalla. Null si no está abierta. */
+export function openBag(view: MemoryView): ((pocket: 0 | 3 | 7) => number[]) | null {
+  for (let a = 0x02200000; a < 0x023c0000; a += 4) {
+    const slots = new Map<number, number>();
+    for (let i = 0; i < POCKETS; i++) {
+      const at = a + i * ENTRY;
+      const id = view.u8(at + 8)!;
+      if (id !== i || !view.contains(view.u32(at)!)) break;
+      slots.set(id, view.u32(at)!);
+    }
+    if (slots.size < POCKETS) continue;
+    const all = [...slots.values()];
+    // Los ocho están en la misma mochila, que ocupa menos de 2 KiB.
+    if (new Set(all).size < POCKETS || Math.max(...all) - Math.min(...all) > 0x800) continue;
+    return (pocket) =>
+      Array.from({ length: SLOTS[pocket] }, (_, i) => view.u16(slots.get(pocket)! + 4 * i)!).filter((item) => item !== 0);
+  }
+  return null;
+}

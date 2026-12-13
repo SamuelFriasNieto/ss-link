@@ -393,6 +393,13 @@ describe('compartir la historia', () => {
     expect(b.story.beatenKeys).toEqual(['gym-bugsy']);
   });
 
+  test('sin pareja también se llama al motor, sin pedirle nada: así puede arreglar lo que una versión anterior dejó mal', async () => {
+    const { r, a } = await pair();
+    a.story.asked = [];
+    await r.tick(2);
+    expect(a.story.asked).toEqual([[], []]);
+  });
+
   test('sin pareja no se comparte nada', async () => {
     const { r, a, b } = await pair();
     b.story.beatenKeys = ['gym-falkner'];

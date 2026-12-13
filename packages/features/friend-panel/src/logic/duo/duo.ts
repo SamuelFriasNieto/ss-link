@@ -167,6 +167,8 @@ export class Duo {
       this.changed();
     }
     if (this.record && story) this.share(story, now);
+    // Sin pareja también: el motor aprovecha para devolver a su sitio lo que una versión anterior de la app dejó mal.
+    else if (this.mine.run && story) story.catchUp([]);
     this.flush();
   }
 

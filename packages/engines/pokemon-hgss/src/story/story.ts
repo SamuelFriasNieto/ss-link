@@ -17,8 +17,20 @@ const PROFILE = { at: 0x74, name: 0, nameChars: 8, id: 16, version: 28, johtoBad
 const VARS_FLAGS = { at: 0xdf4, vars: 368, varBase: 0x4000, flags: 2912 };
 const FLAGS_AT = VARS_FLAGS.at + VARS_FLAGS.vars * 2;
 const VARS_FLAGS_SIZE = VARS_FLAGS.vars * 2 + VARS_FLAGS.flags / 8;
-const KEY_POCKET = { at: 0x634 + 0x294, slots: 50 };
-const TM_POCKET = { at: 0x634 + 0x35c, slots: 101 };
+/**
+ * Los bolsillos de la mochila. Comprobado con lo que hay en una partida de verdad, no solo sumando tamaños: antes del
+ * +0x654 van el equipo y los efectos de los zumos de Bonguri, que son 32 bytes fáciles de olvidar. Coinciden con PKHeX.
+ */
+const ITEM_POCKET = { at: 0x654, slots: 165 };
+const KEY_POCKET = { at: 0x8e8, slots: 50 };
+const TM_POCKET = { at: 0x9b0, slots: 101 };
+type Pocket = typeof ITEM_POCKET;
+/** MT y MO, por su número de objeto. */
+const isMachine = (item: number) => item >= 328 && item <= 427;
+/** Los objetos clave de HG/SS van después de las MO. */
+const isKeyItem = (item: number) => item >= 428 && item <= 536;
+/** Los objetos clave que puede dar un jefe. */
+const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, b.hg ?? {}, b.ss ?? {}]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
 /** La partida de cada juego lleva su número. Otro valor: no es una partida de HG/SS. */
 const VERSION = { heartGold: 7, soulSilver: 8 };
 const VERSIONS = Object.values(VERSION);
@@ -30,11 +42,18 @@ export const STORY_ID = 'hgss';
 
 const trainerFlag = (trainer: number) => TRAINER_FLAG_BASE + trainer;
 
+interface Slot {
+  item: number;
+  quantity: number;
+}
+const byNumber = (slots: Slot[]) => slots.sort((a, b) => a.item - b.item);
+
 /** Lo que se lee y se escribe de la partida: del principio del bloque al final de las marcas. */
 const SAVE_SIZE = FLAGS_AT + VARS_FLAGS.flags / 8;
 /** Los trozos que se pueden cambiar: se escribe de vuelta solo el que haya cambiado, entero. */
 const PARTS = [
   [PROFILE.at, PROFILE.size],
+  [ITEM_POCKET.at, ITEM_POCKET.slots * 4],
   [KEY_POCKET.at, KEY_POCKET.slots * 4],
   [TM_POCKET.at, TM_POCKET.slots * 4],
   [VARS_FLAGS.at, VARS_FLAGS_SIZE],
@@ -109,16 +128,46 @@ class Save {
     this.put16(this.varAt(id), value);
   }
 
-  private keyItem = (slot: number) => this.u16(KEY_POCKET.at + 4 * slot);
-  private keySlot = (item: number) => Array.from({ length: KEY_POCKET.slots }, (_, i) => i).find((i) => this.keyItem(i) === item) ?? null;
-  hasKeyItem = (item: number) => this.keySlot(item) !== null;
-  roomForKeyItems = () => Array.from({ length: KEY_POCKET.slots }, (_, i) => i).filter((i) => this.keyItem(i) === 0).length;
-  /** Mete un objeto clave en el primer hueco, como el juego: ese bolsillo no se ordena. */
+  private pocket = ({ at, slots }: Pocket): Slot[] =>
+    Array.from({ length: slots }, (_, i) => ({ item: this.u16(at + 4 * i), quantity: this.u16(at + 4 * i + 2) })).filter((s) => s.item !== 0);
+  /** Escribe un bolsillo sin huecos en medio, como los deja el juego. */
+  private fill({ at, slots }: Pocket, content: Slot[]): void {
+    for (let i = 0; i < slots; i++) {
+      this.put16(at + 4 * i, content[i]?.item ?? 0);
+      this.put16(at + 4 * i + 2, content[i]?.quantity ?? 0);
+    }
+  }
+
+  hasKeyItem = (item: number) => this.pocket(KEY_POCKET).some((s) => s.item === item);
+  roomForKeyItems = () => KEY_POCKET.slots - this.pocket(KEY_POCKET).length;
+  /** Mete un objeto clave detrás de los que hay, como el juego: ese bolsillo no se ordena. */
   addKeyItem(item: number): void {
-    const slot = this.keySlot(0);
-    if (slot === null) return;
-    this.put16(KEY_POCKET.at + 4 * slot, item);
-    this.put16(KEY_POCKET.at + 4 * slot + 2, 1);
+    this.fill(KEY_POCKET, [...this.pocket(KEY_POCKET), { item, quantity: 1 }]);
+  }
+
+  /** En cada bolsillo hay lo que tiene que haber. Si no, es que no están donde creemos, y no se toca la mochila. */
+  bagLooksRight = () => this.pocket(KEY_POCKET).every((s) => isKeyItem(s.item)) && this.pocket(TM_POCKET).every((s) => isMachine(s.item));
+
+  /**
+   * Devuelve a su bolsillo lo que las versiones 0.3.14 a 0.3.17 de la app dejaron fuera: escribían 32 bytes antes. Al
+   * recibir una MT, las ocho primeras quedaban entre los objetos clave y desaparecían de la mochila; y los objetos clave
+   * recibidos quedaban al final de los objetos corrientes. Nada se borró: basta con recolocarlo.
+   */
+  repairBag(): void {
+    const [items, keys, tms] = [ITEM_POCKET, KEY_POCKET, TM_POCKET].map(this.pocket);
+    const lostMachines = keys.filter((s) => isMachine(s.item));
+    const lostKeys = [...tms.filter((s) => isKeyItem(s.item)), ...items.filter((s) => OUR_KEY_ITEMS.has(s.item))];
+    if (lostMachines.length === 0 && lostKeys.length === 0) return;
+    // Corre sola, en la partida de cualquiera: con algo que no se reconoce, no se toca nada.
+    if (![...keys, ...tms].every((s) => isMachine(s.item) || isKeyItem(s.item))) return;
+    const machines = new Map<number, number>();
+    for (const s of [...tms.filter((x) => isMachine(x.item)), ...lostMachines]) machines.set(s.item, Math.min(QUANTITY_MAX, (machines.get(s.item) ?? 0) + s.quantity));
+    const kept = keys.filter((s) => !isMachine(s.item));
+    for (const s of lostKeys) if (!kept.some((k) => k.item === s.item)) kept.push({ item: s.item, quantity: 1 });
+    if (machines.size > TM_POCKET.slots || kept.length > KEY_POCKET.slots) return;
+    this.fill(TM_POCKET, byNumber([...machines].map(([item, quantity]) => ({ item, quantity }))));
+    this.fill(KEY_POCKET, kept);
+    if (items.some((s) => OUR_KEY_ITEMS.has(s.item))) this.fill(ITEM_POCKET, items.filter((s) => !OUR_KEY_ITEMS.has(s.item)));
   }
 
   holds(c: Condition): boolean {
@@ -126,23 +175,14 @@ class Save {
     return 'flag' in c ? this.flag(c.flag) === 1 : this.variable(c.var) >= c.min;
   }
 
-  /** Mete una MT en su bolsillo como el juego: si ya hay, suma; si no, ocupa un hueco; y lo ordena por número. False si no cabe. */
+  /** Mete una MT en su bolsillo como el juego: si ya hay, suma; si no, entra; y lo ordena por número. False si no cabe. */
   addTm(item: number): boolean {
-    const used = Array.from({ length: TM_POCKET.slots }, (_, i) => {
-      const at = TM_POCKET.at + 4 * i;
-      return { item: this.u16(at), quantity: this.u16(at + 2) };
-    }).filter((s) => s.item !== 0);
-    const same = used.find((s) => s.item === item);
-    if (same && same.quantity >= QUANTITY_MAX) return false;
-    if (!same && used.length >= TM_POCKET.slots) return false;
+    const tms = this.pocket(TM_POCKET);
+    const same = tms.find((s) => s.item === item);
+    if (same ? same.quantity >= QUANTITY_MAX : tms.length >= TM_POCKET.slots) return false;
     if (same) same.quantity++;
-    else used.push({ item, quantity: 1 });
-    used.sort((a, b) => a.item - b.item);
-    const slots = [...used, ...Array.from({ length: TM_POCKET.slots - used.length }, () => ({ item: 0, quantity: 0 }))];
-    slots.forEach((s, i) => {
-      this.put16(TM_POCKET.at + 4 * i, s.item);
-      this.put16(TM_POCKET.at + 4 * i + 2, s.quantity);
-    });
+    else tms.push({ item, quantity: 1 });
+    this.fill(TM_POCKET, byNumber(tms));
     return true;
   }
 }
@@ -162,6 +202,7 @@ const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.i
 
 /** ¿Se le puede dar ya? Los objetos clave tienen que caber: sin ellos, la historia se atascaría. */
 const readyIn = (save: Save, b: Boss, map: number | null) =>
+  save.bagLooksRight() &&
   (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && newItems(save, b).length <= save.roomForKeyItems();
 
 /** Le da a la partida lo que trae haber vencido al jefe, y dice qué. */
@@ -229,10 +270,11 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
     },
     catchUp(keys) {
       const field = watch?.read();
-      if (!field || field.busy || keys.length === 0) return [];
+      if (!field || field.busy) return [];
       const opened = open();
       if (isUnavailable(opened) || !memory || region === undefined) return [];
       const { save, map } = opened;
+      save.repairBag();
       const gifts: StoryGift[] = [];
       for (const b of BOSSES) {
         if (!keys.includes(b.key) || beatenIn(save, b) || !readyIn(save, b, map)) continue;

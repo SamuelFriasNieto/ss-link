@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
+import { openBag, POCKET } from './bag';
 
 /** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
 const LIST_ONLY = '--listar';
@@ -135,6 +136,26 @@ async function main(): Promise<void> {
   );
   check(story.catchUp(bosses).length === 0, 'pedirlo otra vez no da nada más');
   shot('1-dado');
+
+  // La mochila, abierta en el juego y leída por donde dice él.
+  tap(45, 106, 6);
+  run(200);
+  tap(112, 16, 6);
+  run(120);
+  shot('1-mochila');
+  const bag = openBag(emu.read('main')!);
+  check(bag !== null, 'la mochila se abre');
+  if (bag) {
+    const machines = bag(POCKET.machines);
+    const given = gifts.flatMap((g) => g.got).flatMap((x) => /^la MT(\d+)$/.exec(x)?.[1] ?? []).map((n) => 327 + Number(n));
+    check(
+      given.every((item) => machines.includes(item)),
+      `el juego enseña las MT recibidas en su bolsillo (${machines.map((item) => item - 327).join(', ') || 'vacío'})`,
+    );
+    const isMachine = (item: number) => item >= 328 && item <= 427;
+    check(machines.every(isMachine) && !bag(POCKET.key).some(isMachine) && !bag(POCKET.items).some((item) => item >= 428), 'cada objeto está en el bolsillo que le toca');
+  }
+  for (let i = 0; i < 3; i++) press(['B'], 6, 90);
 
   // El juego sigue: andar, abrir y cerrar el menú.
   for (const dir of ['DOWN', 'UP', 'LEFT', 'RIGHT'] as const) press([dir], 16, 20);

@@ -13,8 +13,12 @@ const BLOCK = 0x02270000;
 const PROFILE = BLOCK + 0x74;
 const VARS = BLOCK + 0xdf4;
 const FLAGS = VARS + 368 * 2;
-const TMS = BLOCK + 0x634 + 0x35c;
-const KEY_ITEMS = BLOCK + 0x634 + 0x294;
+// Los bolsillos, donde los tiene una partida de verdad de SoulSilver España: la Caja Bonguri en el primer hueco de los
+// objetos clave (+0x8E8), la Poción en el primero de las medicinas (+0xB74) y la Poké Ball en el de las Balls (+0xD14).
+// Coincide con las posiciones de PKHeX para HG/SS.
+const ITEMS = BLOCK + 0x654;
+const KEY_ITEMS = BLOCK + 0x8e8;
+const TMS = BLOCK + 0x9b0;
 const ELMS_LAB = 0x4108;
 const VIOLET = 73;
 const NEW_BARK = 60;
@@ -50,7 +54,10 @@ function start({ map = NEW_BARK, name = 'LIRA', version = 8 } = {}) {
   const story: Story = createStory({ ports, memory: () => game.memory.read('main') }, blockAt(POINTER), SAVE_LAYOUT, watchField(game.memory, 'main'));
   const putKeyItem = (slot: number, item: number) => game.w(KEY_ITEMS + 4 * slot, item | (1 << 16));
   const goTo = (to: number) => game.w(BLOCK + SAVE_LAYOUT.location, to);
-  return { game, story, flag, setFlag, variable, setVar, badges, setBadges, tms, putTm, putKeyItem, goTo, keyItems: () => pocket(KEY_ITEMS, 50).map(([item]) => item) };
+  const items = () => pocket(ITEMS, 165).map(([item]) => item);
+  /** Un objeto en una posición cualquiera de la mochila, como las dejaban las versiones 0.3.14 a 0.3.17. */
+  const putAt = (offset: number, item: number, quantity = 1) => game.w(BLOCK + offset, item | (quantity << 16));
+  return { items, putAt, game, story, flag, setFlag, variable, setVar, badges, setBadges, tms, putTm, putKeyItem, goTo, keyItems: () => pocket(KEY_ITEMS, 50).map(([item]) => item) };
 }
 
 const FALKNER = 20;
@@ -529,7 +536,7 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
   test('si los objetos clave no caben, espera entero: sin ellos la historia se atascaría', () => {
     const s = ready();
     s.setVar(0x410c, 4);
-    for (let i = 0; i < 50; i++) s.putKeyItem(i, 600 + i);
+    for (let i = 0; i < 50; i++) s.putKeyItem(i, 430 + i);
     expect(s.story.catchUp(['kimono-girls'])).toEqual([]);
     expect(s.variable(0x410c)).toBe(4);
   });
@@ -664,5 +671,98 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
         expect(keys(s), b.key).toContain(b.key);
         expect(s.story.catchUp([b.key]), b.key).toEqual([]);
       }
+  });
+});
+
+describe('lo que las versiones 0.3.14 a 0.3.17 dejaron fuera de su bolsillo', () => {
+  // Escribían 32 bytes antes: las MT, desde los últimos huecos de los objetos clave; y los objetos clave, en los últimos
+  // de los objetos corrientes.
+  const ready = () => {
+    const s = start();
+    for (let i = 0; i < 3; i++) {
+      s.story.run();
+      vi.advanceTimersByTime(1000);
+    }
+    return s;
+  };
+
+  test('una MT recibida vuelve a su bolsillo, aunque ya no haya pareja ni nada que dar', () => {
+    const s = ready();
+    s.putKeyItem(0, 468); // la Caja Bonguri
+    s.putAt(0x990, 378); // la MT51, donde apareció en una partida de verdad
+    s.story.catchUp([]);
+    expect(s.tms()).toEqual([[378, 1]]);
+    expect(s.keyItems()).toEqual([468]);
+  });
+
+  test('a quien ya tenía MT y MO, le vuelven las ocho que se quedaron fuera', () => {
+    const s = ready();
+    const had = [328, 330, 335, 340, 350, 360, 378, 400, 410, 420, 421];
+    had.forEach((item, i) => s.putAt(0x990 + 4 * i, item, i === 2 ? 3 : 1));
+    s.putTm(3, 419, 1); // otra que le dieron después, en el primer hueco que vio el juego
+    s.story.catchUp([]);
+    expect(s.tms()).toEqual([[328, 1], [330, 1], [335, 3], [340, 1], [350, 1], [360, 1], [378, 1], [400, 1], [410, 1], [419, 1], [420, 1], [421, 1]]);
+    expect(s.keyItems()).toEqual([]);
+  });
+
+  test('si la misma MT está dentro y fuera, se juntan', () => {
+    const s = ready();
+    s.putAt(0x990, 378);
+    s.putTm(0, 378, 1);
+    s.story.catchUp([]);
+    expect(s.tms()).toEqual([[378, 2]]);
+  });
+
+  test('los objetos clave recibidos vuelven al suyo, sin repetirse', () => {
+    const s = ready();
+    s.putKeyItem(0, 468);
+    s.putKeyItem(1, 476); // la Llave Sótano, ya en su sitio
+    [17, 476, 475, 482].forEach((item, i) => s.putAt(0x8c8 + 4 * i, item)); // y tres más entre los objetos corrientes
+    s.story.catchUp([]);
+    expect(s.keyItems()).toEqual([468, 476, 475, 482]);
+    expect(s.items()).toEqual([17]); // lo que sí era suyo no se toca
+  });
+
+  test('un objeto clave que quedó entre las MT vuelve a los objetos clave', () => {
+    const s = ready();
+    s.putTm(0, 328, 1);
+    s.putTm(1, 465, 1);
+    s.story.catchUp([]);
+    expect(s.tms()).toEqual([[328, 1]]);
+    expect(s.keyItems()).toEqual([465]);
+  });
+
+  test('con todo en su sitio no escribe nada', () => {
+    const s = ready();
+    s.putKeyItem(0, 468);
+    s.putTm(0, 328, 1);
+    const write = vi.spyOn(s.game.memory, 'write');
+    s.story.catchUp([]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  test('si ve algo que no reconoce, no recoloca nada: esto corre solo, en la partida de cualquiera', () => {
+    const s = ready();
+    s.putAt(0x990, 378);
+    s.putTm(0, 17, 5); // Pociones entre las MT
+    const write = vi.spyOn(s.game.memory, 'write');
+    s.story.catchUp([]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  test('con un menú abierto, espera', () => {
+    const s = ready();
+    s.putAt(0x990, 378);
+    s.game.busy = true;
+    s.story.catchUp([]);
+    expect(s.tms()).toEqual([]);
+  });
+
+  test('si la mochila no tiene la forma que debe, no se toca: el jefe espera', () => {
+    const s = ready();
+    s.putTm(0, 17, 5); // Pociones entre las MT: estos no son los bolsillos
+    expect(s.story.catchUp(['gym-falkner'])).toEqual([]);
+    expect(s.badges()).toBe(0);
+    expect(s.tms()).toEqual([[17, 5]]);
   });
 });
