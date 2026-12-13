@@ -46,7 +46,7 @@ packages/
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
-tools/                       reglas de capas, puerta del harness, núcleo fijado, versión que toca publicar, ADRs, investigación de memoria
+tools/                       reglas de capas, puerta del harness, núcleo fijado, versión que toca publicar, ADRs, dos copias de la app para probar en compañía, investigación de memoria
 docs/adr/                    decisiones de arquitectura
 ```
 
@@ -144,6 +144,18 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 
 Para probar con dos instancias en el mismo PC, con un servidor local y **sin tocar tu partida real**:
+
+```bash
+pnpm --filter @ss-link/tools coop
+```
+
+Compila la app, arranca un servidor de salas y abre dos ventanas, una en cada mitad de la pantalla, con el último juego que abriste y ya en la misma sala. La de la derecha va sin sonido. Al cerrar las dos, o con Ctrl+C, se guardan las partidas y se para todo.
+
+- Cada una tiene su partida, en `.pruebas/a` y `.pruebas/b`. La primera vez es una copia de la tuya, y después sigue donde la dejaste. `--reset` vuelve a copiarla y olvida la pareja.
+- `--rom=<rom>` abre otro juego. `--sav-a=<sav>` y `--sav-b=<sav>` dicen de qué partida parte cada una. Para probar la pareja, mejor dos distintas: si no, los dos jugadores son el mismo entrenador.
+- El teclado solo llega a la ventana activa.
+
+Lo mismo, a mano:
 
 ```bash
 pnpm --filter @ss-link/rooms-server dev                     # servidor local en ws://127.0.0.1:8787
