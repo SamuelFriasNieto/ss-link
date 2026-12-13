@@ -15,32 +15,38 @@ Lo marcado como «propuesta» es decisión nuestra y se puede corregir.
 
 ## Lo que verá el usuario
 
-En la columna lateral, debajo de «Amigos en el mapa», hay un panel nuevo. Sin pareja:
+No hay panel nuevo: decidió el usuario que la pareja vaya en el panel «Amigos» que ya existe, con un botón al lado de cada amigo. Los textos, en español como el resto de la app (propuesta): «Emparejar» y «Deshacer pareja».
 
 ```
-Historia en pareja
-Emparejaos y lo que gane uno contra un jefe contará también en la partida del otro.
-  Ana · SoulSilver · Lira, ID 12345     [Emparejar]
+Amigos
+Ana — Pokémon Edición Plata SoulSilver (España)          [Emparejar]
+Mapa 3 · X 10 · Y 20
+(su equipo)
 ```
 
-Al pulsar «Emparejar», a Ana le aparece:
+Al pulsar «Emparejar», en el panel de Ana, al lado de Samuel, el botón se cambia por la pregunta (propuesta: sin ventana aparte):
 
 ```
-¿Hacer la historia en pareja?
-Samuel quiere hacer la historia contigo en esta partida (Lira, ID 12345).
-Lo que gane cada uno contra un jefe contará en la partida del otro.
-                                   [Rechazar]  [Aceptar]
+Samuel — Pokémon HeartGold (Europa, inglés)
+Quiere hacer la historia contigo en esta partida.        [Aceptar] [Rechazar]
 ```
 
-Con pareja:
+Con pareja, el amigo lo dice y debajo sale lo último que ha llegado de su parte:
 
 ```
-Historia en pareja
-Tu pareja en esta partida: Ana · en la sala
+Ana — Pokémon Edición Plata SoulSilver (España) · tu pareja    [Deshacer pareja]
 Ana ha vencido a Morti: tienes la Medalla Niebla y la MT30. Guarda la partida para conservarlo.
-                                                     [Deshacer pareja]
+Mapa 3 · X 10 · Y 20
+(su equipo)
 ```
 
+Si tu pareja no está en la sala, una sola línea arriba del panel, para que se pueda deshacer igual (propuesta):
+
+```
+Tu pareja en esta partida: Ana · no está en la sala      [Deshacer pareja]
+```
+
+- **El botón solo sale** junto a los amigos que también pueden emparejarse: con HeartGold o SoulSilver, una partida empezada y una app que ya lo tenga.
 - **La pareja es de una partida**, no del jugador. Se reconoce por el nombre y el ID del entrenador, así que vale en otra sala, otro día o tras cargar un estado. Con otra partida cargada no hay pareja, y se puede tener otra distinta.
 - **Solo dos jugadores**, los dos con HeartGold o SoulSilver de cualquier idioma, y con una partida empezada. Cada partida tiene como mucho una pareja.
 - **Un jefe que gane cualquiera de los dos cuenta para los dos**, aunque el otro no esté conectado (propuesta). Cuando la fase 2 traiga los combates juntos, se podrá exigir ganarlo juntos.
@@ -49,8 +55,8 @@ Ana ha vencido a Morti: tienes la Medalla Niebla y la MT30. Guarda la partida pa
   1. Los 16 líderes: medalla, MT, los entrenadores de su gimnasio marcados como vencidos y lo que el juego hace al acabar. La medalla de Blanca y la de Débora llegan en el acto, sin esperar a lo que el juego exige después.
   2. El rival, el Team Rocket (Pozo Slowpoke, Guarida, Torre Radio), las chicas kimono (Campana Clara o Campana Marea, según el juego de cada uno), el Alto Mando, Lance y Rojo.
 - **Los entrenadores de ruta no se comparten** (propuesta): sin combates juntos, el otro se quedaría sin su experiencia.
-- **Cuándo llega.** Solo con el protagonista en el mapa y libre, nunca en un combate, un menú o un diálogo. Llega en segundos, y el panel lo dice. **Hay que guardar la partida** para conservarlo. Si se cierra sin guardar o se carga un estado anterior, se vuelve a dar.
-- **Deshacer pareja** pide confirmación: «Lo que ya tienes se queda en tu partida». Al otro se le avisa en cuanto coincidáis en una sala.
+- **Cuándo llega.** Solo con el protagonista en el mapa y libre, nunca en un combate, un menú o un diálogo. Llega en segundos, y el panel lo dice debajo de tu pareja. **Hay que guardar la partida** para conservarlo. Si se cierra sin guardar o se carga un estado anterior, se vuelve a dar.
+- **Deshacer pareja** pide confirmación en el mismo sitio: «¿Deshacer la pareja con Ana? Lo que ya tienes se queda en tu partida. [Sí] [No]». Al otro se le avisa en cuanto coincidáis en una sala.
 
 ## Fuera de esta versión
 
@@ -81,10 +87,12 @@ Dónde se guarda la pareja:
 |---|---|
 | `families/pokemon` | La capacidad `STORY` y el formato de red de la historia |
 | `engines/pokemon-hgss` | La implementación: leer y escribir la partida, la tabla de jefes y dar la MT llamando al juego |
-| `features/duo` (nueva) | La pareja: panel, petición, sala, lo que se guarda y a quién dar qué |
+| `features/friend-panel` | La pareja: los botones, la petición, lo que se manda por la sala, lo que se guarda y a quién dar qué |
 | `tools/story` | La prueba con el juego real, para repetirla |
 
-Lleva dos ADR, en el mismo cambio: uno para la capacidad y para que el motor escriba en la partida a propósito, y otro para el formato de red. La fase 2 ampliará la misma funcionalidad, que por eso se llama `duo` y no «historia».
+**La pareja va en el panel de amigos y no en una funcionalidad nueva**, porque el usuario quiere el botón al lado de cada amigo y una funcionalidad no puede poner nada en el panel de otra (ADR 0003): para eso haría falta un contrato nuevo en el núcleo, solo para esto. El panel deja de ser solo de lectura: sigue sin escribir en la memoria, pero pide al motor, por `STORY`, que dé lo que falte. Hay que poner al día su `CLAUDE.md`. La lógica de la pareja va en su propio módulo dentro del panel (`src/logic/duo/`), para que la fase 2 la amplíe sin mezclarla con el resto.
+
+Lleva dos ADR, en el mismo cambio: uno para la capacidad y para que el motor escriba en la partida a propósito, y otro para el formato de red.
 
 ### La capacidad `STORY`
 
@@ -122,12 +130,12 @@ Se saca de los guiones de pret/pokeheartgold, y la de LinkCable sirve para contr
 
 ### La pareja y la red
 
-Por el canal de la funcionalidad viajan, con `v: 1`:
+Por el canal del panel de amigos, junto a lo que ya manda (`FriendState`), viajan mensajes nuevos, con `v: 1`. Una app anterior no los entiende y los descarta, como cualquier mensaje que no cuadra. Por eso el botón solo sale junto a quien ha mandado su `state`:
 
 - `state`: mi partida (`run`), la de mi pareja o `null`, y los jefes que he vencido. Se manda cuando cambia y a quien entra en la sala.
 - `ask`, `answer` (`yes`) y `end`: emparejarse, contestar y deshacer. Una petición caduca al minuto o si quien la hizo se va (propuesta, como LinkCable).
 
-Todo se valida entero o se descarta, como `WireActor`: claves cortas, como mucho 100, y nombres con los límites de la sala. Solo con jugadores cuyo anuncio incluye `duo`, de la familia Pokémon, con el mismo `familyWire` y la misma historia.
+Todo se valida entero o se descarta, como `WireActor`: claves cortas, como mucho 100, y nombres con los límites de la sala. Solo con jugadores cuyo anuncio incluye `friend-panel`, de la familia Pokémon, con el mismo `familyWire` y la misma historia.
 
 **Se comparte solo si cada uno tiene al otro como pareja de su partida.** Si uno ha deshecho la pareja sin el otro delante, el otro lo ve al coincidir («Ana ha deshecho la pareja») y la borra.
 
