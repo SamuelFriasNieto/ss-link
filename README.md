@@ -96,7 +96,7 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Controles | Qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo. Pulsa una casilla y luego la tecla o el botón; `Esc` cancela | |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
-| Columna | El último botón oculta la columna de la derecha (sala, amigos, tu equipo y chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
+| Columna | El último botón oculta la columna de la derecha (el rival en combate, la sala, los amigos, tu equipo y el chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
 
 Todo se recuerda para la próxima vez. Con el sonido a 1×, cuando el juego espera a que acabe una melodía, esa espera no se acelera.
 

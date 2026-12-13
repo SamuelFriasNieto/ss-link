@@ -18,7 +18,7 @@ const WIDTHS: Width[] = [8, 16, 32];
 const WORDS = ['sube', 'baja', 'igual', 'cambia'];
 const DELTA = /^[+-]\d+$/;
 const SAFE_NAME = /^[\w.-]+$/;
-/** Un valor conocido: decimal o hexadecimal con 0x (un signo menos se rechaza después, por no caber). */
+/** Un valor conocido: decimal o hexadecimal con 0x. Uno negativo no cabe y se rechaza después (`-0x…` ni se entiende). */
 const NUMBER = /^-?(\d+|0x[\da-f]+)$/i;
 
 function holds(step: Step, before: number, after: number): boolean {

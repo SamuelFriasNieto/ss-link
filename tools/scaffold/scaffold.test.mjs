@@ -49,6 +49,13 @@ describe('scaffoldFeature', () => {
     expect(column).toMatch(/'contador', 'chat'$/);
   });
 
+  test('si no encuentra dónde poner la interfaz en la columna, lo dice en vez de dejarla sin sitio', () => {
+    const root = miniRepo();
+    const path = join(root, 'apps/desktop/src/renderer/features.ts');
+    writeFileSync(path, readFileSync(path, 'utf8').replace(/export const COLUMN[^\n]*\n/, ''));
+    expect(() => scaffoldFeature(root, 'contador', { desktop: false })).toThrow(/COLUMN/);
+  });
+
   test('lo que genera cumple las reglas de capas', () => {
     const root = miniRepo();
     scaffoldFeature(root, 'estado-discord', { desktop: true });

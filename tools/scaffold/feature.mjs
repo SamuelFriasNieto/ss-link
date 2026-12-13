@@ -54,6 +54,9 @@ function files(id, { desktop }) {
   };
 }
 
+/** La lista de la columna en `features.ts`, hasta el chat, que va el último. */
+const COLUMN_LIST = /(export const COLUMN: readonly string\[\] = \[[^\]]*?)('chat'\])/;
+
 function register(root, id) {
   const Name = pascal(id);
   const logic = `${camel(id)}Logic`;
@@ -68,7 +71,7 @@ function register(root, id) {
   features = features.replace(/((?:^import .*\n)+)/m, `$1import { ${Name} } from '@ss-link/feature-${id}/ui';\n`);
   features = features.replace(/(export const features: Record<string, FeatureUi> = \{[\s\S]*?)(\n\};)/, `$1\n  '${id}': ${Name} as FeatureUi,$2`);
   // Sin sitio en la columna, la app no la pinta: va justo antes del chat, y se mueve cambiando COLUMN o IN_ROOM.
-  features = features.replace(/(export const COLUMN: readonly string\[\] = \[[^\]]*?)('chat'\])/, `$1'${id}', $2`);
+  features = features.replace(COLUMN_LIST, `$1'${id}', $2`);
   writeFileSync(featuresPath, features);
 
   const pkgPath = join(root, 'apps/desktop/package.json');
@@ -82,6 +85,9 @@ export function scaffoldFeature(root, id, { desktop }) {
   if (!ID.test(id)) throw new Error(`id inválido "${id}": usa kebab-case en minúsculas (p. ej. "estado-discord")`);
   const dir = join(root, 'packages/features', id);
   if (existsSync(dir)) throw new Error(`Ya existe packages/features/${id}`);
+  // Antes de crear nada: sin sitio en la columna, la interfaz nueva no saldría nunca en la app.
+  if (!COLUMN_LIST.test(readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8')))
+    throw new Error("No encuentro la lista COLUMN (terminada en 'chat') en apps/desktop/src/renderer/features.ts: pon al día tools/scaffold/feature.mjs");
   const created = [];
   for (const [rel, content] of Object.entries(files(id, { desktop }))) {
     const full = join(dir, rel);
