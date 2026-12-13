@@ -1,44 +1,75 @@
-/** Parte del tiempo que se le deja libre al motor, para atender mensajes y absorber los tirones. */
-const MARGIN = 0.9;
-/** Cuánto pesa cada medida nueva: una mala suelta no debe notarse. */
-const WEIGHT = 0.25;
-/** Para bajar tiene que faltar un poco, y para subir sobrar: justo en el límite, cambiaría a cada rato. */
-const DROP_BELOW = 0.97;
-const RAISE_ABOVE = 1.08;
+/** Por debajo de esta parte de la velocidad que se le pide, el juego no llega. Menos diferencia que esto es del reloj. */
+const KEEPS_UP = 0.97;
+/** Medidas seguidas sin llegar para bajar. Un tirón corto (cargar una zona, un combate que empieza) puede tocar dos. */
+const BAD_TO_DROP = 3;
+/** Medidas buenas antes de volver a subir. Se dobla cada vez que sube y no aguanta, para no estar cambiando. */
+const HOLD = { min: 4, max: 64 };
+/** Medidas buenas tras subir para dar la velocidad por buena. */
+const PROVEN = 20;
+
+/** Lo que ha hecho el motor en un rato: `busyMs` es lo que ha tardado en emular esos fotogramas. */
+export interface Work {
+  ms: number;
+  frames: number;
+  busyMs: number;
+}
 
 /**
- * Decide a qué velocidad se mueve el juego: la elegida o, si el PC no llega, la mayor entera que pueda mantener. Entera
- * para que cada refresco de la pantalla avance lo mismo: a 3,3× unos avanzarían 3 fotogramas y otros 4, y se vería a
- * tirones. Ir estable importa más que ir al máximo; el sonido también sigue a esta velocidad.
+ * Decide a qué velocidad se mueve el juego: la elegida mientras llegue. Solo baja cuando ya no está llegando, y entonces
+ * a la mayor entera que pueda mantener: a 3,3× unos refrescos avanzarían 3 fotogramas y otros 4, y se vería a tirones.
+ *
+ * No intenta adivinarlo antes (ADR 0027): lo que cuesta un fotograma cambia mucho de un momento a otro, y con el margen
+ * que haría falta, un PC que llega a 4× se quedaría en 3×.
  */
 export class SpeedGovernor {
   private chosen = 1;
-  /** La velocidad que aguanta el PC, según lo medido; null si aún no se sabe. */
-  private capacity: number | null = null;
+  private bad = 0;
+  /** La velocidad a la que ha ido en la mejor de esas medidas malas: las peores pueden ser de un tirón. */
+  private bestBad = 0;
+  private good = 0;
+  private hold = HOLD.min;
+  /** Ha subido hace poco, y aún no se sabe si aguanta. */
+  private trying = false;
   target = 1;
 
+  /** La elegida se prueba siempre: lo medido a otra velocidad engaña (a 1×, el procesador ahorra y tarda más). */
   choose(speed: number): void {
     this.chosen = speed;
-    this.target = speed <= this.sustainable() ? speed : this.wholeBelow();
+    this.trying = false;
+    this.hold = HOLD.min;
+    this.move(speed);
   }
 
-  /** `frames` fotogramas han costado `busyMs` de trabajo. */
-  measure(frames: number, busyMs: number, fps: number): void {
-    if (frames === 0 || busyMs <= 0) return;
-    const now = (frames * 1000) / busyMs / fps;
-    this.capacity = this.capacity === null ? now : this.capacity + (now - this.capacity) * WEIGHT;
-    if (this.chosen <= 1) return;
-    const next = Math.min(this.chosen, Math.floor(this.target) + 1);
-    if (this.sustainable() < this.target * DROP_BELOW) this.target = this.wholeBelow();
-    else if (next > this.target && this.sustainable() >= next * RAISE_ABOVE) this.target = next;
+  measure({ ms, frames, busyMs }: Work, fps: number): void {
+    if (this.chosen <= 1 || ms <= 0 || frames === 0 || busyMs <= 0) return; // a 1× o menos, el juego va como pueda
+    const real = (frames * 1000) / ms / fps;
+    if (real < this.target * KEEPS_UP) this.fallingShort(real);
+    else this.keepingUp((frames * 1000) / busyMs / fps);
   }
 
-  /** Lo que aguanta el PC con margen; a 1× o menos no se limita: el juego va como pueda. */
-  private sustainable(): number {
-    return this.chosen <= 1 || this.capacity === null ? Infinity : this.capacity * MARGIN;
+  private fallingShort(real: number): void {
+    this.good = 0;
+    this.bestBad = Math.max(this.bestBad, real);
+    if (++this.bad < BAD_TO_DROP || this.target <= 1) return;
+    if (this.trying) this.hold = Math.min(this.hold * 2, HOLD.max);
+    this.trying = false;
+    this.move(Math.max(1, Math.floor(this.bestBad)));
   }
 
-  private wholeBelow(): number {
-    return Math.max(1, Math.floor(this.sustainable()));
+  /** `capacity`: la velocidad a la que iría sin descansar. */
+  private keepingUp(capacity: number): void {
+    this.bad = this.bestBad = 0;
+    this.good++;
+    if (this.trying && this.good >= PROVEN) [this.trying, this.hold] = [false, HOLD.min];
+    if (this.target >= this.chosen || this.good < this.hold) return;
+    const next = capacity >= this.chosen ? this.chosen : Math.floor(capacity);
+    if (next <= this.target) return;
+    this.trying = true;
+    this.move(next);
+  }
+
+  private move(speed: number): void {
+    this.target = speed;
+    this.bad = this.bestBad = this.good = 0;
   }
 }

@@ -63,10 +63,10 @@ export class LibretroEmulator implements Emulator, Memory {
     return av;
   }
 
-  runFrame(): void {
+  runFrame(draw = true): void {
     if (!this.loaded) return;
     this.clock.update();
-    this.core.runFrame();
+    this.core.runFrame(draw);
   }
 
   setInput(state: InputState): void {

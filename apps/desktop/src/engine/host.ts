@@ -42,10 +42,15 @@ const REFRESH_MAX_GAP_MS = 5000;
 const MAX_UNCONFIRMED = 3;
 /** Con el bucle de repuesto no hay refrescos que marquen cuándo mandar una imagen: unas 60 por segundo como mucho. */
 const MIN_FRAME_GAP_MS = 13;
+/**
+ * Entre dos imágenes, como poco, este tiempo de pantalla. A 170 Hz va una cada dos refrescos: más no se aprecian, y cada
+ * una cuesta como una cuarta parte de un fotograma (ADR 0027).
+ */
+const MIN_IMAGE_GAP_MS = 8;
 const SAVE_EVERY_MS = 5000;
 const REPORT_SPEED_EVERY_MS = 1000;
-/** Cada cuánto trabajo se mira si el PC aguanta la velocidad. */
-const MEASURE_EVERY_MS = 250;
+/** Cada cuánto se mira si el juego llega a la velocidad. */
+const MEASURE_EVERY_MS = 500;
 const ACK_TIMEOUT_MS = 1000;
 
 export interface EngineHostDeps {
@@ -104,6 +109,8 @@ export class EngineHost {
   /** El último refresco de la ventana: su hora en el reloj de ella, y cuándo llegó. */
   private refreshAt = NaN;
   private refreshSeenAt = -Infinity;
+  /** Cuánto lleva esperando en la cola el refresco que se atiende: crece si el motor no da abasto. */
+  private lateMs = 0;
   /** Lo que ha avanzado el bucle de repuesto desde el último refresco: el siguiente no lo vuelve a contar. */
   private fallbackMs = 0;
   private chosen = 1;
@@ -111,6 +118,8 @@ export class EngineHost {
   private busyFrames = 0;
   private busyMs = 0;
   private busySince = 0;
+  /** Lo que cuesta emular un fotograma, más o menos: para saber cuándo una tanda se va a quedar sin tiempo. */
+  private frameMs = 0;
   private readonly sound = new SoundSpeed();
   /** Cómo frenar el sonido de este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así. */
   private pacing: SoundPacing | null = null;
@@ -151,6 +160,8 @@ export class EngineHost {
   /** Imágenes enviadas que la ventana aún no ha confirmado, y cuándo se envió la última. */
   private unconfirmed = 0;
   private sentAt = -Infinity;
+  /** La hora del refresco en el que se mandó la última, en el reloj de la ventana. */
+  private imageAt = -Infinity;
   private readonly now: () => number;
 
   constructor(private readonly deps: EngineHostDeps) {
@@ -179,6 +190,7 @@ export class EngineHost {
         // La velocidad real se mide desde aquí: mezclada con la de antes, no diría nada.
         this.measuredAt = this.now();
         this.measuredFrames = 0;
+        this.restartWork(this.measuredAt);
       }
       this.wantsNormalSound = m.normalSound !== false;
       return;
@@ -248,7 +260,8 @@ export class EngineHost {
         savedAt,
         states: this.states(),
       });
-      this.last = this.savedAt = this.measuredAt = this.busySince = this.now();
+      this.last = this.savedAt = this.measuredAt = this.now();
+      this.restartWork(this.last);
       this.owed = 0;
       this.cancelLoop = (this.deps.schedule ?? everyTick)(() => this.step());
     } catch (err) {
@@ -389,6 +402,7 @@ export class EngineHost {
     this.beforeStateBackup = this.onDisk;
     this.last = this.now(); // el juego sigue desde aquí: lo que tardó la carga no se recupera
     this.owed = 0;
+    this.restartWork(this.last);
     return true;
   }
 
@@ -428,7 +442,7 @@ export class EngineHost {
     const t = this.now();
     if (t - this.refreshSeenAt < REFRESH_GONE_MS) return false;
     this.fallbackMs += t - this.last;
-    return this.advance((t - this.last) * this.framesPerMs(), t, false);
+    return this.advance((t - this.last) * this.framesPerMs(), t, null);
   }
 
   /**
@@ -441,7 +455,11 @@ export class EngineHost {
     const since = at - this.refreshAt;
     const sensible = since >= 0 && since < REFRESH_MAX_GAP_MS;
     // Lo que avanzó el bucle de repuesto mientras no había refrescos ya está contado.
-    const ms = sensible ? Math.max(0, since - this.fallbackMs) : t - this.last;
+    let ms = sensible ? Math.max(0, since - this.fallbackMs) : t - this.last;
+    // Ha pasado más tiempo aquí que en la pantalla: los refrescos se están acumulando. Con demasiados, este tiempo se
+    // pierde. Si no, el juego iría siempre por detrás, y los controles con él.
+    this.lateMs = sensible ? Math.max(0, this.lateMs + (t - this.refreshSeenAt) - since) : 0;
+    if (this.lateMs > MAX_BACKLOG_MS) ms = 0;
     const regular = sensible && this.fallbackMs === 0 && since < REFRESH_GONE_MS;
     this.refreshAt = at;
     this.refreshSeenAt = t;
@@ -449,7 +467,7 @@ export class EngineHost {
     this.fallbackMs = sensible ? Math.max(0, this.fallbackMs - since) : 0;
     const due = ms * this.framesPerMs();
     const whole = Math.round(due);
-    this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, true);
+    this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, at);
   }
 
   private framesPerMs(): number {
@@ -458,26 +476,34 @@ export class EngineHost {
 
   /**
    * Emula `due` fotogramas más los que quedaran pendientes y manda el último a la ventana. Devuelve si aún quedan.
-   * `onRefresh`: lo pide un refresco, que es cuando la ventana quiere una imagen.
+   * `refreshAt`: la hora del refresco que lo pide; null si es el bucle de repuesto.
    */
-  private advance(due: number, t: number, onRefresh: boolean): boolean {
+  private advance(due: number, t: number, refreshAt: number | null): boolean {
     if (!this.session || this.stopped) return false; // al parar, el juego se queda como se va a guardar
     if (this.settling) {
       this.last = t; // una carga espera a que se escriba la partida: este tiempo no se recupera
+      this.restartWork(t);
       return false;
     }
     const speed = this.governor.target;
     this.owed += due;
     this.last = t;
     const limit = Math.ceil(MAX_CATCH_UP * Math.max(1, speed));
+    const imageDue = this.imageDue(t, refreshAt);
     let n = 0;
     // El margen es por el redondeo: tres veces 1/3 no llega a 1.
-    while (this.owed >= 1 - 1e-6 && n < limit && (n === 0 || this.now() - t < MAX_BATCH_MS)) {
+    for (let last = false; !last && this.owed >= 1 - 1e-6; ) {
+      const started = this.now();
+      // Solo se ve el último de la tanda, así que hay que saber cuál es antes de emularlo.
+      last = this.owed < 2 - 1e-6 || n + 1 >= limit || started - t + 2 * this.frameMs >= MAX_BATCH_MS;
       this.paceSound(speed);
-      this.deps.emulator.runFrame();
+      // Si no toca ni un fotograma por refresco, el siguiente puede no traer ninguno: este se guarda dibujado para él.
+      this.deps.emulator.runFrame(last && (imageDue || due < 1));
       this.owed -= 1;
       n++;
       this.tick(this.session, speed);
+      const cost = this.now() - started;
+      this.frameMs = this.frameMs === 0 ? cost : this.frameMs + (cost - this.frameMs) * 0.2;
     }
     this.measuredFrames += n;
     const behind = this.owed >= 1;
@@ -487,9 +513,18 @@ export class EngineHost {
       this.savedAt = t;
       this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true }));
     }
-    if (onRefresh || t - this.sentAt >= MIN_FRAME_GAP_MS) this.sendFrame(t);
+    if (imageDue && this.sendFrame(t) && refreshAt !== null) this.imageAt = refreshAt;
     if (n > 0) this.measure(n, t);
     return behind;
+  }
+
+  /** ¿Puede recibir ahora la ventana una imagen nueva? Si no, no hace falta ni dibujarla. */
+  private imageDue(t: number, refreshAt: number | null): boolean {
+    // La ventana va lenta. Si tarda más de 1 s, las que no ha confirmado se dan por perdidas y se sigue enviando.
+    if (t - this.sentAt >= ACK_TIMEOUT_MS) this.unconfirmed = 0;
+    if (this.unconfirmed >= MAX_UNCONFIRMED) return false;
+    if (refreshAt === null) return t - this.sentAt >= MIN_FRAME_GAP_MS;
+    return !(Math.abs(refreshAt - this.imageAt) < MIN_IMAGE_GAP_MS); // así, con una hora sin sentido (NaN), sí
   }
 
   /** Avisa a los plugins de que el juego ha avanzado, sin pasar del ritmo normal: no tienen que saber de velocidades. */
@@ -500,15 +535,22 @@ export class EngineHost {
     session.ctx.events.emit('frame', ++this.ticks);
   }
 
-  /** Lo que ha costado la tanda que empezó en `t`: con eso se sabe qué velocidad aguanta el PC. */
+  /** Apunta la tanda que empezó en `t`. Cada medio segundo, el regulador mira si el juego está llegando a su velocidad. */
   private measure(frames: number, t: number): void {
     const now = this.now();
     this.busyFrames += frames;
     this.busyMs += now - t;
     if (now - this.busySince < MEASURE_EVERY_MS) return;
-    this.governor.measure(this.busyFrames, this.busyMs, this.fps);
+    const before = this.governor.target;
+    this.governor.measure({ ms: now - this.busySince, frames: this.busyFrames, busyMs: this.busyMs }, this.fps);
+    if (this.governor.target < before) this.owed = Math.min(this.owed, 1); // lo que no dio tiempo a hacer no se recupera
+    this.restartWork(now);
+  }
+
+  /** Vuelve a medir desde `t`: lo de antes no dice si el PC llega (otra velocidad, o el juego estaba parado). */
+  private restartWork(t: number): void {
     this.busyFrames = this.busyMs = 0;
-    this.busySince = now;
+    this.busySince = t;
   }
 
   private reportSpeed(t: number): void {
@@ -519,16 +561,15 @@ export class EngineHost {
     this.measuredFrames = 0;
   }
 
-  private sendFrame(t: number): void {
-    // La ventana va lenta: el buzón conserva solo el último. Si tarda más de 1 s, se dan por perdidos y se reenvía.
-    if (t - this.sentAt >= ACK_TIMEOUT_MS) this.unconfirmed = 0;
-    if (this.unconfirmed >= MAX_UNCONFIRMED) return;
+  /** Manda la última imagen dibujada, si hay. */
+  private sendFrame(t: number): boolean {
     const f = this.mailbox.take();
-    if (!f) return;
+    if (!f) return false;
     this.unconfirmed++;
     this.sentAt = t;
     const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
     this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height }, [copy.buffer]);
+    return true;
   }
 
   /** Encola un guardado; las escrituras van de una en una y en orden. */

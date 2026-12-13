@@ -84,6 +84,38 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
     expect(emulator.frames).toBeLessThanOrEqual(6); // ~25 ms de trabajo
   });
 
+  test.each([[5], [12], [40]])('aunque cada fotograma tarde %s ms, todas las tandas acaban con una imagen', async (ms) => {
+    const { emulator, posted, run, frameCosts } = await loaded(5);
+    frameCosts(ms);
+    await run(1000);
+    const sent = posted.filter((m) => m.t === 'frame').length;
+    expect(sent).toBeGreaterThan(15);
+    expect(emulator.drawn.at(-1)).toBe(emulator.frames);
+  });
+
+  test('mientras llegue no se toca la velocidad, aunque vaya muy justo', async () => {
+    const { posted, run, frameCosts } = await loaded(4);
+    frameCosts(4.1); // a 4× tocan 4,17 ms por fotograma
+    await run(20_000);
+    const real = posted.filter((m) => m.t === 'speed').map((m) => m.real);
+    expect(Math.min(...real)).toBeGreaterThan(3.9);
+  });
+
+  test('lo que el juego está parado cargando un estado no cuenta como que no llega', async () => {
+    const { host, storage, posted, run, pass } = await loaded(4);
+    await run(1200);
+    await host.handle({ t: 'state', action: 'save', slot: 1 });
+    const get = storage.get.bind(storage);
+    storage.get = async (key) => (pass(700), get(key)); // el disco tarda
+    for (let i = 0; i < 6; i++) {
+      await host.handle({ t: 'state', action: 'load', slot: 1 });
+      await run(100);
+    }
+    const before = posted.length;
+    await run(2100);
+    expect(posted.slice(before).findLast((m) => m.t === 'speed')).toMatchObject({ real: expect.closeTo(4, 1) });
+  });
+
   test('pide seguir enseguida, sin esperar al siguiente turno del bucle', async () => {
     const { advance, frameCosts } = await loaded(5);
     frameCosts(5);
@@ -102,7 +134,7 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
     const real = posted.filter((m) => m.t === 'speed').map((m) => m.real);
     expect(real).toHaveLength(5);
     // Da para 3,3×: se queda en 3×, que puede mantener.
-    for (const r of real.slice(1)) expect(Math.abs(r - 3)).toBeLessThan(0.1);
+    for (const r of real.slice(2)) expect(Math.abs(r - 3)).toBeLessThan(0.1); // tarda segundo y medio en bajar
   });
 
   test('al cambiar de velocidad se mide desde cero: no se mezcla con la de antes', async () => {

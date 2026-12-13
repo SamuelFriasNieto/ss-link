@@ -6,17 +6,19 @@ async function screenAt(hz: number, speed: number) {
   const s = setup();
   await s.host.handle({ t: 'load', romPath: PATH });
   await s.host.handle({ t: 'playback', speed, normalSound: true });
+  /** Lo que ha esperado en la cola el último refresco atendido. */
+  let waited = 0;
   let at = 5000; // el reloj de la ventana no es el del motor
-  /** `late`: cuánto tarda de más en llegar el aviso, que no cambia la hora que lleva. */
+  const clocksApart = at - s.clock();
+  /** `late`: cuánto tarda de más en llegar el aviso, que no cambia la hora que lleva. Si el motor aún está ocupado, espera en la cola. */
   const refresh = async (count: number, late: () => number = () => 0) => {
     const steps: number[] = [];
-    let behind = 0;
     for (let i = 0; i < count; i++) {
       const before = s.emulator.frames;
-      const delay = late();
-      s.pass(1000 / hz + delay - behind);
-      behind = delay;
       at += 1000 / hz;
+      const sentAt = at - clocksApart;
+      s.pass(Math.max(0, sentAt + late() - s.clock()));
+      waited = s.clock() - sentAt;
       await s.host.handle({ t: 'refresh', at });
       await s.host.handle({ t: 'frame-ack' });
       steps.push(s.emulator.frames - before);
@@ -26,7 +28,7 @@ async function screenAt(hz: number, speed: number) {
   await refresh(5);
   const images = () => s.posted.filter((m) => m.t === 'frame').length;
   /** Adelanta el reloj de la ventana y devuelve su hora. */
-  return { ...s, refresh, images, jumpClock: (ms: number) => (at += ms) };
+  return { ...s, refresh, images, waited: () => waited, jumpClock: (ms: number) => (at += ms) };
 }
 const only = (a: number[]) => [...new Set(a)].sort((x, y) => x - y);
 
@@ -48,6 +50,49 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
     const before = images();
     await refresh(120);
     expect(images() - before).toBe(120);
+  });
+
+  test('al acelerar solo se dibuja lo que se va a ver: el último fotograma de cada refresco', async () => {
+    const { refresh, images, emulator, posted } = await screenAt(60, 4);
+    const [before, drawn, first] = [images(), emulator.drawn.length, emulator.frames];
+    await refresh(40);
+    expect(images() - before).toBe(40);
+    expect(emulator.drawn.slice(drawn)).toEqual(Array.from({ length: 40 }, (_, i) => first + (i + 1) * 4));
+    const last = posted.filter((m) => m.t === 'frame').at(-1)!;
+    expect(last.t === 'frame' && new Uint8Array(last.rgba)[0]).toBe(emulator.frames);
+  });
+
+  test.each([
+    [120, 120],
+    [144, 72],
+    [170, 85],
+    [240, 120],
+  ])('en una de %s Hz, a 4×, bastan %s imágenes por segundo, a intervalos iguales', async (hz, expected) => {
+    const { host, emulator, pass, jumpClock, images } = await screenAt(hz, 4);
+    const [before, drawn] = [images(), emulator.drawn.length];
+    const sentOn: number[] = [];
+    for (let i = 0; i < hz; i++) {
+      const was = images();
+      pass(1000 / hz);
+      await host.handle({ t: 'refresh', at: jumpClock(1000 / hz) });
+      await host.handle({ t: 'frame-ack' });
+      if (images() > was) sentOn.push(i);
+    }
+    expect(Math.abs(images() - before - expected)).toBeLessThanOrEqual(1);
+    expect(emulator.drawn.length - drawn).toBe(images() - before);
+    expect(only(sentOn.slice(1).map((n, i) => n - sentOn[i]))).toHaveLength(1);
+  });
+
+  test.each([
+    [144, 1.5, 72],
+    [170, 2, 85],
+    [170, 2.5, 85],
+    [240, 2, 120],
+  ])('en una de %s Hz, a %s×, aunque no toque un fotograma en cada refresco, salen %s imágenes por segundo', async (hz, speed, expected) => {
+    const { refresh, images } = await screenAt(hz, speed);
+    const before = images();
+    await refresh(hz);
+    expect(Math.abs(images() - before - expected)).toBeLessThanOrEqual(2);
   });
 
   test('en una de 170 Hz, a 1×, nunca se salta un fotograma', async () => {
@@ -122,6 +167,31 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
     await run(200); // la ventana no refresca: avanza el repuesto
     await host.handle({ t: 'refresh', at: jumpClock(200) });
     expect((emulator.frames - before) / 12).toBeCloseTo(1, 1);
+  });
+
+  test.each([400, 500])('a un PC al que le sobra, un tirón de %s ms no le cambia la velocidad, caiga cuando caiga', async (long) => {
+    for (let start = 0; start < 500; start += 50) {
+      const { refresh, emulator, clock, frameCosts } = await screenAt(60, 4);
+      frameCosts(2.6); // da para 6,4×
+      await refresh(60 + Math.round(start / (1000 / 60)));
+      frameCosts(10);
+      for (const end = clock() + long; clock() < end; ) await refresh(1);
+      frameCosts(2.6);
+      await refresh(30); // se pone al día
+      const before = emulator.frames;
+      await refresh(60);
+      expect(emulator.frames - before, `tirón a los ${start} ms`).toBe(240);
+    }
+  });
+
+  test('si el PC va justo, los refrescos no se quedan haciendo cola: los controles responderían tarde', async () => {
+    const { refresh, waited, frameCosts } = await screenAt(60, 4);
+    frameCosts(8); // un rato malo: da para 2×
+    await refresh(50);
+    expect(waited()).toBeLessThan(150);
+    frameCosts(4.1); // y después llega a 4×, pero sin que le sobre para ponerse al día
+    await refresh(600);
+    expect(waited()).toBeLessThan(110);
   });
 
   test('tras pedir que pare, los refrescos ya no mueven el juego', async () => {

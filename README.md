@@ -90,7 +90,7 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Control | Qué hace | Atajo |
 |---|---|---|
 | Estados | Guarda el juego tal como está en uno de 4 huecos, y vuelve a él cuando quieras. **Deshacer carga** vuelve a donde estabas antes de la última carga | `F1`–`F4` cargan el hueco 1–4; con `Shift` izquierdo, guardan en él |
-| Velocidad | De 0,5× a 5×. Si tu PC no llega, baja a la mayor entera que aguanta y la barra lo dice | `,` baja y `.` sube; en el mando, LT y RT |
+| Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, la barra lo dice y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
 | Controles | Qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo. Pulsa una casilla y luego la tecla o el botón; `Esc` cancela | |

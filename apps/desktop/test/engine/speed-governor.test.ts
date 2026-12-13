@@ -2,103 +2,150 @@ import { describe, expect, test } from 'vitest';
 import { SpeedGovernor } from '../../src/engine/speed-governor';
 
 const FPS = 60;
-/** Mide `n` veces un PC que tarda `ms` en emular cada fotograma. */
-const measure = (g: SpeedGovernor, ms: number, n = 1) => {
-  for (let i = 0; i < n; i++) g.measure(20, 20 * ms, FPS);
-};
-const chosen = (speed: number) => {
+/** Media de una medida. */
+const WINDOW = 500;
+
+/** Un motor en un PC que tarda `cost` ms en cada fotograma: cada medida emula lo que pide la velocidad, o lo que le dé tiempo. */
+function pc(cost: number) {
   const g = new SpeedGovernor();
-  g.choose(speed);
-  return g;
+  const s = {
+    g,
+    cost,
+    /** Pasan `n` medidas. Devuelve a qué velocidad se ha movido el juego en cada una. */
+    run(n: number) {
+      const seen: number[] = [];
+      for (let i = 0; i < n; i++) {
+        seen.push(g.target);
+        const frames = Math.min((WINDOW / 1000) * FPS * g.target, WINDOW / s.cost);
+        g.measure({ ms: WINDOW, frames, busyMs: frames * s.cost }, FPS);
+      }
+      return seen;
+    },
+  };
+  return s;
+}
+const playing = (speed: number, cost: number) => {
+  const s = pc(cost);
+  s.g.choose(speed);
+  return s;
 };
+const changes = (seen: number[]) => seen.filter((v, i) => i > 0 && v !== seen[i - 1]).length;
 
 describe('SpeedGovernor: a qué velocidad mover el juego', () => {
   test('empieza a 1× y, al elegir otra, va a la elegida', () => {
     expect(new SpeedGovernor().target).toBe(1);
-    expect(chosen(4).target).toBe(4);
+    expect(playing(4, 2).g.target).toBe(4);
   });
 
-  test('si el PC llega de sobra, se queda en la elegida', () => {
-    const g = chosen(4);
-    measure(g, 2, 20); // da para 8,3×
-    expect(g.target).toBe(4);
+  test('mientras el juego llegue, no se toca, aunque el PC vaya muy justo', () => {
+    const s = playing(4, 4.1); // a 4× tocan 4,17 ms por fotograma
+    expect(changes(s.run(200))).toBe(0);
+    expect(s.g.target).toBe(4);
   });
 
-  test('si no llega, baja a una entera que pueda mantener con margen: así cada imagen avanza lo mismo', () => {
-    const g = chosen(5);
-    measure(g, 3.7, 20); // da para 4,5×; con margen, 4,05
-    expect(g.target).toBe(4);
-    measure(g, 4.4, 20); // da para 3,8×
-    expect(g.target).toBe(3);
+  test('lo que costaba a 1× no cuenta al acelerar: ahí el procesador va más despacio', () => {
+    const s = playing(1, 5);
+    s.run(20);
+    s.cost = 4;
+    s.g.choose(4);
+    expect(changes(s.run(50))).toBe(0);
+    expect(s.g.target).toBe(4);
   });
 
-  test('vuelve a una elegida con decimales cuando puede', () => {
-    const g = chosen(2.5);
-    measure(g, 7, 20); // da para 2,4×
-    expect(g.target).toBe(2);
-    measure(g, 4, 20);
-    expect(g.target).toBe(2.5);
+  test('si no llega, en segundo y medio baja a la mayor entera que sí: así cada imagen avanza lo mismo', () => {
+    const s = playing(5, 3.8); // da para 4,4×
+    s.run(3);
+    expect(s.g.target).toBe(4);
+    const slower = playing(5, 6); // 2,8×
+    slower.run(3);
+    expect(slower.g.target).toBe(2);
   });
 
-  test('justo en el límite entre dos, se queda en una', () => {
-    const g = chosen(5);
-    measure(g, 3.75, 20); // con margen, justo 4
-    const seen = new Set<number>();
-    for (let i = 0; i < 60; i++) {
-      measure(g, i % 2 ? 3.65 : 3.85);
-      seen.add(g.target);
+  test('un tirón suelto (cargar una zona, un combate que empieza) no la cambia', () => {
+    const s = playing(4, 3);
+    s.run(10);
+    s.cost = 12;
+    s.run(2); // a caballo entre dos medidas
+    s.cost = 3;
+    expect(changes(s.run(20))).toBe(0);
+    expect(s.g.target).toBe(4);
+  });
+
+  test('al bajar cuenta la mejor de las malas: un tirón en medio no dice lo que aguanta el PC', () => {
+    const s = playing(5, 4.8); // 3,5×
+    s.run(1);
+    s.cost = 16;
+    s.run(1);
+    s.run(1);
+    expect(s.g.target).toBe(3);
+  });
+
+  test('cuando el PC vuelve a ir bien, recupera la elegida en unos segundos', () => {
+    const s = playing(4, 3);
+    s.cost = 8; // otro programa se come el procesador
+    s.run(4);
+    expect(s.g.target).toBe(2);
+    s.cost = 3;
+    s.run(12);
+    expect(s.g.target).toBe(4);
+  });
+
+  test('vuelve a una elegida con decimales', () => {
+    const s = playing(2.5, 7.5); // 2,2×
+    s.run(3);
+    expect(s.g.target).toBe(2);
+    s.cost = 4;
+    s.run(5);
+    expect(s.g.target).toBe(2.5);
+  });
+
+  test('no sube a una que ya se sabe que no aguanta', () => {
+    const s = playing(5, 5); // 3,3×
+    s.run(3);
+    expect(changes(s.run(200))).toBe(0);
+    expect(s.g.target).toBe(3);
+  });
+
+  test('si lo intenta y no puede, cada vez espera más: no cambia a cada rato', () => {
+    const s = playing(4, 5);
+    s.run(3);
+    expect(s.g.target).toBe(3);
+    // A 3× parece que cabría a 4×, pero al subir cuesta más.
+    const seen: number[] = [];
+    for (let i = 0; i < 240; i++) {
+      s.cost = s.g.target === 4 ? 4.6 : 4;
+      seen.push(...s.run(1));
     }
-    expect(seen.size).toBe(1);
+    expect(changes(seen)).toBeGreaterThan(0); // lo intenta
+    expect(changes(seen)).toBeLessThanOrEqual(12); // en dos minutos, seis veces como mucho
   });
 
-  test('una medida mala suelta no hunde la velocidad', () => {
-    const g = chosen(5);
-    measure(g, 2, 20);
-    measure(g, 4);
-    expect(g.target).toBe(5);
-  });
-
-  test('con medidas que bailan un poco, no cambia a cada rato', () => {
-    const g = chosen(5);
-    measure(g, 5, 20);
-    const seen = new Set<number>();
-    for (let i = 0; i < 40; i++) {
-      measure(g, i % 2 ? 4.9 : 5.1);
-      seen.add(g.target);
-    }
-    expect(seen.size).toBe(1);
-  });
-
-  test('cuando el PC vuelve a ir bien, recupera la elegida', () => {
-    const g = chosen(5);
-    measure(g, 5, 20);
-    measure(g, 2, 20);
-    expect(g.target).toBe(5);
-  });
-
-  test('nunca baja de 1× por ir lento: a partir de ahí el juego va como antes', () => {
-    const g = chosen(3);
-    measure(g, 40, 20);
-    expect(g.target).toBe(1);
+  test('nunca baja de 1× por ir lento: a partir de ahí el juego va como pueda', () => {
+    const s = playing(3, 40);
+    s.run(20);
+    expect(s.g.target).toBe(1);
   });
 
   test('a 1× o menos, siempre la elegida', () => {
-    const g = chosen(0.5);
-    measure(g, 100, 20);
-    expect(g.target).toBe(0.5);
+    for (const speed of [0.5, 1]) {
+      const s = playing(speed, 100);
+      s.run(20);
+      expect(s.g.target).toBe(speed);
+    }
   });
 
-  test('al bajar la elegida, se sigue al momento', () => {
-    const g = chosen(5);
-    measure(g, 5, 20);
-    g.choose(2);
-    expect(g.target).toBe(2);
+  test('al cambiar la elegida se sigue al momento, y se prueba aunque antes no llegara', () => {
+    const s = playing(5, 5);
+    s.run(4);
+    s.g.choose(2);
+    expect(s.g.target).toBe(2);
+    s.g.choose(4);
+    expect(s.g.target).toBe(4);
   });
 
-  test('al subirla con el PC ya medido, no se pasa de lo que aguanta', () => {
-    const g = chosen(2);
-    measure(g, 5, 20);
-    g.choose(5);
-    expect(g.target).toBeCloseTo(3, 5);
+  test('una medida sin tiempo o sin fotogramas no cambia nada', () => {
+    const s = playing(4, 3);
+    for (let i = 0; i < 5; i++) s.g.measure({ ms: 0, frames: 0, busyMs: 0 }, FPS);
+    expect(s.g.target).toBe(4);
   });
 });
