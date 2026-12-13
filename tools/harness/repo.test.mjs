@@ -1,11 +1,12 @@
 // Comprobaciones con git real sobre la configuración del repositorio y de la puerta.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
 import config from '../../eslint.config.mjs';
+import { classifyChange } from './classify.mjs';
 import { diffNumstat, EMPTY_TREE, realGit } from './git.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -50,5 +51,33 @@ describe('realGit', () => {
     git(['add', '-A']);
     const tree = git(['write-tree']).trim();
     expect(diffNumstat(git, EMPTY_TREE, tree).map((c) => c.path)).toContain('revisión.md');
+  });
+});
+
+describe('formatos de red', () => {
+  test('todo archivo que valida mensajes de otros jugadores cuenta como contrato', () => {
+    // `parseX(x: unknown)` es como se valida lo que llega por la sala; `parseServerMsg`/`parseClientMsg` reciben texto.
+    const files = execFileSync(
+      'git',
+      ['grep', '-lE', 'function parse[A-Za-z]+\\((x: unknown|text: string)', '--', 'packages/*.ts', 'apps/*.ts', ':!*.test.ts'],
+      { cwd: ROOT, encoding: 'utf8' },
+    ).trim().split('\n');
+    expect(files).toContain('packages/adapters/network-websocket/src/protocol.ts');
+    expect(files).toContain('apps/desktop/src/renderer/room-chat.ts');
+    for (const path of files) expect(classifyChange([{ path, added: 1, removed: 0, status: 'M' }]).level, path).toBe('full');
+  });
+});
+
+describe('ganchos de la puerta (ADR 0034)', () => {
+  const read = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+
+  test('el pre-commit comprueba y el pre-push pide la revisión', () => {
+    const hooks = read('package.json')['simple-git-hooks'];
+    expect(hooks['pre-commit']).toBe('node tools/harness/gate.mjs git-hook');
+    expect(hooks['pre-push']).toBe('node tools/harness/gate.mjs push');
+  });
+
+  test('Claude Code no ejecuta comprobaciones al final de cada turno', () => {
+    expect(read('.claude/settings.json').hooks?.Stop).toBeUndefined();
   });
 });

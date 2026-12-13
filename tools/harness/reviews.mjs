@@ -1,4 +1,4 @@
-// Informes del agente revisor en .claude/reviews/<tree>.md, con frontmatter tree/base/round/blocking.
+// Informes de los agentes revisor y revisor-ligero en .claude/reviews/<rama>/<tree>.md, con frontmatter tree/base/round/blocking/level.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -13,7 +13,20 @@ function parse(path) {
     }),
   );
   if (!fields.tree || !fields.base || !fields.blocking) return null;
-  return { tree: fields.tree, base: fields.base, round: Number(fields.round) || 1, blocking: fields.blocking !== 'false', path }; // solo `false` aprueba: ante la duda, bloquea
+  return {
+    tree: fields.tree,
+    base: fields.base,
+    round: Number(fields.round) || 1,
+    blocking: fields.blocking !== 'false', // solo `false` aprueba: ante la duda, bloquea
+    level: levelOf(fields.level),
+    path,
+  };
+}
+
+/** Qué revisor escribió el informe (ADR 0034). Los anteriores no lo dicen y eran todos completos; otro valor cuenta como ligero. */
+function levelOf(value) {
+  if (value === undefined || value === 'completo') return 'full';
+  return 'light';
 }
 
 /** Informes válidos, del más reciente al más antiguo. */

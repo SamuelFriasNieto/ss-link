@@ -35,7 +35,7 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 ## Comandos
 
 ```bash
-pnpm install          # dependencias (instala también el gancho pre-commit de git)
+pnpm install          # dependencias (instala también los ganchos pre-commit y pre-push de git)
 pnpm fetch-core       # descarga el núcleo melonDS DS a cores/
 pnpm lint             # ESLint + reglas de capas
 pnpm typecheck
@@ -48,17 +48,16 @@ pnpm --filter <paquete> test            # un paquete
 ## Flujo de trabajo
 
 1. Una rama por cambio (`git switch -c <tipo>/<tema>`).
-2. Desarrolla con TDD siguiendo estas reglas.
-3. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git ejecuta la puerta (`tools/harness/gate.mjs`, ADR 0012), uses Bash o PowerShell:
-   - las comprobaciones se ejecutan sobre los archivos del disco, así que si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos si van en el commit o apártalos. Tras arreglar algo, vuelve a hacer `git add` antes de repetir el commit;
-   - ejecuta lint, typecheck, tests y build de lo afectado; si algo falla, **el commit falla** con el error: arréglalo y vuelve a intentarlo;
-   - si el cambio acumulado desde la última revisión de la rama **no es minúsculo**, el commit falla pidiendo revisión: lanza el subagente `revisor` con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el mismo commit.
-4. Si el revisor marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla) y repite el commit: la puerta pedirá revisión de los arreglos, sean del tamaño que sean. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano. Decide esa persona: para aceptar los hallazgos pendientes, edita el último informe de `.claude/reviews/<rama>/` (`blocking: false` y una nota `Decisión humana: …`) y el siguiente cambio sigue el criterio normal; para revisar la rama entera desde cero, borra esa carpeta.
-5. Abre el PR con la plantilla: copia el resumen de las revisiones y los hallazgos menores pendientes. La integración continua repite las comprobaciones y es la que decide. **Unir a `main` un cambio de la app la publica sola** para todos los que la tienen instalada (ADR 0017): unir lo decide siempre el colaborador humano.
+2. **Diseño a la medida del cambio.** Si no toca contratos (puertos, capacidades, formato de red, la partida guardada) ni el harness y cabe en una sesión, acuerda el diseño en la conversación y ponte a programar: sin documento en `docs/superpowers/specs/` ni plan. Solo lo grande o de contrato lleva documento de diseño.
+3. Desarrolla con TDD siguiendo estas reglas.
+4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) ejecuta lint, typecheck, tests y build de lo afectado, uses Bash o PowerShell. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
+5. **Publica la rama (`git push -u origin <rama>`).** El `pre-push` mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el push.
+6. Si el informe marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla), haz commit y repite el push: la puerta pedirá una ronda de arreglos, que normalmente hace el `revisor-ligero`. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano. Decide esa persona: para aceptar los hallazgos pendientes, edita el último informe de `.claude/reviews/<rama>/` (`blocking: false` y una nota `Decisión humana: …`) y el siguiente cambio sigue el criterio normal; para revisar la rama entera desde cero, borra esa carpeta.
+7. Abre el PR con la plantilla: copia el resumen de las revisiones y los hallazgos menores pendientes. La integración continua repite las comprobaciones y es la que decide. **Unir a `main` un cambio de la app la publica sola** para todos los que la tienen instalada (ADR 0017): unir lo decide siempre el colaborador humano.
 
-**Minúsculo** (sin revisión): solo docs/comentarios, formato, erratas, versiones de dependencias sin código, o menos de ~20 líneas de código sin tocar contratos. **Siempre con revisión**: puertos o capacidades del núcleo, formatos de red, un paquete nuevo, o el propio harness aunque sea una línea o un `.md` (`tools/harness/`, `tools/layers/`, `tools/release/`, `.claude/`, `.github/`, este `CLAUDE.md`, el `package.json` de la raíz, `eslint.config.mjs`, `tsconfig.base.json`).
+**Sin revisión**: solo docs/comentarios, formato, erratas, versiones de dependencias sin código, menos de ~20 líneas de código, o solo interfaz (componentes `.tsx` y estilos) por debajo de ~80 líneas, sin tocar contratos. **Revisión completa siempre**: puertos o capacidades del núcleo, formatos de red (si creas uno fuera de un `wire.ts`, añádelo a `tools/harness/classify.mjs`), el adaptador de la partida guardada, un paquete nuevo, o el propio harness aunque sea una línea o un `.md` (`tools/harness/`, `tools/layers/`, `tools/release/`, `.claude/`, `.github/`, este `CLAUDE.md`, el `package.json` de la raíz, `eslint.config.mjs`, `tsconfig.base.json`). **Lo demás**: revisión ligera.
 
-Nunca uses `--no-verify`, `SKIP_SIMPLE_GIT_HOOKS` ni cambies `core.hooksPath` para saltarte la puerta. Los informes se guardan por rama en `.claude/reviews/<rama>/` (cada `/` del nombre de la rama pasa a `_`: `feat/x` → `feat_x`).
+Nunca uses `--no-verify` (ni en el commit ni en el push), `SKIP_SIMPLE_GIT_HOOKS` ni cambies `core.hooksPath` para saltarte la puerta. Los informes se guardan por rama en `.claude/reviews/<rama>/` (cada `/` del nombre de la rama pasa a `_`: `feat/x` → `feat_x`).
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 

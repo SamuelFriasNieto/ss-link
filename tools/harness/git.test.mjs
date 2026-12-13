@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { EMPTY_TREE, diffNumstat, indexTree, resolveBase } from './git.mjs';
+import { EMPTY_TREE, diffNumstat, resolveBase } from './git.mjs';
 
 /** GitRunner falso: responde según el primer argumento distintivo; lanza si no hay respuesta. */
 function fakeGit(answers) {
@@ -26,12 +26,6 @@ describe('resolveBase', () => {
   test('sin commits, el árbol vacío (nunca lanza)', () => {
     expect(resolveBase(fakeGit({}))).toBe(EMPTY_TREE);
     expect(EMPTY_TREE).toBe('4b825dc642cb6eb9a060e54bf8d69288fbee4904');
-  });
-});
-
-describe('indexTree', () => {
-  test('es la huella de git write-tree', () => {
-    expect(indexTree(fakeGit({ 'write-tree': 'tree123\n' }))).toBe('tree123');
   });
 });
 

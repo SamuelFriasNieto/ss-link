@@ -27,7 +27,7 @@ Si Windows la bloquea sin dar esa opción, tienes activado el *Control inteligen
 
 ```bash
 npm i -g pnpm      # una vez, si no tienes pnpm
-pnpm install       # también instala el gancho pre-commit de git
+pnpm install       # también instala los ganchos pre-commit y pre-push de git
 pnpm fetch-core    # descarga el núcleo melonDS DS a cores/ (versión fija, ADR 0016). Compilar el propio: tools/core/melonds/LEEME.md
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
@@ -56,7 +56,7 @@ Las reglas de qué capa puede usar qué, y cómo se trabaja en el proyecto (con 
 
 1. Una rama por cambio.
 2. Desarrolla con TDD siguiendo `CLAUDE.md`.
-3. Al hacer commit, el `pre-commit` de git comprueba lint (con las reglas de capas), tipos, tests y build de lo afectado. Si el commit lo hace Claude Code y el cambio no es minúsculo, además exige una revisión del agente `revisor` (ADR 0012).
+3. Al hacer commit, el `pre-commit` de git comprueba lint (con las reglas de capas), tipos, tests y build de lo afectado. Al publicar la rama (`git push`), si lo hace Claude Code y el cambio no es minúsculo, el `pre-push` exige una revisión del agente `revisor-ligero` o, si toca contratos o el harness, del `revisor` (ADR 0034).
 4. Abre el PR con la plantilla. La integración continua (GitHub Actions, Windows) repite las comprobaciones y es la que decide.
 
 ## Jugar

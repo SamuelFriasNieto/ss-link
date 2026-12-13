@@ -20,19 +20,14 @@ function tryGit(git, args) {
   }
 }
 
-/** Punto de partida de la rama: origin/main, main, el primer commit o el árbol vacío. Nunca lanza. */
-export function resolveBase(git) {
+/** Punto de partida de la rama de `rev`: origin/main, main, el primer commit o el árbol vacío. Nunca lanza. */
+export function resolveBase(git, rev = 'HEAD') {
   return (
-    tryGit(git, ['merge-base', 'HEAD', 'origin/main']) ||
-    tryGit(git, ['merge-base', 'HEAD', 'main']) ||
-    lines(tryGit(git, ['rev-list', '--max-parents=0', 'HEAD']) ?? '')[0] ||
+    tryGit(git, ['merge-base', rev, 'origin/main']) ||
+    tryGit(git, ['merge-base', rev, 'main']) ||
+    lines(tryGit(git, ['rev-list', '--max-parents=0', rev]) ?? '')[0] ||
     EMPTY_TREE
   );
-}
-
-/** Huella del estado que se va a commitear (el índice). */
-export function indexTree(git) {
-  return git(['write-tree']).trim();
 }
 
 /** Archivos cambiados entre dos commits o árboles, con líneas añadidas/borradas y estado. */
