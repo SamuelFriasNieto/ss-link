@@ -23,7 +23,7 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - **`done` dice en qué se nota que un jefe está vencido:** su medalla, una marca o hasta dónde ha llegado una variable de su escena. Al líder ya no se le pone la marca de entrenador.
 - **Un jefe puede traer otros pasos (`steps`):** los que el juego pone entre llegar a él y pelear, que con la batalla ganada ya no se harían (quitar a quien corta el paso al Pozo Slowpoke, la Llave Magnética del director), y los que dependen de otra cosa (con Misty, Suicune en la Ruta 25 si ya se le había visto). Solo se aplican los que falten. Y cambios propios de HeartGold o de SoulSilver (`hg`, `ss`).
 - **Tampoco se da en un mapa donde salta una escena que el jefe deja lista** (`awayFrom`). El mapa solo crea a los personajes al cargarse: con Misty recibida en la propia Ruta 25, la escena mueve a un Suicune que no está y el juego se cuelga. Un test cruza a todos los jefes con las escenas de todos los mapas.
-- **Los objetos clave** van al primer hueco de su bolsillo, como en el juego. Si ya los tiene, no se repiten. Si no caben, el jefe entero espera.
+- **Los objetos clave** van detrás de los que hay en su bolsillo, como en el juego. Si ya los tiene, no se repiten. Si no caben, el jefe entero espera.
 - **La guarida de Pueblo Caoba y la Torre Radio son un jefe cada una,** el último (Atenea y Atlas): sus batallas intermedias no dejan la historia en un punto del que se pueda salir.
 
 **El Alto Mando y Lance no se comparten.** El juego borra sus marcas cada vez que entras en la Liga, así que compartirlas impediría volver a combatir contra ellos, y a Lance no hay forma de darlo por vencido sin dar también el final del juego. Cada uno gana su Liga.

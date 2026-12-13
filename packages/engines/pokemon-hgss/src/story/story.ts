@@ -158,8 +158,10 @@ class Save {
     const lostMachines = keys.filter((s) => isMachine(s.item));
     const lostKeys = [...tms.filter((s) => isKeyItem(s.item)), ...items.filter((s) => OUR_KEY_ITEMS.has(s.item))];
     if (lostMachines.length === 0 && lostKeys.length === 0) return;
+    // Corre sola, en la partida de cualquiera: con algo que no se reconoce, no se toca nada.
+    if (![...keys, ...tms].every((s) => isMachine(s.item) || isKeyItem(s.item))) return;
     const machines = new Map<number, number>();
-    for (const s of [...tms.filter((x) => !isKeyItem(x.item)), ...lostMachines]) machines.set(s.item, Math.min(QUANTITY_MAX, (machines.get(s.item) ?? 0) + s.quantity));
+    for (const s of [...tms.filter((x) => isMachine(x.item)), ...lostMachines]) machines.set(s.item, Math.min(QUANTITY_MAX, (machines.get(s.item) ?? 0) + s.quantity));
     const kept = keys.filter((s) => !isMachine(s.item));
     for (const s of lostKeys) if (!kept.some((k) => k.item === s.item)) kept.push({ item: s.item, quantity: 1 });
     if (machines.size > TM_POCKET.slots || kept.length > KEY_POCKET.slots) return;

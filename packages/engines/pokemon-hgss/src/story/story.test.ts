@@ -741,6 +741,15 @@ describe('lo que las versiones 0.3.14 a 0.3.17 dejaron fuera de su bolsillo', ()
     expect(write).not.toHaveBeenCalled();
   });
 
+  test('si ve algo que no reconoce, no recoloca nada: esto corre solo, en la partida de cualquiera', () => {
+    const s = ready();
+    s.putAt(0x990, 378);
+    s.putTm(0, 17, 5); // Pociones entre las MT
+    const write = vi.spyOn(s.game.memory, 'write');
+    s.story.catchUp([]);
+    expect(write).not.toHaveBeenCalled();
+  });
+
   test('con un menú abierto, espera', () => {
     const s = ready();
     s.putAt(0x990, 378);
