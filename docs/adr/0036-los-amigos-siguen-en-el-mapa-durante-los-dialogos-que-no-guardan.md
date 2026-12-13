@@ -1,6 +1,6 @@
 # 0036. Los amigos siguen en el mapa durante los diálogos que no guardan
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
