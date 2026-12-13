@@ -546,15 +546,19 @@ select {
   border-radius: 6px;
 }
 
-/* El hueco está desde el principio: al llegar los sprites no se mueve nada. */
+/*
+ * El hueco está desde el principio: al llegar los sprites no se mueve nada. Miden 80 px y se enseñan a 64: suavizados,
+ * porque a un tamaño que no es múltiplo del suyo, `pixelated` se come filas y columnas enteras.
+ */
 .mon-sprite {
-  width: 80px;
-  height: 80px;
+  width: 64px;
+  height: 64px;
 }
 
 .mon-sprite canvas {
   display: block;
-  image-rendering: pixelated;
+  width: 100%;
+  height: 100%;
 }
 
 .mon-name {

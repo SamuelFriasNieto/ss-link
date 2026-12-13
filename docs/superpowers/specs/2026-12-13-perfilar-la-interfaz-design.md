@@ -104,7 +104,7 @@ Con una copia de la partida del usuario en `tools/headless`, se abrió la pantal
 
 ### Qué se ve
 
-- **El sprite de la pantalla de datos**: el primer fotograma, quieto, a tamaño real (80×80), con su paleta normal o variocolor y su versión de hembra si la especie la tiene. Sin animación (propuesta).
+- **El sprite de la pantalla de datos**: el primer fotograma, quieto, a 64×64 (mide 80×80; el usuario lo pidió un poco más pequeño), con su paleta normal o variocolor y su versión de hembra si la especie la tiene. Sin animación (propuesta).
 - **Formas** (Unown, Deoxys, Burmy, Shellos, Giratina, Rotom…) y **huevos**: con su propio sprite, que está en otro archivo de la ROM (en el código descompilado `pret/pokeheartgold` se llama `otherpoke`). Si una forma no se encuentra, sale la normal.
 - Cada Pokémon es una celda de una cuadrícula de 3 columnas: el sprite, el mote, «Nv. N» y una barra de PS verde, amarilla o roja como en el juego (más de la mitad, más de un quinto, el resto). Un huevo pone «Huevo», sin nivel, sin PS y sin tarjeta, como hoy.
 - Al pasar el ratón (o llegar con el teclado), la **tarjeta de estadísticas de siempre**, con una línea arriba: mote, especie, nivel y PS.
