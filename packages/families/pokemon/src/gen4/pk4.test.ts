@@ -148,7 +148,7 @@ describe('PK4 de equipo', () => {
   });
 
   // El juego descifra en el sitio, y empieza por la zona de combate, que no tiene suma de comprobación: a medias, el
-  // Pokémon parecía bueno con un nivel y unos PS de basura (comprobado con el juego real: 1 de cada 13 fotogramas).
+  // Pokémon parecía bueno con un nivel y unos PS de basura (comprobado con el juego real, con seis en el equipo: 1 de cada 12 fotogramas).
   test.each([2, 4, 8, 100])('con los %i primeros bytes de la zona de combate ya descifrados por el juego, devuelve null', (done) => {
     const raw = encodePartyPk4(cyndaquil(0xdeadbeef));
     const dv = new DataView(raw.buffer);
