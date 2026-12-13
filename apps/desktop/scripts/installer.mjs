@@ -67,7 +67,7 @@ for (const [name, from] of Object.entries({
 })) {
   cpSync(from, join(licenses, name));
 }
-writeFileSync(join(licenses, 'LEEME.txt'), notices({ version, repoUrl: product.repoUrl, coreVersion: CORE.version }));
+writeFileSync(join(licenses, 'LEEME.txt'), notices({ version, repoUrl: product.repoUrl, core: { version: CORE.version, source: CORE.source } }));
 
 // 3. La app con Electron. El ejecutable (250 MB) sale idéntico en todas las versiones con el mismo Electron, y así las
 // actualizaciones solo bajan lo que cambia: por eso no lleva nuestra versión, sino la de Electron, y el asar se hace

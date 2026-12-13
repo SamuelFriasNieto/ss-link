@@ -80,8 +80,18 @@ test('un zip que no trae el archivo esperado se rechaza sin tocar lo que había'
 });
 
 test('la ficha apunta a una versión concreta, nunca a «la última»', () => {
-  expect(CORE.url).toContain(`/download/v${CORE.version}/`);
+  // La etiqueta de la release: v<versión> en la oficial, core-<versión> en la propia (ADR 0032).
+  expect([`/download/v${CORE.version}/`, `/download/core-${CORE.version}/`].some((part) => CORE.url.includes(part))).toBe(true);
   expect(CORE.url).not.toMatch(/latest|nightly/);
   expect(CORE.files['melondsds_libretro.dll'].sha256).toMatch(/^[0-9a-f]{64}$/);
   expect(existsSync(TAR) || process.platform !== 'win32').toBe(true);
+});
+
+test('si el núcleo fijado es el propio, el aviso de licencias apunta a su release y no a la del oficial (ADR 0032)', () => {
+  expect(CORE.source).toEqual(expect.any(String));
+  if (CORE.version.includes('-sslink')) {
+    expect(CORE.source).toContain(`/releases/tag/core-${CORE.version}`);
+    expect(CORE.url).toContain(`/releases/download/core-${CORE.version}/`);
+    expect(CORE.source).not.toMatch(/sin modificar/i);
+  }
 });

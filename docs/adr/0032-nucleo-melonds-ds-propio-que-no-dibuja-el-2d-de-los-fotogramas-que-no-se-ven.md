@@ -53,8 +53,10 @@ Sin dibujar el 3D el juego se cuelga: melonDS espera al hilo que lo dibuja.
 - **El zip lleva lo que pide la GPL:** el DLL, su licencia, los parches y `FUENTES.txt` con los commits y cómo compilarlo.
 - **`LibretroCore` contesta `GET_AUDIO_VIDEO_ENABLE`:** el sonido siempre, y la imagen solo si `runFrame(draw)` la pide
   (ADR 0027). Con el núcleo oficial no cambia nada, porque no pregunta.
-- **La app pasa a usarlo en otro cambio:** `tools/core/pinned-core.mjs` apuntará a la release, con sus huellas, después de
-  probarlo con una partida real en interiores, exteriores y combates. Hasta entonces la app sigue con el oficial.
+- **La app lo usa a partir de que `tools/core/pinned-core.mjs` apunte a la release**, con sus huellas, como cualquier
+  núcleo fijado. Se hizo en un cambio aparte, una vez publicada `core-1.4.0-sslink.1` y probada con una partida real de
+  HeartGold. `CORE.source` dice en el aviso de licencias del instalador que lleva cambios y dónde está su código; con el
+  oficial decía «sin modificar».
 
 Precisa el ADR 0016: el núcleo sigue fijado por versión y huella, pero sale de este repositorio. Y el 0027: ahora el núcleo
 también se ahorra dibujar los fotogramas que no se ven.

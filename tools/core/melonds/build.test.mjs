@@ -16,4 +16,4 @@ test('build.sh no vacía una carpeta de trabajo que no creó él', () => {
   expect(run.status).not.toBe(0);
   expect(run.stderr).toMatch(/no la vacío/);
   expect(existsSync(precious) && readFileSync(precious, 'utf8')).toBe('no me borres');
-});
+}, 30_000); // arrancar bash en Windows, con el PC ocupado, puede pasar de los 5 s de fábrica
