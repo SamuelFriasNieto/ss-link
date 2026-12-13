@@ -1,6 +1,6 @@
 # 0027. El juego acelerado mantiene la velocidad elegida
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
