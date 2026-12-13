@@ -1,0 +1,38 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 30aefe1..590968d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -106,7 +106,7 @@ include(cmake/ConfigureDependencies.cmake)
+ 
+ set(MELONDSDS_NAME "${CMAKE_PROJECT_NAME}")
+ if ("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
+-    set(MELONDSDS_VERSION "${CMAKE_PROJECT_VERSION}")
++    set(MELONDSDS_VERSION "${CMAKE_PROJECT_VERSION}${MELONDSDS_VERSION_SUFFIX}") # ss-link: e.g. "-sslink.1"
+ elseif ("${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo")
+     set(MELONDSDS_VERSION "${CMAKE_PROJECT_VERSION} (RelWithDebInfo)")
+ elseif (GIT_STATE)
+diff --git a/src/libretro/core/core.cpp b/src/libretro/core/core.cpp
+index df32f07..10ccc4c 100644
+--- a/src/libretro/core/core.cpp
++++ b/src/libretro/core/core.cpp
+@@ -37,6 +37,7 @@
+ #include "../message/error.hpp"
+ #include "../render/render.hpp"
+ #include "../retro/task_queue.hpp"
++#include "../environment.hpp"
+ #include "render/software.hpp"
+ 
+ #if defined(HAVE_OPENGL) || defined(HAVE_OPENGLES)
+@@ -254,6 +255,12 @@ void MelonDsDs::CoreState::Run() noexcept {
+             // NDS::RunFrame renders the Nintendo DS state to a framebuffer,
+             // which is then drawn to the screen by _renderState.Render
+             {
++                // ss-link: if the frontend says it won't show this frame, skip drawing its 2D (3D still runs, the game
++                // waits for it). No answer means draw, as before.
++                int audioVideo = 3;
++                bool wantsVideo = !retro::environment(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &audioVideo) || (audioVideo & 1);
++                nds.GPU.SkipDraw2D = !wantsVideo;
++
+                 ZoneScopedN("NDS::RunFrame");
+                 nds.RunFrame();
+             }

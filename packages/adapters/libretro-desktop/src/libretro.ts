@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import koffi from 'koffi';
 import { CoreOptions } from './core-options';
-import { ENV, PIXEL_FORMAT } from './libretro-types';
+import { AUDIO_VIDEO, ENV, PIXEL_FORMAT } from './libretro-types';
 
 export interface CoreCallbacks {
   video(rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number): void;
@@ -260,6 +260,10 @@ export class LibretroCore {
         return this.options.announce(data);
       case ENV.GET_VARIABLE:
         return this.options.answer(data);
+      case ENV.GET_AUDIO_VIDEO_ENABLE:
+        // El sonido siempre; la imagen, solo si el fotograma se va a ver. El núcleo propio deja de dibujar el 2D (ADR 0032).
+        if (data) koffi.encode(data, 'int', AUDIO_VIDEO.AUDIO | (this.drawing ? AUDIO_VIDEO.VIDEO : 0));
+        return !!data;
       default:
         return false; // incluye SET_HW_RENDER: solo renderizado por software
     }

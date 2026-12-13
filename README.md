@@ -28,7 +28,7 @@ Si Windows la bloquea sin dar esa opción, tienes activado el *Control inteligen
 ```bash
 npm i -g pnpm      # una vez, si no tienes pnpm
 pnpm install       # también instala el gancho pre-commit de git
-pnpm fetch-core    # descarga el núcleo melonDS DS a cores/ (versión fija, ADR 0016)
+pnpm fetch-core    # descarga el núcleo melonDS DS a cores/ (versión fija, ADR 0016). Compilar el propio: tools/core/melonds/LEEME.md
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
