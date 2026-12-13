@@ -59,9 +59,10 @@ interface Controls {
 - **Una tecla por acción y una acción por tecla** (lo mismo en el mando). `assign(controls, device, action, code)`
   devuelve unas asignaciones nuevas en las que, si `code` ya era de otra acción, esa otra acción se queda en `null`.
   También devuelve qué acción lo ha perdido, para que la ventana lo señale.
-- `Escape` no se puede asignar en teclado: sirve para salir de la pantalla completa y para cancelar una captura.
+- No se pueden asignar en teclado `Escape` (sale de la pantalla completa y cancela una captura) ni `F1`–`F4` (estados
+  de guardado, que siguen fijos).
 - Persistencia en `localStorage`, clave `sslink.controls`, con el criterio de `settings.ts`: `loadControls` valida cada
-  entrada por separado (teclado: cadena no vacía distinta de `Escape`; mando: entero de 0 a 31) y la que no se entienda
+  entrada por separado (teclado: cadena no vacía que no sea `Escape` ni `F1`–`F4`; mando: entero de 0 a 31) y la que no se entienda
   vuelve a su valor de fábrica sin afectar a las demás. Si al cargar dos acciones comparten la misma tecla, se queda con
   ella la primera en el orden de la tabla y la otra se queda en `null`.
   `saveControls` registra el error en consola si no puede guardar, como `saveSettings`.
@@ -156,7 +157,7 @@ hace nada.
 ## Pruebas (TDD: cada test se ve fallar antes de implementar)
 
 - `controls.test.ts`: valores de fábrica; `loadControls` con JSON roto, entradas inválidas o duplicadas; `assign` quita
-  la tecla o el botón a la otra acción y dice cuál; `Escape` no se asigna; `saveControls` y `loadControls` de ida y
+  la tecla o el botón a la otra acción y dice cuál; `Escape` y `F1`–`F4` no se asignan; `saveControls` y `loadControls` de ida y
   vuelta.
 - `gamepad.test.ts` (con `getGamepads` falso): botones → máscara; gatillo por `value`; stick dentro y fuera de la zona
   muerta; dos mandos; atajo solo en el flanco de subida; sin mandos → nada; `setControls` en caliente.
