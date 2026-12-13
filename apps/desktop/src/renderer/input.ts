@@ -1,24 +1,8 @@
 import type { Disposable, InputState, ScreenArea } from '@ss-link/core';
-import { JOYPAD } from './controls';
+import { DEFAULT_CONTROLS, dsBits, JOYPAD, type Controls } from './controls';
 
 /** Botones libretro (bit de `InputState.buttons`). */
 export { JOYPAD };
-
-/** Teclas por defecto (KeyboardEvent.code → botón). Documentadas en el README. */
-export const DEFAULT_KEYS: Record<string, number> = {
-  ArrowUp: JOYPAD.UP,
-  ArrowDown: JOYPAD.DOWN,
-  ArrowLeft: JOYPAD.LEFT,
-  ArrowRight: JOYPAD.RIGHT,
-  KeyX: JOYPAD.A,
-  KeyZ: JOYPAD.B,
-  KeyS: JOYPAD.X,
-  KeyA: JOYPAD.Y,
-  KeyQ: JOYPAD.L,
-  KeyW: JOYPAD.R,
-  Enter: JOYPAD.START,
-  ShiftRight: JOYPAD.SELECT,
-};
 
 const RANGE = 0x7fff;
 const TYPING = ['INPUT', 'SELECT', 'TEXTAREA'];
@@ -26,25 +10,49 @@ const TYPING = ['INPUT', 'SELECT', 'TEXTAREA'];
 /** ¿Va esta tecla a un control de la ventana (escribir un nombre, mover un deslizador) y no al juego? */
 export const isTyping = (e: Event) => TYPING.includes((e.target as HTMLElement | null)?.tagName ?? '');
 
-/** Traduce el teclado y el ratón (sobre el lienzo táctil) a un `InputState`, y avisa de cada cambio. */
+/** Traduce el teclado, el mando y el ratón (sobre el lienzo táctil) a un `InputState`, y avisa de cada cambio. */
 export class Input {
   private buttons = 0;
+  private keyButtons = 0;
+  private padButtons = 0;
+  private suspended = false;
+  private keys: Map<string, number>;
   private pointer = { x: 0, y: 0, pressed: false };
   private readonly listening = new AbortController();
 
   constructor(
     private readonly target: EventTarget,
     private readonly onChange: (s: InputState) => void,
-    private readonly keys = DEFAULT_KEYS,
+    keyboard: Controls['keyboard'] = DEFAULT_CONTROLS.keyboard,
   ) {
+    this.keys = dsBits(keyboard);
     const { signal } = this.listening;
     target.addEventListener('keydown', (e) => this.key(e as KeyboardEvent, true), { signal });
     target.addEventListener('keyup', (e) => this.key(e as KeyboardEvent, false), { signal });
-    target.addEventListener('blur', () => this.setButtons(0), { signal });
+    target.addEventListener('blur', () => this.setKeyButtons(0), { signal });
   }
 
   get state(): InputState {
     return { buttons: this.buttons, pointer: { ...this.pointer } };
+  }
+
+  /** Otras teclas (ventana Controles). Las que estaban pulsadas se sueltan: con otra asignación, ya no significan lo mismo. */
+  setKeys(keyboard: Controls['keyboard']): void {
+    this.keys = dsBits(keyboard);
+    this.setKeyButtons(0);
+  }
+
+  /** Lo que tiene pulsado el mando, como máscara libretro. */
+  setPad(buttons: number): void {
+    this.padButtons = buttons;
+    this.update();
+  }
+
+  /** Mientras la ventana Controles está abierta, el juego no recibe nada, y el teclado que se pulse entonces no cuenta. */
+  setSuspended(on: boolean): void {
+    this.suspended = on;
+    if (on) this.keyButtons = 0;
+    this.update();
   }
 
   /** `canvas` enseña la pantalla táctil: `area` es su sitio dentro de la imagen completa, que mide `frame`. */
@@ -88,18 +96,25 @@ export class Input {
     this.onChange(this.state);
   }
 
-  private setButtons(b: number): void {
+  private setKeyButtons(b: number): void {
+    this.keyButtons = b;
+    this.update();
+  }
+
+  /** El juego recibe la suma de teclado y mando; solo se avisa si cambia. */
+  private update(): void {
+    const b = this.suspended ? 0 : this.keyButtons | this.padButtons;
     if (b === this.buttons) return;
     this.buttons = b;
     this.changed();
   }
 
   private key(e: KeyboardEvent, down: boolean): void {
-    const b = this.keys[e.code];
-    if (b === undefined) return;
+    const b = this.keys.get(e.code);
+    if (b === undefined || this.suspended) return;
     if (down && isTyping(e)) return;
     e.preventDefault?.();
-    this.setButtons(down ? this.buttons | (1 << b) : this.buttons & ~(1 << b));
+    this.setKeyButtons(down ? this.keyButtons | (1 << b) : this.keyButtons & ~(1 << b));
   }
 
   /** Coordenadas del ratón → píxel de la pantalla táctil → rango libretro -0x7FFF..0x7FFF sobre la imagen completa. */
