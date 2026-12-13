@@ -340,6 +340,28 @@ describe('si algo no cuadra, no se escribe nada', () => {
     expect(overworld.self()).toMatchObject({ mapId: 33 });
   });
 
+  test('si el protagonista nunca está donde dice el mapa, también acaba diciendo que no se reconoce', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 100, 10);
+    expect(overworld.self()).toBe('away');
+    vi.advanceTimersByTime(11_000);
+    expect(overworld.self()).toMatchObject({ reason: 'Esta versión del juego no se reconoce' });
+  });
+
+  test('salir del mapa vuelve a empezar la espera', () => {
+    const { game, overworld } = start();
+    game.w(0x022a1004, 5000);
+    overworld.self();
+    vi.advanceTimersByTime(9000);
+    game.leaveMap();
+    expect(overworld.self()).toBe('away');
+    game.enterMap(33, 654, 408);
+    game.w(0x022a1004, 5000);
+    overworld.self();
+    vi.advanceTimersByTime(2000);
+    expect(overworld.self()).toBe('away');
+  });
+
   test('en la pantalla de título, el tiempo que sea, solo está ausente', () => {
     const { game, overworld } = start();
     game.leaveMap();

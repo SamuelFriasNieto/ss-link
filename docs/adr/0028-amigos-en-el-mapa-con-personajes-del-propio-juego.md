@@ -43,7 +43,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 
 ## Consecuencias
 
-- Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A y con siete amigos, la partida sale limpia: se van en 32 fotogramas, y no empieza a escribirse hasta los 316. **Falta HeartGold y cualquier otro idioma.**
+- Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A y con siete amigos, la partida sale limpia: desde que se toca Guardar, se van en 38 fotogramas y la partida no empieza a escribirse hasta los 322. **Falta HeartGold y cualquier otro idioma.**
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.
 - **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` no se exporta: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.

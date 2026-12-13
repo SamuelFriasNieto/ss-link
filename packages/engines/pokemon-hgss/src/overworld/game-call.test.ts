@@ -148,6 +148,16 @@ describe('GameCaller: pedirle al juego que ejecute una de sus funciones', () => 
     expect(game.ram).toEqual(before);
   });
 
+  test('una tarea enganchada a cualquier punto de nuestro bloque (otra versión del código) no se toca', () => {
+    const { game, task, create } = start();
+    create();
+    game.tick();
+    game.w(task() + 20, (FREE.to - 0x100 + 0x10) | 1);
+    const before = game.ram.slice();
+    expect(create({ id: 236, flags: 0 })).toBe(false);
+    expect(game.ram).toEqual(before);
+  });
+
   test('una tarea que no tiene forma de tarea no se toca', () => {
     const { game, caller } = start();
     const call = { func: CREATE, args: [MANAGER, 1, 1, 1, 0, 0, 33] };

@@ -85,13 +85,14 @@ async function main(): Promise<void> {
     emu.setInput({ buttons: 0, pointer: still });
     run(after);
   };
-  /** Toca la pantalla de abajo. */
-  const tap = (x: number, y: number, frames: number) => {
+  /** Toca la pantalla de abajo. Devuelve los fotogramas que han pasado. */
+  const tap = (x: number, y: number, frames: number): number => {
     const at = { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff) };
     emu.setInput({ buttons: 0, pointer: { ...at, pressed: true } });
     run(frames);
     emu.setInput({ buttons: 0, pointer: { ...at, pressed: false } });
     run(2);
+    return frames + 2;
   };
   const shot = (name: string) => {
     if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
@@ -168,8 +169,8 @@ async function main(): Promise<void> {
   speed = 5;
   const before = emu.saveRam()!.slice();
   const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
-  tap(129, 76, 4);
-  let frames = 0;
+  // Las cuentas empiezan al tocar Guardar.
+  let frames = tap(129, 76, 4);
   let clean: number | null = null;
   for (; frames < 3000 && !saved(); frames += 4) {
     press(['A'], 2, 2);

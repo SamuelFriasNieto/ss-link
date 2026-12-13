@@ -20,7 +20,7 @@ Amigos en el mapa
 Ves a Ana.
 ```
 
-- **Quién se ve:** cualquier jugador de la sala con HeartGold o SoulSilver que esté en tu mapa o, si los dos estáis en exteriores, a 20 casillas como mucho.
+- **Quién se ve:** cualquier jugador de la sala con HeartGold o SoulSilver que esté en tu mapa (a 256 casillas como mucho: más lejos sería un dato disparatado) o, si los dos estáis en exteriores, a 20 casillas como mucho.
 - **Cómo se ve:** chico o chica, andando, corriendo o en bici, mirando hacia donde mira. Se le puede atravesar, y pulsar A delante no hace nada.
 - **Cuándo se oculta:** si hace Surf o Vuelo, se aleja, carga otro juego o sale de la sala. Si abre un menú o entra en combate, se queda quieto donde estaba.
 - **Mientras tú estás en un menú, un diálogo, una puerta o un combate, tus amigos desaparecen**, y vuelven al terminar (propuesta). Es lo que impide que se queden en tu partida: el juego solo guarda en esos momentos, también cuando guarda la propia historia.

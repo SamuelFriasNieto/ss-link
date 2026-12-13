@@ -75,8 +75,9 @@ export class GameCaller {
     const original = this.u32(task + TASK_FUNC);
     if (original === null || original < RAM.from || original >= RAM.to) return false;
     const base = this.freePlace();
-    // Nuestro propio código como «original» se llamaría a sí mismo sin parar; y, si está enganchado, no se puede cambiar.
-    if (base === null || original === this.hook(base) || !this.install(base)) return false;
+    // Un enganche a nuestro bloque (de esta versión del código o de otra) se llamaría a sí mismo, y mientras esté no se
+    // puede cambiar el código.
+    if (base === null || (original >= base && original < base + SIZE) || !this.install(base)) return false;
     const box = new Array<number>(BOX.original + 1).fill(0);
     box[BOX.func] = call.func | 1;
     call.args.forEach((v, i) => (box[BOX.args + i] = v));
