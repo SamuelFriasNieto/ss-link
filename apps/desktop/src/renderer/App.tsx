@@ -13,7 +13,7 @@ import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView, type Notice } from './GameView';
 import { Input } from './input';
-import { RoomPanel } from './Room';
+import { enterRoom, RoomPanel } from './Room';
 import { RoomChat } from './room-chat';
 import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
@@ -77,9 +77,15 @@ export function App() {
     });
     window.sslink.onAutoload((path) => void load(path));
     void window.sslink.lastRom().then(setLastRom);
-    void window.sslink.appInfo().then(({ version, roomsUrl }) =>
-      setRoom({ client: roomsUrl ? new RoomClient({ serverUrl: roomsUrl, appVersion: version }) : null, version }),
-    );
+    void window.sslink.appInfo().then(({ version, roomsUrl, joinRoom }) => {
+      const client = roomsUrl ? new RoomClient({ serverUrl: roomsUrl, appVersion: version }) : null;
+      try {
+        if (client && joinRoom) enterRoom(client, window.localStorage, joinRoom.code, joinRoom.name);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+      setRoom({ client, version });
+    });
     return () => window.removeEventListener('message', onPort);
   }, []);
 

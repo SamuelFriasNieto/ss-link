@@ -10,6 +10,13 @@ type Store = { getItem(key: string): string | null; setItem(key: string, value: 
 const NAME_KEY = 'ss-link.name';
 const ROOM_KEY = 'ss-link.room';
 
+/** Entra en una sala y recuerda el nombre y el código para la próxima vez. Falla si alguno no vale. */
+export function enterRoom(room: Pick<RoomView, 'join'>, store: Store, code: string, name: string): void {
+  room.join(code, name);
+  store.setItem(NAME_KEY, name.trim());
+  store.setItem(ROOM_KEY, normalizeRoomCode(code));
+}
+
 const REFUSED: Record<string, string> = {
   'client-too-old': 'Tu versión de ss-link es demasiado antigua para el servidor de salas: actualiza la app.',
   'server-too-old': 'El servidor de salas es más antiguo que tu app: hay que actualizarlo.',
@@ -64,9 +71,7 @@ export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; 
   const enter = (target: string) => {
     setError(null);
     try {
-      room.join(target, name);
-      store.setItem(NAME_KEY, name.trim());
-      store.setItem(ROOM_KEY, normalizeRoomCode(target));
+      enterRoom(room, store, target, name);
       setCode(normalizeRoomCode(target));
     } catch (err) {
       setError((err as Error).message);

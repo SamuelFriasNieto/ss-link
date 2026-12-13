@@ -8,12 +8,14 @@ import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
 
 let crashed: (code: number) => void = () => {};
 let roomsUrl: string | null = null;
+let joinRoom: { code: string; name: string } | null = null;
 let updateReady: (version: string) => void = () => {};
 
 afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   roomsUrl = null;
+  joinRoom = null;
   cleanup();
   window.localStorage.clear();
   stubBrowser();
@@ -23,7 +25,7 @@ beforeEach(() => {
     loadRom: async () => {},
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: () => {},
-    appInfo: async () => ({ version: '0.2.0', roomsUrl }),
+    appInfo: async () => ({ version: '0.2.0', roomsUrl, joinRoom }),
     onUpdateReady: (cb) => void (updateReady = cb),
     openUpdateNews: async () => {},
     restartToUpdate: async () => {},
@@ -72,6 +74,25 @@ class FakeWebSocket {
   }
   close() {}
 }
+
+test('con --room (desarrollo) la ventana entra sola en la sala, y recuerda nombre y código por si sales', async () => {
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  roomsUrl = 'ws://127.0.0.1:8787';
+  joinRoom = { code: 'PRUEBA', name: 'Jugador A' };
+  render(<App />);
+  fireEvent.click(await screen.findByText('Salir'));
+  expect(FakeWebSocket.last!.url).toContain('/rooms/PRUEBA?');
+  expect((screen.getByLabelText('Tu nombre') as HTMLInputElement).value).toBe('Jugador A');
+  expect((screen.getByLabelText('Código de sala') as HTMLInputElement).value).toBe('PRUEBA');
+});
+
+test('con un --room que no vale, la ventana dice por qué y la sala se puede usar a mano', async () => {
+  roomsUrl = 'ws://127.0.0.1:8787';
+  joinRoom = { code: 'MAL', name: 'Jugador A' };
+  render(<App />);
+  expect(await screen.findByText(/El código de sala no es válido/)).toBeTruthy();
+  expect(screen.getByText('Crear sala')).toBeTruthy();
+});
 
 test('la sala anuncia el juego del motor que arranca y lo retira si ese motor cae', async () => {
   vi.stubGlobal('WebSocket', FakeWebSocket);
