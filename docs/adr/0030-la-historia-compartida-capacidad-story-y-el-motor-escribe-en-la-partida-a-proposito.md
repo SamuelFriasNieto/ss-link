@@ -41,7 +41,7 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 ## Consecuencias
 
 - **Es la primera parte de la app que cambia la partida a propósito, y no se puede deshacer.** Un dato mal puesto en la tabla podría dejar una historia incoherente. Cada jefe tiene que pasar `pnpm --filter @ss-link/tools story` con una copia de una partida real antes de darlo por bueno.
-- Comprobado con SoulSilver España y Pegaso: medalla y MT51, andar, abrir el menú, guardar y reabrir. **Faltan los otros 15 líderes con el juego real, HeartGold y los demás idiomas.**
+- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla y MT, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. **Faltan Débora (la partida de prueba está en Pueblo Primavera, donde no se da), seguir jugando la historia después de recibir a cada uno, HeartGold y los demás idiomas.**
 - El rival, el Team Rocket, las chicas kimono, el Alto Mando, Lance y Rojo se añaden después, como datos de la tabla.
 - Lo que se da está en la memoria hasta que el jugador guarde. Si no guarda, la pareja se lo vuelve a dar.
 - Quien implemente `STORY` en otro motor (Platino, la web) debe cumplir lo mismo: nunca bajar nada, nunca dar dos veces, solo cuando el juego está libre.

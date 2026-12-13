@@ -133,6 +133,13 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 - Al que hace Surf o Vuelo no se le ve.
 - Se apaga en el panel **Amigos en el mapa**. Los demás te siguen viendo a ti.
 
+**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque vaya por detrás o no esté conectado en ese momento.
+
+- Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo**; si no, te volverá a llegar.
+- Nunca te quita nada de lo que ya tienes, pero una vez guardado no se puede deshacer.
+- La pareja se recuerda en este PC, para esa partida. **Deshacer pareja** deja de compartir; lo que ya tienes se queda.
+- Por ahora solo cuentan los 16 líderes: el rival, el Team Rocket y el Alto Mando, cada uno el suyo.
+
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 
 Para probar con dos instancias en el mismo PC, con un servidor local y **sin tocar tu partida real**:
