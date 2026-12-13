@@ -86,6 +86,7 @@ describe('de quién es la partida', () => {
     const { story } = start(save);
     expect(isUnavailable(story.run())).toBe(true);
     expect(isUnavailable(story.beaten())).toBe(true);
+    expect(isUnavailable(story.trainers())).toBe(true);
   });
 });
 
