@@ -1,6 +1,6 @@
 # 0012. Puerta en el commit y criterio de revisión
 
-- Estado: Aceptado
+- Estado: Sustituido por 0034
 - Fecha: 2026-12-07 (ampliado el 2026-12-10 tras la revisión final de la rama `arquitectura`: comprobaciones contra el índice, harness siempre revisado, decisión humana documentada)
 
 ## Contexto

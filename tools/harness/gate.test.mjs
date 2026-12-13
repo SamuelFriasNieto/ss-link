@@ -1,16 +1,20 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
-import { branchFolder, runGate } from './gate.mjs';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { branchFolder, parsePushes, realRun, runGate } from './gate.mjs';
 
 const TREE = 'tree-actual';
+const SHA = 'c0ffee';
 const BASE = 'base-main';
 const BRANCH = 'feat/x';
+const ZERO = '0000000000000000000000000000000000000000';
 const numstat = (changes) => changes.map((c) => `${c.added}\t${c.removed}\t${c.path}`).join('\n');
 const nameStatus = (changes) => changes.map((c) => `${c.status ?? 'M'}\t${c.path}`).join('\n');
 
 const big = [{ path: 'packages/features/x/src/logic/index.ts', added: 50, removed: 0 }];
+const port = [{ path: 'packages/core/src/ports.ts', added: 1, removed: 1 }];
+const small = [{ path: 'packages/features/x/src/logic/index.ts', added: 5, removed: 0 }];
 const readme3 = [{ path: 'README.md', added: 3, removed: 0 }];
 
 const dirs = [];
@@ -22,7 +26,8 @@ function writeReports(dir, reports) {
   mkdirSync(dir, { recursive: true });
   reports.forEach((r, i) => {
     const f = join(dir, `${r.tree}.md`);
-    writeFileSync(f, `---\ntree: ${r.tree}\nbase: ${r.base}\nround: ${r.round}\nblocking: ${r.blocking}\n---\n`);
+    const level = r.level ? `level: ${r.level}\n` : '';
+    writeFileSync(f, `---\ntree: ${r.tree}\nbase: ${r.base}\nround: ${r.round}\nblocking: ${r.blocking}\n${level}---\n`);
     const t = new Date(2026, 11, 7, 10, i);
     utimesSync(f, t, t);
   });
@@ -31,11 +36,11 @@ function writeReports(dir, reports) {
 /**
  * Dependencias falsas de la puerta.
  * - changes: cambios desde la última revisión de la rama (o la base) hasta TREE
- * - reports: informes de esta rama [{ tree, base, round, blocking }], del más antiguo al más reciente
+ * - reports: informes de esta rama [{ tree, base, round, blocking, level? }], del más antiguo al más reciente
  * - otherBranchReports: informes de otra rama, que no deben contar
  * - unstaged / untracked: archivos del disco que no van en el commit (modificados sin `git add`, o nuevos sin añadir)
  */
-function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, dirty = true, unstaged = [], untracked = [] } = {}) {
+function deps({ checksFail = false, changes = [], reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [] } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'sslink-gate-'));
   dirs.push(tmp);
   const reviewsRoot = join(tmp, 'reviews');
@@ -46,9 +51,7 @@ function deps({ checksFail = false, changes = [], reports = [], otherBranchRepor
     if (gitThrows) throw new Error('git roto');
     const key = args.join(' ');
     if (key.startsWith('merge-base')) return BASE;
-    if (key === 'write-tree') return TREE;
-    if (key === 'rev-parse --abbrev-ref HEAD') return BRANCH;
-    if (key.startsWith('status')) return dirty ? ' M a.ts' : '';
+    if (key === `rev-parse ${SHA}^{tree}`) return TREE;
     if (key.startsWith('diff --name-only')) return unstaged.join('\n');
     if (key.startsWith('ls-files --others')) return untracked.join('\n');
     if (key.includes('--numstat')) return numstat(changes);
@@ -64,6 +67,7 @@ function deps({ checksFail = false, changes = [], reports = [], otherBranchRepor
 
 const agent = { agent: true };
 const human = { agent: false };
+const push = (extra = {}) => ({ agent: true, pushes: [{ ref: `refs/heads/${BRANCH}`, sha: SHA }], ...extra });
 
 describe('commit hecho por Claude Code', () => {
   test('con comprobaciones en rojo se bloquea con el error', () => {
@@ -82,61 +86,9 @@ describe('commit hecho por Claude Code', () => {
     expect(typecheck).toContain('--filter "!ss-link"');
   });
 
-  test('un cambio grande sin informe pide el revisor con base, tree, ronda y ruta del informe', () => {
-    const r = runGate('commit', agent, deps({ changes: big }));
-    expect(r.exit).toBe(2);
-    expect(r.message).toMatch(new RegExp(`revisor[\\s\\S]*base=${BASE}[\\s\\S]*tree=${TREE}[\\s\\S]*round=1`));
-    expect(r.message).toContain(`.claude/reviews/${branchFolder(BRANCH)}/${TREE}.md`);
-  });
-
-  test('con un informe aprobado para este estado exacto, pasa', () => {
-    expect(runGate('commit', agent, deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: false }] })).exit).toBe(0);
-  });
-
-  test('con un informe bloqueante para este estado, no pasa', () => {
-    const r = runGate('commit', agent, deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: true }] }));
-    expect(r.exit).toBe(2);
-    expect(r.message).toMatch(/hallazgos/);
-  });
-
-  test('tras un informe bloqueante, cualquier arreglo (aunque sea pequeño) necesita la ronda 2', () => {
-    const r = runGate('commit', agent, deps({ changes: readme3, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: true }] }));
-    expect(r.exit).toBe(2);
-    expect(r.message).toMatch(/base=T1[\s\S]*round=2/);
-  });
-
-  test('tras dos rondas bloqueantes, se pasa la decisión al humano', () => {
-    const reports = [
-      { tree: 'T1', base: BASE, round: 1, blocking: true },
-      { tree: 'T2', base: 'T1', round: 2, blocking: true },
-    ];
-    const r = runGate('commit', agent, deps({ changes: big, reports }));
-    expect(r.exit).toBe(2);
-    expect(r.message).toMatch(/humano/);
-    // el mensaje dice cómo decide el humano: aceptar los hallazgos editando el último informe
-    expect(r.message).toMatch(/blocking: false/);
-    expect(r.message).toMatch(/Decisión humana/);
-  });
-
-  test('los informes de otra rama no cuentan', () => {
-    const otherBranchReports = [
-      { tree: 'O1', base: BASE, round: 1, blocking: true },
-      { tree: 'O2', base: 'O1', round: 2, blocking: true },
-    ];
-    const r = runGate('commit', agent, deps({ changes: big, otherBranchReports }));
-    expect(r.message).toMatch(new RegExp(`base=${BASE}[\\s\\S]*round=1`));
-    expect(r.message).not.toMatch(/humano/);
-  });
-
-  test('un README de 3 líneas pasa sin revisión', () => {
-    expect(runGate('commit', agent, deps({ changes: readme3 })).exit).toBe(0);
-  });
-
-  test('tres cambios seguidos de 10 líneas desde la última revisión piden revisión', () => {
-    const threeTimesTen = ['a', 'b', 'c'].map((n) => ({ path: `packages/features/x/src/logic/${n}.ts`, added: 10, removed: 0 }));
-    const r = runGate('commit', agent, deps({ changes: threeTimesTen, reports: [{ tree: 'T0', base: BASE, round: 1, blocking: false }] }));
-    expect(r.exit).toBe(2);
-    expect(r.message).toMatch(/base=T0/);
+  test('un cambio grande, o de contrato, se commitea sin revisión: la revisión es al publicar la rama', () => {
+    expect(runGate('commit', agent, deps({ changes: big }))).toEqual({ exit: 0, message: '' });
+    expect(runGate('commit', agent, deps({ changes: port }))).toEqual({ exit: 0, message: '' });
   });
 
   test('si hay cambios en disco que no van en el commit, se bloquea sin comprobar nada (las comprobaciones verían otro código)', () => {
@@ -172,7 +124,7 @@ describe('commit hecho por Claude Code', () => {
 });
 
 describe('commit hecho por una persona', () => {
-  test('solo comprueba; no pide revisión', () => {
+  test('solo comprueba', () => {
     expect(runGate('commit', human, deps({ changes: big })).exit).toBe(0);
     expect(runGate('commit', human, deps({ checksFail: true })).exit).toBe(2);
   });
@@ -186,17 +138,129 @@ describe('commit hecho por una persona', () => {
   });
 });
 
-describe('stop', () => {
-  test('nunca bloquea, pero avisa si hay cambios que no pasan', () => {
-    const r = runGate('stop', {}, deps({ checksFail: true }));
-    expect(r.exit).toBe(0);
-    expect(r.message).toMatch(/TS2322|no pasan/);
+describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () => {
+  test('no repite las comprobaciones: ya las pasó cada commit', () => {
+    const d = deps({ changes: readme3 });
+    expect(runGate('push', push(), d).exit).toBe(0);
+    expect(d.ran).toEqual([]);
   });
 
-  test('sin cambios pendientes no comprueba nada', () => {
-    const d = deps({ checksFail: true, dirty: false });
-    expect(runGate('stop', {}, d)).toEqual({ exit: 0, message: '' });
-    expect(d.ran).toEqual([]);
+  test('un cambio corriente sin informe pide el revisor ligero con base, tree, ronda y ruta del informe', () => {
+    const r = runGate('push', push(), deps({ changes: big }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(new RegExp(`\`revisor-ligero\`[\\s\\S]*base=${BASE}[\\s\\S]*tree=${TREE}[\\s\\S]*round=1`));
+    expect(r.message).toContain(`.claude/reviews/${branchFolder(BRANCH)}/${TREE}.md`);
+    expect(r.message).toMatch(/push/);
+  });
+
+  test('un cambio de contrato pide el revisor completo', () => {
+    const r = runGate('push', push(), deps({ changes: port }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/`revisor`/);
+    expect(r.message).not.toMatch(/revisor-ligero/);
+  });
+
+  test('un cambio minúsculo o solo de interfaz pequeño se publica sin revisión', () => {
+    expect(runGate('push', push(), deps({ changes: small })).exit).toBe(0);
+    expect(runGate('push', push(), deps({ changes: [{ path: 'apps/desktop/src/renderer/App.tsx', added: 40, removed: 0 }] })).exit).toBe(0);
+  });
+
+  test('con un informe aprobado para este estado exacto, pasa', () => {
+    expect(runGate('push', push(), deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: false, level: 'ligero' }] })).exit).toBe(0);
+    expect(runGate('push', push(), deps({ changes: port, reports: [{ tree: TREE, base: BASE, round: 1, blocking: false, level: 'completo' }] })).exit).toBe(0);
+  });
+
+  test('un informe ligero no vale para un cambio que pide la revisión completa', () => {
+    const r = runGate('push', push(), deps({ changes: port, reports: [{ tree: TREE, base: BASE, round: 1, blocking: false, level: 'ligero' }] }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/`revisor`/);
+  });
+
+  test('con un informe bloqueante para este estado, no pasa', () => {
+    const r = runGate('push', push(), deps({ changes: big, reports: [{ tree: TREE, base: BASE, round: 1, blocking: true }] }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/hallazgos/);
+  });
+
+  test('tras un informe bloqueante, cualquier arreglo (aunque sea pequeño) necesita la ronda 2, con el revisor ligero', () => {
+    const r = runGate('push', push(), deps({ changes: readme3, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: true }] }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/`revisor-ligero`[\s\S]*base=T1[\s\S]*round=2/);
+  });
+
+  test('si el arreglo toca un contrato, la ronda 2 es completa', () => {
+    const r = runGate('push', push(), deps({ changes: port, reports: [{ tree: 'T1', base: BASE, round: 1, blocking: true }] }));
+    expect(r.message).toMatch(/`revisor`[\s\S]*round=2/);
+    expect(r.message).not.toMatch(/revisor-ligero/);
+  });
+
+  test('tras dos rondas bloqueantes, se pasa la decisión al humano', () => {
+    const reports = [
+      { tree: 'T1', base: BASE, round: 1, blocking: true },
+      { tree: 'T2', base: 'T1', round: 2, blocking: true },
+    ];
+    const r = runGate('push', push(), deps({ changes: big, reports }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/humano/);
+    expect(r.message).toMatch(/blocking: false/);
+    expect(r.message).toMatch(/Decisión humana/);
+  });
+
+  test('los informes de otra rama no cuentan', () => {
+    const otherBranchReports = [
+      { tree: 'O1', base: BASE, round: 1, blocking: true },
+      { tree: 'O2', base: 'O1', round: 2, blocking: true },
+    ];
+    const r = runGate('push', push(), deps({ changes: big, otherBranchReports }));
+    expect(r.message).toMatch(new RegExp(`base=${BASE}[\\s\\S]*round=1`));
+    expect(r.message).not.toMatch(/humano/);
+  });
+
+  test('se mide lo acumulado desde la última revisión de la rama', () => {
+    const threeTimesTen = ['a', 'b', 'c'].map((n) => ({ path: `packages/features/x/src/logic/${n}.ts`, added: 10, removed: 0 }));
+    const r = runGate('push', push(), deps({ changes: threeTimesTen, reports: [{ tree: 'T0', base: BASE, round: 1, blocking: false }] }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/base=T0/);
+  });
+
+  test('borrar una rama o publicar una etiqueta no pide nada', () => {
+    const d = deps({ changes: big });
+    expect(runGate('push', push({ pushes: [{ ref: `refs/heads/${BRANCH}`, sha: ZERO }] }), d).exit).toBe(0);
+    expect(runGate('push', push({ pushes: [{ ref: 'refs/tags/v1', sha: SHA }] }), d).exit).toBe(0);
+  });
+
+  test('si la propia puerta falla, nunca bloquea', () => {
+    expect(runGate('push', push(), deps({ gitThrows: true })).exit).toBe(0);
+  });
+
+  test('una persona publica sin revisión', () => {
+    expect(runGate('push', { ...push(), agent: false }, deps({ changes: port })).exit).toBe(0);
+  });
+});
+
+describe('parsePushes', () => {
+  test('lee lo que git pasa al pre-push: referencia local, sha local, referencia y sha remotos', () => {
+    const stdin = `refs/heads/feat/x ${SHA} refs/heads/feat/x ${ZERO}\nrefs/tags/v1 abc refs/tags/v1 ${ZERO}\n`;
+    expect(parsePushes(stdin)).toEqual([
+      { ref: 'refs/heads/feat/x', sha: SHA },
+      { ref: 'refs/tags/v1', sha: 'abc' },
+    ]);
+    // `git push origin HEAD:feat/x`: la rama es la remota; la referencia local es solo `HEAD`
+    expect(parsePushes(`HEAD ${SHA} refs/heads/feat/x ${ZERO}\n`)).toEqual([{ ref: 'refs/heads/feat/x', sha: SHA }]);
+    expect(parsePushes('')).toEqual([]);
+  });
+});
+
+describe('realRun', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test('las comprobaciones no heredan el repositorio del gancho: sus tests con git real escribirían en él', () => {
+    // En un worktree, git pasa estas variables al pre-commit, y mandan sobre el `cwd` de cualquier git que se lance.
+    vi.stubEnv('GIT_DIR', 'C:/no-existe/.git');
+    vi.stubEnv('GIT_INDEX_FILE', 'C:/no-existe/.git/index');
+    vi.stubEnv('SSLINK_PRUEBA', 'sigue');
+    const r = realRun(tmpdir())(`node -p "[process.env.GIT_DIR, process.env.GIT_INDEX_FILE, process.env.SSLINK_PRUEBA].join()"`);
+    expect(r).toEqual({ ok: true, output: ',,sigue\n' });
   });
 });
 

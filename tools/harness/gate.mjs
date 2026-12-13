@@ -1,14 +1,15 @@
-// Puerta del harness (ADR 0012).
-//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: con Claude Code (CLAUDECODE=1) comprueba y exige
-//                                            revisión; con una persona, solo comprueba
-//   node tools/harness/gate.mjs stop       ← gancho Stop de Claude Code (solo avisa)
-// La puerta vive en el pre-commit de git porque es el único punto que ve el índice real (también con
-// `git add -A && git commit`, `commit -a` o commits lanzados desde PowerShell).
+// Puerta del harness (ADR 0012, cambiada por el ADR 0034).
+//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build de lo afectado
+//   node tools/harness/gate.mjs push       ← pre-push de git: con Claude Code (CLAUDECODE=1) exige la revisión de lo
+//                                            que se publica; con una persona, no hace nada
+// Vive en los ganchos de git porque son el único punto que ve el índice real y lo que de verdad se publica (también
+// con `git add -A && git commit`, `commit -a` o órdenes lanzadas desde PowerShell).
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyChange } from './classify.mjs';
-import { EMPTY_TREE, diffNumstat, indexTree, realGit, resolveBase } from './git.mjs';
+import { classifyChange, maxLevel } from './classify.mjs';
+import { EMPTY_TREE, diffNumstat, realGit, resolveBase } from './git.mjs';
 import { consecutiveBlockingRounds, latestReport, reportFor } from './reviews.mjs';
 
 const MAX_ROUNDS = 2;
@@ -54,61 +55,79 @@ function checks(deps, base, which) {
   return { ok: true };
 }
 
-function review(deps, base) {
-  const branch = deps.git(['rev-parse', '--abbrev-ref', 'HEAD']).trim() || 'HEAD';
+const AGENT = { light: 'revisor-ligero', full: 'revisor' };
+
+/** ¿Puede publicarse `tree` en la rama `branch`? Revisión de lo acumulado desde la última revisión (ADR 0034). */
+function review(deps, branch, base, tree) {
   const folder = branchFolder(branch);
   const dir = join(deps.reviewsRoot, folder);
-  const tree = indexTree(deps.git);
   const reportPath = `.claude/reviews/${folder}/${tree}.md`;
 
   const own = reportFor(dir, tree);
-  if (own && !own.blocking) return { exit: 0, message: '' };
-  if (own) {
+  if (own?.blocking) {
     return {
       exit: 2,
-      message: `El revisor encontró hallazgos críticos o importantes en este estado (${reportPath}). Arréglalos, cada uno con un test que primero falle, y vuelve a hacer commit.`,
+      message: `El revisor encontró hallazgos críticos o importantes en este estado (${reportPath}). Arréglalos, cada uno con un test que primero falle, haz commit y vuelve a hacer el push.`,
     };
   }
 
   const last = latestReport(dir);
-  const from = last?.tree ?? base;
-  const verdict = last?.blocking
-    ? { needsReview: true, reason: 'son arreglos de una revisión con hallazgos' }
-    : classifyChange(diffNumstat(deps.git, from, tree));
-  if (!verdict.needsReview) return { exit: 0, message: '' };
-  if (consecutiveBlockingRounds(dir) >= MAX_ROUNDS) {
+  const from = own ? own.base : (last?.tree ?? base);
+  const change = classifyChange(diffNumstat(deps.git, from, tree));
+  // Los arreglos de una revisión con hallazgos se revisan siempre, con el ligero salvo que toquen algo que pida el completo.
+  const fixes = !own && last?.blocking;
+  const level = fixes ? maxLevel('light', change.level) : change.level;
+  if (own && maxLevel(own.level, level) === own.level) return { exit: 0, message: '' };
+  if (level === 'none') return { exit: 0, message: '' };
+  const reason = fixes ? `son arreglos de una revisión con hallazgos (${change.reason})` : change.reason;
+
+  if (fixes && consecutiveBlockingRounds(dir) >= MAX_ROUNDS) {
     return {
       exit: 2,
       message: [
-        `Hace falta revisión (${verdict.reason}), pero ya van ${MAX_ROUNDS} rondas con hallazgos en la rama ${branch}. Para y explícale la situación al colaborador humano; no sigas arreglando por tu cuenta.`,
+        `Hace falta revisión (${reason}), pero ya van ${MAX_ROUNDS} rondas con hallazgos en la rama ${branch}. Para y explícale la situación al colaborador humano; no sigas arreglando por tu cuenta.`,
         `Decide el humano. Para aceptar los hallazgos pendientes (y que el siguiente cambio siga el criterio normal), edita el último informe de .claude/reviews/${folder}/: pon "blocking: false" y añade una nota "Decisión humana: <qué se acepta y por qué>". Para revisar la rama entera desde cero, borra esa carpeta.`,
       ].join('\n'),
     };
   }
-  const round = last?.blocking ? last.round + 1 : 1;
+  const round = fixes ? last.round + 1 : 1;
   return {
     exit: 2,
     message: [
-      `Hace falta revisión antes de este commit: ${verdict.reason}.`,
-      'Lanza el subagente `revisor` (sin contexto previo) con exactamente estos valores:',
-      `  base=${from} tree=${tree} round=${round} report=${reportPath}`,
-      'Cuando haya escrito su informe, arregla los hallazgos críticos e importantes si los hay y vuelve a hacer el mismo commit.',
+      `Push bloqueado: hace falta revisión antes de publicar la rama (${reason}).`,
+      `Lanza el subagente \`${AGENT[level]}\` (sin contexto previo) con exactamente estos valores:`,
+      `  base=${own ? own.base : from} tree=${tree} round=${own ? own.round : round} report=${reportPath}`,
+      'Cuando haya escrito su informe, arregla los hallazgos críticos e importantes si los hay (con commit) y vuelve a hacer el push.',
     ].join('\n'),
   };
 }
 
+/** Lo que git pasa por la entrada al pre-push: una línea `<ref local> <sha local> <ref remota> <sha remoto>` por referencia. */
+export function parsePushes(stdin) {
+  return lines(stdin).map((l) => {
+    const [, sha, ref] = l.split(/\s+/); // la ref remota: con `git push origin HEAD:rama`, la local es solo `HEAD`
+    return { ref, sha };
+  });
+}
+
 /**
- * @param {'commit'|'stop'} mode
- * @param {{ agent?: boolean }} input  agent: el commit lo hace Claude Code
+ * @param {'commit'|'push'} mode
+ * @param {{ agent?: boolean, pushes?: { ref: string, sha: string }[] }} input  agent: lo hace Claude Code; pushes: ref remota y commit que se publican
  * @param {{ git: (args: string[]) => string, run: (cmd: string) => { ok: boolean, output: string }, reviewsRoot: string }} deps
  * @returns {{ exit: 0 | 2, message: string }}
  */
 export function runGate(mode, input, deps) {
   try {
-    if (mode === 'stop') {
-      if (!deps.git(['status', '--porcelain']).trim()) return { exit: 0, message: '' };
-      const c = checks(deps, resolveBase(deps.git), ['lint', 'typecheck']);
-      return { exit: 0, message: c.ok ? '' : `Hay cambios sin commitear que no pasan las comprobaciones (${c.name}):\n${c.output}` };
+    if (mode === 'push') {
+      if (!input.agent) return { exit: 0, message: '' };
+      for (const { ref, sha } of input.pushes ?? []) {
+        // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
+        if (!ref?.startsWith('refs/heads/') || !sha || /^0+$/.test(sha)) continue;
+        const tree = deps.git(['rev-parse', `${sha}^{tree}`]).trim();
+        const r = review(deps, ref.slice('refs/heads/'.length), resolveBase(deps.git, sha), tree);
+        if (r.exit !== 0) return r;
+      }
+      return { exit: 0, message: '' };
     }
 
     // Las comprobaciones se ejecutan sobre los archivos del disco, pero el commit guarda el índice: si no coinciden,
@@ -122,20 +141,31 @@ export function runGate(mode, input, deps) {
     }
     const warning = stray.length ? `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(stray)}` : '';
 
-    const base = resolveBase(deps.git);
-    const c = checks(deps, base, ['lint', 'typecheck', 'test', 'build']);
+    const c = checks(deps, resolveBase(deps.git), ['lint', 'typecheck', 'test', 'build']);
     if (!c.ok) return { exit: 2, message: `Commit bloqueado: falla ${c.name}. Arréglalo y vuelve a intentarlo.\n${c.output}` };
-    if (!input.agent) return { exit: 0, message: warning };
-    return review(deps, base);
+    return { exit: 0, message: warning };
   } catch (err) {
     return { exit: 0, message: `Aviso: la puerta ha fallado y no ha comprobado nada (${err instanceof Error ? err.message : err}).` };
   }
 }
 
-function realRun(cwd) {
+function readStdin() {
+  try {
+    return readFileSync(0, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Lanza una comprobación. Sin las variables `GIT_*` que git pasa a los ganchos: en un worktree apuntan al repositorio
+ * real (`GIT_DIR`, `GIT_INDEX_FILE`), y los tests que crean repositorios temporales escribirían en él.
+ */
+export function realRun(cwd) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^GIT_/i.test(name)));
   return (cmd) => {
     try {
-      return { ok: true, output: execSync(cmd, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: MAX_OUTPUT }) };
+      return { ok: true, output: execSync(cmd, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: MAX_OUTPUT }) };
     } catch (err) {
       return { ok: false, output: `${err.stdout ?? ''}\n${err.stderr ?? ''}` };
     }
@@ -143,14 +173,11 @@ function realRun(cwd) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const mode = process.argv[2] === 'stop' ? 'stop' : 'commit';
-  const root = process.env.CLAUDE_PROJECT_DIR || realGit(process.cwd())(['rev-parse', '--show-toplevel']).trim();
+  const mode = process.argv[2] === 'push' ? 'push' : 'commit';
+  const root = realGit(process.cwd())(['rev-parse', '--show-toplevel']).trim();
   const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews') };
-  const { exit, message } = runGate(mode, { agent: process.env.CLAUDECODE === '1' }, deps);
-  if (mode === 'stop') {
-    if (message) process.stdout.write(JSON.stringify({ systemMessage: message }));
-    process.exit(0);
-  }
+  const pushes = mode === 'push' ? parsePushes(readStdin()) : [];
+  const { exit, message } = runGate(mode, { agent: process.env.CLAUDECODE === '1', pushes }, deps);
   if (message) process.stderr.write(`${message}\n`);
   process.exit(exit === 2 ? 1 : 0);
 }

@@ -12,7 +12,6 @@
       "Bash(git diff:*)",
       "Bash(git log:*)",
       "Bash(git show:*)",
-      "Bash(git write-tree:*)",
       "Bash(node tools/adr/next.mjs:*)"
     ],
     "deny": [
@@ -28,20 +27,9 @@
       "PowerShell(git push -f:*)",
       "PowerShell(git commit --no-verify:*)",
       "PowerShell(git commit -n:*)",
-      "PowerShell(git config core.hooksPath:*)"
-    ]
-  },
-  "hooks": {
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tools/harness/gate.mjs\" stop",
-            "timeout": 300
-          }
-        ]
-      }
+      "PowerShell(git config core.hooksPath:*)",
+      "Bash(git push --no-verify:*)",
+      "PowerShell(git push --no-verify:*)"
     ]
   }
 }

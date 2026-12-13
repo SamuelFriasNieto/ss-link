@@ -1,0 +1,32 @@
+# 0034. La revisión es al publicar la rama, con dos revisores según el riesgo
+
+- Estado: Propuesto
+- Fecha: 2026-12-13
+- Sustituye a: 0012
+
+## Contexto
+
+Con el ADR 0012, cada commit de Claude Code con 20 líneas de código o más desde la última revisión pedía el `revisor` (Opus, sin contexto). Al medir las sesiones guardadas salieron 59 revisiones, de unos 5 minutos cada una y con 20–120 llamadas a herramientas. Hubo sesiones de 12 y 15 revisiones. Cerca del 40 % bloqueaban, y cada arreglo pedía otra revisión completa aunque fueran 5 líneas que el propio informe ya dictaba. Además, el gancho `Stop` pasaba lint y typecheck al final de cada turno con cambios pendientes (unos 13 s). Las comprobaciones del commit, en cambio, tardan unos 30 s y no son el problema. Los hallazgos de las revisiones sí eran fallos reales, así que se trata de revisar menos veces y más barato, no de dejar de revisar.
+
+## Decisión
+
+- **El commit solo comprueba.** El `pre-commit` de git (`gate.mjs git-hook`) ejecuta lint, typecheck, tests y build de lo afectado, igual para Claude Code que para una persona, y sigue bloqueando a Claude Code si hay cambios en disco fuera del índice. Las comprobaciones se lanzan sin las variables `GIT_*` del gancho: en un worktree apuntan al repositorio real, y los tests que crean repositorios temporales llegaron a escribir en su configuración y su índice.
+- **La revisión es al publicar.** El `pre-push` de git (`gate.mjs push`), solo con Claude Code (`CLAUDECODE=1`), mide lo acumulado desde la última revisión de la rama hasta el commit que se publica. Si hace falta revisión y no hay informe para ese árbol (`<sha>^{tree}`), bloquea el push. Normalmente esto ocurre una vez por rama, antes de abrir el PR. Borrar ramas y publicar etiquetas no pide nada.
+- **Dos revisores según el riesgo** (`classify.mjs`):
+  - `revisor` (completo, Opus): contratos (`packages/core/src/`, `capabilities.ts` y `wire/` de una familia, el adaptador `storage-*` que escribe la partida guardada, paquetes nuevos) y el propio harness, aunque sea una línea.
+  - `revisor-ligero` (Sonnet, sin arrancar la app ni el núcleo): el resto del código desde 20 líneas.
+  - Sin revisión: menos de 20 líneas de código, y los cambios solo de interfaz (`src/ui/`, `apps/*/src/renderer/`, `.css`) de menos de 80 líneas, que se ven al probar la app.
+- **Rondas de arreglos baratas.** Tras un informe con hallazgos, cualquier arreglo se revisa, pero con el `revisor-ligero`, que solo comprueba que cada hallazgo está resuelto y tiene test. Si el arreglo toca un contrato o el harness, se encarga el completo. Se mantienen el máximo de dos rondas y la decisión humana del ADR 0012.
+- **Cada informe dice qué revisor lo escribió** (`level: completo | ligero`). Un informe ligero no vale donde hace falta el completo. Los informes anteriores, sin ese campo, cuentan como completos.
+- **Sin gancho `Stop`.** El commit ya lo comprueba todo.
+- **Carril rápido de diseño.** Si un cambio no toca contratos ni el harness y cabe en una sesión, el diseño se acuerda en la conversación, sin documento en `docs/superpowers/specs/` ni plan.
+
+## Alternativas consideradas
+
+- **Mantener la revisión por commit y solo subir el umbral**: seguiría habiendo varias revisiones por rama y una completa por cada ronda de arreglos.
+- **Revisar al abrir el PR desde la CI**: la CI no tiene Claude Code. Además, el agente se enteraría tarde, con el PR ya abierto.
+- **Un solo revisor con el modelo como parámetro**: la puerta no puede comprobar qué modelo se usó. Dos agentes con plantillas distintas dejan constancia en el informe.
+
+## Consecuencias
+
+Una rama corriente pasa por una revisión ligera al publicarse en vez de por varias completas, y los commits intermedios son baratos. A cambio, un fallo se descubre más tarde, al publicar y no al commitear. Los arreglos acaban en commits nuevos de la misma rama, lo que encaja con unir los PR por squash o merge. Sigue el límite conocido del ADR 0012: la puerta que se ejecuta es la del árbol de trabajo, y un `git push --no-verify` se la salta, igual que `--no-verify` en el commit. Ambos están prohibidos en `CLAUDE.md` y en los permisos.

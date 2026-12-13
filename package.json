@@ -34,6 +34,7 @@
     "typescript-eslint": "^8.75.0"
   },
   "simple-git-hooks": {
-    "pre-commit": "node tools/harness/gate.mjs git-hook"
+    "pre-commit": "node tools/harness/gate.mjs git-hook",
+    "pre-push": "node tools/harness/gate.mjs push"
   }
 }

@@ -1,6 +1,6 @@
 // Comprobaciones con git real sobre la configuración del repositorio y de la puerta.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -50,5 +50,19 @@ describe('realGit', () => {
     git(['add', '-A']);
     const tree = git(['write-tree']).trim();
     expect(diffNumstat(git, EMPTY_TREE, tree).map((c) => c.path)).toContain('revisión.md');
+  });
+});
+
+describe('ganchos de la puerta (ADR 0034)', () => {
+  const read = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
+
+  test('el pre-commit comprueba y el pre-push pide la revisión', () => {
+    const hooks = read('package.json')['simple-git-hooks'];
+    expect(hooks['pre-commit']).toBe('node tools/harness/gate.mjs git-hook');
+    expect(hooks['pre-push']).toBe('node tools/harness/gate.mjs push');
+  });
+
+  test('Claude Code no ejecuta comprobaciones al final de cada turno', () => {
+    expect(read('.claude/settings.json').hooks?.Stop).toBeUndefined();
   });
 });
