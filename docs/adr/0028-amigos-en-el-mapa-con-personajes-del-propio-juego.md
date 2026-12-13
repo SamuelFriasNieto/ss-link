@@ -1,6 +1,6 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
-- Estado: Aceptado
+- Estado: Aceptado (el 0036 deja a los amigos en el mapa durante los diálogos que no guardan)
 - Fecha: 2026-12-13
 
 ## Contexto

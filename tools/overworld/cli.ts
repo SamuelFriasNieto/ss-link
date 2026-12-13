@@ -1,8 +1,9 @@
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
 // bici, que se limpia al cargar un estado y, sobre todo, que no se queda en la partida al guardar lo más deprisa posible.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>]
 // El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él, vale para una partida
-// normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
+// normal. Con --dialogo, otro plan que va desde ahí hasta hablar con alguien (su último paso abre el diálogo): comprueba
+// que el amigo sigue y que, si ese alguien guarda la partida, no se queda en ella. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
@@ -19,10 +20,12 @@ import { png } from '../headless/png';
 const COUNT_ONLY = '--contar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
+const talkAt = args.indexOf('--dialogo');
+const talkPath = talkAt < 0 ? '' : resolve(from, args.splice(talkAt, 2)[1] ?? '');
 const countOnly = args[0] === COUNT_ONLY;
 const [romPath, savPath, shotsDir, planPath] = args.slice(countOnly ? 1 : 0).map((a) => (a ? resolve(from, a) : ''));
 if (!savPath) {
-  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json]');
+  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>]');
   process.exit(1);
 }
 
@@ -36,6 +39,8 @@ const TO_THE_MAP: unknown = [
   { press: 'B', after: 60 },
 ];
 const plan: PlanStep[] = parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : TO_THE_MAP);
+
+const talkPlan: PlanStep[] = talkPath ? parsePlan(JSON.parse(readFileSync(talkPath, 'utf8'))) : [];
 
 const work = mkdtempSync(join(tmpdir(), 'sslink-mapa-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
@@ -98,24 +103,41 @@ async function main(): Promise<void> {
     if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
   };
   /**
-   * Cuántos personajes nuestros hay en la memoria. No usa el código del motor, para no repetir sus errores: busca en toda
+   * Los personajes nuestros que hay en la memoria, con su casilla. No usa el código del motor, para no repetir sus errores: busca en toda
    * la memoria algo activo, con un número nuestro y con una tarea que le apunte.
    */
-  const inTheGame = (): number => {
+  const ours = (): { x: number; z: number }[] => {
     const view = emu.read('main')!;
-    let count = 0;
+    const found: { x: number; z: number }[] = [];
     for (let a = 0x02200000; a < 0x023c0000; a += 4) {
       const n = view.u32(a + 8)!;
       const task = view.u32(a + 0xb0)!;
-      if (n >= 232 && n <= 238 && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) count++;
+      if (n >= 232 && n <= 238 && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) found.push({ x: view.u32(a + 100)!, z: view.u32(a + 108)! });
     }
-    return count;
+    return found;
   };
+  const inTheGame = () => ours().length;
 
-  for (const step of plan) {
-    if ('wait' in step) run(step.wait);
-    else if ('press' in step) press(step.press, step.frames, step.after);
-  }
+  const follow = (steps: PlanStep[]) => {
+    for (const step of steps) {
+      if ('wait' in step) run(step.wait);
+      else if ('press' in step) press(step.press, step.frames, step.after);
+    }
+  };
+  /** Con quién se está hablando (dónde está en la memoria), o null. Tampoco usa el código del motor. */
+  const talkingTo = (): number | null => {
+    const view = emu.read('main')!;
+    for (let a = 0x02200000; a < 0x023c0000; a += 4) if (view.u32(a) === 222271 && view.u32(a + 0x2c)) return view.u32(a + 0x2c);
+    return null;
+  };
+  /** Los amigos que hay en la partida, al abrirla en otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005). */
+  const inTheSave = (): string => {
+    const copy = join(work, 'guardada.sav');
+    writeFileSync(copy, emu.saveRam()!);
+    const child = spawnSync(process.execPath, [...process.execArgv, __filename, COUNT_ONLY, romPath, copy, '', planPath ?? ''], { encoding: 'utf8' });
+    return /amigos en la partida: (\d+)/.exec(child.stdout)?.[1] ?? `no se ha podido abrir: ${child.stderr.split('\n').find((l) => l.includes('Error')) ?? child.status}`;
+  };
+  follow(plan);
 
   const me = overworld.self();
   if (isUnavailable(me) || typeof me === 'string') throw new Error(`El plan no ha llegado al mapa: ${typeof me === 'string' ? me : me.reason}`);
@@ -186,13 +208,60 @@ async function main(): Promise<void> {
   shot('6-despues');
   check(inTheGame() === 7, 'al terminar, vuelven todos');
 
-  const copy = join(work, 'guardada.sav');
-  writeFileSync(copy, emu.saveRam()!);
+  const counted = inTheSave();
+  check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);
+
+  // Va lo último: usado suelto, el guion de guardar deja escondido el menú de abajo.
+  if (talkPlan.length > 0) {
+    speed = 1;
+    friends = new Map();
+    run(60);
+    follow(talkPlan);
+    const now = overworld.self();
+    const npc = talkingTo();
+    if (npc === null || typeof now === 'string' || isUnavailable(now)) throw new Error('El plan de --dialogo no acaba hablando con nadie');
+    const beside: Actor = { ...now, x: now.x - 1, y: now.y + 1, facing: 'down', look: 'girl', pace: 'walk' };
+    friends = new Map([['ana', beside]]);
+    run(10);
+    check(talkingTo() !== null && seen.includes('ana') && inTheGame() === 1, 'el amigo aparece aunque estés hablando');
+    shot('hablando-1');
+    friends = new Map([['ana', { ...beside, y: beside.y + 2 }]]);
+    run(50);
+    check(talkingTo() !== null && inTheGame() === 1 && ours()[0].z === beside.y + 2, '  y anda mientras hablas');
+    shot('hablando-2');
+    let always = true;
+    for (let i = 0; i < 40 && talkingTo() !== null; i++) {
+      press(['B'], 2, 20);
+      always &&= inTheGame() === 1;
+    }
+    run(30);
+    check(talkingTo() === null && always && inTheGame() === 1, '  y sigue ahí hasta que acabas y después');
+    shot('hablando-3');
+
+    // Lo peor: alguien que guarda la partida al hablar (aquí, a esa misma persona se le pone el guion común de guardar).
+    friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...beside, x: beside.x - i, look: i % 2 ? 'boy' : 'girl' }]));
+    run(40);
+    check(inTheGame() === 7, 'siete amigos antes de hablar con quien guarda');
+    emu.write('main', npc + 0x20, new Uint8Array([2006 & 0xff, 2006 >> 8]));
+    const before = emu.saveRam()!.slice();
+    speed = 5;
+    let frames = 0;
+    let gone: number | null = null;
+    for (; frames < 4000 && !emu.saveRam()!.some((b, i) => b !== before[i]); frames += 4) {
+      press(['A'], 2, 2);
+      if (gone === null && inTheGame() === 0) gone = frames + 4;
+    }
+    check(frames < 4000, '  la partida se guarda');
+    console.log(`      desde que se le habla, los amigos tardan ${gone ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
+    check(inTheGame() === 0, '  mientras se guarda no hay ningún amigo en el juego');
+    shot('hablando-4');
+    // Este guion borra antes otros datos y tarda: la partida no está entera hasta que acaba.
+    for (let i = 0; i < 200 && talkingTo() !== null; i++) press(['B'], 4, 40);
+    check(talkingTo() === null, '  el guion de guardar acaba');
+    const left = inTheSave();
+    check(left === '0', `  la partida está limpia (amigos dentro: ${left})`);
+  }
   emu.unload();
-  // Otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005).
-  const child = spawnSync(process.execPath, [...process.execArgv, __filename, COUNT_ONLY, romPath, copy, '', planPath ?? ''], { encoding: 'utf8' });
-  const counted = /amigos en la partida: (\d+)/.exec(child.stdout)?.[1];
-  check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted ?? 'no se ha podido abrir'})`);
 }
 
 void main().then(
