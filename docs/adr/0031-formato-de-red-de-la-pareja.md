@@ -1,6 +1,6 @@
 # 0031. Formato de red de la pareja
 
-- Estado: Aceptado
+- Estado: Aceptado (el 0033 añade al `state` los entrenadores corrientes vencidos)
 - Fecha: 2026-12-13
 
 ## Contexto

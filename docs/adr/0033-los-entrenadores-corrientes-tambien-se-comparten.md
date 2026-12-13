@@ -26,7 +26,7 @@ Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (A
 - **Los combates de historia que el juego no marca** (el Anciano Li de la Torre Bellsprout, los científicos del gimnasio de Blaine…): se rigen por otras marcas, y darlos sería dar su escena.
 - Un número que no esté en la lista no toca nada, venga de donde venga.
 
-**Por la sala viajan en el `state` de la pareja (`trainers`), y se guardan con ella.** Lo valida `parseTrainerNumbers` de la familia: como mucho 1000, de 1 a 1023. `DUO_VERSION` sigue en 1: una app anterior no manda el campo y cuenta como ninguno, y una pareja guardada por una versión anterior sigue valiendo.
+**Por la sala viajan en el `state` de la pareja (`trainers`), y se guardan con ella.** Lo valida `parseTrainerNumbers` de la familia: números de 1 a 1023, sin repetidos (así una lista que se junta de varios mensajes no puede pasarse). `DUO_VERSION` sigue en 1: una app anterior no manda el campo y cuenta como ninguno, y una pareja guardada por una versión anterior sigue valiendo.
 
 ## Alternativas consideradas
 
@@ -38,5 +38,7 @@ Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (A
 
 - Quien va por detrás se encuentra las rutas ya despejadas por su pareja, y gana menos experiencia: es lo que pidió el usuario.
 - El estado de la pareja crece con cada entrenador vencido, hasta unos 2,5 KB con todos: muy por debajo de los 16 KB de un mensaje de la sala.
+- Las disfrazadas de Ciudad Fucsia recibidas de la pareja siguen con el aspecto de Sachiko hasta que vences a Sachiko o a una de ellas: el juego solo las descubre al combatir. Dicen su frase de después del combate y no atascan nada.
+- Las parejas hechas con una versión anterior empiezan a compartir entrenadores sin haber visto la frase nueva del diálogo: conviene decirlo al publicar.
 - Comprobado en el juego con dos sabios de la Torre Bellsprout: sin darlos te retan; dados, no.
 - Un entrenador nuevo en la lista pide mirar con `rastro` y los guiones que nadie decida nada por su marca, salvo no retarte.

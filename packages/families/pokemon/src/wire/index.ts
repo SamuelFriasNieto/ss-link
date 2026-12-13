@@ -203,9 +203,12 @@ export function parseStoryKeys(x: unknown): string[] | null {
   return [...new Set(x)];
 }
 
-/** Como mucho, cuántos entrenadores viajan en una lista: HG/SS tiene unos 400 por sus mapas. */
-export const TRAINERS_MAX = 1000;
 const TRAINER_NUMBER_MAX = 1023;
+/**
+ * Como mucho, cuántos entrenadores viajan en una lista (HG/SS tiene unos 400 por sus mapas). Es el número más alto: así una
+ * lista sin repetidos, también la que se junta de varios mensajes, nunca se pasa.
+ */
+export const TRAINERS_MAX = TRAINER_NUMBER_MAX;
 
 /** Los números de los entrenadores corrientes vencidos que llegan de otro jugador, en orden y sin repetidos, o null. */
 export function parseTrainerNumbers(x: unknown): number[] | null {

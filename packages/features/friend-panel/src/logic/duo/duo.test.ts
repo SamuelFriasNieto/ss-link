@@ -479,6 +479,21 @@ describe('otro día', () => {
     expect(again.duo.panel().partner).toMatchObject({ name: 'Bea' });
   });
 
+  test('aunque la pareja mande muchísimos números, la pareja guardada sigue valiendo', async () => {
+    const { r, a } = await paired();
+    // Cada mensaje cabe, pero juntos pasan de mil números distintos.
+    for (const [from, count] of [[1, 600], [500, 524]]) {
+      const trainers = Array.from({ length: count }, (_, i) => from + i);
+      a.duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers });
+      await r.tick();
+    }
+    const later = room();
+    const again = later.add('a2', 'Ana', lira, a.storage);
+    later.meet();
+    await later.tick(3);
+    expect(again.duo.panel().partner).toMatchObject({ name: 'Bea' });
+  });
+
   test('al volver a coincidir, sigue siendo tu pareja', async () => {
     const { a, b } = await paired();
     const later = room();

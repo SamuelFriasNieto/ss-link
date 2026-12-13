@@ -780,6 +780,13 @@ describe('los entrenadores corrientes (ADR 0033)', () => {
     return s;
   };
 
+  test('no se sabe en los mismos casos que los jefes', () => {
+    const s = ready();
+    s.game.w(POINTER, 0);
+    expect(isUnavailable(s.story.trainers())).toBe(true);
+    expect(isUnavailable(s.story.beaten())).toBe(true);
+  });
+
   test('dice a cuáles ha vencido esta partida', () => {
     const s = ready();
     expect(s.story.trainers()).toEqual([]);
