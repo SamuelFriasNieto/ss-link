@@ -1,0 +1,41 @@
+diff --git a/src/GPU.cpp b/src/GPU.cpp
+index b695ee9..2577da7 100644
+--- a/src/GPU.cpp
++++ b/src/GPU.cpp
+@@ -1153,9 +1153,9 @@ void GPU::StartHBlank(u32 line) noexcept
+     {
+         // draw
+         // note: this should start 48 cycles after the scanline start
+-        if (line < 192)
++        if (line < 192 && (!SkipDraw2D || CaptureEnable))
+             Rend->DrawScanline(line);
+-        if (line < 191)
++        if (line < 191 && (!SkipDraw2D || CaptureEnable))
+             Rend->DrawSprites(line+1);
+ 
+         NDS.CheckDMAs(0, 0x02);
+@@ -1167,6 +1167,7 @@ void GPU::StartHBlank(u32 line) noexcept
+     else if (VCount == 262)
+     {
+         // sprites are pre-rendered one scanline in advance
++        // ss-link: always, even with SkipDraw2D: this is line 0 of the next frame, which may be drawn
+         Rend->DrawSprites(0);
+     }
+ 
+diff --git a/src/GPU.h b/src/GPU.h
+index b0e1faf..2992a19 100644
+--- a/src/GPU.h
++++ b/src/GPU.h
+@@ -65,6 +65,12 @@ public:
+     void DoSavestate(Savestate* file) noexcept;
+ 
+     void SetRenderer(std::unique_ptr<Renderer>&& renderer) noexcept;
++
++    // ss-link: while true, the 2D engines don't draw (scanlines and sprites), except while a display capture runs:
++    // the capture is done while drawing and writes to VRAM, so the game sees no difference. 3D carries on as usual.
++    // For frames the frontend won't show. Not part of savestates.
++    bool SkipDraw2D = false;
++
+     const Renderer& GetRenderer() const noexcept { return *Rend; }
+     Renderer& GetRenderer() noexcept { return *Rend; }
+ 

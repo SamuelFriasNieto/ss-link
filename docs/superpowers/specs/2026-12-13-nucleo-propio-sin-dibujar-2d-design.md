@@ -6,8 +6,7 @@
 
 ## Problema
 
-A 4,5× el juego no se mantiene en un Ryzen 5 3600: el núcleo oficial (melonDS DS 1.4.0) tarda unos 4,2 ms por fotograma y
-4,5× pide menos de 3,7. El ADR 0027 ya evita preparar en la app la imagen de los fotogramas que no se ven, pero el núcleo
+El usuario, con un Ryzen 5 3600, quiere jugar a 4,5× y más, y nota caídas al acelerar. El ADR 0027 ya evita preparar en la app la imagen de los fotogramas que no se ven, pero el núcleo
 la sigue dibujando: libretro tiene una petición para decirle que no lo haga (`GET_AUDIO_VIDEO_ENABLE`, la 47), y melonDS DS
 no la consulta.
 
@@ -16,13 +15,16 @@ no la consulta.
 Sin ventana, con una copia de la partida de SoulSilver España, en la habitación de casa con el menú abierto, 600
 fotogramas corriendo y varias tandas. Ryzen 5 3600.
 
-| Núcleo | ms por fotograma | Velocidad máxima |
+Corregido tras escribir esta propuesta: las primeras medidas del «oficial» se hicieron con otro DLL que había en `cores/`.
+Con el que fija `pinned-core.mjs`, sobre `main` (hilos repartidos, ADR 0027):
+
+| Núcleo | Dibujando todos | Dibujando 1 de cada 3 (la app a 3×) |
 |---|---|---|
-| melonDS DS 1.4.0 oficial | ~4,2 | ≈ 4,0× |
-| El mismo, compilado aquí sin cambios (GCC 16.2, MINGW64) | ~3,5 | ≈ 4,7× |
-| Compilado aquí, sin dibujar el 2D en 2 de cada 3 fotogramas | ~2,7 | ≈ 6,2× |
-| Compilado aquí, sin dibujar el 2D en 3 de cada 4 | ~2,6 | ≈ 6,4× |
-| DeSmuME de libretro (último del buildbot, con JIT) | ~5,9 | ≈ 2,8× |
+| melonDS DS 1.4.0 oficial | ~3,47 ms (≈ 4,8×) | ~3,1 ms (≈ 5,4×) |
+| Compilado aquí con los parches (`1.4.0-sslink.1`) | ~3,45 ms (≈ 4,8×) | ~2,27 ms (≈ 7,3×) |
+
+Compilado aquí sin cambios va igual que el oficial. DeSmuME de libretro (con JIT) iba un 50 % más lento que melonDS en la
+misma escena.
 
 - La imagen de un fotograma dibujado tras otros sin dibujar es la correcta.
 - Sin dibujar el 3D el juego se cuelga (melonDS espera al hilo que lo dibuja): eso no se toca.

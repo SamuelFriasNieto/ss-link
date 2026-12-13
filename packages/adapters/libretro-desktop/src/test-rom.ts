@@ -17,6 +17,48 @@ export function idleRom(): Uint8Array {
   return rom;
 }
 
+/** En la ROM de la captura, el test deja aquí el color de fondo (BGR555) que quiere que se capture… */
+export const CAPTURE_COLOR_AT = 0x02100010;
+/** …y el ARM9 deja aquí el primer píxel de lo capturado (con el bit 15 puesto). */
+export const CAPTURED_AT = 0x02100000;
+
+/**
+ * Una ROM que usa la captura de pantalla de la DS en cada fotograma: el ARM9 pinta el fondo de la pantalla A con el color
+ * de `CAPTURE_COLOR_AT`, pide una captura al banco A de la VRAM y copia su primer píxel a `CAPTURED_AT`. La captura la
+ * hace el motor 2D al dibujar cada línea, así que dice si un núcleo sigue capturando cuando no dibuja (ADR 0032).
+ */
+export function captureRom(): Uint8Array {
+  const rom = idleRom();
+  const view = new DataView(rom.buffer);
+  const code: number[] = [];
+  const pool: number[] = [];
+  const literals: { at: number; value: number }[] = [];
+  const ldr = (rd: number, value: number) => {
+    literals.push({ at: code.length, value });
+    code.push(0xe59f0000 | (rd << 12)); // ldr rd, [pc, #…]: el desplazamiento se pone al final
+  };
+  const op = (base: number, rd: number, rn: number) => code.push(base | (rn << 16) | (rd << 12));
+  const [STR, LDR, STRH, LDRH, STRB] = [0xe5800000, 0xe5900000, 0xe1c000b0, 0xe1d000b0, 0xe5c00000];
+
+  ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); //  POWCNT1: pantallas, 2D A y B, 3D
+  ldr(0, 0x04000240); ldr(1, 0x80); op(STRB, 1, 0); //   VRAMCNT_A: banco A activo, para la CPU (LCDC)
+  ldr(0, 0x04000000); ldr(1, 0x10000); op(STR, 1, 0); // DISPCNT A: modo gráfico, sin fondos: solo el color de fondo
+  const loop = code.length;
+  ldr(0, 0x05000000); ldr(2, CAPTURE_COLOR_AT); op(LDRH, 1, 2); op(STRH, 1, 0); // color de fondo = el del test
+  ldr(0, 0x04000064); ldr(1, 0x80000000); op(STR, 1, 0); //                       DISPCAPCNT: capturar al banco A
+  ldr(0, 0x06800000); op(LDR, 1, 0); ldr(2, CAPTURED_AT); op(STR, 1, 2); //      copiar lo capturado a la RAM
+  code.push(0xea000000 | (((loop - code.length - 2) & 0xffffff) >>> 0)); //       b loop
+
+  for (const { at, value } of literals) {
+    let slot = pool.indexOf(value);
+    if (slot < 0) slot = pool.push(value) - 1;
+    const literalAt = (code.length + slot) * 4;
+    code[at] = (code[at] | (literalAt - (at * 4 + 8))) >>> 0;
+  }
+  [...code, ...pool].forEach((word, i) => view.setUint32(0x200 + i * 4, word >>> 0, true));
+  return rom;
+}
+
 const fromBcd = (v: number) => (v & 0x0f) + (v >> 4) * 10;
 
 /** La fecha y la hora del reloj de la consola, sacadas de un estado de guardado de melonDS DS 1.4.0 (`RTC::DoSavestate`). */

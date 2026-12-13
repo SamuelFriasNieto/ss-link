@@ -3,6 +3,7 @@
 - Estado: Aceptado
 - Fecha: 2026-12-12
 - Precisado por 0017: las versiones se publican solas al unir a `main`, sin borrador ni etiquetas a mano.
+- Precisado por 0032: el núcleo fijado puede ser uno propio, compilado y publicado desde este repositorio.
 
 ## Contexto
 
