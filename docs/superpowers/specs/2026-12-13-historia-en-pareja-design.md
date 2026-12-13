@@ -24,12 +24,21 @@ Mapa 3 · X 10 · Y 20
 (su equipo)
 ```
 
-Al pulsar «Emparejar», en el panel de Ana, al lado de Samuel, el botón se cambia por la pregunta (propuesta: sin ventana aparte):
+Al pulsar «Emparejar», a Ana le sale un diálogo encima de la app (decisión del usuario), como la ventana Controles:
 
 ```
-Samuel — Pokémon HeartGold (Europa, inglés)
-Quiere hacer la historia contigo en esta partida.        [Aceptar] [Rechazar]
+┌ ¿Hacer la historia en pareja? ─────────────────────────────┐
+│ Samuel quiere hacer la historia contigo en esta partida.   │
+│ Lo que gane cada uno contra un jefe contará en la partida  │
+│ del otro.                                                  │
+│                                    [Rechazar]  [Aceptar]   │
+└────────────────────────────────────────────────────────────┘
 ```
+
+- **El juego sigue** detrás, pero el teclado va al diálogo mientras está abierto (propuesta, como LinkCable).
+- **Se cierra solo** si pasa un minuto sin contestar, o si Samuel cancela o se va de la sala. Cerrarlo sin contestar es rechazar.
+- **Mientras, Samuel ve** en la línea de Ana: «Esperando a que Ana conteste… [Cancelar]» (propuesta). Si Ana rechaza o no contesta, se le dice ahí mismo: «Ana no ha aceptado».
+- **Si Ana ya tiene pareja en esta partida,** no le sale nada, y Samuel ve «Ana ya tiene pareja en su partida».
 
 Con pareja, el amigo lo dice y debajo sale lo último que ha llegado de su parte:
 
@@ -56,7 +65,7 @@ Tu pareja en esta partida: Ana · no está en la sala      [Deshacer pareja]
   2. El rival, el Team Rocket (Pozo Slowpoke, Guarida, Torre Radio), las chicas kimono (Campana Clara o Campana Marea, según el juego de cada uno), el Alto Mando, Lance y Rojo.
 - **Los entrenadores de ruta no se comparten** (propuesta): sin combates juntos, el otro se quedaría sin su experiencia.
 - **Cuándo llega.** Solo con el protagonista en el mapa y libre, nunca en un combate, un menú o un diálogo. Llega en segundos, y el panel lo dice debajo de tu pareja. **Hay que guardar la partida** para conservarlo. Si se cierra sin guardar o se carga un estado anterior, se vuelve a dar.
-- **Deshacer pareja** pide confirmación en el mismo sitio: «¿Deshacer la pareja con Ana? Lo que ya tienes se queda en tu partida. [Sí] [No]». Al otro se le avisa en cuanto coincidáis en una sala.
+- **Deshacer pareja** pide confirmación con el mismo diálogo (propuesta): «¿Deshacer la pareja con Ana? Lo que ya tienes se queda en tu partida. [No] [Deshacer]». Al otro se le avisa en cuanto coincidáis en una sala.
 
 ## Fuera de esta versión
 
@@ -133,7 +142,7 @@ Se saca de los guiones de pret/pokeheartgold, y la de LinkCable sirve para contr
 Por el canal del panel de amigos, junto a lo que ya manda (`FriendState`), viajan mensajes nuevos, con `v: 1`. Una app anterior no los entiende y los descarta, como cualquier mensaje que no cuadra. Por eso el botón solo sale junto a quien ha mandado su `state`:
 
 - `state`: mi partida (`run`), la de mi pareja o `null`, y los jefes que he vencido. Se manda cuando cambia y a quien entra en la sala.
-- `ask`, `answer` (`yes`) y `end`: emparejarse, contestar y deshacer. Una petición caduca al minuto o si quien la hizo se va (propuesta, como LinkCable).
+- `ask`, `cancel`, `answer` (`yes`, o `taken` si ya tiene pareja) y `end`: pedir, retirar la petición, contestar y deshacer. Una petición caduca al minuto o si quien la hizo se va (propuesta, como LinkCable). Solo vale una petición abierta por jugador; otra del mismo sustituye a la anterior.
 
 Todo se valida entero o se descarta, como `WireActor`: claves cortas, como mucho 100, y nombres con los límites de la sala. Solo con jugadores cuyo anuncio incluye `friend-panel`, de la familia Pokémon, con el mismo `familyWire` y la misma historia.
 
