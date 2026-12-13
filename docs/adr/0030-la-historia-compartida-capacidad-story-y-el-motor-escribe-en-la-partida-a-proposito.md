@@ -1,6 +1,6 @@
 # 0030. La historia compartida: capacidad STORY y el motor escribe en la partida a propósito
 
-- Estado: Aceptado
+- Estado: Aceptado (el 0032 cambia cuándo se da cada jefe y cómo se sabe que está vencido)
 - Fecha: 2026-12-13
 
 ## Contexto
@@ -24,8 +24,8 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 **El motor HG/SS la implementa en `story/`:**
 
 - **Lee y escribe en el bloque de la partida** (ADR 0018): el perfil (`PlayerProfile`, en `+0x74`), la mochila (`+0x634`) y las banderas y variables (`SaveVarsFlags`, en `+0xDF4`). Cada parte va seguida de 4 bytes de control. Como el resto del bloque, es del juego y no de cada versión. Comprobado con SoulSilver España.
-- **La tabla de jefes es dato del juego** (`bosses.ts`), sacada de los guiones de pret y contrastada con la de LinkCable: números de entrenador, medalla, MT con su bandera de entregada, entrenadores del gimnasio, banderas que pone y quita, variables que alcanzan, contadores de medallas y los mapas en los que no se da. Por ahora, los 16 líderes.
-- **Dar un jefe** es poner el bit de la medalla y marcar como vencidos al jefe y a los de su gimnasio. También pone y quita sus banderas y sube sus variables, que nunca bajan. Si la partida ya tiene la medalla, no se toca nada de ese jefe.
+- **La tabla de jefes es dato del juego** (`bosses.ts`), sacada de los guiones de pret y contrastada con la de LinkCable: números de entrenador, medalla, MT con su bandera de entregada, entrenadores del gimnasio, banderas que pone y quita, variables que alcanzan, contadores de medallas y los mapas en los que no se da. Empezó con los 16 líderes; el resto llegó con el ADR 0032.
+- **Dar un jefe** es poner el bit de la medalla y marcar como vencidos a los entrenadores de su gimnasio (a él, el juego no lo marca). También pone y quita sus banderas y sube sus variables, que nunca bajan, salvo donde el propio juego las baja (la Torre Radio recupera una escena aparcada). Si la partida ya tiene la medalla, no se toca nada de ese jefe.
 - **La MT se escribe en su bolsillo como lo deja el juego:** suma si ya la hay, si no ocupa un hueco, y el bolsillo queda ordenado por número. Su bandera de entregada solo se pone si cabe. No se ejecuta código del juego.
 - **Solo se escribe con el mapa en marcha, comprobado y sin ninguna tarea suya,** la condición de los amigos del mapa (ADR 0028). Así el juego no está en una escena ni guardando. El vigilante del mapa (`watchField`) es uno solo y lo comparten los dos.
 - **No se da mientras el jugador esté en un mapa cuya escena cambia** (`awayFrom`). Por ejemplo, el laboratorio de Elm con Pegaso.
@@ -41,7 +41,6 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 ## Consecuencias
 
 - **Es la primera parte de la app que cambia la partida a propósito, y no se puede deshacer.** Un dato mal puesto en la tabla podría dejar una historia incoherente. Cada jefe tiene que pasar `pnpm --filter @ss-link/tools story` con una copia de una partida real antes de darlo por bueno.
-- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla y MT, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. **Faltan Débora (la partida de prueba está en Pueblo Primavera, donde no se da), seguir jugando la historia después de recibir a cada uno, HeartGold y los demás idiomas.**
-- El rival, el Team Rocket, las chicas kimono, el Alto Mando, Lance y Rojo se añaden después, como datos de la tabla.
+- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla y MT, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0032). **Faltan HeartGold y los demás idiomas.**
 - Lo que se da está en la memoria hasta que el jugador guarde. Si no guarda, la pareja se lo vuelve a dar.
 - Quien implemente `STORY` en otro motor (Platino, la web) debe cumplir lo mismo: nunca bajar nada, nunca dar dos veces, solo cuando el juego está libre.

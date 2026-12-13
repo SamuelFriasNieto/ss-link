@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Duo } from './duo';
 import { DUO_VERSION } from './wire';
 
-const NAMES: Record<string, string> = { 'gym-falkner': 'Pegaso', 'gym-bugsy': 'Antón', 'gym-whitney': 'Blanca' };
+const NAMES: Record<string, string> = { 'gym-falkner': 'Pegaso', 'gym-bugsy': 'Antón', 'gym-whitney': 'Blanca', 'rival-azalea': 'vuestro rival en Pueblo Azalea' };
 const GOT: Record<string, string[]> = { 'gym-falkner': ['la Medalla Céfiro', 'la MT51'], 'gym-bugsy': ['la Medalla Colmena', 'la MT89'] };
 
 /** Una partida de mentira: los jefes que tiene, y los que se le dan cuando se le pide alcanzar a otra. */
@@ -371,6 +371,19 @@ describe('compartir la historia', () => {
       here: true,
       news: 'Bea ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.',
     });
+  });
+
+  test.each([
+    [['rival-azalea'], 'Bea ha vencido a vuestro rival en Pueblo Azalea: ya cuenta también en tu partida. Guarda la partida para conservarlo.'],
+    [
+      ['gym-bugsy', 'rival-azalea'],
+      'Bea ha vencido a Antón y a vuestro rival en Pueblo Azalea: tienes la Medalla Colmena y la MT89. Guarda la partida para conservarlo.',
+    ],
+  ])('un jefe que no da nada, o varios a la vez, también se cuentan bien: %j', async (beaten, news) => {
+    const { r, a, b } = await paired();
+    b.story.beatenKeys = beaten;
+    await r.tick(2);
+    expect(a.duo.panel().partner?.news).toBe(news);
   });
 
   test('y al revés', async () => {
