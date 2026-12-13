@@ -1,5 +1,5 @@
 // Proceso principal: ventana aislada (sin Node), un proceso de motor por ROM y el canal entre ambos (ADR 0005).
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, MessageChannelMain, shell, utilityProcess } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
 import { Closing } from './closing';
+import { devOptions, half } from './dev-options';
 import { RomAccess } from './rom-access';
 import { pickRoomsUrl } from './rooms-url';
 import { lockNavigation } from './secure';
@@ -23,9 +24,11 @@ const release = product !== null;
 /**
  * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana (y su texto, en `<png>.txt`) tras `--after=<ms>` y sale;
  * `--rooms-url=ws://127.0.0.1:8787` usa un servidor de salas local (no en la versión publicada); `--data-dir=<carpeta>` guarda
- * partidas y ajustes en otra carpeta (para una segunda instancia que nunca toque la partida real).
+ * partidas y ajustes en otra carpeta (para una segunda instancia que nunca toque la partida real). Las de `dev-options.ts`
+ * son para abrir dos copias a la vez (`tools/coop`).
  */
 const arg = (name: string) => option(process.argv, name);
+const dev = devOptions(process.argv, { release });
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
@@ -55,6 +58,7 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
+    ...(dev.side && half(screen.getPrimaryDisplay().workArea, dev.side)),
     title: 'ss-link',
     backgroundColor: '#15171c',
     webPreferences: {
@@ -65,6 +69,7 @@ function createWindow(): BrowserWindow {
     },
   });
   win.removeMenu();
+  if (dev.muted) win.webContents.setAudioMuted(true);
   lockNavigation(win.webContents);
   win.loadFile(join(__dirname, 'index.html'));
   return win;
@@ -106,7 +111,7 @@ function run(): void {
 
   const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url, { release });
   if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
-  ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl }));
+  ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room }));
   ipcMain.handle('last-rom', () => roms.last());
   ipcMain.handle('pick-rom', () => roms.pick());
   ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));
