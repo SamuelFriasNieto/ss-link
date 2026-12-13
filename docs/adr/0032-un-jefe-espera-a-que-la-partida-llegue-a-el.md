@@ -1,6 +1,6 @@
 # 0032. Un jefe espera a que la partida llegue a él
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto

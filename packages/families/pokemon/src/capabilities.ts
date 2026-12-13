@@ -88,7 +88,7 @@ export interface Story {
   /** El jefe con esa clave en esta historia, o null si no es de ella. */
   boss(key: string): StoryBoss | null;
   /**
-   * Los jefes que esta partida debe tener vencidos: la lista completa cada vez, también vacía, y a menudo (en `frame`).
+   * Los jefes que esta partida debe tener vencidos: la lista completa cada vez, también vacía (sin pareja), y a menudo.
    * Quien la implementa da lo que falte solo cuando es seguro para el juego, nunca quita nada y nunca da dos veces lo
    * mismo. Lo que no es de esta historia se ignora. Devuelve lo que ha dado en esta llamada.
    */

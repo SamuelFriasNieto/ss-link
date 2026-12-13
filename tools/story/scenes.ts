@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { png } from '../headless/png';
+import { openBag, POCKET } from './bag';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -61,6 +62,8 @@ interface Case {
   vars?: [number, number][];
   flags?: number[];
   clear?: number[];
+  /** Los objetos clave que tienen que verse en la mochila, uno por juego si cambian: [HeartGold, SoulSilver]. */
+  items?: [number, number][];
   visits: Visit[];
 }
 
@@ -112,6 +115,7 @@ const CASES: Case[] = [
     boss: 'rocket-radio-tower',
     vars: [[0x4077, 4], [0x40f8, 2]],
     flags: [2459, 0x2c1],
+    items: [[475, 475], [476, 476], [483, 482]],
     visits: [
       { what: 'Ciudad Trigal', map: 76, x: 352, y: 370, open: true, scene: calm, gone: [10, 11, 12, 13, 18], arrives: [0, 1, 2, 3] },
       { what: 'el despacho del director', map: 189, x: 5, y: 15, scene: calm, gone: [1], arrives: [] },
@@ -123,6 +127,7 @@ const CASES: Case[] = [
     boss: 'kimono-girls',
     vars: [[0x410c, 4]],
     clear: [572],
+    items: [[474, 503]],
     visits: [
       { what: 'las chicas kimono, en su teatro', map: 86, x: 7, y: 15, scene: gone, gone: [4, 5, 7, 8, 10] },
       { what: 'su baile ante Lugia', map: 244, x: 16, y: 38, walk: ['UP', 3], scene: appears },
@@ -174,6 +179,7 @@ async function main(): Promise<number> {
   const run = (n: number) => {
     for (let i = 0; i < n; i++) emu.runFrame();
   };
+  const touch = (x: number, y: number) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
   const press = (button: keyof typeof JOYPAD, frames: number, after: number) => {
     emu.setInput({ buttons: 1 << JOYPAD[button], pointer: still });
     run(frames);
@@ -317,6 +323,16 @@ async function main(): Promise<number> {
             emu.runFrame();
           }
           if (!gifts) check(false, `${name}: no se da`);
+          if (c.items && n === 0) {
+            emu.setInput({ buttons: 0, pointer: touch(45, 106) });
+            run(6);
+            emu.setInput({ buttons: 0, pointer: still });
+            run(260);
+            const key = openBag(view())?.(POCKET.key) ?? [];
+            const game = view().u8(block() + 0x74 + 28) === 7 ? 0 : 1;
+            check(c.items.every((item) => key.includes(item[game])), `${c.boss}: el juego enseña sus objetos clave en la mochila (${key.join(', ')})`);
+            for (let i = 0; i < 4; i++) press('B', 6, 90);
+          }
         }
         if (!goTo(v.map, v.x, v.y)) {
           check(false, `${name}: no llega (${JSON.stringify(where())})`);
