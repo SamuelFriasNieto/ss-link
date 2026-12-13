@@ -1,0 +1,95 @@
+import { describe, expect, test, vi } from 'vitest';
+import { assign, DEFAULT_CONTROLS, dsBits, JOYPAD, loadControls, saveControls, type Controls } from '../../src/renderer/controls';
+
+const KEY = 'sslink.controls';
+const store = (saved: unknown) => ({ getItem: (k: string) => (k === KEY ? (typeof saved === 'string' ? saved : JSON.stringify(saved)) : null) });
+
+describe('valores de fábrica', () => {
+  test('teclado: los de siempre, y los atajos , . E', () => {
+    expect(DEFAULT_CONTROLS.keyboard).toMatchObject({ a: 'KeyX', b: 'KeyZ', select: 'ShiftRight', up: 'ArrowUp', slower: 'Comma', faster: 'Period', swap: 'KeyE' });
+  });
+
+  test('mando por posición: A de la DS es el botón de la derecha (1), B el de abajo (0)', () => {
+    expect(DEFAULT_CONTROLS.gamepad).toEqual({ a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, start: 9, select: 8, up: 12, down: 13, left: 14, right: 15, slower: 6, faster: 7, swap: 11 });
+  });
+});
+
+describe('assign', () => {
+  test('cambia la tecla de una acción', () => {
+    const { controls, lost } = assign(DEFAULT_CONTROLS, 'keyboard', 'a', 'KeyP');
+    expect(controls.keyboard.a).toBe('KeyP');
+    expect(lost).toBeNull();
+    expect(DEFAULT_CONTROLS.keyboard.a).toBe('KeyX'); // no cambia el original
+  });
+
+  test('si la tecla era de otra acción, esa se queda sin nada y se dice cuál', () => {
+    const { controls, lost } = assign(DEFAULT_CONTROLS, 'keyboard', 'b', 'Enter');
+    expect(controls.keyboard.b).toBe('Enter');
+    expect(controls.keyboard.start).toBeNull();
+    expect(lost).toBe('start');
+  });
+
+  test('lo mismo con los botones del mando', () => {
+    const { controls, lost } = assign(DEFAULT_CONTROLS, 'gamepad', 'faster', 5);
+    expect(controls.gamepad).toMatchObject({ faster: 5, r: null });
+    expect(lost).toBe('r');
+  });
+
+  test('volver a asignar la misma tecla no quita nada', () => {
+    expect(assign(DEFAULT_CONTROLS, 'keyboard', 'a', 'KeyX')).toEqual({ controls: DEFAULT_CONTROLS, lost: null });
+  });
+
+  test('null deja la acción sin asignar', () => {
+    expect(assign(DEFAULT_CONTROLS, 'gamepad', 'swap', null).controls.gamepad.swap).toBeNull();
+  });
+
+  test('Esc y F1–F4 no se pueden asignar: no cambia nada', () => {
+    for (const code of ['Escape', 'F1', 'F4']) expect(assign(DEFAULT_CONTROLS, 'keyboard', 'a', code)).toEqual({ controls: DEFAULT_CONTROLS, lost: null });
+  });
+});
+
+describe('loadControls', () => {
+  test('sin nada guardado, o ilegible: los de fábrica', () => {
+    expect(loadControls(store(null))).toEqual(DEFAULT_CONTROLS);
+    expect(loadControls(store('{no es json'))).toEqual(DEFAULT_CONTROLS);
+  });
+
+  test('cada entrada que no se entienda vuelve a la de fábrica, sin afectar a las demás', () => {
+    const c = loadControls(store({ keyboard: { a: 'KeyP', b: 7, x: '', y: 'Escape' }, gamepad: { a: 2.5, b: -1, l: 40, r: 6 } }));
+    expect(c.keyboard).toMatchObject({ a: 'KeyP', b: 'KeyZ', x: 'KeyS', y: 'KeyA' });
+    expect(c.gamepad).toMatchObject({ a: 1, b: 0, l: 4, r: 6 });
+  });
+
+  test('una acción que se dejó sin asignar sigue sin asignar', () => {
+    expect(loadControls(store({ keyboard: { swap: null } })).keyboard.swap).toBeNull();
+  });
+
+  test('si dos acciones comparten tecla, se la queda la primera y la otra se queda sin nada', () => {
+    const c = loadControls(store({ keyboard: { a: 'KeyP', b: 'KeyP' }, gamepad: { up: 0 } }));
+    expect(c.keyboard).toMatchObject({ a: 'KeyP', b: null });
+    expect(c.gamepad).toMatchObject({ b: 0, up: null }); // b (fábrica: 0) va antes que up en la tabla
+  });
+
+  test('lo guardado se lee igual', () => {
+    const saved: Record<string, string> = {};
+    const mine: Controls = assign(DEFAULT_CONTROLS, 'keyboard', 'a', 'KeyP').controls;
+    saveControls({ setItem: (k, v) => void (saved[k] = v) }, mine);
+    expect(loadControls({ getItem: (k) => saved[k] ?? null })).toEqual(mine);
+  });
+
+  test('si no se puede guardar, lo dice en la consola y sigue', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    saveControls({ setItem: () => { throw new Error('lleno'); } }, DEFAULT_CONTROLS);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+});
+
+test('dsBits: código → bit libretro, solo de los botones de la DS y sin los que no tienen nada', () => {
+  const bits = dsBits(assign(DEFAULT_CONTROLS, 'keyboard', 'y', null).controls.keyboard);
+  expect(bits.get('KeyX')).toBe(JOYPAD.A);
+  expect(bits.get('ArrowUp')).toBe(JOYPAD.UP);
+  expect(bits.has('Period')).toBe(false); // atajo, no botón
+  expect(bits.has('KeyA')).toBe(false); // Y sin asignar
+  expect(dsBits(DEFAULT_CONTROLS.gamepad).get(1)).toBe(JOYPAD.A);
+});

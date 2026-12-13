@@ -1,7 +1,8 @@
 import type { Disposable, InputState, ScreenArea } from '@ss-link/core';
+import { JOYPAD } from './controls';
 
 /** Botones libretro (bit de `InputState.buttons`). */
-export const JOYPAD = { B: 0, Y: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, X: 9, L: 10, R: 11 } as const;
+export { JOYPAD };
 
 /** Teclas por defecto (KeyboardEvent.code → botón). Documentadas en el README. */
 export const DEFAULT_KEYS: Record<string, number> = {
