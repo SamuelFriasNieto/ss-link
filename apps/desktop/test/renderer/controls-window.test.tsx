@@ -1,0 +1,165 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { buttonLabel, keyLabel } from '../../src/renderer/control-names';
+import { ControlsWindow } from '../../src/renderer/ControlsWindow';
+import { DEFAULT_CONTROLS, type Controls } from '../../src/renderer/controls';
+
+afterEach(cleanup);
+
+/** La ventana con estado de verdad, y un mando de mentira al que se le pueden pulsar botones. */
+function show({ padName = null as string | null } = {}) {
+  const listeners = new Set<(b: number) => void>();
+  const onClose = vi.fn();
+  let latest: Controls = DEFAULT_CONTROLS;
+  function Host() {
+    const [controls, setControls] = useState(DEFAULT_CONTROLS);
+    latest = controls;
+    return (
+      <ControlsWindow
+        controls={controls}
+        onChange={setControls}
+        padName={padName}
+        onPadPress={(cb) => {
+          listeners.add(cb);
+          return { dispose: () => listeners.delete(cb) };
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+  render(<Host />);
+  return {
+    onClose,
+    controls: () => latest,
+    padPress: (b: number) => act(() => listeners.forEach((cb) => cb(b))),
+    listening: () => listeners.size,
+  };
+}
+const cell = (name: string) => screen.getByRole('button', { name });
+const key = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Escape' ? 'Escape' : code, bubbles: true, cancelable: true })));
+
+describe('nombres', () => {
+  test('teclas legibles; si no se conoce, el código', () => {
+    expect([keyLabel('ArrowUp'), keyLabel('KeyX'), keyLabel('Digit5'), keyLabel('ShiftRight'), keyLabel('Comma'), keyLabel('IntlRo'), keyLabel(null)]).toEqual([
+      'Flecha arriba',
+      'X',
+      '5',
+      'Mayús dcha.',
+      ',',
+      'IntlRo',
+      '—',
+    ]);
+  });
+
+  test('botones del mando por su posición, con las letras de Xbox y PlayStation', () => {
+    expect([buttonLabel(0), buttonLabel(1), buttonLabel(7), buttonLabel(12), buttonLabel(20), buttonLabel(null)]).toEqual([
+      'Abajo (A / ✕)',
+      'Derecha (B / ○)',
+      'RT',
+      'Cruceta ↑',
+      'Botón 20',
+      '—',
+    ]);
+  });
+});
+
+describe('ventana Controles', () => {
+  test('enseña cada acción con su tecla y su botón, los atajos aparte, y el mando conectado', () => {
+    show({ padName: 'Xbox Controller' });
+    expect(screen.getByRole('dialog', { name: 'Controles' })).toBeTruthy();
+    expect(cell('A, teclado: X')).toBeTruthy();
+    expect(cell('A, mando: Derecha (B / ○)')).toBeTruthy();
+    expect(cell('Acelerar, teclado: .')).toBeTruthy();
+    expect(screen.getByText('Atajos')).toBeTruthy();
+    expect(screen.getByText('Mando: Xbox Controller')).toBeTruthy();
+  });
+
+  test('sin mando, explica cómo hacer que aparezca', () => {
+    show();
+    expect(screen.getByText('No hay ningún mando: conéctalo y pulsa un botón')).toBeTruthy();
+  });
+
+  test('pulsar una casilla de teclado y luego una tecla la asigna', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    expect(screen.getByText('Pulsa una tecla…')).toBeTruthy();
+    key('KeyP');
+    expect(w.controls().keyboard.a).toBe('KeyP');
+    expect(cell('A, teclado: P')).toBeTruthy();
+  });
+
+  test('pulsar una casilla de mando y luego un botón lo asigna; el teclado no cuenta ahí', () => {
+    const w = show();
+    fireEvent.click(cell('A, mando: Derecha (B / ○)'));
+    key('KeyP');
+    expect(w.controls().keyboard.a).toBe('KeyX');
+    w.padPress(16);
+    expect(w.controls().gamepad.a).toBe(16);
+  });
+
+  test('en una casilla de teclado, el mando no cuenta', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    w.padPress(3);
+    expect(w.controls().gamepad.a).toBe(1);
+    expect(screen.getByText('Pulsa una tecla…')).toBeTruthy();
+  });
+
+  test('Esc cancela la captura; sin captura, cierra la ventana', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    key('Escape');
+    expect(w.controls()).toEqual(DEFAULT_CONTROLS);
+    expect(w.onClose).not.toHaveBeenCalled();
+    key('Escape');
+    expect(w.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('F1–F4 no se asignan: se sigue esperando otra tecla', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    key('F1');
+    expect(screen.getByText('Pulsa una tecla…')).toBeTruthy();
+    key('KeyP');
+    expect(w.controls().keyboard.a).toBe('KeyP');
+  });
+
+  test('la × deja la casilla sin asignar', () => {
+    const w = show();
+    fireEvent.click(cell('Quitar Intercambiar pantallas del mando'));
+    expect(w.controls().gamepad.swap).toBeNull();
+    expect(cell('Intercambiar pantallas, mando: —')).toBeTruthy();
+  });
+
+  test('si la tecla era de otra acción, esa se queda en — y su fila se resalta', () => {
+    vi.useFakeTimers();
+    try {
+      show();
+      fireEvent.click(cell('B, teclado: Z'));
+      key('Enter');
+      expect(cell('Start, teclado: —').closest('tr')!.className).toContain('flash');
+      act(() => vi.advanceTimersByTime(2000));
+      expect(cell('Start, teclado: —').closest('tr')!.className).not.toContain('flash');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('restaurar vuelve a los de fábrica', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    key('KeyP');
+    fireEvent.click(screen.getByRole('button', { name: 'Restaurar valores de fábrica' }));
+    expect(w.controls()).toEqual(DEFAULT_CONTROLS);
+  });
+
+  test('Cerrar cierra, y al cerrarse deja de escuchar el mando', () => {
+    const w = show();
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(w.onClose).toHaveBeenCalledTimes(1);
+    cleanup();
+    expect(w.listening()).toBe(0);
+  });
+});

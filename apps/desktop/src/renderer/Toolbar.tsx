@@ -1,8 +1,8 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026) y pantallas. Es de la app, no de un juego: existe sin ROM.
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), controles y pantallas. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
-import { ClockIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { ClockIcon, ControlsIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
@@ -26,6 +26,8 @@ export interface ToolbarProps {
   states: StatesInfo | null;
   /** Guarda o carga el hueco elegido, o deshace la última carga. */
   onState(action: StateAction): void;
+  /** Abre la ventana Controles. */
+  onControls(): void;
 }
 
 export type StateAction = 'save' | 'load' | 'undo';
@@ -62,6 +64,9 @@ export function Toolbar(p: ToolbarProps) {
       <TimeOfDay time={s.timeOfDay} onPick={(timeOfDay) => onChange({ timeOfDay })} />
       <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
         <FullscreenIcon />
+      </button>
+      <button type="button" aria-label="Controles" title="Controles: teclado y mando" onClick={p.onControls}>
+        <ControlsIcon />
       </button>
       <Slider label="Tamaño del juego" icon={<SizeIcon />} {...SIZE} value={s.size} onChange={(size) => onChange({ size })} />
       {p.twoScreens && (

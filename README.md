@@ -69,29 +69,34 @@ pnpm --filter @ss-link/desktop start
 
 Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
 
-| Tecla | Botón DS |
-|---|---|
-| Flechas | Cruceta |
-| X | A |
-| Z | B |
-| S | X |
-| A | Y |
-| Q / W | L / R |
-| Enter | Start |
-| Shift derecho | Select |
-| Ratón sobre la pantalla de abajo | Pantalla táctil |
+Los controles de fábrica. Se cambian en **Controles**, en la barra (teclado y mando):
+
+| Botón DS | Teclado | Mando (Xbox / PlayStation) |
+|---|---|---|
+| Cruceta | Flechas | Cruceta o stick izquierdo |
+| A | X | Derecha (B / ○) |
+| B | Z | Abajo (A / ✕) |
+| X | S | Arriba (Y / △) |
+| Y | A | Izquierda (X / □) |
+| L / R | Q / W | LB / RB |
+| Start | Enter | Start |
+| Select | Shift derecho | Back |
+| Pantalla táctil | Ratón sobre la pantalla de abajo | — |
+
+Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con la ventana de la app delante.
 
 ### La barra
 
 | Control | Qué hace | Atajo |
 |---|---|---|
 | Estados | Guarda el juego tal como está en uno de 4 huecos, y vuelve a él cuando quieras. **Deshacer carga** vuelve a donde estabas antes de la última carga | `F1`–`F4` cargan el hueco 1–4; con `Shift` izquierdo, guardan en él |
-| Velocidad | De 0,5× a 5×. Si tu PC no llega, baja a la mayor entera que aguanta y la barra lo dice | `,` baja y `.` sube |
+| Velocidad | De 0,5× a 5×. Si tu PC no llega, baja a la mayor entera que aguanta y la barra lo dice | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
+| Controles | Qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo. Pulsa una casilla y luego la tecla o el botón; `Esc` cancela | |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Tamaño y reparto | Cuánto ocupa el juego, y cuánto de eso la pantalla de arriba | |
-| Disposición | Apiladas o lado a lado, con la de arriba o la táctil mayor | `E` intercambia las dos |
+| Disposición | Apiladas o lado a lado, con la de arriba o la táctil mayor | `E` (en el mando, R3) intercambia las dos |
 
 Todo se recuerda para la próxima vez. Con el sonido a 1×, cuando el juego espera a que acabe una melodía, esa espera no se acelera.
 

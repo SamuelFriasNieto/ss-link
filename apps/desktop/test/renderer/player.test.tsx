@@ -418,3 +418,50 @@ describe('la partida y los ajustes', () => {
     expect(screen.queryByText('Cargando…')).toBeNull();
   });
 });
+
+describe('controles', () => {
+  const pressKey = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })));
+  const openControls = () => fireEvent.click(screen.getByRole('button', { name: 'Controles' }));
+
+  test('con la ventana Controles abierta, el juego no recibe teclas ni atajos; al cerrarla, sí', async () => {
+    const e = await playing();
+    openControls();
+    pressKey('KeyX');
+    pressKey('Period');
+    expect(e.sent('input')).toEqual([]);
+    expect(e.sent('playback')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    pressKey('KeyX', 'keyup');
+    pressKey('KeyX');
+    expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 1 << 8 } }); // A
+  });
+
+  test('una tecla cambiada en Controles se usa en el juego y se recuerda', async () => {
+    const e = await playing();
+    openControls();
+    fireEvent.click(screen.getByRole('button', { name: 'A, teclado: X' }));
+    pressKey('KeyP');
+    pressKey('KeyP', 'keyup');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    pressKey('KeyP');
+    expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 1 << 8 } });
+    expect(JSON.parse(window.localStorage.getItem('sslink.controls')!).keyboard.a).toBe('KeyP');
+  });
+
+  test('el mando llega al juego, y sus atajos a la app', async () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'Mando', buttons, axes: [0, 0, 0, 0] }] });
+    try {
+      const { refresh } = fakeScreen();
+      const e = await playing();
+      buttons[1] = { pressed: true, value: 1 }; // derecha: A
+      buttons[7] = { pressed: true, value: 1 }; // RT: acelerar
+      act(() => refresh());
+      expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 1 << 8 } });
+      expect(e.sent('playback').at(-1)).toMatchObject({ speed: 1.5 });
+    } finally {
+      delete (navigator as { getGamepads?: unknown }).getGamepads;
+    }
+  });
+});
