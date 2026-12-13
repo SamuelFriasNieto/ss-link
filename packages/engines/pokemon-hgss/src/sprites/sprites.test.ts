@@ -1,0 +1,100 @@
+import type { RomReader } from '@ss-link/core';
+import type { MonLook } from '@ss-link/family-pokemon';
+import { narcFile, ncgrFile, nclrFile, ndsRom } from '@ss-link/system-nds/testing';
+import { describe, expect, test } from 'vitest';
+import { iconOf } from './icon-of';
+import { spriteReader } from './sprites';
+
+const look = (species: number, over: Partial<MonLook> = {}): MonLook => ({ species, form: 0, egg: false, ...over });
+
+// De `GetMonIconNaixEx` y `GetMonIconPaletteEx` (pret/pokeheartgold).
+describe('qué icono y qué paleta son los de cada Pokémon', () => {
+  test.each<[string, MonLook, number, number]>([
+    ['Bulbasaur', look(1), 8, 1],
+    ['Charmander', look(4), 11, 0],
+    ['Caterpie', look(10), 17, 1],
+    ['Chikorita', look(152), 159, 1],
+    ['un huevo', look(152, { egg: true }), 501, 1],
+    ['el huevo de Manaphy', look(490, { egg: true }), 502, 2],
+  ])('%s', (_name, l, image, palette) => {
+    expect(iconOf(l)).toEqual({ image, palette });
+  });
+
+  test.each<[string, number, number, number]>([
+    ['Deoxys Velocidad', 386, 3, 505],
+    ['Unown ?', 201, 27, 533],
+    ['Burmy Basura', 412, 2, 535],
+    ['Wormadam Basura', 413, 2, 537],
+    ['Shellos Este', 422, 1, 538],
+    ['Gastrodon Este', 423, 1, 539],
+    ['Giratina Origen', 487, 1, 540],
+    ['Shaymin Cielo', 492, 1, 541],
+    ['Rotom Corte', 479, 5, 546],
+  ])('con su forma: %s', (_name, species, form, image) => {
+    expect(iconOf(look(species, { form })).image).toBe(image);
+  });
+
+  test('una forma sin icono propio, o que no existe, lleva el normal', () => {
+    for (const [species, form] of [[386, 4], [201, 28], [493, 5], [152, 4]]) expect(iconOf(look(species, { form }))).toEqual(iconOf(look(species)));
+  });
+});
+
+/**
+ * Dos fotogramas de 32×32, uno debajo del otro, en baldosas de 8×8: en el primero, el píxel (x, y) con ese color; el
+ * segundo, lleno.
+ */
+function frames(color: number, x: number, y: number): Uint8Array {
+  const data = new Uint8Array(1024).fill(0x55, 512);
+  const tile = (y >> 3) * 4 + (x >> 3);
+  data[tile * 32 + (y & 7) * 4 + ((x & 7) >> 1)] = color << ((x & 1) * 4);
+  return ncgrFile(data);
+}
+
+const none = new Uint8Array(0);
+
+/** Una ROM con el icono de la especie 1 (archivo 8, paleta 1): un punto en (13, 22) del color 2 de su paleta, rojo. */
+function rom(icon = frames(2, 13, 22)) {
+  const colors = new Array(48).fill(0x7fff);
+  colors[16 + 2] = 0x001f;
+  const bytes = ndsRom({ 'a/0/2/0': narcFile([nclrFile(colors), ...new Array(7).fill(none), icon]) });
+  const reads: number[] = [];
+  const reader: RomReader = { read: async (o, n) => (reads.push(n), bytes.slice(o, o + n)) };
+  return { reader, reads };
+}
+
+describe('spriteReader', () => {
+  test('el primer fotograma, con su paleta; el color 0 es transparente', async () => {
+    const sprite = (await spriteReader(rom().reader).icon(look(1)))!;
+    expect(sprite).toMatchObject({ width: 32, height: 32 });
+    expect(sprite.rgba).toHaveLength(32 * 32 * 4);
+    const visible = [...Array(32 * 32).keys()].filter((i) => sprite.rgba[i * 4 + 3]);
+    expect(visible).toEqual([22 * 32 + 13]); // en su sitio, y nada del segundo fotograma
+    expect([...sprite.rgba.subarray(visible[0] * 4, visible[0] * 4 + 4)]).toEqual([255, 0, 0, 255]);
+  });
+
+  test('lo ya leído no se vuelve a leer, y dos que se ven igual son el mismo', async () => {
+    const { reader, reads } = rom();
+    const sprites = spriteReader(reader);
+    const first = await sprites.icon(look(1));
+    const before = reads.length;
+    expect(first).not.toBeNull();
+    // La forma de un Pokémon de un amigo la dice él: una que no existe no puede ocupar memoria aparte.
+    for (const form of [0, 1, 30]) expect(await sprites.icon(look(1, { form }))).toBe(first);
+    expect(reads).toHaveLength(before);
+  });
+
+  test('lo que no está o no se entiende es null, nunca basura', async () => {
+    for (const bad of [none, new Uint8Array([1, 2, 3]), ncgrFile(new Uint8Array(32))]) expect(await spriteReader(rom(bad).reader).icon(look(1))).toBeNull();
+    expect(await spriteReader(rom().reader).icon(look(2))).toBeNull(); // no está en el paquete
+    expect(await spriteReader({ read: async () => none }).icon(look(1))).toBeNull(); // no es una ROM
+  });
+
+  test('un fallo al leer la ROM no se queda para siempre', async () => {
+    const good = rom().reader;
+    let broken = true;
+    const sprites = spriteReader({ read: async (o, n) => (broken ? Promise.reject(new Error('disco')) : good.read(o, n)) });
+    expect(await sprites.icon(look(1))).toBeNull();
+    broken = false;
+    expect(await sprites.icon(look(1))).not.toBeNull();
+  });
+});

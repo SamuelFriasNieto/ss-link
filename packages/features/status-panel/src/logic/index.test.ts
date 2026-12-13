@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { PARTY, POSITION, type PartyMon } from '@ss-link/family-pokemon';
+import { lookOf, PARTY, POSITION, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { StatusMsg } from '../messages';
@@ -9,7 +9,13 @@ const chikorita: PartyMon = partyMon({ pid: 1, species: 152, nickname: 'CHIKORIT
 
 function ctx() {
   const posted: StatusMsg[] = [];
-  const bridge: UiBridge = { channel: <M>() => ({ post: (m: M) => void posted.push(m as StatusMsg), on: () => ({ dispose() {} }) }) };
+  const listeners = new Set<(m: unknown) => void>();
+  const bridge: UiBridge = {
+    channel: <M>() => ({
+      post: (m: M) => void posted.push(m as StatusMsg),
+      on: (cb: (m: M) => void) => (listeners.add(cb as (m: unknown) => void), { dispose: () => void listeners.delete(cb as (m: unknown) => void) }),
+    }),
+  };
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, bridge);
   const events = new EventBus<CoreEvents>();
@@ -25,7 +31,12 @@ function ctx() {
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', ++count);
   };
-  return { c, posted, frames };
+  /** Lo que pide la interfaz, y lo que tarda la lógica en contestar. */
+  const ui = async (m: unknown) => {
+    listeners.forEach((cb) => cb(m));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { c, posted, frames, ui };
 }
 
 describe('statusPanelLogic', () => {
@@ -70,10 +81,29 @@ describe('statusPanelLogic', () => {
     expect(posted[0]).toEqual({ party: { reason: 'Este juego no se reconoce' } });
   });
 
-  test('al desactivarse deja de enviar', () => {
-    const { c, posted, frames } = ctx();
+  // Los píxeles no van con el equipo, que se manda cada poco: solo cuando la interfaz los pide (ADR 0035).
+  test('contesta con los sprites que pide la interfaz', async () => {
+    const { c, posted, ui } = ctx();
+    const sprite = { width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 255]) };
+    c.capabilities.provide(SPRITES, { icon: async () => sprite }, 'engine');
+    statusPanelLogic.activate(c);
+    await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
+    expect(posted).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite }]);
+  });
+
+  test('sin sprites en este juego, contesta que no hay', async () => {
+    const { c, posted, ui } = ctx();
+    statusPanelLogic.activate(c);
+    await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
+    await ui('cualquier cosa');
+    expect(posted).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite: null }]);
+  });
+
+  test('al desactivarse deja de enviar y de contestar', async () => {
+    const { c, posted, frames, ui } = ctx();
     statusPanelLogic.activate(c).dispose();
     frames(12);
+    await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
     expect(posted).toEqual([]);
   });
 });

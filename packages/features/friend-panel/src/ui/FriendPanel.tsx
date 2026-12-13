@@ -1,8 +1,7 @@
 import type { UiChannel } from '@ss-link/core';
-import { speciesName } from '@ss-link/family-pokemon';
-import { PartyList } from '@ss-link/family-pokemon/ui';
+import { PartyList, type SpriteChannel } from '@ss-link/family-pokemon/ui';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import type { DuoPanel, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
+import type { DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
 
 type Send = (m: FriendPanelRequest) => void;
 
@@ -71,8 +70,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, news, send, onEnd }: { f: FriendView; news?: string; send: Send; onEnd: () => void }) {
-  const sameReason = 'reason' in f.position && 'reason' in f.party && f.position.reason === f.party.reason;
+function Friend({ f, news, send, onEnd, channel }: { f: FriendView; news?: string; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -81,26 +79,12 @@ function Friend({ f, news, send, onEnd }: { f: FriendView; news?: string; send: 
         <FriendDuo f={f} send={send} onEnd={onEnd} />
       </p>
       {news && <p>{news}</p>}
-      {sameReason ? (
-        <p className="muted">{(f.party as { reason: string }).reason}</p>
+      {'reason' in f.party ? (
+        <p className="muted">{f.party.reason}</p>
+      ) : f.party.length === 0 ? (
+        <p className="muted">Sin Pokémon en el equipo</p>
       ) : (
-        <>
-          <p className="mono">{'reason' in f.position ? f.position.reason : `Mapa ${f.position.mapId} · X ${f.position.x} · Y ${f.position.y}`}</p>
-          {'reason' in f.party ? (
-            <p className="muted">{f.party.reason}</p>
-          ) : f.party.length === 0 ? (
-            <p className="muted">Sin Pokémon en el equipo</p>
-          ) : (
-            <PartyList
-              items={f.party.map((m, i) => ({
-                key: `${m.pid}-${i}`,
-                label: `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} — PS ${m.hp}/${m.maxHp}`,
-                // Sin detalle (un huevo, o un amigo con una versión anterior de la app) no hay tarjeta.
-                card: m.details ? { species: m.species, ...m.details } : null,
-              }))}
-            />
-          )}
-        </>
+        <PartyList mons={f.party} channel={channel} />
       )}
     </div>
   );
@@ -152,7 +136,7 @@ function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: 
 }
 
 /** Interfaz del panel de amigos: lo que ve la lógica (motor) de cada jugador de la sala, y la pareja (ADR 0030). */
-export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMsg | FriendPanelRequest> }) {
+export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
   const [msg, setMsg] = useState<FriendPanelMsg | null>(null);
   const [ending, setEnding] = useState(false);
   useEffect(() => {
@@ -185,7 +169,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMsg | F
         <p className="muted">No hay nadie más en la sala (o no estás en ninguna).</p>
       ) : (
         msg.friends.map((f) => (
-          <Friend key={f.id} f={f} news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined} send={send} onEnd={onEnd} />
+          <Friend key={f.id} f={f} news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined} send={send} onEnd={onEnd} channel={channel} />
         ))
       )}
       <DuoDialogs duo={msg?.duo} ending={ending} send={send} setEnding={setEnding} />

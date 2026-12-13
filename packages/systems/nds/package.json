@@ -3,9 +3,10 @@
   "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Sistema Nintendo DS: mapa de memoria y cabecera de ROM.",
+  "description": "Sistema Nintendo DS: mapa de memoria, cabecera de ROM y los archivos de la ROM.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

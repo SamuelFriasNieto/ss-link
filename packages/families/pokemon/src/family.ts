@@ -1,6 +1,7 @@
 import { type FamilyPlugin, type SessionContext, unavailable } from '@ss-link/core';
 import { PARTY, type PartyReader } from './capabilities';
 import { findParties, readParty } from './gen4/party';
+import type { PartyMon } from './gen4/pk4';
 import { WIRE_PROTOCOL } from './wire';
 
 const RETRY_MS = 2000;
@@ -12,11 +13,12 @@ const RETRY_MS = 2000;
 export function scanParty(ctx: SessionContext): PartyReader {
   let addr: number | null = null;
   let lastSearch = -Infinity;
+  let before: PartyMon[] = [];
   return {
     read() {
       const view = ctx.memory();
       if (!view) return unavailable('No hay memoria del juego');
-      let mons = addr === null ? null : readParty(view, addr);
+      let mons = addr === null ? null : readParty(view, addr, before);
       if (!mons?.length) {
         addr = null;
         const now = Date.now();
@@ -26,6 +28,7 @@ export function scanParty(ctx: SessionContext): PartyReader {
           mons = addr === null ? null : readParty(view, addr);
         }
       }
+      before = mons ?? [];
       return mons?.length ? { mons, source: 'scan' } : unavailable('No se encuentra el equipo en la memoria');
     },
   };

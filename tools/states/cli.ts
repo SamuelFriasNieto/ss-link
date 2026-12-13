@@ -10,6 +10,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { EngineHost } from '../../apps/desktop/src/engine/host';
+import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import type { FromEngine } from '../../apps/desktop/src/engine/protocol';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { parsePlan } from '../headless/plan';
@@ -42,6 +43,7 @@ const host = new EngineHost({
   plugins,
   post: (m) => posted.push(m),
   readRom: async (path) => new Uint8Array(readFileSync(path)),
+  romReader: romFile,
   now: () => now,
   schedule: () => () => {}, // el bucle se mueve aquí, a mano
   coreVersion: emulator.coreVersion(),

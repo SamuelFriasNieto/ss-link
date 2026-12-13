@@ -1,11 +1,12 @@
-import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY } from '@ss-link/core';
-import { BATTLE, OVERWORLD, PARTY, POSITION, scanParty, STORY } from '@ss-link/family-pokemon';
+import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
+import { BATTLE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
 import { createOverworld } from './overworld/overworld';
 import { blockAt, searchBlock } from './save-block';
+import { spriteReader } from './sprites/sprites';
 import { createStory } from './story/story';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT } from './versions';
 
@@ -42,6 +43,9 @@ export const hgssEngine: EnginePlugin = {
     const region = memory?.regions()[0]?.name;
     const watch = memory && region !== undefined ? watchField(memory, region) : null;
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx, watch ?? undefined), 'engine')];
+    // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
+    const romFile = ctx.ports.get(ROM);
+    if (romFile) provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, version.saveBlock, watch), 'engine'));

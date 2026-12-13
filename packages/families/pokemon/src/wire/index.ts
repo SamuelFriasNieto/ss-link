@@ -2,6 +2,7 @@
 import { isRoomId, withoutHidden } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, StoryRun } from '../capabilities';
 import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
+import { ITEM_MAX } from '../item';
 
 export const WIRE_PROTOCOL = 1;
 
@@ -43,6 +44,10 @@ export interface WirePartyMon {
   maxHp: number;
   /** Opcional: no lo manda una versión anterior de la app, ni nadie de un huevo. */
   details?: WireMonDetails;
+  /** Solo si lo es: para dibujar el icono del huevo y no el del Pokémon que lleva dentro (ADR 0035). */
+  egg?: true;
+  /** El objeto que lleva, si lleva uno. De un huevo no va, como el detalle. */
+  item?: number;
 }
 
 /** Un equipo tiene como mucho 6 Pokémon. */
@@ -67,6 +72,9 @@ const detailsOf = (m: PartyMon): WireMonDetails => ({
   evs: pickStats(m.evs),
 });
 
+/** El objeto, solo si es uno de verdad. */
+const itemOf = (m: { item?: unknown }) => (isInt(m.item, 1, ITEM_MAX) ? { item: m.item } : {});
+
 /** El resumen que se manda de un Pokémon propio. De un huevo no va el detalle, como en el juego. */
 export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   pid: m.pid,
@@ -76,6 +84,7 @@ export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   hp: m.hp,
   maxHp: m.maxHp,
   ...(m.egg ? {} : { details: detailsOf(m) }),
+  ...(m.egg ? { egg: true } : itemOf(m)),
 });
 
 const NATURES = 25;
@@ -111,7 +120,8 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   if (chars < 1 || chars > NICKNAME_MAX || withoutHidden(nickname) !== nickname) return null;
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp);
-  return details ? { pid, species, nickname, level, hp, maxHp, details } : { pid, species, nickname, level, hp, maxHp };
+  // Igual que el detalle: de lo demás, lo que no cuadra se descarta solo, y el Pokémon se sigue viendo.
+  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...(x.egg === true ? { egg: true } : {}), ...itemOf(x) };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */

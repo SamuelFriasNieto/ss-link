@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Panel de amigos: la posición (en el mismo mundo) y el equipo de cada jugador de la sala, por el formato común de la familia Pokémon.",
+  "description": "Panel de amigos: el equipo de cada jugador de la sala, por el formato común de la familia Pokémon.",
   "exports": {
     "./logic": "./src/logic/index.ts",
     "./ui": "./src/ui/FriendPanel.tsx"

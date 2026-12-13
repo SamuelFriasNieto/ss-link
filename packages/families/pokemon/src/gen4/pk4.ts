@@ -35,6 +35,8 @@ export interface PartyMon {
   stats: StatSet;
   ivs: StatSet;
   evs: StatSet;
+  /** El objeto que lleva, por su número en los juegos de la cuarta generación; 0 es ninguno. Ver `itemName`. */
+  item: number;
 }
 
 const BLOCKS_START = 0x08;
@@ -44,6 +46,7 @@ const OFF = {
   pid: 0x00,
   checksum: 0x06,
   species: 0x08,
+  item: 0x0a,
   evs: 0x18,
   /** Bloque A, +0x0D. */
   ability: 0x15,
@@ -51,6 +54,8 @@ const OFF = {
   /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
   form: 0x40,
   nickname: 0x48,
+  /** Zona de combate: estado (dormido, envenenado…), u32. Es lo primero de ella. */
+  status: 0x88,
   level: 0x8c,
   hp: 0x8e,
   maxHp: 0x90,
@@ -59,6 +64,8 @@ const OFF = {
 };
 const IV_BITS = 5;
 const IV_MASK = 0x1f;
+/** Los estados caben en 12 bits; los 4 de arriba son el contador de la intoxicación. */
+const STATUS_MAX = 0xfff;
 const EGG_BIT = 30;
 const FORM_SHIFT = 3;
 const NATURES = 25;
@@ -104,6 +111,11 @@ function shuffle(buf: Uint8Array, pid: number, toPlain: boolean): void {
   }
 }
 
+/**
+ * Descodifica un Pokémon del equipo, o null si no lo es o si el juego lo tiene a medias: lo descifra en su sitio, lo usa y
+ * lo vuelve a cifrar. Empieza por la zona de combate, que no tiene suma de comprobación: se nota en su primer dato, el
+ * estado, que sale disparatado.
+ */
 export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
   if (raw.length !== PK4_PARTY_SIZE) return null;
   const buf = raw.slice();
@@ -115,6 +127,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
   shuffle(buf, pid, true);
   if (checksum(buf) !== sum) return null;
   crypt(buf, BLOCKS_END, PK4_PARTY_SIZE, pid);
+  if (dv.getUint32(OFF.status, true) > STATUS_MAX) return null;
 
   const species = dv.getUint16(OFF.species, true);
   const maxHp = dv.getUint16(OFF.maxHp, true);
@@ -147,6 +160,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     stats,
     ivs,
     evs,
+    item: dv.getUint16(OFF.item, true),
   };
 }
 
@@ -156,6 +170,7 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
   const dv = new DataView(buf.buffer);
   dv.setUint32(OFF.pid, mon.pid >>> 0, true);
   dv.setUint16(OFF.species, mon.species, true);
+  dv.setUint16(OFF.item, mon.item, true);
 
   const nick = encodeText4(mon.nickname).subarray(0, NICKNAME_UNITS);
   for (let i = 0; i < NICKNAME_UNITS; i++) dv.setUint16(OFF.nickname + i * 2, nick[i] ?? 0xffff, true);

@@ -93,6 +93,8 @@ De arriba abajo (propuesta):
 
 ## Cambio 2: los sprites del equipo
 
+> **Cambiado después de verlo en la app (2026-12-13):** el usuario prefirió los **iconos del menú de equipo** (32×32) a los sprites de la pantalla de datos, en una fila por Pokémon con el objeto que lleva. Sobran, por tanto, el variocolor y el sexo, también en la red: solo queda `egg`. Lo vigente está en el ADR 0035; lo que sigue se conserva como se decidió entonces.
+
 ### Lo que se ha comprobado
 
 Con una copia de la partida del usuario en `tools/headless`, se abrió la pantalla de datos de su Chikorita. El sprite que pinta el juego coincide **píxel a píxel** (904 de 904 píxeles visibles) con el primer fotograma del **sprite frontal de combate** de la ROM:
@@ -104,9 +106,9 @@ Con una copia de la partida del usuario en `tools/headless`, se abrió la pantal
 
 ### Qué se ve
 
-- **El sprite de la pantalla de datos**: el primer fotograma, quieto, a tamaño real (80×80), con su paleta normal o variocolor y su versión de hembra si la especie la tiene. Sin animación (propuesta).
+- **El sprite de la pantalla de datos**: el primer fotograma, quieto, a 40×40 (mide 80×80; el usuario lo pidió pequeño, con una captura de LinkCable), con su paleta normal o variocolor y su versión de hembra si la especie la tiene. Sin animación (propuesta).
 - **Formas** (Unown, Deoxys, Burmy, Shellos, Giratina, Rotom…) y **huevos**: con su propio sprite, que está en otro archivo de la ROM (en el código descompilado `pret/pokeheartgold` se llama `otherpoke`). Si una forma no se encuentra, sale la normal.
-- Cada Pokémon es una celda de una cuadrícula de 3 columnas: el sprite, el mote, «Nv. N» y una barra de PS verde, amarilla o roja como en el juego (más de la mitad, más de un quinto, el resto). Un huevo pone «Huevo», sin nivel, sin PS y sin tarjeta, como hoy.
+- Cada Pokémon es una fila (al principio era una cuadrícula de 3 columnas; el usuario la cambió al verla): el sprite, el mote, «Nv. N», el objeto que lleva, los PS en número y una barra de PS verde, amarilla o roja como en el juego (más de la mitad, más de un quinto, el resto). Un huevo pone «Huevo», sin nivel, sin objeto, sin PS y sin tarjeta, como hoy.
 - Al pasar el ratón (o llegar con el teclado), la **tarjeta de estadísticas de siempre**, con una línea arriba: mote, especie, nivel y PS.
 - **Los equipos de tus amigos se ven igual**, porque usan la misma lista (`PartyList`). Sus sprites salen de **tu** ROM, a partir de la especie, la forma, el sexo y si es variocolor.
 - Si no hay sprite (un juego sin motor, o algo que no se pudo leer), la celda sale sin imagen y lo demás igual. Nunca un error.
@@ -123,11 +125,11 @@ Con una copia de la partida del usuario en `tools/headless`, se abrió la pantal
 ### Formato de red
 
 - Para dibujar el equipo de un amigo hace falta saber si cada Pokémon es variocolor y si es hembra. Hoy no viaja, y los ids del entrenador no se mandan a propósito (ADR 0015).
-- **`WirePartyMon` gana dos campos opcionales**, `shiny` y `female`, que no dicen nada de los ids. Una app anterior no los manda (sale el sprite normal) y no los lee. Es un cambio del formato de red (ADR).
+- **`WirePartyMon` gana tres campos opcionales**, `shiny`, `female` y `egg` (sin él, el huevo de un amigo saldría como el Pokémon que lleva dentro), que no dicen nada de los ids. Una app anterior no los manda (sale el sprite normal) y no los lee. Es un cambio del formato de red (ADR).
 
 ### ADR
 
-Un ADR nuevo, «Los sprites de los Pokémon salen de la ROM de cada jugador», con el acceso del núcleo a la ROM, la capacidad nueva y los dos campos de red. Va en el mismo cambio.
+Un ADR nuevo, «Los sprites de los Pokémon salen de la ROM de cada jugador», con el acceso del núcleo a la ROM, la capacidad nueva y los campos de red. Va en el mismo cambio.
 
 ## Objetivos
 
@@ -135,6 +137,8 @@ Un ADR nuevo, «Los sprites de los Pokémon salen de la ROM de cada jugador», c
 - El equipo se reconoce de un vistazo, con los dibujos del propio juego.
 - La barra cabe en una línea a 1280 px.
 - Añadir una versión de un juego sigue siendo posible sin el explorador.
+
+Después, el usuario pidió quitar también el mapa y las coordenadas del panel de amigos (2026-12-13).
 
 ## Fuera de esto
 

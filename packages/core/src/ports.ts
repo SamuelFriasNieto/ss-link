@@ -149,8 +149,18 @@ export interface Network {
   channel(featureId: string): NetChannel;
 }
 
+/**
+ * La ROM cargada, de solo lectura y a trozos (ADR 0035): para sacar de ella lo que el juego no tiene en memoria, como
+ * los sprites. A trozos, porque guardar otra copia entera costaría 128 MiB en una DS. Más allá del final da los bytes
+ * que haya (ninguno, si empieza fuera).
+ */
+export interface RomReader {
+  read(offset: number, length: number): Promise<Uint8Array>;
+}
+
 export const EMULATOR = defineKey<Emulator>('core.emulator');
 export const MEMORY = defineKey<Memory>('core.memory');
 export const STORAGE = defineKey<Storage>('core.storage');
 export const UI_BRIDGE = defineKey<UiBridge>('core.ui-bridge');
 export const NETWORK = defineKey<Network>('core.network');
+export const ROM = defineKey<RomReader>('core.rom');

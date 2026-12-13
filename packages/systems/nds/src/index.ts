@@ -28,3 +28,5 @@ export const ndsSystem: SystemPlugin = {
   readHeader,
   soundPacing: (rom) => soundPacing(rom),
 };
+
+export { ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } from './files';

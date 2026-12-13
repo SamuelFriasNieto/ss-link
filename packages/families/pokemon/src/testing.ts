@@ -5,9 +5,9 @@ const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, s
 
 /**
  * Un Pokémon del equipo con lo que se le pase y, en lo demás, valores coherentes con un PK4 de Gen 4: no es huevo, la
- * naturaleza sale del PID, sin IVs ni EVs. Así sobrevive igual a `encodePartyPk4` y `decodePartyPk4`, salvo si se le
+ * naturaleza sale del PID, sin IVs ni EVs, y sin objeto. Así sobrevive igual a `encodePartyPk4` y `decodePartyPk4`, salvo si se le
  * pasa una `nature` que no es la del PID (en Gen 4 se descodifica siempre del PID).
  */
 export function partyMon(m: Pick<PartyMon, 'pid' | 'species' | 'nickname' | 'level' | 'hp' | 'maxHp'> & Partial<PartyMon>): PartyMon {
-  return { egg: false, form: 0, nature: (m.pid >>> 0) % 25, stats: { ...flat(10), hp: m.maxHp }, ivs: flat(0), evs: flat(0), ability: 0, ...m };
+  return { egg: false, form: 0, nature: (m.pid >>> 0) % 25, stats: { ...flat(10), hp: m.maxHp }, ivs: flat(0), evs: flat(0), ability: 0, item: 0, ...m };
 }

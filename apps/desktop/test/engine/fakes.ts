@@ -137,6 +137,10 @@ export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; syst
     plugins,
     post: (m) => posted.push(m),
     readRom: async () => opts.rom ?? romWithCode('IPGS'),
+    romReader: () => {
+      const rom = opts.rom ?? romWithCode('IPGS');
+      return { read: async (offset, length) => rom.slice(offset, offset + length) };
+    },
     coreVersion: opts.coreVersion,
     now: () => now,
     schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()

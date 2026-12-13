@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { plugins } from '../plugins';
 import { EngineHost } from './host';
 import { missingCoreMessage } from './missing-core';
+import { romFile } from './rom-file';
 import { runEngineProcess, type ParentLike } from './process';
 
 /** Null en desarrollo. Lo pone build.mjs al compilar. */
@@ -25,6 +26,7 @@ runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => 
     // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, asumible).
     post,
     readRom: async (path) => new Uint8Array(await readFile(path)),
+    romReader: romFile,
   });
 });
 

@@ -1,60 +1,203 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { MonCard } from './MonSummary';
-import { CHART_STORAGE_KEY, PartyList, type PartyListItem, useChartKind } from './PartyList';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { Sprite } from '../capabilities';
+import type { PartyMon } from '../gen4/pk4';
+import { lookOf, spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
+import { partyMon } from '../testing';
+import { toWirePartyMon } from '../wire';
+import { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
 
+/** Lo pintado en los lienzos: jsdom no sabe pintar. */
+let painted: { canvas: HTMLCanvasElement; data: number[] }[] = [];
+beforeEach(() => {
+  painted = [];
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+    return { putImageData: (image: { data: Uint8ClampedArray }) => painted.push({ canvas: this, data: [...image.data] }) };
+  } as never;
+  vi.stubGlobal(
+    'ImageData',
+    class {
+      constructor(
+        readonly data: Uint8ClampedArray,
+        readonly width: number,
+        readonly height: number,
+      ) {}
+    },
+  );
+});
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
-const card: MonCard = {
+/** El canal de la funcionalidad, con lo que se le pide a la lógica y lo que contesta. */
+function channel() {
+  const asked: SpriteRequest[] = [];
+  const listeners = new Set<(m: unknown) => void>();
+  return {
+    ch: { post: (m: SpriteRequest) => void asked.push(m), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) },
+    asked,
+    answer: (m: SpriteMsg | object) => act(() => listeners.forEach((cb) => cb(m))),
+    listeners,
+  };
+}
+const { ch: quiet } = channel();
+
+const gator = partyMon({
+  pid: 3,
   species: 160,
-  nature: 3,
-  form: 0,
+  nickname: 'Gator',
+  level: 50,
+  hp: 100,
+  maxHp: 231,
   stats: { hp: 231, atk: 185, def: 142, spa: 98, spd: 120, spe: 160 },
   ivs: { hp: 31, atk: 28, def: 20, spa: 15, spd: 31, spe: 31 },
   evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 },
-};
+});
+const egg: PartyMon = { ...gator, pid: 4, species: 175, nickname: 'HUEVO', egg: true };
+const image = (n: number): Sprite => ({ width: 1, height: 1, rgba: new Uint8Array([n, n, n, 255]) });
 
-const items: PartyListItem[] = [
-  { key: 'a', label: 'Gator (Feraligatr) Nv. 50', card },
-  { key: 'b', label: 'Huevo', card: null },
-];
+const cell = (name: string) => screen.getByText(name).closest('li')!;
+const hover = (name: string) => fireEvent.mouseEnter(cell(name));
+const card = () => within(screen.getByRole('tooltip'));
 
-describe('lista de un equipo con su tarjeta', () => {
-  test('cada Pokémon es su texto; al pasar el ratón sale su tarjeta', () => {
-    render(<PartyList items={items} />);
-    fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
-    expect(within(screen.getByRole('tooltip')).getByText('Naturaleza Firme')).toBeTruthy();
+describe('un equipo', () => {
+  test('cada Pokémon es una fila con su mote, su nivel, el objeto que lleva y sus PS, en barra y en número', () => {
+    render(<PartyList mons={[{ ...gator, item: 249 }]} channel={quiet} />);
+    expect(within(cell('Gator')).getByText('Nv. 50')).toBeTruthy();
+    expect(within(cell('Gator')).getByText('Carbón').title).toBe('Carbón'); // si no cabe, se lee al pasar el ratón
+    expect(within(cell('Gator')).getByText('100/231')).toBeTruthy();
+    const hp = within(cell('Gator')).getByRole<HTMLMeterElement>('meter', { name: 'PS 100 de 231' });
+    expect([hp.value, hp.min, hp.max]).toEqual([100, 0, 231]);
   });
 
-  test('un Pokémon sin tarjeta (un huevo, o de una versión anterior de la app) no la enseña', () => {
-    render(<PartyList items={items} />);
-    const egg = screen.getByText('Huevo').closest('li')!;
-    fireEvent.mouseEnter(egg);
-    fireEvent.focus(egg);
+  // Como en el juego: verde con más de la mitad, amarilla con más de un quinto y roja con el resto. En `<meter>`, el valor
+  // que está justo en un límite tiene el color de arriba.
+  test.each([
+    [26, 50, 'verde'],
+    [25, 50, 'amarilla'],
+    [11, 50, 'amarilla'],
+    [10, 50, 'roja'],
+    [28, 55, 'verde'],
+    [27, 55, 'amarilla'],
+    [1, 1, 'verde'], // Shedinja
+  ])('con %i de %i PS, la barra es %s', (hp, maxHp, color) => {
+    render(<PartyList mons={[{ ...gator, hp, maxHp }]} channel={quiet} />);
+    const bar = screen.getByRole<HTMLMeterElement>('meter');
+    expect(bar.optimum).toBe(maxHp);
+    expect(bar.value >= bar.high ? 'verde' : bar.value >= bar.low ? 'amarilla' : 'roja').toBe(color);
+  });
+
+  test('sin objeto, o con uno que no se conoce, su sitio queda vacío', () => {
+    render(<PartyList mons={[gator, { ...gator, nickname: 'Otro', item: 9999 }]} channel={quiet} />);
+    for (const name of ['Gator', 'Otro']) expect(cell(name).querySelector('.mon-item')!.textContent).toBe('');
+  });
+
+  test('al pasar el ratón sale su tarjeta, con mote, especie, nivel y PS arriba', () => {
+    render(<PartyList mons={[gator]} channel={quiet} />);
+    hover('Gator');
+    expect(card().getByText('Gator (Feraligatr) · Nv. 50 · PS 100/231')).toBeTruthy();
+    expect(card().getByText('Naturaleza Firme')).toBeTruthy();
+  });
+
+  test('un huevo pone «Huevo», sin nivel, sin objeto, sin PS y sin tarjeta', () => {
+    render(<PartyList mons={[{ ...egg, item: 249 }]} channel={quiet} />);
+    hover('Huevo');
+    fireEvent.focus(cell('Huevo'));
     expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(cell('Huevo').textContent).toBe('Huevo');
+    expect(screen.queryByRole('meter')).toBeNull();
   });
 
-  test('la elección de estrella o barras es la misma en todas las listas, y se guarda con la clave de siempre', () => {
+  test('el equipo de un amigo se ve igual que el propio', () => {
+    render(<PartyList mons={[toWirePartyMon({ ...gator, item: 234 }), toWirePartyMon(egg)]} channel={quiet} />);
+    expect(cell('Huevo')).toBeTruthy();
+    expect(within(cell('Gator')).getByText('Restos')).toBeTruthy();
+    hover('Gator');
+    expect(card().getByText('Naturaleza Firme')).toBeTruthy();
+  });
+
+  test('de un amigo con una versión anterior de la app no hay tarjeta, pero sí qué Pokémon es', () => {
+    const old = toWirePartyMon(gator);
+    delete old.details;
+    render(<PartyList mons={[old]} channel={quiet} />);
+    hover('Gator');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(cell('Gator').title).toBe('Gator (Feraligatr) · Nv. 50 · PS 100/231');
+  });
+});
+
+describe('los sprites (ADR 0035)', () => {
+  test('pide los que le faltan, cada uno una vez, y los pinta cuando llegan', () => {
+    const { ch, asked, answer } = channel();
+    const { rerender } = render(<PartyList mons={[gator, { ...gator, pid: 9, nickname: 'Otro' }]} channel={ch} />);
+    expect(asked).toEqual([{ t: 'sprites', looks: [lookOf(gator)] }]); // dos iguales, un sprite
+    expect(document.querySelector('canvas')).toBeNull();
+
+    answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
+    expect(painted.map((p) => p.data)).toEqual([
+      [7, 7, 7, 255],
+      [7, 7, 7, 255],
+    ]);
+    expect(cell('Gator').querySelector('canvas')).toBeTruthy();
+
+    // El equipo llega otra vez cada poco: ni se vuelve a pedir ni se vuelve a pintar.
+    rerender(<PartyList mons={[{ ...gator, hp: 99 }]} channel={ch} />);
+    expect(asked).toHaveLength(1);
+    expect(painted).toHaveLength(2);
+    rerender(<PartyList mons={[gator, egg]} channel={ch} />);
+    expect(asked[1]).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
+  });
+
+  // La especie y la forma de un amigo las dice él: guardarlo todo crecería sin límite.
+  test('solo guarda los de quien está en el equipo: si vuelve, lo pide otra vez', () => {
+    const { ch, asked, answer } = channel();
+    const { rerender } = render(<PartyList mons={[gator]} channel={ch} />);
+    answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
+    rerender(<PartyList mons={[egg]} channel={ch} />);
+    rerender(<PartyList mons={[gator]} channel={ch} />);
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(asked.map((r) => r.looks)).toEqual([[lookOf(gator)], [lookOf(egg)], [lookOf(gator)]]);
+    answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
+    expect(document.querySelector('canvas')).toBeTruthy();
+  });
+
+  test('si no hay sprite, la celda sale igual, sin imagen', () => {
+    const { ch, answer } = channel();
+    render(<PartyList mons={[gator]} channel={ch} />);
+    answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: null });
+    expect(document.querySelector('canvas')).toBeNull();
+    expect(within(cell('Gator')).getByText('Nv. 50')).toBeTruthy();
+  });
+
+  test('no hace caso de los demás mensajes de la funcionalidad, y al desmontarse deja de escuchar', () => {
+    const { ch, answer, listeners } = channel();
+    const { unmount } = render(<PartyList mons={[gator]} channel={ch} />);
+    answer({ party: { reason: 'x' } });
+    expect(document.querySelector('canvas')).toBeNull();
+    unmount();
+    expect(listeners.size).toBe(0);
+  });
+});
+
+describe('estrella o barras', () => {
+  test('la elección es la misma en todas las listas, y se guarda con la clave de siempre', () => {
     render(
       <>
-        <PartyList items={[items[0]]} />
-        <PartyList items={[{ ...items[0], key: 'c', label: 'De un amigo' }]} />
+        <PartyList mons={[gator]} channel={quiet} />
+        <PartyList mons={[{ ...gator, nickname: 'De un amigo' }]} channel={quiet} />
       </>,
     );
-    fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
-    fireEvent.click(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }));
+    hover('Gator');
+    fireEvent.click(card().getByRole('button', { name: 'Barras' }));
     expect(CHART_STORAGE_KEY).toBe('status-panel.chart'); // la que ya usa la versión publicada
     expect(localStorage.getItem(CHART_STORAGE_KEY)).toBe('bars');
 
-    fireEvent.mouseLeave(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
-    fireEvent.mouseEnter(screen.getByText('De un amigo').closest('li')!);
-    expect(
-      within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed'),
-    ).toBe('true');
+    fireEvent.mouseLeave(cell('Gator'));
+    hover('De un amigo');
+    expect(card().getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
   });
 
   test('si el almacenamiento falla, se usan las estrellas y elegir sigue funcionando', async () => {
@@ -68,36 +211,33 @@ describe('lista de un equipo con su tarjeta', () => {
     try {
       vi.resetModules(); // la elección se recuerda en el módulo: uno nuevo, sin lo elegido en otros tests
       const { PartyList: FreshList } = await import('./PartyList');
-      render(<FreshList items={[items[0]]} />);
-      fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
-      const tooltip = screen.getByRole('tooltip');
-      expect(within(tooltip).getByRole('button', { name: 'Estrella' }).getAttribute('aria-pressed')).toBe('true');
-      fireEvent.click(within(tooltip).getByRole('button', { name: 'Barras' }));
-      expect(
-        within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed'),
-      ).toBe('true');
+      render(<FreshList mons={[gator]} channel={quiet} />);
+      hover('Gator');
+      expect(card().getByRole('button', { name: 'Estrella' }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(card().getByRole('button', { name: 'Barras' }));
+      expect(card().getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
     } finally {
       Object.defineProperty(window, 'localStorage', original);
     }
   });
-});
 
-test('useChartKind comparte la elección con las listas', () => {
-  function Probe() {
-    const [chart, setChart] = useChartKind();
-    return <button onClick={() => setChart('bars')}>{'elegida:' + chart}</button>;
-  }
-  render(
-    <>
-      <Probe />
-      <PartyList items={[items[0]]} />
-    </>,
-  );
-  // La elección de otros tests persiste en el módulo: se parte de estrella para que el cambio a barras se note.
-  fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
-  fireEvent.click(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Estrella' }));
-  expect(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('false');
-  fireEvent.click(screen.getByRole('button', { name: /^elegida:/ }));
-  fireEvent.mouseEnter(screen.getByText('Gator (Feraligatr) Nv. 50').closest('li')!);
-  expect(within(screen.getByRole('tooltip')).getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
+  test('useChartKind comparte la elección con las listas', () => {
+    function Probe() {
+      const [chart, setChart] = useChartKind();
+      return <button onClick={() => setChart('bars')}>{'elegida:' + chart}</button>;
+    }
+    render(
+      <>
+        <Probe />
+        <PartyList mons={[gator]} channel={quiet} />
+      </>,
+    );
+    // La elección de otros tests persiste en el módulo: se parte de estrella para que el cambio a barras se note.
+    hover('Gator');
+    fireEvent.click(card().getByRole('button', { name: 'Estrella' }));
+    expect(card().getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: /^elegida:/ }));
+    hover('Gator');
+    expect(card().getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
+  });
 });

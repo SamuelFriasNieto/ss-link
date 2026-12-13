@@ -1,4 +1,4 @@
-// Panel de amigos (fase 2): manda por la sala la posición y el equipo propios cuando cambian, y enseña los de los
+// Panel de amigos (fase 2): manda por la sala la posición y el equipo propios cuando cambian, y enseña el equipo de los
 // demás jugadores. Desde él se hace también la historia en pareja (ADR 0030 y 0031, `duo/`): el panel no escribe en la
 // memoria del juego, pero pide al motor, por `STORY`, que la partida alcance a la de la pareja.
 import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, STORAGE, UI_BRIDGE } from '@ss-link/core';
@@ -7,14 +7,15 @@ import {
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
-  sameWorld,
+  serveSprites,
+  SPRITES,
   STORY,
   toWirePartyMon,
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
-import type { FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
+import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
 import { Duo } from './duo/duo';
 import { DUO_CHANNEL } from './duo/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
@@ -44,7 +45,7 @@ export const friendPanelLogic: FeaturePlugin = {
   requires: [], // muestra los motivos en vez de desactivarse
   requiresPorts: [UI_BRIDGE, NETWORK],
   activate(ctx) {
-    const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMsg | FriendPanelRequest>(FRIEND_PANEL_ID);
+    const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMessage>(FRIEND_PANEL_ID);
     const net = ctx.ports.get(NETWORK)!;
     const channel = net.channel(FRIEND_PANEL_ID);
     const duoChannel = net.channel(DUO_CHANNEL);
@@ -65,6 +66,7 @@ export const friendPanelLogic: FeaturePlugin = {
     const greeted = new Set<string>();
     let lastUi = '';
 
+    /** La posición va para las versiones anteriores de la app, que la enseñan; esta no. */
     const readMine = (): FriendState => {
       const positionCap = ctx.capabilities.get(POSITION);
       const partyCap = ctx.capabilities.get(PARTY);
@@ -90,14 +92,9 @@ export const friendPanelLogic: FeaturePlugin = {
       const base = { id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(pair ? { duo: pair } : {}) };
       const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       const got = received.get(peer.id);
-      if (reason !== null || got === undefined) return { ...base, position: { reason: reason! }, party: { reason: reason! } };
-      if (got === UNREADABLE) return { ...base, position: { reason: UNREADABLE }, party: { reason: UNREADABLE } };
-      let position: FriendView['position'];
-      if (!got.position) position = { reason: 'Su posición no está disponible' };
-      else if (!mine?.position) position = { reason: 'Tu posición no está disponible' };
-      else if (!sameWorld(mine.position, got.position)) position = { reason: `En otro mundo (${got.position.world})` };
-      else position = { mapId: got.position.mapId, x: got.position.x, y: got.position.y };
-      return { ...base, position, party: got.party ?? { reason: 'Su equipo no está disponible' } };
+      if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
+      if (got === UNREADABLE) return { ...base, party: { reason: UNREADABLE } };
+      return { ...base, party: got.party ?? { reason: 'Su equipo no está disponible' } };
     };
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
@@ -138,6 +135,8 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'duo-cancel') duo.cancel();
         else if (r.t === 'duo-answer' && typeof r.yes === 'boolean') duo.answer(r.yes);
         else if (r.t === 'duo-end') duo.end();
+        // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
+        else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),
@@ -154,7 +153,6 @@ export const friendPanelLogic: FeaturePlugin = {
         mine = next;
         mineJson = json;
         channel.send('*', next);
-        publish(); // cambiar de mundo cambia lo que se ve de los demás
       }),
     ];
     publish();

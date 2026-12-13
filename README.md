@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y oculta la columna de la derecha; un panel muestra en directo tu equipo; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y oculta la columna de la derecha; un panel muestra en directo tu equipo, con los iconos del propio juego; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -37,11 +37,11 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 packages/
   core/                      núcleo: puertos, capacidades, eventos, sesión (no sabe nada de juegos)
-  systems/nds/               Nintendo DS: mapa de memoria y cabecera de ROM
+  systems/nds/               Nintendo DS: mapa de memoria, cabecera de ROM y sus archivos
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
   engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
-  features/status-panel/     «Tu equipo» (logic en el motor + ui React)
-  features/friend-panel/     panel de amigos: posición y equipo de los demás jugadores de la sala
+  features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
+  features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
@@ -208,6 +208,14 @@ Los amigos son personajes de verdad dentro del juego, y no deben acabar en la pa
 
 ```bash
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav capturas
+```
+
+## Comprobar los iconos de los Pokémon
+
+Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara dieciocho, píxel a píxel, con el menú de equipo del juego, con formas y huevos. Las hojas llevan dibujos del juego: no las subas al repositorio.
+
+```bash
+pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida
 ```
 
 ## Comprobar el sonido acelerado

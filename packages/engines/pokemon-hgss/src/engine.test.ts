@@ -1,5 +1,5 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, OVERWORLD, PARTY, POSITION, STORY } from '@ss-link/family-pokemon';
+import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
@@ -186,6 +186,15 @@ describe('capacidades del motor', () => {
     const party = caps.get(PARTY);
     expect(!isUnavailable(pos) && isUnavailable(pos.read())).toBe(true);
     expect(!isUnavailable(party) && isUnavailable(party.read())).toBe(true);
+  });
+
+  test('un Pokémon que el juego tiene a medio descifrar sigue en el equipo', () => {
+    const view = realLikeRam();
+    const party = activate(exact, view).get(PARTY);
+    const before = !isUnavailable(party) && party.read();
+    view.raw[0x0227c2d8 + 0xa0 + 8 + 0x20 - 0x02000000] ^= 0xff;
+    expect(before).toMatchObject({ mons: [{ species: 152 }] });
+    expect(!isUnavailable(party) && party.read()).toEqual(before);
   });
 
   test('un equipo con basura no se da como equipo', () => {
@@ -448,5 +457,35 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     expect(isUnavailable(overworld) ? overworld : overworld.self()).toMatchObject({ mapId: 33, x: 654, y: 408 });
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(OVERWORLD))).toBe(true);
+  });
+});
+
+describe('los sprites (SPRITES, ADR 0035)', () => {
+  const activate = (ports: PortRegistry, versionId: string | null) => {
+    const ctx: SessionContext = {
+      rom: rom('x', 'IPGX'),
+      match: null,
+      capabilities: new CapabilityRegistry(),
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: () => null,
+    };
+    const active = hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    return { ctx, active };
+  };
+
+  test.each(['soul-silver-es', null])('los ofrece con cualquier versión si se puede leer la ROM: %s', async (versionId) => {
+    const ports = new PortRegistry();
+    ports.set(ROM, { read: async () => new Uint8Array(0) });
+    const { ctx, active } = activate(ports, versionId);
+    const sprites = ctx.capabilities.get(SPRITES);
+    const look = { species: 152, form: 0, egg: false };
+    expect(isUnavailable(sprites) ? sprites : await sprites.icon(look)).toBeNull(); // esa ROM está vacía
+    active.dispose();
+    expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
+  });
+
+  test('donde no se puede leer la ROM, no los ofrece', () => {
+    expect(isUnavailable(activate(new PortRegistry(), 'soul-silver-es').ctx.capabilities.get(SPRITES))).toBe(true);
   });
 });
