@@ -1,6 +1,6 @@
 # 0034. La revisión es al publicar la rama, con dos revisores según el riesgo
 
-- Estado: Propuesto
+- Estado: Aceptado
 - Fecha: 2026-12-13
 - Sustituye a: 0012
 
