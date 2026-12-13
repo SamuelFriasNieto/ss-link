@@ -4,23 +4,29 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const PACKAGE = 'melondsds_libretro-win32-x86_64-Release';
+const TAG = 'core-1.4.0-sslink.1';
+const RELEASE = `https://github.com/SamuelFriasNieto/ss-link/releases/download/${TAG}`;
 
 /**
- * La versión fijada. Para cambiarla: la versión nueva de https://github.com/JesseTG/melonds-ds/releases, las huellas de
- * su zip y de sus archivos, y probarla con una copia de una partida real.
+ * La versión fijada: el núcleo propio (ADR 0032), que publica `.github/workflows/core.yml` desde `tools/core/melonds`.
+ * Para cambiarla: la release nueva, las huellas de su zip y de sus archivos, y probarla con una copia de una partida real.
+ * `source` va tal cual en el aviso de licencias del instalador: si lleva cambios y dónde está su código.
  */
 export const CORE = {
-  version: '1.4.0',
-  url: `https://github.com/JesseTG/melonds-ds/releases/download/v1.4.0/${PACKAGE}.zip`,
-  zipSha256: 'f03af0318fee91a83880f438b369a1368fea6b5c1524a09dde849ca8fa68603f',
+  version: '1.4.0-sslink.1',
+  url: `${RELEASE}/melondsds_libretro-sslink-win64.zip`,
+  zipSha256: '709e47a59505cb05d4a1bd1a1d9270c753bf7e86b9c55d243b8a7f02c8da9501',
+  source:
+    'Con cambios de ss-link (no dibuja el 2D de los fotogramas que no se ven, ADR 0032). Código y cambios: ' +
+    `https://github.com/SamuelFriasNieto/ss-link/releases/tag/${TAG} (FUENTES.txt, dentro del zip), sobre ` +
+    'https://github.com/JesseTG/melonds-ds/tree/v1.4.0',
   files: {
     'melondsds_libretro.dll': {
-      from: `${PACKAGE}/cores/melondsds_libretro.dll`,
-      sha256: 'c7e6b58c667075a2a9868f2c3ba7a98e24200410a6da3051a7c555f1f0eef8ef',
+      from: 'melondsds_libretro.dll',
+      sha256: 'e45022a4d396a02304d481f1e8c6fe1aa19249ae5f118b780d5a41328df28dcc',
     },
     'melondsds-LICENSE.txt': {
-      from: `${PACKAGE}/cores/melondsds-LICENSE.txt`,
+      from: 'melondsds-LICENSE.txt',
       sha256: '03567229d97e95c45251ab1b0603e9e9489a042a9bf87f07f582e12ea454221c',
     },
   },

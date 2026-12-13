@@ -19,7 +19,7 @@ Los amigos del usuario tienen que poder jugar sin Node, pnpm ni el código, y va
 - **La identidad es fija:** `sslink` (paquete) y `ss-link` (nombre, ejecutable y carpeta de datos), en `src/build/product.ts`. La variante de prueba (`--test`) usa otra, para ensayar sin tocar la app ni las partidas de verdad.
 - **Una copia por carpeta de datos** (`requestSingleInstanceLock`). Los avisos de Squirrel se atienden antes de pedir el bloqueo, porque Squirrel lanza la versión nueva con la vieja aún abierta.
 - **La versión publicada no admite un servidor de salas local:** ni en la CSP ni con `--rooms-url`. Precisa el ADR 0014.
-- **El núcleo va fijado** por versión y huella SHA-256 (`tools/core/pinned-core.mjs`): hoy, melonDS DS 1.4.0. Es el mismo para los desarrolladores, la integración continua y el instalador.
+- **El núcleo va fijado** por versión y huella SHA-256 (`tools/core/pinned-core.mjs`): hoy, el melonDS DS propio `1.4.0-sslink.1` (ADR 0032). Es el mismo para los desarrolladores, la integración continua y el instalador.
 - **Sin firma digital** por ahora.
 
 La lógica de actualización vive en el proceso principal de la app y no es un puerto del núcleo: ningún plugin la necesita, y una versión web no la tendría.

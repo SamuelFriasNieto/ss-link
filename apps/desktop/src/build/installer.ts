@@ -16,7 +16,8 @@ export function interfaceProblem(text: string): string | null {
   return text.trim() ? `la interfaz no ha cargado, y la ventana dice: ${text.trim().slice(0, 200)}` : 'la ventana sale vacía';
 }
 
-export function notices(o: { version: string; repoUrl: string; coreVersion: string }): string {
+/** `core.source`: si el núcleo lleva cambios y dónde está su código; lo da `tools/core/pinned-core.mjs` (ADR 0032). */
+export function notices(o: { version: string; repoUrl: string; core: { version: string; source: string } }): string {
   return [
     `ss-link ${o.version}`,
     'Licencia: GNU GPL, versión 3 o posterior (ss-link-LICENSE.txt).',
@@ -24,8 +25,8 @@ export function notices(o: { version: string; repoUrl: string; coreVersion: stri
     '',
     'Esta app incluye:',
     '',
-    `- melonDS DS ${o.coreVersion}, el núcleo del emulador. GNU GPL, versión 3 o posterior (melondsds-LICENSE.txt).`,
-    `  Sin modificar. Código fuente: https://github.com/JesseTG/melonds-ds/tree/v${o.coreVersion}`,
+    `- melonDS DS ${o.core.version}, el núcleo del emulador. GNU GPL, versión 3 o posterior (melondsds-LICENSE.txt).`,
+    `  ${o.core.source}`,
     '- Koffi, de Niels Martignène. Licencia MIT (koffi-LICENSE.txt). https://koffi.dev/',
     '- React, de Meta. Licencia MIT (react-LICENSE.txt). https://react.dev/',
     '- Squirrel.Windows, que instala y actualiza la app. Licencia MIT (squirrel-LICENSE.txt). https://github.com/Squirrel/Squirrel.Windows',
