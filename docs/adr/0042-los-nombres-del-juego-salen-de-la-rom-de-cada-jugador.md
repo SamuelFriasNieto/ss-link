@@ -5,7 +5,7 @@
 
 ## Contexto
 
-La tarjeta de un Pokémon enseña sus movimientos (ADR 0041), su habilidad y su objeto con las listas de la app (`moves-es.json`, `abilities-es.json`, `items-es.json`), que son las de los juegos actuales. SoulSilver español dice otra cosa en 70 movimientos, 14 habilidades y 130 objetos: nombres distintos («Síntesis» y no «Fotosíntesis») y abreviaturas del juego, que solo deja 12 letras. Quien juega en inglés ve los nombres en español.
+La tarjeta de un Pokémon enseña sus movimientos (ADR 0041), su habilidad y su objeto con las listas de la app (`moves-es.json`, `abilities-es.json`, `items-es.json`), que son las de los juegos actuales. SoulSilver español dice otra cosa en 70 movimientos, 14 habilidades y 152 objetos: nombres distintos («Síntesis» y no «Fotosíntesis») y abreviaturas del juego, que solo deja 12 letras. Quien juega en inglés ve los nombres en español.
 
 ## Decisión
 

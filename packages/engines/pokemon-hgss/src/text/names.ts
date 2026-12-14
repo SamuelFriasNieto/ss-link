@@ -22,9 +22,13 @@ export function gameText(rom: RomReader): GameText {
       const before = known.get(kind);
       if (before) return before;
       const value = load(kind);
-      known.set(kind, value);
-      value.catch(() => known.delete(kind));
-      return value;
+      // Nunca rechaza (como SPRITES): un fallo de lectura es null, y no se recuerda para reintentar.
+      const safe = value.catch(() => {
+        known.delete(kind);
+        return null;
+      });
+      known.set(kind, safe);
+      return safe;
     },
   };
 }

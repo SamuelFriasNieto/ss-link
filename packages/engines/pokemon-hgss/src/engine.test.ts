@@ -462,7 +462,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
   });
 });
 
-describe('los sprites (SPRITES, ADR 0035)', () => {
+describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () => {
   const activate = (ports: PortRegistry, versionId: string | null) => {
     const ctx: SessionContext = {
       rom: rom('x', 'IPGX'),

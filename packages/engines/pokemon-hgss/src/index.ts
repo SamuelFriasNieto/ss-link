@@ -11,8 +11,8 @@ import { GameCaller } from './overworld/game-call';
 import { createOverworld } from './overworld/overworld';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
-import { gameText } from './text/names';
 import { createStory, PROFILE_AT } from './story/story';
+import { gameText } from './text/names';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
@@ -63,9 +63,11 @@ export const hgssEngine: EnginePlugin = {
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
     const romFile = ctx.ports.get(ROM);
-    if (romFile) provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
-    // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
-    if (romFile) provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
+    if (romFile) {
+      provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
+      // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
+      provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
+    }
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
       provideDuel(locate, version.saveBlock);

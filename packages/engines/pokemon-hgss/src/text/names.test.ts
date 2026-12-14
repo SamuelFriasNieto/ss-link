@@ -74,12 +74,28 @@ describe('gameText', () => {
     expect(await gameText(rom({ 'a/0/2/7': narcFile(junk) }).reader).names('item')).toBeNull();
   });
 
-  test('tras un fallo de lectura se vuelve a intentar', async () => {
+  test('tras un fallo de lectura da null, y se vuelve a intentar', async () => {
     const good = rom().reader;
     let fail = true;
     const text = gameText({ read: async (o, n) => (fail ? Promise.reject(new Error('disco')) : good.read(o, n)) });
-    await expect(text.names('move')).rejects.toThrow('disco');
+    expect(await text.names('move')).toBeNull();
     fail = false;
     expect(await text.names('move')).toEqual(MOVES);
+  });
+
+  test('una ROM que no es de DS da null, sin rechazar', async () => {
+    const text = gameText({ read: async (_o, n) => new Uint8Array(n) });
+    expect(await text.names('move')).toBeNull();
+  });
+
+  test('dos llamadas a la vez comparten una sola lectura', async () => {
+    const { reader, reads } = rom();
+    const text = gameText(reader);
+    const [a, b] = await Promise.all([text.names('move'), text.names('move')]);
+    expect(a).toEqual(MOVES);
+    expect(b).toBe(a);
+    const once = reads.length;
+    await text.names('move');
+    expect(reads.length).toBe(once);
   });
 });
