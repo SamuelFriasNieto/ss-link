@@ -1249,6 +1249,20 @@ select {
   cursor: default;
 }
 
+/* Las casillas de qué datos de un Pokémon se ven (MonFieldsPicker). */
+.mon-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mon-fields:disabled {
+  color: var(--disabled);
+}
+
 .themes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

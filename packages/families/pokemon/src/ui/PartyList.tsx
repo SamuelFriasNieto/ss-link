@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { PartyMon } from '../gen4/pk4';
-import type { MonField } from "../mon-fields";
+import type { MonField } from '../mon-fields';
 import { itemName } from '../item';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
