@@ -1,12 +1,13 @@
 // La historia de una partida de HeartGold/SoulSilver (ADR 0030): qué jefes ha vencido y darle los que haya vencido otra.
 // Es lo único del motor que escribe en la partida a propósito, para que se quede al guardar. Por eso solo escribe con el
 // mapa en marcha y libre, que es cuando el juego no está en una escena ni guardando.
-import { isUnavailable, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
-import { decodeText4, type Story, type StoryBoss, type StoryGift, type StoryRun } from '@ss-link/family-pokemon';
+import { EMULATOR, isUnavailable, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
+import { decodeText4, sameRun, type Story, type StoryBoss, type StoryGift, type StoryRun } from '@ss-link/family-pokemon';
 import type { FieldWatch } from '../overworld/field-watch';
 import type { LocateBlock } from '../save-block';
 import type { SaveLayout } from '../versions';
 import { type Boss, BOSSES, type Changes, type Condition } from './bosses';
+import { lastSaved } from './cartridge';
 import { ORDINARY_TRAINERS } from './trainers';
 
 /**
@@ -189,6 +190,8 @@ class Save {
   }
 }
 
+const trainersIn = (save: Save) => [...ORDINARY_TRAINERS].filter((t) => save.flag(trainerFlag(t)) === 1);
+
 const bossOf = (b: Boss): StoryBoss => ({ key: b.key, name: b.name });
 
 /**
@@ -196,6 +199,8 @@ const bossOf = (b: Boss): StoryBoss => ({ key: b.key, name: b.name });
  * victoria a medias no debe llegar a la pareja (ni volver de ella adelantando la medalla).
  */
 const beatenIn = (save: Save, b: Boss) => save.holds(b.badge ? { badge: b.badge.bit } : b.done!);
+
+const bossesIn = (save: Save) => BOSSES.filter((b) => beatenIn(save, b)).map(bossOf);
 
 /** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
 const changesFor = (save: Save, b: Boss): Changes[] =>
@@ -264,11 +269,23 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
     },
     beaten() {
       const opened = open();
-      return isUnavailable(opened) ? opened : BOSSES.filter((b) => beatenIn(opened.save, b)).map(bossOf);
+      return isUnavailable(opened) ? opened : bossesIn(opened.save);
     },
     trainers() {
       const opened = open();
-      return isUnavailable(opened) ? opened : [...ORDINARY_TRAINERS].filter((t) => opened.save.flag(trainerFlag(t)) === 1);
+      return isUnavailable(opened) ? opened : trainersIn(opened.save);
+    },
+    saved() {
+      const opened = open();
+      if (isUnavailable(opened)) return opened;
+      const sram = ctx.ports.get(EMULATOR)?.saveRam();
+      if (!sram) return unavailable('No se puede leer la partida guardada');
+      const view = lastSaved(sram);
+      const save = view && new Save(view, 0);
+      const run = save?.run();
+      // Una partida nueva sin guardar: lo que hay en el cartucho es de otra.
+      if (!save || !run || !sameRun(run, opened.save.run()!)) return { beaten: [], trainers: [] };
+      return { beaten: bossesIn(save), trainers: trainersIn(save) };
     },
     boss(key) {
       const b = BOSSES.find((x) => x.key === key);

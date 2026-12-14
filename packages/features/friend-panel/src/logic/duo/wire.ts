@@ -6,12 +6,19 @@ import { parseStoryKeys, parseTrainerNumbers, parseWireRun, type WireRun } from 
 export const DUO_CHANNEL = 'friend-panel.duo';
 export const DUO_VERSION = 1;
 
+/** Los jefes y los entrenadores corrientes vencidos. */
+export interface DuoProgress {
+  beaten: string[];
+  trainers: number[];
+}
+
 export type DuoMsg =
   /**
    * Mi partida (null sin partida de una historia que se pueda compartir), mi pareja en ella, y los jefes y los
-   * entrenadores corrientes que he vencido (ADR 0033: una app anterior no manda estos, y no los entiende).
+   * entrenadores corrientes que he vencido (ADR 0033: una app anterior no manda estos, y no los entiende). `saved`: los
+   * que tengo guardados en la partida (ADR 0043); no va si no se sabe, y una app anterior no lo manda.
    */
-  | { v: typeof DUO_VERSION; t: 'state'; run: WireRun | null; partner: WireRun | null; beaten: string[]; trainers: number[] }
+  | ({ v: typeof DUO_VERSION; t: 'state'; run: WireRun | null; partner: WireRun | null; saved?: DuoProgress } & DuoProgress)
   /** ¿Hacemos la historia en pareja? Con la partida que dice mi último `state`. */
   | { v: typeof DUO_VERSION; t: 'ask' }
   /** Retiro la petición. */
@@ -26,6 +33,14 @@ const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !
 /** null vale; otra cosa, solo si es una partida que cuadra. `undefined`: no cuadra. */
 const runOrNull = (x: unknown): WireRun | null | undefined => (x === null ? null : (parseWireRun(x) ?? undefined));
 
+/** Lo vencido, o null si algo no cuadra. */
+export function parseProgress(x: unknown): DuoProgress | null {
+  if (!isObj(x)) return null;
+  const beaten = parseStoryKeys(x.beaten);
+  const trainers = parseTrainerNumbers(x.trainers);
+  return beaten && trainers && { beaten, trainers };
+}
+
 /** Un mensaje de la pareja que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
 export function parseDuoMsg(x: unknown): DuoMsg | null {
   if (!isObj(x) || x.v !== DUO_VERSION) return null;
@@ -34,10 +49,10 @@ export function parseDuoMsg(x: unknown): DuoMsg | null {
     case 'state': {
       const run = runOrNull(x.run);
       const partner = runOrNull(x.partner);
-      const beaten = parseStoryKeys(x.beaten);
-      const trainers = x.trainers === undefined ? [] : parseTrainerNumbers(x.trainers);
-      if (run === undefined || partner === undefined || beaten === null || trainers === null) return null;
-      return { v, t: 'state', run, partner, beaten, trainers };
+      const won = parseProgress({ beaten: x.beaten, trainers: x.trainers === undefined ? [] : x.trainers });
+      const saved = x.saved === undefined ? undefined : parseProgress(x.saved);
+      if (run === undefined || partner === undefined || won === null || saved === null) return null;
+      return { v, t: 'state', run, partner, ...won, ...(saved ? { saved } : {}) };
     }
     case 'ask':
     case 'cancel':

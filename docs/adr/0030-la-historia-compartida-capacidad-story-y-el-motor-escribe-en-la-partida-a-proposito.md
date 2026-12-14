@@ -1,6 +1,6 @@
 # 0030. La historia compartida: capacidad STORY y el motor escribe en la partida a propósito
 
-- Estado: Aceptado (el 0032 cambia cuándo se da cada jefe y cómo se sabe que está vencido; el 0033 añade los entrenadores corrientes a `STORY`)
+- Estado: Aceptado (el 0032 cambia cuándo se da cada jefe y cómo se sabe que está vencido; el 0033 añade los entrenadores corrientes a `STORY`; el 0043, lo que hay guardado, y cambia qué vuelve a llegar si no se guarda)
 - Fecha: 2026-12-13
 
 ## Contexto
