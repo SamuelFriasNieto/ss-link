@@ -8,7 +8,7 @@ import { itemName } from '../item';
 import { lookOf, spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
 import { partyMon } from '../testing';
 import { toWirePartyMon } from '../wire';
-import { resetGameNamesForTests } from './useGameNames';
+import { resetGameNamesForTests } from './testing';
 import { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
 
 /** Lo pintado en los lienzos: jsdom no sabe pintar. */

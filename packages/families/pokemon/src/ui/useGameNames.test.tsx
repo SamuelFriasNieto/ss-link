@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { resetGameNamesForTests, useGameNames } from './useGameNames';
+import { resetGameNamesForTests } from './testing';
+import { useGameNames } from './useGameNames';
 
 beforeEach(resetGameNamesForTests);
 afterEach(cleanup);
@@ -58,11 +59,12 @@ describe('useGameNames', () => {
 
   test('un objeto de canal nuevo con los mismos post y on no vuelve a pedir', () => {
     const { ch, asked, answer } = channel();
-    const { rerender } = renderHook(({ c }) => useGameNames(c as never), { initialProps: { c: ch } });
+    const { result, rerender } = renderHook(({ c }) => useGameNames(c as never), { initialProps: { c: ch } });
     rerender({ c: { ...ch } });
     rerender({ c: { ...ch } });
     expect(asked).toEqual([{ t: 'names' }]);
     answer(withSintesis()); // escucha en el canal de ahora
+    expect(result.current.move(235)).toBe('Síntesis');
   });
 
   test('al cambiar de canal escucha en el nuevo', () => {
@@ -70,8 +72,17 @@ describe('useGameNames', () => {
     const b = channel();
     const { result, rerender } = renderHook(({ c }) => useGameNames(c as never), { initialProps: { c: a.ch } });
     rerender({ c: b.ch });
+    a.answer(withSintesis()); // el viejo ya no se escucha
+    expect(result.current.move(235)).toBe('Fotosíntesis');
     b.answer(withSintesis());
     expect(result.current.move(235)).toBe('Síntesis');
+  });
+
+  test('si quien pidió se desmonta sin respuesta, el siguiente que se monta vuelve a pedir', () => {
+    const { ch, asked } = channel();
+    renderHook(() => useGameNames(ch as never)).unmount();
+    renderHook(() => useGameNames(ch as never));
+    expect(asked).toEqual([{ t: 'names' }, { t: 'names' }]);
   });
 
   test('desmontar y volver a montar mantiene los nombres, sin parpadeo', () => {

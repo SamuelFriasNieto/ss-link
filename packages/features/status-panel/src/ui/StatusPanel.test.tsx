@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
 import { lookOf, type PartyMon } from '@ss-link/family-pokemon';
-import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui';
+import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';

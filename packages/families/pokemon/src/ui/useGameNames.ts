@@ -27,7 +27,7 @@ const sameList = (a: readonly string[] | null | undefined, b: readonly string[] 
 const store = (() => {
   let current: Lists = {};
   /** Hay una petición en curso (de algún hook): hasta que llegue una respuesta válida, nadie más la hace. */
-  let pending = false;
+  let pending: object | null = null;
   const listeners = new Set<() => void>();
   return {
     get: () => current,
@@ -37,16 +37,20 @@ const store = (() => {
     },
     /** Una respuesta, pedida o no: si es distinta de la guardada, la sustituye. */
     accept(next: Lists) {
-      pending = false;
+      pending = null;
       if (KEYS.every((k) => sameList(current[k], next[k]))) return;
       current = next;
       listeners.forEach((l) => l());
     },
-    /** True si le toca pedir a quien llama. */
-    claim: () => (pending ? false : (pending = true)),
+    /** Un resguardo si le toca pedir a quien llama, null si no. */
+    claim: () => (pending ? null : (pending = {})),
+    /** Quien pidió se va sin respuesta: la petición no la contestará nadie, que la haga otro. Solo si sigue siendo la suya. */
+    release(token: object) {
+      if (pending === token) pending = null;
+    },
     reset() {
       current = {};
-      pending = false;
+      pending = null;
       listeners.forEach((l) => l());
     },
   };
@@ -72,7 +76,10 @@ export function useGameNames(channel: SpriteChannel): GameNames {
     return () => sub.dispose();
   }, [channel]);
   useEffect(() => {
-    if (store.claim()) latest.current.post({ t: 'names' });
+    const token = store.claim();
+    if (!token) return;
+    latest.current.post({ t: 'names' });
+    return () => store.release(token);
   }, []);
   return useMemo(() => gameNames(rom), [rom]);
 }
