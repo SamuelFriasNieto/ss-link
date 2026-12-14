@@ -232,7 +232,7 @@ Son tres PRs. Cada uno se puede unir por separado y deja la app funcionando.
 
 ## 7. Los nombres del juego, sacados de la ROM de cada jugador (PR 1, ADR 0042)
 
-Al probar los movimientos se vio que la tarjeta decía «Fotosíntesis» donde SoulSilver dice «Síntesis». Las listas de nombres de la app (`moves-es.json`, `abilities-es.json`, `items-es.json`) son las de los juegos actuales. Comparadas con el texto de SoulSilver español, difieren 70 movimientos, 14 habilidades y 130 objetos: hay nombres distintos (Meteoros/Rapidez, Forcejeo/Combate…) y abreviaturas del juego, que solo deja 12 letras («Picotazo Ven», «Máx. Poción»). Las especies coinciden.
+Al probar los movimientos se vio que la tarjeta decía «Fotosíntesis» donde SoulSilver dice «Síntesis». Las listas de nombres de la app (`moves-es.json`, `abilities-es.json`, `items-es.json`) son las de los juegos actuales. Comparadas con el texto de SoulSilver español, difieren 70 movimientos, 14 habilidades y 130 objetos (más 22 huecos sin uso que la app no nombra): hay nombres distintos (Meteoros/Rapidez, Forcejeo/Combate…) y abreviaturas del juego, que solo deja 12 letras («Picotazo Ven», «Máx. Poción»). Las especies coinciden.
 
 **Decisión:** la tarjeta y la lista enseñan los nombres tal como los escribe la ROM de quien mira, con sus abreviaturas y en su idioma. Es lo mismo que ya se hace con los iconos (ADR 0035).
 
@@ -275,6 +275,7 @@ Al probar los movimientos se vio que la tarjeta decía «Fotosíntesis» donde S
 ### Funcionalidades
 
 - **«Tu equipo», Amigos y «Rival en combate»** contestan la petición de nombres en su lógica.
+- **La lógica manda los nombres también al activarse**, y la ventana los guarda en un almacén único compartido por los paneles.
 - **«Rival en combate»** pasa los nombres a su `MonSummary` con `useGameNames`.
 - **Los equipos de los amigos** se ven con los nombres de **tu** ROM: por la sala solo viajan números, que son los mismos en todas las versiones de un mismo juego.
 

@@ -1,11 +1,11 @@
 // Saca de una ROM los nombres de movimientos, habilidades y objetos (ADR 0042) y los compara con las listas de la app:
-// cuántos hay, cuántos difieren y los diez primeros que difieren.
+// cuántos hay, cuántos difieren (y los diez primeros) y cuántos huecos la app no nombra.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
 import { gameText } from '@ss-link/engine-pokemon-hgss';
 import { abilityName, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { differences } from './compare';
+import { differences, unnamed } from './compare';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const [romPath] = process.argv.slice(2).filter((a) => a !== '--').map((a) => resolve(from, a));
@@ -32,7 +32,8 @@ async function main(): Promise<number> {
       continue;
     }
     const diff = differences(names, app);
-    console.log(`${label}: ${names.length} nombres, ${diff.length} distintos de la lista de la app`);
+    const gaps = unnamed(names, app);
+    console.log(`${label}: ${names.length} nombres, ${diff.length} distintos, ${gaps.length} que la app no nombra`);
     for (const d of diff.slice(0, 10)) console.log(`  ${d.id} «${d.app ?? '(sin nombre)'}» → «${d.game}»`);
   }
   return failures;
