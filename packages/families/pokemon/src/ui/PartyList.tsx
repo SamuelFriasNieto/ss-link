@@ -63,9 +63,12 @@ function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
 
 /**
  * Un equipo, el propio o el de un amigo: una fila por Pokémon con su sprite (que pide por el canal de la funcionalidad,
- * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. `hidden` quita datos de todas las filas y de la tarjeta (sin ella, todo se ve; la celda de un dato oculto queda vacía para que la rejilla no se descoloque), `active` marca los huecos que están en el campo y `unseen` pinta como «?» los que aún no se han desvelado (sin icono, nombre, objeto ni tarjeta). Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta. Ratón y
- * foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la tarjeta (al
- * interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
+ * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. `hidden` quita datos de todas las filas y de la tarjeta
+ * (sin ella, todo se ve; la celda de un dato oculto queda vacía para que la rejilla no se descoloque), `active` marca
+ * los huecos que están en el campo y `unseen` pinta los que aún no se han desvelado con «?» en vez del icono y «???»
+ * como nombre, sin objeto, `title` ni tarjeta. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta.
+ * Ratón y foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la
+ * tarjeta (al interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
 export function PartyList({
   mons,

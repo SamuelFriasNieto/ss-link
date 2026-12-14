@@ -111,33 +111,35 @@ export function MonSummary({
           <table className="mon-card-table mono">
             <thead>
               {/* La naturaleza y, encima de IV y EV, el interruptor: lo de su izquierda no cambia, así que no se mueve. */}
-              <tr className="chart-row">
-                <td colSpan={left} className="mon-card-nature">
-                  {natureText}
-                </td>
-                {charts && (
-                  <th colSpan={right}>
-                    <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
-                      {CHARTS.map(({ kind, label, icon }) => (
-                        <button
-                          key={kind}
-                          type="button"
-                          aria-label={label}
-                          title={label}
-                          aria-pressed={chart === kind}
-                          onClick={() => onChart(kind)}
-                        >
-                          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                            {icon}
-                          </svg>
-                        </button>
-                      ))}
-                    </div>
-                  </th>
-                )}
-                {sideBars && <td />}
-                {sideStars && <td colSpan={right} />}
-              </tr>
+              {(natureText || charts) && (
+                <tr className="chart-row">
+                  <td colSpan={left} className="mon-card-nature">
+                    {natureText}
+                  </td>
+                  {charts && (
+                    <th colSpan={right}>
+                      <div className="chart-switch" role="group" aria-label="Gráfica de IVs y EVs">
+                        {CHARTS.map(({ kind, label, icon }) => (
+                          <button
+                            key={kind}
+                            type="button"
+                            aria-label={label}
+                            title={label}
+                            aria-pressed={chart === kind}
+                            onClick={() => onChart(kind)}
+                          >
+                            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                              {icon}
+                            </svg>
+                          </button>
+                        ))}
+                      </div>
+                    </th>
+                  )}
+                  {sideBars && <td />}
+                  {sideStars && <td colSpan={right} />}
+                </tr>
+              )}
               <tr>
                 <th scope="col">Est.</th>
                 {showStats && <th scope="col">Base</th>}

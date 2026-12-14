@@ -115,6 +115,14 @@ describe('qué datos se ocultan', () => {
     expect(container.querySelector('.nat-up, .nat-down')).toBeNull();
   });
 
+  test('sin naturaleza ni gráficas no queda la fila vacía; con gráficas, sí (lleva el interruptor)', () => {
+    const sin = draw(full, ['nature', 'ivs', 'evs']);
+    expect(sin.container.querySelector('.chart-row')).toBeNull();
+    cleanup();
+    const con = draw(full, ['nature']);
+    expect(con.container.querySelector('.chart-row')).not.toBeNull();
+  });
+
   test('sin habilidad no hay línea', () => {
     draw(full, ['ability']);
     expect(screen.queryByText(/^Habilidad/)).toBeNull();
