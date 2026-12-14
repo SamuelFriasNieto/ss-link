@@ -49,8 +49,10 @@ test('un mensaje no pasa del tamaño máximo', () => {
   expect(arrive()[0]).toHaveLength(12);
 });
 
-test('un paquete que no cabe en la sala es un fallo nuestro, y se nota', () => {
-  expect(() => a.push([{ from: 0, type: 27, data: new Uint8Array(MAX_PACKET_BYTES + 1) }])).toThrow(/bytes/);
+test('un paquete que no cabe en la sala no se apunta, y se dice', () => {
+  expect(a.push([packet(1), { from: 0, type: 27, data: new Uint8Array(MAX_PACKET_BYTES + 1) }])).toBe(false);
+  wait(200);
+  expect(toB).toEqual([]);
 });
 
 describe('si se pierde algo', () => {

@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { packState, unpackState } from '../../src/engine/state-file';
 import type { FromEngine } from '../../src/engine/protocol';
+import type { FeaturePlugin } from '@ss-link/core';
+import { DUO_BATTLE, type DuoBattle, type DuoPhase } from '@ss-link/family-pokemon';
 import { PATH, romWithCode, setup } from './fakes';
 
 const SAV = 'saves/juego.sav';
@@ -52,6 +54,15 @@ describe('EngineHost: estados de guardado', () => {
     const slots = states?.t === 'states' ? states.slots : [];
     expect(slots[0]).toBeNull();
     expect(slots[1]).toBeGreaterThanOrEqual(before);
+  });
+
+  test.each(['joining', 'fighting'] as DuoPhase[])('en mitad de un combate en pareja (%s) no se guarda: el otro juego no estaría al cargarlo', async (phase) => {
+    const duel = { phase: () => phase } as DuoBattle;
+    const inBattle: FeaturePlugin = { kind: 'feature', id: 'combate', name: 'Combate', requires: [], activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine') };
+    const s = await started(setup({ features: [inBattle] }));
+    await s.host.handle({ t: 'state', action: 'save', slot: 1 });
+    expect(s.storage.data.has(slotKey(1))).toBe(false);
+    expect(done(s.posted)).toEqual([{ t: 'state-done', ok: false, text: 'No se puede guardar un estado en mitad de un combate en pareja' }]);
   });
 
   test('la versión del núcleo va en el archivo', async () => {

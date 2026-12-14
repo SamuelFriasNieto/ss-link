@@ -16,7 +16,7 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 
 **Un canal propio, `friend-panel.battle`,** como la pareja (ADR 0031): una app anterior no lo tiene y no ve nada. Solo se habla con la pareja mutua que está en la sala. Mensajes con `v: 1`, validados enteros o descartados:
 
-- `ready`: si puedo unirme a tus combates y en cuál estoy. Se manda cuando cambia y al aparecer la pareja. Si llega el primero de alguien, se le contesta con el propio: el suyo pudo llegar antes de que su juego se conociera, y entonces se descartó.
+- `ready`: si puedo unirme a tus combates, en cuál estoy y, si no puedo por algo que dura, por qué (`why`, hasta 80 caracteres sin ocultos; el panel lo enseña). Se manda cuando cambia y al aparecer la pareja. Si llega el primero de alguien, se le contesta con el propio: el suyo pudo llegar antes de que su juego se conociera, y entonces se descartó.
 - `invite`: me ha retado un entrenador (uno o dos, con sus nombres de hasta 16 letras), con un número de combate de hasta 16 letras y cifras.
 - `answer`, `here` (el compañero está listo en su mapa) y `over` (ya no hay combate).
 - `data`: paquetes del juego, cada uno `[de quién, tipo, datos en base64]`, de hasta 1500 bytes y 12 KiB por mensaje. Lleva `n`, el número de su primer paquete, y `ack`, cuántos ha recibido del otro.
@@ -25,7 +25,7 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 
 **Como mucho 12 mensajes por segundo** por este canal, agrupando paquetes. Lo no confirmado se guarda: tras 3 s sin confirmación, o al volver la pareja, vuelve a la cola y sale agrupado y al mismo ritmo. Como `n` cuenta paquetes y no mensajes, se reagrupa como haga falta, y lo repetido se descarta.
 
-**Lo que llega se vuelve a comprobar en el motor** (`isSafe`): tipos de un combate, tamaño exacto y equipos que se descifren enteros. Si algo no cuadra, se trata como si el otro se hubiera ido.
+**Lo que llega se vuelve a comprobar en el motor** (`isSafe`): tipos de un combate, tamaño exacto y equipos que se descifren enteros. Si algo no cuadra, el juego da al otro por ido (`DuoBattle.alone()`), y el panel se lo dice con `over` y deja de pasarle nada. Una invitación repetida estando ocupado se contesta una sola vez.
 
 **Un corte de menos de 20 s** solo se nota como una espera; pasado ese tiempo, el otro se ha ido.
 

@@ -20,6 +20,7 @@ export type Order =
   | { op: 'moves' }
   | { op: 'foes'; trainer: number }
   | { op: 'shot' | 'sav'; file: string }
+
   /** Con la app de verdad: abrirla y entrar en la sala, salir, pulsar algo, y qué enseña. */
   | { op: 'app'; url: string; name: string }
   | { op: 'enter'; code: string }

@@ -71,7 +71,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, news, always, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, news, always, noBattles, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; noBattles?: string; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -80,6 +80,7 @@ function Friend({ f, news, always, send, onEnd, channel }: { f: FriendView; news
         <FriendDuo f={f} send={send} onEnd={onEnd} />
       </p>
       {news && <p>{news}</p>}
+      {noBattles && <p className="muted">{`Sin combates en pareja. ${noBattles}`}</p>}
       {always && (
         <p className="muted">
           Te unes siempre a sus combates.{' '}
@@ -241,6 +242,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
             f={f}
             news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined}
             always={f.duo?.state === 'partner' && partner?.always}
+            noBattles={f.duo?.state === 'partner' ? partner?.noBattles : undefined}
             send={send}
             onEnd={onEnd}
             channel={channel}

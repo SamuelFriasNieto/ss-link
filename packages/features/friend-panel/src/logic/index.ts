@@ -113,7 +113,9 @@ export const friendPanelLogic: FeaturePlugin = {
     /** Avisa a la interfaz, solo si algo ha cambiado. */
     const publish = () => {
       const battle = battles.panel();
-      const panel = { ...duo.panel(), ...(battle ? { battle } : {}) };
+      const pair = duo.panel();
+      const noBattles = pair.partner?.here ? battles.reason() : null;
+      const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}) };
       const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle ? { duo: panel } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;

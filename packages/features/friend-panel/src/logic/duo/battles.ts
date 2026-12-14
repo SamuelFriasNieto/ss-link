@@ -65,8 +65,10 @@ function newsOf({ result, names, prize, levels }: DuoOutcome): string | null {
 export class DuoBattles {
   private battle: Battle | null = null;
   /** Lo último que ha dicho la pareja de sí misma. */
-  private them: { id: string; able: boolean; battle: string | null } | null = null;
-  private able = { at: -Infinity, yes: false };
+  private them: { id: string; able: boolean; battle: string | null; why?: string } | null = null;
+  private able: { at: number; yes: boolean; why?: string } = { at: -Infinity, yes: false };
+  /** La última invitación rechazada por estar ocupado: a las repetidas no se contesta otra vez. */
+  private refused = '';
   private told = '';
   private shown = '';
   private readonly listeners = new Set<() => void>();
@@ -79,6 +81,13 @@ export class DuoBattles {
   onChange(cb: () => void): { dispose(): void } {
     this.listeners.add(cb);
     return { dispose: () => this.listeners.delete(cb) };
+  }
+
+  /** Por qué no hay combates en pareja, si es por algo que dura: lo propio, o lo de la pareja. */
+  reason(): string | null {
+    if (this.able.why) return this.able.why;
+    const partner = this.deps.partner();
+    return partner && this.them?.id === partner.id && !this.them.able && this.them.why ? `${partner.name}: ${this.them.why}` : null;
   }
 
   panel(): DuoBattlePanel | null {
@@ -106,12 +115,16 @@ export class DuoBattles {
   private meet(duel: DuoBattle): void {
     const partner = this.deps.partner();
     const now = this.now();
-    if (now - this.able.at >= ABLE_EVERY_MS) this.able = { at: now, yes: duel.available() === true };
+    if (now - this.able.at >= ABLE_EVERY_MS) {
+      const ok = duel.available();
+      // Estar en otro combate es pasajero: no hace falta contarlo.
+      this.able = ok === true ? { at: now, yes: duel.phase() !== 'busy' } : { at: now, yes: false, why: ok.reason };
+    }
     if (!partner) {
       this.them = null;
       this.told = '';
     } else {
-      const mine: BattleMsg = { v: BATTLE_VERSION, t: 'ready', able: this.able.yes, battle: this.battle?.id ?? null };
+      const mine: BattleMsg = { v: BATTLE_VERSION, t: 'ready', able: this.able.yes, battle: this.battle?.id ?? null, ...(this.able.why ? { why: this.able.why } : {}) };
       const told = partner.id + JSON.stringify(mine);
       if (told !== this.told) {
         const back = !this.told.startsWith(partner.id);
@@ -149,7 +162,7 @@ export class DuoBattles {
         this.told = '';
         this.battle?.pipe?.resend();
       }
-      this.them = { id: from, able: msg.able, battle: msg.battle };
+      this.them = { id: from, able: msg.able, battle: msg.battle, ...(msg.why ? { why: msg.why } : {}) };
       // Está en la sala, pero ya no en este combate: ha cerrado la app o ha cargado otra partida.
       const b = this.battle;
       if (b && (b.step === 'fighting' || b.step === 'closing') && msg.battle !== b.id) this.lost(duel);
@@ -172,7 +185,8 @@ export class DuoBattles {
 
   private invited(duel: DuoBattle, id: string, trainers: number[], names: string[], partner: { id: string; name: string }): void {
     if (this.battle || duel.phase() !== 'idle' || duel.available() !== true) {
-      this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'answer', battle: id, yes: false });
+      if (this.refused !== id) this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'answer', battle: id, yes: false });
+      this.refused = id;
       return;
     }
     this.begin(id, 1, 'asked', trainers, names, partner.name);
@@ -252,6 +266,7 @@ export class DuoBattles {
       this.battle = null;
     } else if (b.step === 'fighting') {
       b.alone = true;
+      this.toPartner({ v: BATTLE_VERSION, t: 'over', battle: b.id }); // por si aún está y es el juego el que lo ha dejado
       // Lo que ya estaba en la fila va primero. Lo que el juego mande ahora lo guarda el motor: ya no sale.
       duel.exchange(b.inbox.splice(0));
       duel.partnerGone();
@@ -265,10 +280,14 @@ export class DuoBattles {
   private fight(duel: DuoBattle): void {
     const b = this.battle;
     const out = duel.exchange(b ? b.inbox.splice(0) : []);
+    // El juego lo ha dado por ido: algo de lo suyo no cuadraba.
+    if (b?.step === 'fighting' && !b.alone && duel.alone()) this.lost(duel);
     if (b?.pipe && !b.alone) {
-      b.pipe.push(out);
-      if (b.side === 0) b.inbox.push(...out);
-      b.pipe.flush();
+      if (!b.pipe.push(out)) this.lost(duel);
+      else {
+        if (b.side === 0) b.inbox.push(...out);
+        b.pipe.flush();
+      }
     }
     const outcome = duel.outcome();
     if (!b || !outcome) return;

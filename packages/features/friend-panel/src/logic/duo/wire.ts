@@ -1,5 +1,6 @@
 // Lo que la pareja manda por la sala (ADR 0031), en su propio canal: así una app que aún no la tiene no ve mensajes que
 // no entiende en el del panel. Lo que llega de otro jugador se valida entero o se descarta entero.
+import { withoutHidden } from '@ss-link/core';
 import { parseStoryKeys, parseTrainerNumbers, parseWireRun, type WireRun } from '@ss-link/family-pokemon';
 
 export const DUO_CHANNEL = 'friend-panel.duo';
@@ -65,8 +66,8 @@ export interface DataMsg {
 }
 
 export type BattleMsg =
-  /** Puedo unirme a tus combates (o no), y en cuál estoy. Se manda al aparecer la pareja y cada vez que cambia. */
-  | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null }
+  /** Puedo unirme a tus combates (o no, y por qué, si no es pasajero), y en cuál estoy. Se manda al aparecer la pareja y cada vez que cambia. */
+  | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null; why?: string }
   /** Me ha retado un entrenador: ¿te unes? */
   | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[] }
   | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }
@@ -83,6 +84,8 @@ export const MAX_DATA_CHARS = 12 * 1024;
 const MAX_PACKETS = 400;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
+/** Un motivo para enseñar: texto corto y sin caracteres ocultos. */
+const isReason = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80 && withoutHidden(x) === x;
 const isBattleId = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}$/.test(x);
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
 const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x10000;
@@ -93,7 +96,11 @@ const isPacket = (x: unknown): x is WirePacket =>
 export function parseBattleMsg(x: unknown): BattleMsg | null {
   if (!isObj(x) || x.v !== BATTLE_VERSION) return null;
   const v = BATTLE_VERSION;
-  if (x.t === 'ready') return typeof x.able === 'boolean' && (x.battle === null || isBattleId(x.battle)) ? { v, t: 'ready', able: x.able, battle: x.battle } : null;
+  if (x.t === 'ready') {
+    if (typeof x.able !== 'boolean' || !(x.battle === null || isBattleId(x.battle))) return null;
+    if (x.why !== undefined && !isReason(x.why)) return null;
+    return { v, t: 'ready', able: x.able, battle: x.battle, ...(x.why === undefined ? {} : { why: x.why }) };
+  }
   if (!isBattleId(x.battle)) return null;
   const battle = x.battle;
   switch (x.t) {

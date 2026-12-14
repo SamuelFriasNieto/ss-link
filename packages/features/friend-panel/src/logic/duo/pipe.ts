@@ -33,11 +33,11 @@ export class Pipe {
     this.lastProgress = now();
   }
 
-  push(packets: readonly DuoPacket[]): void {
-    for (const { from, type, data } of packets) {
-      if (data.length > MAX_PACKET_BYTES) throw new Error(`un paquete del combate ocupa ${data.length} bytes`);
-      this.pending.push([from, type, toBase64(data)]);
-    }
+  /** False, sin apuntar nada, si alguno no cabe en la sala: sin él el combate no puede seguir. */
+  push(packets: readonly DuoPacket[]): boolean {
+    if (packets.some((p) => p.data.length > MAX_PACKET_BYTES)) return false;
+    for (const { from, type, data } of packets) this.pending.push([from, type, toBase64(data)]);
+    return true;
   }
 
   /** Manda lo que toque, sin pasar del ritmo. Se llama en cada fotograma. */

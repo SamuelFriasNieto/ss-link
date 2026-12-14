@@ -1,7 +1,7 @@
 // Un combate de la historia en pareja (ADR 0038): pone el código en el juego, retiene el combate, lo convierte en uno de
 // dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
-import { type Memory, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
+import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
 import { CODE_PART, inRam } from '../code-finder';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
@@ -15,6 +15,8 @@ import { spareFor, type TrainerTeam } from './trainers';
 import { type GamePacket, isSafe, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
+/** Lo que ocupa un `BattleSetup`. */
+const SETUP_SIZE = 0x1d4;
 /** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
 const LINK_HEAP = { id: 15, parent: 3, size: 0x7080 };
 const FIELD_HEAP = 11;
@@ -88,6 +90,10 @@ export class Duel implements DuoBattle {
   private before: { party: Uint8Array; profile: Uint8Array } | null = null;
   private ended: DuoOutcome | null = null;
   private gone = false;
+  /** Lo que hay que volver a escribir si el retado abandona antes de empezar. */
+  private undo: MemoryPiece[] | null = null;
+  /** El juego ha preparado la conexión y hay que soltarla. */
+  private linked = false;
   private yields: ReadonlyMap<number, Yield> | 'reading' | 'none' | null = null;
   private teams: readonly (TrainerTeam | null)[] = [];
   private gains: Gains | null = null;
@@ -107,7 +113,6 @@ export class Duel implements DuoBattle {
     if (this.missing) return unavailable('Esta versión del juego no permite los combates en pareja');
     if (this.yields === 'none') return unavailable('No se puede leer de la ROM la experiencia de los Pokémon');
     if (!this.deps.save()) return unavailable('Todavía no hay partida');
-    if (this.state === 'idle' && this.inBattle()) return unavailable('Estás en otro combate');
     if (this.team().length === 0) return unavailable('No te queda ningún Pokémon que pueda luchar');
     return true;
   }
@@ -143,7 +148,8 @@ export class Duel implements DuoBattle {
     for (const other of this.toLearn) if (other.pid === pid) other.knows = other.knows.with(instead, move);
   }
 
-  phase = (): DuoPhase => this.state;
+  phase = (): DuoPhase => (this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
+  alone = (): boolean => this.state === 'fighting' && this.gone;
   challenge = (): DuoChallenge | null => (this.state === 'challenged' ? this.current : null);
 
   outcome(): DuoOutcome | null {
@@ -166,7 +172,9 @@ export class Duel implements DuoBattle {
   }
 
   join(challenge: DuoChallenge): void {
-    if (this.state !== 'idle' || this.available() !== true) return;
+    if (this.state !== 'idle' || this.available() !== true || this.inBattle()) return;
+    // Lo manda el otro: un número fuera de la tabla haría que el juego leyera fuera de su archivo.
+    if (!challenge.trainers.every((t) => t > 0 && t < this.teams.length)) return;
     this.state = 'joining';
     this.clearPackets();
     this.current = challenge;
@@ -183,7 +191,9 @@ export class Duel implements DuoBattle {
   }
 
   cancel(): void {
-    if (this.state === 'joining') this.reset();
+    if (this.state !== 'joining') return;
+    if (this.program) this.box('phase', PHASE.idle); // la tarea que deja quieto el mapa acaba, si llegó a crearse
+    this.reset();
   }
 
   partnerGone(): void {
@@ -200,12 +210,14 @@ export class Duel implements DuoBattle {
   exchange(received: readonly DuoPacket[]): DuoPacket[] {
     // Lo que no cuadra no llega al juego: sin ello el combate no puede seguir, así que es como si el otro se hubiera ido.
     if (this.state === 'fighting') {
-      if (received.every(isSafe)) this.receive(received);
+      // Dado por ido, lo suyo ya no cuenta.
+      const kept = this.gone ? received.filter((p) => p.from === this.side) : received;
+      if (kept.every(isSafe)) this.receive(kept);
       else this.partnerGone();
     }
     this.keepAlive();
     if (!this.program || !this.started) return [];
-    if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true };
+    if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
     this.box('armed', this.partner && this.state === 'idle' && this.checked.able && this.yields instanceof Map ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
     if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.watch.read()?.busy === false) this.script = this.chores.shift()!();
@@ -312,11 +324,31 @@ export class Duel implements DuoBattle {
     }
   }
 
-  /** Algo no ha ido como debía antes de empezar el combate: el retado pelea a solas, y el compañero sigue en su mapa. */
+  /**
+   * Algo no ha ido como debía antes de empezar el combate: el retado pelea a solas, con su combate como estaba, y el
+   * compañero sigue en su mapa. Lo de la conexión, si se llegó a crear, se suelta.
+   */
   private abandon(): void {
     this.box('active', 0);
+    if (this.side === 0 && this.undo) for (const { address, bytes } of this.undo) this.write(address, bytes);
+    this.undo = null;
     this.box('phase', this.side === 0 ? PHASE.alone : PHASE.idle);
     this.finish('void');
+    this.script = this.release();
+  }
+
+  /** Suelta lo que el juego preparó para la conexión. */
+  private *release(): Script {
+    if (!this.linked) return;
+    this.linked = false;
+    const { fn } = this.ready();
+    try {
+      yield* this.call(fn.freeCommands, []);
+      yield* this.call(fn.syncFree, []);
+      yield* this.call(fn.destroyHeap, [LINK_HEAP.id]);
+    } catch (err) {
+      if (!(err instanceof GaveUp)) throw err;
+    }
   }
 
   /** Un entrenador ha retado al jugador, y el combate espera. */
@@ -335,6 +367,9 @@ export class Duel implements DuoBattle {
     const [foes, others] = [1, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
     this.remember();
     this.prize = this.prizeOf(setup);
+    // Todo lo que se va a cambiar del combate, para dejarlo como estaba si algo falla antes de empezar.
+    this.undo = [setup, own, foes, others].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE)! }));
+    this.fighters(); // si alguno no se puede leer, mejor saberlo antes de tocar nada
     this.write(own, this.teamParty());
     if (this.current!.trainers.length < 2) {
       if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
@@ -343,6 +378,7 @@ export class Duel implements DuoBattle {
     yield* this.call(fn.allySide, [setup]);
     yield* this.connect();
     this.become(setup, 0);
+    this.undo = null;
     this.box('phase', PHASE.fight);
     yield* this.untilBack();
   }
@@ -397,6 +433,7 @@ export class Duel implements DuoBattle {
   private *connect(): Generator<void, void> {
     const { fn } = this.ready();
     yield* this.need(fn.createHeap, [LINK_HEAP.parent, LINK_HEAP.id, LINK_HEAP.size]);
+    this.linked = true;
     yield* this.call(fn.syncInit, [LINK_HEAP.id]);
     this.w32(this.program!.out, 0);
     this.w32(this.program!.in, 0);
@@ -477,10 +514,7 @@ export class Duel implements DuoBattle {
     if (won && intact) this.pay();
     this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels);
     if (won) this.chores.push(() => this.standUp());
-    const { fn } = this.ready();
-    yield* this.call(fn.freeCommands, []);
-    yield* this.call(fn.syncFree, []);
-    yield* this.call(fn.destroyHeap, [LINK_HEAP.id]);
+    yield* this.release();
   }
 
   /** Los que han subido de nivel, y los movimientos para los que no tenían hueco. */

@@ -266,6 +266,11 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     expect(asked.at(-1)).toEqual({ t: 'battle-learn', instead: null });
   });
 
+  test('si no podéis uniros a los combates, dice por qué', () => {
+    open(undefined, { noBattles: 'Esta versión del juego no permite los combates en pareja' });
+    expect(screen.getByText('Sin combates en pareja. Esta versión del juego no permite los combates en pareja')).toBeTruthy();
+  });
+
   test('si te unes siempre, lo dice y se puede cambiar', () => {
     const asked = open(undefined, { always: true });
     expect(screen.getByText(/Te unes siempre a sus combates/)).toBeTruthy();

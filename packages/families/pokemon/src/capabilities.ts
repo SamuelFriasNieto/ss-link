@@ -122,11 +122,12 @@ export interface DuoPacket {
 /**
  * En qué está el combate en pareja de este juego:
  * - `idle`: en nada.
+ * - `busy`: en otro combate que no es en pareja (un salvaje, un entrenador a solas…): no se le puede preguntar.
  * - `challenged`: un entrenador te ha retado y espera.
  * - `joining`: el compañero, esperando a que su mapa quede libre para entrar.
  * - `fighting`: en el combate, desde que se prepara hasta que los dos están de vuelta en el mapa.
  */
-export type DuoPhase = 'idle' | 'challenged' | 'joining' | 'fighting';
+export type DuoPhase = 'idle' | 'busy' | 'challenged' | 'joining' | 'fighting';
 
 /** Cómo ha acabado un combate en pareja. `void`: no ha contado, y la partida sigue como estaba. */
 export interface DuoOutcome {
@@ -153,7 +154,7 @@ export interface DuoMove {
  * Quien la usa decide con quién y lleva los paquetes; quien la implementa, cuándo y cómo, sin saber de salas.
  */
 export interface DuoBattle {
-  /** Si en este juego y en esta partida se puede ahora mismo, o por qué no. */
+  /** Si en este juego y en esta partida se puede, o por qué no. Los motivos duran: estar en otro combate va en `phase`. */
   available(): true | Unavailable;
   /** Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. */
   expect(partner: boolean): void;
@@ -170,6 +171,8 @@ export interface DuoBattle {
   cancel(): void;
   /** El otro no va a volver. */
   partnerGone(): void;
+  /** El combate sigue sin el otro: el juego lo ha dado por ido (algo de lo suyo no cuadraba). Hay que dejar de pasarle nada. */
+  alone(): boolean;
   /**
    * En cada fotograma: entrega los paquetes recibidos, de los dos y en el mismo orden para los dos, y devuelve los que
    * este juego quiere mandar. También hace avanzar todo lo demás.

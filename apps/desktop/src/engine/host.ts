@@ -3,6 +3,7 @@
 import {
   EMULATOR,
   identifyRom,
+  isUnavailable,
   MEMORY,
   NETWORK,
   peerHello,
@@ -20,6 +21,7 @@ import {
   type SoundPacing,
   type Storage,
 } from '@ss-link/core';
+import { DUO_BATTLE } from '@ss-link/family-pokemon';
 import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
 import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
@@ -332,6 +334,9 @@ export class EngineHost {
   }
 
   private async saveState(slot: number): Promise<void> {
+    // Un estado así no se podría cargar: el otro juego del combate no estaría (ADR 0038).
+    const duel = this.session?.ctx.capabilities.get(DUO_BATTLE);
+    if (duel && !isUnavailable(duel) && (duel.phase() === 'joining' || duel.phase() === 'fighting')) return this.stateDone(false, 'No se puede guardar un estado en mitad de un combate en pareja');
     const data = this.deps.emulator.saveState(); // entre dos tandas de fotogramas: nunca a mitad de una
     if (!data) return this.stateDone(false, 'No se puede guardar un estado ahora');
     try {

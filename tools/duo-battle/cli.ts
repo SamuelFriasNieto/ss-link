@@ -212,8 +212,7 @@ async function scenario(name: string): Promise<void> {
       await a.ask({ op: 'alone' });
       await room.step(600);
       await room.shot(`${name}-combate`);
-      check(a.phase === 'idle' && (await a.ask({ op: 'where' })) === null, 'a solas, el combate empieza como siempre');
-      check((await a.ask({ op: 'available' })) === 'Estás en otro combate', 'y mientras, no se le puede pedir que se una a otro');
+      check(a.phase === 'busy' && (await a.ask({ op: 'where' })) === null, 'a solas, el combate empieza como siempre, y mientras está ocupado');
       return;
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: RED });
@@ -228,7 +227,8 @@ async function scenario(name: string): Promise<void> {
       console.log(`      para ${stays.name}: ${stays.outcome?.result}`);
       if (stays === b) check(b.outcome?.result === 'void', 'al compañero no le cuenta');
       for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'A' : 'B');
-      for (let i = 0; i < 6; i++) await room.press('B');
+      // Con A se puede haber puesto a hablar con alguien del mapa: se cierra.
+      for (let i = 0; i < 20; i++) await room.press('B', 40);
       await room.step(300);
       await room.shot(`${name}-fin`);
       const [old, now] = [before[stays === a ? 0 : 1], await stays.ask<Save>({ op: 'save' })];
@@ -239,6 +239,7 @@ async function scenario(name: string): Promise<void> {
       await room.step(40);
       const is = await stays.ask<{ x: number; z: number } | null>({ op: 'where' });
       if (!is) console.log(`      ${stays.name} está en: ${await stays.ask<string>({ op: 'tasks' })}`);
+      if (!is || !was || (was.x === is.x && was.z === is.z)) console.log(`      ${stays.name}: ${JSON.stringify([was, is])} · ${await stays.ask<string>({ op: 'tasks' })}`);
       check(was !== null && is !== null && (was.x !== is.x || was.z !== is.z), `${stays.name} puede andar`);
       return;
     }
@@ -248,7 +249,7 @@ async function scenario(name: string): Promise<void> {
     const won = name !== 'perder';
     check([a, b].every((p) => p.outcome?.result === (won ? 'won' : 'lost')), `los dos lo acaban igual: ${a.outcome?.result}, ${b.outcome?.result}`);
     for (let i = 0; i < 50; i++) await room.press(i % 3 ? 'A' : 'B');
-    for (let i = 0; i < 6; i++) await room.press('B');
+    for (let i = 0; i < 20; i++) await room.press('B', 40); // por si con A se ha puesto a hablar con alguien
     await room.step(300);
     await room.shot(`${name}-fin`);
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
@@ -345,7 +346,7 @@ async function throughTheRoom(name: string): Promise<void> {
     }
     check(done, 'el combate acaba en los dos juegos');
     for (let i = 0; i < 40; i++) await room.press(i % 3 ? 'A' : 'B');
-    for (let i = 0; i < 6; i++) await room.press('B');
+    for (let i = 0; i < 20; i++) await room.press('B', 40); // por si con A se ha puesto a hablar con alguien
     await room.step(600);
     const [pa, pb] = await Promise.all([panel(a), panel(b)]);
     for (const [p, { news, busiest }] of [['A', pa], ['B', pb]] as const) console.log(`      ${p}: «${news.join('» «')}» · ${busiest} mensajes en el segundo de más`);

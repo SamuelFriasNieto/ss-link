@@ -378,11 +378,11 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
 
 describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
   /** El juego, retado por Roque cuando se diga. */
-  const fakeDuel = () => {
+  const fakeDuel = (why: string | null = null) => {
     const log: string[] = [];
     let phase: ReturnType<DuoBattle['phase']> = 'idle';
     const duel: DuoBattle = {
-      available: () => true,
+      available: () => (why ? unavailable(why) : true),
       expect: () => {},
       phase: () => phase,
       challenge: () => (phase === 'challenged' ? { trainers: [51], names: ['Roque'] } : null),
@@ -395,12 +395,13 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
       outcome: () => null,
       moves: () => [{ pid: 9, name: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] }],
       learn: (_pid, move, instead) => void log.push(`aprende ${move} ${instead}`),
+      alone: () => false,
     };
     return { duel, log, challenged: () => (phase = 'challenged') };
   };
   /** Pablo ya es tu pareja y puede unirse. */
-  const paired = () => {
-    const game = fakeDuel();
+  const paired = (why: string | null = null) => {
+    const game = fakeDuel(why);
     const s = setup({ story: true, duel: game.duel });
     s.frames(30);
     s.setPeers([pablo]);
@@ -433,6 +434,12 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
     expect(s.last().duo?.partner).toMatchObject({ always: true });
     s.ui({ t: 'battle-ask-first' });
     expect(s.last().duo?.partner).not.toHaveProperty('always');
+  });
+
+  test('si esta versión no permite los combates, el panel lo dice junto a la pareja', () => {
+    const s = paired('Esta versión del juego no permite los combates en pareja');
+    s.frames(2);
+    expect(s.last().duo?.partner).toMatchObject({ noBattles: 'Esta versión del juego no permite los combates en pareja' });
   });
 
   test('a quien no es tu pareja no se le hace caso', () => {

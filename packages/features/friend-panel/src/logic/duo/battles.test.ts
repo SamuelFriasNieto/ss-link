@@ -12,13 +12,17 @@ class FakeDuel implements DuoBattle {
   now: DuoPhase = 'idle';
   waiting: DuoChallenge | null = null;
   can = true;
+  why = 'Esta versión del juego no permite los combates en pareja';
+  /** El juego ha dado por ido al otro. */
+  gave = false;
   expecting = false;
   log: string[] = [];
   got: string[] = [];
   out: DuoPacket[] = [];
   ended: DuoOutcome | null = null;
   learning: DuoMove[] = [];
-  available = () => (this.can ? (true as const) : unavailable('no'));
+  available = () => (this.can ? (true as const) : unavailable(this.why));
+  alone = () => this.gave;
   expect = (on: boolean) => void (this.expecting = on);
   phase = () => this.now;
   challenge = () => this.waiting;
@@ -282,6 +286,16 @@ describe('el combate', () => {
     expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
   });
 
+  test('si el juego del retado da por ido al compañero, se le avisa y ya no se le pasa nada', () => {
+    ana.duel.gave = true;
+    room.run(100);
+    expect(samuel.duel.log).toEqual(['se une', 'se ha ido']);
+    samuel.duel.says(1, 9);
+    room.run(500);
+    expect(ana.duel.got).not.toContain('1:9');
+    expect(ana.news.at(-1)).toContain('Samuel se ha ido');
+  });
+
   test('al acabar lo cuenta, y el retado sigue pasando los paquetes hasta que el otro también acaba', () => {
     ana.duel.says(0, 7);
     ana.duel.finish(won);
@@ -332,4 +346,23 @@ test('al volver tras un corte, si su aviso se pierde porque aún no la reconoce 
   samuel.duel.challenged();
   room.run(100);
   expect(ana.battles.panel()).toEqual({ state: 'asked', names: ['Roque'] });
+});
+
+describe('por qué no hay combates en pareja', () => {
+  test('el propio motivo, y el de la pareja, que llega con su aviso', () => {
+    expect([ana.battles.reason(), samuel.battles.reason()]).toEqual([null, null]);
+    samuel.duel.can = false;
+    room.run(1200);
+    expect(samuel.battles.reason()).toBe('Esta versión del juego no permite los combates en pareja');
+    expect(ana.battles.reason()).toBe('Samuel: Esta versión del juego no permite los combates en pareja');
+  });
+
+  test('estar en otro combate no es un motivo que enseñar, pero mientras no se le pregunta', () => {
+    samuel.duel.now = 'busy';
+    room.run(1200);
+    expect([ana.battles.reason(), ana.duel.expecting]).toEqual([null, false]);
+    ana.duel.challenged();
+    room.run(100);
+    expect(ana.duel.log).toEqual(['a solas']);
+  });
 });

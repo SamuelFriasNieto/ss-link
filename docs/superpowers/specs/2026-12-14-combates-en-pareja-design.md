@@ -102,7 +102,7 @@ Va en el panel de amigos y no en una funcionalidad nueva porque la pareja vive a
 ### Un solo código para todas las versiones
 
 - **Las funciones se buscan por su huella,** como las del mapa (ADR 0028): sus primeras instrucciones, con los saltos en blanco. Las direcciones de datos se leen del propio código encontrado. `findGameCode` se generaliza para las dos cosas.
-- **Lo que está en zonas que se cargan y se descargan** (la tabla de premios, dentro del combate) se busca igual, con esa zona cargada.
+- **La tabla de premios** va como dato en el código: es del juego y no de una versión (ADR 0008). *Cambiado al desarrollar:* el diseño decía buscarla en la memoria.
 - **Lo que sale de la ROM** (equipos de entrenadores, experiencia por especie) se lee por su ruta, igual en todas, como los sprites (ADR 0035).
 - **Todo o nada:** si una huella no aparece exactamente una vez, en esa versión no se ofrecen los combates en pareja y no se toca el juego. El panel lo dice. La historia compartida sigue igual.
 - **`versions/*.json` no cambia.** Un test impide que `src/duo-battle/` lea el idioma, el código o los datos de una versión.
@@ -155,7 +155,7 @@ Por un canal propio, `friend-panel.battle`, con `v: 1`. Solo con la pareja mutua
 
 ### Estados de guardado
 
-Cargar un estado en mitad de un combate en pareja cuenta como irse: el otro recibe `over`. Si el estado cargado se hizo dentro de uno, ya no hay nadie al otro lado y se trata como un corte.
+Cargar un estado en mitad de un combate en pareja cuenta como irse: el otro recibe `over`. *Cambiado al desarrollar:* **durante un combate en pareja no se puede guardar un estado**. Uno guardado dentro no se podría cargar: cerrar ese combate lleva al juego por su camino de error de conexión, y se cuelga.
 
 ## Cómo se prueba
 

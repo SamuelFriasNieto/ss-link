@@ -51,6 +51,7 @@ describe('los mensajes de los combates (ADR 0040)', () => {
   const ok = [
     { v: 1, t: 'ready', able: true, battle: null },
     { v: 1, t: 'ready', able: false, battle: 'ab12' },
+    { v: 1, t: 'ready', able: false, battle: null, why: 'Esta versión del juego no permite los combates en pareja' },
     { v: 1, t: 'invite', battle: 'ab12', trainers: [51], names: ['Roque'] },
     { v: 1, t: 'answer', battle: 'ab12', yes: true },
     { v: 1, t: 'here', battle: 'ab12' },
@@ -64,17 +65,19 @@ describe('los mensajes de los combates (ADR 0040)', () => {
 
   test.each([
     ['otra versión', { ...ok[0], v: 2 }],
+    ['un motivo larguísimo', { ...ok[0], able: false, why: 'x'.repeat(81) }],
+    ['un motivo con caracteres ocultos', { ...ok[0], able: false, why: 'a\u202eb' }],
     ['un combate sin número', { v: 1, t: 'over', battle: '' }],
     ['un número de combate raro', { v: 1, t: 'over', battle: '../x' }],
-    ['tres entrenadores', { ...ok[2], trainers: [1, 2, 3] }],
-    ['ningún entrenador', { ...ok[2], trainers: [] }],
-    ['un entrenador imposible', { ...ok[2], trainers: [70000] }],
-    ['un nombre larguísimo', { ...ok[2], names: ['x'.repeat(17)] }],
-    ['un paquete de un tercero', { ...ok[6], p: [[2, 23, '']] }],
-    ['un tipo que no cabe en un byte', { ...ok[6], p: [[0, 256, '']] }],
-    ['algo que no es base64', { ...ok[6], p: [[0, 23, 'A*==']] }],
-    ['un paquete enorme', { ...ok[6], p: [[0, 23, 'AAAA'.repeat(600)]] }],
-    ['un número de mensaje negativo', { ...ok[6], n: -1 }],
+    ['tres entrenadores', { ...ok[3], trainers: [1, 2, 3] }],
+    ['ningún entrenador', { ...ok[3], trainers: [] }],
+    ['un entrenador imposible', { ...ok[3], trainers: [70000] }],
+    ['un nombre larguísimo', { ...ok[3], names: ['x'.repeat(17)] }],
+    ['un paquete de un tercero', { ...ok[7], p: [[2, 23, '']] }],
+    ['un tipo que no cabe en un byte', { ...ok[7], p: [[0, 256, '']] }],
+    ['algo que no es base64', { ...ok[7], p: [[0, 23, 'A*==']] }],
+    ['un paquete enorme', { ...ok[7], p: [[0, 23, 'AAAA'.repeat(600)]] }],
+    ['un número de mensaje negativo', { ...ok[7], n: -1 }],
     ['algo que no es un mensaje', 'hola'],
   ])('%s se descarta entero', (_what, msg) => {
     expect(parseBattleMsg(msg)).toBeNull();

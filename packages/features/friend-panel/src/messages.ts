@@ -19,8 +19,11 @@ export type DuoView = { state: 'none'; note?: string } | { state: 'asking' } | {
 export interface DuoPanel {
   /** Quién te está pidiendo ser tu pareja ahora mismo: la ventana lo pregunta con un diálogo. */
   asked: { id: string; name: string } | null;
-  /** Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. */
-  partner: { name: string; here: boolean; news?: string; always?: boolean } | null;
+  /**
+   * Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. `noBattles`: por qué no os
+   * podéis unir a los combates del otro, si es por algo que dura (ADR 0038).
+   */
+  partner: { name: string; here: boolean; news?: string; always?: boolean; noBattles?: string } | null;
   /** Lo que hay que decidir de un combate en pareja (ADR 0038), o la espera. */
   battle?: DuoBattlePanel;
 }
