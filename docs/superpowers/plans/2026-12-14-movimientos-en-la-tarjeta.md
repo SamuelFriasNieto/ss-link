@@ -844,7 +844,418 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 ---
 
-### Tarea 6: comprobar en la app, publicar la rama y abrir el PR
+### Tarea 7: `gen4/msg.ts` — leer los textos de la 4.ª generación
+
+Diseño: sección 7 de `docs/superpowers/specs/2026-12-14-rival-entrenadores-design.md`.
+
+**Archivos:**
+- Crear: `packages/families/pokemon/src/gen4/msg.ts`
+- Crear: `packages/families/pokemon/src/gen4/msg.test.ts`
+- Modificar: `packages/families/pokemon/src/index.ts` (`export * from './gen4/msg';`, tras `./gen4/base-stats`)
+
+**Interfaces:**
+- Consume: `decodeText4(units: Uint16Array): string` y `encodeText4(text: string): Uint16Array` (`./text4`). Comprueba sus firmas en `gen4/text4.ts`.
+- Produce: `decodeMessages(bytes: Uint8Array): string[] | null`.
+
+- [ ] **Paso 1: escribe los tests que fallan** (`msg.test.ts`)
+
+El test cifra un archivo con el algoritmo inverso. En el repositorio no entra ningún texto de la ROM.
+
+```ts
+import { describe, expect, test } from 'vitest';
+import { decodeMessages } from './msg';
+import { encodeText4 } from './text4';
+
+/** Un archivo de mensajes de la 4.ª generación con esos textos, cifrado como lo hace el juego. */
+function encodeMessages(texts: string[], seed: number): Uint8Array {
+  const units = texts.map((t) => [...encodeText4(t), 0xffff]);
+  const tableEnd = 4 + texts.length * 8;
+  const size = tableEnd + units.reduce((n, u) => n + u.length * 2, 0);
+  const buf = new Uint8Array(size);
+  const dv = new DataView(buf.buffer);
+  dv.setUint16(0, texts.length, true);
+  dv.setUint16(2, seed, true);
+  let at = tableEnd;
+  units.forEach((u, i) => {
+    const key = (Math.imul(Math.imul(seed, 0x2fd) & 0xffff, i + 1)) & 0xffff;
+    const k2 = (key | (key << 16)) >>> 0;
+    dv.setUint32(4 + i * 8, (at ^ k2) >>> 0, true);
+    dv.setUint32(8 + i * 8, (u.length ^ k2) >>> 0, true);
+    let ck = Math.imul(0x91bd3, i + 1) & 0xffff;
+    u.forEach((c, j) => {
+      dv.setUint16(at + j * 2, c ^ ck, true);
+      ck = (ck + 0x493d) & 0xffff;
+    });
+    at += u.length * 2;
+  });
+  return buf;
+}
+
+describe('textos de la 4.ª generación', () => {
+  test('descifra cada texto, en su orden', () => {
+    expect(decodeMessages(encodeMessages(['-', 'Destructor', 'Síntesis', 'Picotazo Ven'], 0x1234))).toEqual(['-', 'Destructor', 'Síntesis', 'Picotazo Ven']);
+  });
+
+  test('con otra semilla, igual', () => {
+    expect(decodeMessages(encodeMessages(['Placaje', 'Gruñido'], 0xbeef))).toEqual(['Placaje', 'Gruñido']);
+  });
+
+  test('un archivo sin textos es una lista vacía', () => {
+    expect(decodeMessages(encodeMessages([], 7))).toEqual([]);
+  });
+
+  test('lo que no cuadra no es un archivo de mensajes', () => {
+    expect(decodeMessages(new Uint8Array(2))).toBeNull();
+    const cut = encodeMessages(['Placaje', 'Gruñido'], 9);
+    expect(decodeMessages(cut.subarray(0, cut.length - 4))).toBeNull(); // el último texto se sale
+    expect(decodeMessages(cut.subarray(0, 12))).toBeNull(); // la tabla no cabe
+  });
+});
+```
+
+Comprueba antes que `encodeText4` y `decodeText4` conocen «í», «ñ» y «-». Si no, cambia los textos del test por otros que estén en la tabla (`data/text4-int.json`).
+
+- [ ] **Paso 2: comprueba que fallan**
+
+Ejecuta: `pnpm --filter @ss-link/family-pokemon exec vitest run src/gen4/msg.test.ts`
+Esperado: FALLA (no existe `./msg`).
+
+- [ ] **Paso 3: implementa** (`msg.ts`)
+
+```ts
+// Los archivos de mensajes de la 4.ª generación (los textos del juego: nombres de movimientos, de objetos…). Cada uno
+// lleva una cabecera (número de textos y semilla), una tabla cifrada con la posición y la longitud de cada texto, y los
+// textos, cifrados carácter a carácter. Es de Pokémon, no de la DS: el paquete en que viajan lo lee system-nds.
+import { decodeText4 } from './text4';
+
+const HEADER = 4;
+const ENTRY = 8;
+
+/** Los textos del archivo, en su orden; null si no lo es o no cuadra. */
+export function decodeMessages(bytes: Uint8Array): string[] | null {
+  if (bytes.length < HEADER) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = dv.getUint16(0, true);
+  const seed = dv.getUint16(2, true);
+  if (HEADER + count * ENTRY > bytes.length) return null;
+  const texts: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const key = Math.imul(Math.imul(seed, 0x2fd) & 0xffff, i + 1) & 0xffff;
+    const both = (key | (key << 16)) >>> 0;
+    const at = (dv.getUint32(HEADER + i * ENTRY, true) ^ both) >>> 0;
+    const length = (dv.getUint32(HEADER + i * ENTRY + 4, true) ^ both) >>> 0;
+    if (at + length * 2 > bytes.length) return null;
+    const units = new Uint16Array(length);
+    let charKey = Math.imul(0x91bd3, i + 1) & 0xffff;
+    for (let j = 0; j < length; j++) {
+      units[j] = dv.getUint16(at + j * 2, true) ^ charKey;
+      charKey = (charKey + 0x493d) & 0xffff;
+    }
+    texts.push(decodeText4(units));
+  }
+  return texts;
+}
+```
+
+- [ ] **Paso 4: comprueba que pasan.** Mismo comando. Esperado: PASAN.
+
+- [ ] **Paso 5: commit**
+
+```bash
+git add packages/families/pokemon/src/gen4/msg.ts packages/families/pokemon/src/gen4/msg.test.ts packages/families/pokemon/src/index.ts
+git commit -m "feat(pokemon): leer los archivos de mensajes de la 4.ª generación
+
+Co-Authored-By: <tu modelo> <noreply@anthropic.com>"
+```
+
+---
+
+### Tarea 8: la capacidad `GAME_TEXT`, el motor que la ofrece, `tools/names` y el ADR 0042
+
+**Archivos:**
+- Modificar: `packages/families/pokemon/src/capabilities.ts` (tipos y clave)
+- Crear: `packages/engines/pokemon-hgss/src/text/names.ts` y `names.test.ts`
+- Modificar: `packages/engines/pokemon-hgss/src/index.ts` (ofrecerla junto a `SPRITES`)
+- Crear: `tools/names/cli.ts`; modificar `tools/package.json` (script `"names": "tsx names/cli.ts"`)
+- Crear: `docs/adr/0042-los-nombres-del-juego-salen-de-la-rom-de-cada-jugador.md`
+- Modificar: `packages/families/pokemon/CLAUDE.md` (contratos: `GAME_TEXT`; Gen 4: `msg.ts`), `packages/engines/pokemon-hgss/CLAUDE.md` (una viñeta como la de los iconos), README (en «Cómo encontrar direcciones» o junto a `tools/sprites`, una línea sobre `tools/names`)
+
+**Interfaces:**
+- Consume: `decodeMessages` (tarea 7); `romFiles` y `openNarc` (`@ss-link/system-nds`); el puerto `ROM` (`RomReader`).
+- Produce:
+  ```ts
+  // capabilities.ts
+  export type NameKind = 'move' | 'ability' | 'item';
+  export interface GameText {
+    /** Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. */
+    names(kind: NameKind): Promise<readonly string[] | null>;
+  }
+  export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
+  // engines/pokemon-hgss/src/text/names.ts
+  export function gameText(rom: RomReader): GameText;
+  ```
+
+- [ ] **Paso 1: tests que fallan** (`names.test.ts`)
+
+Construye una ROM de mentira con `a/0/2/7`. Copia del `sprites.test.ts` del motor (función `rom(...)`) la forma de montar el NitroFS y el NARC, y mete en él archivos de mensajes. Para cifrarlos, copia `encodeMessages` del test de la tarea 7: es un ayudante de test, no lo exportes desde `src`. Pon 751 archivos, casi todos vacíos, y en el 750, 720 y 222 textos conocidos. Casos:
+- `names('move')`, `names('ability')` y `names('item')` devuelven los textos de su archivo (750, 720 y 222);
+- el texto 0 se devuelve tal cual («-»): quien los usa sabe que el 0 no es un nombre;
+- se lee una vez: la segunda llamada no vuelve a leer la ROM (cuenta las lecturas del `RomReader`);
+- sin `a/0/2/7`, o con el archivo que no cuadra, null; y tras un fallo de lectura (un `read` que rechaza) se vuelve a intentar la siguiente vez.
+
+Si montar la ROM de mentira del test de sprites no es reutilizable tal cual, extrae su ayudante a un archivo de test compartido del motor (`src/test/`), sin cambiar lo que comprueba el de sprites.
+
+- [ ] **Paso 2: míralos fallar.** `pnpm --filter @ss-link/engine-pokemon-hgss exec vitest run src/text`
+
+- [ ] **Paso 3: implementa**
+
+`names.ts`:
+
+```ts
+// Los nombres del juego (movimientos, habilidades, objetos), sacados de los textos de la ROM (ADR 0042): salen como en la
+// partida de cada uno, con sus abreviaturas y en su idioma.
+import type { RomReader } from '@ss-link/core';
+import { decodeMessages, type GameText, type NameKind } from '@ss-link/family-pokemon';
+import { openNarc, romFiles } from '@ss-link/system-nds';
+
+/** El paquete de textos del juego, en el mismo sitio en HeartGold EU (inglés) y SoulSilver ES. */
+const ARCHIVE = 'a/0/2/7';
+/** Dónde está cada lista dentro del paquete. Iguales en las versiones comprobadas; si una cambia, pasa a sus datos. */
+const FILES: Record<NameKind, number> = { move: 750, ability: 720, item: 222 };
+
+export function gameText(rom: RomReader): GameText {
+  const known = new Map<NameKind, Promise<readonly string[] | null>>();
+  const load = async (kind: NameKind) => {
+    const file = (await romFiles(rom)).open(ARCHIVE);
+    const narc = file && (await openNarc(file));
+    const bytes = await narc?.file(FILES[kind]);
+    return bytes ? decodeMessages(bytes) : null;
+  };
+  return {
+    names(kind) {
+      const before = known.get(kind);
+      if (before) return before;
+      const value = load(kind);
+      known.set(kind, value);
+      value.catch(() => known.delete(kind));
+      return value;
+    },
+  };
+}
+```
+
+Si los tests de la tarea piden que un `null` por archivo ausente no se recuerde, no hace falta: un `null` es definitivo para esa ROM. Solo se olvida un fallo de lectura (promesa rechazada).
+
+En `index.ts`, justo tras ofrecer `SPRITES`:
+
+```ts
+    // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
+    if (romFile) provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
+```
+
+Si el motor tiene un test que comprueba qué capacidades ofrece con y sin `ROM` (busca `SPRITES` en `engine.test.ts`), añade `GAME_TEXT` al mismo test.
+
+`tools/names/cli.ts`: abre la ROM que se le pasa y lee las tres listas con `gameText` (con un `RomReader` sobre el archivo, como `tools/sprites/cli.ts`). Por cada una, imprime:
+- cuántos nombres hay;
+- cuántos difieren de la lista de la app (`moveName`, `abilityName`, `itemName`);
+- y los diez primeros que difieren («235 «Fotosíntesis» → «Síntesis»»).
+
+Uso: `pnpm --filter @ss-link/tools names -- <rom>`. Mira cómo `tools/sprites/cli.ts` resuelve las rutas con `INIT_CWD` y haz lo mismo. Un test de la lógica de comparación (función pura en `tools/names/compare.ts`, con su `compare.test.ts`), como hacen las otras herramientas.
+
+ADR 0042:
+
+```markdown
+# 0042. Los nombres del juego salen de la ROM de cada jugador
+
+- Estado: Propuesto
+- Fecha: 2026-12-14
+
+## Contexto
+
+La tarjeta de un Pokémon enseña sus movimientos (ADR 0041), su habilidad y su objeto con las listas de la app (`moves-es.json`, `abilities-es.json`, `items-es.json`), que son las de los juegos actuales. SoulSilver español dice otra cosa en 70 movimientos, 14 habilidades y 130 objetos: nombres distintos («Síntesis» y no «Fotosíntesis») y abreviaturas del juego, que solo deja 12 letras. Quien juega en inglés ve los nombres en español.
+
+## Decisión
+
+- Capacidad nueva `GAME_TEXT` (`pokemon.game-text`) en la familia: `names(kind)` da los nombres de movimientos, habilidades u objetos tal como los escribe la ROM, o null. La ofrece cada motor.
+- La familia sabe leer los archivos de mensajes de la 4.ª generación (`gen4/msg.ts`); el motor de HG/SS sabe dónde están (`a/0/2/7`: 750, 720 y 222, iguales en HeartGold EU y SoulSilver ES).
+- Los nombres llegan a la interfaz por el canal de cada funcionalidad, como los iconos (ADR 0035): la interfaz los pide una vez (`useGameNames`) y la lógica los contesta (`serveNames`).
+- Respaldo: mientras no llegan, o si falta uno, las listas de la app; si tampoco, el número.
+- Los equipos de los amigos se ven con los nombres de tu ROM: por la sala solo viajan números. El formato de red no cambia.
+
+## Alternativas consideradas
+
+- **Corregir las listas de la app con los nombres de SoulSilver español:** siempre en español, aunque la ROM sea inglesa, y otro juego traería otros nombres.
+- **Corregir a mano solo los nombres distintos, sin abreviar:** más legible, pero no es lo que dice el juego.
+
+## Consecuencias
+
+- Cada motor que quiera nombres propios ofrece `GAME_TEXT`; otra generación trae su propio lector de textos.
+- Los números de archivo son constantes del motor mientras sean iguales en todas sus versiones.
+- Las listas de la app se quedan como respaldo, y para lo que no tiene ROM delante (el código de los combates en pareja las sigue usando).
+- Los números de objeto cambian entre generaciones: juntar generaciones en una sala (hoy imposible, ADR 0013) necesitará su propio diseño.
+```
+
+- [ ] **Paso 4: comprueba que pasan,** y ejecuta `tools/names` con la ROM real:
+
+`pnpm --filter @ss-link/tools names -- "D:/JUEGOS/roms/4833 - Pokemon - Edicion Plata SoulSilver (Spain).nds"`
+Esperado: 468 movimientos, 124 habilidades y 537 objetos, y entre los distintos «235 «Fotosíntesis» → «Síntesis»». Con `4839 - Pokemon - HeartGold Version (Europe) (Rev 10).nds`, nombres en inglés («Synthesis»). Pega la salida en el informe. Las ROMs son del colaborador: no las copies ni pongas nada de ellas en el repositorio.
+
+- [ ] **Paso 5: commit**
+
+```bash
+git add packages/families/pokemon packages/engines/pokemon-hgss tools/names tools/package.json docs/adr/0042-los-nombres-del-juego-salen-de-la-rom-de-cada-jugador.md README.md
+git commit -m "feat(hgss): los nombres del juego, sacados de la ROM (ADR 0042)
+
+Co-Authored-By: <tu modelo> <noreply@anthropic.com>"
+```
+
+---
+
+### Tarea 9: los nombres llegan a la tarjeta y a la lista (`serveNames`, `useGameNames`)
+
+**Archivos:**
+- Crear: `packages/families/pokemon/src/names.ts` y `names.test.ts`
+- Crear: `packages/families/pokemon/src/ui/useGameNames.ts` y `useGameNames.test.tsx`
+- Modificar: `packages/families/pokemon/src/ui/MonSprite.tsx` (el tipo `SpriteChannel`), `MonSummary.tsx`, `PartyList.tsx`, `ui/index.ts`, `src/index.ts`
+- Tests: `MonSummary.test.tsx`, `PartyList.test.tsx`
+- Modificar: `packages/families/pokemon/CLAUDE.md`
+
+**Interfaces:**
+- Consume: `GameText` y `NameKind` (tarea 8); `moveName`, `abilityName` e `itemName` (las listas de la app).
+- Produce:
+  ```ts
+  // names.ts (sin React)
+  export interface NamesRequest { t: 'names' }
+  export interface NamesMsg { t: 'names'; moves: readonly string[] | null; abilities: readonly string[] | null; items: readonly string[] | null }
+  /** Contesta la petición de nombres con lo que dé el juego; lo que falle va como null. Nadie se queda esperando. */
+  export function serveNames(text: GameText | Unavailable, post: (m: NamesMsg) => void): Promise<void>;
+  /** Cómo se llama cada cosa: los de la ROM, o las listas de la app, o `#número`. */
+  export interface GameNames { move(id: number): string; ability(id: number): string; item(id: number): string | null }
+  /** Los nombres con esas listas de la ROM (o sin ellas: las de la app). */
+  export function gameNames(rom?: Partial<Omit<NamesMsg, 't'>>): GameNames;
+  // ui/useGameNames.ts
+  export function useGameNames(channel: SpriteChannel): GameNames;
+  ```
+
+**Reglas:**
+- `gameNames`:
+  - `move(id)`: el de la ROM si existe y no está vacío; si no, `moveName(id)`; si no, `#id`.
+  - `ability(id)`: igual con `abilityName`.
+  - `item(id)`: igual con `itemName`, pero el 0 (ninguno) es `null`, y un número desconocido también es `null`, como hoy `itemName`. Comprueba qué hace hoy `itemName` con el 0 y respétalo.
+  - **El texto 0 de la ROM nunca se usa como nombre.**
+- `useGameNames(channel)`:
+  - pide `{ t: 'names' }` al montarse (una vez por canal);
+  - escucha `NamesMsg` (`t === 'names'` con `moves`, `abilities` o `items` como claves, para no confundirlo con su propia petición);
+  - devuelve `gameNames(lo recibido)`; hasta que llega, `gameNames()`.
+  - Valida lo que llega: cada lista es un array de strings o se toma como null.
+- `SpriteChannel.post` acepta `SpriteRequest | NamesRequest`. Mantén el nombre `SpriteChannel` para no tocar a quien ya lo usa; amplía su comentario.
+- `MonSummary`:
+  - recibe `names?: GameNames` (sin ella, `gameNames()`);
+  - la línea de habilidad y la sección Movimientos usan `names.ability` y `names.move`;
+  - el respaldo `#id` lo da ya `gameNames`.
+- `PartyList`:
+  - llama a `useGameNames(channel)`;
+  - lo usa para el objeto (`names.item(mon.item ?? 0)`);
+  - y se lo pasa a `MonSummary`.
+
+- [ ] **Paso 1: tests que fallan.**
+  - `names.test.ts`:
+    - `gameNames()` da los de la app («Placaje» para el 33, «Fotosíntesis» para el 235);
+    - `gameNames({ moves })` con una lista en la que el 235 es «Síntesis» da «Síntesis»;
+    - un nombre vacío o fuera de la lista cae al de la app;
+    - un número desconocido en los dos sitios da `#999`;
+    - el objeto 0 es null;
+    - el texto 0 de la ROM no se usa.
+  - `serveNames`:
+    - con un `GameText` de mentira, contesta las tres listas;
+    - con uno que rechaza o da null, contesta null en esa;
+    - con `Unavailable`, contesta las tres a null.
+  - `useGameNames.test.tsx`:
+    - pide una vez;
+    - antes de la respuesta, los de la app;
+    - tras ella, los de la ROM;
+    - un mensaje mal formado no rompe nada (sigue con los de la app).
+  - `MonSummary.test.tsx`: con `names` de mentira, la habilidad y los movimientos salen con esos nombres.
+  - `PartyList.test.tsx`:
+    - al montarse pide los nombres por el canal;
+    - tras contestar con una lista de objetos, el objeto sale con el nombre de la ROM;
+    - la tarjeta usa el nombre de movimiento de la ROM.
+
+    Mira cómo los tests de sprites de este archivo contestan por el canal (`answer`) y haz igual. Ojo: los asertos de lo que se ha pedido (`asked`) del test de `unseen` deben seguir siendo exactos; ahora también habrá una petición `{ t: 'names' }`. Adáptalos para que comprueben solo las peticiones de sprites.
+
+- [ ] **Paso 2: míralos fallar.** `pnpm --filter @ss-link/family-pokemon exec vitest run src/names.test.ts src/ui`
+
+- [ ] **Paso 3: implementa** según las reglas. `names.ts` va fuera de `ui/` y sin React. Exporta `serveNames`, `gameNames` y los tipos desde `src/index.ts`, y `useGameNames` desde `ui/index.ts`.
+
+- [ ] **Paso 4: comprueba que pasan.** La suite de la familia entera y `themes.test.tsx`.
+
+- [ ] **Paso 5: `CLAUDE.md` de la familia:**
+  - `names.ts` (la petición, `serveNames` y `gameNames` con su respaldo);
+  - `useGameNames`;
+  - y que `MonSummary` y `PartyList` usan los nombres de la ROM.
+
+- [ ] **Paso 6: commit**
+
+```bash
+git add packages/families/pokemon
+git commit -m "feat(pokemon): la tarjeta y la lista usan los nombres de la ROM
+
+Co-Authored-By: <tu modelo> <noreply@anthropic.com>"
+```
+
+---
+
+### Tarea 10: las funcionalidades contestan los nombres
+
+**Archivos:**
+- Modificar:
+  - `packages/features/status-panel/src/logic/index.ts` y `src/messages.ts`;
+  - `packages/features/friend-panel/src/logic/index.ts` y `src/messages.ts`;
+  - `packages/features/encounter-panel/src/logic/index.ts`, `src/messages.ts` y `src/ui/EncounterPanel.tsx`.
+- Tests: los de lógica e interfaz de esas tres.
+- Modificar: el `CLAUDE.md` de cada una (una línea).
+
+**Interfaces:**
+- Consume: `GAME_TEXT`, `serveNames`, `NamesRequest`, `NamesMsg` (`@ss-link/family-pokemon`) y `useGameNames` (`@ss-link/family-pokemon/ui`).
+
+**Qué hace cada una:**
+- **«Tu equipo» (status-panel):**
+  - `StatusPanelMessage` gana `NamesMsg | NamesRequest`;
+  - la lógica, al recibir `{ t: 'names' }`, llama `void serveNames(ctx.capabilities.get(GAME_TEXT), (m) => channel.post(m))`, junto a lo de los sprites.
+- **Amigos (friend-panel):**
+  - `FriendPanelRequest` gana `{ t: 'names' }`;
+  - `FriendPanelMessage` gana `NamesMsg`;
+  - en el manejador de peticiones, igual que `sprites`, con un comentario: los nombres del equipo de un amigo salen de tu ROM (ADR 0042).
+- **«Rival en combate» (encounter-panel):**
+  - su canal pasa a llevar `EncounterMsg | NamesMsg | NamesRequest` (añade `EncounterPanelMessage` en `messages.ts`, como `StatusPanelMessage`);
+  - la lógica contesta la petición;
+  - la interfaz llama `useGameNames(channel)` y pasa `names` a `MonSummary`;
+  - ojo: la interfaz hoy hace `channel.on(setMsg)` con todo; ahora debe quedarse solo con los `EncounterMsg` (`'reason' in m || 'opponents' in m`).
+  - Mira cómo lo hace status-panel.
+
+- [ ] **Paso 1: tests que fallan.**
+  - En la lógica de cada una: al recibir `{ t: 'names' }` con un `GAME_TEXT` de mentira registrado, contesta un `NamesMsg` con sus listas; sin `GAME_TEXT`, contesta las tres a null.
+  - Mira cómo los tests de lógica de status-panel prueban la petición de sprites y haz lo mismo.
+  - En la interfaz de encounter-panel: pide los nombres; tras contestar, la tarjeta del salvaje usa el nombre de movimiento de la ROM; un `NamesMsg` no rompe el estado del panel.
+
+- [ ] **Paso 2: míralos fallar,** con `vitest run` de cada paquete.
+
+- [ ] **Paso 3: implementa.**
+
+- [ ] **Paso 4: comprueba que pasan,** y después `pnpm typecheck` y `pnpm test` enteros.
+
+- [ ] **Paso 5: commit**
+
+```bash
+git add packages/features
+git commit -m "feat: Tu equipo, Amigos y Rival en combate contestan los nombres del juego
+
+Co-Authored-By: <tu modelo> <noreply@anthropic.com>"
+```
+
+---
+
+### Tarea 6 (al final, tras la 10): comprobar en la app, publicar la rama y abrir el PR
 
 **Archivos:** ninguno del repositorio (las capturas van fuera, ver `CLAUDE.md` → «Capturas en el PR»).
 
