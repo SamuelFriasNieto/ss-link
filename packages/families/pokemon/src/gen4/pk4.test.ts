@@ -19,6 +19,7 @@ const cyndaquil = (pid: number): PartyMon => ({
   evs: { hp: 4, atk: 252, def: 0, spa: 1, spd: 255, spe: 128 },
   ability: 0,
   item: 249,
+  moves: [{ id: 52, pp: 25 }, { id: 43, pp: 30 }],
 });
 
 /**
@@ -166,4 +167,29 @@ test('de dónde es y qué movimientos tiene', () => {
   dv.setUint16(0x90, 20, true);
   expect(monOrigin(encryptPid0(plain))).toEqual({ trainerId: 0x89abcdef, exp: 1348, language: 7, moves: [33, 45, 75, 0] });
   expect(monOrigin(new Uint8Array(PK4_PARTY_SIZE).fill(3))).toBeNull();
+});
+
+test('los movimientos y sus PP están al principio del bloque B (0x28 y 0x30), sin los huecos vacíos', () => {
+  const plain = new Uint8Array(PK4_PARTY_SIZE);
+  const dv = new DataView(plain.buffer);
+  dv.setUint16(0x08, 152, true);
+  [33, 0, 75, 22].forEach((m, i) => dv.setUint16(0x28 + i * 2, m, true));
+  [35, 0, 25, 9].forEach((pp, i) => dv.setUint8(0x30 + i, pp));
+  dv.setUint16(0x90, 20, true);
+  expect(decodePartyPk4(encryptPid0(plain))?.moves).toEqual([
+    { id: 33, pp: 35 },
+    { id: 75, pp: 25 },
+    { id: 22, pp: 9 },
+  ]);
+});
+
+test('los movimientos sobreviven a codificar y descodificar', () => {
+  const moves = [{ id: 33, pp: 35 }, { id: 45, pp: 40 }];
+  const mon = partyMon({ pid: 0x1641a4af, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20, moves });
+  expect(decodePartyPk4(encodePartyPk4(mon))?.moves).toEqual(moves);
+});
+
+test('sin movimientos, la lista está vacía', () => {
+  const mon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
+  expect(decodePartyPk4(encodePartyPk4(mon))?.moves).toEqual([]);
 });
