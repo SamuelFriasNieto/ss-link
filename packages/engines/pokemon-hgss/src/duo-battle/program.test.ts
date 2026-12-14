@@ -236,10 +236,10 @@ describe('retener un combate de la historia', () => {
 
 describe('cerrar el combate', () => {
   const MINE = [[1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]] as [number, number][];
-  const after = (side: number, result: number, phase: number = PHASE.fight) => {
+  const after = (side: number, result: number) => {
     m.battle(DUO_TYPE, 3, result);
     m.box(BOX.side, side);
-    m.box(BOX.phase, phase);
+    m.box(BOX.phase, PHASE.fight);
     m.box(BOX.task, TASK_AT);
     m.box(BOX.party, SAVE_PARTY);
     m.box(BOX.profile, SAVE_PROFILE);
@@ -273,14 +273,6 @@ describe('cerrar el combate', () => {
     expect(after(1, 2)).toBe(0);
     expect(m.log).toEqual([`free ${ENCOUNTER_AT.toString(16)}`, `jump ${TASK_AT.toString(16)} blackout`]);
     expect(m.mons(SAVE_PARTY)[0]).toEqual([1, 77]);
-  });
-
-  test('uno que no cuenta deja la partida como estaba, y nadie va al Centro Pokémon', () => {
-    after(1, 2, PHASE.void);
-    expect(m.mons(SAVE_PARTY)).toEqual(MINE);
-    expect(m.mons(PARTIES[0])).toEqual(MINE);
-    expect(m.log).toEqual(['game']);
-    expect(m.r(SETUP_AT + SETUP.result)).toBe(1);
   });
 
   test('un Pokémon que no estaba en la partida no entra en ella', () => {

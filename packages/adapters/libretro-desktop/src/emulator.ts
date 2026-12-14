@@ -146,6 +146,11 @@ export class LibretroEmulator implements Emulator, Memory {
     return false;
   }
 
+  checkpoint(): { back(): boolean } | null {
+    const state = this.loaded ? this.core.serialize() : null;
+    return state && { back: () => this.core.unserialize(state) };
+  }
+
   unload(): void {
     if (!this.alive) return;
     this.alive = false;

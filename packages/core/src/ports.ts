@@ -85,6 +85,12 @@ export interface Memory {
    * décimas de segundo como mucho: nunca en cada fotograma.
    */
   writeCode(region: string, pieces: readonly MemoryPiece[]): boolean;
+  /**
+   * Guarda este momento del juego, en la memoria del PC, y devuelve cómo volver a él (ADR 0039). Null si ahora no se
+   * puede. `back` deja el juego como estaba, y false, sin cambiar nada, si ya no se puede. No es un estado de guardado:
+   * no sale de aquí, y es para deshacer algo que se ha empezado y no puede acabar.
+   */
+  checkpoint(): { back(): boolean } | null;
 }
 
 /** Unos bytes y dónde van. */

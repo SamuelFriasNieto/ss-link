@@ -3,6 +3,7 @@
 // acaben igual, que cada partida siga siendo la suya y que se pueda seguir jugando.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-battle -- <rom A> <copia A.sav> [<rom B> <copia B.sav>] [opciones]
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
+//     También: se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
 import { type ChildProcess, fork } from 'node:child_process';
@@ -95,13 +96,15 @@ class Player {
 /** Los dos juegos a la vez, con una sala entre medias que tarda `delay` fotogramas. El orden es el mismo para los dos. */
 class Room {
   time = 0;
+  /** Quien se ha ido. Su juego se queda parado. */
+  left: Player | null = null;
   private readonly queue: { at: number; packet: WirePacket }[] = [];
   constructor(readonly a: Player, readonly b: Player) {}
 
   async step(frames: number, a: { keys?: string[]; touch?: Point } = {}, b = a): Promise<void> {
     for (let i = 0; i < frames; i++) {
       this.time++;
-      const outs = await Promise.all([this.a.run(1, a.keys, a.touch), this.b.run(1, b.keys, b.touch)]);
+      const outs = await Promise.all([this.left === this.a ? [] : this.a.run(1, a.keys, a.touch), this.left === this.b ? [] : this.b.run(1, b.keys, b.touch)]);
       outs.forEach((out, n) => {
         if (out.length) [this.a, this.b][n].sent.push(this.time);
         for (const packet of out) this.queue.push({ at: this.time + delay, packet });
@@ -112,6 +115,14 @@ class Room {
         this.b.inbox.push(packet);
       }
     }
+  }
+  /** Se corta la conexión de uno. El retado pone el orden: lo suyo ya está en orden, y lo que iba de camino al otro se pierde. */
+  async drop(who: Player): Promise<void> {
+    this.left = who;
+    const stays = who === this.a ? this.b : this.a;
+    const lost = this.queue.splice(0).map((q) => q.packet);
+    if (stays === this.a) stays.inbox.push(...lost);
+    await stays.ask({ op: 'gone' });
   }
   async press(key: string, after = 20): Promise<void> {
     await this.step(6, { keys: [key] });
@@ -138,15 +149,17 @@ const SAGE = { trainer: 51, map: 155, x: 20, y: 17 };
 const RED = 260;
 
 /** Juega por los dos, sin pensar: luchar, el primer movimiento, y a quien se pueda. Si nada avanza, saca a otro. */
-async function fight(room: Room, name: string): Promise<boolean> {
-  const fighting = () => room.a.phase === 'fighting' || room.b.phase === 'fighting';
+async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }): Promise<boolean> {
+  const fighting = () => [room.a, room.b].some((p) => p !== room.left && p.phase === 'fighting');
   const slots: Point[] = [[64, 85], [190, 85], [64, 130], [190, 130], [64, 45], [190, 45]];
   let tries = 0;
   for (let i = 0; i < 400 && fighting(); i++) {
+    if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
     const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
-    if (room.time - last > 6000) return false;
-    if (room.time - last < 400) {
+    if (room.time - last > (room.left ? 40_000 : 6000)) return false;
+    if (room.time - last < 400 || (room.left && i % 6 < 5)) {
       for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) if (fighting()) await room.tap(p);
+      if (room.left) await room.press('B', 40); // sin el otro no se sabe si avanza: por si ha entrado en un menú
     } else {
       // El menú del equipo: quitar el aviso, volver a la lista y probar con otro.
       for (const p of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as Point[]) if (fighting()) await room.tap(p, p, 40);
@@ -196,6 +209,28 @@ async function scenario(name: string): Promise<void> {
     if (name === 'perder') await a.ask({ op: 'foes', trainer: RED });
     await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
     await room.step(60);
+    if (name.startsWith('se-va-')) {
+      const [leaves, stays] = name.startsWith('se-va-a') ? [a, b] : [b, a];
+      const done = await fight(room, name, { who: leaves, time: room.time + Number(/\d+$/.exec(name)?.[0] ?? 2400) });
+      await room.shot(`${name}-acabado`);
+      check(done, `el combate de ${stays.name} acaba aunque ${leaves.name} se haya ido`);
+      console.log(`      para ${stays.name}: ${stays.outcome?.result}`);
+      if (stays === b) check(b.outcome?.result === 'void', 'al compañero no le cuenta');
+      for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'A' : 'B');
+      for (let i = 0; i < 6; i++) await room.press('B');
+      await room.step(300);
+      await room.shot(`${name}-fin`);
+      const [old, now] = [before[stays === a ? 0 : 1], await stays.ask<Save>({ op: 'save' })];
+      check(now.run === old.run && now.mons.map((m) => m.pid).join() === old.mons.map((m) => m.pid).join(), `${stays.name} sigue siendo ${old.run}`);
+      if (stays === b) check(now.mons.map((m) => m.hp).join() === old.mons.map((m) => m.hp).join(), 'con sus Pokémon como estaban');
+      const was = await stays.ask<{ x: number; z: number } | null>({ op: 'where' });
+      await room.step(40, { keys: ['DOWN'] });
+      await room.step(40);
+      const is = await stays.ask<{ x: number; z: number } | null>({ op: 'where' });
+      if (!is) console.log(`      ${stays.name} está en: ${await stays.ask<string>({ op: 'tasks' })}`);
+      check(was !== null && is !== null && (was.x !== is.x || was.z !== is.z), `${stays.name} puede andar`);
+      return;
+    }
     const done = await fight(room, name);
     await room.shot(`${name}-acabado`);
     check(done, 'el combate acaba en los dos juegos');

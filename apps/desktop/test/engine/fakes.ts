@@ -83,6 +83,9 @@ export class FakeEmulator implements Emulator, Memory {
   writeCode(): boolean {
     return false;
   }
+  checkpoint() {
+    return null;
+  }
 
   write(region: string, address: number, bytes: Uint8Array) {
     this.pokes.push([region, address, bytes.slice()]);

@@ -39,6 +39,17 @@ describe.skipIf(!existsSync(DLL))('estados de guardado con el núcleo real', () 
     expect(emu.read('main')!.u32(MARK)).toBe(0x01010101);
   });
 
+  test('un punto de retorno devuelve el juego a ese momento, las veces que haga falta', () => {
+    emu.write('main', MARK, Uint8Array.of(7, 7, 7, 7));
+    const then = emu.checkpoint()!;
+    for (let i = 0; i < 2; i++) {
+      emu.write('main', MARK, Uint8Array.of(8, 8, 8, 8));
+      emu.runFrame();
+      expect(then.back()).toBe(true);
+      expect(emu.read('main')!.u32(MARK)).toBe(0x07070707);
+    }
+  });
+
   test('un estado dañado del mismo tamaño se rechaza y el juego sigue como estaba', () => {
     const state = emu.saveState()!;
     emu.write('main', MARK, Uint8Array.of(4, 4, 4, 4));

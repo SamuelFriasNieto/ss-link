@@ -62,8 +62,6 @@ export const PHASE = {
   fight: 3,
   /** Acabado y cerrado. */
   done: 4,
-  /** En marcha, pero que no cuente: al cerrarlo, la partida queda como estaba. */
-  void: 5,
 } as const;
 
 /** Campos de las estructuras del juego. */
@@ -305,9 +303,6 @@ encounter:
 ; El combate ha acabado, y el juego va a copiar a la partida el equipo y la ficha del primer jugador.
   ldr r0, [r7, #${SETUP.result}]
   str r0, [r5, ${word(BOX.result)}]
-  ldr r0, [r5, ${word(BOX.phase)}]
-  cmp r0, #${PHASE.fight}
-  bne enc_void
   ldr r0, [r5, ${word(BOX.side)}]
   lsls r0, r0, #3
   adds r0, r0, r7
@@ -316,11 +311,6 @@ encounter:
   ldr r3, =merge
   adds r3, #1
   blx r3
-  b enc_restore
-enc_void:
-  movs r0, #${WON}        ; que nadie vuelva al Centro Pokémon
-  str r0, [r7, #${SETUP.result}]
-enc_restore:
   ldr r0, [r5, ${word(BOX.party)}]
   ldr r1, [r7, #${SETUP.parties}]
   ldr r3, =copyParty

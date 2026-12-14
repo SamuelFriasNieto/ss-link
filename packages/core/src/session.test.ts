@@ -115,7 +115,7 @@ describe('startSession', () => {
 
   test('la memoria de la sesión viene del puerto Memory', () => {
     const ports = new PortRegistry();
-    const mem: Memory = { regions: () => [MAIN], read: (name) => (name === 'main' ? new MemoryView(MAIN, new Uint8Array(16)) : null), write: () => false, writeCode: () => false };
+    const mem: Memory = { regions: () => [MAIN], read: (name) => (name === 'main' ? new MemoryView(MAIN, new Uint8Array(16)) : null), write: () => false, writeCode: () => false, checkpoint: () => null };
     ports.set(MEMORY, mem);
     const s = startSession(identity(null), plugins(), ports);
     expect(s.ctx.memory()?.region.name).toBe('main');
@@ -125,7 +125,7 @@ describe('startSession', () => {
   test('ctx.memory puede pedir solo un trozo de una región', () => {
     const asked: unknown[] = [];
     const ports = new PortRegistry();
-    ports.set(MEMORY, { regions: () => [], write: () => false, writeCode: () => false, read: (...args) => (asked.push(args), null) });
+    ports.set(MEMORY, { regions: () => [], write: () => false, writeCode: () => false, checkpoint: () => null, read: (...args) => (asked.push(args), null) });
     const { ctx } = startSession(identity(null), plugins(), ports);
     ctx.memory(undefined, { address: 0x02000010, length: 4 });
     ctx.memory('otra', { address: 8, length: 2 });

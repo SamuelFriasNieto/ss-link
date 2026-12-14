@@ -8,8 +8,10 @@ import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call
 import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, unpackCode } from './functions';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, isOurs, MAX_ARGS, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, TASK, TICK_PRIORITY, TRAINER_SIZE } from './program';
+import { StandIn } from './stand-in';
 import { type GamePacket, readOut, takeIn } from './wire';
 
+const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 /** Cuántos lleva cada uno. */
 const TEAM = 3;
 /** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
@@ -22,6 +24,8 @@ const FIELD = { save: 0x0c, task: 0x10 };
 /** En la tabla de paquetes, el combate en marcha; y en él, sus Pokémon en el campo. */
 const COMMANDS_OWNER = 8;
 const BATTLERS = 0x34;
+/** Y los equipos de los cuatro. */
+const BATTLE_PARTIES = 0x68;
 /** En un entrenador, su nombre. */
 const TRAINER_NAME = { at: 0x14, chars: 8 };
 
@@ -68,11 +72,16 @@ export class Duel implements DuoBattle {
   private side = 0;
   private inbox: GamePacket[] = [];
   private outbox: GamePacket[] = [];
+  /** Lo que ha salido y aún no ha vuelto: si el otro se va, no volverá. */
+  private flying: GamePacket[] = [];
   private pausedAt: number | null = null;
   private battlers = false;
   private before: { party: Uint8Array; profile: Uint8Array } | null = null;
   private ended: DuoOutcome | null = null;
   private gone = false;
+  private standIn = new StandIn();
+  /** Siendo el compañero: el momento de antes de unirse, para volver a él si el retado se va. */
+  private wayBack: { back(): boolean } | null = null;
 
   constructor(private readonly deps: DuelDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -122,12 +131,18 @@ export class Duel implements DuoBattle {
   }
 
   partnerGone(): void {
-    if (this.state === 'fighting') this.gone = true;
-    else if (this.state === 'joining') this.reset();
+    if (this.state === 'joining') this.reset();
+    if (this.state !== 'fighting') return;
+    if (this.side === 0) this.gone = true;
+    else if (this.wayBack?.back()) {
+      // El combate lo decide el juego que se ha ido: este vuelve a su mapa, como si no se hubiera unido.
+      this.script = null;
+      this.finish('void');
+    }
   }
 
   exchange(received: readonly DuoPacket[]): DuoPacket[] {
-    this.inbox.push(...received);
+    this.receive(received);
     this.keepAlive();
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true };
@@ -136,9 +151,32 @@ export class Duel implements DuoBattle {
     if (this.script) this.advance(this.script);
     if (this.state === 'fighting') {
       this.collect();
+      if (this.gone) this.answerAlone();
       this.deliver();
     }
+    this.flying.push(...this.outbox);
     return this.outbox.splice(0);
+  }
+
+  private receive(packets: readonly GamePacket[]): void {
+    for (const p of packets) {
+      this.standIn.see(p);
+      if (p.from === this.side) this.flying.shift(); // vuelven en el orden en que salieron
+    }
+    this.inbox.push(...packets);
+  }
+
+  /** El otro se ha ido: lo de este juego ya no sale, y se contesta aquí mismo. */
+  private answerAlone(): void {
+    this.receive([...this.flying.splice(0), ...this.outbox.splice(0)]);
+    this.receive(this.standIn.answers(() => this.partnerReplacement()));
+  }
+
+  /** El primero del compañero que siga en pie. */
+  private partnerReplacement(): number {
+    const battle = this.u32(this.u32(this.code!.commandsPointer) + COMMANDS_OWNER);
+    const mons = this.monsAt(this.u32(battle + BATTLE_PARTIES + 2 * 4));
+    return Math.max(0, mons.findIndex((m) => m !== null && !m.egg && m.hp > 0));
   }
 
   // ---- El código dentro del juego
@@ -251,6 +289,8 @@ export class Duel implements DuoBattle {
     while (!task) {
       const field = this.deps.watch.read();
       if (field && !field.busy) {
+        this.wayBack = this.deps.memory.checkpoint();
+        if (!this.wayBack) throw new GaveUp();
         this.box('phase', PHASE.held);
         task = (yield* this.call(fn.createFieldTask, [field.at, this.program!.wait, 0], { address: field.at + FIELD.task, value: 0 })) ?? 0;
         if (!task) this.box('phase', PHASE.idle);
@@ -294,6 +334,8 @@ export class Duel implements DuoBattle {
     this.w32(this.program!.out, 0);
     this.w32(this.program!.in, 0);
     this.inbox = [];
+    this.flying = [];
+    this.standIn = new StandIn();
     this.pausedAt = null;
     this.battlers = false;
     this.box('side', this.side);
@@ -317,13 +359,12 @@ export class Duel implements DuoBattle {
       yield;
     }
     const result = this.box('result');
-    const voided = this.gone && this.side === 1;
     // Lo que quede por mandar al otro sale ya: lo que hace falta para que su juego también acabe.
     while (this.u32(this.program!.out) > 0) yield;
     this.box('active', 0);
     this.box('phase', PHASE.idle);
     this.check();
-    this.finish(voided ? 'void' : result === 1 ? 'won' : 'lost');
+    this.finish(result === 1 ? 'won' : 'lost');
     const { fn } = this.ready();
     yield* this.call(fn.freeCommands, []);
     yield* this.call(fn.syncFree, []);
@@ -342,6 +383,7 @@ export class Duel implements DuoBattle {
     this.state = 'idle';
     this.current = null;
     this.gone = false;
+    this.wayBack = null;
     this.inbox = [];
   }
 
@@ -349,7 +391,7 @@ export class Duel implements DuoBattle {
 
   private remember(): void {
     const save = this.deps.save();
-    const [party, profile] = [save && this.read(save.party, PARTY.mons + PARTY.max * PARTY.mon), save && this.read(save.profile, PROFILE_SIZE)];
+    const [party, profile] = [save && this.read(save.party, PARTY_SIZE), save && this.read(save.profile, PROFILE_SIZE)];
     if (!party || !profile) throw new GaveUp();
     this.before = { party, profile };
   }
@@ -373,7 +415,11 @@ export class Duel implements DuoBattle {
 
   private partyMons(): (PartyMon | null)[] {
     const save = this.deps.save();
-    const raw = save && this.read(save.party, PARTY.mons + PARTY.max * PARTY.mon);
+    return save ? this.monsAt(save.party) : [];
+  }
+
+  private monsAt(address: number): (PartyMon | null)[] {
+    const raw = this.read(address, PARTY_SIZE);
     if (!raw) return [];
     const count = new DataView(raw.buffer, raw.byteOffset).getUint32(PARTY.count, true);
     return Array.from({ length: Math.min(count, PARTY.max) }, (_, i) => decodePartyPk4(raw.slice(PARTY.mons + i * PARTY.mon, PARTY.mons + (i + 1) * PARTY.mon)));

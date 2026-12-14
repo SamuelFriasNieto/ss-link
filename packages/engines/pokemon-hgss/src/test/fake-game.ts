@@ -86,6 +86,10 @@ export class FakeGame {
       this.codeWrites++;
       return pieces.every(({ address, bytes }) => this.memory.write(region, address, bytes));
     },
+    checkpoint: () => {
+      const then = this.ram.slice();
+      return { back: () => (this.ram.set(then), true) };
+    },
   };
   /** Cuántas veces se ha cambiado código: cada una para el juego un momento. */
   codeWrites = 0;

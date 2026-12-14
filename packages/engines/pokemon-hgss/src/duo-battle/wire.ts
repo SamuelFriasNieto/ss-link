@@ -9,13 +9,24 @@ export interface GamePacket {
 }
 
 /** Los tipos que pasan por un combate en pareja: ponerse de acuerdo en dónde va cada uno, y el propio combate. */
-const SYNC = { arrived: 16, all: 17, one: 18 };
-/** Antes de estos hace falta que el combate haya creado su tabla de paquetes; y antes del 23, sus cuatro Pokémon. */
-const FIRST_OF_BATTLE = 22;
-const ACTION = 23;
-const LAST_OF_BATTLE = 33;
+export const PACKET = {
+  /** He llegado a tal punto; todos han llegado; y ha llegado tal jugador. */
+  arrived: 16,
+  all: 17,
+  one: 18,
+  /** Cierra el combate de golpe: el juego solo lo usa si se corta la conexión inalámbrica. */
+  close: 22,
+  /** Las órdenes de cada turno y sus respuestas. */
+  action: 23,
+  /** Lo que cada uno dice de sí mismo al empezar (su ficha, su equipo…); y entre medias, los rivales, que los manda el retado. */
+  firstOwn: 24,
+  firstFoes: 29,
+  lastOwn: 33,
+} as const;
+/** Antes de los que siguen a este hace falta que el combate haya creado su tabla de paquetes; y antes de las órdenes, sus cuatro Pokémon. */
+const FIRST_OF_BATTLE = PACKET.close;
 
-export const isBattlePacket = (type: number): boolean => Object.values(SYNC).includes(type) || (type >= FIRST_OF_BATTLE && type <= LAST_OF_BATTLE);
+export const isBattlePacket = (type: number): boolean => (type >= PACKET.arrived && type <= PACKET.one) || (type >= FIRST_OF_BATTLE && type <= PACKET.lastOwn);
 
 /** Lo que hay en la cola de salida. Null si no tiene sentido: entonces hay que dejar el combate. */
 export function readOut(bytes: Uint8Array, from: number): GamePacket[] | null {
@@ -50,10 +61,10 @@ export function takeIn(inbox: GamePacket[], ready: Ready): { bytes: Uint8Array; 
   while (inbox.length > 0 && !pause) {
     const [{ type, data }] = inbox;
     const length = (data.length + 11) & ~3;
-    if (size + length > IN_ROOM || (type >= FIRST_OF_BATTLE && !ready.commands) || (type === ACTION && !ready.battlers)) break;
+    if (size + length > IN_ROOM || (type >= FIRST_OF_BATTLE && !ready.commands) || (type === PACKET.action && !ready.battlers)) break;
     parts.push(inbox.shift()!);
     size += length;
-    pause = type === SYNC.all;
+    pause = type === PACKET.all;
   }
   const bytes = new Uint8Array(size);
   const dv = new DataView(bytes.buffer);

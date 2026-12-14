@@ -8,7 +8,7 @@ export type Order =
   /** `engine: false`: sin la app, como al abrir la partida. */
   | { op: 'run'; frames: number; keys?: string[]; touch?: [number, number]; packets?: WirePacket[]; engine?: boolean }
   | { op: 'expect'; partner: boolean }
-  | { op: 'alone' | 'together' | 'gone' | 'available' | 'where' | 'save' | 'code' }
+  | { op: 'alone' | 'together' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
   | { op: 'join'; challenge: DuoChallenge }
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }

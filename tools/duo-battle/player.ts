@@ -131,6 +131,15 @@ async function main(): Promise<void> {
         emu.write('main', setup + 0x1c, new Uint8Array(Uint32Array.of(o.trainer).buffer));
         return call(fn.loadTrainers, [setup, view().u32(field()!.at + 12)!, 11]);
       }
+      case 'tasks': {
+        // Qué está haciendo el juego, para cuando se queda parado: las tareas del mapa, cada una con su paso.
+        field();
+        const v = view();
+        const at = v.u32(fieldPointer)!;
+        const chain: string[] = [];
+        for (let t = v.u32(at + 0x10)!; t && chain.length < 8; t = v.u32(t)!) chain.push(`${v.u32(t + 4)!.toString(16)}:${v.u32(t + 8)}`);
+        return `${chain.join(' < ') || 'ninguna'}; mapa ${v.u32(at + 0x6c) ? 'en marcha' : 'parado'}; ${duel.phase()}`;
+      }
       case 'save': {
         const run = story.run();
         const mons = party.read();
