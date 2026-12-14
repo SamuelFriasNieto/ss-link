@@ -6,22 +6,26 @@
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
 import type { MemoryPiece } from '@ss-link/core';
 import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode } from './functions';
-import { assemble } from './thumb-asm';
+import { assemble } from '../thumb-asm';
 
 /** Lo que ocupa todo, y dónde va cada parte. */
 export const BLOCK_SIZE = 0x7000;
+/** Detrás de la marca, la huella de lo que va hasta el buzón: cambia sola con el código. Antes de existir, un cero. */
+export const STAMP_AT = 4;
 const CODE_AT = 0x10;
-/** Lo que le toca a cada uno de los que luchan: puntos de experiencia y los de esfuerzo, ya sumados (12 bytes cada uno). */
-const GAINS_AT = 0xa80;
-/** Los movimientos para los que no había hueco: cuántos y, en cada palabra, de quién (arriba) y cuál. */
-const MISSED_AT = 0xaa8;
-export const MAX_MISSED = 5;
 /** Las direcciones encontradas en esta versión, para cuando el código venga ya puesto en un estado guardado. */
 const FOUND_AT = 0x900;
 export const BOX_AT = 0xa00;
 const SLOTS_AT = 0xac0;
 const OUT_AT = 0xb00;
 const IN_AT = 0x2b00;
+/** Lo que le toca a cada uno: puntos de experiencia y los de esfuerzo, ya sumados (12 bytes cada uno, hasta seis). */
+const GAINS_AT = 0x6b00;
+/** Los que no han entrado en el combate y ganan algo (ADR 0044): en cada byte, su hueco en la partida más 1. Acaba en 0. */
+const JOINS_AT = 0x6b48;
+/** Los movimientos para los que no había hueco: cuántos y, en cada palabra, de quién (arriba) y cuál. */
+const MISSED_AT = 0x6b80;
+export const MAX_MISSED = 12;
 /** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
 export const OUT_ROOM = 0x1ff0;
 export const IN_ROOM = 0x3ff0;
@@ -55,7 +59,7 @@ export const BOX = {
   ifValue: 21,
   /** 1 cuando ya se ha repartido la experiencia. Desde entonces, el equipo propio está en el primer sitio. */
   settled: 22,
-  /** Quién ha subido de nivel: un bit por cada uno de los que luchan. */
+  /** Quién ha subido de nivel: un bit por cada uno de los que cobran, en su orden. */
   levelUps: 23,
   size: 24,
 } as const;
@@ -306,7 +310,8 @@ tick_out:
 
 .pool
 ; ---- Reparte la experiencia como lo haría el juego, que en este modo de combate no la da. Además pone el equipo propio
-; en el primer sitio, que es donde el juego busca quién evoluciona.
+; en el primer sitio, que es donde el juego busca quién evoluciona. Detrás de los que lucharon van los que se quedaron
+; fuera y también cobran: al cerrar, cada uno vuelve a su hueco, como los demás.
 ; r4: lo que le toca; r5: contador; r6: el Pokémon; r7: cuál es. Pila: por dónde va, movimiento, valor, quién sube, su bit.
 settle:
   push {r4, r5, r6, r7, lr}
@@ -325,6 +330,36 @@ settle:
   ldr r2, [r1, #${SETUP.parties}]
   str r2, [r0, #${SETUP.parties}]
   str r6, [r1, #${SETUP.parties}]
+  ldr r4, =joins
+settle_join:
+  ldrb r7, [r4]
+  cmp r7, #0
+  beq settle_joined
+  adds r4, #1
+  ldr r1, [r6, #${PARTY.count}]
+  cmp r1, #${PARTY.max}
+  bhs settle_joined
+  adds r0, r1, #1
+  str r0, [r6, #${PARTY.count}]
+  movs r0, #${PARTY.mon}
+  muls r1, r0
+  adds r1, r1, r6
+  adds r1, #${PARTY.mons}
+  subs r7, #1
+  muls r7, r0
+  ldr r0, [r5, ${word(BOX.party)}]
+  adds r0, r0, r7
+  adds r0, #${PARTY.mons}
+  movs r2, #${PARTY.mon / 4}
+settle_join_copy:
+  ldr r3, [r0]
+  str r3, [r1]
+  adds r0, #4
+  adds r1, #4
+  subs r2, #1
+  bne settle_join_copy
+  b settle_join
+settle_joined:
   adds r6, #${PARTY.mons}
   ldr r4, =gains
   movs r7, #0
@@ -406,7 +441,7 @@ settle_next:
   adds r4, #${GAIN.size}
   adds r6, #${PARTY.mon}
   adds r7, #1
-  cmp r7, #${TEAM}
+  cmp r7, #${PARTY.max}
   bne settle_mon
   ldr r5, =box
   ldr r0, [sp, #12]
@@ -601,10 +636,13 @@ export const FOUND = { at: FOUND_AT, words: PACKED_WORDS } as const;
 
 export interface Program {
   base: number;
+  /** La huella de este código, la que hay en `STAMP_AT`. */
+  stamp: number;
   /** Dónde está cada cosa. Las funciones, ya en Thumb. */
   box: number;
   slots: number;
   gains: number;
+  joins: number;
   missed: number;
   out: number;
   in: number;
@@ -632,6 +670,7 @@ export function buildProgram(code: BattleCode, base: number): Program {
     out: base + OUT_AT,
     in: base + IN_AT,
     gains: base + GAINS_AT,
+    joins: base + JOINS_AT,
     missed: base + MISSED_AT,
     outRoom: OUT_ROOM,
     allFree: ALL_FREE,
@@ -643,12 +682,16 @@ export function buildProgram(code: BattleCode, base: number): Program {
   dv.setUint32(0, MARK, true);
   whole.set(bytes, CODE_AT);
   packCode(code).forEach((v, i) => dv.setUint32(FOUND_AT + i * 4, v, true));
+  const stamp = whole.reduce((h, b) => Math.imul(h ^ b, 0x01000193), 0x811c9dc5) >>> 0; // FNV-1a
+  dv.setUint32(STAMP_AT, stamp, true);
   const encounter = labels.encounter | 1;
   return {
     base,
+    stamp,
     box: base + BOX_AT,
     slots: base + SLOTS_AT,
     gains: base + GAINS_AT,
+    joins: base + JOINS_AT,
     missed: base + MISSED_AT,
     out: base + OUT_AT,
     in: base + IN_AT,
@@ -663,5 +706,5 @@ export function buildProgram(code: BattleCode, base: number): Program {
   };
 }
 
-/** Si lo que hay en la base es nuestro, de esta versión de la app o de otra (dentro de un estado de guardado). */
+/** Si lo que hay en la base es nuestro, de esta versión de la app o de otra (dentro de un estado de guardado): de cuál, lo dice `stamp`. */
 export const isOurs = (firstWord: number) => firstWord === MARK;

@@ -2,6 +2,7 @@
 // que se calcula aquí con sus mismas reglas. Quién ha participado se sabe por las órdenes del combate, que pasan todas por
 // la app: en los dos juegos, las mismas y en el mismo orden.
 import type { StatSet } from '@ss-link/family-pokemon';
+import { benchExp } from '../exp-share/code';
 import { type GamePacket, PACKET } from './wire';
 
 /** Lo que da una especie al debilitarla. */
@@ -58,11 +59,17 @@ export class Gains {
     /** Quién es el rival que está en ese sitio del campo y ese hueco de su equipo. */
     private readonly foe: (battler: number, slot: number) => Foe | null,
     private readonly yieldOf: (species: number) => Yield | null,
+    /** Los del equipo que se quedan fuera del combate, si pueden ganar algo: van detrás de los que luchan. */
+    rest: readonly Fighter[] = [],
+    /** Qué parte ganan los que no se enfrentan a un rival, en este momento (ADR 0044). */
+    private readonly percent: () => number = () => 0,
   ) {
     this.mine = side * 2;
-    this.gained = team.map((f) => ({ exp: 0, evs: EV_ORDER.map((stat) => f.evs[stat]) }));
+    this.everyone = [...team, ...rest];
+    this.gained = this.everyone.map((f) => ({ exp: 0, evs: EV_ORDER.map((stat) => f.evs[stat]) }));
   }
   private readonly mine: number;
+  private readonly everyone: readonly Fighter[];
 
   list = (): readonly Gain[] => this.gained;
   /** Alguno de los que han salido lleva la Moneda Amuleto o el Incienso Duplo: el premio es el doble. */
@@ -97,15 +104,19 @@ export class Gains {
   }
 
   private share(faced: ReadonlySet<number>, total: number, gives: Yield): void {
-    const alive = this.team.map((_, i) => i).filter((i) => !this.fainted.has(i));
+    const percent = this.percent();
+    const alive = this.everyone.map((_, i) => i).filter((i) => !this.fainted.has(i));
     const fought = alive.filter((i) => faced.has(i));
-    const holders = alive.filter((i) => this.team[i].item === ITEM.expShare);
+    // Si ya cobra todo el equipo, el objeto no cuenta: quitaría la mitad a los que luchan.
+    const holders = percent > 0 ? [] : alive.filter((i) => this.team[i]?.item === ITEM.expShare);
     const half = holders.length > 0 ? Math.floor(total / 2) : total;
     const each = fought.length > 0 ? Math.max(1, Math.floor(half / fought.length)) : 0;
     const shared = holders.length > 0 ? Math.max(1, Math.floor(half / holders.length)) : 0;
+    // Si los que lucharon han caído a la vez que el rival, el juego no reparte el total entre nadie: la parte es de todo él.
+    const bench = faced.size > 0 ? benchExp(fought.length > 0 ? each : total, percent) : 0;
     for (const i of alive) {
-      const fighter = this.team[i];
-      let exp = (fought.includes(i) ? each : 0) + (holders.includes(i) ? shared : 0);
+      const fighter = this.everyone[i];
+      let exp = (fought.includes(i) ? each : bench) + (holders.includes(i) ? shared : 0);
       if (exp === 0 || fighter.level >= MAX_LEVEL) continue;
       const boost = (percent: number) => (exp = Math.floor((exp * percent) / 100));
       if (fighter.item === ITEM.luckyEgg) boost(150);

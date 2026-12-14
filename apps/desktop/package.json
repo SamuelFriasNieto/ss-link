@@ -28,7 +28,8 @@
     "koffi": "^3.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "@ss-link/feature-friends-on-map": "workspace:*"
+    "@ss-link/feature-friends-on-map": "workspace:*",
+    "@ss-link/feature-exp-share": "workspace:*"
   },
   "devDependencies": {
     "@electron/asar": "^4.3.4",

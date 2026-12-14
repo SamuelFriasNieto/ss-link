@@ -157,6 +157,12 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500): void {
         if (w & 0x800) throw unknown();
         next = pc + 4 + ((w << 21) >> 21) * 2;
         break;
+      case 0xf: { // bl, en dos mitades
+        const low = cpu.load16(pc + 2);
+        if (w & 0x800 || low >> 11 !== 0b11111) throw unknown();
+        next = call((pc + 4 + (((w << 21) >> 21) << 12) + ((low & 0x7ff) << 1) + 1) >>> 0, pc + 4);
+        break;
+      }
       default:
         throw unknown();
     }

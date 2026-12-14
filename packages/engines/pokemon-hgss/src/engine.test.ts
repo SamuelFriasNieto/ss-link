@@ -1,9 +1,11 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
+import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
 import { identifyHgss } from './identify';
+import { BATTLE_BASE, fakeBattle } from './test/fake-battle';
 import { FakeGame } from './test/fake-game';
 import { loadVersions, parseVersions, SAVE_LAYOUT } from './versions';
 
@@ -489,5 +491,37 @@ describe('los sprites (SPRITES, ADR 0035)', () => {
 
   test('donde no se puede leer la ROM, no los ofrece', () => {
     expect(isUnavailable(activate(new PortRegistry(), 'soul-silver-es').ctx.capabilities.get(SPRITES))).toBe(true);
+  });
+});
+
+describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => {
+  const activate = (ports: PortRegistry, versionId: string | null) => {
+    const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    return ctx.capabilities.get(EXP_SHARE);
+  };
+
+  test.each(['soul-silver-es', null])('cambia el código del combate que hay en la ROM, con cualquier versión: %s', async (versionId) => {
+    const game = new FakeGame();
+    const file = overlayRom([{ id: 12, base: BATTLE_BASE, file: fakeBattle.bytes }]);
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
+    const share = activate(ports, versionId);
+    if (isUnavailable(share)) throw new Error(share.reason);
+    await new Promise((r) => setTimeout(r, 0));
+    const at = () => game.ram.slice(BATTLE_BASE - MAIN.base, BATTLE_BASE - MAIN.base + fakeBattle.bytes.length);
+    expect(share.share(50)).toBe(true);
+    game.ram.set(fakeBattle.bytes, BATTLE_BASE - MAIN.base);
+    expect(share.share(50)).toBe(true);
+    expect(at()).not.toEqual(fakeBattle.bytes);
+  });
+
+  test('donde no se puede leer la ROM o la memoria, no la ofrece', () => {
+    const onlyRom = new PortRegistry();
+    onlyRom.set(ROM, { read: async () => new Uint8Array(0) });
+    const onlyMemory = new PortRegistry();
+    onlyMemory.set(MEMORY, new FakeGame().memory);
+    for (const ports of [onlyRom, onlyMemory]) expect(isUnavailable(activate(ports, 'soul-silver-es'))).toBe(true);
   });
 });

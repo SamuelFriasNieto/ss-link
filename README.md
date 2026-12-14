@@ -43,6 +43,7 @@ packages/
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
+  features/exp-share/        experiencia para los Pokémon que no combaten
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
@@ -93,7 +94,7 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, la barra lo dice y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
-| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué controles salen en la barra, y qué paneles salen en la columna y en qué orden. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego** y **Vídeo** aún están vacías | `Esc` cierra |
+| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué controles salen en la barra, y qué paneles salen en la columna y en qué orden. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego**: qué parte de la experiencia gana el resto del equipo (abajo). **Vídeo** todavía está vacía | `Esc` cierra |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
 | Columna | El último botón oculta la columna de la derecha (el rival en combate, la sala, los amigos, tu equipo y el chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
@@ -121,6 +122,15 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 ```
 
 `--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
+
+### Experiencia para el resto del equipo
+
+Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
+
+- El juego hace el resto: el mensaje de cada uno, los niveles, los movimientos y las evoluciones.
+- Los puntos de esfuerzo van enteros. Los huevos, los debilitados y los de nivel 100 no ganan nada.
+- Con esto encendido, el objeto Repartir Experiencia no hace nada más.
+- En los combates en pareja cada uno elige el suyo, y cobran también los que no entran en el combate.
 
 ### Jugar con un amigo (salas)
 

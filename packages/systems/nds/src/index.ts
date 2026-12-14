@@ -30,3 +30,4 @@ export const ndsSystem: SystemPlugin = {
 };
 
 export { ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } from './files';
+export { openOverlay, type Overlay } from './overlays';

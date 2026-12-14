@@ -199,6 +199,16 @@ export interface DuoBattle {
   learn(pid: number, move: number, instead: number | null): void;
 }
 
+/** La experiencia para los Pokémon del equipo que no combaten (ADR 0044). */
+export interface ExpShare {
+  /**
+   * Qué parte de lo que gana cada uno de los que combaten ganan los demás del equipo: de 0 (apagado, el juego tal cual) a
+   * 100. Se llama en cada `frame`, también apagado, y cuenta desde el siguiente rival debilitado. Quien la implementa
+   * decide cuándo y cómo tocar el juego. Devuelve si en este juego se puede, o por qué no.
+   */
+  share(percent: number): true | Unavailable;
+}
+
 /** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */
 export interface MonLook {
   species: number;
@@ -228,5 +238,7 @@ export const OVERWORLD = defineKey<Overworld>('pokemon.overworld');
 export const STORY = defineKey<Story>('pokemon.story');
 /** La ofrece cada motor que sepa hacerlo con su juego: no hay respaldo genérico de familia. */
 export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
+/** La ofrece cada motor que sepa cambiar el reparto de su juego: no hay respaldo genérico de familia. */
+export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');

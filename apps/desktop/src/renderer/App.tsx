@@ -1,5 +1,5 @@
 import { RoomClient } from '@ss-link/adapter-network-websocket';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
@@ -9,13 +9,14 @@ import { loadControls, saveControls } from './controls';
 import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { EngineClient } from './engine-client';
-import { features as featureUis, IN_ROOM } from './features';
+import { features as featureUis, IN_ROOM, IN_SETTINGS } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView, type Notice } from './GameView';
 import { Input } from './input';
 import { panelOrder } from './layout';
+import { GameTab } from './GameTab';
 import { LayoutTab } from './LayoutTab';
 import { enterRoom, RoomPanel } from './Room';
 import { RoomChat } from './room-chat';
@@ -354,7 +355,7 @@ export function App() {
                 />
               ),
             },
-            { id: 'game', label: 'Juego', content: null },
+            { id: 'game', label: 'Juego', content: <GameTab>{IN_SETTINGS.filter(available).map((id) => <Fragment key={id}>{featureUi(id)}</Fragment>)}</GameTab> },
             { id: 'layout', label: 'Disposición', content: <LayoutTab settings={settings} onChange={change} /> },
             { id: 'theme', label: 'Tema', content: <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} /> },
             { id: 'video', label: 'Vídeo', content: null },

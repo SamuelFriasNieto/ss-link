@@ -5,16 +5,17 @@
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
+//     reparto y reparto-pareja: la experiencia para los que no combaten (ADR 0044), a solas y en pareja. Piden una partida
+//     con un Totodile en el segundo hueco y pocos niveles; el equipo se completa con copias, en memoria.
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
-import { type ChildProcess, fork } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { DuoChallenge, DuoOutcome, DuoPhase } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
-import type { Answer, Order, WirePacket } from './orders';
+import type { WirePacket } from './orders';
+import { Player, type Point, type Save } from './remote';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -30,72 +31,9 @@ if (!savA) {
   process.exit(1);
 }
 const delay = Number(delayText ?? 6);
+const speed = Number(speedText ?? 1);
 const shotsDir = shots && resolve(from, shots);
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
-
-type Point = [number, number];
-interface Turn {
-  out: WirePacket[];
-  phase: DuoPhase;
-  challenge: DuoChallenge | null;
-  outcome: DuoOutcome | null;
-}
-interface Save {
-  run: string;
-  money: number;
-  mons: { pid: number; species: number; level: number; hp: number; maxHp: number; exp: number; moves: string }[];
-}
-
-class Player {
-  private readonly child: ChildProcess;
-  private next = 0;
-  private readonly waiting = new Map<number, { ok(v: unknown): void; no(e: Error): void }>();
-  readonly label: Promise<string>;
-  phase: DuoPhase = 'idle';
-  challenge: DuoChallenge | null = null;
-  outcome: DuoOutcome | null = null;
-  inbox: WirePacket[] = [];
-  /** Fotogramas en los que ha mandado algo. */
-  sent: number[] = [];
-
-  constructor(readonly name: string, rom: string, sav: string) {
-    // Lo que escribe el núcleo no interesa, y son cientos de líneas.
-    this.child = fork(join(__dirname, 'player.ts'), [rom, sav, speedText ?? '1'], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
-    this.label = new Promise((ok, no) => this.waiting.set(0, { ok: (v) => ok(v as string), no }));
-    this.child.on('message', (a: Answer) => {
-      const w = this.waiting.get(a.id);
-      this.waiting.delete(a.id);
-      if ('error' in a) w?.no(new Error(`${name}: ${a.error}`));
-      else w?.ok(a.result);
-    });
-    this.child.on('exit', (code) => this.waiting.forEach((w) => w.no(new Error(`${name} se ha cerrado (${code})`))));
-  }
-
-  ask<T = unknown>(order: Order): Promise<T> {
-    const id = ++this.next;
-    return new Promise<T>((ok, no) => {
-      this.waiting.set(id, { ok: (v) => ok(v as T), no });
-      this.child.send({ id, order });
-    });
-  }
-
-  async run(frames: number, keys?: string[], touch?: Point): Promise<WirePacket[]> {
-    const turn = await this.ask<Turn>({ op: 'run', frames, keys, touch, packets: this.inbox.splice(0) });
-    this.phase = turn.phase;
-    this.challenge = turn.challenge;
-    this.outcome ??= turn.outcome;
-    return turn.out;
-  }
-
-  async boot(): Promise<void> {
-    await this.ask({ op: 'run', frames: 400, engine: false });
-    for (const [key, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) {
-      await this.ask({ op: 'run', frames: 6, keys: [key], engine: false });
-      await this.ask({ op: 'run', frames: after, engine: false });
-    }
-  }
-  kill = () => this.child.kill();
-}
 
 /** Los dos juegos a la vez, con una sala entre medias que tarda `delay` fotogramas. El orden es el mismo para los dos. */
 class Room {
@@ -179,13 +117,21 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
 
 async function scenario(name: string): Promise<void> {
   console.log(`\n== ${name}`);
-  const [a, b] = [new Player('A', romA, savA), new Player('B', romB, savB)];
+  const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
   try {
     const labels = await Promise.all([a.label, b.label]);
     console.log(`A: ${labels[0]} · B: ${labels[1]} · ${delay} fotogramas de retraso`);
     await Promise.all([a.boot(), b.boot()]);
     await a.ask({ op: 'code' });
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
+    const shares = name === 'reparto-pareja';
+    if (shares)
+      for (const [p, percent] of [[a, 50], [b, 100]] as const) {
+        await p.ask({ op: 'fill' });
+        await p.ask({ op: 'run', frames: 60, engine: false });
+        await p.ask({ op: 'exp', slot: 5, exp: TOTODILE.almost });
+        check((await p.ask({ op: 'share', percent })) === true, `${p.name} reparte el ${percent} %`);
+      }
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
     await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
     const room = new Room(a, b);
@@ -273,6 +219,16 @@ async function scenario(name: string): Promise<void> {
       check(learned[0].mons[0].moves.split('/')[1] === CHIKORITA.move, `A lo aprende en el segundo hueco: ${learned[0].mons[0].moves}`);
       check(learned[1].mons[0].moves === after[1].mons[0].moves, `B no lo aprende: ${learned[1].mons[0].moves}`);
     }
+    if (shares) {
+      [a, b].forEach((p, i) => {
+        const exp = gained(before[i], after[i]);
+        console.log(`      ${p.name} gana: ${exp.join(', ')} · niveles ${after[i].mons.map((m) => m.level).join(', ')}`);
+        check(exp.slice(3).every((e) => e > 0), `${p.name}: ganan también los tres que se quedan fuera`);
+        check(i === 0 ? Math.max(...exp.slice(3)) < exp[0] : exp[3] >= exp[0], `${p.name}: cada uno con su parte`);
+        const last = after[i].mons[5];
+        check(last.level >= TOTODILE.level && last.species === TOTODILE.evolved, `${p.name}: el último sube de nivel y evoluciona sin haber luchado (especie ${last.species}, nivel ${last.level})`);
+      });
+    }
     const [beatenA] = await a.ask<number[]>({ op: 'beaten', trainers: [SAGE.trainer] });
     check(beatenA === (won ? 1 : 0), won ? 'el entrenador queda vencido' : 'el entrenador sigue por vencer');
     const where = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number; busy: boolean } | null>({ op: 'where' })));
@@ -291,11 +247,107 @@ async function scenario(name: string): Promise<void> {
   }
 }
 
+/** El segundo de la copia que se usa en los casos de reparto: a un punto del nivel 18, en el que evoluciona. */
+const TOTODILE = { species: 158, almost: 3797, level: 18, evolved: 159 };
+const [ITEM, IS_EGG, HP] = [6, 76, 163];
+const EXP_SHARE_ITEM = 216;
+/** Lo que ha ganado cada uno. */
+const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - before.mons[i].exp);
+
+/** A solas, con el reparto del propio juego: el sabio Nicolás, una y otra vez, con la opción de distintas maneras. */
+async function sharing(name: string): Promise<void> {
+  console.log(`\n== ${name}`);
+  const p = new Player('A', romA, savA, speed);
+  try {
+    console.log(await p.label);
+    await p.boot();
+    await p.ask({ op: 'code' });
+    await p.ask({ op: 'fill' });
+    await p.run(60);
+    await p.ask({ op: 'set', slot: 3, what: IS_EGG, value: 1 });
+    await p.ask({ op: 'set', slot: 4, what: HP, value: 0 });
+
+    const battle = async (title: string, percent: number, onStart?: () => Promise<void>): Promise<{ exp: number[]; evs: number[] }> => {
+      const can = await p.ask({ op: 'share', percent });
+      if (can !== true) check(false, `${title}: ${String(can)}`);
+      await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
+      await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+      await p.run(420);
+      const before = await p.ask<Save>({ op: 'save' });
+      const inMap = async () => (await p.ask({ op: 'where' })) !== null;
+      for (let i = 0; i < 60 && (await inMap()); i++) {
+        await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
+        await p.run(20);
+      }
+      await p.run(60);
+      await onStart?.();
+      for (let i = 0; i < 400 && !(await inMap()); i++) {
+        // Luchar y el primer movimiento. Después, B hasta salir de cualquier menú en el que se haya entrado; a ratos, también
+        // A: con un movimiento nuevo hay que decir que no a olvidar otro, y luego que sí a no aprenderlo.
+        for (const t of [[128, 85], [64, 45]] as Point[]) {
+          await p.run(6, [], t);
+          await p.run(30);
+        }
+        for (let n = 0; n < 4; n++) {
+          await p.run(6, [i % 3 === 2 && n % 2 ? 'A' : 'B']);
+          await p.run(20);
+        }
+        if (shotsDir && i % 5 === 0) await p.ask({ op: 'shot', file: join(shotsDir, `${name}-${title.replace(/\W+/g, '-')}-${String(i).padStart(3, '0')}.png`) });
+      }
+      for (let i = 0; i < 30; i++) {
+        await p.run(6, ['B']);
+        await p.run(30);
+      }
+      const after = await p.ask<Save>({ op: 'save' });
+      const exp = gained(before, after);
+      const evs = after.mons.map((m, i) => m.evs - before.mons[i].evs);
+      console.log(`      ${title}: experiencia ${exp.join(', ')} · esfuerzo ${evs.join(', ')} · niveles ${after.mons.map((m) => m.level).join(', ')}`);
+      check(exp[0] > 0 && exp[3] === 0 && exp[4] === 0, `${title}: gana quien lucha, y nada el huevo ni el debilitado`);
+      return { exp, evs };
+    };
+    /** Los que no luchan y pueden cobrar. */
+    const bench = (all: number[]) => [all[1], all[2], all[5]];
+    const each = (got: { exp: number[]; evs: number[] }, percent: number, what: string) =>
+      // Cada rival se redondea por su lado: hasta un par de puntos por cada uno.
+      check(bench(got.exp).every((e) => Math.abs(e - (got.exp[0] * percent) / 100) <= 6 && (percent > 0 ? e > 0 : e === 0)) && bench(got.evs).every((e) => e === (percent ? got.evs[0] : 0)), what);
+
+    each(await battle('apagado', 0), 0, 'apagado, los demás no ganan nada');
+    const full = await battle('cien', 100);
+    each(full, 100, 'al 100 %, todos ganan lo mismo que el que lucha');
+    // En los dos siguientes, el último lleva Repartir Experiencia.
+    await p.ask({ op: 'set', slot: 5, what: ITEM, value: EXP_SHARE_ITEM });
+    const held = (await battle('con el objeto', 0)).exp;
+    check(held[5] === held[0] && Math.abs(held[0] * 2 - full.exp[0]) <= 6 && held[1] === 0, 'apagado, el objeto se lleva la mitad, como siempre');
+    const half = await battle('cincuenta', 50);
+    each(half, 50, 'al 50 %, en otro combate, la mitad');
+    check(half.exp[0] === full.exp[0], 'encendido, el objeto no le quita nada al que lucha');
+    await p.ask({ op: 'set', slot: 5, what: ITEM, value: 0 });
+    each(await battle('a mitad', 0, async () => void (await p.ask({ op: 'share', percent: 100 }))), 100, 'encendido con el combate en marcha, también');
+    each(
+      await battle('estado', 100, async () => {
+        check(await p.ask<boolean>({ op: 'state', load: false }), 'se guarda un estado con el código puesto');
+        await p.ask({ op: 'share', percent: 0 });
+        await p.run(60);
+        check(await p.ask<boolean>({ op: 'state', load: true }), 'y se carga con la opción apagada');
+      }),
+      0,
+      'el estado obedece a la opción de ahora',
+    );
+    const was = await p.ask<{ x: number; z: number }>({ op: 'where' });
+    await p.run(40, ['DOWN']);
+    await p.run(40);
+    const is = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
+    check(is !== null && (is.x !== was.x || is.z !== was.z), 'se puede seguir andando');
+  } finally {
+    p.kill();
+  }
+}
+
 /** La cadena entera, como en la app: la pareja, la pregunta, el combate por la sala y lo que cuenta el panel al acabar. */
 async function throughTheRoom(name: string): Promise<void> {
   console.log(`\n== ${name}`);
   const server = await startLocalServer();
-  const [a, b] = [new Player('A', romA, savA), new Player('B', romB, savB)];
+  const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
   try {
     await Promise.all([a.label, b.label]);
     await Promise.all([a.boot(), b.boot()]);
@@ -365,7 +417,7 @@ async function throughTheRoom(name: string): Promise<void> {
 
 async function main(): Promise<void> {
   if (onlyPrints) {
-    const p = new Player('A', romA, savA);
+    const p = new Player('A', romA, savA, speed);
     console.log(await p.label);
     await p.ask({ op: 'run', frames: 400, engine: false });
     const fn = await p.ask<Record<string, number>>({ op: 'code' });
@@ -373,7 +425,7 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
-  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : scenario(name));
+  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : name === 'reparto' ? sharing(name) : scenario(name));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 

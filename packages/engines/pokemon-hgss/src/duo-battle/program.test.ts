@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction } from './functions';
-import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, GAIN, MON, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, GAIN, MAX_MISSED, MON, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;
@@ -303,11 +303,42 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
   });
 
   test('más movimientos sin hueco de los que caben en la lista no pisan nada', () => {
-    m.moves.set(1, Array.from({ length: 9 }, (_, i) => ({ move: i + 1, room: false })));
-    m.w(m.program.missed + 24, 0xabcd);
+    m.moves.set(1, Array.from({ length: MAX_MISSED + 4 }, (_, i) => ({ move: i + 1, room: false })));
+    const after = m.program.missed + (MAX_MISSED + 1) * 4;
+    m.w(after, 0xabcd);
     settle(0, [{ exp: 100 }]);
-    expect(m.r(m.program.missed)).toBe(5);
-    expect(m.r(m.program.missed + 24)).toBe(0xabcd);
+    expect(m.r(m.program.missed)).toBe(MAX_MISSED);
+    expect(m.r(after)).toBe(0xabcd);
+  });
+
+  // Los que no han entrado en el combate, si ganan su parte (ADR 0044).
+  describe.each([0, 1])('siendo el jugador %i, los que se quedaron fuera', (side) => {
+    beforeEach(() => {
+      m.party(SAVE_PARTY, [[1, 10], [2, 10], [3, 10], [4, 14], [5, 15], [6, 16]]);
+      m.party(PARTIES[side * 2], [[1, 77], [2, 78], [3, 79]]);
+      m.box(BOX.party, SAVE_PARTY);
+    });
+
+    test('se ponen detrás de los que lucharon, cobran y suben de nivel', () => {
+      m.put(m.program.joins, [4 + 1, 5 + 1, 0]); // los huecos 4 y 5 del equipo
+      settle(side, [{ exp: 10 }, { exp: 0 }, { exp: 0 }, { exp: 120 }, { exp: 30 }]);
+      expect(m.mons(PARTIES[side * 2])).toEqual([[1, 77], [2, 78], [3, 79], [5, 15], [6, 16]]);
+      expect([0, 3, 4].map((i) => m.stats.get(mon(side, i))?.get(MON.exp))).toEqual([10, 120, 30]);
+      expect(m.stats.has(mon(side, 5))).toBe(false);
+      // El bit es el del sitio en el que el juego mira quién evoluciona.
+      expect(m.r(SETUP_AT + SETUP.levelUps)).toBe(1 << 3);
+    });
+
+    test('nunca hay más de seis', () => {
+      m.put(m.program.joins, [1, 2, 3, 4, 5, 6]);
+      settle(side, [{ exp: 10 }]);
+      expect(m.mons(PARTIES[side * 2])).toHaveLength(6);
+    });
+
+    test('si no ganan nada, se quedan fuera', () => {
+      settle(side, [{ exp: 10 }]);
+      expect(m.mons(PARTIES[side * 2])).toHaveLength(3);
+    });
   });
 });
 
@@ -374,6 +405,12 @@ describe('cerrar el combate', () => {
     m.encounter();
     expect([m.log, m.box(BOX.phase)]).toEqual([['game'], PHASE.idle]);
   });
+});
+
+// Los estados de guardado de las versiones publicadas traen en marcha la tarea de cada fotograma, que entra por aquí: si se
+// moviera, al cambiar el código por el de esta versión el juego saltaría a mitad de una instrucción.
+test('la tarea de cada fotograma no cambia de sitio', () => {
+  expect(m.program.tick - BASE).toBe(0xac | 1);
 });
 
 test('una función que no empieza en un múltiplo de 4 también se sustituye', () => {
