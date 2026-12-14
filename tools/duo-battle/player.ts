@@ -4,7 +4,7 @@ import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
 import { monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { DUO_BATTLE, type DuoPacket, PARTY, STORY } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, type DuoPacket, EXP_SHARE, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,8 +47,10 @@ async function main(): Promise<void> {
   const ctx = { ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part) };
   hgssEngine.activate(ctx, id.match);
   let app: App | null = null;
-  const [duel, party, story] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY)];
-  if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story)) throw new Error('El motor no ofrece los combates en pareja');
+  const [duel, party, story, expShare] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY), capabilities.get(EXP_SHARE)];
+  let percent: number | null = null;
+  let state: Uint8Array | null = null;
+  if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story) || isUnavailable(expShare)) throw new Error('El motor no ofrece los combates en pareja');
 
   const view = (): MemoryView => emu.read('main')!;
   let fieldPointer = 0;
@@ -95,6 +97,7 @@ async function main(): Promise<void> {
         received.push(...(o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) })));
         for (let i = 0; i < o.frames; i++) {
           const heard = ticks++ % speed === 0;
+          if (heard && percent !== null) expShare.share(percent);
           if (app && heard) app.frame();
           else if (!app && heard && o.engine !== false) for (const p of duel.exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           emu.runFrame(i === o.frames - 1);
@@ -164,15 +167,25 @@ async function main(): Promise<void> {
       }
       case 'exp': {
         // Con las funciones del juego, como las llama el motor. El valor va en un sitio que nadie usa.
-        const { fn } = battleCode();
-        const free = view().u32(0x023ffda0)!;
-        const mon = saveBlock() + 0xa0 + 8;
-        emu.write('main', free + 0x100, new Uint8Array(Uint32Array.of(o.exp).buffer));
-        call(fn.setMon, [mon, 8, free + 0x100]);
-        emu.runFrame();
-        emu.runFrame();
-        return call(fn.calcStats, [mon]);
+        setMon(o.slot ?? 0, 8, o.exp);
+        return call(battleCode().fn.calcStats, [monAt(o.slot ?? 0)]);
       }
+      case 'set':
+        return setMon(o.slot, o.what, o.value);
+      case 'fill': {
+        const v = view();
+        const count = v.u32(monAt(0) - 4)!;
+        for (let i = count; i < 6; i++) emu.write('main', monAt(i), otherPid(v.bytes(monAt(i % count), 236)!, i));
+        emu.write('main', monAt(0) - 4, Uint8Array.of(6, 0, 0, 0));
+        return null;
+      }
+      case 'share': {
+        const can = expShare.share((percent = o.percent));
+        return can === true ? true : can.reason;
+      }
+      case 'state':
+        if (o.load) return emu.loadState(state!);
+        return (state = emu.saveState()) !== null;
       case 'moves':
         return duel.moves().map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
       case 'learn': {
@@ -180,6 +193,13 @@ async function main(): Promise<void> {
         return m && duel.learn(m.pid, m.move, o.instead);
       }
       case 'save': {
+        // El juego puede tener alguno descifrado a medias (no se lee): se espera a un momento en que se lean todos. Si
+        // uno está roto de verdad no llega nunca, y hay que saberlo.
+        const whole = () => Array.from({ length: view().u32(monAt(0) - 4)! }, (_, i) => monOrigin(view().bytes(monAt(i), 236)!)).every((m) => m !== null);
+        for (let i = 0; !whole(); i++) {
+          if (i > 120) throw new Error('Un Pokémon del equipo no se puede leer');
+          emu.runFrame();
+        }
         const run = story.run();
         const mons = party.read();
         const at = saveBlock() + 0x74;
@@ -190,7 +210,7 @@ async function main(): Promise<void> {
             ? []
             : mons.mons.map((m, i) => {
                 const origin = monOrigin(emu.read('main', { address: saveBlock() + 0xa0 + 8 + i * 236, length: 236 })!.raw.slice());
-                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, exp: origin?.exp, moves: origin?.moves.map((x) => moveName(x)).join('/') };
+                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/') };
               }),
         };
       }
@@ -215,12 +235,33 @@ async function main(): Promise<void> {
         return battleCode().fn;
     }
   };
+  const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;
+  const setMon = (slot: number, what: number, value: number) => {
+    const free = view().u32(0x023ffda0)!;
+    emu.write('main', free + 0x100, new Uint8Array(Uint32Array.of(value).buffer));
+    call(battleCode().fn.setMon, [monAt(slot), what, free + 0x100]);
+    emu.runFrame();
+    emu.runFrame();
+  };
+  /** El mismo Pokémon con otro PID que deja sus datos en el mismo orden: solo cambia el cifrado de la zona de combate. */
+  const otherPid = (mon: Uint8Array, n: number): Uint8Array => {
+    const out = mon.slice();
+    const dv = new DataView(out.buffer);
+    const pid = dv.getUint32(0, true);
+    const other = (pid ^ (n << 24)) >>> 0;
+    for (let [i, a, b] = [136, pid, other]; i < out.length; i += 2) {
+      [a, b] = [a, b].map((s) => (Math.imul(s, 0x41c64e6d) + 0x6073) >>> 0);
+      dv.setUint16(i, dv.getUint16(i, true) ^ (a >>> 16) ^ (b >>> 16), true);
+    }
+    dv.setUint32(0, other, true);
+    return out;
+  };
   /** El bloque de la partida: donde está el equipo que lee el motor, menos su distancia, si un puntero fijo lo señala. */
   const saveBlock = (): number => {
     const mons = party.read();
     if (isUnavailable(mons)) throw new Error(mons.reason);
     const v = view();
-    const found = pidAt(v, mons.mons[0].pid).find((a) => v.u32(a - 8) === 6 && v.u32(a - 4) === mons.mons.length && isPointed(v, a - 8 - 0xa0));
+    const found = pidAt(v, mons.mons[0].pid).find((a) => v.u32(a - 8) === 6 && v.u32(a - 4)! >= mons.mons.length && v.u32(a - 4)! <= 6 && isPointed(v, a - 8 - 0xa0));
     if (found === undefined) throw new Error('No encuentro el bloque de la partida');
     return found - 8 - 0xa0;
   };

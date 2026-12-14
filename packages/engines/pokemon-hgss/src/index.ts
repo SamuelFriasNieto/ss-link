@@ -1,10 +1,12 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, EXP_SHARE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
+import { HgssExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
 import { GameCaller } from './overworld/game-call';
@@ -18,6 +20,9 @@ export { identifyHgss } from './identify';
 export { loadVersions, type HgssVersion } from './versions';
 
 const versions = loadVersions();
+
+/** El trozo de código que el juego carga con cada combate: el mismo número en todas las versiones. */
+const BATTLE_OVERLAY = 12;
 
 const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
 
@@ -49,22 +54,35 @@ export const hgssEngine: EnginePlugin = {
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx, watch ?? undefined, caller), 'engine')];
-    // Los combates en pareja tampoco dependen de la versión: solo de dónde está la partida (ADR 0038).
-    const provideDuel = (locate: LocateBlock, layout: SaveLayout) => {
+    // Los combates tampoco dependen de la versión: solo de dónde está la partida (ADR 0038 y 0044).
+    const provideBattles = (locate: LocateBlock, layout: SaveLayout) => {
       if (!memory || region === undefined || !watch || !caller) return;
       const save = () => {
         const view = ctx.memory();
         const block = view && locate(view);
         return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
       };
-      provided.push(ctx.capabilities.provide(DUO_BATTLE, new Duel({ memory, region, watch, caller, save, yields: async () => (romFile ? loadYields(romFile) : null), teams: async () => (romFile ? loadTeams(romFile) : null) }), 'engine'));
+      // La experiencia del resto del equipo (ADR 0044): en un combate corriente la reparte el juego; en pareja, nosotros.
+      const share = romFile && new HgssExpShare({ memory, region, battleCode: () => openOverlay(romFile, BATTLE_OVERLAY), party: () => save()?.party ?? null });
+      if (share) provided.push(ctx.capabilities.provide(EXP_SHARE, share, 'engine'));
+      const duel = new Duel({
+        memory,
+        region,
+        watch,
+        caller,
+        save,
+        yields: async () => (romFile ? loadYields(romFile) : null),
+        teams: async () => (romFile ? loadTeams(romFile) : null),
+        percent: () => share?.percent ?? 0,
+      });
+      provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
     const romFile = ctx.ports.get(ROM);
     if (romFile) provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
-      provideDuel(locate, version.saveBlock);
+      provideBattles(locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, version.saveBlock, watch), 'engine'));
       const party = partyReader(ctx, locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
@@ -74,7 +92,7 @@ export const hgssEngine: EnginePlugin = {
       // Sin datos de esta versión (otro idioma o región): se busca el bloque de la partida (ADR 0018). Si no aparece, el
       // equipo se busca como en cualquier otro juego de la familia.
       const locate = searchBlock(SAVE_LAYOUT);
-      provideDuel(locate, SAVE_LAYOUT);
+      provideBattles(locate, SAVE_LAYOUT);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, SAVE_LAYOUT, watch), 'engine'));
       const party = partyReader(ctx, locate, SAVE_LAYOUT, scanParty(ctx));
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));

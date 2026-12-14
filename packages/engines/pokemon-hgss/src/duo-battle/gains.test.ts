@@ -58,6 +58,43 @@ describe('el reparto', () => {
   });
 });
 
+describe('con una parte para el resto del equipo (ADR 0044)', () => {
+  /** El segundo no sale a luchar; `rest` son los que ni siquiera han entrado en el combate. */
+  const shared = (percent: number, team: Fighter[], rest: Fighter[], orders = [show(1), show(0), faint(1)]) => {
+    const gains = new Gains(0, team, () => ({ species: 69, level: 7 }), () => FOE, rest, () => percent);
+    orders.forEach((o) => gains.see(o));
+    return gains.list();
+  };
+  const points = (...a: Parameters<typeof shared>) => shared(...a).map((g) => g.exp);
+
+  test('los que no luchan ganan su parte, también los que se quedan fuera, y los que luchan no pierden nada', () => {
+    expect(points(50, [fighter(), fighter()], [fighter(), fighter()])).toEqual([150, 75, 75, 75]);
+    expect(points(100, [fighter(), fighter()], [fighter()])).toEqual([150, 150, 150]);
+  });
+
+  test('la parte es de lo que gana cada uno de los que luchan', () => {
+    expect(points(50, [fighter(), fighter(), fighter()], [fighter()], [show(1), show(0, 0), show(0, 1), faint(1)])).toEqual([75, 75, 37, 37]);
+  });
+
+  test('con sus propios extras, sin nada para los debilitados ni los de nivel 100', () => {
+    expect(points(50, [fighter()], [fighter({ item: 231 }), fighter({ level: 100 })])).toEqual([150, 112, 0]);
+    expect(points(50, [fighter(), fighter()], [], [show(1), show(0, 0), faint(0), show(0, 1), faint(1)])).toEqual([0, 150]);
+  });
+
+  test('Repartir Experiencia no hace nada más', () => {
+    expect(points(50, [fighter(), fighter({ item: 216 })], [fighter({ item: 216 })])).toEqual([150, 75, 75]);
+  });
+
+  test('los puntos de esfuerzo van enteros', () => {
+    expect(shared(50, [fighter()], [fighter()])[1].evs).toEqual([0, 2, 0, 0, 0, 0]);
+  });
+
+  test('apagado, lo de siempre: quien se queda fuera no gana nada, ni con Repartir Experiencia', () => {
+    expect(points(0, [fighter(), fighter()], [fighter({ item: 216 })])).toEqual([150, 0, 0]);
+    expect(shared(0, [fighter()], [fighter()])[1].evs).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
 describe('los puntos de esfuerzo', () => {
   const evs = (over: Partial<Fighter>) => fight([fighter(over)], [show(1), show(0), faint(1)]).list()[0].evs;
 

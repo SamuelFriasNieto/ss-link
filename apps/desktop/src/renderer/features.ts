@@ -1,6 +1,7 @@
 // Interfaces de las funcionalidades (src/ui de cada plugin), por id; la lógica está en ../plugins.ts.
 import type { UiChannel } from '@ss-link/core';
 import { EncounterPanel } from '@ss-link/feature-encounter-panel/ui';
+import { ExpShare } from '@ss-link/feature-exp-share/ui';
 import { FriendPanel } from '@ss-link/feature-friend-panel/ui';
 import { FriendsOnMap } from '@ss-link/feature-friends-on-map/ui';
 import { StatusPanel } from '@ss-link/feature-status-panel/ui';
@@ -13,6 +14,7 @@ export const features: Record<string, FeatureUi> = {
   'friend-panel': FriendPanel as FeatureUi,
   'encounter-panel': EncounterPanel as FeatureUi,
   'friends-on-map': FriendsOnMap as FeatureUi,
+  'exp-share': ExpShare as FeatureUi,
 };
 
 /**
@@ -24,3 +26,6 @@ export const COLUMN: readonly string[] = ['encounter-panel', 'room', 'friend-pan
 
 /** Dentro de la sección de la sala, debajo de la lista de jugadores. */
 export const IN_ROOM: readonly string[] = ['friends-on-map'];
+
+/** En la pestaña Juego de la ventana Ajustes. Solo están montadas mientras se ve: lo que se elige lo guarda su lógica. */
+export const IN_SETTINGS: readonly string[] = ['exp-share'];

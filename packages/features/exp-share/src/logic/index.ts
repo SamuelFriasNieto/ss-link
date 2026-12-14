@@ -1,0 +1,69 @@
+// La experiencia para los Pokémon que no combaten (ADR 0044): recuerda la parte elegida y se la pide al motor en cada
+// fotograma. Cómo se cambia el juego lo decide el motor.
+import { type FeaturePlugin, isUnavailable, STORAGE, UI_BRIDGE } from '@ss-link/core';
+import { EXP_SHARE } from '@ss-link/family-pokemon';
+import { type ExpShareMsg, type ExpShareRequest, PERCENTS } from '../messages';
+
+export const EXP_SHARE_ID = 'exp-share';
+/** Es del jugador, no de la partida: vale para todas. */
+export const EXP_SHARE_KEY = 'settings/exp-share.json';
+
+const OFF = 0;
+const isPercent = (x: unknown): x is number => PERCENTS.includes(x as number);
+
+function parseSaved(bytes: Uint8Array | null): number {
+  try {
+    const saved = bytes && (JSON.parse(new TextDecoder().decode(bytes)) as { percent?: unknown } | null);
+    return isPercent(saved?.percent) ? saved.percent : OFF;
+  } catch {
+    return OFF;
+  }
+}
+
+export const expShareLogic: FeaturePlugin = {
+  kind: 'feature',
+  id: EXP_SHARE_ID,
+  name: 'Experiencia para el resto del equipo',
+  requires: [], // sin EXP_SHARE manda el motivo en vez de desactivarse
+  requiresPorts: [UI_BRIDGE],
+  activate(ctx) {
+    const ui = ctx.ports.get(UI_BRIDGE)!.channel<ExpShareMsg | ExpShareRequest>(EXP_SHARE_ID);
+    const storage = ctx.ports.get(STORAGE);
+    const engine = ctx.capabilities.get(EXP_SHARE);
+    /** Null hasta que se elige, o se lee lo guardado. */
+    let percent: number | null = null;
+    let reason = isUnavailable(engine) ? 'Este juego no permite repartir la experiencia' : null;
+
+    const post = () => ui.post({ percent: percent ?? OFF, reason });
+    // Ajustes solo existe mientras está abierta: lo elegido lo guarda quien lo usa.
+    storage?.get(EXP_SHARE_KEY).then(
+      (bytes) => {
+        if (percent !== null) return; // ya se ha elegido otra
+        percent = parseSaved(bytes);
+        post();
+      },
+      () => {},
+    );
+
+    const subs = [
+      ui.on((m) => {
+        if (typeof m !== 'object' || m === null || !('t' in m)) return;
+        if (m.t === 'set') {
+          if (!isPercent(m.percent)) return;
+          percent = m.percent;
+          storage?.put(EXP_SHARE_KEY, new TextEncoder().encode(JSON.stringify({ percent }))).catch(() => {}); // vale para esta vez
+        }
+        post();
+      }),
+      ctx.events.on('frame', () => {
+        if (isUnavailable(engine)) return;
+        const can = engine.share(percent ?? OFF);
+        const now = can === true ? null : can.reason;
+        if (now === reason) return;
+        reason = now;
+        post();
+      }),
+    ];
+    return { dispose: () => subs.forEach((s) => s.dispose()) };
+  },
+};

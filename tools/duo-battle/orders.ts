@@ -14,8 +14,16 @@ export type Order =
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }
   | { op: 'rename'; money: number }
-  /** Deja al primer Pokémon con esa experiencia, con el nivel que le toque. */
-  | { op: 'exp'; exp: number }
+  /** Deja a un Pokémon (al primero, si no se dice) con esa experiencia, con el nivel que le toque. */
+  | { op: 'exp'; exp: number; slot?: number }
+  /** Completa el equipo hasta seis con copias de los que hay. */
+  | { op: 'fill' }
+  /** Cambia un dato de un Pokémon (`MON_DATA_*`) con la función del juego. */
+  | { op: 'set'; slot: number; what: number; value: number }
+  /** Qué parte de la experiencia ganan los que no combaten (ADR 0044): se le pide al motor desde entonces, como la app. */
+  | { op: 'share'; percent: number }
+  /** Un estado de guardado, en memoria. */
+  | { op: 'state'; load: boolean }
   | { op: 'learn'; instead: number | null }
   | { op: 'moves' }
   | { op: 'foes'; trainer: number }

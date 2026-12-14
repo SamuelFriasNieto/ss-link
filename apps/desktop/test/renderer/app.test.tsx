@@ -218,6 +218,19 @@ test('el tema elegido se pone en la página y se recuerda', async () => {
   expect(JSON.parse(window.localStorage.getItem('sslink.player')!).theme).toBe('paper');
 });
 
+test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un juego cargado', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
+  expect(screen.getByText('Carga un juego para ver sus ajustes.')).toBeTruthy();
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: [{ id: 'exp-share', name: 'Experiencia para el resto del equipo', available: true }] }));
+  expect(screen.queryByText('Carga un juego para ver sus ajustes.')).toBeNull();
+  engine({ t: 'plugin', id: 'exp-share', msg: { percent: 80, reason: null } });
+  expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
+});
+
 test('la casilla de los amigos en el mapa va dentro de la sala, sin título propio', async () => {
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);

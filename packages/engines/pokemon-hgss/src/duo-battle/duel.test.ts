@@ -3,12 +3,17 @@ import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
-import { BLOCK_SIZE, BOX, BOX_AT, PHASE, SETUP } from './program';
+import { findBattleCode } from './functions';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, PHASE, SETUP } from './program';
+import { PACKET } from './wire';
 
-const BOX_ADDR = ((0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+const BLOCK_ADDR = (0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
+const BOX_ADDR = BLOCK_ADDR + BOX_AT;
 let now = 0;
 let g: FakeDuelGame;
 let duel: Duel;
+let share = 0;
+let foes: Uint8Array[];
 const box = (field: keyof typeof BOX) => g.r(BOX_ADDR + BOX[field] * 4);
 const frames = (n: number) => {
   for (let i = 0; i < n; i++) {
@@ -22,7 +27,9 @@ const FOES = [mon(90, { species: 19, level: 12 }), mon(91, { species: 16, level:
 beforeEach(async () => {
   now = 1000;
   g = new FakeDuelGame();
-  duel = new Duel(g.deps(() => now));
+  share = 0;
+  foes = FOES;
+  duel = new Duel({ ...g.deps(() => now), percent: () => share });
   duel.expect(true);
   await new Promise((r) => setTimeout(r, 0)); // lo que da cada especie, de la ROM
   frames(3);
@@ -30,7 +37,7 @@ beforeEach(async () => {
 
 /** Roque reta al jugador y el combate espera. */
 const challenged = () => {
-  g.challenge(FOES);
+  g.challenge(foes);
   frames(1);
   expect(duel.phase()).toBe('challenged');
 };
@@ -168,6 +175,48 @@ describe('el retado', () => {
     g.w(BOX_ADDR + BOX.phase * 4, PHASE.idle);
     frames(2);
     expect(duel.outcome()?.result).toBe('void');
+  });
+});
+
+describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', () => {
+  const order = (battler: number, what: number, slot = 0) => {
+    const data = new Uint8Array(28);
+    [data[0], data[1], data[2], data[4], data[16]] = [1, battler, 24, what, slot];
+    return { from: 0, type: PACKET.action, data };
+  };
+  /** Lo que gana cada uno, en el orden en que lo lee el código del juego, y quién se pone detrás de los que luchan. */
+  const gains = (percent: number) => {
+    share = percent;
+    challenged();
+    duel.fightTogether();
+    frames(30);
+    g.w(FAKE_POINTERS.commands, 0x022e0000);
+    g.w(0x022e0000 + 8, 0x022e1000);
+    g.w(0x022e1000 + 0x68, ...ADDR.parties);
+    duel.exchange([order(1, 4), order(0, 4), order(1, 26)]);
+    const { gains, joins } = buildProgram(unpack(), BLOCK_ADDR);
+    return { exp: [0, 1, 2, 3, 4, 5].map((i) => g.r(gains + i * 12)), joins: [...g.bytes(joins, 4)] };
+  };
+  const unpack = () => {
+    const found = findBattleCode(new FakeDuelGame().memory.read('main')!);
+    if ('missing' in found) throw new Error(found.missing.join());
+    return found;
+  };
+  // El rival es un Rattata de mentira, del nivel 12: lo que da sale de la especie 152 en los datos del test.
+  const FOE = [mon(90, { species: 152, level: 14 }), mon(91, { species: 152, level: 14 })];
+  beforeEach(() => void (foes = FOE));
+
+  test('cobra todo el equipo: los otros dos que luchan y los tres que se quedan fuera', () => {
+    expect(gains(50)).toEqual({ exp: [192, 96, 96, 96, 96, 96], joins: [4, 5, 6, 0] });
+  });
+
+  test('ni los huevos ni los debilitados', () => {
+    g.setParty(ADDR.party, [mon(1), mon(2, { egg: true }), mon(3), mon(4), mon(5, { hp: 0 }), mon(6)]);
+    expect(gains(100)).toEqual({ exp: [192, 192, 192, 192, 0, 0], joins: [6, 0, 0, 0] });
+  });
+
+  test('apagado, solo el que luchó, y nadie se pone detrás', () => {
+    expect(gains(0)).toEqual({ exp: [192, 0, 0, 0, 0, 0], joins: [0, 0, 0, 0] });
   });
 });
 
