@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
+import type { MonField } from '../mon-fields';
 import { type MonCard, MonSummary } from './MonSummary';
 
 afterEach(cleanup);
@@ -13,9 +14,17 @@ const card: MonCard = {
   ivs: { hp: 31, atk: 0, def: 10, spa: 20, spd: 5, spe: 31 },
   evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
 };
-const draw = (mon: MonCard) => render(<MonSummary mon={mon} id="c" chart="star" onChart={() => {}} />);
+const draw = (mon: MonCard, hidden?: MonField[], layout?: 'beside' | 'inline') =>
+  render(<MonSummary mon={mon} id="c" chart="star" onChart={() => {}} hidden={hidden} layout={layout} />);
 
 describe('tarjeta de un Pokémon', () => {
+  test('con los nombres de la ROM, la habilidad y los movimientos salen con ellos', () => {
+    const names = { move: (id: number) => `Mov${id}`, ability: (id: number) => `Hab${id}`, item: () => null };
+    render(<MonSummary mon={{ ...card, ability: 51, moves: [{ id: 33, pp: 35 }] }} id="c" chart="star" onChart={() => {}} names={names} />);
+    expect(screen.getByText('Habilidad Hab51')).toBeTruthy();
+    expect(screen.getByText('Mov33')).toBeTruthy();
+  });
+
   test('con habilidad, la nombra en español', () => {
     draw({ ...card, ability: 51 });
     expect(screen.getByText('Habilidad Vista Lince')).toBeTruthy();
@@ -75,5 +84,86 @@ describe('tarjeta en su sitio (layout inline), para una columna estrecha', () =>
     const { container } = drawInline('bars');
     const header = container.querySelectorAll('.mon-card-table thead tr:last-child th');
     expect(Array.from(header, (h) => h.textContent)).toEqual(['Est.', 'Base', 'Valor', 'IV', 'EV']);
+  });
+});
+
+describe('movimientos', () => {
+  test('salen con su nombre en español y sus PP, en su orden', () => {
+    draw({ ...card, moves: [{ id: 33, pp: 35 }, { id: 45, pp: 40 }] });
+    const list = screen.getByRole('list', { name: 'Movimientos' });
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Placaje PP 35', 'Gruñido PP 40']);
+  });
+
+  test('un movimiento desconocido se dice como número', () => {
+    draw({ ...card, moves: [{ id: 999, pp: 5 }] });
+    expect(screen.getByRole('list', { name: 'Movimientos' }).textContent).toContain('#999');
+  });
+
+  test('sin movimientos (lo que llega de un amigo), no hay sección', () => {
+    draw(card);
+    expect(screen.queryByRole('list', { name: 'Movimientos' })).toBeNull();
+  });
+});
+
+describe('qué datos se ocultan', () => {
+  const full: MonCard = { ...card, ability: 51, nature: 1, moves: [{ id: 33, pp: 35 }] }; // 1: Huraña, sube Ataque y baja Defensa
+  const headers = () => screen.queryAllByRole('columnheader').map((h) => h.textContent);
+
+  test('sin `hidden`, todo, como hasta ahora', () => {
+    draw(full);
+    expect(headers()).toEqual(expect.arrayContaining(['Est.', 'Base', 'Valor', 'IV', 'EV']));
+    expect(screen.getByText(/^Naturaleza/)).toBeTruthy();
+    expect(screen.getByText(/^Habilidad/)).toBeTruthy();
+  });
+
+  test('sin naturaleza no se dice ni se colorea', () => {
+    const { container } = draw(full, ['nature']);
+    expect(screen.queryByText(/^Naturaleza/)).toBeNull();
+    expect(container.querySelector('.nat-up, .nat-down')).toBeNull();
+  });
+
+  test('sin naturaleza ni gráficas no queda la fila vacía; con gráficas, sí (lleva el interruptor)', () => {
+    const sin = draw(full, ['nature', 'ivs', 'evs']);
+    expect(sin.container.querySelector('.chart-row')).toBeNull();
+    cleanup();
+    const con = draw(full, ['nature']);
+    expect(con.container.querySelector('.chart-row')).not.toBeNull();
+  });
+
+  test('sin habilidad no hay línea', () => {
+    draw(full, ['ability']);
+    expect(screen.queryByText(/^Habilidad/)).toBeNull();
+  });
+
+  test('sin estadísticas se van Base y Valor', () => {
+    draw(full, ['stats']);
+    expect(headers()).not.toContain('Base');
+    expect(headers()).not.toContain('Valor');
+    expect(headers()).toContain('IV');
+  });
+
+  test('sin IVs se van su columna y su estrella; con la otra, el interruptor sigue', () => {
+    const { container } = draw(full, ['ivs']);
+    expect(headers()).not.toContain('IV');
+    expect(headers()).toContain('EV');
+    expect(container.querySelector('.star-ivs')).toBeNull();
+    expect(container.querySelector('.star-evs')).not.toBeNull();
+    expect(screen.getByRole('group', { name: 'Gráfica de IVs y EVs' })).toBeTruthy();
+  });
+
+  test('sin IVs ni EVs no hay gráficas ni interruptor', () => {
+    const { container } = draw(full, ['ivs', 'evs'], 'inline');
+    expect(screen.queryByRole('group', { name: 'Gráfica de IVs y EVs' })).toBeNull();
+    expect(container.querySelector('.star-ivs, .star-evs, .stat-bars-svg')).toBeNull();
+  });
+
+  test('sin estadísticas, IVs ni EVs no hay tabla', () => {
+    draw(full, ['stats', 'ivs', 'evs']);
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  test('sin movimientos no hay sección', () => {
+    draw(full, ['moves']);
+    expect(screen.queryByRole('list', { name: 'Movimientos' })).toBeNull();
   });
 });

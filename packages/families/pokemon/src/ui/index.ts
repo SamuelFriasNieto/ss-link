@@ -1,5 +1,7 @@
-// Interfaz común a los juegos de la familia Pokémon (ADR 0022): la tarjeta de un Pokémon y un equipo con sus sprites.
+// Interfaz común a los juegos de la familia Pokémon (ADR 0022): la tarjeta de un Pokémon, un equipo con sus sprites y las casillas de qué datos se ven.
 // React solo aquí (`src/ui/`); el resto de la familia no la usa. Las clases CSS están en la app.
 export { type CardLayout, type ChartKind, type MonCard, MonSummary } from './MonSummary';
 export type { SpriteChannel } from './MonSprite';
 export { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
+export { useGameNames } from './useGameNames';
+export { MonFieldsPicker } from './MonFieldsPicker';

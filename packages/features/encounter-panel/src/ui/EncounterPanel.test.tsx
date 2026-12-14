@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
+import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
-import type { EncounterMsg } from '../messages';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import type { EncounterPanelMessage } from '../messages';
 import { EncounterPanel } from './EncounterPanel';
 
+beforeEach(resetGameNamesForTests);
 afterEach(cleanup);
 
 function channel() {
-  let cb: (m: EncounterMsg) => void = () => {};
-  const ch: UiChannel<EncounterMsg> = { post: () => {}, on: (f) => ((cb = f), { dispose: () => (cb = () => {}) }) };
-  return { ch, send: (m: EncounterMsg) => act(() => cb(m)) };
+  const listeners = new Set<(m: EncounterPanelMessage) => void>();
+  const asked: EncounterPanelMessage[] = [];
+  const ch: UiChannel<EncounterPanelMessage> = { post: (m) => void asked.push(m), on: (f) => (listeners.add(f), { dispose: () => void listeners.delete(f) }) };
+  return { ch, asked, send: (m: EncounterPanelMessage) => act(() => listeners.forEach((cb) => cb(m))) };
 }
 
 const hoothoot = partyMon({ pid: 2, species: 163, nickname: 'HOOTHOOT', level: 2, hp: 14, maxHp: 14, ability: 51 });
@@ -47,6 +50,32 @@ describe('panel del rival en combate', () => {
     const { container } = render(<EncounterPanel channel={ch} />);
     send({ opponents: [hoothoot] });
     send({ reason: 'No hay combate' });
+    expect(container.textContent).toBe('');
+  });
+
+  test('pide los nombres del juego, y con ellos la tarjeta usa el nombre de movimiento de la ROM', () => {
+    const { ch, asked, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    expect(asked).toEqual([{ t: 'names' }]);
+    const moves = Array.from({ length: 40 }, () => '');
+    moves[33] = 'Embestida ROM';
+    send({ opponents: [{ ...hoothoot, moves: [{ id: 33, pp: 35 }] }] });
+    send({ t: 'names', moves, abilities: null, items: null });
+    expect(screen.getByText('Embestida ROM')).toBeTruthy();
+  });
+
+  test('unos nombres que llegan no borran al rival ni rompen el panel', () => {
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send({ opponents: [hoothoot] });
+    send({ t: 'names', moves: null, abilities: null, items: null });
+    expect(screen.getByRole('heading', { name: 'Hoothoot salvaje' })).toBeTruthy();
+  });
+
+  test('unos nombres antes que ningún mensaje del combate no enseñan nada', () => {
+    const { ch, send } = channel();
+    const { container } = render(<EncounterPanel channel={ch} />);
+    send({ t: 'names', moves: null, abilities: null, items: null });
     expect(container.textContent).toBe('');
   });
 });

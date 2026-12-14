@@ -1,4 +1,4 @@
-import type { SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
+import type { NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
 
 /** Un jugador de la sala, como lo muestra el panel. Todo lo que viene de él (nombre, juego, motes) va como texto. */
 export interface FriendView {
@@ -64,4 +64,4 @@ export type FriendPanelRequest =
   | { t: 'battle-learn'; instead: number | null };
 
 /** Todo lo que va por el canal, en los dos sentidos, con los sprites que pide la interfaz (ADR 0035). */
-export type FriendPanelMessage = FriendPanelMsg | FriendPanelRequest | SpriteMsg | SpriteRequest;
+export type FriendPanelMessage = FriendPanelMsg | FriendPanelRequest | SpriteMsg | SpriteRequest | NamesMsg | NamesRequest;

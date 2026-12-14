@@ -1,11 +1,12 @@
 import type { Disposable } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
 import type { MonLook, Sprite } from '../capabilities';
+import type { NamesRequest } from '../names';
 import { spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
 
-/** El canal de una funcionalidad, visto por quien solo habla de sprites por él. */
+/** El canal de una funcionalidad, visto por quien solo habla de sprites y de nombres del juego por él. */
 export interface SpriteChannel {
-  post(m: SpriteRequest): void;
+  post(m: SpriteRequest | NamesRequest): void;
   on(cb: (m: unknown) => void): Disposable;
 }
 
