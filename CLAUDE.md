@@ -63,12 +63,12 @@ Nunca uses `--no-verify` (ni en el commit ni en el push), `SKIP_SIMPLE_GIT_HOOKS
 
 Si el cambio se nota en el juego o en la app, la descripción del PR enseña lo que se ha visto al probarlo: pocas capturas, las que lo demuestran (el antes y el después de un arreglo, lo nuevo funcionando), mejor juntas en una hoja con un pie que diga qué se ve. Sirven **solo para la descripción**: no se quedan ni en el repositorio ni en el equipo.
 
-1. Hazlas en una carpeta temporal **fuera del repositorio** (el `--capturas <carpeta>` de las herramientas de `tools/`, o capturas de la app).
-2. Súbelas a un gist secreto: `gh gist create` con un `.md` que diga de qué PR son, clónalo en la carpeta temporal, añade los `.png` y haz push.
+1. Hazlas en una carpeta temporal **fuera del repositorio**: apunta ahí la carpeta de capturas de las herramientas de `tools/` y el `--screenshot` de la app.
+2. Súbelas a un gist secreto: `gh gist create` (sin `--public`: la imagen se ve igual en el PR) con un `.md` que diga de qué PR son, clónalo en la carpeta temporal, añade solo los `.png` que vas a enlazar y haz push.
 3. Enlázalas en «Cómo se ha probado» con `![qué se ve](https://gist.githubusercontent.com/<usuario>/<id>/raw/<archivo>.png)`.
-4. **Borra la carpeta temporal y la copia del gist** en cuanto estén subidas, y también las capturas que no hayas usado.
+4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas.
 
-El repositorio es público: lo que sale en una captura lo verá cualquiera (nada de datos personales). Si el cambio no tiene nada que se vea, dilo en esa sección.
+El repositorio es público, y un gist secreto solo no sale en las listas: quien vea el PR ve las capturas. Que no salga en ellas nada personal. Si el cambio no tiene nada que se vea, dilo en esa sección.
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 

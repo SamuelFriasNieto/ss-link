@@ -117,7 +117,7 @@ Opciones de desarrollo (útiles para probar sin hacer clic):
 ```bash
 cd apps/desktop
 pnpm build
-pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot=captura.png --after=15000
+pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot="$TEMP/ss-link/captura.png" --after=15000
 ```
 
 `--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
@@ -216,10 +216,10 @@ python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 
 ## Comprobar los amigos en el mapa
 
-Los amigos son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, carga estados, guarda a 5× sin soltar la A y reabre la partida guardada para ver que no hay nadie. La carpeta de capturas es opcional.
+Los amigos son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, carga estados, guarda a 5× sin soltar la A y reabre la partida guardada para ver que no hay nadie. La carpeta de capturas es opcional; ponla fuera del repositorio.
 
 ```bash
-pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav capturas
+pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas"
 ```
 
 ## Comprobar los iconos de los Pokémon
