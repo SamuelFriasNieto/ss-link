@@ -1,17 +1,16 @@
-// La ventana Controles: qué tecla y qué botón del mando hacen cada cosa. Es de la app: se abre también sin juego.
+// La pestaña Controles de la ventana Ajustes: qué tecla y qué botón del mando hacen cada cosa.
 import type { Disposable } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
 import { ACTION_NAMES, buttonLabel, keyLabel } from './control-names';
 import { APP_SHORTCUTS, assign, DEFAULT_CONTROLS, DS_BUTTONS, RESERVED_KEYS, type Action, type Controls, type Device } from './controls';
 
-export interface ControlsWindowProps {
+export interface ControlsTabProps {
   controls: Controls;
   onChange(controls: Controls): void;
   /** El nombre del mando conectado, o null. */
   padName: string | null;
-  /** Avisa de cada botón del mando que se pulsa mientras la ventana está abierta. */
+  /** Avisa de cada botón del mando que se pulsa mientras la pestaña está a la vista. */
   onPadPress(listener: (button: number) => void): Disposable;
-  onClose(): void;
 }
 
 type Capture = { device: Device; action: Action } | null;
@@ -20,10 +19,9 @@ type Capture = { device: Device; action: Action } | null;
 const FLASH_MS = 1500;
 const WHERE: Record<Device, string> = { keyboard: 'teclado', gamepad: 'mando' };
 
-export function ControlsWindow(p: ControlsWindowProps) {
+export function ControlsTab(p: ControlsTabProps) {
   const [capturing, setCapturing] = useState<Capture>(null);
   const [flash, setFlash] = useState<Action | null>(null);
-  const dialog = useRef<HTMLDivElement>(null);
   const latest = useRef(p);
   latest.current = p;
   // Los avisos del teclado y del mando llegan fuera de React: leen la captura de aquí, siempre al día.
@@ -42,8 +40,6 @@ export function ControlsWindow(p: ControlsWindowProps) {
     capture(null);
   };
 
-  useEffect(() => dialog.current?.focus(), []);
-
   useEffect(() => {
     if (!flash) return;
     const id = setTimeout(() => setFlash(null), FLASH_MS);
@@ -54,9 +50,10 @@ export function ControlsWindow(p: ControlsWindowProps) {
     const onKey = (e: KeyboardEvent) => {
       const c = waiting.current;
       if (e.code === 'Escape') {
+        if (!c) return; // sin captura, cierra la ventana
         e.preventDefault();
-        if (c) capture(null);
-        else latest.current.onClose();
+        e.stopImmediatePropagation();
+        capture(null);
         return;
       }
       if (c?.device !== 'keyboard') return;
@@ -111,44 +108,38 @@ export function ControlsWindow(p: ControlsWindowProps) {
   );
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal controls" role="dialog" aria-modal="true" aria-labelledby="controls-title" tabIndex={-1} ref={dialog}>
-        <h2 id="controls-title">Controles</h2>
-        <p className="muted">{p.padName ? `Mando: ${p.padName}` : 'No hay ningún mando: conéctalo y pulsa un botón'}</p>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Botón DS</th>
-              <th scope="col">Teclado</th>
-              <th scope="col">Mando</th>
-            </tr>
-          </thead>
-          <tbody>{DS_BUTTONS.map(row)}</tbody>
-          <tbody>
-            <tr>
-              <th colSpan={3} scope="colgroup">
-                Atajos
-              </th>
-            </tr>
-            {APP_SHORTCUTS.map(row)}
-          </tbody>
-        </table>
-        <p className="muted">Esc cancela. Esc, F1–F4 (estados de guardado) y Mayús izquierda no se pueden asignar.</p>
-        <div className="actions">
-          <button
-            type="button"
-            onClick={() => {
-              p.onChange(DEFAULT_CONTROLS);
-              capture(null);
-              setFlash(null);
-            }}
-          >
-            Restaurar valores de fábrica
-          </button>
-          <button type="button" onClick={p.onClose}>
-            Cerrar
-          </button>
-        </div>
+    <div className="controls">
+      <p className="muted">{p.padName ? `Mando: ${p.padName}` : 'No hay ningún mando: conéctalo y pulsa un botón'}</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Botón DS</th>
+            <th scope="col">Teclado</th>
+            <th scope="col">Mando</th>
+          </tr>
+        </thead>
+        <tbody>{DS_BUTTONS.map(row)}</tbody>
+        <tbody>
+          <tr>
+            <th colSpan={3} scope="colgroup">
+              Atajos
+            </th>
+          </tr>
+          {APP_SHORTCUTS.map(row)}
+        </tbody>
+      </table>
+      <p className="muted">Esc cancela. Esc, F1–F4 (estados de guardado) y Mayús izquierda no se pueden asignar.</p>
+      <div className="actions">
+        <button
+          type="button"
+          onClick={() => {
+            p.onChange(DEFAULT_CONTROLS);
+            capture(null);
+            setFlash(null);
+          }}
+        >
+          Restaurar valores de fábrica
+        </button>
       </div>
     </div>
   );

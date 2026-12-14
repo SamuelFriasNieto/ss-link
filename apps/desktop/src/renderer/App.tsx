@@ -4,8 +4,10 @@ import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
 import { ChatPanel } from './Chat';
-import { ControlsWindow } from './ControlsWindow';
+import { ControlsTab } from './ControlsTab';
 import { loadControls, saveControls } from './controls';
+import { debugInfo } from './debug-info';
+import { DebugTab } from './DebugTab';
 import { EngineClient } from './engine-client';
 import { COLUMN, features as featureUis, IN_ROOM } from './features';
 import { FrameQueue } from './frame-queue';
@@ -19,6 +21,7 @@ import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
 import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
 import { times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
@@ -53,13 +56,13 @@ export function App() {
   const [notice, setNotice] = useState<Notice | null>(null);
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
-  // Teclado y mando: qué hace cada tecla y cada botón (se recuerda), y la ventana para cambiarlo.
+  // Teclado y mando: qué hace cada tecla y cada botón (se recuerda). Se cambia en la ventana Ajustes.
   const [controls, setControls] = useState(() => loadControls(window.localStorage));
-  const [controlsOpen, setControlsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ controls, controlsOpen });
-  live.current = { controls, controlsOpen };
+  const live = useRef({ controls, settingsOpen });
+  live.current = { controls, settingsOpen };
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -119,7 +122,7 @@ export function App() {
       }),
     ];
     const inputs = new Input(window, (state) => client.send({ t: 'input', state }), live.current.controls.keyboard);
-    inputs.setSuspended(live.current.controlsOpen);
+    inputs.setSuspended(live.current.settingsOpen);
     inputNow.current = inputs;
     setInput(inputs);
     // El ritmo del juego lo marca la pantalla (ADR 0023): en cada refresco se enseña una imagen, y el motor avanza lo que
@@ -155,8 +158,8 @@ export function App() {
   useEffect(() => saveControls(window.localStorage, controls), [controls]);
   useEffect(() => input?.setKeys(controls.keyboard), [input, controls.keyboard]);
   useEffect(() => shortcutKeys.current?.setKeys(controls.keyboard), [controls.keyboard]);
-  useEffect(() => input?.setSuspended(controlsOpen), [input, controlsOpen]);
-  useEffect(() => shortcutKeys.current?.setSuspended(controlsOpen), [controlsOpen]);
+  useEffect(() => input?.setSuspended(settingsOpen), [input, settingsOpen]);
+  useEffect(() => shortcutKeys.current?.setSuspended(settingsOpen), [settingsOpen]);
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
   useEffect(() => saveSettings(window.localStorage, settings), [settings]);
@@ -187,7 +190,7 @@ export function App() {
 
   const shortcuts = useRef<Parameters<typeof listenShortcuts>[1]>(() => {});
   shortcuts.current = (shortcut) => {
-    if (live.current.controlsOpen) return; // las teclas y los botones son para asignar
+    if (live.current.settingsOpen) return; // las teclas y los botones son para asignar
     if (typeof shortcut === 'object') {
       if (!started) return;
       change({ stateSlot: shortcut.slot });
@@ -201,7 +204,7 @@ export function App() {
   useEffect(() => {
     const sub = listenShortcuts(window, (s) => shortcuts.current(s), live.current.controls.keyboard);
     shortcutKeys.current = sub;
-    sub.setSuspended(live.current.controlsOpen);
+    sub.setSuspended(live.current.settingsOpen);
     return () => {
       shortcutKeys.current = null;
       sub.dispose();
@@ -272,7 +275,7 @@ export function App() {
   return (
     <>
       <Toolbar
-        inert={controlsOpen}
+        inert={settingsOpen}
         game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
         status={status}
         lastRom={lastRom}
@@ -286,15 +289,15 @@ export function App() {
         focusGame={() => game.current?.focus()}
         states={session?.states ?? null}
         onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
-        onControls={() => setControlsOpen(true)}
+        onSettings={() => setSettingsOpen(true)}
       />
-      <UpdateBar api={window.sslink} inert={controlsOpen} />
+      <UpdateBar api={window.sslink} inert={settingsOpen} />
       {error && (
-        <p className="error" inert={controlsOpen}>
+        <p className="error" inert={settingsOpen}>
           {error}
         </p>
       )}
-      <main inert={controlsOpen}>
+      <main inert={settingsOpen}>
         <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
         {/* Oculta, la columna sigue montada: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
@@ -324,17 +327,30 @@ export function App() {
           })}
         </aside>
       </main>
-      {controlsOpen && (
-        <ControlsWindow
-          controls={controls}
-          onChange={setControls}
-          padName={padName}
-          onPadPress={(cb) => {
-            padPress.current.add(cb);
-            return { dispose: () => padPress.current.delete(cb) };
-          }}
+      {settingsOpen && (
+        <SettingsWindow
+          tabs={[
+            {
+              id: 'controls',
+              label: 'Controles',
+              content: (
+                <ControlsTab
+                  controls={controls}
+                  onChange={setControls}
+                  padName={padName}
+                  onPadPress={(cb) => {
+                    padPress.current.add(cb);
+                    return { dispose: () => padPress.current.delete(cb) };
+                  }}
+                />
+              ),
+            },
+            { id: 'game', label: 'Juego', content: null },
+            { id: 'video', label: 'Vídeo', content: null },
+            { id: 'debug', label: 'Depuración', content: <DebugTab info={debugInfo({ version: room?.version ?? '', session, speed: settings.speed, realSpeed, padName })} /> },
+          ]}
           onClose={() => {
-            setControlsOpen(false);
+            setSettingsOpen(false);
             game.current?.focus();
           }}
         />

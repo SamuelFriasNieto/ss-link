@@ -427,9 +427,10 @@ describe('la partida y los ajustes', () => {
 
 describe('controles', () => {
   const pressKey = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })));
-  const openControls = () => fireEvent.click(screen.getByRole('button', { name: 'Controles' }));
+  /** Ajustes se abre en la pestaña Controles. */
+  const openControls = () => fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
 
-  test('con la ventana Controles abierta, el juego no recibe teclas ni atajos; al cerrarla, sí', async () => {
+  test('con la ventana Ajustes abierta, el juego no recibe teclas ni atajos; al cerrarla, sí', async () => {
     const e = await playing();
     openControls();
     pressKey('KeyX');
@@ -478,7 +479,7 @@ describe('controles', () => {
     }
   });
 
-  test('una tecla cambiada en Controles se usa en el juego y se recuerda', async () => {
+  test('una tecla cambiada en Ajustes se usa en el juego y se recuerda', async () => {
     const e = await playing();
     openControls();
     fireEvent.click(screen.getByRole('button', { name: 'A, teclado: X' }));
@@ -488,6 +489,17 @@ describe('controles', () => {
     pressKey('KeyP');
     expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 1 << 8 } });
     expect(JSON.parse(window.localStorage.getItem('sslink.controls')!).keyboard.a).toBe('KeyP');
+  });
+
+  test('Ajustes tiene sus pestañas, y Depuración habla del juego cargado sin decir dónde está el archivo', async () => {
+    await playing();
+    openControls();
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Controles', 'Juego', 'Vídeo', 'Depuración']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Depuración' }));
+    const panel = screen.getByRole('tabpanel').textContent;
+    expect(panel).toContain('0.3.0');
+    expect(panel).toContain('SoulSilver (IPGS)');
+    expect(panel).not.toContain('F:/');
   });
 
   test('el mando llega al juego, y sus atajos a la app', async () => {

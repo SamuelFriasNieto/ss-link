@@ -36,7 +36,7 @@ export class Input {
     return { buttons: this.buttons, pointer: { ...this.pointer } };
   }
 
-  /** Otras teclas (ventana Controles). Las que estaban pulsadas se sueltan: con otra asignación, ya no significan lo mismo. */
+  /** Otras teclas (ventana Ajustes). Las que estaban pulsadas se sueltan: con otra asignación, ya no significan lo mismo. */
   setKeys(keyboard: Controls['keyboard']): void {
     this.keys = dsBits(keyboard);
     this.setKeyButtons(0);
@@ -48,7 +48,7 @@ export class Input {
     this.update();
   }
 
-  /** Mientras la ventana Controles está abierta, el juego no recibe nada, y el teclado que se pulse entonces no cuenta. */
+  /** Mientras la ventana Ajustes está abierta, el juego no recibe nada, y el teclado que se pulse entonces no cuenta. */
   setSuspended(on: boolean): void {
     this.suspended = on;
     if (on) this.keyButtons = 0;

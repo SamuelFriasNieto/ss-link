@@ -7,9 +7,9 @@ import { isTyping } from './input';
 export type Shortcut = AppShortcut | { t: 'state'; action: 'save' | 'load'; slot: number };
 
 export interface ShortcutListener extends Disposable {
-  /** Otras teclas (ventana Controles). */
+  /** Otras teclas (ventana Ajustes). */
   setKeys(keyboard: Controls['keyboard']): void;
-  /** Mientras la ventana Controles está abierta, las teclas no son atajos ni se les quita su efecto. */
+  /** Mientras la ventana Ajustes está abierta, las teclas no son atajos ni se les quita su efecto. */
   setSuspended(on: boolean): void;
 }
 

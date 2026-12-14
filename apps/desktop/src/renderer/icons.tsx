@@ -75,9 +75,11 @@ export const ClockIcon = icon(
 );
 export const UndoIcon = icon(<path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />);
 
-export const ControlsIcon = icon(
+export const SettingsIcon = icon(
   <>
-    <rect x="2.5" y="6" width="19" height="12" rx="2" />
-    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+    <path d="M4 6h9M19 6h1M4 12h2M12 12h8M4 18h7M17 18h3" />
+    <circle cx="16" cy="6" r="2.5" />
+    <circle cx="9" cy="12" r="2.5" />
+    <circle cx="14" cy="18" r="2.5" />
   </>,
 );

@@ -1,0 +1,36 @@
+// Lo que enseña la pestaña Depuración, para contar un fallo. Se copia y se manda a otros: aquí no van la ruta de la ROM
+// (lleva el nombre de usuario de Windows), ni el código de la sala, ni el nombre de nadie.
+import type { FromEngine } from '../engine/protocol';
+import { times } from './Toolbar';
+
+type Session = Extract<FromEngine, { t: 'session' }>;
+
+export interface DebugSources {
+  version: string;
+  session: Pick<Session, 'label' | 'gameCode' | 'level' | 'features' | 'hello'> | null;
+  /** La velocidad elegida, y a cuánto va de verdad si se sabe. */
+  speed: number;
+  realSpeed: number | null;
+  padName: string | null;
+}
+
+export type DebugLine = [name: string, value: string];
+
+const LEVEL = {
+  exact: 'Sí, versión comprobada',
+  code: 'Por su código: versión sin comprobar',
+  prefix: 'Por el principio de su código: versión sin comprobar',
+} as const;
+
+export function debugInfo({ version, session, speed, realSpeed, padName }: DebugSources): DebugLine[] {
+  const game: DebugLine[] = session
+    ? [
+        ['Juego', `${session.label} (${session.gameCode})`],
+        ['Reconocido', session.level ? LEVEL[session.level] : 'No'],
+        ['Motor', [session.hello.engineId, session.hello.versionId].filter(Boolean).join(' · ') || 'Ninguno'],
+        ['Velocidad', realSpeed === null ? times(speed) : `${times(speed)} (va a ${times(realSpeed)})`],
+        ...session.features.map((f): DebugLine => [f.name, f.available ? 'Funciona' : `No disponible${f.reason ? `: ${f.reason}` : ''}`]),
+      ]
+    : [['Juego', 'Ninguno']];
+  return [['Versión de la app', version], ...game, ['Mando', padName ?? 'Ninguno']];
+}
