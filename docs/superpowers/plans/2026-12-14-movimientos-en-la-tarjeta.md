@@ -380,18 +380,18 @@ describe('qué datos se ocultan', () => {
   });
 
   test('sin IVs se van su columna y su estrella; con la otra, el interruptor sigue', () => {
-    draw(full, ['ivs']);
+    const { container } = draw(full, ['ivs']);
     expect(headers()).not.toContain('IV');
     expect(headers()).toContain('EV');
-    expect(screen.queryByTitle('IVs')).toBeNull();
+    expect(container.querySelector('.star-ivs')).toBeNull();
+    expect(container.querySelector('.star-evs')).not.toBeNull();
     expect(screen.getByRole('group', { name: 'Gráfica de IVs y EVs' })).toBeTruthy();
   });
 
   test('sin IVs ni EVs no hay gráficas ni interruptor', () => {
-    draw(full, ['ivs', 'evs'], 'inline');
+    const { container } = draw(full, ['ivs', 'evs'], 'inline');
     expect(screen.queryByRole('group', { name: 'Gráfica de IVs y EVs' })).toBeNull();
-    expect(screen.queryByTitle('IVs')).toBeNull();
-    expect(screen.queryByTitle('EVs')).toBeNull();
+    expect(container.querySelector('.star-ivs, .star-evs, .stat-bars-svg')).toBeNull();
   });
 
   test('sin estadísticas, IVs ni EVs no hay tabla', () => {
@@ -406,7 +406,7 @@ describe('qué datos se ocultan', () => {
 });
 ```
 
-Antes de dar por buenos los nombres «Placaje» (33) y «Gruñido» (45), compruébalos en `packages/families/pokemon/data/moves-es.json` (índices 33 y 45). Si son otros, usa los del JSON. Comprueba también que `StatStar` pinta su `title` como `<title>` del SVG (`screen.queryByTitle` lo encuentra); si no, cambia esos dos asertos para buscar por `figcaption` (`screen.queryByText('IVs', { selector: 'figcaption' })`) con `layout="inline"`.
+Los nombres están comprobados en `data/moves-es.json`: 33 es «Placaje» y 45 «Gruñido». `StatStar` se reconoce por la clase de su polígono, `star-ivs` o `star-evs`.
 
 Importa `within` de `@testing-library/react`.
 
