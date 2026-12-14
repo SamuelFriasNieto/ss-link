@@ -1,0 +1,667 @@
+// El código que se mete en el juego para los combates en pareja (ADR 0038). Va en la memoria que el juego declara libre,
+// junto al de los amigos del mapa. Hace tres cosas:
+// - El conector: lo que el juego quiere mandar a otra consola va a una cola, y lo que llega se lo entrega el juego a sí mismo.
+// - La espera: un combate de la historia no empieza hasta que se decide si es a solas o en pareja.
+// - El cierre: antes de que el juego copie nada a la partida, le pone delante lo que esa partida ya tenía, con los
+//   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
+import type { MemoryPiece } from '@ss-link/core';
+import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode } from './functions';
+import { assemble } from './thumb-asm';
+
+/** Lo que ocupa todo, y dónde va cada parte. */
+export const BLOCK_SIZE = 0x7000;
+const CODE_AT = 0x10;
+/** Lo que le toca a cada uno de los que luchan: puntos de experiencia y los de esfuerzo, ya sumados (12 bytes cada uno). */
+const GAINS_AT = 0xa80;
+/** Los movimientos para los que no había hueco: cuántos y, en cada palabra, de quién (arriba) y cuál. */
+const MISSED_AT = 0xaa8;
+export const MAX_MISSED = 5;
+/** Las direcciones encontradas en esta versión, para cuando el código venga ya puesto en un estado guardado. */
+const FOUND_AT = 0x900;
+export const BOX_AT = 0xa00;
+const SLOTS_AT = 0xac0;
+const OUT_AT = 0xb00;
+const IN_AT = 0x2b00;
+/** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
+export const OUT_ROOM = 0x1ff0;
+export const IN_ROOM = 0x3ff0;
+const MARK = 0x42445353; // "SSDB"
+
+/** El buzón, en palabras: lo que hablan la app y el código. Si cambia, cambia el código. */
+export const BOX = {
+  /** 1 durante un combate en pareja: el juego cree que hay conexión. */
+  active: 0,
+  /** Qué jugador soy en él: 0, el retado; 1, el compañero. */
+  side: 1,
+  /** 1: retener el próximo combate de entrenador. */
+  armed: 2,
+  phase: 3,
+  /** La tarea del combate retenido o en marcha, y su `BattleSetup`. */
+  task: 4,
+  setup: 5,
+  /** Cómo acabó: lo que dejó el juego en `winFlag`. */
+  result: 6,
+  /** Dónde están el equipo y la ficha en la partida. */
+  party: 7,
+  profile: 8,
+  /** Sube en cada fotograma: dice que el código sigue vivo. */
+  beats: 9,
+  /** Una llamada a una función del juego: 1, pedida; 2, en marcha; 0, hecha; 3, no se cumplía la condición. */
+  call: 10,
+  func: 11,
+  args: 12,
+  returned: 19,
+  ifAddress: 20,
+  ifValue: 21,
+  /** 1 cuando ya se ha repartido la experiencia. Desde entonces, el equipo propio está en el primer sitio. */
+  settled: 22,
+  /** Quién ha subido de nivel: un bit por cada uno de los que luchan. */
+  levelUps: 23,
+  size: 24,
+} as const;
+export const MAX_ARGS = 7;
+export const CALL = { done: 0, asked: 1, running: 2, refused: 3 } as const;
+
+export const PHASE = {
+  idle: 0,
+  /** El combate espera. */
+  held: 1,
+  /** Que siga, como si no hubiéramos estado. */
+  alone: 2,
+  fight: 3,
+  /** Acabado y cerrado. */
+  done: 4,
+} as const;
+
+/** Campos de las estructuras del juego. */
+export const SETUP = { scene: 0x14c, type: 0, parties: 4, result: 0x14, trainerIds: 0x18, trainers: 0x28, profiles: 0xf8, positions: 0x1a0, side: 0x1b0, mode: 0x1b2, levelUps: 0x178 } as const;
+export const TASK = { func: 4, state: 8, env: 12 } as const;
+export const ENCOUNTER = { setup: 0x10 } as const;
+export const PARTY = { capacity: 0, count: 4, mons: 8, mon: 236, max: 6 } as const;
+export const PROFILE_SIZE = 0x20;
+export const TRAINER_SIZE = 0x34;
+
+/** Tipos de combate (`BATTLE_TYPE_*`). */
+export const TYPE = { trainer: 1, doubles: 2, link: 4, multi: 8, tag: 0x10, frontier: 0x80 } as const;
+/** El combate en pareja: dos conectados contra dos entrenadores. Lo trae el juego, para la Casa de los Entrenadores. */
+export const DUO_TYPE = TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi | TYPE.frontier;
+/** Con cualquier otra cosa (un acompañante, una derrota permitida, la Torre Batalla…), no se retiene. */
+const NOT_OURS = ~(TYPE.trainer | TYPE.doubles | TYPE.tag) >>> 0;
+
+/** Los que luchan de cada equipo. */
+export const TEAM = 3;
+export const GAIN = { size: 12, exp: 0, evs: 4 } as const;
+/** Los datos de un Pokémon (`MON_DATA_*`). */
+export const MON = { exp: 8, firstEv: 13, hp: 163 } as const;
+const NO_ROOM = 0xffff;
+
+const WON = 1;
+/** Tareas del juego: en este paso, el combate ha acabado y va a copiarse a la partida. */
+const STATE_AFTER = 3;
+/** Lo que contesta `sendRoom` cuando está todo libre: el juego espera a ver justo este número. */
+const ALL_FREE = 264;
+/** Por detrás de las tareas del propio juego. */
+export const TICK_PRIORITY = 1000;
+
+const word = (field: number) => `#${field * 4}`;
+
+const SOURCE = `
+; ---- Mandar un paquete (tipo, datos, tamaño): a la cola. Devuelve 1, o 0 si no cabe o no hay combate.
+send:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #4
+  movs r4, r0
+  movs r5, r1
+  movs r6, r2
+  ldr r0, =box
+  ldr r0, [r0, ${word(BOX.active)}]
+  cmp r0, #0
+  beq send_no
+  movs r0, r4
+  ldr r3, =packetSize
+  blx r3
+  ldr r1, =0xFFFF
+  cmp r0, r1
+  beq send_sized          ; este tipo no tiene un tamaño fijo: vale el que dicen
+  movs r6, r0
+send_sized:
+  ldr r7, =out
+  ldr r0, [r7]
+  adds r1, r0, r6
+  adds r1, #8
+  ldr r2, =outRoom
+  cmp r1, r2
+  bhi send_no
+  adds r3, r7, r0
+  adds r3, #4
+  strh r4, [r3]
+  strh r6, [r3, #2]
+  adds r3, #4
+  movs r2, #0
+send_copy:
+  cmp r2, r6
+  bhs send_copied
+  ldrb r1, [r5, r2]
+  strb r1, [r3, r2]
+  adds r2, #1
+  b send_copy
+send_copied:
+  adds r6, #7
+  lsrs r6, r6, #2
+  lsls r6, r6, #2
+  adds r0, r0, r6
+  str r0, [r7]
+  movs r0, #1
+  b send_out
+send_no:
+  movs r0, #0
+send_out:
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+
+.pool
+; ---- Quién soy, cuántos hay, si está uno, y si se puede mandar. Sin combate, lo que dice el juego sin conexión.
+net_id:
+  ldr r1, =box
+  ldr r0, [r1, ${word(BOX.active)}]
+  cmp r0, #0
+  beq net_id_out
+  ldr r0, [r1, ${word(BOX.side)}]
+net_id_out:
+  bx lr
+connected_count:
+  ldr r1, =box
+  ldr r0, [r1, ${word(BOX.active)}]
+  lsls r0, r0, #1
+  bx lr
+is_connected:
+  ldr r1, =box
+  ldr r1, [r1, ${word(BOX.active)}]
+  cmp r1, #0
+  beq is_connected_no
+  cmp r0, #1
+  bhi is_connected_no
+  movs r0, #1
+  bx lr
+is_connected_no:
+  movs r0, #0
+  bx lr
+send_room:
+  ldr r0, =allFree
+  bx lr
+
+; ---- Una vez por fotograma: entrega lo que ha llegado y hace la llamada pedida.
+tick:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #12
+  ldr r5, =box
+  ldr r0, [r5, ${word(BOX.beats)}]
+  adds r0, #1
+  str r0, [r5, ${word(BOX.beats)}]
+  ldr r0, [r5, ${word(BOX.active)}]
+  cmp r0, #0
+  beq tick_call
+  ldr r3, =syncUpdate
+  blx r3
+  movs r5, #0
+tick_packet:              ; r5: por dónde va en la cola. Cada paquete: quién, tipo, tamaño, hueco y los datos.
+  ldr r4, =in
+  ldr r0, [r4]
+  cmp r5, r0
+  bhs tick_delivered
+  adds r6, r4, r5
+  adds r6, #4
+  movs r7, r6
+  adds r7, #8
+  ldrh r0, [r6, #2]
+  ldr r3, =hasBuffer
+  blx r3
+  cmp r0, #0
+  beq tick_dispatch
+  ldrh r0, [r6, #2]
+  ldrh r1, [r6]
+  ldrh r2, [r6, #4]
+  ldr r3, =buffer
+  blx r3
+  cmp r0, #0
+  beq tick_dispatch
+  movs r1, #0
+  ldrh r2, [r6, #4]
+tick_copy:
+  cmp r1, r2
+  bhs tick_copied
+  ldrb r3, [r7, r1]
+  strb r3, [r0, r1]
+  adds r1, #1
+  b tick_copy
+tick_copied:
+  movs r7, r0
+tick_dispatch:
+  ldrh r0, [r6]
+  ldrh r1, [r6, #2]
+  ldrh r2, [r6, #4]
+  movs r3, r7
+  ldr r4, =dispatch
+  blx r4
+  ldrh r0, [r6, #4]
+  adds r0, #11
+  lsrs r0, r0, #2
+  lsls r0, r0, #2
+  adds r5, r5, r0
+  b tick_packet
+tick_delivered:
+  movs r0, #0
+  str r0, [r4]
+; El combate ha acabado, y el juego va a mirar si alguien evoluciona: antes, la experiencia.
+  ldr r5, =box
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #0
+  bne tick_call
+  ldr r0, [r5, ${word(BOX.phase)}]
+  cmp r0, #${PHASE.fight}
+  bne tick_call
+  ldr r0, [r5, ${word(BOX.setup)}]
+  ldr r0, [r0, #${SETUP.result}]
+  cmp r0, #0
+  beq tick_call
+  ldr r3, =settle
+  adds r3, #1
+  blx r3
+tick_call:
+  ldr r5, =box
+  ldr r0, [r5, ${word(BOX.call)}]
+  cmp r0, #${CALL.asked}
+  bne tick_out
+  ldr r0, [r5, ${word(BOX.ifAddress)}]
+  cmp r0, #0
+  beq tick_go
+  ldr r0, [r0]
+  ldr r1, [r5, ${word(BOX.ifValue)}]
+  cmp r0, r1
+  beq tick_go
+  movs r0, #${CALL.refused}
+  str r0, [r5, ${word(BOX.call)}]
+  b tick_out
+tick_go:
+  movs r0, #${CALL.running}
+  str r0, [r5, ${word(BOX.call)}]
+  ldr r0, [r5, ${word(BOX.args + 4)}]
+  str r0, [sp]
+  ldr r0, [r5, ${word(BOX.args + 5)}]
+  str r0, [sp, #4]
+  ldr r0, [r5, ${word(BOX.args + 6)}]
+  str r0, [sp, #8]
+  ldr r0, [r5, ${word(BOX.args)}]
+  ldr r1, [r5, ${word(BOX.args + 1)}]
+  ldr r2, [r5, ${word(BOX.args + 2)}]
+  ldr r3, [r5, ${word(BOX.args + 3)}]
+  ldr r4, [r5, ${word(BOX.func)}]
+  blx r4
+  str r0, [r5, ${word(BOX.returned)}]
+  movs r0, #${CALL.done}
+  str r0, [r5, ${word(BOX.call)}]
+tick_out:
+  add sp, #12
+  pop {r4, r5, r6, r7, pc}
+
+.pool
+; ---- Reparte la experiencia como lo haría el juego, que en este modo de combate no la da. Además pone el equipo propio
+; en el primer sitio, que es donde el juego busca quién evoluciona.
+; r4: lo que le toca; r5: contador; r6: el Pokémon; r7: cuál es. Pila: por dónde va, movimiento, valor, quién sube, su bit.
+settle:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #20
+  ldr r5, =box
+  movs r0, #1
+  str r0, [r5, ${word(BOX.settled)}]
+  str r0, [sp, #16]
+  movs r0, #0
+  str r0, [sp, #12]
+  ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r0, [r5, ${word(BOX.side)}]
+  lsls r0, r0, #3
+  adds r0, r0, r1
+  ldr r6, [r0, #${SETUP.parties}]
+  ldr r2, [r1, #${SETUP.parties}]
+  str r2, [r0, #${SETUP.parties}]
+  str r6, [r1, #${SETUP.parties}]
+  adds r6, #${PARTY.mons}
+  ldr r4, =gains
+  movs r7, #0
+settle_mon:
+  ldr r0, [r4, #${GAIN.exp}]
+  cmp r0, #0
+  beq settle_next
+  movs r5, #0
+settle_ev:
+  adds r0, r4, #${GAIN.evs}
+  ldrb r0, [r0, r5]
+  str r0, [sp, #8]
+  movs r0, r6
+  movs r1, #${MON.firstEv}
+  adds r1, r1, r5
+  add r2, sp, #8
+  ldr r3, =setMon
+  blx r3
+  adds r5, #1
+  cmp r5, #6
+  bne settle_ev
+  movs r0, r6
+  movs r1, #${MON.exp}
+  movs r2, #0
+  ldr r3, =getMon
+  blx r3
+  ldr r1, [r4, #${GAIN.exp}]
+  adds r0, r0, r1
+  str r0, [sp, #8]
+  movs r0, r6
+  movs r1, #${MON.exp}
+  add r2, sp, #8
+  ldr r3, =setMon
+  blx r3
+settle_level:
+  movs r0, r6
+  ldr r3, =tryLevelUp
+  blx r3
+  cmp r0, #0
+  beq settle_next
+  movs r0, r6
+  ldr r3, =calcStats
+  blx r3
+  ldr r0, [sp, #12]
+  ldr r1, [sp, #16]
+  orrs r0, r1
+  str r0, [sp, #12]
+  movs r0, #0
+  str r0, [sp]
+  str r0, [sp, #4]
+settle_learn:
+  movs r0, r6
+  add r1, sp, #0
+  add r2, sp, #4
+  ldr r3, =learnMove
+  blx r3
+  cmp r0, #0
+  beq settle_level
+  ldr r1, =${NO_ROOM}
+  cmp r0, r1
+  bne settle_learn
+  ldr r1, =missed         ; no hay hueco: lo pregunta después la app
+  ldr r0, [r1]
+  cmp r0, #${MAX_MISSED}
+  bhs settle_learn
+  adds r2, r0, #1
+  str r2, [r1]
+  lsls r0, r0, #2
+  adds r1, r1, r0
+  ldr r2, [sp, #4]
+  lsls r3, r7, #16
+  orrs r2, r3
+  str r2, [r1, #4]
+  b settle_learn
+settle_next:
+  ldr r0, [sp, #16]
+  lsls r0, r0, #1
+  str r0, [sp, #16]
+  adds r4, #${GAIN.size}
+  adds r6, #${PARTY.mon}
+  adds r7, #1
+  cmp r7, #${TEAM}
+  bne settle_mon
+  ldr r5, =box
+  ldr r0, [sp, #12]
+  str r0, [r5, ${word(BOX.levelUps)}]
+  ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r2, =${SETUP.levelUps}
+  str r0, [r1, r2]
+  add sp, #20
+  pop {r4, r5, r6, r7, pc}
+
+.pool
+; ---- La tarea que deja quieto al compañero en su mapa hasta que empieza el combate. Acaba si se suelta.
+wait:
+  ldr r1, =box
+  ldr r0, [r1, ${word(BOX.phase)}]
+  cmp r0, #${PHASE.held}
+  beq wait_more
+  movs r0, #1
+  bx lr
+wait_more:
+  movs r0, #0
+  bx lr
+
+; ---- Lo que el juego ejecuta en vez de su tarea de combate. r4: la tarea; r5: el buzón; r6: el encuentro; r7: el combate.
+encounter:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #4
+  movs r4, r0
+  ldr r5, =box
+  ldr r6, [r4, #${TASK.env}]
+  ldr r7, [r6, #${ENCOUNTER.setup}]
+  ldr r0, [r4, #${TASK.state}]
+  cmp r0, #0
+  beq enc_start
+  cmp r0, #${STATE_AFTER}
+  bne enc_game
+  ldr r0, [r5, ${word(BOX.task)}]
+  cmp r0, r4
+  bne enc_game
+; El combate ha acabado, y el juego va a copiar a la partida el equipo y la ficha del primer jugador.
+  ldr r0, [r7, #${SETUP.result}]
+  str r0, [r5, ${word(BOX.result)}]
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #0
+  bne enc_first           ; al repartir, el equipo propio ha pasado al primer sitio
+  ldr r0, [r5, ${word(BOX.side)}]
+  lsls r0, r0, #3
+  b enc_merge
+enc_first:
+  movs r0, #0
+enc_merge:
+  adds r0, r0, r7
+  ldr r0, [r0, #${SETUP.parties}]
+  ldr r1, [r5, ${word(BOX.party)}]
+  ldr r3, =merge
+  adds r3, #1
+  blx r3
+  ldr r0, [r5, ${word(BOX.party)}]
+  ldr r1, [r7, #${SETUP.parties}]
+  ldr r3, =copyParty
+  blx r3
+  movs r0, r7
+  adds r0, #${SETUP.profiles}
+  ldr r1, [r0]
+  ldr r0, [r5, ${word(BOX.profile)}]
+  movs r2, #${PROFILE_SIZE / 4}
+enc_profile:
+  ldr r3, [r0]
+  str r3, [r1]
+  adds r0, #4
+  adds r1, #4
+  subs r2, #1
+  bne enc_profile
+  movs r0, #0
+  str r0, [r5, ${word(BOX.task)}]
+  movs r0, #${PHASE.done}
+  str r0, [r5, ${word(BOX.phase)}]
+; Al retado, si pierde, lo lleva su guion al Centro Pokémon. Al compañero, nosotros: no tiene guion.
+  ldr r0, [r5, ${word(BOX.side)}]
+  cmp r0, #0
+  beq enc_game
+  ldr r0, [r7, #${SETUP.result}]
+  cmp r0, #${WON}
+  beq enc_game
+  movs r0, r6
+  ldr r3, =freeEncounter
+  blx r3
+  movs r0, r4
+  ldr r1, =blackout
+  movs r2, #0
+  ldr r3, =jumpTask
+  blx r3
+  b enc_wait
+enc_start:
+  ldr r0, [r5, ${word(BOX.task)}]
+  cmp r0, r4
+  beq enc_known
+  ldr r0, [r5, ${word(BOX.armed)}]
+  cmp r0, #0
+  beq enc_game
+  ldr r0, [r7]
+  ldr r1, =notOurs
+  tst r0, r1
+  bne enc_game
+  movs r1, #${TYPE.trainer}
+  tst r0, r1
+  beq enc_game
+  str r4, [r5, ${word(BOX.task)}]
+  str r7, [r5, ${word(BOX.setup)}]
+  movs r0, #${PHASE.held}
+  str r0, [r5, ${word(BOX.phase)}]
+enc_wait:
+  movs r0, #0
+  b enc_out
+enc_known:
+  ldr r0, [r5, ${word(BOX.phase)}]
+  cmp r0, #${PHASE.held}
+  beq enc_wait
+  cmp r0, #${PHASE.alone}
+  bne enc_game
+  movs r0, #0
+  str r0, [r5, ${word(BOX.task)}]
+  str r0, [r5, ${word(BOX.phase)}]
+enc_game:
+  movs r0, r4
+  ldr r3, =encounterTask
+  blx r3
+enc_out:
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+
+; ---- Pone al día en la partida (r1) a los Pokémon que han luchado (r0), reconocidos por su PID. No añade ni quita.
+merge:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #4
+  movs r4, r0
+  movs r5, r1
+  ldr r6, [r4, #${PARTY.count}]
+  cmp r6, #${PARTY.max}
+  bhi merge_out
+merge_next:
+  cmp r6, #0
+  beq merge_out
+  subs r6, #1
+  movs r0, #${PARTY.mon}
+  muls r0, r6
+  adds r0, r0, r4
+  adds r0, #${PARTY.mons}
+  ldr r7, [r5, #${PARTY.count}]
+merge_search:
+  cmp r7, #0
+  beq merge_next
+  subs r7, #1
+  movs r1, #${PARTY.mon}
+  muls r1, r7
+  adds r1, r1, r5
+  adds r1, #${PARTY.mons}
+  ldr r2, [r0]
+  ldr r3, [r1]
+  cmp r2, r3
+  bne merge_search
+  movs r2, #${PARTY.mon / 4}
+merge_copy:
+  ldr r3, [r0]
+  str r3, [r1]
+  adds r0, #4
+  adds r1, #4
+  subs r2, #1
+  bne merge_copy
+  b merge_next
+merge_out:
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+`;
+
+/** Las funciones a las que llama el código, en Thumb. */
+const CALLED = ['packetSize', 'hasBuffer', 'buffer', 'dispatch', 'syncUpdate', 'copyParty', 'freeEncounter', 'jumpTask', 'blackout', 'encounterTask', 'getMon', 'setMon', 'tryLevelUp', 'calcStats', 'learnMove'] as const satisfies BattleFunction[];
+/** Las del juego que se sustituyen, y por qué parte del código. */
+const REPLACED = [
+  ['sendData', 'send'],
+  ['sendHuge', 'send'],
+  ['sendDataServer', 'send'],
+  ['sendHugeServer', 'send'],
+  ['netId', 'net_id'],
+  ['connectedCount', 'connected_count'],
+  ['isConnected', 'is_connected'],
+  ['sendRoom', 'send_room'],
+] as const satisfies [BattleFunction, string][];
+
+export const REPLACED_FUNCTIONS: ReadonlySet<BattleFunction> = new Set(REPLACED.map(([name]) => name));
+export const FOUND = { at: FOUND_AT, words: PACKED_WORDS } as const;
+
+export interface Program {
+  base: number;
+  /** Dónde está cada cosa. Las funciones, ya en Thumb. */
+  box: number;
+  slots: number;
+  gains: number;
+  missed: number;
+  out: number;
+  in: number;
+  tick: number;
+  wait: number;
+  encounter: number;
+  /** El código, y lo que se cambia en el del juego. */
+  pieces: MemoryPiece[];
+}
+
+const bytesOf = (...halves: number[]) => new Uint8Array(Uint16Array.from(halves).buffer);
+
+/** Salta a `to` (Thumb) desde el principio de una función, gastando solo r3: `ldr r3, [pc, …]; bx r3; dirección`. */
+const jump = (address: number, to: number): MemoryPiece => ({
+  address,
+  bytes: address % 4 === 0 ? bytesOf(0x4b00, 0x4718, to & 0xffff, to >>> 16) : bytesOf(0x4b01, 0x4718, 0x46c0, to & 0xffff, to >>> 16),
+});
+
+/** El código para esta versión del juego, colocado en `base` (múltiplo de 4). */
+export function buildProgram(code: BattleCode, base: number): Program {
+  const thumb = Object.fromEntries(CALLED.map((name) => [name, code.fn[name] | 1]));
+  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, {
+    ...thumb,
+    box: base + BOX_AT,
+    out: base + OUT_AT,
+    in: base + IN_AT,
+    gains: base + GAINS_AT,
+    missed: base + MISSED_AT,
+    outRoom: OUT_ROOM,
+    allFree: ALL_FREE,
+    notOurs: NOT_OURS,
+  });
+  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + PACKED_WORDS * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
+  const whole = new Uint8Array(BOX_AT);
+  const dv = new DataView(whole.buffer);
+  dv.setUint32(0, MARK, true);
+  whole.set(bytes, CODE_AT);
+  packCode(code).forEach((v, i) => dv.setUint32(FOUND_AT + i * 4, v, true));
+  const encounter = labels.encounter | 1;
+  return {
+    base,
+    box: base + BOX_AT,
+    slots: base + SLOTS_AT,
+    gains: base + GAINS_AT,
+    missed: base + MISSED_AT,
+    out: base + OUT_AT,
+    in: base + IN_AT,
+    tick: labels.tick | 1,
+    wait: labels.wait | 1,
+    encounter,
+    pieces: [
+      { address: base, bytes: whole },
+      ...REPLACED.map(([name, label]) => jump(code.fn[name], labels[label] | 1)),
+      { address: code.encounterTaskAt, bytes: bytesOf(encounter & 0xffff, encounter >>> 16) },
+    ],
+  };
+}
+
+/** Si lo que hay en la base es nuestro, de esta versión de la app o de otra (dentro de un estado de guardado). */
+export const isOurs = (firstWord: number) => firstWord === MARK;

@@ -1,0 +1,800 @@
+// Un combate de la historia en pareja (ADR 0038): pone el código en el juego, retiene el combate, lo convierte en uno de
+// dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
+// avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
+import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
+import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
+import { CODE_PART, CodeFinder, inRam } from '../code-finder';
+import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
+import type { FieldWatch } from '../overworld/field-watch';
+import { type BattleCode, findBattleCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode } from './functions';
+import { type Fighter, Gains, type Yield } from './gains';
+import { MAX_MONEY, prizeFor } from './prize';
+import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE } from './program';
+import { StandIn } from './stand-in';
+import { spareFor, type TrainerTeam } from './trainers';
+import { type GamePacket, isSafe, readOut, takeIn } from './wire';
+
+const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
+/** Lo que ocupa un `BattleSetup`. */
+const SETUP_SIZE = 0x1d4;
+/** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
+const LINK_HEAP = { id: 15, parent: 3, size: 0x7080 };
+const FIELD_HEAP = 11;
+/** El modo de reglas que usa el juego para cuatro combatientes. */
+const FOUR_PLAYERS = 14;
+/** En el mapa (`FieldSystem`): la partida y la tarea en marcha. */
+const FIELD = { save: 0x0c, task: 0x10 };
+/** En la tabla de paquetes, el combate en marcha; y en él, sus Pokémon en el campo. */
+const COMMANDS_OWNER = 8;
+const BATTLERS = 0x34;
+/** Y los equipos de los cuatro. */
+const BATTLE_PARTIES = 0x68;
+/** En un entrenador: su clase, si siempre saca dos a la vez, y su nombre. */
+const TRAINER = { class: 1, pair: 0x10, name: 0x14, nameChars: 8 };
+/** En la ficha del jugador. */
+const PROFILE = { id: 16, money: 20, language: 25 };
+
+/** Fotogramas del juego entre un «todos han llegado» y lo siguiente. */
+const PAUSE_BEATS = 2;
+/** Si el código no da señales en este tiempo con el mapa en marcha, es que ya no está. */
+const SILENCE_MS = 3000;
+/** Cada cuánto se mira si queda alguien que pueda luchar. */
+const CHECK_MS = 1000;
+/** Cuánto espera el compañero a que su mapa quede libre. */
+const JOIN_MS = 60_000;
+/** Cuánto puede tardar el juego en hacer algo que se le pide con el combate parado. */
+const CALL_MS = 10_000;
+
+export interface DuelDeps {
+  memory: Memory;
+  region: string;
+  watch: FieldWatch;
+  /** Para poner en marcha el código la primera vez. */
+  caller: GameCaller;
+  /** Dónde están el equipo y la ficha en la partida, o null si no hay partida. */
+  save(): { party: number; profile: number } | null;
+  /** Lo que da cada especie al debilitarla, de la ROM. Null si no se puede leer. */
+  yields(): Promise<ReadonlyMap<number, Yield> | null>;
+  /** Los equipos de los entrenadores, de la ROM. Null si no se pueden leer. */
+  teams(): Promise<readonly (TrainerTeam | null)[] | null>;
+  now?: () => number;
+}
+
+type Script = Generator<void, void>;
+class GaveUp extends Error {}
+
+/** Cuántos fondos (`BattleBg`) y suelos (`Terrain`) de combate tiene el juego, de pret. */
+const BACKGROUNDS = 23;
+const TERRAINS = 23;
+
+const knownScene = (scene: number): boolean => (scene & 0xff) < BACKGROUNDS && scene >>> 8 < TERRAINS;
+
+export class Duel implements DuoBattle {
+  private readonly now: () => number;
+  private code: BattleCode | null = null;
+  private missing: string[] | null = null;
+  private program: Program | null = null;
+  /** Ya se ha pedido al juego que ponga en marcha el código. */
+  private started = false;
+  private heard = { beats: 0, at: -Infinity };
+  private partner = false;
+  /** Si se puede luchar: descifrar el equipo cuesta, y no hace falta en cada fotograma. */
+  private checked = { at: -Infinity, able: false };
+
+  private state: DuoPhase = 'idle';
+  private current: DuoChallenge | null = null;
+  private script: Script | null = null;
+  private side = 0;
+  private inbox: GamePacket[] = [];
+  private outbox: GamePacket[] = [];
+  /** Lo que ha salido y aún no ha vuelto: si el otro se va, no volverá. */
+  private flying: GamePacket[] = [];
+  private pausedAt: number | null = null;
+  private battlers = false;
+  /** Ya se ha mirado la pantalla táctil en este combate. */
+  private touchScreen = false;
+  /** Los huecos de los que luchan, tal como estaban al empezar. */
+  private fought: number[] = [];
+  private before: { party: Uint8Array; profile: Uint8Array } | null = null;
+  private ended: DuoOutcome | null = null;
+  private gone = false;
+  /** Lo que hay que volver a escribir si el retado abandona antes de empezar. */
+  private undo: MemoryPiece[] | null = null;
+  /** El juego ha preparado la conexión y hay que soltarla. */
+  private linked = false;
+  private yields: ReadonlyMap<number, Yield> | 'reading' | 'none' | null = null;
+  private teams: readonly (TrainerTeam | null)[] = [];
+  private gains: Gains | null = null;
+  private prize = 0;
+  private readonly toLearn: DuoMove[] = [];
+  /** Lo que queda por hacer con el mapa libre. */
+  private readonly chores: (() => Script)[] = [];
+  private standIn = new StandIn();
+  /** Siendo el compañero: el momento de antes de unirse, para volver a él si el retado se va. */
+  private wayBack: { back(): boolean } | null = null;
+
+  constructor(private readonly deps: DuelDeps) {
+    this.now = deps.now ?? (() => Date.now());
+  }
+
+  available(): true | Unavailable {
+    if (this.missing) return unavailable('Esta versión del juego no permite los combates en pareja');
+    if (this.yields === 'none') return unavailable('No se puede leer de la ROM la experiencia de los Pokémon');
+    if (!this.deps.save()) return unavailable('Todavía no hay partida');
+    if (this.team().length === 0) return unavailable('No te queda ningún Pokémon que pueda luchar');
+    return true;
+  }
+
+  /** Hay un combate en marcha que no es en pareja: con un salvaje, con un entrenador a solas… */
+  private inBattle(): boolean {
+    const pointer = this.deps.watch.code()?.fieldPointer;
+    const field = this.code && pointer ? this.u32(pointer) : 0;
+    const task = field ? this.u32(field + FIELD.task) : 0;
+    return task !== 0 && this.u32(task + TASK.func) === (this.code!.fn.battleTask | 1);
+  }
+
+  expect(partner: boolean): void {
+    this.partner = partner;
+    if (!partner || this.yields) return;
+    this.yields = 'reading';
+    const none = () => void (this.yields = 'none');
+    Promise.all([this.deps.yields(), this.deps.teams()]).then(([yields, teams]) => {
+      this.yields = yields && teams ? yields : 'none';
+      this.teams = teams ?? [];
+    }, none);
+  }
+
+  moves = (): readonly DuoMove[] => this.toLearn;
+
+  learn(pid: number, move: number, instead: number | null): void {
+    const i = this.toLearn.findIndex((m) => m.pid === pid && m.move === move);
+    if (i < 0) return;
+    this.toLearn.splice(i, 1);
+    if (instead === null || instead < 0 || instead > 3) return;
+    this.chores.push(() => this.teach(pid, move, instead));
+    // Los que esperan de ese mismo Pokémon tienen que ver el cambio.
+    for (const other of this.toLearn) if (other.pid === pid) other.knows = other.knows.with(instead, move);
+  }
+
+  phase = (): DuoPhase => (this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
+  alone = (): boolean => this.state === 'fighting' && this.gone;
+  challenge = (): DuoChallenge | null => (this.state === 'challenged' ? this.current : null);
+
+  outcome(): DuoOutcome | null {
+    const out = this.ended;
+    this.ended = null;
+    return out;
+  }
+
+  fightAlone(): void {
+    if (this.state !== 'challenged') return;
+    this.box('phase', PHASE.alone);
+    this.reset();
+  }
+
+  fightTogether(): void {
+    if (this.state !== 'challenged' || !this.stillHeld()) return;
+    this.state = 'fighting';
+    this.clearPackets();
+    this.script = this.asChallenged();
+  }
+
+  join(challenge: DuoChallenge): void {
+    if (this.state !== 'idle' || this.available() !== true || this.inBattle()) return;
+    // Lo manda el otro: un número fuera de la tabla haría que el juego leyera fuera de su archivo.
+    if (!challenge.trainers.every((t) => t > 0 && t < this.teams.length)) return;
+    this.state = 'joining';
+    this.clearPackets();
+    // Un fondo o un suelo que el juego no tiene le haría leer fuera de sus tablas: entonces, el de siempre.
+    const { scene, ...rest } = challenge;
+    this.current = scene !== undefined && knownScene(scene) ? challenge : rest;
+    this.script = this.asPartner();
+  }
+
+  /** El juego sigue con el combate retenido: el reto aún vale. */
+  private stillHeld(): boolean {
+    return this.program !== null && this.box('phase') === PHASE.held;
+  }
+
+  /** Antes de que el otro sepa que se empieza: desde ese momento, lo que llegue es de este combate y no se puede perder. */
+  private clearPackets(): void {
+    this.inbox = [];
+    this.flying = [];
+    this.standIn = new StandIn();
+    this.pausedAt = null;
+    this.battlers = false;
+    this.touchScreen = false;
+  }
+
+  cancel(): void {
+    if (this.state !== 'joining') return;
+    if (this.program) this.box('phase', PHASE.idle); // la tarea que deja quieto el mapa acaba, si llegó a crearse
+    this.reset();
+  }
+
+  partnerGone(): void {
+    if (this.state === 'joining') this.reset();
+    if (this.state !== 'fighting') return;
+    if (this.side === 0) this.gone = true;
+    else if (this.wayBack?.back()) {
+      // El combate lo decide el juego que se ha ido: este vuelve a su mapa, como si no se hubiera unido.
+      this.script = null;
+      this.linked = false; // en ese momento aún no se había preparado nada
+      this.finish('void');
+    }
+  }
+
+  exchange(received: readonly DuoPacket[]): DuoPacket[] {
+    // Lo que no cuadra no llega al juego: sin ello el combate no puede seguir, así que es como si el otro se hubiera ido.
+    if (this.state === 'fighting') {
+      // Dado por ido, lo suyo ya no cuenta.
+      const kept = this.gone ? received.filter((p) => p.from === this.side) : received;
+      if (kept.every(isSafe)) this.receive(kept);
+      else this.partnerGone();
+    }
+    this.keepAlive();
+    // Un estado cargado mientras se esperaba a la pareja: el combate retenido ya no está, y el reto no vale.
+    if (this.state === 'challenged' && !this.stillHeld()) this.reset();
+    if (!this.program || !this.started) return [];
+    if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
+    this.box('armed', this.partner && this.state === 'idle' && this.checked.able && this.yields instanceof Map ? 1 : 0);
+    if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
+    if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.watch.read()?.busy === false) this.script = this.chores.shift()!();
+    if (this.script) this.advance(this.script);
+    if (this.state === 'fighting') {
+      this.calmTouchScreen();
+      this.collect();
+      if (this.gone) this.answerAlone();
+      this.deliver();
+    }
+    this.flying.push(...this.outbox);
+    return this.outbox.splice(0);
+  }
+
+  private receive(packets: readonly GamePacket[]): void {
+    for (const p of packets) {
+      this.standIn.see(p);
+      this.gains?.see(p);
+      if (p.from === this.side) this.flying.shift(); // vuelven en el orden en que salieron
+    }
+    this.inbox.push(...packets);
+    if (packets.length > 0) this.writeGains();
+  }
+
+  /** El otro se ha ido: lo de este juego ya no sale, y se contesta aquí mismo. */
+  private answerAlone(): void {
+    this.receive([...this.flying.splice(0), ...this.outbox.splice(0)]);
+    this.receive(this.standIn.answers(() => this.partnerReplacement()));
+  }
+
+  /** El primero del compañero que siga en pie. */
+  private partnerReplacement(): number {
+    const battle = this.u32(this.u32(this.code!.commandsPointer) + COMMANDS_OWNER);
+    const mons = this.monsAt(this.u32(battle + BATTLE_PARTIES + 2 * 4));
+    return Math.max(0, mons.findIndex((m) => m !== null && !m.egg && m.hp > 0));
+  }
+
+  // ---- El código dentro del juego
+
+  /** Lo pone si hace falta, con el mapa libre, y comprueba que sigue ahí: un estado de guardado puede no traerlo. */
+  private keepAlive(): void {
+    if (this.missing) return;
+    if (this.program && this.started && isOurs(this.u32(this.program.base))) {
+      const beats = this.box('beats');
+      if (beats !== this.heard.beats) this.heard = { beats, at: this.now() };
+      if (this.now() - this.heard.at < SILENCE_MS || !this.deps.watch.read()) return;
+    }
+    // No está (aún, o porque se ha cargado un estado de antes): lo que hubiera en marcha, tampoco.
+    this.started = false;
+    this.linked = false;
+    if (this.state !== 'idle') this.finish('void');
+    const field = this.deps.watch.read();
+    if (!field || field.busy || (!this.partner && this.state === 'idle') || this.deps.caller.running()) return;
+    if (!this.code) {
+      const view = this.deps.memory.read(this.deps.region, CODE_PART);
+      const found = view && (this.alreadyThere(view) ?? findBattleCode(view));
+      if (!found) return;
+      if ('missing' in found) {
+        this.missing = found.missing;
+        return;
+      }
+      this.code = found;
+    }
+    this.program = this.install(this.code);
+    if (!this.program) return;
+    this.started = this.deps.caller.start(field.playerTask, { func: this.code.fn.startTask, args: [this.program.tick, 0, TICK_PRIORITY] });
+    this.heard = { beats: this.box('beats'), at: this.now() };
+  }
+
+  /** Dónde va nuestro bloque: al final de la memoria libre, justo delante de `GameCaller`. */
+  private place(): number | null {
+    const free = freeMemory(this.u32);
+    const base = ((free?.to ?? 0) - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
+    return free && base >= free.from ? base : null;
+  }
+
+  /** Lo que se encontró en otra sesión, si el juego ya trae nuestro código dentro de un estado guardado. */
+  private alreadyThere(view: MemoryView): BattleCode | null {
+    const base = this.place();
+    if (base === null || !isOurs(this.u32(base))) return null;
+    return unpackCode(Array.from({ length: FOUND.words }, (_, i) => this.u32(base + FOUND.at + i * 4)), view, REPLACED_FUNCTIONS);
+  }
+
+  private install(code: BattleCode): Program | null {
+    const base = this.place();
+    if (base === null) return null;
+    const now = this.read(base, BLOCK_SIZE);
+    if (!now) return null;
+    if (!isOurs(this.u32(base)) && now.some((b) => b !== 0)) return null;
+    const program = buildProgram(code, base);
+    const there = program.pieces.every(({ address, bytes }) => this.read(address, bytes.length)?.every((b, i) => b === bytes[i]));
+    // Lo de después del código, siempre a cero: puede venir de un estado guardado en mitad de un combate.
+    const rest = program.box;
+    this.write(rest, new Uint8Array(base + BLOCK_SIZE - rest));
+    return there || this.deps.memory.writeCode(this.deps.region, program.pieces) ? program : null;
+  }
+
+  // ---- Los guiones
+
+  private advance(script: Script): void {
+    try {
+      if (script.next().done && this.script === script) this.script = null;
+    } catch (err) {
+      if (!(err instanceof GaveUp)) throw err;
+      this.abandon();
+    }
+  }
+
+  /**
+   * Algo no ha ido como debía antes de empezar el combate: el retado pelea a solas, con su combate como estaba, y el
+   * compañero sigue en su mapa. Lo de la conexión, si se llegó a crear, se suelta.
+   */
+  private abandon(): void {
+    this.box('active', 0);
+    if (this.side === 0 && this.undo) for (const { address, bytes } of this.undo) this.write(address, bytes);
+    this.undo = null;
+    this.box('phase', this.side === 0 ? PHASE.alone : PHASE.idle);
+    this.finish('void');
+    this.script = this.release();
+  }
+
+  /** Suelta lo que el juego preparó para la conexión. */
+  private *release(): Script {
+    if (!this.linked) return;
+    this.linked = false;
+    const { fn } = this.ready();
+    try {
+      yield* this.call(fn.freeCommands, []);
+      yield* this.call(fn.syncFree, []);
+      yield* this.call(fn.destroyHeap, [LINK_HEAP.id]);
+    } catch (err) {
+      if (!(err instanceof GaveUp)) throw err;
+    }
+  }
+
+  /** Un entrenador ha retado al jugador, y el combate espera. */
+  private hold(): void {
+    const setup = this.box('setup');
+    const ids = [1, 3].map((i) => this.u32(setup + SETUP.trainerIds + i * 4)).filter((id, i, all) => id !== 0 && all.indexOf(id) === i);
+    this.side = 0;
+    const scene = this.read(setup + SETUP.scene, 8);
+    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)), ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}) };
+    this.state = 'challenged';
+  }
+
+  private *asChallenged(): Script {
+    const { fn } = this.ready();
+    const setup = this.box('setup');
+    const own = this.u32(setup + SETUP.parties);
+    const [foes, others] = [1, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
+    this.remember();
+    this.prize = this.prizeOf(setup);
+    // Todo lo que se va a cambiar del combate, para dejarlo como estaba si algo falla antes de empezar.
+    const undo = [setup, own, foes, others].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE) }));
+    if (undo.some((u) => !u.bytes)) throw new GaveUp(); // aún no se ha tocado nada
+    this.undo = undo as MemoryPiece[];
+    this.fighters(); // si alguno no se puede leer, mejor saberlo antes de tocar nada
+    this.write(own, this.teamParty());
+    if (this.current!.trainers.length < 2) {
+      if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
+      else this.split(setup, foes, others);
+    }
+    yield* this.call(fn.allySide, [setup]);
+    yield* this.connect();
+    this.become(setup, 0);
+    this.undo = null;
+    this.box('phase', PHASE.fight);
+    yield* this.untilBack();
+  }
+
+  private *asPartner(): Script {
+    const { fn } = this.ready();
+    this.side = 1;
+    const giveUpAt = this.now() + JOIN_MS;
+    // Una tarea que no hace nada deja el mapa quieto mientras se prepara. Solo entra si no hay otra: un menú, un diálogo…
+    let task = 0;
+    while (!task) {
+      const field = this.deps.watch.read();
+      if (field && !field.busy) {
+        this.wayBack = this.deps.memory.checkpoint();
+        if (!this.wayBack) throw new GaveUp();
+        this.box('phase', PHASE.held);
+        task = (yield* this.call(fn.createFieldTask, [field.at, this.program!.wait, 0], { address: field.at + FIELD.task, value: 0 })) ?? 0;
+        if (!task) this.box('phase', PHASE.idle);
+      }
+      if (!task) {
+        if (this.now() > giveUpAt) throw new GaveUp();
+        yield;
+      }
+    }
+    this.state = 'fighting';
+    this.box('task', task);
+    const field = this.deps.watch.read();
+    if (!field) throw new GaveUp();
+    this.remember();
+    const setup = yield* this.need(fn.newSetup, [FIELD_HEAP, DUO_TYPE]);
+    this.write(this.program!.slots, Uint8Array.from({ length: PARTY.max }, (_, i) => (this.fought[i] ?? -1) + 1));
+    yield* this.call(fn.fillLinkSetup, [setup, field.at, this.program!.slots]);
+    const { scene } = this.current!;
+    if (scene !== undefined) {
+      this.w32(setup + SETUP.scene, scene & 0xff);
+      this.w32(setup + SETUP.scene + 4, scene >>> 8);
+    }
+    const [first, second = first] = this.current!.trainers;
+    this.w32(setup + SETUP.trainerIds + 4, first);
+    this.w32(setup + SETUP.trainerIds + 12, second);
+    // Los equipos de verdad llegan del retado: esto es para la entrada y la música de ese entrenador.
+    yield* this.call(fn.loadTrainers, [setup, this.u32(field.at + FIELD.save), FIELD_HEAP]);
+    this.prize = this.prizeOf(setup);
+    yield* this.connect();
+    const transition = (yield* this.call(fn.transition, [setup])) ?? 0;
+    const music = (yield* this.call(fn.music, [setup])) ?? 0;
+    const encounter = yield* this.need(fn.newEncounter, [setup, transition, music, 0]);
+    this.become(setup, 1);
+    this.box('phase', PHASE.fight);
+    this.w32(task + TASK.state, 0);
+    this.w32(task + TASK.env, encounter);
+    this.w32(task + TASK.func, this.program!.encounter);
+    yield* this.untilBack();
+  }
+
+  /** Lo que el juego prepara al conectar dos consolas. */
+  private *connect(): Generator<void, void> {
+    const { fn } = this.ready();
+    yield* this.need(fn.createHeap, [LINK_HEAP.parent, LINK_HEAP.id, LINK_HEAP.size]);
+    this.linked = true;
+    yield* this.call(fn.syncInit, [LINK_HEAP.id]);
+    this.w32(this.program!.out, 0);
+    this.w32(this.program!.in, 0);
+    this.box('side', this.side);
+    this.box('active', 1);
+  }
+
+  private become(setup: number, side: number): void {
+    this.w32(setup + SETUP.type, DUO_TYPE);
+    for (let i = 0; i < 4; i++) this.w32(setup + SETUP.positions + i * 4, i);
+    this.write(setup + SETUP.side, Uint8Array.of(side, 0, FOUR_PLAYERS));
+    const save = this.deps.save();
+    if (!save) throw new GaveUp();
+    this.box('party', save.party);
+    this.box('profile', save.profile);
+    this.box('setup', setup);
+    this.box('settled', 0);
+    this.box('levelUps', 0);
+    this.w32(this.program!.missed, 0);
+    this.gains = new Gains(side, this.fighters(), (battler, slot) => this.foeAt(battler, slot), (species) => (this.yields instanceof Map ? (this.yields.get(species) ?? null) : null));
+    this.writeGains();
+  }
+
+  /** Los que luchan, como están al empezar. */
+  private fighters(): Fighter[] {
+    const { party, profile } = this.before!;
+    const own = new DataView(profile.buffer, profile.byteOffset);
+    return this.fought.map((slot) => {
+      const raw = party.slice(PARTY.mons + slot * PARTY.mon, PARTY.mons + (slot + 1) * PARTY.mon);
+      const [mon, origin] = [decodePartyPk4(raw), monOrigin(raw)];
+      if (!mon || !origin) throw new GaveUp();
+      const traded = origin.trainerId === own.getUint32(PROFILE.id, true) ? 'no' : origin.language === profile[PROFILE.language] ? 'same-language' : 'other-language';
+      return { item: mon.item, evs: mon.evs, level: mon.level, traded };
+    });
+  }
+
+  /** El rival de ese sitio del campo, del equipo que tiene el combate en marcha. */
+  private foeAt(battler: number, slot: number): PartyMon | null {
+    const battle = this.u32(this.u32(this.code!.commandsPointer) + COMMANDS_OWNER);
+    return this.monsAt(this.u32(battle + BATTLE_PARTIES + battler * 4))[slot] ?? null;
+  }
+
+  /** Deja al código del juego lo que le toca a cada uno. Lo reparte él, en cuanto acaba el combate. */
+  private writeGains(): void {
+    if (!this.gains || !this.program || this.box('settled')) return;
+    this.gains.list().forEach(({ exp, evs }, i) => {
+      const at = this.program!.gains + i * GAIN.size;
+      this.w32(at + GAIN.exp, exp);
+      this.write(at + GAIN.evs, Uint8Array.from(evs));
+    });
+    for (let i = this.gains.list().length; i < TEAM; i++) this.w32(this.program.gains + i * GAIN.size, 0);
+  }
+
+  private prizeOf(setup: number): number {
+    let prize = 0;
+    for (const i of this.current!.trainers.length > 1 ? [1, 3] : [1]) {
+      const trainer = setup + SETUP.trainers + i * TRAINER_SIZE;
+      const last = this.monsAt(this.u32(setup + SETUP.parties + i * 4)).at(-1);
+      if (last) prize += prizeFor(this.read(trainer + TRAINER.class, 1)![0], last.level, this.u32(trainer + TRAINER.pair) !== 0);
+    }
+    return prize;
+  }
+
+  /** Espera a que el combate acabe y el jugador esté de vuelta, recoge lo de la conexión y comprueba la partida. */
+  private *untilBack(): Generator<void, void> {
+    while (this.box('phase') !== PHASE.done) {
+      if (this.box('phase') === PHASE.idle) {
+        this.linked = false; // se ha cargado un estado de antes del combate: no hay nada preparado
+        return this.finish('void');
+      }
+      yield;
+    }
+    const result = this.box('result');
+    // Lo que quede por mandar al otro sale ya: lo que hace falta para que su juego también acabe.
+    while (this.u32(this.program!.out) > 0) yield;
+    this.box('active', 0);
+    this.box('phase', PHASE.idle);
+    const won = result === 1;
+    const intact = this.check();
+    const levels = intact ? this.leveled() : [];
+    if (won && intact) this.pay();
+    this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels);
+    if (won) this.chores.push(() => this.standUp());
+    yield* this.release();
+  }
+
+  /** Los que han subido de nivel, y los movimientos para los que no tenían hueco. */
+  private leveled(): DuoOutcome['levels'] {
+    const now = this.partyMons();
+    const slots = this.fought;
+    const missed = Math.min(this.u32(this.program!.missed), MAX_MISSED);
+    for (let i = 0; i < missed; i++) {
+      const word = this.u32(this.program!.missed + 4 + i * 4);
+      const mon = now[slots[word >>> 16]];
+      const known = mon && this.movesOf(slots[word >>> 16]);
+      if (mon && known) this.toLearn.push({ pid: mon.pid, name: mon.nickname, move: word & 0xffff, knows: known });
+    }
+    const ups = this.box('levelUps');
+    return slots.flatMap((slot, i) => (ups & (1 << i) && now[slot] ? [{ name: now[slot].nickname, level: now[slot].level }] : []));
+  }
+
+  private movesOf(slot: number): number[] | null {
+    const save = this.deps.save();
+    const raw = save && this.read(save.party + PARTY.mons + slot * PARTY.mon, PARTY.mon);
+    return (raw && monOrigin(raw)?.moves) ?? null;
+  }
+
+  private pay(): void {
+    const save = this.deps.save();
+    if (!save) return;
+    if (this.gains?.doublesPrize()) this.prize *= 2;
+    this.w32(save.profile + PROFILE.money, Math.min(MAX_MONEY, this.u32(save.profile + PROFILE.money) + this.prize));
+  }
+
+  /** Si han ganado pero no le queda nadie en pie, el primero se queda con 1 PS: no hay quien lo lleve al Centro Pokémon. */
+  private *standUp(): Script {
+    const mons = this.partyMons();
+    const first = mons.findIndex((m) => m !== null && !m.egg);
+    const save = this.deps.save();
+    if (!save || first < 0 || mons.some((m) => m !== null && !m.egg && m.hp > 0)) return;
+    this.w32(this.program!.slots, 1);
+    yield* this.call(this.ready().fn.setMon, [save.party + PARTY.mons + first * PARTY.mon, MON.hp, this.program!.slots]);
+  }
+
+  private *teach(pid: number, move: number, instead: number): Script {
+    const save = this.deps.save();
+    const slot = this.partyMons().findIndex((m) => m?.pid === pid);
+    if (save && slot >= 0) yield* this.call(this.ready().fn.setMove, [save.party + PARTY.mons + slot * PARTY.mon, move, instead]);
+  }
+
+  private finish(result: DuoOutcome['result'], prize = 0, levels: DuoOutcome['levels'] = []): void {
+    const { trainers, names } = this.current ?? { trainers: [], names: [] };
+    this.ended = { result, trainers, names, prize, levels };
+    this.gains = null;
+    this.reset();
+  }
+
+  /** Deja de estar en nada. El guion sigue si aún tiene que recoger. */
+  private reset(): void {
+    if (this.state === 'joining' || this.state === 'challenged') this.script = null;
+    this.state = 'idle';
+    this.current = null;
+    this.gone = false;
+    this.wayBack = null;
+    this.inbox = [];
+  }
+
+  // ---- La partida
+
+  private remember(): void {
+    const save = this.deps.save();
+    const [party, profile] = [save && this.read(save.party, PARTY_SIZE), save && this.read(save.profile, PROFILE_SIZE)];
+    if (!party || !profile) throw new GaveUp();
+    this.before = { party, profile };
+    this.fought = this.team();
+  }
+
+  /** La red de seguridad: si la ficha o quiénes son los Pokémon no son los de antes, vuelve todo a como estaba. */
+  private check(): boolean {
+    const save = this.deps.save();
+    const { before } = this;
+    this.before = null;
+    if (!save || !before) return false;
+    const who = (party: Uint8Array) => {
+      const dv = new DataView(party.buffer, party.byteOffset);
+      return Array.from({ length: PARTY.max }, (_, i) => dv.getUint32(PARTY.mons + i * PARTY.mon, true)).join() + dv.getUint32(PARTY.count, true);
+    };
+    const [party, profile] = [this.read(save.party, before.party.length), this.read(save.profile, before.profile.length)];
+    const nameAndId = (p: Uint8Array) => p.subarray(0, 20).join();
+    if (party && profile && who(party) === who(before.party) && nameAndId(profile) === nameAndId(before.profile)) return true;
+    this.write(save.party, before.party);
+    this.write(save.profile, before.profile);
+    return false;
+  }
+
+  private partyMons(): (PartyMon | null)[] {
+    const save = this.deps.save();
+    return save ? this.monsAt(save.party) : [];
+  }
+
+  private monsAt(address: number): (PartyMon | null)[] {
+    const raw = this.read(address, PARTY_SIZE);
+    if (!raw) return [];
+    const count = new DataView(raw.buffer, raw.byteOffset).getUint32(PARTY.count, true);
+    return Array.from({ length: Math.min(count, PARTY.max) }, (_, i) => decodePartyPk4(raw.slice(PARTY.mons + i * PARTY.mon, PARTY.mons + (i + 1) * PARTY.mon)));
+  }
+
+  /** Los huecos de los que luchan: los tres primeros que puedan. */
+  private team = (): number[] =>
+    this.partyMons().flatMap((mon, i) => (mon && !mon.egg && mon.hp > 0 ? [i] : [])).slice(0, TEAM);
+
+  /** Un equipo solo con ellos. */
+  private teamParty(): Uint8Array {
+    const { party } = this.before!;
+    const out = new Uint8Array(party.length);
+    const slots = this.fought;
+    new DataView(out.buffer).setUint32(PARTY.capacity, PARTY.max, true);
+    new DataView(out.buffer).setUint32(PARTY.count, slots.length, true);
+    slots.forEach((slot, i) => out.set(party.subarray(PARTY.mons + slot * PARTY.mon, PARTY.mons + (slot + 1) * PARTY.mon), PARTY.mons + i * PARTY.mon));
+    return out;
+  }
+
+  /** A un entrenador con un solo Pokémon se le presta otro parecido, del equipo de un colega. */
+  private *addSpare(setup: number, foes: number, others: number): Script {
+    const id = this.u32(setup + SETUP.trainerIds + 4);
+    const spare = spareFor(this.teams, id);
+    const field = this.deps.watch.read();
+    if (!spare || !field) throw new GaveUp();
+    this.w32(setup + SETUP.trainerIds + 12, spare.trainer);
+    yield* this.call(this.ready().fn.loadTrainers, [setup, this.u32(field.at + FIELD.save), FIELD_HEAP]);
+    const mon = this.read(others + PARTY.mons + spare.slot * PARTY.mon, PARTY.mon);
+    if (!mon || !decodePartyPk4(mon)) throw new GaveUp();
+    this.write(others + PARTY.mons, mon);
+    this.w32(others + PARTY.count, 1);
+    this.sameTrainer(setup);
+  }
+
+  /** El de los dos lados es el mismo. */
+  private sameTrainer(setup: number): void {
+    this.w32(setup + SETUP.trainerIds + 12, this.u32(setup + SETUP.trainerIds + 4));
+    this.write(setup + SETUP.trainers + 3 * TRAINER_SIZE, this.read(setup + SETUP.trainers + TRAINER_SIZE, TRAINER_SIZE)!);
+  }
+
+  /** Un entrenador solo reparte su equipo entre los dos lados. */
+  private split(setup: number, foes: number, others: number): void {
+    const count = this.u32(foes + PARTY.count);
+    if (count < 2 || count > PARTY.max) throw new GaveUp();
+    const here = Math.ceil(count / 2);
+    const there = count - here;
+    const from = foes + PARTY.mons + here * PARTY.mon;
+    this.write(others + PARTY.mons, this.read(from, there * PARTY.mon)!);
+    this.w32(others + PARTY.capacity, PARTY.max);
+    this.w32(others + PARTY.count, there);
+    this.w32(foes + PARTY.count, here);
+    this.sameTrainer(setup);
+  }
+
+  private trainerName(setup: number, which: number): string {
+    const raw = this.read(setup + SETUP.trainers + which * TRAINER_SIZE + TRAINER.name, TRAINER.nameChars * 2)!;
+    return decodeText4(new Uint16Array(raw.slice().buffer));
+  }
+
+  // ---- Los paquetes
+
+  private collect(): void {
+    const { out } = this.program!;
+    const used = this.u32(out);
+    if (!used) return;
+    const packets = readOut(this.read(out + 4, used) ?? new Uint8Array(), this.side);
+    this.w32(out, 0);
+    this.outbox.push(...(packets ?? []));
+  }
+
+  private deliver(): void {
+    const program = this.program!;
+    if (!this.box('active') || this.inbox.length === 0 || this.u32(program.in) !== 0) return;
+    const beats = this.box('beats');
+    if (this.pausedAt !== null && (beats - this.pausedAt) >>> 0 < PAUSE_BEATS) return;
+    this.pausedAt = null;
+    const commands = this.u32(this.code!.commandsPointer);
+    const { bytes, pause } = takeIn(this.inbox, { commands: commands !== 0, battlers: this.hasBattlers(commands) });
+    if (bytes.length === 0) return;
+    this.write(program.in + 4, bytes);
+    this.w32(program.in, bytes.length);
+    if (pause) this.pausedAt = beats;
+  }
+
+  /**
+   * En cuanto el combate se carga, y antes de que dibuje la pantalla táctil, que no se crea en la Frontera Batalla. Es
+   * código recién cargado, pero un combate anterior en el mismo sitio pudo dejarlo traducido: `writeCode`.
+   */
+  private calmTouchScreen(): void {
+    if (this.touchScreen || !this.u32(this.code!.commandsPointer)) return;
+    this.touchScreen = true;
+    const view = this.deps.memory.read(this.deps.region);
+    const at = view && new CodeFinder(view).only(FRONTIER_CHECK);
+    if (at) this.deps.memory.writeCode(this.deps.region, [{ address: at, bytes: NOT_FRONTIER }]);
+  }
+
+  private hasBattlers(commands: number): boolean {
+    if (this.battlers || !commands) return this.battlers;
+    const battle = this.u32(commands + COMMANDS_OWNER);
+    this.battlers = inRam(battle) && inRam(this.u32(battle + BATTLERS)) && inRam(this.u32(battle + BATTLERS + 4));
+    return this.battlers;
+  }
+
+  // ---- Hablar con el juego
+
+  private ready(): BattleCode {
+    if (!this.code || !this.program) throw new GaveUp();
+    return this.code;
+  }
+
+  /** Pide al juego que llame a una función, y espera. Undefined si la condición ya no se cumplía. */
+  private *call(func: number, args: number[], onlyIf?: { address: number; value: number }): Generator<void, number | undefined> {
+    if (args.length > MAX_ARGS) throw new Error(`Una función del juego recibe ${MAX_ARGS} datos como mucho`);
+    const limit = this.now() + CALL_MS;
+    while (this.box('call') === CALL.asked || this.box('call') === CALL.running) {
+      if (this.now() > limit) throw new GaveUp();
+      yield;
+    }
+    this.box('func', func | 1);
+    for (let i = 0; i < MAX_ARGS; i++) this.w32(this.program!.box + (BOX.args + i) * 4, args[i] ?? 0);
+    this.box('ifAddress', onlyIf?.address ?? 0);
+    this.box('ifValue', onlyIf?.value ?? 0);
+    this.box('call', CALL.asked);
+    while (this.box('call') === CALL.asked || this.box('call') === CALL.running) {
+      if (this.now() > limit) throw new GaveUp();
+      yield;
+    }
+    if (this.box('call') === CALL.refused) {
+      this.box('call', CALL.done);
+      return undefined;
+    }
+    return this.box('returned');
+  }
+
+  /** Una llamada que tiene que devolver algo. */
+  private *need(func: number, args: number[]): Generator<void, number> {
+    const result = yield* this.call(func, args);
+    if (!result) throw new GaveUp();
+    return result;
+  }
+
+  private box(field: Exclude<keyof typeof BOX, 'size' | 'args'>, value?: number): number {
+    const at = this.program!.box + BOX[field] * 4;
+    if (value !== undefined) this.w32(at, value);
+    return value ?? this.u32(at);
+  }
+
+  private read = (address: number, length: number): Uint8Array | null => this.deps.memory.read(this.deps.region, { address, length })?.raw ?? null;
+  private write = (address: number, bytes: Uint8Array): void => void this.deps.memory.write(this.deps.region, address, bytes);
+  private u32 = (address: number): number => this.deps.memory.read(this.deps.region, { address, length: 4 })?.u32(address) ?? 0;
+  private w32 = (address: number, value: number): void => this.write(address, new Uint8Array(Uint32Array.of(value >>> 0).buffer));
+}

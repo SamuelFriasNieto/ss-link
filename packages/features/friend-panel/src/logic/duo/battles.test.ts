@@ -1,0 +1,377 @@
+import { unavailable } from '@ss-link/core';
+import type { DuoBattle, DuoChallenge, DuoMove, DuoOutcome, DuoPacket, DuoPhase } from '@ss-link/family-pokemon';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { DuoBattles, INVITE_MS, LOST_MS } from './battles';
+import type { BattleMsg } from './wire';
+
+const ROQUE: DuoChallenge = { trainers: [51], names: ['Roque'], scene: 0x0207 };
+const won: DuoOutcome = { result: 'won', ...ROQUE, prize: 144, levels: [{ name: 'BAYLEEF', level: 17 }] };
+
+/** El juego de uno de los dos: apunta lo que se le pide y lo que le llega. */
+class FakeDuel implements DuoBattle {
+  now: DuoPhase = 'idle';
+  waiting: DuoChallenge | null = null;
+  can = true;
+  why = 'Esta versión del juego no permite los combates en pareja';
+  /** El juego ha dado por ido al otro. */
+  gave = false;
+  expecting = false;
+  log: string[] = [];
+  got: string[] = [];
+  out: DuoPacket[] = [];
+  ended: DuoOutcome | null = null;
+  learning: DuoMove[] = [];
+  available = () => (this.can ? (true as const) : unavailable(this.why));
+  alone = () => this.gave;
+  expect = (on: boolean) => void (this.expecting = on);
+  phase = () => this.now;
+  challenge = () => this.waiting;
+  private go = (what: string, phase: DuoPhase) => {
+    this.log.push(what);
+    this.waiting = null;
+    this.now = phase;
+  };
+  fightAlone = () => this.go('a solas', 'idle');
+  fightTogether = () => this.go('juntos', 'fighting');
+  joined: DuoChallenge | null = null;
+  join = (c: DuoChallenge) => ((this.joined = c), this.go('se une', 'joining'));
+  cancel = () => this.go('deja de esperar', 'idle');
+  partnerGone = () => void this.log.push('se ha ido');
+  exchange = (received: readonly DuoPacket[]) => {
+    this.got.push(...received.map((p) => `${p.from}:${p.data[0]}`));
+    return this.out.splice(0);
+  };
+  outcome = () => {
+    const o = this.ended;
+    this.ended = null;
+    return o;
+  };
+  moves = () => this.learning;
+  learn = (pid: number, move: number, instead: number | null) => {
+    this.log.push(`aprende ${pid} ${move} ${instead}`);
+    this.learning = this.learning.filter((m) => m.move !== move);
+  };
+  challenged() {
+    this.now = 'challenged';
+    this.waiting = ROQUE;
+  }
+  says(from: number, ...values: number[]) {
+    this.out.push(...values.map((v) => ({ from, type: 23, data: Uint8Array.of(v) })));
+  }
+  finish(outcome: DuoOutcome) {
+    this.now = 'idle';
+    this.ended = outcome;
+  }
+}
+
+let now = 0;
+/** La sala: lo que sale de uno le llega al otro en el fotograma siguiente. Al cortarse, se pierde, y se vuelve con otro id. */
+class Room {
+  connected = true;
+  ids = { ana: 'a1', samuel: 's1' };
+  mail: { to: 'ana' | 'samuel'; msg: BattleMsg }[] = [];
+  readonly ana: Side;
+  readonly samuel: Side;
+  constructor() {
+    this.ana = new Side(this, 'ana', 'samuel', 'Samuel');
+    this.samuel = new Side(this, 'samuel', 'ana', 'Ana');
+  }
+  run(ms: number) {
+    for (const end = now + ms; now < end; now += 16) {
+      for (const { to, msg } of this.mail.splice(0)) if (this.connected) this[to].battles.receive(this.ids[to === 'ana' ? 'samuel' : 'ana'], JSON.parse(JSON.stringify(msg)));
+      for (const side of [this.ana, this.samuel]) if (side.open) side.battles.frame();
+    }
+  }
+  back() {
+    this.connected = true;
+    this.ids = { ana: `${this.ids.ana}x`, samuel: `${this.ids.samuel}x` };
+  }
+}
+class Side {
+  duel = new FakeDuel();
+  always = false;
+  news: string[] = [];
+  open = true;
+  battles: DuoBattles;
+  constructor(room: Room, me: 'ana' | 'samuel', other: 'ana' | 'samuel', name: string) {
+    this.battles = new DuoBattles({
+      duel: () => this.duel,
+      partner: () => (room.connected ? { id: room.ids[other], name } : null),
+      send: (_to, msg) => void (room.connected && room.mail.push({ to: me === 'ana' ? 'samuel' : 'ana', msg })),
+      always: { get: () => this.always, set: (on) => (this.always = on) },
+      tell: (text) => void this.news.push(text),
+      now: () => now,
+    });
+  }
+}
+
+let room: Room;
+let ana: Side;
+let samuel: Side;
+beforeEach(() => {
+  now = 100_000;
+  room = new Room();
+  ({ ana, samuel } = room);
+  room.run(100);
+});
+/** A Ana la reta Roque y Samuel se une. */
+const together = () => {
+  ana.duel.challenged();
+  room.run(100);
+  samuel.battles.answer(true, false);
+  samuel.duel.now = 'fighting';
+  room.run(100);
+};
+
+describe('preguntar', () => {
+  test('los combates solo esperan si hay una pareja que pueda luchar', () => {
+    expect(ana.duel.expecting).toBe(true);
+    samuel.duel.can = false;
+    room.run(1200);
+    expect(ana.duel.expecting).toBe(false);
+    samuel.duel.can = true;
+    room.run(1200);
+    room.connected = false;
+    room.run(100);
+    expect(ana.duel.expecting).toBe(false);
+  });
+
+  test('al retado le sale la espera, y a su pareja la pregunta', () => {
+    ana.duel.challenged();
+    room.run(100);
+    expect(ana.battles.panel()).toEqual({ state: 'waiting', coming: false });
+    expect(samuel.battles.panel()).toEqual({ state: 'asked', names: ['Roque'] });
+  });
+
+  test('el combate no empieza hasta que el compañero está preparado en su mapa', () => {
+    ana.duel.challenged();
+    room.run(100);
+    samuel.battles.answer(true, false);
+    room.run(5000);
+    expect(samuel.duel.log).toEqual(['se une']);
+    expect(samuel.duel.joined).toEqual(ROQUE); // con el escenario del combate de Ana
+    expect(ana.battles.panel()).toEqual({ state: 'waiting', coming: true });
+    expect(ana.duel.log).toEqual([]);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos']);
+    expect([ana.battles.panel(), samuel.battles.panel()]).toEqual([null, null]);
+  });
+
+  test('si dice que no, pelea a solas', () => {
+    ana.duel.challenged();
+    room.run(100);
+    samuel.battles.answer(false, true);
+    room.run(100);
+    expect([ana.duel.log, samuel.duel.log, samuel.always]).toEqual([['a solas'], [], false]);
+  });
+
+  test('si no contesta en un minuto, pelea a solas y la pregunta se quita', () => {
+    ana.duel.challenged();
+    room.run(INVITE_MS + 200);
+    expect(ana.duel.log).toEqual(['a solas']);
+    expect(samuel.battles.panel()).toBeNull();
+  });
+
+  test('si el retado no quiere esperar, la pregunta se quita', () => {
+    ana.duel.challenged();
+    room.run(100);
+    ana.battles.alone();
+    room.run(100);
+    expect([ana.duel.log, samuel.battles.panel()]).toEqual([['a solas'], null]);
+  });
+
+  test('si se arrepiente cuando el otro ya venía, el otro deja de esperar', () => {
+    ana.duel.challenged();
+    room.run(100);
+    samuel.battles.answer(true, false);
+    room.run(100);
+    ana.battles.alone();
+    room.run(100);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([['a solas'], ['se une', 'deja de esperar']]);
+  });
+
+  test('si el mapa del otro no queda libre a tiempo, pelea a solas', () => {
+    ana.duel.challenged();
+    room.run(100);
+    samuel.battles.answer(true, false);
+    room.run(100);
+    samuel.duel.now = 'idle'; // el motor se rinde
+    room.run(100);
+    expect(ana.duel.log).toEqual(['a solas']);
+  });
+
+  test('si se va mientras se le espera, pelea a solas', () => {
+    ana.duel.challenged();
+    room.run(100);
+    room.connected = false;
+    room.run(100);
+    expect([ana.duel.log, samuel.battles.panel()]).toEqual([['a solas'], null]);
+  });
+
+  test('«unirme siempre» se recuerda, y la próxima vez no pregunta', () => {
+    ana.duel.challenged();
+    room.run(100);
+    samuel.battles.answer(true, true);
+    expect(samuel.always).toBe(true);
+    ana.battles.alone();
+    room.run(100);
+    samuel.duel.log = [];
+    ana.duel.challenged();
+    room.run(100);
+    expect([samuel.duel.log, samuel.battles.panel()]).toEqual([['se une'], null]);
+  });
+
+  test('si los retan a los dos a la vez, cada uno pelea el suyo', () => {
+    ana.duel.challenged();
+    samuel.duel.challenged();
+    room.run(300);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([['a solas'], ['a solas']]);
+  });
+});
+
+describe('el combate', () => {
+  beforeEach(together);
+
+  test('los dos juegos reciben lo de los dos en el mismo orden', () => {
+    for (let i = 0; i < 20; i++) {
+      ana.duel.says(0, i);
+      samuel.duel.says(1, 100 + i);
+      room.run(48);
+    }
+    room.run(1000);
+    expect(ana.duel.got).toHaveLength(40);
+    expect(samuel.duel.got).toEqual(ana.duel.got);
+    expect(ana.duel.got.filter((p) => p.startsWith('1'))).toEqual(Array.from({ length: 20 }, (_, i) => `1:${100 + i}`));
+  });
+
+  test('un corte corto solo es una espera: no se pierde ni se repite nada', () => {
+    ana.duel.says(0, 1);
+    room.run(300);
+    room.connected = false;
+    ana.duel.says(0, 2);
+    samuel.duel.says(1, 3);
+    room.run(LOST_MS - 5000);
+    room.back();
+    room.run(1000);
+    expect([...ana.duel.got].sort()).toEqual(['0:1', '0:2', '1:3']);
+    expect(samuel.duel.got).toEqual(ana.duel.got);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
+  test('si el compañero no vuelve, el retado sigue, una vez recibido lo que ya había llegado', () => {
+    room.connected = false;
+    room.run(LOST_MS + 100);
+    expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
+    expect(ana.news.at(-1)).toContain('Samuel se ha ido');
+    ana.duel.finish(won);
+    room.run(100);
+    expect(ana.news.at(-1)).toContain('Roque');
+  });
+
+  test('si el que no vuelve es el retado, el combate del compañero no cuenta', () => {
+    room.connected = false;
+    room.run(LOST_MS + 100);
+    expect(samuel.duel.log).toEqual(['se une', 'se ha ido']);
+    expect(samuel.news.at(-1)).toContain('no cuenta');
+  });
+
+  test('si el otro ha vuelto a abrir la app, ya no está en este combate', () => {
+    samuel.battles = new Side(room, 'samuel', 'ana', 'Ana').battles;
+    room.run(200);
+    expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
+  });
+
+  test('si el juego de uno se sale (carga un estado), el otro se entera', () => {
+    samuel.duel.finish({ ...won, result: 'void' });
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
+  });
+
+  test('si el juego del retado da por ido al compañero, se le avisa y ya no se le pasa nada', () => {
+    ana.duel.gave = true;
+    room.run(100);
+    expect(samuel.duel.log).toEqual(['se une', 'se ha ido']);
+    samuel.duel.says(1, 9);
+    room.run(500);
+    expect(ana.duel.got).not.toContain('1:9');
+    expect(ana.news.at(-1)).toContain('Samuel se ha ido');
+  });
+
+  test('si el juego manda algo que no cabe en la sala, el combate no puede seguir: se da al otro por ido', () => {
+    ana.duel.out.push({ from: 0, type: 27, data: new Uint8Array(2000) });
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
+    expect(samuel.duel.log).toEqual(['se une', 'se ha ido']);
+  });
+
+  test('al acabar lo cuenta, y el retado sigue pasando los paquetes hasta que el otro también acaba', () => {
+    ana.duel.says(0, 7);
+    ana.duel.finish(won);
+    room.run(50);
+    samuel.duel.says(1, 8);
+    room.run(500);
+    expect(samuel.duel.got).toEqual(['0:7', '1:8']);
+    expect(ana.duel.expecting).toBe(false);
+    samuel.duel.finish({ ...won, levels: [] });
+    room.run(200);
+    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. BAYLEEF sube al nivel 17. Guarda la partida para conservarlo.']);
+    expect(samuel.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. Guarda la partida para conservarlo.']);
+    expect([ana.duel.expecting, ana.duel.log]).toEqual([true, ['juntos']]);
+  });
+
+  test('un compañero no puede hacerse pasar por el retado', () => {
+    samuel.duel.says(0, 66);
+    samuel.duel.says(1, 5);
+    room.run(300);
+    expect(ana.duel.got).toEqual(['1:5']);
+  });
+});
+
+test('un movimiento sin hueco se pregunta, y la respuesta va al juego', () => {
+  ana.duel.learning = [{ pid: 9, name: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] }];
+  room.run(50);
+  expect(ana.battles.panel()).toEqual({ state: 'move', pokemon: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] });
+  ana.battles.learn(1);
+  expect([ana.duel.log, ana.battles.panel()]).toEqual([['aprende 9 115 1'], null]);
+});
+
+test('sin un juego que lo permita no se manda nada', () => {
+  const sent: BattleMsg[] = [];
+  const battles = new DuoBattles({ duel: () => null, partner: () => ({ id: 'x', name: 'X' }), send: (_to, m) => void sent.push(m), always: { get: () => false, set: () => {} }, tell: () => {} });
+  battles.frame();
+  battles.receive('x', { v: 1, t: 'invite', battle: 'ab', trainers: [1], names: [] });
+  expect(sent).toEqual([]);
+});
+
+test('al volver tras un corte, si su aviso se pierde porque aún no la reconoce como pareja, lo vuelve a mandar', () => {
+  room.connected = false;
+  room.run(2000);
+  room.back();
+  // Ana ya ve a Samuel, pero Samuel tarda en ver a Ana: lo que ella manda mientras se pierde.
+  room.run(16);
+  room.mail = room.mail.filter((m) => m.to !== 'samuel');
+  room.run(500);
+  samuel.duel.challenged();
+  room.run(100);
+  expect(ana.battles.panel()).toEqual({ state: 'asked', names: ['Roque'] });
+});
+
+describe('por qué no hay combates en pareja', () => {
+  test('el propio motivo, y el de la pareja, que llega con su aviso', () => {
+    expect([ana.battles.reason(), samuel.battles.reason()]).toEqual([null, null]);
+    samuel.duel.can = false;
+    room.run(1200);
+    expect(samuel.battles.reason()).toBe('Esta versión del juego no permite los combates en pareja');
+    expect(ana.battles.reason()).toBe('Samuel: Esta versión del juego no permite los combates en pareja');
+  });
+
+  test('estar en otro combate no es un motivo que enseñar, pero mientras no se le pregunta', () => {
+    samuel.duel.now = 'busy';
+    room.run(1200);
+    expect([ana.battles.reason(), ana.duel.expecting]).toEqual([null, false]);
+    ana.duel.challenged();
+    room.run(100);
+    expect(ana.duel.log).toEqual(['a solas']);
+  });
+});

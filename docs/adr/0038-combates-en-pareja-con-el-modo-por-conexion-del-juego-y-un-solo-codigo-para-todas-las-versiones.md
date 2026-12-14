@@ -1,0 +1,40 @@
+# 0038. Combates en pareja con el modo por conexión del juego y un solo código para todas las versiones
+
+- Estado: Propuesto
+- Fecha: 2026-12-14
+
+## Contexto
+
+La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario quiere pelear los combates de la historia con su compañero, desde donde esté cada uno, y que funcione en todas las versiones de HeartGold y SoulSilver **con un solo código**. El diseño está en `docs/superpowers/specs/2026-12-14-combates-en-pareja-design.md`.
+
+## Decisión
+
+**La familia gana la capacidad `DUO_BATTLE`** (`DuoBattle`). Quien la usa decide con quién y lleva los paquetes de un juego al otro; quien la implementa decide cuándo y cómo, sin saber de salas.
+
+**El combate es el que el juego ya trae para dos consolas conectadas contra dos entrenadores.** Un solo juego, el del retado, lo decide todo, y el otro lo sigue.
+
+**Se ejecuta código nuestro dentro del juego**, en la memoria que declara libre, delante del de los amigos del mapa (ADR 0028):
+
+- **El conector:** ocho funciones de comunicación del juego se sustituyen. Lo que manda va a una cola y lo que llega se lo entrega el juego a sí mismo. Sin un combate en pareja contestan lo mismo que el juego sin conexión.
+- **La espera:** todos los combates de la historia pasan por un sitio. Ahí se retienen los de entrenador hasta que se decide si son a solas.
+- **El cierre:** antes de que el juego copie el resultado a la partida, se le pone delante lo que esa partida ya tenía, con sus Pokémon que han luchado al día. No añade ni quita ninguno. Además se guarda una copia antes de empezar y, si la ficha o quiénes son los Pokémon no coinciden al volver, se restaura.
+
+**Ninguna dirección del juego está escrita.** Las 33 funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`tools/duo-battle/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`).
+
+## Alternativas consideradas
+
+- **Un combate con acompañante en cada juego,** pasando solo lo que elige cada uno: son dos combates calculados por separado, y una diferencia cualquiera daría resultados distintos.
+- **Tablas de direcciones por versión,** como LinkCable: solo valdría para las de la lista, y el usuario no quiere código ni datos distintos para cada una.
+- **Volver al mapa por el camino del combate por conexión:** apunta el resultado en un historial que aquí no existe, y el juego se cuelga.
+- **Devolver sus datos al compañero desde fuera del juego:** si se llega tarde, su partida acaba con el nombre y el dinero del otro. Pasó en la prueba.
+
+## Consecuencias
+
+- Comprobado con el juego real (`tools/duo-battle`): ganar, perder y a solas, con SoulSilver España, con SoulSilver Europa (inglés) y mezclados, a 1× y con el retraso equivalente a 4×. **Falta HeartGold y cualquier otro idioma**: `--huellas` dice en un momento si una ROM vale.
+- En este modo el juego no da experiencia ni premio: los reparte nuestro código al acabar el combate, y el premio el motor al volver al mapa.
+- **No se puede guardar un estado durante un combate en pareja** (lo impide el anfitrión de la app): al cargarlo no habría nadie al otro lado, y cerrar ese combate cuelga el juego. Cargar uno de antes cuenta como irse.
+- Si algo falla antes de empezar, el combate del retado vuelve a como estaba (se guarda una copia) y se suelta lo de la conexión. Lo prueban `duel.test.ts` con un juego de mentira y `tools/duo-battle` con el de verdad.
+- El tipo de combate que usamos es el de la Frontera Batalla, y el juego pintaba en la pantalla táctil el fondo de allí. En cada combate en pareja, al cargarse el código del combate, se cambia la comprobación `BattleSystem_IsInFrontier` (por su huella, con `writeCode`) para que conteste que no: solo decide el dibujo de esa pantalla. El escenario del combate (fondo y suelo) viaja en la invitación, y el compañero pelea en el mismo que el retado.
+- `DuoBattle.phase()` dice `busy` en otro combate, que es pasajero; `available()` solo da motivos que duran, y el panel los enseña junto a la pareja.
+- Un estado guardado puede llevar dentro nuestro código. Las direcciones encontradas van en el propio bloque, para reconocerlo al cargarlo en otra sesión.
+- Una función que el juego cambiara en una versión nueva deja esa versión sin combates hasta arreglar su huella, que vale para todas.

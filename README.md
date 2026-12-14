@@ -141,6 +141,15 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 - El Alto Mando y Lance no se comparten: cada uno gana su Liga.
 - Los entrenadores que vence uno por las rutas y los gimnasios dejan de retar al otro.
 
+**Combates en pareja.** Con tu pareja en la sala, cuando a uno de los dos lo reta un entrenador, al otro le sale **¿Te unes?**, esté donde esté. Si acepta, pelead juntos un combate doble: cada uno con sus tres primeros Pokémon que puedan luchar, y manejando solo los suyos. El que fue retado espera en su mapa como mucho un minuto, y puede pulsar **Pelear a solas**.
+
+- Si ganáis, los dos os lleváis la experiencia, el premio y el entrenador vencido. Si perdéis, los dos volvéis al Centro Pokémon. Al acabar, cada uno sigue donde estaba.
+- Si un Pokémon quiere aprender un movimiento y ya sabe cuatro, la app te pregunta cuál olvida. Las evoluciones salen como siempre.
+- Un entrenador con un solo Pokémon saca otro parecido, para que haya uno por cada lado.
+- **Unirme siempre sin preguntar** se recuerda con la pareja. Se quita con **Preguntarme antes**, debajo de ella.
+- Si se corta la conexión menos de 20 segundos, solo hay que esperar. Si se va el compañero, el juego elige por sus Pokémon hasta el final. Si se va el que fue retado, el compañero vuelve a su mapa como estaba.
+- No se unen el primer combate contra el rival, los que el juego deja perder ni los que ya llevan a alguien de la historia a tu lado, como Lance.
+
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 
 Para probar con dos instancias en el mismo PC, con un servidor local y **sin tocar tu partida real**:
@@ -220,6 +229,15 @@ Los amigos son personajes de verdad dentro del juego, y no deben acabar en la pa
 
 ```bash
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas"
+```
+
+## Comprobar los combates en pareja
+
+`tools/duo-battle` abre dos juegos sin ventana, con el motor y el panel de amigos de la app, y lleva a uno hasta un entrenador de la Torre Bellsprout para pelearlo en pareja (ADR 0038). Comprueba ganar, perder, a solas, subir de nivel y evolucionar, que se vaya cualquiera de los dos y, con el servidor de salas local, cortes de conexión. Cada partida tiene que seguir siendo la suya. Nunca escribe en los `.sav`, pero dales **copias**.
+
+```bash
+pnpm --filter @ss-link/tools duo-battle -- "rom A.nds" copiaA.sav ["rom B.nds" copiaB.sav] [--casos ganar,sala] [--retraso 24] [--capturas carpeta]
+pnpm --filter @ss-link/tools duo-battle -- "otra rom.nds" copia.sav --huellas   # ¿encuentra todas las funciones en esta versión?
 ```
 
 ## Comprobar los iconos de los Pokémon

@@ -3,6 +3,7 @@
 // memoria del juego, pero pide al motor, por `STORY`, que la partida alcance a la de la pareja.
 import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, STORAGE, UI_BRIDGE } from '@ss-link/core';
 import {
+  DUO_BATTLE,
   PARTY,
   parseWirePartyMon,
   pokemonFamily,
@@ -16,8 +17,9 @@ import {
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
+import { DuoBattles } from './duo/battles';
 import { Duo } from './duo/duo';
-import { DUO_CHANNEL } from './duo/wire';
+import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
 
 export const FRIEND_PANEL_ID = 'friend-panel';
@@ -56,6 +58,17 @@ export const friendPanelLogic: FeaturePlugin = {
       },
       send: (to, msg) => duoChannel.send(to, msg),
       storage: ctx.ports.get(STORAGE) ?? null,
+    });
+    const battleChannel = net.channel(BATTLE_CHANNEL);
+    const battles = new DuoBattles({
+      duel: () => {
+        const duel = ctx.capabilities.get(DUO_BATTLE);
+        return isUnavailable(duel) ? null : duel;
+      },
+      partner: () => duo.partner(),
+      send: (to, msg) => battleChannel.send(to, msg),
+      always: { get: () => duo.always, set: (on) => (duo.always = on) },
+      tell: (news) => duo.tell(news),
     });
 
     let mine: FriendState | null = null;
@@ -99,8 +112,11 @@ export const friendPanelLogic: FeaturePlugin = {
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
     const publish = () => {
-      const panel = duo.panel();
-      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner ? { duo: panel } : {}) };
+      const battle = battles.panel();
+      const pair = duo.panel();
+      const noBattles = pair.partner?.here ? battles.reason() : null;
+      const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}) };
+      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle ? { duo: panel } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;
@@ -135,16 +151,23 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'duo-cancel') duo.cancel();
         else if (r.t === 'duo-answer' && typeof r.yes === 'boolean') duo.answer(r.yes);
         else if (r.t === 'duo-end') duo.end();
+        else if (r.t === 'battle-answer' && typeof r.yes === 'boolean') battles.answer(r.yes, r.always === true);
+        else if (r.t === 'battle-ask-first') duo.always = false;
+        else if (r.t === 'battle-alone') battles.alone();
+        else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead)))) battles.learn(r.instead);
         // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
         else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),
+      battleChannel.on((from, msg) => battles.receive(from, msg)),
+      battles.onChange(publish),
       channel.on((from, msg) => {
         received.set(from, parseFriendState(msg) ?? UNREADABLE);
         publish();
       }),
       ctx.events.on('frame', (n) => {
+        battles.frame(); // el juego de un combate en pareja avanza con esto: en todos los fotogramas
         if (n % DUO_EVERY_FRAMES === 0) duo.tick();
         if (n % READ_EVERY_FRAMES !== 0) return;
         const next = readMine();

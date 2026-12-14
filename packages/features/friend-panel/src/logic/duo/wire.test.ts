@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { DUO_VERSION, parseDuoMsg } from './wire';
+import { DUO_VERSION, parseBattleMsg, parseDuoMsg } from './wire';
 
 const lira = { story: 'hgss', name: 'Lira', trainerId: 0x374cacc9 };
 const eco = { story: 'hgss', name: 'Eco', trainerId: 7 };
@@ -44,5 +44,44 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
     ['algo que no es un objeto', 'ask'],
   ])('se descarta con %s', (_what, msg) => {
     expect(parseDuoMsg(msg)).toBeNull();
+  });
+});
+
+describe('los mensajes de los combates (ADR 0040)', () => {
+  const ok = [
+    { v: 1, t: 'ready', able: true, battle: null },
+    { v: 1, t: 'ready', able: false, battle: 'ab12' },
+    { v: 1, t: 'ready', able: false, battle: null, why: 'Esta versión del juego no permite los combates en pareja' },
+    { v: 1, t: 'invite', battle: 'ab12', trainers: [51], names: ['Roque'] },
+    { v: 1, t: 'invite', battle: 'ab12', trainers: [51], names: ['Roque'], scene: 0x0207 },
+    { v: 1, t: 'answer', battle: 'ab12', yes: true },
+    { v: 1, t: 'here', battle: 'ab12' },
+    { v: 1, t: 'over', battle: 'ab12' },
+    { v: 1, t: 'data', battle: 'ab12', n: 3, ack: 2, p: [[0, 23, 'AQID'], [1, 17, 'Mg=='], [0, 22, '']] },
+  ];
+
+  test.each(ok)('$t se entiende, y solo con sus campos', (msg) => {
+    expect(parseBattleMsg({ ...msg, otro: 1 })).toEqual(msg);
+  });
+
+  test.each([
+    ['otra versión', { ...ok[0], v: 2 }],
+    ['un motivo larguísimo', { ...ok[0], able: false, why: 'x'.repeat(81) }],
+    ['un motivo con caracteres ocultos', { ...ok[0], able: false, why: 'a\u202eb' }],
+    ['un combate sin número', { v: 1, t: 'over', battle: '' }],
+    ['un número de combate raro', { v: 1, t: 'over', battle: '../x' }],
+    ['tres entrenadores', { ...ok[3], trainers: [1, 2, 3] }],
+    ['ningún entrenador', { ...ok[3], trainers: [] }],
+    ['un entrenador imposible', { ...ok[3], trainers: [70000] }],
+    ['un escenario imposible', { v: 1, t: 'invite', battle: 'ab12', trainers: [51], names: [], scene: 0x10000 }],
+    ['un nombre larguísimo', { ...ok[3], names: ['x'.repeat(17)] }],
+    ['un paquete de un tercero', { ...ok[8], p: [[2, 23, '']] }],
+    ['un tipo que no cabe en un byte', { ...ok[8], p: [[0, 256, '']] }],
+    ['algo que no es base64', { ...ok[8], p: [[0, 23, 'A*==']] }],
+    ['un paquete enorme', { ...ok[8], p: [[0, 23, 'AAAA'.repeat(600)]] }],
+    ['un número de mensaje negativo', { ...ok[8], n: -1 }],
+    ['algo que no es un mensaje', 'hola'],
+  ])('%s se descarta entero', (_what, msg) => {
+    expect(parseBattleMsg(msg)).toBeNull();
   });
 });

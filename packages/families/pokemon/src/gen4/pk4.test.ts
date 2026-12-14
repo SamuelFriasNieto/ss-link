@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { decodePartyPk4, encodePartyPk4, PK4_PARTY_SIZE, type PartyMon, type StatSet } from './pk4';
+import { decodePartyPk4, encodePartyPk4, monOrigin, PK4_PARTY_SIZE, type PartyMon, type StatSet } from './pk4';
 import { partyMon } from '../testing';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });
@@ -153,4 +153,17 @@ describe('PK4 de equipo', () => {
 test('la habilidad es el byte 0x15 del PK4 (bloque A) y sobrevive a codificar y descodificar', () => {
   const mon = partyMon({ pid: 0x1641a4af, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20, ability: 65 });
   expect(decodePartyPk4(encodePartyPk4(mon))?.ability).toBe(65);
+});
+
+test('de dónde es y qué movimientos tiene', () => {
+  const plain = new Uint8Array(PK4_PARTY_SIZE);
+  const dv = new DataView(plain.buffer);
+  dv.setUint16(0x08, 152, true);
+  dv.setUint32(0x0c, 0x89abcdef, true);
+  dv.setUint32(0x10, 1348, true);
+  dv.setUint8(0x17, 7);
+  [33, 45, 75, 0].forEach((m, i) => dv.setUint16(0x28 + i * 2, m, true));
+  dv.setUint16(0x90, 20, true);
+  expect(monOrigin(encryptPid0(plain))).toEqual({ trainerId: 0x89abcdef, exp: 1348, language: 7, moves: [33, 45, 75, 0] });
+  expect(monOrigin(new Uint8Array(PK4_PARTY_SIZE).fill(3))).toBeNull();
 });

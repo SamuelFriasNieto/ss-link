@@ -10,7 +10,26 @@ TABLE.forEach((ch, i) => {
   if (ch !== null && !REVERSE.has(ch)) REVERSE.set(ch, i);
 });
 
+/** Los nombres de los entrenadores van comprimidos: esta marca y, detrás, letras de 9 bits en palabras de 15. */
+const PACKED = 0xf100;
+const PACKED_END = 0x1ff;
+
+function unpack(units: Uint16Array): number[] {
+  const out: number[] = [];
+  let [bits, have] = [0, 0];
+  for (const u of units) {
+    bits |= (u & 0x7fff) << have;
+    have += 15;
+    for (; have >= 9; have -= 9, bits >>>= 9) {
+      if ((bits & 0x1ff) === PACKED_END) return out;
+      out.push(bits & 0x1ff);
+    }
+  }
+  return out;
+}
+
 export function decodeText4(units: Uint16Array): string {
+  if (units[0] === PACKED) return decodeText4(Uint16Array.from(unpack(units.subarray(1))));
   let s = '';
   for (const u of units) {
     if (u === TERMINATOR || u === 0) break;

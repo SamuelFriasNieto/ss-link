@@ -123,6 +123,8 @@ function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS'
       regions: () => [MAIN],
       read: () => view,
       write: (_region, address, bytes) => (view.raw.set(bytes, address - MAIN.base), true),
+      writeCode: () => false,
+      checkpoint: () => null,
     });
   const ctx: SessionContext = {
     rom: rom(SS_ES_SHA1, gameCode),

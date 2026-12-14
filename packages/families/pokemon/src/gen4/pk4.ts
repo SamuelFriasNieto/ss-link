@@ -47,9 +47,15 @@ const OFF = {
   checksum: 0x06,
   species: 0x08,
   item: 0x0a,
+  trainerId: 0x0c,
+  exp: 0x10,
   evs: 0x18,
   /** Bloque A, +0x0D. */
   ability: 0x15,
+  /** Idioma del juego en el que se consiguió. */
+  language: 0x17,
+  /** Cuatro u16 seguidos, al principio del bloque B. */
+  moves: 0x28,
   ivs: 0x38,
   /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
   form: 0x40,
@@ -162,6 +168,25 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     evs,
     item: dv.getUint16(OFF.item, true),
   };
+}
+
+/** De dónde es un Pokémon del equipo, y qué movimientos tiene (0: hueco libre). */
+export interface MonOrigin {
+  trainerId: number;
+  /** Sus puntos de experiencia. */
+  exp: number;
+  language: number;
+  moves: number[];
+}
+
+/** Lo que `decodePartyPk4` no cuenta porque no se enseña: hace falta para repartir experiencia. Null si no es un Pokémon. */
+export function monOrigin(raw: Uint8Array): MonOrigin | null {
+  if (!decodePartyPk4(raw)) return null;
+  const buf = raw.slice();
+  const dv = new DataView(buf.buffer);
+  crypt(buf, BLOCKS_START, BLOCKS_END, dv.getUint16(OFF.checksum, true));
+  shuffle(buf, dv.getUint32(OFF.pid, true), true);
+  return { trainerId: dv.getUint32(OFF.trainerId, true), exp: dv.getUint32(OFF.exp, true), language: dv.getUint8(OFF.language), moves: [0, 1, 2, 3].map((i) => dv.getUint16(OFF.moves + i * 2, true)) };
 }
 
 /** Codifica un Pokémon del equipo. La naturaleza no se escribe (en Gen 4 sale del PID) y `maxHp` manda sobre `stats.hp`. */

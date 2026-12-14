@@ -14,13 +14,17 @@ export interface GameCall {
   tag?: { id: number; flags: number };
 }
 
-/** Dónde apunta el sistema del juego el principio y el final de la memoria que no usa (`OS_GetMainArenaLo/Hi`). */
+/**
+ * Dónde apunta el sistema de la consola el principio y el final de la memoria que el juego no usa (`OS_GetMainArenaLo/Hi`).
+ * Es del sistema de Nintendo: está en el mismo sitio en todos los juegos.
+ */
 const FREE_FROM = 0x023ffda0;
 const FREE_TO = 0x023ffdc4;
 const RAM = { from: 0x02000000, to: 0x023e0000 };
 
-/** Lo que ocupamos, al final de esa memoria: la marca, el código y el buzón. */
-const SIZE = 0x100;
+/** Lo que ocupa `GameCaller`, al final de esa memoria: la marca, el código y el buzón. */
+export const CALLER_SIZE = 0x100;
+const SIZE = CALLER_SIZE;
 const CODE_AT = 4;
 const BOX_AT = 0x80;
 const MARK = 0x4b4c5353; // "SSLK"
@@ -54,6 +58,12 @@ const CODE = [
 ];
 
 const words = (values: number[]) => new Uint8Array(Uint32Array.from(values).buffer);
+
+/** La memoria que el juego declara libre, o null si los límites no tienen sentido. */
+export function freeMemory(read: (address: number) => number | null): { from: number; to: number } | null {
+  const [from, to] = [read(FREE_FROM), read(FREE_TO)];
+  return from === null || to === null || from < RAM.from || to > RAM.to || from > to ? null : { from, to };
+}
 
 export class GameCaller {
   /** Dónde está lo nuestro, cuando ya se sabe. */
@@ -99,9 +109,8 @@ export class GameCaller {
 
   /** Dónde va lo nuestro: al final de la memoria que el juego declara libre. Null si no hay sitio. */
   private freePlace(): number | null {
-    const [from, to] = [this.u32(FREE_FROM), this.u32(FREE_TO)];
-    if (from === null || to === null || from < RAM.from || to > RAM.to || to - from < SIZE) return null;
-    return (to - SIZE) & ~3;
+    const free = freeMemory(this.u32);
+    return free && free.to - free.from >= SIZE ? (free.to - SIZE) & ~3 : null;
   }
 
   /** Pone el código si no está. False si ahí hay algo que no es nuestro. */

@@ -103,6 +103,91 @@ export interface Story {
   catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
+/** Un combate de la historia que espera a que se decida si es a solas o en pareja (ADR 0038). */
+export interface DuoChallenge {
+  /** Los entrenadores, por el número que les da su juego: uno, o dos que retan juntos. */
+  trainers: number[];
+  /** Sus nombres, para la interfaz. */
+  names: string[];
+  /** El escenario del combate, del juego del retado: el fondo y, en el byte de arriba, el suelo. */
+  scene?: number;
+}
+
+/** Un paquete entre los dos juegos de un combate en pareja. Solo el juego sabe qué dice. */
+export interface DuoPacket {
+  /** De quién es: 0, el retado; 1, el compañero. */
+  from: number;
+  type: number;
+  data: Uint8Array;
+}
+
+/**
+ * En qué está el combate en pareja de este juego:
+ * - `idle`: en nada.
+ * - `busy`: en otro combate que no es en pareja (un salvaje, un entrenador a solas…): no se le puede preguntar.
+ * - `challenged`: un entrenador te ha retado y espera.
+ * - `joining`: el compañero, esperando a que su mapa quede libre para entrar.
+ * - `fighting`: en el combate, desde que se prepara hasta que los dos están de vuelta en el mapa.
+ */
+export type DuoPhase = 'idle' | 'busy' | 'challenged' | 'joining' | 'fighting';
+
+/** Cómo ha acabado un combate en pareja. `void`: no ha contado, y la partida sigue como estaba. */
+export interface DuoOutcome {
+  result: 'won' | 'lost' | 'void';
+  trainers: number[];
+  names: string[];
+  /** El dinero que ha ganado esta partida. */
+  prize: number;
+  /** Los de esta partida que han subido de nivel, y a cuál. */
+  levels: { name: string; level: number }[];
+}
+
+/** Un Pokémon que, al subir de nivel, quiere aprender un movimiento y ya tiene cuatro. */
+export interface DuoMove {
+  pid: number;
+  name: string;
+  move: number;
+  /** Los cuatro que sabe, en el orden del juego. */
+  knows: number[];
+}
+
+/**
+ * Los combates de la historia en pareja (ADR 0038): uno es retado por un entrenador, y el otro se une desde donde esté.
+ * Quien la usa decide con quién y lleva los paquetes; quien la implementa, cuándo y cómo, sin saber de salas.
+ */
+export interface DuoBattle {
+  /** Si en este juego y en esta partida se puede, o por qué no. Los motivos duran: estar en otro combate va en `phase`. */
+  available(): true | Unavailable;
+  /** Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. */
+  expect(partner: boolean): void;
+  phase(): DuoPhase;
+  /** El combate que espera, o null. */
+  challenge(): DuoChallenge | null;
+  /** Que el combate que espera siga a solas. */
+  fightAlone(): void;
+  /** Que el combate que espera sea en pareja. */
+  fightTogether(): void;
+  /** Unirse al combate de otro, en cuanto el mapa esté libre. */
+  join(challenge: DuoChallenge): void;
+  /** Dejar de esperar para unirse. Con el combate ya empezado no hace nada: para eso está `partnerGone`. */
+  cancel(): void;
+  /** El otro no va a volver. */
+  partnerGone(): void;
+  /** El combate sigue sin el otro: el juego lo ha dado por ido (algo de lo suyo no cuadraba). Hay que dejar de pasarle nada. */
+  alone(): boolean;
+  /**
+   * En cada fotograma: entrega los paquetes recibidos, de los dos y en el mismo orden para los dos, y devuelve los que
+   * este juego quiere mandar. También hace avanzar todo lo demás.
+   */
+  exchange(received: readonly DuoPacket[]): DuoPacket[];
+  /** El combate que acaba de terminar, una sola vez. */
+  outcome(): DuoOutcome | null;
+  /** Los movimientos que esperan a que el jugador diga cuál olvidar. */
+  moves(): readonly DuoMove[];
+  /** Su respuesta: el que olvida, por su sitio (0 a 3), o null para no aprenderlo. */
+  learn(pid: number, move: number, instead: number | null): void;
+}
+
 /** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */
 export interface MonLook {
   species: number;
@@ -130,5 +215,7 @@ export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 export const OVERWORLD = defineKey<Overworld>('pokemon.overworld');
 /** La ofrece cada motor que sepa leer y escribir la historia de su juego: no hay respaldo genérico de familia. */
 export const STORY = defineKey<Story>('pokemon.story');
+/** La ofrece cada motor que sepa hacerlo con su juego: no hay respaldo genérico de familia. */
+export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');

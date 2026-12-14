@@ -1,14 +1,18 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
+import { Duel } from './duo-battle/duel';
+import { loadTeams } from './duo-battle/trainers';
+import { loadYields } from './duo-battle/yields';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
+import { GameCaller } from './overworld/game-call';
 import { createOverworld } from './overworld/overworld';
-import { blockAt, searchBlock } from './save-block';
+import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
-import { createStory } from './story/story';
-import { type HgssVersion, loadVersions, SAVE_LAYOUT } from './versions';
+import { createStory, PROFILE_AT } from './story/story';
+import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
 export { loadVersions, type HgssVersion } from './versions';
@@ -42,12 +46,25 @@ export const hgssEngine: EnginePlugin = {
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     const watch = memory && region !== undefined ? watchField(memory, region) : null;
-    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx, watch ?? undefined), 'engine')];
+    // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
+    const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
+    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx, watch ?? undefined, caller), 'engine')];
+    // Los combates en pareja tampoco dependen de la versión: solo de dónde está la partida (ADR 0038).
+    const provideDuel = (locate: LocateBlock, layout: SaveLayout) => {
+      if (!memory || region === undefined || !watch || !caller) return;
+      const save = () => {
+        const view = ctx.memory();
+        const block = view && locate(view);
+        return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
+      };
+      provided.push(ctx.capabilities.provide(DUO_BATTLE, new Duel({ memory, region, watch, caller, save, yields: async () => (romFile ? loadYields(romFile) : null), teams: async () => (romFile ? loadTeams(romFile) : null) }), 'engine'));
+    };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
     const romFile = ctx.ports.get(ROM);
     if (romFile) provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
+      provideDuel(locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, version.saveBlock, watch), 'engine'));
       const party = partyReader(ctx, locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
@@ -57,6 +74,7 @@ export const hgssEngine: EnginePlugin = {
       // Sin datos de esta versión (otro idioma o región): se busca el bloque de la partida (ADR 0018). Si no aparece, el
       // equipo se busca como en cualquier otro juego de la familia.
       const locate = searchBlock(SAVE_LAYOUT);
+      provideDuel(locate, SAVE_LAYOUT);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, SAVE_LAYOUT, watch), 'engine'));
       const party = partyReader(ctx, locate, SAVE_LAYOUT, scanParty(ctx));
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));

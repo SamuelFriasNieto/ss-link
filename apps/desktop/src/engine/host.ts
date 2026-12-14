@@ -3,6 +3,7 @@
 import {
   EMULATOR,
   identifyRom,
+  isUnavailable,
   MEMORY,
   NETWORK,
   peerHello,
@@ -20,6 +21,7 @@ import {
   type SoundPacing,
   type Storage,
 } from '@ss-link/core';
+import { DUO_BATTLE } from '@ss-link/family-pokemon';
 import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
 import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
@@ -331,7 +333,15 @@ export class EngineHost {
     this.deps.post({ t: 'state-done', ok, text });
   }
 
+  /** En un combate en pareja, desde que espera a la pareja hasta que acaba (ADR 0038). */
+  private inDuoBattle(): boolean {
+    const duel = this.session?.ctx.capabilities.get(DUO_BATTLE);
+    return !!duel && !isUnavailable(duel) && ['challenged', 'joining', 'fighting'].includes(duel.phase());
+  }
+
   private async saveState(slot: number): Promise<void> {
+    // Un estado así no se podría cargar: el otro juego del combate no estaría (ADR 0038).
+    if (this.inDuoBattle()) return this.stateDone(false, 'No se puede guardar un estado en mitad de un combate en pareja');
     const data = this.deps.emulator.saveState(); // entre dos tandas de fotogramas: nunca a mitad de una
     if (!data) return this.stateDone(false, 'No se puede guardar un estado ahora');
     try {
@@ -358,13 +368,15 @@ export class EngineHost {
     await this.withSaveWritten(`No se cargó el estado ${slot}`, () => {
       const before = this.deps.emulator.saveState();
       if (!before) return this.stateDone(false, 'No se puede cargar un estado ahora');
+      // Cargar en mitad de un combate en pareja es irse de él, y no se puede volver: el otro ya no estaría.
+      const leaving = this.inDuoBattle();
       if (!this.restore(state.data)) {
         this.deps.emulator.loadState(before); // por si el emulador se quedó a medias
         return this.stateDone(false, `No se pudo cargar el estado ${slot}: el emulador no lo acepta`);
       }
-      this.undo = before;
+      this.undo = leaving ? null : before;
       this.deps.post({ t: 'states', ...this.states() });
-      this.stateDone(true, `Estado ${slot} cargado`);
+      this.stateDone(true, leaving ? `Estado ${slot} cargado: el combate en pareja no cuenta, y esta carga no se puede deshacer` : `Estado ${slot} cargado`);
     });
   }
 
