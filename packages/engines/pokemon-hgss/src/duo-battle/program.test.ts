@@ -1,0 +1,305 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
+import { runThumb } from '../test/thumb';
+import type { BattleCode, BattleFunction } from './functions';
+import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+
+const BASE = 0x023d8000;
+const RAM = 0x02000000;
+const STACK = 0x023ff000;
+const [TASK_AT, ENCOUNTER_AT, SETUP_AT] = [0x022c0000, 0x022c0100, 0x022c0200];
+const PARTIES = [0x022d0000, 0x022d1000, 0x022d2000, 0x022d3000];
+const PROFILES = [0x022d4000, 0x022d4100, 0x022d4200, 0x022d4300];
+const [SAVE_PARTY, SAVE_PROFILE] = [0x02270000, 0x02271000];
+
+const fn = fakeLayout();
+const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsPointer: FAKE_POINTERS.commands, syncPointer: FAKE_POINTERS.sync };
+
+/** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
+class Machine {
+  readonly ram = new Uint8Array(0x400000);
+  readonly dv = new DataView(this.ram.buffer);
+  readonly log: string[] = [];
+  readonly program: Program = buildProgram(code, BASE);
+  /** El tamaño de cada tipo de paquete; los demás, variable. */
+  sizes = new Map([[17, 1]]);
+  /** Los tipos con un sitio propio. */
+  buffers = new Map<number, number>();
+  readonly delivered: { from: number; type: number; data: number[] }[] = [];
+  r = (a: number) => this.dv.getUint32(a - RAM, true);
+  w = (a: number, ...values: number[]) => values.forEach((v, i) => this.dv.setUint32(a - RAM + i * 4, v >>> 0, true));
+  box = (field: number, value?: number): number => {
+    if (value !== undefined) this.w(this.program.box + field * 4, value);
+    return this.r(this.program.box + field * 4);
+  };
+  bytes = (a: number, n: number) => [...this.ram.slice(a - RAM, a - RAM + n)];
+  put = (a: number, bytes: ArrayLike<number>) => this.ram.set(bytes, a - RAM);
+
+  constructor() {
+    for (const { address, bytes } of this.program.pieces) this.put(address, bytes);
+  }
+
+  call(address: number, ...args: number[]): number {
+    const r = new Uint32Array(16);
+    args.forEach((v, i) => (r[i] = v));
+    [r[4], r[5], r[6], r[7], r[13]] = [41, 51, 61, 71, STACK];
+    const game = (name: BattleFunction, run: (r: Uint32Array) => number | void): [number, (r: Uint32Array) => number | void] => [fn[name], run];
+    runThumb(
+      {
+        r,
+        load16: (a) => this.dv.getUint16(a - RAM, true),
+        load32: (a) => this.r(a >>> 0),
+        store32: (a, v) => this.w(a, v),
+        calls: new Map([
+          game('packetSize', (a) => this.sizes.get(a[0]) ?? 0xffff),
+          game('hasBuffer', (a) => (this.buffers.has(a[0]) ? 1 : 0)),
+          game('buffer', (a) => this.buffers.get(a[0])! + a[1] * 0x100),
+          game('dispatch', (a) => void this.delivered.push({ from: a[0], type: a[1], data: this.bytes(a[3], a[2]) })),
+          game('syncUpdate', () => void this.log.push('sync')),
+          game('copyParty', (a) => void this.put(a[1], this.bytes(a[0], PARTY.mons + PARTY.max * PARTY.mon))),
+          game('freeEncounter', (a) => void this.log.push(`free ${a[0].toString(16)}`)),
+          game('jumpTask', (a) => void this.log.push(`jump ${a[0].toString(16)} ${a[1] === (fn.blackout | 1) ? 'blackout' : '?'}`)),
+          game('encounterTask', () => (this.log.push('game'), 0)),
+          [0x02001000, (a) => (this.log.push(`called ${[...a.slice(0, 4), this.r(a[13]), this.r(a[13] + 4), this.r(a[13] + 8)].join(' ')}`), 99)],
+        ]),
+      },
+      address,
+      20_000,
+    );
+    return r[0];
+  }
+
+  send = (type: number, data: number[], size = data.length) => {
+    this.put(0x02280000, data);
+    return this.call(fn.sendData | 1, type, 0x02280000, size);
+  };
+  receive = (...packets: [number, number, number[]][]) => {
+    let at = this.program.in + 4;
+    for (const [from, type, data] of packets) {
+      this.dv.setUint16(at - RAM, from, true);
+      this.dv.setUint16(at - RAM + 2, type, true);
+      this.dv.setUint16(at - RAM + 4, data.length, true);
+      this.put(at + 8, data);
+      at += (data.length + 11) & ~3;
+    }
+    this.w(this.program.in, at - this.program.in - 4);
+  };
+
+  /** Un equipo: cada Pokémon, su PID y un número que lo rellena (lo que ha cambiado luchando). */
+  party(at: number, mons: [number, number][]): void {
+    this.w(at, PARTY.max, mons.length);
+    mons.forEach(([pid, fill], i) => {
+      this.put(at + PARTY.mons + i * PARTY.mon, new Uint8Array(PARTY.mon).fill(fill));
+      this.w(at + PARTY.mons + i * PARTY.mon, pid);
+    });
+  }
+  mons = (at: number): [number, number][] => Array.from({ length: this.r(at + PARTY.count) }, (_, i) => [this.r(at + PARTY.mons + i * PARTY.mon), this.bytes(at + PARTY.mons + i * PARTY.mon + 235, 1)[0]]);
+
+  /** Una tarea de combate de la historia, en el paso `state`. */
+  battle(type: number, state = 0, result = 0): void {
+    this.w(TASK_AT + TASK.state, state, ENCOUNTER_AT);
+    this.w(ENCOUNTER_AT + ENCOUNTER.setup, SETUP_AT);
+    this.w(SETUP_AT + SETUP.type, type, ...PARTIES, result);
+    this.w(SETUP_AT + SETUP.profiles, ...PROFILES);
+  }
+  encounter = () => this.call(this.program.encounter, TASK_AT);
+}
+
+let m: Machine;
+beforeEach(() => {
+  m = new Machine();
+  m.box(BOX.active, 1);
+});
+
+describe('mandar', () => {
+  test('los paquetes se apuntan en orden, con su tipo y su tamaño', () => {
+    expect(m.send(23, [1, 2, 3, 4, 5])).toBe(1);
+    expect(m.call(fn.sendHuge | 1, 24, 0x02280000, 4)).toBe(1);
+    expect(m.bytes(m.program.out, 24)).toEqual([20, 0, 0, 0, 23, 0, 5, 0, 1, 2, 3, 4, 5, 0, 0, 0, 24, 0, 4, 0, 1, 2, 3, 4]);
+  });
+
+  test('si el tipo tiene un tamaño fijo, vale ese y no el que dicen', () => {
+    m.send(17, [9, 9, 9], 0);
+    expect(m.bytes(m.program.out, 9)).toEqual([8, 0, 0, 0, 17, 0, 1, 0, 9]);
+  });
+
+  test('lo que no cabe no se apunta, y el juego se entera', () => {
+    m.w(m.program.out, OUT_ROOM - 8);
+    expect(m.send(23, [1, 2, 3, 4])).toBe(0);
+    expect(m.r(m.program.out)).toBe(OUT_ROOM - 8);
+  });
+
+  test('sin un combate en pareja no se manda nada', () => {
+    m.box(BOX.active, 0);
+    expect(m.send(23, [1])).toBe(0);
+    expect(m.r(m.program.out)).toBe(0);
+  });
+});
+
+test.each([[0, [0, 2, 1, 1, 0]], [1, [1, 2, 1, 1, 0]]])('siendo el jugador %i, el juego cree que hay dos conectados', (side, expected) => {
+  m.box(BOX.side, side);
+  expect([m.call(fn.netId | 1), m.call(fn.connectedCount | 1), ...[0, 1, 2].map((i) => m.call(fn.isConnected | 1, i))]).toEqual(expected);
+  expect(m.call(fn.sendRoom | 1)).toBe(264);
+});
+
+test('fuera de un combate en pareja contesta como el juego sin conexión', () => {
+  m.box(BOX.side, 1);
+  m.box(BOX.active, 0);
+  expect([m.call(fn.netId | 1), m.call(fn.connectedCount | 1), m.call(fn.isConnected | 1, 0)]).toEqual([0, 0, 0]);
+});
+
+describe('cada fotograma', () => {
+  test('reparte lo que ha llegado, en orden y una sola vez', () => {
+    m.receive([0, 23, [1, 2, 3]], [1, 17, [7]], [1, 23, []]);
+    m.call(m.program.tick);
+    m.call(m.program.tick);
+    expect(m.delivered).toEqual([{ from: 0, type: 23, data: [1, 2, 3] }, { from: 1, type: 17, data: [7] }, { from: 1, type: 23, data: [] }]);
+    expect(m.log).toEqual(['sync', 'sync']);
+    expect(m.box(BOX.beats)).toBe(2);
+  });
+
+  test('si el tipo tiene un sitio propio, los datos se dejan ahí', () => {
+    m.buffers.set(27, 0x02290000);
+    m.receive([1, 27, [5, 6, 7, 8, 9]]);
+    m.call(m.program.tick);
+    expect(m.bytes(0x02290100, 5)).toEqual([5, 6, 7, 8, 9]);
+    expect(m.delivered).toEqual([{ from: 1, type: 27, data: [5, 6, 7, 8, 9] }]);
+  });
+
+  const ask = (...condition: number[]) => {
+    m.w(m.program.box + BOX.func * 4, 0x02001001, 1, 2, 3, 4, 5, 6, 7);
+    m.w(m.program.box + BOX.ifAddress * 4, ...condition);
+    m.box(BOX.call, CALL.asked);
+    m.call(m.program.tick);
+  };
+
+  test('hace la llamada que se le pide, una vez, y deja lo que devuelve', () => {
+    m.box(BOX.active, 0);
+    ask(0, 0);
+    m.call(m.program.tick);
+    expect(m.log).toEqual(['called 1 2 3 4 5 6 7']);
+    expect([m.box(BOX.call), m.box(BOX.returned)]).toEqual([CALL.done, 99]);
+  });
+
+  test('si la condición ya no se cumple, no la hace y lo dice', () => {
+    m.box(BOX.active, 0);
+    m.w(0x02290000, 5);
+    ask(0x02290000, 0);
+    expect([m.log, m.box(BOX.call)]).toEqual([[], CALL.refused]);
+    ask(0x02290000, 5);
+    expect(m.log).toHaveLength(1);
+  });
+});
+
+describe('retener un combate de la historia', () => {
+  test.each([
+    ['un entrenador', TYPE.trainer],
+    ['un entrenador con dos Pokémon a la vez', TYPE.trainer | TYPE.doubles],
+    ['dos entrenadores', TYPE.trainer | TYPE.doubles | TYPE.tag],
+  ])('%s: espera hasta que se decide, y a solas sigue como si nada', (_what, type) => {
+    m.battle(type);
+    m.box(BOX.armed, 1);
+    expect([m.encounter(), m.encounter()]).toEqual([0, 0]);
+    expect(m.log).toEqual([]);
+    expect([m.box(BOX.phase), m.box(BOX.task), m.box(BOX.setup)]).toEqual([PHASE.held, TASK_AT, SETUP_AT]);
+    m.box(BOX.phase, PHASE.alone);
+    m.encounter();
+    expect(m.log).toEqual(['game']);
+    expect([m.box(BOX.phase), m.box(BOX.task)]).toEqual([PHASE.idle, 0]);
+  });
+
+  test.each([
+    ['un salvaje', 0],
+    ['uno que el juego te deja perder', TYPE.trainer | 0x800],
+    ['uno con un acompañante de la historia', TYPE.trainer | TYPE.doubles | TYPE.multi | 0x40],
+    ['la Torre Batalla', TYPE.trainer | TYPE.frontier],
+  ])('%s no se retiene', (_what, type) => {
+    m.battle(type);
+    m.box(BOX.armed, 1);
+    m.encounter();
+    expect([m.log, m.box(BOX.phase)]).toEqual([['game'], PHASE.idle]);
+  });
+
+  test('si no se ha pedido, tampoco', () => {
+    m.battle(TYPE.trainer);
+    m.encounter();
+    expect([m.log, m.box(BOX.phase)]).toEqual([['game'], PHASE.idle]);
+  });
+
+  test('la tarea que deja quieto al compañero dura mientras espera', () => {
+    m.box(BOX.phase, PHASE.held);
+    expect(m.call(m.program.wait, TASK_AT)).toBe(0);
+    m.box(BOX.phase, PHASE.idle);
+    expect(m.call(m.program.wait, TASK_AT)).toBe(1);
+  });
+});
+
+describe('cerrar el combate', () => {
+  const MINE = [[1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]] as [number, number][];
+  const after = (side: number, result: number, phase: number = PHASE.fight) => {
+    m.battle(DUO_TYPE, 3, result);
+    m.box(BOX.side, side);
+    m.box(BOX.phase, phase);
+    m.box(BOX.task, TASK_AT);
+    m.box(BOX.party, SAVE_PARTY);
+    m.box(BOX.profile, SAVE_PROFILE);
+    m.party(SAVE_PARTY, MINE);
+    m.put(SAVE_PROFILE, new Uint8Array(32).fill(0xaa));
+    PROFILES.forEach((p, i) => m.put(p, new Uint8Array(32).fill(i + 1)));
+    // Han luchado los tres primeros de cada uno; `side * 2` es el sitio de los míos.
+    m.party(PARTIES[side * 2], [[1, 77], [2, 78], [3, 79]]);
+    m.party(PARTIES[2 - side * 2], [[91, 50], [92, 50]]);
+    return m.encounter();
+  };
+
+  test.each([0, 1])('siendo el jugador %i, la partida sigue con sus seis, su ficha, y los que han luchado al día', (side) => {
+    after(side, 1);
+    const expected = [[1, 77], [2, 78], [3, 79], [4, 10], [5, 10], [6, 10]];
+    // El juego copia a la partida lo que haya en el primer sitio: tiene que ser justo lo suyo.
+    expect(m.mons(SAVE_PARTY)).toEqual(expected);
+    expect(m.mons(PARTIES[0])).toEqual(expected);
+    expect(m.bytes(PROFILES[0], 32)).toEqual(new Array(32).fill(0xaa));
+    expect(m.log).toEqual(['game']);
+    expect([m.box(BOX.phase), m.box(BOX.result), m.box(BOX.task)]).toEqual([PHASE.done, 1, 0]);
+  });
+
+  test('si pierden, al retado lo lleva su guion al Centro Pokémon', () => {
+    after(0, 2);
+    expect(m.log).toEqual(['game']);
+    expect(m.box(BOX.result)).toBe(2);
+  });
+
+  test('al compañero, que no tiene guion, lo llevamos nosotros', () => {
+    expect(after(1, 2)).toBe(0);
+    expect(m.log).toEqual([`free ${ENCOUNTER_AT.toString(16)}`, `jump ${TASK_AT.toString(16)} blackout`]);
+    expect(m.mons(SAVE_PARTY)[0]).toEqual([1, 77]);
+  });
+
+  test('uno que no cuenta deja la partida como estaba, y nadie va al Centro Pokémon', () => {
+    after(1, 2, PHASE.void);
+    expect(m.mons(SAVE_PARTY)).toEqual(MINE);
+    expect(m.mons(PARTIES[0])).toEqual(MINE);
+    expect(m.log).toEqual(['game']);
+    expect(m.r(SETUP_AT + SETUP.result)).toBe(1);
+  });
+
+  test('un Pokémon que no estaba en la partida no entra en ella', () => {
+    m.party(PARTIES[2], []);
+    after(1, 1);
+    expect(m.mons(SAVE_PARTY).map(([pid]) => pid)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  test('el de otra tarea no se toca', () => {
+    m.battle(TYPE.trainer, 3, 1);
+    m.party(SAVE_PARTY, MINE);
+    m.encounter();
+    expect([m.log, m.box(BOX.phase)]).toEqual([['game'], PHASE.idle]);
+  });
+});
+
+test('una función que no empieza en un múltiplo de 4 también se sustituye', () => {
+  const odd = buildProgram({ ...code, fn: { ...fn, netId: fn.netId + 2 } }, BASE);
+  for (const { address, bytes } of odd.pieces) m.put(address, bytes);
+  m.box(BOX.side, 1);
+  expect(m.call((fn.netId + 2) | 1)).toBe(1);
+});

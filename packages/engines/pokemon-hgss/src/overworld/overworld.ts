@@ -59,13 +59,13 @@ function nextOrder(c: MapCharacter, a: Actor): number | null {
   return STEPS[a.pace][Math.min(far, MAX_BEHIND) - 1] + toward;
 }
 
-/** `shared`: el vigilante del mapa, si lo comparte con otras partes del motor. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: FieldWatch): Overworld {
+/** `shared` y `calls`: el vigilante del mapa y quien llama al juego, si los comparte con otras partes del motor. */
+export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: FieldWatch, calls?: GameCaller): Overworld {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) return { self: () => unavailable('No hay memoria del juego'), show: () => [] };
 
-  const caller = new GameCaller(memory, region);
+  const caller = calls ?? new GameCaller(memory, region);
   const watch = shared ?? watchField(memory, region);
 
   let look: ActorLook | null = null;

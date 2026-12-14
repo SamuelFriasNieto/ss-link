@@ -1,0 +1,190 @@
+// Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
+// DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
+import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type MemoryView, type VideoFrame } from '@ss-link/core';
+import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { DUO_BATTLE, type DuoPacket, PARTY, STORY } from '@ss-link/family-pokemon';
+import { ndsSystem } from '@ss-link/system-nds';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { CodeFinder, fingerprint } from '../../packages/engines/pokemon-hgss/src/code-finder';
+import { findBattleCode } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
+import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
+import { GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
+import { findGameCode } from '../../packages/engines/pokemon-hgss/src/overworld/game-code';
+import { png } from '../headless/png';
+import type { Answer, Order, WirePacket } from './orders';
+
+const [romPath, savPath] = process.argv.slice(2);
+/** `sub_020538C0(mapa en marcha, mapa, puerta, x, y, dirección)`: lleva al jugador a una casilla. */
+const TRAVEL = fingerprint('b530 b085 1c04 9808 9100 9003 9809 2120 9004 200b 9201 9302 .... .... 1c02 2000');
+/** Otra función es igual salvo por la tarea que lanza. La de esta va justo detrás de ella. */
+const TRAVEL_TASK = { readAt: 26 * 2, after: 0x91 };
+
+async function main(): Promise<void> {
+  const work = mkdtempSync(join(tmpdir(), 'sslink-duo-'));
+  process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+  const rom = new Uint8Array(readFileSync(romPath));
+  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
+  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  let image: VideoFrame | null = null;
+  emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
+  emu.load(rom, romPath);
+  emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
+  const ports = new PortRegistry();
+  ports.set(MEMORY, emu);
+  const capabilities = new CapabilityRegistry();
+  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const [duel, party, story] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY)];
+  if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story)) throw new Error('El motor no ofrece los combates en pareja');
+
+  const view = (): MemoryView => emu.read('main')!;
+  let fieldPointer = 0;
+  const field = () => {
+    fieldPointer ||= findGameCode(view())?.fieldPointer ?? 0;
+    const f = fieldPointer ? readField(emu, 'main', fieldPointer) : 'none';
+    return typeof f === 'string' ? null : f;
+  };
+  let known: ReturnType<typeof findBattleCode> | null = null;
+  /** Hay que pedirlo antes de que el motor cambie las funciones del juego. */
+  const battleCode = () => {
+    if (known && !('missing' in known)) return known;
+    const found = findBattleCode(emu.read('main', { address: 0x02000000, length: 0x110000 })!);
+    if ('missing' in found) throw new Error(`Faltan funciones: ${found.missing.join(', ')}`);
+    return (known = found);
+  };
+  const caller = new GameCaller(emu, 'main');
+  /** Pide al juego que ejecute una función y espera. */
+  const call = (func: number, args: number[]) => {
+    const f = field();
+    if (!f || !caller.start(f.playerTask, { func, args })) throw new Error('El juego no admite ahora una llamada');
+    for (let i = 0; i < 60 && caller.running(); i++) emu.runFrame();
+  };
+
+  const still = { x: 0, y: 0, pressed: false };
+  const point = ([x, y]: [number, number]) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
+
+  const obey = (o: Order): unknown => {
+    switch (o.op) {
+      case 'run': {
+        emu.setInput({ buttons: (o.keys ?? []).reduce((m, k) => m | (1 << JOYPAD[k as keyof typeof JOYPAD]), 0), pointer: o.touch ? point(o.touch) : still });
+        const out: WirePacket[] = [];
+        let received: DuoPacket[] = (o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) }));
+        for (let i = 0; i < o.frames; i++) {
+          if (o.engine !== false) for (const p of duel.exchange(received)) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
+          received = [];
+          emu.runFrame(i === o.frames - 1);
+        }
+        return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: duel.outcome() };
+      }
+      case 'expect':
+        return duel.expect(o.partner);
+      case 'alone':
+        return duel.fightAlone();
+      case 'together':
+        return duel.fightTogether();
+      case 'join':
+        return duel.join(o.challenge);
+      case 'gone':
+        return duel.partnerGone();
+      case 'available': {
+        const a = duel.available();
+        return a === true ? true : a.reason;
+      }
+      case 'where': {
+        const f = field();
+        return f && { map: f.map, x: f.location.x, z: f.location.z, busy: f.busy };
+      }
+      case 'travel': {
+        const code = new CodeFinder(view());
+        const at = code.only(TRAVEL, (a) => code.pointerAt(a + TRAVEL_TASK.readAt) === a + TRAVEL_TASK.after);
+        if (at === null) throw new Error('No encuentro la función que lleva al jugador a otro mapa');
+        return call(at, [field()!.at, o.map, 0xffffffff, o.x, o.y, o.facing]);
+      }
+      case 'unbeat': {
+        // La bandera de entrenador vencido (1360 + número), en la copia en memoria.
+        const block = saveBlock();
+        for (const t of o.trainers) {
+          const a = block + 0xdf4 + 368 * 2 + ((1360 + t) >> 3);
+          emu.write('main', a, Uint8Array.of(view().u8(a)! & ~(1 << ((1360 + t) & 7))));
+        }
+        return null;
+      }
+      case 'beaten': {
+        const block = saveBlock();
+        return o.trainers.map((t) => (view().u8(block + 0xdf4 + 368 * 2 + ((1360 + t) >> 3))! >> ((1360 + t) & 7)) & 1);
+      }
+      case 'rename': {
+        // Otra ficha, para que se note si las partidas se mezclan.
+        const at = saveBlock() + 0x74;
+        const name = view().u16(at)!;
+        emu.write('main', at, new Uint8Array(Uint16Array.of(name + 1).buffer));
+        emu.write('main', at + 16, new Uint8Array(Uint32Array.of(123456, o.money).buffer));
+        return null;
+      }
+      case 'foes': {
+        // Cambia de entrenador en el combate que espera: para perder a propósito.
+        const { fn } = battleCode();
+        const setup = heldSetup();
+        emu.write('main', setup + 0x1c, new Uint8Array(Uint32Array.of(o.trainer).buffer));
+        return call(fn.loadTrainers, [setup, view().u32(field()!.at + 12)!, 11]);
+      }
+      case 'save': {
+        const run = story.run();
+        const mons = party.read();
+        const at = saveBlock() + 0x74;
+        return {
+          run: isUnavailable(run) ? run.reason : `${run.name} ${run.trainerId}`,
+          money: view().u32(at + 20),
+          mons: isUnavailable(mons) ? [] : mons.mons.map((m) => ({ pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp })),
+        };
+      }
+      case 'shot':
+        if (image) png(o.file, image);
+        return null;
+      case 'sav':
+        writeFileSync(o.file, emu.saveRam()!);
+        return null;
+      case 'code':
+        return battleCode().fn;
+    }
+  };
+  /** El bloque de la partida: donde está el equipo que lee el motor, menos su distancia, si un puntero fijo lo señala. */
+  const saveBlock = (): number => {
+    const mons = party.read();
+    if (isUnavailable(mons)) throw new Error(mons.reason);
+    const v = view();
+    const found = pidAt(v, mons.mons[0].pid).find((a) => v.u32(a - 8) === 6 && v.u32(a - 4) === mons.mons.length && isPointed(v, a - 8 - 0xa0));
+    if (found === undefined) throw new Error('No encuentro el bloque de la partida');
+    return found - 8 - 0xa0;
+  };
+  const pidAt = (v: MemoryView, pid: number) => {
+    const words = new Uint32Array(v.raw.slice().buffer);
+    const out: number[] = [];
+    for (let i = words.indexOf(pid); i >= 0; i = words.indexOf(pid, i + 1)) out.push(0x02000000 + i * 4);
+    return out;
+  };
+  const isPointed = (v: MemoryView, address: number) => new Uint32Array(v.raw.slice(0x110000, 0x120000).buffer).includes(address);
+  const heldSetup = () => {
+    const v = view();
+    const task = v.u32(field()!.at + 0x10)!;
+    return v.u32(v.u32(task + 12)! + 0x10)!;
+  };
+
+  process.on('message', ({ id: n, order }: { id: number; order: Order }) => {
+    let answer: Answer;
+    try {
+      answer = { id: n, result: obey(order) };
+    } catch (err) {
+      answer = { id: n, error: String((err as Error).stack ?? err) };
+    }
+    process.send!(answer);
+  });
+  process.send!({ id: 0, result: id.match.label });
+}
+
+main().catch((err: Error) => {
+  process.send!({ id: 0, error: String(err.stack) });
+});
