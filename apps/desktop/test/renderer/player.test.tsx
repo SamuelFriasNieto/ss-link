@@ -494,7 +494,7 @@ describe('controles', () => {
   test('Ajustes tiene sus pestañas, y Depuración habla del juego cargado sin decir dónde está el archivo', async () => {
     await playing();
     openControls();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Controles', 'Juego', 'Vídeo', 'Depuración']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Controles', 'Juego', 'Disposición', 'Tema', 'Vídeo', 'Depuración']);
     fireEvent.click(screen.getByRole('tab', { name: 'Depuración' }));
     const panel = screen.getByRole('tabpanel').textContent;
     expect(panel).toContain('0.3.0');

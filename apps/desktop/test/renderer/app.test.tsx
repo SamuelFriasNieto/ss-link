@@ -196,6 +196,28 @@ test('la columna va en el orden del jugador: rival, sala, amigos, tu equipo y ch
   expect(headings()).toEqual(['Chikorita salvaje', 'Sala', 'Amigos', 'Tu equipo', 'Chat']);
 });
 
+test('la columna sigue el orden elegido; un panel oculto no se ve pero sigue montado', async () => {
+  window.localStorage.setItem('sslink.player', JSON.stringify({ panelOrder: ['status-panel', 'friend-panel', 'room', 'encounter-panel', 'chat'], hiddenPanels: ['friend-panel'] }));
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  expect(headings()).toEqual(['Tu equipo', 'Amigos', 'Sala']);
+  const hidden = Array.from(document.querySelectorAll('#side section.off'), (s) => s.querySelector('h2')!.textContent);
+  expect(hidden).toEqual(['Amigos']);
+});
+
+test('el tema elegido se pone en la página y se recuerda', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  expect(document.documentElement.dataset.theme).toBe('night');
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Tema' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Papel' }));
+  expect(document.documentElement.dataset.theme).toBe('paper');
+  expect(JSON.parse(window.localStorage.getItem('sslink.player')!).theme).toBe('paper');
+});
+
 test('la casilla de los amigos en el mapa va dentro de la sala, sin título propio', async () => {
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);

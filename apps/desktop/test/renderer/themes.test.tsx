@@ -1,0 +1,61 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { THEMES } from '../../src/renderer/themes';
+import { ThemeTab } from '../../src/renderer/ThemeTab';
+
+afterEach(cleanup);
+
+test('hay seis temas, claros y oscuros, y el primero es el de fábrica', () => {
+  expect(THEMES.map((t) => t.label)).toEqual(['Noche', 'Carbón', 'Bosque', 'Uva', 'Papel', 'Cielo']);
+});
+
+test('se ve cuál está puesto, y pulsar otro lo elige', () => {
+  const onPick = vi.fn();
+  render(<ThemeTab theme="night" onPick={onPick} />);
+  expect(screen.getByRole('button', { pressed: true }).textContent).toBe('Noche');
+  fireEvent.click(screen.getByRole('button', { name: 'Papel' }));
+  expect(onPick).toHaveBeenCalledWith('paper');
+});
+
+describe('los colores (style.css)', () => {
+  const css = readFileSync('src/renderer/style.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const blockOf = (selector: string) => {
+    const at = css.indexOf(selector);
+    return at < 0 ? '' : css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  };
+  const colors = (id: string) => Object.fromEntries(Array.from(blockOf(`[data-theme='${id}']`).matchAll(/(--[\w-]+|color-scheme):\s*([^;]+);/g), (m) => [m[1], m[2]]));
+  /** Los que cambian con claro u oscuro: light-dark(claro, oscuro). */
+  const shared = Object.fromEntries(Array.from(css.matchAll(/(--[\w-]+):\s*light-dark\((#\w+),\s*(#\w+)\);/g), (m) => [m[1], { light: m[2], dark: m[3] }]));
+
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+
+  test.each(THEMES.map((t) => t.id))('%s define los mismos colores que el de fábrica', (id) => {
+    expect(Object.keys(colors('night')).length).toBeGreaterThan(8);
+    expect(Object.keys(colors(id)).sort()).toEqual(Object.keys(colors('night')).sort());
+  });
+
+  test.each(THEMES.map((t) => t.id))('%s: los textos se leen sobre todos los fondos', (id) => {
+    const c = colors(id);
+    const mode = c['color-scheme'] as 'light' | 'dark';
+    const texts = { text: c['--text'], muted: c['--muted'], ...Object.fromEntries(['--warn', '--up', '--down', '--error-text', '--me'].map((n) => [n, shared[n][mode]])) };
+    for (const [name, text] of Object.entries(texts)) {
+      for (const bg of ['--bg', '--panel', '--well']) expect(contrast(text, c[bg]), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrast(c['--text'], c['--control']), 'texto de los botones').toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('fuera de los temas no quedan colores sueltos, salvo sobre la imagen del juego y las sombras', () => {
+    const rest = css.split('}').filter((rule) => !/data-theme|:root/.test(rule.split('{')[0]));
+    const loose = rest.filter((rule) => /#[0-9a-f]{3,8}\b|rgb\(/i.test((rule.split('{')[1] ?? '').replace(/box-shadow:[^;]+;/g, '')));
+    expect(loose.map((r) => r.split('{')[0].trim())).toEqual(['#game canvas', '#game:fullscreen', '#game .alert', '#game .notice', '.modal-backdrop']);
+  });
+});
