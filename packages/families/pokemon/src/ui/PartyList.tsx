@@ -1,12 +1,12 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { PartyMon } from '../gen4/pk4';
 import type { MonField } from '../mon-fields';
-import { itemName } from '../item';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
 import type { WirePartyMon } from '../wire';
 import { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 import { type ChartKind, type MonCard, MonSummary } from './MonSummary';
+import { useGameNames } from './useGameNames';
 
 /** Dónde se recuerda si los IVs y EVs se ven como estrellas o como barras: la clave que ya usaba la versión publicada. */
 export const CHART_STORAGE_KEY = 'status-panel.chart';
@@ -90,6 +90,7 @@ export function PartyList({
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const baseId = useId();
+  const names = useGameNames(channel);
   const spriteOf = useSprites(channel, mons.filter((_, i) => !unseen?.includes(i)).map(lookOf));
 
   // Un hueco que desaparece con el ratón encima no avisa con `mouseleave`: si el equipo vuelve a crecer, no debe
@@ -106,7 +107,7 @@ export function PartyList({
       {mons.map((mon, i) => {
         const masked = unseen?.includes(i) ?? false;
         const card = masked ? null : cardOf(mon);
-        const item = itemName(mon.item ?? 0);
+        const item = names.item(mon.item ?? 0);
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
         const facts = [shows('level') && `Nv. ${mon.level}`, shows('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
@@ -150,7 +151,7 @@ export function PartyList({
                 )}
               </>
             )}
-            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} hidden={hidden} />}
+            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} hidden={hidden} names={names} />}
           </li>
         );
       })}

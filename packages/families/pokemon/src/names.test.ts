@@ -1,0 +1,71 @@
+import { unavailable } from '@ss-link/core';
+import { describe, expect, test } from 'vitest';
+import type { GameText, NameKind } from './capabilities';
+import { gameNames, type NamesMsg, serveNames } from './names';
+
+describe('gameNames', () => {
+  test('sin lista de la ROM, usa las de la app', () => {
+    const n = gameNames();
+    expect(n.move(33)).toBe('Placaje');
+    expect(n.move(235)).toBe('Fotosíntesis');
+  });
+
+  test('con lista de la ROM, usa el nombre de la ROM', () => {
+    const moves = Array.from({ length: 300 }, () => '');
+    moves[235] = 'Síntesis';
+    expect(gameNames({ moves }).move(235)).toBe('Síntesis');
+  });
+
+  test('un nombre vacío o fuera de la lista cae al de la app', () => {
+    const moves = ['', ''];
+    const n = gameNames({ moves });
+    expect(n.move(1)).toBe(gameNames().move(1));
+    expect(n.move(33)).toBe('Placaje');
+  });
+
+  test('un número desconocido en los dos sitios es #número', () => {
+    expect(gameNames({ moves: [], abilities: [] }).move(999)).toBe('#999');
+    expect(gameNames().ability(999)).toBe('#999');
+  });
+
+  test('el objeto 0 y los desconocidos son null', () => {
+    expect(gameNames().item(0)).toBeNull();
+    expect(gameNames().item(99999)).toBeNull();
+  });
+
+  test('el texto 0 de la ROM no se usa como nombre', () => {
+    const n = gameNames({ moves: ['-----'], abilities: ['-----'], items: ['-----'] });
+    expect(n.move(0)).toBe('#0');
+    expect(n.ability(0)).toBe('#0');
+    expect(n.item(0)).toBeNull();
+  });
+
+  test('los objetos de la ROM mandan sobre los de la app', () => {
+    const items = ['', 'Master Ball'];
+    expect(gameNames({ items }).item(1)).toBe('Master Ball');
+  });
+});
+
+describe('serveNames', () => {
+  const run = async (text: Parameters<typeof serveNames>[0]) => {
+    const posted: NamesMsg[] = [];
+    await serveNames(text, (m) => void posted.push(m));
+    return posted;
+  };
+
+  test('contesta las tres listas', async () => {
+    const text: GameText = { names: async (k: NameKind) => [k] };
+    expect(await run(text)).toEqual([{ t: 'names', moves: ['move'], abilities: ['ability'], items: ['item'] }]);
+  });
+
+  test('lo que rechaza o da null va como null', async () => {
+    const text: GameText = {
+      names: (k) => (k === 'move' ? Promise.reject(new Error('x')) : k === 'ability' ? Promise.resolve(null) : Promise.resolve(['a'])),
+    };
+    expect(await run(text)).toEqual([{ t: 'names', moves: null, abilities: null, items: ['a'] }]);
+  });
+
+  test('sin el juego, las tres son null', async () => {
+    expect(await run(unavailable('no hay'))).toEqual([{ t: 'names', moves: null, abilities: null, items: null }]);
+  });
+});

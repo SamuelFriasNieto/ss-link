@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Sprite } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
+import type { NamesRequest } from '../names';
 import { lookOf, spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
 import { partyMon } from '../testing';
 import { toWirePartyMon } from '../wire';
@@ -34,11 +35,13 @@ afterEach(() => {
 
 /** El canal de la funcionalidad, con lo que se le pide a la lógica y lo que contesta. */
 function channel() {
-  const asked: SpriteRequest[] = [];
+  const asked: SpriteRequest[] = []; // las de sprites
+  const all: (SpriteRequest | NamesRequest)[] = []; // todas
   const listeners = new Set<(m: unknown) => void>();
   return {
-    ch: { post: (m: SpriteRequest) => void asked.push(m), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) },
+    ch: { post: (m: SpriteRequest | NamesRequest) => void (all.push(m), m.t === 'sprites' && asked.push(m)), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) },
     asked,
+    all,
     answer: (m: SpriteMsg | object) => act(() => listeners.forEach((cb) => cb(m))),
     listeners,
   };
@@ -126,6 +129,34 @@ describe('un equipo', () => {
     hover('Gator');
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(cell('Gator').title).toBe('Gator (Feraligatr) · Nv. 50 · PS 100/231');
+  });
+});
+
+describe('los nombres de la ROM (ADR 0042)', () => {
+  const armed = partyMon({ ...gator, item: 1, moves: [{ id: 33, pp: 35 }], ability: 51 });
+  test('al montarse pide los nombres, una vez', () => {
+    const { ch, all } = channel();
+    const { rerender } = render(<PartyList mons={[gator]} channel={ch} />);
+    rerender(<PartyList mons={[gator, egg]} channel={ch} />);
+    expect(all.filter((m) => m.t === 'names')).toEqual([{ t: 'names' }]);
+  });
+
+  test('el objeto sale con el nombre de la ROM cuando llega', () => {
+    const { ch, answer } = channel();
+    render(<PartyList mons={[armed]} channel={ch} />);
+    expect(cell('Gator').querySelector('.mon-item')?.textContent).not.toBe('Objeto de la ROM');
+    answer({ t: 'names', moves: null, abilities: null, items: ['', 'Objeto de la ROM'] });
+    expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe('Objeto de la ROM');
+  });
+
+  test('la tarjeta usa el nombre de movimiento de la ROM', () => {
+    const { ch, answer } = channel();
+    render(<PartyList mons={[armed]} channel={ch} />);
+    const moves = Array.from({ length: 40 }, () => '');
+    moves[33] = 'Embestida ROM';
+    answer({ t: 'names', moves, abilities: null, items: null });
+    hover('Gator');
+    expect(card().getByText('Embestida ROM')).toBeTruthy();
   });
 });
 

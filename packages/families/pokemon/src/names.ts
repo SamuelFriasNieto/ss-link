@@ -1,0 +1,48 @@
+// Los nombres del propio juego, de la lógica a la interfaz (ADR 0042). Los pide la interfaz una vez y la lógica contesta
+// con lo que lea de la ROM de quien los ve; lo que no se pueda leer va como null y la interfaz usa las listas de la app.
+import { isUnavailable, type Unavailable } from '@ss-link/core';
+import { abilityName } from './ability';
+import type { GameText, NameKind } from './capabilities';
+import { itemName } from './item';
+import { moveName } from './move';
+
+/** De la interfaz a la lógica: los nombres del juego. */
+export interface NamesRequest {
+  t: 'names';
+}
+
+/** De la lógica a la interfaz: cada lista por número, o null si no se pudo leer. */
+export interface NamesMsg {
+  t: 'names';
+  moves: readonly string[] | null;
+  abilities: readonly string[] | null;
+  items: readonly string[] | null;
+}
+
+/** Contesta la petición de nombres con lo que dé el juego; lo que falle va como null. Nadie se queda esperando. */
+export async function serveNames(text: GameText | Unavailable, post: (m: NamesMsg) => void): Promise<void> {
+  const read = (kind: NameKind) => (isUnavailable(text) ? Promise.resolve(null) : text.names(kind).catch(() => null));
+  const [moves, abilities, items] = await Promise.all([read('move'), read('ability'), read('item')]);
+  post({ t: 'names', moves, abilities, items });
+}
+
+/** Cómo se llama cada cosa: los de la ROM, o las listas de la app, o `#número`. */
+export interface GameNames {
+  move(id: number): string;
+  ability(id: number): string;
+  /** Null si no lleva objeto (0) o no se conoce, como `itemName`. */
+  item(id: number): string | null;
+}
+
+/** El de la ROM si lo hay (el texto 0 nunca es un nombre: es el «-----» de «nada»). */
+const fromRom = (list: readonly string[] | null | undefined, id: number): string | null =>
+  id > 0 && Number.isInteger(id) ? list?.[id] || null : null;
+
+/** Los nombres con esas listas de la ROM (o sin ellas: las de la app). */
+export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {
+  return {
+    move: (id) => fromRom(rom.moves, id) ?? moveName(id) ?? `#${id}`,
+    ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id) ?? `#${id}`,
+    item: (id) => (id > 0 ? (fromRom(rom.items, id) ?? itemName(id)) : null),
+  };
+}

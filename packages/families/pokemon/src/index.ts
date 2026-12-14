@@ -9,6 +9,7 @@ export * from './gen4/text4';
 export * from './item';
 export * from './mon-fields';
 export * from './move';
+export * from './names';
 export * from './nature';
 export * from './species';
 export * from './sprites';

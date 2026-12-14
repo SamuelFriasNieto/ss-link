@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { baseStats, baseStatsTotal } from '../gen4/base-stats';
 import type { MonMove, StatSet } from '../gen4/pk4';
-import { abilityName } from '../ability';
 import type { MonField } from '../mon-fields';
-import { moveName } from '../move';
+import { type GameNames, gameNames } from '../names';
 import { natureInfo } from '../nature';
 import type { WireMonDetails } from '../wire';
 import { StatBars } from './StatBars';
@@ -70,6 +69,7 @@ export function MonSummary({
   onChart,
   layout = 'beside',
   hidden,
+  names = gameNames(),
 }: {
   mon: MonCard;
   /** La línea de arriba: quién es. Sin ella, ya lo dice quien la enseña. */
@@ -80,6 +80,8 @@ export function MonSummary({
   layout?: CardLayout;
   /** Lo que no se enseña (ver `MON_FIELDS`). Sin ella, todo. */
   hidden?: readonly MonField[];
+  /** Cómo se llaman los movimientos y las habilidades (los de la ROM). Sin ella, los de la app. */
+  names?: GameNames;
 }) {
   const shows = (f: MonField) => !hidden?.includes(f);
   const [showStats, showIvs, showEvs] = [shows('stats'), shows('ivs'), shows('evs')];
@@ -104,7 +106,7 @@ export function MonSummary({
     <div className="mon-card" role="tooltip" id={id}>
       {title && <p className="mon-card-title">{title}</p>}
       {shows('ability') && mon.ability !== undefined && mon.ability > 0 && (
-        <p className="mon-card-ability">Habilidad {abilityName(mon.ability) ?? `#${mon.ability}`}</p>
+        <p className="mon-card-ability">Habilidad {names.ability(mon.ability)}</p>
       )}
       {table && (
         <div className="mon-card-body">
@@ -257,7 +259,7 @@ export function MonSummary({
         <ul className="mon-card-moves" aria-label="Movimientos">
           {mon.moves.map(({ id, pp }, i) => (
             <li key={i}>
-              <span>{moveName(id) ?? `#${id}`}</span> <span className="mono">{`PP ${pp}`}</span>
+              <span>{names.move(id)}</span> <span className="mono">{`PP ${pp}`}</span>
             </li>
           ))}
         </ul>

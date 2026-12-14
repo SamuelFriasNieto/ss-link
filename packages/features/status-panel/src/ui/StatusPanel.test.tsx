@@ -279,7 +279,8 @@ test('pide por su canal los sprites del equipo, y que lleguen no toca lo demás 
   render(<StatusPanel channel={ch} />);
   const chikorita = mon('CHIKORITA', 152);
   send({ party: { mons: [chikorita], source: 'engine' } });
-  expect(asked).toEqual([{ t: 'sprites', looks: [lookOf(chikorita)] }]);
+  expect(asked.filter((m) => 't' in m && m.t === 'sprites')).toEqual([{ t: 'sprites', looks: [lookOf(chikorita)] }]); // y los nombres, que la lógica aún no contesta
+  expect(asked).toContainEqual({ t: 'names' });
   send({ t: 'sprite', key: 'otro', sprite: null });
   expect(screen.getByText('CHIKORITA')).toBeTruthy();
 });
