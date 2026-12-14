@@ -1,7 +1,8 @@
 // Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type MemoryView, type VideoFrame } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryView, type VideoFrame } from '@ss-link/core';
+import { monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { DUO_BATTLE, type DuoPacket, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -10,8 +11,9 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CodeFinder, fingerprint } from '../../packages/engines/pokemon-hgss/src/code-finder';
 import { findBattleCode } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
+import { BLOCK_SIZE, BOX, BOX_AT, CALL } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
-import { GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
+import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
 import { findGameCode } from '../../packages/engines/pokemon-hgss/src/overworld/game-code';
 import { png } from '../headless/png';
 import type { Answer, Order, WirePacket } from './orders';
@@ -35,6 +37,7 @@ async function main(): Promise<void> {
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
+  ports.set(ROM, { size: rom.length, read: async (offset, length) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
   hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const [duel, party, story] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY)];
@@ -61,6 +64,16 @@ async function main(): Promise<void> {
     const f = field();
     if (!f || !caller.start(f.playerTask, { func, args })) throw new Error('El juego no admite ahora una llamada');
     for (let i = 0; i < 60 && caller.running(); i++) emu.runFrame();
+  };
+
+  /** Lo mismo con el mapa ocupado por un combate que espera: por el buzón del motor, que sigue vivo. */
+  const callHeld = (func: number, args: number[]) => {
+    const box = ((freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+    const put = (field: number, ...values: number[]) => emu.write('main', box + field * 4, new Uint8Array(Uint32Array.from(values).buffer));
+    put(BOX.func, func | 1, ...Array.from({ length: 7 }, (_, i) => args[i] ?? 0));
+    put(BOX.ifAddress, 0, 0);
+    put(BOX.call, CALL.asked);
+    for (let i = 0; i < 60 && view().u32(box + BOX.call * 4) !== CALL.done; i++) emu.runFrame();
   };
 
   const still = { x: 0, y: 0, pressed: false };
@@ -129,7 +142,7 @@ async function main(): Promise<void> {
         const { fn } = battleCode();
         const setup = heldSetup();
         emu.write('main', setup + 0x1c, new Uint8Array(Uint32Array.of(o.trainer).buffer));
-        return call(fn.loadTrainers, [setup, view().u32(field()!.at + 12)!, 11]);
+        return callHeld(fn.loadTrainers, [setup, view().u32(field()!.at + 12)!, 11]);
       }
       case 'tasks': {
         // Qué está haciendo el juego, para cuando se queda parado: las tareas del mapa, cada una con su paso.
@@ -140,6 +153,23 @@ async function main(): Promise<void> {
         for (let t = v.u32(at + 0x10)!; t && chain.length < 8; t = v.u32(t)!) chain.push(`${v.u32(t + 4)!.toString(16)}:${v.u32(t + 8)}`);
         return `${chain.join(' < ') || 'ninguna'}; mapa ${v.u32(at + 0x6c) ? 'en marcha' : 'parado'}; ${duel.phase()}`;
       }
+      case 'exp': {
+        // Con las funciones del juego, como las llama el motor. El valor va en un sitio que nadie usa.
+        const { fn } = battleCode();
+        const free = view().u32(0x023ffda0)!;
+        const mon = saveBlock() + 0xa0 + 8;
+        emu.write('main', free + 0x100, new Uint8Array(Uint32Array.of(o.exp).buffer));
+        call(fn.setMon, [mon, 8, free + 0x100]);
+        emu.runFrame();
+        emu.runFrame();
+        return call(fn.calcStats, [mon]);
+      }
+      case 'moves':
+        return duel.moves().map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
+      case 'learn': {
+        const [m] = duel.moves();
+        return m && duel.learn(m.pid, m.move, o.instead);
+      }
       case 'save': {
         const run = story.run();
         const mons = party.read();
@@ -147,7 +177,12 @@ async function main(): Promise<void> {
         return {
           run: isUnavailable(run) ? run.reason : `${run.name} ${run.trainerId}`,
           money: view().u32(at + 20),
-          mons: isUnavailable(mons) ? [] : mons.mons.map((m) => ({ pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp })),
+          mons: isUnavailable(mons)
+            ? []
+            : mons.mons.map((m, i) => {
+                const origin = monOrigin(emu.read('main', { address: saveBlock() + 0xa0 + 8 + i * 236, length: 236 })!.raw.slice());
+                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, exp: origin?.exp, moves: origin?.moves.map((x) => moveName(x)).join('/') };
+              }),
         };
       }
       case 'shot':

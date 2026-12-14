@@ -58,10 +58,18 @@ test('da lo mismo que un ensamblador de verdad', () => {
   expect(asm(ALL, { send: 0x02037030 })).toBe(REFERENCE);
 });
 
+test('las que se añadieron después', () => {
+  expect(asm('orrs r2, r3\nadd r1, sp, #8')).toBe('431a a902');
+});
+
 test('dice dónde queda cada etiqueta, y una constante puede ser una etiqueta', () => {
   const { bytes, labels } = assemble('one:\n bx lr\n two:\n ldr r0, =one\n bx lr', 0x02000000);
   expect(labels).toEqual({ one: 0x02000000, two: 0x02000002 });
   expect(new DataView(bytes.buffer).getUint32(bytes.length - 4, true)).toBe(0x02000000);
+});
+
+test('con `.pool`, las constantes van también entre medias, y cada una usa las de delante', () => {
+  expect(asm('ldr r0, =1\nbx lr\n.pool\nldr r0, =1\nldr r1, =2\nbx lr')).toBe('4800 4770 0001 0000 4801 4902 4770 46c0 0001 0000 0002 0000');
 });
 
 describe('lo que no cabe o no se entiende falla al ensamblar, nunca dentro del juego', () => {

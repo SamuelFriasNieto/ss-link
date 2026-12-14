@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction } from './functions';
-import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, GAIN, MON, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;
@@ -25,6 +25,11 @@ class Machine {
   sizes = new Map([[17, 1]]);
   /** Los tipos con un sitio propio. */
   buffers = new Map<number, number>();
+  /** Los datos de cada Pokémon: los que pide y cambia el reparto. Suben de nivel cada 100 puntos. */
+  stats = new Map<number, Map<number, number>>();
+  /** Qué aprende al llegar a un nivel, y si tiene hueco. */
+  moves = new Map<number, { move: number; room: boolean }[]>();
+  private mon = (at: number) => this.stats.get(at) ?? this.stats.set(at, new Map()).get(at)!;
   readonly delivered: { from: number; type: number; data: number[] }[] = [];
   r = (a: number) => this.dv.getUint32(a - RAM, true);
   w = (a: number, ...values: number[]) => values.forEach((v, i) => this.dv.setUint32(a - RAM + i * 4, v >>> 0, true));
@@ -55,6 +60,25 @@ class Machine {
           game('hasBuffer', (a) => (this.buffers.has(a[0]) ? 1 : 0)),
           game('buffer', (a) => this.buffers.get(a[0])! + a[1] * 0x100),
           game('dispatch', (a) => void this.delivered.push({ from: a[0], type: a[1], data: this.bytes(a[3], a[2]) })),
+          game('getMon', (a) => this.mon(a[0]).get(a[1]) ?? 0),
+          game('setMon', (a) => void this.mon(a[0]).set(a[1], this.r(a[2]))),
+          game('tryLevelUp', (a) => {
+            const mon = this.mon(a[0]);
+            const level = (mon.get(161) ?? 0) + 1;
+            if (mon.get(MON.exp)! < level * 100) return 0;
+            mon.set(161, level);
+            return 1;
+          }),
+          game('calcStats', (a) => void this.log.push(`stats ${this.mon(a[0]).get(161)}`)),
+          game('learnMove', (a) => {
+            const at = this.r(a[1]);
+            const next = this.moves.get(this.mon(a[0]).get(161)!)?.[at];
+            if (!next) return 0;
+            this.w(a[1], at + 1);
+            this.dv.setUint16(a[2] - RAM, next.move, true);
+            this.log.push(`move ${next.move}`);
+            return next.room ? next.move : 0xffff;
+          }),
           game('syncUpdate', () => void this.log.push('sync')),
           game('copyParty', (a) => void this.put(a[1], this.bytes(a[0], PARTY.mons + PARTY.max * PARTY.mon))),
           game('freeEncounter', (a) => void this.log.push(`free ${a[0].toString(16)}`)),
@@ -234,6 +258,59 @@ describe('retener un combate de la historia', () => {
   });
 });
 
+describe('repartir la experiencia, cuando el combate acaba y antes de que el juego mire quién evoluciona', () => {
+  const settle = (side: number, gains: { exp: number; evs?: number[] }[], result = 1) => {
+    m.battle(DUO_TYPE, 2, result);
+    m.box(BOX.side, side);
+    m.box(BOX.phase, PHASE.fight);
+    m.box(BOX.setup, SETUP_AT);
+    gains.forEach(({ exp, evs = [1, 2, 3, 4, 5, 6] }, i) => {
+      m.w(m.program.gains + i * GAIN.size, exp);
+      m.put(m.program.gains + i * GAIN.size + GAIN.evs, evs);
+    });
+    m.call(m.program.tick);
+  };
+  const mon = (side: number, i: number) => PARTIES[side * 2] + PARTY.mons + i * PARTY.mon;
+
+  test.each([0, 1])('siendo el jugador %i, cada uno recibe lo suyo y sube los niveles que le tocan', (side) => {
+    m.stats.set(mon(side, 0), new Map([[MON.exp, 450], [161, 4]]));
+    settle(side, [{ exp: 200 }, { exp: 0 }, { exp: 10, evs: [0, 0, 9, 0, 0, 0] }]);
+    expect(m.stats.get(mon(side, 0))).toEqual(new Map([[MON.exp, 650], [161, 6], ...[1, 2, 3, 4, 5, 6].map((v, i) => [MON.firstEv + i, v] as [number, number])]));
+    expect(m.stats.has(mon(side, 1))).toBe(false);
+    expect(m.stats.get(mon(side, 2))!.get(MON.firstEv + 2)).toBe(9);
+    expect(m.log).toEqual(['sync', 'stats 5', 'stats 6']);
+    // El juego busca quién evoluciona en el equipo del primer sitio: tiene que ser el propio.
+    expect(m.r(SETUP_AT + SETUP.parties)).toBe(PARTIES[side * 2]);
+    expect(m.r(SETUP_AT + SETUP.parties + 8)).toBe(PARTIES[2 - side * 2]);
+    expect([m.r(SETUP_AT + SETUP.levelUps), m.box(BOX.levelUps)]).toEqual([1, 1]);
+  });
+
+  test('con el combate en marcha no se reparte nada, y después, una sola vez', () => {
+    settle(1, [{ exp: 50 }], 0);
+    expect(m.stats.size).toBe(0);
+    settle(1, [{ exp: 50 }]);
+    m.call(m.program.tick);
+    expect(m.stats.get(mon(1, 0))!.get(MON.exp)).toBe(50);
+    expect(m.r(SETUP_AT + SETUP.parties)).toBe(PARTIES[2]);
+  });
+
+  test('aprende los movimientos de cada nivel, y apunta los que no caben', () => {
+    m.moves.set(1, [{ move: 33, room: true }, { move: 45, room: false }]);
+    m.moves.set(2, [{ move: 75, room: false }]);
+    settle(0, [{ exp: 0 }, { exp: 250 }]);
+    expect(m.log.filter((l) => l.startsWith('move'))).toEqual(['move 33', 'move 45', 'move 75']);
+    expect([0, 4, 8].map((o) => m.r(m.program.missed + o))).toEqual([2, (1 << 16) | 45, (1 << 16) | 75]);
+  });
+
+  test('más movimientos sin hueco de los que caben en la lista no pisan nada', () => {
+    m.moves.set(1, Array.from({ length: 9 }, (_, i) => ({ move: i + 1, room: false })));
+    m.w(m.program.missed + 24, 0xabcd);
+    settle(0, [{ exp: 100 }]);
+    expect(m.r(m.program.missed)).toBe(5);
+    expect(m.r(m.program.missed + 24)).toBe(0xabcd);
+  });
+});
+
 describe('cerrar el combate', () => {
   const MINE = [[1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]] as [number, number][];
   const after = (side: number, result: number) => {
@@ -261,6 +338,16 @@ describe('cerrar el combate', () => {
     expect(m.bytes(PROFILES[0], 32)).toEqual(new Array(32).fill(0xaa));
     expect(m.log).toEqual(['game']);
     expect([m.box(BOX.phase), m.box(BOX.result), m.box(BOX.task)]).toEqual([PHASE.done, 1, 0]);
+  });
+
+  test('si ya se ha repartido la experiencia, el equipo del compañero está en el primer sitio', () => {
+    m.battle(DUO_TYPE, 3, 1);
+    for (const [field, value] of [[BOX.side, 1], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE], [BOX.settled, 1]]) m.box(field, value);
+    m.party(SAVE_PARTY, MINE);
+    m.party(PARTIES[0], [[2, 99]]);
+    m.party(PARTIES[2], [[91, 50]]);
+    m.encounter();
+    expect(m.mons(SAVE_PARTY).map(([, fill]) => fill)).toEqual([10, 99, 10, 10, 10, 10]);
   });
 
   test('si pierden, al retado lo lleva su guion al Centro Pokémon', () => {

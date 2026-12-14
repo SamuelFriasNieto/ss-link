@@ -3,7 +3,7 @@
 // acaben igual, que cada partida siga siendo la suya y que se pueda seguir jugando.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-battle -- <rom A> <copia A.sav> [<rom B> <copia B.sav>] [opciones]
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
-//     También: se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
+//     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
 import { type ChildProcess, fork } from 'node:child_process';
@@ -39,7 +39,7 @@ interface Turn {
 interface Save {
   run: string;
   money: number;
-  mons: { pid: number; species: number; level: number; hp: number; maxHp: number }[];
+  mons: { pid: number; species: number; level: number; hp: number; maxHp: number; exp: number; moves: string }[];
 }
 
 class Player {
@@ -145,6 +145,10 @@ const check = (ok: boolean, what: string) => {
 
 /** El sabio Nicolás, en la Torre Bellsprout: reta al acercarse. */
 const SAGE = { trainer: 51, map: 155, x: 20, y: 17 };
+/** A una Chikorita le falta un punto para el nivel 17, en el que quiere aprender Reflejo y además evoluciona. */
+const CHIKORITA = { almost: 3119, level: 17, evolved: 153, move: 'Reflejo' };
+/** Joven Chano: un solo Rattata. */
+const JOEY = 8;
 /** Rojo: con un equipo de una partida corriente, perder es seguro. */
 const RED = 260;
 
@@ -177,6 +181,7 @@ async function scenario(name: string): Promise<void> {
     console.log(`A: ${labels[0]} · B: ${labels[1]} · ${delay} fotogramas de retraso`);
     await Promise.all([a.boot(), b.boot()]);
     await a.ask({ op: 'code' });
+    if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
     await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
     const room = new Room(a, b);
@@ -207,6 +212,7 @@ async function scenario(name: string): Promise<void> {
       return;
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: RED });
+    if (name === 'uno') await a.ask({ op: 'foes', trainer: JOEY });
     await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
     await room.step(60);
     if (name.startsWith('se-va-')) {
@@ -245,6 +251,22 @@ async function scenario(name: string): Promise<void> {
     check(same(before[0], after[0]), `A sigue siendo ${before[0].run}, con sus ${before[0].mons.length} Pokémon (ahora ${after[0].run}, ${after[0].mons.length})`);
     check(same(before[1], after[1]), `B sigue siendo ${before[1].run}, con sus ${before[1].mons.length} Pokémon (ahora ${after[1].run}, ${after[1].mons.length})`);
     console.log(`      PS de A: ${before[0].mons.map((m) => m.hp)} → ${after[0].mons.map((m) => m.hp)} · de B: ${before[1].mons.map((m) => m.hp)} → ${after[1].mons.map((m) => m.hp)} · dinero: ${before[0].money} → ${after[0].money}, ${before[1].money} → ${after[1].money}`);
+    const mon = (m: Save['mons'][number]) => `especie ${m.species} nivel ${m.level} (${m.exp} puntos; ${m.moves})`;
+    [a, b].forEach((p, i) => console.log(`      ${p.name}: ${before[i].mons.slice(0, 2).map(mon).join(', ')}\n       → ${after[i].mons.slice(0, 2).map(mon).join(', ')} · ${JSON.stringify(p.outcome)}`));
+    if (won) check([0, 1].every((i) => after[i].mons.some((m, n) => m.exp > before[i].mons[n].exp) && after[i].money > before[i].money), 'los dos ganan experiencia y dinero');
+    if (name === 'subir') {
+      check(after.every((s) => s.mons[0].level === CHIKORITA.level && s.mons[0].species === CHIKORITA.evolved), 'los dos suben de nivel y evolucionan');
+      for (const p of [a, b]) {
+        const [m] = await p.ask<{ named: string; known: string[] }[]>({ op: 'moves' });
+        check(m?.named === CHIKORITA.move, `${p.name} pregunta por ${m?.named}, sabiendo ${m?.known.join(', ')}`);
+      }
+      await Promise.all([a.ask({ op: 'learn', instead: 1 }), b.ask({ op: 'learn', instead: null })]);
+      for (let i = 0; i < 8; i++) await room.press('B');
+      await room.step(60);
+      const learned = await Promise.all([a, b].map((p) => p.ask<Save>({ op: 'save' })));
+      check(learned[0].mons[0].moves.split('/')[1] === CHIKORITA.move, `A lo aprende en el segundo hueco: ${learned[0].mons[0].moves}`);
+      check(learned[1].mons[0].moves === after[1].mons[0].moves, `B no lo aprende: ${learned[1].mons[0].moves}`);
+    }
     const [beatenA] = await a.ask<number[]>({ op: 'beaten', trainers: [SAGE.trainer] });
     check(beatenA === (won ? 1 : 0), won ? 'el entrenador queda vencido' : 'el entrenador sigue por vencer');
     const where = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number; busy: boolean } | null>({ op: 'where' })));

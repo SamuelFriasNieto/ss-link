@@ -134,6 +134,10 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500): void {
         if (w & 0x800) r[hi] = cpu.load32(r[SP] + imm8 * 4);
         else cpu.store32(r[SP] + imm8 * 4, r[hi]);
         break;
+      case 0xa: // add rd, sp, #imm
+        if (!(w & 0x800)) throw unknown();
+        r[hi] = r[SP] + imm8 * 4;
+        break;
       case 0xb:
         if (w >> 8 === 0xb0) r[SP] += (w & 0x7f) * 4 * (w & 0x80 ? -1 : 1);
         else if (w === 0xb5f0) {

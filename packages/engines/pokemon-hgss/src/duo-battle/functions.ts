@@ -66,6 +66,18 @@ export const PRINTS = {
   jumpTask: 'b510 1c04 6061 2000 60a0 60e2 6960 2800 d100 d004',
   /** `Task_Blackout`: perder, y aparecer en el Centro Pokémon. */
   blackout: 'b5f8 b086 1c06 .... .... 1c05 1c30 .... .... 1c04',
+  // Subir de nivel.
+  /** `GetMonData(pokémon, qué, 0)` y `SetMonData(pokémon, qué, dónde está el valor)`. */
+  getMon: 'b570 1c05 88a8 1c0c 1c16 07c0 0fc0 d11b 1c28 682a',
+  setMon: 'b570 1c05 88a8 1c0c 1c16 07c0 0fc0 d122 1c28 682a',
+  /** `Pokemon_TryLevelUp(pokémon)`: 1 si con su experiencia le toca otro nivel, y se lo pone. */
+  tryLevelUp: 'b538 b082 2105 2200 1c04 .... .... 0400 0c05 1c20',
+  /** `CalcMonLevelAndStats(pokémon)`. */
+  calcStats: 'b538 1c05 .... .... 1c04 1c28 .... .... 9000 1c28',
+  /** `MonTryLearnMoveOnLevelUp(pokémon, por dónde va, movimiento)`: 0, ninguno más; 0xFFFF, no hay hueco. */
+  learnMove: 'b5f8 b084 1c07 1c0d 2000 212c 9200 9002 .... .... 1c04',
+  /** `MonSetMoveInSlot_ResetPpUp(pokémon, movimiento, hueco)`. */
+  setMove: 'b570 b082 1c14 1c05 1c0e .... .... 2000 1c21 9000',
   /** `Party_Copy(de, a)`. */
   copyParty: 'b418 1c04 1c0b 22b6 cc03 c303 1e52 d1fb bc18 4770',
 } as const;

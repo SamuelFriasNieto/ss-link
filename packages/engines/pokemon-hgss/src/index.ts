@@ -3,6 +3,8 @@ import { BATTLE, DUO_BATTLE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STO
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
+import { loadTeams } from './duo-battle/trainers';
+import { loadYields } from './duo-battle/yields';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
 import { GameCaller } from './overworld/game-call';
@@ -55,7 +57,7 @@ export const hgssEngine: EnginePlugin = {
         const block = view && locate(view);
         return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
       };
-      provided.push(ctx.capabilities.provide(DUO_BATTLE, new Duel({ memory, region, watch, caller, save }), 'engine'));
+      provided.push(ctx.capabilities.provide(DUO_BATTLE, new Duel({ memory, region, watch, caller, save, yields: async () => (romFile ? loadYields(romFile) : null), teams: async () => (romFile ? loadTeams(romFile) : null) }), 'engine'));
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
     const romFile = ctx.ports.get(ROM);

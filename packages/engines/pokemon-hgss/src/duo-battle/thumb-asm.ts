@@ -10,27 +10,39 @@ export interface Assembled {
 const REGISTER: Record<string, number> = { sp: 13, lr: 14, pc: 15 };
 const CONDITIONS = ['beq', 'bne', 'bhs', 'blo', 'bmi', 'bpl', 'bvs', 'bvc', 'bhi', 'bls', 'bge', 'blt', 'bgt', 'ble'];
 
+const POOL = '.pool';
+
 const bad = (line: string): never => {
   throw new Error(`no sé ensamblar «${line}»`);
 };
 
 /**
  * `symbols`: los nombres que el código usa en `ldr rX, =nombre`. Una línea por instrucción; `nombre:` es una etiqueta, y
- * lo que va detrás de `;`, un comentario. `origin` es dónde va a estar, múltiplo de 4. Las constantes van al final.
+ * lo que va detrás de `;`, un comentario. `origin` es dónde va a estar, múltiplo de 4. Las constantes van al final, y
+ * también donde ponga `.pool`: una instrucción solo alcanza a las que tiene a menos de 1 KB por delante.
  */
 export function assemble(source: string, origin: number, symbols: Record<string, number> = {}): Assembled {
   if (origin % 4) throw new Error('el código tiene que empezar en un múltiplo de 4');
   const lines = source.split('\n').map((l) => l.replace(/;.*/, '').trim()).filter(Boolean);
+  if (lines.at(-1) !== POOL) lines.push(POOL);
   const labels: Record<string, number> = {};
+  /** Cada tabla de constantes: dónde empieza y qué lleva, tal como se escribe. */
+  const pools: { at: number; constants: string[] }[] = [];
   let size = 0;
+  let constants: string[] = [];
   for (const line of lines) {
     const label = /^(\w+):$/.exec(line)?.[1];
-    if (label === undefined) size += 2;
+    const constant = /^ldr\s.*=(\w+)$/.exec(line)?.[1];
+    if (line === POOL) {
+      size = (size + 3) & ~3;
+      pools.push({ at: origin + size, constants });
+      size += constants.length * 4;
+      constants = [];
+    } else if (label === undefined) size += 2;
     else if (label in labels) throw new Error(`la etiqueta «${label}» está dos veces`);
     else labels[label] = origin + size;
+    if (constant !== undefined && !constants.includes(constant)) constants.push(constant);
   }
-  const poolAt = origin + ((size + 3) & ~3);
-  const pool: number[] = [];
   const out: number[] = [];
 
   const reg = (text: string | undefined, line: string, max = 7): number => {
@@ -75,9 +87,8 @@ export function assemble(source: string, origin: number, symbols: Record<string,
     const args = rest.split(',').map((a) => a.trim());
     const [a, b, c] = args;
     if (op === 'ldr' && b?.startsWith('=')) {
-      const v = value(b.slice(1), line);
-      const slot = pool.includes(v) ? pool.indexOf(v) : pool.push(v) - 1;
-      const offset = (poolAt + slot * 4 - ((pc + 4) & ~3)) / 4;
+      const pool = pools.find((p) => p.at > pc)!;
+      const offset = (pool.at + pool.constants.indexOf(b.slice(1)) * 4 - ((pc + 4) & ~3)) / 4;
       return offset < 256 ? 0x4800 | (reg(a, line) << 8) | offset : bad(line);
     }
     const isImm = args.at(-1)!.startsWith('#');
@@ -98,10 +109,13 @@ export function assemble(source: string, origin: number, symbols: Record<string,
         return (op === 'lsrs' ? 0x0800 : 0) | (imm(c, 5, 1, line) << 6) | (reg(b, line) << 3) | reg(a, line);
       case 'muls':
         return 0x4340 | (reg(b, line) << 3) | reg(a, line);
+      case 'orrs':
+        return 0x4300 | (reg(b, line) << 3) | reg(a, line);
       case 'tst':
         return 0x4200 | (reg(b, line) << 3) | reg(a, line);
       case 'sub':
       case 'add':
+        if (op === 'add' && b === 'sp') return 0xa800 | (reg(a, line) << 8) | imm(c, 8, 4, line);
         return a === 'sp' ? 0xb000 | (op === 'sub' ? 0x80 : 0) | imm(b, 7, 4, line) : bad(line);
       case 'bx':
         return 0x4700 | (reg(a, line, 15) << 3);
@@ -116,8 +130,15 @@ export function assemble(source: string, origin: number, symbols: Record<string,
     }
   };
 
-  for (const line of lines) if (!line.endsWith(':')) out.push(encode(line, origin + out.length * 2));
-  if (out.length % 2) out.push(0x46c0); // nop: las constantes van en múltiplos de 4
-  for (const v of pool) out.push(v & 0xffff, v >>> 16);
+  let done = 0;
+  for (const line of lines) {
+    if (line === POOL) {
+      if (out.length % 2) out.push(0x46c0); // nop: las constantes van en múltiplos de 4
+      for (const constant of pools[done++].constants) {
+        const v = value(constant, `ldr =${constant}`);
+        out.push(v & 0xffff, v >>> 16);
+      }
+    } else if (!line.endsWith(':')) out.push(encode(line, origin + out.length * 2));
+  }
   return { bytes: new Uint8Array(Uint16Array.from(out).buffer), labels };
 }

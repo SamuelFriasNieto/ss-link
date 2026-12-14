@@ -133,6 +133,19 @@ export interface DuoOutcome {
   result: 'won' | 'lost' | 'void';
   trainers: number[];
   names: string[];
+  /** El dinero que ha ganado esta partida. */
+  prize: number;
+  /** Los de esta partida que han subido de nivel, y a cuál. */
+  levels: { name: string; level: number }[];
+}
+
+/** Un Pokémon que, al subir de nivel, quiere aprender un movimiento y ya tiene cuatro. */
+export interface DuoMove {
+  pid: number;
+  name: string;
+  move: number;
+  /** Los cuatro que sabe, en el orden del juego. */
+  knows: number[];
 }
 
 /**
@@ -164,6 +177,10 @@ export interface DuoBattle {
   exchange(received: readonly DuoPacket[]): DuoPacket[];
   /** El combate que acaba de terminar, una sola vez. */
   outcome(): DuoOutcome | null;
+  /** Los movimientos que esperan a que el jugador diga cuál olvidar. */
+  moves(): readonly DuoMove[];
+  /** Su respuesta: el que olvida, por su sitio (0 a 3), o null para no aprenderlo. */
+  learn(pid: number, move: number, instead: number | null): void;
 }
 
 /** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */

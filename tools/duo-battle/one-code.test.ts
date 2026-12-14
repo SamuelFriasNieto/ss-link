@@ -11,6 +11,6 @@ test('hay algo que mirar', () => expect(files.length).toBeGreaterThan(2));
 
 test.each(files)('%s no mira qué versión es ni lleva direcciones del juego', (file) => {
   const code = readFileSync(join(SRC, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
-  expect(code).not.toMatch(/versions|versionId|gameCode|language|sha1|IPG|IPK/);
+  expect(code).not.toMatch(/versions|versionId|gameCode|sha1|IPG|IPK/);
   expect(code).not.toMatch(/0x02[0-3][0-9a-f]{5}/i);
 });

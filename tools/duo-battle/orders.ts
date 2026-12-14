@@ -13,6 +13,10 @@ export type Order =
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }
   | { op: 'rename'; money: number }
+  /** Deja al primer Pokémon con esa experiencia, con el nivel que le toque. */
+  | { op: 'exp'; exp: number }
+  | { op: 'learn'; instead: number | null }
+  | { op: 'moves' }
   | { op: 'foes'; trainer: number }
   | { op: 'shot' | 'sav'; file: string };
 

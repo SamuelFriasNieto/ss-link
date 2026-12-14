@@ -11,12 +11,17 @@ import { assemble } from './thumb-asm';
 /** Lo que ocupa todo, y dónde va cada parte. */
 export const BLOCK_SIZE = 0x7000;
 const CODE_AT = 0x10;
+/** Lo que le toca a cada uno de los que luchan: puntos de experiencia y los de esfuerzo, ya sumados (12 bytes cada uno). */
+const GAINS_AT = 0xa80;
+/** Los movimientos para los que no había hueco: cuántos y, en cada palabra, de quién (arriba) y cuál. */
+const MISSED_AT = 0xaa8;
+export const MAX_MISSED = 5;
 /** Las direcciones encontradas en esta versión, para cuando el código venga ya puesto en un estado guardado. */
-const FOUND_AT = 0x660;
-const BOX_AT = 0x700;
-const SLOTS_AT = 0x7c0;
-const OUT_AT = 0x800;
-const IN_AT = 0x2800;
+const FOUND_AT = 0x900;
+export const BOX_AT = 0xa00;
+const SLOTS_AT = 0xac0;
+const OUT_AT = 0xb00;
+const IN_AT = 0x2b00;
 /** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
 export const OUT_ROOM = 0x1ff0;
 export const IN_ROOM = 0x3ff0;
@@ -48,7 +53,11 @@ export const BOX = {
   returned: 19,
   ifAddress: 20,
   ifValue: 21,
-  size: 22,
+  /** 1 cuando ya se ha repartido la experiencia. Desde entonces, el equipo propio está en el primer sitio. */
+  settled: 22,
+  /** Quién ha subido de nivel: un bit por cada uno de los que luchan. */
+  levelUps: 23,
+  size: 24,
 } as const;
 export const MAX_ARGS = 7;
 export const CALL = { done: 0, asked: 1, running: 2, refused: 3 } as const;
@@ -65,7 +74,7 @@ export const PHASE = {
 } as const;
 
 /** Campos de las estructuras del juego. */
-export const SETUP = { type: 0, parties: 4, result: 0x14, trainerIds: 0x18, trainers: 0x28, profiles: 0xf8, positions: 0x1a0, side: 0x1b0, mode: 0x1b2 } as const;
+export const SETUP = { type: 0, parties: 4, result: 0x14, trainerIds: 0x18, trainers: 0x28, profiles: 0xf8, positions: 0x1a0, side: 0x1b0, mode: 0x1b2, levelUps: 0x178 } as const;
 export const TASK = { func: 4, state: 8, env: 12 } as const;
 export const ENCOUNTER = { setup: 0x10 } as const;
 export const PARTY = { capacity: 0, count: 4, mons: 8, mon: 236, max: 6 } as const;
@@ -78,6 +87,13 @@ export const TYPE = { trainer: 1, doubles: 2, link: 4, multi: 8, tag: 0x10, fron
 export const DUO_TYPE = TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi | TYPE.frontier;
 /** Con cualquier otra cosa (un acompañante, una derrota permitida, la Torre Batalla…), no se retiene. */
 const NOT_OURS = ~(TYPE.trainer | TYPE.doubles | TYPE.tag) >>> 0;
+
+/** Los que luchan de cada equipo. */
+export const TEAM = 3;
+export const GAIN = { size: 12, exp: 0, evs: 4 } as const;
+/** Los datos de un Pokémon (`MON_DATA_*`). */
+export const MON = { exp: 8, firstEv: 13, hp: 163 } as const;
+const NO_ROOM = 0xffff;
 
 const WON = 1;
 /** Tareas del juego: en este paso, el combate ha acabado y va a copiarse a la partida. */
@@ -143,6 +159,7 @@ send_out:
   add sp, #4
   pop {r4, r5, r6, r7, pc}
 
+.pool
 ; ---- Quién soy, cuántos hay, si está uno, y si se puede mandar. Sin combate, lo que dice el juego sin conexión.
 net_id:
   ldr r1, =box
@@ -235,6 +252,21 @@ tick_dispatch:
 tick_delivered:
   movs r0, #0
   str r0, [r4]
+; El combate ha acabado, y el juego va a mirar si alguien evoluciona: antes, la experiencia.
+  ldr r5, =box
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #0
+  bne tick_call
+  ldr r0, [r5, ${word(BOX.phase)}]
+  cmp r0, #${PHASE.fight}
+  bne tick_call
+  ldr r0, [r5, ${word(BOX.setup)}]
+  ldr r0, [r0, #${SETUP.result}]
+  cmp r0, #0
+  beq tick_call
+  ldr r3, =settle
+  adds r3, #1
+  blx r3
 tick_call:
   ldr r5, =box
   ldr r0, [r5, ${word(BOX.call)}]
@@ -272,6 +304,120 @@ tick_out:
   add sp, #12
   pop {r4, r5, r6, r7, pc}
 
+.pool
+; ---- Reparte la experiencia como lo haría el juego, que en este modo de combate no la da. Además pone el equipo propio
+; en el primer sitio, que es donde el juego busca quién evoluciona.
+; r4: lo que le toca; r5: contador; r6: el Pokémon; r7: cuál es. Pila: por dónde va, movimiento, valor, quién sube, su bit.
+settle:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #20
+  ldr r5, =box
+  movs r0, #1
+  str r0, [r5, ${word(BOX.settled)}]
+  str r0, [sp, #16]
+  movs r0, #0
+  str r0, [sp, #12]
+  ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r0, [r5, ${word(BOX.side)}]
+  lsls r0, r0, #3
+  adds r0, r0, r1
+  ldr r6, [r0, #${SETUP.parties}]
+  ldr r2, [r1, #${SETUP.parties}]
+  str r2, [r0, #${SETUP.parties}]
+  str r6, [r1, #${SETUP.parties}]
+  adds r6, #${PARTY.mons}
+  ldr r4, =gains
+  movs r7, #0
+settle_mon:
+  ldr r0, [r4, #${GAIN.exp}]
+  cmp r0, #0
+  beq settle_next
+  movs r5, #0
+settle_ev:
+  adds r0, r4, #${GAIN.evs}
+  ldrb r0, [r0, r5]
+  str r0, [sp, #8]
+  movs r0, r6
+  movs r1, #${MON.firstEv}
+  adds r1, r1, r5
+  add r2, sp, #8
+  ldr r3, =setMon
+  blx r3
+  adds r5, #1
+  cmp r5, #6
+  bne settle_ev
+  movs r0, r6
+  movs r1, #${MON.exp}
+  movs r2, #0
+  ldr r3, =getMon
+  blx r3
+  ldr r1, [r4, #${GAIN.exp}]
+  adds r0, r0, r1
+  str r0, [sp, #8]
+  movs r0, r6
+  movs r1, #${MON.exp}
+  add r2, sp, #8
+  ldr r3, =setMon
+  blx r3
+settle_level:
+  movs r0, r6
+  ldr r3, =tryLevelUp
+  blx r3
+  cmp r0, #0
+  beq settle_next
+  movs r0, r6
+  ldr r3, =calcStats
+  blx r3
+  ldr r0, [sp, #12]
+  ldr r1, [sp, #16]
+  orrs r0, r1
+  str r0, [sp, #12]
+  movs r0, #0
+  str r0, [sp]
+  str r0, [sp, #4]
+settle_learn:
+  movs r0, r6
+  add r1, sp, #0
+  add r2, sp, #4
+  ldr r3, =learnMove
+  blx r3
+  cmp r0, #0
+  beq settle_level
+  ldr r1, =${NO_ROOM}
+  cmp r0, r1
+  bne settle_learn
+  ldr r1, =missed         ; no hay hueco: lo pregunta después la app
+  ldr r0, [r1]
+  cmp r0, #${MAX_MISSED}
+  bhs settle_learn
+  adds r2, r0, #1
+  str r2, [r1]
+  lsls r0, r0, #2
+  adds r1, r1, r0
+  ldr r2, [sp, #4]
+  lsls r3, r7, #16
+  orrs r2, r3
+  str r2, [r1, #4]
+  b settle_learn
+settle_next:
+  ldr r0, [sp, #16]
+  lsls r0, r0, #1
+  str r0, [sp, #16]
+  adds r4, #${GAIN.size}
+  adds r6, #${PARTY.mon}
+  adds r7, #1
+  cmp r7, #${TEAM}
+  bne settle_mon
+  ldr r5, =box
+  ldr r0, [sp, #12]
+  str r0, [r5, ${word(BOX.levelUps)}]
+  ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r2, =${SETUP.levelUps}
+  str r0, [r1, r2]
+  add sp, #20
+  pop {r4, r5, r6, r7, pc}
+
+.pool
 ; ---- La tarea que deja quieto al compañero en su mapa hasta que empieza el combate. Acaba si se suelta.
 wait:
   ldr r1, =box
@@ -303,8 +449,15 @@ encounter:
 ; El combate ha acabado, y el juego va a copiar a la partida el equipo y la ficha del primer jugador.
   ldr r0, [r7, #${SETUP.result}]
   str r0, [r5, ${word(BOX.result)}]
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #0
+  bne enc_first           ; al repartir, el equipo propio ha pasado al primer sitio
   ldr r0, [r5, ${word(BOX.side)}]
   lsls r0, r0, #3
+  b enc_merge
+enc_first:
+  movs r0, #0
+enc_merge:
   adds r0, r0, r7
   ldr r0, [r0, #${SETUP.parties}]
   ldr r1, [r5, ${word(BOX.party)}]
@@ -430,7 +583,7 @@ merge_out:
 `;
 
 /** Las funciones a las que llama el código, en Thumb. */
-const CALLED = ['packetSize', 'hasBuffer', 'buffer', 'dispatch', 'syncUpdate', 'copyParty', 'freeEncounter', 'jumpTask', 'blackout', 'encounterTask'] as const satisfies BattleFunction[];
+const CALLED = ['packetSize', 'hasBuffer', 'buffer', 'dispatch', 'syncUpdate', 'copyParty', 'freeEncounter', 'jumpTask', 'blackout', 'encounterTask', 'getMon', 'setMon', 'tryLevelUp', 'calcStats', 'learnMove'] as const satisfies BattleFunction[];
 /** Las del juego que se sustituyen, y por qué parte del código. */
 const REPLACED = [
   ['sendData', 'send'],
@@ -451,6 +604,8 @@ export interface Program {
   /** Dónde está cada cosa. Las funciones, ya en Thumb. */
   box: number;
   slots: number;
+  gains: number;
+  missed: number;
   out: number;
   in: number;
   tick: number;
@@ -476,11 +631,13 @@ export function buildProgram(code: BattleCode, base: number): Program {
     box: base + BOX_AT,
     out: base + OUT_AT,
     in: base + IN_AT,
+    gains: base + GAINS_AT,
+    missed: base + MISSED_AT,
     outRoom: OUT_ROOM,
     allFree: ALL_FREE,
     notOurs: NOT_OURS,
   });
-  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + PACKED_WORDS * 4 > BOX_AT) throw new Error('El código del combate en pareja no cabe en su sitio');
+  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + PACKED_WORDS * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
   const whole = new Uint8Array(BOX_AT);
   const dv = new DataView(whole.buffer);
   dv.setUint32(0, MARK, true);
@@ -491,6 +648,8 @@ export function buildProgram(code: BattleCode, base: number): Program {
     base,
     box: base + BOX_AT,
     slots: base + SLOTS_AT,
+    gains: base + GAINS_AT,
+    missed: base + MISSED_AT,
     out: base + OUT_AT,
     in: base + IN_AT,
     tick: labels.tick | 1,
