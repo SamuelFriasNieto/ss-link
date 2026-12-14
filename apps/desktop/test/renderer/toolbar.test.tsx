@@ -335,6 +335,21 @@ describe('Toolbar: pantallas', () => {
   });
 });
 
+describe('Toolbar: lo que se quita en Ajustes → Disposición', () => {
+  const ALL = ['states', 'speed', 'sound', 'time', 'fullscreen', 'screens', 'column'];
+
+  test('quitado todo, quedan el juego y Ajustes', () => {
+    show({}, { hiddenTools: ALL });
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['SoulSilver', 'Ajustes']);
+    expect(screen.queryByLabelText('Velocidad')).toBeNull();
+  });
+
+  test('con una hora fija, su control sale igual: nadie debe quedarse de noche sin darse cuenta', () => {
+    show({}, { hiddenTools: ALL, timeOfDay: 'night' });
+    expect(screen.getByRole('button', { name: 'Hora del juego: Noche' })).toBeTruthy();
+  });
+});
+
 describe('Toolbar: la columna', () => {
   test('el último botón de la barra oculta la columna', () => {
     const { onChange } = show();

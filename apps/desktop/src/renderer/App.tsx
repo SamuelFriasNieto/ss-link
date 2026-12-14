@@ -1,5 +1,5 @@
 import { RoomClient } from '@ss-link/adapter-network-websocket';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
@@ -9,12 +9,14 @@ import { loadControls, saveControls } from './controls';
 import { debugInfo } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { EngineClient } from './engine-client';
-import { COLUMN, features as featureUis, IN_ROOM } from './features';
+import { features as featureUis, IN_ROOM } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView, type Notice } from './GameView';
 import { Input } from './input';
+import { panelOrder } from './layout';
+import { LayoutTab } from './LayoutTab';
 import { enterRoom, RoomPanel } from './Room';
 import { RoomChat } from './room-chat';
 import { linkRoomToEngine } from './room-link';
@@ -23,6 +25,7 @@ import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
+import { ThemeTab } from './ThemeTab';
 import { times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
 
@@ -163,6 +166,9 @@ export function App() {
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
   useEffect(() => saveSettings(window.localStorage, settings), [settings]);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = settings.theme; // antes de pintar: si no, se vería un momento el de fábrica
+  }, [settings.theme]);
   useEffect(() => audio.current?.setVolume(settings.muted ? 0 : settings.volume), [client, settings.muted, settings.volume]);
   const started = session !== null;
   useEffect(() => {
@@ -299,7 +305,7 @@ export function App() {
       )}
       <main inert={settingsOpen}>
         <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
-        {/* Oculta, la columna sigue montada: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
+        {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
             <section className="game-warning">
@@ -308,12 +314,13 @@ export function App() {
               ))}
             </section>
           )}
-          {COLUMN.map((item) => {
-            if (item === 'chat') return chat && <ChatPanel key="chat" chat={chat} />;
+          {panelOrder(settings.panelOrder).map((item) => {
+            const off = settings.hiddenPanels.includes(item) ? 'off' : undefined;
+            if (item === 'chat') return chat && <ChatPanel key="chat" chat={chat} className={off} />;
             if (item === 'room')
               return (
                 room && (
-                  <section key="room">
+                  <section key="room" className={off}>
                     <RoomPanel room={room.client} appVersion={room.version} store={window.localStorage} />
                     {IN_ROOM.filter(available).map((id) => (
                       <div key={id} className="in-room">
@@ -323,7 +330,9 @@ export function App() {
                   </section>
                 )
               );
-            return available(item) && <section key={item}>{featureUi(item)}</section>;
+            return available(item) && <section key={item} className={off}>
+                  {featureUi(item)}
+                </section>;
           })}
         </aside>
       </main>
@@ -346,6 +355,8 @@ export function App() {
               ),
             },
             { id: 'game', label: 'Juego', content: null },
+            { id: 'layout', label: 'Disposición', content: <LayoutTab settings={settings} onChange={change} /> },
+            { id: 'theme', label: 'Tema', content: <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} /> },
             { id: 'video', label: 'Vídeo', content: null },
             { id: 'debug', label: 'Depuración', content: <DebugTab info={debugInfo({ version: room?.version ?? '', session, speed: settings.speed, realSpeed, padName })} /> },
           ]}

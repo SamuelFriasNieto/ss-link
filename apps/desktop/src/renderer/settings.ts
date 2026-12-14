@@ -1,6 +1,7 @@
-// Lo que el jugador elige en la barra. Se recuerda entre sesiones, para todos los juegos.
+// Lo que el jugador elige en la barra y en la ventana Ajustes. Se recuerda entre sesiones, para todos los juegos.
 import { DAY_TIMES, SPEEDS, STATE_SLOTS, type DayTime } from '../engine/protocol';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
+import { THEMES, type ThemeId } from './themes';
 
 export interface Settings extends Arrangement {
   speed: number;
@@ -17,12 +18,35 @@ export interface Settings extends Arrangement {
   timeOfDay: DayTime | null;
   /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
   column: boolean;
+  theme: ThemeId;
+  /** Los paneles de la columna, en el orden elegido; pueden faltar o sobrar (`panelOrder` de layout.ts). */
+  panelOrder: readonly string[];
+  hiddenPanels: readonly string[];
+  /** Los controles quitados de la barra (`ToolId` de layout.ts). */
+  hiddenTools: readonly string[];
 }
 
-export const DEFAULTS: Settings = { speed: 1, volume: 100, muted: false, normalSound: true, size: 100, direction: 'stacked', split: 50, swapped: false, stateSlot: 1, timeOfDay: null, column: true };
+export const DEFAULTS: Settings = {
+  speed: 1,
+  volume: 100,
+  muted: false,
+  normalSound: true,
+  size: 100,
+  direction: 'stacked',
+  split: 50,
+  swapped: false,
+  stateSlot: 1,
+  timeOfDay: null,
+  column: true,
+  theme: 'night',
+  panelOrder: [],
+  hiddenPanels: [],
+  hiddenTools: [],
+};
 
 const KEY = 'sslink.player';
 const isFlag = (v: unknown) => typeof v === 'boolean';
+const isNames = (v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string');
 const within = (min: number, max: number) => (v: unknown) => typeof v === 'number' && v >= min && v <= max;
 
 const valid: Record<keyof Settings, (v: unknown) => boolean> = {
@@ -37,6 +61,10 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   stateSlot: (v) => Number.isInteger(v) && within(1, STATE_SLOTS)(v),
   timeOfDay: (v) => v === null || (typeof v === 'string' && Object.hasOwn(DAY_TIMES, v)),
   column: isFlag,
+  theme: (v) => THEMES.some((t) => t.id === v),
+  panelOrder: isNames,
+  hiddenPanels: isNames,
+  hiddenTools: isNames,
 };
 
 /** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */

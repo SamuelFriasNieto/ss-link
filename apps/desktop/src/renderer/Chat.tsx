@@ -32,7 +32,7 @@ function Line({ line }: { line: ChatLine }) {
   );
 }
 
-export function ChatPanel({ chat }: { chat: ChatView }) {
+export function ChatPanel({ chat, className }: { chat: ChatView; className?: string }) {
   const [, setTick] = useState(0);
   const [draft, setDraft] = useState('');
   const [picking, setPicking] = useState(false);
@@ -82,7 +82,7 @@ export function ChatPanel({ chat }: { chat: ChatView }) {
   };
 
   return (
-    <section className="chat">
+    <section className={className ? `chat ${className}` : 'chat'}>
       <h2>Chat</h2>
       <ol
         className="chat-lines"

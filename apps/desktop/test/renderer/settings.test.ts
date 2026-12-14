@@ -5,7 +5,10 @@ import { DEFAULTS, loadSettings, saveSettings } from '../../src/renderer/setting
 beforeEach(() => window.localStorage.clear());
 const raw = (v: unknown) => window.localStorage.setItem('sslink.player', typeof v === 'string' ? v : JSON.stringify(v));
 
-test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas como siempre y la columna a la vista', () => {
+/** Tema y disposición. */
+const looks = { theme: 'paper' as const, panelOrder: ['chat', 'room'], hiddenPanels: ['room'], hiddenTools: ['sound'] };
+
+test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas como siempre, y todo a la vista con el tema Noche', () => {
   expect(loadSettings(window.localStorage)).toEqual({
     speed: 1,
     volume: 100,
@@ -18,11 +21,15 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
     stateSlot: 1,
     timeOfDay: null,
     column: true,
+    theme: 'night',
+    panelOrder: [],
+    hiddenPanels: [],
+    hiddenTools: [],
   });
 });
 
 test('lo que se guarda se recupera', () => {
-  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3, timeOfDay: 'night' as const, column: false };
+  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3, timeOfDay: 'night' as const, column: false, ...looks };
   saveSettings(window.localStorage, mine);
   expect(loadSettings(window.localStorage)).toEqual(mine);
 });
@@ -53,8 +60,14 @@ test.each<[string, unknown]>([
   ['timeOfDay', 22],
   ['column', 'no'],
   ['column', 0],
+  ['theme', 'fucsia'],
+  ['theme', 'toString'],
+  ['panelOrder', 'chat'],
+  ['panelOrder', ['chat', 3]],
+  ['hiddenPanels', { room: true }],
+  ['hiddenTools', null],
 ])('un valor que no vale (%s: %s) vuelve al de fábrica sin afectar a los demás', (key, value) => {
-  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', column: false };
+  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', column: false, ...looks };
   raw({ ...others, [key]: value });
   expect(loadSettings(window.localStorage)).toEqual({ ...others, [key]: DEFAULTS[key as keyof typeof DEFAULTS] });
 });

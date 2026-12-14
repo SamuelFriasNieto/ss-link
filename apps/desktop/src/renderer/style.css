@@ -1,3 +1,118 @@
+/* Los temas (themes.ts). Cada uno define los mismos colores; un test comprueba que no falte ninguno y que se lean. */
+:root,
+[data-theme='night'] {
+  color-scheme: dark;
+  --bg: #15171c;
+  --panel: #1c1f26;
+  --well: #11131a;
+  --line: #2a2e37;
+  --border: #3a4052;
+  --control: #2b3040;
+  --control-hover: #353b4f;
+  --hover: #262a34;
+  --text: #e6e8ee;
+  --muted: #9aa1ad;
+  --accent: #7c9cff;
+}
+
+[data-theme='coal'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #111111;
+  --well: #080808;
+  --line: #262626;
+  --border: #3d3d3d;
+  --control: #222222;
+  --control-hover: #303030;
+  --hover: #1c1c1c;
+  --text: #ededed;
+  --muted: #a3a3a3;
+  --accent: #e0e0e0;
+}
+
+[data-theme='forest'] {
+  color-scheme: dark;
+  --bg: #111a15;
+  --panel: #18231d;
+  --well: #0c1410;
+  --line: #26362d;
+  --border: #36503f;
+  --control: #243a2d;
+  --control-hover: #2e4939;
+  --hover: #1f2e26;
+  --text: #e3eee7;
+  --muted: #95aa9d;
+  --accent: #6fd39a;
+}
+
+[data-theme='grape'] {
+  color-scheme: dark;
+  --bg: #1a1424;
+  --panel: #231b31;
+  --well: #130e1b;
+  --line: #34294a;
+  --border: #4b3b69;
+  --control: #35294d;
+  --control-hover: #43345f;
+  --hover: #2c223e;
+  --text: #ece6f5;
+  --muted: #a99dbd;
+  --accent: #b48cff;
+}
+
+[data-theme='paper'] {
+  color-scheme: light;
+  --bg: #f4efe4;
+  --panel: #fffcf5;
+  --well: #efe8d9;
+  --line: #e0d7c4;
+  --border: #c9bda4;
+  --control: #ece3d0;
+  --control-hover: #e0d5bd;
+  --hover: #f0e9da;
+  --text: #2f2a20;
+  --muted: #665d4b;
+  --accent: #a34f1c;
+}
+
+[data-theme='sky'] {
+  color-scheme: light;
+  --bg: #eaf1f9;
+  --panel: #ffffff;
+  --well: #e3ecf6;
+  --line: #cfdcea;
+  --border: #b1c4d9;
+  --control: #dfe9f4;
+  --control-hover: #cfddec;
+  --hover: #e9f0f8;
+  --text: #1c2733;
+  --muted: #4e5f72;
+  --accent: #1f66c7;
+}
+
+/* Los que solo cambian con claro u oscuro: light-dark(claro, oscuro), según el `color-scheme` del tema. */
+:root {
+  --grid: light-dark(#c4c8d0, #2f3442);
+  --disabled: light-dark(#868b95, #6b7180);
+  --warn: light-dark(#8a4b00, #f0b45a);
+  --iv: light-dark(#0b7a70, #4fd1c5);
+  --me: light-dark(#1f56b8, #8fb8ff);
+  --up: light-dark(#b3261e, #ff6b6b);
+  --down: light-dark(#1f5ab8, #6ea8ff);
+  --error-bg: light-dark(#fbe0e0, #3a1f24);
+  --error-text: light-dark(#9b1c1c, #ffb4b4);
+  --info-bg: light-dark(#dbe6ff, #1d2a44);
+  --info-line: light-dark(#b0c5f3, #2f4470);
+  --note-bg: light-dark(#fff0d1, #33291a);
+  --note-line: light-dark(#e2c387, #5a4422);
+  --note-text: light-dark(#6b4300, #f0c98a);
+  --picked: light-dark(#ccdafb, #3a4a6b);
+  --picked-line: light-dark(#8ba6e6, #4f6597);
+  --hp-good: #4fc26b;
+  --hp-low: #e8b93f;
+  --hp-danger: #e0584f;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -7,9 +122,8 @@ body {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #15171c;
-  color-scheme: dark;
-  color: #e6e8ee;
+  background: var(--bg);
+  color: var(--text);
   font: 14px/1.4 system-ui, 'Segoe UI', sans-serif;
 }
 
@@ -19,7 +133,7 @@ body {
   gap: 6px 8px;
   align-items: center;
   padding: 8px 12px;
-  border-bottom: 1px solid #2a2e37;
+  border-bottom: 1px solid var(--line);
 }
 
 .toolbar button,
@@ -32,29 +146,29 @@ body {
 
 .toolbar .control {
   padding: 0 8px;
-  background: #1c1f26;
-  border: 1px solid #2a2e37;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 6px;
 }
 
 .toolbar .control select {
   max-width: 150px;
   padding: 3px 0;
-  background: #1c1f26;
+  background: var(--panel);
   border: 0;
 }
 
 .toolbar input[type='range'] {
   width: 60px;
   padding: 0;
-  accent-color: #7c9cff;
+  accent-color: var(--accent);
 }
 
 .toolbar .divider {
   align-self: stretch;
   width: 1px;
   margin: 2px 4px;
-  background: #2a2e37;
+  background: var(--line);
 }
 
 .toolbar .menu {
@@ -74,11 +188,11 @@ body {
 }
 
 .toolbar button[aria-pressed='true'] {
-  color: #f0b45a;
+  color: var(--warn);
 }
 
 .toolbar :focus-visible {
-  outline: 2px solid #7c9cff;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -91,8 +205,8 @@ body {
   gap: 8px;
   width: 260px;
   padding: 12px;
-  background: #1c1f26;
-  border: 1px solid #3a4052;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 8px 24px #0008;
 }
@@ -134,7 +248,7 @@ body {
 }
 
 .toolbar .slots button[aria-pressed='true'] {
-  border-color: #f0b45a;
+  border-color: var(--warn);
 }
 
 .popover .actions {
@@ -166,7 +280,7 @@ body {
   min-width: 0;
   max-width: none;
   padding: 3px 6px;
-  border: 1px solid #3a4052;
+  border: 1px solid var(--border);
 }
 
 .popover.times {
@@ -180,7 +294,7 @@ body {
 }
 
 .toolbar .times button[aria-pressed='true'] {
-  border-color: #f0b45a;
+  border-color: var(--warn);
 }
 
 .times > :first-child,
@@ -212,8 +326,8 @@ body {
   gap: 8px;
   align-items: center;
   padding: 6px 12px;
-  background: #1d2a44;
-  border-bottom: 1px solid #2f4470;
+  background: var(--info-bg);
+  border-bottom: 1px solid var(--info-line);
 }
 
 .update span {
@@ -222,9 +336,9 @@ body {
 }
 
 button {
-  background: #2b3040;
+  background: var(--control);
   color: inherit;
-  border: 1px solid #3a4052;
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 4px 10px;
   font: inherit;
@@ -232,12 +346,12 @@ button {
 }
 
 button:hover {
-  background: #353b4f;
+  background: var(--control-hover);
 }
 
 button:disabled {
   background: none;
-  color: #6b7180;
+  color: var(--disabled);
   cursor: default;
 }
 
@@ -299,7 +413,8 @@ main {
   padding: 6px 16px;
   font-size: 20px;
   text-align: center;
-  background: #15171ccc;
+  background: #15171ccc; /* sobre el juego, igual con cualquier tema */
+  color: #e6e8ee;
   border-radius: 8px;
   transform: translateX(-50%);
   opacity: 0;
@@ -337,13 +452,28 @@ main {
   visibility: visible;
 }
 
+/* Un panel oculto en Ajustes → Disposición: como la columna oculta, sigue montado y sus diálogos salen. */
+#side section.off {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+#side section.off .modal-backdrop {
+  visibility: visible;
+}
+
 #side section:empty {
   display: none;
 }
 
 #side section {
-  background: #1c1f26;
-  border: 1px solid #2a2e37;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px 12px;
 }
@@ -353,7 +483,7 @@ h2 {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #9aa1ad;
+  color: var(--muted);
 }
 
 .mono {
@@ -362,18 +492,18 @@ h2 {
 }
 
 .warn {
-  color: #f0b45a;
+  color: var(--warn);
 }
 
 .muted {
-  color: #9aa1ad;
+  color: var(--muted);
 }
 
 input,
 select {
-  background: #11131a;
+  background: var(--well);
   color: inherit;
-  border: 1px solid #3a4052;
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 3px 6px;
   font: inherit;
@@ -387,15 +517,15 @@ select {
   margin: 8px 12px 0;
   padding: 8px 12px;
   border-radius: 6px;
-  background: #3a1f24;
-  color: #ffb4b4;
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 /* El aviso de arriba de la columna: solo sale si algo del juego no va a funcionar. */
 #side .game-warning {
-  background: #33291a;
-  border-color: #5a4422;
-  color: #f0c98a;
+  background: var(--note-bg);
+  border-color: var(--note-line);
+  color: var(--note-text);
 }
 
 .game-warning p {
@@ -410,7 +540,7 @@ select {
 .in-room {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #2a2e37;
+  border-top: 1px solid var(--line);
 }
 
 .in-room p {
@@ -428,7 +558,7 @@ select {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  color: #9aa1ad;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -438,7 +568,7 @@ select {
   letter-spacing: 0.12em;
   padding: 1px 6px;
   border-radius: 4px;
-  background: #11131a;
+  background: var(--well);
   user-select: all;
 }
 
@@ -450,7 +580,7 @@ select {
 .friend + .friend {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #2a2e37;
+  border-top: 1px solid var(--line);
 }
 
 .friend p {
@@ -465,7 +595,7 @@ select {
   max-height: 220px;
   overflow-y: auto;
   border-radius: 6px;
-  background: #11131a;
+  background: var(--well);
   overflow-wrap: anywhere;
 }
 
@@ -478,7 +608,7 @@ select {
 }
 
 .chat-time {
-  color: #9aa1ad;
+  color: var(--muted);
   font-size: 11px;
   margin-right: 6px;
   font-variant-numeric: tabular-nums;
@@ -489,16 +619,16 @@ select {
 }
 
 .chat-mine .chat-name {
-  color: #8fb8ff;
+  color: var(--me);
 }
 
 .chat-notice {
-  color: #9aa1ad;
+  color: var(--muted);
   font-style: italic;
 }
 
 .chat-failed {
-  color: #ffb4b4;
+  color: var(--error-text);
 }
 
 .chat-form {
@@ -514,7 +644,7 @@ select {
   margin-top: 6px;
   padding: 4px;
   border-radius: 6px;
-  background: #11131a;
+  background: var(--well);
 }
 
 .chat-emojis button {
@@ -524,7 +654,7 @@ select {
 }
 
 .chat-emojis button:hover {
-  background: #2b3040;
+  background: var(--control);
 }
 
 /* Un equipo, el tuyo o el de un amigo: una fila por Pokémon. Al pasar el ratón (o con el teclado) sale su tarjeta. */
@@ -576,7 +706,7 @@ select {
 .mon-level,
 .mon-item,
 .mon-hp {
-  color: #9aa1ad;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -596,7 +726,7 @@ select {
   height: 6px;
   border: 0;
   border-radius: 3px;
-  background: #11131a;
+  background: var(--well);
 }
 
 .hp::-webkit-meter-inner-element {
@@ -607,27 +737,27 @@ select {
   height: 6px;
   border: 0;
   border-radius: 3px;
-  background: #11131a;
+  background: var(--well);
 }
 
 .hp::-webkit-meter-optimum-value {
   border-radius: 3px;
-  background: #4fc26b;
+  background: var(--hp-good);
 }
 
 .hp::-webkit-meter-suboptimum-value {
   border-radius: 3px;
-  background: #e8b93f;
+  background: var(--hp-low);
 }
 
 .hp::-webkit-meter-even-less-good-value {
   border-radius: 3px;
-  background: #e0584f;
+  background: var(--hp-danger);
 }
 
 .party-mon:hover,
 .party-mon:focus-visible {
-  background: #262a34;
+  background: var(--hover);
   outline: none;
 }
 
@@ -654,8 +784,8 @@ select {
   position-try-fallbacks: flip-block;
   z-index: 10;
   padding: 8px 10px;
-  background: #11131a;
-  border: 1px solid #3a4052;
+  background: var(--well);
+  border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
 }
@@ -694,17 +824,17 @@ select {
 }
 
 .mon-card-table thead th {
-  color: #9aa1ad;
+  color: var(--muted);
   font-weight: normal;
 }
 
 /* Naturaleza, como en el juego: rojo la estadística que sube y azul la que baja. */
 .nat-up {
-  color: #ff6b6b;
+  color: var(--up);
 }
 
 .nat-down {
-  color: #6ea8ff;
+  color: var(--down);
 }
 
 /* El interruptor, centrado encima de las columnas IV y EV. */
@@ -723,7 +853,7 @@ select {
   display: flex;
   padding: 2px 5px;
   border-radius: 0;
-  color: #9aa1ad;
+  color: var(--muted);
 }
 
 .chart-switch button svg {
@@ -740,14 +870,14 @@ select {
 }
 
 .chart-switch button[aria-pressed='true'] {
-  background: #3a4a6b;
-  color: #e6e8ee;
-  border-color: #4f6597;
+  background: var(--picked);
+  color: var(--text);
+  border-color: var(--picked-line);
 }
 
 .mon-card-table tfoot th,
 .mon-card-table tfoot td {
-  border-top: 1px solid #2f3442;
+  border-top: 1px solid var(--grid);
   padding-top: 3px;
 }
 
@@ -768,20 +898,20 @@ select {
 
 .stat-star text {
   font-size: 9px;
-  fill: #9aa1ad;
+  fill: var(--muted);
 }
 
 .stat-star text.nat-up {
-  fill: #ff6b6b;
+  fill: var(--up);
 }
 
 .stat-star text.nat-down {
-  fill: #6ea8ff;
+  fill: var(--down);
 }
 
 .star-grid {
   fill: none;
-  stroke: #2f3442;
+  stroke: var(--grid);
   stroke-width: 0.6;
 }
 
@@ -791,13 +921,13 @@ select {
 }
 
 .star-evs {
-  fill: rgb(240 180 90 / 35%);
-  stroke: #f0b45a;
+  fill: color-mix(in srgb, var(--warn) 35%, transparent);
+  stroke: var(--warn);
 }
 
 .star-ivs {
-  fill: rgb(79 209 197 / 30%);
-  stroke: #4fd1c5;
+  fill: color-mix(in srgb, var(--iv) 30%, transparent);
+  stroke: var(--iv);
 }
 
 .mon-card-table td.stat-bars {
@@ -811,15 +941,15 @@ select {
 }
 
 .bar-track {
-  fill: #262a34;
+  fill: var(--hover);
 }
 
 .bar-iv {
-  fill: #4fd1c5;
+  fill: var(--iv);
 }
 
 .bar-ev {
-  fill: #f0b45a;
+  fill: var(--warn);
 }
 
 .mon-card-table th.bars-legend {
@@ -828,11 +958,11 @@ select {
 }
 
 .legend-iv {
-  color: #4fd1c5;
+  color: var(--iv);
 }
 
 .legend-ev {
-  color: #f0b45a;
+  color: var(--warn);
 }
 
 /* En el panel del rival la tarjeta no flota: va en su sitio, abierta, y con las gráficas debajo cabe en la columna. */
@@ -880,7 +1010,7 @@ select {
 
 .mon-card-star figcaption {
   font-size: 12px;
-  color: #9aa1ad;
+  color: var(--muted);
 }
 
 .mon-card-bars th,
@@ -894,11 +1024,11 @@ select {
 }
 
 .mon-card-bars tr.nat-up th {
-  color: #ff6b6b;
+  color: var(--up);
 }
 
 .mon-card-bars tr.nat-down th {
-  color: #6ea8ff;
+  color: var(--down);
 }
 
 .modal-backdrop {
@@ -917,8 +1047,8 @@ select {
   max-height: calc(100vh - 32px);
   overflow: auto;
   padding: 16px;
-  background: #1c1f26;
-  border: 1px solid #3a4052;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 8px 24px #0008;
 }
@@ -961,8 +1091,8 @@ select {
   display: flex;
   gap: 2px;
   padding: 3px;
-  background: #11131a;
-  border: 1px solid #2a2e37;
+  background: var(--well);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 
@@ -971,7 +1101,7 @@ select {
   padding: 4px 6px;
   background: none;
   border-color: transparent;
-  color: #9aa1ad;
+  color: var(--muted);
 }
 
 .settings [role='tab']:hover {
@@ -979,7 +1109,8 @@ select {
 }
 
 .settings [role='tab'][aria-selected='true'] {
-  background: #2b3040;
+  background: var(--control);
+  border-color: var(--border);
   color: inherit;
 }
 
@@ -1000,19 +1131,131 @@ select {
   display: flex;
   gap: 12px;
   padding: 4px 0;
-  border-bottom: 1px solid #2a2e37;
+  border-bottom: 1px solid var(--line);
 }
 
 .debug dt {
   flex: none;
   width: 180px;
-  color: #9aa1ad;
+  color: var(--muted);
 }
 
 .debug dd {
   margin: 0;
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+.settings h3 {
+  margin: 14px 0 6px;
+  font-size: 13px;
+}
+
+.settings h3:first-child {
+  margin-top: 4px;
+}
+
+.layout label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.layout input,
+.layout label {
+  cursor: pointer;
+}
+
+.layout input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.layout p {
+  margin-top: 8px;
+}
+
+.layout .tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.layout ul {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layout li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  cursor: grab;
+}
+
+.layout li label {
+  flex: 1;
+}
+
+.layout .grip {
+  color: var(--muted);
+}
+
+.layout button[aria-disabled='true'] {
+  color: var(--disabled);
+  cursor: default;
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.themes button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+}
+
+.themes button[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* La muestra: el fondo del tema, con un panel y su color. */
+.themes [data-theme] {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: 52px;
+  height: 32px;
+  padding: 5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.themes [data-theme] i {
+  flex: 1;
+  height: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.themes [data-theme] i:last-child {
+  flex: none;
+  width: 10px;
+  background: var(--accent);
 }
 
 .controls table {
@@ -1031,7 +1274,7 @@ select {
 .controls th[colspan] {
   padding-top: 8px;
   font-size: 12px;
-  color: #9aa3b5;
+  color: var(--muted);
 }
 
 .controls .binding {
@@ -1045,15 +1288,15 @@ select {
 }
 
 .controls button[aria-pressed='true'] {
-  color: #f0b45a;
-  border-color: #f0b45a;
+  color: var(--warn);
+  border-color: var(--warn);
 }
 
 .controls tr.flash > * {
-  background: #f0b45a22;
+  background: color-mix(in srgb, var(--warn) 13%, transparent);
 }
 
 .settings :focus-visible {
-  outline: 2px solid #7c9cff;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
