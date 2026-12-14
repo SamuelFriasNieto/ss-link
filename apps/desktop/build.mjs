@@ -1,11 +1,22 @@
 // Empaqueta la app de escritorio con esbuild: proceso principal, motor, preload e interfaz.
 import { build } from 'esbuild';
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentSecurityPolicy } from './src/build/csp.ts';
+import { devVersion } from './src/build/dev-version.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+
+/** De qué versión publicada parte este código, o null (sin git o sin etiquetas). */
+function describe() {
+  try {
+    return execFileSync('git', ['describe', '--tags', '--long', '--dirty', '--match', 'v*'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return null;
+  }
+}
 
 /**
  * @param {{ outDir?: string, product?: import('./src/build/product.ts').Product | null }} options `product`: qué app es la
@@ -19,7 +30,7 @@ export async function buildApp({ outDir = join(here, 'dist'), product = null } =
     minify: release,
     logLevel: 'warning',
     absWorkingDir: here,
-    define: { __PRODUCT__: JSON.stringify(product), ...(release && { 'process.env.NODE_ENV': '"production"' }) },
+    define: { __PRODUCT__: JSON.stringify(product), __DEV_VERSION__: JSON.stringify(release ? null : devVersion(describe())), ...(release && { 'process.env.NODE_ENV': '"production"' }) },
   };
   const node = { ...common, platform: 'node', format: 'cjs' };
   const out = (name) => join(outDir, name);
