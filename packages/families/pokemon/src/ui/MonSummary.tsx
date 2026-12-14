@@ -14,6 +14,9 @@ import { EV_MAX_STAT, IV_MAX, StatStar } from './StatStar';
  */
 export type MonCard = WireMonDetails & { species: number; ability?: number; moves?: readonly MonMove[] };
 
+/** Los nombres de la app, para quien no pasa los de la ROM. */
+const APP_NAMES = gameNames();
+
 /** Cómo se dibujan los IVs y los EVs en la tarjeta. */
 export type ChartKind = 'star' | 'bars';
 
@@ -69,7 +72,7 @@ export function MonSummary({
   onChart,
   layout = 'beside',
   hidden,
-  names = gameNames(),
+  names = APP_NAMES,
 }: {
   mon: MonCard;
   /** La línea de arriba: quién es. Sin ella, ya lo dice quien la enseña. */

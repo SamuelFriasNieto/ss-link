@@ -65,6 +65,11 @@ describe('serveNames', () => {
     expect(await run(text)).toEqual([{ t: 'names', moves: null, abilities: null, items: ['a'] }]);
   });
 
+  test('si names lanza de forma síncrona, también contesta null', async () => {
+    const text = { names: () => { throw new Error('x'); } } as unknown as GameText;
+    expect(await run(text)).toEqual([{ t: 'names', moves: null, abilities: null, items: null }]);
+  });
+
   test('sin el juego, las tres son null', async () => {
     expect(await run(unavailable('no hay'))).toEqual([{ t: 'names', moves: null, abilities: null, items: null }]);
   });

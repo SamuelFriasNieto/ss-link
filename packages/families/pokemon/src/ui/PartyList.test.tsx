@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Sprite } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
 import type { NamesRequest } from '../names';
+import { itemName } from '../item';
 import { lookOf, spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
 import { partyMon } from '../testing';
 import { toWirePartyMon } from '../wire';
+import { resetGameNamesForTests } from './useGameNames';
 import { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
 
 /** Lo pintado en los lienzos: jsdom no sabe pintar. */
@@ -27,6 +29,7 @@ beforeEach(() => {
     },
   );
 });
+beforeEach(resetGameNamesForTests);
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -144,7 +147,7 @@ describe('los nombres de la ROM (ADR 0042)', () => {
   test('el objeto sale con el nombre de la ROM cuando llega', () => {
     const { ch, answer } = channel();
     render(<PartyList mons={[armed]} channel={ch} />);
-    expect(cell('Gator').querySelector('.mon-item')?.textContent).not.toBe('Objeto de la ROM');
+    expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe(itemName(1));
     answer({ t: 'names', moves: null, abilities: null, items: ['', 'Objeto de la ROM'] });
     expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe('Objeto de la ROM');
   });

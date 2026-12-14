@@ -2,7 +2,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { MonField } from '../mon-fields';
-import { gameNames } from '../names';
 import { type MonCard, MonSummary } from './MonSummary';
 
 afterEach(cleanup);
@@ -24,7 +23,6 @@ describe('tarjeta de un Pokémon', () => {
     render(<MonSummary mon={{ ...card, ability: 51, moves: [{ id: 33, pp: 35 }] }} id="c" chart="star" onChart={() => {}} names={names} />);
     expect(screen.getByText('Habilidad Hab51')).toBeTruthy();
     expect(screen.getByText('Mov33')).toBeTruthy();
-    expect(gameNames().move(33)).toBe('Placaje');
   });
 
   test('con habilidad, la nombra en español', () => {

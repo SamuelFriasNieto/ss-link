@@ -21,7 +21,7 @@ export interface NamesMsg {
 
 /** Contesta la petición de nombres con lo que dé el juego; lo que falle va como null. Nadie se queda esperando. */
 export async function serveNames(text: GameText | Unavailable, post: (m: NamesMsg) => void): Promise<void> {
-  const read = (kind: NameKind) => (isUnavailable(text) ? Promise.resolve(null) : text.names(kind).catch(() => null));
+  const read = (kind: NameKind) => (isUnavailable(text) ? Promise.resolve(null) : Promise.resolve().then(() => text.names(kind)).catch(() => null));
   const [moves, abilities, items] = await Promise.all([read('move'), read('ability'), read('item')]);
   post({ t: 'names', moves, abilities, items });
 }

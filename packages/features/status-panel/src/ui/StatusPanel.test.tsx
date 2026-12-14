@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
 import { lookOf, type PartyMon } from '@ss-link/family-pokemon';
+import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { StatusPanelMessage } from '../messages';
 import { StatusPanel } from './StatusPanel';
 
+beforeEach(resetGameNamesForTests);
 afterEach(cleanup);
 
 /** Canal falso: `send` simula un mensaje que llega de la lógica del motor. */
@@ -280,7 +282,7 @@ test('pide por su canal los sprites del equipo, y que lleguen no toca lo demás 
   const chikorita = mon('CHIKORITA', 152);
   send({ party: { mons: [chikorita], source: 'engine' } });
   expect(asked.filter((m) => 't' in m && m.t === 'sprites')).toEqual([{ t: 'sprites', looks: [lookOf(chikorita)] }]); // y los nombres, que la lógica aún no contesta
-  expect(asked).toContainEqual({ t: 'names' });
+  expect(asked.filter((m) => 't' in m && m.t === 'names')).toEqual([{ t: 'names' }]);
   send({ t: 'sprite', key: 'otro', sprite: null });
   expect(screen.getByText('CHIKORITA')).toBeTruthy();
 });

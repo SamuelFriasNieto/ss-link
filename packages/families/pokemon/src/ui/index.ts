@@ -3,5 +3,5 @@
 export { type CardLayout, type ChartKind, type MonCard, MonSummary } from './MonSummary';
 export type { SpriteChannel } from './MonSprite';
 export { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
-export { useGameNames } from './useGameNames';
+export { resetGameNamesForTests, useGameNames } from './useGameNames';
 export { MonFieldsPicker } from './MonFieldsPicker';
