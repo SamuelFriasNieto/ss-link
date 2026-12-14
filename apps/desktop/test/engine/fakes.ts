@@ -80,6 +80,10 @@ export class FakeEmulator implements Emulator, Memory {
   }
   /** Lo escrito en la memoria de la consola: [región, dirección, bytes]. */
   pokes: [string, number, Uint8Array][] = [];
+  writeCode(): boolean {
+    return false;
+  }
+
   write(region: string, address: number, bytes: Uint8Array) {
     this.pokes.push([region, address, bytes.slice()]);
     return true;

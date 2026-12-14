@@ -82,7 +82,13 @@ export class FakeGame {
       this.ram.set(bytes, off);
       return true;
     },
+    writeCode: (region, pieces) => {
+      this.codeWrites++;
+      return pieces.every(({ address, bytes }) => this.memory.write(region, address, bytes));
+    },
   };
+  /** Cuántas veces se ha cambiado código: cada una para el juego un momento. */
+  codeWrites = 0;
 
   /** El jugador aparece en un mapa. `matrix` 0 es el mapa grande de exteriores. */
   enterMap(map: number, x: number, z: number, matrix = 0): void {

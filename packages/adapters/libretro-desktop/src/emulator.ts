@@ -1,4 +1,4 @@
-import type { AvInfo, Emulator, InputState, Memory, MemoryPart, MemoryRegion, VideoFrame } from '@ss-link/core';
+import type { AvInfo, Emulator, InputState, Memory, MemoryPart, MemoryPiece, MemoryRegion, VideoFrame } from '@ss-link/core';
 import { MemoryView } from '@ss-link/core';
 import { CoreClock, msvcrtZone, SYNCED_CLOCK } from './core-clock';
 import { CoreOptions } from './core-options';
@@ -126,6 +126,24 @@ export class LibretroEmulator implements Emulator, Memory {
     if (!this.loaded || !region || region.name !== name) return false;
     const offset = offsetInRegion(region, address, bytes.length);
     return offset !== null && this.core.writeMemory(MEMORY_SYSTEM_RAM, bytes, offset);
+  }
+
+  /**
+   * melonDS traduce el código del juego y guarda la traducción. Escribir desde fuera no la tira, pero cargar un estado sí:
+   * se escribe, se guarda un estado y se vuelve a él al momento (unos 55 ms).
+   */
+  writeCode(name: string, pieces: readonly MemoryPiece[]): boolean {
+    const before: MemoryPiece[] = [];
+    for (const { address, bytes } of pieces) {
+      const now = this.read(name, { address, length: bytes.length });
+      if (!now) return false;
+      before.push({ address, bytes: now.raw });
+    }
+    for (const { address, bytes } of pieces) this.write(name, address, bytes);
+    const state = this.core.serialize();
+    if (state && this.core.unserialize(state)) return true;
+    for (const { address, bytes } of before.reverse()) this.write(name, address, bytes);
+    return false;
   }
 
   unload(): void {

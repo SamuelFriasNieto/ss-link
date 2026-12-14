@@ -76,8 +76,21 @@ export interface Memory {
   /**
    * Escribe en la memoria de la consola. False, sin escribir nada, si no hay juego cargado o si no cabe entero en la
    * región. No sirve para cambiar código que el juego ya haya ejecutado: el emulador puede tener una copia (ADR 0021).
+   * Para eso está `writeCode`.
    */
   write(region: string, address: number, bytes: Uint8Array): boolean;
+  /**
+   * Escribe código, y el juego ejecuta el nuevo aunque ya hubiera ejecutado el de antes (ADR 0037). Todos los trozos o
+   * ninguno: false, con la memoria como estaba, si alguno no cabe o si el emulador no puede ahora. Para el juego unas
+   * décimas de segundo como mucho: nunca en cada fotograma.
+   */
+  writeCode(region: string, pieces: readonly MemoryPiece[]): boolean;
+}
+
+/** Unos bytes y dónde van. */
+export interface MemoryPiece {
+  address: number;
+  bytes: Uint8Array;
 }
 
 export interface Storage {
