@@ -296,6 +296,13 @@ describe('el combate', () => {
     expect(ana.news.at(-1)).toContain('Samuel se ha ido');
   });
 
+  test('si el juego manda algo que no cabe en la sala, el combate no puede seguir: se da al otro por ido', () => {
+    ana.duel.out.push({ from: 0, type: 27, data: new Uint8Array(2000) });
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
+    expect(samuel.duel.log).toEqual(['se une', 'se ha ido']);
+  });
+
   test('al acabar lo cuenta, y el retado sigue pasando los paquetes hasta que el otro también acaba', () => {
     ana.duel.says(0, 7);
     ana.duel.finish(won);

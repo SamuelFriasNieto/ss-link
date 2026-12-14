@@ -203,6 +203,7 @@ export class Duel implements DuoBattle {
     else if (this.wayBack?.back()) {
       // El combate lo decide el juego que se ha ido: este vuelve a su mapa, como si no se hubiera unido.
       this.script = null;
+      this.linked = false; // en ese momento aún no se había preparado nada
       this.finish('void');
     }
   }
@@ -266,6 +267,7 @@ export class Duel implements DuoBattle {
     }
     // No está (aún, o porque se ha cargado un estado de antes): lo que hubiera en marcha, tampoco.
     this.started = false;
+    this.linked = false;
     if (this.state !== 'idle') this.finish('void');
     const field = this.deps.watch.read();
     if (!field || field.busy || (!this.partner && this.state === 'idle') || this.deps.caller.running()) return;
@@ -368,7 +370,9 @@ export class Duel implements DuoBattle {
     this.remember();
     this.prize = this.prizeOf(setup);
     // Todo lo que se va a cambiar del combate, para dejarlo como estaba si algo falla antes de empezar.
-    this.undo = [setup, own, foes, others].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE)! }));
+    const undo = [setup, own, foes, others].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE) }));
+    if (undo.some((u) => !u.bytes)) throw new GaveUp(); // aún no se ha tocado nada
+    this.undo = undo as MemoryPiece[];
     this.fighters(); // si alguno no se puede leer, mejor saberlo antes de tocar nada
     this.write(own, this.teamParty());
     if (this.current!.trainers.length < 2) {
@@ -500,7 +504,10 @@ export class Duel implements DuoBattle {
   /** Espera a que el combate acabe y el jugador esté de vuelta, recoge lo de la conexión y comprueba la partida. */
   private *untilBack(): Generator<void, void> {
     while (this.box('phase') !== PHASE.done) {
-      if (this.box('phase') === PHASE.idle) return this.finish('void'); // se ha cargado un estado de antes del combate
+      if (this.box('phase') === PHASE.idle) {
+        this.linked = false; // se ha cargado un estado de antes del combate: no hay nada preparado
+        return this.finish('void');
+      }
       yield;
     }
     const result = this.box('result');

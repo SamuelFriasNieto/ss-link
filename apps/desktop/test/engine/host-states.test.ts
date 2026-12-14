@@ -56,13 +56,27 @@ describe('EngineHost: estados de guardado', () => {
     expect(slots[1]).toBeGreaterThanOrEqual(before);
   });
 
-  test.each(['joining', 'fighting'] as DuoPhase[])('en mitad de un combate en pareja (%s) no se guarda: el otro juego no estaría al cargarlo', async (phase) => {
+  test.each(['challenged', 'joining', 'fighting'] as DuoPhase[])('en mitad de un combate en pareja (%s) no se guarda: el otro juego no estaría al cargarlo', async (phase) => {
     const duel = { phase: () => phase } as DuoBattle;
     const inBattle: FeaturePlugin = { kind: 'feature', id: 'combate', name: 'Combate', requires: [], activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine') };
     const s = await started(setup({ features: [inBattle] }));
     await s.host.handle({ t: 'state', action: 'save', slot: 1 });
     expect(s.storage.data.has(slotKey(1))).toBe(false);
     expect(done(s.posted)).toEqual([{ t: 'state-done', ok: false, text: 'No se puede guardar un estado en mitad de un combate en pareja' }]);
+  });
+
+  test('cargar en mitad de un combate en pareja es irse de él: esa carga no se puede deshacer', async () => {
+    let phase: DuoPhase = 'idle';
+    const duel = { phase: () => phase } as DuoBattle;
+    const inBattle: FeaturePlugin = { kind: 'feature', id: 'combate', name: 'Combate', requires: [], activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine') };
+    const s = await started(setup({ features: [inBattle] }));
+    await s.host.handle({ t: 'state', action: 'save', slot: 1 });
+    phase = 'fighting';
+    await s.host.handle({ t: 'state', action: 'load', slot: 1 });
+    expect(lastStates(s.posted)).toMatchObject({ canUndo: false });
+    expect(done(s.posted).at(-1)).toMatchObject({ ok: true, text: expect.stringContaining('no se puede deshacer') as string });
+    await s.host.handle({ t: 'state', action: 'undo' });
+    expect(done(s.posted).at(-1)).toEqual({ t: 'state-done', ok: false, text: 'No hay ninguna carga que deshacer' });
   });
 
   test('la versión del núcleo va en el archivo', async () => {

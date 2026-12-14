@@ -107,6 +107,23 @@ describe('el retado', () => {
     expect(g.log).not.toContain('jumpTask');
   });
 
+  test('si al volver no son sus Pokémon, vuelve a como estaba', () => {
+    fight();
+    g.hooks.set('copyParty', () => g.put(ADDR.party + 8, mon(77)));
+    end(1);
+    expect(g.pids(ADDR.party)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(duel.outcome()).toMatchObject({ prize: 0 });
+  });
+
+  test('dado por ido el compañero, lo suyo ya no llega al juego', () => {
+    fight();
+    duel.exchange([{ from: 1, type: 62, data: Uint8Array.of(1) }]);
+    g.log.length = 0;
+    duel.exchange([{ from: 1, type: 16, data: Uint8Array.of(0x33) }]);
+    frames(2);
+    expect(g.log).not.toContain('dispatch');
+  });
+
   test('si el juego da por ido al compañero, lo dice', () => {
     fight();
     expect(duel.alone()).toBe(false);
@@ -139,6 +156,24 @@ describe('el compañero', () => {
     duel.partnerGone();
     expect(duel.outcome()?.result).toBe('void');
     expect([duel.phase(), g.r(ADDR.profile + 20)]).toEqual(['idle', 1000]);
+  });
+
+  test('tras volver a su punto de retorno no queda nada de la conexión por soltar', () => {
+    join();
+    duel.partnerGone();
+    duel.outcome();
+    g.log.length = 0;
+    g.field = { ...g.field, busy: false };
+    g.w(ADDR.field + 0x10, 0);
+    frames(5);
+    g.returns.set('createHeap', 0);
+    g.challenge(FOES);
+    frames(1);
+    duel.fightTogether();
+    frames(30);
+    expect(duel.outcome()?.result).toBe('void');
+    expect(g.log).not.toContain('syncFree');
+    expect(g.log).not.toContain('destroyHeap');
   });
 
   test('si algo falla antes de empezar, sigue en su mapa', () => {
