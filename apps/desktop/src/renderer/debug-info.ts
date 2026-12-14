@@ -5,8 +5,13 @@ import { times } from './Toolbar';
 
 type Session = Extract<FromEngine, { t: 'session' }>;
 
+/** La pone build.mjs en la app de desarrollo; en la publicada es null, y vale la que dice Electron. */
+declare const __DEV_VERSION__: string | null | undefined;
+export const DEV_VERSION = typeof __DEV_VERSION__ === 'undefined' ? null : __DEV_VERSION__;
+
 export interface DebugSources {
-  version: string;
+  /** Null: aún no se sabe. */
+  version: string | null;
   session: Pick<Session, 'label' | 'gameCode' | 'level' | 'features' | 'hello'> | null;
   /** La velocidad elegida, y a cuánto va de verdad si se sabe. */
   speed: number;
@@ -32,5 +37,5 @@ export function debugInfo({ version, session, speed, realSpeed, padName }: Debug
         ...session.features.map((f): DebugLine => [f.name, f.available ? 'Funciona' : `No disponible${f.reason ? `: ${f.reason}` : ''}`]),
       ]
     : [['Juego', 'Ninguno']];
-  return [['Versión de la app', version], ...game, ['Mando', padName ?? 'Ninguno']];
+  return [['Versión de la app', version ?? 'Desconocida'], ...game, ['Mando', padName ?? 'Ninguno']];
 }

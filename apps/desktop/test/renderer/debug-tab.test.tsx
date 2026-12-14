@@ -30,6 +30,10 @@ describe('debugInfo', () => {
     ]);
   });
 
+  test('mientras no se sabe la versión, lo dice', () => {
+    expect(debugInfo({ ...nothing, version: null })).toContainEqual(['Versión de la app', 'Desconocida']);
+  });
+
   test('con juego: qué es, cómo se ha reconocido, a cuánto va y qué funciona', () => {
     expect(debugInfo({ ...nothing, session: game, speed: 4, realSpeed: 3.2, padName: 'Xbox Controller' })).toEqual([
       ['Versión de la app', '0.3.0'],

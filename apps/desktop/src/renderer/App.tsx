@@ -6,7 +6,7 @@ import { Audio } from './audio';
 import { ChatPanel } from './Chat';
 import { ControlsTab } from './ControlsTab';
 import { loadControls, saveControls } from './controls';
-import { debugInfo } from './debug-info';
+import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { EngineClient } from './engine-client';
 import { COLUMN, features as featureUis, IN_ROOM } from './features';
@@ -347,7 +347,7 @@ export function App() {
             },
             { id: 'game', label: 'Juego', content: null },
             { id: 'video', label: 'Vídeo', content: null },
-            { id: 'debug', label: 'Depuración', content: <DebugTab info={debugInfo({ version: room?.version ?? '', session, speed: settings.speed, realSpeed, padName })} /> },
+            { id: 'debug', label: 'Depuración', content: <DebugTab info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName })} /> },
           ]}
           onClose={() => {
             setSettingsOpen(false);
