@@ -10,6 +10,8 @@ import { assemble } from '../thumb-asm';
 
 /** Lo que ocupa todo, y dónde va cada parte. */
 export const BLOCK_SIZE = 0x7000;
+/** Detrás de la marca, la huella de lo que va hasta el buzón: cambia sola con el código. Antes de existir, un cero. */
+export const STAMP_AT = 4;
 const CODE_AT = 0x10;
 /** Las direcciones encontradas en esta versión, para cuando el código venga ya puesto en un estado guardado. */
 const FOUND_AT = 0x900;
@@ -634,6 +636,8 @@ export const FOUND = { at: FOUND_AT, words: PACKED_WORDS } as const;
 
 export interface Program {
   base: number;
+  /** La huella de este código, la que hay en `STAMP_AT`. */
+  stamp: number;
   /** Dónde está cada cosa. Las funciones, ya en Thumb. */
   box: number;
   slots: number;
@@ -678,9 +682,12 @@ export function buildProgram(code: BattleCode, base: number): Program {
   dv.setUint32(0, MARK, true);
   whole.set(bytes, CODE_AT);
   packCode(code).forEach((v, i) => dv.setUint32(FOUND_AT + i * 4, v, true));
+  const stamp = whole.reduce((h, b) => Math.imul(h ^ b, 0x01000193), 0x811c9dc5) >>> 0; // FNV-1a
+  dv.setUint32(STAMP_AT, stamp, true);
   const encounter = labels.encounter | 1;
   return {
     base,
+    stamp,
     box: base + BOX_AT,
     slots: base + SLOTS_AT,
     gains: base + GAINS_AT,
@@ -699,5 +706,5 @@ export function buildProgram(code: BattleCode, base: number): Program {
   };
 }
 
-/** Si lo que hay en la base es nuestro, de esta versión de la app o de otra (dentro de un estado de guardado). */
+/** Si lo que hay en la base es nuestro, de esta versión de la app o de otra (dentro de un estado de guardado): de cuál, lo dice `stamp`. */
 export const isOurs = (firstWord: number) => firstWord === MARK;

@@ -81,6 +81,15 @@ describe('con una parte para el resto del equipo (ADR 0044)', () => {
     expect(points(50, [fighter(), fighter()], [], [show(1), show(0, 0), faint(0), show(0, 1), faint(1)])).toEqual([0, 150]);
   });
 
+  test('si los que lucharon caen a la vez que el rival, es la parte del total, como en el juego', () => {
+    const both = [show(1), show(0, 0), show(0, 1), faint(0), show(0, 0), faint(0), faint(1)];
+    expect(points(50, [fighter(), fighter()], [fighter()], both)).toEqual([0, 0, 75]);
+  });
+
+  test('de un rival al que no se enfrentó ninguno de los míos, nada', () => {
+    expect(points(50, [fighter()], [fighter()], [show(0), faint(0), show(1), faint(1)])).toEqual([0, 0]);
+  });
+
   test('Repartir Experiencia no hace nada más', () => {
     expect(points(50, [fighter(), fighter({ item: 216 })], [fighter({ item: 216 })])).toEqual([150, 75, 75]);
   });

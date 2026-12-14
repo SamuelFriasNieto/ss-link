@@ -283,6 +283,20 @@ describe('el compañero', () => {
   });
 });
 
+test('si se carga un estado con el código de otra versión de la app, se cambia por el de esta', () => {
+  // El código de antes también tiene la marca y sigue vivo: sus latidos avanzan. Solo se nota en lo que hace.
+  const mine = g.bytes(BLOCK_ADDR, BOX_AT);
+  const old = mine.slice();
+  old.fill(0, 4, 0x10); // la versión publicada no dejaba nada detrás de la marca
+  old[0x400] ^= 0xff; // en `settle`, que aquí no se ejecuta
+  g.put(BLOCK_ADDR, old);
+  const writes = g.codeWrites;
+  frames(5);
+  expect(g.bytes(BLOCK_ADDR, BOX_AT)).toEqual(mine);
+  expect(g.codeWrites).toBe(writes + 1);
+  challenged();
+});
+
 test('en otro combate está ocupado: no se le pregunta, pero puede, en cuanto acaba', () => {
   g.w(ADDR.field + 0x10, ADDR.task);
   g.w(ADDR.task + 4, g.fn.battleTask | 1);

@@ -112,7 +112,8 @@ export class Gains {
     const half = holders.length > 0 ? Math.floor(total / 2) : total;
     const each = fought.length > 0 ? Math.max(1, Math.floor(half / fought.length)) : 0;
     const shared = holders.length > 0 ? Math.max(1, Math.floor(half / holders.length)) : 0;
-    const bench = benchExp(each, percent);
+    // Si los que lucharon han caído a la vez que el rival, el juego no reparte el total entre nadie: la parte es de todo él.
+    const bench = faced.size > 0 ? benchExp(fought.length > 0 ? each : total, percent) : 0;
     for (const i of alive) {
       const fighter = this.everyone[i];
       let exp = (fought.includes(i) ? each : bench) + (holders.includes(i) ? shared : 0);

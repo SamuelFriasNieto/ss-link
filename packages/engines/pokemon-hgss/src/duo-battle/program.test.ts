@@ -407,6 +407,12 @@ describe('cerrar el combate', () => {
   });
 });
 
+// Los estados de guardado de las versiones publicadas traen en marcha la tarea de cada fotograma, que entra por aquí: si se
+// moviera, al cambiar el código por el de esta versión el juego saltaría a mitad de una instrucción.
+test('la tarea de cada fotograma no cambia de sitio', () => {
+  expect(m.program.tick - BASE).toBe(0xac | 1);
+});
+
 test('una función que no empieza en un múltiplo de 4 también se sustituye', () => {
   const odd = buildProgram({ ...code, fn: { ...fn, netId: fn.netId + 2 } }, BASE);
   for (const { address, bytes } of odd.pieces) m.put(address, bytes);

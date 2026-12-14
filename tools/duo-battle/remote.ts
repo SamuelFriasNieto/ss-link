@@ -1,5 +1,5 @@
 // Un juego de verdad en su propio proceso (player.ts, ADR 0005), y cómo darle órdenes. Lo usan las pruebas con el juego
-// real que necesitan luchar: tools/duo-battle y tools/exp-share.
+// real que necesitan luchar, a solas o en pareja (cli.ts).
 import { type ChildProcess, fork } from 'node:child_process';
 import { join } from 'node:path';
 import type { DuoChallenge, DuoOutcome, DuoPhase } from '@ss-link/family-pokemon';

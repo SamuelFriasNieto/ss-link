@@ -249,7 +249,8 @@ async function scenario(name: string): Promise<void> {
 
 /** El segundo de la copia que se usa en los casos de reparto: a un punto del nivel 18, en el que evoluciona. */
 const TOTODILE = { species: 158, almost: 3797, level: 18, evolved: 159 };
-const [IS_EGG, HP] = [76, 163];
+const [ITEM, IS_EGG, HP] = [6, 76, 163];
+const EXP_SHARE_ITEM = 216;
 /** Lo que ha ganado cada uno. */
 const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - before.mons[i].exp);
 
@@ -313,7 +314,14 @@ async function sharing(name: string): Promise<void> {
     each(await battle('apagado', 0), 0, 'apagado, los demás no ganan nada');
     const full = await battle('cien', 100);
     each(full, 100, 'al 100 %, todos ganan lo mismo que el que lucha');
-    each(await battle('cincuenta', 50), 50, 'al 50 %, en otro combate, la mitad');
+    // En los dos siguientes, el último lleva Repartir Experiencia.
+    await p.ask({ op: 'set', slot: 5, what: ITEM, value: EXP_SHARE_ITEM });
+    const held = (await battle('con el objeto', 0)).exp;
+    check(held[5] === held[0] && Math.abs(held[0] * 2 - full.exp[0]) <= 6 && held[1] === 0, 'apagado, el objeto se lleva la mitad, como siempre');
+    const half = await battle('cincuenta', 50);
+    each(half, 50, 'al 50 %, en otro combate, la mitad');
+    check(half.exp[0] === full.exp[0], 'encendido, el objeto no le quita nada al que lucha');
+    await p.ask({ op: 'set', slot: 5, what: ITEM, value: 0 });
     each(await battle('a mitad', 0, async () => void (await p.ask({ op: 'share', percent: 100 }))), 100, 'encendido con el combate en marcha, también');
     each(
       await battle('estado', 100, async () => {

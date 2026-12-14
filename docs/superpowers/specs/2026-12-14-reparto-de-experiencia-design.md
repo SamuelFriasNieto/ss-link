@@ -24,6 +24,7 @@ Un desplegable en **Ajustes → Juego** con qué parte de la experiencia ganan l
 | Niveles, movimientos y evoluciones | Los hace el juego | Para los seis |
 
 - El porcentaje es de lo que gana **cada uno** de los que combatieron: si un rival da 600 y lucharon dos, cada uno gana 300 y, al 50 %, cada uno del banquillo gana 150. Encima van los extras del juego (entrenador, Huevo Suerte, Pokémon de otro entrenador).
+- Si todos los que lucharon caen a la vez que el rival (Explosión, Mismo Destino), el porcentaje es del total que daba ese rival: es lo que hace el juego.
 - Debilitados, huevos y nivel 100 no ganan nada.
 - Los puntos de esfuerzo van enteros.
 - Con la opción encendida, llevar Repartir Experiencia no hace nada más. Apagada, el juego es exactamente el de siempre.
@@ -49,6 +50,7 @@ Un desplegable en **Ajustes → Juego** con qué parte de la experiencia ganan l
 El reparto ya es nuestro (`gains.ts` y `settle`, ADR 0038). Se amplía de tres a seis:
 
 - `Gains` conoce también a los que se quedan fuera, y aplica el porcentaje y las reglas de arriba.
+- Mueve de sitio los datos del bloque en la memoria del juego. Un estado guardado con una versión anterior trae el código de antes: el bloque lleva ahora una huella de su código, y si no es la de esta versión se cambia.
 - Al repartir, los que se quedaron fuera y han ganado algo se ponen detrás de los que lucharon, en el equipo con el que el juego mira las evoluciones. Al cerrar, cada uno vuelve a su hueco por su PID, como ya se hace.
 
 ### Interfaz

@@ -9,7 +9,7 @@ import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode } from './functions';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
-import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE } from './program';
+import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE } from './program';
 import { StandIn } from './stand-in';
 import { spareFor, type TrainerTeam } from './trainers';
 import { type GamePacket, isSafe, readOut, takeIn } from './wire';
@@ -284,7 +284,8 @@ export class Duel implements DuoBattle {
   /** Lo pone si hace falta, con el mapa libre, y comprueba que sigue ahí: un estado de guardado puede no traerlo. */
   private keepAlive(): void {
     if (this.missing) return;
-    if (this.program && this.started && isOurs(this.u32(this.program.base))) {
+    // Un estado de guardado de otra versión de la app trae su código, vivo y con la misma marca: ese hay que cambiarlo.
+    if (this.program && this.started && isOurs(this.u32(this.program.base)) && this.u32(this.program.base + STAMP_AT) === this.program.stamp) {
       const beats = this.box('beats');
       if (beats !== this.heard.beats) this.heard = { beats, at: this.now() };
       if (this.now() - this.heard.at < SILENCE_MS || !this.deps.watch.read()) return;
