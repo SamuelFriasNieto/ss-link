@@ -142,7 +142,21 @@ describe('el retado', () => {
     expect(g.codeWrites).toBe(before + 1);
   });
 
-  test('si el juego da por ido al compañero, lo dice', () => {
+  test('si se carga un estado mientras espera, el reto se olvida y un sí que llegue tarde no toca nada', () => {
+    challenged();
+    // El estado cargado no tiene el combate retenido: el buzón dice otra cosa y el combate de antes ya no existe.
+    g.w(BOX_ADDR + BOX.phase * 4, PHASE.idle);
+    g.w(BOX_ADDR + BOX.setup * 4, 0x02300000);
+    frames(1);
+    expect([duel.phase(), duel.challenge()]).toEqual(['idle', null]);
+    duel.fightTogether();
+    frames(30);
+    expect(duel.phase()).toBe('idle');
+    expect(g.pids(ADDR.party)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(g.log).not.toContain('createHeap');
+  });
+
+    test('si el juego da por ido al compañero, lo dice', () => {
     fight();
     expect(duel.alone()).toBe(false);
     duel.exchange([{ from: 1, type: 62, data: Uint8Array.of(1) }]);
@@ -163,7 +177,18 @@ describe('el compañero', () => {
     frames(40);
   };
 
-  test('se prepara en su mapa y el combate empieza, en el mismo escenario que el del retado', () => {
+  test.each([
+    ['un fondo', 23],
+    ['un suelo', 23 << 8],
+  ])('con %s que el juego no tiene, se une igual, con el escenario de siempre', (_, scene) => {
+    duel.join({ trainers: [ROQUE], names: ['Roque'], scene });
+    frames(40);
+    expect(duel.phase()).toBe('fighting');
+    const setup = box('setup');
+    expect([g.r(setup + 0x14c), g.r(setup + 0x150)]).not.toContain(23); // lo deja el juego, y no lo que llegó
+  });
+
+    test('se prepara en su mapa y el combate empieza, en el mismo escenario que el del retado', () => {
     duel.join({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8) });
     frames(40);
     const setup = box('setup');

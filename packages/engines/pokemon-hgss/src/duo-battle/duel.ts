@@ -63,6 +63,12 @@ export interface DuelDeps {
 type Script = Generator<void, void>;
 class GaveUp extends Error {}
 
+/** Cuántos fondos (`BattleBg`) y suelos (`Terrain`) de combate tiene el juego, de pret. */
+const BACKGROUNDS = 23;
+const TERRAINS = 23;
+
+const knownScene = (scene: number): boolean => (scene & 0xff) < BACKGROUNDS && scene >>> 8 < TERRAINS;
+
 export class Duel implements DuoBattle {
   private readonly now: () => number;
   private code: BattleCode | null = null;
@@ -167,7 +173,7 @@ export class Duel implements DuoBattle {
   }
 
   fightTogether(): void {
-    if (this.state !== 'challenged') return;
+    if (this.state !== 'challenged' || !this.stillHeld()) return;
     this.state = 'fighting';
     this.clearPackets();
     this.script = this.asChallenged();
@@ -179,8 +185,15 @@ export class Duel implements DuoBattle {
     if (!challenge.trainers.every((t) => t > 0 && t < this.teams.length)) return;
     this.state = 'joining';
     this.clearPackets();
-    this.current = challenge;
+    // Un fondo o un suelo que el juego no tiene le haría leer fuera de sus tablas: entonces, el de siempre.
+    const { scene, ...rest } = challenge;
+    this.current = scene !== undefined && knownScene(scene) ? challenge : rest;
     this.script = this.asPartner();
+  }
+
+  /** El juego sigue con el combate retenido: el reto aún vale. */
+  private stillHeld(): boolean {
+    return this.program !== null && this.box('phase') === PHASE.held;
   }
 
   /** Antes de que el otro sepa que se empieza: desde ese momento, lo que llegue es de este combate y no se puede perder. */
@@ -220,6 +233,8 @@ export class Duel implements DuoBattle {
       else this.partnerGone();
     }
     this.keepAlive();
+    // Un estado cargado mientras se esperaba a la pareja: el combate retenido ya no está, y el reto no vale.
+    if (this.state === 'challenged' && !this.stillHeld()) this.reset();
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
     this.box('armed', this.partner && this.state === 'idle' && this.checked.able && this.yields instanceof Map ? 1 : 0);
