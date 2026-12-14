@@ -87,6 +87,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   beaten: () => [],
   boss: () => null,
   trainers: () => [],
+  saved: () => ({ beaten: [], trainers: [] }),
   catchUp: () => [],
 });
 
@@ -325,7 +326,7 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
 
   test('con una partida de HG/SS manda su estado, y junto a quien también puede sale el botón', () => {
     const s = withPablo();
-    expect(s.duoSent).toContainEqual({ to: '*', msg: duoState(lira) });
+    expect(s.duoSent).toContainEqual({ to: '*', msg: { ...duoState(lira), saved: { beaten: [], trainers: [] } } });
     expect(s.last().friends[0].duo).toEqual({ state: 'none' });
   });
 

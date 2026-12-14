@@ -7,6 +7,7 @@ const eco = { story: 'hgss', name: 'Eco', trainerId: 7 };
 describe('los mensajes de la pareja (ADR 0031)', () => {
   test.each([
     ['el estado, con partida, pareja y jefes', { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52] }],
+    ['el estado con lo que hay guardado', { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52], saved: { beaten: ['gym-falkner'], trainers: [8] } }],
     ['el estado sin partida ni pareja', { v: DUO_VERSION, t: 'state', run: null, partner: null, beaten: [], trainers: [] }],
     ['pedir', { v: DUO_VERSION, t: 'ask' }],
     ['retirar la petición', { v: DUO_VERSION, t: 'cancel' }],
@@ -39,6 +40,8 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
     ['un estado con una pareja que no cuadra', { v: DUO_VERSION, t: 'state', run: lira, partner: { name: 'x' }, beaten: [] }],
     ['un estado con jefes que no cuadran', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: ['Pegaso!'] }],
     ['un estado con entrenadores que no cuadran', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: ['Joey'] }],
+    ['un estado con algo guardado que no cuadra', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: ['Pegaso!'], trainers: [] } }],
+    ['un estado con lo guardado a medias', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: [] } }],
     ['un estado sin jefes', { v: DUO_VERSION, t: 'state', run: lira, partner: null }],
     ['una respuesta sin decir sí o no', { v: DUO_VERSION, t: 'answer', taken: false }],
     ['algo que no es un objeto', 'ask'],

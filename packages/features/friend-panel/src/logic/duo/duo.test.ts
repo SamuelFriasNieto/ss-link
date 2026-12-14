@@ -14,7 +14,17 @@ class FakeStory implements Story {
   /** Si es false, el juego no está libre: no se da nada. */
   free = true;
   asked: string[][] = [];
+  /** Lo que hay guardado en la partida; null, si el motor no lo sabe. */
+  inSave: { keys: string[]; trainers: number[] } | null = { keys: [], trainers: [] };
   constructor(public who: StoryRun | null) {}
+  /** Guarda dentro del juego. */
+  save = () => void (this.inSave = { keys: [...this.beatenKeys], trainers: [...this.beatenTrainers] });
+  /** Vuelve a lo último guardado: se cierra sin guardar, o se carga un estado de entonces. */
+  goBack = () => {
+    this.beatenKeys = [...this.inSave!.keys];
+    this.beatenTrainers = [...this.inSave!.trainers];
+  };
+  saved = () => (this.who && this.inSave ? { beaten: this.inSave.keys.map((k) => this.boss(k)!), trainers: this.inSave.trainers } : unavailable('No se sabe'));
   run = () => this.who ?? unavailable('Sin partida');
   boss = (key: string): StoryBoss | null => (NAMES[key] ? { key, name: NAMES[key] } : null);
   beaten = () => (this.who ? this.beatenKeys.map((k) => this.boss(k)!) : unavailable('Sin partida'));
@@ -122,7 +132,7 @@ describe('quién puede emparejarse', () => {
     r.add('b', 'Bea', eco).duo.receive = (_from, msg) => void sent.push(msg);
     r.meet();
     await r.tick();
-    expect(sent).toContainEqual({ v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: ['gym-falkner'], trainers: [] });
+    expect(sent).toContainEqual({ v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: ['gym-falkner'], trainers: [], saved: { beaten: [], trainers: [] } });
   });
 
   test('sale el botón junto a quien tiene una partida de la misma historia', async () => {
@@ -445,6 +455,7 @@ describe('otro día', () => {
   test('la pareja se recuerda, y lo que había vencido llega aunque no esté', async () => {
     const { r, a, b } = await paired();
     b.story.beatenKeys = ['gym-falkner', 'gym-bugsy'];
+    b.story.save();
     await r.tick(2);
     // Lira carga una partida anterior en otro momento, sola.
     const later = room();
@@ -458,6 +469,7 @@ describe('otro día', () => {
   test('los entrenadores que había vencido también llegan aunque no esté', async () => {
     const { r, a, b } = await paired();
     b.story.beatenTrainers = [8];
+    b.story.save();
     await r.tick(2);
     const later = room();
     const again = later.add('a2', 'Ana', lira, a.storage);
@@ -484,7 +496,7 @@ describe('otro día', () => {
     // Cada mensaje cabe, pero juntos pasan de mil números distintos.
     for (const [from, count] of [[1, 600], [500, 524]]) {
       const trainers = Array.from({ length: count }, (_, i) => from + i);
-      a.duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers });
+      a.duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers, saved: { beaten: [], trainers } });
       await r.tick();
     }
     const later = room();
@@ -503,6 +515,141 @@ describe('otro día', () => {
     await later.tick(3);
     expect(a2.duo.view('b2')).toEqual({ state: 'partner' });
     expect(b2.duo.view('a2')).toEqual({ state: 'partner' });
+  });
+});
+
+describe('salir sin guardar (issue 37)', () => {
+  /** Otro día, en otra sala: cada uno abre su partida por donde la guardó. */
+  const reopen = (r: ReturnType<typeof room>, id: string, p: Player) => {
+    p.story.goBack();
+    const again = r.add(id, p.name, p.story.who, p.storage);
+    again.story.inSave = p.story.inSave;
+    again.story.goBack();
+    return again;
+  };
+
+  test('si ninguno de los dos guarda, al volver el entrenador y el jefe siguen sin vencer', async () => {
+    const { r, a, b } = await paired();
+    a.story.beatenTrainers = [8];
+    b.story.beatenKeys = ['gym-falkner'];
+    await r.tick(3);
+    expect([a, b].map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([[['gym-falkner'], [8]], [['gym-falkner'], [8]]]);
+    const later = room();
+    const again = [reopen(later, 'a2', a), reopen(later, 'b2', b)];
+    later.meet();
+    await later.tick(5);
+    expect(again.map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([[[], []], [[], []]]);
+    expect(again[0].duo.view('b2')).toEqual({ state: 'partner' });
+  });
+
+  test('tampoco si uno vuelve antes de que el otro haya salido', async () => {
+    const { r, a, b } = await paired();
+    a.story.beatenTrainers = [8];
+    await r.tick(3);
+    r.leave('a');
+    const a2 = reopen(r, 'a2', a);
+    r.meet();
+    await r.tick(3);
+    expect(b.story.beatenTrainers).toEqual([8]); // aún no ha salido
+    expect(a2.story.beatenTrainers).toEqual([]);
+    r.leave('b');
+    const b2 = reopen(r, 'b2', b);
+    r.meet();
+    await r.tick(5);
+    expect([a2, b2].map((p) => p.story.beatenTrainers)).toEqual([[], []]);
+  });
+
+  test('ni si los dos cargan un estado anterior, primero uno y luego otro, sin salir de la sala', async () => {
+    const { r, a, b } = await paired();
+    a.story.beatenTrainers = [8];
+    b.story.beatenKeys = ['gym-falkner'];
+    await r.tick(3);
+    a.story.goBack();
+    await r.tick(3);
+    b.story.goBack();
+    await r.tick(3);
+    expect([a, b].map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([[[], []], [[], []]]);
+  });
+
+  test('lo que los dos han deshecho se vuelve a compartir en cuanto uno lo vence otra vez', async () => {
+    const { r, a, b } = await paired();
+    a.story.beatenTrainers = [8];
+    await r.tick(3);
+    a.story.goBack();
+    await r.tick(3);
+    b.story.goBack();
+    await r.tick(3);
+    b.story.beatenTrainers = [8];
+    await r.tick(2);
+    expect(a.story.beatenTrainers).toEqual([8]);
+  });
+
+  test('si tu pareja lo guarda, a ti te vuelve aunque salieras sin guardar', async () => {
+    const { r, a, b } = await paired();
+    a.story.beatenTrainers = [8];
+    await r.tick(3);
+    a.story.goBack();
+    await r.tick(3);
+    expect(a.story.beatenTrainers).toEqual([]);
+    b.story.save();
+    await r.tick(2);
+    expect(a.story.beatenTrainers).toEqual([8]);
+  });
+
+  test('lo que tu pareja tenía sin guardar te llega aunque entres después', async () => {
+    const { r, a, b } = await paired();
+    r.leave('a');
+    b.story.beatenTrainers = [8];
+    await r.tick(2);
+    const a2 = reopen(r, 'a2', a);
+    r.meet();
+    await r.tick(3);
+    expect(a2.story.beatenTrainers).toEqual([8]);
+  });
+
+  test('si tu pareja vuelve a una partida guardada anterior, se olvida lo que había guardado de más', async () => {
+    const { r, a, b } = await paired();
+    b.story.beatenTrainers = [8];
+    b.story.save();
+    a.story.free = false; // a ella aún no le ha llegado
+    await r.tick(2);
+    b.story.beatenTrainers = [];
+    b.story.save();
+    await r.tick(2);
+    const later = room();
+    const a2 = reopen(later, 'a2', a);
+    await later.tick(3);
+    expect(a2.story.beatenTrainers).toEqual([]);
+  });
+
+  test.each([
+    ['una app anterior, que no dice qué tiene guardado', undefined],
+    ['un motor que no lo sabe', null],
+  ])('con %s, todo cuenta como guardado, como antes', async (_what, how) => {
+    const { r, a, b } = await paired();
+    if (how === null) {
+      b.story.inSave = null;
+      b.story.beatenTrainers = [8];
+      await r.tick(2);
+    } else a.duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers: [8] });
+    if (how === undefined) a.duo.tick();
+    const later = room();
+    const a2 = reopen(later, 'a2', a);
+    await later.tick(3);
+    expect(a2.story.beatenTrainers).toEqual([8]);
+  });
+
+  test('lo que guardó una versión anterior de la app no se da: puede ser de antes de salir sin guardar', async () => {
+    const { a } = await paired();
+    const [[key, data]] = [...a.storage.files];
+    const old = JSON.parse(new TextDecoder().decode(data)) as { partner: unknown; name: string };
+    const file = { v: 1, partner: old.partner, name: old.name, beaten: ['gym-falkner'], trainers: [8], always: true };
+    a.storage.files.set(key, new TextEncoder().encode(JSON.stringify(file)));
+    const later = room();
+    const a2 = reopen(later, 'a2', a);
+    await later.tick(3);
+    expect(a2.duo.panel().partner).toMatchObject({ name: 'Bea', always: true });
+    expect([a2.story.beatenKeys, a2.story.beatenTrainers]).toEqual([[], []]);
   });
 });
 

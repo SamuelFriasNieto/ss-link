@@ -132,9 +132,9 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 - Al que hace Surf o Vuelo no se le ve.
 - Se apaga con la casilla **Ver a mis amigos en el juego**, en el panel **Sala**. Los demás te siguen viendo a ti.
 
-**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento. También cuentan el rival, el Team Rocket, las chicas kimono y Rojo: lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
+**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo: lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
 
-- Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo**; si no, te volverá a llegar.
+- Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo.** Si sales sin guardar, solo te vuelve a llegar lo que tu pareja sí haya guardado: si no guarda ninguno, los dos volvéis a ese momento.
 - Nunca te quita nada de lo que ya tienes, pero una vez guardado no se puede deshacer.
 - La pareja se recuerda en este PC, para esa partida. **Deshacer pareja** deja de compartir; lo que ya tienes se queda.
 - Si vas por detrás, algunos te esperan hasta que llegas a ese punto de la historia, para que no te saltes nada que haga falta, como Surf.

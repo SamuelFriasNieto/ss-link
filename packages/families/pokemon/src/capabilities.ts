@@ -79,6 +79,12 @@ export interface StoryGift {
   got: string[];
 }
 
+/** Los jefes y los entrenadores corrientes vencidos, como en `Story.beaten` y `Story.trainers`. */
+export interface StoryProgress {
+  beaten: StoryBoss[];
+  trainers: number[];
+}
+
 /** La historia de una partida: qué jefes ha vencido, y alcanzar a otra que va por delante (ADR 0030). */
 export interface Story {
   /** De quién es la partida cargada. No disponible sin partida empezada, o con una versión que no se reconoce. */
@@ -90,6 +96,11 @@ export interface Story {
    * que les da su juego, en orden. No disponible en los mismos casos que `beaten` (ADR 0033).
    */
   trainers(): number[] | Unavailable;
+  /**
+   * Lo mismo, pero en lo último que se ha guardado dentro del juego: es lo que quedará si se sale ahora (ADR 0043). Todo
+   * vacío si lo guardado es de otra partida o no hay nada. No disponible si no se sabe.
+   */
+  saved(): StoryProgress | Unavailable;
   /** El jefe con esa clave en esta historia, o null si no es de ella. */
   boss(key: string): StoryBoss | null;
   /**
