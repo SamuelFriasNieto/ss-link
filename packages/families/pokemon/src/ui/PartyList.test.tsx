@@ -241,3 +241,49 @@ describe('estrella o barras', () => {
     expect(card().getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+describe('qué se enseña de cada uno', () => {
+  const first = partyMon({ ...gator, item: 249, moves: [{ id: 33, pp: 35 }] });
+  const second = partyMon({ ...gator, pid: 5, species: 25, nickname: 'Pika', item: 249, moves: [{ id: 33, pp: 35 }] });
+  const mons = [first, second];
+
+  test('sin nivel, objeto ni PS en `hidden`, la fila no los lleva (las celdas quedan vacías)', () => {
+    const { container } = render(<PartyList mons={mons} channel={quiet} hidden={['level', 'item', 'hp']} />);
+    expect(container.querySelector('.mon-level')?.textContent).toBe('');
+    expect(container.querySelector('.mon-item')?.textContent).toBe('');
+    expect(container.querySelector('meter')).toBeNull();
+    expect(container.querySelector('.mon-hp')).toBeNull();
+    expect(container.textContent).not.toContain('Nv.');
+    expect(container.textContent).not.toContain('Carbón');
+  });
+
+  test('la tarjeta recibe lo oculto', () => {
+    render(<PartyList mons={mons} channel={quiet} hidden={['moves']} />);
+    fireEvent.mouseEnter(screen.getAllByRole('listitem')[0]);
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Movimientos' })).toBeNull();
+  });
+
+  test('los que están en el campo van marcados', () => {
+    render(<PartyList mons={mons} channel={quiet} active={[1]} />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[1].className).toContain('active');
+    expect(rows[1].getAttribute('aria-current')).toBe('true');
+    expect(rows[0].className).not.toContain('active');
+  });
+
+  test('uno sin desvelar es «?», sin nombre, objeto, título ni tarjeta, y no se pide su icono', () => {
+    const { ch, asked } = channel();
+    const { container } = render(<PartyList mons={mons} channel={ch} unseen={[0]} />);
+    const row = screen.getAllByRole('listitem')[0];
+    expect(within(row).getByText('???')).toBeTruthy();
+    expect(row.querySelector('.mon-unknown')?.textContent).toBe('?');
+    expect(row.querySelector('.mon-item')?.textContent).toBe('');
+    expect(row.getAttribute('title')).toBeNull();
+    expect(row.textContent).toContain(`Nv. ${first.level}`);
+    fireEvent.mouseEnter(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(asked).toEqual([{ t: 'sprites', looks: [lookOf(second)] }]); // el icono del tapado no se pide
+    expect(container.textContent).not.toContain(first.nickname);
+  });
+});
