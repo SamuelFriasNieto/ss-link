@@ -23,7 +23,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
     focusGame,
     states: { slots: [null, null, null, null], canUndo: false },
     onState: vi.fn(),
-    onControls: vi.fn(),
+    onSettings: vi.fn(),
     ...props,
   };
   render(<Toolbar {...all} />);
@@ -491,8 +491,8 @@ describe('Toolbar: el teclado vuelve al juego', () => {
   });
 });
 
-test('Toolbar: el botón Controles abre la ventana, también sin juego', () => {
-  const { onControls } = show({ game: null });
-  fireEvent.click(screen.getByRole('button', { name: 'Controles' }));
-  expect(onControls).toHaveBeenCalledTimes(1);
+test('Toolbar: el botón Ajustes abre la ventana, también sin juego', () => {
+  const { onSettings } = show({ game: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  expect(onSettings).toHaveBeenCalledTimes(1);
 });

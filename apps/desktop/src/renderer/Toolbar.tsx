@@ -1,14 +1,14 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), controles,
+// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), ajustes,
 // pantallas y la columna. Es de la app, no de un juego: existe sin ROM.
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
-import { ClockIcon, ColumnIcon, ControlsIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, ScreensIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { ClockIcon, ColumnIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, ScreensIcon, SettingsIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
 export interface ToolbarProps {
-  /** Con la ventana Controles abierta, la barra no recibe foco ni clics. */
+  /** Con la ventana Ajustes abierta, la barra no recibe foco ni clics. */
   inert?: boolean;
   /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
   game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
@@ -29,8 +29,8 @@ export interface ToolbarProps {
   states: StatesInfo | null;
   /** Guarda o carga el hueco elegido, o deshace la última carga. */
   onState(action: StateAction): void;
-  /** Abre la ventana Controles. */
-  onControls(): void;
+  /** Abre la ventana Ajustes. */
+  onSettings(): void;
 }
 
 export type StateAction = 'save' | 'load' | 'undo';
@@ -68,8 +68,8 @@ export function Toolbar(p: ToolbarProps) {
       <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
         <FullscreenIcon />
       </button>
-      <button type="button" aria-label="Controles" title="Controles: teclado y mando" onClick={p.onControls}>
-        <ControlsIcon />
+      <button type="button" aria-label="Ajustes" title="Ajustes: controles y lo demás" onClick={p.onSettings}>
+        <SettingsIcon />
       </button>
       <Screens settings={s} onChange={onChange} twoScreens={p.twoScreens} after={toGame.after} />
       <button

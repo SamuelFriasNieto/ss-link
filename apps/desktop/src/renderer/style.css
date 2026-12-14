@@ -943,6 +943,78 @@ select {
   gap: 8px;
 }
 
+/* Ajustes: el mismo tamaño en todas las pestañas, para que la ventana no salte al cambiar. */
+.modal.settings {
+  grid-template-rows: auto auto minmax(0, 1fr);
+  width: min(640px, calc(100vw - 32px));
+  height: min(680px, calc(100vh - 32px));
+  overflow: hidden;
+}
+
+.settings > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.settings .tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: #11131a;
+  border: 1px solid #2a2e37;
+  border-radius: 8px;
+}
+
+.settings [role='tab'] {
+  flex: 1;
+  padding: 4px 6px;
+  background: none;
+  border-color: transparent;
+  color: #9aa1ad;
+}
+
+.settings [role='tab']:hover {
+  color: inherit;
+}
+
+.settings [role='tab'][aria-selected='true'] {
+  background: #2b3040;
+  color: inherit;
+}
+
+.settings .panel {
+  overflow: auto;
+}
+
+.settings .actions {
+  align-items: center;
+  margin-top: 10px;
+}
+
+.settings .debug {
+  margin: 0;
+}
+
+.debug > div {
+  display: flex;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid #2a2e37;
+}
+
+.debug dt {
+  flex: none;
+  width: 180px;
+  color: #9aa1ad;
+}
+
+.debug dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 .controls table {
   width: 100%;
   border-collapse: collapse;
@@ -981,7 +1053,7 @@ select {
   background: #f0b45a22;
 }
 
-.controls :focus-visible {
+.settings :focus-visible {
   outline: 2px solid #7c9cff;
   outline-offset: 1px;
 }

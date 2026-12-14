@@ -3,12 +3,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { buttonLabel, keyLabel } from '../../src/renderer/control-names';
-import { ControlsWindow } from '../../src/renderer/ControlsWindow';
+import { ControlsTab } from '../../src/renderer/ControlsTab';
 import { DEFAULT_CONTROLS, type Controls } from '../../src/renderer/controls';
+import { SettingsWindow } from '../../src/renderer/SettingsWindow';
 
 afterEach(cleanup);
 
-/** La ventana con estado de verdad, y un mando de mentira al que se le pueden pulsar botones. */
+/** La pestaña dentro de la ventana Ajustes, con estado de verdad, y un mando de mentira al que se le pueden pulsar botones. */
 function show({ padName = null as string | null } = {}) {
   const listeners = new Set<(b: number) => void>();
   const onClose = vi.fn();
@@ -17,15 +18,26 @@ function show({ padName = null as string | null } = {}) {
     const [controls, setControls] = useState(DEFAULT_CONTROLS);
     latest = controls;
     return (
-      <ControlsWindow
-        controls={controls}
-        onChange={setControls}
-        padName={padName}
-        onPadPress={(cb) => {
-          listeners.add(cb);
-          return { dispose: () => listeners.delete(cb) };
-        }}
+      <SettingsWindow
         onClose={onClose}
+        tabs={[
+          {
+            id: 'controls',
+            label: 'Controles',
+            content: (
+              <ControlsTab
+                controls={controls}
+                onChange={setControls}
+                padName={padName}
+                onPadPress={(cb) => {
+                  listeners.add(cb);
+                  return { dispose: () => listeners.delete(cb) };
+                }}
+              />
+            ),
+          },
+          { id: 'other', label: 'Otra', content: null },
+        ]}
       />
     );
   }
@@ -65,10 +77,10 @@ describe('nombres', () => {
   });
 });
 
-describe('ventana Controles', () => {
+describe('pestaña Controles', () => {
   test('enseña cada acción con su tecla y su botón, los atajos aparte, y el mando conectado', () => {
     show({ padName: 'Xbox Controller' });
-    expect(screen.getByRole('dialog', { name: 'Controles' })).toBeTruthy();
+    expect(screen.getByRole('tabpanel', { name: 'Controles' })).toBeTruthy();
     expect(cell('A, teclado: X')).toBeTruthy();
     expect(cell('A, mando: Derecha (B / ○)')).toBeTruthy();
     expect(cell('Acelerar, teclado: .')).toBeTruthy();
@@ -117,6 +129,25 @@ describe('ventana Controles', () => {
     expect(w.onClose).toHaveBeenCalledTimes(1);
   });
 
+  test('después de pasar por otra pestaña, Esc también cancela la captura sin cerrar', () => {
+    const w = show();
+    fireEvent.click(screen.getByRole('tab', { name: 'Otra' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Controles' }));
+    fireEvent.click(cell('A, teclado: X'));
+    key('Escape');
+    expect(screen.queryByText('Pulsa una tecla…')).toBeNull();
+    expect(w.onClose).not.toHaveBeenCalled();
+  });
+
+  test('al irse a otra pestaña en mitad de una captura, la siguiente tecla ya no se asigna', () => {
+    const w = show();
+    fireEvent.click(cell('A, teclado: X'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Otra' }));
+    key('KeyP');
+    expect(w.controls()).toEqual(DEFAULT_CONTROLS);
+    expect(w.listening()).toBe(0);
+  });
+
   test('la Mayús izquierda no se asigna: se sigue esperando otra tecla', () => {
     const w = show();
     fireEvent.click(cell('A, teclado: X'));
@@ -163,7 +194,7 @@ describe('ventana Controles', () => {
     expect(w.controls()).toEqual(DEFAULT_CONTROLS);
   });
 
-  test('Cerrar cierra, y al cerrarse deja de escuchar el mando', () => {
+  test('Cerrar cierra, y al desmontarse deja de escuchar el mando', () => {
     const w = show();
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
     expect(w.onClose).toHaveBeenCalledTimes(1);

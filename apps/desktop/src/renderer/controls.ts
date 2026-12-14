@@ -9,7 +9,7 @@ export const APP_SHORTCUTS = ['slower', 'faster', 'swap'] as const;
 export type DsButton = (typeof DS_BUTTONS)[number];
 export type AppShortcut = (typeof APP_SHORTCUTS)[number];
 export type Action = DsButton | AppShortcut;
-/** En el orden de la ventana Controles. Si al leer dos acciones comparten tecla, se la queda la primera. */
+/** En el orden de la pestaña Controles. Si al leer dos acciones comparten tecla, se la queda la primera. */
 export const ACTIONS: readonly Action[] = [...DS_BUTTONS, ...APP_SHORTCUTS];
 
 export const BUTTON_BIT: Record<DsButton, number> = {

@@ -69,7 +69,7 @@ pnpm --filter @ss-link/desktop start
 
 Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
 
-Los controles de fábrica. Se cambian en **Controles**, en la barra (teclado y mando):
+Los controles de fábrica. Se cambian en **Ajustes → Controles** (teclado y mando):
 
 | Botón DS | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
@@ -93,7 +93,7 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, la barra lo dice y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
-| Controles | Qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo. Pulsa una casilla y luego la tecla o el botón; `Esc` cancela | |
+| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego** y **Vídeo** aún están vacías | `Esc` cierra |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
 | Columna | El último botón oculta la columna de la derecha (el rival en combate, la sala, los amigos, tu equipo y el chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |

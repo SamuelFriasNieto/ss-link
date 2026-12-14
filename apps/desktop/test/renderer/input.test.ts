@@ -149,7 +149,7 @@ describe('teclas asignables y mando', () => {
     expect(input.state.buttons).toBe(1 << JOYPAD.B);
   });
 
-  test('suspendido (ventana Controles abierta), el juego no recibe nada; al volver, solo lo que siga pulsado en el mando', () => {
+  test('suspendido (ventana Ajustes abierta), el juego no recibe nada; al volver, solo lo que siga pulsado en el mando', () => {
     input.setPad(1 << JOYPAD.B);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
     input.setSuspended(true);
