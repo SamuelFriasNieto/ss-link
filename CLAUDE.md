@@ -53,11 +53,22 @@ pnpm --filter <paquete> test            # un paquete
 4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) ejecuta lint, typecheck, tests y build de lo afectado, uses Bash o PowerShell. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
 5. **Publica la rama (`git push -u origin <rama>`).** El `pre-push` mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el push.
 6. Si el informe marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla), haz commit y repite el push: la puerta pedirá una ronda de arreglos, que normalmente hace el `revisor-ligero`. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano. Decide esa persona: para aceptar los hallazgos pendientes, edita el último informe de `.claude/reviews/<rama>/` (`blocking: false` y una nota `Decisión humana: …`) y el siguiente cambio sigue el criterio normal; para revisar la rama entera desde cero, borra esa carpeta.
-7. Abre el PR con la plantilla: copia el resumen de las revisiones y los hallazgos menores pendientes. La integración continua repite las comprobaciones y es la que decide. **Unir a `main` un cambio de la app la publica sola** para todos los que la tienen instalada (ADR 0017): unir lo decide siempre el colaborador humano.
+7. Abre el PR con la plantilla: copia el resumen de las revisiones y los hallazgos menores pendientes. Si el cambio se nota en el juego o en la app, pon en «Cómo se ha probado» **alguna captura de las pruebas** (ver abajo). La integración continua repite las comprobaciones y es la que decide. **Unir a `main` un cambio de la app la publica sola** para todos los que la tienen instalada (ADR 0017): unir lo decide siempre el colaborador humano.
 
 **Sin revisión**: solo docs/comentarios, formato, erratas, versiones de dependencias sin código, menos de ~20 líneas de código, o solo interfaz (componentes `.tsx` y estilos) por debajo de ~80 líneas, sin tocar contratos. **Revisión completa siempre**: puertos o capacidades del núcleo, formatos de red (si creas uno fuera de un `wire.ts`, añádelo a `tools/harness/classify.mjs`), el adaptador de la partida guardada, un paquete nuevo, o el propio harness aunque sea una línea o un `.md` (`tools/harness/`, `tools/layers/`, `tools/release/`, `.claude/`, `.github/`, este `CLAUDE.md`, el `package.json` de la raíz, `eslint.config.mjs`, `tsconfig.base.json`). **Lo demás**: revisión ligera.
 
 Nunca uses `--no-verify` (ni en el commit ni en el push), `SKIP_SIMPLE_GIT_HOOKS` ni cambies `core.hooksPath` para saltarte la puerta. Los informes se guardan por rama en `.claude/reviews/<rama>/` (cada `/` del nombre de la rama pasa a `_`: `feat/x` → `feat_x`).
+
+## Capturas en el PR
+
+Si el cambio se nota en el juego o en la app, la descripción del PR enseña lo que se ha visto al probarlo: pocas capturas, las que lo demuestran (el antes y el después de un arreglo, lo nuevo funcionando), mejor juntas en una hoja con un pie que diga qué se ve. Sirven **solo para la descripción**: no se quedan ni en el repositorio ni en el equipo.
+
+1. Hazlas en una carpeta temporal **fuera del repositorio**: apunta ahí la carpeta de capturas de las herramientas de `tools/` y el `--screenshot` de la app.
+2. Súbelas a un gist secreto: `gh gist create` (sin `--public`: la imagen se ve igual en el PR) con un `.md` que diga de qué PR son, clónalo en la carpeta temporal, añade solo los `.png` que vas a enlazar y haz push.
+3. Enlázalas en «Cómo se ha probado» con `![qué se ve](https://gist.githubusercontent.com/<usuario>/<id>/raw/<archivo>.png)`.
+4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas.
+
+El repositorio es público, y un gist secreto solo no sale en las listas: quien vea el PR ve las capturas. Que no salga en ellas nada personal. Si el cambio no tiene nada que se vea, dilo en esa sección.
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 
