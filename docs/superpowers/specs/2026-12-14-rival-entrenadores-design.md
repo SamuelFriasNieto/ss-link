@@ -226,6 +226,69 @@ Entrenadores
 
 Son tres PRs. Cada uno se puede unir por separado y deja la app funcionando.
 
-1. **`feat/movimientos-en-la-tarjeta`:** este documento, `PartyMon.moves`, la sección Movimientos, `mon-fields.ts`, `MonFieldsPicker` y `hidden` en `MonSummary` y `PartyList`. Lleva ADR y revisión completa (cambia los datos de `PARTY`). **Se ve:** los movimientos en «Tu equipo» y en el salvaje.
+1. **`feat/movimientos-en-la-tarjeta`:** este documento, `PartyMon.moves`, la sección Movimientos, `mon-fields.ts`, `MonFieldsPicker` y `hidden` en `MonSummary` y `PartyList`, y los nombres del juego sacados de la ROM (sección 7). Lleva dos ADR y revisión completa (cambia los datos de `PARTY` y añade la capacidad `GAME_TEXT`). **Se ve:** los movimientos en «Tu equipo» y en el salvaje, con los nombres de tu juego.
 2. **`feat/combate-por-bandos`:** la investigación, `tools/headless` con `BATTLE`, el contrato nuevo de `BATTLE` con su ADR, el motor, la lógica con `seen` y la prueba con el juego real. El panel se adapta pero sigue enseñando solo salvajes: **no cambia nada visible**. Necesita las ROMs de HeartGold EU y SoulSilver ES.
 3. **`feat/rival-entrenadores`:** los ajustes, la pestaña Juego y el panel con entrenadores, «?» y huecos en el campo. Con capturas en el PR.
+
+## 7. Los nombres del juego, sacados de la ROM de cada jugador (PR 1, ADR 0042)
+
+Al probar los movimientos se vio que la tarjeta decía «Fotosíntesis» donde SoulSilver dice «Síntesis». Las listas de nombres de la app (`moves-es.json`, `abilities-es.json`, `items-es.json`) son las de los juegos actuales. Comparadas con el texto de SoulSilver español, difieren 70 movimientos, 14 habilidades y 130 objetos: hay nombres distintos (Meteoros/Rapidez, Forcejeo/Combate…) y abreviaturas del juego, que solo deja 12 letras («Picotazo Ven», «Máx. Poción»). Las especies coinciden.
+
+**Decisión:** la tarjeta y la lista enseñan los nombres tal como los escribe la ROM de quien mira, con sus abreviaturas y en su idioma. Es lo mismo que ya se hace con los iconos (ADR 0035).
+
+### Familia `pokemon`
+
+- **Capacidad nueva `GAME_TEXT`** (`pokemon.game-text`), que ofrece cada motor:
+
+  ```ts
+  export type NameKind = 'move' | 'ability' | 'item';
+  export interface GameText {
+    /** Los nombres del juego, por número, tal como los escribe la ROM. Null si no se pueden leer. */
+    names(kind: NameKind): Promise<readonly string[] | null>;
+  }
+  ```
+
+- **`gen4/msg.ts`: el formato de los textos de la 4.ª generación.**
+  - Un archivo de mensajes tiene esta cabecera: `u16` número de textos y `u16` semilla.
+  - Después, una tabla de `u32` posición y `u32` longitud por texto, cifrada con `k = (semilla · 0x2FD · (i+1)) & 0xFFFF`, que se aplica como `k | k << 16`.
+  - Cada carácter `u16` se descifra con una clave que empieza en `(0x91BD3 · (i+1)) & 0xFFFF` y suma `0x493D` en cada carácter.
+  - Después se decodifica con `decodeText4`.
+  - `decodeMessages(bytes)` devuelve los textos, o null si el archivo no cuadra (posiciones fuera, tamaño corto). Es de Pokémon, no de la DS: por eso va en la familia, y el NARC lo sigue leyendo `system-nds`.
+- **Los nombres llegan a la interfaz por el canal de cada funcionalidad, como los iconos** (`sprites.ts`):
+  - la interfaz pide `{ t: 'names' }` una vez;
+  - la lógica contesta `{ t: 'names', moves, abilities, items }`, con cada lista o null, usando `serveNames`.
+- **`useGameNames(channel)` (en `ui/`)** devuelve `GameNames`, con `move(id)`, `ability(id)` e `item(id)`.
+  - Usa los de la ROM en cuanto llegan.
+  - Hasta entonces, o si un nombre falta (otro juego, un movimiento más moderno que la ROM), usa las listas de la app como respaldo (`moveName`, `abilityName`, `itemName`, que no cambian). Si tampoco está ahí, `#número`.
+- **`MonSummary`** recibe `names?: GameNames`; sin ella, las listas de la app.
+- **`PartyList`** llama a `useGameNames(channel)`, la usa para el objeto y se la pasa a la tarjeta.
+- El tipo del canal (`SpriteChannel`) acepta también la petición de nombres.
+
+### Motor HG/SS
+
+- Ofrece `GAME_TEXT` leyendo el paquete `a/0/2/7` por el puerto `ROM`, como `SPRITES`. Sin el puerto, no la ofrece.
+- Archivos: **750 movimientos, 720 habilidades, 222 objetos**. Comprobado en HeartGold EU (inglés) y SoulSilver ES: son los mismos.
+- Son constantes del motor. Si una versión los tuviera en otro sitio, pasarían a `versions/*.json`.
+- Cada lista se lee una vez y se recuerda; un fallo no se recuerda.
+- El texto 0 de cada archivo es el «ninguno» del juego («-», «Ninguno»), no un nombre.
+
+### Funcionalidades
+
+- **«Tu equipo», Amigos y «Rival en combate»** contestan la petición de nombres en su lógica.
+- **«Rival en combate»** pasa los nombres a su `MonSummary` con `useGameNames`.
+- **Los equipos de los amigos** se ven con los nombres de **tu** ROM: por la sala solo viajan números, que son los mismos en todas las versiones de un mismo juego.
+
+### Otros juegos en el futuro
+
+- Cada motor da los nombres de su propia ROM: un juego con los nombres modernos los enseña modernos.
+- Otra generación trae su propio lector de textos junto a su motor.
+- En la misma generación solo cambian los números de archivo, que son dato de la versión.
+- Los números de movimiento son los mismos en todas las generaciones. Los de objeto cambian, y eso habrá que diseñarlo si alguna vez se juntan generaciones en una sala (hoy no pueden, ADR 0013).
+
+### Pruebas
+
+- **`decodeMessages`:** con un archivo de mentira que el test cifra con el algoritmo inverso, porque en el repositorio no entra nada de la ROM. Casos: tamaños, posiciones fuera, archivo corto.
+- **El motor:** con una ROM de mentira (como `sprites.test.ts`), con y sin el puerto `ROM`.
+- **`serveNames`, `useGameNames`, `MonSummary` y `PartyList`:** con y sin nombres, y con el respaldo.
+- **Las tres funcionalidades:** contestan la petición.
+- **Con la ROM real:** `tools/names` (`pnpm --filter @ss-link/tools names -- <rom>`) enseña cuántos nombres lee de cada lista y en qué se diferencian de las de la app.
