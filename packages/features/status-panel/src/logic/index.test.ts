@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { lookOf, PARTY, POSITION, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
+import { GAME_TEXT, lookOf, PARTY, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { StatusMsg } from '../messages';
@@ -8,7 +8,7 @@ import { statusPanelLogic } from './index';
 const chikorita: PartyMon = partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
 function ctx() {
-  const posted: StatusMsg[] = [];
+  const posted: (StatusMsg | NamesMsg)[] = [];
   const listeners = new Set<(m: unknown) => void>();
   const bridge: UiBridge = {
     channel: <M>() => ({
@@ -38,6 +38,8 @@ function ctx() {
   };
   return { c, posted, frames, ui };
 }
+
+const sprites = (posted: unknown[]) => posted.filter((m) => (m as { t?: string }).t === 'sprite');
 
 describe('statusPanelLogic', () => {
   test('declara que necesita el canal con la interfaz', () => {
@@ -88,7 +90,7 @@ describe('statusPanelLogic', () => {
     c.capabilities.provide(SPRITES, { icon: async () => sprite }, 'engine');
     statusPanelLogic.activate(c);
     await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
-    expect(posted).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite }]);
+    expect(sprites(posted)).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite }]);
   });
 
   test('sin sprites en este juego, contesta que no hay', async () => {
@@ -96,7 +98,35 @@ describe('statusPanelLogic', () => {
     statusPanelLogic.activate(c);
     await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
     await ui('cualquier cosa');
-    expect(posted).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite: null }]);
+    expect(sprites(posted)).toEqual([{ t: 'sprite', key: spriteKey(lookOf(chikorita)), sprite: null }]);
+  });
+
+  // Los nombres del juego (ADR 0042): salen de la ROM propia, los pida la interfaz o no.
+  const gameText = { names: async (kind: string) => [kind + '0', kind + '1'] };
+  const namesMsg = { t: 'names', moves: ['move0', 'move1'], abilities: ['ability0', 'ability1'], items: ['item0', 'item1'] };
+
+  test('al activarse manda los nombres sin que se los pidan', async () => {
+    const { c, posted } = ctx();
+    c.capabilities.provide(GAME_TEXT, gameText, 'engine');
+    statusPanelLogic.activate(c);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(posted).toEqual([namesMsg]);
+  });
+
+  test('contesta con los nombres que pide la interfaz', async () => {
+    const { c, posted, ui } = ctx();
+    c.capabilities.provide(GAME_TEXT, gameText, 'engine');
+    statusPanelLogic.activate(c);
+    await ui({ t: 'names' });
+    expect(posted.filter((m) => 't' in m && m.t === 'names').at(-1)).toEqual(namesMsg);
+    expect(posted).toHaveLength(2);
+  });
+
+  test('sin GAME_TEXT, contesta las tres listas a null', async () => {
+    const { c, posted, ui } = ctx();
+    statusPanelLogic.activate(c);
+    await ui({ t: 'names' });
+    expect(posted.at(-1)).toEqual({ t: 'names', moves: null, abilities: null, items: null });
   });
 
   test('al desactivarse deja de enviar y de contestar', async () => {
@@ -104,6 +134,6 @@ describe('statusPanelLogic', () => {
     statusPanelLogic.activate(c).dispose();
     frames(12);
     await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
-    expect(posted).toEqual([]);
+    expect(posted.filter((m) => (m as { t?: string }).t !== 'names')).toEqual([]); // los nombres de la activación ya salieron
   });
 });
