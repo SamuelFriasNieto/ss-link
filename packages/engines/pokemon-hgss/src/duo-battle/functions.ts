@@ -84,6 +84,15 @@ export const PRINTS = {
   copyParty: 'b418 1c04 1c0b 22b6 cc03 c303 1e52 d1fb bc18 4770',
 } as const;
 
+/**
+ * `BattleSystem_IsInFrontier`: con el tipo de combate que usamos, el juego cree estar en la Frontera Batalla, y la
+ * pantalla táctil sale con el fondo de allí. Solo decide eso: el fondo, sus baldosas y sus colores. Va en el código del
+ * combate, que se carga con cada uno: se busca entonces, y no hace falta para jugar.
+ */
+export const FRONTIER_CHECK = fingerprint('b508 .... .... 2180 1c02 420a d004 0189 4208 d101 2001 bd08 2000 bd08');
+/** Lo que se pone en su lugar: `movs r0, #0; bx lr`. */
+export const NOT_FRONTIER = Uint8Array.of(0x00, 0x20, 0x70, 0x47);
+
 export type BattleFunction = keyof typeof PRINTS;
 export const FUNCTIONS = Object.keys(PRINTS) as BattleFunction[];
 

@@ -34,6 +34,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 - En este modo el juego no da experiencia ni premio: los reparte nuestro código al acabar el combate, y el premio el motor al volver al mapa.
 - **No se puede guardar un estado durante un combate en pareja** (lo impide el anfitrión de la app): al cargarlo no habría nadie al otro lado, y cerrar ese combate cuelga el juego. Cargar uno de antes cuenta como irse.
 - Si algo falla antes de empezar, el combate del retado vuelve a como estaba (se guarda una copia) y se suelta lo de la conexión. Lo prueban `duel.test.ts` con un juego de mentira y `tools/duo-battle` con el de verdad.
+- El tipo de combate que usamos es el de la Frontera Batalla, y el juego pintaba en la pantalla táctil el fondo de allí. En cada combate en pareja, al cargarse el código del combate, se cambia la comprobación `BattleSystem_IsInFrontier` (por su huella, con `writeCode`) para que conteste que no: solo decide el dibujo de esa pantalla. El escenario del combate (fondo y suelo) viaja en la invitación, y el compañero pelea en el mismo que el retado.
 - `DuoBattle.phase()` dice `busy` en otro combate, que es pasajero; `available()` solo da motivos que duran, y el panel los enseña junto a la pareja.
 - Un estado guardado puede llevar dentro nuestro código. Las direcciones encontradas van en el propio bloque, para reconocerlo al cargarlo en otra sesión.
 - Una función que el juego cambiara en una versión nueva deja esa versión sin combates hasta arreglar su huella, que vale para todas.

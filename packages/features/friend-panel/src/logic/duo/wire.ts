@@ -68,8 +68,8 @@ export interface DataMsg {
 export type BattleMsg =
   /** Puedo unirme a tus combates (o no, y por qué, si no es pasajero), y en cuál estoy. Se manda al aparecer la pareja y cada vez que cambia. */
   | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null; why?: string }
-  /** Me ha retado un entrenador: ¿te unes? */
-  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[] }
+  /** Me ha retado un entrenador: ¿te unes? Con el escenario de mi combate, para que el tuyo sea igual. */
+  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number }
   | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }
   /** El compañero ya está preparado en su mapa: el combate puede empezar. */
   | { v: typeof BATTLE_VERSION; t: 'here'; battle: string }
@@ -108,7 +108,8 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
       const { trainers, names } = x;
       if (!Array.isArray(trainers) || trainers.length < 1 || trainers.length > 2 || !trainers.every(isTrainer)) return null;
       if (!Array.isArray(names) || names.length > 2 || !names.every((n) => typeof n === 'string' && n.length <= 16)) return null;
-      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names] };
+      if (x.scene !== undefined && !(isCount(x.scene) && x.scene <= 0xffff)) return null;
+      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names], ...(x.scene === undefined ? {} : { scene: x.scene }) };
     }
     case 'answer':
       return typeof x.yes === 'boolean' ? { v, t: 'answer', battle, yes: x.yes } : null;

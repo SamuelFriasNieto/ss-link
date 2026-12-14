@@ -210,8 +210,12 @@ async function scenario(name: string): Promise<void> {
 
     if (name === 'solo') {
       await a.ask({ op: 'alone' });
-      await room.step(600);
+      await room.step(300);
+      await room.shot(`${name}-entrada`);
+      await room.step(300);
       await room.shot(`${name}-combate`);
+      for (let i = 0; i < 6; i++) await room.press('A', 60);
+      await room.shot(`${name}-menu`);
       check(a.phase === 'busy' && (await a.ask({ op: 'where' })) === null, 'a solas, el combate empieza como siempre, y mientras está ocupado');
       return;
     }

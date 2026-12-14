@@ -50,6 +50,8 @@ export class FakeDuelGame {
   tick: number | null = null;
   saveGone = false;
   checkpoints = 0;
+  /** Cuántas veces se ha cambiado código ya ejecutado. */
+  codeWrites = 0;
   private nextHeap = ADDR.heap;
 
   constructor() {
@@ -84,7 +86,7 @@ export class FakeDuelGame {
       return off < 0 || off + part.length > MAIN.size ? null : new MemoryView({ name: 'main', base: part.address, size: part.length }, this.ram.slice(off, off + part.length));
     },
     write: (region: string, address: number, bytes: Uint8Array) => region === 'main' && (this.put(address, bytes), true),
-    writeCode: (region: string, pieces: readonly MemoryPiece[]) => pieces.every(({ address, bytes }) => this.memory.write(region, address, bytes)),
+    writeCode: (region: string, pieces: readonly MemoryPiece[]) => (this.codeWrites++, pieces.every(({ address, bytes }) => this.memory.write(region, address, bytes))),
     checkpoint: () => {
       this.checkpoints++;
       const then = this.ram.slice();
@@ -121,6 +123,7 @@ export class FakeDuelGame {
     this.w(s + SETUP.parties, ...ADDR.parties);
     this.w(s + SETUP.profiles, ...ADDR.profiles);
     this.w(s + SETUP.trainerIds + 4, ROQUE);
+    this.w(s + 0x14c, 7, 2); // el escenario: el fondo y el suelo
     this.put(s + SETUP.trainers + TRAINER_SIZE + 1, [trainerClass]);
     this.put(s + SETUP.trainers + TRAINER_SIZE + 0x14, new Uint8Array(encodeText4('Roque').buffer));
     this.setParty(ADDR.parties[0], [1, 2, 3, 4, 5, 6].map((pid) => mon(pid)));

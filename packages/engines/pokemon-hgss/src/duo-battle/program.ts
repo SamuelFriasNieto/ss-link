@@ -74,7 +74,7 @@ export const PHASE = {
 } as const;
 
 /** Campos de las estructuras del juego. */
-export const SETUP = { type: 0, parties: 4, result: 0x14, trainerIds: 0x18, trainers: 0x28, profiles: 0xf8, positions: 0x1a0, side: 0x1b0, mode: 0x1b2, levelUps: 0x178 } as const;
+export const SETUP = { scene: 0x14c, type: 0, parties: 4, result: 0x14, trainerIds: 0x18, trainers: 0x28, profiles: 0xf8, positions: 0x1a0, side: 0x1b0, mode: 0x1b2, levelUps: 0x178 } as const;
 export const TASK = { func: 4, state: 8, env: 12 } as const;
 export const ENCOUNTER = { setup: 0x10 } as const;
 export const PARTY = { capacity: 0, count: 4, mons: 8, mon: 236, max: 6 } as const;

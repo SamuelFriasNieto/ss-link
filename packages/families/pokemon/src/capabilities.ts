@@ -109,6 +109,8 @@ export interface DuoChallenge {
   trainers: number[];
   /** Sus nombres, para la interfaz. */
   names: string[];
+  /** El escenario del combate, del juego del retado: el fondo y, en el byte de arriba, el suelo. */
+  scene?: number;
 }
 
 /** Un paquete entre los dos juegos de un combate en pareja. Solo el juego sabe qué dice. */

@@ -4,7 +4,7 @@
 //
 // El retado pone el orden: lo suyo y lo que le llega del compañero va a los dos juegos en la misma fila. Por eso, si el
 // compañero se va, al retado no le falta nada.
-import type { DuoBattle, DuoOutcome, DuoPacket } from '@ss-link/family-pokemon';
+import type { DuoBattle, DuoChallenge, DuoOutcome, DuoPacket } from '@ss-link/family-pokemon';
 import type { DuoBattlePanel } from '../../messages';
 import { Pipe } from './pipe';
 import { BATTLE_VERSION, type BattleMsg, parseBattleMsg } from './wire';
@@ -43,6 +43,7 @@ interface Battle {
   until: number;
   trainers: number[];
   names: string[];
+  scene?: number;
   partnerName: string;
   pipe: Pipe | null;
   /** Lo que falta por dar al juego propio, en orden. */
@@ -143,12 +144,13 @@ export class DuoBattles {
     const partner = this.deps.partner();
     if (!partner || !this.them?.able || this.them.battle !== null) return duel.fightAlone();
     const id = Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
-    this.begin(id, 0, 'asking', challenge.trainers, challenge.names, partner.name);
-    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names });
+    this.begin(id, 0, 'asking', challenge, partner.name);
+    const scene = challenge.scene === undefined ? {} : { scene: challenge.scene };
+    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names, ...scene });
   }
 
-  private begin(id: string, side: 0 | 1, step: Step, trainers: number[], names: string[], partnerName: string): void {
-    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
+  private begin(id: string, side: 0 | 1, step: Step, { trainers, names, scene }: DuoChallenge, partnerName: string): void {
+    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, ...(scene === undefined ? {} : { scene }), partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
   }
 
   receive(from: string, raw: unknown): void {
@@ -168,7 +170,7 @@ export class DuoBattles {
       if (b && (b.step === 'fighting' || b.step === 'closing') && msg.battle !== b.id) this.lost(duel);
       return;
     }
-    if (msg.t === 'invite') return this.invited(duel, msg.battle, msg.trainers, msg.names, partner);
+    if (msg.t === 'invite') return this.invited(duel, msg.battle, { trainers: msg.trainers, names: msg.names, ...(msg.scene === undefined ? {} : { scene: msg.scene }) }, partner);
     const b = this.battle;
     if (!b || b.id !== msg.battle) return;
     if (msg.t === 'over') this.lost(duel);
@@ -183,13 +185,13 @@ export class DuoBattles {
     this.notify();
   }
 
-  private invited(duel: DuoBattle, id: string, trainers: number[], names: string[], partner: { id: string; name: string }): void {
+  private invited(duel: DuoBattle, id: string, challenge: DuoChallenge, partner: { id: string; name: string }): void {
     if (this.battle || duel.phase() !== 'idle' || duel.available() !== true) {
       if (this.refused !== id) this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'answer', battle: id, yes: false });
       this.refused = id;
       return;
     }
-    this.begin(id, 1, 'asked', trainers, names, partner.name);
+    this.begin(id, 1, 'asked', challenge, partner.name);
     if (this.deps.always.get()) this.answer(true, true);
     this.notify();
   }
@@ -204,7 +206,7 @@ export class DuoBattles {
     if (yes) {
       b.step = 'joining';
       b.until = this.now() + INVITE_MS;
-      this.deps.duel()?.join({ trainers: b.trainers, names: b.names });
+      this.deps.duel()?.join({ trainers: b.trainers, names: b.names, ...(b.scene === undefined ? {} : { scene: b.scene }) });
     } else this.battle = null;
     this.notify();
   }

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
@@ -37,7 +38,7 @@ const challenged = () => {
 describe('el retado', () => {
   test('el combate de un entrenador espera, y a solas sigue como si nada', () => {
     challenged();
-    expect(duel.challenge()).toEqual({ trainers: [ROQUE], names: ['Roque'] });
+    expect(duel.challenge()).toEqual({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8) });
     duel.fightAlone();
     g.runTask(0);
     expect([duel.phase(), box('phase'), g.log.at(-1)]).toEqual(['idle', PHASE.idle, 'encounterTask']);
@@ -124,6 +125,23 @@ describe('el retado', () => {
     expect(g.log).not.toContain('dispatch');
   });
 
+  test('en el combate, la pantalla táctil es la de siempre y no la de la Frontera Batalla, cada vez que se carga', () => {
+    // El código del combate se carga con él, en otro sitio cada vez.
+    const check = [0xb508, 0xf7cf, 0xfd0b, 0x2180, 0x1c02, 0x420a, 0xd004, 0x0189, 0x4208, 0xd101, 0x2001, 0xbd08, 0x2000, 0xbd08];
+    const at = 0x0226ae04;
+    check.forEach((h, i) => g.dv.setUint16(at - 0x02000000 + i * 2, h, true));
+    fight();
+    frames(2);
+    expect(g.dv.getUint16(at - 0x02000000, true)).toBe(0xb508); // aún no ha empezado el combate
+    const before = g.codeWrites;
+    g.w(FAKE_POINTERS.commands, 0x022e0000);
+    frames(2);
+    expect(g.dv.getUint32(at - 0x02000000, true)).toBe(0x47702000); // movs r0, #0; bx lr
+    expect(g.codeWrites).toBe(before + 1);
+    frames(5);
+    expect(g.codeWrites).toBe(before + 1);
+  });
+
   test('si el juego da por ido al compañero, lo dice', () => {
     fight();
     expect(duel.alone()).toBe(false);
@@ -145,8 +163,11 @@ describe('el compañero', () => {
     frames(40);
   };
 
-  test('se prepara en su mapa y el combate empieza', () => {
-    join();
+  test('se prepara en su mapa y el combate empieza, en el mismo escenario que el del retado', () => {
+    duel.join({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8) });
+    frames(40);
+    const setup = box('setup');
+    expect([g.r(setup + 0x14c), g.r(setup + 0x150)]).toEqual([7, 2]);
     expect([duel.phase(), box('phase'), g.checkpoints]).toEqual(['fighting', PHASE.fight, 1]);
   });
 

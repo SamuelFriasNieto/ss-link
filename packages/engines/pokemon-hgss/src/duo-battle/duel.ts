@@ -3,10 +3,10 @@
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
-import { CODE_PART, inRam } from '../code-finder';
+import { CODE_PART, CodeFinder, inRam } from '../code-finder';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import type { FieldWatch } from '../overworld/field-watch';
-import { type BattleCode, findBattleCode, unpackCode } from './functions';
+import { type BattleCode, findBattleCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode } from './functions';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE } from './program';
@@ -85,6 +85,8 @@ export class Duel implements DuoBattle {
   private flying: GamePacket[] = [];
   private pausedAt: number | null = null;
   private battlers = false;
+  /** Ya se ha mirado la pantalla táctil en este combate. */
+  private touchScreen = false;
   /** Los huecos de los que luchan, tal como estaban al empezar. */
   private fought: number[] = [];
   private before: { party: Uint8Array; profile: Uint8Array } | null = null;
@@ -188,6 +190,7 @@ export class Duel implements DuoBattle {
     this.standIn = new StandIn();
     this.pausedAt = null;
     this.battlers = false;
+    this.touchScreen = false;
   }
 
   cancel(): void {
@@ -224,6 +227,7 @@ export class Duel implements DuoBattle {
     if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.watch.read()?.busy === false) this.script = this.chores.shift()!();
     if (this.script) this.advance(this.script);
     if (this.state === 'fighting') {
+      this.calmTouchScreen();
       this.collect();
       if (this.gone) this.answerAlone();
       this.deliver();
@@ -358,7 +362,8 @@ export class Duel implements DuoBattle {
     const setup = this.box('setup');
     const ids = [1, 3].map((i) => this.u32(setup + SETUP.trainerIds + i * 4)).filter((id, i, all) => id !== 0 && all.indexOf(id) === i);
     this.side = 0;
-    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)) };
+    const scene = this.read(setup + SETUP.scene, 8);
+    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)), ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}) };
     this.state = 'challenged';
   }
 
@@ -415,6 +420,11 @@ export class Duel implements DuoBattle {
     const setup = yield* this.need(fn.newSetup, [FIELD_HEAP, DUO_TYPE]);
     this.write(this.program!.slots, Uint8Array.from({ length: PARTY.max }, (_, i) => (this.fought[i] ?? -1) + 1));
     yield* this.call(fn.fillLinkSetup, [setup, field.at, this.program!.slots]);
+    const { scene } = this.current!;
+    if (scene !== undefined) {
+      this.w32(setup + SETUP.scene, scene & 0xff);
+      this.w32(setup + SETUP.scene + 4, scene >>> 8);
+    }
     const [first, second = first] = this.current!.trainers;
     this.w32(setup + SETUP.trainerIds + 4, first);
     this.w32(setup + SETUP.trainerIds + 12, second);
@@ -703,6 +713,18 @@ export class Duel implements DuoBattle {
     this.write(program.in + 4, bytes);
     this.w32(program.in, bytes.length);
     if (pause) this.pausedAt = beats;
+  }
+
+  /**
+   * En cuanto el combate se carga, y antes de que dibuje la pantalla táctil, que no se crea en la Frontera Batalla. Es
+   * código recién cargado, pero un combate anterior en el mismo sitio pudo dejarlo traducido: `writeCode`.
+   */
+  private calmTouchScreen(): void {
+    if (this.touchScreen || !this.u32(this.code!.commandsPointer)) return;
+    this.touchScreen = true;
+    const view = this.deps.memory.read(this.deps.region);
+    const at = view && new CodeFinder(view).only(FRONTIER_CHECK);
+    if (at) this.deps.memory.writeCode(this.deps.region, [{ address: at, bytes: NOT_FRONTIER }]);
   }
 
   private hasBattlers(commands: number): boolean {

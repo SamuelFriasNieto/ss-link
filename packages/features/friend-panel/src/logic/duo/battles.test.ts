@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { DuoBattles, INVITE_MS, LOST_MS } from './battles';
 import type { BattleMsg } from './wire';
 
-const ROQUE: DuoChallenge = { trainers: [51], names: ['Roque'] };
+const ROQUE: DuoChallenge = { trainers: [51], names: ['Roque'], scene: 0x0207 };
 const won: DuoOutcome = { result: 'won', ...ROQUE, prize: 144, levels: [{ name: 'BAYLEEF', level: 17 }] };
 
 /** El juego de uno de los dos: apunta lo que se le pide y lo que le llega. */
@@ -33,7 +33,8 @@ class FakeDuel implements DuoBattle {
   };
   fightAlone = () => this.go('a solas', 'idle');
   fightTogether = () => this.go('juntos', 'fighting');
-  join = () => this.go('se une', 'joining');
+  joined: DuoChallenge | null = null;
+  join = (c: DuoChallenge) => ((this.joined = c), this.go('se une', 'joining'));
   cancel = () => this.go('deja de esperar', 'idle');
   partnerGone = () => void this.log.push('se ha ido');
   exchange = (received: readonly DuoPacket[]) => {
@@ -148,6 +149,7 @@ describe('preguntar', () => {
     samuel.battles.answer(true, false);
     room.run(5000);
     expect(samuel.duel.log).toEqual(['se une']);
+    expect(samuel.duel.joined).toEqual(ROQUE); // con el escenario del combate de Ana
     expect(ana.battles.panel()).toEqual({ state: 'waiting', coming: true });
     expect(ana.duel.log).toEqual([]);
     samuel.duel.now = 'fighting';
