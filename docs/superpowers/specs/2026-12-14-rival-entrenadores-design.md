@@ -11,6 +11,8 @@ Al empezar un combate contra un entrenador, ver su equipo entero en el panel «R
 ## Decisiones
 
 - **Qué se ve de un entrenador:** una lista compacta, como «Tu equipo» (icono, mote, nivel, objeto, PS), con la tarjeta completa al pasar el ratón.
+- **Qué datos se ven es una pieza de la familia, reutilizable** por cualquier panel: la lista de datos, su validación y sus casillas no dependen del panel del rival.
+- **Sin «Verlos»** en un grupo, el panel no enseña nada en ese tipo de combate.
 - **Ajustes por grupo:** Salvajes y Entrenadores, cada uno con «Verlos» y una casilla por dato: Nivel, Objeto, PS, Naturaleza, Habilidad, Estadísticas (con la columna Base), IVs, EVs y Movimientos. Entrenadores tiene además «Ocultar los que aún no han salido». Hay botones Marcar todo y Desmarcar todo.
 - **Ocultar especie:** un Pokémon del entrenador que no ha salido se pinta como «?» y «???». Se desvela al salir al campo y queda desvelado hasta el final del combate.
 - **Alcance:** todos los combates de entrenador: individuales, dobles de un entrenador, dos entrenadores a la vez y combates en pareja (ADR 0038).
@@ -116,17 +118,28 @@ export interface EncounterSide {
 
 ## 4. Interfaz y ajustes
 
-### Ajustes (`encounter-panel/src/ui/settings.ts`)
+### Qué datos se ven de un Pokémon (familia `pokemon`, reutilizable)
+
+La elección de qué datos ver no es del panel del rival. Es una pieza de la familia que cualquier panel puede usar, el de hoy o uno futuro (por ejemplo, qué ver de los amigos), sin conocer al resto:
+
+- **`src/mon-fields.ts`** (sin React, solo datos):
+  - `MON_FIELDS`: la lista de datos que se pueden ocultar, cada uno con su id y su nombre en español (`level` «Nivel», `item` «Objeto», `hp` «PS», `nature` «Naturaleza», `ability` «Habilidad», `stats` «Estadísticas», `ivs` «IVs», `evs` «EVs», `moves` «Movimientos»);
+  - `type MonField`, la unión de esos ids;
+  - `parseHiddenFields(v: unknown): MonField[] | null`, que valida lo guardado, descarta los ids que no existan y devuelve null si no es una lista.
+- **Se guarda lo oculto, no lo visible** (`hidden: MonField[]`), como `hiddenPanels` en la app. Un dato nuevo que se añada más adelante sale visible para todos sin tocar nada, y un id viejo que desaparezca se descarta.
+- **`src/ui/MonFieldsPicker.tsx`:** las casillas de `MON_FIELDS` con `hidden`, `onChange` y `disabled`. No guarda nada ni sabe dónde está; quien lo usa decide dónde se guarda. Lo usa la pestaña Juego dos veces, y lo podrá usar cualquier otro ajuste.
+- **`MonSummary` y `PartyList`** reciben `hidden?: readonly MonField[]` (sin ella, todo, como hoy). Los componentes de pintar no saben de ajustes ni de `localStorage`: solo reciben qué ocultar.
+
+### Ajustes del panel (`encounter-panel/src/ui/settings.ts`)
 
 ```ts
-interface Fields { level; item; hp; nature; ability; stats; ivs; evs; moves: boolean }
 interface EncounterSettings {
-  wild:    { show: boolean; fields: Fields };
-  trainer: { show: boolean; hideUnseen: boolean; fields: Fields };
+  wild:    { show: boolean; hidden: MonField[] };
+  trainer: { show: boolean; hideUnseen: boolean; hidden: MonField[] };
 }
 ```
 
-- Se guardan en `localStorage` con su propia clave (`sslink.encounter`). Si un campo está corrupto, solo ese vuelve al valor de fábrica, como en `apps/desktop/src/renderer/settings.ts`.
+- Se guardan en `localStorage` con su propia clave (`sslink.encounter`). Si un campo está corrupto, solo ese vuelve al valor de fábrica, como en `apps/desktop/src/renderer/settings.ts`; las listas se validan con `parseHiddenFields`.
 - `useEncounterSettings` los comparte entre el panel y la pestaña, en la misma ventana: un cambio se ve en el acto, con Ajustes abierta.
 - **De fábrica:**
   - Salvajes, se ven y todo marcado, como hoy: nadie nota el cambio al actualizar.
@@ -167,22 +180,24 @@ Entrenadores
 ### Componentes de la familia (`family-pokemon/ui`)
 
 - `MonSummary`:
-  - `fields?: Fields` (sin ella, todo, como hoy);
+  - `hidden?: readonly MonField[]` (sin ella, todo, como hoy);
   - sección Movimientos, con el nombre y los PP de cada uno.
 - `PartyList`, con props opcionales:
-  - `fields?`;
+  - `hidden?: readonly MonField[]`;
   - `active?: number[]` (marca los que están en el campo);
-  - `hidden?: number[]` (los pinta como «?»).
+  - `unseen?: number[]` (los pinta como «?», sin tarjeta).
 - «Tu equipo» y Amigos no pasan nada nuevo.
 - Los movimientos salen en la tarjeta propia. En la de un amigo no, porque no viajan por la sala.
-- `Fields` vive en la familia (`ui`), porque la usan los dos componentes y el panel.
+- `MonFieldsPicker`, nuevo (ver «Qué datos se ven de un Pokémon»).
 
 ## 5. Pruebas (TDD)
 
 - **Familia:**
   - los movimientos del PK4 (incluidos los huecos vacíos);
-  - `MonSummary` con y sin `fields`, y su sección Movimientos;
-  - `PartyList` con `active` y `hidden`, sin tarjeta en los ocultos.
+  - `MON_FIELDS` y `parseHiddenFields` (lista válida, ids desconocidos descartados, basura);
+  - `MonFieldsPicker` marca y desmarca, y respeta `disabled`;
+  - `MonSummary` con y sin `hidden`, y su sección Movimientos;
+  - `PartyList` con `hidden`, `active` y `unseen`, sin tarjeta en los no desvelados.
   - «Tu equipo» sigue igual.
 - **Motor, con memoria sintética:**
   - un salvaje;
@@ -211,6 +226,6 @@ Entrenadores
 
 Son tres PRs. Cada uno se puede unir por separado y deja la app funcionando.
 
-1. **`feat/movimientos-en-la-tarjeta`:** este documento, `PartyMon.moves`, la sección Movimientos y `fields` en `MonSummary` y `PartyList`. Lleva ADR y revisión completa (cambia los datos de `PARTY`). **Se ve:** los movimientos en «Tu equipo» y en el salvaje.
+1. **`feat/movimientos-en-la-tarjeta`:** este documento, `PartyMon.moves`, la sección Movimientos, `mon-fields.ts`, `MonFieldsPicker` y `hidden` en `MonSummary` y `PartyList`. Lleva ADR y revisión completa (cambia los datos de `PARTY`). **Se ve:** los movimientos en «Tu equipo» y en el salvaje.
 2. **`feat/combate-por-bandos`:** la investigación, `tools/headless` con `BATTLE`, el contrato nuevo de `BATTLE` con su ADR, el motor, la lógica con `seen` y la prueba con el juego real. El panel se adapta pero sigue enseñando solo salvajes: **no cambia nada visible**. Necesita las ROMs de HeartGold EU y SoulSilver ES.
 3. **`feat/rival-entrenadores`:** los ajustes, la pestaña Juego y el panel con entrenadores, «?» y huecos en el campo. Con capturas en el PR.
