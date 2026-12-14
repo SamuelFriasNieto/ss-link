@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, GAME_TEXT, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
@@ -483,11 +483,15 @@ describe('los sprites (SPRITES, ADR 0035)', () => {
     const sprites = ctx.capabilities.get(SPRITES);
     const look = { species: 152, form: 0, egg: false };
     expect(isUnavailable(sprites) ? sprites : await sprites.icon(look)).toBeNull(); // esa ROM está vacía
+    expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(false);
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(true);
   });
 
   test('donde no se puede leer la ROM, no los ofrece', () => {
-    expect(isUnavailable(activate(new PortRegistry(), 'soul-silver-es').ctx.capabilities.get(SPRITES))).toBe(true);
+    const { ctx } = activate(new PortRegistry(), 'soul-silver-es');
+    expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(true);
   });
 });
