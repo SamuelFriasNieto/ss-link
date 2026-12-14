@@ -222,3 +222,54 @@ describe('FriendPanel: la historia en pareja', () => {
     expect(asked.at(-1)).toEqual({ t: 'duo-end' });
   });
 });
+
+describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
+  const partner = { name: 'Ana', here: true };
+  const open = (battle: NonNullable<FriendPanelMsg['duo']>['battle'], extra = {}) => {
+    const { ch, asked, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ id: 'a1', name: 'Ana', game: 'SoulSilver', party: [], duo: { state: 'partner' } }], duo: { asked: null, partner: { ...partner, ...extra }, battle } });
+    return asked;
+  };
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+  test('pregunta si te unes al combate de tu pareja', () => {
+    const asked = open({ state: 'asked', names: ['Roque'] });
+    expect(screen.getByRole('dialog', { name: '¡Combate en pareja!' }).textContent).toContain('Roque ha retado a Ana.');
+    click('Unirme');
+    expect(asked.at(-1)).toEqual({ t: 'battle-answer', yes: true, always: false });
+  });
+
+  test('se puede marcar para no preguntar más, y al rechazar no cuenta', () => {
+    const asked = open({ state: 'asked', names: ['Ana', 'Bea'] });
+    expect(screen.getByRole('dialog').textContent).toContain('Ana y Bea han retado a Ana.');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Unirme siempre sin preguntar' }));
+    click('Unirme');
+    expect(asked.at(-1)).toEqual({ t: 'battle-answer', yes: true, always: true });
+    click('Ahora no');
+    expect(asked.at(-1)).toEqual({ t: 'battle-answer', yes: false, always: false });
+  });
+
+  test('el retado espera, o pelea a solas', () => {
+    const asked = open({ state: 'waiting', coming: false });
+    expect(screen.getByRole('dialog', { name: 'Esperando a Ana' }).textContent).toContain('Le hemos preguntado');
+    click('Pelear a solas');
+    expect(asked.at(-1)).toEqual({ t: 'battle-alone' });
+  });
+
+  test('elegir qué movimiento olvida, o ninguno', () => {
+    const asked = open({ state: 'move', pokemon: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] });
+    expect(screen.getByRole('dialog', { name: 'BAYLEEF quiere aprender Reflejo' })).toBeTruthy();
+    click('Hoja Afilada');
+    expect(asked.at(-1)).toEqual({ t: 'battle-learn', instead: 2 });
+    click('No aprender Reflejo');
+    expect(asked.at(-1)).toEqual({ t: 'battle-learn', instead: null });
+  });
+
+  test('si te unes siempre, lo dice y se puede cambiar', () => {
+    const asked = open(undefined, { always: true });
+    expect(screen.getByText(/Te unes siempre a sus combates/)).toBeTruthy();
+    click('Preguntarme antes');
+    expect(asked.at(-1)).toEqual({ t: 'battle-ask-first' });
+  });
+});

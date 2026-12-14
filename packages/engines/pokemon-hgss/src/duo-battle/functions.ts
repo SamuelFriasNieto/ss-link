@@ -61,6 +61,8 @@ export const PRINTS = {
   /** `Task_StartEncounter`: la tarea de un combate de la historia; y `CallTask_StartEncounter`, por donde pasan todos. */
   encounterTask: 'b5f8 1c07 .... .... 1c05 1c38 .... .... 1c06 1c38 .... .... 1c04 6820',
   callEncounter: 'b510 1c04 1c08 1c11 1c1a 9b02 .... .... 1c02 4902 1c20 .... .... bd10',
+  /** `Task_StartBattle`: la tarea que está en marcha durante cualquier combate. */
+  battleTask: 'b570 1c04 .... .... 1c05 1c20 .... .... 1c06 1c20',
   /** `FieldSystem_CreateTask(mapa, función, datos)` y `TaskManager_Jump(tarea, función, datos)`. */
   createFieldTask: 'b570 1c05 6928 1c0c 1c16 2800 d001 .... .... 1c28',
   jumpTask: 'b510 1c04 6061 2000 60a0 60e2 6960 2800 d100 d004',

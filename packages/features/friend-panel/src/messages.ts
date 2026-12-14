@@ -20,8 +20,18 @@ export interface DuoPanel {
   /** Quién te está pidiendo ser tu pareja ahora mismo: la ventana lo pregunta con un diálogo. */
   asked: { id: string; name: string } | null;
   /** Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. */
-  partner: { name: string; here: boolean; news?: string } | null;
+  partner: { name: string; here: boolean; news?: string; always?: boolean } | null;
+  /** Lo que hay que decidir de un combate en pareja (ADR 0038), o la espera. */
+  battle?: DuoBattlePanel;
 }
+
+export type DuoBattlePanel =
+  /** A tu pareja la ha retado un entrenador: ¿te unes? */
+  | { state: 'asked'; names: string[] }
+  /** Te han retado a ti. `coming`: ha dicho que sí, y falta que su mapa quede libre. */
+  | { state: 'waiting'; coming: boolean }
+  /** Un Pokémon quiere aprender un movimiento y ya tiene cuatro. Los movimientos van por su número. */
+  | { state: 'move'; pokemon: string; move: number; knows: number[] };
 
 /** Lo que la lógica (motor) envía a la interfaz (ventana). */
 export interface FriendPanelMsg {
@@ -40,7 +50,15 @@ export type FriendPanelRequest =
   | { t: 'duo-ask'; id: string }
   | { t: 'duo-cancel' }
   | { t: 'duo-answer'; yes: boolean }
-  | { t: 'duo-end' };
+  | { t: 'duo-end' }
+  /** Unirse o no al combate de la pareja, y si hacerlo siempre sin preguntar. */
+  | { t: 'battle-answer'; yes: boolean; always: boolean }
+  /** Volver a preguntar antes de unirse. */
+  | { t: 'battle-ask-first' }
+  /** No esperar a la pareja: pelear a solas. */
+  | { t: 'battle-alone' }
+  /** Qué movimiento olvida (0 a 3), o null para no aprender el nuevo. */
+  | { t: 'battle-learn'; instead: number | null };
 
 /** Todo lo que va por el canal, en los dos sentidos, con los sprites que pide la interfaz (ADR 0035). */
 export type FriendPanelMessage = FriendPanelMsg | FriendPanelRequest | SpriteMsg | SpriteRequest;

@@ -537,3 +537,19 @@ describe('deshacer la pareja', () => {
     expect(a3.duo.panel().partner).toBeNull();
   });
 });
+
+describe('volver a la sala', () => {
+  test('si su estado llega antes de que se sepa qué juego tiene, se pide otra vez y la pareja sigue', async () => {
+    const { r, a, b } = await paired();
+    // Bea pierde la conexión y vuelve con otro número. Ella ya ve a Ana, pero Ana aún no sabe qué juego tiene Bea.
+    r.leave('b');
+    const back = r.add('b2', 'Bea', eco, b.storage);
+    back.story = b.story;
+    back.duo.peers([{ id: 'a', name: 'Ana' }]);
+    await r.tick(3);
+    a.duo.peers([{ id: 'b2', name: 'Bea' }]);
+    await r.tick(3);
+    expect(a.duo.partner()).toEqual({ id: 'b2', name: 'Bea' });
+    expect(back.duo.partner()).toEqual({ id: 'a', name: 'Ana' });
+  });
+});

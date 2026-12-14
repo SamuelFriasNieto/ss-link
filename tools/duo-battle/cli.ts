@@ -3,6 +3,7 @@
 // acaben igual, que cada partida siga siendo la suya y que se pueda seguir jugando.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-battle -- <rom A> <copia A.sav> [<rom B> <copia B.sav>] [opciones]
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
+//     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
@@ -10,6 +11,8 @@ import { type ChildProcess, fork } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { DuoChallenge, DuoOutcome, DuoPhase } from '@ss-link/family-pokemon';
+import { startLocalServer } from '../../apps/rooms-server/src/node-server';
+import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
 import type { Answer, Order, WirePacket } from './orders';
 
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -209,6 +212,7 @@ async function scenario(name: string): Promise<void> {
       await room.step(600);
       await room.shot(`${name}-combate`);
       check(a.phase === 'idle' && (await a.ask({ op: 'where' })) === null, 'a solas, el combate empieza como siempre');
+      check((await a.ask({ op: 'available' })) === 'Estás en otro combate', 'y mientras, no se le puede pedir que se una a otro');
       return;
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: RED });
@@ -285,6 +289,78 @@ async function scenario(name: string): Promise<void> {
   }
 }
 
+/** La cadena entera, como en la app: la pareja, la pregunta, el combate por la sala y lo que cuenta el panel al acabar. */
+async function throughTheRoom(name: string): Promise<void> {
+  console.log(`\n== ${name}`);
+  const server = await startLocalServer();
+  const [a, b] = [new Player('A', romA, savA), new Player('B', romB, savB)];
+  try {
+    await Promise.all([a.label, b.label]);
+    await Promise.all([a.boot(), b.boot()]);
+    await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
+    await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    await Promise.all([a.ask({ op: 'app', url: server.url, name: 'Ana' }), b.ask({ op: 'app', url: server.url, name: 'Samuel' })]);
+    await Promise.all([a.ask({ op: 'enter', code: 'PRUEBA' }), b.ask({ op: 'enter', code: 'PRUEBA' })]);
+    const room = new Room(a, b);
+    const panel = async (p: Player) => p.ask<{ panel: FriendPanelMsg | null; news: string[]; busiest: number }>({ op: 'panel' });
+    /** Deja pasar el tiempo hasta que se cumpla algo. */
+    const until = async (ok: () => Promise<boolean>, keys: string[] = []): Promise<boolean> => {
+      for (let i = 0; i < 400; i++) {
+        if (await ok()) return true;
+        await room.step(6, { keys }, {});
+        await room.step(10);
+      }
+      return false;
+    };
+    const friend = async (p: Player) => (await panel(p)).panel?.friends[0];
+    check(await until(async () => (await friend(a))?.duo?.state === 'none' && (await friend(b))?.duo?.state === 'none'), 'los dos se ven en la sala y pueden emparejarse');
+    const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    await a.ask({ op: 'click', request: { t: 'duo-ask', id: (await friend(a))!.id } });
+    check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
+    await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
+    check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
+    await room.step(300);
+    for (let i = 0; i < 4; i++) await room.step(16, { keys: ['UP'] }, {});
+    check(await until(async () => (await panel(a)).panel?.duo?.battle?.state === 'waiting', ['A']), 'a A la reta un entrenador, y su panel espera a B');
+    check(await until(async () => (await panel(b)).panel?.duo?.battle?.state === 'asked'), `a B se le pregunta: ${JSON.stringify((await panel(b)).panel?.duo?.battle)}`);
+    await b.ask({ op: 'click', request: { t: 'battle-answer', yes: true, always: false } });
+    check(await until(async () => a.phase === 'fighting' && b.phase === 'fighting'), 'el combate empieza en los dos');
+    if (name.startsWith('sala-corte')) {
+      const seconds = Number(/\d+$/.exec(name)?.[0] ?? 8);
+      await room.step(1500);
+      await b.ask({ op: 'exit' });
+      const back = Date.now() + seconds * 1000;
+      while (Date.now() < back) await room.step(20);
+      check(a.phase === 'fighting' && b.phase === 'fighting', `durante un corte de ${seconds} segundos los dos esperan`);
+      await b.ask({ op: 'enter', code: 'PRUEBA' });
+    }
+    // Aquí los paquetes no pasan por la herramienta: no se sabe si algo avanza, y se prueba todo.
+    let done = false;
+    for (let i = 0; i < 260 && !done; i++) {
+      for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
+      await room.press('B', 30);
+      done = a.phase === 'idle' && b.phase === 'idle';
+      if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
+    }
+    check(done, 'el combate acaba en los dos juegos');
+    for (let i = 0; i < 40; i++) await room.press(i % 3 ? 'A' : 'B');
+    for (let i = 0; i < 6; i++) await room.press('B');
+    await room.step(600);
+    const [pa, pb] = await Promise.all([panel(a), panel(b)]);
+    for (const [p, { news, busiest }] of [['A', pa], ['B', pb]] as const) console.log(`      ${p}: «${news.join('» «')}» · ${busiest} mensajes en el segundo de más`);
+    check([pa, pb].every(({ news }) => news.some((n) => n.includes('Habéis vencido a'))), 'los dos paneles cuentan la victoria');
+    check([pa, pb].every(({ busiest }) => busiest <= 40), 'nadie pasa del límite del servidor');
+    const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    check([0, 1].every((i) => after[i].run === before[i].run && after[i].money > before[i].money && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya, con su premio');
+    const beaten = await Promise.all([a, b].map((p) => p.ask<number[]>({ op: 'beaten', trainers: [SAGE.trainer] })));
+    check(beaten.every(([x]) => x === 1), 'el entrenador cuenta como vencido en las dos');
+  } finally {
+    a.kill();
+    b.kill();
+    await server.close();
+  }
+}
+
 async function main(): Promise<void> {
   if (onlyPrints) {
     const p = new Player('A', romA, savA);
@@ -295,7 +371,7 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
-  for (const name of (cases ?? 'ganar,perder,solo').split(',')) await scenario(name);
+  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : scenario(name));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 

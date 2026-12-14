@@ -48,3 +48,69 @@ export function parseDuoMsg(x: unknown): DuoMsg | null {
       return null;
   }
 }
+
+// ---- Los combates en pareja (ADR 0040), en otro canal propio: una app anterior no los tiene y no debe verlos.
+
+export const BATTLE_CHANNEL = 'friend-panel.battle';
+export const BATTLE_VERSION = 1;
+
+/** Un paquete del juego: de quién es (0, el retado; 1, el compañero), su tipo y sus datos en base64. */
+export type WirePacket = [from: number, type: number, data: string];
+
+/** `n`: el número del primer paquete que lleva; `ack`: cuántos paquetes del otro han llegado ya, en orden. */
+export interface DataMsg {
+  n: number;
+  ack: number;
+  p: WirePacket[];
+}
+
+export type BattleMsg =
+  /** Puedo unirme a tus combates (o no), y en cuál estoy. Se manda al aparecer la pareja y cada vez que cambia. */
+  | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null }
+  /** Me ha retado un entrenador: ¿te unes? */
+  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[] }
+  | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }
+  /** El compañero ya está preparado en su mapa: el combate puede empezar. */
+  | { v: typeof BATTLE_VERSION; t: 'here'; battle: string }
+  /** Ya no hay combate: se ha retirado la pregunta, o quien lo dice se ha salido de él. */
+  | { v: typeof BATTLE_VERSION; t: 'over'; battle: string }
+  /** Paquetes del juego, en orden (`DataMsg`). */
+  | { v: typeof BATTLE_VERSION; t: 'data'; battle: string; n: number; ack: number; p: WirePacket[] };
+
+/** Lo que cabe: un mensaje entero de la sala son 16 KiB (ADR 0014). */
+export const MAX_PACKET_BYTES = 1500;
+export const MAX_DATA_CHARS = 12 * 1024;
+const MAX_PACKETS = 400;
+const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+const isBattleId = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}$/.test(x);
+const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
+const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x10000;
+const isPacket = (x: unknown): x is WirePacket =>
+  Array.isArray(x) && x.length === 3 && (x[0] === 0 || x[0] === 1) && isCount(x[1]) && x[1] < 0x100 && typeof x[2] === 'string' && x[2].length <= Math.ceil(MAX_PACKET_BYTES / 3) * 4 && BASE64.test(x[2]);
+
+/** Un mensaje de los combates que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
+export function parseBattleMsg(x: unknown): BattleMsg | null {
+  if (!isObj(x) || x.v !== BATTLE_VERSION) return null;
+  const v = BATTLE_VERSION;
+  if (x.t === 'ready') return typeof x.able === 'boolean' && (x.battle === null || isBattleId(x.battle)) ? { v, t: 'ready', able: x.able, battle: x.battle } : null;
+  if (!isBattleId(x.battle)) return null;
+  const battle = x.battle;
+  switch (x.t) {
+    case 'invite': {
+      const { trainers, names } = x;
+      if (!Array.isArray(trainers) || trainers.length < 1 || trainers.length > 2 || !trainers.every(isTrainer)) return null;
+      if (!Array.isArray(names) || names.length > 2 || !names.every((n) => typeof n === 'string' && n.length <= 16)) return null;
+      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names] };
+    }
+    case 'answer':
+      return typeof x.yes === 'boolean' ? { v, t: 'answer', battle, yes: x.yes } : null;
+    case 'here':
+    case 'over':
+      return { v, t: x.t, battle };
+    case 'data':
+      return isCount(x.n) && isCount(x.ack) && Array.isArray(x.p) && x.p.length <= MAX_PACKETS && x.p.every(isPacket) ? { v, t: 'data', battle, n: x.n, ack: x.ack, p: x.p.map(([a, b, c]) => [a, b, c]) } : null;
+    default:
+      return null;
+  }
+}

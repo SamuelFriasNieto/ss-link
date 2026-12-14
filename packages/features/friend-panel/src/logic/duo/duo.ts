@@ -43,6 +43,8 @@ interface DuoRecord {
   name: string;
   /** Lo último que se sabe de lo que ha vencido. Solo crece: si carga una partida anterior, lo recupera de la tuya. */
   beaten: string[];
+  /** Unirse a sus combates sin preguntar (ADR 0038). Una pareja guardada por una versión anterior no lo tiene. */
+  always?: boolean;
   /** Igual, con los entrenadores corrientes (ADR 0033). Una pareja guardada por una versión anterior no los tiene. */
   trainers: number[];
 }
@@ -67,11 +69,11 @@ function parseRecord(bytes: Uint8Array | null): DuoRecord | null {
   try {
     const x: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (typeof x !== 'object' || x === null) return null;
-    const { partner, name, beaten, trainers } = x as { [k: string]: unknown };
+    const { partner, name, beaten, trainers, always } = x as { [k: string]: unknown };
     const run = parseWireRun(partner);
     const keys = parseStoryKeys(beaten);
     const beatenTrainers = trainers === undefined ? [] : parseTrainerNumbers(trainers);
-    return run && keys && beatenTrainers && typeof name === 'string' ? { v: 1, partner: run, name, beaten: keys, trainers: beatenTrainers } : null;
+    return run && keys && beatenTrainers && typeof name === 'string' ? { v: 1, partner: run, name, beaten: keys, trainers: beatenTrainers, ...(always === true ? { always } : {}) } : null;
   } catch {
     return null;
   }
@@ -132,9 +134,14 @@ export class Duo {
     const msg = parseDuoMsg(raw);
     if (!msg || !this.names.has(from)) return;
     switch (msg.t) {
-      case 'state':
+      case 'state': {
+        const first = !this.theirs.has(from);
         this.theirs.set(from, { run: msg.run, partner: msg.partner, beaten: msg.beaten, trainers: msg.trainers });
+        // Lo primero que se le mandó pudo llegarle antes de que supiera qué juego tenemos, y entonces lo descartó (ADR 0031).
+        const state = first ? this.state() : null;
+        if (state && this.mine.run) this.deps.send(from, state);
         break;
+      }
       case 'ask':
         this.asked(from);
         break;
@@ -249,7 +256,7 @@ export class Duo {
     const asked = this.incoming ? { id: this.incoming.id, name: this.name(this.incoming.id) } : null;
     if (!this.record) return { asked, partner: null };
     const here = this.partnerId();
-    const partner = { name: here ? this.name(here) : this.record.name, here: here !== null };
+    const partner = { name: here ? this.name(here) : this.record.name, here: here !== null, ...(this.always ? { always: true } : {}) };
     return { asked, partner: this.news ? { ...partner, news: this.news } : partner };
   }
 
@@ -303,6 +310,31 @@ export class Duo {
     if (!this.record) return null;
     for (const [id, s] of this.theirs) if (s.run && sameRun(s.run, this.record.partner)) return id;
     return null;
+  }
+
+  /** Tu pareja, si está en la sala y tú eres la suya: solo entonces se pelea con ella. */
+  partner(): { id: string; name: string } | null {
+    const id = this.partnerId();
+    const theirs = id === null ? null : this.theirs.get(id)?.partner;
+    return id !== null && theirs && this.mine.run && sameRun(theirs, this.mine.run) ? { id, name: this.name(id) } : null;
+  }
+
+  /** Unirse a sus combates sin preguntar. Se recuerda con la pareja. */
+  get always(): boolean {
+    return this.record?.always === true;
+  }
+  set always(on: boolean) {
+    if (!this.record || this.always === on) return;
+    if (on) this.record.always = true;
+    else delete this.record.always;
+    this.save();
+    this.changed();
+  }
+
+  /** Algo que contar debajo de la pareja. */
+  tell(news: string): void {
+    this.news = news;
+    this.changed();
   }
 
   private isPartner = (id: string) => this.partnerId() === id;

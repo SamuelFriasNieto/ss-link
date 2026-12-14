@@ -1,7 +1,7 @@
 // Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryView, type VideoFrame } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
 import { monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { DUO_BATTLE, type DuoPacket, PARTY, STORY } from '@ss-link/family-pokemon';
@@ -16,6 +16,7 @@ import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/fie
 import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
 import { findGameCode } from '../../packages/engines/pokemon-hgss/src/overworld/game-code';
 import { png } from '../headless/png';
+import { type App, openApp } from './app';
 import type { Answer, Order, WirePacket } from './orders';
 
 const [romPath, savPath] = process.argv.slice(2);
@@ -39,7 +40,9 @@ async function main(): Promise<void> {
   ports.set(MEMORY, emu);
   ports.set(ROM, { size: rom.length, read: async (offset, length) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
-  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const ctx = { ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part) };
+  hgssEngine.activate(ctx, id.match);
+  let app: App | null = null;
   const [duel, party, story] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY)];
   if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story)) throw new Error('El motor no ofrece los combates en pareja');
 
@@ -86,11 +89,12 @@ async function main(): Promise<void> {
         const out: WirePacket[] = [];
         let received: DuoPacket[] = (o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) }));
         for (let i = 0; i < o.frames; i++) {
-          if (o.engine !== false) for (const p of duel.exchange(received)) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
+          if (app) app.frame();
+          else if (o.engine !== false) for (const p of duel.exchange(received)) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           received = [];
           emu.runFrame(i === o.frames - 1);
         }
-        return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: duel.outcome() };
+        return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
       }
       case 'expect':
         return duel.expect(o.partner);
@@ -185,6 +189,17 @@ async function main(): Promise<void> {
               }),
         };
       }
+      case 'app':
+        app = openApp(ctx, o.url, o.name, id.match!.label);
+        return null;
+      case 'enter':
+        return app!.join(o.code);
+      case 'exit':
+        return app!.leave();
+      case 'click':
+        return app!.click(o.request);
+      case 'panel':
+        return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest() };
       case 'shot':
         if (image) png(o.file, image);
         return null;

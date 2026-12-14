@@ -13,11 +13,11 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
-import { DUO_CHANNEL } from './duo/wire';
+import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_PANEL_ID, friendPanelLogic } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
@@ -53,6 +53,7 @@ function fakeNetwork() {
   const sentOn = new Map<string, { to: string; msg: unknown }[]>([
     [FRIEND_PANEL_ID, []],
     [DUO_CHANNEL, []],
+    [BATTLE_CHANNEL, []],
   ]);
   const net: Network = {
     peers: () => peers,
@@ -70,6 +71,8 @@ function fakeNetwork() {
     net,
     sent: sentOn.get(FRIEND_PANEL_ID)!,
     duoSent: sentOn.get(DUO_CHANNEL)!,
+    battleSent: sentOn.get(BATTLE_CHANNEL)!,
+    receiveBattle: (from: string, msg: unknown) => msgCbs.get(BATTLE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     setPeers: (p: RoomPeer[]) => ((peers = p), peerCbs.forEach((cb) => cb(p))),
     receive: (from: string, msg: unknown) => msgCbs.get(FRIEND_PANEL_ID)?.forEach((cb) => cb(from, msg)),
     receiveDuo: (from: string, msg: unknown) => msgCbs.get(DUO_CHANNEL)?.forEach((cb) => cb(from, msg)),
@@ -87,7 +90,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ story = false, sprites = false } = {}) {
+function setup({ story = false, sprites = false, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -115,6 +118,7 @@ function setup({ story = false, sprites = false } = {}) {
   /** Con `started` a false, el juego vuelve a la pantalla de título. */
   const playing = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
+  if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
   const frames = (n: number) => {
@@ -369,5 +373,80 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     s.ui({ t: 'duo-ask' });
     s.ui({ t: 'duo-answer', yes: 'sí' });
     expect(s.duoSent).toHaveLength(before);
+  });
+});
+
+describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
+  /** El juego, retado por Roque cuando se diga. */
+  const fakeDuel = () => {
+    const log: string[] = [];
+    let phase: ReturnType<DuoBattle['phase']> = 'idle';
+    const duel: DuoBattle = {
+      available: () => true,
+      expect: () => {},
+      phase: () => phase,
+      challenge: () => (phase === 'challenged' ? { trainers: [51], names: ['Roque'] } : null),
+      fightAlone: () => void (log.push('a solas'), (phase = 'idle')),
+      fightTogether: () => void (log.push('juntos'), (phase = 'fighting')),
+      join: () => void (log.push('se une'), (phase = 'joining')),
+      cancel: () => void (phase = 'idle'),
+      partnerGone: () => void log.push('se ha ido'),
+      exchange: () => [],
+      outcome: () => null,
+      moves: () => [{ pid: 9, name: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] }],
+      learn: (_pid, move, instead) => void log.push(`aprende ${move} ${instead}`),
+    };
+    return { duel, log, challenged: () => (phase = 'challenged') };
+  };
+  /** Pablo ya es tu pareja y puede unirse. */
+  const paired = () => {
+    const game = fakeDuel();
+    const s = setup({ story: true, duel: game.duel });
+    s.frames(30);
+    s.setPeers([pablo]);
+    s.receiveDuo('p1', { v: 1, t: 'state', run: eco, partner: null, beaten: [], trainers: [] });
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    s.ui({ t: 'duo-answer', yes: true });
+    s.receiveDuo('p1', { v: 1, t: 'state', run: eco, partner: lira, beaten: [], trainers: [] });
+    s.frames(1);
+    s.receiveBattle('p1', { v: 1, t: 'ready', able: true, battle: null });
+    return { ...s, game };
+  };
+
+  test('cuando te retan, se le pregunta a la pareja, y la ventana enseña la espera', () => {
+    const s = paired();
+    expect(s.battleSent).toContainEqual({ to: 'p1', msg: { v: 1, t: 'ready', able: true, battle: null } });
+    s.game.challenged();
+    s.frames(1);
+    expect(s.battleSent).toContainEqual({ to: 'p1', msg: expect.objectContaining({ t: 'invite', trainers: [51], names: ['Roque'] }) as unknown });
+    expect(s.last().duo?.battle).toEqual({ state: 'waiting', coming: false });
+    s.ui({ t: 'battle-alone' });
+    expect(s.game.log).toEqual(['a solas']);
+  });
+
+  test('la pregunta de la pareja sale en la ventana, y «siempre» se puede quitar', () => {
+    const s = paired();
+    s.receiveBattle('p1', { v: 1, t: 'invite', battle: 'ab', trainers: [51], names: ['Roque'] });
+    expect(s.last().duo?.battle).toEqual({ state: 'asked', names: ['Roque'] });
+    s.ui({ t: 'battle-answer', yes: true, always: true });
+    expect(s.game.log).toEqual(['se une']);
+    expect(s.last().duo?.partner).toMatchObject({ always: true });
+    s.ui({ t: 'battle-ask-first' });
+    expect(s.last().duo?.partner).not.toHaveProperty('always');
+  });
+
+  test('a quien no es tu pareja no se le hace caso', () => {
+    const s = paired();
+    s.setPeers([pablo, { ...pablo, id: 'p2', name: 'Otro' }]);
+    s.receiveBattle('p2', { v: 1, t: 'invite', battle: 'ab', trainers: [51], names: ['Roque'] });
+    expect(s.last().duo?.battle?.state).not.toBe('asked');
+  });
+
+  test('el movimiento que se olvida va al juego, y lo que no cuadra se ignora', () => {
+    const s = paired();
+    s.ui({ t: 'battle-learn', instead: 7 });
+    s.ui({ t: 'battle-learn', instead: 2 });
+    s.ui({ t: 'battle-learn', instead: null });
+    expect(s.game.log).toEqual(['aprende 115 2', 'aprende 115 null']);
   });
 });

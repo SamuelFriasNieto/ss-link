@@ -107,8 +107,17 @@ export class Duel implements DuoBattle {
     if (this.missing) return unavailable('Esta versión del juego no permite los combates en pareja');
     if (this.yields === 'none') return unavailable('No se puede leer de la ROM la experiencia de los Pokémon');
     if (!this.deps.save()) return unavailable('Todavía no hay partida');
+    if (this.state === 'idle' && this.inBattle()) return unavailable('Estás en otro combate');
     if (this.team().length === 0) return unavailable('No te queda ningún Pokémon que pueda luchar');
     return true;
+  }
+
+  /** Hay un combate en marcha que no es en pareja: con un salvaje, con un entrenador a solas… */
+  private inBattle(): boolean {
+    const pointer = this.deps.watch.code()?.fieldPointer;
+    const field = this.code && pointer ? this.u32(pointer) : 0;
+    const task = field ? this.u32(field + FIELD.task) : 0;
+    return task !== 0 && this.u32(task + TASK.func) === (this.code!.fn.battleTask | 1);
   }
 
   expect(partner: boolean): void {
@@ -152,14 +161,25 @@ export class Duel implements DuoBattle {
   fightTogether(): void {
     if (this.state !== 'challenged') return;
     this.state = 'fighting';
+    this.clearPackets();
     this.script = this.asChallenged();
   }
 
   join(challenge: DuoChallenge): void {
     if (this.state !== 'idle' || this.available() !== true) return;
     this.state = 'joining';
+    this.clearPackets();
     this.current = challenge;
     this.script = this.asPartner();
+  }
+
+  /** Antes de que el otro sepa que se empieza: desde ese momento, lo que llegue es de este combate y no se puede perder. */
+  private clearPackets(): void {
+    this.inbox = [];
+    this.flying = [];
+    this.standIn = new StandIn();
+    this.pausedAt = null;
+    this.battlers = false;
   }
 
   cancel(): void {
@@ -179,8 +199,10 @@ export class Duel implements DuoBattle {
 
   exchange(received: readonly DuoPacket[]): DuoPacket[] {
     // Lo que no cuadra no llega al juego: sin ello el combate no puede seguir, así que es como si el otro se hubiera ido.
-    if (this.state === 'fighting' && !received.every(isSafe)) this.partnerGone();
-    else this.receive(received);
+    if (this.state === 'fighting') {
+      if (received.every(isSafe)) this.receive(received);
+      else this.partnerGone();
+    }
     this.keepAlive();
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true };
@@ -378,11 +400,6 @@ export class Duel implements DuoBattle {
     yield* this.call(fn.syncInit, [LINK_HEAP.id]);
     this.w32(this.program!.out, 0);
     this.w32(this.program!.in, 0);
-    this.inbox = [];
-    this.flying = [];
-    this.standIn = new StandIn();
-    this.pausedAt = null;
-    this.battlers = false;
     this.box('side', this.side);
     this.box('active', 1);
   }
