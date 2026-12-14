@@ -16,4 +16,4 @@
 
 ## Cómo se ha probado
 
-<!-- Tests añadidos y, si aplica, prueba con el juego real. -->
+<!-- Tests añadidos y, si aplica, prueba con el juego real. Si el cambio se nota en el juego o en la app, alguna captura de las pruebas, subida a un gist secreto y enlazada aquí (ver "Capturas en el PR" en CLAUDE.md); en el equipo no se guarda ninguna. -->
