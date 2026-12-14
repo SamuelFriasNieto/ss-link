@@ -1,6 +1,8 @@
+import { encodePartyPk4 } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { IN_ROOM } from './program';
-import { type GamePacket, isBattlePacket, readOut, takeIn } from './wire';
+import { type GamePacket, isSafe, readOut, takeIn } from './wire';
 
 const packet = (type: number, data: number[] = [], from = 0): GamePacket => ({ from, type, data: Uint8Array.from(data) });
 const ALL = { commands: true, battlers: true };
@@ -44,7 +46,38 @@ describe('lo que se le entrega', () => {
   });
 });
 
-test('solo pasan los tipos de un combate', () => {
-  expect([16, 17, 18, 22, 23, 33].every(isBattlePacket)).toBe(true);
-  expect([0, 3, 15, 19, 21, 34, 62, 70000].some(isBattlePacket)).toBe(false);
+describe('lo que llega de otro jugador', () => {
+  const party = (...mons: Uint8Array[]) => {
+    const data = new Uint8Array(1424);
+    new DataView(data.buffer).setUint32(0, 6, true);
+    new DataView(data.buffer).setUint32(4, mons.length, true);
+    mons.forEach((raw, i) => data.set(raw, 8 + i * 236));
+    return data;
+  };
+  const mon = encodePartyPk4(partyMon({ pid: 9, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 }));
+
+  test.each([
+    ['he llegado', packet(16, [0x32])],
+    ['ha llegado tal jugador', packet(18, [1, 0x32])],
+    ['el final del combate, dicho por el retado', packet(22)],
+    ['una orden', packet(23, [1, 2, 4, 0, 14, 0, 0, 0])],
+    ['un equipo', { from: 1, type: 27, data: party(mon, mon) }],
+  ])('%s pasa', (_what, p) => {
+    expect(isSafe(p)).toBe(true);
+  });
+
+  test.each([
+    ['un tipo que no es de un combate', packet(62, [1])],
+    ['el final del combate, dicho por el compañero', packet(22, [], 1)],
+    ['más largo de lo que cabe', packet(16, [1, 2])],
+    ['un jugador que no existe', packet(18, [2, 0x32])],
+    ['de alguien que no es ninguno de los dos', packet(16, [1], 2)],
+    ['una orden que miente sobre su tamaño', packet(23, [1, 2, 9, 0, 14, 0, 0, 0])],
+    ['una orden para un Pokémon que no existe', packet(23, [1, 4, 1, 0, 14])],
+    ['una orden vacía', packet(23, [1, 2, 0, 0])],
+    ['un equipo vacío', { from: 1, type: 27, data: party() }],
+    ['un equipo con un Pokémon estropeado', { from: 1, type: 31, data: party(mon, new Uint8Array(236).fill(7)) }],
+  ])('%s no llega al juego', (_what, p) => {
+    expect(isSafe(p)).toBe(false);
+  });
 });

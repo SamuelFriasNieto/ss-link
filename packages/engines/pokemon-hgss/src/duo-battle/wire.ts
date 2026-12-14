@@ -1,5 +1,6 @@
 // Las colas de paquetes entre el juego y la app (ADR 0038): leer lo que el juego manda, y prepararle lo que llega.
-import { IN_ROOM } from './program';
+import { decodePartyPk4 } from '@ss-link/family-pokemon';
+import { IN_ROOM, PARTY } from './program';
 
 /** Un paquete del combate, tal como lo hace el juego: quién lo manda (0, el retado; 1, el compañero), su tipo y sus datos. */
 export interface GamePacket {
@@ -14,7 +15,7 @@ export const PACKET = {
   arrived: 16,
   all: 17,
   one: 18,
-  /** Cierra el combate de golpe: el juego solo lo usa si se corta la conexión inalámbrica. */
+  /** El combate se ha acabado: lo dice el retado. */
   close: 22,
   /** Las órdenes de cada turno y sus respuestas. */
   action: 23,
@@ -26,7 +27,36 @@ export const PACKET = {
 /** Antes de los que siguen a este hace falta que el combate haya creado su tabla de paquetes; y antes de las órdenes, sus cuatro Pokémon. */
 const FIRST_OF_BATTLE = PACKET.close;
 
-export const isBattlePacket = (type: number): boolean => (type >= PACKET.arrived && type <= PACKET.one) || (type >= FIRST_OF_BATTLE && type <= PACKET.lastOwn);
+/** El tamaño exacto de cada tipo: el juego los copia en sitios de tamaño fijo. Los de las órdenes lo dicen ellos. */
+const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
+const SIZES: ReadonlyMap<number, number> = new Map([
+  [16, 1], [17, 1], [18, 2], [22, 0], [24, 4], [25, 32], [26, 52], [27, PARTY_SIZE], [28, 1000], [29, 52], [30, 52], [31, PARTY_SIZE], [32, PARTY_SIZE], [33, 136],
+]);
+const PARTIES = [27, 31, 32];
+/** En una orden: hacia quién va (0 a 2), de qué Pokémon del campo es (0 a 3) y el tamaño de lo demás. */
+const ACTION = { header: 4, maxBody: 255 };
+
+/**
+ * Si un paquete que llega de otro jugador se le puede dar al juego sin peligro: de un tipo de los de un combate, con su
+ * tamaño justo y, si es un equipo, con todos sus Pokémon bien cifrados.
+ */
+export function isSafe({ from, type, data }: GamePacket): boolean {
+  if (from !== 0 && from !== 1) return false;
+  if (type === PACKET.action) {
+    const body = data.length - ACTION.header;
+    return body > 0 && body <= ACTION.maxBody && data[0] <= 2 && data[1] <= 3 && (data[2] | (data[3] << 8)) === body;
+  }
+  if (SIZES.get(type) !== data.length) return false;
+  if (type === PACKET.one) return data[0] <= 1;
+  if (type === PACKET.close) return from === 0;
+  return !PARTIES.includes(type) || isParty(data);
+}
+
+function isParty(data: Uint8Array): boolean {
+  const count = new DataView(data.buffer, data.byteOffset).getUint32(PARTY.count, true);
+  if (count < 1 || count > PARTY.max) return false;
+  return Array.from({ length: count }, (_, i) => data.slice(PARTY.mons + i * PARTY.mon, PARTY.mons + (i + 1) * PARTY.mon)).every((raw) => decodePartyPk4(raw) !== null);
+}
 
 /** Lo que hay en la cola de salida. Null si no tiene sentido: entonces hay que dejar el combate. */
 export function readOut(bytes: Uint8Array, from: number): GamePacket[] | null {

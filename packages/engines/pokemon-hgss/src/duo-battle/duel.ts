@@ -12,7 +12,7 @@ import { MAX_MONEY, prizeFor } from './prize';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE } from './program';
 import { StandIn } from './stand-in';
 import { spareFor, type TrainerTeam } from './trainers';
-import { type GamePacket, readOut, takeIn } from './wire';
+import { type GamePacket, isSafe, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 /** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
@@ -178,7 +178,9 @@ export class Duel implements DuoBattle {
   }
 
   exchange(received: readonly DuoPacket[]): DuoPacket[] {
-    this.receive(received);
+    // Lo que no cuadra no llega al juego: sin ello el combate no puede seguir, así que es como si el otro se hubiera ido.
+    if (this.state === 'fighting' && !received.every(isSafe)) this.partnerGone();
+    else this.receive(received);
     this.keepAlive();
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true };
