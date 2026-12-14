@@ -19,7 +19,11 @@ import { png } from '../headless/png';
 import { type App, openApp } from './app';
 import type { Answer, Order, WirePacket } from './orders';
 
-const [romPath, savPath] = process.argv.slice(2);
+/** `speed`: como la app acelerada, el motor solo se entera de uno de cada tantos fotogramas (ADR 0021). */
+const [romPath, savPath, speedText = '1'] = process.argv.slice(2);
+const speed = Math.max(1, Number(speedText));
+let ticks = 0;
+const received: DuoPacket[] = [];
 /** `sub_020538C0(mapa en marcha, mapa, puerta, x, y, dirección)`: lleva al jugador a una casilla. */
 const TRAVEL = fingerprint('b530 b085 1c04 9808 9100 9003 9809 2120 9004 200b 9201 9302 .... .... 1c02 2000');
 /** Otra función es igual salvo por la tarea que lanza. La de esta va justo detrás de ella. */
@@ -87,11 +91,12 @@ async function main(): Promise<void> {
       case 'run': {
         emu.setInput({ buttons: (o.keys ?? []).reduce((m, k) => m | (1 << JOYPAD[k as keyof typeof JOYPAD]), 0), pointer: o.touch ? point(o.touch) : still });
         const out: WirePacket[] = [];
-        let received: DuoPacket[] = (o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) }));
+        // Lo que llega espera al siguiente fotograma que oiga el motor, como en la sala.
+        received.push(...(o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) })));
         for (let i = 0; i < o.frames; i++) {
-          if (app) app.frame();
-          else if (o.engine !== false) for (const p of duel.exchange(received)) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
-          received = [];
+          const heard = ticks++ % speed === 0;
+          if (app && heard) app.frame();
+          else if (!app && heard && o.engine !== false) for (const p of duel.exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           emu.runFrame(i === o.frames - 1);
         }
         return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };

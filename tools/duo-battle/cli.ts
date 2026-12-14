@@ -5,6 +5,7 @@
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
+//   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
 import { type ChildProcess, fork } from 'node:child_process';
@@ -21,7 +22,7 @@ const option = (name: string): string | undefined => {
   const at = args.indexOf(name);
   return at < 0 ? undefined : args.splice(at, 2)[1];
 };
-const [cases, delayText, shots] = [option('--casos'), option('--retraso'), option('--capturas')];
+const [cases, delayText, shots, speedText] = [option('--casos'), option('--retraso'), option('--capturas'), option('--velocidad')];
 const onlyPrints = args.includes('--huellas') && args.splice(args.indexOf('--huellas'), 1).length > 0;
 const [romA, savA, romB = romA, savB = savA] = args.map((a) => resolve(from, a));
 if (!savA) {
@@ -59,7 +60,7 @@ class Player {
 
   constructor(readonly name: string, rom: string, sav: string) {
     // Lo que escribe el núcleo no interesa, y son cientos de líneas.
-    this.child = fork(join(__dirname, 'player.ts'), [rom, sav], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
+    this.child = fork(join(__dirname, 'player.ts'), [rom, sav, speedText ?? '1'], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
     this.label = new Promise((ok, no) => this.waiting.set(0, { ok: (v) => ok(v as string), no }));
     this.child.on('message', (a: Answer) => {
       const w = this.waiting.get(a.id);
