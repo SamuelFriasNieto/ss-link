@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { agentEnv, parseRun } from './claude.mjs';
+import { agentEnv, claudeArgs, parseRun } from './claude.mjs';
 
 const LIMIT = 'usage limit|hit your limit|limit reached|limit will reset';
 const NOW = new Date(2026, 11, 16, 2, 15);
@@ -79,5 +79,21 @@ describe('agentEnv: el agente nunca queda enlazado a una sesión de Claude Code 
 
   test('sin sesión de Claude Code (la tarea programada), solo añade', () => {
     expect(agentEnv({ PATH: 'p' }, { SS_LINK_RECURSOS: 'r' })).toEqual({ PATH: 'p', SS_LINK_RECURSOS: 'r' });
+  });
+});
+
+describe('claudeArgs: el agente de noche, sin la configuración personal de la cuenta en la que corre', () => {
+  const args = claudeArgs({ model: 'sonnet', maxTurns: 150 });
+
+  test('sin preguntar permisos, con salida stream-json y los límites del orquestador', () => {
+    expect(args).toEqual(expect.arrayContaining(['-p', '--permission-mode', 'bypassPermissions', '--output-format', 'stream-json', '--verbose']));
+    expect(args.join(' ')).toContain('--model sonnet');
+    expect(args.join(' ')).toContain('--max-turns 150');
+  });
+
+  test('solo la configuración del repositorio (ni plugins, ni hooks, ni permisos del usuario) y ningún servidor MCP (ni Gmail ni Drive)', () => {
+    expect(args.join(' ')).toContain('--setting-sources project,local');
+    expect(args).toContain('--strict-mcp-config');
+    expect(args).not.toContain('--mcp-config');
   });
 });

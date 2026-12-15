@@ -14,135 +14,48 @@ El PC Windows trabaja solo, por la noche, en los issues `ready-for-agent` del re
 | `prompt.md`, `prompt-ci.md` | Lo que se le dice al agente (ticket nuevo, arreglo de la CI) |
 | `cli.mjs` | `pnpm --filter @ss-link/tools agentes [-- --un-ticket=<n> \| --simular \| --config=<ruta>]` |
 | `noche.ps1` | Lo que lanza la tarea programada: pone el clon en `origin/main` y arranca el orquestador |
-| `instalar.ps1` | La parte de Windows de la fase 0 |
+| `instalar.ps1` | La preparación del PC (fase 0), sin administrador |
 
 Todo `tools/agentes/` es harness: cualquier cambio lleva la revisión completa, y un PR de agente que lo toque nunca se une solo.
 
 ## Fase 0: preparación (una vez)
 
-### 1. Windows, desde tu cuenta y como administrador
+Los agentes trabajan en **tu cuenta de Windows**, con **tu sesión de `gh`** (iniciada por navegador, sin token) y **tu sesión de Claude Code**. No hay cuenta aparte ni nada que ejecutar como administrador (ADR 0045).
 
-Programas para todas las cuentas:
+### Lo que ya está hecho
+
+Lo hizo un agente el 15-12-2026.
+
+**En GitHub**, con tu sesión de `gh` y por `gh api`, porque las reglas `deny` no dejan a ningún Claude usar `gh label` ni `gh repo edit`:
+
+- la rama `agentes`, creada desde `main`;
+- las etiquetas `ready-for-agent`, `agente-trabajando` y `needs-human`;
+- la unión automática del repositorio, activada;
+- los rulesets de `main` y `agentes`: solo por PR, con el check `checks` de `.github/workflows/ci.yml` en verde, y sin borrado ni force-push.
+
+Que `agentes` exija PR importa: la puerta y las reglas `deny` viven en archivos que el agente puede editar en su worktree, y sin esa regla un agente desviado podría publicar directamente en `agentes` un commit que ya tuviera la CI en verde.
+
+**En Windows**, con `instalar.ps1`, que no necesita administrador y se puede repetir:
 
 ```powershell
-winget install OpenJS.NodeJS.LTS   # Node 24
-winget install Git.Git
-winget install GitHub.cli
-corepack enable                     # pnpm 10.34.9 sale del packageManager del repo
-```
-
-Después, en una consola nueva con permisos de administrador, desde una copia del repositorio:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1
+powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1 [-Root C:\ss-agente] [-At 01:00]
 ```
 
 El script hace esto:
 
-- crea la cuenta estándar `ss-agente` (te pide la contraseña);
-- crea `C:\ss-agente\` con sus carpetas y deja `recursos\` en solo lectura para el agente;
-- añade las exclusiones de Defender;
+- comprueba `gh`, Claude Code, Node 24 y pnpm;
+- crea `C:\ss-agente\` con sus carpetas;
+- clona el repositorio en `C:\ss-agente\ss-link` (aparte del tuyo de desarrollo) y hace `pnpm install`;
+- marca de solo lectura las ROMs y partidas de `recursos\`;
 - configura que el PC no se suspenda enchufado;
-- registra la tarea programada «ss-link agentes» a la 01:00, en la cuenta `ss-agente` y solo con su sesión iniciada.
+- registra la tarea programada «ss-link agentes» a la 01:00, en tu cuenta y solo con tu sesión iniciada;
+- añade las exclusiones de Defender, solo si lo ejecutas como administrador.
 
-Admite `-At 23:00` para cambiar la hora. Se puede repetir sin romper nada.
+**El agente no usa tu configuración personal de Claude.** Se lanza con `--setting-sources project,local` y `--strict-mcp-config`: sin tus plugins, sin tus hooks y sin ningún conector (ni Gmail, ni Drive, ni Canva). Solo tiene lo del repositorio: sus reglas, sus agentes revisores y sus órdenes.
 
-**Windows Update.** En Configuración › Windows Update › Opciones avanzadas › Horas activas, pon unas que cubran la noche (por ejemplo, 00:00–09:00). Si no, un reinicio puede cortar la noche. No es grave: la noche siguiente lo recupera.
+### Lo que queda de ti
 
-### 2. GitHub, desde tu cuenta habitual
-
-Estas órdenes van en tu propia terminal, no a través de Claude Code: las reglas `deny` del repositorio no se lo permiten a ningún agente. El token de `ss-agente` tampoco puede hacerlo.
-
-```powershell
-# La rama agentes, desde main
-git fetch origin
-git push origin origin/main:refs/heads/agentes
-
-# Las etiquetas
-gh label create ready-for-agent --color 0E8A16 --description "Listo para que lo trabaje un agente autónomo"
-gh label create agente-trabajando --color FBCA04 --description "Un agente autónomo está trabajando en él"
-gh label create needs-human --color D93F0B --description "El agente autónomo necesita a una persona"
-
-# Unión automática en el repositorio
-gh repo edit --enable-auto-merge
-
-# Reglas: main y agentes solo por PR y con CI; ninguna se borra ni admite force-push
-@'
-{ "name": "main", "target": "branch", "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
-  "rules": [
-    { "type": "deletion" }, { "type": "non_fast_forward" },
-    { "type": "pull_request", "parameters": { "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
-      "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false } },
-    { "type": "required_status_checks", "parameters": { "strict_required_status_checks_policy": false,
-      "required_status_checks": [ { "context": "checks" } ] } } ] }
-'@ | gh api 'repos/{owner}/{repo}/rulesets' --method POST --input -
-
-@'
-{ "name": "agentes", "target": "branch", "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["refs/heads/agentes"], "exclude": [] } },
-  "rules": [
-    { "type": "deletion" }, { "type": "non_fast_forward" },
-    { "type": "pull_request", "parameters": { "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
-      "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false } },
-    { "type": "required_status_checks", "parameters": { "strict_required_status_checks_policy": false,
-      "required_status_checks": [ { "context": "checks" } ] } } ] }
-'@ | gh api 'repos/{owner}/{repo}/rulesets' --method POST --input -
-```
-
-`checks` es el job de `.github/workflows/ci.yml`. Que `agentes` exija PR importa: la puerta y las reglas `deny` viven en archivos que el agente puede editar en su worktree, y sin esa regla un agente desviado podría publicar directamente en `agentes` un commit que ya tuviera la CI en verde.
-
-### 3. Dentro de la cuenta `ss-agente`
-
-Entra en la cuenta (Cambiar de usuario) y abre PowerShell.
-
-**Token de GitHub.** En GitHub, en Settings › Developer settings › Fine-grained tokens, crea un token *fine-grained*:
-
-- **Repository access:** solo `ss-link`.
-- **Repository permissions:**
-  - Contents: Read and write.
-  - Issues: Read and write.
-  - Pull requests: Read and write.
-  - Actions: Read.
-  - Metadata: Read, que se añade solo.
-- **Account permissions:** Gists: Read and write.
-
-Sin el permiso Workflows, el token no puede publicar cambios en `.github/workflows`, y eso es una barrera más.
-
-```powershell
-gh auth login --with-token   # pega el token y pulsa Ctrl+Z, Intro; no lo guardes en un archivo
-gh auth setup-git            # git push usa ese token
-gh auth status
-# Comprueba que puede crear gists, que es donde van las capturas de los PR:
-"prueba" | Out-File -Encoding utf8 $env:TEMP\prueba.md; gh gist create $env:TEMP\prueba.md; Remove-Item $env:TEMP\prueba.md
-```
-
-Si `gh gist create` falla con el token *fine-grained*, usa un token *classic* con los ámbitos `repo`, `gist` y `read:org`. Ten en cuenta que ese token alcanza **todos** tus repositorios, y apúntalo en el ADR 0045. Borra el gist de prueba en gist.github.com.
-
-**Git**, con el nombre y el correo con los que quieras que salgan los commits del agente. Por ejemplo, la dirección *noreply* de GitHub:
-
-```powershell
-git config --global user.name "<nombre>"
-git config --global user.email "<correo>"
-```
-
-**Claude Code**, con tu suscripción:
-
-```powershell
-irm https://claude.ai/install.ps1 | iex
-claude          # inicia sesión y sal con /exit
-claude --version
-```
-
-**El repositorio y los recursos:**
-
-```powershell
-git clone https://github.com/SamuelFriasNieto/ss-link C:\ss-agente\ss-link
-cd C:\ss-agente\ss-link
-pnpm install    # instala también los ganchos de git: la puerta
-```
-
-Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C:\ss-agente\recursos\partidas\`. Hazlo desde tu cuenta, porque `ss-agente` no puede escribir ahí. Las partidas salen en las capturas de los PR, así que usa partidas con un nombre de entrenador neutro. Después escribe `C:\ss-agente\recursos\recursos.json`, con rutas relativas a esa carpeta:
+Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C:\ss-agente\recursos\partidas\`, y vuelve a ejecutar `instalar.ps1` para marcarlas de solo lectura. Las partidas salen en las capturas de los PR, así que usa partidas con un nombre de entrenador neutro. Después escribe `C:\ss-agente\recursos\recursos.json`, con rutas relativas a esa carpeta:
 
 ```json
 {
@@ -172,7 +85,9 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 - `minutosMinimos`: no se empieza un ticket con menos tiempo que ese hasta el final de la ventana.
 - `limiteUso`: el texto con el que `claude` dice que se ha llegado al límite de la suscripción.
 
-**Deja la sesión abierta.** Cierra las ventanas y pasa a tu cuenta con «Cambiar de usuario», sin cerrar la sesión. La tarea solo corre con la sesión de `ss-agente` iniciada, porque Electron necesita escritorio.
+**Deja la sesión abierta por la noche.** Puede estar bloqueada, pero no cerrada: la tarea solo corre con tu sesión iniciada, porque Electron necesita escritorio.
+
+**Windows Update (opcional).** En Configuración › Windows Update › Opciones avanzadas › Horas activas, pon unas que cubran la noche (por ejemplo, 00:00–09:00). Si no, un reinicio puede cortar la noche. No es grave: la noche siguiente lo recupera.
 
 ## Uso diario
 
@@ -182,17 +97,17 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
   - Los que necesitan a alguien tienen `needs-human` y un comentario que explica por qué.
 - **Publicar.** Cuando quieras que llegue a los jugadores, abre el PR `agentes → main` y únelo con **merge commit**, como los demás. Con *squash*, `agentes` y `main` se separan.
 - **Devolver un ticket a la cola.** Quita `needs-human` y la asignación. Si su rama ya tiene trabajo, el agente sigue desde ella.
-- **Probar a mano**, desde `C:\ss-agente\ss-link` en la cuenta `ss-agente`:
+- **Probar a mano**, desde `C:\ss-agente\ss-link`:
   - `pnpm --filter @ss-link/tools agentes -- --simular`: lo recorre todo sin lanzar a Claude ni escribir en GitHub.
   - `pnpm --filter @ss-link/tools agentes -- --un-ticket=<n>`: trabaja solo ese issue, a cualquier hora.
   - Se puede lanzar también desde una sesión de Claude Code. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como de noche.
 
 ## Qué hacer si…
 
-- **Se fue la luz, se reinició Windows o se cerró la sesión.** La noche siguiente lo arregla al arrancar: lo que quedó a medias pasa a `needs-human` sin unirse, y los worktrees se borran. Si se cerró la sesión de `ss-agente`, la tarea no corre hasta que la vuelvas a abrir.
+- **Se fue la luz, se reinició Windows o se cerró la sesión.** La noche siguiente lo arregla al arrancar: lo que quedó a medias pasa a `needs-human` sin unirse, y los worktrees se borran. Si se cerró tu sesión, la tarea no corre hasta que la vuelvas a abrir.
 - **La puesta al día `main → agentes` tiene conflicto.** El orquestador lo comenta en ese PR y no trabaja hasta que lo resuelvas.
 - **Un test del núcleo falla de vez en cuando.** En el PC se ejecutan tests de `libretro-desktop` que la CI se salta. El agente debe crear un issue (sin `ready-for-agent`), no apagarlo.
-- **Las capturas con la sesión bloqueada.** Si `--screenshot` no saca la imagen con la sesión de `ss-agente` bloqueada, apúntalo aquí; el agente usará entonces `headless`.
+- **Las capturas con la sesión bloqueada.** Si `--screenshot` no saca la imagen con la sesión bloqueada, apúntalo aquí; el agente usará entonces `headless`.
 
 ## Lo que protege `main`
 
@@ -203,7 +118,7 @@ Con una sola cuenta de GitHub, GitHub no distingue al agente de ti. Por eso hay 
 3. **El orquestador.** Solo une `agent/issue-<n> → agentes` y `main → agentes`, por PR y con CI, y nunca un PR que toque el harness.
 4. **Los rulesets de GitHub.**
 
-El token *fine-grained* limita el daño al repositorio `ss-link` si algo falla.
+Si algo se saltara las cuatro capas, el agente actuaría como tú: con tu sesión de `gh` (todos tus repositorios) y en tu cuenta de Windows. Lo aceptaste al elegir tu cuenta (ADR 0045).
 
 ## Prueba en el PC (con alguien delante, tras la fase 0)
 
@@ -214,8 +129,8 @@ Con un issue pequeño creado para la prueba:
    - El agente usa una herramienta de `tools/` con las ROMs de `recursos`.
    - El PR lleva capturas.
    - La puerta lanza el `revisor-ligero`, que tiene que funcionar con `claude -p`.
-3. Con la sesión de `ss-agente` bloqueada, `--screenshot` sigue sacando la imagen. Si no, apúntalo en «Qué hacer si…».
+3. Con la sesión bloqueada, `--screenshot` sigue sacando la imagen. Si no, apúntalo en «Qué hacer si…».
 4. Un ticket imposible a propósito acaba en `needs-human` con un comentario útil, y el orquestador pasa al siguiente.
 5. Un PR con la CI en rojo a propósito tiene un intento de arreglo y, al segundo fallo, pasa a `needs-human`.
-6. Desde `ss-agente`, como si fuera el agente, fallan `git push origin main`, `gh pr merge` y un push a `agentes`.
+6. Desde `claude -p` con `SS_LINK_AGENTE=1`, como si fuera el agente, fallan `git push origin main`, `gh pr merge` y un push a `agentes`.
 7. Una noche completa con 2 o 3 tickets reales. Al día siguiente, el resumen cuadra con GitHub y no quedan worktrees ni procesos de Electron vivos.

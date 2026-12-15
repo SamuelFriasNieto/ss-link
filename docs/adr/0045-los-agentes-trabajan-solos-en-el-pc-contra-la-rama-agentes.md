@@ -17,7 +17,7 @@ Hay tres restricciones:
 ## Decisión
 
 - **Rama `agentes`.** Los agentes trabajan cada ticket en una rama `agent/issue-<n>` que sale de `agentes`, y abren el PR contra `agentes`. El orquestador lo une con `gh pr merge --auto --squash` cuando la CI está en verde. `agentes → main` lo une siempre Samuel. `agentes` se pone al día con `main` mediante un PR `main → agentes` con *merge commit*.
-- **Orquestador en `tools/agentes/`.** Es un script de Node, sin dependencias nuevas, que lanza el Programador de tareas en una cuenta local estándar `ss-agente`. Trabaja un ticket a la vez con `claude -p --permission-mode bypassPermissions` dentro de una ventana horaria y con un tope de tickets por noche. Siempre corre desde un clon en `origin/main`.
+- **Orquestador en `tools/agentes/`.** Es un script de Node, sin dependencias nuevas, que lanza el Programador de tareas en la cuenta de Windows de Samuel. Trabaja un ticket a la vez con `claude -p --permission-mode bypassPermissions` dentro de una ventana horaria y con un tope de tickets por noche. Siempre corre desde un clon en `origin/main`.
 - **Qué tickets coge.** Solo issues que creó Samuel y cuya etiqueta `ready-for-agent` puso él, sin bloqueadores abiertos, ni nativos ni escritos como `Blocked by #N`. Entre esos, el de número más bajo.
 - **Cuándo un ticket está hecho.** Cuando su PR se une a `agentes`, el orquestador cierra el issue, porque `Closes #N` solo funciona contra la rama por defecto. «Cerrado» significa «en `agentes`», no «publicado».
 - **Solo PR y CI del propio repositorio.** El orquestador descarta los PR de forks (`isCrossRepository`), lee la CI por el commit de cabeza del PR y solo arregla la CI de issues de confianza: el log entra en el prompt.
@@ -28,16 +28,19 @@ Hay tres restricciones:
   3. **El orquestador.** Solo une `agent/issue-<n> → agentes` y `main → agentes`, siempre por PR y con CI.
   4. **Los rulesets de GitHub.** PR y CI obligatorios, y sin borrado ni force-push, en `main` y en `agentes`. Que `agentes` exija PR importa: las capas 1 y 2 viven en archivos que el agente puede editar en su worktree.
 - **`tools/agentes/` es harness.** Cualquier cambio en esa carpeta lleva la revisión completa (`classify.mjs`).
-- **El token de `gh`.** En `ss-agente` se usa un token *fine-grained* limitado a `ss-link`.
+- **La cuenta de Samuel, sin token.** El agente usa la sesión de `gh` y de Claude Code de esa cuenta: `gh` iniciado por navegador, sin token personal. Así no hay nada que instalar a mano: `instalar.ps1` no necesita administrador, y la parte de GitHub (rama `agentes`, etiquetas, unión automática y rulesets) la hizo un agente. Lo decidió Samuel el 15-12-2026, porque considera segura su cuenta.
+- **El agente no carga la configuración personal de esa cuenta.** `claude` se lanza con `--setting-sources project,local` (ni los plugins, ni los hooks, ni los permisos del usuario) y `--strict-mcp-config` (ningún servidor MCP, tampoco los conectores de claude.ai como Gmail o Drive, que un prompt ajeno podría usar). Tampoco hereda el enlace con una sesión de Claude Code abierta (`agentEnv`): si lo heredara, pasaría sus peticiones de permiso a esa persona.
 
 ## Alternativas consideradas
 
 - **Agentes en la nube (Sandcastle o similares).** No tienen Windows con el núcleo, Electron ni las ROMs, y sin eso no se puede probar en el juego.
-- **Una cuenta de bot en GitHub.** Permitiría que GitHub los distinguiera, pero Samuel no quiere mantener otra cuenta. Lo cubren las cuatro capas y el token limitado.
+- **Una cuenta de bot en GitHub.** Permitiría que GitHub los distinguiera, pero Samuel no quiere mantener otra cuenta. Lo cubren las cuatro capas.
+- **Una cuenta de Windows aparte (`ss-agente`) con un token *fine-grained* limitado a `ss-link`.** Era el diseño inicial y aislaba más. Pero crear la cuenta pide administrador, y alguien tiene que entrar en ella para iniciar `gh` y Claude. Samuel prefiere su cuenta y no ejecutar pasos a mano.
 - **PR de agente directamente contra `main`.** Cada unión publicaría la app, o haría falta que Samuel uniera PR uno a uno y los tickets encadenados no avanzarían de noche.
 - **Etiqueta `en-agentes` y cierre al llegar a `main`.** El estado de cada issue sería más fiel, pero hace falta una orden y una etiqueta más. Se prefirió la sencillez.
 - **Una revisión extra del orquestador antes de unir.** No hace falta, porque la puerta del ADR 0034 ya es la que decide la calidad.
-- **`claude -p` con una lista `--allowedTools` en lugar de `bypassPermissions`.** Es innecesario porque las reglas `deny` se respetan, y la cuenta `ss-agente` es el aislamiento.
+- **`claude -p` con una lista `--allowedTools` en lugar de `bypassPermissions`.** Es innecesario, porque las reglas `deny` se respetan.
+- **`claude --bare`** para no cargar la configuración del usuario. Rechaza `bypassPermissions`.
 
 ## Consecuencias
 
@@ -46,8 +49,8 @@ Hay tres restricciones:
 - Las reglas `deny` nuevas valen también en las sesiones de Samuel con Claude Code. Es coherente: unir también lo decide él.
 - Un issue cerrado puede no estar publicado aún. Su comentario de cierre lo dice.
 - Riesgos aceptados, que detalla el diseño:
-  - si el agente se salta las cuatro capas, actúa como Samuel; el token limitado acota el daño;
-  - las capas 1 y 2 viven en archivos que el agente puede editar en su worktree. Un agente desviado podría quitárselas y unir su propio PR con `gh api` en cuanto la CI esté en verde, saltándose las comprobaciones del orquestador. Para eso tendría que saltarse varias capas a propósito, y aun así haría falta la CI en verde; el token solo alcanza `ss-link`. Se podría blindar con las reglas `deny` en la configuración gestionada de Claude Code (`C:\ProgramData\ClaudeCode\managed-settings.json`), pero valdría para todas las cuentas y proyectos del PC. **Decisión humana (15-12-2026): se acepta el riesgo** para no bloquear esas órdenes en las sesiones de Samuel;
+  - si el agente se salta las cuatro capas, actúa como Samuel, y en su cuenta de Windows: alcanza todo lo que alcanza su sesión de `gh` (todos sus repositorios, con los ámbitos `repo`, `workflow` y `gist`) y sus archivos. Lo aceptó Samuel al elegir su cuenta;
+  - las capas 1 y 2 viven en archivos que el agente puede editar en su worktree. Un agente desviado podría quitárselas y unir su propio PR con `gh api` en cuanto la CI esté en verde, saltándose las comprobaciones del orquestador. Para eso tendría que saltarse varias capas a propósito, y aun así haría falta la CI en verde. Se podría blindar con las reglas `deny` en la configuración gestionada de Claude Code (`C:\ProgramData\ClaudeCode\managed-settings.json`), pero valdría para todas las cuentas y proyectos del PC. **Decisión humana (15-12-2026): se acepta el riesgo** para no bloquear esas órdenes en las sesiones de Samuel;
   - en el PC se ejecutan tests del núcleo que la CI se salta, y pueden fallar de forma intermitente;
   - los límites de la suscripción;
   - los cortes de Windows;

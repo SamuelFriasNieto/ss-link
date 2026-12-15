@@ -94,8 +94,26 @@ export function killTree(pid) {
  * Ejecuta `claude -p` con `prompt` por la entrada estándar. Su salida va a `logPath` y se devuelve.
  * @returns {Promise<{ timedOut: boolean, exitCode: number | null, log: string }>}
  */
+/**
+ * Argumentos de `claude`. El agente corre en la cuenta de Windows de Samuel (ADR 0045): solo carga la configuración del
+ * repositorio (`--setting-sources project,local`: ni sus plugins, ni sus hooks, ni sus permisos) y ningún servidor MCP
+ * (`--strict-mcp-config`: ni los conectores de claude.ai como Gmail o Drive, que un prompt ajeno podría usar).
+ */
+export function claudeArgs({ model, maxTurns }) {
+  return [
+    '-p',
+    '--model', model,
+    '--max-turns', String(maxTurns),
+    '--output-format', 'stream-json',
+    '--verbose',
+    '--permission-mode', 'bypassPermissions',
+    '--setting-sources', 'project,local',
+    '--strict-mcp-config',
+  ];
+}
+
 export function realClaude({ cwd, prompt, env, logPath, timeoutMs, model, maxTurns }) {
-  const args = ['-p', '--model', model, '--max-turns', String(maxTurns), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'bypassPermissions'];
+  const args = claudeArgs({ model, maxTurns });
   return new Promise((resolve) => {
     const [command, commandArgs] = viaShell('claude', args);
     const child = spawn(command, commandArgs, { cwd, env: agentEnv(process.env, env), detached: process.platform !== 'win32' });

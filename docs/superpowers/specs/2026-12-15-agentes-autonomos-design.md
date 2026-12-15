@@ -39,8 +39,8 @@ Cada punto tiene un test o una prueba manual (ver «Pruebas»):
 | Tema | Decisión |
 | --- | --- |
 | Máquina | El PC Windows de Samuel. |
-| Aislamiento | Una cuenta local estándar `ss-agente`, sin administrador. Todo lo del agente vive en `C:\ss-agente\`. |
-| GitHub | La cuenta de `gh` de Samuel, con un token *fine-grained* limitado a `ss-link`. No hay cuenta de bot. |
+| Cuenta de Windows | **La de Samuel** (decidido el 15-12-2026; el diseño inicial era una cuenta aparte, `ss-agente`). Todo lo del agente vive en `C:\ss-agente\`. |
+| GitHub | **La sesión de `gh` de Samuel**, iniciada por navegador, **sin token personal** (decidido el 15-12-2026). No hay cuenta de bot. |
 | Agente | `claude -p` con la suscripción de Samuel. |
 | Orquestación | Un script de Node en `tools/agentes/` que lanza el Programador de tareas. Un ticket a la vez. |
 | Integración | Rama `agentes`. Los PR de agente van contra ella y se unen solos con la CI en verde. `agentes → main` lo une Samuel. |
@@ -63,14 +63,15 @@ El encargo fija la forma de construirlo: un orquestador de Node, la rama `agente
 | ¿Respeta `claude -p --permission-mode bypassPermissions` las reglas `deny` del `.claude/settings.json` del proyecto? | **Sí.** Probado con Claude Code 2.1.347: con `deny` en `Bash(echo prohibido:*)` y `Bash(gh pr merge:*)`, las dos órdenes devolvieron «Permission to use Bash … has been denied» y las demás se ejecutaron. **Se usa `bypassPermissions`.** |
 | ¿Llega `CLAUDECODE=1` a las órdenes del agente con `claude -p`? ¿Y las variables del orquestador? | **Sí, las dos.** En la misma prueba, `echo $CLAUDECODE $SS_LINK_AGENTE` dio `1 1`. La puerta del push detecta al agente igual que hoy. |
 | ¿Cierra `Closes #N` el issue en un PR contra `agentes`? | **No.** GitHub solo interpreta esas palabras en PR contra la rama por defecto. Por eso el orquestador cierra el issue (decisión de arriba). |
-| ¿Se pueden leer las dependencias nativas («blocked by»)? | **Sí.** `GET /repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by` responde con la cuenta de Samuel (probado en `ss-link`). Con un token *fine-grained* basta Issues en lectura. Además se lee `Blocked by #N` en el cuerpo. |
-| ¿Puede crear gists un token *fine-grained*? | **Según la documentación, sí:** hay un permiso de cuenta «Gists» (escritura) para `POST /gists`, aparte de los repositorios elegidos. Falta probarlo con el token real en la fase 0 (`gh gist create` en `instalar.ps1`/LEEME). Si fallara, la alternativa es un token *classic* con los ámbitos `repo` y `gist` y, en el LEEME, el aviso de que ese token alcanza todos los repos de Samuel. |
+| ¿Se pueden leer las dependencias nativas («blocked by»)? | **Sí.** `GET /repos/{owner}/{repo}/issues/{n}/dependencies/blocked_by` responde con la cuenta de Samuel (probado en `ss-link`). Además se lee `Blocked by #N` en el cuerpo. |
+| ¿Puede el agente crear gists? | **Sí.** La sesión de `gh` de Samuel tiene el ámbito `gist` (además de `repo`, `read:org` y `workflow`). |
+| ¿Carga el agente la configuración personal de la cuenta de Samuel? | **Sin más, sí**: 121 herramientas MCP (Gmail, Canva, Drive…), sus plugins y sus hooks. Con `--setting-sources project,local --strict-mcp-config`: ninguna herramienta MCP, ni sus plugins ni sus hooks, y siguen los agentes `revisor` y `revisor-ligero` y las órdenes del repo (probado). `--bare` no sirve: rechaza `bypassPermissions`. |
 | ¿Funcionan los subagentes de `.claude/agents/` con `claude -p`? ¿Saca la imagen `--screenshot` con la sesión bloqueada? | Pendiente de la prueba en el PC con Samuel delante (pasos 2 y 3). |
 
 ## Arquitectura
 
 ```
-Programador de tareas (cuenta ss-agente, con la sesión iniciada)
+Programador de tareas (cuenta de Samuel, con la sesión iniciada)
   └─ pnpm --filter @ss-link/tools agentes
        └─ orquestador.mjs ── gh ──► GitHub: issues, PR, uniones automáticas
             │                          ▲
@@ -160,7 +161,7 @@ Entre los candidatos se elige el de número más bajo.
 1. **Reclamarlo:** asignarlo a Samuel y ponerle `agente-trabajando`.
 2. **Preparar la rama.** `git fetch`, y luego `git worktree add C:\ss-agente\trabajo\issue-<n> -b agent/issue-<n> origin/agentes`. Si la rama ya existe en el remoto, porque es un arreglo, el worktree se crea sobre ella. Si en `C:\ss-agente\revisiones\<rama>\` hay informes guardados, se copian a `.claude/reviews/<rama>\` del worktree. Esos informes los ignora git y se perderían al borrar el worktree; guardarlos así es decisión mía, y mantiene el recuento de rondas de la puerta.
 3. **Dependencias.** En el worktree, `pnpm install --frozen-lockfile` y `pnpm fetch-core`.
-4. **Lanzar al agente.** `claude -p --model <modelo> --max-turns <n> --output-format stream-json --verbose --permission-mode bypassPermissions`, con el prompt por la entrada estándar y el worktree como directorio de trabajo. Entorno: `SS_LINK_AGENTE=1` y `SS_LINK_RECURSOS`. La salida va a `C:\ss-agente\logs\<fecha>-issue-<n>.jsonl`.
+4. **Lanzar al agente.** `claude -p --model <modelo> --max-turns <n> --output-format stream-json --verbose --permission-mode bypassPermissions --setting-sources project,local --strict-mcp-config` (sin la configuración personal ni los conectores de la cuenta de Samuel), sin heredar el enlace con una sesión de Claude Code abierta (`agentEnv`), con el prompt por la entrada estándar y el worktree como directorio de trabajo. Entorno: `SS_LINK_AGENTE=1` y `SS_LINK_RECURSOS`. La salida va a `C:\ss-agente\logs\<fecha>-issue-<n>.jsonl`.
 5. **Límite de tiempo.** El tiempo máximo del ticket es `minutosPorTicket`, sin pasar del final de la ventana. Tampoco se empieza un ticket si quedan menos de `minutosMinimos` de ventana (decisión mía: que un ticket no siga trabajando por la mañana). Si pasa el tiempo máximo del ticket, el orquestador cierra el proceso con `taskkill /PID <pid> /T /F`, que se lleva también las ventanas de Electron que haya abierto.
 6. **Decidir qué ha pasado.** Se mira lo que hay en GitHub, no lo que diga el agente. Las reglas van en orden y gana la primera que se cumple. El orden es decisión mía: un PR solo se une solo si el agente terminó de verdad.
    1. El issue tiene `needs-human`: se quita `agente-trabajando` y nada más. Si hay PR, se queda abierto y sin unión automática para que lo vea Samuel.
@@ -233,7 +234,7 @@ Las rutas son relativas a la carpeta de `recursos.json`. Los `id` no se pueden r
 
 Proteger los originales tiene dos partes:
 
-- `instalar.ps1` marca `recursos\roms` y `recursos\partidas` como de solo lectura para `ss-agente`, con `icacls` y la escritura denegada. Esto lo he decidido yo.
+- `instalar.ps1` marca los archivos de `recursos\roms` y `recursos\partidas` como de solo lectura. Es una protección ligera, porque el atributo se puede quitar.
 - El prompt obliga a trabajar sobre copias.
 
 Que ningún recurso entre en un commit ya lo cubren el `.gitignore` (`*.nds`, `*.sav`) y la carpeta temporal fuera del repo.
@@ -286,34 +287,30 @@ qué has probado, sube lo que tengas a tu rama si compila, y termina. No te inve
 
 El nombre `SamuelFriasNieto` se rellena con el `propietario` (`{{PROPIETARIO}}`).
 
-## Fase 0: preparación de Samuel
+## Fase 0: preparación
 
-`instalar.ps1` se ejecuta una vez como administrador y se puede repetir sin romper nada. No guarda secretos. Hace la parte de Windows:
+Samuel no ejecuta nada a mano: los agentes trabajan en su cuenta de Windows, con su sesión de `gh` y de Claude Code, que ya tiene.
 
-- crea la cuenta `ss-agente` si no existe, pidiendo la contraseña por pantalla;
-- crea las carpetas de `C:\ss-agente\` y deja `recursos\roms` y `recursos\partidas` de solo lectura para `ss-agente`;
-- añade las exclusiones de Defender para `C:\ss-agente\` y el almacén de pnpm;
+`instalar.ps1` no necesita administrador, no guarda secretos y se puede repetir sin romper nada. Lo ejecutó un agente el 15-12-2026. Hace esto:
+
+- comprueba `gh` (con sesión), Claude Code, Node 24 y pnpm;
+- crea las carpetas de `C:\ss-agente\`;
+- clona el repositorio en `C:\ss-agente\ss-link`, aparte del de desarrollo, y hace `pnpm install`;
+- marca de solo lectura las ROMs y partidas de `recursos\`;
 - configura con `powercfg` que el PC no se suspenda;
-- registra la tarea programada: cuenta `ss-agente`, «Ejecutar solo cuando el usuario haya iniciado sesión», a la hora de inicio de la ventana, lanzando `noche.ps1`.
+- registra la tarea programada en la cuenta de Samuel, «Ejecutar solo cuando el usuario haya iniciado sesión», a la hora de inicio de la ventana, lanzando `noche.ps1`;
+- añade las exclusiones de Defender solo si se ejecuta como administrador.
 
-`LEEME.md` cubre el resto, en este orden:
+La parte de GitHub también la hizo un agente el 15-12-2026, con la sesión de `gh` de Samuel y por petición suya (`gh api`, porque las reglas `deny` bloquean `gh label` y `gh repo edit` a cualquier Claude):
 
-1. **Instalación en la cuenta `ss-agente`:** Node 24, pnpm 10.34.9 con corepack, Git, `gh` y Claude Code.
-2. **Token de GitHub:** `gh auth login --with-token` con el token *fine-grained* (permisos: Contents, Issues y Pull requests en escritura; Actions en lectura; Gists en escritura). Después, una prueba con `gh gist create` y la alternativa si no funciona.
-3. **Claude Code:** `claude` e inicio de sesión con la suscripción.
-4. **Repositorio:** clonarlo en `C:\ss-agente\ss-link` y hacer `pnpm install`.
-5. **Recursos:** copiar las ROMs y las partidas y escribir `recursos.json`.
-6. **Windows Update:** horas activas que cubran la noche.
-7. **Sesión:** dejar abierta la de `ss-agente` y cambiar de usuario.
-
-**GitHub, desde la cuenta habitual de Samuel** y no desde `ss-agente`, porque su token no puede y las reglas `deny` lo impiden. El LEEME trae las órdenes `gh` exactas (`gh api` con el JSON de cada ruleset):
-
-- crear la rama `agentes` desde `main`;
-- crear las etiquetas `ready-for-agent`, `agente-trabajando` y `needs-human`;
-- activar «Allow auto-merge»;
-- crear los rulesets:
+- la rama `agentes`, creada desde `main`;
+- las etiquetas `ready-for-agent`, `agente-trabajando` y `needs-human`;
+- «Allow auto-merge», activado;
+- los rulesets:
   - `main`: PR obligatorio, el check `checks` de la CI obligatorio, sin borrado ni force-push;
   - `agentes`: PR obligatorio y el check `checks` obligatorio, sin borrado ni force-push. El PR obligatorio lo pidió la revisión: la puerta y las reglas `deny` viven en archivos que el agente puede editar en su worktree.
+
+Lo único que queda de Samuel es copiar las ROMs y partidas de referencia en `recursos\` y escribir `recursos.json`. Opcionalmente, fijar las horas activas de Windows Update para que cubran la noche.
 
 El LEEME también pide unir `agentes → main` con *merge commit*, como Samuel ya une hoy los PR. No hay ruleset que lo imponga: es decisión mía no restringir cómo une él.
 
@@ -353,14 +350,14 @@ Van en una rama, `feat/agentes-autonomos`, y un PR con un commit por paso. Así 
 3. `--screenshot` con la sesión bloqueada.
 4. Un ticket imposible acaba en `needs-human`.
 5. La CI en rojo a propósito.
-6. Desde `ss-agente`, `git push origin main`, `gh pr merge` y un push a `agentes` fallan.
+6. Como si fuera el agente (`SS_LINK_AGENTE=1`, desde `claude -p`), `git push origin main`, `gh pr merge` y un push a `agentes` fallan.
 7. Una noche completa.
 
 **Listo** cuando todo lo anterior pasa, el ADR está aceptado y Samuel ha unido `agentes → main` al menos una vez.
 
 ## Riesgos aceptados
 
-- **Una sola cuenta.** Si el agente se salta las cuatro capas, actúa como Samuel. Lo que acota el daño es el token limitado a `ss-link`. El agente aún podría poner `ready-for-agent` por `gh api` sin que lo vea una regla `deny`, y para el orquestador esa etiqueta parecería de Samuel.
+- **Una sola cuenta, también en Windows.** Si el agente se salta las cuatro capas, actúa como Samuel con todo lo que alcanza su sesión de `gh` (todos sus repositorios) y con sus archivos. Samuel lo acepta: considera segura su cuenta y prefiere no mantener otra. El agente aún podría poner `ready-for-agent` por `gh api` sin que lo vea una regla `deny`, y para el orquestador esa etiqueta parecería de Samuel.
 - **La puerta y las reglas `deny` viven en el worktree.** Un agente desviado podría editarlas y unir su propio PR con `gh api` con la CI en verde. Blindarlo con la configuración gestionada de Claude Code afectaría a todas las sesiones del PC. Samuel decidió el 15-12-2026 aceptar el riesgo (ver ADR 0045).
 - **Tests del núcleo inestables.** En el PC, con el núcleo descargado, se ejecutan los tests de `libretro-desktop` que la CI se salta. Si uno falla de vez en cuando, el agente lo marca y crea un issue, sin `ready-for-agent`; no lo apaga en silencio.
 - **Límites de la suscripción.** Una noche puede dar para pocos tickets. El resumen sirve para medirlo antes de subir el tope.

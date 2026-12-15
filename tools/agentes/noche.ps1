@@ -1,4 +1,4 @@
-﻿# Una noche de agentes autónomos (ADR 0045). La lanza el Programador de tareas en la cuenta ss-agente (ver LEEME.md).
+﻿# Una noche de agentes autónomos (ADR 0045). La lanza el Programador de tareas en la cuenta de Samuel (ver LEEME.md).
 # Deja el clon en origin/main, para que el orquestador que corre sea siempre el que se unió a main, y lo arranca.
 param([string]$Root = 'C:\ss-agente')
 
