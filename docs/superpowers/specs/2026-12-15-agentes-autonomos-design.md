@@ -5,6 +5,8 @@
 - Base: el encargo «Agentes autónomos en Windows para ss-link: instrucciones de implementación» (15-12-2026), con lo comprobado y decidido después.
 - ADR: «Los agentes trabajan solos en el PC contra la rama agentes» (número de `tools/adr/next.mjs` al crearlo).
 
+> **Nota (15-12-2026).** Los agentes no se lanzan solos por la noche: Samuel los lanza a mano (`lanzar.ps1`). Donde este documento dice «noche», léase «cada vez que se lanza».
+
 ## Por qué
 
 Samuel prepara los tickets de día (`/to-spec`, `/to-tickets`…) y quiere que el PC Windows los trabaje solo, sin nadie delante, cuando él lo lance. «Por la noche» era una forma de hablar: **nada se lanza de forma automática** (decisión de Samuel, 15-12-2026). Cada ticket tiene que salir con la misma calidad que una sesión con él: TDD, pruebas en el juego real, la puerta del harness y la revisión. El PC Windows es imprescindible porque el núcleo, Electron y las ROMs solo están ahí.
@@ -154,7 +156,7 @@ Un issue es candidato si cumple todo esto:
 
 Entre los candidatos se elige el de número más bajo.
 
-**Espera de la CI.** Puede que no quede ningún candidato pero sí issues `ready-for-agent` bloqueados solo por issues con un PR de agente abierto que espera su CI. En ese caso el orquestador no termina: espera (por defecto, 5 minutos entre consultas), repite los pasos 5 y 6 y vuelve a elegir, siempre dentro de la ventana. Esto lo he decidido yo para no cortar la noche antes de tiempo.
+**Espera de la CI.** Puede que no quede ningún candidato pero sí issues `ready-for-agent` bloqueados solo por issues con un PR de agente abierto que espera su CI. En ese caso el orquestador no termina: espera (por defecto, 5 minutos entre consultas), repite los pasos 5 y 6 y vuelve a elegir, siempre dentro de la ventana. Esto lo he decidido yo para no cortar la noche antes de tiempo. Sin ventana, la espera tiene un tope (`esperaCiMaxMinutos`, 60 por defecto, sin que nada avance): un PR puede quedarse abierto para siempre, y entonces termina diciendo que quedan tickets bloqueados (lo encontró la revisión).
 
 ### Trabajar un ticket
 
@@ -194,12 +196,13 @@ Va en `C:\ss-agente\config.json`, fuera del repo. Si falta el archivo, se usan l
 ```json
 {
   "ventana": null,
-  "ticketsPorNoche": 4,
+  "ticketsPorVez": 4,
   "minutosPorTicket": 120,
   "minutosMinimos": 30,
   "maxTurns": 150,
   "modelo": "sonnet",
   "esperaCiMinutos": 5,
+  "esperaCiMaxMinutos": 60,
   "propietario": null,
   "limiteUso": "usage limit|hit your limit|limit reached|limit will reset",
   "rutas": { "raiz": "C:\\ss-agente", "repo": "C:\\ss-agente\\ss-link", "recursos": "C:\\ss-agente\\recursos" }
@@ -208,17 +211,16 @@ Va en `C:\ss-agente\config.json`, fuera del repo. Si falta el archivo, se usan l
 
 `ventana: null` (por defecto): sin ventana horaria, trabaja hasta que no quedan tickets o llega al tope. Con una ventana, solo trabaja dentro de ella, y un límite de uso que se reinicia fuera de ella termina la ejecución.
 
-
 Si `propietario` es `null`, se usa el usuario de `gh`. Las demás rutas salen de `raiz`: `trabajo\`, `logs\`, `revisiones\` y `orquestador.lock`.
 
 ### Registro
 
-Cada noche deja un resumen en `C:\ss-agente\logs\<fecha>-resumen.md`: los tickets trabajados con su resultado (PR, `needs-human` o vuelta a la cola), el tiempo y los turnos de cada uno (sacados del mensaje `result` del stream-json), los arreglos de CI y el motivo del final de la noche.
+Cada ejecución deja un resumen en `C:\ss-agente\logs\<fecha>-<HHMM>-resumen.md`: los tickets trabajados con su resultado (PR, `needs-human` o vuelta a la cola), el tiempo y los turnos de cada uno (sacados del mensaje `result` del stream-json), los arreglos de CI y el motivo del final de la noche.
 
 ### Arranque
 
 - Samuel ejecuta `tools/agentes/lanzar.ps1` desde `C:\ss-agente\ss-link` (con `-UnTicket <n>` o `-Simular` si quiere). El script deja ese clon en `origin/main` (`git fetch` y `git checkout --detach origin/main`, sin tocar los worktrees), hace `pnpm install --frozen-lockfile` y lanza el orquestador. Así el orquestador que corre siempre es el que Samuel unió a `main`; esto lo he decidido yo. Los worktrees salen de `agentes` y usan su propia puerta, que es la de `main` más las puestas al día, porque los PR de agente que tocan el harness no se unen solos (paso 6.3).
-- `pnpm --filter @ss-link/tools agentes` ejecuta la noche.
+- `pnpm --filter @ss-link/tools agentes` es una ejecución.
 - `-- --un-ticket=<n>` trabaja solo ese issue. Aplica las mismas reglas de candidato y no mira la ventana horaria.
 - `-- --simular` recorre todo (selección, worktree, `pnpm install`) sin lanzar a Claude ni escribir en GitHub, e imprime lo que haría.
 

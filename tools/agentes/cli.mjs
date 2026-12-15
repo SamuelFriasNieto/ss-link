@@ -1,5 +1,5 @@
 // Arranque del orquestador (ADR 0045):
-//   pnpm --filter @ss-link/tools agentes                      ← una noche
+//   pnpm --filter @ss-link/tools agentes                      ← trabaja hasta que no quedan tickets o llega al tope
 //   pnpm --filter @ss-link/tools agentes -- --un-ticket=<n>   ← solo ese issue, sin mirar la ventana horaria
 //   pnpm --filter @ss-link/tools agentes -- --simular         ← selección, worktree y pnpm, sin claude ni escrituras en GitHub
 //   --config=<ruta> (o SS_LINK_AGENTE_CONFIG): config.json; por defecto C:\ss-agente\config.json
@@ -11,7 +11,7 @@ import { realGit } from '../harness/git.mjs';
 import { realClaude, viaShell } from './claude.mjs';
 import { loadConfig } from './config.mjs';
 import { createGitHub, realGh } from './github.mjs';
-import { runNight } from './orquestador.mjs';
+import { runNight, summaryName } from './orquestador.mjs';
 
 const DEFAULT_CONFIG = 'C:\\ss-agente\\config.json';
 const MAX_OUTPUT = 64 * 1024 * 1024;
@@ -82,7 +82,7 @@ async function main() {
     log,
   };
   const night = await runNight(cfg, deps, options);
-  log(`Resumen en ${join(cfg.rutas.logs, `${day}-resumen.md`)}. Final: ${night.end}`);
+  log(`Resumen en ${join(cfg.rutas.logs, summaryName(night.started))}. Final: ${night.end}`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

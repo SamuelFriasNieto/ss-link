@@ -74,7 +74,7 @@ export function viaShell(cmd, args) {
 const SESSION_LINK = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_.*|SESSION_.*|MESSAGING_.*|ENTRYPOINT|EXECPATH|STARTER_.*))$/i;
 
 /**
- * Entorno del agente: el del orquestador sin enlace a ninguna sesión, más `extra`. De noche, nadie va a contestar. Sin los
+ * Entorno del agente: el del orquestador sin enlace a ninguna sesión, más `extra`. Nadie va a contestar. Sin los
  * conectores de claude.ai (Gmail, Drive…), además de `--strict-mcp-config`, por si una versión de Claude Code los cargara.
  */
 export function agentEnv(parent, extra) {

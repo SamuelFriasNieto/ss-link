@@ -7,7 +7,7 @@ Cuando tú lo lanzas, el PC Windows trabaja solo en los issues `ready-for-agent`
 
 | Archivo | Qué es |
 | --- | --- |
-| `orquestador.mjs` | La noche: elige ticket, prepara el worktree, lanza `claude -p` y decide por lo que hay en GitHub |
+| `orquestador.mjs` | Cada ejecución: elige ticket, prepara el worktree, lanza `claude -p` y decide por lo que hay en GitHub |
 | `siguiente.mjs` | Qué ticket toca (función pura) |
 | `github.mjs`, `claude.mjs` | `gh` y `claude` por línea de órdenes |
 | `config.mjs`, `recursos.mjs` | `config.json` y `recursos.json` |
@@ -68,12 +68,13 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 ```json
 {
   "ventana": null,
-  "ticketsPorNoche": 4,
+  "ticketsPorVez": 4,
   "minutosPorTicket": 120,
   "minutosMinimos": 30,
   "maxTurns": 150,
   "modelo": "sonnet",
   "esperaCiMinutos": 5,
+  "esperaCiMaxMinutos": 60,
   "propietario": null,
   "limiteUso": "usage limit|hit your limit|limit reached|limit will reset",
   "rutas": { "raiz": "C:\\ss-agente" }
@@ -81,7 +82,8 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 ```
 
 - `propietario: null` es el usuario de `gh`. Solo se trabajan los issues que creó él y cuya etiqueta `ready-for-agent` puso él.
-- `ventana`: sin ventana (`null`) trabaja hasta que no quedan tickets o llega al tope (`ticketsPorNoche`, por cada vez que se lanza). Con `{ "desde": "01:00", "hasta": "07:30" }` solo trabaja dentro de esas horas.
+- `ventana`: sin ventana (`null`) trabaja hasta que no quedan tickets o llega al tope (`ticketsPorVez`). Con `{ "desde": "01:00", "hasta": "07:30" }` solo trabaja dentro de esas horas.
+- `esperaCiMinutos` y `esperaCiMaxMinutos`: si los tickets que quedan esperan a que se una el PR de otro, consulta cada 5 minutos, y si en 60 seguidos no avanza nada, termina diciéndolo.
 - `minutosMinimos`: con ventana, no se empieza un ticket con menos tiempo que ese hasta su final.
 - `limiteUso`: el texto con el que `claude` dice que se ha llegado al límite de la suscripción.
 
@@ -108,12 +110,12 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
   Trabajan hasta que no quedan tickets o llegan al tope (4 por vez, configurable). Se pueden dejar solos: no preguntan nada. Para pararlos, cierra esa terminal o pulsa Ctrl+C. Lo que quede a medias pasa a `needs-human` la siguiente vez que los lances.
   - `-UnTicket <n>`: solo ese issue.
   - `-Simular`: lo recorre todo sin lanzar a Claude ni escribir en GitHub.
-- **Al terminar.** El resumen está en `C:\ss-agente\logs\<fecha>-resumen.md`, junto a los logs de cada ticket (`<fecha>-issue-<n>.jsonl`), el del orquestador y el del lanzador (`<fecha>-lanzar.log`).
+- **Al terminar.** El resumen está en `C:\ss-agente\logs\<fecha>-<hora>-resumen.md` (uno por cada vez que los lanzas), junto a los logs de cada ticket (`<fecha>-issue-<n>.jsonl`), el del orquestador y el del lanzador (`<fecha>-lanzar.log`).
   - Los issues cuyo PR se unió a `agentes` quedan cerrados con un comentario.
   - Los que necesitan a alguien tienen `needs-human` y un comentario que explica por qué.
 - **Publicar.** Cuando quieras que llegue a los jugadores, abre el PR `agentes → main` y únelo con **merge commit**, como los demás. Con *squash*, `agentes` y `main` se separan.
 - **Devolver un ticket a la cola.** Quita `needs-human` y la asignación. Si su rama ya tiene trabajo, el agente sigue desde ella.
-- **Desde Claude Code.** Se pueden lanzar también desde una sesión de Claude Code. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como si lo lanzaras desde una terminal.
+- **Desde Claude Code.** Se pueden lanzar también desde una sesión de Claude Code, **en segundo plano**: una orden en primer plano se corta a los pocos minutos, y el ticket a medias pasaría a `needs-human`. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como si lo lanzaras desde una terminal.
 
 ## Qué hacer si…
 
@@ -146,4 +148,4 @@ Con un issue pequeño creado para la prueba:
 4. Un ticket imposible a propósito acaba en `needs-human` con un comentario útil, y el orquestador pasa al siguiente.
 5. Un PR con la CI en rojo a propósito tiene un intento de arreglo y, al segundo fallo, pasa a `needs-human`.
 6. Desde `claude -p` con `SS_LINK_AGENTE=1`, como si fuera el agente, fallan `git push origin main`, `gh pr merge` y un push a `agentes`.
-7. Una noche completa con 2 o 3 tickets reales. Al día siguiente, el resumen cuadra con GitHub y no quedan worktrees ni procesos de Electron vivos.
+7. Una ejecución completa con 2 o 3 tickets reales. Al terminar, el resumen cuadra con GitHub y no quedan worktrees ni procesos de Electron vivos.

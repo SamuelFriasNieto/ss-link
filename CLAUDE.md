@@ -43,7 +43,7 @@ pnpm test
 pnpm build
 pnpm --filter @ss-link/desktop start   # la app
 pnpm --filter <paquete> test            # un paquete
-pnpm --filter @ss-link/tools agentes    # una noche de agentes autónomos (tools/agentes/LEEME.md)
+pnpm --filter @ss-link/tools agentes    # los agentes autónomos, a mano (tools/agentes/LEEME.md)
 ```
 
 ## Flujo de trabajo

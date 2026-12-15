@@ -329,7 +329,7 @@ describe('trabajar un ticket', () => {
 
 describe('la noche', () => {
   test('trabaja los candidatos en orden y para en el tope de tickets', async () => {
-    const cfg = setup({ ticketsPorNoche: 2 });
+    const cfg = setup({ ticketsPorVez: 2 });
     const w = world({ issues: [issue(9), issue(3), issue(5)], agent: opensPr() });
     const night = await runNight(cfg, w.deps);
     expect(w.claudeCalls.map((c) => c.cwd.slice(-7))).toEqual(['issue-3', 'issue-5']);
@@ -427,7 +427,7 @@ describe('la noche', () => {
     const cfg = setup();
     const w = world({ issues: [issue(3), issue(4)], agent: (n, o, world_) => (n === 3 ? opensPr()(n, o, world_) : { log: resultLine() }) });
     await runNight(cfg, w.deps);
-    const summary = readFileSync(join(cfg.rutas.logs, '2026-12-16-resumen.md'), 'utf8');
+    const summary = readFileSync(join(cfg.rutas.logs, '2026-12-16-0100-resumen.md'), 'utf8');
     expect(summary).toMatch(/#3.*PR #33/);
     expect(summary).toMatch(/#4.*needs-human/);
     expect(summary).toMatch(/no quedan tickets/);
@@ -504,6 +504,42 @@ describe('esperas', () => {
     expect(w.sleeps).toEqual([5 * 60_000]);
     expect(w.claudeCalls.map((c) => c.cwd.slice(-7))).toEqual(['issue-3', 'issue-4']);
     expect(night.closed).toEqual([3]);
+  });
+
+  test('sin ventana, la espera a un PR que nunca se une tiene final: termina diciendo por qué', async () => {
+    const cfg = setup({ esperaCiMinutos: 5, esperaCiMaxMinutos: 60 });
+    const w = world({ issues: [issue(3), issue(4, { body: 'Blocked by #3' })], agent: opensPr() });
+    const night = await runNight(cfg, w.deps);
+    expect(w.claudeCalls).toHaveLength(1);
+    expect(w.sleeps.reduce((a, b) => a + b, 0)).toBe(60 * 60_000);
+    expect(night.end).toMatch(/bloqueados.*no se han unido/);
+  });
+
+  test('la espera vuelve a contar desde cero cuando algo avanza', async () => {
+    const cfg = setup({ esperaCiMinutos: 5, esperaCiMaxMinutos: 10 });
+    let sleeps = 0;
+    const w = world({
+      issues: [issue(3), issue(4, { body: 'Blocked by #3' }), issue(5, { body: 'Blocked by #4' })],
+      agent: opensPr(),
+      // el PR de #3 se une a la 2.ª espera y el de #4 a la 2.ª espera tras él: nunca se pasan los 10 minutos seguidos
+      onSleep: (world_) => {
+        sleeps += 1;
+        if (sleeps % 2 === 0) for (const p of world_.prs) if (p.state === 'OPEN') p.state = 'MERGED';
+      },
+    });
+    const night = await runNight(cfg, w.deps);
+    expect(w.claudeCalls.map((c) => c.cwd.slice(-7))).toEqual(['issue-3', 'issue-4', 'issue-5']);
+    expect(night.end).toMatch(/no quedan tickets/);
+  });
+
+  test('límite de uso sin hora que se repite: no reintenta sin fin', async () => {
+    const cfg = setup();
+    const w = world({ issues: [issue(3)], agent: () => ({ log: resultLine({ is_error: true, result: 'Usage limit reached' }) }) });
+    const night = await runNight(cfg, w.deps);
+    expect(w.sleeps).toEqual([60 * 60_000, 60 * 60_000, 60 * 60_000]);
+    expect(w.claudeCalls).toHaveLength(4);
+    expect(night.end).toMatch(/límite de uso/);
+    expect(w.issues.get(3).labels).toEqual([READY]);
   });
 
   test('límite de uso con hora: el ticket vuelve a la cola, espera hasta esa hora y lo retoma', async () => {
@@ -623,7 +659,7 @@ describe('arreglos de la CI', () => {
       expect(w.claudeCalls.map((c) => c.cwd.slice(-7))).toEqual(['issue-8']);
       expect(w.issues.get(6).labels).toContain(HUMAN);
       expect(w.comments.get(6)[0]).toMatch(/unión automática/);
-      expect(existsSync(join(cfg.rutas.logs, '2026-12-16-resumen.md'))).toBe(true);
+      expect(existsSync(join(cfg.rutas.logs, '2026-12-16-0100-resumen.md'))).toBe(true);
       expect(night.end).toMatch(/no quedan tickets/);
     }
   });
@@ -660,7 +696,7 @@ describe('opciones', () => {
   });
 
   test('--un-ticket: solo ese, aunque haya otros y esté fuera de la ventana', async () => {
-    const cfg = setup();
+    const cfg = setup({ ventana: { desde: '01:00', hasta: '07:30' } });
     const w = world({ issues: [issue(3), issue(8)], start: new Date(2026, 11, 16, 12, 0), agent: opensPr() });
     const night = await runNight(cfg, w.deps, { only: 8 });
     expect(w.claudeCalls.map((c) => c.cwd.slice(-7))).toEqual(['issue-8']);

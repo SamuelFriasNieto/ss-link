@@ -9,13 +9,16 @@ const WINDOW = { desde: '01:00', hasta: '07:30' };
 export const DEFAULTS = {
   /** Sin ventana: el orquestador se lanza a mano y trabaja hasta que no quedan tickets o llega al tope. */
   ventana: null,
-  ticketsPorNoche: 4,
+  /** Tope de tickets cada vez que se lanza. */
+  ticketsPorVez: 4,
   minutosPorTicket: 120,
   /** No se empieza un ticket con menos minutos que estos hasta el final de la ventana. */
   minutosMinimos: 30,
   maxTurns: 150,
   modelo: 'sonnet',
   esperaCiMinutos: 5,
+  /** Cuánto se espera seguido, sin que nada avance, a que se una el PR que bloquea a los tickets que quedan. */
+  esperaCiMaxMinutos: 60,
   /** Quién crea y etiqueta los tickets; null: el usuario de `gh`. */
   propietario: null,
   /** Texto (expresión regular, sin distinguir mayúsculas) con el que `claude` dice que se ha llegado al límite de uso. */
@@ -39,6 +42,9 @@ export function loadConfig(path) {
       throw new Error(`config.json no es un JSON válido (${path}): ${err instanceof Error ? err.message : err}`, { cause: err });
     }
   }
+  if (file.ventana != null && (typeof file.ventana !== 'object' || Array.isArray(file.ventana))) {
+    throw new Error(`config.json: ventana debe ser null o { "desde": "HH:MM", "hasta": "HH:MM" }, no «${JSON.stringify(file.ventana)}»`);
+  }
   const c = {
     ...DEFAULTS,
     ...file,
@@ -48,7 +54,7 @@ export function loadConfig(path) {
   for (const k of c.ventana ? ['desde', 'hasta'] : []) {
     if (!HHMM.test(c.ventana[k])) throw new Error(`config.json: ventana.${k} debe ser HH:MM, no «${c.ventana[k]}»`);
   }
-  for (const k of ['ticketsPorNoche', 'minutosPorTicket', 'maxTurns', 'esperaCiMinutos']) {
+  for (const k of ['ticketsPorVez', 'minutosPorTicket', 'maxTurns', 'esperaCiMinutos', 'esperaCiMaxMinutos']) {
     if (!Number.isInteger(c[k]) || c[k] < 1) throw new Error(`config.json: ${k} debe ser un entero mayor que 0, no «${c[k]}»`);
   }
   const raiz = c.rutas.raiz;
