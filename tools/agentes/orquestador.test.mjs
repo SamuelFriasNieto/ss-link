@@ -113,7 +113,12 @@ function world({ issues = [], prs = [], runs = {}, ahead = 0, mergeable = 'MERGE
       if (w.mergeable === 'CONFLICTING' && w.syncPr?.number === n) throw new Error('Pull request is not mergeable');
       if (pr(n)) pr(n).auto = method;
     },
+    autoMerge: (n) => {
+      if (w.autoMergeThrows) throw new Error('API caída');
+      return Boolean(pr(n)?.auto);
+    },
     disableAuto: (n) => {
+      if (w.disableAutoThrows) throw new Error('Pull request is not in the correct state');
       write('disableAuto', n);
       if (pr(n)) pr(n).auto = null;
     },
@@ -579,6 +584,29 @@ describe('arreglos de la CI', () => {
       await runNight(cfg, w.deps);
       expect(w.claudeCalls).toEqual([]);
       expect(w.writes).toEqual([]);
+    }
+  });
+
+  test('si no se puede quitar la unión automática pero ya no la tiene, el arreglo sigue', async () => {
+    const cfg = setup();
+    const w = world({ issues: [issue(6, { assignees: [OWNER] })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6', auto: null }], runs: red });
+    w.disableAutoThrows = true;
+    await runNight(cfg, w.deps);
+    expect(w.claudeCalls).toHaveLength(1);
+  });
+
+  test('si no se puede quitar la unión automática y la sigue teniendo (o no se sabe): needs-human sin lanzar al agente, y la noche sigue', async () => {
+    const cfg = setup();
+    for (const autoMergeThrows of [false, true]) {
+      const w = world({ issues: [issue(6, { assignees: [OWNER] }), issue(8)], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6', auto: 'squash' }], runs: red, agent: opensPr() });
+      w.disableAutoThrows = true;
+      w.autoMergeThrows = autoMergeThrows;
+      const night = await runNight(cfg, w.deps);
+      expect(w.claudeCalls.map((c) => c.cwd.slice(-7))).toEqual(['issue-8']);
+      expect(w.issues.get(6).labels).toContain(HUMAN);
+      expect(w.comments.get(6)[0]).toMatch(/unión automática/);
+      expect(existsSync(join(cfg.rutas.logs, '2026-12-16-resumen.md'))).toBe(true);
+      expect(night.end).toMatch(/no quedan tickets/);
     }
   });
 

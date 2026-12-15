@@ -94,22 +94,25 @@ export function createGitHub(run, { dryRun = false, log = () => {} } = {}) {
     },
 
     /** Archivos que cambia un PR, de todas las páginas (`gh pr view --json files` se queda en 100; la API, en 3000). */
-    prFiles: (pr) => json(read(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/pulls/${pr}/files`])).flat().map((f) => f.filename),
+    prFiles: (pr) => json(read(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/pulls/${pr}/files?per_page=100`])).flat().map((f) => f.filename),
     /** Cuerpos de los comentarios de un PR o issue. */
     comments: (n) => json(read(['issue', 'view', String(n), '--json', 'comments'])).comments.map((c) => c.body ?? ''),
     /** La última ejecución de la CI de un commit, o null. Por commit y no por rama: un fork puede tener una rama igual. */
     lastRun(sha) {
-      const runs = json(read(['run', 'list', '--commit', sha, '--limit', '1', '--json', 'databaseId,status,conclusion']));
+      const runs = json(read(['run', 'list', '--commit', sha, '--workflow', 'ci.yml', '--limit', '1', '--json', 'databaseId,status,conclusion']));
       return runs[0] ?? null;
     },
     failedLog: (runId) => read(['run', 'view', String(runId), '--log-failed']),
     /** Commits de `head` que no están en `base` (p. ej. cuánto va `agentes` por detrás de `main`). */
     aheadBy: (base, head) => Number(read(['api', `repos/{owner}/{repo}/compare/${base}...${head}`, '--jq', '.ahead_by']).trim()),
-    /** El PR abierto de `head` contra `base`, o null: { number, mergeable }. */
+    /** El PR abierto de `head` contra `base` del propio repositorio (un fork suele tener su `main`), o null: { number, mergeable }. */
     openPr(head, base) {
-      const list = json(read(['pr', 'list', '--state', 'open', '--head', head, '--base', base, '--json', 'number,mergeable']));
-      return list[0] ?? null;
+      const list = json(read(['pr', 'list', '--state', 'open', '--head', head, '--base', base, '--json', 'number,mergeable,isCrossRepository']));
+      const own = list.find((p) => p.isCrossRepository === false);
+      return own ? { number: own.number, mergeable: own.mergeable } : null;
     },
+    /** ¿Tiene el PR la unión automática puesta? */
+    autoMerge: (pr) => json(read(['pr', 'view', String(pr), '--json', 'autoMergeRequest'])).autoMergeRequest != null,
     mergeable: (pr) => json(read(['pr', 'view', String(pr), '--json', 'mergeable'])).mergeable,
 
     // Escrituras: con dryRun solo se anotan.

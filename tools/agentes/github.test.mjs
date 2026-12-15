@@ -75,7 +75,7 @@ describe('lastRun y prFiles', () => {
   test('la CI se lee por el commit de cabeza del PR, no por el nombre de la rama', () => {
     const { run, calls } = fakeGh({ 'run list': [{ databaseId: 9, status: 'completed', conclusion: 'failure' }] });
     expect(createGitHub(run).lastRun('aaa')).toEqual({ databaseId: 9, status: 'completed', conclusion: 'failure' });
-    expect(calls[0]).toEqual(expect.arrayContaining(['--commit', 'aaa']));
+    expect(calls[0]).toEqual(expect.arrayContaining(['--commit', 'aaa', '--workflow', 'ci.yml']));
     expect(calls[0]).not.toContain('--branch');
   });
 
@@ -86,6 +86,24 @@ describe('lastRun y prFiles', () => {
     expect(files).toHaveLength(130);
     expect(files.at(-1)).toBe('f129.ts');
     expect(calls[0]).toEqual(expect.arrayContaining(['--paginate', '--slurp']));
+    expect(calls[0].join(' ')).toMatch(/per_page=100/);
+  });
+
+  test('openPr no devuelve el PR de un fork cuya rama se llama igual', () => {
+    const { run, calls } = fakeGh({
+      'pr list': [
+        { number: 50, mergeable: 'MERGEABLE', isCrossRepository: true },
+        { number: 51, mergeable: 'CONFLICTING', isCrossRepository: false },
+      ],
+    });
+    expect(createGitHub(run).openPr('main', 'agentes')).toEqual({ number: 51, mergeable: 'CONFLICTING' });
+    expect(calls[0].join(' ')).toMatch(/isCrossRepository/);
+    expect(createGitHub(fakeGh({ 'pr list': [{ number: 50, mergeable: 'MERGEABLE', isCrossRepository: true }] }).run).openPr('main', 'agentes')).toBeNull();
+  });
+
+  test('autoMerge: si el PR tiene la unión automática puesta', () => {
+    expect(createGitHub(fakeGh({ 'pr view': { autoMergeRequest: { mergeMethod: 'SQUASH' } } }).run).autoMerge(30)).toBe(true);
+    expect(createGitHub(fakeGh({ 'pr view': { autoMergeRequest: null } }).run).autoMerge(30)).toBe(false);
   });
 });
 

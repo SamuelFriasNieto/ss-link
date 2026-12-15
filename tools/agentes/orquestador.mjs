@@ -107,6 +107,20 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
     gh.addLabels(n, [LABELS.human]);
     gh.removeLabels(n, [LABELS.working]);
   };
+  /** Quita la unión automática y dice si el PR ha quedado sin ella. Falla cerrada: si no se sabe, false. */
+  const releaseAutoMerge = (pr) => {
+    try {
+      gh.disableAuto(pr);
+      return true;
+    } catch (err) {
+      log(`No se pudo quitar la unión automática de #${pr}: ${err instanceof Error ? err.message : err}`);
+      try {
+        return !gh.autoMerge(pr);
+      } catch {
+        return false;
+      }
+    }
+  };
   const tryDisableAuto = (pr) => {
     try {
       gh.disableAuto(pr);
@@ -372,7 +386,10 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       if (fix) {
         // la unión automática de la vez anterior sigue puesta: sin quitarla, GitHub uniría el arreglo en cuanto la CI
         // pasara, antes de que `decide` compruebe si el agente terminó bien y si toca el harness
-        gh.disableAuto(fix.pr.number);
+        if (!releaseAutoMerge(fix.pr.number)) {
+          toHuman(fix.issue.number, `no se ha podido quitar la unión automática de #${fix.pr.number} antes de arreglar su CI; revísalo a mano`);
+          continue;
+        }
         const ciLog = tailOf(gh.failedLog(fix.runId), CI_LOG_LINES);
         entry = await work({ kind: 'ci', issue: fix.issue, pr: fix.pr, ciLog });
         // la marca cuenta los intentos de verdad: uno cortado por el límite de uso se repite
