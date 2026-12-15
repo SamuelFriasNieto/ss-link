@@ -58,6 +58,14 @@ export function parseRun(text, limitPattern, now, tailLines = TAIL) {
   };
 }
 
+/**
+ * Orden y argumentos para lanzar `cmd`. En Windows, por `cmd.exe`: `claude` y `pnpm` pueden ser .cmd (npm, corepack),
+ * que no se lanzan sin intérprete. Solo para argumentos sin espacios ni caracteres especiales.
+ */
+export function viaShell(cmd, args) {
+  return process.platform === 'win32' ? ['cmd.exe', ['/d', '/s', '/c', cmd, ...args]] : [cmd, args];
+}
+
 /** Cierra un proceso y todo su árbol (también las ventanas de Electron que haya abierto). */
 export function killTree(pid) {
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
@@ -77,8 +85,8 @@ export function killTree(pid) {
 export function realClaude({ cwd, prompt, env, logPath, timeoutMs, model, maxTurns }) {
   const args = ['-p', '--model', model, '--max-turns', String(maxTurns), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'bypassPermissions'];
   return new Promise((resolve) => {
-    // shell en Windows: `claude` puede ser claude.exe o claude.cmd (npm); los argumentos no llevan espacios
-    const child = spawn('claude', args, { cwd, env: { ...process.env, ...env }, shell: process.platform === 'win32', detached: process.platform !== 'win32' });
+    const [command, commandArgs] = viaShell('claude', args);
+    const child = spawn(command, commandArgs, { cwd, env: { ...process.env, ...env }, detached: process.platform !== 'win32' });
     const out = createWriteStream(logPath, { flags: 'a' });
     let log = '';
     const take = (chunk) => {

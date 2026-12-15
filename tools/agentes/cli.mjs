@@ -8,7 +8,7 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { realGit } from '../harness/git.mjs';
-import { realClaude } from './claude.mjs';
+import { realClaude, viaShell } from './claude.mjs';
 import { loadConfig } from './config.mjs';
 import { createGitHub, realGh } from './github.mjs';
 import { runNight } from './orquestador.mjs';
@@ -33,9 +33,10 @@ export function parseArgs(argv, env) {
 
 export const nodeMajorOk = (version) => Number(/^v?(\d+)/.exec(version)?.[1]) >= 24;
 
-/** Ejecuta una orden de la línea de órdenes (`shell` en Windows por los .cmd de pnpm y claude). */
+/** Ejecuta una orden de la línea de órdenes (por `cmd.exe` en Windows: pnpm y claude pueden ser .cmd). */
 function exec(cmd, args, cwd) {
-  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: MAX_OUTPUT });
+  const [command, commandArgs] = viaShell(cmd, args);
+  const r = spawnSync(command, commandArgs, { cwd, encoding: 'utf8', maxBuffer: MAX_OUTPUT });
   return { ok: r.status === 0, output: `${r.stdout ?? ''}\n${r.stderr ?? ''}${r.error ? `\n${r.error.message}` : ''}` };
 }
 
