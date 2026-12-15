@@ -20,7 +20,7 @@ const CONTRACT = [
 ];
 
 /**
- * El propio harness: la puerta, las reglas de capas y de lint, qué versión se reparte sola a los jugadores (ADR 0017), los permisos y agentes de Claude Code, las reglas para
+ * El propio harness: la puerta, las reglas de capas y de lint, qué versión se reparte sola a los jugadores (ADR 0017), el orquestador de los agentes autónomos (ADR 0045), los permisos y agentes de Claude Code, las reglas para
  * agentes (CLAUDE.md de la raíz), los ganchos de git (package.json de la raíz) y la CI. Siempre con revisión completa, aunque sea
  * una línea, un test o un .md: un agente bloqueado por una comprobación no debe poder debilitarla sin que nadie lo vea.
  */
@@ -28,6 +28,7 @@ const HARNESS = [
   /^tools\/harness\//,
   /^tools\/layers\//,
   /^tools\/release\//,
+  /^tools\/agentes\//,
   /^\.claude\//,
   /^\.github\//,
   /^CLAUDE\.md$/,
@@ -35,6 +36,9 @@ const HARNESS = [
   /^eslint\.config\.mjs$/,
   /^tsconfig\.base\.json$/,
 ];
+
+/** ¿Es `path` parte del harness? Un PR de agente que lo toca no se une solo (ADR 0045). */
+export const isHarnessPath = (path) => HARNESS.some((re) => re.test(path.replaceAll('\\', '/')));
 
 /** Rutas que no cuentan como líneas de código. */
 const NOT_CODE = [/\.md$/i, /^docs\//, /(^|\/)pnpm-lock\.yaml$/, /\.test\.[a-z]+$/, /(^|\/)test\//, /(^|\/)fixtures\//];
@@ -54,7 +58,7 @@ export const maxLevel = (a, b) => (RANK[a] >= RANK[b] ? a : b);
  * @returns {{ level: 'none'|'light'|'full', reason: string }}
  */
 export function classifyChange(changes) {
-  const harness = changes.filter((c) => HARNESS.some((re) => re.test(c.path))).map((c) => c.path);
+  const harness = changes.filter((c) => isHarnessPath(c.path)).map((c) => c.path);
   if (harness.length) return { level: 'full', reason: `toca el harness: ${harness.join(', ')}` };
   const contract = changes.filter(isContract).map((c) => c.path);
   if (contract.length) return { level: 'full', reason: `toca un contrato: ${contract.join(', ')}` };

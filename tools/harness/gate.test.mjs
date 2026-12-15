@@ -41,7 +41,7 @@ function writeReports(dir, reports) {
  * - otherBranchReports: informes de otra rama, que no deben contar
  * - unstaged / untracked: archivos del disco que no van en el commit (modificados sin `git add`, o nuevos sin añadir)
  */
-function deps({ checksFail = false, changes = [], between = {}, reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [] } = {}) {
+function deps({ agentesBase = null, checksFail = false, changes = [], between = {}, reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [] } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'sslink-gate-'));
   dirs.push(tmp);
   const reviewsRoot = join(tmp, 'reviews');
@@ -51,6 +51,10 @@ function deps({ checksFail = false, changes = [], between = {}, reports = [], ot
   const git = (args) => {
     if (gitThrows) throw new Error('git roto');
     const key = args.join(' ');
+    if (key.startsWith('merge-base') && key.endsWith('origin/agentes')) {
+      if (agentesBase) return agentesBase;
+      throw new Error('no existe origin/agentes');
+    }
     if (key.startsWith('merge-base')) return BASE;
     if (key === `rev-parse ${SHA}^{tree}`) return TREE;
     if (key.startsWith('diff --name-only')) return unstaged.join('\n');
@@ -257,6 +261,54 @@ describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () =>
 
   test('una persona publica sin revisión', () => {
     expect(runGate('push', { ...push(), agent: false }, deps({ changes: port })).exit).toBe(0);
+  });
+});
+
+describe('push de un agente autónomo, con SS_LINK_AGENTE=1 (ADR 0045)', () => {
+  const AGENT_BRANCH = 'agent/issue-7';
+  const auto = (pushes) => ({ agent: true, autonomous: true, pushes });
+
+  test('a una rama agent/* sigue la revisión normal, medida desde origin/agentes', () => {
+    const r = runGate('push', auto([{ ref: `refs/heads/${AGENT_BRANCH}`, sha: SHA }]), deps({ changes: big, agentesBase: 'base-agentes' }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/`revisor-ligero`[\s\S]*base=base-agentes/);
+    expect(r.message).toContain(`.claude/reviews/${branchFolder(AGENT_BRANCH)}/`);
+    expect(runGate('push', auto([{ ref: `refs/heads/${AGENT_BRANCH}`, sha: SHA }]), deps({ changes: small })).exit).toBe(0);
+  });
+
+  test('a main, a agentes, a otra rama o una etiqueta, falla aunque no haga falta revisión', () => {
+    for (const ref of ['refs/heads/main', 'refs/heads/agentes', 'refs/heads/feat/x', 'refs/heads/agentes/x', 'refs/tags/v1']) {
+      const r = runGate('push', auto([{ ref, sha: SHA }]), deps({ changes: readme3 }));
+      expect(r.exit, ref).toBe(2);
+      expect(r.message).toMatch(/agent\//);
+      expect(r.message).toContain(ref);
+    }
+  });
+
+  test('falla si una sola de las referencias no es agent/*, también al borrar', () => {
+    const pushes = [{ ref: `refs/heads/${AGENT_BRANCH}`, sha: SHA }, { ref: 'refs/heads/main', sha: ZERO }];
+    expect(runGate('push', auto(pushes), deps({ changes: readme3 })).exit).toBe(2);
+  });
+
+  test('borrar una rama agent/* se permite', () => {
+    expect(runGate('push', auto([{ ref: `refs/heads/${AGENT_BRANCH}`, sha: ZERO }]), deps()).exit).toBe(0);
+  });
+
+  test('vale aunque no llegue CLAUDECODE', () => {
+    expect(runGate('push', { ...auto([{ ref: 'refs/heads/main', sha: SHA }]), agent: false }, deps()).exit).toBe(2);
+  });
+
+  test('falla cerrada: si no puede leer lo que se publica, bloquea', () => {
+    const input = { agent: true, autonomous: true, get pushes() { throw new Error('sin entrada'); } };
+    const r = runGate('push', input, deps());
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/sin entrada/);
+  });
+
+  test('el commit comprueba lo afectado desde origin/agentes', () => {
+    const d = deps({ changes: readme3, agentesBase: 'base-agentes' });
+    expect(runGate('commit', { agent: true, autonomous: true }, d).exit).toBe(0);
+    expect(d.ran.some((c) => c.includes('...[base-agentes]'))).toBe(true);
   });
 });
 
