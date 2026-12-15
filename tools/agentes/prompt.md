@@ -24,6 +24,9 @@ Si el cambio se nota en el juego o en la app, pruébalo de verdad con las herram
 Siempre sobre copias: copia la partida a una carpeta temporal fuera del repositorio y usa esa copia;
 los originales de {{RECURSOS}} no se tocan. Capturas en una carpeta temporal fuera del repo, subidas a
 un gist secreto como dice CLAUDE.md, y borra la carpeta después.
+Para borrar, borra la carpeta entera con su ruta literal (`rm -rf "C:/…/capturas"`) o con la variable protegida
+(`rm -rf "${C:?}"`). Nunca `rm … "$C"/*` ni otra variable seguida de un comodín: la comprobación de seguridad de
+Claude Code lo rechaza siempre (si la variable viniera vacía sería `rm /*`) y el borrado fallaría.
 
 # Al terminar
 Solo cuando el trabajo esté completo y publicado (la puerta del push ha pasado), abre el PR contra

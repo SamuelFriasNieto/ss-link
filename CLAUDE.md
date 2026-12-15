@@ -67,7 +67,7 @@ Si el cambio se nota en el juego o en la app, la descripción del PR enseña lo 
 1. Hazlas en una carpeta temporal **fuera del repositorio**: apunta ahí la carpeta de capturas de las herramientas de `tools/` y el `--screenshot` de la app.
 2. Súbelas a un gist secreto: `gh gist create` (sin `--public`: la imagen se ve igual en el PR) con un `.md` que diga de qué PR son, clónalo en la carpeta temporal, añade solo los `.png` que vas a enlazar y haz push.
 3. Enlázalas en «Cómo se ha probado» con `![qué se ve](https://gist.githubusercontent.com/<usuario>/<id>/raw/<archivo>.png)`.
-4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas.
+4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas. Bórrala con su ruta literal o con `rm -rf "${C:?}"`, nunca con `rm … "$C"/*`: la comprobación de seguridad de Claude Code rechaza una variable seguida de un comodín (si viniera vacía sería `rm /*`) y pide permiso a una persona; sin nadie delante, el borrado falla.
 
 El repositorio es público, y un gist secreto solo no sale en las listas: quien vea el PR ve las capturas. Que no salga en ellas nada personal. Si el cambio no tiene nada que se vea, dilo en esa sección.
 
