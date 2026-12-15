@@ -113,3 +113,8 @@ describe('reglas deny para los agentes autónomos (ADR 0045)', () => {
     }
   });
 });
+
+test('la CI también se ejecuta en los push a agentes, que se une sola (ADR 0045)', () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+  expect(ci).toMatch(/push:\s*\n\s*branches: \[main, agentes\]/);
+});

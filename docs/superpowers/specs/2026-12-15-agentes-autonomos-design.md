@@ -161,7 +161,7 @@ Entre los candidatos se elige el de número más bajo.
 2. **Preparar la rama.** `git fetch`, y luego `git worktree add C:\ss-agente\trabajo\issue-<n> -b agent/issue-<n> origin/agentes`. Si la rama ya existe en el remoto, porque es un arreglo, el worktree se crea sobre ella. Si en `C:\ss-agente\revisiones\<rama>\` hay informes guardados, se copian a `.claude/reviews/<rama>\` del worktree. Esos informes los ignora git y se perderían al borrar el worktree; guardarlos así es decisión mía, y mantiene el recuento de rondas de la puerta.
 3. **Dependencias.** En el worktree, `pnpm install --frozen-lockfile` y `pnpm fetch-core`.
 4. **Lanzar al agente.** `claude -p --model <modelo> --max-turns <n> --output-format stream-json --verbose --permission-mode bypassPermissions`, con el prompt por la entrada estándar y el worktree como directorio de trabajo. Entorno: `SS_LINK_AGENTE=1` y `SS_LINK_RECURSOS`. La salida va a `C:\ss-agente\logs\<fecha>-issue-<n>.jsonl`.
-5. **Límite de tiempo.** Si pasa el tiempo máximo del ticket, el orquestador cierra el proceso con `taskkill /PID <pid> /T /F`, que se lleva también las ventanas de Electron que haya abierto.
+5. **Límite de tiempo.** El tiempo máximo del ticket es `minutosPorTicket`, sin pasar del final de la ventana. Tampoco se empieza un ticket si quedan menos de `minutosMinimos` de ventana (decisión mía: que un ticket no siga trabajando por la mañana). Si pasa el tiempo máximo del ticket, el orquestador cierra el proceso con `taskkill /PID <pid> /T /F`, que se lleva también las ventanas de Electron que haya abierto.
 6. **Decidir qué ha pasado.** Se mira lo que hay en GitHub, no lo que diga el agente. Las reglas van en orden y gana la primera que se cumple. El orden es decisión mía: un PR solo se une solo si el agente terminó de verdad.
    1. El issue tiene `needs-human`: se quita `agente-trabajando` y nada más. Si hay PR, se queda abierto y sin unión automática para que lo vea Samuel.
    2. `claude` no terminó bien: se agotó el tiempo, el proceso murió o el mensaje `result` del stream-json no es `success`, y no fue por el límite de uso. Entonces va un comentario con las últimas líneas del log, `needs-human` y se quita `agente-trabajando`. Un PR, si lo hay, no se une.
@@ -195,10 +195,12 @@ Va en `C:\ss-agente\config.json`, fuera del repo. Si falta el archivo, se usan l
   "ventana": { "desde": "01:00", "hasta": "07:30" },
   "ticketsPorNoche": 4,
   "minutosPorTicket": 120,
+  "minutosMinimos": 30,
   "maxTurns": 150,
   "modelo": "sonnet",
   "esperaCiMinutos": 5,
   "propietario": null,
+  "limiteUso": "usage limit|hit your limit|limit reached|limit will reset",
   "rutas": { "raiz": "C:\\ss-agente", "repo": "C:\\ss-agente\\ss-link", "recursos": "C:\\ss-agente\\recursos" }
 }
 ```
