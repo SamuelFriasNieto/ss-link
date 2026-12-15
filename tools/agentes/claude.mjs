@@ -1,0 +1,102 @@
+// Lanzar `claude -p` en un worktree y leer su log stream-json (ADR 0045).
+import { spawn, spawnSync } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+
+const TAIL = 60;
+
+const parseLine = (line) => {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return null;
+  }
+};
+
+/** Hora de reinicio del límite de uso, si el mensaje la da: `…|<epoch>` o «resets 3am», «reset at 3:30pm». */
+function resetTime(text, now) {
+  const epoch = /\|(\d{9,})/.exec(text);
+  if (epoch) return new Date(Number(epoch[1]) * 1000);
+  const m = /\bresets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/i.exec(text);
+  if (!m) return null;
+  let hour = Number(m[1]) % 12;
+  if (!m[3]) hour = Number(m[1]);
+  else if (m[3].toLowerCase() === 'pm') hour += 12;
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, Number(m[2] ?? 0));
+  if (at <= now) at.setDate(at.getDate() + 1);
+  return at;
+}
+
+/**
+ * Lo que dice el log de una ejecución: el mensaje `result` final, si se ha llegado al límite de uso de la suscripción
+ * (solo cuenta al final: un error en el `result` o, si no lo hay, las últimas líneas) y el final legible para un comentario.
+ * @param {string} text  el log (una línea JSON por evento; las que no lo son, como avisos de stderr, se conservan)
+ * @param {string} limitPattern  expresión regular del límite de uso
+ */
+export function parseRun(text, limitPattern, now, tailLines = TAIL) {
+  const readable = [];
+  let result = null;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const e = parseLine(line);
+    if (!e) {
+      readable.push(line);
+    } else if (e.type === 'assistant') {
+      for (const c of e.message?.content ?? []) if (c.type === 'text' && c.text) readable.push(...c.text.split(/\r?\n/));
+    } else if (e.type === 'result') {
+      result = { subtype: e.subtype, isError: Boolean(e.is_error), turns: e.num_turns ?? 0, durationMs: e.duration_ms ?? 0, text: e.result ?? '' };
+      if (result.text) readable.push(...result.text.split(/\r?\n/));
+    }
+  }
+  const tail = readable.slice(-tailLines).join('\n');
+  const ending = result ? (result.isError ? result.text : '') : readable.slice(-3).join('\n');
+  const limited = ending && new RegExp(limitPattern, 'i').test(ending);
+  return {
+    result,
+    ok: Boolean(result && result.subtype === 'success' && !result.isError),
+    usageLimit: limited ? { resetAt: resetTime(ending, now) } : null,
+    tail,
+  };
+}
+
+/** Cierra un proceso y todo su árbol (también las ventanas de Electron que haya abierto). */
+export function killTree(pid) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
+  else {
+    try {
+      process.kill(-pid, 'SIGKILL');
+    } catch {
+      /* ya no existe */
+    }
+  }
+}
+
+/**
+ * Ejecuta `claude -p` con `prompt` por la entrada estándar. Su salida va a `logPath` y se devuelve.
+ * @returns {Promise<{ timedOut: boolean, exitCode: number | null, log: string }>}
+ */
+export function realClaude({ cwd, prompt, env, logPath, timeoutMs, model, maxTurns }) {
+  const args = ['-p', '--model', model, '--max-turns', String(maxTurns), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'bypassPermissions'];
+  return new Promise((resolve) => {
+    // shell en Windows: `claude` puede ser claude.exe o claude.cmd (npm); los argumentos no llevan espacios
+    const child = spawn('claude', args, { cwd, env: { ...process.env, ...env }, shell: process.platform === 'win32', detached: process.platform !== 'win32' });
+    const out = createWriteStream(logPath, { flags: 'a' });
+    let log = '';
+    const take = (chunk) => {
+      out.write(chunk);
+      log += chunk.toString('utf8');
+    };
+    child.stdout.on('data', take);
+    child.stderr.on('data', take);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child.pid);
+    }, timeoutMs);
+    child.on('error', (err) => take(Buffer.from(`\nNo se pudo lanzar claude: ${err.message}\n`)));
+    child.on('close', (exitCode) => {
+      clearTimeout(timer);
+      out.end(() => resolve({ timedOut, exitCode, log }));
+    });
+    child.stdin.end(prompt);
+  });
+}
