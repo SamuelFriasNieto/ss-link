@@ -1,0 +1,71 @@
+// Qué ticket trabaja ahora el agente autónomo (ADR 0045). Funciones puras: reciben los issues ya leídos de GitHub.
+//
+// Un issue: { number, title, state, author, body, labels: string[], assignees: string[],
+//             labelEvents: { action: 'labeled'|'unlabeled', label, actor }[] (en orden), blockedBy: { number, state }[] }
+// El contexto: { owner, openIssues: Set<number> (los abiertos del repo), agentPrs: { issue, number, state }[] }
+
+export const LABELS = { ready: 'ready-for-agent', working: 'agente-trabajando', human: 'needs-human' };
+
+const same = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+const isOpen = (state) => same(state, 'open');
+
+/** Números de `Blocked by #N` en el cuerpo, como los escribe `/to-tickets`: varios por línea, en la misma línea. */
+export function bodyBlockers(body) {
+  const found = [];
+  for (const line of (body ?? '').split(/\r?\n/)) {
+    const m = /blocked by\b(.*)$/i.exec(line);
+    if (!m) continue;
+    for (const [, n] of m[1].matchAll(/#(\d+)/g)) found.push(Number(n));
+  }
+  return [...new Set(found)];
+}
+
+/** Issues abiertos que bloquean a `issue`: los nativos abiertos y los del cuerpo que siguen abiertos. */
+function openBlockers(issue, context) {
+  const native = (issue.blockedBy ?? []).filter((b) => isOpen(b.state)).map((b) => b.number);
+  const written = bodyBlockers(issue.body).filter((n) => context.openIssues.has(n));
+  return [...new Set([...native, ...written])].sort((a, b) => a - b);
+}
+
+/** Todo lo que no depende de los bloqueadores. Devuelve el motivo para descartarlo, o null. */
+function basicRejection(issue, context) {
+  if (!isOpen(issue.state)) return 'está cerrado';
+  const labels = issue.labels ?? [];
+  if (!labels.includes(LABELS.ready)) return `no tiene ${LABELS.ready}`;
+  for (const l of [LABELS.human, LABELS.working]) if (labels.includes(l)) return `tiene ${l}`;
+  if (issue.assignees?.length) return `está asignado a ${issue.assignees.join(', ')}`;
+  if (!same(issue.author, context.owner)) return `lo creó ${issue.author}, no ${context.owner}`;
+  const lastLabeled = (issue.labelEvents ?? []).filter((e) => e.action === 'labeled' && e.label === LABELS.ready).at(-1);
+  if (!lastLabeled) return `no se sabe quién le puso la etiqueta ${LABELS.ready}`;
+  if (!same(lastLabeled.actor, context.owner)) return `la etiqueta ${LABELS.ready} la puso ${lastLabeled.actor}, no ${context.owner}`;
+  const pr = context.agentPrs.find((p) => p.issue === issue.number && (isOpen(p.state) || same(p.state, 'merged')));
+  if (pr) return `ya tiene el PR #${pr.number} (${pr.state.toLowerCase()})`;
+  return null;
+}
+
+/** Por qué `issue` no es candidato, o null si lo es. */
+export function rejectionReason(issue, context) {
+  const basic = basicRejection(issue, context);
+  if (basic) return basic;
+  const blockers = openBlockers(issue, context);
+  if (blockers.length) return `lo bloquea ${blockers.map((n) => `#${n}`).join(', ')}`;
+  return null;
+}
+
+/** El siguiente ticket: entre los candidatos, el de número más bajo. `/to-tickets` publica primero los bloqueadores. */
+export function nextIssue(issues, context) {
+  return [...issues].sort((a, b) => a.number - b.number).find((i) => rejectionReason(i, context) === null) ?? null;
+}
+
+/**
+ * ¿Hay un ticket listo que solo espera a issues con un PR de agente abierto (pasando la CI, a punto de unirse)? Entonces
+ * merece la pena esperar dentro de la ventana en vez de terminar la noche.
+ */
+export function waitingOnCi(issues, context) {
+  const pending = new Set(context.agentPrs.filter((p) => isOpen(p.state)).map((p) => p.issue));
+  return issues.some((issue) => {
+    if (basicRejection(issue, context)) return false;
+    const blockers = openBlockers(issue, context);
+    return blockers.length > 0 && blockers.every((n) => pending.has(n));
+  });
+}
