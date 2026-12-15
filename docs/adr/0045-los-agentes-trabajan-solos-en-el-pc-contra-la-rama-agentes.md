@@ -6,7 +6,7 @@
 
 ## Contexto
 
-Samuel prepara los tickets de día y quiere que el PC Windows los trabaje de noche, sin nadie delante. El PC Windows es imprescindible porque el núcleo libretro, Electron y las ROMs solo están ahí. La calidad tiene que ser la de una sesión con él: TDD, prueba en el juego real y la puerta del ADR 0034.
+Samuel prepara los tickets y quiere que el PC Windows los trabaje solo, sin nadie delante, cuando él lo lance. El PC Windows es imprescindible porque el núcleo libretro, Electron y las ROMs solo están ahí. La calidad tiene que ser la de una sesión con él: TDD, prueba en el juego real y la puerta del ADR 0034.
 
 Hay tres restricciones:
 
@@ -17,7 +17,7 @@ Hay tres restricciones:
 ## Decisión
 
 - **Rama `agentes`.** Los agentes trabajan cada ticket en una rama `agent/issue-<n>` que sale de `agentes`, y abren el PR contra `agentes`. El orquestador lo une con `gh pr merge --auto --squash` cuando la CI está en verde. `agentes → main` lo une siempre Samuel. `agentes` se pone al día con `main` mediante un PR `main → agentes` con *merge commit*.
-- **Orquestador en `tools/agentes/`.** Es un script de Node, sin dependencias nuevas, que lanza el Programador de tareas en la cuenta de Windows de Samuel. Trabaja un ticket a la vez con `claude -p --permission-mode bypassPermissions` dentro de una ventana horaria y con un tope de tickets por noche. Siempre corre desde un clon en `origin/main`.
+- **Orquestador en `tools/agentes/`.** Es un script de Node, sin dependencias nuevas, que Samuel lanza a mano (`lanzar.ps1`) en su cuenta de Windows: nada se lanza de forma automática (decisión suya, 15-12-2026). Trabaja un ticket a la vez con `claude -p --permission-mode bypassPermissions` hasta que no quedan o llega a un tope por cada vez que se lanza; una ventana horaria es opcional. Siempre corre desde un clon en `origin/main`.
 - **Qué tickets coge.** Solo issues que creó Samuel y cuya etiqueta `ready-for-agent` puso él, sin bloqueadores abiertos, ni nativos ni escritos como `Blocked by #N`. Entre esos, el de número más bajo.
 - **Cuándo un ticket está hecho.** Cuando su PR se une a `agentes`, el orquestador cierra el issue, porque `Closes #N` solo funciona contra la rama por defecto. «Cerrado» significa «en `agentes`», no «publicado».
 - **Solo PR y CI del propio repositorio.** El orquestador descarta los PR de forks (`isCrossRepository`), lee la CI por el commit de cabeza del PR y solo arregla la CI de issues de confianza: el log entra en el prompt.
@@ -36,7 +36,7 @@ Hay tres restricciones:
 - **Agentes en la nube (Sandcastle o similares).** No tienen Windows con el núcleo, Electron ni las ROMs, y sin eso no se puede probar en el juego.
 - **Una cuenta de bot en GitHub.** Permitiría que GitHub los distinguiera, pero Samuel no quiere mantener otra cuenta. Lo cubren las cuatro capas.
 - **Una cuenta de Windows aparte (`ss-agente`) con un token *fine-grained* limitado a `ss-link`.** Era el diseño inicial y aislaba más. Pero crear la cuenta pide administrador, y alguien tiene que entrar en ella para iniciar `gh` y Claude. Samuel prefiere su cuenta y no ejecutar pasos a mano.
-- **PR de agente directamente contra `main`.** Cada unión publicaría la app, o haría falta que Samuel uniera PR uno a uno y los tickets encadenados no avanzarían de noche.
+- **PR de agente directamente contra `main`.** Cada unión publicaría la app, o haría falta que Samuel uniera PR uno a uno y los tickets encadenados no avanzarían solos.
 - **Etiqueta `en-agentes` y cierre al llegar a `main`.** El estado de cada issue sería más fiel, pero hace falta una orden y una etiqueta más. Se prefirió la sencillez.
 - **Una revisión extra del orquestador antes de unir.** No hace falta, porque la puerta del ADR 0034 ya es la que decide la calidad.
 - **`claude -p` con una lista `--allowedTools` en lugar de `bypassPermissions`.** Es innecesario, porque las reglas `deny` se respetan.
@@ -44,7 +44,7 @@ Hay tres restricciones:
 
 ## Consecuencias
 
-- Los tickets avanzan de noche. Lo único que espera a Samuel es unir `main` y resolver lo que acaba en `needs-human` o en un PR que toca el harness.
+- Los tickets avanzan solos cuando Samuel lanza a los agentes. Lo único que espera a Samuel es unir `main` y resolver lo que acaba en `needs-human` o en un PR que toca el harness.
 - `gate.mjs` tiene un modo de agente: refs restringidas y base `origin/agentes`. Sin `SS_LINK_AGENTE`, nada cambia.
 - Las reglas `deny` nuevas valen también en las sesiones de Samuel con Claude Code. Es coherente: unir también lo decide él.
 - Un issue cerrado puede no estar publicado aún. Su comentario de cierre lo dice.

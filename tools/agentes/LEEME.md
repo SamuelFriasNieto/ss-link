@@ -1,6 +1,6 @@
 # Agentes autónomos
 
-El PC Windows trabaja solo, por la noche, en los issues `ready-for-agent` del repositorio. Para cada ticket abre un PR contra la rama `agentes` (con TDD, pruebas en el juego y la puerta de siempre), y ese PR se une solo cuando la CI pasa. `agentes → main` lo une siempre una persona, porque unir a `main` publica la app (ADR 0017).
+Cuando tú lo lanzas, el PC Windows trabaja solo en los issues `ready-for-agent` del repositorio, uno detrás de otro, hasta que no quedan o llega al tope. Nada se lanza de forma automática. Para cada ticket abre un PR contra la rama `agentes` (con TDD, pruebas en el juego y la puerta de siempre), y ese PR se une solo cuando la CI pasa. `agentes → main` lo une siempre una persona, porque unir a `main` publica la app (ADR 0017).
 
 - Decisión: [ADR 0045](../../docs/adr/0045-los-agentes-trabajan-solos-en-el-pc-contra-la-rama-agentes.md).
 - Diseño: [`docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md`](../../docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md).
@@ -13,7 +13,7 @@ El PC Windows trabaja solo, por la noche, en los issues `ready-for-agent` del re
 | `config.mjs`, `recursos.mjs` | `config.json` y `recursos.json` |
 | `prompt.md`, `prompt-ci.md` | Lo que se le dice al agente (ticket nuevo, arreglo de la CI) |
 | `cli.mjs` | `pnpm --filter @ss-link/tools agentes [-- --un-ticket=<n> \| --simular \| --config=<ruta>]` |
-| `noche.ps1` | Lo que lanza la tarea programada: pone el clon en `origin/main` y arranca el orquestador |
+| `lanzar.ps1` | Cómo se lanza a mano: pone el clon en `origin/main` y arranca el orquestador |
 | `instalar.ps1` | La preparación del PC (fase 0), sin administrador |
 
 Todo `tools/agentes/` es harness: cualquier cambio lleva la revisión completa, y un PR de agente que lo toque nunca se une solo.
@@ -38,7 +38,7 @@ Que `agentes` exija PR importa: la puerta y las reglas `deny` viven en archivos 
 **En Windows**, con `instalar.ps1`, que no necesita administrador y se puede repetir:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1 [-Root C:\ss-agente] [-At 01:00]
+powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1 [-Root C:\ss-agente]
 ```
 
 El script hace esto:
@@ -47,7 +47,7 @@ El script hace esto:
 - crea `C:\ss-agente\` con sus carpetas;
 - clona el repositorio en `C:\ss-agente\ss-link` (aparte del tuyo de desarrollo) y hace `pnpm install`;
 - configura que el PC no se suspenda enchufado;
-- registra la tarea programada «ss-link agentes» a la 01:00, en tu cuenta y solo con tu sesión iniciada;
+- no programa nada (y quita la tarea «ss-link agentes» si quedó de una versión anterior): los agentes se lanzan a mano;
 - añade las exclusiones de Defender, solo si lo ejecutas como administrador.
 
 **El agente no usa tu configuración personal de Claude.** Se lanza con `--setting-sources project,local` y `--strict-mcp-config`: sin tus plugins, sin tus hooks y sin ningún conector (ni Gmail, ni Drive, ni Canva). Solo tiene lo del repositorio: sus reglas, sus agentes revisores y sus órdenes.
@@ -67,7 +67,7 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 
 ```json
 {
-  "ventana": { "desde": "01:00", "hasta": "07:30" },
+  "ventana": null,
   "ticketsPorNoche": 4,
   "minutosPorTicket": 120,
   "minutosMinimos": 30,
@@ -81,36 +81,43 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 ```
 
 - `propietario: null` es el usuario de `gh`. Solo se trabajan los issues que creó él y cuya etiqueta `ready-for-agent` puso él.
-- `minutosMinimos`: no se empieza un ticket con menos tiempo que ese hasta el final de la ventana.
+- `ventana`: sin ventana (`null`) trabaja hasta que no quedan tickets o llega al tope (`ticketsPorNoche`, por cada vez que se lanza). Con `{ "desde": "01:00", "hasta": "07:30" }` solo trabaja dentro de esas horas.
+- `minutosMinimos`: con ventana, no se empieza un ticket con menos tiempo que ese hasta su final.
 - `limiteUso`: el texto con el que `claude` dice que se ha llegado al límite de la suscripción.
 
-**Deja la sesión abierta por la noche.** Puede estar bloqueada, pero no cerrada: la tarea solo corre con tu sesión iniciada, porque Electron necesita escritorio.
+**Mientras trabajan, deja la sesión abierta.** Puede estar bloqueada, pero no cerrada, porque Electron necesita escritorio.
 
 **Compartir cuenta tiene estas consecuencias:**
 
-- si estás usando el PC durante la ventana, las ventanas de Electron del agente te salen en el escritorio;
+- si estás usando el PC mientras trabajan, las ventanas de Electron del agente te salen en el escritorio;
 - el agente gasta el mismo límite de la suscripción que tus sesiones de Claude Code;
 - tu configuración personal no se carga, pero tus archivos sí están a su alcance;
 - tu sesión de `gh` administra el repositorio, así que los rulesets solo protegen mientras las reglas `deny` frenen al agente. Lo aceptaste (ADR 0045).
 
-**Windows Update (opcional).** En Configuración › Windows Update › Opciones avanzadas › Horas activas, pon unas que cubran la noche (por ejemplo, 00:00–09:00). Si no, un reinicio puede cortar la noche. No es grave: la noche siguiente lo recupera.
+**Windows Update (opcional).** En Configuración › Windows Update › Opciones avanzadas › Horas activas, pon unas que cubran las horas en que sueles dejarlos trabajando. Si no, un reinicio puede cortarlos. No es grave: la siguiente vez que los lances lo recuperan.
 
-## Uso diario
+## Uso
 
-- **Dar trabajo.** Pon `ready-for-agent` a un issue tuyo. Escribe en el cuerpo `Blocked by #N` si depende de otro, o usa las dependencias de GitHub. Cada noche se coge el de número más bajo que esté libre.
-- **Por la mañana.** El resumen está en `C:\ss-agente\logs\<fecha>-resumen.md`, junto a los logs de cada ticket (`<fecha>-issue-<n>.jsonl`), el del orquestador y el de la tarea (`<fecha>-noche.log`).
+- **Dar trabajo.** Pon `ready-for-agent` a un issue tuyo. Escribe en el cuerpo `Blocked by #N` si depende de otro, o usa las dependencias de GitHub. Se coge siempre el de número más bajo que esté libre.
+- **Lanzarlos**, cuando quieras, desde cualquier terminal (o pídeselo a Claude Code):
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File C:\ss-agente\ss-link\tools\agentes\lanzar.ps1
+  ```
+
+  Trabajan hasta que no quedan tickets o llegan al tope (4 por vez, configurable). Se pueden dejar solos: no preguntan nada. Para pararlos, cierra esa terminal o pulsa Ctrl+C. Lo que quede a medias pasa a `needs-human` la siguiente vez que los lances.
+  - `-UnTicket <n>`: solo ese issue.
+  - `-Simular`: lo recorre todo sin lanzar a Claude ni escribir en GitHub.
+- **Al terminar.** El resumen está en `C:\ss-agente\logs\<fecha>-resumen.md`, junto a los logs de cada ticket (`<fecha>-issue-<n>.jsonl`), el del orquestador y el del lanzador (`<fecha>-lanzar.log`).
   - Los issues cuyo PR se unió a `agentes` quedan cerrados con un comentario.
   - Los que necesitan a alguien tienen `needs-human` y un comentario que explica por qué.
 - **Publicar.** Cuando quieras que llegue a los jugadores, abre el PR `agentes → main` y únelo con **merge commit**, como los demás. Con *squash*, `agentes` y `main` se separan.
 - **Devolver un ticket a la cola.** Quita `needs-human` y la asignación. Si su rama ya tiene trabajo, el agente sigue desde ella.
-- **Probar a mano**, desde `C:\ss-agente\ss-link`:
-  - `pnpm --filter @ss-link/tools agentes -- --simular`: lo recorre todo sin lanzar a Claude ni escribir en GitHub.
-  - `pnpm --filter @ss-link/tools agentes -- --un-ticket=<n>`: trabaja solo ese issue, a cualquier hora.
-  - Se puede lanzar también desde una sesión de Claude Code. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como de noche.
+- **Desde Claude Code.** Se pueden lanzar también desde una sesión de Claude Code. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como si lo lanzaras desde una terminal.
 
 ## Qué hacer si…
 
-- **Se fue la luz, se reinició Windows o se cerró la sesión.** La noche siguiente lo arregla al arrancar: lo que quedó a medias pasa a `needs-human` sin unirse, y los worktrees se borran. Si se cerró tu sesión, la tarea no corre hasta que la vuelvas a abrir.
+- **Se fue la luz, se reinició Windows, se cerró la sesión o los paraste.** La siguiente vez que los lances lo arreglan al arrancar: lo que quedó a medias pasa a `needs-human` sin unirse, y los worktrees se borran.
 - **La puesta al día `main → agentes` tiene conflicto.** El orquestador lo comenta en ese PR y no trabaja hasta que lo resuelvas.
 - **Un test del núcleo falla de vez en cuando.** En el PC se ejecutan tests de `libretro-desktop` que la CI se salta. El agente debe crear un issue (sin `ready-for-agent`), no apagarlo.
 - **Las capturas con la sesión bloqueada.** Si `--screenshot` no saca la imagen con la sesión bloqueada, apúntalo aquí; el agente usará entonces `headless`.

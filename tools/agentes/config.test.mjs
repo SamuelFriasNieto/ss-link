@@ -17,7 +17,7 @@ const tmp = () => {
 describe('loadConfig', () => {
   test('sin archivo, los valores por defecto, con las rutas derivadas de la raíz', () => {
     const c = loadConfig(join(tmp(), 'no-existe.json'));
-    expect(c.ventana).toEqual({ desde: '01:00', hasta: '07:30' });
+    expect(c.ventana).toBeNull(); // se lanza a mano: sin ventana horaria
     expect(c.ticketsPorNoche).toBe(4);
     expect(c.minutosPorTicket).toBe(120);
     expect(c.maxTurns).toBe(150);
@@ -61,6 +61,11 @@ const at = (hh, mm) => new Date(2026, 11, 16, hh, mm);
 describe('ventana horaria', () => {
   const night = { desde: '01:00', hasta: '07:30' };
   const crossing = { desde: '23:00', hasta: '07:00' };
+
+  test('sin ventana (por defecto), siempre se puede trabajar y no hay final', () => {
+    expect(inWindow(at(12, 0), null)).toBe(true);
+    expect(minutesToWindowEnd(at(12, 0), null)).toBe(Infinity);
+  });
 
   test('dentro y fuera de una ventana del mismo día (fin excluido)', () => {
     expect(inWindow(at(0, 59), night)).toBe(false);
