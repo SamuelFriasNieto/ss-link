@@ -1,5 +1,6 @@
 // Orquestador de los agentes autónomos (ADR 0045, diseño en docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md).
-// Una noche es una ejecución: trabaja tickets de uno en uno hasta que no quedan, se acaba la ventana o llega al tope.
+// Cada vez que se lanza (a mano, con lanzar.ps1) es una ejecución: trabaja tickets de uno en uno hasta que no quedan,
+// llega al tope o se acaba la ventana horaria, si la hay. En el código, una ejecución se llama `night`.
 // Decide por lo que hay en GitHub, nunca por lo que diga el agente. Todo lo de fuera llega inyectado en `deps`.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,6 +18,8 @@ const MAX_CI_ATTEMPTS = 1;
 const CI_LOG_LINES = 200;
 const MINUTE = 60_000;
 const NO_LIMIT_WAIT = 60 * MINUTE;
+/** Esperas seguidas a un límite de uso sin hora de reinicio (p. ej. un límite semanal que no se entiende). */
+const MAX_UNKNOWN_LIMIT_WAITS = 3;
 const RESET_MARGIN = MINUTE;
 /** La API de GitHub da como mucho 3000 archivos de un PR: con tantos, la lista puede estar incompleta. */
 const MAX_PR_FILES = 3000;
@@ -36,7 +39,7 @@ const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const tailOf = (text, n) => text.trim().split(/\r?\n/).slice(-n).join('\n');
 const quote = (text) => `\n\n\`\`\`\n${text.replaceAll('```', "'''")}\n\`\`\``;
 
-/** Toma el cerrojo de la noche. Un cerrojo de un proceso que ya no vive no cuenta. */
+/** Toma el cerrojo de la ejecución. Un cerrojo de un proceso que ya no vive no cuenta. */
 function takeLock(path, deps) {
   try {
     writeFileSync(path, String(deps.pid), { flag: 'wx' });
@@ -54,10 +57,13 @@ function releaseLock(path, deps) {
   if (existsSync(path) && readFileSync(path, 'utf8').trim() === String(deps.pid)) rmSync(path, { force: true });
 }
 
+/** Un resumen por cada vez que se lanza: `<fecha>-<HHMM>-resumen.md`. */
+export const summaryName = (started) => `${isoDate(started)}-${hhmm(started).replace(':', '')}-resumen.md`;
+
 function writeSummary(cfg, night) {
   const rows = night.entries.map((e) => `| #${e.issue} | ${e.kind === 'ci' ? 'arreglo de CI' : 'ticket'} | ${e.outcome} | ${e.minutes} | ${e.turns} |`);
   const text = [
-    `# Noche del ${isoDate(night.started)}`,
+    `# Agentes autónomos, ${isoDate(night.started)} ${hhmm(night.started)}`,
     '',
     `De ${hhmm(night.started)} a ${hhmm(night.finished)}. Final: ${night.end}.`,
     '',
@@ -69,11 +75,11 @@ function writeSummary(cfg, night) {
     '',
   ].join('\n');
   mkdirSync(cfg.rutas.logs, { recursive: true });
-  writeFileSync(join(cfg.rutas.logs, `${isoDate(night.started)}-resumen.md`), text);
+  writeFileSync(join(cfg.rutas.logs, summaryName(night.started)), text);
 }
 
 /**
- * Una noche.
+ * Una ejecución: desde que se lanza hasta que no quedan tickets, llega al tope o se acaba la ventana, si la hay.
  * @param {ReturnType<import('./config.mjs').loadConfig>} cfg
  * @param {{ gh: object, git: (args: string[]) => string, pnpm: (args: string[], cwd: string) => { ok: boolean, output: string },
  *   claude: (opts: object) => Promise<{ timedOut: boolean, exitCode: number | null, log: string }>, checkEnv: () => string[],
@@ -89,6 +95,8 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
   const night = { started: clock.now(), finished: null, end: '', entries: [], closed: [] };
   const day = isoDate(night.started);
   const tried = new Set();
+  let waitProgress = -1;
+  let waitedMinutes = 0;
   const triedPrs = new Set();
   let owner = cfg.propietario;
 
@@ -100,7 +108,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
     return night;
   }
 
-  // ---- piezas de la noche ------------------------------------------------------------------------------------------
+  // ---- piezas de la ejecución --------------------------------------------------------------------------------------
 
   const toHuman = (n, reason, tail = '') => {
     gh.comment(n, `El agente autónomo no ha podido terminar este ticket: ${reason}.${tail ? quote(tail) : ''}`);
@@ -143,11 +151,11 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
     rmSync(dir, { recursive: true, force: true });
   };
 
-  /** Una noche cortada deja issues con agente-trabajando y worktrees: needs-human y fuera. */
+  /** Una ejecución cortada deja issues con agente-trabajando y worktrees: needs-human y fuera. */
   const recover = () => {
     const prs = gh.agentPrs();
     for (const i of gh.issuesWithLabel(LABELS.working)) {
-      gh.comment(i.number, 'La noche se cortó mientras el agente autónomo trabajaba en este ticket. Lo que haya en su rama está a medias: revísalo antes de volver a poner `ready-for-agent` sin `needs-human`.');
+      gh.comment(i.number, 'La ejecución se cortó mientras el agente autónomo trabajaba en este ticket. Lo que haya en su rama está a medias: revísalo antes de volver a poner `ready-for-agent` sin `needs-human`.');
       gh.addLabels(i.number, [LABELS.human]);
       gh.removeLabels(i.number, [LABELS.working]);
       for (const pr of prs.filter((p) => p.issue === i.number && p.state === 'OPEN')) tryDisableAuto(pr.number);
@@ -332,7 +340,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       try {
         toHuman(n, `el orquestador falló: ${err instanceof Error ? err.message : err}`);
       } catch {
-        /* GitHub tampoco responde: lo verá la recuperación de la noche siguiente */
+        /* GitHub tampoco responde: lo verá la recuperación de la siguiente vez */
       }
       entry.outcome = 'needs-human (error del orquestador)';
     } finally {
@@ -342,9 +350,11 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
     return entry;
   };
 
-  /** Tras un límite de uso: espera al reinicio si cae dentro de la ventana. */
+  /** Tras un límite de uso: espera al reinicio si cae dentro de la ventana; sin hora de reinicio, solo unas veces seguidas. */
+  let unknownLimitWaits = 0;
   const waitForLimit = async ({ resetAt }) => {
     if (only != null) return false;
+    if (!resetAt && ++unknownLimitWaits > MAX_UNKNOWN_LIMIT_WAITS) return false;
     const now = clock.now();
     const wait = resetAt ? Math.max(resetAt - now + RESET_MARGIN, RESET_MARGIN) : NO_LIMIT_WAIT;
     if (wait > minutesToWindowEnd(now, cfg.ventana) * MINUTE) return false;
@@ -353,11 +363,11 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
     return true;
   };
 
-  // ---- la noche ----------------------------------------------------------------------------------------------------
+  // ---- la ejecución ------------------------------------------------------------------------------------------------
 
   const finish = (end) => {
     night.end = end;
-    log(`Fin de la noche: ${end}`);
+    log(`Fin: ${end}`);
     return night;
   };
 
@@ -378,7 +388,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         if (!inWindow(now, cfg.ventana)) return finish('se acabó la ventana horaria');
         if (minutesToWindowEnd(now, cfg.ventana) < cfg.minutosMinimos) return finish('queda poco de la ventana horaria para otro ticket');
       }
-      if (worked >= cfg.ticketsPorNoche) return finish(`tope de ${cfg.ticketsPorNoche} tickets por noche`);
+      if (worked >= cfg.ticketsPorVez) return finish(`tope de ${cfg.ticketsPorVez} tickets por vez`);
       closeMerged();
 
       let entry;
@@ -409,8 +419,15 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         }
         if (!issue) {
           if (!simulate && waitingOnCi(allReady, ctx)) {
+            // la espera tiene final: un PR puede quedarse abierto para siempre (CI en rojo tras el arreglo, conflicto…)
+            const progress = night.closed.length + night.entries.length;
+            if (progress !== waitProgress) [waitProgress, waitedMinutes] = [progress, 0];
+            if (waitedMinutes + cfg.esperaCiMinutos > cfg.esperaCiMaxMinutos) {
+              return finish(`quedan tickets bloqueados por PR que no se han unido en ${waitedMinutes} minutos`);
+            }
             log(`Quedan tickets que esperan a un PR que pasa la CI: espero ${cfg.esperaCiMinutos} minutos.`);
             await clock.sleep(cfg.esperaCiMinutos * MINUTE);
+            waitedMinutes += cfg.esperaCiMinutos;
             continue;
           }
           return finish('no quedan tickets');
@@ -424,6 +441,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         continue;
       }
       worked += 1;
+      unknownLimitWaits = 0;
       if (only != null) return finish(`#${only} trabajado`);
     }
   } finally {

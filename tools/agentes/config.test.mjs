@@ -17,8 +17,8 @@ const tmp = () => {
 describe('loadConfig', () => {
   test('sin archivo, los valores por defecto, con las rutas derivadas de la raíz', () => {
     const c = loadConfig(join(tmp(), 'no-existe.json'));
-    expect(c.ventana).toEqual({ desde: '01:00', hasta: '07:30' });
-    expect(c.ticketsPorNoche).toBe(4);
+    expect(c.ventana).toBeNull(); // se lanza a mano: sin ventana horaria
+    expect(c.ticketsPorVez).toBe(4);
     expect(c.minutosPorTicket).toBe(120);
     expect(c.maxTurns).toBe(150);
     expect(c.modelo).toBe('sonnet');
@@ -34,9 +34,9 @@ describe('loadConfig', () => {
   test('lo que trae el archivo pisa a los valores por defecto, campo a campo', () => {
     const d = tmp();
     const f = join(d, 'config.json');
-    writeFileSync(f, JSON.stringify({ ticketsPorNoche: 2, ventana: { hasta: '06:00' }, rutas: { raiz: d } }));
+    writeFileSync(f, JSON.stringify({ ticketsPorVez: 2, ventana: { hasta: '06:00' }, rutas: { raiz: d } }));
     const c = loadConfig(f);
-    expect(c.ticketsPorNoche).toBe(2);
+    expect(c.ticketsPorVez).toBe(2);
     expect(c.ventana).toEqual({ desde: '01:00', hasta: '06:00' });
     expect(c.minutosPorTicket).toBe(120);
     expect(c.rutas.raiz).toBe(d);
@@ -51,8 +51,10 @@ describe('loadConfig', () => {
     expect(() => loadConfig(f)).toThrow(/config\.json/);
     writeFileSync(f, JSON.stringify({ ventana: { desde: '25:00' } }));
     expect(() => loadConfig(f)).toThrow(/ventana/);
-    writeFileSync(f, JSON.stringify({ ticketsPorNoche: 0 }));
-    expect(() => loadConfig(f)).toThrow(/ticketsPorNoche/);
+    writeFileSync(f, JSON.stringify({ ventana: '01:00-07:30' }));
+    expect(() => loadConfig(f)).toThrow(/ventana/);
+    writeFileSync(f, JSON.stringify({ ticketsPorVez: 0 }));
+    expect(() => loadConfig(f)).toThrow(/ticketsPorVez/);
   });
 });
 
@@ -61,6 +63,11 @@ const at = (hh, mm) => new Date(2026, 11, 16, hh, mm);
 describe('ventana horaria', () => {
   const night = { desde: '01:00', hasta: '07:30' };
   const crossing = { desde: '23:00', hasta: '07:00' };
+
+  test('sin ventana (por defecto), siempre se puede trabajar y no hay final', () => {
+    expect(inWindow(at(12, 0), null)).toBe(true);
+    expect(minutesToWindowEnd(at(12, 0), null)).toBe(Infinity);
+  });
 
   test('dentro y fuera de una ventana del mismo día (fin excluido)', () => {
     expect(inWindow(at(0, 59), night)).toBe(false);

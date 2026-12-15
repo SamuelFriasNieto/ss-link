@@ -43,7 +43,7 @@ pnpm test
 pnpm build
 pnpm --filter @ss-link/desktop start   # la app
 pnpm --filter <paquete> test            # un paquete
-pnpm --filter @ss-link/tools agentes    # una noche de agentes autónomos (tools/agentes/LEEME.md)
+pnpm --filter @ss-link/tools agentes    # los agentes autónomos, a mano (tools/agentes/LEEME.md)
 ```
 
 ## Flujo de trabajo
@@ -86,7 +86,7 @@ Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no l
 
 ## Trabajo autónomo
 
-Con `SS_LINK_AGENTE=1` en el entorno trabajas solo, de noche, lanzado por el orquestador de `tools/agentes/` (ADR 0045). Las ROMs y partidas están en la carpeta de `SS_LINK_RECURSOS`, descritas en su `recursos.json`, y son de solo lectura. Respecto a lo anterior, cambia esto:
+Con `SS_LINK_AGENTE=1` en el entorno trabajas solo, sin nadie delante, lanzado por el orquestador de `tools/agentes/` (ADR 0045). Las ROMs y partidas están en la carpeta de `SS_LINK_RECURSOS`, descritas en su `recursos.json`, y son de solo lectura. Respecto a lo anterior, cambia esto:
 
 - **Tu rama es `agent/issue-<n>`, que sale de `agentes`.** La puerta del push solo te deja publicar en ramas `agent/*`, y mide la revisión desde `origin/agentes`.
 - **El PR va contra `agentes`, nunca contra `main`**, y lleva `Issue: #<n>` en lugar de `Closes`. No lo unes tú: lo une el orquestador si terminaste bien y la CI pasa. Después cierra el issue.

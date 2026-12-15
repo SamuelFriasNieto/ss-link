@@ -5,9 +5,11 @@
 - Base: el encargo «Agentes autónomos en Windows para ss-link: instrucciones de implementación» (15-12-2026), con lo comprobado y decidido después.
 - ADR: «Los agentes trabajan solos en el PC contra la rama agentes» (número de `tools/adr/next.mjs` al crearlo).
 
+> **Nota (15-12-2026).** Los agentes no se lanzan solos por la noche: Samuel los lanza a mano (`lanzar.ps1`). Donde este documento dice «noche», léase «cada vez que se lanza».
+
 ## Por qué
 
-Samuel prepara los tickets de día (`/to-spec`, `/to-tickets`…) y quiere que el PC Windows los trabaje por la noche, sin nadie delante. Cada ticket tiene que salir con la misma calidad que una sesión con él: TDD, pruebas en el juego real, la puerta del harness y la revisión. El PC Windows es imprescindible porque el núcleo, Electron y las ROMs solo están ahí.
+Samuel prepara los tickets de día (`/to-spec`, `/to-tickets`…) y quiere que el PC Windows los trabaje solo, sin nadie delante, cuando él lo lance. «Por la noche» era una forma de hablar: **nada se lanza de forma automática** (decisión de Samuel, 15-12-2026). Cada ticket tiene que salir con la misma calidad que una sesión con él: TDD, pruebas en el juego real, la puerta del harness y la revisión. El PC Windows es imprescindible porque el núcleo, Electron y las ROMs solo están ahí.
 
 Por la mañana, Samuel revisa la rama `agentes` y decide cuándo unirla a `main`. Esa unión publica la app para todos (ADR 0017), así que **nunca** la hace un agente.
 
@@ -42,7 +44,7 @@ Cada punto tiene un test o una prueba manual (ver «Pruebas»):
 | Cuenta de Windows | **La de Samuel** (decidido el 15-12-2026; el diseño inicial era una cuenta aparte, `ss-agente`). Todo lo del agente vive en `C:\ss-agente\`. |
 | GitHub | **La sesión de `gh` de Samuel**, iniciada por navegador, **sin token personal** (decidido el 15-12-2026). No hay cuenta de bot. |
 | Agente | `claude -p` con la suscripción de Samuel. |
-| Orquestación | Un script de Node en `tools/agentes/` que lanza el Programador de tareas. Un ticket a la vez. |
+| Orquestación | Un script de Node en `tools/agentes/` que Samuel lanza a mano (`lanzar.ps1`). Un ticket a la vez. Sin tarea programada (decidido el 15-12-2026). |
 | Integración | Rama `agentes`. Los PR de agente van contra ella y se unen solos con la CI en verde. `agentes → main` lo une Samuel. |
 | Calidad | La puerta actual, sin cambios en el criterio. |
 | Pruebas del juego | Las herramientas de `tools/` con las ROMs y partidas de `C:\ss-agente\recursos\`, siempre sobre copias. |
@@ -71,7 +73,7 @@ El encargo fija la forma de construirlo: un orquestador de Node, la rama `agente
 ## Arquitectura
 
 ```
-Programador de tareas (cuenta de Samuel, con la sesión iniciada)
+Samuel, a mano: lanzar.ps1 (su cuenta, con la sesión iniciada)
   └─ pnpm --filter @ss-link/tools agentes
        └─ orquestador.mjs ── gh ──► GitHub: issues, PR, uniones automáticas
             │                          ▲
@@ -154,7 +156,7 @@ Un issue es candidato si cumple todo esto:
 
 Entre los candidatos se elige el de número más bajo.
 
-**Espera de la CI.** Puede que no quede ningún candidato pero sí issues `ready-for-agent` bloqueados solo por issues con un PR de agente abierto que espera su CI. En ese caso el orquestador no termina: espera (por defecto, 5 minutos entre consultas), repite los pasos 5 y 6 y vuelve a elegir, siempre dentro de la ventana. Esto lo he decidido yo para no cortar la noche antes de tiempo.
+**Espera de la CI.** Puede que no quede ningún candidato pero sí issues `ready-for-agent` bloqueados solo por issues con un PR de agente abierto que espera su CI. En ese caso el orquestador no termina: espera (por defecto, 5 minutos entre consultas), repite los pasos 5 y 6 y vuelve a elegir, siempre dentro de la ventana. Esto lo he decidido yo para no cortar la noche antes de tiempo. Sin ventana, la espera tiene un tope (`esperaCiMaxMinutos`, 60 por defecto, sin que nada avance): un PR puede quedarse abierto para siempre, y entonces termina diciendo que quedan tickets bloqueados (lo encontró la revisión).
 
 ### Trabajar un ticket
 
@@ -193,29 +195,32 @@ Va en `C:\ss-agente\config.json`, fuera del repo. Si falta el archivo, se usan l
 
 ```json
 {
-  "ventana": { "desde": "01:00", "hasta": "07:30" },
-  "ticketsPorNoche": 4,
+  "ventana": null,
+  "ticketsPorVez": 4,
   "minutosPorTicket": 120,
   "minutosMinimos": 30,
   "maxTurns": 150,
   "modelo": "sonnet",
   "esperaCiMinutos": 5,
+  "esperaCiMaxMinutos": 60,
   "propietario": null,
   "limiteUso": "usage limit|hit your limit|limit reached|limit will reset",
   "rutas": { "raiz": "C:\\ss-agente", "repo": "C:\\ss-agente\\ss-link", "recursos": "C:\\ss-agente\\recursos" }
 }
 ```
 
+`ventana: null` (por defecto): sin ventana horaria, trabaja hasta que no quedan tickets o llega al tope. Con una ventana, solo trabaja dentro de ella, y un límite de uso que se reinicia fuera de ella termina la ejecución.
+
 Si `propietario` es `null`, se usa el usuario de `gh`. Las demás rutas salen de `raiz`: `trabajo\`, `logs\`, `revisiones\` y `orquestador.lock`.
 
 ### Registro
 
-Cada noche deja un resumen en `C:\ss-agente\logs\<fecha>-resumen.md`: los tickets trabajados con su resultado (PR, `needs-human` o vuelta a la cola), el tiempo y los turnos de cada uno (sacados del mensaje `result` del stream-json), los arreglos de CI y el motivo del final de la noche.
+Cada ejecución deja un resumen en `C:\ss-agente\logs\<fecha>-<HHMM>-resumen.md`: los tickets trabajados con su resultado (PR, `needs-human` o vuelta a la cola), el tiempo y los turnos de cada uno (sacados del mensaje `result` del stream-json), los arreglos de CI y el motivo del final de la noche.
 
 ### Arranque
 
-- La tarea programada ejecuta `tools/agentes/noche.ps1` desde `C:\ss-agente\ss-link`. El script deja ese clon en `origin/main` (`git fetch` y `git checkout --detach origin/main`, sin tocar los worktrees), hace `pnpm install --frozen-lockfile` y lanza el orquestador. Así el orquestador que corre siempre es el que Samuel unió a `main`; esto lo he decidido yo. Los worktrees salen de `agentes` y usan su propia puerta, que es la de `main` más las puestas al día, porque los PR de agente que tocan el harness no se unen solos (paso 6.3).
-- `pnpm --filter @ss-link/tools agentes` ejecuta la noche.
+- Samuel ejecuta `tools/agentes/lanzar.ps1` desde `C:\ss-agente\ss-link` (con `-UnTicket <n>` o `-Simular` si quiere). El script deja ese clon en `origin/main` (`git fetch` y `git checkout --detach origin/main`, sin tocar los worktrees), hace `pnpm install --frozen-lockfile` y lanza el orquestador. Así el orquestador que corre siempre es el que Samuel unió a `main`; esto lo he decidido yo. Los worktrees salen de `agentes` y usan su propia puerta, que es la de `main` más las puestas al día, porque los PR de agente que tocan el harness no se unen solos (paso 6.3).
+- `pnpm --filter @ss-link/tools agentes` es una ejecución.
 - `-- --un-ticket=<n>` trabaja solo ese issue. Aplica las mismas reglas de candidato y no mira la ventana horaria.
 - `-- --simular` recorre todo (selección, worktree, `pnpm install`) sin lanzar a Claude ni escribir en GitHub, e imprime lo que haría.
 
@@ -297,7 +302,7 @@ Samuel no ejecuta nada a mano: los agentes trabajan en su cuenta de Windows, con
 - crea las carpetas de `C:\ss-agente\`;
 - clona el repositorio en `C:\ss-agente\ss-link`, aparte del de desarrollo, y hace `pnpm install`;
 - configura con `powercfg` que el PC no se suspenda;
-- registra la tarea programada en la cuenta de Samuel, «Ejecutar solo cuando el usuario haya iniciado sesión», a la hora de inicio de la ventana, lanzando `noche.ps1`;
+- no programa nada: los agentes se lanzan a mano con `lanzar.ps1` (quita la tarea de una versión anterior, si la hay);
 - añade las exclusiones de Defender solo si se ejecuta como administrador.
 
 La parte de GitHub también la hizo un agente el 15-12-2026, con la sesión de `gh` de Samuel y por petición suya (`gh api`, porque las reglas `deny` bloquean `gh label` y `gh repo edit` a cualquier Claude):
@@ -328,7 +333,7 @@ Van en una rama, `feat/agentes-autonomos`, y un PR con un commit por paso. Así 
 9. `prompt.md`, `prompt-ci.md`.
 10. CLAUDE.md: las secciones «Pruebas con el juego real» y «Trabajo autónomo».
 11. CI: añadir `agentes` a las ramas de `push`.
-12. `instalar.ps1`, `noche.ps1` y `LEEME.md`, con la fase 0.
+12. `instalar.ps1`, `lanzar.ps1` y `LEEME.md`, con la fase 0.
 13. El script `agentes` en `tools/package.json`.
 
 ## Pruebas

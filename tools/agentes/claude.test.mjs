@@ -77,7 +77,7 @@ describe('agentEnv: el agente nunca queda enlazado a una sesión de Claude Code 
     expect(agentEnv(parent, { SS_LINK_AGENTE: '1' })).toEqual({ PATH: 'C:\\bin', TEMP: 'C:\\tmp', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', SS_LINK_AGENTE: '1' });
   });
 
-  test('sin sesión de Claude Code (la tarea programada), solo añade', () => {
+  test('sin sesión de Claude Code (lanzado desde una terminal), solo añade', () => {
     expect(agentEnv({ PATH: 'p' }, { SS_LINK_RECURSOS: 'r' })).toEqual({ PATH: 'p', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', SS_LINK_RECURSOS: 'r' });
   });
 

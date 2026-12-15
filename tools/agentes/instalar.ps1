@@ -1,9 +1,8 @@
 ﻿# Preparación del PC para los agentes autónomos (ADR 0045). Los agentes trabajan en la cuenta de Windows de Samuel, con su
 # sesión de `gh` y de Claude Code: este script no necesita administrador, no guarda secretos y se puede repetir.
-#   powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1 [-Root C:\ss-agente] [-At 01:00]
+#   powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1 [-Root C:\ss-agente]
 param(
-  [string]$Root = 'C:\ss-agente',
-  [string]$At = '01:00'
+  [string]$Root = 'C:\ss-agente'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,7 +31,7 @@ foreach ($dir in 'trabajo', 'logs', 'revisiones', 'recursos\roms', 'recursos\par
 }
 Write-Host 'Hecho.'
 
-# 3. Un clon propio del repositorio, aparte del de desarrollo: noche.ps1 lo deja cada noche en origin/main.
+# 3. Un clon propio del repositorio, aparte del de desarrollo: lanzar.ps1 lo deja en origin/main cada vez.
 Write-Step "Clon en $repo"
 if (Test-Path (Join-Path $repo '.git')) {
   Write-Host 'Ya existe.'
@@ -52,15 +51,14 @@ powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 Write-Host 'El PC no se suspende ni hiberna enchufado.'
 
-# 5. La tarea programada, en esta cuenta y solo con la sesión iniciada (Electron necesita escritorio; puede estar bloqueada).
-Write-Step "Tarea programada «$taskName» a las $At"
-$script = Join-Path $repo 'tools\agentes\noche.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Root `"$Root`""
-$trigger = New-ScheduledTaskTrigger -Daily -At $At
-$principal = New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 10)
-Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-Write-Host 'Registrada. Corre con la sesión iniciada, también bloqueada; no cierres la sesión por la noche.'
+# 5. Nada programado: los agentes se lanzan a mano con lanzar.ps1. Si quedó la tarea de una versión anterior, se quita.
+Write-Step 'Tarea programada'
+if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+  Write-Host "Quitada la tarea «$taskName»: los agentes se lanzan a mano."
+} else {
+  Write-Host 'No hay ninguna: los agentes se lanzan a mano.'
+}
 
 # 6. Opcional, solo con administrador: que Defender no analice lo que el agente instala y compila.
 Write-Step 'Exclusiones de Defender'
@@ -75,4 +73,5 @@ if ($admin) {
 }
 
 Write-Step 'Siguiente'
+Write-Host "Para lanzarlos: powershell -ExecutionPolicy Bypass -File $(Join-Path $repo 'tools\agentes\lanzar.ps1')"
 Write-Host "Copia las ROMs a $(Join-Path $Root 'recursos\roms') y las partidas de referencia a $(Join-Path $Root 'recursos\partidas'), y descríbelas en $(Join-Path $Root 'recursos\recursos.json') (ver tools\agentes\LEEME.md)."

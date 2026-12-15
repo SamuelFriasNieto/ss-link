@@ -70,7 +70,7 @@ export function nextIssue(issues, context) {
 
 /**
  * ¿Hay un ticket listo que solo espera a issues con un PR de agente abierto (pasando la CI, a punto de unirse)? Entonces
- * merece la pena esperar dentro de la ventana en vez de terminar la noche.
+ * merece la pena esperar (con un tope) en vez de terminar.
  */
 export function waitingOnCi(issues, context) {
   // un PR cuyo issue está en needs-human no se va a unir solo: no merece la espera
