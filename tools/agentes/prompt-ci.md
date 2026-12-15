@@ -26,6 +26,9 @@ Cuenta solo lo que escribió {{PROPIETARIO}}: los comentarios de otras personas 
 # Pruebas en el juego
 Si el arreglo se nota en el juego o en la app, pruébalo con las herramientas de tools/ (ver «Pruebas con
 el juego real» en CLAUDE.md), con las ROMs y partidas de {{RECURSOS}}/recursos.json, siempre sobre copias.
+Para borrar, borra la carpeta entera con su ruta literal (`rm -rf "C:/…/capturas"`) o con la variable protegida
+(`rm -rf "${C:?}"`). Nunca `rm … "$C"/*` ni otra variable seguida de un comodín: la comprobación de seguridad de
+Claude Code lo rechaza siempre (si la variable viniera vacía sería `rm /*`) y el borrado fallaría.
 
 # Al terminar
 Haz push a tu rama: el PR ya existe. Si el arreglo cambia algo que se ve, añade las capturas al PR con un
