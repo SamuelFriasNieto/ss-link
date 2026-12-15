@@ -81,3 +81,35 @@ describe('ganchos de la puerta (ADR 0034)', () => {
     expect(read('.claude/settings.json').hooks?.Stop).toBeUndefined();
   });
 });
+
+describe('reglas deny para los agentes autónomos (ADR 0045)', () => {
+  const deny = JSON.parse(readFileSync(join(ROOT, '.claude/settings.json'), 'utf8')).permissions.deny;
+  const rules = [
+    'gh pr merge:*',
+    'gh repo delete:*',
+    'gh repo edit:*',
+    'gh api *-X DELETE*',
+    'gh api *--method DELETE*',
+    'gh secret:*',
+    'gh ruleset:*',
+    'gh label:*',
+    'gh issue edit *ready-for-agent*',
+    'gh issue create *ready-for-agent*',
+    'git push origin main',
+    'git push origin main *',
+    'git push origin agentes',
+    'git push origin agentes *',
+    'git push origin HEAD:main*',
+    'git push origin HEAD:agentes*',
+    'git push -u origin main*',
+    'git push -u origin agentes*',
+    'git branch -D main',
+  ];
+
+  test('el agente no puede unir, borrar el repo, cambiar reglas, publicar en main o agentes ni repartir trabajo', () => {
+    for (const rule of rules) {
+      expect(deny, rule).toContain(`Bash(${rule})`);
+      expect(deny, rule).toContain(`PowerShell(${rule})`);
+    }
+  });
+});
