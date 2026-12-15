@@ -185,6 +185,7 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 - **Probar a mano**, desde `C:\ss-agente\ss-link` en la cuenta `ss-agente`:
   - `pnpm --filter @ss-link/tools agentes -- --simular`: lo recorre todo sin lanzar a Claude ni escribir en GitHub.
   - `pnpm --filter @ss-link/tools agentes -- --un-ticket=<n>`: trabaja solo ese issue, a cualquier hora.
+  - Se puede lanzar también desde una sesión de Claude Code. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como de noche.
 
 ## Qué hacer si…
 

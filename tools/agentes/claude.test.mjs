@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parseRun } from './claude.mjs';
+import { agentEnv, parseRun } from './claude.mjs';
 
 const LIMIT = 'usage limit|hit your limit|limit reached|limit will reset';
 const NOW = new Date(2026, 11, 16, 2, 15);
@@ -51,5 +51,33 @@ describe('parseRun: qué dice el log stream-json de claude -p', () => {
   test('hablar de límites en medio del trabajo no cuenta: solo al final', () => {
     const r = parseRun(lines(assistant('Reviso el usage limit del servidor'), assistant('Sigo'), result()), LIMIT, NOW);
     expect(r.usageLimit).toBeNull();
+  });
+});
+
+describe('agentEnv: el agente nunca queda enlazado a una sesión de Claude Code que le pase sus permisos a una persona', () => {
+  const parent = {
+    PATH: 'C:\\bin',
+    TEMP: 'C:\\tmp',
+    CLAUDECODE: '1',
+    CLAUDE_PID: '2700',
+    CLAUDE_EFFORT: 'high',
+    AI_AGENT: 'claude-code',
+    CLAUDE_CODE_CHILD_SESSION: '1',
+    CLAUDE_CODE_SESSION_ATTENDED: '1',
+    CLAUDE_CODE_SESSION_ID: 'abc',
+    CLAUDE_CODE_MESSAGING_SOCKET: '\\\\.\\pipe\\x',
+    CLAUDE_CODE_MESSAGING_TOKEN: 'secreto',
+    CLAUDE_CODE_CHILD_NOTES_DIR: 'C:\\notas',
+    CLAUDE_CODE_ENTRYPOINT: 'cli',
+    CLAUDE_CODE_EXECPATH: 'C:\\claude.exe',
+    CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS: '0',
+  };
+
+  test('quita lo que enlaza con la sesión que lo lanzó y añade lo del orquestador', () => {
+    expect(agentEnv(parent, { SS_LINK_AGENTE: '1' })).toEqual({ PATH: 'C:\\bin', TEMP: 'C:\\tmp', SS_LINK_AGENTE: '1' });
+  });
+
+  test('sin sesión de Claude Code (la tarea programada), solo añade', () => {
+    expect(agentEnv({ PATH: 'p' }, { SS_LINK_RECURSOS: 'r' })).toEqual({ PATH: 'p', SS_LINK_RECURSOS: 'r' });
   });
 });

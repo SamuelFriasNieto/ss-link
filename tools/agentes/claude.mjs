@@ -66,6 +66,18 @@ export function viaShell(cmd, args) {
   return process.platform === 'win32' ? ['cmd.exe', ['/d', '/s', '/c', cmd, ...args]] : [cmd, args];
 }
 
+/**
+ * Variables con las que una sesión de Claude Code se enlaza con los `claude` que lanza: con ellas, el agente le pasa sus
+ * peticiones de permiso a la persona de esa sesión (un diálogo que bloquea la orden si nadie contesta en 2 minutos), en
+ * lugar de decidir por su modo de permisos. Las demás variables `CLAUDE_CODE_*` (configuración) se conservan.
+ */
+const SESSION_LINK = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_.*|SESSION_.*|MESSAGING_.*|ENTRYPOINT|EXECPATH|STARTER_.*))$/i;
+
+/** Entorno del agente: el del orquestador sin enlace a ninguna sesión, más `extra`. De noche, nadie va a contestar. */
+export function agentEnv(parent, extra) {
+  return { ...Object.fromEntries(Object.entries(parent).filter(([name]) => !SESSION_LINK.test(name))), ...extra };
+}
+
 /** Cierra un proceso y todo su árbol (también las ventanas de Electron que haya abierto). */
 export function killTree(pid) {
   if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore' });
@@ -86,7 +98,7 @@ export function realClaude({ cwd, prompt, env, logPath, timeoutMs, model, maxTur
   const args = ['-p', '--model', model, '--max-turns', String(maxTurns), '--output-format', 'stream-json', '--verbose', '--permission-mode', 'bypassPermissions'];
   return new Promise((resolve) => {
     const [command, commandArgs] = viaShell('claude', args);
-    const child = spawn(command, commandArgs, { cwd, env: { ...process.env, ...env }, detached: process.platform !== 'win32' });
+    const child = spawn(command, commandArgs, { cwd, env: agentEnv(process.env, env), detached: process.platform !== 'win32' });
     const out = createWriteStream(logPath, { flags: 'a' });
     let log = '';
     const take = (chunk) => {
