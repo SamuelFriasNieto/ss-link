@@ -361,6 +361,7 @@ Van en una rama, `feat/agentes-autonomos`, y un PR con un commit por paso. Así 
 ## Riesgos aceptados
 
 - **Una sola cuenta.** Si el agente se salta las cuatro capas, actúa como Samuel. Lo que acota el daño es el token limitado a `ss-link`. El agente aún podría poner `ready-for-agent` por `gh api` sin que lo vea una regla `deny`, y para el orquestador esa etiqueta parecería de Samuel.
+- **La puerta y las reglas `deny` viven en el worktree.** Un agente desviado podría editarlas y unir su propio PR con `gh api` con la CI en verde. Blindarlo con la configuración gestionada de Claude Code afectaría a todas las sesiones del PC. Samuel decidió el 15-12-2026 aceptar el riesgo (ver ADR 0045).
 - **Tests del núcleo inestables.** En el PC, con el núcleo descargado, se ejecutan los tests de `libretro-desktop` que la CI se salta. Si uno falla de vez en cuando, el agente lo marca y crea un issue, sin `ready-for-agent`; no lo apaga en silencio.
 - **Límites de la suscripción.** Una noche puede dar para pocos tickets. El resumen sirve para medirlo antes de subir el tope.
 - **Windows.** Las actualizaciones, la sesión cerrada o la suspensión cortan la noche. La recuperación al arrancar lo cubre, y el LEEME lo explica.

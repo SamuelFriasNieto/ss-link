@@ -47,6 +47,7 @@ Hay tres restricciones:
 - Un issue cerrado puede no estar publicado aún. Su comentario de cierre lo dice.
 - Riesgos aceptados, que detalla el diseño:
   - si el agente se salta las cuatro capas, actúa como Samuel; el token limitado acota el daño;
+  - las capas 1 y 2 viven en archivos que el agente puede editar en su worktree. Un agente desviado podría quitárselas y unir su propio PR con `gh api` en cuanto la CI esté en verde, saltándose las comprobaciones del orquestador. Para eso tendría que saltarse varias capas a propósito, y aun así haría falta la CI en verde; el token solo alcanza `ss-link`. Se podría blindar con las reglas `deny` en la configuración gestionada de Claude Code (`C:\ProgramData\ClaudeCode\managed-settings.json`), pero valdría para todas las cuentas y proyectos del PC. **Decisión humana (15-12-2026): se acepta el riesgo** para no bloquear esas órdenes en las sesiones de Samuel;
   - en el PC se ejecutan tests del núcleo que la CI se salta, y pueden fallar de forma intermitente;
   - los límites de la suscripción;
   - los cortes de Windows;
