@@ -46,7 +46,6 @@ El script hace esto:
 - comprueba `gh`, Claude Code, Node 24 y pnpm;
 - crea `C:\ss-agente\` con sus carpetas;
 - clona el repositorio en `C:\ss-agente\ss-link` (aparte del tuyo de desarrollo) y hace `pnpm install`;
-- marca de solo lectura las ROMs y partidas de `recursos\`;
 - configura que el PC no se suspenda enchufado;
 - registra la tarea programada «ss-link agentes» a la 01:00, en tu cuenta y solo con tu sesión iniciada;
 - añade las exclusiones de Defender, solo si lo ejecutas como administrador.
@@ -55,7 +54,7 @@ El script hace esto:
 
 ### Lo que queda de ti
 
-Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C:\ss-agente\recursos\partidas\`, y vuelve a ejecutar `instalar.ps1` para marcarlas de solo lectura. Las partidas salen en las capturas de los PR, así que usa partidas con un nombre de entrenador neutro. Después escribe `C:\ss-agente\recursos\recursos.json`, con rutas relativas a esa carpeta:
+Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C:\ss-agente\recursos\partidas\`. No las marques de solo lectura: el atributo pasaría a las copias y la app no podría guardar en ellas. El agente trabaja siempre sobre copias. Las partidas salen en las capturas de los PR, así que usa partidas con un nombre de entrenador neutro. Después escribe `C:\ss-agente\recursos\recursos.json`, con rutas relativas a esa carpeta:
 
 ```json
 {
@@ -86,6 +85,13 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 - `limiteUso`: el texto con el que `claude` dice que se ha llegado al límite de la suscripción.
 
 **Deja la sesión abierta por la noche.** Puede estar bloqueada, pero no cerrada: la tarea solo corre con tu sesión iniciada, porque Electron necesita escritorio.
+
+**Compartir cuenta tiene estas consecuencias:**
+
+- si estás usando el PC durante la ventana, las ventanas de Electron del agente te salen en el escritorio;
+- el agente gasta el mismo límite de la suscripción que tus sesiones de Claude Code;
+- tu configuración personal no se carga, pero tus archivos sí están a su alcance;
+- tu sesión de `gh` administra el repositorio, así que los rulesets solo protegen mientras las reglas `deny` frenen al agente. Lo aceptaste (ADR 0045).
 
 **Windows Update (opcional).** En Configuración › Windows Update › Opciones avanzadas › Horas activas, pon unas que cubran la noche (por ejemplo, 00:00–09:00). Si no, un reinicio puede cortar la noche. No es grave: la noche siguiente lo recupera.
 

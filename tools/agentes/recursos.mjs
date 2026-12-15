@@ -1,5 +1,5 @@
 // ROMs y partidas de referencia del agente (ADR 0045): <recursos>\recursos.json, con rutas relativas a esa carpeta.
-// El agente las usa siempre sobre copias; instalar.ps1 marca los originales de solo lectura.
+// El agente las usa siempre sobre copias. No se marcan de solo lectura: el atributo viajaría con las copias.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

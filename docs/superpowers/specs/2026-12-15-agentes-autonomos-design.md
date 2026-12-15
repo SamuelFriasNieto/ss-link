@@ -234,7 +234,7 @@ Las rutas son relativas a la carpeta de `recursos.json`. Los `id` no se pueden r
 
 Proteger los originales tiene dos partes:
 
-- `instalar.ps1` marca los archivos de `recursos\roms` y `recursos\partidas` como de solo lectura. Es una protección ligera, porque el atributo se puede quitar.
+- Los originales no se marcan de solo lectura: el atributo viaja con cada copia, y la app no podría guardar en las copias de las pruebas (lo encontró la revisión). Los protege la regla de trabajar siempre sobre copias.
 - El prompt obliga a trabajar sobre copias.
 
 Que ningún recurso entre en un commit ya lo cubren el `.gitignore` (`*.nds`, `*.sav`) y la carpeta temporal fuera del repo.
@@ -296,7 +296,6 @@ Samuel no ejecuta nada a mano: los agentes trabajan en su cuenta de Windows, con
 - comprueba `gh` (con sesión), Claude Code, Node 24 y pnpm;
 - crea las carpetas de `C:\ss-agente\`;
 - clona el repositorio en `C:\ss-agente\ss-link`, aparte del de desarrollo, y hace `pnpm install`;
-- marca de solo lectura las ROMs y partidas de `recursos\`;
 - configura con `powercfg` que el PC no se suspenda;
 - registra la tarea programada en la cuenta de Samuel, «Ejecutar solo cuando el usuario haya iniciado sesión», a la hora de inicio de la ventana, lanzando `noche.ps1`;
 - añade las exclusiones de Defender solo si se ejecuta como administrador.
@@ -357,6 +356,7 @@ Van en una rama, `feat/agentes-autonomos`, y un PR con un commit por paso. Así 
 
 ## Riesgos aceptados
 
+- **Los rulesets dependen de las reglas `deny`.** Con la sesión de `gh` de Samuel (administrador del repositorio), el agente podría desactivarlos. Las reglas `deny` lo bloquean (`gh api …rulesets…`, `…/protection…`, `pulls/…/merge`, `refs/heads/main`…), pero una lista no es exhaustiva. Samuel lo aceptó el 15-12-2026.
 - **Una sola cuenta, también en Windows.** Si el agente se salta las cuatro capas, actúa como Samuel con todo lo que alcanza su sesión de `gh` (todos sus repositorios) y con sus archivos. Samuel lo acepta: considera segura su cuenta y prefiere no mantener otra. El agente aún podría poner `ready-for-agent` por `gh api` sin que lo vea una regla `deny`, y para el orquestador esa etiqueta parecería de Samuel.
 - **La puerta y las reglas `deny` viven en el worktree.** Un agente desviado podría editarlas y unir su propio PR con `gh api` con la CI en verde. Blindarlo con la configuración gestionada de Claude Code afectaría a todas las sesiones del PC. Samuel decidió el 15-12-2026 aceptar el riesgo (ver ADR 0045).
 - **Tests del núcleo inestables.** En el PC, con el núcleo descargado, se ejecutan los tests de `libretro-desktop` que la CI se salta. Si uno falla de vez en cuando, el agente lo marca y crea un issue, sin `ready-for-agent`; no lo apaga en silencio.

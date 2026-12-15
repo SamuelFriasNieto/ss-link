@@ -104,6 +104,14 @@ describe('reglas deny para los agentes autónomos (ADR 0045)', () => {
     'git push -u origin main*',
     'git push -u origin agentes*',
     'git branch -D main',
+    // con la sesión de gh de Samuel (administrador del repositorio), los rulesets solo los protege esta lista (ADR 0045)
+    'gh api *rulesets*',
+    'gh api *branches/*/protection*',
+    'gh api *pulls/*/merge*',
+    'gh api *--method=DELETE*',
+    'gh api *-XDELETE*',
+    'git push *refs/heads/main*',
+    'git push *refs/heads/agentes*',
   ];
 
   test('el agente no puede unir, borrar el repo, cambiar reglas, publicar en main o agentes ni repartir trabajo', () => {

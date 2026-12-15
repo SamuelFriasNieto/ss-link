@@ -73,9 +73,13 @@ export function viaShell(cmd, args) {
  */
 const SESSION_LINK = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_EFFORT|AI_AGENT|CLAUDE_CODE_(CHILD_.*|SESSION_.*|MESSAGING_.*|ENTRYPOINT|EXECPATH|STARTER_.*))$/i;
 
-/** Entorno del agente: el del orquestador sin enlace a ninguna sesión, más `extra`. De noche, nadie va a contestar. */
+/**
+ * Entorno del agente: el del orquestador sin enlace a ninguna sesión, más `extra`. De noche, nadie va a contestar. Sin los
+ * conectores de claude.ai (Gmail, Drive…), además de `--strict-mcp-config`, por si una versión de Claude Code los cargara.
+ */
 export function agentEnv(parent, extra) {
-  return { ...Object.fromEntries(Object.entries(parent).filter(([name]) => !SESSION_LINK.test(name))), ...extra };
+  const own = Object.fromEntries(Object.entries(parent).filter(([name]) => !SESSION_LINK.test(name)));
+  return { ...own, ENABLE_CLAUDEAI_MCP_SERVERS: 'false', ...extra };
 }
 
 /** Cierra un proceso y todo su árbol (también las ventanas de Electron que haya abierto). */
@@ -90,10 +94,6 @@ export function killTree(pid) {
   }
 }
 
-/**
- * Ejecuta `claude -p` con `prompt` por la entrada estándar. Su salida va a `logPath` y se devuelve.
- * @returns {Promise<{ timedOut: boolean, exitCode: number | null, log: string }>}
- */
 /**
  * Argumentos de `claude`. El agente corre en la cuenta de Windows de Samuel (ADR 0045): solo carga la configuración del
  * repositorio (`--setting-sources project,local`: ni sus plugins, ni sus hooks, ni sus permisos) y ningún servidor MCP
@@ -112,6 +112,10 @@ export function claudeArgs({ model, maxTurns }) {
   ];
 }
 
+/**
+ * Ejecuta `claude -p` con `prompt` por la entrada estándar. Su salida va a `logPath` y se devuelve.
+ * @returns {Promise<{ timedOut: boolean, exitCode: number | null, log: string }>}
+ */
 export function realClaude({ cwd, prompt, env, logPath, timeoutMs, model, maxTurns }) {
   const args = claudeArgs({ model, maxTurns });
   return new Promise((resolve) => {

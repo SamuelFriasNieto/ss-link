@@ -67,7 +67,21 @@
       "PowerShell(git push origin HEAD:agentes*)",
       "PowerShell(git push -u origin main*)",
       "PowerShell(git push -u origin agentes*)",
-      "PowerShell(git branch -D main)"
+      "PowerShell(git branch -D main)",
+      "Bash(gh api *rulesets*)",
+      "Bash(gh api *branches/*/protection*)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(gh api *--method=DELETE*)",
+      "Bash(gh api *-XDELETE*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(git push *refs/heads/agentes*)",
+      "PowerShell(gh api *rulesets*)",
+      "PowerShell(gh api *branches/*/protection*)",
+      "PowerShell(gh api *pulls/*/merge*)",
+      "PowerShell(gh api *--method=DELETE*)",
+      "PowerShell(gh api *-XDELETE*)",
+      "PowerShell(git push *refs/heads/main*)",
+      "PowerShell(git push *refs/heads/agentes*)"
     ]
   }
 }

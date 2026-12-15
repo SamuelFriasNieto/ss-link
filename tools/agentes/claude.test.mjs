@@ -74,11 +74,15 @@ describe('agentEnv: el agente nunca queda enlazado a una sesión de Claude Code 
   };
 
   test('quita lo que enlaza con la sesión que lo lanzó y añade lo del orquestador', () => {
-    expect(agentEnv(parent, { SS_LINK_AGENTE: '1' })).toEqual({ PATH: 'C:\\bin', TEMP: 'C:\\tmp', SS_LINK_AGENTE: '1' });
+    expect(agentEnv(parent, { SS_LINK_AGENTE: '1' })).toEqual({ PATH: 'C:\\bin', TEMP: 'C:\\tmp', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', SS_LINK_AGENTE: '1' });
   });
 
   test('sin sesión de Claude Code (la tarea programada), solo añade', () => {
-    expect(agentEnv({ PATH: 'p' }, { SS_LINK_RECURSOS: 'r' })).toEqual({ PATH: 'p', SS_LINK_RECURSOS: 'r' });
+    expect(agentEnv({ PATH: 'p' }, { SS_LINK_RECURSOS: 'r' })).toEqual({ PATH: 'p', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', SS_LINK_RECURSOS: 'r' });
+  });
+
+  test('sin los conectores de claude.ai (Gmail, Drive…), también si la cuenta los tuviera activados por entorno', () => {
+    expect(agentEnv({ ENABLE_CLAUDEAI_MCP_SERVERS: 'true' }, {}).ENABLE_CLAUDEAI_MCP_SERVERS).toBe('false');
   });
 });
 

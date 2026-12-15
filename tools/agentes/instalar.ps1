@@ -18,7 +18,7 @@ function Invoke-Native([string]$What, [scriptblock]$Command) {
 
 # 1. Lo que tiene que haber ya en la cuenta: gh con sesión, Claude Code, Node 24 y pnpm.
 Write-Step 'Programas y sesiones'
-Invoke-Native 'gh auth status' { gh auth status | Out-Null }
+Invoke-Native 'gh auth status' { gh auth status --hostname github.com | Out-Null }
 Invoke-Native 'claude --version' { claude --version }
 $node = (node --version)
 if ([int]($node -replace '^v(\d+).*', '$1') -lt 24) { throw "Hace falta Node 24 o posterior, y es $node" }
@@ -43,20 +43,16 @@ if (Test-Path (Join-Path $repo '.git')) {
 Push-Location $repo
 try { Invoke-Native 'pnpm install' { pnpm install --frozen-lockfile } } finally { Pop-Location }
 
-# 4. Las ROMs y partidas originales, de solo lectura. Es una protección ligera (el atributo se puede quitar): la regla
-#    de verdad es que el agente trabaja siempre sobre copias.
-Write-Step 'Recursos de solo lectura'
-$files = Get-ChildItem -Recurse -File (Join-Path $Root 'recursos\roms'), (Join-Path $Root 'recursos\partidas')
-foreach ($f in $files) { $f.IsReadOnly = $true }
-Write-Host "$($files.Count) archivos marcados de solo lectura."
+# Las ROMs y partidas originales no se marcan de solo lectura: el atributo viaja con cada copia, y la app no podría
+# guardar en las copias con las que prueba el agente. Las protege la regla de trabajar siempre sobre copias.
 
-# 5. Que el PC no se suspenda ni hiberne enchufado.
+# 4. Que el PC no se suspenda ni hiberne enchufado.
 Write-Step 'Energía'
 powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 Write-Host 'El PC no se suspende ni hiberna enchufado.'
 
-# 6. La tarea programada, en esta cuenta y solo con la sesión iniciada (Electron necesita escritorio; puede estar bloqueada).
+# 5. La tarea programada, en esta cuenta y solo con la sesión iniciada (Electron necesita escritorio; puede estar bloqueada).
 Write-Step "Tarea programada «$taskName» a las $At"
 $script = Join-Path $repo 'tools\agentes\noche.ps1'
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Root `"$Root`""
@@ -66,7 +62,7 @@ $settings = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -Do
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
 Write-Host 'Registrada. Corre con la sesión iniciada, también bloqueada; no cierres la sesión por la noche.'
 
-# 7. Opcional, solo con administrador: que Defender no analice lo que el agente instala y compila.
+# 6. Opcional, solo con administrador: que Defender no analice lo que el agente instala y compila.
 Write-Step 'Exclusiones de Defender'
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if ($admin) {
@@ -79,4 +75,4 @@ if ($admin) {
 }
 
 Write-Step 'Siguiente'
-Write-Host "Copia las ROMs a $(Join-Path $Root 'recursos\roms') y las partidas de referencia a $(Join-Path $Root 'recursos\partidas'), y descríbelas en $(Join-Path $Root 'recursos\recursos.json') (ver tools\agentes\LEEME.md). Vuelve a ejecutar este script para marcarlas de solo lectura."
+Write-Host "Copia las ROMs a $(Join-Path $Root 'recursos\roms') y las partidas de referencia a $(Join-Path $Root 'recursos\partidas'), y descríbelas en $(Join-Path $Root 'recursos\recursos.json') (ver tools\agentes\LEEME.md)."
