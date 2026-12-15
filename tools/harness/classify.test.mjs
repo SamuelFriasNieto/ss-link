@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { classifyChange } from './classify.mjs';
+import { classifyChange, isHarnessPath } from './classify.mjs';
 
 const change = (path, added, removed = 0, status = 'M') => ({ path, added, removed, status });
 const level = (changes) => classifyChange(changes).level;
@@ -65,6 +65,8 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
       'tools/harness/gate.test.mjs',
       'tools/layers/check.mjs',
       'tools/release/next.mjs',
+      'tools/agentes/orquestador.mjs',
+      'tools/agentes/prompt.md',
       '.claude/settings.json',
       '.claude/agents/revisor.md',
       '.claude/skills/adr/SKILL.md',
@@ -118,5 +120,15 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
 
   test('sin cambios no hay revisión', () => {
     expect(level([])).toBe('none');
+  });
+});
+
+describe('isHarnessPath: lo que un PR de agente no puede unir solo (ADR 0045)', () => {
+  test('reconoce las rutas del harness, también con barras de Windows', () => {
+    expect(isHarnessPath('tools/agentes/orquestador.mjs')).toBe(true);
+    expect(isHarnessPath('.claude\\settings.json')).toBe(true);
+    expect(isHarnessPath('CLAUDE.md')).toBe(true);
+    expect(isHarnessPath('packages/features/x/CLAUDE.md')).toBe(false);
+    expect(isHarnessPath('packages/core/src/ports.ts')).toBe(false);
   });
 });
