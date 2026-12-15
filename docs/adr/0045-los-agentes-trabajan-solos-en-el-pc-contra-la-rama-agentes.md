@@ -20,12 +20,13 @@ Hay tres restricciones:
 - **Orquestador en `tools/agentes/`.** Es un script de Node, sin dependencias nuevas, que lanza el Programador de tareas en una cuenta local estándar `ss-agente`. Trabaja un ticket a la vez con `claude -p --permission-mode bypassPermissions` dentro de una ventana horaria y con un tope de tickets por noche. Siempre corre desde un clon en `origin/main`.
 - **Qué tickets coge.** Solo issues que creó Samuel y cuya etiqueta `ready-for-agent` puso él, sin bloqueadores abiertos, ni nativos ni escritos como `Blocked by #N`. Entre esos, el de número más bajo.
 - **Cuándo un ticket está hecho.** Cuando su PR se une a `agentes`, el orquestador cierra el issue, porque `Closes #N` solo funciona contra la rama por defecto. «Cerrado» significa «en `agentes`», no «publicado».
+- **Solo PR y CI del propio repositorio.** El orquestador descarta los PR de forks (`isCrossRepository`), lee la CI por el commit de cabeza del PR y solo arregla la CI de issues de confianza: el log entra en el prompt.
 - **Cuándo un PR se une solo.** Solo si el agente terminó bien: sin `needs-human`, sin quedarse sin tiempo y con `result: success`. Además, el PR no puede tocar las rutas del harness de `classify.mjs`. En cualquier otro caso, el ticket pasa a `needs-human` y el PR espera a Samuel.
 - **Cuatro capas protegen `main`**, y ninguna basta sola:
   1. **La puerta del push.** Con `SS_LINK_AGENTE=1`, `gate.mjs push` solo deja publicar en `refs/heads/agent/*` y falla cerrada. Con esa variable, la base de la revisión y de las comprobaciones es `origin/agentes`.
   2. **Las reglas `deny` de `.claude/settings.json`.** Bloquean unir PR, borrar o editar el repo, `gh secret`, `gh ruleset`, los push a `main` o a `agentes`, y poner `ready-for-agent`. Se ha comprobado que `claude -p` las respeta con `bypassPermissions`.
   3. **El orquestador.** Solo une `agent/issue-<n> → agentes` y `main → agentes`, siempre por PR y con CI.
-  4. **Los rulesets de GitHub.** CI obligatoria y sin borrado ni force-push en `main` y en `agentes`.
+  4. **Los rulesets de GitHub.** PR y CI obligatorios, y sin borrado ni force-push, en `main` y en `agentes`. Que `agentes` exija PR importa: las capas 1 y 2 viven en archivos que el agente puede editar en su worktree.
 - **`tools/agentes/` es harness.** Cualquier cambio en esa carpeta lleva la revisión completa (`classify.mjs`).
 - **El token de `gh`.** En `ss-agente` se usa un token *fine-grained* limitado a `ss-link`.
 

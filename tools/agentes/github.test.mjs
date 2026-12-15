@@ -50,20 +50,42 @@ describe('issuesWithLabel: lo que necesita siguiente.mjs', () => {
 });
 
 describe('agentPrs', () => {
-  test('solo los de ramas agent/issue-<n>, con su issue', () => {
+  test('solo los de ramas agent/issue-<n> del propio repositorio, con su issue y su commit', () => {
+    const own = { isCrossRepository: false };
     const { run, calls } = fakeGh({
       'pr list': [
-        { number: 30, state: 'OPEN', headRefName: 'agent/issue-7' },
-        { number: 31, state: 'MERGED', headRefName: 'main' },
-        { number: 32, state: 'MERGED', headRefName: 'agent/issue-12' },
-        { number: 33, state: 'OPEN', headRefName: 'agent/issue-x' },
+        { number: 30, state: 'OPEN', headRefName: 'agent/issue-7', headRefOid: 'aaa', ...own },
+        { number: 31, state: 'MERGED', headRefName: 'main', headRefOid: 'bbb', ...own },
+        { number: 32, state: 'MERGED', headRefName: 'agent/issue-12', headRefOid: 'ccc', ...own },
+        { number: 33, state: 'OPEN', headRefName: 'agent/issue-x', headRefOid: 'ddd', ...own },
+        // un fork puede llamar así a su rama: no es un PR de agente
+        { number: 34, state: 'OPEN', headRefName: 'agent/issue-7', headRefOid: 'eee', isCrossRepository: true },
       ],
     });
     expect(createGitHub(run).agentPrs()).toEqual([
-      { number: 30, state: 'OPEN', head: 'agent/issue-7', issue: 7 },
-      { number: 32, state: 'MERGED', head: 'agent/issue-12', issue: 12 },
+      { number: 30, state: 'OPEN', head: 'agent/issue-7', sha: 'aaa', issue: 7 },
+      { number: 32, state: 'MERGED', head: 'agent/issue-12', sha: 'ccc', issue: 12 },
     ]);
     expect(calls[0]).toEqual(expect.arrayContaining(['--base', 'agentes', '--state', 'all']));
+    expect(calls[0].join(' ')).toMatch(/isCrossRepository/);
+  });
+});
+
+describe('lastRun y prFiles', () => {
+  test('la CI se lee por el commit de cabeza del PR, no por el nombre de la rama', () => {
+    const { run, calls } = fakeGh({ 'run list': [{ databaseId: 9, status: 'completed', conclusion: 'failure' }] });
+    expect(createGitHub(run).lastRun('aaa')).toEqual({ databaseId: 9, status: 'completed', conclusion: 'failure' });
+    expect(calls[0]).toEqual(expect.arrayContaining(['--commit', 'aaa']));
+    expect(calls[0]).not.toContain('--branch');
+  });
+
+  test('los archivos de un PR, de todas las páginas (gh pr view se queda en 100)', () => {
+    const page = (from, n) => Array.from({ length: n }, (_, i) => ({ filename: `f${from + i}.ts` }));
+    const { run, calls } = fakeGh({ 'pulls/30/files': [page(0, 100), page(100, 30)] });
+    const files = createGitHub(run).prFiles(30);
+    expect(files).toHaveLength(130);
+    expect(files.at(-1)).toBe('f129.ts');
+    expect(calls[0]).toEqual(expect.arrayContaining(['--paginate', '--slurp']));
   });
 });
 

@@ -313,7 +313,7 @@ El nombre `SamuelFriasNieto` se rellena con el `propietario` (`{{PROPIETARIO}}`)
 - activar «Allow auto-merge»;
 - crear los rulesets:
   - `main`: PR obligatorio, el check `checks` de la CI obligatorio, sin borrado ni force-push;
-  - `agentes`: el check `checks` obligatorio, sin borrado ni force-push.
+  - `agentes`: PR obligatorio y el check `checks` obligatorio, sin borrado ni force-push. El PR obligatorio lo pidió la revisión: la puerta y las reglas `deny` viven en archivos que el agente puede editar en su worktree.
 
 El LEEME también pide unir `agentes → main` con *merge commit*, como Samuel ya une hoy los PR. No hay ruleset que lo imponga: es decisión mía no restringir cómo une él.
 

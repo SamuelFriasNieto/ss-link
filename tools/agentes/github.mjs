@@ -81,21 +81,25 @@ export function createGitHub(run, { dryRun = false, log = () => {} } = {}) {
       return { number: i.number, title: i.title, state: i.state, labels: (i.labels ?? []).map((l) => l.name) };
     },
 
-    /** PR de agente (`agent/issue-<n>`) contra `base`, abiertos, unidos o cerrados. */
+    /**
+     * PR de agente (`agent/issue-<n>`) contra `base`, abiertos, unidos o cerrados, con su commit de cabeza. Solo los de
+     * ramas del propio repositorio: el repositorio es público y un fork puede llamar así a su rama.
+     */
     agentPrs(base = 'agentes') {
-      const list = json(read(['pr', 'list', '--state', 'all', '--base', base, '--limit', '300', '--json', 'number,state,headRefName']));
+      const list = json(read(['pr', 'list', '--state', 'all', '--base', base, '--limit', '300', '--json', 'number,state,headRefName,headRefOid,isCrossRepository']));
       return list
-        .map((p) => ({ number: p.number, state: p.state, head: p.headRefName, issue: Number(AGENT_BRANCH.exec(p.headRefName)?.[1]) }))
+        .filter((p) => p.isCrossRepository === false)
+        .map((p) => ({ number: p.number, state: p.state, head: p.headRefName, sha: p.headRefOid, issue: Number(AGENT_BRANCH.exec(p.headRefName)?.[1]) }))
         .filter((p) => p.issue > 0);
     },
 
-    /** Archivos que cambia un PR. */
-    prFiles: (pr) => json(read(['pr', 'view', String(pr), '--json', 'files'])).files.map((f) => f.path),
+    /** Archivos que cambia un PR, de todas las páginas (`gh pr view --json files` se queda en 100; la API, en 3000). */
+    prFiles: (pr) => json(read(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/pulls/${pr}/files`])).flat().map((f) => f.filename),
     /** Cuerpos de los comentarios de un PR o issue. */
     comments: (n) => json(read(['issue', 'view', String(n), '--json', 'comments'])).comments.map((c) => c.body ?? ''),
-    /** La última ejecución de la CI en una rama, o null. */
-    lastRun(branch) {
-      const runs = json(read(['run', 'list', '--branch', branch, '--limit', '1', '--json', 'databaseId,status,conclusion']));
+    /** La última ejecución de la CI de un commit, o null. Por commit y no por rama: un fork puede tener una rama igual. */
+    lastRun(sha) {
+      const runs = json(read(['run', 'list', '--commit', sha, '--limit', '1', '--json', 'databaseId,status,conclusion']));
       return runs[0] ?? null;
     },
     failedLog: (runId) => read(['run', 'view', String(runId), '--log-failed']),

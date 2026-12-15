@@ -8,7 +8,8 @@ Si el issue enlaza un spec o un mapa, léelo también.
 # Cómo
 - Sigue CLAUDE.md al pie de la letra: capas, TDD (míralo fallar), el CLAUDE.md de cada paquete que toques.
   Lee también su sección «Trabajo autónomo».
-- Ya estás en la rama {{RAMA}}, creada desde `agentes`. No cambies de rama.
+- Ya estás en la rama {{RAMA}}, creada desde `agentes`. No cambies de rama. Si la rama ya existía (un intento
+  anterior), puede ir por detrás: ponla al día con `git merge origin/agentes` antes de seguir.
 - Commit con la puerta (`pre-commit`). Push con `git push -u origin {{RAMA}}`; si la puerta pide revisión,
   lanza el subagente que nombra con los valores exactos que da, y repite.
 - No toques el harness (tools/harness, tools/layers, tools/release, tools/agentes, .claude, .github,

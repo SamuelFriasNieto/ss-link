@@ -76,10 +76,10 @@ function world({ issues = [], prs = [], runs = {}, ahead = 0, mergeable = 'MERGE
     openIssueNumbers: () => new Set([...w.issues.values()].filter((i) => i.state === 'OPEN').map((i) => i.number)),
     issuesWithLabel: (label) => [...w.issues.values()].filter((i) => i.state === 'OPEN' && i.labels.includes(label)).map(clone),
     issue: (n) => clone(w.issues.get(n)),
-    agentPrs: () => w.prs.map((p) => ({ number: p.number, state: p.state, head: p.head, issue: Number(/issue-(\d+)$/.exec(p.head)[1]) })),
+    agentPrs: () => w.prs.map((p) => ({ number: p.number, state: p.state, head: p.head, sha: p.sha ?? `sha-${p.number}`, issue: Number(/issue-(\d+)$/.exec(p.head)[1]) })),
     prFiles: (n) => pr(n).files ?? [],
     comments: (n) => w.comments.get(n) ?? [],
-    lastRun: (branch) => w.runs[branch] ?? null,
+    lastRun: (sha) => w.runs[sha] ?? null,
     failedLog: (id) => `run ${id}\nFAIL tools/x.test.mjs\nAssertionError: boom`,
     aheadBy: () => w.ahead,
     openPr: () => w.syncPr,
@@ -141,6 +141,7 @@ function world({ issues = [], prs = [], runs = {}, ahead = 0, mergeable = 'MERGE
     },
     claude: async (opts) => {
       w.claudeCalls.push(opts);
+      w.writes.push(['claude', opts.cwd]);
       const n = Number(/issue-(\d+)$/.exec(opts.cwd)[1]);
       const r = agent(n, opts, w) ?? {};
       return { timedOut: false, exitCode: 0, log: '', ...r };
@@ -269,6 +270,15 @@ describe('trabajar un ticket', () => {
     expect(writesOf(w, 'mergeAuto')).toEqual([]);
     expect(w.issues.get(7).labels).toContain(HUMAN);
     expect(w.comments.get(7)[0]).toMatch(/harness[\s\S]*tools\/harness\/gate\.mjs/);
+  });
+
+  test('un PR con tantos archivos que la lista puede estar incompleta no se une solo', async () => {
+    const cfg = setup();
+    const many = Array.from({ length: 3000 }, (_, i) => `packages/features/x/src/f${i}.ts`);
+    const w = world({ issues: [issue(7)], agent: opensPr(many) });
+    await runNight(cfg, w.deps);
+    expect(writesOf(w, 'mergeAuto')).toEqual([]);
+    expect(w.issues.get(7).labels).toContain(HUMAN);
   });
 
   test('sin PR ni needs-human: comentario con el final del log y needs-human', async () => {
@@ -500,6 +510,15 @@ describe('esperas', () => {
     expect(night.entries.map((e) => e.outcome)).toEqual([expect.stringMatching(/límite de uso/), expect.stringMatching(/PR #33/)]);
   });
 
+  test('límite de uso con una hora de reinicio ya pasada: espera un minuto, no relanza sin pausa', async () => {
+    const cfg = setup();
+    const past = Math.floor(new Date(2026, 11, 16, 0, 30).getTime() / 1000);
+    let calls = 0;
+    const w = world({ issues: [issue(3)], agent: () => (++calls === 1 ? { log: resultLine({ is_error: true, result: `Claude AI usage limit reached|${past}` }) } : { log: resultLine() }) });
+    await runNight(cfg, w.deps);
+    expect(w.sleeps[0]).toBe(60_000);
+  });
+
   test('límite de uso sin hora: una hora', async () => {
     const cfg = setup();
     let calls = 0;
@@ -520,7 +539,7 @@ describe('esperas', () => {
 });
 
 describe('arreglos de la CI', () => {
-  const red = { 'agent/issue-6': { databaseId: 900, status: 'completed', conclusion: 'failure' } };
+  const red = { 'sha-36': { databaseId: 900, status: 'completed', conclusion: 'failure' } };
 
   test('un PR de agente en rojo: marca el intento y relanza al agente en su rama con el log', async () => {
     const cfg = setup();
@@ -535,6 +554,34 @@ describe('arreglos de la CI', () => {
     expect(writesOf(w, 'mergeAuto')).toEqual([['mergeAuto', 36, 'squash']]);
   });
 
+  test('antes de relanzar al agente quita la unión automática: solo la vuelve a poner decide, si terminó bien', async () => {
+    const cfg = setup();
+    const w = world({ issues: [issue(6, { assignees: [OWNER] })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6', auto: 'squash' }], runs: red });
+    await runNight(cfg, w.deps);
+    const order = w.writes.map((c) => c[0]);
+    expect(order.indexOf('disableAuto')).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf('disableAuto')).toBeLessThan(order.indexOf('claude'));
+    expect(order.indexOf('mergeAuto')).toBeGreaterThan(order.indexOf('claude'));
+  });
+
+  test('si el arreglo no termina bien, el PR se queda sin unión automática', async () => {
+    const cfg = setup();
+    const w = world({ issues: [issue(6, { assignees: [OWNER] })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6', auto: 'squash' }], runs: red, agent: () => ({ timedOut: true, log: '' }) });
+    await runNight(cfg, w.deps);
+    expect(w.prs[0].auto).toBeNull();
+    expect(writesOf(w, 'mergeAuto')).toEqual([]);
+  });
+
+  test('un PR en rojo de un issue que no es de confianza no se toca: su log sería un prompt ajeno', async () => {
+    const cfg = setup();
+    for (const over of [{ author: 'alguien' }, { labelEvents: [{ action: 'labeled', label: READY, actor: 'alguien' }] }, { labels: [] }]) {
+      const w = world({ issues: [issue(6, { assignees: [OWNER], ...over })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6' }], runs: red });
+      await runNight(cfg, w.deps);
+      expect(w.claudeCalls).toEqual([]);
+      expect(w.writes).toEqual([]);
+    }
+  });
+
   test('en rojo otra vez tras un intento: needs-human, sin relanzar y sin unión automática', async () => {
     const cfg = setup();
     const w = world({ issues: [issue(6, { assignees: [OWNER] })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6', auto: 'squash' }], runs: red, comments: { 36: [`${CI_MARK}\nIntento 1`] } });
@@ -546,7 +593,7 @@ describe('arreglos de la CI', () => {
 
   test('con la CI pendiente o en verde, no hace nada con ese PR', async () => {
     const cfg = setup();
-    const w = world({ issues: [issue(6, { assignees: [OWNER] })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6' }], runs: { 'agent/issue-6': { databaseId: 1, status: 'in_progress' } } });
+    const w = world({ issues: [issue(6, { assignees: [OWNER] })], prs: [{ number: 36, state: 'OPEN', head: 'agent/issue-6' }], runs: { 'sha-36': { databaseId: 1, status: 'in_progress' } } });
     await runNight(cfg, w.deps);
     expect(w.claudeCalls).toEqual([]);
     expect(w.writes).toEqual([]);

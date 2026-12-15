@@ -161,7 +161,8 @@ export function runGate(mode, input, deps) {
   const baseOptions = { agentes: Boolean(input.autonomous) };
   try {
     if (mode === 'push') {
-      if (!input.agent) return { exit: 0, message: '' };
+      // una persona publica sin revisión; un agente autónomo, aunque no llegue CLAUDECODE, nunca
+      if (!input.agent && !input.autonomous) return { exit: 0, message: '' };
       for (const { ref, sha } of input.pushes ?? []) {
         // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
         if (!ref?.startsWith('refs/heads/') || !sha || /^0+$/.test(sha)) continue;

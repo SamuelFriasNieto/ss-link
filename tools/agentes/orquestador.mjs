@@ -9,7 +9,7 @@ import { parseRun } from './claude.mjs';
 import { inWindow, minutesToWindowEnd } from './config.mjs';
 import { agentBranch, ciState } from './github.mjs';
 import { loadResources } from './recursos.mjs';
-import { LABELS, nextIssue, rejectionReason, waitingOnCi } from './siguiente.mjs';
+import { LABELS, nextIssue, rejectionReason, trustRejection, waitingOnCi } from './siguiente.mjs';
 
 /** Marca de los comentarios de intento de arreglo de la CI en un PR: se cuentan para no pasar de uno. */
 export const CI_MARK = '<!-- ss-link-agente: arreglo-ci -->';
@@ -18,6 +18,8 @@ const CI_LOG_LINES = 200;
 const MINUTE = 60_000;
 const NO_LIMIT_WAIT = 60 * MINUTE;
 const RESET_MARGIN = MINUTE;
+/** La API de GitHub da como mucho 3000 archivos de un PR: con tantos, la lista puede estar incompleta. */
+const MAX_PR_FILES = 3000;
 
 /** Escrituras de GitHub: en `--simular` no se hacen, se anotan. */
 const WRITES = ['comment', 'addLabels', 'removeLabels', 'assign', 'unassign', 'close', 'mergeAuto', 'disableAuto', 'createPr'];
@@ -183,13 +185,18 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
     return true;
   };
 
-  /** El primer PR de agente en rojo que merece un intento de arreglo; los que ya lo tuvieron pasan a needs-human. */
+  /**
+   * El primer PR de agente en rojo que merece un intento de arreglo; los que ya lo tuvieron pasan a needs-human. Solo de
+   * issues de confianza: el log de la CI entra en el prompt.
+   */
   const nextCiFix = () => {
-    for (const pr of gh.agentPrs()) {
-      if (pr.state !== 'OPEN' || triedPrs.has(pr.number)) continue;
-      const i = gh.issue(pr.issue);
-      if (i.state !== 'OPEN' || i.labels.includes(LABELS.human)) continue;
-      const run = gh.lastRun(pr.head);
+    const open = gh.agentPrs().filter((pr) => pr.state === 'OPEN' && !triedPrs.has(pr.number));
+    if (!open.length) return null;
+    const ready = new Map(gh.issuesWithLabel(LABELS.ready).map((i) => [i.number, i]));
+    for (const pr of open) {
+      const i = ready.get(pr.issue);
+      if (!i || trustRejection(i, owner) || i.labels.includes(LABELS.human)) continue;
+      const run = gh.lastRun(pr.sha);
       if (ciState(run) !== 'failure') continue;
       triedPrs.add(pr.number);
       const attempts = gh.comments(pr.number).filter((c) => c.includes(CI_MARK)).length;
@@ -221,7 +228,14 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       return;
     }
     if (pr) {
-      const harness = gh.prFiles(pr.number).filter(isHarnessPath);
+      const files = gh.prFiles(pr.number);
+      if (files.length >= MAX_PR_FILES) {
+        toHuman(n, `su PR #${pr.number} cambia ${files.length} archivos o más y no se puede comprobar si toca el harness: no se une solo`);
+        tryDisableAuto(pr.number);
+        entry.outcome = `needs-human (PR #${pr.number} demasiado grande)`;
+        return;
+      }
+      const harness = files.filter(isHarnessPath);
       if (harness.length) {
         toHuman(n, `su PR #${pr.number} toca el harness (${harness.join(', ')}): no se une solo, lo une Samuel`);
         tryDisableAuto(pr.number);
@@ -318,7 +332,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
   const waitForLimit = async ({ resetAt }) => {
     if (only != null) return false;
     const now = clock.now();
-    const wait = resetAt ? resetAt - now + RESET_MARGIN : NO_LIMIT_WAIT;
+    const wait = resetAt ? Math.max(resetAt - now + RESET_MARGIN, RESET_MARGIN) : NO_LIMIT_WAIT;
     if (wait > minutesToWindowEnd(now, cfg.ventana) * MINUTE) return false;
     log(`Límite de uso: espero ${Math.round(wait / MINUTE)} minutos.`);
     await clock.sleep(wait);
@@ -356,6 +370,9 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       let entry;
       const fix = only == null ? nextCiFix() : null;
       if (fix) {
+        // la unión automática de la vez anterior sigue puesta: sin quitarla, GitHub uniría el arreglo en cuanto la CI
+        // pasara, antes de que `decide` compruebe si el agente terminó bien y si toca el harness
+        gh.disableAuto(fix.pr.number);
         const ciLog = tailOf(gh.failedLog(fix.runId), CI_LOG_LINES);
         entry = await work({ kind: 'ci', issue: fix.issue, pr: fix.pr, ciLog });
         // la marca cuenta los intentos de verdad: uno cortado por el límite de uso se repite
@@ -363,7 +380,8 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         else gh.comment(fix.pr.number, `${CI_MARK}\nLa CI estaba en rojo y el agente autónomo ha intentado arreglarla (${entry.outcome}). Si vuelve a fallar, pasa a \`needs-human\`.`);
       } else {
         const ctx = { owner, openIssues: gh.openIssueNumbers(), agentPrs: gh.agentPrs() };
-        const issues = gh.issuesWithLabel(LABELS.ready).filter((i) => !tried.has(i.number));
+        const allReady = gh.issuesWithLabel(LABELS.ready);
+        const issues = allReady.filter((i) => !tried.has(i.number));
         let issue;
         if (only != null) {
           issue = issues.find((i) => i.number === only);
@@ -373,7 +391,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
           issue = nextIssue(issues, ctx);
         }
         if (!issue) {
-          if (!simulate && waitingOnCi(issues, ctx)) {
+          if (!simulate && waitingOnCi(allReady, ctx)) {
             log(`Quedan tickets que esperan a un PR que pasa la CI: espero ${cfg.esperaCiMinutos} minutos.`);
             await clock.sleep(cfg.esperaCiMinutos * MINUTE);
             continue;

@@ -294,6 +294,12 @@ describe('push de un agente autónomo, con SS_LINK_AGENTE=1 (ADR 0045)', () => {
     expect(runGate('push', auto([{ ref: `refs/heads/${AGENT_BRANCH}`, sha: ZERO }]), deps()).exit).toBe(0);
   });
 
+  test('sin CLAUDECODE, un push a agent/* también pide la revisión: la puerta falla cerrada', () => {
+    const r = runGate('push', { ...auto([{ ref: `refs/heads/${AGENT_BRANCH}`, sha: SHA }]), agent: false }, deps({ changes: big }));
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/revisor-ligero/);
+  });
+
   test('vale aunque no llegue CLAUDECODE', () => {
     expect(runGate('push', { ...auto([{ ref: 'refs/heads/main', sha: SHA }]), agent: false }, deps()).exit).toBe(2);
   });

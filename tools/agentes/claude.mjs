@@ -105,6 +105,8 @@ export function realClaude({ cwd, prompt, env, logPath, timeoutMs, model, maxTur
       clearTimeout(timer);
       out.end(() => resolve({ timedOut, exitCode, log }));
     });
+    // si claude sale antes de leer el prompt (p. ej., sin sesión), el EPIPE no debe tumbar el orquestador
+    child.stdin.on('error', (err) => take(Buffer.from(`\nNo se pudo pasar el prompt a claude: ${err.message}\n`)));
     child.stdin.end(prompt);
   });
 }

@@ -66,7 +66,7 @@ gh label create needs-human --color D93F0B --description "El agente autónomo ne
 # Unión automática en el repositorio
 gh repo edit --enable-auto-merge
 
-# Reglas: main con PR y CI; agentes con CI; ninguna se borra ni admite force-push
+# Reglas: main y agentes solo por PR y con CI; ninguna se borra ni admite force-push
 @'
 { "name": "main", "target": "branch", "enforcement": "active",
   "conditions": { "ref_name": { "include": ["refs/heads/main"], "exclude": [] } },
@@ -83,12 +83,14 @@ gh repo edit --enable-auto-merge
   "conditions": { "ref_name": { "include": ["refs/heads/agentes"], "exclude": [] } },
   "rules": [
     { "type": "deletion" }, { "type": "non_fast_forward" },
+    { "type": "pull_request", "parameters": { "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
+      "require_code_owner_review": false, "require_last_push_approval": false, "required_review_thread_resolution": false } },
     { "type": "required_status_checks", "parameters": { "strict_required_status_checks_policy": false,
       "required_status_checks": [ { "context": "checks" } ] } } ] }
 '@ | gh api 'repos/{owner}/{repo}/rulesets' --method POST --input -
 ```
 
-`checks` es el job de `.github/workflows/ci.yml`.
+`checks` es el job de `.github/workflows/ci.yml`. Que `agentes` exija PR importa: la puerta y las reglas `deny` viven en archivos que el agente puede editar en su worktree, y sin esa regla un agente desviado podría publicar directamente en `agentes` un commit que ya tuviera la CI en verde.
 
 ### 3. Dentro de la cuenta `ss-agente`
 

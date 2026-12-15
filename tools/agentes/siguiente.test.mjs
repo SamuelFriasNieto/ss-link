@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { bodyBlockers, nextIssue, rejectionReason, waitingOnCi } from './siguiente.mjs';
+import { bodyBlockers, nextIssue, rejectionReason, trustRejection, waitingOnCi } from './siguiente.mjs';
 
 const OWNER = 'SamuelFriasNieto';
 
@@ -149,7 +149,25 @@ describe('waitingOnCi: merece la pena esperar a que se una un PR que está pasan
     expect(waitingOnCi(issues, c)).toBe(true);
   });
 
+  test('no, si el PR del bloqueador no se va a unir solo (su issue está en needs-human)', () => {
+    const issues = [issue(1, { labels: ['ready-for-agent', 'needs-human'] }), issue(2, { body: 'Blocked by #1' })];
+    const c = ctx({ openIssues: new Set([1, 2]), agentPrs: [{ issue: 1, state: 'OPEN', number: 30 }] });
+    expect(waitingOnCi(issues, c)).toBe(false);
+  });
+
   test('no, sin tickets', () => {
     expect(waitingOnCi([], ctx())).toBe(false);
+  });
+});
+
+describe('trustRejection: ¿es un issue de confianza? (lo creó y lo etiquetó el propietario)', () => {
+  test('sí, aunque esté asignado o tenga PR: solo mira quién lo creó y quién puso la etiqueta', () => {
+    expect(trustRejection(issue(1, { assignees: [OWNER] }), OWNER)).toBeNull();
+  });
+
+  test('no, si lo creó otro, si la etiqueta la puso otro o si no tiene la etiqueta', () => {
+    expect(trustRejection(issue(1, { author: 'alguien' }), OWNER)).toMatch(/alguien/);
+    expect(trustRejection(issue(1, { labelEvents: [{ action: 'labeled', label: 'ready-for-agent', actor: 'alguien' }] }), OWNER)).toMatch(/alguien/);
+    expect(trustRejection(issue(1, { labels: [] }), OWNER)).toMatch(/ready-for-agent/);
   });
 });

@@ -27,6 +27,19 @@ function openBlockers(issue, context) {
   return [...new Set([...native, ...written])].sort((a, b) => a - b);
 }
 
+/**
+ * ¿Es de confianza? Lo creó el propietario y la última vez que se le puso `ready-for-agent` la puso él. El repositorio es
+ * público: un issue ajeno es un prompt ajeno. Vale también para los arreglos de la CI. Devuelve el motivo, o null.
+ */
+export function trustRejection(issue, owner) {
+  if (!(issue.labels ?? []).includes(LABELS.ready)) return `no tiene ${LABELS.ready}`;
+  if (!same(issue.author, owner)) return `lo creó ${issue.author}, no ${owner}`;
+  const lastLabeled = (issue.labelEvents ?? []).filter((e) => e.action === 'labeled' && e.label === LABELS.ready).at(-1);
+  if (!lastLabeled) return `no se sabe quién le puso la etiqueta ${LABELS.ready}`;
+  if (!same(lastLabeled.actor, owner)) return `la etiqueta ${LABELS.ready} la puso ${lastLabeled.actor}, no ${owner}`;
+  return null;
+}
+
 /** Todo lo que no depende de los bloqueadores. Devuelve el motivo para descartarlo, o null. */
 function basicRejection(issue, context) {
   if (!isOpen(issue.state)) return 'está cerrado';
@@ -34,10 +47,8 @@ function basicRejection(issue, context) {
   if (!labels.includes(LABELS.ready)) return `no tiene ${LABELS.ready}`;
   for (const l of [LABELS.human, LABELS.working]) if (labels.includes(l)) return `tiene ${l}`;
   if (issue.assignees?.length) return `está asignado a ${issue.assignees.join(', ')}`;
-  if (!same(issue.author, context.owner)) return `lo creó ${issue.author}, no ${context.owner}`;
-  const lastLabeled = (issue.labelEvents ?? []).filter((e) => e.action === 'labeled' && e.label === LABELS.ready).at(-1);
-  if (!lastLabeled) return `no se sabe quién le puso la etiqueta ${LABELS.ready}`;
-  if (!same(lastLabeled.actor, context.owner)) return `la etiqueta ${LABELS.ready} la puso ${lastLabeled.actor}, no ${context.owner}`;
+  const untrusted = trustRejection(issue, context.owner);
+  if (untrusted) return untrusted;
   const pr = context.agentPrs.find((p) => p.issue === issue.number && (isOpen(p.state) || same(p.state, 'merged')));
   if (pr) return `ya tiene el PR #${pr.number} (${pr.state.toLowerCase()})`;
   return null;
@@ -62,7 +73,9 @@ export function nextIssue(issues, context) {
  * merece la pena esperar dentro de la ventana en vez de terminar la noche.
  */
 export function waitingOnCi(issues, context) {
-  const pending = new Set(context.agentPrs.filter((p) => isOpen(p.state)).map((p) => p.issue));
+  // un PR cuyo issue está en needs-human no se va a unir solo: no merece la espera
+  const stuck = new Set(issues.filter((i) => (i.labels ?? []).includes(LABELS.human)).map((i) => i.number));
+  const pending = new Set(context.agentPrs.filter((p) => isOpen(p.state) && !stuck.has(p.issue)).map((p) => p.issue));
   return issues.some((issue) => {
     if (basicRejection(issue, context)) return false;
     const blockers = openBlockers(issue, context);
