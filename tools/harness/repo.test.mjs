@@ -81,3 +81,48 @@ describe('ganchos de la puerta (ADR 0034)', () => {
     expect(read('.claude/settings.json').hooks?.Stop).toBeUndefined();
   });
 });
+
+describe('reglas deny para los agentes autónomos (ADR 0045)', () => {
+  const deny = JSON.parse(readFileSync(join(ROOT, '.claude/settings.json'), 'utf8')).permissions.deny;
+  const rules = [
+    'gh pr merge:*',
+    'gh repo delete:*',
+    'gh repo edit:*',
+    'gh api *-X DELETE*',
+    'gh api *--method DELETE*',
+    'gh secret:*',
+    'gh ruleset:*',
+    'gh label:*',
+    'gh issue edit *ready-for-agent*',
+    'gh issue create *ready-for-agent*',
+    'git push origin main',
+    'git push origin main *',
+    'git push origin agentes',
+    'git push origin agentes *',
+    'git push origin HEAD:main*',
+    'git push origin HEAD:agentes*',
+    'git push -u origin main*',
+    'git push -u origin agentes*',
+    'git branch -D main',
+    // con la sesión de gh de Samuel (administrador del repositorio), los rulesets solo los protege esta lista (ADR 0045)
+    'gh api *rulesets*',
+    'gh api *branches/*/protection*',
+    'gh api *pulls/*/merge*',
+    'gh api *--method=DELETE*',
+    'gh api *-XDELETE*',
+    'git push *refs/heads/main*',
+    'git push *refs/heads/agentes*',
+  ];
+
+  test('el agente no puede unir, borrar el repo, cambiar reglas, publicar en main o agentes ni repartir trabajo', () => {
+    for (const rule of rules) {
+      expect(deny, rule).toContain(`Bash(${rule})`);
+      expect(deny, rule).toContain(`PowerShell(${rule})`);
+    }
+  });
+});
+
+test('la CI también se ejecuta en los push a agentes, que se une sola (ADR 0045)', () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+  expect(ci).toMatch(/push:\s*\n\s*branches: \[main, agentes\]/);
+});

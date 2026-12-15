@@ -16,7 +16,8 @@
     "coop": "tsx coop/cli.ts",
     "story": "tsx story/cli.ts",
     "story-scenes": "tsx story/scenes.ts",
-    "duo-battle": "tsx duo-battle/cli.ts"
+    "duo-battle": "tsx duo-battle/cli.ts",
+    "agentes": "node agentes/cli.mjs"
   },
   "devDependencies": {
     "vitest": "^5.1.2",
