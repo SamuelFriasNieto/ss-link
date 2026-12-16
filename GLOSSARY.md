@@ -66,7 +66,7 @@ _Evitar_: co-op, multi, duelo
 
 **Salvajes en pareja**:
 Un combate doble de los dos de la pareja contra dos Pokémon salvajes, en el que cada uno puede capturar.
-_Evitar_: doble salvaje, encuentro compartido
+_Evitar_: doble salvaje, encuentro compartido, alianza contra salvajes, team-up
 
 ## Entre jugadores
 
