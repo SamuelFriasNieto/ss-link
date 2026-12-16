@@ -64,6 +64,10 @@ _Evitar_: boss, evento
 Un combate doble en el que los dos de la pareja luchan juntos, cada uno con sus Pokémon, contra un entrenador del juego.
 _Evitar_: co-op, multi, duelo
 
+**Acompañante de la historia**:
+Alguien que la historia pone a luchar a tu lado en un combate doble, como Lance en la guarida Rocket; en un combate en pareja, su sitio lo ocupa el otro de la pareja.
+_Evitar_: aliado, compañero de la IA, partner
+
 **Salvajes en pareja**:
 Un combate doble de los dos de la pareja contra dos Pokémon salvajes, en el que cada uno puede capturar.
 _Evitar_: doble salvaje, encuentro compartido, alianza contra salvajes, team-up
