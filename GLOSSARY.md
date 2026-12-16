@@ -60,6 +60,10 @@ _Evitar_: sincronización, progreso compartido
 Un combate de la historia cuya victoria se comparte en la pareja: líderes de gimnasio, el rival, el Team Rocket, las chicas kimono, Rojo.
 _Evitar_: boss, evento
 
+**Entrenador corriente**:
+Un entrenador del juego que no es un jefe, como los de las rutas y los gimnasios.
+_Evitar_: entrenador de ruta, route trainer, NPC
+
 **Combate en pareja**:
 Un combate doble en el que los dos de la pareja luchan juntos, cada uno con sus Pokémon, contra un entrenador del juego.
 _Evitar_: co-op, multi, duelo
@@ -93,9 +97,13 @@ El nivel, marcado por el siguiente líder, a partir del cual los Pokémon de un 
 _Evitar_: level cap, límite de nivel
 
 **Dificultad**:
-Lo fuertes que son los entrenadores del juego: Normal, Hard o Harder.
+Cuántos Pokémon trae un jefe en un combate en pareja: Normal (su equipo), Hard o Harder; la elige la pareja.
 _Evitar_: modo difícil, Vanilla
 
 **Igualar niveles**:
-Que los Pokémon de los rivales suban hasta un nivel que depende de los del jugador.
+Que, en un combate en pareja, los Pokémon del rival que están por debajo del nivel de la pareja (más o menos un desfase) suban hasta él.
 _Evitar_: escalar niveles, scale levels, match levels
+
+**Nivel de la pareja**:
+El del Pokémon más alto de los tres que lleva cada uno al combate, quedándose con el del jugador que lo tenga más bajo.
+_Evitar_: nivel del dúo, duo level, nivel medio
