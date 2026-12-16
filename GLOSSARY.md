@@ -85,7 +85,7 @@ La parte de la experiencia que ganan los Pokémon del equipo que no combaten.
 _Evitar_: Repartir Experiencia (es el objeto del juego), exp share
 
 **Tope de nivel**:
-El nivel que los Pokémon de un jugador no pasan hasta vencer al siguiente líder.
+El nivel, marcado por el siguiente líder, a partir del cual los Pokémon de un jugador dejan de ganar experiencia en los combates.
 _Evitar_: level cap, límite de nivel
 
 **Dificultad**:
