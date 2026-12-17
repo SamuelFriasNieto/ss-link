@@ -57,8 +57,12 @@ Lo que uno de la pareja gana en la historia (medallas, jefes, entrenadores venci
 _Evitar_: sincronización, progreso compartido
 
 **Jefe**:
-Un combate de la historia cuya victoria se comparte en la pareja: líderes de gimnasio, el rival, el Team Rocket, las chicas kimono, Rojo.
+Un entrenador clave del juego (líderes de gimnasio, el rival, los ejecutivos del Team Rocket, las chicas kimono, el Alto Mando, Lance, Azul y Rojo), al que la dificultad trae Pokémon de más; la victoria de la mayoría llega a la partida del otro (ver _Historia compartida_).
 _Evitar_: boss, evento
+
+**Rival**:
+El rival de la historia del juego, el que eligió la inicial que el jugador no cogió; nunca cualquier entrenador contra el que se lucha.
+_Evitar_: oponente, enemigo
 
 **Entrenador corriente**:
 Un entrenador del juego que no es un jefe, como los de las rutas y los gimnasios.
@@ -67,6 +71,10 @@ _Evitar_: entrenador de ruta, route trainer, NPC
 **Combate en pareja**:
 Un combate doble en el que los dos de la pareja luchan juntos, cada uno con sus Pokémon, contra un entrenador del juego.
 _Evitar_: co-op, multi, duelo
+
+**Contrario**:
+El entrenador, o los dos, que están al otro lado de un combate en pareja.
+_Evitar_: rival, oponente, enemigo
 
 **Acompañante de la historia**:
 Alguien que la historia pone a luchar a tu lado en un combate doble, como Lance en la guarida Rocket; en un combate en pareja, su sitio lo ocupa el otro de la pareja.
@@ -100,8 +108,12 @@ _Evitar_: level cap, límite de nivel
 Cuántos Pokémon trae un jefe en un combate en pareja: Normal (su equipo), Hard o Harder; la elige la pareja.
 _Evitar_: modo difícil, Vanilla
 
+**Pokémon de más**:
+Los que la dificultad añade a un jefe, sacados de los equipos posteriores que el juego le da, que son sus fuentes.
+_Evitar_: extra Pokémon, refuerzos
+
 **Igualar niveles**:
-Que, en un combate en pareja, los Pokémon del rival que están por debajo del nivel de la pareja (más o menos un desfase) suban hasta él.
+Que, en un combate en pareja, los Pokémon del contrario que están por debajo del nivel de la pareja (más o menos un desfase) suban hasta él.
 _Evitar_: escalar niveles, scale levels, match levels
 
 **Nivel de la pareja**:
