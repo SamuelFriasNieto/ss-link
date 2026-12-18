@@ -42,6 +42,10 @@ _Evitar_: follower, acompañante
 Un bocadillo que un jugador lanza sobre su personaje para que lo vean los demás.
 _Evitar_: emoji, reacción
 
+**Seguir a un jugador**:
+Tener sobre el juego una flecha y una etiqueta que dicen dónde está otro jugador de la sala; no tiene nada que ver con el _Pokémon que sigue_.
+_Evitar_: track, rastrear, localizar
+
 ## La pareja
 
 **Pareja**:
