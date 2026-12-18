@@ -38,7 +38,7 @@ function scenario({ file = 'src/x.ts', review = report, answer = 'LISTO\n## Qué
   };
   const launch = async opts => {
     calls.push(opts);
-    return { ok: true, text: opts.review ? review : answer, result: { turns: 1 } };
+    return { ok: true, text: opts.review ? review : Array.isArray(answer) ? answer.shift() : answer, result: { turns: 1 } };
   };
   const gh = { context: () => 'TAREA', createPr: p => prs.push(p) };
   const run = resume => runCodexTicket({ resume, cwd, gh, issue: { number: 7, title: 'Título' }, env: {}, timeoutMs: 30000 }, { git, launch });
@@ -86,4 +86,32 @@ test('al reanudar, el desarrollador recibe el informe anterior y lo incluye en e
   expect((await s.run(previous)).ok).toBe(true);
   expect(s.calls.find(call => call.prompt).prompt).toContain(previous);
   expect(s.prs[0].body).toContain('Ronda 1 (bloqueante)');
+});
+
+test('si una técnica falla se prueba otra en el mismo worktree sin perder el contexto de la revisión', async () => {
+  const s = scenario({ answer: ['REINTENTO_TECNICO\nUna entrega supera el tope', 'LISTO\n## Qué cambia y por qué\nTope\n## Cómo se ha probado\nTests'] });
+  const result = await s.run('Revisar el límite');
+  expect(result.ok).toBe(true);
+  const dev = s.calls.filter(c => c.prompt && !c.review);
+  expect(dev).toHaveLength(2);
+  expect(dev[1].cwd).toBe(dev[0].cwd);
+  expect(dev[1].prompt).toContain('Una entrega supera el tope');
+  expect(dev[1].prompt).toContain('Revisar el límite');
+  expect(dev[1].prompt).toContain('decisiones funcionales');
+  expect(dev[1].timeoutMs).toBeLessThanOrEqual(dev[0].timeoutMs);
+  expect(result.result.turns).toBe(3);
+});
+
+test('la recuperación técnica se limita a una vez', async () => {
+  const s = scenario({ answer: 'REINTENTO_TECNICO\nFaltan datos' });
+  expect(await s.run()).toMatchObject({ ok: false, blocked: true, result: { turns: 2 } });
+  expect(s.calls.filter(c => c.prompt)).toHaveLength(2);
+  expect(s.prs).toEqual([]);
+});
+
+test.each(['decisión funcional pendiente', 'riesgo para la partida', 'requiere tocar el harness'])('respeta el bloqueo por %s', async why => {
+  const s = scenario({ answer: 'BLOQUEADO\n' + why });
+  expect(await s.run()).toMatchObject({ ok: false, blocked: true, tail: expect.stringContaining(why), result: { turns: 1 } });
+  expect(s.calls.filter(c => c.prompt)).toHaveLength(1);
+  expect(s.prs).toEqual([]);
 });
