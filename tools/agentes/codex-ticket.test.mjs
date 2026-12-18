@@ -10,7 +10,8 @@ const tree = 'b'.repeat(40);
 const path = '.claude/reviews/agent_issue-7/' + tree + '.md';
 const request = 'Lanza el subagente ' + String.fromCharCode(96) + 'revisor' + String.fromCharCode(96) +
   ' (sin contexto previo) con exactamente estos valores:\n  base=' + base + ' tree=' + tree + ' round=1 report=' + path;
-const report = ['---', 'tree: ' + tree, 'base: ' + base, 'round: 1', 'blocking: false', 'level: completo', '---', '## Menores', 'Ninguno', '## Resumen', 'Revisado'].join('\n');
+const report = ['---', 'tree: ' + tree, 'base: ' + base, 'round: 1', 'blocking: false', 'level: completo', '---',
+  '# Revisión ronda 1', '## Críticos', 'Ninguno', '## Importantes', 'Ninguno.', '## Menores', 'Ninguno', '## ¿Hacía falta ADR?', 'No', '## Resumen', 'Revisado'].join('\n');
 const dirs = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -40,7 +41,7 @@ function scenario({ file = 'src/x.ts', review = report, answer = 'LISTO\n## Qué
     return { ok: true, text: opts.review ? review : answer, result: { turns: 1 } };
   };
   const gh = { context: () => 'TAREA', createPr: p => prs.push(p) };
-  const run = () => runCodexTicket({ cwd, gh, issue: { number: 7, title: 'Título' }, env: {}, timeoutMs: 30000 }, { git, launch });
+  const run = resume => runCodexTicket({ resume, cwd, gh, issue: { number: 7, title: 'Título' }, env: {}, timeoutMs: 30000 }, { git, launch });
   return { run, calls, prs, cwd };
 }
 
@@ -53,9 +54,12 @@ test('revisa en otra sesión con los valores del gancho y publica solo en agente
   expect(readFileSync(join(s.cwd, path), 'utf8')).toContain(report);
   expect(s.prs[0]).toMatchObject({ base: 'agentes', head: 'agent/issue-7', body: expect.stringContaining('Revisado') });
   expect(s.calls.filter(c => c[0] === 'push')).toHaveLength(2);
+  expect(s.prs[0].body).toContain('Ronda 1 (no bloqueante)');
 });
 
 test.each([{ file: 'tools/agentes/cli.mjs' }, { file: 'copia.sav' }, { answer: 'No pude' },
+  { review: report.replace(/## Críticos[\s\S]+## Menores/, '## Menores') },
+  { review: report.replace('Ninguno.', '- x.ts:1 falla') },
   { review: 'aprobado' }, { review: report.replace(tree, base) }])('no publica con %j', async opts => {
   const s = scenario(opts);
   expect((await s.run()).ok).toBe(false);
@@ -74,4 +78,12 @@ test('rechaza un ticket real sin los ganchos instalados antes de lanzar Codex', 
   const { cwd } = scenario();
   const result = await runCodexTicket({ cwd, env: {} });
   expect(result).toMatchObject({ ok: false, tail: expect.stringMatching(/gancho/) });
+});
+
+test('al reanudar, el desarrollador recibe el informe anterior y lo incluye en el PR', async () => {
+  const s = scenario();
+  const previous = report.replace('blocking: false', 'blocking: true').replace('Ninguno.', 'Corregir x.ts');
+  expect((await s.run(previous)).ok).toBe(true);
+  expect(s.calls.find(call => call.prompt).prompt).toContain(previous);
+  expect(s.prs[0].body).toContain('Ronda 1 (bloqueante)');
 });

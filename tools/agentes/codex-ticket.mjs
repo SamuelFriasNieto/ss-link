@@ -34,7 +34,13 @@ function validReport(text, match) {
   const level = name === 'revisor' ? 'completo' : 'ligero';
   const header = ['---', 'tree: ' + tree, 'base: ' + base, 'round: ' + round,
     'blocking: ' + text.includes('\nblocking: true\n'), 'level: ' + level, '---'].join('\n');
-  return text.startsWith(header + '\n') && section(text, 'Resumen') && section(text, 'Menores');
+  const title = '# Revisión ' + (level === 'ligero' ? 'ligera ' : '') + 'ronda ' + round;
+  const sections = ['Críticos', 'Importantes', 'Menores', '¿Hacía falta ADR?', 'Resumen'];
+  const headings = [...text.matchAll(/^## (.+)$/gm)].map(m => m[1].trim());
+  if (!text.startsWith(header + '\n') || !text.split('\n').includes(title)) return false;
+  if (headings.length !== sections.length || !sections.every((s, i) => headings[i] === s && section(text, s))) return false;
+  const clean = sections.slice(0, 2).every(s => /^Ninguno\.?$/i.test(section(text, s)));
+  return clean === text.includes('\nblocking: false\n');
 }
 
 function task({ issue, owner, gh, pr, ciLog, env }) {
@@ -78,8 +84,8 @@ async function develop(options, { git = gitRunner(options), launch = launchCodex
     return timeoutMs <= 0 ? { timedOut: true, ok: false } : launch({ ...options, prompt, review, timeoutMs });
   };
   const initial = task(options);
-  const reports = [];
-  let feedback = '';
+  const reports = options.resume ? [options.resume] : [];
+  let feedback = options.resume ? '\nRetomas el commit revisado. Corrige con TDD estos hallazgos.\n' + options.resume : '';
   let turns = 0;
   let body;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -113,7 +119,7 @@ async function develop(options, { git = gitRunner(options), launch = launchCodex
       if (!match || match[6] !== folder + '/' + match[4] + '.md' || git(['rev-parse', 'HEAD^{tree}']) !== match[4]) return fail('Push bloqueado. Comprueba el gancho y la rama.');
       const instructions = read(new URL('../../.claude/agents/' + match[1] + '.md', import.meta.url));
       const review = await ask([instructions, match[2],
-        'Sesión de solo lectura. Devuelve solo el Markdown completo del informe sin delimitadores de código. El orquestador lo escribirá en report.'].join('\n'), true);
+        'Usa exactamente la plantilla, incluido el título. En Críticos e Importantes escribe únicamente Ninguno si no hay hallazgos en esa sección. Sesión de solo lectura. Devuelve solo el Markdown completo del informe sin delimitadores de código. El orquestador lo escribirá en report.'].join('\n'), true);
       if (!review.ok) return review;
       turns += review.result.turns;
       const text = review.text.trim().replaceAll('\r\n', '\n');
@@ -131,7 +137,11 @@ async function develop(options, { git = gitRunner(options), launch = launchCodex
     }
     if (Date.now() >= deadline) return { ok: false, timedOut: true };
     const sha = git(['rev-parse', 'HEAD']);
-    const summary = reports.map(t => section(t, 'Resumen')).join('\n') || 'Cambio sin revisión requerida.';
+    const summary = reports.map(t => {
+      const round = /^round: (\d+)/m.exec(t)?.[1];
+      const status = /^blocking: true/m.test(t) ? 'bloqueante' : 'no bloqueante';
+      return 'Ronda ' + round + ' (' + status + ')\n' + section(t, 'Resumen');
+    }).join('\n\n') || 'Cambio sin revisión requerida.';
     const image = screenshot(options.env.SS_LINK_CAPTURAS);
     if (!pr && image) body += '\n\n' + publishScreenshot(image, issue.number);
     if (!pr) gh.createPr({ head: branch, base: 'agentes', title: issue.title,

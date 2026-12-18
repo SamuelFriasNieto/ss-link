@@ -794,3 +794,25 @@ test('dos tickets que acaban tocando el mismo fichero no se unen a la vez', asyn
   expect(writesOf(w, 'mergeAuto')).toHaveLength(1);
   expect(w.issues.get(2).labels).toContain(HUMAN);
 });
+
+test('la cuota durante una corrección conserva el commit y el informe para el reintento', async () => {
+  const cfg = setup({ proveedor: 'codex' });
+  const w = world({ issues: [issue(7)] });
+  const sha = 'a'.repeat(40);
+  const tree = 'b'.repeat(40);
+  const report = ['---', 'tree: ' + tree, 'base: ' + sha, 'round: 1', 'blocking: true', 'level: completo', '---', 'Hallazgo'].join('\n');
+  const git = w.deps.git;
+  w.deps.git = args => args[0] === 'log' ? sha + ':' + tree : git(args);
+  const calls = [];
+  w.deps.codex = async opts => {
+    calls.push(opts);
+    if (calls.length > 1) return { ok: false };
+    const dir = join(opts.cwd, '.claude', 'reviews', 'agent_issue-7');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, tree + '.md'), report);
+    return { usageLimit: { resetAt: null } };
+  };
+  await runNight(cfg, w.deps);
+  expect(w.gitCalls.filter(args => args[1] === 'add').map(args => args.at(-1))).toEqual(['origin/agentes', sha]);
+  expect(calls[1].resume).toBe(report);
+});

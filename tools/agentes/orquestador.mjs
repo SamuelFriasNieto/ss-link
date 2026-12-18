@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { join } from 'node:path';
 import { isHarnessPath } from '../harness/classify.mjs';
 import { branchFolder } from '../harness/gate.mjs';
+import { latestReport } from '../harness/reviews.mjs';
 import { parseRun } from './claude.mjs';
 import { inWindow, minutesToWindowEnd } from './config.mjs';
 import { agentBranch, ciState } from './github.mjs';
@@ -142,7 +143,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
 
   const reviewsIn = (dir, branch) => join(dir, '.claude', 'reviews', branchFolder(branch));
   const savedReviews = (branch) => join(cfg.rutas.revisiones, branchFolder(branch));
-  const copyIfExists = (from, to) => existsSync(from) && cpSync(from, to, { recursive: true });
+  const copyIfExists = (from, to) => existsSync(from) && cpSync(from, to, { recursive: true, preserveTimestamps: true });
 
   const removeWorktree = (dir, branch) => {
     copyIfExists(reviewsIn(dir, branch), savedReviews(branch));
@@ -306,9 +307,22 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       } catch {
         /* rama nueva */
       }
-      deps.git(['worktree', 'add', '-B', branch, dir, remote ? `origin/${branch}` : 'origin/agentes']);
+      let start = remote ? `origin/${branch}` : 'origin/agentes';
+      let resume;
+      const previous = codex && latestReport(savedReviews(branch));
+      if (previous?.blocking) {
+        // El commit rechazado no se publicó. Si se agotó la cuota revisando los arreglos,
+        // puede ser el padre del último commit local. No resetear sin identificarlo.
+        const commits = deps.git(['log', '-4', '--format=%H:%T', 'refs/heads/' + branch]).split(/\r?\n/);
+        const match = commits.find(line => /^[a-f0-9]{40}:/.test(line) && line.split(':')[1] === previous.tree);
+        if (!match || previous.round >= 2) throw new Error('Revisión bloqueante sin reanudación segura. Comprueba la rama local.');
+        start = match.split(':')[0];
+        if (remote) deps.git(['merge-base', '--is-ancestor', 'origin/' + branch, start]);
+        resume = readFileSync(previous.path, 'utf8');
+      }
+      deps.git(['worktree', 'add', '-B', branch, dir, start]);
       copyIfExists(savedReviews(branch), reviewsIn(dir, branch));
-      if (codex && remote && !simulate) deps.git(['-C', dir, 'merge', '--no-edit', 'origin/agentes']);
+      if (codex && remote && !resume && !simulate) deps.git(['-C', dir, 'merge', '--no-edit', 'origin/agentes']);
 
       for (const args of [['install', '--frozen-lockfile'], ['fetch-core']]) {
         const r = deps.pnpm(args, dir);
@@ -329,7 +343,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       const minutes = only == null ? Math.min(cfg.minutosPorTicket, minutesToWindowEnd(clock.now(), cfg.ventana)) : cfg.minutosPorTicket;
       mkdirSync(cfg.rutas.logs, { recursive: true });
       const run = await (codex ? deps.codex : deps.claude)({
-        ...(codex ? { issue, owner, gh, pr, ciLog } : {}),
+        ...(codex ? { issue, owner, gh, pr, ciLog, resume } : {}),
         cwd: dir,
         prompt,
         env: { SS_LINK_AGENTE: '1', SS_LINK_RECURSOS: cfg.rutas.recursos },
