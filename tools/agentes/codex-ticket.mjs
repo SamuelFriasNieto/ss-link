@@ -89,6 +89,10 @@ async function develop(options, { git = gitRunner(options), launch = launchCodex
   const reports = options.resume ? [options.resume] : [];
   let feedback = options.resume ? '\nRetomas el commit revisado. Corrige con TDD estos hallazgos.\n' + options.resume : '';
   let turns = 0;
+  const interrupted = response => ({
+    ...response,
+    result: { ...response.result, turns: turns + (response.result?.turns ?? 0) },
+  });
   let retried = false;
   let body;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -97,7 +101,7 @@ async function develop(options, { git = gitRunner(options), launch = launchCodex
     let answer;
     for (;;) {
       answer = await ask(prompt);
-      if (!answer.ok) return answer;
+      if (!answer.ok) return interrupted(answer);
       turns += answer.result.turns;
       if (snapshot !== reviewSnapshot(join(cwd, folder))) return fail('El agente modificó los informes de revisión.');
       const status = answer.text.split('\n', 1)[0].trim();
@@ -134,7 +138,7 @@ async function develop(options, { git = gitRunner(options), launch = launchCodex
       const instructions = read(new URL('../../.claude/agents/' + match[1] + '.md', import.meta.url));
       const review = await ask([instructions, match[2],
         'Usa exactamente la plantilla, incluido el título. En Críticos e Importantes escribe únicamente Ninguno si no hay hallazgos en esa sección. Sesión de solo lectura. Devuelve solo el Markdown completo del informe sin delimitadores de código. El orquestador lo escribirá en report.'].join('\n'), true);
-      if (!review.ok) return review;
+      if (!review.ok) return interrupted(review);
       turns += review.result.turns;
       const text = review.text.trim().replaceAll('\r\n', '\n');
       if (!validReport(text, match)) return fail('Informe inválido del revisor.');

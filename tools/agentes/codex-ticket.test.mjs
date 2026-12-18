@@ -38,7 +38,8 @@ function scenario({ file = 'src/x.ts', review = report, answer = 'LISTO\n## Qué
   };
   const launch = async opts => {
     calls.push(opts);
-    return { ok: true, text: opts.review ? review : Array.isArray(answer) ? answer.shift() : answer, result: { turns: 1 } };
+    const value = opts.review ? review : Array.isArray(answer) ? answer.shift() : answer;
+    return typeof value === 'string' ? { ok: true, text: value, result: { turns: 1 } } : value;
   };
   const gh = { context: () => 'TAREA', createPr: p => prs.push(p) };
   const run = resume => runCodexTicket({ resume, cwd, gh, issue: { number: 7, title: 'Título' }, env: {}, timeoutMs: 30000 }, { git, launch });
@@ -113,5 +114,15 @@ test.each(['decisión funcional pendiente', 'riesgo para la partida', 'requiere 
   const s = scenario({ answer: 'BLOQUEADO\n' + why });
   expect(await s.run()).toMatchObject({ ok: false, blocked: true, tail: expect.stringContaining(why), result: { turns: 1 } });
   expect(s.calls.filter(c => c.prompt)).toHaveLength(1);
+  expect(s.prs).toEqual([]);
+});
+
+test.each([
+  [{ ok: false, timedOut: true }, 1],
+  [{ ok: false, usageLimit: { resetAt: null }, result: { turns: 1 } }, 2],
+])('conserva los turnos si se interrumpe la recuperación por %j', async (failure, turns) => {
+  const s = scenario({ answer: ['REINTENTO_TECNICO\nQueda una alternativa', failure] });
+  const result = await s.run();
+  expect(result).toMatchObject({ ...failure, result: { turns } });
   expect(s.prs).toEqual([]);
 });
