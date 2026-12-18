@@ -98,6 +98,10 @@ _Evitar_: trade, cambio
 Un combate de un jugador de la sala contra otro, con las opciones que se pactan al retar (como una apuesta).
 _Evitar_: PvP, duelo, batalla online
 
+**Reto**:
+La propuesta de un combate entre jugadores, con sus opciones, que hace quien reta y que quien recibe el reto acepta o rechaza.
+_Evitar_: desafío, invitación, «retado» (en un combate en pareja es el jugador al que reta un entrenador del juego)
+
 ## Opciones de juego
 
 **Reparto de experiencia**:
