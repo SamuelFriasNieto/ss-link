@@ -184,8 +184,9 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
   };
 
   /** agentes al día con main, por PR y con merge commit (con squash se separarían). */
-  const syncAgentes = () => {
-    if (!gh.aheadBy('agentes', 'main')) return true;
+  const syncAgentes = async () => {
+    const current = () => gh.aheadBy('agentes', 'main') === 0;
+    if (current()) return null;
     let pr = gh.openPr('main', 'agentes');
     if (!pr) {
       const number = gh.createPr({
@@ -194,21 +195,41 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         title: 'Poner agentes al día con main',
         body: 'PR automático del orquestador de los agentes autónomos (ADR 0045). Se une con merge commit cuando pase la CI.',
       });
-      if (!number) return true; // simulado
+      if (!number) return null; // simulado
       pr = { number, mergeable: gh.mergeable(number) };
     }
-    const conflict = () => {
-      gh.comment(pr.number, 'Hay conflicto al poner `agentes` al día con `main`: resuélvelo a mano. El orquestador no trabaja más tickets hasta entonces.');
-      return false;
-    };
-    if (pr.mergeable === 'CONFLICTING') return conflict();
-    try {
-      gh.mergeAuto(pr.number, 'merge');
-    } catch (err) {
-      log(`No se pudo activar la unión de #${pr.number}: ${err instanceof Error ? err.message : err}`);
-      return conflict();
+    const syncNumber = pr.number;
+    const deadline = clock.now().getTime() + cfg.esperaCiMaxMinutos * MINUTE;
+    let enabled = false;
+    for (let attempt = 1; ; attempt++) {
+      if (pr.mergeable === 'CONFLICTING') {
+        gh.comment(pr.number, 'Hay conflicto al poner `agentes` al día con `main`. Resuélvelo antes de volver a lanzar el orquestador.');
+        return `conflicto al poner agentes al día con main en #${pr.number}`;
+      }
+      if (simulate) return null;
+      if (!enabled) {
+        try {
+          if (!gh.autoMerge(pr.number)) gh.mergeAuto(pr.number, 'merge');
+          enabled = true;
+        } catch (err) {
+          if (current()) return null;
+          const detail = err instanceof Error ? err.message : String(err);
+          // Justo al crear el PR GitHub puede decir CLEAN hasta que registre el check obligatorio.
+          if (attempt >= 3 || !/in clean status/i.test(detail)) {
+            return `no se pudo activar la unión de #${pr.number}. ${detail}`;
+          }
+          log(`GitHub aún no admite la unión automática de #${pr.number}. Reintento en unos segundos.`);
+        }
+        if (current()) return null;
+        if (enabled) log(`Espero a que se integre #${pr.number} antes de crear las ramas de trabajo.`);
+      }
+      const left = deadline - clock.now().getTime();
+      if (left <= 0) return `#${pr.number} sigue pendiente. Comprueba la CI antes de volver a lanzar el orquestador`;
+      await clock.sleep(Math.min(left, enabled ? 30_000 : 10_000));
+      if (current()) return null;
+      pr = gh.openPr('main', 'agentes');
+      if (pr?.number !== syncNumber) return current() ? null : `el PR #${syncNumber} se cerró y agentes sigue por detrás de main`;
     }
-    return true;
   };
 
   /**
@@ -408,7 +429,8 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
 
     recover();
     closeMerged();
-    if (!syncAgentes()) return finish('conflicto al poner agentes al día con main');
+    const syncError = await syncAgentes();
+    if (syncError) return finish(syncError);
 
     let worked = 0;
     for (;;) {
