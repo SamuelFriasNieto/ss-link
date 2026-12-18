@@ -149,6 +149,7 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 ## Qué hacer si…
 
 - **Se fue la luz, se reinició Windows, se cerró la sesión o los paraste.** La siguiente vez que los lances lo arreglan al arrancar: lo que quedó a medias pasa a `needs-human` sin unirse, y los worktrees se borran.
+- **La sincronización está pendiente.** El orquestador espera a que el PR de `main → agentes` se integre antes de crear ramas, hasta `esperaCiMaxMinutos`. Si GitHub devuelve `in clean status` mientras arranca la CI, reintenta dos veces a intervalos de diez segundos. Si se detiene, comprueba los checks y el estado del PR indicado en el resumen. Cuando se haya integrado, vuelve a lanzar la misma orden. Los tickets siguen en la cola.
 - **La puesta al día `main → agentes` tiene conflicto.** El orquestador lo comenta en ese PR y no trabaja hasta que lo resuelvas.
 - **Un test del núcleo falla de vez en cuando.** En el PC se ejecutan tests de `libretro-desktop` que la CI se salta. El agente debe crear un issue (sin `ready-for-agent`), no apagarlo.
 - **Las capturas con la sesión bloqueada.** Si `--screenshot` no saca la imagen con la sesión bloqueada, apúntalo aquí; el agente usará entonces `headless`.
