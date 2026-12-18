@@ -112,6 +112,7 @@ function world({ issues = [], prs = [], runs = {}, ahead = 0, mergeable = 'MERGE
       write('mergeAuto', n, method);
       if (w.mergeable === 'CONFLICTING' && w.syncPr?.number === n) throw new Error('Pull request is not mergeable');
       if (pr(n)) pr(n).auto = method;
+      if (w.syncPr?.number === n) w.ahead = 0;
     },
     autoMerge: (n) => {
       if (w.autoMergeThrows) throw new Error('API caída');
@@ -738,6 +739,7 @@ describe('tandas', () => {
       return { log: resultLine(), exitCode: 0 };
     };
     const pending = runNight(cfg, w.deps);
+    await Promise.resolve(); // termina la comprobación asíncrona de la rama agentes
     expect(starts).toEqual([1, 5]);
     expect((await pending).entries).toHaveLength(2);
     expect(existsSync(cfg.rutas.cerrojo)).toBe(false);
@@ -815,4 +817,58 @@ test('la cuota durante una corrección conserva el commit y el informe para el r
   await runNight(cfg, w.deps);
   expect(w.gitCalls.filter(args => args[1] === 'add').map(args => args.at(-1))).toEqual(['origin/agentes', sha]);
   expect(calls[1].resume).toBe(report);
+});
+
+describe('sincronización antes de crear worktrees', () => {
+  test('el estado clean transitorio de GitHub se reintenta y se espera a la integración', async () => {
+    const w = world({ ahead: 3, issues: [issue(72), issue(75)], onSleep(state) {
+      expect(state.gitCalls.some(c => c[1] === 'add')).toBe(false);
+      if (state.sleeps.length === 2) state.ahead = 0;
+    } });
+    let calls = 0;
+    w.gh.mergeAuto = () => {
+      if (++calls === 1) throw new Error('GraphQL: Pull request Pull request is in clean status (enablePullRequestAutoMerge)');
+    };
+    await runNight(setup({ paralelo: 2 }), w.deps);
+    expect(calls).toBe(2);
+    expect(w.sleeps).toHaveLength(2);
+    expect(w.claudeCalls).toHaveLength(2);
+    expect(w.comments.has(100)).toBe(false);
+  });
+
+  test('una denegación de GitHub no se anuncia como conflicto ni se lanza trabajo', async () => {
+    const w = world({ ahead: 1, issues: [issue(72)] });
+    w.gh.mergeAuto = () => { throw new Error('Forbidden'); };
+    const night = await runNight(setup(), w.deps);
+    expect(night.end).toMatch(/#100.*Forbidden/);
+    expect(w.comments.has(100)).toBe(false);
+    expect(w.claudeCalls).toHaveLength(0);
+  });
+
+  test('si el PR ya tiene unión automática espera con límite y deja libres los tickets', async () => {
+    const w = world({ ahead: 1, issues: [issue(72)] });
+    w.syncPr = { number: 80, mergeable: 'MERGEABLE' };
+    w.gh.autoMerge = () => true;
+    const night = await runNight(setup({ esperaCiMaxMinutos: 1 }), w.deps);
+    expect(night.end).toMatch(/#80.*pendiente/);
+    expect(w.sleeps.reduce((a,b) => a+b, 0)).toBe(60_000);
+    expect(w.writes).toEqual([]);
+  });
+
+  test('si GitHub integró el PR durante la petición se continúa sin falso conflicto', async () => {
+    const w = world({ ahead: 1, issues: [issue(72)] });
+    w.gh.mergeAuto = () => { w.ahead = 0; throw new Error('PR already merged'); };
+    await runNight(setup(), w.deps);
+    expect(w.claudeCalls).toHaveLength(1);
+    expect(w.comments.has(100)).toBe(false);
+  });
+});
+
+test('si reemplazan el PR de sincronización durante la espera no se actúa sobre otro', async () => {
+  const w = world({ ahead: 1, onSleep(state) { state.syncPr.number = 81; } });
+  w.syncPr = { number: 80, mergeable: 'MERGEABLE' };
+  w.gh.mergeAuto = () => { throw new Error('in clean status'); };
+  const night = await runNight(setup(), w.deps);
+  expect(night.end).toMatch(/#80.*cerró/);
+  expect(w.sleeps).toHaveLength(1);
 });
