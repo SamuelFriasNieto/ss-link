@@ -4,6 +4,8 @@
 param(
   [string]$Root = 'C:\ss-agente',
   [int]$UnTicket = 0,
+  [ValidateSet('claude', 'codex')][string]$Proveedor,
+  [ValidateRange(1, 2147483647)][int]$Paralelo,
   [switch]$Simular
 )
 
@@ -25,6 +27,8 @@ try {
   Invoke-Step 'git checkout' { git checkout --detach origin/main }
   Invoke-Step 'pnpm install' { pnpm install --frozen-lockfile }
   $env:SS_LINK_AGENTE_CONFIG = Join-Path $Root 'config.json'
+  if ($Proveedor) { $env:SS_LINK_PROVEEDOR = $Proveedor }
+  if ($Paralelo) { $env:SS_LINK_PARALELO = $Paralelo }
   $options = @()
   if ($UnTicket -gt 0) { $options += "--un-ticket=$UnTicket" }
   if ($Simular) { $options += '--simular' }

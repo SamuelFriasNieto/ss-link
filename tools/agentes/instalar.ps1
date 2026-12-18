@@ -15,14 +15,18 @@ function Invoke-Native([string]$What, [scriptblock]$Command) {
   if ($LASTEXITCODE -ne 0) { throw "$What ha fallado (código $LASTEXITCODE)" }
 }
 
-# 1. Lo que tiene que haber ya en la cuenta: gh con sesión, Claude Code, Node 24 y pnpm.
+# 1. Lo que tiene que haber ya en la cuenta: gh con sesión, Claude Code o Codex, Node 24 y pnpm.
 Write-Step 'Programas y sesiones'
 Invoke-Native 'gh auth status' { gh auth status --hostname github.com | Out-Null }
-Invoke-Native 'claude --version' { claude --version }
+if (Get-Command claude -ErrorAction SilentlyContinue) {
+  Invoke-Native 'claude --version' { claude --version }
+} else {
+  Invoke-Native 'codex login status' { codex login status }
+}
 $node = (node --version)
 if ([int]($node -replace '^v(\d+).*', '$1') -lt 24) { throw "Hace falta Node 24 o posterior, y es $node" }
 Invoke-Native 'pnpm --version' { pnpm --version | Out-Null }
-Write-Host "gh con sesión, Claude Code, Node $node y pnpm: bien."
+Write-Host "gh con sesión, Claude Code o Codex, Node $node y pnpm: bien."
 
 # 2. Las carpetas.
 Write-Step "Carpetas en $Root"
