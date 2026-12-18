@@ -94,6 +94,10 @@ _Evitar_: doble salvaje, encuentro compartido, alianza contra salvajes, team-up
 Dar un Pokémon a otro jugador de la sala a cambio de uno suyo.
 _Evitar_: trade, cambio
 
+**Oferta**:
+El Pokémon del equipo que cada jugador pone en un intercambio, y que el otro ve antes de confirmar.
+_Evitar_: propuesta (es la petición de intercambiar), selección
+
 **Combate entre jugadores**:
 Un combate de un jugador de la sala contra otro, con las opciones que se pactan al retar (como una apuesta).
 _Evitar_: PvP, duelo, batalla online
