@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<!--
+  PROTOTIPO DESECHABLE (ticket «¿Cómo se ven el Pokémon que sigue, los emotes y la flecha hacia un jugador?», #56).
+  Tres variantes de la interfaz de la app, cambiables con ?variant=A|B|C o con la barra de abajo (o ← →).
+  No es código de la app: nada de aquí se reutiliza. Sin datos reales ni red: todo es de mentira y vive en memoria.
+  La imagen del juego es captura.png junto a este archivo; no se versiona (sin ella sale un fondo gris).
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Prototipo · Pokémon que sigue, emotes y flecha</title>
+<style>
+  :root { color-scheme: dark; --bg:#15171c; --panel:#1c1f26; --well:#11131a; --line:#2a2e37; --border:#3a4052; --control:#2b3040;
+    --control-hover:#353b4f; --text:#e6e8ee; --muted:#9aa1ad; --accent:#7c9cff; }
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,'Segoe UI',sans-serif; }
+  .toolbar { display:flex; gap:8px; align-items:center; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .toolbar .control { padding:4px 8px; background:var(--panel); border:1px solid var(--line); border-radius:6px; }
+  .toolbar .spacer { margin-left:auto; }
+  button { background:var(--control); color:inherit; border:1px solid var(--border); border-radius:6px; padding:4px 10px; font:inherit; cursor:pointer; }
+  button:hover { background:var(--control-hover); }
+  button[aria-pressed='true'] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  main { flex:1; display:flex; gap:12px; padding:12px 12px 64px; min-height:0; }
+  #gamecol { flex:1; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; overflow:auto; }
+  #game { position:relative; width:448px; height:672px; flex:none; background:#000; }
+  #game img, #game .ph { position:absolute; inset:0; width:448px; height:672px; image-rendering:pixelated; }
+  #game .ph { display:grid; place-items:center; background:repeating-linear-gradient(45deg,#2a2e37 0 12px,#23262e 12px 24px); color:var(--muted); }
+  #overlay { position:absolute; left:0; top:0; width:448px; height:336px; overflow:hidden; pointer-events:none; }
+  #side { flex:none; width:360px; display:flex; flex-direction:column; gap:12px; overflow:auto; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  section h2 { margin:0 0 8px; font-size:15px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  ul.peers { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
+  ul.peers li { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  ul.peers li .who { flex:1; min-width:150px; }
+  label.setting { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:3px 0; cursor:pointer; }
+  label.setting select { background:var(--control); color:inherit; border:1px solid var(--border); border-radius:6px; padding:2px 4px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+  kbd { font:11px ui-monospace,monospace; padding:0 4px; border:1px solid var(--border); border-radius:4px; color:var(--muted); }
+
+  /* Sobre el juego: colores fijos (no dependen del tema). */
+  .name { position:absolute; transform:translate(-50%,-100%); font:bold 11px system-ui; color:#fff; background:#000a; padding:0 5px; border-radius:4px; white-space:nowrap; }
+  .bubble-app { position:absolute; transform:translate(-50%,-100%); min-width:30px; height:28px; padding:0 6px; display:grid; place-items:center;
+    background:#f8f8f8; color:#202020; border:3px solid #202020; border-radius:6px; font:bold 16px ui-monospace,monospace; }
+  .bubble-app::after { content:''; position:absolute; bottom:-9px; left:50%; margin-left:-5px; border:5px solid transparent; border-top-color:#202020; }
+  .bubble-game { position:absolute; transform:translate(-50%,-100%); width:36px; height:32px; display:grid; place-items:center;
+    background:#fff; color:#d03030; border:2px solid #505050; border-radius:50% 50% 50% 10%; font:bold 17px system-ui; box-shadow:2px 2px 0 #0004; }
+  .mon { position:absolute; width:22px; height:22px; transform:translate(-50%,-50%); border-radius:45% 45% 40% 40%; background:#f4c430; border:2px solid #6b4b00; }
+  .mon::before, .mon::after { content:''; position:absolute; top:-7px; width:6px; height:10px; background:#f4c430; border:2px solid #6b4b00; border-bottom:0; border-radius:3px 3px 0 0; }
+  .mon::before { left:1px; } .mon::after { right:1px; }
+  .mon.shiny { background:#ffd8f0; } .mon.shiny::before, .mon.shiny::after { background:#ffd8f0; }
+  .badge { position:absolute; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:6px; padding:3px 10px 3px 6px; border-radius:14px;
+    background:#15171cdd; color:#fff; font-size:12px; white-space:nowrap; border:2px solid var(--c); }
+  .badge svg { width:14px; height:14px; flex:none; }
+  .edge { position:absolute; width:28px; height:28px; margin:-14px 0 0 -14px; filter:drop-shadow(0 0 2px #000); }
+  .compass { position:absolute; right:8px; top:8px; width:96px; height:96px; border-radius:50%; background:#15171ccc; border:2px solid #fff6; }
+  .compass .needle { position:absolute; left:48px; top:46px; width:38px; height:4px; transform-origin:0 50%; border-radius:2px; }
+  .compass .needle::after { content:''; position:absolute; right:-6px; top:-4px; border:6px solid transparent; border-left:8px solid currentColor; }
+  .compass .hub { position:absolute; left:43px; top:43px; width:10px; height:10px; border-radius:50%; background:#fff; }
+  .compass-legend { position:absolute; right:8px; top:110px; display:flex; flex-direction:column; align-items:flex-end; gap:2px; font-size:11px; color:#fff; }
+  .compass-legend span { background:#000a; padding:0 6px; border-radius:4px; }
+  .wheel { position:absolute; width:220px; height:220px; transform:translate(-50%,-50%); border-radius:50%; background:#15171cd0; border:2px solid #fff5; }
+  .wheel .slot { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; display:grid; place-items:center; background:#fff; color:#202020; font:bold 16px system-ui; border:3px solid transparent; }
+  .wheel .slot.on { border-color:#7c9cff; transform:scale(1.2); }
+  .wheel .mid { position:absolute; inset:0; display:grid; place-items:center; color:#fff; font-size:11px; text-align:center; }
+
+  .emote-row { display:flex; gap:4px; flex-wrap:wrap; justify-content:center; width:448px; }
+  .emote-row button { min-width:44px; display:flex; flex-direction:column; align-items:center; padding:3px 6px; }
+  .emote-row button b { font:bold 15px ui-monospace,monospace; }
+  .emote-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+  .emote-grid button { display:flex; flex-direction:column; align-items:center; padding:4px 0; }
+  .emote-grid button b { font:bold 15px ui-monospace,monospace; }
+
+  .card { display:grid; grid-template-columns:52px 1fr; gap:4px 10px; align-items:center; padding:8px 0; border-top:1px solid var(--line); }
+  .card:first-of-type { border-top:0; }
+  .arrowbig { width:48px; height:48px; border-radius:50%; background:var(--well); display:grid; place-items:center; grid-row:span 2; }
+  .arrowbig svg { width:34px; height:34px; }
+  .arrowbig.far::after { content:'⇢'; color:var(--muted); font-size:20px; }
+
+  .modal-mock { position:fixed; inset:0; background:#0008; display:grid; place-items:center; z-index:5; }
+  .modal-mock > div { width:440px; background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .modal-mock nav { display:flex; gap:4px; margin-bottom:12px; }
+  .modal-mock nav span { padding:4px 10px; border-radius:6px; color:var(--muted); }
+  .modal-mock nav span.on { background:var(--control); color:var(--text); }
+
+  /* La barra del prototipo: no es parte del diseño. */
+  #proto-bar { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:10; display:flex; align-items:center; gap:8px;
+    padding:6px 10px; border-radius:999px; background:#fff; color:#111; box-shadow:0 6px 24px #000a; font:13px system-ui; }
+  #proto-bar button { background:#111; color:#fff; border:0; border-radius:999px; padding:4px 10px; }
+  #proto-bar .label { font-weight:600; min-width:230px; text-align:center; }
+  #proto-bar .sim { border-left:1px solid #ccc; padding-left:8px; display:flex; gap:6px; }
+  #proto-state { position:fixed; left:12px; bottom:64px; max-height:40vh; overflow:auto; opacity:.85; z-index:10; max-width:300px; padding:6px 10px; border-radius:8px; background:#fffe; color:#111; font:11px/1.4 ui-monospace,monospace; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <span class="control">SoulSilver (ES)</span><span class="control">Velocidad 1×</span><span class="control">Estados</span><span class="control">Pantallas</span>
+  <span class="spacer"></span><span class="control">⚙ Ajustes</span><span class="control">Columna</span>
+</div>
+<main>
+  <div id="gamecol">
+    <div id="game">
+      <img id="shot" src="captura.png" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph',textContent:'(captura del juego)'}))" />
+      <div id="overlay"></div>
+    </div>
+    <div id="under"></div>
+  </div>
+  <aside id="side"></aside>
+</main>
+<div id="modal"></div>
+<div id="proto-state"></div>
+<div id="proto-bar">
+  <button id="prev">←</button><span class="label" id="vlabel"></span><button id="next">→</button>
+  <span class="sim"><button id="sim-emote">Ana lanza un emote</button><button id="sim-move">Luis se mueve</button></span>
+</div>
+
+<script>
+// ---------- Datos de mentira ----------
+// Coordenadas en píxeles de la pantalla de arriba de la DS (256×192); se pintan ×S.
+const ME = { x: 123, y: 84 };
+const EMOTES = [ ['!','!'], ['!!','!!'], ['X','X'], ['☺','Sonrisa'], ['?','?'], ['♥','Corazón'], ['…','…'], ['Zz','Zzz'], ['-_-','-_-'], ['✓','✓'] ];
+const COLORS = ['#ff4d4d', '#4da6ff', '#5cd65c', '#ffd23f'];
+const peers = [
+  { id:'ana', name:'Ana', game:'SoulSilver', partner:true, place:'Torre Bellsprout', at:{ x:126, y:162 }, mon:{ x:106, y:170, name:'Quilava', shiny:false } },
+  { id:'luis', name:'Luis', game:'SoulSilver', partner:false, place:'Torre Bellsprout', tiles:{ dx: 9, dy: -7 } },
+  { id:'marta', name:'Marta', game:'HeartGold', partner:false, place:'Ciudad Iris', other:true },
+];
+const state = {
+  variant: new URLSearchParams(location.search).get('variant') ?? 'A',
+  tracked: new Set(), myEmote: null, peerEmote: null, wheel: null,
+  prefs: { see:true, trackMe:true, showMine:true, othersMons:true, names:true, othersEmotes:true, whoTracks:'todos' },
+  hiddenMons: new Set(), settingsOpen:false,
+};
+const VARIANTS = {
+  A: 'A · Como LinkCable (flechas en el borde)',
+  B: 'B · Rueda de emotes y brújula',
+  C: 'C · Todo en la columna',
+};
+const keys = Object.keys(VARIANTS);
+
+// ---------- Utilidades ----------
+const $ = (s) => document.querySelector(s);
+const h = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); if (props.style) e.setAttribute('style', props.style); e.append(...kids.flat().filter((k) => k !== null && k !== false)); return e; };
+const arrow = (rad, color, cls = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = `<svg viewBox="-10 -10 20 20" style="transform:rotate(${rad}rad);overflow:visible"><path d="M9 0 L-7 -7 L-3 0 L-7 7 Z" fill="${color}" stroke="#000" stroke-width="1"/></svg>`; return cls ? d : d.firstChild; };
+const S = 1.75;
+const px = (v) => `${v * S}px`;
+const now = () => performance.now();
+const live = (e) => e && now() - e.at < 2200;
+const dirOf = (p) => p.at ? { dx:(p.at.x - ME.x) / 16, dy:(p.at.y - ME.y) / 16 } : p.tiles;
+const dist = (p) => { const d = dirOf(p); return Math.round(Math.hypot(d.dx, d.dy)); };
+const angle = (p) => { const d = dirOf(p); return Math.atan2(d.dy, d.dx); };
+const compassWord = (a) => ['al este','al sureste','al sur','al suroeste','al oeste','al noroeste','al norte','al noreste'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+const colorOf = (id) => COLORS[[...state.tracked].indexOf(id)] ?? COLORS[0];
+function toggle(set, v) { set.has(v) ? set.delete(v) : set.add(v); render(); }
+function setPref(k, v) { state.prefs[k] = v; render(); }
+function emote(i) { state.myEmote = { i, at: now() }; render(); setTimeout(render, 2300); }
+function setting(label, key, note) {
+  return h('label', { className:'setting' }, h('span', {}, label, note ? h('div', { className:'muted small' }, note) : null),
+    h('input', { type:'checkbox', checked: state.prefs[key], onchange: (e) => setPref(key, e.target.checked) }));
+}
+
+// ---------- Sobre el juego ----------
+function drawGameCommon(o, bubbleClass) {
+  const ana = peers[0];
+  if (state.prefs.see) {
+    if (state.prefs.names) o.append(h('div', { className:'name', style:`left:${px(ana.at.x)};top:${px(ana.at.y - 14)}` }, 'Ana'));
+    if (state.prefs.othersMons && !state.hiddenMons.has('ana')) o.append(h('div', { className:`mon${ana.mon.shiny ? ' shiny' : ''}`, style:`left:${px(ana.mon.x)};top:${px(ana.mon.y)}` }));
+    if (live(state.peerEmote) && state.prefs.othersEmotes) o.append(h('div', { className:bubbleClass, style:`left:${px(ana.at.x)};top:${px(ana.at.y - 22)}` }, EMOTES[state.peerEmote.i][0]));
+  }
+  if (live(state.myEmote)) o.append(h('div', { className:bubbleClass, style:`left:${px(ME.x)};top:${px(ME.y - 10)}` }, EMOTES[state.myEmote.i][0]));
+}
+
+function drawEdgeArrows(o) {
+  // Variante A: una insignia por jugador seguido arriba del juego, y su flecha: sobre su cabeza si está a la vista, si no en el borde.
+  let row = 0;
+  for (const id of state.tracked) {
+    const p = peers.find((q) => q.id === id), c = colorOf(id);
+    let text = `${p.name} · ${p.place}`, arrowAngle = null;
+    if (p.other) text += ' · otro mapa';
+    else {
+      const a = angle(p); arrowAngle = a;
+      if (p.at) { const e = arrow(Math.PI / 2, c, 'edge'); e.style.left = px(p.at.x); e.style.top = px(p.at.y - 28); o.append(e); }
+      else {
+        const d = dirOf(p), cx = 128, cy = 96, k = Math.min((cx - 14) / Math.abs(d.dx || 1e-9), (cy - 14) / Math.abs(d.dy || 1e-9));
+        const e = arrow(a, c, 'edge'); e.style.left = px(cx + d.dx * k); e.style.top = px(cy + d.dy * k); o.append(e);
+        text += ` · ${dist(p)} casillas`;
+      }
+    }
+    const b = h('div', { className:'badge', style:`--c:${c};top:${8 + 30 * row++}px` }, arrowAngle === null ? null : arrow(arrowAngle, c), h('span', {}, text));
+    o.append(b);
+  }
+}
+
+function drawCompass(o) {
+  // Variante B: la pareja siempre en la brújula; los demás, si se les sigue.
+  const shown = peers.filter((p) => !p.other && (p.partner || state.tracked.has(p.id)));
+  if (!shown.length) return;
+  const comp = h('div', { className:'compass' }, h('div', { className:'hub' }));
+  const legend = h('div', { className:'compass-legend' });
+  shown.forEach((p, i) => {
+    const c = p.partner ? '#ffd23f' : COLORS[i % COLORS.length];
+    comp.append(h('div', { className:'needle', style:`background:${c};color:${c};transform:rotate(${angle(p)}rad)` }));
+    legend.append(h('span', {}, h('span', { className:'dot', style:`background:${c}` }), `${p.name} · ${dist(p)} casillas`));
+  });
+  o.append(comp, legend);
+}
+
+function drawWheel(o) {
+  if (!state.wheel) return;
+  const w = h('div', { className:'wheel', style:`left:${px(ME.x)};top:${px(ME.y)}` });
+  EMOTES.slice(0, 8).forEach(([g], i) => {
+    const a = -Math.PI / 2 + i * Math.PI / 4;
+    w.append(h('div', { className:`slot${state.wheel.sel === i ? ' on' : ''}`, style:`left:${110 + Math.cos(a) * 80}px;top:${110 + Math.sin(a) * 80}px` }, g));
+  });
+  w.append(h('div', { className:'mid' }, h('span', {}, 'Suelta para lanzar', h('br'), 'Esc: nada')));
+  o.append(w);
+}
+
+// ---------- Columna ----------
+function roomSection(extra) {
+  return h('section', {}, h('h2', {}, 'Sala'), h('p', {}, 'En la sala ', h('code', {}, 'K7Q-2PX'), ' ', h('button', {}, 'Copiar código'), ' ', h('button', {}, 'Salir')), extra);
+}
+
+function sideA() {
+  const list = h('ul', { className:'peers' }, peers.map((p) => h('li', {},
+    h('span', { className:'who' }, h('strong', {}, p.name), h('span', { className:'muted' }, ` — ${p.game}${p.partner ? ' · tu pareja' : ''}`)),
+    h('button', { 'aria-pressed': String(state.tracked.has(p.id)), title: 'Una flecha sobre el juego te dice dónde está', onclick: () => toggle(state.tracked, p.id) },
+      state.tracked.has(p.id) ? h('span', {}, h('span', { className:'dot', style:`background:${colorOf(p.id)}` }), 'Siguiendo') : 'Seguir'),
+    h('button', { 'aria-pressed': String(state.hiddenMons.has(p.id)), onclick: () => toggle(state.hiddenMons, p.id) }, state.hiddenMons.has(p.id) ? 'Ver su Pokémon' : 'Ocultar su Pokémon'))));
+  const prefs = h('div', {}, h('h2', { style:'margin-top:12px' }, 'Lo que ven los demás'),
+    setting('Ver a mis amigos en el juego', 'see'),
+    setting('Dejar que me sigan con la flecha', 'trackMe'),
+    setting('Que vean mi Pokémon que sigue', 'showMine'),
+    h('h2', { style:'margin-top:12px' }, 'Lo que veo yo'),
+    setting('Los Pokémon de los demás', 'othersMons'),
+    setting('Nombres sobre los jugadores', 'names'),
+    setting('Emotes de los demás', 'othersEmotes'));
+  return [roomSection([list, prefs])];
+}
+
+function sideB() {
+  const list = h('ul', { className:'peers' }, peers.map((p) => h('li', {},
+    h('span', { className:'who' }, h('strong', {}, p.name), h('span', { className:'muted' }, ` — ${p.game}`), p.partner ? h('span', { className:'muted' }, ' · tu pareja, siempre en la brújula') : null),
+    p.partner || p.other ? (p.other ? h('span', { className:'muted small' }, `en ${p.place}`) : null)
+      : h('button', { 'aria-pressed': String(state.tracked.has(p.id)), onclick: () => toggle(state.tracked, p.id) }, state.tracked.has(p.id) ? 'Quitar de la brújula' : 'A la brújula'))));
+  return [roomSection([list, h('p', { className:'muted small' }, 'Emotes: mantén ', h('kbd', {}, 'Espacio'), ' (en el mando, ', h('kbd', {}, 'L3'), '), elige con la cruceta y suelta. ', h('button', { onclick: () => { state.settingsOpen = true; render(); } }, 'Privacidad…'))])];
+}
+
+function sideC() {
+  const cards = peers.map((p) => {
+    const a = p.other ? null : angle(p);
+    return h('div', { className:'card' },
+      h('div', { className:'arrowbig' }, p.other ? h('span', { className:'muted', style:'font-size:20px' }, '⇢') : arrow(a, 'var(--accent)')),
+      h('div', {}, h('strong', {}, p.name), h('span', { className:'muted' }, ` — ${p.game}${p.partner ? ' · tu pareja' : ''}`)),
+      h('div', { className:'small' }, p.other ? h('span', { className:'muted' }, `En otro mapa: ${p.place}`) : `${dist(p)} casillas ${compassWord(a)} · ${p.place}`));
+  });
+  const emotes = h('section', {}, h('h2', {}, 'Emotes'),
+    h('div', { className:'emote-grid' }, EMOTES.map(([g, n], i) => h('button', { title:n, onclick: () => emote(i) }, h('b', {}, g), h('kbd', {}, String((i + 1) % 10))))),
+    h('p', { className:'muted small', style:'margin:8px 0 0' }, 'Mando: mantén Select y pulsa A, B, X, Y, L o R (los 6 primeros).'));
+  const privacy = h('section', {}, h('h2', {}, 'Privacidad'),
+    setting('Ver a mis amigos en el juego', 'see'),
+    h('label', { className:'setting' }, h('span', {}, 'Quién ve dónde estoy'),
+      h('select', { onchange: (e) => setPref('whoTracks', e.target.value) }, ['todos', 'mi pareja', 'nadie'].map((v) => h('option', { value:v, selected: state.prefs.whoTracks === v }, v[0].toUpperCase() + v.slice(1))))),
+    setting('Que vean mi Pokémon que sigue', 'showMine'),
+    setting('Ver los emotes de los demás', 'othersEmotes'));
+  return [roomSection(h('div', {}, h('h2', { style:'margin-top:6px' }, 'Dónde están'), cards)), emotes, privacy];
+}
+
+function modalB() {
+  if (!state.settingsOpen) return null;
+  return h('div', { className:'modal-mock', onclick: (e) => { if (e.target === e.currentTarget) { state.settingsOpen = false; render(); } } },
+    h('div', {}, h('nav', {}, ['Controles', 'Juego', 'Amigos', 'Disposición', 'Tema'].map((t) => h('span', { className: t === 'Amigos' ? 'on' : '' }, t))),
+      setting('Ver a mis amigos en el juego', 'see'),
+      setting('Dejar que me sigan en la brújula', 'trackMe', 'Tu pareja siempre puede.'),
+      setting('Que vean mi Pokémon que sigue', 'showMine'),
+      setting('Ver los Pokémon de los demás', 'othersMons'),
+      setting('Ver los emotes de los demás', 'othersEmotes'),
+      h('p', { className:'muted small' }, 'Los emotes usan los bocadillos del propio juego: solo se ve uno a la vez en el mapa.'),
+      h('button', { onclick: () => { state.settingsOpen = false; render(); } }, 'Cerrar')));
+}
+
+// ---------- Pintar ----------
+function render() {
+  const v = state.variant, o = $('#overlay'), under = $('#under'), side = $('#side');
+  o.replaceChildren(); under.replaceChildren(); side.replaceChildren(); $('#modal').replaceChildren();
+  $('#vlabel').textContent = VARIANTS[v];
+  if (v === 'A') {
+    drawGameCommon(o, 'bubble-app'); drawEdgeArrows(o);
+    under.append(h('div', { className:'emote-row' }, EMOTES.map(([g, n], i) => h('button', { title:n, onclick: () => emote(i) }, h('b', {}, g), h('kbd', {}, String((i + 1) % 10))))),
+      h('p', { className:'muted small', style:'margin:0' }, 'Teclas 1 a 0. Mando: sin botón libre para 10 emotes (ver Por decidir).'));
+    side.append(...sideA());
+  } else if (v === 'B') {
+    drawGameCommon(o, 'bubble-game'); drawCompass(o); drawWheel(o);
+    side.append(...sideB());
+    const m = modalB(); if (m) $('#modal').append(m);
+  } else {
+    drawGameCommon(o, 'bubble-game');
+    side.append(...sideC());
+  }
+  $('#proto-state').textContent = JSON.stringify({ variante: v, siguiendo: [...state.tracked], ocultosSusPokemon: [...state.hiddenMons], miEmote: live(state.myEmote) ? EMOTES[state.myEmote.i][1] : null, rueda: state.wheel, prefs: state.prefs }, null, 1);
+}
+
+function go(step) {
+  const i = (keys.indexOf(state.variant) + step + keys.length) % keys.length;
+  state.variant = keys[i]; state.wheel = null; state.settingsOpen = false;
+  const u = new URL(location.href); u.searchParams.set('variant', state.variant); history.replaceState(null, '', u);
+  render();
+}
+$('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
+$('#sim-emote').onclick = () => { state.peerEmote = { i: Math.floor(Math.random() * EMOTES.length), at: now() }; render(); setTimeout(render, 2300); };
+$('#sim-move').onclick = () => { const l = peers[1]; l.tiles = { dx: Math.round(Math.random() * 30 - 15), dy: Math.round(Math.random() * 24 - 12) }; render(); };
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+  if (state.wheel) {
+    const order = { ArrowUp:0, ArrowRight:2, ArrowDown:4, ArrowLeft:6 };
+    if (e.key in order) { state.wheel.sel = order[e.key]; e.preventDefault(); render(); }
+    if (e.key === 'Escape') { state.wheel = null; render(); }
+    return;
+  }
+  if (state.variant === 'B' && e.code === 'Space') { e.preventDefault(); if (!e.repeat) { state.wheel = { sel: 0 }; render(); } return; }
+  if (e.key === 'ArrowLeft') return go(-1);
+  if (e.key === 'ArrowRight') return go(1);
+  if (/^[0-9]$/.test(e.key) && state.variant !== 'B') emote((Number(e.key) + 9) % 10);
+  if (/^[1-8]$/.test(e.key) && state.variant === 'B') emote(Number(e.key) - 1);
+});
+document.addEventListener('keyup', (e) => {
+  if (e.code === 'Space' && state.wheel) { const s = state.wheel.sel; state.wheel = null; emote(s); }
+});
+render();
+</script>
+</body>
+</html>
