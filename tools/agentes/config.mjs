@@ -16,6 +16,10 @@ export const DEFAULTS = {
   minutosMinimos: 30,
   maxTurns: 150,
   modelo: 'sonnet',
+  proveedor: 'claude',
+  modeloCodex: null,
+  paralelo: 1,
+  grupos: [],
   esperaCiMinutos: 5,
   /** Cuánto se espera seguido, sin que nada avance, a que se una el PR que bloquea a los tickets que quedan. */
   esperaCiMaxMinutos: 60,
@@ -33,7 +37,7 @@ const minutesOf = (hhmm) => {
 };
 
 /** Lee `path` (si existe) y devuelve la configuración completa. Lanza con un mensaje claro si está mal. */
-export function loadConfig(path) {
+export function loadConfig(path, env = {}) {
   let file = {};
   if (existsSync(path)) {
     try {
@@ -48,6 +52,8 @@ export function loadConfig(path) {
   const c = {
     ...DEFAULTS,
     ...file,
+    ...(env.SS_LINK_PROVEEDOR ? { proveedor: env.SS_LINK_PROVEEDOR } : {}),
+    ...(env.SS_LINK_PARALELO ? { paralelo: Number(env.SS_LINK_PARALELO) } : {}),
     ventana: file.ventana ? { ...WINDOW, ...file.ventana } : null,
     rutas: { ...DEFAULTS.rutas, ...file.rutas },
   };
@@ -57,6 +63,10 @@ export function loadConfig(path) {
   for (const k of ['ticketsPorVez', 'minutosPorTicket', 'maxTurns', 'esperaCiMinutos', 'esperaCiMaxMinutos']) {
     if (!Number.isInteger(c[k]) || c[k] < 1) throw new Error(`config.json: ${k} debe ser un entero mayor que 0, no «${c[k]}»`);
   }
+  if (!['claude', 'codex'].includes(c.proveedor)) throw new Error('Proveedor desconocido');
+  if (c.modeloCodex !== null && (typeof c.modeloCodex !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(c.modeloCodex))) throw new Error('modeloCodex inválido');
+  if (!Number.isSafeInteger(c.paralelo) || c.paralelo < 1) throw new Error('paralelo debe ser un entero positivo');
+  if (!Array.isArray(c.grupos) || !c.grupos.every(g => Array.isArray(g) && g.every(n => Number.isSafeInteger(n) && n > 0))) throw new Error('grupos debe contener listas de números de issue');
   const raiz = c.rutas.raiz;
   c.rutas = {
     repo: join(raiz, 'ss-link'),

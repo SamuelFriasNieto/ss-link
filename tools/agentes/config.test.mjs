@@ -90,3 +90,11 @@ describe('ventana horaria', () => {
     expect(minutesToWindowEnd(at(12, 0), night)).toBe(0);
   });
 });
+
+test('el lanzador puede elegir proveedor y concurrencia solo para esta ejecución', () => {
+  const path = join(tmp(), 'config.json');
+  writeFileSync(path, JSON.stringify({ grupos: [[1, 2]] }));
+  const c = loadConfig(path, { SS_LINK_PROVEEDOR: 'codex', SS_LINK_PARALELO: '3' });
+  expect(c).toMatchObject({ proveedor: 'codex', paralelo: 3, grupos: [[1, 2]] });
+  expect(loadConfig(path)).toMatchObject({ proveedor: 'claude', paralelo: 1 });
+});

@@ -724,3 +724,73 @@ test('el orquestador no deja archivos en la carpeta de trabajo', async () => {
   await runNight(cfg, w.deps);
   expect(readdirSync(cfg.rutas.trabajo)).toEqual([]);
 });
+
+describe('tandas', () => {
+  test('solapa trabajos independientes, respeta grupos, rutas, presupuesto y cerrojo', async () => {
+    const cfg = setup({ paralelo: 3, ticketsPorVez: 2, grupos: [[1, 2]] });
+    const w = world({ issues: [issue(1, { body: 'Rutas: packages/core' }), issue(2),
+      issue(3, { body: 'Rutas: packages/core/src/a.ts' }), issue(4, { body: 'Blocked by #1' }), issue(5), issue(6)] });
+    const starts = [];
+    w.deps.claude = async ({ cwd }) => {
+      starts.push(Number(cwd.split('-').at(-1)));
+      await Promise.resolve();
+      expect(existsSync(cfg.rutas.cerrojo)).toBe(true);
+      return { log: resultLine(), exitCode: 0 };
+    };
+    const pending = runNight(cfg, w.deps);
+    expect(starts).toEqual([1, 5]);
+    expect((await pending).entries).toHaveLength(2);
+    expect(existsSync(cfg.rutas.cerrojo)).toBe(false);
+  });
+
+  test('una cuota y un éxito en paralelo solo reintentan el primero', async () => {
+    const cfg = setup({ paralelo: 2 });
+    let limited = true;
+    const w = world({ issues: [issue(1), issue(2)], agent: (n, opts, state) => {
+      if (n === 1 && limited) {
+        limited = false;
+        return { log: resultLine({ is_error: true, result: 'usage limit' }) };
+      }
+      return opensPr()(n, opts, state);
+    } });
+    expect((await runNight(cfg, w.deps)).entries.map(e => e.issue)).toEqual([1, 2, 1]);
+    expect(w.sleeps).toHaveLength(1);
+  });
+
+  test('Codex se elige sin llamar a Claude y un error no activa la unión', async () => {
+    const cfg = setup({ proveedor: 'codex' });
+    const w = world({ issues: [issue(1)] });
+    w.deps.codex = async () => {
+      opensPr()(1, {}, w);
+      return { ok: false, tail: 'falló', exitCode: 1 };
+    };
+    await runNight(cfg, w.deps);
+    expect(w.claudeCalls).toHaveLength(0);
+    expect(writesOf(w, 'mergeAuto')).toEqual([]);
+    expect(w.issues.get(1).labels).toContain(HUMAN);
+  });
+
+  test.each([{ proveedor: 'otro' }, { paralelo: 0 }, { paralelo: 1.5 }, { grupos: [1] }, { modeloCodex: 'x&dir' }])('rechaza %j', (cfg) => {
+    expect(() => setup(cfg)).toThrow();
+  });
+});
+
+test('no empieza una ruta ocupada hasta que se una el PR anterior', async () => {
+  const cfg = setup({ paralelo: 2 });
+  const w = world({
+    issues: [issue(1, { body: 'Rutas: src' }), issue(2, { body: 'Rutas: src/file.ts' })],
+    agent: opensPr(),
+    onSleep(state) { state.prs[0].state = 'MERGED'; },
+  });
+  const night = await runNight(cfg, w.deps);
+  expect(w.sleeps).toHaveLength(1);
+  expect(night.entries.map(e => e.issue)).toEqual([1, 2]);
+});
+
+test('dos tickets que acaban tocando el mismo fichero no se unen a la vez', async () => {
+  const cfg = setup({ paralelo: 2 });
+  const w = world({ issues: [issue(1), issue(2)], agent: opensPr() });
+  await runNight(cfg, w.deps);
+  expect(writesOf(w, 'mergeAuto')).toHaveLength(1);
+  expect(w.issues.get(2).labels).toContain(HUMAN);
+});

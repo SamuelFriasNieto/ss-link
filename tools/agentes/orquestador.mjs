@@ -1,5 +1,5 @@
 // Orquestador de los agentes autónomos (ADR 0045, diseño en docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md).
-// Cada vez que se lanza (a mano, con lanzar.ps1) es una ejecución: trabaja tickets de uno en uno hasta que no quedan,
+// Cada vez que se lanza (a mano, con lanzar.ps1) es una ejecución: trabaja tickets por tandas hasta que no quedan,
 // llega al tope o se acaba la ventana horaria, si la hay. En el código, una ejecución se llama `night`.
 // Decide por lo que hay en GitHub, nunca por lo que diga el agente. Todo lo de fuera llega inyectado en `deps`.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { parseRun } from './claude.mjs';
 import { inWindow, minutesToWindowEnd } from './config.mjs';
 import { agentBranch, ciState } from './github.mjs';
 import { loadResources } from './recursos.mjs';
-import { LABELS, nextIssue, rejectionReason, trustRejection, waitingOnCi } from './siguiente.mjs';
+import { LABELS, batch, conflicts, rejectionReason, trustRejection, waitingOnCi } from './siguiente.mjs';
 
 /** Marca de los comentarios de intento de arreglo de la CI en un PR: se cuentan para no pasar de uno. */
 export const CI_MARK = '<!-- ss-link-agente: arreglo-ci -->';
@@ -89,12 +89,15 @@ function writeSummary(cfg, night) {
  */
 export async function runNight(cfg, deps, { only = null, simulate = false } = {}) {
   const { clock, log } = deps;
+  const codex = cfg.proveedor === 'codex';
+  log(`Proveedor ${cfg.proveedor}, hasta ${cfg.paralelo} a la vez.`);
   const gh = simulate
     ? Object.fromEntries(Object.entries(deps.gh).map(([k, f]) => [k, WRITES.includes(k) ? (...a) => (log(`(simulado) ${k} ${JSON.stringify(a)}`), k === 'createPr' ? 0 : '') : f]))
     : deps.gh;
   const night = { started: clock.now(), finished: null, end: '', entries: [], closed: [] };
   const day = isoDate(night.started);
   const tried = new Set();
+  const reserved = new Map();
   let waitProgress = -1;
   let waitedMinutes = 0;
   const triedPrs = new Set();
@@ -242,8 +245,8 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       entry.outcome = 'needs-human (lo pidió el agente)';
       return;
     }
-    if (run.timedOut || !parsed.ok) {
-      const why = run.timedOut ? 'se agotó el tiempo del ticket' : `claude terminó sin éxito (${parsed.result?.subtype ?? `sin resultado, código ${run.exitCode}`})`;
+    if (run.timedOut || !parsed.ok || (codex && run.sha && run.sha !== pr?.sha)) {
+      const why = run.timedOut ? 'se agotó el tiempo del ticket' : `${cfg.proveedor} terminó sin éxito (${parsed.result?.subtype ?? `sin resultado, código ${run.exitCode}`})`;
       toHuman(n, `${why}${pr ? `; su PR #${pr.number} no se une solo` : ''}`, parsed.tail);
       if (pr) tryDisableAuto(pr.number);
       entry.outcome = `needs-human (${run.timedOut ? 'tiempo' : 'error'})`;
@@ -264,7 +267,17 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         entry.outcome = `needs-human (harness, PR #${pr.number})`;
         return;
       }
-      gh.mergeAuto(pr.number, 'squash');
+      if (cfg.paralelo > 1) {
+        const overlap = files.find(f => reserved.has(f) && reserved.get(f) !== n);
+        if (overlap) {
+          toHuman(n, `también cambia ${overlap} en la misma tanda que #${reserved.get(overlap)}. Revisa la integración`);
+          tryDisableAuto(pr.number);
+          entry.outcome = 'needs-human (archivos comunes)';
+          return;
+        }
+        for (const f of files) reserved.set(f, n);
+      }
+      gh.mergeAuto(pr.number, 'squash', pr.sha);
       gh.removeLabels(n, [LABELS.working]);
       entry.outcome = `PR #${pr.number}, unión automática`;
       return;
@@ -295,6 +308,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       }
       deps.git(['worktree', 'add', '-B', branch, dir, remote ? `origin/${branch}` : 'origin/agentes']);
       copyIfExists(savedReviews(branch), reviewsIn(dir, branch));
+      if (codex && remote && !simulate) deps.git(['-C', dir, 'merge', '--no-edit', 'origin/agentes']);
 
       for (const args of [['install', '--frozen-lockfile'], ['fetch-core']]) {
         const r = deps.pnpm(args, dir);
@@ -305,7 +319,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         }
       }
       if (simulate) {
-        log(`(simulado) claude -p en ${dir} para #${n}`);
+        log(`(simulado) ${cfg.proveedor} en ${dir} para #${n}`);
         entry.outcome = 'simulado';
         return entry;
       }
@@ -314,16 +328,17 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       const prompt = renderPrompt(template(kind === 'ci' ? 'prompt-ci.md' : 'prompt.md'), vars);
       const minutes = only == null ? Math.min(cfg.minutosPorTicket, minutesToWindowEnd(clock.now(), cfg.ventana)) : cfg.minutosPorTicket;
       mkdirSync(cfg.rutas.logs, { recursive: true });
-      const run = await deps.claude({
+      const run = await (codex ? deps.codex : deps.claude)({
+        ...(codex ? { issue, owner, gh, pr, ciLog } : {}),
         cwd: dir,
         prompt,
         env: { SS_LINK_AGENTE: '1', SS_LINK_RECURSOS: cfg.rutas.recursos },
         logPath: join(cfg.rutas.logs, `${day}-issue-${n}.jsonl`),
         timeoutMs: minutes * MINUTE,
-        model: cfg.modelo,
+        model: codex ? cfg.modeloCodex : cfg.modelo,
         maxTurns: cfg.maxTurns,
       });
-      const parsed = parseRun(run.log, cfg.limiteUso, clock.now());
+      const parsed = codex ? run : parseRun(run.log, cfg.limiteUso, clock.now());
       entry.turns = parsed.result?.turns ?? 0;
 
       if (!run.timedOut && parsed.usageLimit) {
@@ -391,7 +406,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       if (worked >= cfg.ticketsPorVez) return finish(`tope de ${cfg.ticketsPorVez} tickets por vez`);
       closeMerged();
 
-      let entry;
+      let entries;
       const fix = only == null ? nextCiFix() : null;
       if (fix) {
         // la unión automática de la vez anterior sigue puesta: sin quitarla, GitHub uniría el arreglo en cuanto la CI
@@ -401,7 +416,8 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
           continue;
         }
         const ciLog = tailOf(gh.failedLog(fix.runId), CI_LOG_LINES);
-        entry = await work({ kind: 'ci', issue: fix.issue, pr: fix.pr, ciLog });
+        const entry = await work({ kind: 'ci', issue: fix.issue, pr: fix.pr, ciLog });
+        entries = [entry];
         // la marca cuenta los intentos de verdad: uno cortado por el límite de uso se repite
         if (entry.usageLimit) triedPrs.delete(fix.pr.number);
         else gh.comment(fix.pr.number, `${CI_MARK}\nLa CI estaba en rojo y el agente autónomo ha intentado arreglarla (${entry.outcome}). Si vuelve a fallar, pasa a \`needs-human\`.`);
@@ -409,16 +425,22 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
         const ctx = { owner, openIssues: gh.openIssueNumbers(), agentPrs: gh.agentPrs() };
         const allReady = gh.issuesWithLabel(LABELS.ready);
         const issues = allReady.filter((i) => !tried.has(i.number));
-        let issue;
+        // Reservar también lo que sigue esperando integración desde una tanda anterior.
+        const pending = ctx.agentPrs.filter(p => p.state === 'OPEN').map(p => allReady.find(i => i.number === p.issue) ?? { number: p.issue });
+        const busy = i => pending.some(p => p.number !== i.number && conflicts(i, p, cfg.grupos));
+        let selected;
         if (only != null) {
-          issue = issues.find((i) => i.number === only);
+          const issue = issues.find((i) => i.number === only);
           const reason = issue ? rejectionReason(issue, ctx) : `no está abierto con ${LABELS.ready}`;
           if (reason) return finish(`#${only} no es candidato: ${reason}`);
+          if (busy(issue)) return finish(`#${only} espera a otro PR con cambios comunes`);
+          selected = [issue];
         } else {
-          issue = nextIssue(issues, ctx);
+          selected = batch(issues.filter(i => !busy(i)), ctx, Math.min(cfg.paralelo, cfg.ticketsPorVez - worked), cfg.grupos);
         }
-        if (!issue) {
-          if (!simulate && waitingOnCi(allReady, ctx)) {
+        if (!selected.length) {
+          const waiting = issues.some(i => busy(i) && !rejectionReason(i, ctx));
+          if (!simulate && (waiting || waitingOnCi(allReady, ctx))) {
             // la espera tiene final: un PR puede quedarse abierto para siempre (CI en rojo tras el arreglo, conflicto…)
             const progress = night.closed.length + night.entries.length;
             if (progress !== waitProgress) [waitProgress, waitedMinutes] = [progress, 0];
@@ -432,15 +454,22 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
           }
           return finish('no quedan tickets');
         }
-        entry = await work({ kind: 'ticket', issue });
-        if (!entry.usageLimit) tried.add(issue.number);
+        reserved.clear();
+        const results = await Promise.allSettled(selected.map(issue => work({ kind: 'ticket', issue })));
+        entries = results.map(r => {
+          if (r.status === 'rejected') throw r.reason;
+          if (!r.value.usageLimit) tried.add(r.value.issue);
+          return r.value;
+        });
       }
 
-      if (entry.usageLimit) {
-        if (!(await waitForLimit(entry.usageLimit))) return finish('límite de uso de la suscripción');
+      const limits = entries.map(e => e.usageLimit).filter(Boolean);
+      worked += entries.length - limits.length;
+      if (limits.length) {
+        const latest = limits.sort((a, b) => (b.resetAt ?? 0) - (a.resetAt ?? 0))[0];
+        if (!(await waitForLimit(latest))) return finish('límite de uso de la suscripción');
         continue;
       }
-      worked += 1;
       unknownLimitWaits = 0;
       if (only != null) return finish(`#${only} trabajado`);
     }

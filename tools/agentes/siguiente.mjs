@@ -82,3 +82,26 @@ export function waitingOnCi(issues, context) {
     return blockers.length > 0 && blockers.every((n) => pending.has(n));
   });
 }
+
+// Rutas declaradas por el propietario, separadas por comas. Un directorio reserva todo su árbol.
+function paths(issue) {
+  return [...(issue.body ?? '').matchAll(/^Rutas:[ \t]*(.+)$/gim)].flatMap(m => m[1].split(','))
+    .map(p => p.trim().toLowerCase().replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/+$/, '')).filter(Boolean);
+}
+
+export function conflicts(a, b, groups) {
+  if (groups.some(g => g.includes(a.number) && g.includes(b.number))) return true;
+  return paths(a).some(x => paths(b).some(y => x === y || x.startsWith(y + '/') || y.startsWith(x + '/')));
+}
+
+export function batch(issues, ctx, capacity, groups) {
+  const selected = [];
+  const remaining = [...issues];
+  while (selected.length < capacity) {
+    const candidate = nextIssue(remaining.filter(i => !selected.some(s => conflicts(i, s, groups))), ctx);
+    if (!candidate) break;
+    selected.push(candidate);
+    remaining.splice(remaining.indexOf(candidate), 1);
+  }
+  return selected;
+}

@@ -58,7 +58,7 @@ export function createGitHub(run, { dryRun = false, log = () => {} } = {}) {
       const list = json(read(['issue', 'list', '--state', 'open', '--label', label, '--limit', '200', '--json', 'number,title,state,author,body,labels,assignees']));
       return list.map((i) => {
         const events = tryJson(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues/${i.number}/events`], []).flat();
-        const blockedBy = tryJson(['api', `repos/{owner}/{repo}/issues/${i.number}/dependencies/blocked_by`], []);
+        const blockedBy = json(read(['api', '--paginate', '--slurp', `repos/{owner}/{repo}/issues/${i.number}/dependencies/blocked_by`])).flat();
         return {
           number: i.number,
           title: i.title,
@@ -73,6 +73,20 @@ export function createGitHub(run, { dryRun = false, log = () => {} } = {}) {
           blockedBy: blockedBy.map((b) => ({ number: b.number, state: b.state })),
         };
       });
+    },
+
+    /** Codex trabaja sin red. Solo se siguen enlaces directos del propietario dentro del repositorio. */
+    context(n, owner) {
+      const owned = item => item.author?.login?.toLowerCase() === owner.toLowerCase();
+      const ticket = number => {
+        const i = json(read(['issue', 'view', String(number), '--json', 'author,body,comments']));
+        if (!owned(i)) throw new Error('Autor inesperado en #' + number);
+        return ['#' + number, i.body, ...i.comments.filter(owned).map(c => c.body)].join('\n');
+      };
+      const main = ticket(n);
+      const links = [...main.matchAll(/https:\/\/github\.com\/SamuelFriasNieto\/ss-link\/issues\/(\d+)/gi)];
+      const ids = [...new Set(links.map(m => Number(m[1])))].filter(id => id !== n);
+      return [main, ...ids.map(ticket)].join('\n\n');
     },
 
     /** Etiquetas y estado actuales de un issue. */
@@ -123,7 +137,7 @@ export function createGitHub(run, { dryRun = false, log = () => {} } = {}) {
     unassign: (n, login) => write(['issue', 'edit', String(n), '--remove-assignee', login]),
     close: (n, body) => write(['issue', 'close', String(n), '--comment', body]),
     /** Unión automática cuando pase la CI. `method`: 'squash' (tickets) o 'merge' (puesta al día main → agentes). */
-    mergeAuto: (pr, method) => write(['pr', 'merge', String(pr), '--auto', `--${method}`]),
+    mergeAuto: (pr, method, sha) => write(['pr', 'merge', String(pr), '--auto', `--${method}`, ...(sha ? ['--match-head-commit', sha] : [])]),
     disableAuto: (pr) => write(['pr', 'merge', String(pr), '--disable-auto']),
     /** Crea un PR y devuelve su número (0 si es simulado). */
     createPr({ head, base, title, body }) {
