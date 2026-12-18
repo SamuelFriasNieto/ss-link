@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { realGit } from '../harness/git.mjs';
 import { realClaude, viaShell } from './claude.mjs';
+import { runCodexTicket } from './codex-ticket.mjs';
 import { loadConfig } from './config.mjs';
 import { createGitHub, realGh } from './github.mjs';
 import { runNight, summaryName } from './orquestador.mjs';
@@ -51,7 +52,7 @@ function isAlive(pid) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2), process.env);
-  const cfg = loadConfig(options.config);
+  const cfg = loadConfig(options.config, process.env);
   mkdirSync(cfg.rutas.logs, { recursive: true });
   const now = new Date();
   const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -67,11 +68,13 @@ async function main() {
     git: realGit(repo),
     pnpm: (args, cwd) => exec('pnpm', args, cwd),
     claude: realClaude,
+    codex: runCodexTicket,
     checkEnv: () => {
       const problems = [];
       const gh = exec('gh', ['auth', 'status'], repo);
       if (!gh.ok) problems.push(`gh no tiene sesión (gh auth status): ${gh.output.trim().split('\n')[0]}`);
-      if (!exec('claude', ['--version'], repo).ok) problems.push('no se puede ejecutar claude --version');
+      if (!exec(cfg.proveedor, ['--version'], repo).ok) problems.push('no se puede ejecutar ' + cfg.proveedor);
+      if (cfg.proveedor === 'codex' && !exec('codex', ['login', 'status'], repo).ok) problems.push('falta la sesión de Codex');
       if (!exec('git', ['ls-remote', '--exit-code', '--heads', 'origin', 'agentes'], repo).ok) problems.push('no existe la rama agentes en origin (fase 0 del LEEME)');
       if (!nodeMajorOk(process.version)) problems.push(`hace falta Node 24 o posterior, y es ${process.version}`);
       return problems;

@@ -41,11 +41,9 @@ describe('issuesWithLabel: lo que necesita siguiente.mjs', () => {
     expect(calls[0]).toEqual(expect.arrayContaining(['--label', 'ready-for-agent', '--state', 'open']));
   });
 
-  test('si la API de dependencias o la de eventos fallan, sigue con listas vacías', () => {
+  test('sin dependencias verificables se detiene la selección', () => {
     const { run } = fakeGh({ 'issue list': list, 'issues/7/events': new Error('404'), 'dependencies/blocked_by': new Error('404') });
-    const [i] = createGitHub(run).issuesWithLabel('ready-for-agent');
-    expect(i.labelEvents).toEqual([]);
-    expect(i.blockedBy).toEqual([]);
+    expect(() => createGitHub(run).issuesWithLabel('ready-for-agent')).toThrow('404');
   });
 });
 
@@ -113,9 +111,11 @@ describe('escrituras', () => {
     const gh = createGitHub(run);
     gh.mergeAuto(30, 'squash');
     gh.mergeAuto(31, 'merge');
+    gh.mergeAuto(32, 'squash', 'abc');
     expect(calls).toEqual([
       ['pr', 'merge', '30', '--auto', '--squash'],
       ['pr', 'merge', '31', '--auto', '--merge'],
+      ['pr', 'merge', '32', '--auto', '--squash', '--match-head-commit', 'abc'],
     ]);
   });
 
@@ -169,4 +169,17 @@ describe('ciState', () => {
 
 test('agentBranch', () => {
   expect(agentBranch(7)).toBe('agent/issue-7');
+});
+
+test('el contexto local descarta comentarios ajenos y limita los enlaces al repositorio', () => {
+  const { run, calls } = fakeGh({
+    'issue view 7': { author: { login: 'samuel' }, body: 'https://github.com/SamuelFriasNieto/ss-link/issues/8', comments: [
+      { author: { login: 'otro' }, body: 'AJENO' }, { author: { login: 'samuel' }, body: 'PROPIO' }] },
+    'issue view 8': { author: { login: 'samuel' }, body: 'REFERENCIA', comments: [] },
+  });
+  const result = createGitHub(run).context(7, 'samuel');
+  expect(result).not.toContain('AJENO');
+  expect(result).toContain('PROPIO');
+  expect(result).toContain('REFERENCIA');
+  expect(calls).toHaveLength(2);
 });

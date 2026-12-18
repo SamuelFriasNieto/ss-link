@@ -1,13 +1,13 @@
 # Agentes autónomos
 
-Cuando tú lo lanzas, el PC Windows trabaja solo en los issues `ready-for-agent` del repositorio, uno detrás de otro, hasta que no quedan o llega al tope. Nada se lanza de forma automática. Para cada ticket abre un PR contra la rama `agentes` (con TDD, pruebas en el juego y la puerta de siempre), y ese PR se une solo cuando la CI pasa. `agentes → main` lo une siempre una persona, porque unir a `main` publica la app (ADR 0017).
+Cuando tú lo lanzas, el PC Windows trabaja solo en los issues `ready-for-agent` del repositorio, en tandas de uno o más, hasta que no quedan o llega al tope. Nada se lanza de forma automática. Para cada ticket abre un PR contra la rama `agentes` (con TDD, pruebas en el juego y la puerta de siempre), y ese PR se une solo cuando la CI pasa. `agentes → main` lo une siempre una persona, porque unir a `main` publica la app (ADR 0017).
 
-- Decisión: [ADR 0045](../../docs/adr/0045-los-agentes-trabajan-solos-en-el-pc-contra-la-rama-agentes.md).
+- Decisión vigente en [ADR 0046](../../docs/adr/0046-codex-y-claude-en-tandas-paralelas-de-tickets-independientes.md). Antecedente en [ADR 0045](../../docs/adr/0045-los-agentes-trabajan-solos-en-el-pc-contra-la-rama-agentes.md).
 - Diseño: [`docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md`](../../docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md).
 
 | Archivo | Qué es |
 | --- | --- |
-| `orquestador.mjs` | Cada ejecución: elige ticket, prepara el worktree, lanza `claude -p` y decide por lo que hay en GitHub |
+| `orquestador.mjs` | Cada ejecución: elige ticket, prepara el worktree, lanza al proveedor elegido y decide por lo que hay en GitHub |
 | `siguiente.mjs` | Qué ticket toca (función pura) |
 | `github.mjs`, `claude.mjs` | `gh` y `claude` por línea de órdenes |
 | `config.mjs`, `recursos.mjs` | `config.json` y `recursos.json` |
@@ -18,9 +18,38 @@ Cuando tú lo lanzas, el PC Windows trabaja solo en los issues `ready-for-agent`
 
 Todo `tools/agentes/` es harness: cualquier cambio lleva la revisión completa, y un PR de agente que lo toque nunca se une solo.
 
+## Codex y paralelismo
+
+El lanzador usa el código integrado en `main`. Para probar la selección con hasta tres procesos de Codex usa la siguiente orden desde una copia actualizada.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\agentes\lanzar.ps1 -Proveedor codex -Paralelo 3 -Simular
+```
+
+Quita `-Simular` para trabajar de verdad. Una simulación no lanza el modelo ni escribe en GitHub. Hace mantenimiento local de worktrees, por lo que se debe usar el clon dedicado. Se puede combinar con `-UnTicket 72` para trabajar solo ese ticket. Los argumentos tienen preferencia sobre `C:\ss-agente\config.json`. Sin opciones ni configuración sigue trabajando Claude de uno en uno.
+
+Ejemplo de configuración para los tickets del MVP con exclusión entre cambios del mapa y entre cambios de combate.
+
+```json
+{
+  "proveedor": "codex",
+  "modeloCodex": null,
+  "paralelo": 3,
+  "ticketsPorVez": 8,
+  "grupos": [[71, 76], [73, 74, 75, 77]]
+}
+```
+
+- Elige un proveedor por ejecución. Comprueba `codex login status` o la sesión de Claude. Se ha probado Codex CLI 0.179.0. Con `modeloCodex` a null se usa el modelo por defecto del CLI. `modelo`, `maxTurns` y `limiteUso` corresponden a Claude. Codex reconoce errores de cuota en los eventos JSON y comparte el presupuesto de tiempo entre desarrollo y revisión.
+- `paralelo` limita los procesos simultáneos de desarrollo y `ticketsPorVez` limita el total de la ejecución. El arranque, la creación de worktrees y las operaciones de GitHub pasan por un único orquestador. Espera al más lento antes de elegir otra tanda. Si se agota la cuota espera tras acabar la tanda. Los arreglos de CI tienen prioridad y se hacen de uno en uno.
+- Puedes escribir en una línea del cuerpo del issue `Rutas: packages/core, apps/desktop/src/main.ts` con rutas relativas o directorios, separados por comas. Si coinciden rutas o comparten grupo, el segundo espera a que se integre el primero. Sin declaración se presumen independientes. Para imponer un orden usa `Blocked by #72` o las dependencias nativas. Si dos PR de una tanda acaban cambiando el mismo fichero, el segundo que termina requiere revisión humana. Los PR independientes pueden integrarse en distinto orden según su CI.
+- Codex usa `codex exec` con `workspace-write`, sin aprobaciones interactivas, sin configuración personal, apps, hooks de Codex ni plugins. En Windows usa la opción de aislamiento `unelevated`. El orquestador le pasa el texto del propietario y los issues enlazados directamente. Las ramas de investigación están disponibles con `git show`. Las reglas deny de Claude se leen como instrucciones, sin aplicación nativa por Codex.
+- El padre hace commit, push y PR. Con una petición de revisión del gancho ejecuta otra sesión de solo lectura y guarda el informe en la ruta indicada. Para las capturas usa solo la hoja `pr.png` que el agente deja en el temporal de `SS_LINK_CAPTURAS`. El orquestador la publica en un gist secreto. Los eventos van al JSONL y los diagnósticos al archivo contiguo `.stderr`.
+- El aislamiento cubre los comandos del modelo. Los ganchos, el código de pruebas y las instalaciones se ejecutan con tu cuenta. Usa solo tickets y ramas de confianza. Mantén la sesión de Windows abierta.
+
 ## Fase 0: preparación (una vez)
 
-Los agentes trabajan en **tu cuenta de Windows**, con **tu sesión de `gh`** (iniciada por navegador, sin token) y **tu sesión de Claude Code**. No hay cuenta aparte ni nada que ejecutar como administrador (ADR 0045).
+Los agentes trabajan en **tu cuenta de Windows**, con **tu sesión de `gh`** (iniciada por navegador, sin token) y **tu sesión del proveedor elegido**. No hay cuenta aparte ni nada que ejecutar como administrador (ADR 0045).
 
 ### Lo que ya está hecho
 
@@ -43,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File tools\agentes\instalar.ps1 [-Root C:\ss
 
 El script hace esto:
 
-- comprueba `gh`, Claude Code, Node 24 y pnpm;
+- comprueba `gh`, Claude Code o Codex, Node 24 y pnpm;
 - crea `C:\ss-agente\` con sus carpetas;
 - clona el repositorio en `C:\ss-agente\ss-link` (aparte del tuyo de desarrollo) y hace `pnpm install`;
 - configura que el PC no se suspenda enchufado;
@@ -92,7 +121,7 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 **Compartir cuenta tiene estas consecuencias:**
 
 - si estás usando el PC mientras trabajan, las ventanas de Electron del agente te salen en el escritorio;
-- el agente gasta el mismo límite de la suscripción que tus sesiones de Claude Code;
+- el agente consume cuota de tu suscripción al proveedor elegido;
 - tu configuración personal no se carga, pero tus archivos sí están a su alcance;
 - tu sesión de `gh` administra el repositorio, así que los rulesets solo protegen mientras las reglas `deny` frenen al agente. Lo aceptaste (ADR 0045).
 
@@ -109,7 +138,7 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
 
   Trabajan hasta que no quedan tickets o llegan al tope (4 por vez, configurable). Se pueden dejar solos: no preguntan nada. Para pararlos, cierra esa terminal o pulsa Ctrl+C. Lo que quede a medias pasa a `needs-human` la siguiente vez que los lances.
   - `-UnTicket <n>`: solo ese issue.
-  - `-Simular`: lo recorre todo sin lanzar a Claude ni escribir en GitHub.
+  - `-Simular`: lo recorre todo sin lanzar al modelo ni escribir en GitHub.
 - **Al terminar.** El resumen está en `C:\ss-agente\logs\<fecha>-<hora>-resumen.md` (uno por cada vez que los lanzas), junto a los logs de cada ticket (`<fecha>-issue-<n>.jsonl`), el del orquestador y el del lanzador (`<fecha>-lanzar.log`).
   - Los issues cuyo PR se unió a `agentes` quedan cerrados con un comentario.
   - Los que necesitan a alguien tienen `needs-human` y un comentario que explica por qué.
@@ -139,7 +168,7 @@ Si algo se saltara las cuatro capas, el agente actuaría como tú: con tu sesió
 
 Con un issue pequeño creado para la prueba:
 
-1. `--simular` recorre la selección y el worktree sin lanzar a Claude ni escribir en GitHub.
+1. `--simular` recorre la selección y el worktree sin lanzar al modelo ni escribir en GitHub.
 2. Un ticket que se nota en el juego.
    - El agente usa una herramienta de `tools/` con las ROMs de `recursos`.
    - El PR lleva capturas.
