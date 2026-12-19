@@ -80,7 +80,12 @@ export class Pipe {
       this.out -= done;
       this.lastProgress = this.now();
     }
-    if (n > this.received || n + p.length <= this.received) return [];
+    if (n > this.received) return [];
+    if (n + p.length <= this.received) {
+      // Si repite datos, pudo perderse la última confirmación. Nunca confirmar una confirmación.
+      if (p.length) this.confirmed = 0;
+      return [];
+    }
     const fresh = p.slice(this.received - n);
     this.received += fresh.length;
     return fresh.map(([from, type, data]) => ({ from, type, data: fromBase64(data) }));

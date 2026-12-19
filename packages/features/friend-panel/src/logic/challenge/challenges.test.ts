@@ -218,3 +218,45 @@ test.each(['desconexión', 'rendición', 'cierre'])('avisa al motor una vez y es
   frame();
   expect(ana.panel.reserved()).toBe(false);
 });
+
+test('si se acepta justo antes de los 30 segundos, la preparación tiene plazo propio', () => {
+  const { ana, bob, deliver, mail, advance } = room();
+  ana.panel.offer('bob', options);
+  deliver();
+  advance(29950);
+  bob.panel.answer(true);
+  const accept = mail.shift()!;
+  ana.panel.receive('bob', accept.msg);
+  advance(100);
+  deliver();
+  expect(bob.game.start).toHaveBeenCalledOnce();
+  expect(ana.game.start).toHaveBeenCalledOnce();
+});
+
+test('el anuncio de una sesión anterior no puede cancelar el reto actual', () => {
+  const { ana, bob, deliver, mail } = room();
+  bob.game.info.money = 600;
+  bob.panel.frame();
+  const old = mail.find(m => m.to === 'ana')!;
+  deliver();
+  bob.panel.peers([]);
+  bob.panel.peers([{ id: 'ana', game: 'hgss' }]);
+  deliver();
+  expect(ana.panel.offer('bob', options)).toBe(true);
+  deliver();
+  ana.panel.receive('bob', old.msg);
+  expect(ana.panel.pending()?.peer).toBe('bob');
+});
+
+test('un tercero recibe ocupado aunque su oferta salga antes del anuncio de ocupación', () => {
+  const { ana, bob, car, deliver, mail } = room();
+  ana.panel.offer('bob', options);
+  deliver();
+  expect(car.panel.offer('bob', options)).toBe(true);
+  const msg = mail.shift()!;
+  bob.panel.receive('car', msg.msg);
+  expect(mail.at(-1)?.msg.t).toBe('busy');
+  deliver();
+  expect(car.panel.pending()).toBeNull();
+  expect(bob.panel.pending()?.peer).toBe('ana');
+});

@@ -14,6 +14,7 @@ interface Peer {
   game: string;
   session: string;
   hello?: Ready;
+  retired: string[];
   last: number;
   sent?: string;
 }
@@ -51,7 +52,7 @@ export class Challenges {
     }
     for (const { id, game } of players) {
       if (this.known.has(id)) continue;
-      const peer: Peer = { game, session: crypto.randomUUID(), last: 0 };
+      const peer: Peer = { game, session: crypto.randomUUID(), last: 0, retired: [] };
       this.known.set(id, peer);
       this.announce(id, peer, this.status());
     }
@@ -72,9 +73,11 @@ export class Challenges {
 
   private hello(id: string, peer: Peer, msg: Ready): void {
     const old = peer.hello;
+    if (peer.retired.includes(msg.source)) return;
     if (old?.source === msg.source && (old.revision >= msg.revision || old.you !== msg.you)) return;
     if (!old || old.source !== msg.source) {
       if (this.current?.peer === id) this.leave();
+      if (old) peer.retired = [old.source, ...peer.retired.slice(0, 15)];
       peer.last = 0;
       peer.sent = undefined;
     }
@@ -151,6 +154,8 @@ export class Challenges {
   }
 
   private reserve(b: Attempt): WirePokemon[] | null {
+    // Los 30 s son para responder. El montaje no hereda un plazo a punto de vencer.
+    b.until = this.deps.now() + 30000;
     const team = teamOf(this.deps.game.reserve());
     if (!team || team.length < need(b.options)) {
       this.deps.game.cancel();

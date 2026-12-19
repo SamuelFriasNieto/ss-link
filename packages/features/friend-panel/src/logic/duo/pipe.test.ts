@@ -118,3 +118,16 @@ test('sin nada que mandar, confirma de vez en cuando y después calla', () => {
   wait(10_000);
   expect(toB).toEqual([]);
 });
+
+test('si se pierde la última confirmación, repetir el paquete vuelve a confirmarlo sin entregarlo dos veces', () => {
+  a.push([packet(1)]);
+  wait(100);
+  arrive();
+  wait(600);
+  toA.length = 0;
+  wait(3100);
+  expect(arrive()[0]).toEqual([]);
+  wait(600);
+  arrive();
+  expect(a.drained()).toBe(true);
+});
