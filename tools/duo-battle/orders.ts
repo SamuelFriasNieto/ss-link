@@ -11,6 +11,8 @@ export type Order =
   | { op: 'expect'; partner: boolean; wild?: boolean }
   | { op: 'alone' | 'together' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
   | { op: 'join'; challenge: DuoChallenge }
+  /** El compañero retenido ante el mismo miembro de la Liga (ADR 0056): `challenge` es el combate del que decide. */
+  | { op: 'beside'; challenge: DuoChallenge }
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }
   | { op: 'rename'; money: number }
