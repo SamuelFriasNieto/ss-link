@@ -1,6 +1,8 @@
 // Un HeartGold/SoulSilver de mentira para los tests: la memoria, con su código reconocible, el mapa, los personajes y sus
 // tareas. Cada `tick` es un fotograma: hace lo que haría el juego con cada personaje, y ejecuta el código que se le meta.
 import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
+import { fakeFieldOverlay } from './fake-field-overlay';
+import { FOLLOWER_AT, type FollowerPart, writeFakeFollowerCode } from './fake-follower';
 import { runThumb } from './thumb';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -18,6 +20,10 @@ const LOCATION = 0x022a0900;
 const MATRIX = 0x022a0a00;
 const STACK = 0x027e3000;
 const TASK = 0x022a0b00;
+const CAMERA = 0x022a0c00;
+/** La cámara de SoulSilver España en la Ruta 29: desde dónde mira, respecto a lo que mira (el protagonista). */
+const CAMERA_FROM: [number, number, number] = [0, 0x1f45ac, 0x1b845d];
+const FOLLOW_MON = 0xe4;
 const SCRIPT = { env: 0x022b0000, contexts: 0x022b0200, files: 0x022b1000, fileRoom: 0x1000 };
 const SLOT = 300;
 const PAUSED = 1 << 6;
@@ -54,7 +60,11 @@ export class FakeGame {
   roomForMore = true;
   ticks = 0;
 
-  constructor(readonly slots = 12) {
+  /** `withoutFollower`: una versión en la que no aparece el código del Pokémon que sigue. */
+  constructor(
+    readonly slots = 12,
+    { withoutFollower }: { withoutFollower?: FollowerPart } = {},
+  ) {
     const code = (at: number, text: string) => text.split(' ').forEach((h, i) => this.dv.setUint16(at - MAIN.base + i * 2, parseInt(h, 16), true));
     code(FIELD_CODE, '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0');
     this.w(FIELD_CODE + 20, FIELD_POINTER);
@@ -62,7 +72,20 @@ export class FakeGame {
     code(REMOVE, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
     this.w(0x023ffda0, FREE.from);
     this.w(0x023ffdc4, FREE.to);
+    writeFakeFollowerCode((at, v) => this.dv.setUint16(at - MAIN.base, v, true), this.w, { without: withoutFollower });
   }
+
+  /** Como `FollowMon_SetObjectParams`: la especie, unos datos de tamaño (de mentira) y el variocolor en el bit 0. */
+  private setParams(at: number, species: number, _form: number, shiny: number): void {
+    this.w(at + 0x38, species);
+    this.w(at + 0x3c, 0x100 + species);
+    this.w(at + 0x40, (this.r(at + 0x40) & ~1) | (shiny ? 1 : 0));
+    this.paramCalls++;
+  }
+  /** Cuántas veces se han puesto los datos de un Pokémon. */
+  paramCalls = 0;
+  /** Con qué número y qué variocolor se ha preparado el dibujo de cada personaje, la última vez. */
+  readonly drawnAs = new Map<number, { id: number; shiny: boolean }>();
 
   r = (at: number) => this.dv.getUint32(at - MAIN.base, true);
   w = (at: number, v: number) => this.dv.setUint32(at - MAIN.base, v >>> 0, true);
@@ -95,7 +118,11 @@ export class FakeGame {
   codeWrites = 0;
 
   /** El jugador aparece en un mapa. `matrix` 0 es el mapa grande de exteriores. */
+  /** El trozo de la ROM con el código del mapa, que el juego carga al entrar en uno. */
+  readonly fieldOverlay = fakeFieldOverlay();
+
   enterMap(map: number, x: number, z: number, matrix = 0): void {
+    this.ram.set(this.fieldOverlay.code, this.fieldOverlay.base - MAIN.base);
     this.ram.fill(0, OBJECTS - MAIN.base, OBJECTS - MAIN.base + this.slots * SLOT);
     this.ram.fill(0, TASKS - MAIN.base, TASKS - MAIN.base + this.slots * 28);
     this.moving.clear();
@@ -108,10 +135,53 @@ export class FakeGame {
     this.ram[MATRIX + 2 - MAIN.base] = matrix;
     this.w(FIELD + 60, MANAGER);
     this.w(FIELD + 108, 1);
+    this.w(FIELD + 0x24, CAMERA);
+    [0x240, 0xfd7, 0x1555, 0x96000, 0x4b0000].forEach((v, i) => this.w(CAMERA + i * 4, v));
+    this.w(CAMERA + 0x30, 0x1000);
+    this.ram.fill(0, FIELD + FOLLOW_MON - MAIN.base, FIELD + FOLLOW_MON + 0x20 - MAIN.base);
     this.w(MANAGER + 4, this.slots);
     this.w(MANAGER + 292, OBJECTS);
     [map, 0xffffffff, x, z, 1].forEach((v, i) => this.w(LOCATION + i * 4, v));
     this.put(255, 1, 0, x, z, 1);
+    this.aim();
+  }
+
+  /** Dónde está un personaje en el mapa 3D (`fx32`): el centro de su casilla, a la altura del suelo. */
+  position(at: number): [number, number, number] {
+    return [0, 4, 8].map((off) => this.r(at + 0x70 + off) | 0) as [number, number, number];
+  }
+
+  private place(at: number): void {
+    this.w(at + 0x70, (this.r(at + 100) * 16 + 8) * 0x1000);
+    this.w(at + 0x74, 0x30000);
+    this.w(at + 0x78, (this.r(at + 108) * 16 + 8) * 0x1000);
+  }
+
+  /** La cámara mira al protagonista, como en el juego. */
+  private aim(): void {
+    const player = this.objects().find((o) => o.id === 255);
+    if (!player) return;
+    const target = this.position(player.at);
+    target.forEach((v, i) => {
+      this.w(CAMERA + 0x20 + i * 4, v);
+      this.w(CAMERA + 0x14 + i * 4, v + CAMERA_FROM[i]);
+    });
+  }
+
+  /** Tu Pokémon que sigue: detrás del protagonista. `gender` 1 es hembra, como en el juego. */
+  follow(species: number, { gender = 0, shiny = false, form = 0, x = this.player.x, z = this.player.z + 1 } = {}): FakeObject {
+    const at = this.put(253, this.r(LOCATION), 503, x, z, 1)!;
+    const f = FIELD + FOLLOW_MON;
+    this.w(f, at);
+    this.w(f + 0x10, species);
+    [gender, 0, 1, shiny ? 1 : 0].forEach((v, i) => (this.ram[f + 0x14 + i - MAIN.base] = v));
+    this.dv.setUint16(f + 0x18 - MAIN.base, form, true);
+    return this.objects().find((o) => o.at === at)!;
+  }
+
+  /** Lo que el juego dice de tu Pokémon que sigue: si está activo. */
+  set followActive(on: boolean) {
+    this.ram[FIELD + FOLLOW_MON + 0x16 - MAIN.base] = on ? 1 : 0;
   }
 
   leaveMap(): void {
@@ -128,6 +198,8 @@ export class FakeGame {
     [map, 0xffffffff, x, z].forEach((v, i) => this.w(LOCATION + i * 4, v));
     this.w(this.player.at + 100, x);
     this.w(this.player.at + 108, z);
+    this.place(this.player.at);
+    this.aim();
   }
 
   /** Empieza o acaba una tarea del mapa que no es un guion: un menú, una puerta, un combate que empieza… */
@@ -172,6 +244,8 @@ export class FakeGame {
     for (const [off, v] of [[0, 0x4021], [8, id], [12, map], [16, sprite], [40, facing], [100, x], [108, z], [0xa4, 255], [0xb0, task], [0xb4, MANAGER]]) this.w(at + off, v);
     this.w(task + 16, at);
     this.w(task + 20, UPDATE | 1);
+    this.place(at);
+    this.drawnAs.set(at, { id: 0, shiny: false }); // con el mapa en marcha, el juego lo prepara al crearlo
     return at;
   }
 
@@ -195,6 +269,13 @@ export class FakeGame {
   /** Los personajes que no son del juego. */
   get friends(): FakeObject[] {
     return this.objects().filter((o) => o.id >= 232 && o.id <= 238);
+  }
+
+  /** Los Pokémon que siguen a los amigos, con sus `param` (especie, tamaño y variocolor). */
+  get followers(): (FakeObject & { param: number[] })[] {
+    return this.objects()
+      .filter((o) => o.id >= 239 && o.id <= 245)
+      .map((o) => ({ ...o, param: [0, 1, 2].map((i) => this.r(o.at + 0x38 + i * 4)) }));
   }
 
   /** Un fotograma del juego. */
@@ -223,6 +304,7 @@ export class FakeGame {
       if (frames !== undefined) {
         this.w(at + 100, this.r(at + 100) + [0, 0, -1, 1][facing]);
         this.w(at + 108, this.r(at + 108) + [-1, 1, 0, 0][facing]);
+        this.place(at);
       }
       this.moving.set(at, (frames ?? 1) - 1);
     } else this.moving.set(at, left - 1);
@@ -247,6 +329,8 @@ export class FakeGame {
           [CREATE, (a) => (a[0] === MANAGER ? (this.put(0, load32(a[13] + 8), load32(a[13]), a[1], a[2], a[3]) ?? 0) : 0)],
           [REMOVE, (a) => void (this.r(a[0]) & 1 && this.free(a[0]))],
           [UPDATE, (a) => this.update(a[1])],
+          [FOLLOWER_AT.setParams, (a) => void (this.r(a[0]) & 1 && this.setParams(a[0], a[1], a[2], a[3]))],
+          [FOLLOWER_AT.redraw, (a) => void (this.r(a[0]) & 1 && this.drawnAs.set(a[0], { id: this.r(a[0] + 8), shiny: (this.r(a[0] + 0x40) & 1) === 1 }))],
         ]),
       },
       func,

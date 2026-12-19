@@ -385,6 +385,16 @@ main {
   background: #000;
 }
 
+/* Lo que las funcionalidades dibujan encima del juego (ADR 0048): todo el hueco, transparente y sin recibir el ratón. */
+#game canvas.game-overlay {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  image-rendering: auto;
+  pointer-events: none;
+}
+
 #game:fullscreen {
   background: #000;
 }
@@ -1310,4 +1320,32 @@ select {
 .settings :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+/* Seguir a un amigo (ADR 0048): una fila por amigo, dentro de la sala. */
+.follow-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.follow-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.follow-list li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.follow-dot {
+  width: 8px;
+  height: 8px;
+  vertical-align: middle;
 }

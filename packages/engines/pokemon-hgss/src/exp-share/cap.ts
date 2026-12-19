@@ -3,6 +3,7 @@ import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-p
 import { openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
 import { CodeFinder, fingerprint, inRam } from '../code-finder';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
+import { LOOK_SIZE } from '../overworld/follower-look';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { assemble } from '../thumb-asm';
 import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
@@ -156,7 +157,7 @@ export class HgssLevelCap implements LevelCap {
     };
     if (!check(sites.gate - 10, sites.before) || !check(sites.gate + 4, sites.after) || !check(sites.sum - 10, sites.adding)) return info;
     const free = freeMemory((address) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? null);
-    const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - SIZE) & ~15;
+    const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - LOOK_SIZE - SIZE) & ~15;
     if (!free || base < free.from) return unavailable('Sin espacio para el tope');
     const jump = callTo(sites.sum, base + 4);
     const ours = check(sites.sum, jump);

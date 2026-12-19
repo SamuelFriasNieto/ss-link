@@ -1,5 +1,6 @@
 import { MemoryView } from '@ss-link/core';
 import { expect, test } from 'vitest';
+import { writeFakeFollowerCode } from '../test/fake-follower';
 import { findGameCode } from './game-code';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -22,8 +23,19 @@ const parts = (shift = 0): [number, number[]][] => [
 ];
 
 test('encuentra las funciones y el puntero del mapa por su forma, estén donde estén', () => {
-  expect(findGameCode(game(parts()))).toEqual({ create: 0x0205e294, remove: 0x0205e400, fieldPointer: 0x021d4198 });
-  expect(findGameCode(game(parts(0x9f8)))).toEqual({ create: 0x0205ec8c, remove: 0x0205edf8, fieldPointer: 0x021d4198 });
+  expect(findGameCode(game(parts()))).toEqual({ create: 0x0205e294, remove: 0x0205e400, fieldPointer: 0x021d4198, follower: null });
+  expect(findGameCode(game(parts(0x9f8)))).toEqual({ create: 0x0205ec8c, remove: 0x0205edf8, fieldPointer: 0x021d4198, follower: null });
+});
+
+test('con el código del Pokémon que sigue, también lo da; sin él, los amigos se ven igual (ADR 0049)', () => {
+  const view = game(parts());
+  writeFakeFollowerCode(
+    (at, v) => view.raw.set([v & 0xff, v >> 8], at - MAIN.base),
+    (at, v) => view.raw.set([v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >>> 24], at - MAIN.base),
+  );
+  const code = findGameCode(view);
+  expect(code).toMatchObject({ create: 0x0205e294, follower: { setParams: 0x02069ee8 } });
+  expect(code?.follower?.sprite(74, 0, false)).toBe(503);
 });
 
 test.each([0, 1, 2])('si falta la función %i, no se usa ninguna', (missing) => {

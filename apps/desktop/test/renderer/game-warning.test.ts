@@ -25,6 +25,13 @@ describe('gameWarnings', () => {
     ]);
   });
 
+  test('una funcionalidad que está pero ahora dice que no puede, con su motivo (ADR 0048)', () => {
+    expect(gameWarnings({ level: 'exact', features: [team, friendsOnMap], now: { 'friends-on-map': 'Esta versión del juego no se reconoce' } })).toEqual([
+      'Amigos en el mapa: Esta versión del juego no se reconoce.',
+    ]);
+    expect(gameWarnings({ level: 'exact', features: [team, friendsOnMap], now: { 'friends-on-map': null } })).toEqual([]);
+  });
+
   test('sin motivo, dice que no está', () => {
     expect(gameWarnings({ level: 'exact', features: [{ ...friendsOnMap, available: false }] })).toEqual(['Amigos en el mapa: no está disponible.']);
   });

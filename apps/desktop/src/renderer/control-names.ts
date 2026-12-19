@@ -17,6 +17,14 @@ export const ACTION_NAMES: Record<Action, string> = {
   slower: 'Frenar',
   faster: 'Acelerar',
   swap: 'Intercambiar pantallas',
+  emote1: 'Emote: !',
+  emote2: 'Emote: ?',
+  emote3: 'Emote: corazón',
+  emote4: 'Emote: sonrisa',
+  emote5: 'Emote: no',
+  emote6: 'Emote: sí',
+  emote7: 'Emote: …',
+  emote8: 'Emote: Zzz',
 };
 
 const KEYS: Record<string, string> = {

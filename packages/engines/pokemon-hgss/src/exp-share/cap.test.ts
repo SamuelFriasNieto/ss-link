@@ -1,6 +1,10 @@
 import { MemoryView, type Memory, type MemoryPart } from '@ss-link/core';
 import { narcFile, ndsRom } from '@ss-link/system-nds/testing';
 import { expect, test } from 'vitest';
+import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
+import { LOOK_SIZE, MARK } from '../overworld/follower-look';
+import { CALLER_SIZE } from '../overworld/game-call';
+import { BLOCK_SIZE as SHARE_SIZE } from './code';
 import { runThumb } from '../test/thumb';
 import { capFor, clipCode, findCap, HgssLevelCap } from './cap';
 
@@ -56,6 +60,9 @@ test('aplica la curva de la ROM, actualiza al ganar una medalla y restaura un es
   const view = new DataView(ram.buffer);
   view.setUint32(0x3ffda0, 0x023c0000, true);
   view.setUint32(0x3ffdc4, 0x023e0000, true);
+  // Un amigo ya tiene su Pokémon en el mapa (ADR 0049).
+  const follower = 0x023e0000 - start - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - LOOK_SIZE;
+  view.setUint32(follower, MARK, true);
   const memory = {
     read: (_: string, { address, length }: MemoryPart) => new MemoryView({ name: 'main', base: address, size: length }, ram.slice(address - start, address - start + length)),
     writeCode: (_, pieces) => {
@@ -91,6 +98,7 @@ test('aplica la curva de la ROM, actualiza al ganar una medalla y restaura un es
   rule.apply(null);
   expect(ram.slice(base - start, base - start + code.length)).toEqual(code);
   expect(rule.room(158, 2, 9)).toBeUndefined();
+  expect(view.getUint32(follower, true)).toBe(MARK);
   // Nunca se sobrescribe código desconocido en una de las dos huellas.
   ram[gate + 4] ^= 1;
   rule.apply(-10);

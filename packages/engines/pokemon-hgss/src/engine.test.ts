@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -459,8 +459,24 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     const active = hgssEngine.activate(ctx, match);
     const overworld = ctx.capabilities.get(OVERWORLD);
     expect(isUnavailable(overworld) ? overworld : overworld.self()).toMatchObject({ mapId: 33, x: 654, y: 408 });
+    const onScreen = ctx.capabilities.get(ON_SCREEN);
+    expect(isUnavailable(onScreen) ? onScreen : onScreen.where().self).toMatchObject({ screen: 0 });
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(OVERWORLD))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
+  });
+
+  test('sin memoria no dice dónde sale nadie', () => {
+    const ctx: SessionContext = {
+      rom: rom('x', 'IPGX'),
+      match: null,
+      capabilities: new CapabilityRegistry(),
+      ports: new PortRegistry(),
+      events: new EventBus<CoreEvents>(),
+      memory: () => null,
+    };
+    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', level: 'prefix', versionId: null, label: 'x' });
+    expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
   });
 });
 

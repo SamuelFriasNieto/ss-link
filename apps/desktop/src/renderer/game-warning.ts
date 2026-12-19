@@ -9,9 +9,24 @@ const LEVEL: Record<string, string> = {
 
 const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
-/** Las líneas del aviso: primero lo del juego, luego cada funcionalidad que no está. Sin nada que decir, ninguna. */
-export function gameWarnings({ level, features }: { level: EngineMatch['level'] | null; features: FeatureStatus[] }): string[] {
+/**
+ * Las líneas del aviso: primero lo del juego, luego cada funcionalidad que no está. Sin nada que decir, ninguna. `now`: lo
+ * que dice ahora alguna que está, por su id: por qué en este juego no puede (los amigos en el mapa, ADR 0048), o null.
+ */
+export function gameWarnings({
+  level,
+  features,
+  now = {},
+}: {
+  level: EngineMatch['level'] | null;
+  features: FeatureStatus[];
+  now?: Readonly<Record<string, string | null>>;
+}): string[] {
   const game = LEVEL[level ?? 'none'];
-  const missing = features.filter((f) => !f.available).map((f) => `${f.name}: ${f.reason ? sentence(f.reason) : 'no está disponible.'}`);
-  return [...(game ? [game] : []), ...missing];
+  const missing = features.map((f) => {
+    if (!f.available) return `${f.name}: ${f.reason ? sentence(f.reason) : 'no está disponible.'}`;
+    const reason = now[f.id];
+    return reason ? `${f.name}: ${sentence(reason)}` : null;
+  });
+  return [...(game ? [game] : []), ...missing.filter((m): m is string => m !== null)];
 }
