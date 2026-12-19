@@ -729,3 +729,18 @@ test('dos cambios simultáneos convergen y una edición posterior gana', async (
   await r.tick(2);
   expect(b.duo.settings.trainers).toBe(0);
 });
+
+test('una marca en el máximo admitido no invalida el estado siguiente', async () => {
+  const { r, a, b } = await paired();
+  a.duo.receive('b', {
+    v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers: [],
+    settings: { ...a.duo.settings, at: 8640000000000000 },
+  });
+  a.duo.configure({ ...a.duo.settings, trainers: 1 });
+  await r.tick(2);
+  expect(b.duo.settings.trainers).toBe(1);
+  r.leave('a');
+  const back = r.add('a', 'Ana', lira, a.storage);
+  await r.tick();
+  expect(back.duo.settings.trainers).toBe(1);
+});

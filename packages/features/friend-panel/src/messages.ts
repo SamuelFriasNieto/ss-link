@@ -54,8 +54,9 @@ export type FriendPanelRequest =
   | { t: 'duo-cancel' }
   | { t: 'duo-answer'; yes: boolean }
   | { t: 'duo-end' }
-  /** Unirse o no al combate de la pareja, y si hacerlo siempre sin preguntar. */
+  /** Ajustes compartidos para los siguientes combates. */
   | { t: 'duo-settings'; settings: DuoSettings }
+  /** Unirse o no al combate de la pareja, y si hacerlo siempre sin preguntar. */
   | { t: 'battle-answer'; yes: boolean; always: boolean }
   /** Volver a preguntar antes de unirse. */
   | { t: 'battle-ask-first' }

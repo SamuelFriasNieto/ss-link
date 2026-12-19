@@ -19,7 +19,7 @@ y ambos desfases valen −2. Una edición reemplaza el conjunto completo.
 
 Solo se acepta la edición de la pareja mutua. Gana la marca mayor. Cada edición
 local avanza al menos un milisegundo respecto a la conocida, aunque el reloj vaya
-atrasado. A igualdad se elige el mayor JSON en orden léxico tras normalizar los
+atrasado, hasta el máximo que admite Date. A igualdad se elige el mayor JSON en orden léxico tras normalizar los
 campos en orden fijo. Se avisa al otro jugador y se conserva la elección al salir.
 
 En `DUO_BATTLE` (0038), el método opcional `fighterLevel()` indica soporte

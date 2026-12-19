@@ -56,8 +56,9 @@ export interface DuelDeps {
   save(): { party: number; profile: number } | null;
   /** Lo que da cada especie al debilitarla, de la ROM. Null si no se puede leer. */
   yields(): Promise<ReadonlyMap<number, Yield> | null>;
-  /** Los equipos de los entrenadores, de la ROM. Null si no se pueden leer. */
+  /** Especie anterior y nivel mínimo para mantener la evolución. */
   previous(): Promise<ReadonlyMap<number, { species: number; level: number }> | null>;
+  /** Los equipos de los entrenadores, de la ROM. Null si no se pueden leer. */
   teams(): Promise<readonly (TrainerTeam | null)[] | null>;
   /** Qué parte de la experiencia ganan los que no se enfrentan a un rival (ADR 0044). */
   percent?: () => number;

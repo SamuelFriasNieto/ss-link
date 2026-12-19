@@ -9,7 +9,7 @@
 import { isUnavailable, type Storage } from '@ss-link/core';
 import { parseWireRun, sameRun, type DuoSettings, type Story, type StoryGift, type StoryRun, type WireRun } from '@ss-link/family-pokemon';
 import type { DuoPanel, DuoView } from '../../messages';
-import { type DuoMsg, type DuoProgress, DUO_VERSION, parseDuoMsg, parseProgress, parseEdit, parseSettings, type SettingsEdit } from './wire';
+import { type DuoMsg, type DuoProgress, DUO_VERSION, parseDuoMsg, parseProgress, parseEdit, parseSettings, MAX_EDIT_TIME, type SettingsEdit } from './wire';
 
 /** Lo que dura una petición sin contestar (como en LinkCable). */
 export const ASK_MS = 60_000;
@@ -350,7 +350,7 @@ export class Duo {
   configure(value: unknown): void {
     const settings = parseSettings(value);
     if (!this.record || !settings) return;
-    const at = Math.max(Date.now(), (this.record.settings?.at ?? 0) + 1);
+    const at = Math.min(MAX_EDIT_TIME, Math.max(Date.now(), (this.record.settings?.at ?? 0) + 1));
     this.record.settings = { ...settings, at };
     this.save();
     this.flush();

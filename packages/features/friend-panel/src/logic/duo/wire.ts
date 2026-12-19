@@ -33,6 +33,8 @@ const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !
 /** null vale; otra cosa, solo si es una partida que cuadra. `undefined`: no cuadra. */
 const runOrNull = (x: unknown): WireRun | null | undefined => (x === null ? null : (parseWireRun(x) ?? undefined));
 
+/** Último milisegundo representable por Date. Si se alcanza se aplica el desempate. */
+export const MAX_EDIT_TIME = 8_640_000_000_000_000;
 export type SettingsEdit = DuoSettings & { at: number };
 
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
@@ -47,7 +49,7 @@ export function parseSettings(x: unknown): DuoSettings | null {
 
 export function parseEdit(x: unknown): SettingsEdit | null {
   const settings = parseSettings(x);
-  return settings && isObj(x) && isCount(x.at) && x.at <= 8640000000000000 ? { ...settings, at: x.at } : null;
+  return settings && isObj(x) && isCount(x.at) && x.at <= MAX_EDIT_TIME ? { ...settings, at: x.at } : null;
 }
 
 /** Lo vencido, o null si algo no cuadra. */
