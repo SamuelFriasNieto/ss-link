@@ -1,7 +1,7 @@
 # Salvajes en pareja (diseño)
 
 - Fecha: 2026-12-19
-- Estado: aprobado (2026-12-19)
+- Estado: aprobado (2026-12-19); hecho, con lo que cambió al desarrollar al final
 - Ticket: #74 (mapa #45)
 - Decisiones de las que parte: #53 (cómo funcionan), #59 (qué cambiar en HG/SS, con el informe `docs/research/hgss-salvajes-en-pareja.md` de la rama `research/hgss-salvajes-en-pareja`), #61 (detalles que se ajustan al juego) y #47 (el modo por conexión).
 - Se apoya en: [Combates en pareja](2026-12-14-combates-en-pareja-design.md) y los ADR 0038, 0039, 0040 y 0044.
@@ -166,3 +166,22 @@ Primero lo que más puede fallar con la ROM, para no construir encima de algo qu
 ## ADR que lleva
 
 - **0048, Salvajes en pareja:** amplía la capacidad `DUO_BATTLE` y el formato de red de los combates en pareja (ADR 0040), con los tipos reservados dentro de `data`. El ADR 0040 pasa a «Ampliado por 0048».
+
+## Cambiado al desarrollar
+
+- **Orden de las fases.** La fase 1 (el combate) fue antes que las pruebas de la fase 0, porque estas necesitaban el combate para probar la captura. Todo lo que se iba probando con la ROM está en `tools/duo-battle`.
+- **Huir quedaba como derrota.** En el modo por conexión, abandonar deja el combate como «perder», y los dos iban al Centro Pokémon. Con `MULTI` solo se pierde si no queda nadie en pie, así que el cierre lo cambia a «huir» si queda alguien.
+- **Seguir tras capturar** (decidido con el propietario): si queda el otro salvaje, o si captura el compañero, no hay ficha de la Pokédex ni mote. El capturado se guarda en una lista nuestra, sus PS pasan a 0 (sin «se debilitó» ni experiencia) y el combate sigue. La última captura del retado va como en el juego, con su ficha y su mote.
+- **El blanco de la Ball** sale con el menú de elegir blanco del juego, con el alcance que solo deja elegir rivales (`RANGE_FRONT`). Si solo queda uno, va a ese sin preguntar.
+- **El segundo salvaje** sale de la tabla de encuentros que el juego ya tiene cargada (`MapEvents`), no de la ROM. Lo crea el juego (`CreateMonWithNature`), con el ID del jugador y, si es Unown, la letra del primero.
+- **El cierre de lo capturado** no lo hace el juego, sino el motor después, con el mapa libre y con funciones del juego:
+  - `Party_AddMon` o la caja.
+  - Las marcas de la Pokédex de la partida.
+  - Los datos de entrenador del compañero (`sub_020720FC`).
+  - Todas se encuentran desde el propio código de combate y desde `fillLinkSetup`.
+- **La mochila del compañero:** al acabar se copia la del combate a su partida (así cuentan sus Pociones) y se restan las Balls que lanzó y no se le devolvieron. Al retado se le devuelven las del compañero y las suyas devueltas.
+- **El Repelente** se lee de los errantes de la partida (`Save_Roamers_Get`, `repelSteps`).
+- **Lo que falta, aceptado como en «Riesgos»:**
+  - El compañero no ve la Ball volar ni «¡Ya está!».
+  - La barra de PS del capturado sigue en las dos pantallas hasta el final.
+  - Día de Pago: sin comprobar con la ROM.
