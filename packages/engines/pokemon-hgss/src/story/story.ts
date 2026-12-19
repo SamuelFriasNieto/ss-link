@@ -18,7 +18,8 @@ import { ORDINARY_TRAINERS } from './trainers';
 export const PROFILE_AT = 0x74;
 export const PROFILE = { at: PROFILE_AT, name: 0, nameChars: 8, id: 16, version: 28, johtoBadges: 26, kantoBadges: 31, size: 32 };
 const VARS_FLAGS = { at: 0xdf4, vars: 368, varBase: 0x4000, flags: 2912 };
-const FLAGS_AT = VARS_FLAGS.at + VARS_FLAGS.vars * 2;
+/** Las marcas, en el bloque de la partida: también las lee `Duel` (ADR 0057). */
+export const FLAGS_AT = VARS_FLAGS.at + VARS_FLAGS.vars * 2;
 const VARS_FLAGS_SIZE = VARS_FLAGS.vars * 2 + VARS_FLAGS.flags / 8;
 /**
  * Los bolsillos de la mochila. Comprobado con lo que hay en una partida de verdad, no solo sumando tamaños: antes del

@@ -50,7 +50,7 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
   });
 });
 
-describe('los mensajes de los combates (ADR 0040)', () => {
+describe('los mensajes de los combates (ADR 0057)', () => {
   const ok = [
     { v: 1, t: 'ready', able: true, battle: null },
     { v: 1, t: 'ready', able: false, battle: 'ab12' },
@@ -118,5 +118,29 @@ describe('salvajes en pareja (ADR 0050)', () => {
   test('sin entrenadores y sin salvajes no es una invitación', () => {
     expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [] })).toBeNull();
     expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: 'sí' })).toBeNull();
+  });
+});
+
+describe('los dos ante el mismo rival (ADR 0057)', () => {
+  const invite = { v: 1, t: 'invite', battle: 'ab12', trainers: [245], names: ['Mento'] };
+  test('la invitación lleva el rival compartido y si esta partida ya lo ha superado', () => {
+    expect(parseBattleMsg({ ...invite, seat: 'league-will', cleared: true })).toEqual({ ...invite, seat: 'league-will', cleared: true });
+    expect(parseBattleMsg({ ...invite, seat: 'league-will' })).toEqual({ ...invite, seat: 'league-will' });
+  });
+
+  test('`cleared: false` es como no decirlo', () => {
+    expect(parseBattleMsg({ ...invite, seat: 'league-will', cleared: false })).toEqual({ ...invite, seat: 'league-will' });
+  });
+
+  test.each([
+    ['un rival vacío', { ...invite, seat: '' }],
+    ['un rival larguísimo', { ...invite, seat: 'x'.repeat(17) }],
+    ['un rival con caracteres raros', { ...invite, seat: '../liga' }],
+    ['un rival que no es texto', { ...invite, seat: 7 }],
+    ['un «superado» que no es sí o no', { ...invite, seat: 'league-will', cleared: 'sí' }],
+    ['un «superado» sin rival', { ...invite, cleared: true }],
+    ['unos salvajes con rival', { v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: { species: [19], transition: 0, music: 1 }, seat: 'league-will' }],
+  ])('%s se descarta entero', (_what, msg) => {
+    expect(parseBattleMsg(msg)).toBeNull();
   });
 });

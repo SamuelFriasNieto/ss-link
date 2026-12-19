@@ -119,6 +119,9 @@ async function main(): Promise<void> {
         return duel.fightTogether(o.settings, o.level);
       case 'join':
         return duel.join(o.challenge);
+      case 'beside':
+        if (!duel.fightBeside) throw new Error('El motor no sabe ser el compañero retenido');
+        return duel.fightBeside(o.challenge);
       case 'gone':
         return duel.partnerGone();
       case 'available': {

@@ -1,11 +1,11 @@
 # 0050. Salvajes en pareja
 
 - Fecha: 2026-12-19
-- Amplía: 0040
+- Amplía: 0057
 
 ## Contexto
 
-Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la pareja contra dos Pokémon salvajes, en el que cada uno puede capturar. Se montan con lo mismo que los combates en pareja (ADR 0038): el modo por conexión del juego, el conector, la espera, el punto de retorno (ADR 0039) y la red (ADR 0040). Pero no caben en el contrato ni en el formato de hoy:
+Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la pareja contra dos Pokémon salvajes, en el que cada uno puede capturar. Se montan con lo mismo que los combates en pareja (ADR 0038): el modo por conexión del juego, el conector, la espera, el punto de retorno (ADR 0039) y la red (ADR 0057). Pero no caben en el contrato ni en el formato de hoy:
 
 - **No hay pregunta.** La pareja entra sola si está cerca, libre y con su opción encendida. Quien provoca el encuentro tiene que saberlo **antes** de que el encuentro exista, para retenerlo (y para soltar uno de cada dos).
 - **No hay entrenador.** El compañero no puede sacar la entrada ni la música de un entrenador: tienen que llegarle del otro juego.
@@ -24,7 +24,7 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
 
 **Quién está cerca lo decide la funcionalidad, con la posición que ya viaja** por el canal del panel (`FriendState`, ADR 0015): mismo mapa y 8 casillas o menos. El motor no sabe de salas ni de posiciones de otros.
 
-**El formato de red del canal `friend-panel.battle` (ADR 0040) se amplía con campos opcionales, sin cambiar `v: 1`:**
+**El formato de red del canal `friend-panel.battle` (ADR 0057) se amplía con campos opcionales, sin cambiar `v: 1`:**
 
 - `ready.wild?: true`: puedo unirme ya a un salvaje tuyo. Una app anterior no lo manda, y a ella nunca se la arma: nunca recibe una invitación que no entienda.
 - `invite` con `wild: { species, transition, music }` y `trainers: []`.

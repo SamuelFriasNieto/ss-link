@@ -12,6 +12,8 @@ export type Order =
   | { op: 'alone' | 'opponents' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
   | { op: 'together'; settings?: DuoSettings; level?: number }
   | { op: 'join'; challenge: DuoChallenge }
+  /** El compañero retenido ante el mismo miembro de la Liga (ADR 0057): `challenge` es el combate del que decide. */
+  | { op: 'beside'; challenge: DuoChallenge }
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }
   | { op: 'rename'; money: number }

@@ -23,7 +23,7 @@ campos en orden fijo. Se avisa al otro jugador y se conserva la elección al sal
 
 En `DUO_BATTLE` (0038), el método opcional `fighterLevel()` indica soporte
 y devuelve el máximo de los participantes elegidos. El compañero lo manda
-en `here.level` (0039 no cambia, 0040 admite este entero opcional de 1 a 100).
+en `here.level` (0039 no cambia, 0057 admite este entero opcional de 1 a 100).
 El retado toma una copia en `fightTogether(settings, partnerLevel)`.
 El nivel de la pareja es el menor de ambos máximos.
 
