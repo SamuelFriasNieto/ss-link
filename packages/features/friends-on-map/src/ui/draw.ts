@@ -44,7 +44,7 @@ export const GLYPHS: Record<Emote, string> = {
 
 /** Medidas en píxeles de la consola: crecen con la pantalla. */
 const BUBBLE = { height: 16, pad: 5, lift: 4, font: 11 };
-const ARROW = { size: 7, aboveHead: 6, aboveBubble: 24 };
+const ARROW = { size: 5, aboveHead: 6, aboveBubble: 24 };
 /** Las etiquetas, en píxeles de la ventana: se leen igual con la pantalla grande o pequeña. */
 const LABEL = { font: 13, height: 20, gap: 4, pad: 7, dot: 4, margin: 6 };
 

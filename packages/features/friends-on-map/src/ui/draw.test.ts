@@ -7,13 +7,15 @@ import type { OverlayPlan } from './plan';
 function pen() {
   const texts: { text: string; x: number; y: number }[] = [];
   const shapes: string[] = [];
+  /** Los puntos de los trazos (moveTo y lineTo), sin la posición ni el giro. */
+  const points: [number, number][] = [];
   const p: Pen = {
     clearRect: () => shapes.push('borrar'),
     fillText: (text, x, y) => void texts.push({ text, x, y }),
     measureText: (text) => ({ width: text.length * 6 }) as TextMetrics,
     beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
+    moveTo: (x, y) => void points.push([x, y]),
+    lineTo: (x, y) => void points.push([x, y]),
     arcTo: () => {},
     arc: () => {},
     closePath: () => {},
@@ -30,7 +32,7 @@ function pen() {
     set textAlign(_: CanvasTextAlign) {},
     set textBaseline(_: CanvasTextBaseline) {},
   };
-  return { p, texts, shapes };
+  return { p, texts, shapes, points };
 }
 
 // La pantalla de arriba, al doble de su tamaño y separada del borde del hueco.
@@ -78,6 +80,13 @@ describe('drawOverlay', () => {
     const { p, shapes } = pen();
     drawOverlay(p, { ...empty, arrows: [{ screen: 0, x: 246, y: 96, edge: true, angle: 0, color: '#f00' }] }, [top], 1);
     expect(shapes).toContain('relleno');
+  });
+
+  test('la flecha es pequeña: 10 píxeles de la consola de punta a punta, a la escala de la pantalla', () => {
+    const { p, points } = pen();
+    drawOverlay(p, { ...empty, arrows: [{ screen: 0, x: 64, y: 40, edge: false, angle: Math.PI / 2, color: '#f00' }] }, [top], 1);
+    const xs = points.map(([x]) => x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(10 * 2, 5); // la pantalla va al doble
   });
 
   test('todos los emotes tienen símbolo', () => {
