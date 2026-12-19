@@ -16,6 +16,8 @@ export interface Foe {
 }
 /** Uno de los que luchan, como estaba al empezar. */
 export interface Fighter {
+  /** Margen desde la experiencia inicial hasta el tope que esté vigente en esta entrega. */
+  expRoom?: () => number | undefined;
   item: number;
   evs: StatSet;
   level: number;
@@ -122,7 +124,9 @@ export class Gains {
       if (fighter.item === ITEM.luckyEgg) boost(150);
       boost(150); // es de un entrenador
       if (fighter.traded !== 'no') boost(fighter.traded === 'other-language' ? 170 : 150);
-      this.gained[i].exp += exp;
+      const remaining = (fighter.expRoom?.() ?? Infinity) - this.gained[i].exp;
+      if (remaining <= 0) continue;
+      this.gained[i].exp += Math.min(exp, remaining);
       this.train(this.gained[i].evs, fighter.item, gives);
     }
   }

@@ -242,3 +242,17 @@ export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
 export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
+
+/** El motor conoce el progreso y las reglas de experiencia de este juego. */
+export interface LevelCapInfo {
+  leader: string;
+  level: number;
+  limit: number | null;
+}
+
+export interface LevelCap {
+  /** Cada fotograma, incluso apagado (null), por si se carga un estado. */
+  apply(offset: number | null): LevelCapInfo | Unavailable;
+}
+
+export const LEVEL_CAP = defineKey<LevelCap>('pokemon.level-cap');

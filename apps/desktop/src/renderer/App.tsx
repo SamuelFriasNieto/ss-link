@@ -117,6 +117,9 @@ export function App() {
         saveFailed.current = false;
       }),
       client.on('states', ({ slots, canUndo }) => setSession((s) => s && { ...s, states: { slots, canUndo } })),
+      client.channel<{ notice?: string }>('exp-share').on(({ notice }) => {
+        if (notice) notify(notice, { always: true });
+      }),
       client.on('state-done', (m) => notify(m.text, { ms: m.ok ? NOTICE_MS : FAILURE_MS, always: true })),
       client.on('speed', (m) => setRealSpeed(m.real)),
       client.on('error', (m) => {

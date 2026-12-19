@@ -13,6 +13,7 @@ let now = 0;
 let g: FakeDuelGame;
 let duel: Duel;
 let share = 0;
+let room: number | undefined;
 let foes: Uint8Array[];
 const box = (field: keyof typeof BOX) => g.r(BOX_ADDR + BOX[field] * 4);
 const frames = (n: number) => {
@@ -28,8 +29,9 @@ beforeEach(async () => {
   now = 1000;
   g = new FakeDuelGame();
   share = 0;
+  room = undefined;
   foes = FOES;
-  duel = new Duel({ ...g.deps(() => now), percent: () => share });
+  duel = new Duel({ ...g.deps(() => now), percent: () => share, expRoom: () => room });
   duel.expect(true);
   await new Promise((r) => setTimeout(r, 0)); // lo que da cada especie, de la ROM
   frames(3);
@@ -185,7 +187,7 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
     return { from: 0, type: PACKET.action, data };
   };
   /** Lo que gana cada uno, en el orden en que lo lee el código del juego, y quién se pone detrás de los que luchan. */
-  const gains = (percent: number) => {
+  const gains = (percent: number, newRoom?: number) => {
     share = percent;
     challenged();
     duel.fightTogether();
@@ -193,6 +195,7 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
     g.w(FAKE_POINTERS.commands, 0x022e0000);
     g.w(0x022e0000 + 8, 0x022e1000);
     g.w(0x022e1000 + 0x68, ...ADDR.parties);
+    room = newRoom;
     duel.exchange([order(1, 4), order(0, 4), order(1, 26)]);
     const { gains, joins } = buildProgram(unpack(), BLOCK_ADDR);
     return { exp: [0, 1, 2, 3, 4, 5].map((i) => g.r(gains + i * 12)), joins: [...g.bytes(joins, 4)] };
@@ -205,6 +208,10 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
   // El rival es un Rattata de mentira, del nivel 12: lo que da sale de la especie 152 en los datos del test.
   const FOE = [mon(90, { species: 152, level: 14 }), mon(91, { species: 152, level: 14 })];
   beforeEach(() => void (foes = FOE));
+
+  test('un cambio de tope con el combate empezado afecta a todos los huecos', () => {
+    expect(gains(50, 48).exp).toEqual([48, 48, 48, 48, 48, 48]);
+  });
 
   test('cobra todo el equipo: los otros dos que luchan y los tres que se quedan fuera', () => {
     expect(gains(50)).toEqual({ exp: [192, 96, 96, 96, 96, 96], joins: [4, 5, 6, 0] });

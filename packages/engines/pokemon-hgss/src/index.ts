@@ -1,11 +1,12 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, EXP_SHARE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, EXP_SHARE, LEVEL_CAP, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
+import { HgssLevelCap } from './exp-share/cap';
 import { HgssExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
@@ -13,7 +14,7 @@ import { GameCaller } from './overworld/game-call';
 import { createOverworld } from './overworld/overworld';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
-import { createStory, PROFILE_AT } from './story/story';
+import { createStory, PROFILE, PROFILE_AT } from './story/story';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
@@ -63,7 +64,15 @@ export const hgssEngine: EnginePlugin = {
         return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
       };
       // La experiencia del resto del equipo (ADR 0044): en un combate corriente la reparte el juego; en pareja, nosotros.
-      const share = romFile && new HgssExpShare({ memory, region, battleCode: () => openOverlay(romFile, BATTLE_OVERLAY), party: () => save()?.party ?? null });
+      const overlay = romFile ? openOverlay(romFile, BATTLE_OVERLAY) : Promise.resolve(null);
+      const badges = () => {
+        const profile = save()?.profile;
+        const data = profile && memory.read(region, { address: profile, length: PROFILE.size })?.raw;
+        return data ? data[PROFILE.johtoBadges] | (data[PROFILE.kantoBadges] << 8) : null;
+      };
+      const cap = romFile && new HgssLevelCap(memory, region, badges, romFile, overlay);
+      if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));
+      const share = romFile && new HgssExpShare({ memory, region, battleCode: () => overlay, party: () => save()?.party ?? null });
       if (share) provided.push(ctx.capabilities.provide(EXP_SHARE, share, 'engine'));
       const duel = new Duel({
         memory,
@@ -73,6 +82,7 @@ export const hgssEngine: EnginePlugin = {
         save,
         yields: async () => (romFile ? loadYields(romFile) : null),
         teams: async () => (romFile ? loadTeams(romFile) : null),
+        expRoom: (species, level, exp) => cap?.room(species, level, exp),
         percent: () => share?.percent ?? 0,
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
