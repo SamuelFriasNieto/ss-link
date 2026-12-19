@@ -271,6 +271,14 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     expect(screen.getByText('Sin combates en pareja. Esta versión del juego no permite los combates en pareja')).toBeTruthy();
   });
 
+  test('«Unirme a los salvajes de mi pareja» viene marcada, y se puede desmarcar', () => {
+    const asked = open(undefined, {});
+    const box = screen.getByLabelText('Unirme a los salvajes de mi pareja') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(asked.at(-1)).toEqual({ t: 'wild-join', on: false });
+  });
+
   test('si te unes siempre, lo dice y se puede cambiar', () => {
     const asked = open(undefined, { always: true });
     expect(screen.getByText(/Te unes siempre a sus combates/)).toBeTruthy();

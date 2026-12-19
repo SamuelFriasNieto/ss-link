@@ -53,6 +53,8 @@ interface DuoRecord extends DuoProgress {
   undone: DuoProgress;
   /** Unirse a sus combates sin preguntar (ADR 0038). Una pareja guardada por una versión anterior no lo tiene. */
   always?: boolean;
+  /** «Unirme a los salvajes de mi pareja» apagada (ADR 0048): viene encendida, y solo se guarda si se apaga. */
+  noWild?: boolean;
 }
 
 const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -85,12 +87,12 @@ function parseRecord(bytes: Uint8Array | null): DuoRecord | null {
   try {
     const x: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (typeof x !== 'object' || x === null) return null;
-    const { v, partner, name, mine, undone, always } = x as { [k: string]: unknown };
+    const { v, partner, name, mine, undone, always, noWild } = x as { [k: string]: unknown };
     const run = parseWireRun(partner);
     if (!run || typeof name !== 'string') return null;
     // Lo de una versión anterior, o dañado, se olvida: la pareja sigue, y al coincidir con ella se vuelve a saber.
     const saved = (v === 2 && parseProgress(x)) || NOTHING;
-    return { v: 2, partner: run, name, ...saved, mine: parseProgress(mine) ?? NOTHING, undone: parseProgress(undone) ?? NOTHING, ...(always === true ? { always } : {}) };
+    return { v: 2, partner: run, name, ...saved, mine: parseProgress(mine) ?? NOTHING, undone: parseProgress(undone) ?? NOTHING, ...(always === true ? { always } : {}), ...(noWild === true ? { noWild } : {}) };
   } catch {
     return null;
   }
@@ -275,7 +277,7 @@ export class Duo {
     const asked = this.incoming ? { id: this.incoming.id, name: this.name(this.incoming.id) } : null;
     if (!this.record) return { asked, partner: null };
     const here = this.partnerId();
-    const partner = { name: here ? this.name(here) : this.record.name, here: here !== null, ...(this.always ? { always: true } : {}) };
+    const partner = { name: here ? this.name(here) : this.record.name, here: here !== null, ...(this.always ? { always: true } : {}), ...(this.joinWild ? {} : { joinWild: false }) };
     return { asked, partner: this.news ? { ...partner, news: this.news } : partner };
   }
 
@@ -347,6 +349,18 @@ export class Duo {
     if (!this.record || this.always === on) return;
     if (on) this.record.always = true;
     else delete this.record.always;
+    this.save();
+    this.changed();
+  }
+
+  /** «Unirme a los salvajes de mi pareja» (ADR 0048): encendida si no se ha apagado. Se recuerda con la pareja. */
+  get joinWild(): boolean {
+    return this.record?.noWild !== true;
+  }
+  set joinWild(on: boolean) {
+    if (!this.record || this.joinWild === on) return;
+    if (on) delete this.record.noWild;
+    else this.record.noWild = true;
     this.save();
     this.changed();
   }
