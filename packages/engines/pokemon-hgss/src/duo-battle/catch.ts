@@ -1,0 +1,144 @@
+// Capturar en los salvajes en pareja (ADR 0048): los sitios del código de combate (el trozo 12 de la ROM) que se cambian
+// cuando se carga un combate de salvajes en pareja, y solo entonces. Ese código se carga con cada combate: los demás no
+// se tocan. Los nombres son los de github.com/pret/pokeheartgold:
+// - `BattleControllerPlayer_SelectionScreenInput`: no deja abrir la mochila en el modo por conexión (`bagBlock`), y lo que
+//   devuelve la mochila va directo a actuar (`bagResult`): con una Ball y dos salvajes, antes se elige a cuál.
+// - `BattleControllerPlayer_ItemInput`: el blanco de la Ball es uno de los rivales al azar (`aim`).
+// - `Task_GetPokemon`: lanza siempre al primero que quede (`battler`), y la captura acaba el combate y guarda el Pokémon en
+//   el equipo del primer jugador (`caught`). `start` es su primer paso: donde se devuelve la Ball que se ha quedado sin blanco.
+import type { MemoryPiece } from '@ss-link/core';
+import type { Overlay } from '@ss-link/system-nds';
+
+interface Site {
+  /** Desde el principio de la función. */
+  at: number;
+  /** Lo que tiene el juego ahí: si no está, la versión no es la esperada y no se toca nada. */
+  game: number[];
+}
+/** Una llamada (`bl`) del juego: lo que interesa es adónde va. */
+interface Call {
+  at: number;
+  call: true;
+}
+
+export const CATCH_FUNCTIONS = {
+  selection: {
+    print: 'b5f8 b0a8 1c07 9107 .... .... 9019 1c38',
+    sites: {
+      /** `beq` a «Items can't be used here» si el combate es `LINK` o `FRONTIER`. */
+      bagBlock: { at: 0x398, game: [0xd01d] },
+      /** `movs r0, #13; strb r0, [r5]`: lo elegido en la mochila, a actuar. */
+      bagResult: { at: 0x5e2, game: [0x200d, 0x7028] },
+      /** `BattleCommand_EmitShowTargetSelectMenu`, el menú de elegir blanco de los movimientos. */
+      targetMenu: { at: 0x55c, call: true },
+    },
+  },
+  itemInput: {
+    print: 'b5f8 1c0c 1c22 32ec 6812 1c07 18a3 4a4b 5c9a 6662 .... .... 66e0',
+    sites: {
+      /** `Battler_GetRandomOpposingBattlerId`. */
+      aim: { at: 0x14, call: true },
+    },
+  },
+  getPokemon: {
+    print: 'b5f8 b0d6 1c0c 9004 6820 .... .... 9008 6820 .... .... 1c05 6820 .... .... 2701 9009 1c38 6866 .... .... 49cb 5c71 4208 d000 2703 6aa0 2821 d901',
+    sites: {
+      /** `tst; beq; movs r7, #3`: el primero que quede. */
+      battler: { at: 0x2e, game: [0x4208, 0xd000, 0x2703] },
+      /** El primer paso: `ldr r0, [r4, #0x24]; cmp r0, #0`. */
+      start: { at: 0x8e, game: [0x6a60, 0x2800] },
+      /** En el paso que mira el capturado, ya en `r0`: `adds r6, r0, #0; ldr r0, [r4]`. */
+      caught: { at: 0x312, game: [0x1c06, 0x6820] },
+      /** El final de un paso que suelta la tarea sin acabar el combate. */
+      freeTail: { at: 0xc1a, game: [0x205e, 0x6861, 0x2200] },
+      /** La salida de la función. */
+      exit: { at: 0xc6e, game: [0xb056, 0xbdf8] },
+      /** `ov07_02233ECC`: quita la Ball de la pantalla. */
+      deleteBall: { at: 0x4cc, call: true },
+    },
+  },
+} as const satisfies Record<string, { print: string; sites: Record<string, Site | Call> }>;
+
+export interface CatchSites {
+  bagBlock: number;
+  bagResult: number;
+  aim: number;
+  battler: number;
+  start: number;
+  caught: number;
+  freeTail: number;
+  exit: number;
+  /** Funciones del juego a las que llama nuestro código. */
+  targetMenu: number;
+  randomTarget: number;
+  deleteBall: number;
+}
+
+/** Los sitios en el código de combate de esta versión, o null si falta algo o no está como se espera. */
+export function findCatchSites({ base, code }: Overlay): CatchSites | null {
+  const dv = new DataView(code.buffer, code.byteOffset, code.byteLength);
+  const half = (address: number) => (address >= base && address + 2 <= base + code.length ? dv.getUint16(address - base, true) : -1);
+  const only = (print: string): number | null => {
+    const want = print.split(' ').map((h) => (h === '....' ? null : parseInt(h, 16)));
+    let found: number | null = null;
+    for (let a = base; a + want.length * 2 <= base + code.length; a += 2) {
+      if (!want.every((h, i) => h === null || h === half(a + i * 2))) continue;
+      if (found !== null) return null;
+      found = a;
+    }
+    return found;
+  };
+  const callAt = (address: number): number | null => {
+    const [high, low] = [half(address), half(address + 2)];
+    if (high >> 11 !== 0b11110 || low >> 11 !== 0b11111) return null;
+    const offset = ((high & 0x7ff) << 12) | ((low & 0x7ff) << 1);
+    return address + 4 + (offset & 0x400000 ? offset - 0x800000 : offset);
+  };
+  const out: Record<string, number> = {};
+  for (const fn of Object.values(CATCH_FUNCTIONS)) {
+    const start = only(fn.print);
+    if (start === null) return null;
+    for (const [name, site] of Object.entries(fn.sites) as [string, Site | Call][]) {
+      const at = start + site.at;
+      if ('call' in site) {
+        const to = callAt(at);
+        if (to === null) return null;
+        out[name === 'aim' ? 'aim' : name] = name === 'aim' ? at : to;
+        if (name === 'aim') out.randomTarget = to;
+      } else {
+        if (!site.game.every((h, i) => half(at + i * 2) === h)) return null;
+        out[name] = at;
+      }
+    }
+  }
+  return out as unknown as CatchSites;
+}
+
+/** `bl`: llama a `to` desde `at`. */
+function callTo(at: number, to: number): Uint8Array {
+  const offset = ((to & ~1) - (at + 4)) >> 1;
+  return new Uint8Array(Uint16Array.of(0xf000 | ((offset >> 11) & 0x7ff), 0xf800 | (offset & 0x7ff)).buffer);
+}
+
+/** Dónde está cada parte de nuestro código, en Thumb. */
+export interface CatchLabels {
+  target: number;
+  aim: number;
+  start: number;
+  caught: number;
+}
+
+/** Lo que se escribe en el código de combate, cuando se carga uno de salvajes en pareja. */
+export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiece[] {
+  const halves = (...h: number[]) => new Uint8Array(Uint16Array.from(h).buffer);
+  return [
+    // El mismo salto, sin condición: la mochila se abre.
+    { address: sites.bagBlock, bytes: halves(0xe01d) },
+    { address: sites.bagResult, bytes: callTo(sites.bagResult, labels.target) },
+    { address: sites.aim, bytes: callTo(sites.aim, labels.aim) },
+    // `ldr r7, [r6, #0x6c]` (r6: `ctx`): el blanco que ha puesto `aim`.
+    { address: sites.battler, bytes: halves(0x6ef7, 0x46c0, 0x46c0) },
+    { address: sites.start, bytes: callTo(sites.start, labels.start) },
+    { address: sites.caught, bytes: callTo(sites.caught, labels.caught) },
+  ];
+}

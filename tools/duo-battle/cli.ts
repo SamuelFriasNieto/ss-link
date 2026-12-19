@@ -11,7 +11,7 @@
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
@@ -141,6 +141,13 @@ async function wildScenario(name: string): Promise<void> {
       // Ensayo: la mochila abierta en el modo por conexión (ES: `beq` a `b` en la comprobación de LINK|FRONTIER).
       await room.step(1500);
       await Promise.all([a, b].map((p) => p.ask({ op: 'poke', address: Number(process.env.POKE_AT), halves: [Number(process.env.POKE_HALF)] })));
+      const duo = await a.ask<number>({ op: 'duo' });
+      console.log(`      bloque 0x${duo.toString(16)}, setMon 0x${(await a.ask<Record<string, number>>({ op: 'code' })).setMon.toString(16)}`);
+      if (process.env.CATCH_HOOK) {
+        const hook = JSON.parse(readFileSync(process.env.CATCH_HOOK, 'utf8')) as { code: { address: number; halves: number[] }; site: { address: number; halves: number[] } };
+        await a.ask({ op: 'poke', ...hook.code });
+        await a.ask({ op: 'poke', ...hook.site });
+      }
       // A: Bolsa, Poké Balls, la primera, Usar. B: luchar con el primer movimiento contra el primero.
       for (const [i, p] of ([[40, 175], [190, 45], [64, 45], [100, 170]] as Point[]).entries()) {
         await room.tap(p, [64, 45], 60);
@@ -152,6 +159,10 @@ async function wildScenario(name: string): Promise<void> {
         await room.shot(`${name}-lanza-${String(i).padStart(2, '0')}`);
       }
       console.log(`      A: ${a.phase} ${JSON.stringify(a.outcome)} · B: ${b.phase} ${JSON.stringify(b.outcome)}`);
+      if (process.env.CATCH_HOOK) {
+        const list = await a.ask<number[]>({ op: 'peek', address: 0x023dfc00, length: 12 });
+        console.log(`      lista de capturados: ${list.join(',')}`);
+      }
       return;
     }
     if (name === 'salvaje-huir') {

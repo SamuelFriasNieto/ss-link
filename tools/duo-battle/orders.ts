@@ -30,7 +30,7 @@ export type Order =
   /** Ensayos: cambia código del juego (`hex`: medias palabras) o lee memoria. */
   | { op: 'poke'; address: number; halves: number[] }
   | { op: 'peek'; address: number; length: number }
-  | { op: 'block' }
+  | { op: 'block' | 'duo' }
   | { op: 'shot' | 'sav'; file: string }
   /** Con la app de verdad: abrirla y entrar en la sala, salir, pulsar algo, y qué enseña. */
   | { op: 'app'; url: string; name: string }
