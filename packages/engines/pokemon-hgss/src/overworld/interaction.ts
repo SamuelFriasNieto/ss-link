@@ -95,6 +95,7 @@ resume:
 `;
 
 export interface Interaction {
+  peer: string | null;
   current(field: Field): number | null;
   cancel(): void;
 }
@@ -133,6 +134,7 @@ export function installInteraction(memory: Memory, region: string): Interaction 
 
   const refresh = (frames: number) => memory.write(region, box + 4, new Uint8Array(Uint32Array.of(frames).buffer));
   return {
+    peer: null,
     current(field) {
       if (!field.task) return null;
       const task = memory.read(region, { address: field.task, length: 28 });
@@ -142,6 +144,9 @@ export function installInteraction(memory: Memory, region: string): Interaction 
       const friend = field.characters.find(c => c.at === state.u32(box) && c.id >= 232 && c.id <= 238);
       return friend && refresh(60) ? friend.id : null;
     },
-    cancel: () => { refresh(0); },
+    cancel() {
+      this.peer = null;
+      refresh(0);
+    },
   };
 }
