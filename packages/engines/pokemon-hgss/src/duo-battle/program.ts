@@ -119,10 +119,16 @@ export const PROFILE_SIZE = 0x20;
 export const TRAINER_SIZE = 0x34;
 
 /** Tipos de combate (`BATTLE_TYPE_*`). */
-export const TYPE = { trainer: 1, doubles: 2, link: 4, multi: 8, tag: 0x10, frontier: 0x80 } as const;
+export const TYPE = { trainer: 1, doubles: 2, link: 4, multi: 8, tag: 0x10, ai: 0x40, frontier: 0x80 } as const;
 /** El combate en pareja: dos conectados contra dos entrenadores. Lo trae el juego, para la Casa de los Entrenadores. */
 export const DUO_TYPE = TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi | TYPE.frontier;
-/** Con cualquier otra cosa (un acompañante, una derrota permitida, la Torre Batalla…), no se retiene. */
+/**
+ * Dos entrenadores con un acompañante de la historia a tu lado (`MultiBattle`): Lance en la guarida Rocket y el rival en
+ * la Guarida del Dragón. Se retiene para que el compañero ocupe su sitio. Se compara el tipo entero, sin añadir bits a
+ * `NOT_OURS`: la Torre Batalla con acompañante es este mismo tipo con `frontier`, y tiene que seguir fuera.
+ */
+export const COMPANION_TYPE = TYPE.trainer | TYPE.doubles | TYPE.multi | TYPE.ai;
+/** Con cualquier otra cosa (una derrota permitida, la Torre Batalla…), no se retiene. */
 const NOT_OURS = ~(TYPE.trainer | TYPE.doubles | TYPE.tag) >>> 0;
 
 /** Los que luchan de cada equipo. */
@@ -548,12 +554,15 @@ enc_start:
   cmp r0, #0
   beq enc_game
   ldr r0, [r7]
+  cmp r0, #${COMPANION_TYPE}
+  beq enc_hold
   ldr r1, =notOurs
   tst r0, r1
   bne enc_game
   movs r1, #${TYPE.trainer}
   tst r0, r1
   beq enc_game
+enc_hold:
   str r4, [r5, ${word(BOX.task)}]
   str r7, [r5, ${word(BOX.setup)}]
   movs r0, #${PHASE.held}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
-import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;
@@ -243,6 +243,7 @@ describe('retener un combate de la historia', () => {
     ['un entrenador', TYPE.trainer],
     ['un entrenador con dos Pokémon a la vez', TYPE.trainer | TYPE.doubles],
     ['dos entrenadores', TYPE.trainer | TYPE.doubles | TYPE.tag],
+    ['uno con un acompañante de la historia', COMPANION_TYPE],
   ])('%s: espera hasta que se decide, y a solas sigue como si nada', (_what, type) => {
     m.battle(type);
     m.box(BOX.armed, 1);
@@ -258,8 +259,9 @@ describe('retener un combate de la historia', () => {
   test.each([
     ['un salvaje', 0],
     ['uno que el juego te deja perder', TYPE.trainer | 0x800],
-    ['uno con un acompañante de la historia', TYPE.trainer | TYPE.doubles | TYPE.multi | 0x40],
     ['la Torre Batalla', TYPE.trainer | TYPE.frontier],
+    ['la Torre Batalla con un acompañante', COMPANION_TYPE | TYPE.frontier],
+    ['un acompañante sin la IA', TYPE.trainer | TYPE.doubles | TYPE.multi],
   ])('%s no se retiene', (_what, type) => {
     m.battle(type);
     m.box(BOX.armed, 1);
