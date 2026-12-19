@@ -210,7 +210,7 @@ async function main(): Promise<void> {
             ? []
             : mons.mons.map((m, i) => {
                 const origin = monOrigin(emu.read('main', { address: saveBlock() + 0xa0 + 8 + i * 236, length: 236 })!.raw.slice());
-                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/') };
+                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/'), ot: origin?.trainerId };
               }),
         };
       }

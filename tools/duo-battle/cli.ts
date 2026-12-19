@@ -119,6 +119,7 @@ async function wildScenario(name: string): Promise<void> {
     if (name.startsWith('salvaje-capturar')) {
       // Master Ball (1) en el primer hueco del bolsillo de Balls (+0xD14) de los dos.
       for (const p of [a, b]) await p.ask({ op: 'poke', address: (await p.ask<number>({ op: 'block' })) + 0xd14, halves: [1, 5] });
+      await b.ask({ op: 'rename', money: 77777 }); // otro ID, para ver de quién es lo que captura cada uno
     }
     const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
@@ -139,9 +140,11 @@ async function wildScenario(name: string): Promise<void> {
     if (name.startsWith('salvaje-capturar')) {
       await room.step(1500);
       // A: Bolsa, Poké Balls, la primera, Usar; y lo que salga. B: luchar con el primer movimiento.
-      const taps = (process.env.TAPS ?? '40,175 190,45 64,45 100,170').split(' ').map((t) => t.split(',').map(Number) as Point);
+      const points = (text: string) => text.split(' ').map((t) => t.split(',').map(Number) as Point);
+      const taps = points(process.env.TAPS ?? '40,175 190,45 64,45 100,170');
+      const tapsB = points(process.env.TAPS_B ?? '64,45');
       for (const [i, p] of taps.entries()) {
-        await room.tap(p, [64, 45], 60);
+        await room.tap(p, tapsB[Math.min(i, tapsB.length - 1)], 60);
         await room.shot(`${name}-a-${i}`);
       }
       for (let i = 0; i < 60 && [a, b].some((p) => p.phase === 'fighting'); i++) {
@@ -153,6 +156,12 @@ async function wildScenario(name: string): Promise<void> {
       }
       const catches = await a.ask<number[]>({ op: 'peek', address: (await a.ask<number>({ op: 'duo' })) + 0x6be0, length: 32 + 8 });
       console.log(`      Balls: ${catches.slice(0, 28).join(',')} · capturados: ${catches.slice(32, 34).join(',')}`);
+      for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'START' : 'B', 20);
+      for (let i = 0; i < 10; i++) await room.press('B', 40);
+      await room.step(400);
+      await room.shot(`${name}-fin`);
+      const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+      for (const [i, s] of after.entries()) console.log(`      ${'AB'[i]} (${s.run}): ${s.mons.map((m) => `${m.species}/nv${m.level}/OT ${m.ot}`).join(', ')}`);
       console.log(`      A: ${a.phase} ${JSON.stringify(a.outcome)} · B: ${b.phase} ${JSON.stringify(b.outcome)}`);
       return;
     }
