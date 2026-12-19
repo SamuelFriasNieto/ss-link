@@ -149,6 +149,7 @@ Copia las ROMs a `C:\ss-agente\recursos\roms\` y las partidas de referencia a `C
   - Los issues cuyo PR se unió a `agentes` quedan cerrados con un comentario.
   - Los que necesitan a alguien tienen `needs-human` y un comentario que explica por qué.
 - **Publicar.** Cuando quieras que llegue a los jugadores, abre el PR `agentes → main` y únelo con **merge commit**, como los demás. Con *squash*, `agentes` y `main` se separan.
+- **Con la skill `/trabajar-issue`.** Un issue también se puede trabajar a mano en una sesión interactiva con esa skill, con PR contra `main`. La skill se asigna el issue y no usa `agente-trabajando`. El orquestador descarta los issues asignados, así que los dos no cogen el mismo.
 - **Devolver un ticket a la cola.** Quita `needs-human` y la asignación. Si su rama ya tiene trabajo, el agente sigue desde ella.
 - **Desde Claude Code.** Se pueden lanzar también desde una sesión de Claude Code, **en segundo plano**: una orden en primer plano se corta a los pocos minutos, y el ticket a medias pasaría a `needs-human`. El orquestador quita al agente las variables que lo enlazarían con esa sesión (`agentEnv` en `claude.mjs`). Si no lo hiciera, el agente te pasaría sus peticiones de permiso en un diálogo que bloquea la orden si nadie contesta en 2 minutos. Sin ese enlace, decide su modo de permisos, como si lo lanzaras desde una terminal.
 
