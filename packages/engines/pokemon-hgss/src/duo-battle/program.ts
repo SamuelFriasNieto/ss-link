@@ -5,7 +5,7 @@
 // - El cierre: antes de que el juego copie nada a la partida, le pone delante lo que esa partida ya tenía, con los
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
 import type { MemoryPiece } from '@ss-link/core';
-import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, type WildCode } from './functions';
+import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, packWild, WILD_WORDS, type WildCode } from './functions';
 import { assemble } from '../thumb-asm';
 
 /** Lo que ocupa todo, y dónde va cada parte. */
@@ -723,7 +723,7 @@ const REPLACED = [
 ] as const satisfies [BattleFunction, string][];
 
 export const REPLACED_FUNCTIONS: ReadonlySet<BattleFunction> = new Set(REPLACED.map(([name]) => name));
-export const FOUND = { at: FOUND_AT, words: PACKED_WORDS } as const;
+export const FOUND = { at: FOUND_AT, words: PACKED_WORDS, wild: FOUND_AT + PACKED_WORDS * 4, wildWords: WILD_WORDS } as const;
 
 export interface Program {
   base: number;
@@ -770,12 +770,12 @@ export function buildProgram(code: BattleCode, base: number, wild: WildCode | nu
     notOurs: NOT_OURS,
     wildTask: (wild?.fn.wildTask ?? 0) | 1,
   });
-  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + PACKED_WORDS * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
+  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + (PACKED_WORDS + WILD_WORDS) * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
   const whole = new Uint8Array(BOX_AT);
   const dv = new DataView(whole.buffer);
   dv.setUint32(0, MARK, true);
   whole.set(bytes, CODE_AT);
-  packCode(code).forEach((v, i) => dv.setUint32(FOUND_AT + i * 4, v, true));
+  [...packCode(code), ...packWild(wild)].forEach((v, i) => dv.setUint32(FOUND_AT + i * 4, v, true));
   const stamp = whole.reduce((h, b) => Math.imul(h ^ b, 0x01000193), 0x811c9dc5) >>> 0; // FNV-1a
   dv.setUint32(STAMP_AT, stamp, true);
   const encounter = labels.encounter | 1;

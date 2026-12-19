@@ -1,7 +1,7 @@
 import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
-import { type BattleCode, type BattleFunction, findBattleCode, findWildCode, packCode, PRINTS, unpackCode, WALK_READS_TASK } from './functions';
+import { type BattleCode, type BattleFunction, findBattleCode, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild, WALK_READS_TASK } from './functions';
 import { REPLACED_FUNCTIONS } from './program';
 
 const PART = { name: 'main', base: 0x02000000, size: 0x110000 };
@@ -81,5 +81,13 @@ describe('los salvajes en pareja', () => {
 
   test('si el encuentro de andar no elige esa tarea, no se toca', () => {
     expect(findWildCode(wild(0x02012345))).toBeNull();
+  });
+
+  test('con nuestro código ya puesto, el literal señala al nuestro, pero se sabe dónde estaba todo', () => {
+    const found = findWildCode(wild())!;
+    const patched = wild(0x023d9001);
+    expect(unpackWild(packWild(found), patched)).toEqual(found);
+    expect(unpackWild(packWild(null), patched)).toBeNull();
+    expect(unpackWild(packWild({ ...found, fn: { ...found.fn, createMon: found.fn.wildTask } }), patched)).toBeNull();
   });
 });

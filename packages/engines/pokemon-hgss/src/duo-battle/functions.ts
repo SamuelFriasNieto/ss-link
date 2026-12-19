@@ -190,3 +190,20 @@ export function findWildCode(view: MemoryView): WildCode | null {
   if (wildTask === null || walkEncounter === null || createMon === null || code.pointerAt(walkEncounter + WALK_READS_TASK) !== (wildTask | 1)) return null;
   return { fn: { wildTask, walkEncounter, createMon }, wildTaskAt: code.literalAt(walkEncounter + WALK_READS_TASK)! };
 }
+
+/** Las direcciones de los salvajes en palabras, para dejarlas junto a las otras. Sin ellas, ceros. */
+export const packWild = (wild: WildCode | null): number[] => (wild ? [wild.fn.wildTask, wild.fn.walkEncounter, wild.fn.createMon, wild.wildTaskAt] : [0, 0, 0, 0]);
+export const WILD_WORDS = 4;
+
+/**
+ * Con nuestro código ya puesto (un estado guardado), el encuentro de andar ya no elige la tarea del salvaje, sino la
+ * nuestra: valen las direcciones que se dejaron si las funciones siguen teniendo su huella y el literal está donde se dijo.
+ */
+export function unpackWild(words: readonly number[], view: MemoryView): WildCode | null {
+  if (words.length !== WILD_WORDS) return null;
+  const [wildTask, walkEncounter, createMon, wildTaskAt] = words;
+  const fn: Record<WildFunction, number> = { wildTask, walkEncounter, createMon };
+  const matches = (name: WildFunction) => fingerprint(WILD_PRINTS[name]).every((h, i) => h === null || h === view.u16(fn[name] + i * 2));
+  if (!(Object.keys(fn) as WildFunction[]).every(matches) || new CodeFinder(view).literalAt(walkEncounter + WALK_READS_TASK) !== wildTaskAt) return null;
+  return { fn, wildTaskAt };
+}

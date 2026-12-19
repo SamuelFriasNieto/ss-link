@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS } from '../test/fake-code';
-import { ADDR, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
+import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
-import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, PHASE, SETUP } from './program';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, DUO_TYPE, PARTY, PHASE, SETUP, TYPE } from './program';
+import { ENCOUNTERS } from './wild';
 import { PACKET } from './wire';
 
 const BLOCK_ADDR = (0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
@@ -303,4 +304,102 @@ test('en otro combate está ocupado: no se le pregunta, pero puede, en cuanto ac
   expect([duel.phase(), duel.available()]).toEqual(['busy', true]);
   g.w(ADDR.field + 0x10, 0);
   expect(duel.phase()).toBe('idle');
+});
+
+describe('dos salvajes (ADR 0048)', () => {
+  const RATTATA = 19;
+  const PIDGEY = 16;
+  /** La tabla del mapa: de día, Rattata en los dos primeros huecos y Pidgey en el resto, todos del nivel 3. */
+  const table = () => {
+    g.put(ENCOUNTER_TABLE + ENCOUNTERS.levels, new Array(12).fill(3));
+    for (let i = 0; i < 12; i++) g.dv.setUint16(ENCOUNTER_TABLE + ENCOUNTERS.day + i * 2 - 0x02000000, i < 2 ? RATTATA : PIDGEY, true);
+  };
+  const near = () => {
+    duel = new Duel({ ...g.deps(() => now), hour: () => 12, random: () => 0.5 });
+    duel.expect(true, true);
+    table();
+  };
+  const met = (first = mon(80, { species: RATTATA, level: 3 })) => {
+    g.wildEncounter(first);
+    frames(1);
+  };
+  const together = () => {
+    met();
+    duel.fightTogether();
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+  };
+
+  beforeEach(async () => {
+    near();
+    await new Promise((r) => setTimeout(r, 0));
+    frames(3);
+  });
+
+  test('con la pareja cerca, un encuentro de andar espera, con el segundo salvaje ya elegido de la tabla del mapa', () => {
+    expect(box('armedWild')).toBe(1);
+    met();
+    expect(duel.phase()).toBe('challenged');
+    expect(duel.challenge()).toEqual({ trainers: [], names: [], scene: 3 | (1 << 8), wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
+  });
+
+  test('sin la pareja cerca, los encuentros de andar no esperan', () => {
+    duel.expect(true, false);
+    frames(1);
+    expect(box('armedWild')).toBe(0);
+    met();
+    expect(duel.phase()).not.toBe('challenged');
+  });
+
+  test('si el primero no está en la tabla, sigue a solas sin preguntar', () => {
+    met(mon(80, { species: 150, level: 70 }));
+    expect([duel.phase(), duel.challenge(), box('phase')]).toEqual(['idle', null, PHASE.alone]);
+  });
+
+  test('juntos: el juego crea el segundo salvaje en el otro lado, y son dos conectados contra dos salvajes', () => {
+    together();
+    expect(g.log).toContain(`createMon ${PIDGEY} 3`);
+    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3], [80], [200]]);
+    expect(g.r(ADDR.setup + SETUP.type)).toBe(DUO_TYPE & ~TYPE.trainer);
+    expect(g.log).not.toContain('loadTrainers');
+  });
+
+  test.each([
+    ['capturar', 4],
+    ['huir', 5],
+  ])('acabar al %s cuenta como ganar, sin premio', (_what, result) => {
+    together();
+    g.put(ADDR.parties[0] + PARTY.mons, mon(1, { hp: 5 }));
+    g.w(ADDR.setup + SETUP.result, result);
+    frames(1);
+    g.runWild(3);
+    frames(10);
+    expect(duel.outcome()).toEqual({ result: 'won', trainers: [], names: [], prize: 0, levels: [] });
+    expect(g.pids(ADDR.party)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(g.r(ADDR.profile + 20)).toBe(1000);
+  });
+
+  test('el compañero se une sin cargar entrenadores, con la entrada y la música del otro juego', () => {
+    duel.join({ trainers: [], names: [], wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
+    frames(40);
+    expect(duel.phase()).toBe('fighting');
+    expect(g.log).not.toContain('loadTrainers');
+    expect(g.log).not.toContain('transition');
+    expect(g.r(box('setup') + SETUP.type)).toBe(DUO_TYPE & ~TYPE.trainer);
+  });
+
+  test('puede unirse ya a unos salvajes solo con el mapa libre, sin combate y con el código puesto', () => {
+    g.field = { ...g.field, busy: false };
+    expect(duel.wildReady()).toBe(true);
+    g.field = { ...g.field, busy: true };
+    expect(duel.wildReady()).toBe(false);
+    g.field = { ...g.field, busy: false };
+    g.saveGone = true;
+    expect(duel.wildReady()).toBe(false);
+  });
+
+  test('a unos salvajes que no existen no se une', () => {
+    duel.join({ trainers: [], names: [], wild: { species: [0, 5000], transition: 5, music: 6 } });
+    expect(duel.phase()).toBe('idle');
+  });
 });
