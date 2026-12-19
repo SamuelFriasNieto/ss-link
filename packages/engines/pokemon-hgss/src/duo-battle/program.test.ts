@@ -545,6 +545,27 @@ describe('los salvajes en pareja', () => {
     });
   });
 
+  test('el retado: lo que el juego ha metido en su equipo del combate al capturar pasa a la lista de capturados', () => {
+    m.wildBattle(DUO_TYPE & ~TYPE.trainer, 3, 4);
+    for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+    m.party(SAVE_PARTY, [[1, 10], [2, 10], [3, 10], [4, 10]]);
+    m.party(PARTIES[0], [[1, 77], [2, 78], [3, 79], [99, 33]]);
+    m.wild();
+    expect(m.r(m.program.catches)).toBe(1);
+    const entry = m.program.catches + 4;
+    expect([m.bytes(entry, 2), m.r(entry + CATCH.mon), m.bytes(entry + CATCH.mon + 235, 1)[0]]).toEqual([[0, 0], 99, 33]);
+    expect(m.mons(SAVE_PARTY).map(([pid]) => pid)).toEqual([1, 2, 3, 4]);
+  });
+
+  test('contra entrenadores, nada pasa a la lista', () => {
+    m.battle(DUO_TYPE, 3, 1);
+    for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+    m.party(SAVE_PARTY, [[1, 10]]);
+    m.party(PARTIES[0], [[1, 77], [99, 33]]);
+    m.encounter();
+    expect(m.r(m.program.catches)).toBe(0);
+  });
+
   test('al acabar, el retado se queda con lo suyo antes de que el juego lo copie a la partida', () => {
     m.wildBattle(DUO_TYPE & ~TYPE.trainer, 3, 4);
     for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);

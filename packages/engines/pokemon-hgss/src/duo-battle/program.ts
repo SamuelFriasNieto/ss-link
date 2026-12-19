@@ -621,6 +621,67 @@ close_next_side:
   cmp r6, #16
   blo close_side
 close_result:
+; El retado, contra salvajes: lo que ha capturado el juego (la última captura, con su mote) está en su equipo del combate y
+; no en la partida. Pasa a la lista de capturados, como los demás, para meterlo en la partida con el mapa libre.
+  ldr r0, [r5, ${word(BOX.side)}]
+  cmp r0, #0
+  bne close_kept
+  ldr r0, [r7, #${SETUP.type}]
+  movs r1, #${TYPE.trainer}
+  tst r0, r1
+  bne close_kept
+  ldr r4, [r7, #${SETUP.parties}]
+  ldr r6, [r4, #${PARTY.count}]
+  cmp r6, #${PARTY.max}
+  bhi close_kept
+close_new:
+  cmp r6, #0
+  beq close_kept
+  subs r6, #1
+  movs r0, #${PARTY.mon}
+  muls r0, r6
+  adds r0, r0, r4
+  adds r0, #${PARTY.mons}
+  str r0, [sp]
+  ldr r1, [r0]
+  ldr r2, [r5, ${word(BOX.party)}]
+  ldr r3, [r2, #${PARTY.count}]
+close_search:
+  cmp r3, #0
+  beq close_add
+  subs r3, #1
+  movs r0, #${PARTY.mon}
+  muls r0, r3
+  adds r0, r0, r2
+  ldr r0, [r0, #${PARTY.mons}]
+  cmp r0, r1
+  bne close_search
+  b close_new
+close_add:
+  ldr r1, =catches
+  ldr r0, [r1]
+  cmp r0, #${MAX_CATCHES}
+  bhs close_kept
+  adds r2, r0, #1
+  str r2, [r1]
+  movs r2, #${CATCH.size}
+  muls r0, r2
+  adds r0, r0, r1
+  adds r0, #4
+  movs r2, #0
+  str r2, [r0]
+  adds r0, #${CATCH.mon}
+  ldr r1, [sp]
+  movs r2, #${PARTY.mon / 4}
+close_add_copy:
+  ldr r3, [r1]
+  str r3, [r0]
+  adds r0, #4
+  adds r1, #4
+  subs r2, #1
+  bne close_add_copy
+  b close_new
+close_kept:
   ldr r0, [r7, #${SETUP.result}]
   str r0, [r5, ${word(BOX.result)}]
   ldr r0, [r5, ${word(BOX.settled)}]
