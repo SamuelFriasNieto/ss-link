@@ -105,7 +105,7 @@ async function main(): Promise<void> {
         return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
       }
       case 'expect':
-        return duel.expect(o.partner);
+        return duel.expect(o.partner, o.wild);
       case 'alone':
         return duel.fightAlone();
       case 'together':
