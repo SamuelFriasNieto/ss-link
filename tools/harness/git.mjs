@@ -22,12 +22,9 @@ function tryGit(git, args) {
 
 /**
  * Punto de partida de la rama de `rev`: origin/main, main, el primer commit o el árbol vacío. Nunca lanza.
- * Con `agentes`, primero origin/agentes: de ahí salen las ramas de los agentes autónomos (ADR 0045), y medir contra main
- * metería en cada revisión lo que ya está en agentes y aún no en main.
  */
-export function resolveBase(git, rev = 'HEAD', { agentes = false } = {}) {
+export function resolveBase(git, rev = 'HEAD') {
   return (
-    (agentes && tryGit(git, ['merge-base', rev, 'origin/agentes'])) ||
     tryGit(git, ['merge-base', rev, 'origin/main']) ||
     tryGit(git, ['merge-base', rev, 'main']) ||
     lines(tryGit(git, ['rev-list', '--max-parents=0', rev]) ?? '')[0] ||

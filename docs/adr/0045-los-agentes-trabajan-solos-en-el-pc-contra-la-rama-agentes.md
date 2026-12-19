@@ -1,8 +1,8 @@
 # 0045. Los agentes trabajan solos en el PC contra la rama agentes
 
-- Estado: Sustituido por 0046
+- Estado: Sustituido por 0050
 - Fecha: 2026-12-15
-- Diseño: `docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md`
+- Diseño: `docs/superpowers/specs/2026-12-15-agentes-autonomos-design.md` (borrado por el ADR 0050; está en el historial de git)
 
 ## Contexto
 

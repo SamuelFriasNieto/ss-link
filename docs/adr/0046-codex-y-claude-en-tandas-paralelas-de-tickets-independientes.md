@@ -1,6 +1,6 @@
 # 0046. Codex y Claude en tandas paralelas de tickets independientes
 
-- Estado: Propuesto
+- Estado: Sustituido por 0050
 - Fecha: 2026-12-18
 
 ## Contexto
@@ -22,4 +22,4 @@ Claude conserva su ejecutor. Codex trabaja en una sesión efímera en el worktre
 
 El valor inicial sigue siendo un proceso de Claude. El paralelismo consume más memoria y cuota. Las rutas previstas se declaran y los solapamientos detectados al publicar se derivan a una persona. GitHub decide cuándo integra cada PR con su CI. La cuenta y la máquina siguen siendo compartidas y los tests del commit se ejecutan en el PC con los permisos habituales.
 
-Diseño en `docs/superpowers/specs/2026-12-18-codex-paralelo-design.md`.
+Diseño en `docs/superpowers/specs/2026-12-18-codex-paralelo-design.md` (borrado por el ADR 0050; está en el historial de git).
