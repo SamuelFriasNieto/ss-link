@@ -178,8 +178,17 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
     case 'over':
       return { v, t: x.t, battle };
     case 'data':
-      return isCount(x.n) && isCount(x.ack) && Array.isArray(x.p) && x.p.length <= MAX_PACKETS && x.p.every(isPacket) ? { v, t: 'data', battle, n: x.n, ack: x.ack, p: x.p.map(([a, b, c]) => [a, b, c]) } : null;
+      {
+        const data = parseData(x);
+        return data && { v, t: 'data', battle, ...data };
+      }
     default:
       return null;
   }
+}
+
+/** El transporte se comparte. Cada canal comprueba su propio destinatario y combate. */
+export function parseData(x: unknown): DataMsg | null {
+  if (!isObj(x) || !isCount(x.n) || !isCount(x.ack) || !Array.isArray(x.p) || x.p.length > MAX_PACKETS || !x.p.every(isPacket)) return null;
+  return { n: x.n, ack: x.ack, p: x.p.map(([a, b, c]) => [a, b, c]) };
 }
