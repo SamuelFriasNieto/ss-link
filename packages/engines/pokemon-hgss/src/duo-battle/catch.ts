@@ -55,9 +55,28 @@ export const CATCH_FUNCTIONS = {
       exit: { at: 0xc6e, game: [0xb056, 0xbdf8] },
       /** `ov07_02233ECC`: quita la Ball de la pantalla. */
       deleteBall: { at: 0x4cc, call: true },
+      // En el paso que guarda lo capturado: las funciones con las que cada juego lo mete en su partida.
+      /** `ov12_022567D4`: la Ball, el lugar y los datos del entrenador del primer jugador. */
+      memoInBattle: { at: 0x906, call: true },
+      /** `Party_AddMon`. */
+      partyAdd: { at: 0x970, call: true },
+      /** `PCStorage_FindFirstBoxWithEmptySlot` y `PCStorage_PlaceMonInBoxFirstEmptySlot`. */
+      findBox: { at: 0x9c6, call: true },
+      placeInBox: { at: 0xa18, call: true },
+      /** `BattleSystem_SetPokedexCaught`, que en el modo por conexión no apunta nada. */
+      dexCaughtInBattle: { at: 0x8fc, call: true },
     },
   },
 } as const satisfies Record<string, { print: string; sites: Record<string, Site | Call> }>;
+
+/** Funciones del código fijo a las que llaman las de arriba: `[desde, a cuánto]`. */
+const FOLLOW = {
+  /** `sub_020720FC(pokémon, ficha, Ball, lugar, terreno, heap)`. */
+  memo: ['memoInBattle', 0x50],
+  /** `Pokedex_SetMonCaughtFlag(pokédex, pokémon)` y `Pokedex_SetMonSeenFlag`, justo antes, en `BattleSystem_SetPokedexSeen`. */
+  caughtFlag: ['dexCaughtInBattle', 0x38],
+  seenFlag: ['dexCaughtInBattle', -0x26],
+} as const;
 
 export interface CatchSites {
   bagBlock: number;
@@ -72,6 +91,14 @@ export interface CatchSites {
   targetMenu: number;
   randomTarget: number;
   deleteBall: number;
+  memoInBattle: number;
+  partyAdd: number;
+  findBox: number;
+  placeInBox: number;
+  dexCaughtInBattle: number;
+  memo: number;
+  caughtFlag: number;
+  seenFlag: number;
 }
 
 /** Los sitios en el código de combate de esta versión, o null si falta algo o no está como se espera. */
@@ -110,6 +137,11 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
         out[name] = at;
       }
     }
+  }
+  for (const [name, [from, at]] of Object.entries(FOLLOW)) {
+    const to = callAt(out[from] + at);
+    if (to === null) return null;
+    out[name] = to;
   }
   return out as unknown as CatchSites;
 }

@@ -879,8 +879,8 @@ export class Duel implements DuoBattle {
     if (!there || (there[0] | (there[1] << 8)) !== 0xd01d) return; // aún no está cargado
     this.catching = true;
     const program = this.program!;
-    const words = [sites.targetMenu, sites.randomTarget, sites.freeTail, sites.exit, sites.deleteBall];
-    [OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall].forEach((i, k) => this.w32(program.ov + i * 4, words[k] | 1));
+    const words = [sites.targetMenu, sites.randomTarget, sites.freeTail, sites.exit, sites.deleteBall, sites.memoInBattle];
+    [OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall, OV.memoInBattle].forEach((i, k) => this.w32(program.ov + i * 4, words[k] | 1));
     this.write(program.throws, new Uint8Array(4 + MAX_THROWS * 4));
     this.write(program.catches, new Uint8Array(4 + MAX_CATCHES * CATCH.size));
     this.deps.memory.writeCode(this.deps.region, catchPatches(sites, { target: program.catchTarget, aim: program.catchAim, start: program.catchStart, caught: program.catchCaught }));

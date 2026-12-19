@@ -34,7 +34,7 @@ export const MAX_MISSED = 12;
 const OV_AT = 0x6bc0;
 const THROWS_AT = 0x6be0;
 const CATCHES_AT = 0x6c00;
-export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4 } as const;
+export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4, memoInBattle: 5 } as const;
 export const CATCH_DATA = { ov: OV_AT, throws: THROWS_AT, catches: CATCHES_AT } as const;
 /** Cada Ball lanzada: el objeto, quién (arriba) y, en el bit más alto, si se ha devuelto. Cada capturado: quién, la Ball y él. */
 export const MAX_THROWS = 6;
@@ -873,6 +873,14 @@ catch_caught:
 catch_caught_keep:
   sub sp, #16
   str r2, [sp]
+  str r3, [sp, #8]
+  ldr r0, [r4]
+  ldr r1, [r4, #${GETTER.ctx}]
+  movs r2, r6
+  ldr r3, =ov
+  ldr r3, [r3, #${OV.memoInBattle * 4}]
+  blx r3
+  ldr r3, [sp, #8]
   ldr r1, =catches
   ldr r0, [r1]
   cmp r0, #${MAX_CATCHES}

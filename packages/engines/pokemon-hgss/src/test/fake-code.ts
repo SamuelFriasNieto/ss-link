@@ -87,6 +87,12 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
   call(CATCH_AT.selection + CATCH_FUNCTIONS.selection.sites.targetMenu.at, 0x0226303c);
   call(CATCH_AT.itemInput + CATCH_FUNCTIONS.itemInput.sites.aim.at, 0x02253de0);
   call(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.deleteBall.at, 0x02233f0c);
+  const sites = CATCH_FUNCTIONS.getPokemon.sites;
+  for (const [name, to] of [['memoInBattle', 0x02256814], ['partyAdd', 0x02074524], ['findBox', 0x02073d54], ['placeInBox', 0x02073bfc], ['dexCaughtInBattle', 0x0223c330]] as const) call(CATCH_AT.getPokemon + sites[name].at, to);
+  // Las que se llaman desde esas: los datos de entrenador y las marcas de la Pokédex.
+  call(0x02256814 + 0x50, 0x020720fc);
+  call(0x0223c330 + 0x38, 0x0202a434);
+  call(0x0223c330 - 0x26, 0x0202a36c);
   if (wrong) put(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.caught.at, [0x4770]);
   return { base: BASE, code };
 }

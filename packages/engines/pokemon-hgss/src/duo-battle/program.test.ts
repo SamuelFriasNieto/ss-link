@@ -15,7 +15,7 @@ const [SAVE_PARTY, SAVE_PROFILE] = [0x02270000, 0x02271000];
 const fn = fakeLayout();
 const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsPointer: FAKE_POINTERS.commands, syncPointer: FAKE_POINTERS.sync };
 /** Las funciones del código de combate, de mentira. */
-const FAKE_OV = { targetMenu: 0x02263000, randomTarget: 0x02253000, freeTail: 0x02247200, exit: 0x02247250, deleteBall: 0x02233f00 };
+const FAKE_OV = { targetMenu: 0x02263000, randomTarget: 0x02253000, freeTail: 0x02247200, exit: 0x02247250, deleteBall: 0x02233f00, memoInBattle: 0x02256800 };
 const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108 }, wildTaskAt: 0x02050b8c };
 
 /** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
@@ -662,7 +662,9 @@ describe('capturar en los salvajes en pareja', () => {
       expect(m.bytes(entry(0) + CATCH.mon, PARTY.mon)).toEqual(new Array(PARTY.mon).fill(0x5a));
       expect(m.r(CTX + BATTLE_CTX.hp + BATTLE_CTX.battleMon)).toBe(0);
       expect(m.stats.get(MON_AT)?.get(MON.hp)).toBe(0);
-      expect(m.log[0]).toMatch(/^deleteBall 2250000/);
+      // Antes de guardarlo, el juego le pone la Ball, el lugar y los datos del retado, como al capturar a solas.
+      expect(m.log[0]).toMatch(new RegExp(`^memoInBattle ${BS.toString(16)} ${CTX.toString(16)} ${MON_AT.toString(16)} `));
+      expect(m.log[1]).toMatch(/^deleteBall 2250000/);
       expect(m.log.at(-1)).toMatch(/^exit/);
       expect([m.r(GW + GETTER.state), m.r(GW + GETTER.counter)]).toEqual([32, 1]);
     });

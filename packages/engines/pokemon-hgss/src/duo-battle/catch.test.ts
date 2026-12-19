@@ -16,6 +16,14 @@ describe('los sitios del código de combate para capturar', () => {
       targetMenu: 0x0226303c,
       randomTarget: 0x02253de0,
       deleteBall: 0x02233f0c,
+      memoInBattle: 0x02256814,
+      partyAdd: 0x02074524,
+      findBox: 0x02073d54,
+      placeInBox: 0x02073bfc,
+      dexCaughtInBattle: 0x0223c330,
+      memo: 0x020720fc,
+      caughtFlag: 0x0202a434,
+      seenFlag: 0x0202a36c,
     });
   });
 
