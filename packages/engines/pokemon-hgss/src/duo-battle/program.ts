@@ -27,6 +27,30 @@ const JOINS_AT = 0x6b48;
 const MISSED_AT = 0x6b80;
 export const MAX_MISSED = 12;
 /** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
+/**
+ * Capturar en los salvajes en pareja (ADR 0048): las funciones del código de combate a las que llama nuestro código, que
+ * escribe `Duel` al cargarse cada combate (cambian de sitio con cada versión); las Balls lanzadas y lo capturado.
+ */
+const OV_AT = 0x6bc0;
+const THROWS_AT = 0x6be0;
+const CATCHES_AT = 0x6c00;
+export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4 } as const;
+/** Cada Ball lanzada: el objeto, quién (arriba) y, en el bit más alto, si se ha devuelto. Cada capturado: quién, la Ball y él. */
+export const MAX_THROWS = 6;
+export const MAX_CATCHES = 2;
+export const CATCH = { size: 240, thrower: 0, ball: 1, mon: 4, sideShift: 16, returnedShift: 24 } as const;
+/** En el combate (`BattleContext`) y en la tarea que captura (`GetterWork`). */
+export const BATTLE_CTX = { attacker: 0x64, target: 0x6c, actions: 0x21a8, hp: 0x2d8c, battleMon: 0xc0 } as const;
+export const GETTER = { ctx: 4, ballData: 8, captureType: 0x24, state: 0x28, ballId: 0x2c, counter: 0x34 } as const;
+/** `BTLPOCKETLIST_BALLS`, y el alcance con el que el menú de blanco solo deja elegir a un rival (`RANGE_FRONT`). */
+const BALLS_PAGE = 2;
+const FOES_ONLY = 0x400;
+/** Los pasos de `Task_GetPokemon` que acaban: sin acabar el combate, y con el Pokémon capturado. */
+const GETTER_GOES_ON = 32;
+const GETTER_CAUGHT = 33;
+/** Lo que pasa a hacer el que elige: actuar, o elegir el blanco (`SSI_STATE_13` y `SSI_STATE_6`). */
+const SELECT_ACT = 13;
+const SELECT_TARGET = 6;
 export const OUT_ROOM = 0x1ff0;
 export const IN_ROOM = 0x3ff0;
 const MARK = 0x42445353; // "SSDB"
@@ -705,6 +729,210 @@ wild_out:
   pop {r4, r5, r6, r7, pc}
 
 .pool
+; ---- Capturar (ADR 0048). Se llega con bl desde el código de combate, sin sitio propio en la pila.
+; Lo elegido en la mochila (r2), de quién (r4), su paso (r5), el combate (r7); ctx en la pila del juego.
+catch_target:
+  push {r4, r6, r7, lr}
+  ldr r6, [sp, #0x2c]
+  lsrs r0, r2, #16
+  lsls r0, r0, #24
+  lsrs r0, r0, #24
+  cmp r0, #${BALLS_PAGE}
+  bne catch_target_act
+  lsls r2, r4, #4
+  adds r2, r2, r6
+  ldr r0, =actionTarget
+  adds r2, r2, r0
+  ldr r0, =hpOne
+  ldr r1, [r6, r0]
+  ldr r0, =hpThree
+  ldr r3, [r6, r0]
+  cmp r1, #0
+  beq catch_target_three
+  cmp r3, #0
+  beq catch_target_one
+  movs r0, r7
+  movs r1, r6
+  ldr r2, =foesOnly
+  movs r3, r4
+  ldr r6, =ov
+  ldr r6, [r6, #${OV.targetMenu * 4}]
+  blx r6
+  movs r0, #${SELECT_TARGET}
+  strb r0, [r5]
+  b catch_target_out
+catch_target_one:
+  movs r0, #1
+  str r0, [r2]
+  b catch_target_act
+catch_target_three:
+  movs r0, #3
+  str r0, [r2]
+catch_target_act:
+  movs r0, #${SELECT_ACT}
+  strb r0, [r5]
+catch_target_out:
+  pop {r4, r6, r7, pc}
+
+; El blanco de quien usa un objeto (r0: el combate; r1: ctx; r2: quién). Con una Ball, el elegido, y se apunta.
+catch_aim:
+  push {r4, r5, r6, lr}
+  movs r4, r1
+  movs r5, r2
+  lsls r6, r5, #4
+  adds r6, r6, r4
+  ldr r3, =actionItem
+  ldr r3, [r6, r3]
+  lsrs r3, r3, #16
+  lsls r3, r3, #24
+  lsrs r3, r3, #24
+  cmp r3, #${BALLS_PAGE}
+  bne catch_aim_game
+  ldr r3, =actionTarget
+  ldr r6, [r6, r3]
+  cmp r6, #1
+  beq catch_aim_ball
+  cmp r6, #3
+  bne catch_aim_game
+catch_aim_ball:
+  ldr r1, =throws
+  ldr r0, [r1]
+  cmp r0, #${MAX_THROWS}
+  bhs catch_aim_done
+  adds r2, r0, #1
+  str r2, [r1]
+  lsls r0, r0, #2
+  adds r0, r0, r1
+  lsls r2, r5, #4
+  adds r2, r2, r4
+  ldr r3, =actionItem
+  ldr r3, [r2, r3]
+  lsls r3, r3, #16
+  lsrs r3, r3, #16
+  lsls r2, r5, #${CATCH.sideShift}
+  orrs r3, r2
+  str r3, [r0, #4]
+catch_aim_done:
+  movs r0, r6
+  pop {r4, r5, r6, pc}
+catch_aim_game:
+  ldr r3, =ov
+  ldr r3, [r3, #${OV.randomTarget * 4}]
+  blx r3
+  pop {r4, r5, r6, pc}
+
+; El primer paso de la captura (r4: la tarea; r6: ctx; r7: el blanco). Si ya no está, la Ball se devuelve sin lanzarla.
+catch_start:
+  movs r0, #${BATTLE_CTX.battleMon}
+  muls r0, r7
+  adds r0, r0, r6
+  ldr r1, =hp
+  ldr r0, [r0, r1]
+  cmp r0, #0
+  bne catch_start_game
+  ldr r1, =throws
+  ldr r0, [r1]
+  cmp r0, #0
+  beq catch_start_free
+  lsls r0, r0, #2
+  adds r0, r0, r1
+  ldr r2, [r0]
+  movs r3, #1
+  lsls r3, r3, #${CATCH.returnedShift}
+  orrs r2, r3
+  str r2, [r0]
+catch_start_free:
+  ldr r3, =ov
+  ldr r3, [r3, #${OV.freeTail * 4}]
+  bx r3
+catch_start_game:
+  ldr r0, [r4, #${GETTER.captureType}]
+  cmp r0, #0
+  bx lr
+
+; Capturado (r0: él; r4: la tarea; r7: dónde estaba). Si queda el otro salvaje, o si lo ha capturado el compañero, se guarda
+; aquí, deja el campo y el combate sigue o acaba; si no, como el juego, con su ficha de la Pokédex y su mote.
+catch_caught:
+  movs r6, r0
+  ldr r1, [r4, #${GETTER.ctx}]
+  movs r2, #4
+  subs r2, r2, r7
+  movs r3, #${BATTLE_CTX.battleMon}
+  muls r2, r3
+  adds r2, r2, r1
+  ldr r3, =hp
+  ldr r2, [r2, r3]
+  ldr r3, [r1, #${BATTLE_CTX.attacker}]
+  cmp r2, #0
+  bne catch_caught_keep
+  cmp r3, #0
+  bne catch_caught_keep
+  ldr r0, [r4]
+  bx lr
+catch_caught_keep:
+  sub sp, #16
+  str r2, [sp]
+  ldr r1, =catches
+  ldr r0, [r1]
+  cmp r0, #${MAX_CATCHES}
+  bhs catch_caught_stored
+  adds r2, r0, #1
+  str r2, [r1]
+  movs r2, #${CATCH.size}
+  muls r0, r2
+  adds r0, r0, r1
+  adds r0, #4
+  strb r3, [r0, #${CATCH.thrower}]
+  ldr r2, [r4, #${GETTER.ballId}]
+  strb r2, [r0, #${CATCH.ball}]
+  adds r0, #${CATCH.mon}
+  movs r1, r6
+  movs r2, #${PARTY.mon / 4}
+catch_caught_copy:
+  ldr r3, [r1]
+  str r3, [r0]
+  adds r0, #4
+  adds r1, #4
+  subs r2, #1
+  bne catch_caught_copy
+catch_caught_stored:
+  ldr r1, [r4, #${GETTER.ctx}]
+  movs r2, #${BATTLE_CTX.battleMon}
+  movs r0, r7
+  muls r0, r2
+  adds r0, r0, r1
+  ldr r3, =hp
+  adds r0, r0, r3
+  movs r2, #0
+  str r2, [r0]
+  str r2, [sp, #4]
+  movs r0, r6
+  movs r1, #${MON.hp}
+  add r2, sp, #4
+  ldr r3, =setMon
+  blx r3
+  ldr r0, [r4, #${GETTER.ballData}]
+  ldr r3, =ov
+  ldr r3, [r3, #${OV.deleteBall * 4}]
+  blx r3
+  ldr r2, [sp]
+  add sp, #16
+  cmp r2, #0
+  beq catch_caught_last
+  movs r0, #${GETTER_GOES_ON}
+  str r0, [r4, #${GETTER.state}]
+  movs r0, #1
+  str r0, [r4, #${GETTER.counter}]
+  b catch_caught_out
+catch_caught_last:
+  movs r0, #${GETTER_CAUGHT}
+  str r0, [r4, #${GETTER.state}]
+catch_caught_out:
+  ldr r3, =ov
+  ldr r3, [r3, #${OV.exit * 4}]
+  bx r3
+
+.pool
 ; ---- Pone al día en la partida (r1) a los Pokémon que han luchado (r0), reconocidos por su PID. No añade ni quita.
 merge:
   push {r4, r5, r6, r7, lr}
@@ -783,6 +1011,14 @@ export interface Program {
   encounter: number;
   /** Lo que sustituye a la tarea del salvaje en los encuentros de andar, o null si en esta versión no hay salvajes en pareja. */
   wild: number | null;
+  /** Capturar (ADR 0048): dónde van las funciones del código de combate, las Balls lanzadas, lo capturado y nuestro código. */
+  ov: number;
+  throws: number;
+  catches: number;
+  catchTarget: number;
+  catchAim: number;
+  catchStart: number;
+  catchCaught: number;
   /** El código, y lo que se cambia en el del juego. */
   pieces: MemoryPiece[];
 }
@@ -810,6 +1046,15 @@ export function buildProgram(code: BattleCode, base: number, wild: WildCode | nu
     allFree: ALL_FREE,
     notOurs: NOT_OURS,
     wildTask: (wild?.fn.wildTask ?? 0) | 1,
+    ov: base + OV_AT,
+    throws: base + THROWS_AT,
+    catches: base + CATCHES_AT,
+    hp: BATTLE_CTX.hp,
+    hpOne: BATTLE_CTX.hp + BATTLE_CTX.battleMon,
+    hpThree: BATTLE_CTX.hp + 3 * BATTLE_CTX.battleMon,
+    actionTarget: BATTLE_CTX.actions + 4,
+    actionItem: BATTLE_CTX.actions + 8,
+    foesOnly: FOES_ONLY,
   });
   if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + (PACKED_WORDS + WILD_WORDS) * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
   const whole = new Uint8Array(BOX_AT);
@@ -835,6 +1080,13 @@ export function buildProgram(code: BattleCode, base: number, wild: WildCode | nu
     wait: labels.wait | 1,
     encounter,
     wild: wildAt,
+    ov: base + OV_AT,
+    throws: base + THROWS_AT,
+    catches: base + CATCHES_AT,
+    catchTarget: labels.catch_target | 1,
+    catchAim: labels.catch_aim | 1,
+    catchStart: labels.catch_start | 1,
+    catchCaught: labels.catch_caught | 1,
     pieces: [
       { address: base, bytes: whole },
       ...REPLACED.map(([name, label]) => jump(code.fn[name], labels[label] | 1)),

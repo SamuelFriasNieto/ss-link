@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
-import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, GAIN, MAX_MISSED, MON, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;
@@ -14,6 +14,8 @@ const [SAVE_PARTY, SAVE_PROFILE] = [0x02270000, 0x02271000];
 
 const fn = fakeLayout();
 const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsPointer: FAKE_POINTERS.commands, syncPointer: FAKE_POINTERS.sync };
+/** Las funciones del código de combate, de mentira. */
+const FAKE_OV = { targetMenu: 0x02263000, randomTarget: 0x02253000, freeTail: 0x02247200, exit: 0x02247250, deleteBall: 0x02233f00 };
 const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108 }, wildTaskAt: 0x02050b8c };
 
 /** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
@@ -45,10 +47,17 @@ class Machine {
     for (const { address, bytes } of this.program.pieces) this.put(address, bytes);
   }
 
+  /** Registros con los que nos llama el código del juego, además de los argumentos. */
+  regs: Record<number, number> = {};
+  private last = new Uint32Array(16);
+  regs6 = () => this.last[6];
+
   call(address: number, ...args: number[]): number {
     const r = new Uint32Array(16);
     args.forEach((v, i) => (r[i] = v));
     [r[4], r[5], r[6], r[7], r[13]] = [41, 51, 61, 71, STACK];
+    for (const [i, v] of Object.entries(this.regs)) r[Number(i)] = v;
+    this.last = r;
     const game = (name: BattleFunction, run: (r: Uint32Array) => number | void): [number, (r: Uint32Array) => number | void] => [fn[name], run];
     runThumb(
       {
@@ -86,11 +95,13 @@ class Machine {
           game('jumpTask', (a) => void this.log.push(`jump ${a[0].toString(16)} ${a[1] === (fn.blackout | 1) ? 'blackout' : '?'}`)),
           game('encounterTask', () => (this.log.push('game'), 0)),
           [WILD.fn.wildTask, () => (this.log.push('wild game'), 0)],
+          ...Object.entries(FAKE_OV).map(([name, at]) => [at, (a: Uint32Array) => (this.log.push(`${name} ${[...a.slice(0, 4)].map((v) => v.toString(16)).join(' ')}`), name === 'randomTarget' ? 1 : 0)] as [number, (r: Uint32Array) => number]),
           [0x02001000, (a) => (this.log.push(`called ${[...a.slice(0, 4), this.r(a[13]), this.r(a[13] + 4), this.r(a[13] + 8)].join(' ')}`), 99)],
         ]),
       },
       address,
       20_000,
+      address === this.program.catchCaught ? [6] : [],
     );
     return r[0];
   }
@@ -545,6 +556,131 @@ describe('los salvajes en pareja', () => {
     expect(m.bytes(PROFILES[0], 32)).toEqual(new Array(32).fill(0xaa));
     expect(m.log).toEqual(['wild game']);
     expect([m.box(BOX.phase), m.box(BOX.result), m.box(BOX.task)]).toEqual([PHASE.done, 4, 0]);
+  });
+});
+
+describe('capturar en los salvajes en pareja', () => {
+  const CTX = 0x02200000;
+  const BS = 0x02210000;
+  const GW = 0x02220000;
+  const MON_AT = 0x02230000;
+  const hp = (battler: number, value: number) => m.w(CTX + BATTLE_CTX.hp + battler * BATTLE_CTX.battleMon, value);
+  const action = (battler: number, item: number, page: number, target = 0) => m.w(CTX + BATTLE_CTX.actions + battler * 16 + 4, target, item | (page << 16));
+  /** Lo que hay en la pila de la función del juego que nos llama: `ctx` en `[sp, #0x1c]`. */
+  const STACK_TOP = 0x023ff000;
+  beforeEach(() => {
+    Object.values(OV).forEach((i) => m.w(m.program.ov + i * 4, Object.values(FAKE_OV)[i] | 1));
+    hp(1, 20);
+    hp(3, 15);
+  });
+
+  describe('lo elegido en la mochila', () => {
+    const STATE = 0x02240000;
+    const chosen = (battler: number, item: number, page: number) => {
+      action(battler, item, page);
+      m.w(STACK_TOP + 0x1c, CTX);
+      m.call(m.program.catchTarget, 0, 0, item | (page << 16), 0);
+      return m.bytes(STATE, 1)[0];
+    };
+    beforeEach(() => {
+      // r4: quién elige; r5: su paso; r7: el combate.
+      m.regs = { 4: 2, 5: STATE, 7: BS };
+    });
+
+    test('una Ball con dos salvajes: el menú de elegir blanco, solo entre ellos', () => {
+      expect(chosen(2, 4, 2)).toBe(6);
+      expect(m.log).toEqual([`targetMenu ${BS.toString(16)} ${CTX.toString(16)} 400 2`]);
+    });
+
+    test('con uno solo, ese es el blanco', () => {
+      hp(1, 0);
+      expect(chosen(2, 4, 2)).toBe(13);
+      expect(m.r(CTX + BATTLE_CTX.actions + 2 * 16 + 4)).toBe(3);
+      expect(m.log).toEqual([]);
+    });
+
+    test('otro objeto, como siempre', () => {
+      expect(chosen(0, 17, 0)).toBe(13);
+      expect(m.log).toEqual([]);
+    });
+  });
+
+  describe('el blanco de la Ball', () => {
+    const aim = (battler: number) => m.call(m.program.catchAim, BS, CTX, battler);
+
+    test('es el elegido, y se apunta quién la lanza y cuál', () => {
+      action(2, 4, 2, 3);
+      expect(aim(2)).toBe(3);
+      expect([m.r(m.program.throws), m.r(m.program.throws + 4)]).toEqual([1, 4 | (2 << 16)]);
+    });
+
+    test('otro objeto, el del juego', () => {
+      action(0, 17, 0, 3);
+      expect(aim(0)).toBe(1);
+      expect(m.log).toEqual([expect.stringMatching(new RegExp(`^randomTarget ${BS.toString(16)} ${CTX.toString(16)} 0 `))]);
+      expect(m.r(m.program.throws)).toBe(0);
+    });
+  });
+
+  describe('la Ball sale', () => {
+    const start = (target: number) => {
+      m.w(GW + GETTER.captureType, 0);
+      m.regs = { 4: GW, 6: CTX, 7: target };
+      return m.call(m.program.catchStart);
+    };
+
+    test('hacia un salvaje que sigue ahí: como siempre', () => {
+      start(3);
+      expect(m.log).toEqual([]);
+    });
+
+    test('si su blanco ya ha sido capturado, se devuelve sin lanzarla', () => {
+      action(0, 4, 2, 3);
+      m.call(m.program.catchAim, BS, CTX, 0);
+      hp(3, 0);
+      start(3);
+      expect(m.log.at(-1)).toMatch(/^freeTail/);
+      expect(m.r(m.program.throws + 4) >>> CATCH.returnedShift).toBe(1);
+    });
+  });
+
+  describe('capturado', () => {
+    const caught = (thrower: number, battler: number) => {
+      m.w(CTX + BATTLE_CTX.attacker, thrower);
+      m.w(GW, BS, CTX, 0x02250000);
+      m.w(GW + GETTER.ballId, 5);
+      m.put(MON_AT, new Uint8Array(PARTY.mon).fill(0x5a));
+      m.regs = { 4: GW, 7: battler };
+      return m.call(m.program.catchCaught, MON_AT);
+    };
+    const entry = (i: number) => m.program.catches + 4 + i * CATCH.size;
+
+    test('si queda el otro: se guarda, deja el campo y el combate sigue', () => {
+      caught(0, 1);
+      expect(m.r(m.program.catches)).toBe(1);
+      expect(m.bytes(entry(0), 2)).toEqual([0, 5]);
+      expect(m.bytes(entry(0) + CATCH.mon, PARTY.mon)).toEqual(new Array(PARTY.mon).fill(0x5a));
+      expect(m.r(CTX + BATTLE_CTX.hp + BATTLE_CTX.battleMon)).toBe(0);
+      expect(m.stats.get(MON_AT)?.get(MON.hp)).toBe(0);
+      expect(m.log[0]).toMatch(/^deleteBall 2250000/);
+      expect(m.log.at(-1)).toMatch(/^exit/);
+      expect([m.r(GW + GETTER.state), m.r(GW + GETTER.counter)]).toEqual([32, 1]);
+    });
+
+    test('lo del compañero, aunque sea el último: se guarda y el combate acaba capturado', () => {
+      hp(3, 0);
+      caught(2, 1);
+      expect(m.bytes(entry(0), 1)).toEqual([2]);
+      expect(m.r(GW + GETTER.state)).toBe(33);
+      expect(m.log.at(-1)).toMatch(/^exit/);
+    });
+
+    test('lo del retado cuando es el último: como el juego, con su ficha y su mote', () => {
+      hp(3, 0);
+      expect(caught(0, 1)).toBe(BS);
+      expect(m.regs6()).toBe(MON_AT);
+      expect([m.r(m.program.catches), m.log]).toEqual([0, []]);
+    });
   });
 });
 
