@@ -651,6 +651,17 @@ describe('salir sin guardar (issue 37)', () => {
     expect(a2.duo.panel().partner).toMatchObject({ name: 'Bea', always: true });
     expect([a2.story.beatenKeys, a2.story.beatenTrainers]).toEqual([[], []]);
   });
+
+  test('«Unirme a los salvajes de mi pareja» viene encendida, y apagada se recuerda con la pareja', async () => {
+    const { a } = await paired();
+    expect([a.duo.joinWild, a.duo.panel().partner?.joinWild]).toEqual([true, undefined]);
+    a.duo.joinWild = false;
+    expect(a.duo.panel().partner?.joinWild).toBe(false);
+    const later = room();
+    const a2 = reopen(later, 'a2', a);
+    await later.tick(3);
+    expect(a2.duo.joinWild).toBe(false);
+  });
 });
 
 describe('deshacer la pareja', () => {

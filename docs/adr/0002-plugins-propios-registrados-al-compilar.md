@@ -1,6 +1,5 @@
 # 0002. Plugins propios registrados al compilar
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

@@ -71,7 +71,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, news, always, noBattles, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; noBattles?: string; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, news, always, joinWild, noBattles, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -87,6 +87,13 @@ function Friend({ f, news, always, noBattles, send, onEnd, channel }: { f: Frien
           <button type="button" onClick={() => send({ t: 'battle-ask-first' })}>
             Preguntarme antes
           </button>
+        </p>
+      )}
+      {joinWild !== undefined && (
+        <p>
+          <label>
+            <input type="checkbox" checked={joinWild} onChange={(e) => send({ t: 'wild-join', on: e.target.checked })} /> Unirme a los salvajes de mi pareja
+          </label>
         </p>
       )}
       {'reason' in f.party ? (
@@ -283,6 +290,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
             f={f}
             news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined}
             always={f.duo?.state === 'partner' && partner?.always}
+            joinWild={f.duo?.state === 'partner' ? partner?.joinWild !== false : undefined}
             noBattles={f.duo?.state === 'partner' ? partner?.noBattles : undefined}
             send={send}
             onEnd={onEnd}

@@ -32,7 +32,7 @@ export const DOM_MODULES = ['react', 'react-dom'];
  * ¿Puede este archivo usar plataforma o DOM? `rel` es la ruta del archivo relativa al paquete.
  * Adaptadores y apps pueden usar plataforma; apps, también DOM.
  * En una funcionalidad: `src/desktop/` puede usar plataforma y `src/ui/` puede usar DOM.
- * En una familia: `src/ui/` puede usar DOM (la interfaz común a sus juegos, ADR 0022), nunca plataforma.
+ * En una familia: `src/ui/` puede usar DOM (la interfaz común a sus juegos, ADR 0052), nunca plataforma.
  */
 export function allows(kind, rel) {
   if (kind === 'app') return { platform: true, dom: true };

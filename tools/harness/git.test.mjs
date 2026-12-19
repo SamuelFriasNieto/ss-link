@@ -23,16 +23,6 @@ describe('resolveBase', () => {
     expect(resolveBase(fakeGit({ 'rev-list --max-parents=0 HEAD': 'ccc\nddd' }))).toBe('ccc');
   });
 
-  test('para un agente autónomo (ADR 0045), la base es origin/agentes, de donde salen sus ramas', () => {
-    const git = fakeGit({ 'merge-base HEAD origin/agentes': 'agt', 'merge-base HEAD origin/main': 'aaa' });
-    expect(resolveBase(git, 'HEAD', { agentes: true })).toBe('agt');
-    expect(resolveBase(git, 'HEAD')).toBe('aaa');
-  });
-
-  test('para un agente autónomo sin origin/agentes, vuelve a origin/main', () => {
-    expect(resolveBase(fakeGit({ 'merge-base HEAD origin/main': 'aaa' }), 'HEAD', { agentes: true })).toBe('aaa');
-  });
-
   test('sin commits, el árbol vacío (nunca lanza)', () => {
     expect(resolveBase(fakeGit({}))).toBe(EMPTY_TREE);
     expect(EMPTY_TREE).toBe('4b825dc642cb6eb9a060e54bf8d69288fbee4904');

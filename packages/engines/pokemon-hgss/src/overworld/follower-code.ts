@@ -1,7 +1,7 @@
 // Lo que hace falta del juego para poner en el mapa el Pokémon que sigue a un amigo (ADR 0049), buscado por su huella como
 // el resto (ADR 0028). Los nombres son los de github.com/pret/pokeheartgold (`src/follow_mon.c`).
 import type { MemoryView } from '@ss-link/core';
-import { CodeFinder, fingerprint } from '../code-finder';
+import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 
 export interface FollowerCode {
   /** `FollowMon_SetObjectParams(object, species, form, shiny)`: especie, tamaño y variocolor. Solo toca a ese personaje. */

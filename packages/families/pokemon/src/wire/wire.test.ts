@@ -23,7 +23,7 @@ import {
 const chikorita: PartyMon = partyMon({ pid: 0xdeadbeef, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
 describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
-  test('lleva lo que muestran los paneles, con el detalle de la tarjeta (ADR 0021), y vuelve igual', () => {
+  test('lleva lo que muestran los paneles, con el detalle de la tarjeta (ADR 0051), y vuelve igual', () => {
     const w = toWirePartyMon({ ...chikorita, extra: 'no viaja' } as PartyMon);
     expect(w).toEqual({
       pid: 0xdeadbeef,

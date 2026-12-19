@@ -5,9 +5,7 @@
 // El bloque lee dos datos: qué huecos del equipo pueden cobrar sin luchar, y qué parte. Con los dos a cero, hace lo mismo
 // que el original: apagar la opción es ponerlos a cero, sin tocar código.
 import { MemoryView, type MemoryPiece } from '@ss-link/core';
-import type { Overlay } from '@ss-link/system-nds';
-import { CodeFinder, fingerprint } from '../code-finder';
-import { assemble } from '../thumb-asm';
+import { assemble, CodeFinder, fingerprint, type Overlay } from '@ss-link/system-nds';
 
 /** Lo que ocupa el bloque: la marca, los dos datos y el código. */
 export const BLOCK_SIZE = 0x80;

@@ -1,6 +1,5 @@
 # 0009. Capacidades con respaldo de familia
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

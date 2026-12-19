@@ -1,6 +1,5 @@
 # 0004. Monorepo pnpm con paquetes solo-fuente
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

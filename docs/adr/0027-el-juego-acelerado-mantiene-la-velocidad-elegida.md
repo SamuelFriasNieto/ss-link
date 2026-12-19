@@ -1,6 +1,5 @@
 # 0027. El juego acelerado mantiene la velocidad elegida
 
-- Estado: Aceptado
 - Fecha: 2026-12-13
 - Precisado por 0032: el núcleo propio también deja de dibujar el 2D de los fotogramas que no se ven.
 

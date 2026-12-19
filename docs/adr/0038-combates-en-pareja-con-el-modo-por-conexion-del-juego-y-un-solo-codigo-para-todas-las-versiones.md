@@ -1,11 +1,10 @@
 # 0038. Combates en pareja con el modo por conexión del juego y un solo código para todas las versiones
 
-- Estado: Propuesto (0047 amplía `DUO_BATTLE` con ajustes de la pareja)
 - Fecha: 2026-12-14
 
 ## Contexto
 
-La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario quiere pelear los combates de la historia con su compañero, desde donde esté cada uno, y que funcione en todas las versiones de HeartGold y SoulSilver **con un solo código**. El diseño está en `docs/superpowers/specs/2026-12-14-combates-en-pareja-design.md`.
+La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario quiere pelear los combates de la historia con su compañero, desde donde esté cada uno, y que funcione en todas las versiones de HeartGold y SoulSilver **con un solo código**.
 
 ## Decisión
 
@@ -19,7 +18,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 - **La espera:** todos los combates de la historia pasan por un sitio. Ahí se retienen los de entrenador hasta que se decide si son a solas.
 - **El cierre:** antes de que el juego copie el resultado a la partida, se le pone delante lo que esa partida ya tenía, con sus Pokémon que han luchado al día. No añade ni quita ninguno. Además se guarda una copia antes de empezar y, si la ficha o quiénes son los Pokémon no coinciden al volver, se restaura.
 
-**Ninguna dirección del juego está escrita.** Las 33 funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`tools/duo-battle/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`).
+**Ninguna dirección del juego está escrita.** Las 33 funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`tools/duo-battle/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`, del sistema `nds`, que también guarda la búsqueda por huella: sirven a cualquier juego de DS).
 
 ## Alternativas consideradas
 

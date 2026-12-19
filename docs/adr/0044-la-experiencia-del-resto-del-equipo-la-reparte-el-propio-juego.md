@@ -1,11 +1,10 @@
 # 0044. La experiencia del resto del equipo la reparte el propio juego
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto
 
-Se quiere que los Pokémon que no combaten ganen una parte de la experiencia (issue #36, `docs/superpowers/specs/2026-12-14-reparto-de-experiencia-design.md`). En los combates normales la reparte el juego, con código que se carga con cada combate. En los combates en pareja la repartimos nosotros (ADR 0038), solo a los tres que luchan.
+Se quiere que los Pokémon que no combaten ganen una parte de la experiencia (issue #36). En los combates normales la reparte el juego, con código que se carga con cada combate. En los combates en pareja la repartimos nosotros (ADR 0038), solo a los tres que luchan.
 
 ## Decisión
 

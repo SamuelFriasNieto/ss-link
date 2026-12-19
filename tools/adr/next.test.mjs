@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test } from 'vitest';
-import { nextAdrPath } from './next.mjs';
+import { fillTemplate, nextAdrPath } from './next.mjs';
 
 const dirs = [];
 afterEach(() => {
@@ -36,4 +37,12 @@ test('solo la plantilla también empieza en 0001', () => {
 
 test('funciona aunque no exista la carpeta', () => {
   expect(nextAdrPath(tempDir(), 'Primera')).toBe('docs/adr/0001-primera.md');
+});
+
+test('rellena la plantilla con el número, el título y la fecha, sin estado', () => {
+  const template = readFileSync(fileURLToPath(new URL('../../docs/adr/0000-plantilla.md', import.meta.url)), 'utf8');
+  const adr = fillTemplate(template, 'docs/adr/0056-usar-zustand.md', 'Usar Zustand', '2026-12-19');
+  expect(adr).toMatch(/^# 0056\. Usar Zustand\n/);
+  expect(adr).toContain('- Fecha: 2026-12-19');
+  expect(adr).not.toMatch(/Estado|AAAA/);
 });

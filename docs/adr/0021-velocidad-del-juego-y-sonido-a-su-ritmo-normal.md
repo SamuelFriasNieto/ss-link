@@ -1,13 +1,12 @@
 # 0021. Velocidad del juego y sonido a su ritmo normal
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 - Precisado por 0023: el ritmo lo marca la pantalla, la velocidad que se mantiene es entera y las ondas cuadradas se tocan de otra forma.
 - Precisado por 0027: la velocidad solo baja cuando el juego no llega a la elegida.
 
 ## Contexto
 
-La barra del emulador (`docs/superpowers/specs/2026-12-12-barra-emulador-design.md`) deja jugar entre 0,5× y 5×, y el usuario quiere que la música y los efectos suenen a 1× aunque el juego vaya acelerado. El núcleo libretro solo da el sonido ya mezclado, a la velocidad del juego.
+La barra del emulador deja jugar entre 0,5× y 5×, y el usuario quiere que la música y los efectos suenen a 1× aunque el juego vaya acelerado. El núcleo libretro solo da el sonido ya mezclado, a la velocidad del juego.
 
 Además, las funcionalidades cuentan fotogramas para saber cuándo leer y cuándo mandar datos a la sala: a 5×, mandarían cinco veces más mensajes al servidor.
 

@@ -99,3 +99,24 @@ test('valida nivel y ajustes de la pareja', () => {
   for (const bad of [{ difficulty: 'hard' }, { at: Infinity }, { trainers: 51 }, { bosses: -50.5 }])
     expect(parseDuoMsg({ ...msg, settings: { ...settings, ...bad } })).toBeNull();
 });
+
+describe('salvajes en pareja (ADR 0050)', () => {
+  const WILD = { species: [19, 16], transition: 0, music: 1116 };
+  test('«puedo unirme a unos salvajes» y la invitación de unos salvajes, sin entrenadores', () => {
+    expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: true })).toEqual({ v: 1, t: 'ready', able: true, battle: null, wild: true });
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD })).toEqual({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD });
+  });
+
+  test.each([
+    ['sin especies', { ...WILD, species: [] }],
+    ['con una especie imposible', { ...WILD, species: [0] }],
+    ['con la música fuera de rango', { ...WILD, music: 0x10000 }],
+  ])('unos salvajes que no cuadran (%s) se descartan', (_what, wild) => {
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild })).toBeNull();
+  });
+
+  test('sin entrenadores y sin salvajes no es una invitación', () => {
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [] })).toBeNull();
+    expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: 'sí' })).toBeNull();
+  });
+});

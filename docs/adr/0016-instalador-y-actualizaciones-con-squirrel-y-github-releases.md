@@ -1,13 +1,12 @@
 # 0016. Instalador y actualizaciones con Squirrel y GitHub Releases
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 - Precisado por 0017: las versiones se publican solas al unir a `main`, sin borrador ni etiquetas a mano.
 - Precisado por 0032: el núcleo fijado puede ser uno propio, compilado y publicado desde este repositorio.
 
 ## Contexto
 
-Los amigos del usuario tienen que poder jugar sin Node, pnpm ni el código, y van a salir versiones nuevas a menudo. La app, además, solo funcionaba dentro del repositorio, se podía abrir dos veces con la misma partida y usaba un núcleo distinto según el día en que se descargara. Diseño: `docs/superpowers/specs/2026-12-12-instalador-windows-design.md`.
+Los amigos del usuario tienen que poder jugar sin Node, pnpm ni el código, y van a salir versiones nuevas a menudo. La app, además, solo funcionaba dentro del repositorio, se podía abrir dos veces con la misma partida y usaba un núcleo distinto según el día en que se descargara.
 
 ## Decisión
 

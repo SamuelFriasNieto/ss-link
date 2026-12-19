@@ -1,11 +1,12 @@
 // Dónde están las funciones de HeartGold/SoulSilver que hacen falta para poner personajes en el mapa (ADR 0028). Se
 // buscan por su huella: las primeras instrucciones de cada una, iguales en todas las versiones aunque cambien de sitio.
 // Los nombres son los de github.com/pret/pokeheartgold.
-import type { MemoryView } from '@ss-link/core';
-import { CodeFinder, fingerprint } from '../code-finder';
+import type { MemoryPart, MemoryView } from '@ss-link/core';
+import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 import { findFollowerCode, type FollowerCode } from './follower-code';
 
-export { CODE_PART } from '../code-finder';
+/** Donde vive el código fijo de HG/SS, que es donde se busca. Lo que se carga y se descarga va después. */
+export const CODE_PART: MemoryPart = { address: 0x02000000, length: 0x110000 };
 
 export interface GameCode {
   /** `MapObject_Create(manager, x, z, facing, sprite, movement, map)`: pone un personaje en el mapa. */

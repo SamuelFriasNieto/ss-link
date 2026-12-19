@@ -1,6 +1,5 @@
 # 0047. Dificultad e igualación de niveles en pareja
 
-- Estado: Propuesto
 - Fecha: 2026-12-19
 
 ## Contexto
