@@ -1,6 +1,6 @@
 // El código de un combate en pareja, de mentira, para los tests: cada función con su huella, puesta donde se diga y con
 // los saltos y las constantes que la distinguen de las que empiezan igual.
-import { CATCH_FUNCTIONS } from '../duo-battle/catch';
+import { CATCH_FUNCTIONS, ROOM } from '../duo-battle/catch';
 import { type BattleFunction, PRINTS, WALK_READS_TASK, WILD_PRINTS } from '../duo-battle/functions';
 
 export const FAKE_POINTERS = { commands: 0x021d416c, sync: 0x021d418c, linkSetup: 0x0203f000, pokedexGet: 0x0203f100 };
@@ -103,3 +103,13 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
   return { base: BASE, code };
 }
 
+
+/** La mochila de mentira (el trozo 8), con la llamada que cuenta el equipo. */
+export const BAG_OVERLAY_BASE = 0x0221be60;
+export const ROOM_AT = BAG_OVERLAY_BASE + 0x6f06 + ROOM.at;
+export function fakeBagOverlay() {
+  const code = new Uint8Array(0x10000);
+  const dv = new DataView(code.buffer);
+  ROOM.print.split(' ').forEach((h, i) => dv.setUint16(0x6f06 + i * 2, h === '....' ? 0xf000 : parseInt(h, 16), true));
+  return { base: BAG_OVERLAY_BASE, code };
+}

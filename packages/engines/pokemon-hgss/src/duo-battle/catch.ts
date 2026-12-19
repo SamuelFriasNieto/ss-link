@@ -174,3 +174,30 @@ export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiec
     { address: sites.caught, bytes: callTo(sites.caught, labels.caught) },
   ];
 }
+
+/**
+ * «Sin sitio, no se lanza» (`ov08_02222B8C`, en la mochila: el trozo 8). La mochila cuenta el equipo del combate, que en
+ * pareja tiene 3 y nunca está lleno: la llamada a `Party_GetCount` pasa a contar el de la partida. La mochila se carga cada
+ * vez que se abre, en el juego de cada uno: se mira en cada fotograma.
+ */
+export const ROOM = {
+  print: '2068 2169 .... .... 1c06 2068 .... .... 1c04 1c30 .... .... 2806 d111 1c20 .... .... 2812 d10c',
+  /** La llamada a `Party_GetCount`, desde el principio de la huella. */
+  at: 0x14,
+} as const;
+
+/** Dónde está esa llamada en la mochila de esta versión, y lo que hay ahí con `cmp r0, #6; bne` detrás. Null si no aparece una sola vez. */
+export function findRoomSite({ base, code }: Overlay): { at: number; game: Uint8Array } | null {
+  const dv = new DataView(code.buffer, code.byteOffset, code.byteLength);
+  const want = ROOM.print.split(' ').map((h) => (h === '....' ? null : parseInt(h, 16)));
+  let found: number | null = null;
+  for (let a = 0; a + want.length * 2 <= code.length; a += 2) {
+    if (!want.every((h, i) => h === null || h === dv.getUint16(a + i * 2, true))) continue;
+    if (found !== null) return null;
+    found = a;
+  }
+  return found === null ? null : { at: base + found + ROOM.at, game: code.slice(found + ROOM.at, found + ROOM.at + 8) };
+}
+
+/** Lo que se escribe: la llamada, a lo nuestro. */
+export const roomPatch = (at: number, count: number): MemoryPiece => ({ address: at, bytes: callTo(at, count) });

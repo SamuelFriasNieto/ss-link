@@ -9,7 +9,7 @@ import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
 import type { Overlay } from '@ss-link/system-nds';
 import { addBalls, BAG, BALL_SLOTS } from './bag';
-import { type CatchSites, catchPatches, findCatchSites } from './catch';
+import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
@@ -92,6 +92,8 @@ export interface DuelDeps {
   random?: () => number;
   /** El código de combate de la ROM (el trozo 12), para poder capturar en los salvajes en pareja (ADR 0048). */
   battleCode?: () => Promise<Overlay | null>;
+  /** El de la mochila (el trozo 8), para que «sin sitio, no se lanza» mire la partida. */
+  bagCode?: () => Promise<Overlay | null>;
   now?: () => number;
 }
 
@@ -115,6 +117,8 @@ export class Duel implements DuoBattle {
   private second: (Wild & { form: number }) | null = null;
   /** Dónde se cambia el código de combate para capturar, o null si en esta versión no se puede. */
   private catchSites: CatchSites | null = null;
+  /** Dónde cuenta la mochila el equipo, y lo que tiene ahí el juego. */
+  private roomSite: { at: number; game: Uint8Array } | null = null;
   /** Ya se ha cambiado en este combate. */
   private catching = false;
   /** `Save_Pokedex_Get`, o null si no se encuentra. */
@@ -178,6 +182,10 @@ export class Duel implements DuoBattle {
     deps.battleCode?.().then(
       (code) => void (this.catchSites = code && findCatchSites(code)),
       () => void (this.catchSites = null),
+    );
+    deps.bagCode?.().then(
+      (code) => void (this.roomSite = code && findRoomSite(code)),
+      () => void (this.roomSite = null),
     );
   }
 
@@ -327,7 +335,10 @@ export class Duel implements DuoBattle {
       this.calmTouchScreen();
       this.allowCatching();
       this.collect();
-      if (this.current?.wild) this.watchCatches();
+      if (this.current?.wild) {
+        this.watchCatches();
+        this.countRoom();
+      }
       if (this.gone) this.answerAlone();
       this.deliver();
     }
@@ -729,6 +740,13 @@ export class Duel implements DuoBattle {
       const entry = at + 4 + i * CATCH.size;
       return { thrower: this.read(entry + CATCH.thrower, 1)?.[0] ?? 0xff, mon: this.read(entry + CATCH.mon, PARTY.mon) ?? new Uint8Array() };
     }).filter((c) => decodePartyPk4(c.mon) !== null);
+  }
+
+  /** Con la mochila abierta en un salvaje en pareja (en el juego de cada uno), el sitio para capturar es el de la partida. */
+  private countRoom(): void {
+    const site = this.roomSite;
+    const there = site && this.read(site.at, site.game.length);
+    if (site && there?.every((b, i) => b === site.game[i])) this.deps.memory.writeCode(this.deps.region, [roomPatch(site.at, this.program!.catchCount)]);
   }
 
   /** Las Balls que ha apuntado el código del retado. */

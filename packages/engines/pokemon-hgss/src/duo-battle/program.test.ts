@@ -595,6 +595,12 @@ describe('capturar en los salvajes en pareja', () => {
     hp(3, 15);
   });
 
+  test('al mirar si hay sitio para capturar, cuenta el equipo de la partida, no el del combate', () => {
+    m.box(BOX.party, SAVE_PARTY);
+    m.party(SAVE_PARTY, [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1]]);
+    expect(m.call(m.program.catchCount, 0x022d0000)).toBe(5);
+  });
+
   describe('lo elegido en la mochila', () => {
     const STATE = 0x02240000;
     const chosen = (battler: number, item: number, page: number) => {

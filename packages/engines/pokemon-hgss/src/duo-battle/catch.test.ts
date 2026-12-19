@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { CATCH_AT as AT, fakeBattleOverlay as overlay } from '../test/fake-code';
-import { catchPatches, findCatchSites } from './catch';
+import { catchPatches, findCatchSites, findRoomSite, ROOM } from './catch';
 
 describe('los sitios del código de combate para capturar', () => {
   test('se encuentran por su huella, con las funciones del juego a las que llaman', () => {
@@ -33,6 +33,24 @@ describe('los sitios del código de combate para capturar', () => {
 
   test('si en un sitio no está lo que se espera, no se toca nada', () => {
     expect(findCatchSites(overlay({ wrong: true }))).toBeNull();
+  });
+});
+
+describe('la mochila (trozo 8): «sin sitio, no se lanza»', () => {
+  const BAG_BASE = 0x0221be60;
+  const bag = (print: string = ROOM.print) => {
+    const code = new Uint8Array(0x10000);
+    const dv = new DataView(code.buffer);
+    print.split(' ').forEach((h, i) => dv.setUint16(0x6f06 + i * 2, h === '....' ? 0xf000 : parseInt(h, 16), true));
+    return { base: BAG_BASE, code };
+  };
+
+  test('el sitio es la llamada que cuenta el equipo, con lo que tiene el juego ahí', () => {
+    expect(findRoomSite(bag())).toEqual({ at: BAG_BASE + 0x6f06 + ROOM.at, game: bag().code.slice(0x6f06 + ROOM.at, 0x6f06 + ROOM.at + 8) });
+  });
+
+  test('si no está, no se toca', () => {
+    expect(findRoomSite(bag(ROOM.print.replace('2806', '2807')))).toBeNull();
   });
 });
 

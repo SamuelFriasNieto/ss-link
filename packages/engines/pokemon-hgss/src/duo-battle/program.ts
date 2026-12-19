@@ -1003,6 +1003,14 @@ catch_caught_out:
   bx r3
 
 .pool
+; Cuántos lleva en la partida (no en el combate), para saber si hay sitio para capturar.
+catch_count:
+  ldr r0, =box
+  ldr r0, [r0, ${word(BOX.party)}]
+  ldr r0, [r0, #${PARTY.count}]
+  bx lr
+
+.pool
 ; ---- Pone al día en la partida (r1) a los Pokémon que han luchado (r0), reconocidos por su PID. No añade ni quita.
 merge:
   push {r4, r5, r6, r7, lr}
@@ -1089,6 +1097,7 @@ export interface Program {
   catchAim: number;
   catchStart: number;
   catchCaught: number;
+  catchCount: number;
   /** El código, y lo que se cambia en el del juego. */
   pieces: MemoryPiece[];
 }
@@ -1157,6 +1166,7 @@ export function buildProgram(code: BattleCode, base: number, wild: WildCode | nu
     catchAim: labels.catch_aim | 1,
     catchStart: labels.catch_start | 1,
     catchCaught: labels.catch_caught | 1,
+    catchCount: labels.catch_count | 1,
     pieces: [
       { address: base, bytes: whole },
       ...REPLACED.map(([name, label]) => jump(code.fn[name], labels[label] | 1)),

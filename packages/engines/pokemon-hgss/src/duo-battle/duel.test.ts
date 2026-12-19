@@ -7,7 +7,7 @@ import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
 import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, DUO_TYPE, OV, PARTY, PHASE, SETUP, TYPE } from './program';
-import { fakeBattleOverlay } from '../test/fake-code';
+import { fakeBagOverlay, fakeBattleOverlay, ROOM_AT } from '../test/fake-code';
 import { findCatchSites } from './catch';
 import { ENCOUNTERS } from './wild';
 import { PACKET } from './wire';
@@ -547,6 +547,20 @@ describe('dos salvajes (ADR 0048)', () => {
       back();
       expect(g.bytes(ADDR.save + BAG.at, 4)).toEqual(Uint8Array.of(17, 0, 2, 0));
       expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 4]]);
+    });
+
+    test.each(['retado', 'compañero'])('siendo el %s, al abrir la mochila mira si hay sitio en el equipo de la partida', (who) => {
+      if (who === 'retado') together();
+      else {
+        duel.join({ trainers: [], names: [], wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
+        frames(40);
+      }
+      const bag = fakeBagOverlay();
+      g.put(bag.base, bag.code); // la mochila se carga al abrirla
+      frames(2);
+      const [high, low] = [half(ROOM_AT), half(ROOM_AT + 2)];
+      const offset = ((high & 0x7ff) << 12) | ((low & 0x7ff) << 1);
+      expect(ROOM_AT + 4 + (offset & 0x400000 ? offset - 0x800000 : offset)).toBe(buildProgram(findBattleCode(new FakeDuelGame().memory.read('main')!) as never, BLOCK_ADDR).catchCount & ~1);
     });
 
     test('contra entrenadores no se toca', () => {
