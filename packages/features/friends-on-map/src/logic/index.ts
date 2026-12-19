@@ -3,7 +3,7 @@
 // en la pantalla, para dibujarlos encima del juego. Aquí se decide a quién; cuándo y cómo es seguro tocar el juego lo
 // decide el motor.
 import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, UI_BRIDGE } from '@ss-link/core';
-import { type Actor, type Facing, ON_SCREEN, OVERWORLD, parseWireActor, pokemonFamily, POSITION, toWireActor, WIRE_PROTOCOL, type WireActor } from '@ss-link/family-pokemon';
+import { type Actor, type Facing, ON_SCREEN, OVERWORLD, parseWireActor, pokemonFamily, POSITION, type ScreenSpot, toWireActor, WIRE_PROTOCOL, type WireActor } from '@ss-link/family-pokemon';
 import { type Emote, EMOTES, type FriendsOnMapMsg, type FriendsOnMapRequest, type Whereabouts } from '../messages';
 
 export const FRIENDS_ON_MAP_ID = 'friends-on-map';
@@ -19,6 +19,8 @@ const POSITION_EVERY_FRAMES = 10;
 const EMOTE_MS = 2000;
 /** Cuántos emotes se mandan por segundo como mucho; los demás solo los ves tú. */
 const EMOTES_PER_SECOND = 4;
+/** Cuánto tiene que durar un motivo para ir al aviso: el juego tarda un poco en arrancar, y eso no es un problema. */
+const REASON_AFTER_MS = 3000;
 
 /** `actor` es null si no hay que dibujar a ese jugador. */
 interface ActorMessage {
@@ -41,6 +43,8 @@ function parseEmote(x: unknown): Emote | null {
   const msg = x as Partial<EmoteMessage> | null;
   return typeof msg === 'object' && msg !== null && msg.v === MESSAGE_VERSION && (EMOTES as readonly unknown[]).includes(msg.emote) ? msg.emote! : null;
 }
+
+const whole = ({ screen, x, y }: ScreenSpot): ScreenSpot => ({ screen, x: Math.round(x), y: Math.round(y) });
 
 const compatible = ({ game }: RoomPeer) =>
   game !== null && game.features.includes(FRIENDS_ON_MAP_ID) && game.familyId === pokemonFamily.id && game.familyWire === WIRE_PROTOCOL;
@@ -99,6 +103,8 @@ export const friendsOnMapLogic: FeaturePlugin = {
     };
     /** Dónde te vio el juego por última vez, para la distancia a los demás mientras estás en un combate. */
     let lastSelf: Actor | null = null;
+    /** Desde cuándo no se puede, o null si se puede. */
+    let unableSince: number | null = null;
 
     const setMine = (actor: Actor | null) => {
       mine = { v: MESSAGE_VERSION, actor: actor && toWireActor(actor) };
@@ -157,11 +163,13 @@ export const friendsOnMapLogic: FeaturePlugin = {
       const onScreen = ctx.capabilities.get(ON_SCREEN);
       const where = isUnavailable(onScreen) ? null : onScreen.where();
       const me = isUnavailable(self) ? lastPlace : lastSelf;
+      unableSince = isUnavailable(self) ? (unableSince ?? now) : null;
       publish({
         friends: [...friends.values()].map(({ peer, actor }) => ({ id: peer.id, name: peer.name, where: whereabouts(peer, actor, me) })),
-        spots: where && { self: where.self, friends: Object.fromEntries(where.friends) },
+        // En píxeles enteros: lo que no cambia el dibujo no se manda a la ventana.
+        spots: where && { self: where.self && whole(where.self), friends: Object.fromEntries([...where.friends].map(([id, s]) => [id, whole(s)])) },
         emotes: { self: myEmote?.emote ?? null, friends: Object.fromEntries([...emotes].map(([id, e]) => [id, e.emote])) },
-        reason: isUnavailable(self) ? self.reason : null,
+        reason: isUnavailable(self) && unableSince !== null && now - unableSince >= REASON_AFTER_MS ? self.reason : null,
       });
     };
 

@@ -416,7 +416,31 @@ describe('lo que sabe la interfaz', () => {
     const { ui, posted, frames, state } = setup();
     state.self = unavailable('Esta versión del juego no se reconoce');
     frames();
+    vi.advanceTimersByTime(3000);
+    frames();
     ui({ ready: true });
     expect(posted.at(-1)?.reason).toBe('Esta versión del juego no se reconoce');
+  });
+
+  test('un motivo pasajero (el juego aún arranca) no llega al aviso: solo el que dura 3 segundos', () => {
+    const { posted, frames, state } = setup();
+    state.self = unavailable('El juego aún está arrancando');
+    frames();
+    vi.advanceTimersByTime(2000);
+    frames();
+    state.self = me;
+    frames();
+    expect(posted.every((p) => p.reason === null)).toBe(true);
+  });
+
+  test('los sitios en la pantalla van en píxeles enteros: un movimiento de menos de un píxel no se manda', () => {
+    const { spots, posted, frames } = setup();
+    spots.now = { self: { screen: 0, x: 128.2, y: 79.9 }, friends: new Map() };
+    frames();
+    const before = posted.length;
+    expect(posted.at(-1)?.spots?.self).toEqual({ screen: 0, x: 128, y: 80 });
+    spots.now = { self: { screen: 0, x: 128.4, y: 80.1 }, friends: new Map() };
+    frames();
+    expect(posted).toHaveLength(before);
   });
 });

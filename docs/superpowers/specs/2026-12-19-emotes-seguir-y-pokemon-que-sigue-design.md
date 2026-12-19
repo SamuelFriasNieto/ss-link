@@ -19,6 +19,12 @@ Lo que se ve no se escribe nunca en la partida, salvo el Pokémon que sigue, que
 
 Tiene 10 emotes con las teclas 1 a 0. En HG/SS, «!» y «!!» los hace el propio juego (órdenes de movimiento 75 y 103), y el resto los dibuja la web encima. «Track» pone una etiqueta arriba del juego y una flecha en el borde o sobre la cabeza, con un color por jugador. Tiene interruptores de privacidad, que aquí no hay. En las partidas de prueba hay un personaje suyo con el número 224 y un dibujo de Pokémon, así que parece usar otros números para los Pokémon de los jugadores.
 
+> **Al implementarlo cambiaron algunos detalles; mandan los ADR 0048 y 0049:**
+> - `where()` devuelve `{ self, friends }`, para que el id de un jugador no choque con `self`.
+> - El Pokémon de un amigo se crea con una función nuestra (`create_mon`), que lo crea, le pone su número y sus datos y le rehace el dibujo. Ponerle los datos después no basta: el juego elige la paleta al crearlo.
+> - Hasta que el cambio del trozo 1 está puesto, no se enseña el Pokémon.
+> - Solo llega al juego el Pokémon que está a 2 casillas como mucho de su jugador.
+
 ## Cómo se hace
 
 ### Dónde sale cada personaje en la pantalla: capacidad `ON_SCREEN`

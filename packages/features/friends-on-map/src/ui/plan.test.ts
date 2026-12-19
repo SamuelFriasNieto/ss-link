@@ -26,6 +26,11 @@ describe('labelOf: la etiqueta de un amigo seguido', () => {
   });
 });
 
+test('un nombre muy largo se recorta: la etiqueta no se sale de la pantalla', () => {
+  expect(labelOf({ ...ana, name: 'Bartolomeo de la Cruz Montenegro', where: { kind: 'map' } })).toBe('Bartolomeo de l… · en otro mapa');
+  expect(labelOf({ ...ana, name: 'Juan', where: { kind: 'map' } })).toBe('Juan · en otro mapa');
+});
+
 describe('planOverlay: qué se dibuja encima del juego', () => {
   test('sin nadie seguido ni emotes, nada', () => {
     expect(planOverlay(msg(), [], TOP)).toEqual({ bubbles: [], labels: [], arrows: [] });

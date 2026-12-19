@@ -5,6 +5,8 @@ import { APP_SHORTCUTS, BUTTON_BIT, DS_BUTTONS, EMOTE_SHORTCUTS, type AppShortcu
 /** Lo que se usa de cada `Gamepad`: así los tests pueden dar mandos de mentira. */
 export interface PadLike {
   id: string;
+  /** `standard` si Chromium lo da en la distribución estándar. */
+  mapping?: string;
   buttons: readonly { pressed: boolean; value: number }[];
   axes: readonly number[];
 }
@@ -26,15 +28,21 @@ export interface PadReading {
   name: string | null;
 }
 
+/** Entre dos direcciones del stick derecho, cuánto (en fracción de una dirección) no es ninguna: así no salen dos seguidas. */
+const STICK_MARGIN = 0.3;
+
 /**
- * Hacia cuál de sus 8 direcciones está empujado el stick derecho (arriba, 0, y en el sentido de las agujas del reloj), o
- * null si está suelto. Son los emotes (ADR 0048): es lo único libre del mando, junto con L3.
+ * Hacia cuál de sus 8 direcciones está empujado el stick derecho (arriba, 0, y en el sentido de las agujas del reloj); null
+ * si está suelto, y `between` si está entre dos. Son los emotes (ADR 0048): es lo único libre del mando, junto con L3. Solo
+ * en los mandos con la distribución estándar: en otros, esos ejes pueden ser gatillos, que sueltos valen -1.
  */
-function rightStick(pads: readonly PadLike[]): number | null {
-  for (const { axes } of pads) {
+function rightStick(pads: readonly PadLike[]): number | 'between' | null {
+  for (const { axes, mapping } of pads) {
+    if (mapping !== 'standard') continue;
     const [x = 0, y = 0] = [axes[2], axes[3]];
     if (Math.hypot(x, y) < DEAD_ZONE) continue;
     const turn = Math.atan2(x, -y) / (Math.PI / 4);
+    if (Math.abs(turn - Math.round(turn)) > 0.5 - STICK_MARGIN) return 'between';
     return ((Math.round(turn) % 8) + 8) % 8;
   }
   return null;
@@ -77,6 +85,7 @@ export class GamepadReader {
     }
     const shortcuts: AppShortcut[] = APP_SHORTCUTS.filter((s) => map[s] !== null && pressed.includes(map[s]!));
     const stick = rightStick(pads);
+    if (stick === 'between') return { buttons, shortcuts, pressed, name: pads[0]?.id ?? null }; // sigue la de antes
     if (stick !== null && stick !== this.stick) shortcuts.push(EMOTE_SHORTCUTS[stick]);
     this.stick = stick;
     return { buttons, shortcuts, pressed, name: pads[0]?.id ?? null };

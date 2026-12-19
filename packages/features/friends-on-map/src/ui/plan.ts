@@ -36,8 +36,13 @@ export interface OverlayPlan {
   arrows: Arrow[];
 }
 
+/** Lo más largo que se enseña de un nombre en su etiqueta: más, se saldría de la pantalla. */
+const NAME_MAX = 15;
+
 /** «Ana · 11 casillas», «Ana · en otro mapa», «Ana · juega a HeartGold». */
-export function labelOf({ name, where }: MapFriend): string {
+export function labelOf({ name: full, where }: MapFriend): string {
+  const chars = Array.from(full);
+  const name = chars.length > NAME_MAX ? `${chars.slice(0, NAME_MAX).join('')}…` : full;
   switch (where.kind) {
     case 'near':
       return where.tiles === 0 ? `${name} · aquí` : `${name} · ${where.tiles} ${where.tiles === 1 ? 'casilla' : 'casillas'}`;

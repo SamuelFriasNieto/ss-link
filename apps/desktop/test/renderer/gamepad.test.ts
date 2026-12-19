@@ -13,6 +13,7 @@ function pad(id = 'Xbox Controller (STANDARD GAMEPAD)') {
   const axes = [0, 0, 0, 0];
   const p: FakePad = {
     id,
+    mapping: 'standard',
     buttons,
     axes,
     press(i, on = true) {
@@ -166,4 +167,26 @@ test('el stick derecho no mueve al personaje', () => {
   pads = [p];
   p.axes[2] = 1;
   expect(reader.poll().buttons).toBe(0);
+});
+
+test('el stick derecho, solo en mandos con la distribución estándar: en otros, esos ejes pueden ser gatillos', () => {
+  const p = { ...pad(), mapping: '' };
+  pads = [p];
+  p.axes[2] = -1; // un gatillo suelto
+  p.axes[3] = -1;
+  expect(reader.poll().shortcuts).toEqual([]);
+});
+
+test('el stick derecho, justo entre dos direcciones, no manda nada: hay un margen', () => {
+  const p = pad();
+  pads = [p];
+  const at = (degrees: number) => {
+    const r = (degrees * Math.PI) / 180;
+    [p.axes[2], p.axes[3]] = [Math.sin(r), -Math.cos(r)];
+    return reader.poll().shortcuts;
+  };
+  expect(at(22.5)).toEqual([]); // entre arriba y arriba a la derecha
+  expect(at(5)).toEqual(['emote1']);
+  expect(at(26)).toEqual([]); // ya en el borde del otro: sigue el de antes
+  expect(at(40)).toEqual(['emote2']);
 });
