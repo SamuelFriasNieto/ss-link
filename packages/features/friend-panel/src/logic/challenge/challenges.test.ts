@@ -402,3 +402,22 @@ test.each([true, false])('el cierre sigue confirmando el último paquete perdido
   expect(early.game.exchange.mock.calls.flatMap(([p]) => p)).toEqual([]);
   expect(car.game.exchange.mock.calls.flatMap(([p]) => p)).toEqual([]);
 });
+
+test('rendirse tras el resultado local no interrumpe la confirmación del último paquete rival', () => {
+  const { ana, bob, frame, deliver } = fighting();
+  ana.game.outcome.mockReturnValueOnce('won');
+  frame();
+  bob.game.exchange.mockReturnValueOnce([{ from: 1, type: 1, data: Uint8Array.of(42) }]);
+  bob.game.outcome.mockReturnValueOnce('lost');
+  bob.panel.frame();
+  deliver();
+  ana.panel.surrender();
+  frame(600);
+  frame();
+  frame();
+  expect(ana.game.surrender).not.toHaveBeenCalled();
+  expect(ana.panel.result).toBe('won');
+  expect(bob.panel.result).toBe('lost');
+  expect(ana.panel.reserved()).toBe(false);
+  expect(bob.panel.reserved()).toBe(false);
+});

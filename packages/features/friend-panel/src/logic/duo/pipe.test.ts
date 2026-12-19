@@ -1,7 +1,7 @@
 import type { DuoPacket } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { type DataMsg, Pipe, SEND_EVERY_MS } from './pipe';
-import { MAX_DATA_CHARS, MAX_PACKET_BYTES } from './wire';
+import { MAX_DATA_CHARS, MAX_PACKET_BYTES, parseData } from './wire';
 
 const packet = (type: number, ...data: number[]): DuoPacket => ({ from: 0, type, data: Uint8Array.from(data) });
 
@@ -130,4 +130,16 @@ test('si se pierde la última confirmación, repetir el paquete vuelve a confirm
   wait(600);
   arrive();
   expect(a.drained()).toBe(true);
+});
+
+test('401 paquetes cortos salen en dos mensajes válidos, ordenados y confirmados', () => {
+  const packets = Array.from({ length: 401 }, (_, i) => packet(1, i % 256));
+  a.push(packets);
+  wait(200);
+  expect(toB.map(m => parseData(m)?.p.length)).toEqual([400, 1]);
+  expect(arrive()[0]).toEqual(packets);
+  wait(600);
+  arrive();
+  expect(a.drained()).toBe(true);
+  expect(b.drained()).toBe(true);
 });

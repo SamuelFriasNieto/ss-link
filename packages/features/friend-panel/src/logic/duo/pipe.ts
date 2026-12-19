@@ -1,7 +1,7 @@
 // Lleva los paquetes de un combate de un jugador a otro (ADR 0057): en orden, agrupados para no pasar del límite de la
 // sala, y guardando los que el otro no ha confirmado, por si se corta la conexión y hay que repetirlos.
 import type { DuoPacket } from '@ss-link/family-pokemon';
-import { type DataMsg, MAX_DATA_CHARS, MAX_PACKET_BYTES, type WirePacket } from './wire';
+import { type DataMsg, MAX_DATA_CHARS, MAX_PACKET_BYTES, MAX_PACKETS, type WirePacket } from './wire';
 
 export type { DataMsg } from './wire';
 
@@ -50,7 +50,7 @@ export class Pipe {
       return;
     }
     const p: WirePacket[] = [];
-    for (let chars = 0, i = this.out; i < this.pending.length; i++) {
+    for (let chars = 0, i = this.out; i < this.pending.length && p.length < MAX_PACKETS; i++) {
       chars += this.pending[i][2].length + 16;
       if (p.length > 0 && chars > MAX_DATA_CHARS) break;
       p.push(this.pending[i]);

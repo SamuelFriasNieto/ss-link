@@ -124,7 +124,7 @@ export type BattleMsg =
 /** Lo que cabe: un mensaje entero de la sala son 16 KiB (ADR 0014). */
 export const MAX_PACKET_BYTES = 1500;
 export const MAX_DATA_CHARS = 12 * 1024;
-const MAX_PACKETS = 400;
+export const MAX_PACKETS = 400;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /** Un motivo para enseñar: texto corto y sin caracteres ocultos. */

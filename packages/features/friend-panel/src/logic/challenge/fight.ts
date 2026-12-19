@@ -40,7 +40,8 @@ export class Fight {
   }
 
   depart(mine: boolean): void {
-    if (this.left) return;
+    // Tras resolver la partida ya no cabe rendirse. El rival aún puede necesitar confirmaciones.
+    if (this.left || (mine && this.local)) return;
     this.left = true;
     if (this.local) return;
     if (mine) {
