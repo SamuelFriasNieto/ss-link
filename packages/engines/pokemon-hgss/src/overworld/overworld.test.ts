@@ -446,6 +446,22 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     expect(look.keep).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    ['a cientos de casillas', { x: 652 + 300, y: 406 }],
+    ['a tres casillas', { x: 652, y: 404 }],
+  ])('uno %s de su jugador no llega al juego: la casilla la escribe otro jugador', async (_where, far) => {
+    const { game, play } = await startReady();
+    expect(play(10, { ana: { ...ana, follower: { ...geodude, ...far } } })).toEqual(['ana']);
+    expect(game.friends).toHaveLength(1);
+    expect(game.followers).toEqual([]);
+  });
+
+  test('pegado a su jugador, en diagonal, sí (al girar se queda un paso atrás)', async () => {
+    const { game, play } = await startReady();
+    play(10, { ana: { ...ana, follower: { ...geodude, x: 653, y: 406 } } });
+    expect(game.followers).toHaveLength(1);
+  });
+
   test('tu propio Pokémon no se toca', async () => {
     const { game, play } = await startReady();
     const mine = game.follow(81);

@@ -42,6 +42,12 @@ const SAME_MAP_SIGHT = 256;
 /** Si el juego no puede crear a alguien, cuántos fotogramas se espera para volver a pedirlo. */
 const RETRY_FRAMES = 60;
 
+/**
+ * El Pokémon de un amigo va pegado a él: el juego lo pone en la casilla de al lado, o a un paso en diagonal al girar. La
+ * casilla la escribe otro jugador: más lejos, no llega al juego.
+ */
+const MON_REACH = 2;
+
 /** Encima de la cabeza: casilla y media por encima de los pies (`fx32`). */
 const HEAD = 24 * 0x1000;
 /** El mapa se dibuja en la pantalla de arriba, la primera de las que declara la consola. */
@@ -186,8 +192,9 @@ export function createOverworld(
       // Detrás de los amigos, sus Pokémon, si el juego está listo para dibujarlos como el tuyo: se crean después.
       const follower = code.follower;
       const maker = follower && visible.some(([, a]) => a.follower) ? (monLook?.keep({ create: code.create, setParams: follower.setParams, redraw: follower.redraw }) ?? null) : null;
-      for (const [id, { follower: mon, pace }] of visible) {
-        if (mon && follower && maker) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: follower.sprite(mon.species, mon.form, mon.female), mon });
+      for (const [id, { follower: mon, pace, x, y }] of visible) {
+        const beside = mon && Math.abs(mon.x - x) + Math.abs(mon.y - y) <= MON_REACH;
+        if (mon && beside && follower && maker) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: follower.sprite(mon.species, mon.form, mon.female), mon });
       }
 
       const present = new Map<number, MapCharacter>();
