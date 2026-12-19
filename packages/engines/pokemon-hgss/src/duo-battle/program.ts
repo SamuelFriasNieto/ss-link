@@ -6,7 +6,7 @@
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
 import type { MemoryPiece } from '@ss-link/core';
 import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, packWild, WILD_WORDS, type WildCode } from './functions';
-import { assemble } from '../thumb-asm';
+import { assemble } from '@ss-link/system-nds';
 
 /** Lo que ocupa todo, y dónde va cada parte. */
 export const BLOCK_SIZE = 0x7000;

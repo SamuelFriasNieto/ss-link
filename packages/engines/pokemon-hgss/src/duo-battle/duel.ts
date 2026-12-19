@@ -3,11 +3,11 @@
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
-import { CODE_PART, CodeFinder, inRam } from '../code-finder';
+import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
+import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
-import type { Overlay } from '@ss-link/system-nds';
 import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';

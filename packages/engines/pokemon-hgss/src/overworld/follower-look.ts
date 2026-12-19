@@ -5,11 +5,9 @@
 // Los nombres son los de github.com/pret/pokeheartgold (`ov01_0220553C`, `ov01_02205584`, `ov01_022055B0`,
 // `ov01_022055DC` y `ov01_02205808`, en `asm/overlay_01_022053EC.s`).
 import { type Memory, MemoryView, type MemoryPiece } from '@ss-link/core';
-import type { Overlay } from '@ss-link/system-nds';
-import { CodeFinder, fingerprint } from '../code-finder';
+import { assemble, CodeFinder, fingerprint, type Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_BLOCK_SIZE } from '../duo-battle/program';
 import { BLOCK_SIZE as EXP_BLOCK_SIZE } from '../exp-share/code';
-import { assemble } from '../thumb-asm';
 import { CALLER_SIZE, freeMemory } from './game-call';
 
 /** Lo que ocupa nuestro bloque: la marca, los datos del Pokémon que se va a crear y el código. */
