@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
-import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;
@@ -669,6 +669,23 @@ describe('capturar en los salvajes en pareja', () => {
     test('hacia un salvaje que sigue ahí: como siempre', () => {
       start(3);
       expect(m.log).toEqual([]);
+    });
+
+    test('con la lista llena, una Ball sin blanco no marca como devuelta otra que sí se lanzó', () => {
+      for (let i = 0; i < MAX_THROWS; i++) {
+        action(0, 4, 2, 3);
+        m.call(m.program.catchAim, BS, CTX, 0);
+      }
+      action(2, 4, 2, 3);
+      m.call(m.program.catchAim, BS, CTX, 2); // ya no cabe
+      hp(3, 0);
+      start(3);
+      expect(m.r(m.program.throws)).toBe(MAX_THROWS);
+      expect(Array.from({ length: MAX_THROWS }, (_, i) => m.r(m.program.throws + 4 + i * 4) >>> CATCH.returnedShift)).toEqual(new Array(MAX_THROWS).fill(0));
+    });
+
+    test('caben las Balls de un combate largo', () => {
+      expect(MAX_THROWS).toBeGreaterThanOrEqual(100);
     });
 
     test('si su blanco ya ha sido capturado, se devuelve sin lanzarla', () => {

@@ -552,7 +552,13 @@ export class Duel implements DuoBattle {
     this.undo = undo as MemoryPiece[];
     this.fighters([...this.fought, ...this.rest]); // si alguno no se puede leer, mejor saberlo antes de tocar nada
     this.write(own, this.teamParty());
-    if (this.current!.wild) yield* this.addWild(others);
+    if (this.current!.wild) {
+      // Las Balls lanzadas y lo capturado son de este combate: se empieza de cero.
+      this.write(this.program!.throws, new Uint8Array(4 + MAX_THROWS * 4));
+      this.write(this.program!.catches, new Uint8Array(4 + MAX_CATCHES * CATCH.size));
+      this.box('lastThrow', 0);
+      yield* this.addWild(others);
+    }
     else if (this.current!.trainers.length < 2) {
       if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
       else this.split(setup, foes, others);

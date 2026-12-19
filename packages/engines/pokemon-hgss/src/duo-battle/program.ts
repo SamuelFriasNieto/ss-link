@@ -32,12 +32,12 @@ export const MAX_MISSED = 12;
  * escribe `Duel` al cargarse cada combate (cambian de sitio con cada versión); las Balls lanzadas y lo capturado.
  */
 const OV_AT = 0x6bc0;
-const THROWS_AT = 0x6be0;
 const CATCHES_AT = 0x6c00;
+const THROWS_AT = 0x6df0;
 export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4, memoInBattle: 5 } as const;
 export const CATCH_DATA = { ov: OV_AT, throws: THROWS_AT, catches: CATCHES_AT } as const;
 /** Cada Ball lanzada: el objeto, quién (arriba) y, en el bit más alto, si se ha devuelto. Cada capturado: quién, la Ball y él. */
-export const MAX_THROWS = 6;
+export const MAX_THROWS = 128;
 export const MAX_CATCHES = 2;
 export const CATCH = { size: 240, thrower: 0, ball: 1, mon: 4, sideShift: 16, returnedShift: 24 } as const;
 /** En el combate (`BattleContext`) y en la tarea que captura (`GetterWork`). */
@@ -90,7 +90,9 @@ export const BOX = {
   armedWild: 24,
   /** Cuántos encuentros de andar han llegado armados: de cada dos, uno se suelta. */
   wildCount: 25,
-  size: 26,
+  /** La Ball que está saliendo, en la lista de las lanzadas más 1; 0 si no cabía en ella. */
+  lastThrow: 26,
+  size: 27,
 } as const;
 export const MAX_ARGS = 7;
 export const CALL = { done: 0, asked: 1, running: 2, refused: 3 } as const;
@@ -872,10 +874,14 @@ catch_aim:
 catch_aim_ball:
   ldr r1, =throws
   ldr r0, [r1]
+  ldr r3, =box
+  movs r2, #0
+  str r2, [r3, ${word(BOX.lastThrow)}]
   cmp r0, #${MAX_THROWS}
   bhs catch_aim_done
   adds r2, r0, #1
   str r2, [r1]
+  str r2, [r3, ${word(BOX.lastThrow)}]
   lsls r0, r0, #2
   adds r0, r0, r1
   lsls r2, r5, #4
@@ -906,9 +912,10 @@ catch_start:
   cmp r0, #0
   bne catch_start_game
   ldr r1, =throws
-  ldr r0, [r1]
+  ldr r0, =box
+  ldr r0, [r0, ${word(BOX.lastThrow)}]
   cmp r0, #0
-  beq catch_start_free
+  beq catch_start_free     ; no cabía en la lista: no se marca ninguna
   lsls r0, r0, #2
   adds r0, r0, r1
   ldr r2, [r0]
