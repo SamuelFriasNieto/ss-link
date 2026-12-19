@@ -47,6 +47,12 @@ Ejemplo de configuración para los tickets del MVP con exclusión entre cambios 
 - El padre hace commit, push y PR. Con una petición de revisión del gancho ejecuta otra sesión de solo lectura y guarda el informe en la ruta indicada. Para las capturas usa solo la hoja `pr.png` que el agente deja en el temporal de `SS_LINK_CAPTURAS`. El orquestador la publica en un gist secreto. Los eventos van al JSONL y los diagnósticos al archivo contiguo `.stderr`.
 - El aislamiento cubre los comandos del modelo. Los ganchos, el código de pruebas y las instalaciones se ejecutan con tu cuenta. Usa solo tickets y ramas de confianza. Mantén la sesión de Windows abierta.
 
+## Dificultades durante el desarrollo
+
+Ambos proveedores reciben las pautas de `autonomia.md` para tickets y arreglos de CI. Si una técnica falla, deben investigar y probar alternativas que respeten las decisiones y los criterios vigentes.
+
+Codex puede solicitar una única sesión adicional mediante `REINTENTO_TECNICO` cuando conoce otra vía segura. Continúa en el mismo directorio, con el tiempo restante y los hallazgos de revisión pendientes. El reintento consume cuota del proveedor y conserva el límite de rondas. Un `BLOQUEADO` se comunica directamente al propietario con las pruebas realizadas y queda en `needs-human`. También se pide ayuda si vuelve a solicitarse recuperación. Ni el rechazo de una revisión ni las restricciones de seguridad dan permiso para insistir por otra vía.
+
 ## Fase 0: preparación (una vez)
 
 Los agentes trabajan en **tu cuenta de Windows**, con **tu sesión de `gh`** (iniciada por navegador, sin token) y **tu sesión del proveedor elegido**. No hay cuenta aparte ni nada que ejecutar como administrador (ADR 0045).

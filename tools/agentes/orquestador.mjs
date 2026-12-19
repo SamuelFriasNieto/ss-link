@@ -267,8 +267,15 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       entry.outcome = 'needs-human (lo pidió el agente)';
       return;
     }
+    if (codex && run.blocked && !run.timedOut) {
+      toHuman(n, 'Codex solicita ayuda', parsed.tail);
+      if (pr) tryDisableAuto(pr.number);
+      entry.outcome = 'needs-human (lo pidió el agente)';
+      return;
+    }
     if (run.timedOut || !parsed.ok || (codex && run.sha && run.sha !== pr?.sha)) {
-      const why = run.timedOut ? 'se agotó el tiempo del ticket' : `${cfg.proveedor} terminó sin éxito (${parsed.result?.subtype ?? `sin resultado, código ${run.exitCode}`})`;
+      const detail = parsed.result?.subtype ?? (run.exitCode == null ? 'sin resultado válido' : 'código ' + run.exitCode);
+      const why = run.timedOut ? 'se agotó el tiempo del ticket' : `${cfg.proveedor} terminó sin éxito (${detail})`;
       toHuman(n, `${why}${pr ? `; su PR #${pr.number} no se une solo` : ''}`, parsed.tail);
       if (pr) tryDisableAuto(pr.number);
       entry.outcome = `needs-human (${run.timedOut ? 'tiempo' : 'error'})`;
@@ -360,7 +367,7 @@ export async function runNight(cfg, deps, { only = null, simulate = false } = {}
       }
 
       const vars = { ISSUE: n, TITULO: issue.title, RAMA: branch, RECURSOS: cfg.rutas.recursos, PROPIETARIO: owner, PR: pr?.number ?? '', LOG: ciLog };
-      const prompt = renderPrompt(template(kind === 'ci' ? 'prompt-ci.md' : 'prompt.md'), vars);
+      const prompt = renderPrompt(template(kind === 'ci' ? 'prompt-ci.md' : 'prompt.md'), vars) + '\n' + template('autonomia.md');
       const minutes = only == null ? Math.min(cfg.minutosPorTicket, minutesToWindowEnd(clock.now(), cfg.ventana)) : cfg.minutosPorTicket;
       mkdirSync(cfg.rutas.logs, { recursive: true });
       const run = await (codex ? deps.codex : deps.claude)({

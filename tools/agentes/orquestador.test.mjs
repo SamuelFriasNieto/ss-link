@@ -872,3 +872,25 @@ test('si reemplazan el PR de sincronización durante la espera no se actúa sobr
   expect(night.end).toMatch(/#80.*cerró/);
   expect(w.sleeps).toHaveLength(1);
 });
+
+test('el resumen distingue una petición de ayuda de un fallo de proceso y conserva las pruebas', async () => {
+  const w = world({ issues: [issue(72)] });
+  w.deps.codex = async () => ({ ok: false, blocked: true, tail: 'Probé las dos ROM', result: { turns: 2 } });
+  const night = await runNight(setup({ proveedor: 'codex' }), w.deps);
+  expect(w.comments.get(72)[0]).toContain('Probé las dos ROM');
+  expect(w.comments.get(72)[0]).not.toMatch(/undefined|sin éxito/);
+  expect(night.entries[0]).toMatchObject({ outcome: 'needs-human (lo pidió el agente)', turns: 2 });
+  expect(w.issues.get(72).labels).toContain(HUMAN);
+});
+
+test('el agente recibe los criterios de autonomía en tickets y arreglos de CI', async () => {
+  const w = world({ issues: [issue(72), issue(75)], prs: [{ number: 9, state: 'OPEN', head: 'agent/issue-75' }],
+    runs: { 'sha-9': { status: 'completed', conclusion: 'failure', databaseId: 99 } } });
+  await runNight(setup(), w.deps);
+  expect(w.claudeCalls).toHaveLength(2);
+  for (const call of w.claudeCalls) {
+    expect(call.prompt).toContain('decisiones funcionales');
+    expect(call.prompt).toContain('alternativas seguras');
+    expect(call.prompt).toContain('riesgo para la partida');
+  }
+});
