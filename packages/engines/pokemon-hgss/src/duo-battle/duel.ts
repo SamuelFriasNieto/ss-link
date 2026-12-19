@@ -250,6 +250,13 @@ export class Duel implements DuoBattle {
     this.reset();
   }
 
+  /** Anular los salvajes que esperan, sin combate: la pareja ha encontrado los suyos a la vez (ADR 0048). */
+  drop(): void {
+    if (this.state !== 'challenged' || !this.current?.wild) return;
+    this.box('phase', PHASE.drop);
+    this.reset();
+  }
+
   fightTogether(): void {
     if (this.state !== 'challenged' || !this.stillHeld()) return;
     this.state = 'fighting';

@@ -488,6 +488,16 @@ describe('los salvajes en pareja', () => {
     expect(m.box(BOX.phase)).toBe(PHASE.held);
   });
 
+  test('anulado mientras espera: se suelta entero, sin combate', () => {
+    m.box(BOX.armedWild, 1);
+    m.wildBattle();
+    m.wild();
+    m.box(BOX.phase, PHASE.drop);
+    expect(m.wild()).toBe(1);
+    expect(m.log).toEqual([`free ${ENCOUNTER_AT.toString(16)}`]);
+    expect([m.box(BOX.phase), m.box(BOX.task)]).toEqual([PHASE.idle, 0]);
+  });
+
   test('sin armar, sigue como siempre y no cuenta', () => {
     m.wildBattle();
     m.wild();

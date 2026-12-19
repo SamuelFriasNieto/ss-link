@@ -104,6 +104,8 @@ export const PHASE = {
   fight: 3,
   /** Acabado y cerrado. */
   done: 4,
+  /** Unos salvajes que esperan: que se suelten enteros, sin combate (la pareja ya está en el suyo, ADR 0048). */
+  drop: 5,
 } as const;
 
 /** Campos de las estructuras del juego. */
@@ -765,6 +767,15 @@ wild_start:
   blx r3
   movs r0, #1
   b wild_out
+wild_drop_held:
+  movs r0, #0
+  str r0, [r5, ${word(BOX.task)}]
+  str r0, [r5, ${word(BOX.phase)}]
+  movs r0, r6
+  ldr r3, =freeEncounter
+  blx r3
+  movs r0, #1
+  b wild_out
 wild_hold:
   str r4, [r5, ${word(BOX.task)}]
   str r7, [r5, ${word(BOX.setup)}]
@@ -777,6 +788,8 @@ wild_known:
   ldr r0, [r5, ${word(BOX.phase)}]
   cmp r0, #${PHASE.held}
   beq wild_wait
+  cmp r0, #${PHASE.drop}
+  beq wild_drop_held
   cmp r0, #${PHASE.alone}
   bne wild_game
   movs r0, #0

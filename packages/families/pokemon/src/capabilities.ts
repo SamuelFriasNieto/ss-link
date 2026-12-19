@@ -190,6 +190,8 @@ export interface DuoBattle {
    * (un Repelente). Un juego sin salvajes en pareja no la tiene (ADR 0009).
    */
   wildReady?(): boolean;
+  /** Anular, sin combate, los salvajes que esperan: la pareja ha encontrado los suyos a la vez y entra en los de ella. */
+  drop?(): void;
   phase(): DuoPhase;
   /** El combate que espera, o null. */
   challenge(): DuoChallenge | null;

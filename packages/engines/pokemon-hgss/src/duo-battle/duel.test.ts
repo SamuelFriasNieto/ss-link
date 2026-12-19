@@ -347,6 +347,15 @@ describe('dos salvajes (ADR 0048)', () => {
     expect(duel.challenge()).toEqual({ trainers: [], names: [], scene: 3 | (1 << 8), wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
   });
 
+  test('anulado (la pareja ya tiene el suyo): se suelta entero, sin combate', () => {
+    met();
+    duel.drop!();
+    expect(duel.phase()).toBe('idle');
+    g.log.length = 0;
+    expect(g.runWild(0)).toBe(1);
+    expect(g.log).toEqual(['freeEncounter']);
+  });
+
   test('sin la pareja cerca, los encuentros de andar no esperan', () => {
     duel.expect(true, false);
     frames(1);
