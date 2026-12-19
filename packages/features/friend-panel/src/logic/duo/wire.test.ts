@@ -88,3 +88,14 @@ describe('los mensajes de los combates (ADR 0040)', () => {
     expect(parseBattleMsg(msg)).toBeNull();
   });
 });
+
+test('valida nivel y ajustes de la pareja', () => {
+  const here = { v: 1, t: 'here', battle: 'a', level: 100 };
+  expect(parseBattleMsg(here)).toEqual(here);
+  for (const level of [0, 101, 2.5, '20']) expect(parseBattleMsg({ ...here, level })).toBeNull();
+  const settings = { difficulty: 'Harder', trainers: null, bosses: -50, at: 1 };
+  const msg = { v: 1, t: 'state', run: lira, partner: eco, beaten: [], trainers: [], settings };
+  expect(parseDuoMsg(msg)).toEqual(msg);
+  for (const bad of [{ difficulty: 'hard' }, { at: Infinity }, { trainers: 51 }, { bosses: -50.5 }])
+    expect(parseDuoMsg({ ...msg, settings: { ...settings, ...bad } })).toBeNull();
+});

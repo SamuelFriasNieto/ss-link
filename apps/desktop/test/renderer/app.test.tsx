@@ -307,3 +307,28 @@ test('sin amigos en el mapa disponibles, ni botones «Seguir» ni lienzo encima 
   expect(screen.queryByRole('button', { name: 'Seguir a Ana' })).toBeNull();
   expect(document.querySelector('#game canvas.game-overlay')).toBeNull();
 });
+
+test('la dificultad solo aparece en Ajustes → Juego y sigue los cambios de la pareja', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine, sent } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  const publish = (difficulty: string) => engine({
+    t: 'plugin', id: 'friend-panel',
+    msg: { friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings: { difficulty, trainers: null, bosses: -2 } } } },
+  });
+  publish('Hard');
+  expect(screen.queryByLabelText('Dificultad')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
+  publish('Hard');
+  const panel = within(screen.getByRole('tabpanel'));
+  const difficulty = panel.getByLabelText('Dificultad') as HTMLSelectElement;
+  expect(difficulty.value).toBe('Hard');
+  publish('Harder');
+  expect(difficulty.value).toBe('Harder');
+  fireEvent.change(panel.getByLabelText('Jefes'), { target: { value: '1' } });
+  expect(sent('plugin').at(-1)).toEqual({ t: 'plugin', id: 'friend-panel', msg: { t: 'duo-settings', settings: { difficulty: 'Harder', trainers: null, bosses: 1 } } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  expect(screen.queryByLabelText('Dificultad')).toBeNull();
+});

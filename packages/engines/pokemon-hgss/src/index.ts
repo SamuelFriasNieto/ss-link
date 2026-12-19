@@ -4,6 +4,7 @@ import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
+import { loadPrevious } from './duo-battle/difficulty';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
 import { HgssExpShare } from './exp-share/exp-share';
@@ -82,6 +83,7 @@ export const hgssEngine: EnginePlugin = {
         caller,
         save,
         yields: async () => (romFile ? loadYields(romFile) : null),
+        previous: async () => (romFile ? loadPrevious(romFile) : null),
         teams: async () => (romFile ? loadTeams(romFile) : null),
         percent: () => share?.percent ?? 0,
       });

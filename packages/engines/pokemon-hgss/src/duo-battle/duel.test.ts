@@ -4,7 +4,7 @@ import { ADDR, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
-import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, PHASE, SETUP } from './program';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, PHASE, SETUP, TRAINER_SIZE } from './program';
 import { PACKET } from './wire';
 
 const BLOCK_ADDR = (0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
@@ -303,4 +303,47 @@ test('en otro combate está ocupado: no se le pregunta, pero puede, en cuanto ac
   expect([duel.phase(), duel.available()]).toEqual(['busy', true]);
   g.w(ADDR.field + 0x10, 0);
   expect(duel.phase()).toBe('idle');
+});
+
+test('iguala solo al que queda por debajo del menor de los dos máximos', () => {
+  challenged();
+  duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 1 }, 12);
+  frames(50);
+  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(1);
+  expect(g.log.filter(x => x === 'initMoves')).toHaveLength(1);
+  expect(box('phase')).toBe(PHASE.fight);
+});
+
+test('si falla la conexión tras igualar, recupera los dos equipos', () => {
+  challenged();
+  g.returns.set('createHeap', 0);
+  duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 50 }, 100);
+  frames(60);
+  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(2);
+  expect(g.pids(ADDR.parties[1])).toEqual([90, 91]);
+  expect(g.pids(ADDR.parties[3])).toEqual([]);
+});
+
+test('contra dos entrenadores solo crece el jefe y se conservan sus movimientos propios', () => {
+  g.challenge(FOES);
+  g.w(ADDR.setup + SETUP.trainerIds + 4, 20);
+  g.w(ADDR.setup + SETUP.trainerIds + 12, ROQUE);
+  g.put(ADDR.setup + SETUP.trainers + TRAINER_SIZE, [1]);
+  g.setParty(ADDR.parties[3], [mon(95, { level: 2 })]);
+  frames(1);
+  duel.fightTogether({ difficulty: 'Harder', bosses: 2, trainers: null }, 30);
+  frames(100);
+  expect(box('phase')).toBe(PHASE.fight);
+  expect(g.pids(ADDR.parties[1])).toHaveLength(3);
+  expect(g.pids(ADDR.parties[3])).toEqual([95]);
+  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(3);
+  expect(g.log.filter(x => x === 'initMoves')).toHaveLength(1);
+});
+
+test('si faltan evoluciones en la ROM se detecta antes de retener el combate', async () => {
+  const game = new FakeDuelGame();
+  const unsupported = new Duel({ ...game.deps(() => now), previous: async () => null });
+  unsupported.expect(true);
+  await new Promise(r => setTimeout(r, 0));
+  expect(unsupported.available()).not.toBe(true);
 });

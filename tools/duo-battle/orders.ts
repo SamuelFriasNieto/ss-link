@@ -1,5 +1,5 @@
 // Lo que el coordinador de tools/duo-battle pide a cada juego.
-import type { DuoChallenge } from '@ss-link/family-pokemon';
+import type { DuoSettings, DuoChallenge } from '@ss-link/family-pokemon';
 import type { FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 
 /** De quién, tipo y datos en base64. */
@@ -9,7 +9,8 @@ export type Order =
   /** `engine: false`: sin la app, como al abrir la partida. */
   | { op: 'run'; frames: number; keys?: string[]; touch?: [number, number]; packets?: WirePacket[]; engine?: boolean }
   | { op: 'expect'; partner: boolean }
-  | { op: 'alone' | 'together' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
+  | { op: 'alone' | 'opponents' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
+  | { op: 'together'; settings?: DuoSettings; level?: number }
   | { op: 'join'; challenge: DuoChallenge }
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }

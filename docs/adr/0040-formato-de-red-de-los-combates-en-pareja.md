@@ -1,6 +1,6 @@
 # 0040. Formato de red de los combates en pareja
 
-- Estado: Propuesto
+- Estado: Propuesto (0047 amplía `here` con el nivel de los participantes)
 - Fecha: 2026-12-14
 
 ## Contexto
