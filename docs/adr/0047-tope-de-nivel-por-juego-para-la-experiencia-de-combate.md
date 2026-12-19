@@ -1,6 +1,5 @@
 # 0047. Tope de nivel por juego para la experiencia de combate
 
-- Estado: Propuesto
 - Fecha: 2026-12-19
 
 ## Contexto
