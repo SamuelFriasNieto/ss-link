@@ -1,7 +1,7 @@
 # Salvajes en pareja (diseño)
 
 - Fecha: 2026-12-19
-- Estado: propuesto
+- Estado: aprobado (2026-12-19)
 - Ticket: #74 (mapa #45)
 - Decisiones de las que parte: #53 (cómo funcionan), #59 (qué cambiar en HG/SS, con el informe `docs/research/hgss-salvajes-en-pareja.md` de la rama `research/hgss-salvajes-en-pareja`), #61 (detalles que se ajustan al juego) y #47 (el modo por conexión).
 - Se apoya en: [Combates en pareja](2026-12-14-combates-en-pareja-design.md) y los ADR 0038, 0039, 0040 y 0044.
@@ -28,7 +28,7 @@ Ana y Samuel son pareja y andan juntos por la Ruta 32. A Ana le sale un Rattata 
 
 - En el juego de Ana empieza un combate doble: «¡Un Rattata y un Bellsprout salvajes!». En el de Samuel, a la vez, empieza el mismo combate. Nadie ha tenido que pulsar nada.
 - Cada uno lleva sus tres primeros Pokémon que puedan luchar y elige con los suyos. Ana está a la izquierda y Samuel a la derecha, como en los combates contra entrenadores.
-- En «Mochila», cada uno abre la suya. Con una Ball, si quedan dos salvajes, **elige a cuál apunta** (ver «Por decidir», 1).
+- En «Mochila», cada uno abre la suya. Con una Ball, si quedan dos salvajes, **elige a cuál apunta** (ver «Decidido al revisar el diseño», 1).
 - Si Samuel captura al Bellsprout, este desaparece de las dos pantallas y el combate sigue contra el Rattata. Al acabar, el Bellsprout está en el equipo de Samuel (o en su caja si lo lleva lleno), sin mote, y su Pokédex lo apunta como capturado. Los dos lo tienen como visto.
 - El panel lo cuenta en una línea: «Habéis capturado a Bellsprout (Samuel).» Y, como hoy, la experiencia y quién sube de nivel.
 - Si alguien huye, sale siempre y acaba para los dos. Se aceptan la pregunta «¿Abandonar el combate?» y el mensaje de rendirse del modo por conexión.
@@ -127,7 +127,7 @@ Cambios en `families/pokemon/src/capabilities.ts`, todos opcionales para otros m
 - `DuoChallenge.wild?: { species: number[]; transition: number; music: number }`, con `trainers` vacío.
 - `expect(partner, wild?)`: `wild` dice si la pareja está cerca y puede unirse a un salvaje. El motor arma la espera con eso.
 - `wildReady(): boolean`: si este juego puede unirse ya a un salvaje. Un motor sin salvajes en pareja no la tiene, y la app no los ofrece (ADR 0009).
-- `aim?(battler)`: a cuál de los dos salvajes apunta la Ball de este jugador, si se elige desde la app (ver «Por decidir», 1).
+- `aim?(battler)`: a cuál de los dos salvajes apunta la Ball de este jugador, si se elige desde la app. Con la decisión (a) no hace falta: solo si (a) no sale.
 - `DuoOutcome.caught?: { name: string; byMe: boolean }[]`: lo capturado, para contarlo.
 
 ## Fases (commits en la misma rama)
@@ -157,11 +157,11 @@ Primero lo que más puede fallar con la ROM, para no construir encima de algo qu
 6. **El Repelente** del compañero: dónde está su cuenta de pasos en la partida.
 7. **Cruzarse con el PR #86** (dificultad), que cambia los mismos archivos y el ADR 0040: se une `main` antes de publicar.
 
-## Por decidir (con el propietario, antes de programar)
+## Decidido al revisar el diseño (2026-12-19)
 
-1. **Cómo se elige a cuál apunta la Ball** con dos salvajes delante. (a) El menú de elegir blanco del propio juego, el de los movimientos: es lo natural en el juego, pero es otro parche en el overlay 12. (b) Desde el panel de la app, con un botón por salvaje mientras dura el combate (`aim`): más sencillo, y ya se ve el combate con el panel al lado. (c) El juego elige: el primero que quede. Este documento propone **(a)**, y **(b)** si (a) no sale en la fase 0.
+1. **Cómo se elige a cuál apunta la Ball** con dos salvajes delante. (a) El menú de elegir blanco del propio juego, el de los movimientos: es lo natural en el juego, pero es otro parche en el overlay 12. (b) Desde el panel de la app, con un botón por salvaje mientras dura el combate (`aim`): más sencillo, y ya se ve el combate con el panel al lado. (c) El juego elige: el primero que quede. **Decidido: (a).** Si no sale en la fase 0, se vuelve a preguntar.
 2. **El mote de lo que captura el retado:** el juego lo pregunta, y se mantiene si sale en la fase 0. Si no, ninguno de los dos pone mote.
-3. **Día de Pago** en un salvaje en pareja: el dinero va a quien lo gana si el juego lo cuenta por lado; si no, se queda el retado (es poco dinero). Hay que mirarlo con la ROM.
+3. **Día de Pago** en un salvaje en pareja: el dinero va a quien lo gana si el juego lo cuenta por lado; si no, se queda el retado (es poco dinero). Hay que mirarlo con la ROM. **Decidido así.**
 
 ## ADR que lleva
 

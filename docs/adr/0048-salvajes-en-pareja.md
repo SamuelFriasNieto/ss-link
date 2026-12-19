@@ -20,7 +20,6 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
 - `DuoChallenge.wild?: { species: number[]; transition: number; music: number }`: un reto de dos salvajes, con `trainers` vacío. La entrada, la música y las especies son números del juego, como `scene`.
 - `expect(partner, wild?)`: `wild` dice que la pareja está cerca y puede unirse a un salvaje ya. Con eso, el motor arma la espera de los encuentros de andar.
 - `wildReady()`: si este juego puede unirse ya a un salvaje (mapa libre, Pokémon que pueden luchar, sin Repelente). Opcional: un motor que no la tiene no ofrece salvajes en pareja, y la app no los ofrece (ADR 0009).
-- `aim?(battler)`: a cuál de los dos salvajes apunta la Ball de este jugador, si se elige desde la app.
 - `DuoOutcome.caught?: { name: string; byMe: boolean }[]`: lo capturado en el combate.
 
 **Quién está cerca lo decide la funcionalidad, con la posición que ya viaja** por el canal del panel (`FriendState`, ADR 0015): mismo mapa y 8 casillas o menos. El motor no sabe de salas ni de posiciones de otros.
