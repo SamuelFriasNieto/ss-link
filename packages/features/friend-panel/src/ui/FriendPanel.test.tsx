@@ -278,3 +278,27 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     expect(asked.at(-1)).toEqual({ t: 'battle-ask-first' });
   });
 });
+
+test('solo ofrece ajustes con soporte y envía el cambio de la pareja', () => {
+  const { ch, asked, send } = channel();
+  render(<FriendPanel channel={ch} />);
+  expect(screen.queryByLabelText('Dificultad')).toBeNull();
+  const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
+  send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings } } });
+  fireEvent.change(screen.getByLabelText('Dificultad'), { target: { value: 'Hard' } });
+  expect(asked.at(-1)).toEqual({ t: 'duo-settings', settings: { ...settings, difficulty: 'Hard' } });
+  fireEvent.change(screen.getByLabelText('Jefes'), { target: { value: '' } });
+  expect(asked.at(-1)).toEqual({ t: 'duo-settings', settings: { ...settings, bosses: null } });
+});
+
+test('las flechas permiten recorrer varios niveles sin perder el foco', () => {
+  const { ch, send } = channel();
+  render(<FriendPanel channel={ch} />);
+  const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
+  send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: true, settings } } });
+  const control = screen.getByLabelText('Entrenadores');
+  control.focus();
+  fireEvent.keyDown(control, { key: 'ArrowDown' });
+  fireEvent.change(control, { target: { value: '-1' } });
+  expect(document.activeElement).toBe(control);
+});

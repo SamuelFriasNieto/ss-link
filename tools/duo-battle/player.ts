@@ -2,7 +2,7 @@
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
-import { monOrigin, moveName } from '@ss-link/family-pokemon';
+import { decodePartyPk4, monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { DUO_BATTLE, type DuoPacket, EXP_SHARE, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CodeFinder, fingerprint } from '../../packages/engines/pokemon-hgss/src/code-finder';
 import { findBattleCode } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
-import { BLOCK_SIZE, BOX, BOX_AT, CALL } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
+import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
 import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
 import { findGameCode } from '../../packages/engines/pokemon-hgss/src/overworld/game-code';
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
       case 'alone':
         return duel.fightAlone();
       case 'together':
-        return duel.fightTogether();
+        return duel.fightTogether(o.settings, o.level);
       case 'join':
         return duel.join(o.challenge);
       case 'gone':
@@ -148,6 +148,18 @@ async function main(): Promise<void> {
         emu.write('main', at, new Uint8Array(Uint16Array.of(name + 1).buffer));
         emu.write('main', at + 16, new Uint8Array(Uint32Array.of(123456, o.money).buffer));
         return null;
+      }
+      case 'opponents': {
+        const box = ((freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+        const setup = view().u32(box + BOX.setup * 4)!;
+        return [1, 3].flatMap(side => {
+          const party = view().u32(setup + SETUP.parties + side * 4)!;
+          return Array.from({ length: Math.min(3, view().u32(party + TEAM.count)!) }, (_, i) => {
+            const raw = emu.read('main', { address: party + TEAM.mons + i * TEAM.mon, length: TEAM.mon })!.raw.slice();
+            const mon = decodePartyPk4(raw)!;
+            return [mon.species, mon.level, monOrigin(raw)?.moves[0]];
+          });
+        });
       }
       case 'foes': {
         // Cambia de entrenador en el combate que espera: para perder a propósito.

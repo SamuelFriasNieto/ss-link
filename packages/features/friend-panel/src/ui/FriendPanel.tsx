@@ -1,5 +1,5 @@
 import type { UiChannel } from '@ss-link/core';
-import { moveName } from '@ss-link/family-pokemon';
+import { type DuoSettings, moveName } from '@ss-link/family-pokemon';
 import { PartyList, type SpriteChannel } from '@ss-link/family-pokemon/ui';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DuoBattlePanel, DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
@@ -203,6 +203,48 @@ function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: 
   return null;
 }
 
+const offsets = Array.from({ length: 101 }, (_, i) => i - 50);
+
+function BattleSettings({ settings, send }: { settings: DuoSettings; send: Send }) {
+  const mouse = useRef(false);
+  const change = (patch: Partial<DuoSettings>) => send({ t: 'duo-settings', settings: { ...settings, ...patch } });
+  const levels = (key: 'bosses' | 'trainers', label: string) => (
+    <label>
+      {label}
+      <select value={settings[key] ?? ''} onChange={e => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
+        <option value="">Como en el juego</option>
+        {offsets.map(n => <option key={n} value={n}>Pareja{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <fieldset
+      className="duo-settings"
+      onPointerDown={() => (mouse.current = true)}
+      onKeyDown={e => {
+        mouse.current = false;
+        e.stopPropagation();
+      }}
+      onChange={e => {
+        if (mouse.current && e.target instanceof HTMLSelectElement) e.target.blur();
+      }}
+    >
+      <legend>Próximo combate en pareja</legend>
+      <label>
+        Dificultad
+        <select value={settings.difficulty} onChange={e => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
+          {['Normal', 'Hard', 'Harder'].map(value => <option key={value}>{value}</option>)}
+        </select>
+      </label>
+      <small>{settings.difficulty === 'Normal' ? 'Los jefes conservan su equipo.' : settings.difficulty === 'Hard' ? 'Hasta dos Pokémon de más por jefe.' : 'Cada jefe completa su equipo si puede.'}</small>
+      <strong>Igualar niveles</strong>
+      {levels('bosses', 'Jefes')}
+      {levels('trainers', 'Entrenadores')}
+      <small>Solo suben los niveles del contrario.</small>
+    </fieldset>
+  );
+}
+
 /** Interfaz del panel de amigos: lo que ve la lógica (motor) de cada jugador de la sala, y la pareja (ADR 0030). */
 export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
   const [msg, setMsg] = useState<FriendPanelMsg | null>(null);
@@ -220,6 +262,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
   return (
     <>
       <h2>Amigos</h2>
+      {partner?.settings && <BattleSettings settings={partner.settings} send={send} />}
       {partner && !partner.here && (
         <div className="friend">
           <p>

@@ -1,6 +1,6 @@
 # 0038. Combates en pareja con el modo por conexión del juego y un solo código para todas las versiones
 
-- Estado: Propuesto
+- Estado: Propuesto (0047 amplía `DUO_BATTLE` con ajustes de la pareja)
 - Fecha: 2026-12-14
 
 ## Contexto

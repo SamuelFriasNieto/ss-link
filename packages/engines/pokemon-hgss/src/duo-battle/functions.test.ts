@@ -53,6 +53,13 @@ describe('con nuestro código ya puesto, dentro de un estado guardado', () => {
     expect(unpackCode(packCode(code), view, REPLACED_FUNCTIONS)).toEqual(code);
   });
 
+  test('recupera un estado anterior a las tres huellas de dificultad', () => {
+    const { view, code } = patched();
+    const previous = packCode(code);
+    previous.splice(previous.length - 6, 3);
+    expect(unpackCode([...previous, 0, 0, 0], view, REPLACED_FUNCTIONS)).toEqual(code);
+  });
+
   test('si lo apuntado no es de este juego, no vale', () => {
     const { view, code } = patched();
     expect(unpackCode(packCode({ ...code, fn: { ...code.fn, newSetup: code.fn.music } }), view, REPLACED_FUNCTIONS)).toBeNull();

@@ -7,9 +7,9 @@
 // cargadas otra vez. La pareja se guarda en este PC por cada partida, con lo último que se sabe que tiene guardado: lo que
 // no guardó, al salir se pierde, y no debe volver desde aquí (ADR 0043).
 import { isUnavailable, type Storage } from '@ss-link/core';
-import { parseWireRun, sameRun, type Story, type StoryGift, type StoryRun, type WireRun } from '@ss-link/family-pokemon';
+import { parseWireRun, sameRun, type DuoSettings, type Story, type StoryGift, type StoryRun, type WireRun } from '@ss-link/family-pokemon';
 import type { DuoPanel, DuoView } from '../../messages';
-import { type DuoMsg, type DuoProgress, DUO_VERSION, parseDuoMsg, parseProgress } from './wire';
+import { type DuoMsg, type DuoProgress, DUO_VERSION, parseDuoMsg, parseProgress, parseEdit, parseSettings, type SettingsEdit } from './wire';
 
 /** Lo que dura una petición sin contestar (como en LinkCable). */
 export const ASK_MS = 60_000;
@@ -34,6 +34,7 @@ interface PeerState extends DuoProgress {
   partner: WireRun | null;
   /** Lo que tiene guardado. Sin él (una app anterior, o un motor que no lo sabe), cuenta como guardado todo. */
   saved?: DuoProgress;
+  settings?: SettingsEdit;
 }
 
 /** Lo que se recuerda de la pareja de una partida. */
@@ -53,6 +54,7 @@ interface DuoRecord extends DuoProgress {
   undone: DuoProgress;
   /** Unirse a sus combates sin preguntar (ADR 0038). Una pareja guardada por una versión anterior no lo tiene. */
   always?: boolean;
+  settings?: SettingsEdit;
 }
 
 const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -85,12 +87,12 @@ function parseRecord(bytes: Uint8Array | null): DuoRecord | null {
   try {
     const x: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (typeof x !== 'object' || x === null) return null;
-    const { v, partner, name, mine, undone, always } = x as { [k: string]: unknown };
+    const { v, partner, name, mine, undone, always, settings } = x as { [k: string]: unknown };
     const run = parseWireRun(partner);
     if (!run || typeof name !== 'string') return null;
     // Lo de una versión anterior, o dañado, se olvida: la pareja sigue, y al coincidir con ella se vuelve a saber.
     const saved = (v === 2 && parseProgress(x)) || NOTHING;
-    return { v: 2, partner: run, name, ...saved, mine: parseProgress(mine) ?? NOTHING, undone: parseProgress(undone) ?? NOTHING, ...(always === true ? { always } : {}) };
+    return { v: 2, partner: run, name, settings: parseEdit(settings) ?? undefined, ...saved, mine: parseProgress(mine) ?? NOTHING, undone: parseProgress(undone) ?? NOTHING, ...(always === true ? { always } : {}) };
   } catch {
     return null;
   }
@@ -153,7 +155,8 @@ export class Duo {
     switch (msg.t) {
       case 'state': {
         const first = !this.theirs.has(from);
-        this.theirs.set(from, { run: msg.run, partner: msg.partner, beaten: msg.beaten, trainers: msg.trainers, saved: msg.saved });
+        this.theirs.set(from, { run: msg.run, partner: msg.partner, beaten: msg.beaten, trainers: msg.trainers, saved: msg.saved, settings: msg.settings });
+        this.acceptSettings();
         // Lo primero que se le mandó pudo llegarle antes de que supiera qué juego tenemos, y entonces lo descartó (ADR 0031).
         const state = first ? this.state() : null;
         if (state && this.mine.run) this.deps.send(from, state);
@@ -283,7 +286,7 @@ export class Duo {
   private state(): DuoMsg | null {
     if (this.record === undefined) return null;
     const { run, beaten, trainers, saved } = this.mine;
-    return { v: DUO_VERSION, t: 'state', run, partner: this.record?.partner ?? null, beaten, trainers, ...(saved ? { saved } : {}) };
+    return { v: DUO_VERSION, t: 'state', run, partner: this.record?.partner ?? null, ...(this.record?.settings ? { settings: this.record.settings } : {}), beaten, trainers, ...(saved ? { saved } : {}) };
   }
 
   /** Al cambiar de partida, se lee su pareja de donde se guarda. */
@@ -337,6 +340,33 @@ export class Duo {
     const id = this.partnerId();
     const theirs = id === null ? null : this.theirs.get(id)?.partner;
     return id !== null && theirs && this.mine.run && sameRun(theirs, this.mine.run) ? { id, name: this.name(id) } : null;
+  }
+
+  get settings(): DuoSettings {
+    const { difficulty, bosses, trainers } = this.record?.settings ?? { difficulty: 'Normal', bosses: -2, trainers: -2 };
+    return { difficulty, bosses, trainers };
+  }
+
+  configure(value: unknown): void {
+    const settings = parseSettings(value);
+    if (!this.record || !settings) return;
+    const at = Math.max(Date.now(), (this.record.settings?.at ?? 0) + 1);
+    this.record.settings = { ...settings, at };
+    this.save();
+    this.flush();
+    this.changed();
+  }
+
+  private acceptSettings(): void {
+    const partner = this.partner();
+    const next = partner && this.theirs.get(partner.id)?.settings;
+    if (!this.record || !next) return;
+    const old = this.record.settings;
+    // Si ambos editan en el mismo milisegundo, los campos validados están siempre en el mismo orden.
+    if (old && (old.at > next.at || (old.at === next.at && JSON.stringify(old) >= JSON.stringify(next)))) return;
+    this.record.settings = next;
+    this.save();
+    this.tell(partner.name + ' ha cambiado los ajustes del próximo combate en pareja.');
   }
 
   /** Unirse a sus combates sin preguntar. Se recuerda con la pareja. */
@@ -458,6 +488,7 @@ export class Duo {
         return;
       }
     }
+    this.acceptSettings();
     const { beaten, trainers } = this.wanted(record, theirs);
     const gifts = story.catchUp(beaten, trainers);
     if (gifts.length) {
