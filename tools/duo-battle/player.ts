@@ -30,6 +30,8 @@ const TRAVEL = fingerprint('b530 b085 1c04 9808 9100 9003 9809 2120 9004 200b 92
 const TRAVEL_TASK = { readAt: 26 * 2, after: 0x91 };
 
 async function main(): Promise<void> {
+  if (process.env.SKIP_DEX) (globalThis as { SKIP_DEX?: boolean }).SKIP_DEX = true;
+  if (process.env.SKIP_ADD) (globalThis as { SKIP_ADD?: boolean }).SKIP_ADD = true;
   const work = mkdtempSync(join(tmpdir(), 'sslink-duo-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));
   const rom = new Uint8Array(readFileSync(romPath));

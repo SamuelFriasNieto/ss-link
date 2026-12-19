@@ -123,6 +123,10 @@ async function wildScenario(name: string): Promise<void> {
       if (name === 'salvaje-capturar-lleno') await b.ask({ op: 'fill' }); // B, con el equipo lleno: lo suyo, a la caja
     }
     const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    if (name === 'salvaje-guardar') {
+      const now = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+      return await saveAndReopen(room, a, b, now);
+    }
     const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
     await Promise.all([a.ask({ op: 'expect', partner: true, wild: true }), b.ask({ op: 'expect', partner: true, wild: true })]);
     await room.step(90);
@@ -171,6 +175,7 @@ async function wildScenario(name: string): Promise<void> {
         const where = await b.ask<number[]>({ op: 'pid', pid });
         console.log(`      lo de B (PID ${pid.toString(16)}) está en B en: ${where.map((x) => x.toString(16)).join(', ')} · equipo de B: ${after[1].mons.length}`);
       }
+      if (shotsDir) await saveAndReopen(room, a, b, after);
       for (const p of [a, b]) {
         const balls = await p.ask<number[]>({ op: 'peek', address: (await p.ask<number>({ op: 'block' })) + 0xd14, length: 16 });
         const dv = new DataView(Uint8Array.from(balls).buffer);
@@ -205,9 +210,44 @@ async function wildScenario(name: string): Promise<void> {
     await room.step(40);
     const is = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
     check(is.every((m, i) => m !== null && (m.x !== was[i]?.x || m.z !== was[i]?.z)), `los dos pueden andar (${JSON.stringify([was, is])})`);
+    if (process.env.GUARDAR) await saveAndReopen(room, a, b, after);
   } finally {
     a.kill();
     b.kill();
+  }
+}
+
+/** Guardar en el juego (menú, «Guardar», sí) y volver a abrir cada partida en otro proceso: el equipo tiene que ser el mismo. */
+async function saveAndReopen(room: Room, a: Player, b: Player, after: Save[]): Promise<void> {
+  if (!shotsDir) return;
+  await room.press('X', 60);
+  await room.tap([129, 76], [129, 76], 60);
+  for (let i = 0; i < 40; i++) await room.press('A', 30);
+  await room.step(300);
+  await room.shot('guardando');
+  for (let i = 0; i < 4; i++) await room.press('B', 40);
+  for (const p of [a, b]) {
+    const now = await p.ask<Save>({ op: 'save' });
+    console.log(`      ${p.name}, recién guardada, en memoria: ${now.mons.map((m) => m.species).join(', ')}`);
+    await p.ask({ op: 'sav', file: join(shotsDir, `guardada-${p.name}.sav`) });
+  }
+  for (const [i, p] of [a, b].entries()) {
+    const again = new Player(`${p.name}2`, i ? romB : romA, join(shotsDir, `guardada-${p.name}.sav`), speed);
+    try {
+      await again.label;
+      await again.boot();
+      // Con el menú del equipo abierto: recién arrancado, el juego tiene a medias al Pokémon que le sigue, y no se lee.
+      await again.ask({ op: 'run', frames: 6, keys: ['X'], engine: false });
+      await again.ask({ op: 'run', frames: 60, engine: false });
+      await again.ask({ op: 'run', frames: 6, touch: [40, 76], engine: false });
+      await again.ask({ op: 'run', frames: 90, engine: false });
+      await again.ask({ op: 'shot', file: join(shotsDir, `reabierta-${p.name}.png`) });
+      const s = await again.ask<Save>({ op: 'save' });
+      console.log(`      ${p.name}, guardada y vuelta a abrir: ${s.mons.map((m) => `${m.species}/OT ${m.ot}`).join(', ')}`);
+      check(s.mons.length === after[i].mons.length && s.mons.every((m, n) => m.pid === after[i].mons[n].pid), `${p.name}: tras guardar y volver a abrir, el equipo es el mismo`);
+    } finally {
+      again.kill();
+    }
   }
 }
 
