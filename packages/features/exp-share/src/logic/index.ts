@@ -59,11 +59,12 @@ export const expShareLogic: FeaturePlugin = {
       const info = rule.apply(offset ?? null);
       if (isUnavailable(info)) {
         // Durante el arranque todavía no sabemos si el juego admite la opción.
-        if (cap && failure !== info.reason) {
+        if (cap && (failure !== info.reason || cap.offset !== (offset ?? null))) {
+          const notify = failure !== info.reason;
           failure = info.reason;
           cap = { ...cap, offset: offset ?? null, limit: null };
           previous.clear();
-          post(`No se pudo aplicar el tope de nivel. ${failure}`);
+          post(notify ? `No se pudo aplicar el tope de nivel. ${failure}` : undefined);
         }
         return;
       }
