@@ -19,8 +19,11 @@ class FakeDuel implements DuoBattle {
   expectingWild = false;
   /** Si puede unirse ya a unos salvajes. */
   free = true;
-  wildReady = () => this.free;
-  drop = () => this.go('anula', 'idle');
+  // Como el motor: mientras retiene un combate, el mapa no está libre.
+  wildReady = () => this.free && this.now === 'idle' && !this.dropping;
+  /** Lo anulado sigue en el mapa hasta el siguiente fotograma del juego. */
+  private dropping = false;
+  drop = () => ((this.dropping = true), this.go('anula', 'idle'));
   log: string[] = [];
   got: string[] = [];
   out: DuoPacket[] = [];
@@ -43,6 +46,7 @@ class FakeDuel implements DuoBattle {
   cancel = () => this.go('deja de esperar', 'idle');
   partnerGone = () => void this.log.push('se ha ido');
   exchange = (received: readonly DuoPacket[]) => {
+    this.dropping = false;
     this.got.push(...received.map((p) => `${p.from}:${p.data[0]}`));
     return this.out.splice(0);
   };

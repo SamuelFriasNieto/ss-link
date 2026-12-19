@@ -205,11 +205,14 @@ export class DuoBattles {
   private invited(duel: DuoBattle, id: string, challenge: DuoChallenge, partner: { id: string; name: string }): void {
     // Unos salvajes a la vez en los dos juegos (ADR 0050): vale el de número menor; el otro anula los suyos y entra.
     const mine = this.battle;
-    if (challenge.wild && mine?.wild && mine.side === 0 && mine.step === 'asking' && id < mine.id && duel.drop) {
-      duel.drop();
+    const dropped = challenge.wild && mine?.wild && mine.side === 0 && mine.step === 'asking' && id < mine.id && duel.drop !== undefined;
+    if (dropped) {
+      duel.drop!();
       this.battle = null;
     }
-    const wildOff = challenge.wild && !(this.deps.joinWild?.get() !== false && duel.wildReady?.() === true);
+    // Recién anulados, el juego aún no está libre (lo estará en el siguiente fotograma), pero se sabía que podía: no se
+    // vuelve a mirar. `join` espera a que el mapa quede libre.
+    const wildOff = challenge.wild && !dropped && !(this.deps.joinWild?.get() !== false && duel.wildReady?.() === true);
     if (this.battle || duel.phase() !== 'idle' || duel.available() !== true || wildOff) {
       if (this.refused !== id) this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'answer', battle: id, yes: false });
       this.refused = id;
