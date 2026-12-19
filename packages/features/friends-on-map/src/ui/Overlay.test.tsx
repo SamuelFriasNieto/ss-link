@@ -32,6 +32,12 @@ describe('FriendsOnMapOverlay: lo que se dibuja encima del juego (ADR 0048)', ()
     expect(asked).toEqual([{ ready: true }]);
   });
 
+  test('mientras el hueco del juego no tiene tamaño (la ventana aún no se ve), no hay lienzo: uno de 0 px no se puede copiar', () => {
+    const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: () => {}, on: () => ({ dispose() {} }) };
+    const view = render(<FriendsOnMapOverlay channel={channel} screens={[top]} width={0} height={400} />);
+    expect(view.container.querySelector('canvas')).toBeNull();
+  });
+
   test('sin contexto 2D (o mientras llega), no falla', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const { send } = setup();

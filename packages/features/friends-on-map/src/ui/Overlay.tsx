@@ -47,5 +47,8 @@ export function FriendsOnMapOverlay({ channel, screens, width, height }: Overlay
   }, [channel]);
   useEffect(() => draw.current(), [followed, screens, width, height, ratio]);
 
-  return <canvas ref={canvas} className="game-overlay" aria-hidden="true" width={Math.round(width * ratio)} height={Math.round(height * ratio)} />;
+  // Sin tamaño (la ventana aún no se ve), nada: un lienzo de 0 px no se puede copiar en una captura.
+  const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];
+  if (w < 1 || h < 1) return null;
+  return <canvas ref={canvas} className="game-overlay" aria-hidden="true" width={w} height={h} />;
 }
