@@ -38,6 +38,8 @@ export interface MapCharacter {
   order: number;
   /** Dónde está en el mapa 3D, a la altura de sus pies (`fx32`). Avanza poco a poco al andar. */
   position: Vec;
+  /** Sus tres datos libres. En un Pokémon que sigue: especie, tamaño y, en el bit 0 del último, variocolor. */
+  param: [number, number, number];
 }
 
 /** Tu Pokémon que sigue, tal como lo apunta el juego. */
@@ -112,6 +114,7 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
       z: u32(OBJECT.z) | 0,
       order: u32(OBJECT.order),
       position: [u32(OBJECT.position) | 0, u32(OBJECT.position + 4) | 0, u32(OBJECT.position + 8) | 0],
+      param: [u32(OBJECT.param), u32(OBJECT.param + 4), u32(OBJECT.param + 8)],
     });
   }
   const players = characters.filter((c) => c.id === PLAYER_ID);

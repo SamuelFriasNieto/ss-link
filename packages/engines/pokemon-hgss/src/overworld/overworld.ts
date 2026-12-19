@@ -27,9 +27,13 @@ const STEPS: Record<ActorPace, [number, number, number]> = {
 /** Más lejos de su sitio que esto, se le pone allí directamente. */
 const MAX_BEHIND = 3;
 
-/** Los números de nuestros personajes: ninguno del juego los usa, y LinkCable usa los mismos. Uno por amigo. */
+/**
+ * Los números de nuestros personajes: ninguno del juego los usa. Uno por amigo (del 232 al 238, los de LinkCable) y, siete
+ * más allá, uno para su Pokémon que sigue (del 239 al 245, ADR 0049).
+ */
 const FIRST_ID = 232;
 const MAX_FRIENDS = 7;
+const MON_AFTER = MAX_FRIENDS;
 /** De una zona de exteriores a otra, a cuántas casillas se ve a alguien. */
 const SIGHT = 20;
 /** En el mismo mapa se ve a cualquier distancia, salvo que sea absurda: la casilla la escribe otro jugador. */
@@ -42,9 +46,21 @@ const HEAD = 24 * 0x1000;
 /** El mapa se dibuja en la pantalla de arriba, la primera de las que declara la consola. */
 const MAP_SCREEN = 0;
 
-const isOurs = (c: MapCharacter) => c.id >= FIRST_ID && c.id < FIRST_ID + MAX_FRIENDS;
+/** Lo que debe haber en un número nuestro: dónde, hacia dónde, a qué paso y con qué dibujo; en un Pokémon, cuál. */
+interface Wanted {
+  x: number;
+  y: number;
+  facing: Facing;
+  pace: ActorPace;
+  sprite: number;
+  mon?: Follower;
+}
+
+const isOurs = (c: MapCharacter) => c.id >= FIRST_ID && c.id < FIRST_ID + MAX_FRIENDS + MAX_FRIENDS;
 const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' ? 'bike' : 'foot'];
-const distance = (c: MapCharacter, a: Actor) => Math.abs(a.x - c.x) + Math.abs(a.y - c.z);
+const distance = (c: MapCharacter, a: Pick<Actor, 'x' | 'y'>) => Math.abs(a.x - c.x) + Math.abs(a.y - c.z);
+/** Si sus datos (especie y variocolor) no son ya los de ese Pokémon. */
+const lacksParams = (c: MapCharacter, mon: Follower) => c.param[0] !== mon.species || (c.param[2] & 1) !== (mon.shiny ? 1 : 0);
 
 /** ¿Cae dentro de lo que se ve desde donde está el jugador? */
 function inSight(field: Field, a: Actor): boolean {
@@ -54,7 +70,7 @@ function inSight(field: Field, a: Actor): boolean {
 }
 
 /** La orden para acercarse a su sitio, o para mirar hacia donde mira; null si ya está. */
-function nextOrder(c: MapCharacter, a: Actor): number | null {
+function nextOrder(c: MapCharacter, a: Pick<Actor, 'x' | 'y' | 'facing' | 'pace'>): number | null {
   const [dx, dz] = [a.x - c.x, a.y - c.z];
   const far = distance(c, a);
   if (far === 0) {
@@ -156,13 +172,18 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
       if (!f || !code) return (shown = new Set()), [];
       // Con una tarea del mapa en marcha, solo si es un guion que no guarda: lo que haya en el mapa al guardar, se queda.
       const welcome = !f.busy || isHarmlessScript(memory, region, f);
-      const wanted = new Map([...numbered(friends)].filter(([, a]) => welcome && inSight(f, a)));
+      const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a));
+      const wanted = new Map<number, Wanted>(visible.map(([id, a]) => [id, { x: a.x, y: a.y, facing: a.facing, pace: a.pace, sprite: spriteOf(a) }]));
+      // Detrás de los amigos, sus Pokémon: se crean después.
+      for (const [id, { follower: mon, pace }] of visible) {
+        if (mon && code.follower) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: code.follower.sprite(mon.species, mon.form, mon.female), mon });
+      }
 
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
       for (const c of f.characters.filter(isOurs)) {
-        const actor = wanted.get(c.id);
-        const fits = actor && !present.has(c.id) && c.sprite === spriteOf(actor) && distance(c, actor) <= MAX_BEHIND;
+        const want = wanted.get(c.id);
+        const fits = want && !present.has(c.id) && c.sprite === want.sprite && distance(c, want) <= MAX_BEHIND;
         if (fits) present.set(c.id, c);
         else extra.push(c);
       }
@@ -170,15 +191,24 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
       if (!caller.running()) {
         if (creating !== null && !present.has(creating)) retryAt.set(creating, frame + RETRY_FRAMES);
         creating = null;
+        const unset = [...present.values()].find((c) => {
+          const mon = wanted.get(c.id)!.mon;
+          return mon !== undefined && lacksParams(c, mon);
+        });
         // Primero quitar: un número no puede estar dos veces.
         if (extra.length > 0) {
           const [c] = extra;
           caller.start(f.playerTask, { func: code.remove, args: [c.at], onlyIf: { address: idAddress(c), value: c.id } });
+        } else if (unset && code.follower) {
+          // Recién creado, el Pokémon aún no tiene su especie, su tamaño ni su variocolor.
+          const { species, form, shiny } = wanted.get(unset.id)!.mon!;
+          const args = [unset.at, species, form, shiny ? 1 : 0];
+          caller.start(f.playerTask, { func: code.follower.setParams, args, onlyIf: { address: idAddress(unset), value: unset.id } });
         } else {
           const next = [...wanted].find(([id]) => !present.has(id) && frame >= (retryAt.get(id) ?? 0));
           if (next) {
             const [id, a] = next;
-            const args = [f.manager, a.x, a.y, FACINGS.indexOf(a.facing), spriteOf(a), 0, f.map];
+            const args = [f.manager, a.x, a.y, FACINGS.indexOf(a.facing), a.sprite, 0, f.map];
             if (caller.start(f.playerTask, { func: code.create, args, tag: { id, flags: FLAG.noCollision } })) creating = id;
           }
         }

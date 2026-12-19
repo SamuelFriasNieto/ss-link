@@ -1,6 +1,7 @@
 // Un HeartGold/SoulSilver de mentira para los tests: la memoria, con su código reconocible, el mapa, los personajes y sus
 // tareas. Cada `tick` es un fotograma: hace lo que haría el juego con cada personaje, y ejecuta el código que se le meta.
 import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
+import { FOLLOWER_AT, type FollowerPart, writeFakeFollowerCode } from './fake-follower';
 import { runThumb } from './thumb';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -58,7 +59,11 @@ export class FakeGame {
   roomForMore = true;
   ticks = 0;
 
-  constructor(readonly slots = 12) {
+  /** `withoutFollower`: una versión en la que no aparece el código del Pokémon que sigue. */
+  constructor(
+    readonly slots = 12,
+    { withoutFollower }: { withoutFollower?: FollowerPart } = {},
+  ) {
     const code = (at: number, text: string) => text.split(' ').forEach((h, i) => this.dv.setUint16(at - MAIN.base + i * 2, parseInt(h, 16), true));
     code(FIELD_CODE, '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0');
     this.w(FIELD_CODE + 20, FIELD_POINTER);
@@ -66,7 +71,18 @@ export class FakeGame {
     code(REMOVE, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
     this.w(0x023ffda0, FREE.from);
     this.w(0x023ffdc4, FREE.to);
+    writeFakeFollowerCode((at, v) => this.dv.setUint16(at - MAIN.base, v, true), this.w, { without: withoutFollower });
   }
+
+  /** Como `FollowMon_SetObjectParams`: la especie, unos datos de tamaño (de mentira) y el variocolor en el bit 0. */
+  private setParams(at: number, species: number, _form: number, shiny: number): void {
+    this.w(at + 0x38, species);
+    this.w(at + 0x3c, 0x100 + species);
+    this.w(at + 0x40, (this.r(at + 0x40) & ~1) | (shiny ? 1 : 0));
+    this.paramCalls++;
+  }
+  /** Cuántas veces se han puesto los datos de un Pokémon. */
+  paramCalls = 0;
 
   r = (at: number) => this.dv.getUint32(at - MAIN.base, true);
   w = (at: number, v: number) => this.dv.setUint32(at - MAIN.base, v >>> 0, true);
@@ -305,6 +321,7 @@ export class FakeGame {
           [CREATE, (a) => (a[0] === MANAGER ? (this.put(0, load32(a[13] + 8), load32(a[13]), a[1], a[2], a[3]) ?? 0) : 0)],
           [REMOVE, (a) => void (this.r(a[0]) & 1 && this.free(a[0]))],
           [UPDATE, (a) => this.update(a[1])],
+          [FOLLOWER_AT.setParams, (a) => void (this.r(a[0]) & 1 && this.setParams(a[0], a[1], a[2], a[3]))],
         ]),
       },
       func,

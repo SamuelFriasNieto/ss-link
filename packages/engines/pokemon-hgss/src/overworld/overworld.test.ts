@@ -1,5 +1,5 @@
 import { isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
-import type { Actor } from '@ss-link/family-pokemon';
+import type { Actor, Follower } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FakeGame } from '../test/fake-game';
 import { createOverworld } from './overworld';
@@ -11,8 +11,8 @@ const PAUSED = 1 << 6;
 
 const ana: Actor = { world: 'johto', mapId: 33, x: 652, y: 407, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
 
-const start = (slots?: number) => {
-  const game = new FakeGame(slots);
+const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[1]) => {
+  const game = new FakeGame(slots, options);
   game.enterMap(33, 654, 408);
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
@@ -321,6 +321,96 @@ describe('show: los amigos en tu mapa', () => {
     game.roomForMore = true;
     expect(play(10, { ana })).toEqual([]);
     expect(play(40, { ana })).toEqual(['ana']);
+  });
+});
+
+describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
+  const geodude: Follower = { species: 74, form: 0, female: false, shiny: false, x: 652, y: 406, facing: 'down' };
+  const withMon: Actor = { ...ana, follower: geodude };
+
+  test('aparece donde está, con su dibujo, atravesable, sin quedarse para siempre y con sus datos', () => {
+    const { game, play } = start();
+    expect(play(6, { ana: withMon })).toEqual(['ana']);
+    expect(game.friends).toHaveLength(1);
+    expect(game.followers).toMatchObject([{ id: 239, map: 33, sprite: 503, x: 652, z: 406, facing: 1, param: [74, 0x100 + 74, 0] }]);
+    expect(game.followers[0].flags & NOCLIP).toBe(NOCLIP);
+    expect(game.followers[0].flags & KEEP).toBe(0);
+  });
+
+  test('con su variocolor', () => {
+    const { game, play } = start();
+    play(6, { ana: { ...ana, follower: { ...geodude, shiny: true } } });
+    expect(game.followers[0].param[2] & 1).toBe(1);
+  });
+
+  test('sus datos se ponen una vez, no en cada fotograma', () => {
+    const { game, play } = start();
+    play(30, { ana: withMon });
+    expect(game.paramCalls).toBe(1);
+  });
+
+  test('anda hasta donde está ahora, al paso de su jugador', () => {
+    const { game, play } = start();
+    play(6, { ana: withMon });
+    const at = game.followers[0].at;
+    play(40, { ana: { ...withMon, x: 651, follower: { ...geodude, x: 651, facing: 'left' } } });
+    expect(game.followers).toMatchObject([{ at, x: 651, z: 406, facing: 2 }]);
+  });
+
+  test('si cambia de Pokémon, se cambia', () => {
+    const { game, play } = start();
+    play(6, { ana: withMon });
+    play(8, { ana: { ...ana, follower: { ...geodude, species: 156 } } });
+    expect(game.followers).toMatchObject([{ sprite: 586, param: [156, 0x100 + 156, 0] }]);
+  });
+
+  test('si deja de llevarlo (la bici, el Surf), se quita, y el amigo sigue', () => {
+    const { game, play } = start();
+    play(6, { ana: withMon });
+    expect(play(3, { ana })).toEqual(['ana']);
+    expect(game.followers).toEqual([]);
+    expect(game.friends).toHaveLength(1);
+  });
+
+  test('cada amigo con el suyo; si uno se va, se van él y su Pokémon', () => {
+    const { game, play } = start();
+    const luis: Actor = { ...ana, x: 656, follower: { ...geodude, species: 156, x: 656, y: 406 } };
+    play(12, { ana: withMon, luis });
+    expect(game.followers.map((o) => o.id).sort()).toEqual([239, 240]);
+    play(6, { luis });
+    expect(game.friends.map((o) => o.id)).toEqual([233]);
+    expect(game.followers).toMatchObject([{ id: 240, sprite: 586 }]);
+  });
+
+  test('con un menú, una puerta o un combate se quita, como su jugador', () => {
+    const { game, play } = start();
+    play(6, { ana: withMon });
+    game.busy = true;
+    play(4, { ana: withMon });
+    expect(game.followers).toEqual([]);
+    game.busy = false;
+    play(6, { ana: withMon });
+    expect(game.followers).toHaveLength(1);
+  });
+
+  test('un resto de un estado o de una partida se borra, aunque no haya nadie en la sala', () => {
+    const { game, play } = start();
+    game.put(241, 33, 503, 650, 400, 1);
+    play(3);
+    expect(game.followers).toEqual([]);
+  });
+
+  test.each(['getSprite', 'offset', 'setParams'] as const)('en una versión sin %s, el amigo se ve sin su Pokémon', (withoutFollower) => {
+    const { game, play } = start(undefined, { withoutFollower });
+    expect(play(6, { ana: withMon })).toEqual(['ana']);
+    expect(game.followers).toEqual([]);
+  });
+
+  test('tu propio Pokémon no se toca', () => {
+    const { game, play } = start();
+    const mine = game.follow(81);
+    play(6, { ana: withMon });
+    expect(game.objects().find((o) => o.at === mine.at)).toMatchObject({ id: 253, sprite: 503 });
   });
 });
 
