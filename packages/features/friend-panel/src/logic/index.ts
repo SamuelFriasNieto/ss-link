@@ -70,7 +70,7 @@ export const friendPanelLogic: FeaturePlugin = {
       send: (to, msg) => battleChannel.send(to, msg),
       always: { get: () => duo.always, set: (on) => (duo.always = on) },
       joinWild: { get: () => duo.joinWild, set: (on) => (duo.joinWild = on) },
-      // Para los salvajes en pareja (ADR 0048): con la posición que manda cada uno.
+      // Para los salvajes en pareja (ADR 0050): con la posición que manda cada uno.
       near: () => {
         const partner = duo.partner();
         const theirs = partner ? received.get(partner.id) : undefined;

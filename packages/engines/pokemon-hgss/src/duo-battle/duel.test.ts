@@ -310,7 +310,7 @@ test('en otro combate está ocupado: no se le pregunta, pero puede, en cuanto ac
   expect(duel.phase()).toBe('idle');
 });
 
-describe('dos salvajes (ADR 0048)', () => {
+describe('dos salvajes (ADR 0050)', () => {
   const RATTATA = 19;
   const PIDGEY = 16;
   /** La tabla del mapa: de día, Rattata en los dos primeros huecos y Pidgey en el resto, todos del nivel 3. */

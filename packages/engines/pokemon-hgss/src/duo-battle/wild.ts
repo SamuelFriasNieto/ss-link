@@ -1,4 +1,4 @@
-// El segundo salvaje de los salvajes en pareja (ADR 0048, decisión de #61): como LinkCable, de la tabla de encuentros del
+// El segundo salvaje de los salvajes en pareja (ADR 0050, decisión de #61): como LinkCable, de la tabla de encuentros del
 // mapa que el juego tiene cargada, del grupo del primero y con sus probabilidades. No sigue Sincronía, Gran Encanto, Imán,
 // Electricidad Estática, los enjambres ni los sonidos de la radio. Los nombres son los de github.com/pret/pokeheartgold.
 

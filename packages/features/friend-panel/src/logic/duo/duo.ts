@@ -53,7 +53,7 @@ interface DuoRecord extends DuoProgress {
   undone: DuoProgress;
   /** Unirse a sus combates sin preguntar (ADR 0038). Una pareja guardada por una versión anterior no lo tiene. */
   always?: boolean;
-  /** «Unirme a los salvajes de mi pareja» apagada (ADR 0048): viene encendida, y solo se guarda si se apaga. */
+  /** «Unirme a los salvajes de mi pareja» apagada (ADR 0050): viene encendida, y solo se guarda si se apaga. */
   noWild?: boolean;
 }
 
@@ -353,7 +353,7 @@ export class Duo {
     this.changed();
   }
 
-  /** «Unirme a los salvajes de mi pareja» (ADR 0048): encendida si no se ha apagado. Se recuerda con la pareja. */
+  /** «Unirme a los salvajes de mi pareja» (ADR 0050): encendida si no se ha apagado. Se recuerda con la pareja. */
   get joinWild(): boolean {
     return this.record?.noWild !== true;
   }

@@ -82,7 +82,7 @@ describe('lo que llega de otro jugador', () => {
   });
 });
 
-describe('lo capturado por el compañero (ADR 0048)', () => {
+describe('lo capturado por el compañero (ADR 0050)', () => {
   const caught = encodePartyPk4(partyMon({ pid: 7, species: 16, nickname: 'PIDGEY', level: 3, hp: 15, maxHp: 15 }));
   test('solo lo manda el retado, y es un Pokémon entero', () => {
     expect(isSafe({ from: 0, type: PACKET.caught, data: caught })).toBe(true);

@@ -58,7 +58,7 @@ export type FriendPanelRequest =
   | { t: 'battle-answer'; yes: boolean; always: boolean }
   /** Volver a preguntar antes de unirse. */
   | { t: 'battle-ask-first' }
-  /** «Unirme a los salvajes de mi pareja» (ADR 0048). */
+  /** «Unirme a los salvajes de mi pareja» (ADR 0050). */
   | { t: 'wild-join'; on: boolean }
   /** No esperar a la pareja: pelear a solas. */
   | { t: 'battle-alone' }

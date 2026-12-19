@@ -24,7 +24,7 @@ export const PACKET = {
   firstFoes: 29,
   lastOwn: 33,
   /**
-   * Tipos reservados a ss-link (ADR 0048): van con los del juego, en el mismo orden, pero nunca llegan a él. El retado manda
+   * Tipos reservados a ss-link (ADR 0050): van con los del juego, en el mismo orden, pero nunca llegan a él. El retado manda
    * al compañero, en cuanto lo captura, cada Pokémon que el compañero ha capturado.
    */
   caught: 0xf0,

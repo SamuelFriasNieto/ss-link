@@ -3,6 +3,7 @@
 // Los nombres son los de github.com/pret/pokeheartgold.
 import type { MemoryView } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '../code-finder';
+import { findFollowerCode, type FollowerCode } from './follower-code';
 
 export { CODE_PART } from '../code-finder';
 
@@ -13,6 +14,8 @@ export interface GameCode {
   remove: number;
   /** Dirección fija con el puntero al mapa en marcha (`FieldSystem`). */
   fieldPointer: number;
+  /** Para el Pokémon que sigue a cada amigo (ADR 0049). Sin él, los amigos se ven igual, sin su Pokémon. */
+  follower: FollowerCode | null;
 }
 
 const CREATE = fingerprint('b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 .... .... b006 bd10');
@@ -26,5 +29,5 @@ export function findGameCode(view: MemoryView): GameCode | null {
   const [create, remove, field] = [CREATE, REMOVE, FIELD].map((print) => code.only(print));
   if (create === null || remove === null || field === null) return null;
   const fieldPointer = code.pointerAt(field);
-  return fieldPointer === null ? null : { create, remove, fieldPointer };
+  return fieldPointer === null ? null : { create, remove, fieldPointer, follower: findFollowerCode(view) };
 }

@@ -11,7 +11,7 @@ import { BATTLE_VERSION, type BattleMsg, parseBattleMsg } from './wire';
 
 /** Cuánto se espera a que la pareja conteste y su mapa quede libre. */
 export const INVITE_MS = 60_000;
-/** Con unos salvajes no se pregunta: si la pareja no contesta en este tiempo, a solas (ADR 0048). */
+/** Con unos salvajes no se pregunta: si la pareja no contesta en este tiempo, a solas (ADR 0050). */
 export const WILD_ANSWER_MS = 3000;
 /** Un corte más corto que esto solo se nota como una espera. */
 export const LOST_MS = 20_000;
@@ -26,7 +26,7 @@ export interface BattlesDeps {
   send: (to: string, msg: BattleMsg) => void;
   /** Unirse sin preguntar. */
   always: { get(): boolean; set(on: boolean): void };
-  /** «Unirme a los salvajes de mi pareja» (ADR 0048): sin ella, como si estuviera apagada. */
+  /** «Unirme a los salvajes de mi pareja» (ADR 0050): sin ella, como si estuviera apagada. */
   joinWild?: { get(): boolean; set(on: boolean): void };
   /** Si la pareja está cerca: en el mismo mapa y a 8 casillas o menos. Sin ella, nunca. */
   near?: () => boolean;
@@ -203,7 +203,7 @@ export class DuoBattles {
   }
 
   private invited(duel: DuoBattle, id: string, challenge: DuoChallenge, partner: { id: string; name: string }): void {
-    // Unos salvajes a la vez en los dos juegos (ADR 0048): vale el de número menor; el otro anula los suyos y entra.
+    // Unos salvajes a la vez en los dos juegos (ADR 0050): vale el de número menor; el otro anula los suyos y entra.
     const mine = this.battle;
     if (challenge.wild && mine?.wild && mine.side === 0 && mine.step === 'asking' && id < mine.id && duel.drop) {
       duel.drop();

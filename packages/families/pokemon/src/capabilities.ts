@@ -40,6 +40,21 @@ export interface Actor {
   facing: Facing;
   look: ActorLook;
   pace: ActorPace;
+  /** El Pokémon que le sigue, solo mientras el juego lo enseña (ADR 0049). Un motor que no sabe dibujarlo lo ignora. */
+  follower?: Follower;
+}
+
+/** El Pokémon que sigue a un jugador, tal como se ve (ADR 0049). */
+export interface Follower {
+  /** Número nacional. */
+  species: number;
+  form: number;
+  female: boolean;
+  shiny: boolean;
+  /** Casilla, en el mismo mapa que su jugador. */
+  x: number;
+  y: number;
+  facing: Facing;
 }
 
 /** El mapa del juego por dentro: tu personaje y los de tus amigos (ADR 0028). */
@@ -55,6 +70,22 @@ export interface Overworld {
    * acabe en la partida guardada. Devuelve los ids de los que se ven ahora mismo.
    */
   show(friends: ReadonlyMap<string, Actor>): string[];
+}
+
+/** Un punto de una de las pantallas de la consola (el índice de su `ScreenArea`), en sus píxeles. Puede caer fuera. */
+export interface ScreenSpot {
+  screen: number;
+  x: number;
+  y: number;
+}
+
+/** Dónde sale cada personaje en la pantalla, para dibujar encima del juego (ADR 0048). */
+export interface OnScreen {
+  /**
+   * Encima de la cabeza de cada personaje de tu mapa: tú (`self`) y los amigos que se pasaron a `Overworld.show` y se ven
+   * ahora (`friends`, por id de jugador). Un punto fuera de la pantalla dice hacia dónde está. Sin mapa en marcha, nadie.
+   */
+  where(): { self: ScreenSpot | null; friends: ReadonlyMap<string, ScreenSpot> };
 }
 
 /** De quién es una partida: la reconoce en otra sala, otro día o tras cargar un estado (ADR 0030). */
@@ -114,7 +145,7 @@ export interface Story {
   catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
-/** Dos salvajes que esperan a la pareja (ADR 0048). Todo son números del juego de quien los ha encontrado. */
+/** Dos salvajes que esperan a la pareja (ADR 0050). Todo son números del juego de quien los ha encontrado. */
 export interface DuoWild {
   /** Las especies: la del que ha salido y la del segundo. */
   species: number[];
@@ -131,7 +162,7 @@ export interface DuoChallenge {
   names: string[];
   /** El escenario del combate, del juego del retado: el fondo y, en el byte de arriba, el suelo. */
   scene?: number;
-  /** Si son dos salvajes en vez de entrenadores (ADR 0048). */
+  /** Si son dos salvajes en vez de entrenadores (ADR 0050). */
   wild?: DuoWild;
 }
 
@@ -162,7 +193,7 @@ export interface DuoOutcome {
   prize: number;
   /** Los de esta partida que han subido de nivel, y a cuál. */
   levels: { name: string; level: number }[];
-  /** Con unos salvajes (ADR 0048): los nombres de lo que ha capturado esta partida. */
+  /** Con unos salvajes (ADR 0050): los nombres de lo que ha capturado esta partida. */
   caught?: string[];
 }
 
@@ -184,7 +215,7 @@ export interface DuoBattle {
   available(): true | Unavailable;
   /**
    * Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. `wild`: además, la pareja
-   * está cerca y puede unirse ya a un salvaje (ADR 0048); solo entonces se hace esperar a los encuentros con salvajes.
+   * está cerca y puede unirse ya a un salvaje (ADR 0050); solo entonces se hace esperar a los encuentros con salvajes.
    */
   expect(partner: boolean, wild?: boolean): void;
   /**
@@ -257,6 +288,8 @@ export const POSITION = defineKey<PositionReader>('pokemon.position');
 export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 /** La ofrece cada motor que sepa hacerlo en la versión cargada: no hay respaldo genérico de familia. */
 export const OVERWORLD = defineKey<Overworld>('pokemon.overworld');
+/** La ofrece cada motor que sepa dónde dibuja a cada personaje: no hay respaldo genérico de familia. */
+export const ON_SCREEN = defineKey<OnScreen>('pokemon.on-screen');
 /** La ofrece cada motor que sepa leer y escribir la historia de su juego: no hay respaldo genérico de familia. */
 export const STORY = defineKey<Story>('pokemon.story');
 /** La ofrece cada motor que sepa hacerlo con su juego: no hay respaldo genérico de familia. */

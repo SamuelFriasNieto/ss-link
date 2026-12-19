@@ -83,12 +83,12 @@ export interface DataMsg {
 export type BattleMsg =
   /**
    * Puedo unirme a tus combates (o no, y por qué, si no es pasajero), y en cuál estoy. Se manda al aparecer la pareja y cada
-   * vez que cambia. `wild`: puedo unirme ya a unos salvajes tuyos (ADR 0048); una app anterior no lo manda.
+   * vez que cambia. `wild`: puedo unirme ya a unos salvajes tuyos (ADR 0050); una app anterior no lo manda.
    */
   | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null; why?: string; wild?: true }
   /**
    * Me ha retado un entrenador: ¿te unes? Con el escenario de mi combate, para que el tuyo sea igual. Con `wild`, son unos
-   * salvajes, sin entrenadores, y no se pregunta (ADR 0048).
+   * salvajes, sin entrenadores, y no se pregunta (ADR 0050).
    */
   | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number; wild?: DuoWild }
   | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }

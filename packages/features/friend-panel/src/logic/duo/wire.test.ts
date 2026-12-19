@@ -89,7 +89,7 @@ describe('los mensajes de los combates (ADR 0040)', () => {
   });
 });
 
-describe('salvajes en pareja (ADR 0048)', () => {
+describe('salvajes en pareja (ADR 0050)', () => {
   const WILD = { species: [19, 16], transition: 0, music: 1116 };
   test('«puedo unirme a unos salvajes» y la invitación de unos salvajes, sin entrenadores', () => {
     expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: true })).toEqual({ v: 1, t: 'ready', able: true, battle: null, wild: true });

@@ -1,4 +1,4 @@
-// La mochila de la partida en los salvajes en pareja (ADR 0048): las Balls que el juego del retado ha gastado de la suya
+// La mochila de la partida en los salvajes en pareja (ADR 0050): las Balls que el juego del retado ha gastado de la suya
 // pero eran del compañero, o que se han devuelto sin lanzarse, y las que el compañero ha lanzado y su juego no ha restado.
 
 /** En el bloque de la partida: la mochila entera (como la copia el juego al combate) y su bolsillo de Balls. */

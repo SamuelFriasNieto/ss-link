@@ -5,7 +5,7 @@
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
-//     salvaje y salvaje-huir: los salvajes en pareja (ADR 0048), andando por la hierba de la ruta donde está guardada la copia.
+//     salvaje y salvaje-huir: los salvajes en pareja (ADR 0050), andando por la hierba de la ruta donde está guardada la copia.
 //     salvaje-capturar (y -lleno, con el equipo de B lleno): los dos con Master Balls. TAPS y TAPS_B son los toques de A y
 //       de B («x,y x,y…»); para que cada uno capture a uno: TAPS="40,175 190,45 64,45 100,170 64,45" y el de B con 190,45 al
 //       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
@@ -100,7 +100,7 @@ const JOEY = 8;
 const RED = 260;
 
 /**
- * Los salvajes en pareja (ADR 0048): A anda por la hierba con la pareja cerca, sale un salvaje, B se une sin que nadie
+ * Los salvajes en pareja (ADR 0050): A anda por la hierba con la pareja cerca, sale un salvaje, B se une sin que nadie
  * pregunte, y luchan contra dos. `salvaje-huir`: A huye en cuanto puede.
  */
 async function wildScenario(name: string): Promise<void> {
@@ -544,7 +544,7 @@ async function throughTheRoom(name: string): Promise<void> {
       return;
     }
     if (name === 'sala-salvaje') {
-      // Los salvajes en pareja (ADR 0048): B, al lado de A en la misma ruta; A anda por la hierba de abajo, y B entra solo.
+      // Los salvajes en pareja (ADR 0050): B, al lado de A en la misma ruta; A anda por la hierba de abajo, y B entra solo.
       for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
       for (let i = 0; i < 400 && !(a.phase === 'fighting' && b.phase === 'fighting'); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
       check(a.phase === 'fighting' && b.phase === 'fighting', 'sale un salvaje y B entra sin que nadie le pregunte');

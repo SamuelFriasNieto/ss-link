@@ -43,7 +43,7 @@ const BOXES = 18;
 const MET = { location: 153, ball: 155, terrain: 158 };
 /** En el encuentro de un salvaje (`WildEncounter`), la entrada y la música que ha elegido el juego. */
 const WILD_ENCOUNTER = { transition: 4, music: 8 };
-/** Los salvajes en pareja: sin `TRAINER`, que hace rebotar las Balls (ADR 0048). */
+/** Los salvajes en pareja: sin `TRAINER`, que hace rebotar las Balls (ADR 0050). */
 const WILD_DUO_TYPE = DUO_TYPE & ~TYPE.trainer;
 /** Cómo crea el juego un salvaje: IV al azar. Y los datos que se le cambian después (`MON_DATA_*`). */
 const RANDOM_IVS = 0x20;
@@ -92,7 +92,7 @@ export interface DuelDeps {
   /** La hora de la consola, que dice qué salvajes salen (ADR 0026: sigue al PC). */
   hour?: () => number;
   random?: () => number;
-  /** El código de combate de la ROM (el trozo 12), para poder capturar en los salvajes en pareja (ADR 0048). */
+  /** El código de combate de la ROM (el trozo 12), para poder capturar en los salvajes en pareja (ADR 0050). */
   battleCode?: () => Promise<Overlay | null>;
   /** El de la mochila (el trozo 8), para que «sin sitio, no se lanza» mire la partida. */
   bagCode?: () => Promise<Overlay | null>;
@@ -256,7 +256,7 @@ export class Duel implements DuoBattle {
     this.reset();
   }
 
-  /** Anular los salvajes que esperan, sin combate: la pareja ha encontrado los suyos a la vez (ADR 0048). */
+  /** Anular los salvajes que esperan, sin combate: la pareja ha encontrado los suyos a la vez (ADR 0050). */
   drop(): void {
     if (this.state !== 'challenged' || !this.current?.wild) return;
     this.box('phase', PHASE.drop);

@@ -159,7 +159,7 @@ export function unpackCode(words: readonly number[], view: MemoryView, replaced:
   return { fn, encounterTaskAt, commandsPointer, syncPointer };
 }
 
-// ---- Los salvajes en pareja (ADR 0048). Son aparte: si faltan, los combates contra entrenadores siguen igual.
+// ---- Los salvajes en pareja (ADR 0050). Son aparte: si faltan, los combates contra entrenadores siguen igual.
 
 export const WILD_PRINTS = {
   /** `Task_WildEncounter`: la tarea de un encuentro con un salvaje, que guarda su paso en su entorno (`WildEncounter`). */

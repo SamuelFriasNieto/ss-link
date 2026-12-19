@@ -1,4 +1,4 @@
-# 0048. Salvajes en pareja
+# 0050. Salvajes en pareja
 
 - Estado: Propuesto
 - Fecha: 2026-12-19

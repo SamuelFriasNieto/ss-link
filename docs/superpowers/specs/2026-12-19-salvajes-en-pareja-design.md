@@ -107,7 +107,7 @@ Parches nuevos en el código del combate, buscados por su huella en el overlay 1
 - La Pokédex, igual que el retado: los dos vistos y lo suyo capturado.
 - Las Balls y los objetos gastados, como arriba.
 
-### La red (ADR 0048)
+### La red (ADR 0050)
 
 Amplía el ADR 0040, con `v: 1` y campos nuevos opcionales, para que una app anterior siga entendiendo lo que ya entendía:
 
@@ -165,7 +165,7 @@ Primero lo que más puede fallar con la ROM, para no construir encima de algo qu
 
 ## ADR que lleva
 
-- **0048, Salvajes en pareja:** amplía la capacidad `DUO_BATTLE` y el formato de red de los combates en pareja (ADR 0040), con los tipos reservados dentro de `data`. El ADR 0040 pasa a «Ampliado por 0048».
+- **0050, Salvajes en pareja:** amplía la capacidad `DUO_BATTLE` y el formato de red de los combates en pareja (ADR 0040), con los tipos reservados dentro de `data`. El ADR 0040 pasa a «Ampliado por 0050».
 
 ## Cambiado al desarrollar
 

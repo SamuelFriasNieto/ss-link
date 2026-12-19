@@ -385,7 +385,7 @@ describe('por qué no hay combates en pareja', () => {
   });
 });
 
-describe('salvajes en pareja (ADR 0048)', () => {
+describe('salvajes en pareja (ADR 0050)', () => {
   const WILD: DuoChallenge = { trainers: [], names: [], scene: 0x0200, wild: { species: [19, 16], transition: 0, music: 1116 } };
 
   test('los encuentros de andar solo esperan si la pareja puede unirse ya y está cerca', () => {

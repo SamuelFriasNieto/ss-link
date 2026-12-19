@@ -28,7 +28,7 @@ const MISSED_AT = 0x6b80;
 export const MAX_MISSED = 12;
 /** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
 /**
- * Capturar en los salvajes en pareja (ADR 0048): las funciones del código de combate a las que llama nuestro código, que
+ * Capturar en los salvajes en pareja (ADR 0050): las funciones del código de combate a las que llama nuestro código, que
  * escribe `Duel` al cargarse cada combate (cambian de sitio con cada versión); las Balls lanzadas y lo capturado.
  */
 const OV_AT = 0x6bc0;
@@ -86,7 +86,7 @@ export const BOX = {
   settled: 22,
   /** Quién ha subido de nivel: un bit por cada uno de los que cobran, en su orden. */
   levelUps: 23,
-  /** 1: retener el próximo encuentro de andar con un salvaje (ADR 0048). */
+  /** 1: retener el próximo encuentro de andar con un salvaje (ADR 0050). */
   armedWild: 24,
   /** Cuántos encuentros de andar han llegado armados: de cada dos, uno se suelta. */
   wildCount: 25,
@@ -104,7 +104,7 @@ export const PHASE = {
   fight: 3,
   /** Acabado y cerrado. */
   done: 4,
-  /** Unos salvajes que esperan: que se suelten enteros, sin combate (la pareja ya está en el suyo, ADR 0048). */
+  /** Unos salvajes que esperan: que se suelten enteros, sin combate (la pareja ya está en el suyo, ADR 0050). */
   drop: 5,
 } as const;
 
@@ -725,7 +725,7 @@ close_profile:
   pop {r4, r5, r6, r7, pc}
 
 .pool
-; ---- Lo que el juego ejecuta en vez de su tarea de salvaje, en los encuentros de andar (ADR 0048). Su paso va en el
+; ---- Lo que el juego ejecuta en vez de su tarea de salvaje, en los encuentros de andar (ADR 0050). Su paso va en el
 ; entorno. r4: la tarea; r5: el buzón; r6: el encuentro; r7: el combate.
 wild:
   push {r4, r5, r6, r7, lr}
@@ -804,7 +804,7 @@ wild_out:
   pop {r4, r5, r6, r7, pc}
 
 .pool
-; ---- Capturar (ADR 0048). Se llega con bl desde el código de combate, sin sitio propio en la pila.
+; ---- Capturar (ADR 0050). Se llega con bl desde el código de combate, sin sitio propio en la pila.
 ; Lo elegido en la mochila (r2), de quién (r4), su paso (r5), el combate (r7); ctx en la pila del juego.
 catch_target:
   push {r4, r6, r7, lr}
@@ -1102,7 +1102,7 @@ export interface Program {
   encounter: number;
   /** Lo que sustituye a la tarea del salvaje en los encuentros de andar, o null si en esta versión no hay salvajes en pareja. */
   wild: number | null;
-  /** Capturar (ADR 0048): dónde van las funciones del código de combate, las Balls lanzadas, lo capturado y nuestro código. */
+  /** Capturar (ADR 0050): dónde van las funciones del código de combate, las Balls lanzadas, lo capturado y nuestro código. */
   ov: number;
   throws: number;
   catches: number;

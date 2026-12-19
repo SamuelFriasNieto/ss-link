@@ -1,4 +1,4 @@
-// Capturar en los salvajes en pareja (ADR 0048): los sitios del código de combate (el trozo 12 de la ROM) que se cambian
+// Capturar en los salvajes en pareja (ADR 0050): los sitios del código de combate (el trozo 12 de la ROM) que se cambian
 // cuando se carga un combate de salvajes en pareja, y solo entonces. Ese código se carga con cada combate: los demás no
 // se tocan. Los nombres son los de github.com/pret/pokeheartgold:
 // - `BattleControllerPlayer_SelectionScreenInput`: no deja abrir la mochila en el modo por conexión (`bagBlock`), y lo que
