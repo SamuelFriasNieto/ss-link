@@ -26,7 +26,6 @@ const JOINS_AT = 0x6b48;
 /** Los movimientos para los que no había hueco: cuántos y, en cada palabra, de quién (arriba) y cuál. */
 const MISSED_AT = 0x6b80;
 export const MAX_MISSED = 12;
-/** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
 /**
  * Capturar en los salvajes en pareja (ADR 0050): las funciones del código de combate a las que llama nuestro código, que
  * escribe `Duel` al cargarse cada combate (cambian de sitio con cada versión); las Balls lanzadas y lo capturado.
@@ -52,6 +51,7 @@ const GETTER_CAUGHT = 33;
 /** Lo que pasa a hacer el que elige: actuar, o elegir el blanco (`SSI_STATE_13` y `SSI_STATE_6`). */
 const SELECT_ACT = 13;
 const SELECT_TARGET = 6;
+/** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
 export const OUT_ROOM = 0x1ff0;
 export const IN_ROOM = 0x3ff0;
 const MARK = 0x42445353; // "SSDB"

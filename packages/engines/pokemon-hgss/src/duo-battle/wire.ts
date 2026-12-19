@@ -54,7 +54,11 @@ const ACTION = { header: 4, maxBody: 255 };
  */
 export function isSafe({ from, type, data }: GamePacket): boolean {
   if (from !== 0 && from !== 1) return false;
-  if (type === PACKET.caught) return from === 0 && data.length === PARTY.mon && decodePartyPk4(data) !== null;
+  if (type === PACKET.caught) {
+    // Va a la partida del compañero: un Pokémon entero, que no sea un huevo y con un nivel posible.
+    const mon = from === 0 && data.length === PARTY.mon ? decodePartyPk4(data) : null;
+    return mon !== null && !mon.egg && mon.level >= 1 && mon.level <= 100;
+  }
   if (type === PACKET.ball || type === PACKET.ballBack) return from === 0 && data.length === 2 && (data[0] | (data[1] << 8)) > 0 && (data[0] | (data[1] << 8)) <= MAX_BALL;
   if (type >= RESERVED) return false;
   if (type === PACKET.action) {

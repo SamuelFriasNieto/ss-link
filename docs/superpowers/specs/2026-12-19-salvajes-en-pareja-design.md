@@ -109,6 +109,8 @@ Parches nuevos en el código del combate, buscados por su huella en el overlay 1
 
 ### La red (ADR 0050)
 
+*Así se pensó al principio. Lo que se hizo está en el ADR 0050 y en «Cambiado al desarrollar».*
+
 Amplía el ADR 0040, con `v: 1` y campos nuevos opcionales, para que una app anterior siga entendiendo lo que ya entendía:
 
 - `ready.wild`: puedo unirme ya a un salvaje tuyo (la opción encendida, el mapa libre, Pokémon que pueden luchar y sin Repelente). Una app anterior no lo manda: a ella nunca se la arma.
@@ -121,6 +123,8 @@ Amplía el ADR 0040, con `v: 1` y campos nuevos opcionales, para que una app ant
 - `isSafe` comprueba también estos tipos: tamaño exacto, el lado correcto (lo que solo puede mandar el retado no vale si viene del compañero) y un Pokémon que se descifre entero.
 
 ### La capacidad `DUO_BATTLE`
+
+*Así se pensó al principio. Lo que se hizo está en el ADR 0050 y en «Cambiado al desarrollar».*
 
 Cambios en `families/pokemon/src/capabilities.ts`, todos opcionales para otros motores. Nada de esto da por hecha la Gen 4: la entrada, la música y las especies son números del juego, como hoy `scene`.
 
@@ -181,6 +185,13 @@ Primero lo que más puede fallar con la ROM, para no construir encima de algo qu
   - Todas se encuentran desde el propio código de combate y desde `fillLinkSetup`.
 - **La mochila del compañero:** al acabar se copia la del combate a su partida (así cuentan sus Pociones) y se restan las Balls que lanzó y no se le devolvieron. Al retado se le devuelven las del compañero y las suyas devueltas.
 - **El Repelente** se lee de los errantes de la partida (`Save_Roamers_Get`, `repelSteps`).
+- **El contrato y la red** quedaron más pequeños que lo pensado (ADR 0050):
+  - Sin `aim`: el blanco lo elige cada uno en el menú del juego, que viaja como cualquier otro.
+  - `caught` son solo los nombres de lo capturado por esa partida.
+  - `wildReady` y `drop` son opcionales.
+  - Los tipos reservados son tres: el capturado del compañero (`0xF0`), una Ball suya (`0xF1`) y una Ball suya devuelta (`0xF2`).
+  - La Ball no se dibuja en la pantalla del compañero.
+- **Sin poder capturar en su ROM** (sin el código de combate o el de la mochila), un juego ni se une a unos salvajes ni retiene los suyos: lo capturado se perdería.
 - **Lo que falta, aceptado como en «Riesgos»:**
   - El compañero no ve la Ball volar ni «¡Ya está!».
   - La barra de PS del capturado sigue en las dos pantallas hasta el final.

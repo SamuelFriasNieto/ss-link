@@ -130,7 +130,8 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
       if ('call' in site) {
         const to = callAt(at);
         if (to === null) return null;
-        out[name === 'aim' ? 'aim' : name] = name === 'aim' ? at : to;
+        // De `aim` interesa el sitio (se cambia) y adónde va (se llama); de las demás, solo adónde va.
+        out[name] = name === 'aim' ? at : to;
         if (name === 'aim') out.randomTarget = to;
       } else {
         if (!site.game.every((h, i) => half(at + i * 2) === h)) return null;

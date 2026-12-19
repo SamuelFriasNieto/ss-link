@@ -89,6 +89,7 @@ describe('lo capturado por el compañero (ADR 0050)', () => {
     expect(isSafe({ from: 1, type: PACKET.caught, data: caught })).toBe(false);
     expect(isSafe({ from: 0, type: PACKET.caught, data: caught.slice(1) })).toBe(false);
     expect(isSafe({ from: 0, type: PACKET.caught, data: new Uint8Array(caught.length).fill(0x33) })).toBe(false);
+    expect(isSafe({ from: 0, type: PACKET.caught, data: encodePartyPk4(partyMon({ pid: 8, species: 16, nickname: 'HUEVO', level: 1, hp: 10, maxHp: 10, egg: true })) })).toBe(false);
   });
 
   test('nunca llega al juego', () => {

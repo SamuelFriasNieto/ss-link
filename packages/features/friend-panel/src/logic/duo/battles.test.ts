@@ -428,6 +428,18 @@ describe('salvajes en pareja (ADR 0050)', () => {
     expect([ana.duel.log, samuel.duel.joined]).toEqual([['a solas'], null]);
   });
 
+  test('si ya ha dicho que sí, se le espera aunque tarde en prepararse', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    expect(samuel.duel.joined).toEqual(WILD);
+    room.run(WILD_ANSWER_MS + 1000);
+    expect(ana.duel.log).toEqual([]);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
   test('si no contesta enseguida, a solas', () => {
     room.run(1200);
     room.connected = false;

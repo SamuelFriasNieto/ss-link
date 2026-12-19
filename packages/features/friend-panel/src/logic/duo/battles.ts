@@ -192,7 +192,11 @@ export class DuoBattles {
     if (!b || b.id !== msg.battle) return;
     if (msg.t === 'over') this.lost(duel);
     else if (msg.t === 'answer' && b.step === 'asking') {
-      if (msg.yes) b.step = 'coming';
+      if (msg.yes) {
+        b.step = 'coming';
+        // Con unos salvajes, el plazo corto era para contestar: ya dentro, se le espera lo normal a que se prepare.
+        if (b.wild) b.until = this.now() + INVITE_MS;
+      }
       else this.alone();
     } else if (msg.t === 'here' && b.step === 'coming') {
       b.pipe = this.pipeFor(b);
