@@ -477,6 +477,7 @@ describe('dos salvajes (ADR 0048)', () => {
       expect(g.log.filter((l) => l.startsWith('placeInBox'))).toEqual(['placeInBox 300']);
       expect(g.log.filter((l) => /^(seen|caught)Flag/.test(l)).sort()).toEqual(['caughtFlag 300', 'seenFlag 300', 'seenFlag 80', 'seenFlag 200'].sort());
       expect(g.log.some((l) => l.startsWith('memo'))).toBe(false);
+      expect(duel.outcome()?.caught).toEqual(['M300']);
     });
 
     test('el compañero mete lo suyo en su equipo, con sus datos de entrenador', () => {

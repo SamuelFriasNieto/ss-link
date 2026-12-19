@@ -432,6 +432,17 @@ describe('salvajes en pareja (ADR 0048)', () => {
     expect(ana.duel.log).toEqual(['a solas']);
   });
 
+  test('al acabar, cuenta lo que ha capturado', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    ana.duel.finish({ result: 'won', trainers: [], names: [], prize: 0, levels: [], caught: ['RATTATA'] });
+    room.run(100);
+    expect(ana.news).toEqual(['Has capturado a RATTATA. Guarda la partida para conservarlo.']);
+  });
+
   test('si los dos encuentran salvajes a la vez, vale uno y el otro anula los suyos y entra', () => {
     room.run(1200);
     ana.duel.challenged(WILD);

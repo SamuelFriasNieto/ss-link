@@ -728,6 +728,7 @@ export class Duel implements DuoBattle {
     this.box('phase', PHASE.idle);
     // Con salvajes, la regla del juego: capturar y huir son ganar. Contra entrenadores, solo ganar cobra.
     const won = this.current?.wild ? result !== LOST && result !== DRAW : result === 1;
+    let caught: string[] | undefined;
     if (this.current?.wild) {
       const mine = this.side === 0 ? this.listedCatches().filter((c) => c.thrower === 0).map((c) => c.mon) : this.caughtForMe.splice(0);
       const [seen, partner] = [this.foes, this.side === 1];
@@ -737,11 +738,12 @@ export class Duel implements DuoBattle {
       const owed = this.owedBalls.splice(0);
       this.chores.push(() => this.keepCaught(mine, seen, partner));
       this.chores.push(() => this.settleBag(bag, refunds, owed));
+      caught = mine.flatMap((raw) => decodePartyPk4(raw)?.nickname ?? []);
     }
     const intact = this.check();
     const levels = intact ? this.leveled() : [];
     if (won && intact) this.pay();
-    this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels);
+    this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels, caught);
     if (won) this.chores.push(() => this.standUp());
     yield* this.release();
   }
@@ -904,9 +906,9 @@ export class Duel implements DuoBattle {
     if (save && slot >= 0) yield* this.call(this.ready().fn.setMove, [save.party + PARTY.mons + slot * PARTY.mon, move, instead]);
   }
 
-  private finish(result: DuoOutcome['result'], prize = 0, levels: DuoOutcome['levels'] = []): void {
+  private finish(result: DuoOutcome['result'], prize = 0, levels: DuoOutcome['levels'] = [], caught?: string[]): void {
     const { trainers, names } = this.current ?? { trainers: [], names: [] };
-    this.ended = { result, trainers, names, prize, levels };
+    this.ended = { result, trainers, names, prize, levels, ...(caught?.length ? { caught } : {}) };
     this.gains = null;
     this.reset();
   }

@@ -162,6 +162,8 @@ export interface DuoOutcome {
   prize: number;
   /** Los de esta partida que han subido de nivel, y a cuál. */
   levels: { name: string; level: number }[];
+  /** Con unos salvajes (ADR 0048): los nombres de lo que ha capturado esta partida. */
+  caught?: string[];
 }
 
 /** Un Pokémon que, al subir de nivel, quiere aprender un movimiento y ya tiene cuatro. */

@@ -62,12 +62,16 @@ interface Battle {
 
 const list = (items: string[]) => items.filter(Boolean).join(' y ');
 
-function newsOf({ result, names, trainers, prize, levels }: DuoOutcome): string | null {
+function newsOf({ result, names, trainers, prize, levels, caught = [] }: DuoOutcome): string | null {
   const who = list(names) || (trainers.length === 0 ? 'los salvajes' : 'el entrenador');
   if (result === 'void') return null;
   if (result === 'lost') return `Habéis perdido contra ${who}.`;
   const ups = levels.map((l) => ` ${l.name} sube al nivel ${l.level}.`).join('');
-  if (trainers.length === 0) return ups ? `${ups.trim()} Guarda la partida para conservarlo.` : null;
+  if (trainers.length === 0) {
+    const got = caught.length > 0 ? `Has capturado a ${list(caught)}.` : '';
+    const text = `${got}${ups}`.trim();
+    return text ? `${text} Guarda la partida para conservarlo.` : null;
+  }
   return `¡Habéis vencido a ${who}! Ganas ${prize} Pokécuartos.${ups} Guarda la partida para conservarlo.`;
 }
 
