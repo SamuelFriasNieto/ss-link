@@ -8,7 +8,7 @@ import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call
 import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
 import type { Overlay } from '@ss-link/system-nds';
-import { addBalls, BAG, BALL_SLOTS } from './bag';
+import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
@@ -137,6 +137,8 @@ export class Duel implements DuoBattle {
   private sentThrows = 0;
   private readonly backs = new Set<number>();
   private owedBalls: number[] = [];
+  /** El bolsillo de Balls del retado al empezar: para saber cuáles le quitó de verdad su juego. */
+  private ballsAtStart: Uint8Array | null = null;
   private missing: string[] | null = null;
   private program: Program | null = null;
   /** Ya se ha pedido al juego que ponga en marcha el código. */
@@ -557,6 +559,8 @@ export class Duel implements DuoBattle {
       this.write(this.program!.throws, new Uint8Array(4 + MAX_THROWS * 4));
       this.write(this.program!.catches, new Uint8Array(4 + MAX_CATCHES * CATCH.size));
       this.box('lastThrow', 0);
+      const save = this.deps.save();
+      this.ballsAtStart = save && this.read(save.profile - PROFILE_IN_BLOCK + BAG.balls, BALL_SLOTS * 4);
       yield* this.addWild(others);
     }
     else if (this.current!.trainers.length < 2) {
@@ -745,7 +749,7 @@ export class Duel implements DuoBattle {
       const mine = this.side === 0 ? this.listedCatches().filter((c) => c.thrower === 0).map((c) => c.mon) : this.caughtForMe.splice(0);
       const [seen, partner] = [this.foes, this.side === 1];
       // El retado recupera las Balls que no eran suyas o no se lanzaron; el compañero, su mochila del combate, menos las suyas.
-      const refunds = partner ? [] : this.listedThrows().filter((t) => t.thrower === 2 || t.back).map((t) => t.item);
+      const refunds = partner || !this.ballsAtStart ? [] : refundsFor(this.ballsAtStart, this.listedThrows());
       const bag = partner ? this.read(this.u32(this.box('setup') + SETUP_BAG), BAG.size) : null;
       const owed = this.owedBalls.splice(0);
       this.chores.push(() => this.keepCaught(mine, seen, partner));

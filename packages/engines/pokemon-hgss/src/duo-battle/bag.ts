@@ -29,3 +29,24 @@ export function addBalls(pocket: Uint8Array, item: number, delta: number): Uint8
     });
   return out;
 }
+
+/**
+ * Lo que hay que devolver al retado al acabar: el juego le quita de su mochila cada Ball que se lanza, también las del
+ * compañero (`Bag_TakeItem`), pero solo si la tiene. Se repasan en orden desde cómo empezó el bolsillo, y se le devuelven
+ * las que de verdad le quitó y no eran suyas o no llegaron a lanzarse.
+ */
+export function refundsFor(start: Uint8Array, throws: readonly { item: number; thrower: number; back: boolean }[]): number[] {
+  const has = new Map<number, number>();
+  for (let i = 0; i < BALL_SLOTS; i++) {
+    const dv = new DataView(start.buffer, start.byteOffset + i * SLOT, SLOT);
+    if (dv.getUint16(0, true)) has.set(dv.getUint16(0, true), dv.getUint16(2, true));
+  }
+  const out: number[] = [];
+  for (const { item, thrower, back } of throws) {
+    const left = has.get(item) ?? 0;
+    if (left === 0) continue; // no la tenía: no se la quitó
+    has.set(item, left - 1);
+    if (thrower !== 0 || back) out.push(item);
+  }
+  return out;
+}

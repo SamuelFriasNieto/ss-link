@@ -122,7 +122,8 @@ async function wildScenario(name: string): Promise<void> {
     }
     if (name.startsWith('salvaje-capturar')) {
       // Master Ball (1) en el primer hueco del bolsillo de Balls (+0xD14) de los dos.
-      for (const p of [a, b]) await p.ask({ op: 'poke', address: (await p.ask<number>({ op: 'block' })) + 0xd14, halves: [1, 5] });
+      // B_BALL: la Ball de B, si no es la Master Ball (para ver que al retado no se le regala la que él no tiene).
+      for (const p of [a, b]) await p.ask({ op: 'poke', address: (await p.ask<number>({ op: 'block' })) + 0xd14, halves: [p === b ? Number(process.env.B_BALL ?? 1) : 1, 5] });
       await b.ask({ op: 'rename', money: 77777 }); // otro ID, para ver de quién es lo que captura cada uno
       if (name === 'salvaje-capturar-lleno') await b.ask({ op: 'fill' }); // B, con el equipo lleno: lo suyo, a la caja
     }

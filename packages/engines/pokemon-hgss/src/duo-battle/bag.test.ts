@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { BALL_SLOTS, addBalls } from './bag';
+import { describe } from 'vitest';
+import { BALL_SLOTS, addBalls, refundsFor } from './bag';
 
 /** Un bolsillo de Balls: cada hueco, el objeto y cuántos. */
 const pocket = (...slots: [number, number][]) => {
@@ -37,4 +38,22 @@ test('nunca menos de cero, ni más de 999', () => {
 test('sin hueco libre no se pierde lo que había', () => {
   const full = pocket(...Array.from({ length: BALL_SLOTS }, (_, i) => [i + 1, 1] as [number, number]));
   expect(addBalls(full, 500, 1)).toEqual(full);
+});
+
+describe('lo que se le devuelve al retado', () => {
+  const thrown = (item: number, thrower: number, back = false) => ({ item, thrower, back });
+
+  test('las del compañero y las suyas devueltas, si su juego se las quitó', () => {
+    const start = pocket([POKE, 5]);
+    expect(refundsFor(start, [thrown(POKE, 2), thrown(POKE, 0, true), thrown(POKE, 0)])).toEqual([POKE, POKE]);
+  });
+
+  test('una Ball del compañero que el retado no tiene no se la quita su juego: no se le devuelve', () => {
+    expect(refundsFor(pocket([MASTER, 5]), [thrown(GREAT, 2), thrown(MASTER, 0)])).toEqual([]);
+  });
+
+  test('si se le acaban, las siguientes ya no se le quitan', () => {
+    expect(refundsFor(pocket([POKE, 1]), [thrown(POKE, 0), thrown(POKE, 2)])).toEqual([]);
+    expect(refundsFor(pocket([POKE, 1]), [thrown(POKE, 2), thrown(POKE, 2)])).toEqual([POKE]);
+  });
 });

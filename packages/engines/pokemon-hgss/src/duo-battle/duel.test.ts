@@ -524,7 +524,7 @@ describe('dos salvajes (ADR 0050)', () => {
     });
 
     test('al acabar, el retado recupera las Balls del compañero y las suyas devueltas', () => {
-      g.put(ADDR.save + BAG.balls, [POKE_BALL, 0, 5, 0]);
+      g.put(ADDR.save + BAG.balls, [POKE_BALL, 0, 5, 0, GREAT_BALL, 0, 2, 0]);
       together();
       loaded();
       running();
@@ -535,7 +535,21 @@ describe('dos salvajes (ADR 0050)', () => {
       frames(1);
       g.runWild(3);
       back();
-      expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 6], [GREAT_BALL, 1]]);
+      // El juego de mentira no quita nada: queda lo de antes más lo devuelto.
+      expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 6], [GREAT_BALL, 3]]);
+    });
+
+    test('una Ball del compañero que el retado no tiene no se le devuelve: su juego no se la quitó', () => {
+      g.put(ADDR.save + BAG.balls, [POKE_BALL, 0, 5, 0]);
+      together();
+      loaded();
+      running();
+      thrown(GREAT_BALL, 2);
+      g.w(ADDR.setup + SETUP.result, 5);
+      frames(1);
+      g.runWild(3);
+      back();
+      expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 5]]);
     });
 
     test('el compañero se queda con su mochila del combate, menos las Balls que lanzó y no se le devolvieron', () => {
