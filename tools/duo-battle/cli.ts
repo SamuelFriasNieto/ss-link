@@ -11,14 +11,17 @@
 //       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
 //     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
-//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento, cada uno en su juego, y un solo combate (ADR 0056).
+//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento, cada uno en su juego, y un solo combate (ADR 0057).
 //     sala-liga y sala-liga-veterano: lo mismo por el panel y la sala, que deciden quién es el compañero retenido.
 //     reparto y reparto-pareja: la experiencia para los que no combaten (ADR 0044), a solas y en pareja. Piden una partida
 //     con un Totodile en el segundo hueco y pocos niveles; el equipo se completa con copias, en memoria.
+//     tope y tope-pareja: misma copia de Totodile, con recorte, guardado y recarga en procesos independientes.
+//     Hard y Harder: Pegaso contra dos copias con Totodile al nivel 14 en el segundo hueco. Guarda y vuelve a abrir ambas.
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import { BOX, BOX_AT } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
@@ -282,6 +285,67 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
   return !fighting();
 }
 
+async function reopen(p: Player, rom: string, expected: Save) {
+  const dir = mkdtempSync(join(tmpdir(), 'sslink-cap-'));
+  try {
+    await p.run(4, [], [129, 76]);
+    for (let i = 0; i < 250; i++) {
+      await p.run(2, ['A']);
+      await p.run(2);
+    }
+    await p.run(900);
+    const file = join(dir, 'guardada.sav');
+    await p.ask({ op: 'sav', file });
+    const next = new Player(p.name, rom, file);
+    try {
+      await next.label;
+      await next.boot();
+      const saved = await next.ask<Save>({ op: 'save' });
+      check(JSON.stringify(saved) === JSON.stringify(expected), `${p.name} conserva su equipo, experiencia, esfuerzo y dinero al guardar y volver a abrir`);
+      if (shotsDir) await next.ask({ op: 'shot', file: join(shotsDir, `recarga-${p.name}.png`) });
+    } finally {
+      next.kill();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function checkSaves(players: Player[], after: Save[]): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'ss-difficulty-'));
+  try {
+    await Promise.all(players.map(async (player, i) => {
+      const file = join(dir, player.name + '.sav');
+      await player.ask({ op: 'sav', file });
+      const old = readFileSync(file);
+      check(old.equals(readFileSync(i ? savB : savA)), player.name + ' conserva el cartucho hasta guardar');
+      await player.run(5, [], [129, 76]);
+      for (let n = 0; n < 150; n++) {
+        await player.run(4, ['A']);
+        await player.run(16);
+        await player.ask({ op: 'sav', file });
+        if (!old.equals(readFileSync(file))) break;
+      }
+      // «Guardando muchos datos» tarda más de 900 fotogramas desde la primera escritura.
+      await player.run(2100);
+      await player.ask({ op: 'sav', file });
+      check(!old.equals(readFileSync(file)), player.name + ' guarda');
+      const reopened = new Player(player.name, i ? romB : romA, file);
+      try {
+        await reopened.label;
+        await reopened.boot();
+        await reopened.run(360);
+        const saved = await reopened.ask<Save>({ op: 'save' });
+        check(JSON.stringify(saved) === JSON.stringify(after[i]), player.name + ' recupera su partida, equipo y dinero');
+      } finally {
+        reopened.kill();
+      }
+    }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function scenario(name: string): Promise<void> {
   console.log(`\n== ${name}`);
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
@@ -290,7 +354,22 @@ async function scenario(name: string): Promise<void> {
     console.log(`A: ${labels[0]} · B: ${labels[1]} · ${delay} fotogramas de retraso`);
     await Promise.all([a.boot(), b.boot()]);
     await a.ask({ op: 'code' });
+    const hard = name === 'Hard' || name === 'Harder';
+    // Un Totodile al segundo hueco, a un golpe de perder. La prueba termina aunque el jefe traiga seis.
+    if (hard) for (const p of [a, b]) {
+      await p.ask({ op: 'set', slot: 0, what: 163, value: 0 });
+      await p.ask({ op: 'set', slot: 1, what: 163, value: 1 });
+    }
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
+    if (name === 'tope-pareja') {
+      for (const p of [a, b]) {
+        await p.ask({ op: 'code' });
+        await p.ask({ op: 'exp', exp: 20000 });
+        await p.ask({ op: 'exp', slot: 1, exp: 9 });
+        await p.ask({ op: 'share', percent: 100 });
+        console.log(p.name, await p.ask({ op: 'cap', level: p === a ? 3 : 4 }));
+      }
+    }
     const shares = name === 'reparto-pareja';
     if (shares)
       for (const [p, percent] of [[a, 50], [b, 100]] as const) {
@@ -330,8 +409,16 @@ async function scenario(name: string): Promise<void> {
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: RED });
     if (name === 'uno') await a.ask({ op: 'foes', trainer: JOEY });
-    await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
-    await room.step(60);
+    if (hard) await a.ask({ op: 'foes', trainer: 20 }); // Pegaso
+    const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
+    const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
+    await Promise.all([a.ask({ op: 'together', settings, level }), b.ask({ op: 'join', challenge: a.challenge })]);
+    await room.step(hard ? 120 : 60);
+    if (hard) {
+      const team = await a.ask<number[][]>({ op: 'opponents' });
+      const expected = name === 'Hard' ? [16, 17, 396, 163] : [16, 17, 396, 163, 276, 198];
+      check(team.map(m => m[0]).join() === expected.join() && team.every(m => m[1] === 15 && m[2]), 'equipo de Pegaso con movimientos a nivel 15 ' + JSON.stringify(team));
+    }
     if (name.startsWith('se-va-')) {
       const [leaves, stays] = name.startsWith('se-va-a') ? [a, b] : [b, a];
       const done = await fight(room, name, { who: leaves, time: room.time + Number(/\d+$/.exec(name)?.[0] ?? 2400) });
@@ -359,7 +446,7 @@ async function scenario(name: string): Promise<void> {
     const done = await fight(room, name);
     await room.shot(`${name}-acabado`);
     check(done, 'el combate acaba en los dos juegos');
-    const won = name !== 'perder';
+    const won = !hard && name !== 'perder';
     check([a, b].every((p) => p.outcome?.result === (won ? 'won' : 'lost')), `los dos lo acaban igual: ${a.outcome?.result}, ${b.outcome?.result}`);
     for (let i = 0; i < 50; i++) await room.press(i % 3 ? 'A' : 'B');
     for (let i = 0; i < 20; i++) await room.press('B', 40); // por si con A se ha puesto a hablar con alguien
@@ -396,12 +483,28 @@ async function scenario(name: string): Promise<void> {
         check(last.level >= TOTODILE.level && last.species === TOTODILE.evolved, `${p.name}: el último sube de nivel y evoluciona sin haber luchado (especie ${last.species}, nivel ${last.level})`);
       });
     }
+    if (hard) {
+      await checkSaves([a, b], after);
+      return;
+    }
     const [beatenA] = await a.ask<number[]>({ op: 'beaten', trainers: [SAGE.trainer] });
     check(beatenA === (won ? 1 : 0), won ? 'el entrenador queda vencido' : 'el entrenador sigue por vencer');
     const where = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number; busy: boolean } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(where[0])}; B, en ${JSON.stringify(where[1])}`);
     if (won) check(where[1]?.map === startB.map && where[1].x === startB.x && where[1].z === startB.z, 'B sigue donde estaba');
     else check(where.every((w, i) => w !== null && w.map !== [SAGE.map, startB.map][i]), 'los dos están en un Centro Pokémon');
+    if (name === 'tope-pareja') {
+      for (const [i, p] of [a, b].entries()) {
+        const [first, second] = after[i].mons;
+        check(first.exp === before[i].mons[0].exp && first.evs === before[i].mons[0].evs, `${p.name} no gana por encima`);
+        check(second.exp === [57, 96][i] && second.level === 3 + i, `${p.name} llega exactamente a su tope`);
+        await reopen(p, i ? romB : romA, after[i]);
+        for (let n = 0; n < 4; n++) {
+          await p.run(5, ['B']);
+          await p.run(60);
+        }
+      }
+    }
     await room.step(40, { keys: ['DOWN'] });
     await room.step(40);
     const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
@@ -528,7 +631,7 @@ const WILL = { map: 301, x: 6, y: 17, seat: 'league-will', flag: 0xe4, door: 0x2
 const GAME_CLEAR = 2404;
 
 /**
- * `liga` (y `-perder`): los dos ante Mento, cada uno en su juego (ADR 0056). Decide A, y B entra desde su propio combate
+ * `liga` (y `-perder`): los dos ante Mento, cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
  * retenido: al ganar, los dos guiones marcan a Mento; al perder, cada guion lleva a los suyos al Centro Pokémon. `-solo`: A
  * se va antes de empezar; `-corte`, a mitad. En los dos, B pelea a solas su combate contra Mento. `-veterano`: B ya ha ganado
  * la Liga y llega el primero, así que decide A. Para ganar seguro, los rivales de A se cambian por el Joven Chano; para
@@ -661,6 +764,17 @@ async function sharing(name: string): Promise<void> {
     await p.ask({ op: 'code' });
     await p.ask({ op: 'fill' });
     await p.run(60);
+    // Geodude de intercambio obedece a nivel 9. Se preparan ataque y velocidad en la copia
+    // para no perder contra los Bellsprout antes de comprobar las entregas.
+    if (name === 'tope') {
+      await p.ask({ op: 'exp', exp: 419 });
+      const [attack, speedStat, firstMove, firstPP] = [165, 167, 54, 58];
+      await p.ask({ op: 'set', slot: 0, what: attack, value: 100 });
+      await p.ask({ op: 'set', slot: 0, what: speedStat, value: 100 });
+      // Golpe Aéreo de primero para acabar antes de que los Bellsprout lo duerman.
+      await p.ask({ op: 'set', slot: 0, what: firstMove, value: 332 });
+      await p.ask({ op: 'set', slot: 0, what: firstPP, value: 20 });
+    }
     await p.ask({ op: 'set', slot: 3, what: IS_EGG, value: 1 });
     await p.ask({ op: 'set', slot: 4, what: HP, value: 0 });
 
@@ -678,7 +792,14 @@ async function sharing(name: string): Promise<void> {
       }
       await p.run(60);
       await onStart?.();
-      for (let i = 0; i < 400 && !(await inMap()); i++) {
+      for (let i = 0; i < (name === 'tope' ? 1800 : 400) && !(await inMap()); i++) {
+        if (name === 'tope') {
+          // A confirma el ataque. B sale de la pregunta de cambio tras cada rival.
+          await p.run(5, [i % 12 < 7 ? 'A' : 'B']);
+          await p.run(12);
+          if (shotsDir && i % 12 === 0) await p.ask({ op: 'shot', file: join(shotsDir, `${name}-${title}-${i}.png`) });
+          continue;
+        }
         // Luchar y el primer movimiento. Después, B hasta salir de cualquier menú en el que se haya entrado; a ratos, también
         // A: con un movimiento nuevo hay que decir que no a olvidar otro, y luego que sí a no aprenderlo.
         for (const t of [[128, 85], [64, 45]] as Point[]) {
@@ -699,9 +820,23 @@ async function sharing(name: string): Promise<void> {
       const exp = gained(before, after);
       const evs = after.mons.map((m, i) => m.evs - before.mons[i].evs);
       console.log(`      ${title}: experiencia ${exp.join(', ')} · esfuerzo ${evs.join(', ')} · niveles ${after.mons.map((m) => m.level).join(', ')}`);
-      check(exp[0] > 0 && exp[3] === 0 && exp[4] === 0, `${title}: gana quien lucha, y nada el huevo ni el debilitado`);
+      if (name !== 'tope') check(exp[0] > 0 && exp[3] === 0 && exp[4] === 0, `${title}: gana quien lucha, y nada el huevo ni el debilitado`);
       return { exp, evs };
     };
+    if (name === 'tope') {
+      await p.ask({ op: 'exp', slot: 1, exp: 9 });
+      console.log(await p.ask({ op: 'cap', level: 3 }));
+      const got = await battle('tope', 100);
+      check(got.exp[0] === 0 && got.evs[0] === 0, 'por encima, sin experiencia ni esfuerzo');
+      check(got.exp[1] === 48 && got.evs[1] === 1, 'Totodile llega justo al nivel 3 y gana esfuerzo');
+      // Sin reparto, el combatiente está a un punto del nivel 10. El siguiente rival ya no da EVs.
+      await p.ask({ op: 'exp', exp: 559 });
+      await p.ask({ op: 'cap', level: 10 });
+      const direct = await battle('normal', 0);
+      check(direct.exp[0] === 1 && direct.evs[0] === 1, 'el combatiente se detiene a mitad del combate');
+      await reopen(p, romA, await p.ask<Save>({ op: 'save' }));
+      return;
+    }
     /** Los que no luchan y pueden cobrar. */
     const bench = (all: number[]) => [all[1], all[2], all[5]];
     const each = (got: { exp: number[]; evs: number[] }, percent: number, what: string) =>
@@ -742,7 +877,7 @@ async function sharing(name: string): Promise<void> {
 
 /** La cadena entera, como en la app: la pareja, la pregunta, el combate por la sala y lo que cuenta el panel al acabar. */
 /**
- * `sala-liga`: los dos ante Mento, por el panel y la sala de verdad (ADR 0056). A llega primero y decide; a B se le pregunta
+ * `sala-liga`: los dos ante Mento, por el panel y la sala de verdad (ADR 0057). A llega primero y decide; a B se le pregunta
  * si se une, pero al hablar con Mento entra solo, desde su propio combate retenido. `sala-liga-veterano`: A ya ha ganado la
  * Liga y llega primero, así que decide B y A entra a su lado. Para ganar seguro, los rivales del que decide se cambian por el
  * Joven Chano.
@@ -854,6 +989,13 @@ async function throughTheRoom(name: string): Promise<void> {
     check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
+    // Esta prueba de victoria usa los niveles originales. Con la igualación de fábrica,
+    // los Bellsprout suben hasta poder derrotar al equipo del guion automático.
+    const options = async (p: Player) => (await panel(p)).panel?.duo?.partner?.settings;
+    check((await options(a))?.trainers === -2, 'el desfase inicial es −2');
+    const settings = { difficulty: 'Normal', bosses: null, trainers: null } as const;
+    await b.ask({ op: 'click', request: { t: 'duo-settings', settings } });
+    check(await until(async () => (await options(a))?.trainers === null), 'A recibe los niveles originales elegidos por B');
     await room.step(300);
     if (name === 'sala-salvaje-lejos') {
       // B en otro mapa: el encuentro de A es el de siempre, a solas.
@@ -937,7 +1079,7 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
-  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' ? sharing(name) : scenario(name));
+  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 

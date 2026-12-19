@@ -1,5 +1,5 @@
 // Lo que el coordinador de tools/duo-battle pide a cada juego.
-import type { DuoChallenge } from '@ss-link/family-pokemon';
+import type { DuoSettings, DuoChallenge } from '@ss-link/family-pokemon';
 import type { FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 
 /** De quién, tipo y datos en base64. */
@@ -9,9 +9,10 @@ export type Order =
   /** `engine: false`: sin la app, como al abrir la partida. */
   | { op: 'run'; frames: number; keys?: string[]; touch?: [number, number]; packets?: WirePacket[]; engine?: boolean }
   | { op: 'expect'; partner: boolean; wild?: boolean }
-  | { op: 'alone' | 'together' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
+  | { op: 'alone' | 'opponents' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
+  | { op: 'together'; settings?: DuoSettings; level?: number }
   | { op: 'join'; challenge: DuoChallenge }
-  /** El compañero retenido ante el mismo miembro de la Liga (ADR 0056): `challenge` es el combate del que decide. */
+  /** El compañero retenido ante el mismo miembro de la Liga (ADR 0057): `challenge` es el combate del que decide. */
   | { op: 'beside'; challenge: DuoChallenge }
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }
@@ -23,6 +24,7 @@ export type Order =
   /** Cambia un dato de un Pokémon (`MON_DATA_*`) con la función del juego. */
   | { op: 'set'; slot: number; what: number; value: number }
   /** Qué parte de la experiencia ganan los que no combaten (ADR 0044): se le pide al motor desde entonces, como la app. */
+  | { op: 'cap'; level: number | null }
   | { op: 'share'; percent: number }
   /** Un estado de guardado, en memoria. */
   | { op: 'state'; load: boolean }

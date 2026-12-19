@@ -6,7 +6,7 @@ import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
-import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, OV, PARTY, PHASE, SETUP, TYPE } from './program';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, FOUND, OV, PARTY, PHASE, SETUP, TRAINER_SIZE, TYPE } from './program';
 import { fakeBagOverlay, fakeBattleOverlay, ROOM_AT } from '../test/fake-code';
 import { findCatchSites } from './catch';
 import { ENCOUNTERS } from './wild';
@@ -18,6 +18,7 @@ let now = 0;
 let g: FakeDuelGame;
 let duel: Duel;
 let share = 0;
+let room: number | undefined;
 let foes: Uint8Array[];
 const box = (field: keyof typeof BOX) => g.r(BOX_ADDR + BOX[field] * 4);
 const frames = (n: number) => {
@@ -33,8 +34,9 @@ beforeEach(async () => {
   now = 1000;
   g = new FakeDuelGame();
   share = 0;
+  room = undefined;
   foes = FOES;
-  duel = new Duel({ ...g.deps(() => now), percent: () => share });
+  duel = new Duel({ ...g.deps(() => now), percent: () => share, expRoom: () => room });
   duel.expect(true);
   await new Promise((r) => setTimeout(r, 0)); // lo que da cada especie, de la ROM
   frames(3);
@@ -248,7 +250,7 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
     return { from: 0, type: PACKET.action, data };
   };
   /** Lo que gana cada uno, en el orden en que lo lee el código del juego, y quién se pone detrás de los que luchan. */
-  const gains = (percent: number) => {
+  const gains = (percent: number, newRoom?: number) => {
     share = percent;
     challenged();
     duel.fightTogether();
@@ -256,6 +258,7 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
     g.w(FAKE_POINTERS.commands, 0x022e0000);
     g.w(0x022e0000 + 8, 0x022e1000);
     g.w(0x022e1000 + 0x68, ...ADDR.parties);
+    room = newRoom;
     duel.exchange([order(1, 4), order(0, 4), order(1, 26)]);
     const { gains, joins } = buildProgram(unpack(), BLOCK_ADDR);
     return { exp: [0, 1, 2, 3, 4, 5].map((i) => g.r(gains + i * 12)), joins: [...g.bytes(joins, 4)] };
@@ -268,6 +271,10 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
   // El rival es un Rattata de mentira, del nivel 12: lo que da sale de la especie 152 en los datos del test.
   const FOE = [mon(90, { species: 152, level: 14 }), mon(91, { species: 152, level: 14 })];
   beforeEach(() => void (foes = FOE));
+
+  test('un cambio de tope con el combate empezado afecta a todos los huecos', () => {
+    expect(gains(50, 48).exp).toEqual([48, 48, 48, 48, 48, 48]);
+  });
 
   test('cobra todo el equipo: los otros dos que luchan y los tres que se quedan fuera', () => {
     expect(gains(50)).toEqual({ exp: [192, 96, 96, 96, 96, 96], joins: [4, 5, 6, 0] });
@@ -346,7 +353,7 @@ describe('el compañero', () => {
   });
 });
 
-describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0056)', () => {
+describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0057)', () => {
   const MENTO = 245;
   const KOGA = 247;
   /** La marca de «ha ganado la Liga» (`FLAG_GAME_CLEAR`), en las marcas del bloque de la partida. */
@@ -461,6 +468,18 @@ describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0056)', (
   });
 });
 
+test('recupera un estado con salvajes anterior a las tres huellas de dificultad', async () => {
+  const old = g.bytes(BLOCK_ADDR, BOX_AT);
+  old.copyWithin(FOUND.wild - 24, FOUND.wild - 12);
+  g.put(BLOCK_ADDR, old);
+  duel = new Duel(g.deps(() => now));
+  duel.expect(true, true);
+  await new Promise((r) => setTimeout(r, 0));
+  frames(5);
+  expect(duel.available()).toBe(true);
+  expect(box('armedWild')).toBe(1);
+});
+
 test('si se carga un estado con el código de otra versión de la app, se cambia por el de esta', () => {
   // El código de antes también tiene la marca y sigue vivo: sus latidos avanzan. Solo se nota en lo que hace.
   const mine = g.bytes(BLOCK_ADDR, BOX_AT);
@@ -481,6 +500,49 @@ test('en otro combate está ocupado: no se le pregunta, pero puede, en cuanto ac
   expect([duel.phase(), duel.available()]).toEqual(['busy', true]);
   g.w(ADDR.field + 0x10, 0);
   expect(duel.phase()).toBe('idle');
+});
+
+test('iguala solo al que queda por debajo del menor de los dos máximos', () => {
+  challenged();
+  duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 1 }, 12);
+  frames(50);
+  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(1);
+  expect(g.log.filter(x => x === 'initMoves')).toHaveLength(1);
+  expect(box('phase')).toBe(PHASE.fight);
+});
+
+test('si falla la conexión tras igualar, recupera los dos equipos', () => {
+  challenged();
+  g.returns.set('createHeap', 0);
+  duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 50 }, 100);
+  frames(60);
+  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(2);
+  expect(g.pids(ADDR.parties[1])).toEqual([90, 91]);
+  expect(g.pids(ADDR.parties[3])).toEqual([]);
+});
+
+test('contra dos entrenadores solo crece el jefe y se conservan sus movimientos propios', () => {
+  g.challenge(FOES);
+  g.w(ADDR.setup + SETUP.trainerIds + 4, 20);
+  g.w(ADDR.setup + SETUP.trainerIds + 12, ROQUE);
+  g.put(ADDR.setup + SETUP.trainers + TRAINER_SIZE, [1]);
+  g.setParty(ADDR.parties[3], [mon(95, { level: 2 })]);
+  frames(1);
+  duel.fightTogether({ difficulty: 'Harder', bosses: 2, trainers: null }, 30);
+  frames(100);
+  expect(box('phase')).toBe(PHASE.fight);
+  expect(g.pids(ADDR.parties[1])).toHaveLength(3);
+  expect(g.pids(ADDR.parties[3])).toEqual([95]);
+  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(3);
+  expect(g.log.filter(x => x === 'initMoves')).toHaveLength(1);
+});
+
+test('si faltan evoluciones en la ROM se detecta antes de retener el combate', async () => {
+  const game = new FakeDuelGame();
+  const unsupported = new Duel({ ...game.deps(() => now), previous: async () => null });
+  unsupported.expect(true);
+  await new Promise(r => setTimeout(r, 0));
+  expect(unsupported.available()).not.toBe(true);
 });
 
 describe('dos salvajes (ADR 0050)', () => {

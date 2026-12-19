@@ -2,15 +2,15 @@
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
-import { monOrigin, moveName } from '@ss-link/family-pokemon';
+import { decodePartyPk4, monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { DUO_BATTLE, type DuoPacket, EXP_SHARE, PARTY, STORY } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { findBattleCode } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
-import { BLOCK_SIZE, BOX, BOX_AT, CALL } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
+import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
 import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
 import { findGameCode } from '../../packages/engines/pokemon-hgss/src/overworld/game-code';
@@ -49,6 +49,8 @@ async function main(): Promise<void> {
   hgssEngine.activate(ctx, id.match);
   let app: App | null = null;
   const [duel, party, story, expShare] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY), capabilities.get(EXP_SHARE)];
+  const cap = capabilities.get(LEVEL_CAP);
+  let offset: number | null | undefined;
   let percent: number | null = null;
   let state: Uint8Array | null = null;
   if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story) || isUnavailable(expShare)) throw new Error('El motor no ofrece los combates en pareja');
@@ -98,6 +100,10 @@ async function main(): Promise<void> {
         received.push(...(o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) })));
         for (let i = 0; i < o.frames; i++) {
           const heard = ticks++ % speed === 0;
+          if (heard && offset !== undefined && !isUnavailable(cap)) {
+            const result = cap.apply(offset);
+            if (isUnavailable(result)) throw new Error(result.reason);
+          }
           if (heard && percent !== null) expShare.share(percent);
           if (app && heard) app.frame();
           else if (!app && heard && o.engine !== false) for (const p of duel.exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
@@ -110,7 +116,7 @@ async function main(): Promise<void> {
       case 'alone':
         return duel.fightAlone();
       case 'together':
-        return duel.fightTogether();
+        return duel.fightTogether(o.settings, o.level);
       case 'join':
         return duel.join(o.challenge);
       case 'beside':
@@ -153,6 +159,18 @@ async function main(): Promise<void> {
         emu.write('main', at + 16, new Uint8Array(Uint32Array.of(123456, o.money).buffer));
         return null;
       }
+      case 'opponents': {
+        const box = ((freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+        const setup = view().u32(box + BOX.setup * 4)!;
+        return [1, 3].flatMap(side => {
+          const party = view().u32(setup + SETUP.parties + side * 4)!;
+          return Array.from({ length: Math.min(3, view().u32(party + TEAM.count)!) }, (_, i) => {
+            const raw = emu.read('main', { address: party + TEAM.mons + i * TEAM.mon, length: TEAM.mon })!.raw.slice();
+            const mon = decodePartyPk4(raw)!;
+            return [mon.species, mon.level, monOrigin(raw)?.moves[0]];
+          });
+        });
+      }
       case 'foes': {
         // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el del otro lado.
         const { fn } = battleCode();
@@ -183,6 +201,13 @@ async function main(): Promise<void> {
         for (let i = count; i < 6; i++) emu.write('main', monAt(i), otherPid(v.bytes(monAt(i % count), 236)!, i));
         emu.write('main', monAt(0) - 4, Uint8Array.of(6, 0, 0, 0));
         return null;
+      }
+      case 'cap': {
+        if (isUnavailable(cap)) throw new Error(cap.reason);
+        const info = cap.apply(0);
+        if (isUnavailable(info) || !info.limit) throw new Error('No hay tope');
+        offset = o.level === null ? null : o.level - info.limit;
+        return cap.apply(offset);
       }
       case 'share': {
         const can = expShare.share((percent = o.percent));

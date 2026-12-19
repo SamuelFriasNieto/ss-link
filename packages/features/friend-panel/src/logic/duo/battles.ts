@@ -1,10 +1,10 @@
-// Los combates de la historia con la pareja (ADR 0038 y 0056): a quien reta un entrenador, la app le pregunta a su pareja
+// Los combates de la historia con la pareja (ADR 0038 y 0057): a quien reta un entrenador, la app le pregunta a su pareja
 // si se une, y lleva los paquetes de un juego al otro. Aquí se decide con quién y cuándo; lo que pasa dentro del juego es
 // del motor (`DuoBattle`).
 //
 // El retado pone el orden: lo suyo y lo que le llega del compañero va a los dos juegos en la misma fila. Por eso, si el
 // compañero se va, al retado no le falta nada.
-import type { DuoBattle, DuoChallenge, DuoOutcome, DuoPacket, DuoWild } from '@ss-link/family-pokemon';
+import type { DuoBattle, DuoChallenge, DuoOutcome, DuoPacket, DuoSettings, DuoWild } from '@ss-link/family-pokemon';
 import type { DuoBattlePanel } from '../../messages';
 import { Pipe } from './pipe';
 import { BATTLE_VERSION, type BattleMsg, parseBattleMsg } from './wire';
@@ -21,6 +21,7 @@ const ABLE_EVERY_MS = 1000;
 export interface BattlesDeps {
   /** Los combates en pareja del juego cargado, o null si no los tiene. */
   duel: () => DuoBattle | null;
+  settings: () => DuoSettings;
   /** La pareja, si está en la sala y la pareja es mutua. */
   partner: () => { id: string; name: string } | null;
   send: (to: string, msg: BattleMsg) => void;
@@ -51,7 +52,7 @@ interface Battle {
   names: string[];
   scene?: number;
   wild?: DuoWild;
-  /** El contrario que reta a cada uno en su juego, y si la partida de quien invita ya lo ha superado (ADR 0056). */
+  /** El contrario que reta a cada uno en su juego, y si la partida de quien invita ya lo ha superado (ADR 0057). */
   seat?: string;
   cleared?: boolean;
   /** Este juego es el compañero desde su propio combate retenido ante ese contrario. */
@@ -87,7 +88,7 @@ export class DuoBattles {
   private able: { at: number; yes: boolean; why?: string } = { at: -Infinity, yes: false };
   /** La última invitación rechazada por estar ocupado: a las repetidas no se contesta otra vez. */
   private refused = '';
-  /** La última invitación de la pareja ante un contrario compartido (ADR 0056): mientras espera, no está ocupada para él. */
+  /** La última invitación de la pareja ante un contrario compartido (ADR 0057): mientras espera, no está ocupada para él. */
   private theirSeat: { id: string; seat: string } | null = null;
   private told = '';
   private shown = '';
@@ -156,7 +157,7 @@ export class DuoBattles {
       }
     }
     const ok = partner !== null && this.them?.able === true && this.them.battle === null && this.battle === null;
-    // La pareja espera ante un miembro de la Liga (ADR 0056): si a este lo reta el mismo, su combate tiene que esperar para
+    // La pareja espera ante un miembro de la Liga (ADR 0057): si a este lo reta el mismo, su combate tiene que esperar para
     // entrar a su lado. Con su invitación delante (`asked`), o sin ella si ya se rechazó por estar ocupado.
     const seat = this.theirSeat;
     const theyWait = partner !== null && this.them?.able === true && seat !== null && this.them.battle === seat.id && duel.fightBeside !== undefined && (this.battle === null || this.battle.id === seat.id);
@@ -167,7 +168,7 @@ export class DuoBattles {
     const challenge = duel.challenge();
     const asked = this.battle?.step === 'asked' ? this.battle : null;
     if (challenge && asked) {
-      // Os han retado a los dos a la vez. Ante el mismo contrario de la Liga, un solo combate (ADR 0056): la pareja llegó
+      // Os han retado a los dos a la vez. Ante el mismo contrario de la Liga, un solo combate (ADR 0057): la pareja llegó
       // primero, así que decide su juego, salvo que ella ya haya ganado la Liga y este no.
       if (!this.shared(duel, challenge, asked)) this.answer(false, false);
       else if (asked.cleared && !challenge.cleared) this.battle = null; // decide este: su invitación llega y la pareja entra
@@ -196,7 +197,7 @@ export class DuoBattles {
     return challenge.seat !== undefined && challenge.seat === theirs.seat && duel.fightBeside !== undefined;
   }
 
-  /** Este juego entra, sin preguntar, como compañero en el combate de la pareja ante el mismo contrario (ADR 0056). */
+  /** Este juego entra, sin preguntar, como compañero en el combate de la pareja ante el mismo contrario (ADR 0057). */
   private beside(duel: DuoBattle, b: Battle): void {
     this.toPartner({ v: BATTLE_VERSION, t: 'answer', battle: b.id, yes: true });
     b.step = 'joining';
@@ -242,7 +243,7 @@ export class DuoBattles {
     } else if (msg.t === 'here' && b.step === 'coming') {
       b.pipe = this.pipeFor(b);
       b.step = 'fighting';
-      duel.fightTogether();
+      duel.fightTogether(duel.fighterLevel ? this.deps.settings() : undefined, msg.level);
     } else if (msg.t === 'data' && b.pipe && !b.alone) this.arrived(b, b.pipe.receive(msg));
     this.notify();
   }
@@ -250,7 +251,7 @@ export class DuoBattles {
   private invited(duel: DuoBattle, id: string, challenge: DuoChallenge, partner: { id: string; name: string }): void {
     const mine = this.battle;
     this.theirSeat = challenge.seat === undefined ? null : { id, seat: challenge.seat };
-    // Los dos esperan ante el mismo contrario de la Liga (ADR 0056). Si la pareja invita, o ella llegó después y decide su
+    // Los dos esperan ante el mismo contrario de la Liga (ADR 0057). Si la pareja invita, o ella llegó después y decide su
     // juego porque este ya ha ganado la Liga, o las dos invitaciones se han cruzado: entonces, si no decide eso, vale la de
     // número menor. Si decide este, la suya se deja sin contestar: la pareja hace lo mismo con esta y entra.
     if (mine?.side === 0 && mine.step === 'asking' && this.shared(duel, { trainers: [], names: [], seat: mine.seat }, challenge)) {
@@ -331,7 +332,8 @@ export class DuoBattles {
       if (duel.phase() === 'fighting') {
         b.pipe = this.pipeFor(b);
         b.step = 'fighting';
-        this.toPartner({ v: BATTLE_VERSION, t: 'here', battle: b.id });
+        const level = duel.fighterLevel?.();
+        this.toPartner({ v: BATTLE_VERSION, t: 'here', battle: b.id, ...(level ? { level } : {}) });
       } else if (!here || duel.phase() === 'idle') {
         duel.cancel();
         duel.outcome();
@@ -360,7 +362,7 @@ export class DuoBattles {
       // Lo que ya estaba en la fila va primero. Lo que el juego mande ahora lo guarda el motor: ya no sale.
       duel.exchange(b.inbox.splice(0));
       duel.partnerGone();
-      // El compañero que luchaba desde su propio combate retenido (ADR 0056) vuelve a tenerlo, y lo pelea a solas.
+      // El compañero que luchaba desde su propio combate retenido (ADR 0057) vuelve a tenerlo, y lo pelea a solas.
       const partnerSays = b.beside ? `peleas a solas contra ${list(b.names)}.` : 'el combate no cuenta, y sigues donde estabas.';
       this.deps.tell(b.side === 0 ? `${b.partnerName} se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.` : `${b.partnerName} se ha ido: ${partnerSays}`);
     } else this.alone();

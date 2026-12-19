@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { seatOf } from './league';
 
-describe('los miembros de la Liga (ADR 0056)', () => {
+describe('los miembros de la Liga (ADR 0057)', () => {
   test.each([
     [245, 'league-will'],
     [702, 'league-will'],

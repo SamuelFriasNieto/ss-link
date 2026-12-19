@@ -1,4 +1,4 @@
-// El Alto Mando y Lance (ADR 0056): cada uno reta a los dos de la pareja en su propio juego, y si los dos esperan ante el
+// El Alto Mando y Lance (ADR 0057): cada uno reta a los dos de la pareja en su propio juego, y si los dos esperan ante el
 // mismo, un solo combate cuenta en las dos partidas. Es un dato del juego sacado de pret (`include/constants/trainers.h`),
 // igual en todas las versiones: los números de entrenador no cambian entre idiomas.
 

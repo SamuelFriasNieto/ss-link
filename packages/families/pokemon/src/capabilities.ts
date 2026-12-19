@@ -165,7 +165,7 @@ export interface DuoChallenge {
   /** Si son dos salvajes en vez de entrenadores (ADR 0050). */
   wild?: DuoWild;
   /**
-   * Un contrario que reta a cada uno en su propio juego, como un miembro de la Liga (ADR 0056): si los dos de la pareja esperan
+   * Un contrario que reta a cada uno en su propio juego, como un miembro de la Liga (ADR 0057): si los dos de la pareja esperan
    * ante el mismo `seat`, un solo combate cuenta en las dos partidas. Es una clave del motor; quien la usa solo la compara.
    */
   seat?: string;
@@ -213,6 +213,13 @@ export interface DuoMove {
   knows: number[];
 }
 
+/** Ajustes compartidos de la pareja. Cada desfase es de −50 a +50, o null para dejar los niveles del juego. */
+export interface DuoSettings {
+  difficulty: 'Normal' | 'Hard' | 'Harder';
+  bosses: number | null;
+  trainers: number | null;
+}
+
 /**
  * Los combates de la historia en pareja (ADR 0038): uno es retado por un entrenador, y el otro se une desde donde esté.
  * Quien la usa decide con quién y lleva los paquetes; quien la implementa, cuándo y cómo, sin saber de salas.
@@ -238,9 +245,11 @@ export interface DuoBattle {
   /** Que el combate que espera siga a solas. */
   fightAlone(): void;
   /** Que el combate que espera sea en pareja. */
-  fightTogether(): void;
+  fightTogether(settings?: DuoSettings, partnerLevel?: number): void;
+  /** Solo en motores con ajustes de dificultad. Máximo de los que han entrado al combate. */
+  fighterLevel?(): number | undefined;
   /**
-   * Que el combate que espera sea en pareja, pero lo decida el juego de la pareja, que espera ante el mismo `seat` (ADR 0056):
+   * Que el combate que espera sea en pareja, pero lo decida el juego de la pareja, que espera ante el mismo `seat` (ADR 0057):
    * este juego es el compañero, y su combate cuenta en su partida como si lo hubiera ganado a solas. `lead` es el combate de la
    * pareja. Un motor que no sabe hacerlo no la tiene (ADR 0009), y cada uno pelea el suyo.
    */
@@ -311,3 +320,17 @@ export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
 export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
+
+/** El motor conoce el progreso y las reglas de experiencia de este juego. */
+export interface LevelCapInfo {
+  leader: string;
+  level: number;
+  limit: number | null;
+}
+
+export interface LevelCap {
+  /** Cada fotograma, incluso apagado (null), por si se carga un estado. */
+  apply(offset: number | null): LevelCapInfo | Unavailable;
+}
+
+export const LEVEL_CAP = defineKey<LevelCap>('pokemon.level-cap');

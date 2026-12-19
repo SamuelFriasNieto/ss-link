@@ -50,7 +50,7 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
   });
 });
 
-describe('los mensajes de los combates (ADR 0056)', () => {
+describe('los mensajes de los combates (ADR 0057)', () => {
   const ok = [
     { v: 1, t: 'ready', able: true, battle: null },
     { v: 1, t: 'ready', able: false, battle: 'ab12' },
@@ -89,6 +89,17 @@ describe('los mensajes de los combates (ADR 0056)', () => {
   });
 });
 
+test('valida nivel y ajustes de la pareja', () => {
+  const here = { v: 1, t: 'here', battle: 'a', level: 100 };
+  expect(parseBattleMsg(here)).toEqual(here);
+  for (const level of [0, 101, 2.5, '20']) expect(parseBattleMsg({ ...here, level })).toBeNull();
+  const settings = { difficulty: 'Harder', trainers: null, bosses: -50, at: 1 };
+  const msg = { v: 1, t: 'state', run: lira, partner: eco, beaten: [], trainers: [], settings };
+  expect(parseDuoMsg(msg)).toEqual(msg);
+  for (const bad of [{ difficulty: 'hard' }, { at: Infinity }, { trainers: 51 }, { bosses: -50.5 }])
+    expect(parseDuoMsg({ ...msg, settings: { ...settings, ...bad } })).toBeNull();
+});
+
 describe('salvajes en pareja (ADR 0050)', () => {
   const WILD = { species: [19, 16], transition: 0, music: 1116 };
   test('«puedo unirme a unos salvajes» y la invitación de unos salvajes, sin entrenadores', () => {
@@ -110,7 +121,7 @@ describe('salvajes en pareja (ADR 0050)', () => {
   });
 });
 
-describe('los dos ante el mismo rival (ADR 0056)', () => {
+describe('los dos ante el mismo rival (ADR 0057)', () => {
   const invite = { v: 1, t: 'invite', battle: 'ab12', trainers: [245], names: ['Mento'] };
   test('la invitación lleva el rival compartido y si esta partida ya lo ha superado', () => {
     expect(parseBattleMsg({ ...invite, seat: 'league-will', cleared: true })).toEqual({ ...invite, seat: 'league-will', cleared: true });

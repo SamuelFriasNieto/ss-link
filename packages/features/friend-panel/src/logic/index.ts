@@ -61,7 +61,12 @@ export const friendPanelLogic: FeaturePlugin = {
       storage: ctx.ports.get(STORAGE) ?? null,
     });
     const battleChannel = net.channel(BATTLE_CHANNEL);
+    const supportsSettings = () => {
+      const duel = ctx.capabilities.get(DUO_BATTLE);
+      return !isUnavailable(duel) && !!duel.fighterLevel;
+    };
     const battles = new DuoBattles({
+      settings: () => duo.settings,
       duel: () => {
         const duel = ctx.capabilities.get(DUO_BATTLE);
         return isUnavailable(duel) ? null : duel;
@@ -122,6 +127,7 @@ export const friendPanelLogic: FeaturePlugin = {
     const publish = () => {
       const battle = battles.panel();
       const pair = duo.panel();
+      if (pair.partner && supportsSettings()) pair.partner.settings = duo.settings;
       const noBattles = pair.partner?.here ? battles.reason() : null;
       const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}) };
       const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle ? { duo: panel } : {}) };
@@ -158,6 +164,7 @@ export const friendPanelLogic: FeaturePlugin = {
         } else if (r.t === 'duo-ask' && typeof r.id === 'string') duo.ask(r.id);
         else if (r.t === 'duo-cancel') duo.cancel();
         else if (r.t === 'duo-answer' && typeof r.yes === 'boolean') duo.answer(r.yes);
+        else if (r.t === 'duo-settings' && supportsSettings()) duo.configure(r.settings);
         else if (r.t === 'duo-end') duo.end();
         else if (r.t === 'battle-answer' && typeof r.yes === 'boolean') battles.answer(r.yes, r.always === true);
         else if (r.t === 'battle-ask-first') duo.always = false;

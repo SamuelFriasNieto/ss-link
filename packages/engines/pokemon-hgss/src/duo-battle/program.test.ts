@@ -418,7 +418,7 @@ describe('cerrar el combate', () => {
     expect(m.mons(SAVE_PARTY)[0]).toEqual([1, 77]);
   });
 
-  test('al compañero retenido ante el mismo miembro de la Liga, con guion, lo lleva su guion: un solo `WhiteOut` (ADR 0056)', () => {
+  test('al compañero retenido ante el mismo miembro de la Liga, con guion, lo lleva su guion: un solo `WhiteOut` (ADR 0057)', () => {
     m.box(BOX.scripted, 1);
     after(1, 2);
     expect(m.log).toEqual(['game']);

@@ -1,7 +1,7 @@
-# 0056. Formato de red de los combates en pareja, también ante el mismo miembro de la Liga
+# 0057. Formato de red de los combates en pareja, también ante el mismo miembro de la Liga
 
 - Fecha: 2026-12-19
-- Sustituye a: 0040 (lleva todo lo suyo). Ampliado por 0050: los salvajes en pareja.
+- Sustituye a: 0040 (lleva todo lo suyo). Ampliado por 0047 (`here.level`) y 0050 (los salvajes en pareja).
 
 ## Contexto
 
@@ -26,7 +26,7 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 - `invite`: me ha retado un entrenador (uno o dos, con sus nombres de hasta 16 letras), con un número de combate de hasta 16 letras y cifras y, si se sabe, el escenario de mi combate (`scene`, de 0 a 0xFFFF).
   - Con `seat` (hasta 16 de `[a-z0-9-]`), el contrario reta a cada uno en su propio juego, como un miembro de la Liga. En HG/SS es `league-will`, `league-koga`, `league-bruno`, `league-karen` o `league-lance`.
   - `cleared: true` dice que mi partida ya lo ha superado (ha ganado la Liga). Solo va con `seat`, y nunca con unos salvajes.
-- `answer`, `here` (el compañero está listo en su mapa) y `over` (ya no hay combate).
+- `answer`, `here` (el compañero está listo en su mapa; con `level`, de 1 a 100, el nivel de los suyos que luchan, para la dificultad, ADR 0047) y `over` (ya no hay combate).
 - `data`: paquetes del juego, cada uno `[de quién, tipo, datos en base64]`, de hasta 1500 bytes y 12 KiB por mensaje. Lleva `n`, el número de su primer paquete, y `ack`, cuántos ha recibido del otro.
 
 **El retado pone el orden.** Lo suyo y lo que le llega del compañero va a los dos juegos en la misma fila, y el compañero recibe la fila entera. Por eso, si el compañero se va, al retado no le falta nada para seguir.

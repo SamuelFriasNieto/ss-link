@@ -112,6 +112,8 @@ export class FakeDuelGame {
   deps(now: () => number): DuelDeps {
     const yields = new Map<number, Yield>([[152, { exp: 64, evs: { hp: 0, atk: 0, def: 1, spe: 0, spa: 0, spd: 0 } }]]);
     const teams: TrainerTeam[] = Array.from({ length: 100 }, () => ({ trainerClass: 2, mons: [{ species: 16, level: 4 }] }));
+    teams[20] = { trainerClass: 1, mons: [{ species: 19, level: 12 }, { species: 16, level: 13 }] };
+    teams[712] = { trainerClass: 1, mons: [{ species: 396, level: 50 }, { species: 163, level: 50 }] };
     return {
       memory: this.memory,
       region: 'main',
@@ -125,6 +127,7 @@ export class FakeDuelGame {
       } as unknown as GameCaller,
       save: () => (this.saveGone ? null : { party: ADDR.party, profile: ADDR.profile }),
       yields: async () => yields,
+      previous: async () => new Map(),
       teams: async () => teams,
       battleCode: async () => fakeBattleOverlay(),
       bagCode: async () => fakeBagOverlay(),
@@ -248,6 +251,11 @@ export class FakeDuelGame {
     switch (name) {
       case 'encounterTask':
         return 0;
+      case 'createTrainerMon':
+        this.put(a[0], mon(99, { species: a[1], level: a[2] }));
+        return 0;
+      case 'levelExp':
+        return a[1] ** 3;
       case 'packetSize':
         return 0xffff;
       case 'copyParty':

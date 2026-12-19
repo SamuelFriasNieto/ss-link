@@ -1156,6 +1156,23 @@ select {
   user-select: text;
 }
 
+.exp-share label:not(:first-child) {
+  margin-top: 12px;
+}
+
+.duo-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.duo-settings small {
+  color: var(--muted);
+}
+
+.duo-settings label,
 .exp-share label {
   display: flex;
   align-items: center;

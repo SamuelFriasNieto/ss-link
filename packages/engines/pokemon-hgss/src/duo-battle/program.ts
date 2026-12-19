@@ -92,7 +92,7 @@ export const BOX = {
   wildCount: 25,
   /** La Ball que está saliendo, en la lista de las lanzadas más 1; 0 si no cabía en ella. */
   lastThrow: 26,
-  /** 1: el compañero lucha desde su propio combate retenido, que lanzó un guion (ADR 0056): al perder, lo lleva su guion. */
+  /** 1: el compañero lucha desde su propio combate retenido, que lanzó un guion (ADR 0057): al perder, lo lleva su guion. */
   scripted: 27,
   size: 28,
 } as const;
