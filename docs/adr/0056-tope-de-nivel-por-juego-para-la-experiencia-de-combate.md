@@ -1,4 +1,4 @@
-# 0047. Tope de nivel por juego para la experiencia de combate
+# 0056. Tope de nivel por juego para la experiencia de combate
 
 - Fecha: 2026-12-19
 

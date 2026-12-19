@@ -1,4 +1,4 @@
-import type { SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
+import type { DuoSettings, SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
 
 /** Un jugador de la sala, como lo muestra el panel. Todo lo que viene de él (nombre, juego, motes) va como texto. */
 export interface FriendView {
@@ -23,7 +23,7 @@ export interface DuoPanel {
    * Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. `noBattles`: por qué no os
    * podéis unir a los combates del otro, si es por algo que dura (ADR 0038).
    */
-  partner: { name: string; here: boolean; news?: string; always?: boolean; noBattles?: string; joinWild?: boolean } | null;
+  partner: { name: string; here: boolean; news?: string; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean } | null;
   /** Lo que hay que decidir de un combate en pareja (ADR 0038), o la espera. */
   battle?: DuoBattlePanel;
 }
@@ -54,6 +54,8 @@ export type FriendPanelRequest =
   | { t: 'duo-cancel' }
   | { t: 'duo-answer'; yes: boolean }
   | { t: 'duo-end' }
+  /** Ajustes compartidos para los siguientes combates. */
+  | { t: 'duo-settings'; settings: DuoSettings }
   /** Unirse o no al combate de la pareja, y si hacerlo siempre sin preguntar. */
   | { t: 'battle-answer'; yes: boolean; always: boolean }
   /** Volver a preguntar antes de unirse. */

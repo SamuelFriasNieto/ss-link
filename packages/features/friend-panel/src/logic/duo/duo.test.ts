@@ -711,3 +711,49 @@ describe('volver a la sala', () => {
     expect(back.duo.partner()).toEqual({ id: 'a', name: 'Ana' });
   });
 });
+
+test('la última edición de la pareja se anuncia y se recupera al volver', async () => {
+  const { r, a, b } = await paired();
+  expect(a.duo.settings).toEqual({ difficulty: 'Normal', bosses: -2, trainers: -2 });
+  const first = { difficulty: 'Hard', bosses: 50, trainers: null };
+  a.duo.configure(first);
+  await r.tick(2);
+  expect(b.duo.settings).toEqual(first);
+  expect(b.duo.panel().partner?.news).toContain('Ana');
+  const last = { ...first, difficulty: 'Harder', bosses: -50 };
+  b.duo.configure(last);
+  await r.tick(2);
+  expect(a.duo.settings).toEqual(last);
+  r.leave('a');
+  r.leave('b'); // la elección tiene que venir del disco
+  const back = r.add('a', 'Ana', lira, a.storage);
+  await r.tick();
+  expect(back.duo.settings).toEqual(last);
+});
+
+test('dos cambios simultáneos convergen y una edición posterior gana', async () => {
+  const { r, a, b } = await paired();
+  a.duo.configure({ ...a.duo.settings, difficulty: 'Hard' });
+  b.duo.configure({ ...b.duo.settings, difficulty: 'Harder' });
+  await r.tick(3);
+  expect(a.duo.settings).toEqual(b.duo.settings);
+  a.duo.configure({ ...a.duo.settings, trainers: 0 });
+  await r.tick(2);
+  expect(b.duo.settings.trainers).toBe(0);
+});
+
+test('una marca en el máximo admitido no invalida el estado siguiente', async () => {
+  const { r, a, b } = await paired();
+  a.duo.receive('b', {
+    v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers: [],
+    settings: { ...a.duo.settings, at: 8640000000000000 },
+  });
+  a.duo.configure({ ...a.duo.settings, trainers: 1 });
+  await r.tick(2);
+  expect(b.duo.settings.trainers).toBe(1);
+  r.leave('a');
+  r.leave('b'); // la elección tiene que venir del disco
+  const back = r.add('a', 'Ana', lira, a.storage);
+  await r.tick();
+  expect(back.duo.settings.trainers).toBe(1);
+});

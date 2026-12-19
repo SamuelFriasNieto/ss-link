@@ -206,6 +206,13 @@ export interface DuoMove {
   knows: number[];
 }
 
+/** Ajustes compartidos de la pareja. Cada desfase es de −50 a +50, o null para dejar los niveles del juego. */
+export interface DuoSettings {
+  difficulty: 'Normal' | 'Hard' | 'Harder';
+  bosses: number | null;
+  trainers: number | null;
+}
+
 /**
  * Los combates de la historia en pareja (ADR 0038): uno es retado por un entrenador, y el otro se une desde donde esté.
  * Quien la usa decide con quién y lleva los paquetes; quien la implementa, cuándo y cómo, sin saber de salas.
@@ -231,7 +238,9 @@ export interface DuoBattle {
   /** Que el combate que espera siga a solas. */
   fightAlone(): void;
   /** Que el combate que espera sea en pareja. */
-  fightTogether(): void;
+  fightTogether(settings?: DuoSettings, partnerLevel?: number): void;
+  /** Solo en motores con ajustes de dificultad. Máximo de los que han entrado al combate. */
+  fighterLevel?(): number | undefined;
   /** Unirse al combate de otro, en cuanto el mapa esté libre. */
   join(challenge: DuoChallenge): void;
   /** Dejar de esperar para unirse. Con el combate ya empezado no hace nada: para eso está `partnerGone`. */
