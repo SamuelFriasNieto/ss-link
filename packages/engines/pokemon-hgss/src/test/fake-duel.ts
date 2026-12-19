@@ -33,7 +33,9 @@ export const ADDR = {
 };
 export const ROQUE = 51;
 /** Las funciones de los salvajes en pareja, detrás de las otras. */
-export const WILD_AT: Record<WildFunction, number> = { wildTask: 0x02060000, walkEncounter: 0x02060400, createMon: 0x02060800 };
+export const WILD_AT: Record<WildFunction, number> = { wildTask: 0x02060000, walkEncounter: 0x02060400, createMon: 0x02060800, roamers: 0x02060c00 };
+/** Los datos de los errantes de la partida, donde van los pasos que le quedan al Repelente (`+0x65`). */
+export const ROAMERS = 0x022ba000;
 /** Dónde está escrito a qué tarea pasa un encuentro de andar. */
 export const WILD_TASK_AT = ((WILD_AT.walkEncounter + WALK_READS_TASK + 4) & ~3) + 16;
 /** Los datos del mapa en marcha (`MapEvents`), con su tabla de encuentros. */
@@ -238,6 +240,7 @@ export class FakeDuelGame {
       return 0;
     }
     if (name === 'wildTask' || name === 'walkEncounter') return 0;
+    if (name === 'roamers') return ROAMERS;
     this.hooks.get(name)?.();
     if (this.returns.has(name)) return this.returns.get(name)!;
     const alloc = (size: number) => ((this.nextHeap += size + 0x100), this.nextHeap - size - 0x100);

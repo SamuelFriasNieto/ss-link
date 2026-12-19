@@ -68,7 +68,7 @@ test('la Pokédex de la partida se encuentra dentro de lo que prepara un combate
 });
 
 describe('los salvajes en pareja', () => {
-  const AT = { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108 };
+  const AT = { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108, roamers: 0x0202d9c4 };
   const wild = (pointsTo?: number, skip?: keyof typeof AT) => {
     const { view } = game();
     const dv = new DataView(view.raw.buffer);
@@ -81,7 +81,7 @@ describe('los salvajes en pareja', () => {
     expect(findWildCode(wild())).toEqual({ fn: AT, wildTaskAt: ((AT.walkEncounter + WALK_READS_TASK + 4) & ~3) + 16 });
   });
 
-  test.each(['wildTask', 'walkEncounter', 'createMon'] as const)('sin %s no hay salvajes en pareja', (name) => {
+  test.each(['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const)('sin %s no hay salvajes en pareja', (name) => {
     expect(findWildCode(wild(undefined, name))).toBeNull();
   });
 

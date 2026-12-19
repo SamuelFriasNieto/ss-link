@@ -35,6 +35,8 @@ const SETUP_BAG = 0x108;
 const SETUP_STORAGE = 0x114;
 /** La ficha está a esta distancia del principio del bloque de la partida, que es donde va la mochila. */
 const PROFILE_IN_BLOCK = 0x74;
+/** En los errantes de la partida (`RoamerSaveData`), los pasos que le quedan al Repelente. */
+const REPEL_STEPS = 0x65;
 /** Cuántas cajas tiene el PC: `PCStorage_FindFirstBoxWithEmptySlot` da este número si no hay sitio. */
 const BOXES = 18;
 /** Los datos del Pokémon que se mantienen al ponerle los datos de su entrenador (`MON_DATA_*`). */
@@ -121,6 +123,8 @@ export class Duel implements DuoBattle {
   private roomSite: { at: number; game: Uint8Array } | null = null;
   /** Ya se ha cambiado en este combate. */
   private catching = false;
+  /** Los errantes de la partida (para el Repelente): se piden una vez al juego, con el mapa libre. */
+  private roamers: number | null = null;
   /** `Save_Pokedex_Get`, o null si no se encuentra. */
   private pokedexGet: number | null = null;
   /** De los salvajes en pareja: los dos salvajes tal como empezaron (los dos se apuntan como vistos), las cajas del PC, cuántos
@@ -231,7 +235,9 @@ export class Duel implements DuoBattle {
 
   /** Si puede unirse ya a dos salvajes de la pareja: no hay espera, así que el mapa tiene que estar libre ahora. */
   wildReady(): boolean {
-    return this.wildCode !== null && this.program?.wild != null && this.started && this.available() === true && this.phase() === 'idle' && this.deps.watch.read()?.busy === false;
+    if (this.wildCode === null || this.program?.wild == null || !this.started || this.available() !== true || this.phase() !== 'idle' || this.deps.watch.read()?.busy !== false) return false;
+    // Con un Repelente activo, a solas (decisión de #53). Sin saberlo aún, tampoco.
+    return this.roamers !== null && this.read(this.roamers + REPEL_STEPS, 1)?.[0] === 0;
   }
 
   phase = (): DuoPhase => (this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
@@ -336,6 +342,7 @@ export class Duel implements DuoBattle {
     this.box('armed', armed ? 1 : 0);
     if (this.program.wild) this.box('armedWild', armed && this.nearWild ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
+    if (this.roamers === null && this.wildCode && !this.script && this.chores.length === 0 && this.partner) this.chores.push(() => this.findRoamers());
     if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.watch.read()?.busy === false) this.script = this.chores.shift()!();
     if (this.script) this.advance(this.script);
     if (this.state === 'fighting') {
@@ -754,6 +761,14 @@ export class Duel implements DuoBattle {
     const site = this.roomSite;
     const there = site && this.read(site.at, site.game.length);
     if (site && there?.every((b, i) => b === site.game[i])) this.deps.memory.writeCode(this.deps.region, [roomPatch(site.at, this.program!.catchCount)]);
+  }
+
+  /** Los errantes de la partida: no cambian de sitio mientras dura. */
+  private *findRoamers(): Script {
+    const field = this.deps.watch.read();
+    if (!field || !this.wildCode) return;
+    const at = yield* this.call(this.wildCode.fn.roamers, [this.u32(field.at + FIELD.save)]);
+    if (at && inRam(at)) this.roamers = at;
   }
 
   /** Las Balls que ha apuntado el código del retado. */

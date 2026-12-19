@@ -16,7 +16,7 @@ const fn = fakeLayout();
 const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsPointer: FAKE_POINTERS.commands, syncPointer: FAKE_POINTERS.sync };
 /** Las funciones del código de combate, de mentira. */
 const FAKE_OV = { targetMenu: 0x02263000, randomTarget: 0x02253000, freeTail: 0x02247200, exit: 0x02247250, deleteBall: 0x02233f00, memoInBattle: 0x02256800 };
-const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108 }, wildTaskAt: 0x02050b8c };
+const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108, roamers: 0x0202d9c4 }, wildTaskAt: 0x02050b8c };
 
 /** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
 class Machine {

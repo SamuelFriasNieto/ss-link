@@ -60,7 +60,7 @@ export function writeFakeWildCode(
   put32: (address: number, value: number) => void,
   { pointsTo = at.wildTask | 1 } = {},
 ): void {
-  for (const name of ['wildTask', 'walkEncounter', 'createMon'] as const) WILD_PRINTS[name].split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
+  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const) WILD_PRINTS[name].split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
   const reads = at.walkEncounter + WALK_READS_TASK;
   put16(reads, 0x4904);
   put32(((reads + 4) & ~3) + 4 * 4, pointsTo);

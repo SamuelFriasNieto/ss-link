@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS } from '../test/fake-code';
-import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
+import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROAMERS, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
 import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
@@ -580,6 +580,14 @@ describe('dos salvajes (ADR 0048)', () => {
       loaded();
       expect(half(SITES.bagBlock)).toBe(0xd01d);
     });
+  });
+
+  test('con un Repelente activo no puede unirse a unos salvajes', () => {
+    g.field = { ...g.field, busy: false };
+    frames(5);
+    expect(duel.wildReady()).toBe(true);
+    g.put(ROAMERS + 0x65, [100]);
+    expect(duel.wildReady()).toBe(false);
   });
 
   test('a unos salvajes que no existen no se une', () => {
