@@ -181,7 +181,7 @@ export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiec
  * vez que se abre, en el juego de cada uno: se mira en cada fotograma.
  */
 export const ROOM = {
-  print: '2068 2169 .... .... 1c06 2068 .... .... 1c04 1c30 .... .... 2806 d111 1c20 .... .... 2812 d10c',
+  print: '6820 6921 .... .... 1c06 6820 .... .... 1c04 1c30 .... .... 2806 d111 1c20 .... .... 2812 d10c',
   /** La llamada a `Party_GetCount`, desde el principio de la huella. */
   at: 0x14,
 } as const;
