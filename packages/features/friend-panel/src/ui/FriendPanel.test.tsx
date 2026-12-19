@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, test } from 'vitest';
 import { lookOf } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg } from '../messages';
-import { FriendPanel } from './FriendPanel';
+import { FriendPanel, BattleSettings } from './FriendPanel';
 
 afterEach(cleanup);
 
@@ -281,7 +281,7 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
 
 test('solo ofrece ajustes con soporte y envía el cambio de la pareja', () => {
   const { ch, asked, send } = channel();
-  render(<FriendPanel channel={ch} />);
+  render(<BattleSettings channel={ch} />);
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
   const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
   send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings } } });
@@ -293,7 +293,7 @@ test('solo ofrece ajustes con soporte y envía el cambio de la pareja', () => {
 
 test('las flechas permiten recorrer varios niveles sin perder el foco', () => {
   const { ch, send } = channel();
-  render(<FriendPanel channel={ch} />);
+  render(<BattleSettings channel={ch} />);
   const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
   send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: true, settings } } });
   const control = screen.getByLabelText('Entrenadores');

@@ -1,5 +1,5 @@
 import { RoomClient } from '@ss-link/adapter-network-websocket';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
@@ -272,11 +272,8 @@ export function App() {
   }
 
   /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
-  const available = (id: string) => !!client && !!featureUis[id] && !!session?.features.some((f) => f.id === id && f.available);
-  const featureUi = (id: string) => {
-    const Ui = featureUis[id];
-    return <Ui channel={client!.channel(id)} />;
-  };
+  const available = (id: string) => !!client && !!session?.features.some((f) => f.id === id && f.available);
+  const featureUi = (id: string, Ui = featureUis[id]) => <Ui key={id} channel={client!.channel(id)} />;
   const warnings = session ? gameWarnings(session) : [];
 
   return (
@@ -355,7 +352,7 @@ export function App() {
                 />
               ),
             },
-            { id: 'game', label: 'Juego', content: <GameTab>{IN_SETTINGS.filter(available).map((id) => <Fragment key={id}>{featureUi(id)}</Fragment>)}</GameTab> },
+            { id: 'game', label: 'Juego', content: <GameTab>{Object.keys(IN_SETTINGS).filter(available).map(id => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
             { id: 'layout', label: 'Disposición', content: <LayoutTab settings={settings} onChange={change} /> },
             { id: 'theme', label: 'Tema', content: <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} /> },
             { id: 'video', label: 'Vídeo', content: null },

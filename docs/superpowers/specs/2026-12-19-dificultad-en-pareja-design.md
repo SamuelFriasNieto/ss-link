@@ -1,6 +1,6 @@
 # Dificultad de la pareja
 
-Según #52, #65 y #75, el panel muestra la dificultad y dos desfases independientes.
+Según #52, #65 y #75, Ajustes → Juego muestra la dificultad y dos desfases independientes.
 La pareja recuerda la última edición completa. Se valida en la sala y al recuperar la pareja.
 Normal y ambos desfases apagados conserva el combate original. De fábrica ambos valen −2.
 

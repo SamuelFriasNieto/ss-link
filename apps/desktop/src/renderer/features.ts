@@ -2,7 +2,7 @@
 import type { UiChannel } from '@ss-link/core';
 import { EncounterPanel } from '@ss-link/feature-encounter-panel/ui';
 import { ExpShare } from '@ss-link/feature-exp-share/ui';
-import { FriendPanel } from '@ss-link/feature-friend-panel/ui';
+import { BattleSettings, FriendPanel } from '@ss-link/feature-friend-panel/ui';
 import { FriendsOnMap } from '@ss-link/feature-friends-on-map/ui';
 import { StatusPanel } from '@ss-link/feature-status-panel/ui';
 import type { ComponentType } from 'react';
@@ -14,7 +14,6 @@ export const features: Record<string, FeatureUi> = {
   'friend-panel': FriendPanel as FeatureUi,
   'encounter-panel': EncounterPanel as FeatureUi,
   'friends-on-map': FriendsOnMap as FeatureUi,
-  'exp-share': ExpShare as FeatureUi,
 };
 
 /**
@@ -28,4 +27,7 @@ export const COLUMN: readonly string[] = ['encounter-panel', 'room', 'friend-pan
 export const IN_ROOM: readonly string[] = ['friends-on-map'];
 
 /** En la pestaña Juego de la ventana Ajustes. Solo están montadas mientras se ve: lo que se elige lo guarda su lógica. */
-export const IN_SETTINGS: readonly string[] = ['exp-share'];
+export const IN_SETTINGS: Record<string, FeatureUi> = {
+  'exp-share': ExpShare as FeatureUi,
+  'friend-panel': BattleSettings as FeatureUi,
+};
