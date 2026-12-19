@@ -1,4 +1,4 @@
-// Lleva los paquetes de un combate de un jugador a otro (ADR 0040): en orden, agrupados para no pasar del límite de la
+// Lleva los paquetes de un combate de un jugador a otro (ADR 0056): en orden, agrupados para no pasar del límite de la
 // sala, y guardando los que el otro no ha confirmado, por si se corta la conexión y hay que repetirlos.
 import type { DuoPacket } from '@ss-link/family-pokemon';
 import { type DataMsg, MAX_DATA_CHARS, MAX_PACKET_BYTES, type WirePacket } from './wire';

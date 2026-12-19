@@ -65,7 +65,7 @@ export function parseDuoMsg(x: unknown): DuoMsg | null {
   }
 }
 
-// ---- Los combates en pareja (ADR 0040), en otro canal propio: una app anterior no los tiene y no debe verlos.
+// ---- Los combates en pareja (ADR 0056), en otro canal propio: una app anterior no los tiene y no debe verlos.
 
 export const BATTLE_CHANNEL = 'friend-panel.battle';
 export const BATTLE_VERSION = 1;

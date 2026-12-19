@@ -50,7 +50,7 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
   });
 });
 
-describe('los mensajes de los combates (ADR 0040)', () => {
+describe('los mensajes de los combates (ADR 0056)', () => {
   const ok = [
     { v: 1, t: 'ready', able: true, battle: null },
     { v: 1, t: 'ready', able: false, battle: 'ab12' },

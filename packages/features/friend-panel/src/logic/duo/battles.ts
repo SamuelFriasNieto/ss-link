@@ -1,4 +1,4 @@
-// Los combates de la historia con la pareja (ADR 0038 y 0040): a quien reta un entrenador, la app le pregunta a su pareja
+// Los combates de la historia con la pareja (ADR 0038 y 0056): a quien reta un entrenador, la app le pregunta a su pareja
 // si se une, y lleva los paquetes de un juego al otro. Aquí se decide con quién y cuándo; lo que pasa dentro del juego es
 // del motor (`DuoBattle`).
 //

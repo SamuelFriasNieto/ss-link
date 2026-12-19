@@ -377,7 +377,7 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
   });
 });
 
-describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
+describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0056)', () => {
   /** El juego, retado por Roque cuando se diga. */
   const fakeDuel = (why: string | null = null) => {
     const log: string[] = [];
