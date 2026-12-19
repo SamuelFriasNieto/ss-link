@@ -51,6 +51,10 @@ gh pr list --state all --limit 300 --json number,state,headRefName,url --jq '.[]
 
 Cuéntale en dos o tres líneas lo que has encontrado y por dónde sigues.
 
+## 2b. ¿Cabe en una sesión? (solo al empezar)
+
+Antes de crear el worktree, lee el issue y lo justo del código para calcular su tamaño con [`tamano.md`](tamano.md). Si no cabe, divídelo como dice ese archivo y sigue con la primera parte. Al retomar no se vuelve a calcular.
+
 ## 3. Prepara el worktree (solo la primera vez)
 
 No trabajes en la carpeta de `<raíz>`: otra sesión o el propietario pueden estar usándola en otra rama, y cambiarla les rompería su trabajo. Desde `<raíz>`:
@@ -113,7 +117,7 @@ Lee el issue entero con sus comentarios. Lee también los specs, issues o mapas 
 Sigue «Diseño a la medida del cambio» de `CLAUDE.md`:
 
 - **Cabe en una sesión y no toca contratos ni el harness**: propón el diseño en la conversación, en pocas líneas (qué paquetes, qué cambia, cómo lo vas a probar), y espera el visto bueno. No escribas un plan de trabajo ni un documento: con el diseño acordado, a programar.
-- **Toca contratos o el harness, o es grande**: díselo al propietario antes de nada. Lleva documento de diseño y quizá un ADR, y él decide cómo seguir.
+- **Toca contratos o el harness**: díselo al propietario antes de nada. Lleva documento de diseño y quizá un ADR, y él decide cómo seguir.
 - **Ambiguo, o el issue y una decisión vigente se contradicen**: pregunta con las opciones concretas. No inventes la decisión.
 
 Apunta lo acordado en la nota.

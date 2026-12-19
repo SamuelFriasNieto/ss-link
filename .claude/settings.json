@@ -67,7 +67,11 @@
       "PowerShell(gh api *pulls/*/merge*)",
       "PowerShell(gh api *--method=DELETE*)",
       "PowerShell(gh api *-XDELETE*)",
-      "PowerShell(git push *refs/heads/main*)"
+      "PowerShell(git push *refs/heads/main*)",
+      "Bash(gh issue edit *ready-for-agent*)",
+      "Bash(gh issue create *ready-for-agent*)",
+      "PowerShell(gh issue edit *ready-for-agent*)",
+      "PowerShell(gh issue create *ready-for-agent*)"
     ]
   }
 }

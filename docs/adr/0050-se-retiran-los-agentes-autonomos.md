@@ -9,9 +9,9 @@ Los ADR 0045 y 0046 crearon un orquestador en `tools/agentes/`. Trabajaba solo l
 
 ## Decisión
 
-Se borran `tools/agentes/`, sus diseños en `docs/superpowers/specs/` y la orden `agentes` de `@ss-link/tools`. La puerta (`tools/harness/gate.mjs`) pierde el modo `SS_LINK_AGENTE=1`: ya no restringe las ramas `agent/*` y siempre mide la revisión desde `origin/main`. `CLAUDE.md` pierde el apartado «Trabajo autónomo». La CI solo se ejecuta en los push a `main`. Se quitan las reglas `deny` de la rama `agentes` y de la etiqueta `ready-for-agent`. Se mantienen las que impiden unir PR, publicar en `main` o cambiar los rulesets, porque protegen también las sesiones con una persona.
+Se borran `tools/agentes/`, sus diseños en `docs/superpowers/specs/` y la orden `agentes` de `@ss-link/tools`. La puerta (`tools/harness/gate.mjs`) pierde el modo `SS_LINK_AGENTE=1`: ya no restringe las ramas `agent/*` y siempre mide la revisión desde `origin/main`. `CLAUDE.md` pierde el apartado «Trabajo autónomo». La CI solo se ejecuta en los push a `main`. Se quitan las reglas `deny` de la rama `agentes`. Se mantienen las que impiden unir PR, publicar en `main`, cambiar los rulesets o poner `ready-for-agent`, porque protegen también las sesiones con una persona.
 
-La etiqueta `ready-for-agent` sigue marcando los issues listos para `/trabajar-issue`.
+La etiqueta `ready-for-agent` sigue marcando los issues listos para `/trabajar-issue`, y solo la pone el propietario.
 
 ## Alternativas consideradas
 

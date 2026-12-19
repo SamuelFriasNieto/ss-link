@@ -93,6 +93,9 @@ describe('reglas deny', () => {
     'gh secret:*',
     'gh ruleset:*',
     'gh label:*',
+    // ready-for-agent la pone el propietario: Claude crea issues (al dividir uno grande) pero sin marcarlos
+    'gh issue edit *ready-for-agent*',
+    'gh issue create *ready-for-agent*',
     'git push origin main',
     'git push origin main *',
     'git push origin HEAD:main*',
