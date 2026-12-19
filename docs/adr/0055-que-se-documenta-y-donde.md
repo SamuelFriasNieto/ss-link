@@ -35,4 +35,4 @@ En este cambio se borran los diseños, los planes y los ADRs ya sustituidos (001
 
 - Habrá menos ADRs nuevos, y más cortos. Lo que hay en `docs/adr/` es lo que vale.
 - Las decisiones intermedias ya no están en el árbol: hay que buscarlas en git o en los PRs.
-- Si dos ramas abiertas crean un ADR con el mismo número, el test falla en la integración continua de `main` (o antes, si la rama toca `tools/`), y la segunda en unirse tiene que renumerar el suyo. Hasta entonces la app no se publica, porque *Publicar* también pasa los tests.
+- Si dos ramas abiertas crean un ADR con el mismo número, el test falla en la integración continua del PR de la segunda, en cuanto la primera está en `main`, y esa tiene que renumerar el suyo. Si las dos se unen sin volver a pasar la CI, falla en `main`, y hasta que se arregle la app no se publica, porque *Publicar* también pasa los tests.

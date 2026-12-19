@@ -52,4 +52,3 @@ Además, el `PeerHello` del ADR 0006 tenía dos campos sin significado definido:
 - Una funcionalidad de red solo existe con un juego cargado. La lista de la sala la muestra la app.
 - `PeerHello`, `RoomPeer` y `ROOM_LIMITS` forman parte del protocolo de sala. Cambiarlos es cambiar ese protocolo, que tiene su propio ADR (el del transporte y el servidor de salas).
 - Este ADR precisa el ADR 0005 (la ventana lleva la conexión de red) y el 0006 (forma del anuncio y la parte que quedaba pendiente).
-- Queda en `Propuesto` hasta que el usuario lo confirme: el diseño aprobado lo incluye, pero el cambio aún no se ha integrado.
