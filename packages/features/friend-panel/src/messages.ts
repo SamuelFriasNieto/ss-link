@@ -26,13 +26,21 @@ export interface DuoPanel {
   partner: { name: string; here: boolean; news?: string; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean } | null;
   /** Lo que hay que decidir de un combate en pareja (ADR 0038), o la espera. */
   battle?: DuoBattlePanel;
+  /**
+   * Tu pareja te espera ante un miembro de la Liga que aún tienes por delante (ADR 0057): se enseña en el panel, sin diálogo,
+   * para que puedas seguir jugando. `join`: tu juego está libre y puedes unirte ya desde donde estás.
+   */
+  awaits?: { names: string[]; join: boolean };
 }
 
 export type DuoBattlePanel =
   /** A tu pareja la ha retado un entrenador: ¿te unes? */
   | { state: 'asked'; names: string[] }
-  /** Te han retado a ti. `coming`: ha dicho que sí, y falta que su mapa quede libre. */
-  | { state: 'waiting'; coming: boolean }
+  /**
+   * Te han retado a ti. `coming`: ha dicho que sí, y falta que su mapa quede libre. `later`: viene por la Liga, y se la espera
+   * sin límite hasta que llegue a ese miembro (ADR 0057).
+   */
+  | { state: 'waiting'; coming: boolean; later?: true }
   /** Un Pokémon quiere aprender un movimiento y ya tiene cuatro. Los movimientos van por su número. */
   | { state: 'move'; pokemon: string; move: number; knows: number[] };
 
@@ -64,6 +72,8 @@ export type FriendPanelRequest =
   | { t: 'wild-join'; on: boolean }
   /** No esperar a la pareja: pelear a solas. */
   | { t: 'battle-alone' }
+  /** «Unirme desde aquí»: al combate de la pareja que te espera ante un miembro de la Liga, sin que avance tu Liga. */
+  | { t: 'battle-join-now' }
   /** Qué movimiento olvida (0 a 3), o null para no aprender el nuevo. */
   | { t: 'battle-learn'; instead: number | null };
 

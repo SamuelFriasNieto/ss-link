@@ -597,6 +597,15 @@ select {
   margin: 0 0 4px;
 }
 
+/* La pareja te espera ante un miembro de la Liga (ADR 0057): un aviso en el panel, sin diálogo */
+.awaits {
+  margin: 4px 0 8px;
+  padding: 6px 8px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: var(--well);
+}
+
 /* Chat de la sala */
 .chat-lines {
   list-style: none;

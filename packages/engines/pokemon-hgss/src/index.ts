@@ -1,4 +1,4 @@
-import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
+import { type Disposable, type EngineMatch, type EnginePlugin, isUnavailable, MEMORY, ROM } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, EXP_SHARE, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
@@ -87,7 +87,14 @@ export const hgssEngine: EnginePlugin = {
       if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));
       const share = romFile && new HgssExpShare({ memory, region, battleCode: () => overlay, party: () => save()?.party ?? null });
       if (share) provided.push(ctx.capabilities.provide(EXP_SHARE, share, 'engine'));
+      // En qué mapa está: dice si va por la Liga y qué miembros le quedan (ADR 0057).
+      const position = positionReader(ctx, locate, layout);
+      const mapId = () => {
+        const at = position.read();
+        return isUnavailable(at) ? null : at.mapId;
+      };
       const duel = new Duel({
+        mapId,
         memory,
         region,
         watch,

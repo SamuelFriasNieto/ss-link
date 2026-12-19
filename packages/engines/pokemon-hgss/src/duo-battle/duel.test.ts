@@ -387,6 +387,19 @@ describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0057)', (
     expect(duel.challenge()).toMatchObject({ trainers: [702], seat: 'league-will', cleared: true });
   });
 
+  test('lo que le queda por delante en la Liga sale del mapa y de las marcas de este intento', () => {
+    let map = 302;
+    const inLeague = new Duel({ ...g.deps(() => now), mapId: () => map });
+    g.put(ADDR.save + 0xdf4 + 368 * 2 + (0xe4 >> 3), [1 << (0xe4 & 7)]); // `FLAG_DEFEATED_WILL`
+    expect(inLeague.ahead()).toEqual(['league-koga', 'league-bruno', 'league-karen', 'league-lance']);
+    map = 50;
+    expect(inLeague.ahead()).toEqual([]);
+  });
+
+  test('sin saber en qué mapa está, no le queda nada por delante', () => {
+    expect(duel.ahead()).toEqual([]);
+  });
+
   test('su propio combate retenido pasa a ser el lado 1, sin crear otro', () => {
     beside();
     expect([duel.phase(), box('phase'), box('side'), box('scripted'), box('task'), box('setup')]).toEqual(['fighting', PHASE.fight, 1, 1, ADDR.task, ADDR.setup]);

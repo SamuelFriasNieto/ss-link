@@ -257,6 +257,26 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     expect(asked.at(-1)).toEqual({ t: 'battle-alone' });
   });
 
+  test('si tu pareja viene por la Liga, la espera lo dice', () => {
+    open({ state: 'waiting', coming: false, later: true });
+    expect(screen.getByRole('dialog', { name: 'Esperando a Ana' }).textContent).toContain('Ana viene por la Liga');
+    expect(screen.getByRole('button', { name: 'Pelear a solas' })).toBeTruthy();
+  });
+
+  test('si tu pareja te espera ante un miembro de la Liga, el panel lo avisa sin diálogo y deja unirse desde aquí', () => {
+    const { ch, asked, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    const msg = (join: boolean): FriendPanelMsg => ({ friends: [{ id: 'a1', name: 'Ana', game: 'SoulSilver', party: [], duo: { state: 'partner' } }], duo: { asked: null, partner, awaits: { names: ['Mento'], join } } });
+    send(msg(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Ana te espera ante Mento.')).toBeTruthy();
+    expect(screen.getByText(/ganas la experiencia y el premio, pero tu Liga no avanza/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Unirme desde aquí' }) as HTMLButtonElement).disabled).toBe(true);
+    send(msg(true));
+    click('Unirme desde aquí');
+    expect(asked.at(-1)).toEqual({ t: 'battle-join-now' });
+  });
+
   test('elegir qué movimiento olvida, o ninguno', () => {
     const asked = open({ state: 'move', pokemon: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] });
     expect(screen.getByRole('dialog', { name: 'BAYLEEF quiere aprender Reflejo' })).toBeTruthy();

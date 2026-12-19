@@ -17,7 +17,7 @@ import { StandIn } from './stand-in';
 import { extras, sources } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
-import { GAME_CLEAR, seatOf } from './league';
+import { aheadOf, GAME_CLEAR, seatOf } from './league';
 import { FLAGS_AT } from '../story/story';
 import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
@@ -102,6 +102,8 @@ export interface DuelDeps {
   battleCode?: () => Promise<Overlay | null>;
   /** El de la mochila (el trozo 8), para que «sin sitio, no se lanza» mire la partida. */
   bagCode?: () => Promise<Overlay | null>;
+  /** El mapa en el que está el jugador, o null si no se sabe: dice si va por la Liga (ADR 0057). */
+  mapId?: () => number | null;
   now?: () => number;
 }
 
@@ -298,6 +300,11 @@ export class Duel implements DuoBattle {
   }
 
   /** Su combate retenido pasa a ser el lado 1 del de la pareja, que espera ante el mismo miembro de la Liga (ADR 0057). */
+  /** Los miembros de la Liga que le quedan en este intento, o ninguno fuera de ella (ADR 0057). */
+  ahead(): string[] {
+    return aheadOf(this.deps.mapId?.() ?? null, (flag) => this.flag(flag));
+  }
+
   fightBeside(lead: DuoChallenge): void {
     if (this.state !== 'challenged' || !this.stillHeld()) return;
     if (!this.current?.seat || lead.seat !== this.current.seat) return this.fightAlone();
@@ -567,9 +574,14 @@ export class Duel implements DuoBattle {
 
   /** Si la partida ya ha ganado la Liga: decide el juego de quien no (ADR 0057). */
   private cleared(): boolean {
+    return this.flag(GAME_CLEAR);
+  }
+
+  /** Una marca del bloque de la partida (sin partida, ninguna). */
+  private flag(flag: number): boolean {
     const save = this.deps.save();
-    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_AT + (GAME_CLEAR >> 3), 1);
-    return (((byte?.[0] ?? 0) >> (GAME_CLEAR & 7)) & 1) === 1;
+    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_AT + (flag >> 3), 1);
+    return (((byte?.[0] ?? 0) >> (flag & 7)) & 1) === 1;
   }
 
   /** Ha salido un salvaje con la pareja cerca: se elige el segundo y se ofrece. Si no hay segundo, sigue a solas. */
