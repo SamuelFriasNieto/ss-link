@@ -114,14 +114,25 @@ export interface Story {
   catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
+/** Dos salvajes que esperan a la pareja (ADR 0048). Todo son números del juego de quien los ha encontrado. */
+export interface DuoWild {
+  /** Las especies: la del que ha salido y la del segundo. */
+  species: number[];
+  /** La entrada al combate y su música. */
+  transition: number;
+  music: number;
+}
+
 /** Un combate de la historia que espera a que se decida si es a solas o en pareja (ADR 0038). */
 export interface DuoChallenge {
-  /** Los entrenadores, por el número que les da su juego: uno, o dos que retan juntos. */
+  /** Los entrenadores, por el número que les da su juego: uno, o dos que retan juntos. Ninguno si son salvajes. */
   trainers: number[];
   /** Sus nombres, para la interfaz. */
   names: string[];
   /** El escenario del combate, del juego del retado: el fondo y, en el byte de arriba, el suelo. */
   scene?: number;
+  /** Si son dos salvajes en vez de entrenadores (ADR 0048). */
+  wild?: DuoWild;
 }
 
 /** Un paquete entre los dos juegos de un combate en pareja. Solo el juego sabe qué dice. */
@@ -169,8 +180,16 @@ export interface DuoMove {
 export interface DuoBattle {
   /** Si en este juego y en esta partida se puede, o por qué no. Los motivos duran: estar en otro combate va en `phase`. */
   available(): true | Unavailable;
-  /** Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. */
-  expect(partner: boolean): void;
+  /**
+   * Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. `wild`: además, la pareja
+   * está cerca y puede unirse ya a un salvaje (ADR 0048); solo entonces se hace esperar a los encuentros con salvajes.
+   */
+  expect(partner: boolean, wild?: boolean): void;
+  /**
+   * Si este juego puede unirse ya a dos salvajes de la pareja: el mapa libre, Pokémon que pueden luchar y nada que lo impida
+   * (un Repelente). Un juego sin salvajes en pareja no la tiene (ADR 0009).
+   */
+  wildReady?(): boolean;
   phase(): DuoPhase;
   /** El combate que espera, o null. */
   challenge(): DuoChallenge | null;

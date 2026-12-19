@@ -14,7 +14,7 @@ const [SAVE_PARTY, SAVE_PROFILE] = [0x02270000, 0x02271000];
 
 const fn = fakeLayout();
 const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsPointer: FAKE_POINTERS.commands, syncPointer: FAKE_POINTERS.sync };
-const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08 }, wildTaskAt: 0x02050b8c };
+const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108 }, wildTaskAt: 0x02050b8c };
 
 /** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
 class Machine {

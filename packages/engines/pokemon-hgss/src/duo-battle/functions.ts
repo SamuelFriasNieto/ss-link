@@ -169,6 +169,8 @@ export const WILD_PRINTS = {
    * Roca y Dulce Aroma pasan por otra (`FieldSystem_StartForcedWildBattle`), que no se toca: se juegan a solas.
    */
   walkEncounter: 'b5f8 1c05 68e8 1c0c .... .... 9000 1c20 .... .... 1c06 1c20 .... .... 1c07 9800',
+  /** `CreateMonWithNature(pokémon, especie, nivel, IV, naturaleza)`: como crea el juego un salvaje (IV 0x20, al azar). */
+  createMon: 'b5f8 b086 9204 9305 9c0c 1c06 1c0f .... .... 1c05 .... .... 0400 4305 1c28 .... .... 4284 d1f3',
 } as const;
 export type WildFunction = keyof typeof WILD_PRINTS;
 
@@ -184,7 +186,7 @@ export interface WildCode {
 /** Las funciones de los salvajes en pareja, o null si en esta versión no están todas. */
 export function findWildCode(view: MemoryView): WildCode | null {
   const code = new CodeFinder(view);
-  const [wildTask, walkEncounter] = (['wildTask', 'walkEncounter'] as const).map((name) => code.only(fingerprint(WILD_PRINTS[name])));
-  if (wildTask === null || walkEncounter === null || code.pointerAt(walkEncounter + WALK_READS_TASK) !== (wildTask | 1)) return null;
-  return { fn: { wildTask, walkEncounter }, wildTaskAt: code.literalAt(walkEncounter + WALK_READS_TASK)! };
+  const [wildTask, walkEncounter, createMon] = (['wildTask', 'walkEncounter', 'createMon'] as const).map((name) => code.only(fingerprint(WILD_PRINTS[name])));
+  if (wildTask === null || walkEncounter === null || createMon === null || code.pointerAt(walkEncounter + WALK_READS_TASK) !== (wildTask | 1)) return null;
+  return { fn: { wildTask, walkEncounter, createMon }, wildTaskAt: code.literalAt(walkEncounter + WALK_READS_TASK)! };
 }
