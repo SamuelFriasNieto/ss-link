@@ -133,7 +133,7 @@ export class FakeDuelGame {
   }
 
   /** Un entrenador reta al jugador: el juego prepara el combate y lo pasa por la tarea de los combates de la historia. */
-  challenge(foes: Uint8Array[], trainerClass = 2): void {
+  challenge(foes: Uint8Array[], trainerClass = 2, more?: (setup: number) => void): void {
     const s = ADDR.setup;
     this.put(s, new Uint8Array(0x1d4));
     this.w(s + SETUP.type, 1);
@@ -147,6 +147,7 @@ export class FakeDuelGame {
     this.setParty(ADDR.parties[1], foes);
     this.setParty(ADDR.parties[2], []);
     this.setParty(ADDR.parties[3], []);
+    more?.(s);
     this.w(ADDR.encounter + ENCOUNTER.setup, s);
     // La tarea de los combates de la historia es la que diga `callEncounter`: la nuestra, una vez puesto el código.
     this.w(ADDR.task + TASK.func, this.r(((this.fn.callEncounter + 18 + 4) & ~3) + 8));

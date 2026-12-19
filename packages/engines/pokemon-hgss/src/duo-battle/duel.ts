@@ -12,7 +12,7 @@ import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
-import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
+import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
@@ -545,11 +545,13 @@ export class Duel implements DuoBattle {
     const { fn } = this.ready();
     const setup = this.box('setup');
     const own = this.u32(setup + SETUP.parties);
-    const [foes, others] = [1, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
+    const [foes, ally, others] = [1, 2, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
+    const companion = this.u32(setup + SETUP.type) === COMPANION_TYPE;
     this.remember();
     this.prize = this.current!.wild ? 0 : this.prizeOf(setup);
-    // Todo lo que se va a cambiar del combate, para dejarlo como estaba si algo falla antes de empezar.
-    const undo = [setup, own, foes, others].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE) }));
+    // Todo lo que se va a cambiar del combate, para dejarlo como estaba si algo falla antes de empezar. El equipo del
+    // acompañante lo pisa la conexión con el del compañero.
+    const undo = [setup, own, foes, others, ...(companion ? [ally] : [])].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE) }));
     if (undo.some((u) => !u.bytes)) throw new GaveUp(); // aún no se ha tocado nada
     this.undo = undo as MemoryPiece[];
     this.fighters([...this.fought, ...this.rest]); // si alguno no se puede leer, mejor saberlo antes de tocar nada
@@ -566,6 +568,12 @@ export class Duel implements DuoBattle {
     else if (this.current!.trainers.length < 2) {
       if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
       else this.split(setup, foes, others);
+    }
+    if (companion) {
+      // El compañero ocupa el sitio del acompañante: su hueco, el 2, queda como en un combate de dos entrenadores. Su
+      // ficha la pisa `allySide`, y su equipo, la conexión.
+      this.w32(setup + SETUP.trainerIds + 2 * 4, 0);
+      this.write(setup + SETUP.outOfBall + 2, Uint8Array.of(0xff));
     }
     yield* this.call(fn.allySide, [setup]);
     yield* this.connect();
