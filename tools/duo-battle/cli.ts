@@ -789,6 +789,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     const scripted = async (p: Player) => (await p.ask<number[]>({ op: 'peek', address: (await p.ask<number>({ op: 'duo' })) + BOX_AT + BOX.scripted * 4, length: 1 }))[0];
 
     check(await until(async () => a.challenge?.seat === WILL.seat, a), `A habla con Mento y su combate espera: ${JSON.stringify(a.challenge)}`);
+    const will = a.challenge?.names[0] ?? 'Mento'; // en inglés, Will
     if (!veteran) await a.ask({ op: 'foes', trainer: JOEY, second: JOEY });
     check(await until(async () => (await panel(b)).panel?.duo?.battle?.state === 'asked'), 'a B se le pregunta si se une');
     check(await until(async () => b.challenge !== null || b.phase !== 'idle', b), `B habla con Mento: ${JSON.stringify(b.challenge)} (${b.phase})`);
@@ -810,7 +811,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     await room.shot(`${name}-fin`);
     const [pa, pb] = await Promise.all([panel(a), panel(b)]);
     for (const [p, { news, busiest }] of [['A', pa], ['B', pb]] as const) console.log(`      ${p}: «${news.join('» «')}» · ${busiest} mensajes en el segundo de más`);
-    check([pa, pb].every(({ news }) => news.some((n) => n.includes('Habéis vencido a Mento'))), 'los dos paneles cuentan la victoria');
+    check([pa, pb].every(({ news }) => news.some((n) => n.includes(`Habéis vencido a ${will}`))), 'los dos paneles cuentan la victoria');
     check([pa, pb].every(({ busiest }) => busiest <= 40), 'nadie pasa del límite del servidor');
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     check([0, 1].every((i) => after[i].run === before[i].run && after[i].money > before[i].money && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya, con su premio');
