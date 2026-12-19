@@ -102,7 +102,7 @@ export class FakeDuelGame {
     return {
       memory: this.memory,
       region: 'main',
-      watch: { read: () => (this.field ? (this.field as Field) : null), code: () => ({ create: 0, remove: 0, fieldPointer: ADDR.fieldPointer }), unknown: () => false },
+      watch: { read: () => (this.field ? (this.field as Field) : null), code: () => ({ create: 0, remove: 0, fieldPointer: ADDR.fieldPointer, follower: null }), unknown: () => false },
       caller: {
         running: () => false,
         start: (_task: number, call: { func: number; args: number[] }) => {

@@ -1,13 +1,15 @@
 // Interfaces de las funcionalidades (src/ui de cada plugin), por id; la lógica está en ../plugins.ts.
-import type { UiChannel } from '@ss-link/core';
+import type { PlacedScreen, UiChannel } from '@ss-link/core';
 import { EncounterPanel } from '@ss-link/feature-encounter-panel/ui';
 import { ExpShare } from '@ss-link/feature-exp-share/ui';
 import { BattleSettings, FriendPanel } from '@ss-link/feature-friend-panel/ui';
-import { FriendsOnMap } from '@ss-link/feature-friends-on-map/ui';
+import { FriendsOnMap, FriendsOnMapOverlay } from '@ss-link/feature-friends-on-map/ui';
 import { StatusPanel } from '@ss-link/feature-status-panel/ui';
 import type { ComponentType } from 'react';
 
 export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
+/** Lo que una funcionalidad dibuja encima del juego (ADR 0048): sabe dónde se ve cada pantalla y cuánto mide el hueco. */
+export type OverGameUi = ComponentType<{ channel: UiChannel<never>; screens: PlacedScreen[]; width: number; height: number }>;
 
 export const features: Record<string, FeatureUi> = {
   'status-panel': StatusPanel as FeatureUi,
@@ -30,4 +32,9 @@ export const IN_ROOM: readonly string[] = ['friends-on-map'];
 export const IN_SETTINGS: Record<string, FeatureUi> = {
   'exp-share': ExpShare as FeatureUi,
   'friend-panel': BattleSettings as FeatureUi,
+};
+
+/** Encima del juego, dentro de su hueco (también a pantalla completa), por id: lo que dibujan las funcionalidades (ADR 0048). */
+export const OVER_GAME: Readonly<Record<string, OverGameUi>> = {
+  'friends-on-map': FriendsOnMapOverlay as OverGameUi,
 };

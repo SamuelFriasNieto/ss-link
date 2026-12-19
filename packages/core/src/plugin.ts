@@ -58,6 +58,18 @@ export interface ScreenArea {
   touch: boolean;
 }
 
+/**
+ * Una pantalla de la consola tal como se ve en la ventana (ADR 0048): su sitio en la imagen del emulador y su caja, en
+ * píxeles de la ventana, dentro del hueco del juego. Para lo que una funcionalidad dibuja encima del juego.
+ */
+export interface PlacedScreen {
+  area: ScreenArea;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 /** Un cambio en la copia de la ROM que se le da al emulador. El archivo del jugador nunca se toca. */
 export interface RomPatch {
   offset: number;

@@ -1,15 +1,16 @@
 import { RoomClient } from '@ss-link/adapter-network-websocket';
+import type { PlacedScreen } from '@ss-link/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SPEEDS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
 import { ChatPanel } from './Chat';
 import { ControlsTab } from './ControlsTab';
-import { loadControls, saveControls } from './controls';
+import { emoteOf, loadControls, saveControls } from './controls';
 import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { EngineClient } from './engine-client';
-import { features as featureUis, IN_ROOM, IN_SETTINGS } from './features';
+import { features as featureUis, IN_ROOM, IN_SETTINGS, OVER_GAME } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
@@ -41,6 +42,8 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura el aviso sobre el juego. Un fallo, más: hay que leerlo. */
 const NOTICE_MS = 1400;
 const FAILURE_MS = 5000;
+/** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
+const FRIENDS_ON_MAP = 'friends-on-map';
 
 export function App() {
   const game = useRef<HTMLDivElement>(null);
@@ -54,6 +57,19 @@ export function App() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
+  /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
+  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
+  /** Lo que dice ahora alguna funcionalidad que está: por qué en este juego no puede (va al aviso de arriba). */
+  const [featureNow, setFeatureNow] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (!client) return;
+    const sub = client.channel<unknown>(FRIENDS_ON_MAP).on((m) => {
+      if (typeof m !== 'object' || m === null || !('reason' in m)) return;
+      const reason = typeof m.reason === 'string' ? m.reason : null;
+      setFeatureNow((now) => (now[FRIENDS_ON_MAP] === reason ? now : { ...now, [FRIENDS_ON_MAP]: reason }));
+    });
+    return () => sub.dispose();
+  }, [client]);
   const [lastRom, setLastRom] = useState<string | null>(null);
   const [settings, setSettings] = useState(() => loadSettings(window.localStorage));
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
@@ -204,6 +220,12 @@ export function App() {
       return client?.send(shortcut);
     }
     if (shortcut === 'swap') return change(swap({ direction: settings.direction, split: settings.split, swapped: settings.swapped }));
+    const emote = emoteOf(shortcut);
+    if (emote !== null) {
+      // Los emotes (ADR 0048) son de los amigos en el mapa: sin ellos, la tecla no hace nada.
+      if (available(FRIENDS_ON_MAP)) client!.channel(FRIENDS_ON_MAP).post({ emote });
+      return;
+    }
     const speed = SPEEDS[SPEEDS.indexOf(settings.speed) + (shortcut === 'faster' ? 1 : -1)] ?? settings.speed;
     change({ speed });
     notify(times(speed));
@@ -271,10 +293,12 @@ export function App() {
     }
   }
 
-  /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
-  const available = (id: string) => !!client && !!session?.features.some((f) => f.id === id && f.available);
   const featureUi = (id: string, Ui = featureUis[id]) => <Ui key={id} channel={client!.channel(id)} />;
-  const warnings = session ? gameWarnings(session) : [];
+  const warnings = session ? gameWarnings({ ...session, now: featureNow }) : [];
+  const overGame = (screens: PlacedScreen[], size: { width: number; height: number }) =>
+    Object.entries(OVER_GAME)
+      .filter(([id]) => available(id))
+      .map(([id, Ui]) => <Ui key={id} channel={client!.channel(id)} screens={screens} width={size.width} height={size.height} />);
 
   return (
     <>
@@ -302,7 +326,16 @@ export function App() {
         </p>
       )}
       <main inert={settingsOpen}>
-        <GameView screens={session?.screens ?? []} arrangement={settings} size={settings.size} notice={notice} error={error} box={game} canvases={canvases} />
+        <GameView
+          screens={session?.screens ?? []}
+          arrangement={settings}
+          size={settings.size}
+          notice={notice}
+          error={error}
+          box={game}
+          canvases={canvases}
+          over={overGame}
+        />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
