@@ -1,11 +1,10 @@
 # 0022. Barra del emulador en la app y pantallas declaradas por la consola
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto
 
-La app tenía una sola colocación: la imagen del emulador, entera, en un lienzo. El usuario quiere una barra como la de LinkCable para elegir velocidad, sonido, disposición y tamaño de las pantallas (`docs/superpowers/specs/2026-12-12-barra-emulador-design.md`).
+La app tenía una sola colocación: la imagen del emulador, entera, en un lienzo. El usuario quiere una barra como la de LinkCable para elegir velocidad, sonido, disposición y tamaño de las pantallas.
 
 Para colocar las pantallas por separado hay que saber dónde está cada una dentro de la imagen y cuál es táctil. Eso depende de la consola, y la ventana no debe saber de consolas concretas (ADR 0001).
 

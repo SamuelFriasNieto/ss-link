@@ -1,6 +1,5 @@
 # 0007. Web posible: lo de plataforma, en adaptadores
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

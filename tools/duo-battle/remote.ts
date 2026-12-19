@@ -15,7 +15,7 @@ interface Turn {
 export interface Save {
   run: string;
   money: number;
-  mons: { pid: number; species: number; level: number; hp: number; maxHp: number; egg: boolean; exp: number; evs: number; moves: string }[];
+  mons: { pid: number; species: number; level: number; hp: number; maxHp: number; egg: boolean; exp: number; evs: number; moves: string; ot?: number }[];
 }
 
 export class Player {

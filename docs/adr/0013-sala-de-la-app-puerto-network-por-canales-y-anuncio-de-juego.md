@@ -1,11 +1,10 @@
 # 0013. Sala de la app, puerto NETWORK por canales y anuncio de juego
 
-- Estado: Aceptado
 - Fecha: 2026-12-10
 
 ## Contexto
 
-El puerto `NETWORK` de la arquitectura (`join`, `leave`, `send`, `on`) suponía que una funcionalidad entraba en una sala. En la fase 2 (diseño `docs/superpowers/specs/2026-12-10-red-y-salas-design.md`), la sala tiene que existir sin juego cargado y sobrevivir a los cambios de ROM. Pero cada ROM arranca un proceso de motor nuevo (ADR 0005), y ahí viven las funcionalidades.
+El puerto `NETWORK` de la arquitectura (`join`, `leave`, `send`, `on`) suponía que una funcionalidad entraba en una sala. En la fase 2, la sala tiene que existir sin juego cargado y sobrevivir a los cambios de ROM. Pero cada ROM arranca un proceso de motor nuevo (ADR 0005), y ahí viven las funcionalidades.
 
 Además, el `PeerHello` del ADR 0006 tenía dos campos sin significado definido: un `protocol` ambiguo y un `capabilities`. Y el núcleo no puede saber la versión del formato de red de una familia.
 
@@ -53,4 +52,3 @@ Además, el `PeerHello` del ADR 0006 tenía dos campos sin significado definido:
 - Una funcionalidad de red solo existe con un juego cargado. La lista de la sala la muestra la app.
 - `PeerHello`, `RoomPeer` y `ROOM_LIMITS` forman parte del protocolo de sala. Cambiarlos es cambiar ese protocolo, que tiene su propio ADR (el del transporte y el servidor de salas).
 - Este ADR precisa el ADR 0005 (la ventana lleva la conexión de red) y el 0006 (forma del anuncio y la parte que quedaba pendiente).
-- Queda en `Propuesto` hasta que el usuario lo confirme: el diseño aprobado lo incluye, pero el cambio aún no se ha integrado.

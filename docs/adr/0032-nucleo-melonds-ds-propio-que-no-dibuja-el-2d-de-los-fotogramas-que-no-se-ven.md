@@ -1,6 +1,5 @@
 # 0032. Núcleo melonDS DS propio que no dibuja el 2D de los fotogramas que no se ven
 
-- Estado: Propuesto
 - Fecha: 2026-12-13
 
 ## Contexto
@@ -10,8 +9,7 @@ libretro tiene una petición para decirle que no hace falta (`GET_AUDIO_VIDEO_EN
 consulta. El usuario, con un Ryzen 5 3600, quiere jugar a 4,5× y más.
 
 Medido sin ventana, con el adaptador de este cambio y los hilos repartidos (ADR 0027), una copia de una partida de
-SoulSilver España, en la habitación de casa, corriendo, 600 fotogramas por tanda y tres tandas
-(diseño: `docs/superpowers/specs/2026-12-13-nucleo-propio-sin-dibujar-2d-design.md`):
+SoulSilver España, en la habitación de casa, corriendo, 600 fotogramas por tanda y tres tandas:
 
 | Núcleo | Dibujando todos | Dibujando 1 de cada 3 (la app a 3×) |
 |---|---|---|

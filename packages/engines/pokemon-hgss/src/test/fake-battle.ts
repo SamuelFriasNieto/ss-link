@@ -1,7 +1,7 @@
 // Las tres partes del código de combate del juego que reparten la experiencia, para los tests: las mismas instrucciones
 // alrededor de cada punto, dentro de funciones pequeñas que se pueden llamar. Los nombres, de pret: `Task_GetExp` las dos
 // primeras y `BtlCmd_CalcExpGain` la otra.
-import { assemble } from '../thumb-asm';
+import { assemble } from '@ss-link/system-nds';
 
 export const BATTLE_BASE = 0x02237900;
 

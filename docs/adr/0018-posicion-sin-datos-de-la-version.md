@@ -1,6 +1,5 @@
 # 0018. Posición sin datos de la versión
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto

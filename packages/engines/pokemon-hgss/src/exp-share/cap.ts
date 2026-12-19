@@ -1,11 +1,9 @@
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
-import { openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
-import { CodeFinder, fingerprint, inRam } from '../code-finder';
+import { assemble, CodeFinder, fingerprint, inRam, openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE } from '../overworld/follower-look';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
-import { assemble } from '../thumb-asm';
 import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
 
 // Máximos de los primeros combates (#60). En Kanto, por nivel, con Lance en la octava medalla.

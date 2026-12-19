@@ -1,6 +1,5 @@
 # 0003. Capas y reglas de dependencia
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

@@ -19,6 +19,12 @@ export function nextAdrPath(root, title) {
   return `docs/adr/${String(next).padStart(4, '0')}-${slug(title)}.md`;
 }
 
+/** El ADR nuevo: la plantilla con su número (sacado de `rel`), su título y la fecha. */
+export function fillTemplate(template, rel, title, today) {
+  const number = rel.slice('docs/adr/'.length, 'docs/adr/'.length + 4);
+  return template.replace('# 0000. Título', `# ${number}. ${title}`).replace('AAAA-MM-DD', today);
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const title = process.argv.slice(2).join(' ').trim();
   if (!title) {
@@ -27,12 +33,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const root = fileURLToPath(new URL('../..', import.meta.url));
   const rel = nextAdrPath(root, title);
-  const number = rel.slice('docs/adr/'.length, 'docs/adr/'.length + 4);
   const template = readFileSync(join(root, 'docs', 'adr', '0000-plantilla.md'), 'utf8');
-  const today = new Date().toISOString().slice(0, 10);
-  writeFileSync(
-    join(root, rel),
-    template.replace('# 0000. Título', `# ${number}. ${title}`).replace('Estado: Plantilla', 'Estado: Propuesto').replace('AAAA-MM-DD', today),
-  );
+  writeFileSync(join(root, rel), fillTemplate(template, rel, title, new Date().toISOString().slice(0, 10)));
   console.log(rel);
 }

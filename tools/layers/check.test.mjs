@@ -110,7 +110,7 @@ describe('checkRepo', () => {
     expect(checkRepo(root)).toEqual([]);
   });
 
-  test('la interfaz de una familia sí puede usar React (ADR 0022)', () => {
+  test('la interfaz de una familia sí puede usar React (ADR 0052)', () => {
     const root = repo({ ...base, 'packages/families/pokemon/src/ui/Card.tsx': "import { useState } from 'react';\nexport const s = useState;\n" });
     expect(checkRepo(root)).toEqual([]);
   });

@@ -5,6 +5,12 @@
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
+//     salvaje y salvaje-huir: los salvajes en pareja (ADR 0050), andando por la hierba de la ruta donde está guardada la copia.
+//     salvaje-capturar (y -lleno, con el equipo de B lleno): los dos con Master Balls. TAPS y TAPS_B son los toques de A y
+//       de B («x,y x,y…»); para que cada uno capture a uno: TAPS="40,175 190,45 64,45 100,170 64,45" y el de B con 190,45 al
+//       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
+//     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
+//     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
 //     reparto y reparto-pareja: la experiencia para los que no combaten (ADR 0044), a solas y en pareja. Piden una partida
 //     con un Totodile en el segundo hueco y pocos niveles; el equipo se completa con copias, en memoria.
 //     tope y tope-pareja: misma copia de Totodile, con recorte, guardado y recarga en procesos independientes.
@@ -96,10 +102,168 @@ const JOEY = 8;
 /** Rojo: con un equipo de una partida corriente, perder es seguro. */
 const RED = 260;
 
+/**
+ * Los salvajes en pareja (ADR 0050): A anda por la hierba con la pareja cerca, sale un salvaje, B se une sin que nadie
+ * pregunte, y luchan contra dos. `salvaje-huir`: A huye en cuanto puede.
+ */
+async function wildScenario(name: string): Promise<void> {
+  console.log(`\n== ${name}`);
+  const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
+  try {
+    const labels = await Promise.all([a.label, b.label]);
+    console.log(`A: ${labels[0]} · B: ${labels[1]}`);
+    await Promise.all([a.boot(), b.boot()]);
+    await a.ask({ op: 'code' });
+    const room = new Room(a, b);
+    await room.step(120);
+    if (name === 'salvaje-bolsa') {
+      const block = await a.ask<number>({ op: 'block' });
+      const raw = Uint8Array.from(await a.ask<number[]>({ op: 'peek', address: block, length: 0x1000 }));
+      const dv = new DataView(raw.buffer);
+      for (let i = 0; i < raw.length - 4; i += 4) if (dv.getUint16(i, true) === 4 && dv.getUint16(i + 2, true) === 5) console.log(`      Poké Ball x5 en +0x${i.toString(16)}`);
+      return;
+    }
+    if (name.startsWith('salvaje-capturar')) {
+      // Master Ball (1) en el primer hueco del bolsillo de Balls (+0xD14) de los dos.
+      // B_BALL: la Ball de B, si no es la Master Ball (para ver que al retado no se le regala la que él no tiene).
+      for (const p of [a, b]) await p.ask({ op: 'poke', address: (await p.ask<number>({ op: 'block' })) + 0xd14, halves: [p === b ? Number(process.env.B_BALL ?? 1) : 1, 5] });
+      await b.ask({ op: 'rename', money: 77777 }); // otro ID, para ver de quién es lo que captura cada uno
+      if (name === 'salvaje-capturar-lleno') await b.ask({ op: 'fill' }); // B, con el equipo lleno: lo suyo, a la caja
+    }
+    const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    if (name === 'salvaje-guardar') {
+      const now = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+      return await saveAndReopen(room, a, b, now);
+    }
+    const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
+    await Promise.all([a.ask({ op: 'expect', partner: true, wild: true }), b.ask({ op: 'expect', partner: true, wild: true })]);
+    await room.step(90);
+    // A la hierba de abajo, y de un lado a otro hasta que sale algo.
+    for (let i = 0; i < 3 && !a.challenge; i++) await room.step(16, { keys: ['DOWN'] }, {});
+    for (let i = 0; i < 200 && !a.challenge; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+    check(a.challenge?.wild !== undefined, `sale un salvaje y espera a la pareja: ${JSON.stringify(a.challenge)}`);
+    await room.shot(`${name}-espera`);
+    if (!a.challenge) return;
+    await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
+    await room.step(60);
+    check(a.phase === 'fighting' && b.phase === 'fighting', `el combate empieza en los dos (${a.phase}, ${b.phase})`);
+    await room.step(600);
+    await room.shot(`${name}-entrada`);
+    let done: boolean;
+    if (name.startsWith('salvaje-capturar')) {
+      await room.step(1500);
+      let pidB: number | null = null;
+      // A: Bolsa, Poké Balls, la primera, Usar; y lo que salga. B: luchar con el primer movimiento.
+      const points = (text: string) => text.split(' ').map((t) => t.split(',').map(Number) as Point);
+      const taps = points(process.env.TAPS ?? '40,175 190,45 64,45 100,170');
+      const tapsB = points(process.env.TAPS_B ?? '64,45');
+      for (const [i, p] of taps.entries()) {
+        await room.tap(p, tapsB[Math.min(i, tapsB.length - 1)], 60);
+        await room.shot(`${name}-a-${i}`);
+      }
+      for (let i = 0; i < 60 && [a, b].some((p) => p.phase === 'fighting'); i++) {
+        await room.step(60);
+        await room.shot(`${name}-b-${String(i).padStart(2, '0')}`);
+        // Otra Ball cuando A vuelve a elegir: al que quede.
+        if (i === 25) for (const p of taps.slice(0, 4)) await room.tap(p, [64, 45], 60);
+        else if (i > 12) await room.press('A', 10);
+        const list = await a.ask<number[]>({ op: 'peek', address: (await a.ask<number>({ op: 'duo' })) + 0x6c00, length: 4 + 2 * 240 });
+        for (let k = 0; k < Math.min(list[0], 2); k++) if (list[4 + k * 240] === 2) pidB = (list[8 + k * 240] | (list[9 + k * 240] << 8) | (list[10 + k * 240] << 16) | (list[11 + k * 240] << 24)) >>> 0;
+      }
+      const catches = await a.ask<number[]>({ op: 'peek', address: (await a.ask<number>({ op: 'duo' })) + 0x6be0, length: 32 + 8 });
+      console.log(`      Balls: ${catches.slice(0, 28).join(',')} · capturados: ${catches.slice(32, 34).join(',')}`);
+      for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'START' : 'B', 20);
+      for (let i = 0; i < 10; i++) await room.press('B', 40);
+      await room.step(400);
+      await room.shot(`${name}-fin`);
+      const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+      for (const [i, s] of after.entries()) console.log(`      ${'AB'[i]} (${s.run}): ${s.mons.map((m) => `${m.species}/nv${m.level}/OT ${m.ot}`).join(', ')}`);
+      if (pidB !== null) {
+        const pid = pidB;
+        const where = await b.ask<number[]>({ op: 'pid', pid });
+        console.log(`      lo de B (PID ${pid.toString(16)}) está en B en: ${where.map((x) => x.toString(16)).join(', ')} · equipo de B: ${after[1].mons.length}`);
+      }
+      if (shotsDir) await saveAndReopen(room, a, b, after);
+      for (const p of [a, b]) {
+        const balls = await p.ask<number[]>({ op: 'peek', address: (await p.ask<number>({ op: 'block' })) + 0xd14, length: 16 });
+        const dv = new DataView(Uint8Array.from(balls).buffer);
+        console.log(`      Balls de ${p.name}: ${[0, 1, 2, 3].map((i) => `${dv.getUint16(i * 4, true)}x${dv.getUint16(i * 4 + 2, true)}`).join(' ')}`);
+      }
+      console.log(`      A: ${a.phase} ${JSON.stringify(a.outcome)} · B: ${b.phase} ${JSON.stringify(b.outcome)}`);
+      return;
+    }
+    if (name === 'salvaje-huir') {
+      // Huir, en la pantalla táctil, y decir que sí a abandonar.
+      for (let i = 0; i < 40 && [a, b].some((p) => p.phase === 'fighting'); i++) {
+        await room.tap([128, 170], [64, 45]);
+        await room.shot(`${name}-huir-${String(i).padStart(2, '0')}`);
+        await room.tap([64, 110], [64, 45]);
+        await room.press('A', 30);
+      }
+      done = [a, b].every((p) => p.phase !== 'fighting');
+    } else done = await fight(room, name);
+    await room.shot(`${name}-acabado`);
+    check(done, 'el combate acaba en los dos juegos');
+    check([a, b].every((p) => p.outcome?.result === 'won'), `los dos lo acaban igual: ${JSON.stringify(a.outcome)}, ${JSON.stringify(b.outcome)}`);
+    for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'A' : 'B');
+    for (let i = 0; i < 10; i++) await room.press('B', 40);
+    await room.step(300);
+    await room.shot(`${name}-fin`);
+    const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    for (const i of [0, 1]) check(after[i].run === before[i].run && after[i].mons.map((m) => m.pid).join() === before[i].mons.map((m) => m.pid).join(), `${'AB'[i]} sigue con su ficha y sus ${before[i].mons.length} Pokémon (ahora ${after[i].mons.length})`);
+    const whereB = await b.ask<{ map: number; x: number; z: number } | null>({ op: 'where' });
+    check(whereB?.map === startB.map && whereB.x === startB.x && whereB.z === startB.z, `B sigue donde estaba (${JSON.stringify(whereB)})`);
+    const was = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+    await room.step(40, { keys: ['UP'] });
+    await room.step(40);
+    const is = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+    check(is.every((m, i) => m !== null && (m.x !== was[i]?.x || m.z !== was[i]?.z)), `los dos pueden andar (${JSON.stringify([was, is])})`);
+    if (process.env.GUARDAR) await saveAndReopen(room, a, b, after);
+  } finally {
+    a.kill();
+    b.kill();
+  }
+}
+
+/** Guardar en el juego (menú, «Guardar», sí) y volver a abrir cada partida en otro proceso: el equipo tiene que ser el mismo. */
+async function saveAndReopen(room: Room, a: Player, b: Player, after: Save[]): Promise<void> {
+  if (!shotsDir) return;
+  await room.press('X', 60);
+  await room.tap([129, 76], [129, 76], 60);
+  for (let i = 0; i < 40; i++) await room.press('A', 30);
+  await room.step(300);
+  await room.shot('guardando');
+  for (let i = 0; i < 4; i++) await room.press('B', 40);
+  for (const p of [a, b]) {
+    const now = await p.ask<Save>({ op: 'save' });
+    console.log(`      ${p.name}, recién guardada, en memoria: ${now.mons.map((m) => m.species).join(', ')}`);
+    await p.ask({ op: 'sav', file: join(shotsDir, `guardada-${p.name}.sav`) });
+  }
+  for (const [i, p] of [a, b].entries()) {
+    const again = new Player(`${p.name}2`, i ? romB : romA, join(shotsDir, `guardada-${p.name}.sav`), speed);
+    try {
+      await again.label;
+      await again.boot();
+      // Con el menú del equipo abierto: recién arrancado, el juego tiene a medias al Pokémon que le sigue, y no se lee.
+      await again.ask({ op: 'run', frames: 6, keys: ['X'], engine: false });
+      await again.ask({ op: 'run', frames: 60, engine: false });
+      await again.ask({ op: 'run', frames: 6, touch: [40, 76], engine: false });
+      await again.ask({ op: 'run', frames: 90, engine: false });
+      await again.ask({ op: 'shot', file: join(shotsDir, `reabierta-${p.name}.png`) });
+      const s = await again.ask<Save>({ op: 'save' });
+      console.log(`      ${p.name}, guardada y vuelta a abrir: ${s.mons.map((m) => `${m.species}/OT ${m.ot}`).join(', ')}`);
+      check(s.mons.length === after[i].mons.length && s.mons.every((m, n) => m.pid === after[i].mons[n].pid), `${p.name}: tras guardar y volver a abrir, el equipo es el mismo`);
+    } finally {
+      again.kill();
+    }
+  }
+}
+
 /** Juega por los dos, sin pensar: luchar, el primer movimiento, y a quien se pueda. Si nada avanza, saca a otro. */
 async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }): Promise<boolean> {
   const fighting = () => [room.a, room.b].some((p) => p !== room.left && p.phase === 'fighting');
-  const slots: Point[] = [[64, 85], [190, 85], [64, 130], [190, 130], [64, 45], [190, 45]];
+  // Los centros de los seis huecos del menú del equipo: la columna derecha está algo más abajo que la izquierda.
+  const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
   let tries = 0;
   for (let i = 0; i < 400 && fighting(); i++) {
     if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
@@ -296,6 +460,111 @@ async function scenario(name: string): Promise<void> {
   }
 }
 
+/**
+ * Los combates con un acompañante de la historia (`MultiBattle`, tipo 0x4B): la escena se dispara al pisar una casilla
+ * con una variable de la historia en su valor; al ganar, el guion la sube.
+ */
+const COMPANIONS = {
+  /**
+   * Guarida Rocket B2F: Lance (675) a tu lado contra Atenea (479) y un recluta (499). Se llega desde el sur. Lance ya te
+   * ha curado antes (`VAR_UNK_40A9` a 1 y la marca 0x1E5, que lo esconde): si no, salta esa escena al llegar.
+   */
+  guarida: { map: 248, x: 30, y: 20, walk: 'UP', facing: 0, variable: 0x40ac, value: 8, won: 9, before: [[0x40a9, 1]], flags: [0x1e5], trainers: [479, 499] },
+  /** Guarida del Dragón: el rival a tu lado contra Lance (733) y Débora (734), camino del santuario. */
+  dragon: { map: 253, x: 24, y: 42, walk: 'DOWN', facing: 1, variable: 0x40fc, value: 1, won: 2, before: [], flags: [], trainers: [733, 734] },
+} as const;
+
+/**
+ * `acompanante-guarida` y `acompanante-dragon` (y `-perder`, `-solo`): A pisa la casilla de la escena, el combate espera
+ * y B ocupa el sitio del acompañante desde donde esté. A solas, el acompañante sigue a tu lado. Para ganar seguro, los
+ * rivales se cambian por el Joven Chano; para perder, por Rojo.
+ */
+async function companionScenario(name: string): Promise<void> {
+  console.log(`\n== ${name}`);
+  const where = COMPANIONS[name.split('-')[1] as keyof typeof COMPANIONS];
+  const how = name.split('-')[2] ?? 'ganar';
+  const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
+  try {
+    const labels = await Promise.all([a.label, b.label]);
+    console.log(`A: ${labels[0]} · B: ${labels[1]} · ${delay} fotogramas de retraso`);
+    await Promise.all([a.boot(), b.boot()]);
+    await a.ask({ op: 'code' });
+    await b.ask({ op: 'rename', money: 77777 });
+    // Las variables y las marcas de la historia, en la copia en memoria (como en `story-scenes`).
+    const vars = (await a.ask<number>({ op: 'block' })) + 0xdf4;
+    const variableAt = (v: number) => vars + (v - 0x4000) * 2;
+    const variable = async () => (await a.ask<number[]>({ op: 'peek', address: variableAt(where.variable), length: 2 })).reduce((v, byte, i) => v | (byte << (8 * i)), 0);
+    for (const [v, value] of [[where.variable, where.value], ...where.before]) await a.ask({ op: 'poke', address: variableAt(v), halves: [value] });
+    for (const flag of where.flags) {
+      const at = vars + 368 * 2 + (flag >> 3);
+      const [low, high] = await a.ask<number[]>({ op: 'peek', address: at & ~1, length: 2 });
+      const half = (low | (high << 8)) | (1 << ((flag & 7) + (at & 1) * 8));
+      await a.ask({ op: 'poke', address: at & ~1, halves: [half] });
+    }
+    await a.ask({ op: 'travel', map: where.map, x: where.x, y: where.y, facing: where.facing });
+    const room = new Room(a, b);
+    await room.step(420);
+    await room.shot(`${name}-llega`);
+    const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
+    await Promise.all([a.ask({ op: 'expect', partner: true }), b.ask({ op: 'expect', partner: true })]);
+    await room.step(90);
+    check((await a.ask<{ map: number } | null>({ op: 'where' }))?.map === where.map, `A está en el mapa ${where.map}`);
+
+    for (let i = 0; i < 2 && !a.challenge; i++) await room.step(16, { keys: [where.walk] }, {});
+    for (let i = 0; i < 150 && !a.challenge; i++) {
+      await room.step(6, { keys: ['A'] }, {});
+      await room.step(16);
+      if (i % 20 === 0) await room.shot(`${name}-escena-${String(i).padStart(3, '0')}`);
+    }
+    check(JSON.stringify(a.challenge?.trainers) === JSON.stringify(where.trainers), `la escena acaba en el combate, que espera con los dos rivales: ${JSON.stringify(a.challenge)}`);
+    await room.shot(`${name}-espera`);
+    if (!a.challenge) return;
+
+    if (how === 'solo') {
+      await a.ask({ op: 'alone' });
+      await room.step(900);
+      await room.shot(`${name}-combate`);
+      check(a.phase === 'busy' && (await a.ask({ op: 'where' })) === null, 'a solas, el combate empieza como en el juego (en la captura, con el acompañante)');
+      return;
+    }
+    await a.ask(how === 'perder' ? { op: 'foes', trainer: RED } : { op: 'foes', trainer: JOEY, second: JOEY });
+    await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
+    await room.step(60);
+    const done = await fight(room, name);
+    await room.shot(`${name}-acabado`);
+    check(done, 'el combate acaba en los dos juegos');
+    const won = how !== 'perder';
+    check([a, b].every((p) => p.outcome?.result === (won ? 'won' : 'lost')), `los dos lo acaban igual: ${a.outcome?.result}, ${b.outcome?.result}`);
+    // El guion de A sigue: diálogo y, al ganar, la escena del final.
+    for (let i = 0; i < 120; i++) {
+      await room.press(i % 3 ? 'A' : 'B');
+      if (i % 30 === 0) await room.shot(`${name}-despues-${String(i).padStart(3, '0')}`);
+    }
+    for (let i = 0; i < 20; i++) await room.press('B', 40);
+    await room.step(300);
+    await room.shot(`${name}-fin`);
+    const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+    const same = (x: Save, y: Save) => x.run === y.run && x.mons.map((m) => m.pid).join() === y.mons.map((m) => m.pid).join();
+    check(same(before[0], after[0]) && same(before[1], after[1]), 'cada partida sigue siendo la suya, con sus Pokémon');
+    console.log(`      dinero: ${before[0].money} → ${after[0].money}, ${before[1].money} → ${after[1].money}`);
+    if (won) check([0, 1].every((i) => after[i].money > before[i].money), 'los dos cobran');
+    const value = await variable();
+    check(value === (won ? where.won : where.value), won ? `el guion de A sigue como en el juego (variable a ${value})` : `la escena se puede repetir (variable a ${value})`);
+    const now = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
+    console.log(`      A está en ${JSON.stringify(now[0])}; B, en ${JSON.stringify(now[1])}`);
+    if (won) check(now[0]?.map === where.map && now[1]?.map === startB.map && now[1].x === startB.x && now[1].z === startB.z, 'A sigue en la escena y B donde estaba');
+    else check(now.every((w, i) => w !== null && w.map !== [where.map, startB.map][i]), 'los dos están en un Centro Pokémon');
+    await room.step(40, { keys: ['DOWN'] });
+    await room.step(40);
+    const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+    check(moved.every((m, i) => m !== null && (m.x !== now[i]?.x || m.z !== now[i]?.z)), 'los dos pueden andar');
+  } finally {
+    a.kill();
+    b.kill();
+  }
+}
+
 /** El segundo de la copia que se usa en los casos de reparto: a un punto del nivel 18, en el que evoluciona. */
 const TOTODILE = { species: 158, almost: 3797, level: 18, evolved: 159 };
 const [ITEM, IS_EGG, HP] = [6, 76, 163];
@@ -433,7 +702,8 @@ async function throughTheRoom(name: string): Promise<void> {
     await Promise.all([a.label, b.label]);
     await Promise.all([a.boot(), b.boot()]);
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
-    await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    if (!name.startsWith('sala-salvaje')) await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    if (name === 'sala-salvaje-lejos') await b.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
     await Promise.all([a.ask({ op: 'app', url: server.url, name: 'Ana' }), b.ask({ op: 'app', url: server.url, name: 'Samuel' })]);
     await Promise.all([a.ask({ op: 'enter', code: 'PRUEBA' }), b.ask({ op: 'enter', code: 'PRUEBA' })]);
     const room = new Room(a, b);
@@ -455,6 +725,37 @@ async function throughTheRoom(name: string): Promise<void> {
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
     await room.step(300);
+    if (name === 'sala-salvaje-lejos') {
+      // B en otro mapa: el encuentro de A es el de siempre, a solas.
+      for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
+      for (let i = 0; i < 400 && a.phase !== 'busy'; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      check(a.phase === 'busy' && b.phase === 'idle', `con B lejos, A tiene su combate a solas (${a.phase}, ${b.phase})`);
+      return;
+    }
+    if (name === 'sala-salvaje') {
+      // Los salvajes en pareja (ADR 0050): B, al lado de A en la misma ruta; A anda por la hierba de abajo, y B entra solo.
+      for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
+      for (let i = 0; i < 400 && !(a.phase === 'fighting' && b.phase === 'fighting'); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      check(a.phase === 'fighting' && b.phase === 'fighting', 'sale un salvaje y B entra sin que nadie le pregunte');
+      await room.step(1500);
+      await room.shot(`${name}-combate`);
+      for (let i = 0; i < 40 && [a, b].some((p) => p.phase !== 'idle'); i++) {
+        await room.tap([128, 170], [64, 45]);
+        await room.tap([64, 110], [64, 45]);
+        await room.press('A', 30);
+      }
+      check([a, b].every((p) => p.phase === 'idle'), 'A huye, y el combate acaba en los dos');
+      for (let i = 0; i < 10; i++) await room.press('B', 40);
+      await room.step(300);
+      const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+      check([0, 1].every((i) => after[i].run === before[i].run && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya');
+      const where = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+      await room.step(40, { keys: ['UP'] });
+      await room.step(40);
+      const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+      check(moved.every((m, i) => m !== null && (m.x !== where[i]?.x || m.z !== where[i]?.z)), 'los dos pueden andar');
+      return;
+    }
     for (let i = 0; i < 4; i++) await room.step(16, { keys: ['UP'] }, {});
     check(await until(async () => (await panel(a)).panel?.duo?.battle?.state === 'waiting', ['A']), 'a A la reta un entrenador, y su panel espera a B');
     check(await until(async () => (await panel(b)).panel?.duo?.battle?.state === 'asked'), `a B se le pregunta: ${JSON.stringify((await panel(b)).panel?.duo?.battle)}`);
@@ -506,7 +807,7 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
-  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
+  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 

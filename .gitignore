@@ -16,3 +16,6 @@ melonDS DS/
 *.ram
 .wrangler/
 .pruebas/
+
+# Diseños y planes de las skills (superpowers…): van en el issue, no en el repositorio (ADR 0055)
+docs/superpowers/

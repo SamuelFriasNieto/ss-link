@@ -1,6 +1,5 @@
 # 0017. Publicación automática al unir a main
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto

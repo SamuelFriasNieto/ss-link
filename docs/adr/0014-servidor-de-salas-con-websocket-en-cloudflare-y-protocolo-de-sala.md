@@ -1,11 +1,10 @@
 # 0014. Servidor de salas con WebSocket en Cloudflare y protocolo de sala
 
-- Estado: Aceptado
 - Fecha: 2026-12-11
 
 ## Contexto
 
-El ADR 0006 dejó el transporte de las salas para su propio ADR. En la fase 2 (`docs/superpowers/specs/2026-12-10-red-y-salas-design.md`), dos amigos tienen que entrar en una sala con un código y verse, cada uno con su app de escritorio y detrás de su propio router. El servidor lo mantiene el usuario y no debe costar dinero. LinkCable, la referencia, usa un servidor central que retransmite todo.
+El ADR 0006 dejó el transporte de las salas para su propio ADR. En la fase 2, dos amigos tienen que entrar en una sala con un código y verse, cada uno con su app de escritorio y detrás de su propio router. El servidor lo mantiene el usuario y no debe costar dinero. LinkCable, la referencia, usa un servidor central que retransmite todo.
 
 ## Decisión
 

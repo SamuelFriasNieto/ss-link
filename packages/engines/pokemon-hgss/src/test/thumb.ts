@@ -13,8 +13,11 @@ export interface Cpu {
 const STOP = 0xfffffffe;
 const [SP, LR] = [13, 14];
 
-/** Ejecuta la función que empieza en `start` hasta que vuelve a quien la llamó. */
-export function runThumb(cpu: Cpu, start: number, maxSteps = 500): void {
+/**
+ * Ejecuta la función que empieza en `start` hasta que vuelve a quien la llamó. `free`: los registros de r4 a r7 que puede
+ * dejar cambiados a propósito (un enganche dentro de una función del juego que los espera así).
+ */
+export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly number[] = []): void {
   const { r } = cpu;
   const entry = { sp: r[SP], saved: [4, 5, 6, 7].map((i) => r[i]) };
   let [n, z, c, v] = [false, false, false, false];
@@ -140,13 +143,19 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500): void {
         break;
       case 0xb:
         if (w >> 8 === 0xb0) r[SP] += (w & 0x7f) * 4 * (w & 0x80 ? -1 : 1);
-        else if (w === 0xb5f0) {
-          r[SP] -= 20;
-          [4, 5, 6, 7, LR].forEach((i, k) => cpu.store32(r[SP] + k * 4, r[i]));
-        } else if (w === 0xbdf0) {
-          [4, 5, 6, 7].forEach((i, k) => (r[i] = cpu.load32(r[SP] + k * 4)));
-          next = (cpu.load32(r[SP] + 16) & ~1) >>> 0;
-          r[SP] += 20;
+        else if ((w & 0xfe00) === 0xb400 || (w & 0xfe00) === 0xbc00) {
+          // push y pop: los registros de la lista, de menor a mayor, y lr o pc
+          const list = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => w & (1 << i));
+          const extra = (w & 0x100) !== 0;
+          if (w & 0x800) {
+            list.forEach((i, k) => (r[i] = cpu.load32(r[SP] + k * 4)));
+            if (extra) next = (cpu.load32(r[SP] + list.length * 4) & ~1) >>> 0;
+            r[SP] += (list.length + (extra ? 1 : 0)) * 4;
+          } else {
+            r[SP] -= (list.length + (extra ? 1 : 0)) * 4;
+            list.forEach((i, k) => cpu.store32(r[SP] + k * 4, r[i]));
+            if (extra) cpu.store32(r[SP] + list.length * 4, r[LR]);
+          }
         } else throw unknown();
         break;
       case 0xd:
@@ -168,5 +177,5 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500): void {
     }
     pc = next;
   }
-  if (r[SP] !== entry.sp || entry.saved.some((value, i) => r[4 + i] !== value)) throw new Error('no ha dejado la pila o los registros como estaban');
+  if (r[SP] !== entry.sp || entry.saved.some((value, i) => !free.includes(4 + i) && r[4 + i] !== value)) throw new Error('no ha dejado la pila o los registros como estaban');
 }

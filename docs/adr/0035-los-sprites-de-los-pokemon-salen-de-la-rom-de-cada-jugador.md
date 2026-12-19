@@ -1,11 +1,10 @@
 # 0035. Los sprites de los Pokémon salen de la ROM de cada jugador
 
-- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
 
-El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon (`docs/superpowers/specs/2026-12-13-perfilar-la-interfaz-design.md`). Empezó por el sprite de la pantalla de datos y, al verlo en la app, eligió el **icono del menú de equipo**: pequeño, y se ve a su tamaño.
+El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por el sprite de la pantalla de datos y, al verlo en la app, eligió el **icono del menú de equipo**: pequeño, y se ve a su tamaño.
 
 - **No está en la memoria del juego** salvo mientras lo enseña. Está en la ROM (`a/0/2/0`), y los plugins solo veían su cabecera (`RomInfo`).
 - **La app y su repositorio son públicos:** no pueden llevar dibujos de Nintendo.

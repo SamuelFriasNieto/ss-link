@@ -57,7 +57,7 @@ describe('FriendPanel', () => {
     expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
   });
 
-  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0021)', () => {
+  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0051)', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
     const details = {
@@ -269,6 +269,14 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
   test('si no podéis uniros a los combates, dice por qué', () => {
     open(undefined, { noBattles: 'Esta versión del juego no permite los combates en pareja' });
     expect(screen.getByText('Sin combates en pareja. Esta versión del juego no permite los combates en pareja')).toBeTruthy();
+  });
+
+  test('«Unirme a los salvajes de mi pareja» viene marcada, y se puede desmarcar', () => {
+    const asked = open(undefined, {});
+    const box = screen.getByLabelText('Unirme a los salvajes de mi pareja') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(asked.at(-1)).toEqual({ t: 'wild-join', on: false });
   });
 
   test('si te unes siempre, lo dice y se puede cambiar', () => {

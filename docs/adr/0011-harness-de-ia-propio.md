@@ -1,6 +1,5 @@
 # 0011. Harness de IA propio en el repositorio
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

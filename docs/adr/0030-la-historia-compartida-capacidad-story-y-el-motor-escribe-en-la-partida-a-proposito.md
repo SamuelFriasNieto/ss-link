@@ -1,11 +1,13 @@
 # 0030. La historia compartida: capacidad STORY y el motor escribe en la partida a propósito
 
-- Estado: Aceptado (el 0032 cambia cuándo se da cada jefe y cómo se sabe que está vencido; el 0033 añade los entrenadores corrientes a `STORY`; el 0043, lo que hay guardado, y cambia qué vuelve a llegar si no se guarda)
 - Fecha: 2026-12-13
+- Precisado por 0053: cuándo se da cada jefe y cómo se sabe que está vencido.
+- Precisado por 0033: `STORY` también lleva los entrenadores corrientes.
+- Precisado por 0043: lo que hay guardado, y qué vuelve a llegar si no se guarda.
 
 ## Contexto
 
-El usuario quiere hacerse la historia con su compañero, como en el modo Co-op de LinkCable (`docs/superpowers/specs/2026-12-13-historia-en-pareja-design.md`). En esta primera fase: dos jugadores se emparejan para una partida, y lo que uno vence contra un jefe (medalla, MT y la historia que sigue) llega a la partida del otro.
+El usuario quiere hacerse la historia con su compañero, como en el modo Co-op de LinkCable. En esta primera fase: dos jugadores se emparejan para una partida, y lo que uno vence contra un jefe (medalla, MT y la historia que sigue) llega a la partida del otro.
 
 - **Hay que reconocer una partida** en otra sala, otro día o tras cargar un estado. ss-link no tiene cuentas.
 - **Hay que saber qué jefes ha vencido una partida, y dárselos a otra.** El juego lo guarda todo en la partida: las medallas en el perfil del entrenador, y los entrenadores vencidos y la historia en sus banderas y variables.
@@ -24,7 +26,7 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 **El motor HG/SS la implementa en `story/`:**
 
 - **Lee y escribe en el bloque de la partida** (ADR 0018): el perfil (`PlayerProfile`, en `+0x74`), la mochila (`+0x654`) y las banderas y variables (`SaveVarsFlags`, en `+0xDF4`). Cada parte va seguida de 4 bytes de control. Como el resto del bloque, es del juego y no de cada versión. Comprobado con SoulSilver España.
-- **La tabla de jefes es dato del juego** (`bosses.ts`), sacada de los guiones de pret y contrastada con la de LinkCable: números de entrenador, medalla, MT con su bandera de entregada, entrenadores del gimnasio, banderas que pone y quita, variables que alcanzan, contadores de medallas y los mapas en los que no se da. Empezó con los 16 líderes; el resto llegó con el ADR 0032.
+- **La tabla de jefes es dato del juego** (`bosses.ts`), sacada de los guiones de pret y contrastada con la de LinkCable: números de entrenador, medalla, MT con su bandera de entregada, entrenadores del gimnasio, banderas que pone y quita, variables que alcanzan, contadores de medallas y los mapas en los que no se da. Empezó con los 16 líderes; el resto llegó con el ADR 0053.
 - **Dar un jefe** es poner el bit de la medalla y marcar como vencidos a los entrenadores de su gimnasio (a él, el juego no lo marca). También pone y quita sus banderas y sube sus variables, que nunca bajan, salvo donde el propio juego las baja (la Torre Radio recupera una escena aparcada). Si la partida ya tiene la medalla, no se toca nada de ese jefe.
 - **La MT se escribe en su bolsillo como lo deja el juego:** suma si ya la hay, si no ocupa un hueco, y el bolsillo queda ordenado por número. Su bandera de entregada solo se pone si cabe. No se ejecuta código del juego.
 - **Solo se escribe con el mapa en marcha, comprobado y sin ninguna tarea suya,** la condición de los amigos del mapa (ADR 0028). Así el juego no está en una escena ni guardando. El vigilante del mapa (`watchField`) es uno solo y lo comparten los dos.
@@ -41,7 +43,7 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 ## Consecuencias
 
 - **Es la primera parte de la app que cambia la partida a propósito, y no se puede deshacer.** Un dato mal puesto en la tabla podría dejar una historia incoherente. Cada jefe tiene que pasar `pnpm --filter @ss-link/tools story` con una copia de una partida real antes de darlo por bueno.
-- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0032). **Faltan HeartGold y los demás idiomas.**
+- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0053). **Faltan HeartGold y los demás idiomas.**
 - **Corregido el 2026-12-13:** las versiones 0.3.14 a 0.3.17 escribían la mochila 32 bytes antes (`+0x634`): faltaban los efectos de los zumos de Bonguri, que van detrás del equipo. Las MT recibidas no se veían, y a quien ya tenía le desaparecían las ocho primeras. Nada se borró: al abrir la partida, el motor lo devuelve a su bolsillo (`repairBag`). No se vio antes porque las pruebas leían con la misma posición con la que se escribía. Desde entonces, `tools/story` abre la mochila en el juego y la lee por donde dice él: así se han repetido las siete MT de Pegaso a Fredo, y los objetos clave de la Torre Radio y de las chicas kimono.
 - **Una posición de la partida no se da por buena sumando tamaños:** hay que encontrar en ella algo conocido, o que la enseñe el propio juego. Si en los bolsillos no hay lo que debe, la mochila no se toca y el jefe espera.
 - Lo que se da está en la memoria hasta que el jugador guarde. Si no guarda, la pareja se lo vuelve a dar.
