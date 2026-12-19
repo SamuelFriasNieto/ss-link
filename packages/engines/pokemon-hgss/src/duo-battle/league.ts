@@ -41,7 +41,8 @@ const LEAGUE_MAPS = { first: 300, last: 305 };
 
 /**
  * Los miembros que una partida aún tiene por delante sin salir de la Liga (ADR 0057): en ella, los que no tienen su marca de
- * vencido; fuera (o sin saber dónde está), ninguno.
+ * vencido; fuera (o sin saber dónde está), ninguno. Al perder ante un miembro se vuelve al Centro de la entrada (el 300, si
+ * fue el último en el que se curó), y al entrar en ella el juego borra las marcas: le vuelven a quedar todos.
  */
 export function aheadOf(mapId: number | null, beaten: (flag: number) => boolean): string[] {
   if (mapId === null || mapId < LEAGUE_MAPS.first || mapId > LEAGUE_MAPS.last) return [];

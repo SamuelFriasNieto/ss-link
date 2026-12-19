@@ -785,6 +785,7 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
     ana.duel.challenged(koga);
     room.run(2 * INVITE_MS);
     behind();
+    room.run(1100); // dos lecturas seguidas: una sola podría ser la partida leída a medias
     expect(samuel.battles.awaits()).toBeNull();
     expect(samuel.battles.panel()).toEqual({ state: 'asked', names: ['Koga'] });
     expect(ana.battles.panel()).toEqual({ state: 'waiting', coming: false });
@@ -798,7 +799,7 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
     room.run(100);
     samuel.duel.now = 'busy';
     behind();
-    room.run(100);
+    room.run(1100);
     expect(ana.duel.log).toEqual(['a solas']);
     expect(samuel.battles.awaits()).toBeNull();
   });
@@ -810,6 +811,63 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
     ana.battles.alone();
     room.run(100);
     expect(samuel.battles.awaits()).toBeNull();
+  });
+
+  test('si quien espera deja de esperar sin que llegue su «over» (un corte), el aviso desaparece y no se entra en un combate que ya no existe', () => {
+    behind('league-will', 'league-koga');
+    ana.duel.challenged(koga);
+    room.run(100);
+    ana.battles.alone();
+    room.mail = room.mail.filter(({ msg }) => msg.t !== 'over'); // el «over» se pierde en el corte
+    room.run(100);
+    expect(samuel.battles.awaits()).toBeNull();
+    samuel.duel.challenged(koga);
+    room.run(100);
+    expect(samuel.duel.log).not.toContain('a su lado');
+  });
+
+  test('si quien espera vuelve con otro id, el aviso de antes desaparece', () => {
+    behind('league-will', 'league-koga');
+    ana.duel.challenged(koga);
+    room.run(100);
+    room.ids = { ...room.ids, ana: 'a2' };
+    room.run(100);
+    expect(samuel.battles.awaits()).toBeNull();
+  });
+
+  test('una sola lectura en la que el juego no puede no acaba con la espera', () => {
+    behind('league-will', 'league-koga');
+    ana.duel.challenged(koga);
+    room.run(100);
+    samuel.duel.can = false;
+    room.run(1100);
+    samuel.duel.can = true;
+    room.run(1100);
+    expect(samuel.battles.awaits()).toEqual({ names: ['Koga'], join: true });
+    expect(ana.duel.log).toEqual([]);
+  });
+
+  test('si sale de la Liga con «Unirme siempre», se une sola desde donde está', () => {
+    samuel.always = true;
+    behind('league-will', 'league-koga');
+    ana.duel.challenged(koga);
+    room.run(100);
+    behind();
+    room.run(1100);
+    expect(samuel.duel.log).toEqual(['se une']);
+  });
+
+  test('si quien espera ya ha ganado la Liga y la pareja no, al llegar decide la pareja y quien esperaba entra a su lado', () => {
+    behind('league-will', 'league-koga');
+    ana.duel.challenged({ ...koga, cleared: true });
+    room.run(100);
+    behind('league-koga');
+    samuel.duel.challenged(koga);
+    room.run(200);
+    expect(ana.duel.log).toEqual(['a su lado']);
+    ana.duel.now = 'fighting';
+    room.run(100);
+    expect(samuel.duel.log).toEqual(['juntos']);
   });
 
   test('si quien espera se va de la sala, el aviso desaparece', () => {

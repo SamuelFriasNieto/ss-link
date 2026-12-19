@@ -86,7 +86,7 @@ function Friend({ f, news, always, joinWild, noBattles, awaits, send, onEnd, cha
           <p>
             <strong>{`${f.name} te espera ante ${awaits.names.join(' y ') || 'un miembro de la Liga'}.`}</strong>
           </p>
-          <p className="muted">Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza.</p>
+          <p className="muted">Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.</p>
           <button type="button" disabled={!awaits.join} onClick={() => send({ t: 'battle-join-now' })}>
             Unirme desde aquí
           </button>

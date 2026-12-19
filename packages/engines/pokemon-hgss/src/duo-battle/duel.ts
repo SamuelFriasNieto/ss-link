@@ -299,12 +299,12 @@ export class Duel implements DuoBattle {
     this.script = this.asChallenged(settings && { ...settings }, partnerLevel);
   }
 
-  /** Su combate retenido pasa a ser el lado 1 del de la pareja, que espera ante el mismo miembro de la Liga (ADR 0057). */
   /** Los miembros de la Liga que le quedan en este intento, o ninguno fuera de ella (ADR 0057). */
   ahead(): string[] {
     return aheadOf(this.deps.mapId?.() ?? null, (flag) => this.flag(flag));
   }
 
+  /** Su combate retenido pasa a ser el lado 1 del de la pareja, que espera ante el mismo miembro de la Liga (ADR 0057). */
   fightBeside(lead: DuoChallenge): void {
     if (this.state !== 'challenged' || !this.stillHeld()) return;
     if (!this.current?.seat || lead.seat !== this.current.seat) return this.fightAlone();

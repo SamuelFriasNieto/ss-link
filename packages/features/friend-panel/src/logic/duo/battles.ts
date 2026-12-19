@@ -93,9 +93,11 @@ export class DuoBattles {
   private theirSeat: { id: string; seat: string } | null = null;
   /**
    * La pareja espera retenida ante un contrario que este juego aún tiene por delante (ADR 0057): no se le pregunta, se le
-   * avisa en el panel, y entra a su lado al llegar. Va aparte del combate propio, para seguir jugando mientras.
+   * avisa en el panel, y entra a su lado al llegar. Va aparte del combate propio, para seguir jugando mientras. `from`: quién
+   * invita, con su id de la sala; `seen`: ya se ha visto su `ready` en ese combate; `missing`: las lecturas seguidas en las
+   * que ese contrario no estaba por delante, y `at`, la última.
    */
-  private awaited: { id: string; challenge: DuoChallenge; partnerName: string } | null = null;
+  private awaited: { id: string; challenge: DuoChallenge; from: { id: string; name: string }; seen: boolean; missing: number; at: number } | null = null;
   private told = '';
   private shown = '';
   private readonly listeners = new Set<() => void>();
@@ -163,7 +165,8 @@ export class DuoBattles {
     if (now - this.able.at >= ABLE_EVERY_MS) {
       const ok = duel.available();
       // Estar en otro combate es pasajero: no hace falta contarlo.
-      this.able = ok === true ? { at: now, yes: duel.phase() !== 'busy', ahead: this.aheadOf(duel) } : { at: now, yes: false, why: ok.reason, ahead: [] };
+      // Sin poder mirar la partida (leída a medias, por ejemplo), lo que le queda por delante es lo último que se supo.
+      this.able = ok === true ? { at: now, yes: duel.phase() !== 'busy', ahead: this.aheadOf(duel) } : { at: now, yes: false, why: ok.reason, ahead: this.able.ahead };
     }
     if (!partner) {
       this.them = null;
@@ -194,20 +197,27 @@ export class DuoBattles {
   }
 
   /**
-   * La pareja espera a este ante un contrario que tenía por delante. Si ya no lo tiene (ha perdido y ha salido de la Liga),
-   * pasa a ser la invitación de siempre, con su minuto, o un «no» si ahora no puede.
+   * La pareja espera a este ante un contrario que tenía por delante. Si ya no espera (ha vuelto con otro id, o su `ready` dice
+   * que ya no está en ese combate, aunque su `over` se perdiera en un corte), el aviso desaparece. Si este ya no lo tiene por
+   * delante en dos lecturas seguidas (ha salido de la Liga), pasa a ser la invitación de siempre, con su minuto, o un «no» si
+   * ahora no puede.
    */
   private wait(): void {
     const w = this.awaited;
     if (!w) return;
     const partner = this.deps.partner();
-    if (!partner) this.awaited = null;
-    else if (!this.able.ahead.includes(w.challenge.seat!)) {
-      this.awaited = null;
-      if (!this.canJoinNow()) return this.toPartner({ v: BATTLE_VERSION, t: 'answer', battle: w.id, yes: false });
-      this.begin(w.id, 1, 'asked', w.challenge, partner.name);
-      if (this.deps.always.get()) this.answer(true, true);
-    }
+    if (partner?.id !== w.from.id) return void (this.awaited = null);
+    // Su `ready` con el combate puede llegar después de la invitación: hasta verlo, no se sabe si ha dejado de esperar.
+    if (this.them?.id === partner.id && this.them.battle === w.id) w.seen = true;
+    else if (w.seen) return void (this.awaited = null);
+    if (this.able.ahead.includes(w.challenge.seat!)) w.missing = 0;
+    else if (this.able.at !== w.at) w.missing++;
+    w.at = this.able.at;
+    if (w.missing < 2) return;
+    this.awaited = null;
+    if (!this.canJoinNow()) return this.toPartner({ v: BATTLE_VERSION, t: 'answer', battle: w.id, yes: false });
+    this.begin(w.id, 1, 'asked', w.challenge, partner.name);
+    if (this.deps.always.get()) this.answer(true, true);
   }
 
   private start(duel: DuoBattle): void {
@@ -216,7 +226,7 @@ export class DuoBattles {
     const w = this.awaited;
     if (challenge && w && !this.battle && this.shared(duel, challenge, w.challenge)) {
       this.awaited = null;
-      this.begin(w.id, 1, 'asked', w.challenge, w.partnerName);
+      this.begin(w.id, 1, 'asked', w.challenge, w.from.name);
     }
     const asked = this.battle?.step === 'asked' ? this.battle : null;
     /** La invitación de la pareja que se deja sin contestar porque decide este: si al final pelea a solas, se le dice que no. */
@@ -337,7 +347,7 @@ export class DuoBattles {
     const ahead = this.aheadOf(duel);
     if (challenge.seat !== undefined && ahead.includes(challenge.seat) && duel.available() === true) {
       this.able = { ...this.able, ahead };
-      this.awaited = { id, challenge, partnerName: partner.name };
+      this.awaited = { id, challenge, from: partner, seen: false, missing: 0, at: this.able.at };
       return this.notify();
     }
     // Unos salvajes a la vez en los dos juegos (ADR 0050): vale el de número menor; el otro anula los suyos y entra.
