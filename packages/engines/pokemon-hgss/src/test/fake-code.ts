@@ -1,5 +1,6 @@
 // El código de un combate en pareja, de mentira, para los tests: cada función con su huella, puesta donde se diga y con
 // los saltos y las constantes que la distinguen de las que empiezan igual.
+import { CATCH_FUNCTIONS } from '../duo-battle/catch';
 import { type BattleFunction, PRINTS, WALK_READS_TASK, WILD_PRINTS } from '../duo-battle/functions';
 
 export const FAKE_POINTERS = { commands: 0x021d416c, sync: 0x021d418c };
@@ -58,3 +59,35 @@ export function writeFakeWildCode(
   put16(reads, 0x4904);
   put32(((reads + 4) & ~3) + 4 * 4, pointsTo);
 }
+
+/** El trozo 12 de mentira para capturar: dónde lo carga el juego y lo que ocupa. */
+export const BATTLE_OVERLAY_BASE = 0x02237900;
+const BASE = BATTLE_OVERLAY_BASE;
+const SIZE = 0x40000;
+/** Dónde va cada función en el trozo de mentira. */
+export const CATCH_AT = { selection: 0x02248888, itemInput: 0x0224ab30, getPokemon: 0x022465e8 };
+
+/** El trozo 12 de mentira: cada función con su huella y, en cada sitio, lo que tiene el juego. */
+export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null, wrong = false } = {}) {
+  const code = new Uint8Array(SIZE);
+  const dv = new DataView(code.buffer);
+  const put = (address: number, halves: number[]) => halves.forEach((h, i) => dv.setUint16(address - BASE + i * 2, h, true));
+  const call = (at: number, to: number) => {
+    const off = (to - (at + 4)) >> 1;
+    put(at, [0xf000 | ((off >> 11) & 0x7ff), 0xf800 | (off & 0x7ff)]);
+  };
+  for (const [name, fn] of Object.entries(CATCH_FUNCTIONS) as [keyof typeof CATCH_AT, (typeof CATCH_FUNCTIONS)[keyof typeof CATCH_AT]][]) {
+    if (name === skip) continue;
+    put(
+      CATCH_AT[name],
+      fn.print.split(' ').map((h) => (h === '....' ? 0 : parseInt(h, 16))),
+    );
+    for (const site of Object.values(fn.sites)) if ('game' in site) put(CATCH_AT[name] + site.at, site.game);
+  }
+  call(CATCH_AT.selection + CATCH_FUNCTIONS.selection.sites.targetMenu.at, 0x0226303c);
+  call(CATCH_AT.itemInput + CATCH_FUNCTIONS.itemInput.sites.aim.at, 0x02253de0);
+  call(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.deleteBall.at, 0x02233f0c);
+  if (wrong) put(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.caught.at, [0x4770]);
+  return { base: BASE, code };
+}
+

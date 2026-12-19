@@ -74,6 +74,7 @@ export const hgssEngine: EnginePlugin = {
         yields: async () => (romFile ? loadYields(romFile) : null),
         teams: async () => (romFile ? loadTeams(romFile) : null),
         percent: () => share?.percent ?? 0,
+        ...(romFile ? { battleCode: () => openOverlay(romFile, BATTLE_OVERLAY) } : {}),
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };

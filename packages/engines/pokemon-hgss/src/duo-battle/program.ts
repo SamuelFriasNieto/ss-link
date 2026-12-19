@@ -35,6 +35,7 @@ const OV_AT = 0x6bc0;
 const THROWS_AT = 0x6be0;
 const CATCHES_AT = 0x6c00;
 export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4 } as const;
+export const CATCH_DATA = { ov: OV_AT, throws: THROWS_AT, catches: CATCHES_AT } as const;
 /** Cada Ball lanzada: el objeto, quién (arriba) y, en el bit más alto, si se ha devuelto. Cada capturado: quién, la Ball y él. */
 export const MAX_THROWS = 6;
 export const MAX_CATCHES = 2;

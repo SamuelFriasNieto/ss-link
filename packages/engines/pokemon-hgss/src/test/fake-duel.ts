@@ -11,7 +11,7 @@ import { ENCOUNTER, PARTY, SETUP, TASK, TRAINER_SIZE } from '../duo-battle/progr
 import type { TrainerTeam } from '../duo-battle/trainers';
 import type { Field } from '../overworld/field';
 import type { GameCaller } from '../overworld/game-call';
-import { fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
+import { fakeBattleOverlay, fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
 import { runThumb } from './thumb';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -120,6 +120,7 @@ export class FakeDuelGame {
       save: () => (this.saveGone ? null : { party: ADDR.party, profile: ADDR.profile }),
       yields: async () => yields,
       teams: async () => teams,
+      battleCode: async () => fakeBattleOverlay(),
       now,
     };
   }

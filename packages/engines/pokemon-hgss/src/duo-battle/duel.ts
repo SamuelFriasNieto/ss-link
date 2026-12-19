@@ -7,9 +7,11 @@ import { CODE_PART, CodeFinder, inRam } from '../code-finder';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
+import type { Overlay } from '@ss-link/system-nds';
+import { type CatchSites, catchPatches, findCatchSites } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
-import { BLOCK_SIZE, BOX, buildProgram, CALL, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
+import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
@@ -78,6 +80,8 @@ export interface DuelDeps {
   /** La hora de la consola, que dice qué salvajes salen (ADR 0026: sigue al PC). */
   hour?: () => number;
   random?: () => number;
+  /** El código de combate de la ROM (el trozo 12), para poder capturar en los salvajes en pareja (ADR 0048). */
+  battleCode?: () => Promise<Overlay | null>;
   now?: () => number;
 }
 
@@ -99,6 +103,10 @@ export class Duel implements DuoBattle {
   private nearWild = false;
   /** El segundo salvaje que se ha elegido para el combate retenido. */
   private second: (Wild & { form: number }) | null = null;
+  /** Dónde se cambia el código de combate para capturar, o null si en esta versión no se puede. */
+  private catchSites: CatchSites | null = null;
+  /** Ya se ha cambiado en este combate. */
+  private catching = false;
   private missing: string[] | null = null;
   private program: Program | null = null;
   /** Ya se ha pedido al juego que ponga en marcha el código. */
@@ -145,6 +153,10 @@ export class Duel implements DuoBattle {
 
   constructor(private readonly deps: DuelDeps) {
     this.now = deps.now ?? (() => Date.now());
+    deps.battleCode?.().then(
+      (code) => void (this.catchSites = code && findCatchSites(code)),
+      () => void (this.catchSites = null),
+    );
   }
 
   available(): true | Unavailable {
@@ -243,6 +255,7 @@ export class Duel implements DuoBattle {
     this.pausedAt = null;
     this.battlers = false;
     this.touchScreen = false;
+    this.catching = false;
   }
 
   cancel(): void {
@@ -284,6 +297,7 @@ export class Duel implements DuoBattle {
     if (this.script) this.advance(this.script);
     if (this.state === 'fighting') {
       this.calmTouchScreen();
+      this.allowCatching();
       this.collect();
       if (this.gone) this.answerAlone();
       this.deliver();
@@ -852,6 +866,24 @@ export class Duel implements DuoBattle {
     const view = this.deps.memory.read(this.deps.region);
     const at = view && new CodeFinder(view).only(FRONTIER_CHECK);
     if (at) this.deps.memory.writeCode(this.deps.region, [{ address: at, bytes: NOT_FRONTIER }]);
+  }
+
+  /**
+   * En los salvajes en pareja, el juego del retado (el que decide) deja abrir la mochila y capturar, en cuanto el combate se
+   * carga y antes de que nadie pueda elegir. Solo en este combate: el código de combate se carga con cada uno.
+   */
+  private allowCatching(): void {
+    const sites = this.catchSites;
+    if (this.catching || this.side !== 0 || !this.current?.wild || !sites || !this.u32(this.code!.commandsPointer)) return;
+    const there = this.read(sites.bagBlock, 2);
+    if (!there || (there[0] | (there[1] << 8)) !== 0xd01d) return; // aún no está cargado
+    this.catching = true;
+    const program = this.program!;
+    const words = [sites.targetMenu, sites.randomTarget, sites.freeTail, sites.exit, sites.deleteBall];
+    [OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall].forEach((i, k) => this.w32(program.ov + i * 4, words[k] | 1));
+    this.write(program.throws, new Uint8Array(4 + MAX_THROWS * 4));
+    this.write(program.catches, new Uint8Array(4 + MAX_CATCHES * CATCH.size));
+    this.deps.memory.writeCode(this.deps.region, catchPatches(sites, { target: program.catchTarget, aim: program.catchAim, start: program.catchStart, caught: program.catchCaught }));
   }
 
   private hasBattlers(commands: number): boolean {

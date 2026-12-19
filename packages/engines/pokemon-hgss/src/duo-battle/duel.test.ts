@@ -4,7 +4,9 @@ import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROQUE } from '../test/fake-du
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
-import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, DUO_TYPE, PARTY, PHASE, SETUP, TYPE } from './program';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, DUO_TYPE, OV, PARTY, PHASE, SETUP, TYPE } from './program';
+import { fakeBattleOverlay } from '../test/fake-code';
+import { findCatchSites } from './catch';
 import { ENCOUNTERS } from './wild';
 import { PACKET } from './wire';
 
@@ -396,6 +398,37 @@ describe('dos salvajes (ADR 0048)', () => {
     g.field = { ...g.field, busy: false };
     g.saveGone = true;
     expect(duel.wildReady()).toBe(false);
+  });
+
+  describe('capturar', () => {
+    const SITES = findCatchSites(fakeBattleOverlay())!;
+    /** El juego carga el código de combate en su sitio, y el combate empieza. */
+    const loaded = () => {
+      const overlay = fakeBattleOverlay();
+      g.put(overlay.base, overlay.code);
+      g.w(FAKE_POINTERS.commands, 0x022e0000);
+      frames(2);
+    };
+    const half = (address: number) => g.dv.getUint16(address - 0x02000000, true);
+
+    test('el retado, en cuanto se carga el combate, deja abrir la mochila y capturar', () => {
+      together();
+      loaded();
+      expect(half(SITES.bagBlock)).toBe(0xe01d);
+      expect(half(SITES.caught) >> 11).toBe(0b11110);
+      const ov = BLOCK_ADDR + CATCH_DATA.ov;
+      expect([OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall].map((i) => g.r(ov + i * 4))).toEqual([SITES.targetMenu | 1, SITES.randomTarget | 1, SITES.freeTail | 1, SITES.exit | 1, SITES.deleteBall | 1]);
+      expect(g.r(BLOCK_ADDR + CATCH_DATA.throws)).toBe(0);
+    });
+
+    test('contra entrenadores no se toca', () => {
+      g.challenge(FOES);
+      frames(1);
+      duel.fightTogether();
+      frames(30);
+      loaded();
+      expect(half(SITES.bagBlock)).toBe(0xd01d);
+    });
   });
 
   test('a unos salvajes que no existen no se une', () => {

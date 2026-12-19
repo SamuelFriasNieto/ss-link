@@ -1,34 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { CATCH_FUNCTIONS, catchPatches, findCatchSites } from './catch';
-
-const BASE = 0x02237900;
-const SIZE = 0x40000;
-/** Dónde va cada función en el trozo de mentira. */
-const AT = { selection: 0x02248888, itemInput: 0x0224ab30, getPokemon: 0x022465e8 };
-
-/** El trozo 12 de mentira: cada función con su huella y, en cada sitio, lo que tiene el juego. */
-function overlay({ skip = null as keyof typeof AT | null, wrong = false } = {}) {
-  const code = new Uint8Array(SIZE);
-  const dv = new DataView(code.buffer);
-  const put = (address: number, halves: number[]) => halves.forEach((h, i) => dv.setUint16(address - BASE + i * 2, h, true));
-  const call = (at: number, to: number) => {
-    const off = (to - (at + 4)) >> 1;
-    put(at, [0xf000 | ((off >> 11) & 0x7ff), 0xf800 | (off & 0x7ff)]);
-  };
-  for (const [name, fn] of Object.entries(CATCH_FUNCTIONS) as [keyof typeof AT, (typeof CATCH_FUNCTIONS)[keyof typeof AT]][]) {
-    if (name === skip) continue;
-    put(
-      AT[name],
-      fn.print.split(' ').map((h) => (h === '....' ? 0 : parseInt(h, 16))),
-    );
-    for (const site of Object.values(fn.sites)) if ('game' in site) put(AT[name] + site.at, site.game);
-  }
-  call(AT.selection + CATCH_FUNCTIONS.selection.sites.targetMenu.at, 0x0226303c);
-  call(AT.itemInput + CATCH_FUNCTIONS.itemInput.sites.aim.at, 0x02253de0);
-  call(AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.deleteBall.at, 0x02233f0c);
-  if (wrong) put(AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.caught.at, [0x4770]);
-  return { base: BASE, code };
-}
+import { CATCH_AT as AT, fakeBattleOverlay as overlay } from '../test/fake-code';
+import { catchPatches, findCatchSites } from './catch';
 
 describe('los sitios del código de combate para capturar', () => {
   test('se encuentran por su huella, con las funciones del juego a las que llaman', () => {
