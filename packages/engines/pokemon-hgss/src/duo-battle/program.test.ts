@@ -501,6 +501,39 @@ describe('los salvajes en pareja', () => {
     expect([m.log, m.box(BOX.phase)]).toEqual([['wild game'], PHASE.idle]);
   });
 
+  describe('abandonar: el modo por conexión lo da por perdido, pero con alguien en pie es huir', () => {
+    const fled = (side: number, hp: number[]) => {
+      m.battle(DUO_TYPE & ~TYPE.trainer, 3, 2);
+      for (const [field, value] of [[BOX.side, side], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+      m.party(SAVE_PARTY, [[1, 10], [2, 10]]);
+      m.party(PARTIES[0], [[1, 77]]);
+      m.party(PARTIES[2], [[91, 50]]);
+      [PARTIES[0], PARTIES[2]].forEach((at, i) => m.stats.set(at + PARTY.mons, new Map([[MON.hp, hp[i]]])));
+      return m.encounter();
+    };
+
+    test.each([0, 1])('siendo el jugador %i, con alguien en pie, cuenta como huir y nadie va al Centro Pokémon', (side) => {
+      fled(side, [0, 12]);
+      expect([m.box(BOX.result), m.r(SETUP_AT + SETUP.result)]).toEqual([5, 5]);
+      expect(m.log).toEqual(['game']);
+    });
+
+    test('si no queda nadie en pie, han perdido', () => {
+      fled(1, [0, 0]);
+      expect(m.box(BOX.result)).toBe(2);
+      expect(m.log).toEqual([`free ${ENCOUNTER_AT.toString(16)}`, `jump ${TASK_AT.toString(16)} blackout`]);
+    });
+
+    test('contra entrenadores no cambia nada', () => {
+      m.battle(DUO_TYPE, 3, 2);
+      for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+      m.party(PARTIES[0], [[1, 77]]);
+      m.stats.set(PARTIES[0] + PARTY.mons, new Map([[MON.hp, 9]]));
+      m.encounter();
+      expect(m.box(BOX.result)).toBe(2);
+    });
+  });
+
   test('al acabar, el retado se queda con lo suyo antes de que el juego lo copie a la partida', () => {
     m.wildBattle(DUO_TYPE & ~TYPE.trainer, 3, 4);
     for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);

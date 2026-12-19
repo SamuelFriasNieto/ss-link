@@ -106,6 +106,7 @@ const NO_ROOM = 0xffff;
 /** Lo que el juego no cuenta como ganar (`IsBattleResultWin`): capturar y huir sí lo son. */
 const LOST = 2;
 const DRAW = 3;
+const FLED = 5;
 /** Tareas del juego: en este paso, el combate ha acabado y va a copiarse a la partida. */
 const STATE_AFTER = 3;
 /** Lo que contesta `sendRoom` cuando está todo libre: el juego espera a ver justo este número. */
@@ -555,6 +556,46 @@ close:
   sub sp, #4
   movs r7, r0
   ldr r5, =box
+; Contra salvajes, el modo por conexión da por perdido abandonar. Pero con MULTI solo se pierde si no queda nadie en pie
+; en nuestro lado: si queda alguien, alguien ha huido.
+  ldr r0, [r7, #${SETUP.result}]
+  cmp r0, #${LOST}
+  bne close_result
+  ldr r0, [r7, #${SETUP.type}]
+  movs r1, #${TYPE.trainer}
+  tst r0, r1
+  bne close_result
+  movs r6, #0
+close_side:
+  adds r0, r7, r6
+  ldr r4, [r0, #${SETUP.parties}]
+  ldr r0, [r4, #${PARTY.count}]
+  cmp r0, #${PARTY.max}
+  bhi close_next_side
+  str r0, [sp]
+  adds r4, #${PARTY.mons}
+close_mon:
+  ldr r0, [sp]
+  cmp r0, #0
+  beq close_next_side
+  subs r0, #1
+  str r0, [sp]
+  movs r0, r4
+  movs r1, #${MON.hp}
+  movs r2, #0
+  ldr r3, =getMon
+  blx r3
+  adds r4, #${PARTY.mon}
+  cmp r0, #0
+  beq close_mon
+  movs r0, #${FLED}
+  str r0, [r7, #${SETUP.result}]
+  b close_result
+close_next_side:
+  adds r6, #8
+  cmp r6, #16
+  blo close_side
+close_result:
   ldr r0, [r7, #${SETUP.result}]
   str r0, [r5, ${word(BOX.result)}]
   ldr r0, [r5, ${word(BOX.settled)}]
