@@ -21,7 +21,7 @@ import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_PANEL_ID, friendPanelLogic } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
-/** Lo que viaja por la sala de chikorita: el resumen y el detalle de su tarjeta (ADR 0021). */
+/** Lo que viaja por la sala de chikorita: el resumen y el detalle de su tarjeta (ADR 0051). */
 const chikoritaWire = {
   pid: 7,
   species: 152,

@@ -1,11 +1,10 @@
-# 0022. Las familias pueden tener interfaz en src/ui
+# 0052. Las familias pueden tener interfaz en src/ui
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto
 
-La tarjeta de un Pokémon (con la tabla, las estrellas, las barras y la lista del equipo que la abre con el ratón o el teclado) vivía en `src/ui/` de la funcionalidad `status-panel`. Ahora la necesita también el panel de amigos (ADR 0021).
+La tarjeta de un Pokémon (con la tabla, las estrellas, las barras y la lista del equipo que la abre con el ratón o el teclado) vivía en `src/ui/` de la funcionalidad `status-panel`. Ahora la necesita también el panel de amigos (ADR 0051).
 
 Pero una funcionalidad no puede importar otra (ADR 0003), y React solo se permitía en `apps/*` y en `src/ui/` de una funcionalidad.
 

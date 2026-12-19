@@ -1,6 +1,5 @@
 # 0049. El Pokémon que sigue a cada amigo
 
-- Estado: Propuesto
 - Fecha: 2026-12-19
 
 ## Contexto

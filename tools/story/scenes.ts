@@ -1,4 +1,4 @@
-// Comprueba dentro del juego que un jefe con escena, una vez dado (ADR 0032), ya no te enfrenta y la historia sigue.
+// Comprueba dentro del juego que un jefe con escena, una vez dado (ADR 0053), ya no te enfrenta y la historia sigue.
 // No hacen falta partidas de cada momento: pone a la copia en el punto de la historia en el que toca y la lleva al sitio.
 // Cada prueba se hace dos veces: sin dar al jefe, la escena tiene que saltar (si no, la prueba no prueba nada), y dado, no.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>]

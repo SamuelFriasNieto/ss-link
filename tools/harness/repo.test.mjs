@@ -1,6 +1,6 @@
 // Comprobaciones con git real sobre la configuración del repositorio y de la puerta.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +28,11 @@ describe('el repositorio ignora lo que la puerta no debe pedir que se añada', (
   test('partidas y sus copias de seguridad (nunca se versionan)', () => {
     expect(ignored('saves/juego.sav')).toBe(true);
     expect(ignored('saves/juego.sav.bak')).toBe(true);
+  });
+
+  test('los diseños y planes de las skills no se versionan (ADR 0055)', () => {
+    expect(ignored('docs/superpowers/specs/2026-12-19-x-design.md')).toBe(true);
+    expect(ignored('docs/superpowers/plans/2026-12-19-x.md')).toBe(true);
   });
 
   test('ESLint no entra en los worktrees de Claude Code', () => {
@@ -123,10 +128,25 @@ test('la CI se ejecuta en los push a main', () => {
   expect(ci).toMatch(/push:\s*\n\s*branches: \[main\]/);
 });
 
-test('el ADR 0050 no manda retirar la carpeta de ROMs y partidas que usa /trabajar-issue', () => {
+test('el ADR 0054 no manda retirar la carpeta de ROMs y partidas que usa /trabajar-issue', () => {
   const skill = readFileSync(join(ROOT, '.claude/skills/trabajar-issue/SKILL.md'), 'utf8');
-  const adr = readFileSync(join(ROOT, 'docs/adr/0050-se-retiran-los-agentes-autonomos.md'), 'utf8');
+  const adr = readFileSync(join(ROOT, 'docs/adr/0054-se-retiran-los-agentes-autonomos.md'), 'utf8');
   const recursos = skill.match(/`(C:\\[^`]*?\\recursos)\\recursos\.json`/)?.[1];
   expect(recursos).toBeTruthy();
   expect(adr.toLowerCase()).toContain(`se queda \`${recursos}\``.toLowerCase());
+});
+
+describe('los ADRs (ADR 0055)', () => {
+  const dir = join(ROOT, 'docs/adr');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.md'));
+
+  test('cada uno tiene un número propio, que es el de su título', () => {
+    const numbers = files.map((f) => f.slice(0, 4));
+    expect(numbers.filter((n, i) => numbers.indexOf(n) !== i)).toEqual([]);
+    for (const f of files) expect(readFileSync(join(dir, f), 'utf8'), f).toMatch(new RegExp(`^# ${f.slice(0, 4)}\\. `));
+  });
+
+  test('no llevan estado: los que hay en main son los que valen', () => {
+    for (const f of files) expect(readFileSync(join(dir, f), 'utf8'), f).not.toMatch(/^- Estado:/m);
+  });
 });

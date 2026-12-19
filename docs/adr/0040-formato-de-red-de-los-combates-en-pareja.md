@@ -1,7 +1,7 @@
 # 0040. Formato de red de los combates en pareja
 
-- Estado: Propuesto. Ampliado por 0050
 - Fecha: 2026-12-14
+- Ampliado por 0050: los salvajes en pareja.
 
 ## Contexto
 

@@ -1,7 +1,7 @@
 # 0020. El equipo de PARTY trae estadísticas, IVs, EVs, naturaleza y forma, solo en local
 
-- Estado: Aceptado (su punto «Solo en local» lo sustituye 0021)
 - Fecha: 2026-12-12
+- Precisado por 0051: su punto «Solo en local» ya no vale: el detalle de la tarjeta viaja por la sala.
 
 ## Contexto
 

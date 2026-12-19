@@ -1,6 +1,5 @@
 # 0023. El ritmo lo marca la pantalla y la cola de sonido se corrige sola
 
-- Estado: Propuesto
 - Fecha: 2026-12-12
 - Precisado por 0027: cuándo baja y sube la velocidad, cuántas imágenes se mandan y qué pasa con los refrescos que hacen cola.
 

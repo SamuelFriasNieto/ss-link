@@ -1,6 +1,5 @@
 # 0039. Puntos de retorno en la memoria del juego con checkpoint
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto

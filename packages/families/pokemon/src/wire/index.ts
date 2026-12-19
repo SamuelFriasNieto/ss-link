@@ -22,7 +22,7 @@ export interface WirePosition {
   y: number;
 }
 
-/** Lo que dibuja la tarjeta de un Pokémon (ADR 0021): naturaleza, forma, estadísticas, IVs y EVs. */
+/** Lo que dibuja la tarjeta de un Pokémon (ADR 0051): naturaleza, forma, estadísticas, IVs y EVs. */
 export interface WireMonDetails {
   nature: number;
   form: number;
@@ -32,7 +32,7 @@ export interface WireMonDetails {
 }
 
 /**
- * Resumen de un Pokémon del equipo (ADR 0015): lo que se muestra, con el detalle de su tarjeta (ADR 0021). No reparte
+ * Resumen de un Pokémon del equipo (ADR 0015): lo que se muestra, con el detalle de su tarjeta (ADR 0051). No reparte
  * por la sala los ids del entrenador ni los movimientos, que sí van en el PK4 completo (`WirePokemon`).
  */
 export interface WirePartyMon {

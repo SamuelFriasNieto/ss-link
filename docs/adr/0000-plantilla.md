@@ -1,6 +1,5 @@
 # 0000. Título
 
-- Estado: Plantilla
 - Fecha: AAAA-MM-DD
 
 ## Contexto

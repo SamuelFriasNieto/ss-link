@@ -1,11 +1,10 @@
 # 0025. Estados de guardado: el emulador los guarda y los carga, y cargar no escribe la partida guardada
 
-- Estado: Aceptado
 - Fecha: 2026-12-12
 
 ## Contexto
 
-El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y deshacer la última carga (`docs/superpowers/specs/2026-12-12-estados-de-guardado-design.md`).
+El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y deshacer la última carga.
 
 - **El estado lleva dentro la memoria de guardado.** En melonDS DS 1.4.0, el estado incluye la memoria de guardado del cartucho, y al cargarlo melonDS la escribe entera en el búfer de `retro_get_memory_data(SAVE_RAM)` (`CartRetail::DoSavestate`). Ese búfer es el que el anfitrión copia cada 5 s en el `.sav`. Sin hacer nada, cargar un estado devolvería el `.sav` a ese momento.
 - **LinkCable repone la memoria de guardado que había antes de cargar.** Con melonDS DS no se puede: ese búfer es una copia, y el cartucho solo lo lee al arrancar.

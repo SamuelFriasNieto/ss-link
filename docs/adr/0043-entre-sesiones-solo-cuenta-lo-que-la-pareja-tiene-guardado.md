@@ -1,6 +1,5 @@
 # 0043. Entre sesiones solo cuenta lo que la pareja tiene guardado
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto

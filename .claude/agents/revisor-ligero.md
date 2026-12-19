@@ -17,7 +17,7 @@ El mensaje que te lanza incluye `base=<…> tree=<…> round=<n> report=<ruta>`.
 
 1. La sección "Capas" de `CLAUDE.md` y el `CLAUDE.md` de cada paquete que toque el cambio.
 2. El cambio: `git diff --stat <base> <tree>` y `git diff <base> <tree>`. Para ver un archivo entero en ese estado: `git show <tree>:<ruta>`.
-3. Un ADR o un diseño de `docs/` solo si el cambio lo nombra o no se entiende sin él.
+3. Un ADR de `docs/adr/` solo si el cambio lo nombra o no se entiende sin él.
 
 Solo lectura: no modifiques el repositorio, el índice ni las ramas. No arranques la app, el emulador ni el núcleo: si algo solo se puede comprobar así, dilo en el informe como riesgo. Lo único que escribes es tu informe.
 
@@ -27,7 +27,7 @@ Solo lectura: no modifiques el repositorio, el índice ni las ramas. No arranque
 - **Capas** (ADR 0003): ningún plugin importa otro; plataforma solo en adaptadores, apps y `src/desktop/`; React solo en apps y `src/ui/`.
 - **Versiones como datos** (ADR 0008): nada específico de una versión de un juego escrito en código.
 - **Tests**: lo nuevo tiene tests que prueban comportamiento real y fallarían si se quitara el código.
-- **ADR**: si el cambio añade o modifica un puerto, una capacidad, el formato de red o un tipo de plugin y no trae ADR, es un hallazgo **importante**.
+- **ADR** (criterio de «Cuándo hace falta un ADR» en `CLAUDE.md`): si el cambio lo necesita y no trae ADR, es un hallazgo **importante**.
 
 ## Ronda 2 o más: comprobar arreglos
 

@@ -1,6 +1,5 @@
 # 0050. Salvajes en pareja
 
-- Estado: Propuesto
 - Fecha: 2026-12-19
 - Amplía: 0040
 
