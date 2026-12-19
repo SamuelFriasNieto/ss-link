@@ -71,6 +71,13 @@ test('la A da prioridad al personaje del juego y solo espera por un amigo hasta 
   talk.cancel();
   run(task);
   expect(resume).toHaveBeenCalledOnce();
+
+  // Estado cargado sin nadie que renueve la espera ni pueda cancelar.
+  launch(friend);
+  for (let i = 0; i < 60; i++) run(task);
+  expect(resume).toHaveBeenCalledOnce();
+  run(task);
+  expect(resume).toHaveBeenCalledTimes(2);
 });
 test('reconoce el enganche y cancelar tras cargar un estado anterior no pisa su memoria', () => {
   const { game } = setup();
