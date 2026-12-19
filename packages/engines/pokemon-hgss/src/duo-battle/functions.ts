@@ -82,6 +82,9 @@ export const PRINTS = {
   setMove: 'b570 b082 1c14 1c05 1c0e .... .... 2000 1c21 9000',
   /** `Party_Copy(de, a)`. */
   copyParty: 'b418 1c04 1c0b 22b6 cc03 c303 1e52 d1fb bc18 4770',
+  createTrainerMon: 'b40f b510 b084 2301 9300 9b0a 1c04 9301 2300 9302 9303 .... .... 1c20 21af aa09',
+  initMoves: 'b5f8 b082 1c05 2000 212c .... .... 9000 1c28 .... .... 9001 1c28 2105',
+  levelExp: 'b510 1c0c 2115 .... .... 1c21 .... .... bd10',
 } as const;
 
 /**
@@ -152,6 +155,14 @@ export const PACKED_WORDS = FUNCTIONS.length + 3;
  */
 export function unpackCode(words: readonly number[], view: MemoryView, replaced: ReadonlySet<BattleFunction>): BattleCode | null {
   if (words.length !== PACKED_WORDS) return null;
+  // Los estados del ADR 0038 guardaban los tres punteros justo antes del espacio ahora ocupado
+  // por las huellas nuevas. Estas funciones siguen intactas y se pueden localizar en ese mismo estado.
+  if (words.slice(-3).every(word => word === 0)) {
+    const finder = new CodeFinder(view);
+    const extra = [PRINTS.createTrainerMon, PRINTS.initMoves, PRINTS.levelExp].map(print => finder.only(fingerprint(print)) ?? 0);
+    if (extra.includes(0)) return null;
+    words = [...words.slice(0, -6), ...extra, ...words.slice(-6, -3)];
+  }
   const fn = Object.fromEntries(FUNCTIONS.map((name, i) => [name, words[i]])) as Record<BattleFunction, number>;
   const matches = (name: BattleFunction) => fingerprint(PRINTS[name]).every((h, i) => h === null || h === view.u16(fn[name] + i * 2));
   if (!FUNCTIONS.every((name) => (replaced.has(name) ? view.contains(fn[name], 12) : matches(name)))) return null;

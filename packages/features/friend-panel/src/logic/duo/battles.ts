@@ -4,7 +4,7 @@
 //
 // El retado pone el orden: lo suyo y lo que le llega del compañero va a los dos juegos en la misma fila. Por eso, si el
 // compañero se va, al retado no le falta nada.
-import type { DuoBattle, DuoChallenge, DuoOutcome, DuoPacket, DuoWild } from '@ss-link/family-pokemon';
+import type { DuoBattle, DuoChallenge, DuoOutcome, DuoPacket, DuoSettings, DuoWild } from '@ss-link/family-pokemon';
 import type { DuoBattlePanel } from '../../messages';
 import { Pipe } from './pipe';
 import { BATTLE_VERSION, type BattleMsg, parseBattleMsg } from './wire';
@@ -21,6 +21,7 @@ const ABLE_EVERY_MS = 1000;
 export interface BattlesDeps {
   /** Los combates en pareja del juego cargado, o null si no los tiene. */
   duel: () => DuoBattle | null;
+  settings: () => DuoSettings;
   /** La pareja, si está en la sala y la pareja es mutua. */
   partner: () => { id: string; name: string } | null;
   send: (to: string, msg: BattleMsg) => void;
@@ -201,7 +202,7 @@ export class DuoBattles {
     } else if (msg.t === 'here' && b.step === 'coming') {
       b.pipe = this.pipeFor(b);
       b.step = 'fighting';
-      duel.fightTogether();
+      duel.fightTogether(duel.fighterLevel ? this.deps.settings() : undefined, msg.level);
     } else if (msg.t === 'data' && b.pipe && !b.alone) this.arrived(b, b.pipe.receive(msg));
     this.notify();
   }
@@ -275,7 +276,8 @@ export class DuoBattles {
       if (duel.phase() === 'fighting') {
         b.pipe = this.pipeFor(b);
         b.step = 'fighting';
-        this.toPartner({ v: BATTLE_VERSION, t: 'here', battle: b.id });
+        const level = duel.fighterLevel?.();
+        this.toPartner({ v: BATTLE_VERSION, t: 'here', battle: b.id, ...(level ? { level } : {}) });
       } else if (!here || duel.phase() === 'idle') {
         duel.cancel();
         duel.outcome();

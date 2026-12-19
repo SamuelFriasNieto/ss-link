@@ -13,10 +13,12 @@
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
 //     reparto y reparto-pareja: la experiencia para los que no combaten (ADR 0044), a solas y en pareja. Piden una partida
 //     con un Totodile en el segundo hueco y pocos niveles; el equipo se completa con copias, en memoria.
+//     Hard y Harder: Pegaso contra dos copias con Totodile al nivel 14 en el segundo hueco. Guarda y vuelve a abrir ambas.
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
@@ -279,6 +281,41 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
   return !fighting();
 }
 
+async function checkSaves(players: Player[], after: Save[]): Promise<void> {
+  const dir = mkdtempSync(join(tmpdir(), 'ss-difficulty-'));
+  try {
+    await Promise.all(players.map(async (player, i) => {
+      const file = join(dir, player.name + '.sav');
+      await player.ask({ op: 'sav', file });
+      const old = readFileSync(file);
+      check(old.equals(readFileSync(i ? savB : savA)), player.name + ' conserva el cartucho hasta guardar');
+      await player.run(5, [], [129, 76]);
+      for (let n = 0; n < 150; n++) {
+        await player.run(4, ['A']);
+        await player.run(16);
+        await player.ask({ op: 'sav', file });
+        if (!old.equals(readFileSync(file))) break;
+      }
+      // «Guardando muchos datos» tarda más de 900 fotogramas desde la primera escritura.
+      await player.run(2100);
+      await player.ask({ op: 'sav', file });
+      check(!old.equals(readFileSync(file)), player.name + ' guarda');
+      const reopened = new Player(player.name, i ? romB : romA, file);
+      try {
+        await reopened.label;
+        await reopened.boot();
+        await reopened.run(360);
+        const saved = await reopened.ask<Save>({ op: 'save' });
+        check(JSON.stringify(saved) === JSON.stringify(after[i]), player.name + ' recupera su partida, equipo y dinero');
+      } finally {
+        reopened.kill();
+      }
+    }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function scenario(name: string): Promise<void> {
   console.log(`\n== ${name}`);
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
@@ -287,6 +324,12 @@ async function scenario(name: string): Promise<void> {
     console.log(`A: ${labels[0]} · B: ${labels[1]} · ${delay} fotogramas de retraso`);
     await Promise.all([a.boot(), b.boot()]);
     await a.ask({ op: 'code' });
+    const hard = name === 'Hard' || name === 'Harder';
+    // Un Totodile al segundo hueco, a un golpe de perder. La prueba termina aunque el jefe traiga seis.
+    if (hard) for (const p of [a, b]) {
+      await p.ask({ op: 'set', slot: 0, what: 163, value: 0 });
+      await p.ask({ op: 'set', slot: 1, what: 163, value: 1 });
+    }
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
     const shares = name === 'reparto-pareja';
     if (shares)
@@ -327,8 +370,16 @@ async function scenario(name: string): Promise<void> {
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: RED });
     if (name === 'uno') await a.ask({ op: 'foes', trainer: JOEY });
-    await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
-    await room.step(60);
+    if (hard) await a.ask({ op: 'foes', trainer: 20 }); // Pegaso
+    const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
+    const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
+    await Promise.all([a.ask({ op: 'together', settings, level }), b.ask({ op: 'join', challenge: a.challenge })]);
+    await room.step(hard ? 120 : 60);
+    if (hard) {
+      const team = await a.ask<number[][]>({ op: 'opponents' });
+      const expected = name === 'Hard' ? [16, 17, 396, 163] : [16, 17, 396, 163, 276, 198];
+      check(team.map(m => m[0]).join() === expected.join() && team.every(m => m[1] === 15 && m[2]), 'equipo de Pegaso con movimientos a nivel 15 ' + JSON.stringify(team));
+    }
     if (name.startsWith('se-va-')) {
       const [leaves, stays] = name.startsWith('se-va-a') ? [a, b] : [b, a];
       const done = await fight(room, name, { who: leaves, time: room.time + Number(/\d+$/.exec(name)?.[0] ?? 2400) });
@@ -356,7 +407,7 @@ async function scenario(name: string): Promise<void> {
     const done = await fight(room, name);
     await room.shot(`${name}-acabado`);
     check(done, 'el combate acaba en los dos juegos');
-    const won = name !== 'perder';
+    const won = !hard && name !== 'perder';
     check([a, b].every((p) => p.outcome?.result === (won ? 'won' : 'lost')), `los dos lo acaban igual: ${a.outcome?.result}, ${b.outcome?.result}`);
     for (let i = 0; i < 50; i++) await room.press(i % 3 ? 'A' : 'B');
     for (let i = 0; i < 20; i++) await room.press('B', 40); // por si con A se ha puesto a hablar con alguien
@@ -392,6 +443,10 @@ async function scenario(name: string): Promise<void> {
         const last = after[i].mons[5];
         check(last.level >= TOTODILE.level && last.species === TOTODILE.evolved, `${p.name}: el último sube de nivel y evoluciona sin haber luchado (especie ${last.species}, nivel ${last.level})`);
       });
+    }
+    if (hard) {
+      await checkSaves([a, b], after);
+      return;
     }
     const [beatenA] = await a.ask<number[]>({ op: 'beaten', trainers: [SAGE.trainer] });
     check(beatenA === (won ? 1 : 0), won ? 'el entrenador queda vencido' : 'el entrenador sigue por vencer');
@@ -643,6 +698,13 @@ async function throughTheRoom(name: string): Promise<void> {
     check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
+    // Esta prueba de victoria usa los niveles originales. Con la igualación de fábrica,
+    // los Bellsprout suben hasta poder derrotar al equipo del guion automático.
+    const options = async (p: Player) => (await panel(p)).panel?.duo?.partner?.settings;
+    check((await options(a))?.trainers === -2, 'el desfase inicial es −2');
+    const settings = { difficulty: 'Normal', bosses: null, trainers: null } as const;
+    await b.ask({ op: 'click', request: { t: 'duo-settings', settings } });
+    check(await until(async () => (await options(a))?.trainers === null), 'A recibe los niveles originales elegidos por B');
     await room.step(300);
     if (name === 'sala-salvaje-lejos') {
       // B en otro mapa: el encuentro de A es el de siempre, a solas.

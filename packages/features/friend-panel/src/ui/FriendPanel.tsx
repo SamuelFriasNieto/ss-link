@@ -1,5 +1,5 @@
 import type { UiChannel } from '@ss-link/core';
-import { moveName } from '@ss-link/family-pokemon';
+import { type DuoSettings, moveName } from '@ss-link/family-pokemon';
 import { PartyList, type SpriteChannel } from '@ss-link/family-pokemon/ui';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DuoBattlePanel, DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
@@ -210,10 +210,10 @@ function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: 
   return null;
 }
 
-/** Interfaz del panel de amigos: lo que ve la lógica (motor) de cada jugador de la sala, y la pareja (ADR 0030). */
-export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
+const offsets = Array.from({ length: 101 }, (_, i) => i - 50);
+
+function useFriends(channel: UiChannel<FriendPanelMessage>) {
   const [msg, setMsg] = useState<FriendPanelMsg | null>(null);
-  const [ending, setEnding] = useState(false);
   useEffect(() => {
     const sub = channel.on((m) => {
       if ('friends' in m) setMsg(m);
@@ -221,6 +221,47 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
     channel.post({ t: 'ready' }); // su primer mensaje puede haber salido antes de montarse
     return () => sub.dispose();
   }, [channel]);
+  return msg;
+}
+
+/** Comparte canal con Amigos. Al abrir Ajustes → Juego pide el estado actual de la pareja. */
+export function BattleSettings({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
+  const partner = useFriends(channel)?.duo?.partner;
+  const settings = partner?.settings;
+  if (!partner || !settings) return null;
+  const change = (patch: Partial<DuoSettings>) => channel.post({ t: 'duo-settings', settings: { ...settings, ...patch } });
+  const levels = (key: 'bosses' | 'trainers', label: string) => (
+    <label>
+      {label}
+      <select value={settings[key] ?? ''} onChange={e => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
+        <option value="">Como en el juego</option>
+        {offsets.map(n => <option key={n} value={n}>Pareja{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
+      </select>
+    </label>
+  );
+  return (
+    <section className="duo-settings">
+      <h3>Combates en pareja</h3>
+      <p className="muted">Tú y {partner.name} compartís estos ajustes. Los cambios se aplican desde el próximo combate.</p>
+      <label>
+        Dificultad
+        <select value={settings.difficulty} onChange={e => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
+          {['Normal', 'Hard', 'Harder'].map(value => <option key={value}>{value}</option>)}
+        </select>
+      </label>
+      <small>{settings.difficulty === 'Normal' ? 'Los jefes conservan su equipo.' : settings.difficulty === 'Hard' ? 'Hasta dos Pokémon de más por jefe.' : 'Cada jefe completa su equipo si puede.'}</small>
+      <h3>Igualar niveles</h3>
+      {levels('bosses', 'Jefes')}
+      {levels('trainers', 'Entrenadores')}
+      <p className="muted">Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.</p>
+    </section>
+  );
+}
+
+/** Interfaz del panel de amigos: lo que ve la lógica (motor) de cada jugador de la sala, y la pareja (ADR 0030). */
+export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
+  const msg = useFriends(channel);
+  const [ending, setEnding] = useState(false);
   const send: Send = (m) => channel.post(m);
   const partner = msg?.duo?.partner;
   const onEnd = () => setEnding(true);

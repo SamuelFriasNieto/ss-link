@@ -1,5 +1,5 @@
 import { unavailable } from '@ss-link/core';
-import type { DuoBattle, DuoChallenge, DuoMove, DuoOutcome, DuoPacket, DuoPhase } from '@ss-link/family-pokemon';
+import type { DuoSettings, DuoBattle, DuoChallenge, DuoMove, DuoOutcome, DuoPacket, DuoPhase } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { DuoBattles, INVITE_MS, LOST_MS, WILD_ANSWER_MS } from './battles';
 import type { BattleMsg } from './wire';
@@ -40,7 +40,14 @@ class FakeDuel implements DuoBattle {
     this.now = phase;
   };
   fightAlone = () => this.go('a solas', 'idle');
-  fightTogether = () => this.go('juntos', 'fighting');
+  options?: DuoSettings;
+  level?: number;
+  fighterLevel = () => 17;
+  fightTogether = (settings?: DuoSettings, level?: number) => {
+    this.options = settings;
+    this.level = level;
+    this.go('juntos', 'fighting');
+  };
   joined: DuoChallenge | null = null;
   join = (c: DuoChallenge) => ((this.joined = c), this.go('se une', 'joining'));
   cancel = () => this.go('deja de esperar', 'idle');
@@ -107,6 +114,7 @@ class Side {
   constructor(room: Room, me: 'ana' | 'samuel', other: 'ana' | 'samuel', name: string) {
     this.battles = new DuoBattles({
       duel: () => this.duel,
+      settings: () => ({ difficulty: 'Hard', trainers: 0, bosses: null }),
       partner: () => (room.connected ? { id: room.ids[other], name } : null),
       send: (_to, msg) => void (room.connected && room.mail.push({ to: me === 'ana' ? 'samuel' : 'ana', msg })),
       always: { get: () => this.always, set: (on) => (this.always = on) },
@@ -351,7 +359,8 @@ test('un movimiento sin hueco se pregunta, y la respuesta va al juego', () => {
 
 test('sin un juego que lo permita no se manda nada', () => {
   const sent: BattleMsg[] = [];
-  const battles = new DuoBattles({ duel: () => null, partner: () => ({ id: 'x', name: 'X' }), send: (_to, m) => void sent.push(m), always: { get: () => false, set: () => {} }, tell: () => {} });
+  const battles = new DuoBattles({ duel: () => null,
+    settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }), partner: () => ({ id: 'x', name: 'X' }), send: (_to, m) => void sent.push(m), always: { get: () => false, set: () => {} }, tell: () => {} });
   battles.frame();
   battles.receive('x', { v: 1, t: 'invite', battle: 'ab', trainers: [1], names: [] });
   expect(sent).toEqual([]);
@@ -387,6 +396,12 @@ describe('por qué no hay combates en pareja', () => {
     room.run(100);
     expect(ana.duel.log).toEqual(['a solas']);
   });
+});
+
+test('al empezar se pasan los ajustes y el máximo de los participantes del compañero', () => {
+  together();
+  expect(ana.duel.options).toEqual({ difficulty: 'Hard', trainers: 0, bosses: null });
+  expect(ana.duel.level).toBe(17);
 });
 
 describe('salvajes en pareja (ADR 0050)', () => {

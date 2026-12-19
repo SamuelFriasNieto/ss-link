@@ -2,7 +2,7 @@
 // dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
-import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
+import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
 import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import { CODE_PART } from '../overworld/game-code';
@@ -14,6 +14,7 @@ import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
+import { extras, sources } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
 import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
@@ -85,6 +86,8 @@ export interface DuelDeps {
   save(): { party: number; profile: number } | null;
   /** Lo que da cada especie al debilitarla, de la ROM. Null si no se puede leer. */
   yields(): Promise<ReadonlyMap<number, Yield> | null>;
+  /** Especie anterior y nivel mínimo para mantener la evolución. */
+  previous(): Promise<ReadonlyMap<number, { species: number; level: number }> | null>;
   /** Los equipos de los entrenadores, de la ROM. Null si no se pueden leer. */
   teams(): Promise<readonly (TrainerTeam | null)[] | null>;
   /** Qué parte de la experiencia ganan los que no se enfrentan a un rival (ADR 0044). */
@@ -173,6 +176,7 @@ export class Duel implements DuoBattle {
   /** El juego ha preparado la conexión y hay que soltarla. */
   private linked = false;
   private yields: ReadonlyMap<number, Yield> | 'reading' | 'none' | null = null;
+  private previous: Awaited<ReturnType<DuelDeps['previous']>> = null;
   private teams: readonly (TrainerTeam | null)[] = [];
   private gains: Gains | null = null;
   private prize = 0;
@@ -197,7 +201,7 @@ export class Duel implements DuoBattle {
 
   available(): true | Unavailable {
     if (this.missing) return unavailable('Esta versión del juego no permite los combates en pareja');
-    if (this.yields === 'none') return unavailable('No se puede leer de la ROM la experiencia de los Pokémon');
+    if (this.yields === 'none') return unavailable('No se pueden leer los datos de combate de la ROM');
     if (!this.deps.save()) return unavailable('Todavía no hay partida');
     if (this.able().length === 0) return unavailable('No te queda ningún Pokémon que pueda luchar');
     return true;
@@ -217,8 +221,9 @@ export class Duel implements DuoBattle {
     if (!partner || this.yields) return;
     this.yields = 'reading';
     const none = () => void (this.yields = 'none');
-    Promise.all([this.deps.yields(), this.deps.teams()]).then(([yields, teams]) => {
-      this.yields = yields && teams ? yields : 'none';
+    Promise.all([this.deps.yields(), this.deps.teams(), this.deps.previous()]).then(([yields, teams, previous]) => {
+      this.previous = previous;
+      this.yields = yields && teams && previous ? yields : 'none';
       this.teams = teams ?? [];
     }, none);
   }
@@ -271,11 +276,17 @@ export class Duel implements DuoBattle {
     this.reset();
   }
 
-  fightTogether(): void {
+  fighterLevel(): number | undefined {
+    if (!this.before || !this.fought.length) return undefined;
+    const mons = this.partyMons();
+    return Math.max(...this.fought.map(i => mons[i]?.level ?? 0)) || undefined;
+  }
+
+  fightTogether(settings?: DuoSettings, partnerLevel?: number): void {
     if (this.state !== 'challenged' || !this.stillHeld()) return;
     this.state = 'fighting';
     this.clearPackets();
-    this.script = this.asChallenged();
+    this.script = this.asChallenged(settings && { ...settings }, partnerLevel);
   }
 
   join(challenge: DuoChallenge): void {
@@ -444,14 +455,21 @@ export class Duel implements DuoBattle {
   private alreadyThere(view: MemoryView): BattleCode | null {
     const base = this.place();
     if (base === null || !isOurs(this.u32(base))) return null;
-    return unpackCode(Array.from({ length: FOUND.words }, (_, i) => this.u32(base + FOUND.at + i * 4)), view, REPLACED_FUNCTIONS);
+    const words = Array.from({ length: FOUND.words }, (_, i) => this.u32(base + FOUND.at + i * 4));
+    // Antes de la dificultad, las direcciones de los salvajes empezaban tres palabras antes.
+    if (this.savedWild(view, base, FOUND.wild - 12)) words.fill(0, -3);
+    return unpackCode(words, view, REPLACED_FUNCTIONS);
   }
 
   /** Lo mismo con las de los salvajes en pareja. */
   private wildThere(view: MemoryView): WildCode | null {
     const base = this.place();
     if (base === null || !isOurs(this.u32(base))) return null;
-    return unpackWild(Array.from({ length: FOUND.wildWords }, (_, i) => this.u32(base + FOUND.wild + i * 4)), view);
+    return this.savedWild(view, base, FOUND.wild) ?? this.savedWild(view, base, FOUND.wild - 12);
+  }
+
+  private savedWild(view: MemoryView, base: number, offset: number): WildCode | null {
+    return unpackWild(Array.from({ length: FOUND.wildWords }, (_, i) => this.u32(base + offset + i * 4)), view);
   }
 
   private install(code: BattleCode): Program | null {
@@ -541,7 +559,7 @@ export class Duel implements DuoBattle {
     this.state = 'challenged';
   }
 
-  private *asChallenged(): Script {
+  private *asChallenged(settings?: DuoSettings, partnerLevel?: number): Script {
     const { fn } = this.ready();
     const setup = this.box('setup');
     const own = this.u32(setup + SETUP.parties);
@@ -565,9 +583,35 @@ export class Duel implements DuoBattle {
       this.ballsAtStart = save && this.read(save.profile - PROFILE_IN_BLOCK + BAG.balls, BALL_SLOTS * 4);
       yield* this.addWild(others);
     }
-    else if (this.current!.trainers.length < 2) {
-      if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
-      else this.split(setup, foes, others);
+    else {
+      const single = this.current!.trainers.length < 2;
+      const sides = [foes, others];
+      const original = this.u32(foes + PARTY.count);
+      if (settings && settings.difficulty !== 'Normal') {
+        for (const [i, party] of sides.entries()) {
+          if (single && i === 1) break;
+          const id = this.u32(setup + SETUP.trainerIds + (1 + 2 * i) * 4);
+          yield* this.expand(party, id, settings.difficulty, single ? 6 : 3);
+        }
+      }
+      if (single) {
+        if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
+        else this.split(setup, foes, others);
+      }
+      const local = settings && partnerLevel && this.fighterLevel();
+      if (settings && local && partnerLevel) {
+        const pair = Math.min(local, partnerLevel);
+        for (const [i, party] of sides.entries()) {
+          const side = 1 + 2 * i;
+          const id = this.u32(setup + SETUP.trainerIds + side * 4);
+          const offset = sources.has(id) ? settings.bosses : settings.trainers;
+          if (offset === null) continue;
+          const custom = this.read(setup + SETUP.trainers + side * TRAINER_SIZE, 1)![0] & 1;
+          const start = single && i === 1 ? this.u32(foes + PARTY.count) : 0;
+          const count = single ? original : this.teams[id]?.mons.length ?? 0;
+          yield* this.raise(party, Math.min(100, pair + offset), custom ? count - start : 0);
+        }
+      }
     }
     if (companion) {
       // El compañero ocupa el sitio del acompañante: su hueco, el 2, queda como en un combate de dos entrenadores. Su
@@ -1002,6 +1046,40 @@ export class Duel implements DuoBattle {
     new DataView(out.buffer).setUint32(PARTY.count, slots.length, true);
     slots.forEach((slot, i) => out.set(party.subarray(PARTY.mons + slot * PARTY.mon, PARTY.mons + (slot + 1) * PARTY.mon), PARTY.mons + i * PARTY.mon));
     return out;
+  }
+
+  /** Los huecos pertenecen al equipo temporal del contrario. Solo se publican tras crearlos. */
+  private *expand(party: number, id: number, difficulty: DuoSettings['difficulty'], capacity: 3 | 6): Script {
+    if (!this.previous || !sources.has(id)) return;
+    let count = this.u32(party + PARTY.count);
+    if (count !== this.teams[id]?.mons.length) return;
+    for (const { species, level } of extras(this.teams, this.previous, id, difficulty, capacity)) {
+      if (count >= capacity || level < 1 || level > 100) throw new GaveUp();
+      const at = party + PARTY.mons + count * PARTY.mon;
+      // IV de 15 en las seis estadísticas y personalidad estable para cada hueco.
+      yield* this.call(this.ready().fn.createTrainerMon, [at, species, level, 0x1ef7bdef, 0x40000000 + id * 8 + count]);
+      const bytes = this.read(at, PARTY.mon);
+      const mon = bytes && decodePartyPk4(bytes);
+      if (mon?.species !== species || mon.level !== level) throw new GaveUp();
+      this.w32(party + PARTY.count, ++count);
+    }
+  }
+
+  /** Tras repartir, solo los originales con movimientos propios los conservan. */
+  private *raise(party: number, level: number, custom: number): Script {
+    const { fn } = this.ready();
+    for (const [i, mon] of this.monsAt(party).entries()) {
+      if (!mon) throw new GaveUp();
+      if (mon.level >= level) continue;
+      const at = party + PARTY.mons + i * PARTY.mon;
+      const exp = yield* this.need(fn.levelExp, [mon.species, level]);
+      this.w32(this.program!.slots, exp);
+      yield* this.call(fn.setMon, [at, MON.exp, this.program!.slots]);
+      yield* this.call(fn.calcStats, [at]);
+      if (i < custom) continue;
+      for (let slot = 0; slot < 4; slot++) yield* this.call(fn.setMove, [at, 0, slot]);
+      yield* this.call(fn.initMoves, [at]);
+    }
   }
 
   /** A un entrenador con un solo Pokémon se le presta otro parecido, del equipo de un colega. */
