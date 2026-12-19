@@ -233,9 +233,15 @@ export class Duel implements DuoBattle {
     for (const other of this.toLearn) if (other.pid === pid) other.knows = other.knows.with(instead, move);
   }
 
+  /**
+   * Si en este juego se puede capturar en unos salvajes en pareja: sin el código de combate o el de la mochila de su ROM, lo
+   * que capturara se perdería. Sin eso, ni se une a los de la pareja ni retiene los suyos.
+   */
+  private canCatch = (): boolean => this.wildCode !== null && this.catchSites !== null && this.roomSite !== null;
+
   /** Si puede unirse ya a dos salvajes de la pareja: no hay espera, así que el mapa tiene que estar libre ahora. */
   wildReady(): boolean {
-    if (this.wildCode === null || this.program?.wild == null || !this.started || this.available() !== true || this.phase() !== 'idle' || this.deps.watch.read()?.busy !== false) return false;
+    if (!this.canCatch() || this.program?.wild == null || !this.started || this.available() !== true || this.phase() !== 'idle' || this.deps.watch.read()?.busy !== false) return false;
     // Con un Repelente activo, a solas (decisión de #53). Sin saberlo aún, tampoco.
     return this.roamers !== null && this.read(this.roamers + REPEL_STEPS, 1)?.[0] === 0;
   }
@@ -340,7 +346,7 @@ export class Duel implements DuoBattle {
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
     const armed = this.partner && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
     this.box('armed', armed ? 1 : 0);
-    if (this.program.wild) this.box('armedWild', armed && this.nearWild ? 1 : 0);
+    if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
     if (this.roamers === null && this.wildCode && !this.script && this.chores.length === 0 && this.partner) this.chores.push(() => this.findRoamers());
     if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.watch.read()?.busy === false) this.script = this.chores.shift()!();

@@ -583,6 +583,20 @@ describe('dos salvajes (ADR 0050)', () => {
     });
   });
 
+  test.each([
+    ['el código de combate', 'battleCode'],
+    ['el de la mochila', 'bagCode'],
+  ] as const)('sin %s no puede capturar, y no se une a unos salvajes', async (_what, missing) => {
+    duel = new Duel({ ...g.deps(() => now), [missing]: async () => null });
+    duel.expect(true, true);
+    await new Promise((r) => setTimeout(r, 0));
+    g.field = { ...g.field, busy: false };
+    frames(5);
+    expect(duel.wildReady()).toBe(false);
+    // Ni retiene los suyos: en su combate nadie podría capturar.
+    expect(box('armedWild')).toBe(0);
+  });
+
   test('con un Repelente activo no puede unirse a unos salvajes', () => {
     g.field = { ...g.field, busy: false };
     frames(5);
