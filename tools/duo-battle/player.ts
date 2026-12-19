@@ -152,10 +152,11 @@ async function main(): Promise<void> {
         return null;
       }
       case 'foes': {
-        // Cambia de entrenador en el combate que espera: para perder a propósito.
+        // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el del otro lado.
         const { fn } = battleCode();
         const setup = heldSetup();
         emu.write('main', setup + 0x1c, new Uint8Array(Uint32Array.of(o.trainer).buffer));
+        if (o.second !== undefined) emu.write('main', setup + 0x24, new Uint8Array(Uint32Array.of(o.second).buffer));
         return callHeld(fn.loadTrainers, [setup, view().u32(field()!.at + 12)!, 11]);
       }
       case 'tasks': {
