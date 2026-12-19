@@ -162,6 +162,11 @@ async function wildScenario(name: string): Promise<void> {
       await room.shot(`${name}-fin`);
       const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
       for (const [i, s] of after.entries()) console.log(`      ${'AB'[i]} (${s.run}): ${s.mons.map((m) => `${m.species}/nv${m.level}/OT ${m.ot}`).join(', ')}`);
+      for (const p of [a, b]) {
+        const balls = await p.ask<number[]>({ op: 'peek', address: (await p.ask<number>({ op: 'block' })) + 0xd14, length: 16 });
+        const dv = new DataView(Uint8Array.from(balls).buffer);
+        console.log(`      Balls de ${p.name}: ${[0, 1, 2, 3].map((i) => `${dv.getUint16(i * 4, true)}x${dv.getUint16(i * 4 + 2, true)}`).join(' ')}`);
+      }
       console.log(`      A: ${a.phase} ${JSON.stringify(a.outcome)} · B: ${b.phase} ${JSON.stringify(b.outcome)}`);
       return;
     }
