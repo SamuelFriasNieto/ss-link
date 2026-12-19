@@ -352,3 +352,25 @@ test('si se pierde un resultado cada motor conserva el suyo y se libera sin espe
   expect(bob.panel.result).toBe('lost');
   expect(bob.panel.reason('ana')).toBeNull();
 });
+
+test('si se pierde started y el rival se rinde, el coordinador recibe la salida una sola vez', () => {
+  const { ana, bob, mail, deliver } = prepared();
+  ana.panel.receive('bob', mail.shift()!.msg);
+  bob.panel.receive('ana', mail.shift()!.msg);
+  expect(mail.shift()?.msg.t).toBe('started');
+  bob.panel.surrender();
+  deliver();
+  expect(ana.game.start).toHaveBeenCalledOnce();
+  expect(ana.game.opponentLeft).toHaveBeenCalledOnce();
+});
+
+test('tras enviar la salida no se puede eludir el combate cancelando mientras llega el acuse', () => {
+  const { ana, bob, mail, deliver } = prepared();
+  ana.panel.receive('bob', mail.shift()!.msg);
+  bob.panel.receive('ana', mail.shift()!.msg);
+  ana.panel.cancel();
+  deliver();
+  expect(ana.game.cancel).not.toHaveBeenCalled();
+  expect(ana.game.start).toHaveBeenCalledOnce();
+  expect(bob.game.opponentLeft).not.toHaveBeenCalled();
+});

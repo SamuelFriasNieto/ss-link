@@ -154,7 +154,7 @@ export class Challenges {
   private expire(): void {
     const b = this.current;
     if (!b || b.step === 'fighting') return;
-    if (this.deps.now() >= b.until) return this.cancel();
+    if (this.deps.now() >= b.until) return this.abort();
     if (this.reserved()) return;
     const other = this.known.get(b.peer)?.hello?.status;
     const mine = this.status();
@@ -191,6 +191,11 @@ export class Challenges {
   }
 
   cancel(): void {
+    // Con la salida en vuelo, el rival puede estar jugando ya.
+    if (this.current?.step !== 'starting') this.abort();
+  }
+
+  private abort(): void {
     const b = this.current;
     if (!b || b.step === 'fighting') return;
     this.send(b, { t: 'cancel' });
@@ -203,7 +208,7 @@ export class Challenges {
 
   dispose(): void {
     if (this.fight) this.surrender();
-    else this.cancel();
+    else this.abort();
   }
 
   private start(b: Attempt): void {
@@ -268,8 +273,10 @@ export class Challenges {
     } else if (msg.t === 'start' && b.step === 'prepared') {
       this.start(b);
       this.send(b, { t: 'started' });
-    } else if (msg.t === 'started' && b.step === 'starting') {
+    } else if (b.step === 'starting' && (msg.t === 'started' || msg.t === 'surrender')) {
+      // La rendición también confirma que el otro llegó a arrancar.
       this.start(b);
+      if (msg.t === 'surrender') this.leave();
     }
   }
 
