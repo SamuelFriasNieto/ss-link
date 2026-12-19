@@ -919,6 +919,10 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
+    // Con los niveles originales, como `sala`: con la igualación de fábrica, el Joven Chano sube y el guion automático tarda.
+    const options = async (p: Player) => (await panel(p)).panel?.duo?.partner?.settings;
+    await b.ask({ op: 'click', request: { t: 'duo-settings', settings: { difficulty: 'Normal', bosses: null, trainers: null } } });
+    check(await until(async () => (await options(a))?.trainers === null), 'los dos juegan con los niveles originales');
     await room.step(300);
     // Quién es el compañero retenido: su buzón lo dice (`BOX.scripted`).
     const scripted = async (p: Player) => (await p.ask<number[]>({ op: 'peek', address: (await p.ask<number>({ op: 'duo' })) + BOX_AT + BOX.scripted * 4, length: 1 }))[0];
