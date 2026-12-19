@@ -18,7 +18,7 @@ Una funcionalidad es un plugin (ADR 0002) que vive en `packages/features/<id>`, 
    - la lógica declara en `requires` las capacidades que usa y en `requiresPorts` los puertos; si falta alguno, la sesión la desactiva sin romper las demás;
    - el contrato entre lógica e interfaz es `src/messages.ts`;
    - borra el ejemplo de "cada 60 fotogramas" cuando ya no sirva y pon al día el `CLAUDE.md` del paquete.
-5. **Si necesita datos o servicios nuevos** (todo esto lleva ADR con `/adr` en el mismo cambio):
+5. **Si necesita datos o servicios nuevos** (una capacidad o un puerto nuevos llevan ADR con `/adr` en el mismo cambio):
    - una **capacidad** nueva (un dato del juego, p. ej. las medallas) es contrato de la familia: se define en `packages/families/<familia>/src/capabilities.ts` y la implementan los motores;
    - un **puerto** que solo usa esta funcionalidad (Discord, archivos…) es suyo (ADR 0007): defínelo con `defineKey` (solo tipos) en `src/logic` y decláralo en `requiresPorts`; implementa su adaptador en `src/desktop` (genera con `--desktop`) y regístralo con `ports.set(...)` en `apps/desktop/src/engine/host.ts`, donde se crean los demás puertos. Donde no haya adaptador (p. ej. en el navegador) la funcionalidad aparece como no disponible;
    - solo un puerto que compartan varias funcionalidades va al núcleo (`packages/core/src/ports.ts`).

@@ -1,11 +1,12 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
-- Estado: Aceptado (el 0036 deja a los amigos en el mapa durante los diálogos que no guardan; el 0049 les pone su Pokémon detrás, con los números 239 a 245)
 - Fecha: 2026-12-13
+- Precisado por 0036: los amigos siguen en el mapa durante los diálogos que no guardan.
+- Precisado por 0049: cada amigo lleva detrás su Pokémon, con los números 239 a 245.
 
 ## Contexto
 
-El usuario quiere ver a los demás jugadores de la sala andando por su mapa, como en LinkCable, y que funcione entre versiones de HeartGold y SoulSilver (`docs/superpowers/specs/2026-12-13-amigos-en-el-mapa-design.md`).
+El usuario quiere ver a los demás jugadores de la sala andando por su mapa, como en LinkCable, y que funcione entre versiones de HeartGold y SoulSilver.
 
 - **Para que se vean bien tienen que ser personajes del juego.** Dibujados encima de la imagen taparían casas, árboles y menús.
 - **Crear un personaje exige llamar a funciones del juego.** Moverlo no: basta con escribirle órdenes en su memoria. LinkCable las llama desde un DeSmuME modificado; melonDS DS no lo permite, y el usuario decidió seguir con él.

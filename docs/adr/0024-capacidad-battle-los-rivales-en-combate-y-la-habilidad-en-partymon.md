@@ -1,17 +1,16 @@
 # 0024. Capacidad BATTLE: los rivales en combate, y la habilidad en PartyMon
 
-- Estado: Propuesto
 - Fecha: 2026-12-12
 
 ## Contexto
 
-Se quiere ver la tarjeta del Pokémon salvaje durante el combate. Se ha investigado en HeartGold europeo (ver `docs/superpowers/specs/2026-12-12-pokemon-salvaje-en-combate-design.md`): la estructura del combate guarda a los contendientes en un bloque propio, distinto del equipo; al huir queda en memoria una copia vieja del salvaje, que un buscador genérico de PK4 confundiría con un rival actual; y el byte `0x15` del PK4 es la habilidad, que la tarjeta aún no mostraba.
+Se quiere ver la tarjeta del Pokémon salvaje durante el combate. Se ha investigado en HeartGold europeo: la estructura del combate guarda a los contendientes en un bloque propio, distinto del equipo; al huir queda en memoria una copia vieja del salvaje, que un buscador genérico de PK4 confundiría con un rival actual; y el byte `0x15` del PK4 es la habilidad, que la tarjeta aún no mostraba.
 
 ## Decisión
 
 - Nueva capacidad `BATTLE` (`pokemon.battle`) en `capabilities.ts` de la familia Pokémon: `read()` devuelve `{ opponents: PartyMon[]; source: 'engine' | 'scan' }` o no disponible con motivo. Es una lista de rivales en el campo (1 en individual, 2 en doble) para admitir más adelante los dobles y los entrenadores.
 - Sin respaldo de familia (ADR 0009): dónde está el combate depende de cada juego, así que solo lo ofrece cada motor. En la fase 1, el motor de HG/SS da el rival únicamente si el equipo rival tiene un Pokémon.
-- `PartyMon.ability` cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). `MonCard.ability` es opcional y **solo local**: la habilidad no viaja por la red y `WireMonDetails` no cambia, así que no se toca el formato de red (ADR 0015, 0021).
+- `PartyMon.ability` cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). `MonCard.ability` es opcional y **solo local**: la habilidad no viaja por la red y `WireMonDetails` no cambia, así que no se toca el formato de red (ADR 0015, 0051).
 - `battlePointer`: dato de versión opcional del motor de HG/SS (`versions/*.json`), nunca código.
 
 ## Alternativas consideradas

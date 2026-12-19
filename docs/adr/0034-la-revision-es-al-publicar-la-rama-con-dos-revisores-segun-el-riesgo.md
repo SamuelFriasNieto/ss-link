@@ -1,12 +1,10 @@
 # 0034. La revisión es al publicar la rama, con dos revisores según el riesgo
 
-- Estado: Aceptado
 - Fecha: 2026-12-13
-- Sustituye a: 0012
 
 ## Contexto
 
-Con el ADR 0012, cada commit de Claude Code con 20 líneas de código o más desde la última revisión pedía el `revisor` (Opus, sin contexto). Al medir las sesiones guardadas salieron 59 revisiones, de unos 5 minutos cada una y con 20–120 llamadas a herramientas. Son el 18 % del tiempo activo de las sesiones, con hasta 9 revisiones en una sola. Cerca del 35 % de los informes bloqueaban, y cada arreglo pedía otra revisión completa aunque fueran 5 líneas que el propio informe ya dictaba. Además, el gancho `Stop` pasaba lint y typecheck al final de cada turno con cambios pendientes (unos 13 s). Las comprobaciones del commit, en cambio, tardan unos 30 s y no son el problema. Los hallazgos de las revisiones sí eran fallos reales, así que se trata de revisar menos veces y más barato, no de dejar de revisar.
+Antes, cada commit de Claude Code con 20 líneas de código o más desde la última revisión pedía el `revisor` (Opus, sin contexto). Al medir las sesiones guardadas salieron 59 revisiones, de unos 5 minutos cada una y con 20–120 llamadas a herramientas. Son el 18 % del tiempo activo de las sesiones, con hasta 9 revisiones en una sola. Cerca del 35 % de los informes bloqueaban, y cada arreglo pedía otra revisión completa aunque fueran 5 líneas que el propio informe ya dictaba. Además, el gancho `Stop` pasaba lint y typecheck al final de cada turno con cambios pendientes (unos 13 s). Las comprobaciones del commit, en cambio, tardan unos 30 s y no son el problema. Los hallazgos de las revisiones sí eran fallos reales, así que se trata de revisar menos veces y más barato, no de dejar de revisar.
 
 ## Decisión
 
@@ -16,10 +14,10 @@ Con el ADR 0012, cada commit de Claude Code con 20 líneas de código o más des
   - `revisor` (completo, Opus): contratos (`packages/core/src/`, `capabilities.ts` y `wire/` de una familia, los demás formatos de red —protocolo de sala, `wire.ts` de una funcionalidad, chat—, el adaptador `storage-*` que escribe la partida guardada, paquetes nuevos) y el propio harness, aunque sea una línea.
   - `revisor-ligero` (Sonnet, sin arrancar la app ni el núcleo): el resto del código desde 20 líneas.
   - Sin revisión: menos de 20 líneas de código, y los cambios solo de interfaz (componentes `.tsx` y estilos, no la lógica de la ventana) de menos de 80 líneas, que se ven al probar la app.
-- **Rondas de arreglos baratas.** Tras un informe con hallazgos, cualquier arreglo se revisa, pero con el `revisor-ligero`, que solo comprueba que cada hallazgo está resuelto y tiene test. Si el arreglo toca un contrato o el harness, se encarga el completo. Se mantienen el máximo de dos rondas y la decisión humana del ADR 0012.
+- **Rondas de arreglos baratas.** Tras un informe con hallazgos, cualquier arreglo se revisa, pero con el `revisor-ligero`, que solo comprueba que cada hallazgo está resuelto y tiene test. Si el arreglo toca un contrato o el harness, se encarga el completo. Se mantienen el máximo de dos rondas y la decisión humana: para aceptar los hallazgos pendientes, la persona edita el último informe (`blocking: false` y una nota `Decisión humana: …`).
 - **Cada informe dice qué revisor lo escribió** (`level: completo | ligero`). Un informe ligero no vale donde hace falta el completo, ni como punto de partida para medir los commits siguientes. Los informes anteriores, sin ese campo, cuentan como completos.
 - **Sin gancho `Stop`.** El commit ya lo comprueba todo.
-- **Carril rápido de diseño.** Si un cambio no toca contratos ni el harness y cabe en una sesión, el diseño se acuerda en la conversación, sin documento en `docs/superpowers/specs/` ni plan.
+- **Carril rápido de diseño.** Si un cambio no toca contratos ni el harness y cabe en una sesión, el diseño se acuerda en la conversación, sin documento ni plan.
 
 ## Alternativas consideradas
 
@@ -29,4 +27,4 @@ Con el ADR 0012, cada commit de Claude Code con 20 líneas de código o más des
 
 ## Consecuencias
 
-Una rama corriente pasa por una revisión ligera al publicarse en vez de por varias completas, y los commits intermedios son baratos. A cambio, un fallo se descubre más tarde, al publicar y no al commitear. Los arreglos acaban en commits nuevos de la misma rama, lo que encaja con unir los PR por squash o merge. Sigue el límite conocido del ADR 0012: la puerta que se ejecuta es la del árbol de trabajo, y un `git push --no-verify` se la salta, igual que `--no-verify` en el commit. Ambos están prohibidos en `CLAUDE.md` y en los permisos.
+Una rama corriente pasa por una revisión ligera al publicarse en vez de por varias completas, y los commits intermedios son baratos. A cambio, un fallo se descubre más tarde, al publicar y no al commitear. Los arreglos acaban en commits nuevos de la misma rama, lo que encaja con unir los PR por squash o merge. Límite conocido: la puerta que se ejecuta es la del árbol de trabajo, y un `git push --no-verify` se la salta, igual que `--no-verify` en el commit. Ambos están prohibidos en `CLAUDE.md` y en los permisos.

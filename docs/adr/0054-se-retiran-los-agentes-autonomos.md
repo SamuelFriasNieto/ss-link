@@ -1,11 +1,10 @@
-# 0050. Se retiran los agentes autónomos
+# 0054. Se retiran los agentes autónomos
 
-- Estado: Propuesto
 - Fecha: 2026-12-19
 
 ## Contexto
 
-Los ADR 0045 y 0046 crearon un orquestador en `tools/agentes/`. Trabajaba solo los issues `ready-for-agent` con Claude o Codex, contra la rama `agentes`. No se usa: los issues se hacen en sesiones con una persona delante (`/trabajar-issue`). Mantenerlo tiene coste. Las reglas de `CLAUDE.md` para el modo autónomo, el modo de la puerta y sus tests, y las referencias en la skill se leen en cada sesión y en cada revisión completa.
+Los ADR 0045 y 0046 (borrados; están en el historial de git) crearon un orquestador en `tools/agentes/`. Trabajaba solo los issues `ready-for-agent` con Claude o Codex, contra la rama `agentes`. No se usa: los issues se hacen en sesiones con una persona delante (`/trabajar-issue`). Mantenerlo tiene coste. Las reglas de `CLAUDE.md` para el modo autónomo, el modo de la puerta y sus tests, y las referencias en la skill se leen en cada sesión y en cada revisión completa.
 
 ## Decisión
 

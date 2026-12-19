@@ -57,7 +57,7 @@ describe('FriendPanel', () => {
     expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
   });
 
-  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0021)', () => {
+  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0051)', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
     const details = {

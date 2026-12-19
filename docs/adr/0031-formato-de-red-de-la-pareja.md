@@ -1,7 +1,8 @@
 # 0031. Formato de red de la pareja
 
-- Estado: Aceptado (el 0033 añade al `state` los entrenadores corrientes vencidos; el 0043, lo que hay guardado, y lo que se recuerda de la pareja ya no solo crece)
 - Fecha: 2026-12-13
+- Precisado por 0033: el `state` lleva también los entrenadores corrientes vencidos.
+- Precisado por 0043: lo que hay guardado; lo que se recuerda de la pareja ya no solo crece.
 
 ## Contexto
 

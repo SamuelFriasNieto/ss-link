@@ -112,12 +112,12 @@ Los cambios sin commit son el paso de TDD que quedó a medias. Un test en rojo s
 
 ## 5. Entiende y acuerda el diseño
 
-Lee el issue entero con sus comentarios. Lee también los specs, issues o mapas que enlace, el `CLAUDE.md` de cada paquete que vayas a tocar y los ADRs relacionados.
+Lee el issue entero con sus comentarios. Lee también los issues o mapas que enlace, el `CLAUDE.md` de cada paquete que vayas a tocar y los ADRs relacionados.
 
 Sigue «Diseño a la medida del cambio» de `CLAUDE.md`:
 
 - **Cabe en una sesión y no toca contratos ni el harness**: propón el diseño en la conversación, en pocas líneas (qué paquetes, qué cambia, cómo lo vas a probar), y espera el visto bueno. No escribas un plan de trabajo ni un documento: con el diseño acordado, a programar.
-- **Toca contratos o el harness**: díselo al propietario antes de nada. Lleva documento de diseño y quizá un ADR, y él decide cómo seguir.
+- **Toca contratos o el harness**: díselo al propietario antes de nada. El diseño se escribe en el issue (o en un comentario suyo), nunca en el repositorio, quizá con un ADR; él decide cómo seguir.
 - **Ambiguo, o el issue y una decisión vigente se contradicen**: pregunta con las opciones concretas. No inventes la decisión.
 
 Apunta lo acordado en la nota.

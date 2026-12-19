@@ -1,6 +1,5 @@
 # 0005. Motor en proceso aparte e interfaz aislada
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 - Precisado por 0013: en escritorio, la ventana lleva además la conexión con el servidor de salas y pasa al motor lo que llega.
 

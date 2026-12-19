@@ -1,4 +1,4 @@
-// Puerta del harness (ADR 0012, cambiada por el ADR 0034).
+// Puerta del harness (ADR 0034).
 //   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build de lo afectado
 //   node tools/harness/gate.mjs push       ← pre-push de git: con Claude Code (CLAUDECODE=1) exige la revisión de lo
 //                                            que se publica; con una persona, no hace nada

@@ -1,11 +1,10 @@
 # 0033. Los entrenadores corrientes también se comparten
 
-- Estado: Propuesto
 - Fecha: 2026-12-13
 
 ## Contexto
 
-Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (ADR 0030 y 0032): **un entrenador que vencía uno seguía retando al otro.** Pidió que se compartieran también los entrenadores corrientes, los que están por las rutas y los gimnasios.
+Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (ADR 0030 y 0053): **un entrenador que vencía uno seguía retando al otro.** Pidió que se compartieran también los entrenadores corrientes, los que están por las rutas y los gimnasios.
 
 - El juego guarda una marca por entrenador vencido: la bandera 1360 + su número. Solo la mira para no retarte otra vez y, en unos pocos sitios, para decidir otra cosa.
 - El diseño lo había dejado fuera para que el otro no se quedara sin la experiencia de esos combates. El usuario prefiere que cuenten.

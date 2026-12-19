@@ -1,11 +1,10 @@
 # 0038. Combates en pareja con el modo por conexión del juego y un solo código para todas las versiones
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto
 
-La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario quiere pelear los combates de la historia con su compañero, desde donde esté cada uno, y que funcione en todas las versiones de HeartGold y SoulSilver **con un solo código**. El diseño está en `docs/superpowers/specs/2026-12-14-combates-en-pareja-design.md`.
+La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario quiere pelear los combates de la historia con su compañero, desde donde esté cada uno, y que funcione en todas las versiones de HeartGold y SoulSilver **con un solo código**.
 
 ## Decisión
 

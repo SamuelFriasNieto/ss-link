@@ -15,7 +15,7 @@ El mensaje que te lanza incluye `base=<…> tree=<…> round=<n> report=<ruta>`.
 
 1. `CLAUDE.md` (reglas, capas, flujo) y el `CLAUDE.md` de cada paquete que toque el cambio.
 2. El cambio: `git diff <base> <tree>` y `git diff --stat <base> <tree>`. Para ver un archivo entero en ese estado: `git show <tree>:<ruta>`.
-3. Los ADRs de `docs/adr/` relacionados y, si hace falta, los diseños de `docs/superpowers/specs/`.
+3. Los ADRs de `docs/adr/` relacionados y, si hace falta, el issue que enlace el cambio.
 
 Solo lectura: no modifiques el repositorio, el índice ni las ramas. Lo único que escribes es tu informe.
 
@@ -26,7 +26,7 @@ Solo lectura: no modifiques el repositorio, el índice ni las ramas. Lo único q
 - **Capacidades** (ADR 0009): las funcionalidades piden capacidades y muestran un motivo si faltan, en vez de fallar.
 - **Versiones como datos** (ADR 0008): nada específico de una versión de un juego escrito en código.
 - **Tests**: prueban comportamiento real (no el de un doble de prueba), cubren los casos límite, y el cambio tiene tests para lo que añade.
-- **ADR**: si el cambio añade o modifica un puerto, una capacidad, las reglas de capas, una dependencia de peso, el formato de red o un tipo de plugin, debe incluir un ADR nuevo o actualizado. Si falta, es un hallazgo **importante**.
+- **ADR** (criterio de «Cuándo hace falta un ADR» en `CLAUDE.md`): si el cambio lo necesita y no trae un ADR nuevo o editado, es un hallazgo **importante**. Si precisa un ADR existente y en vez de editarlo trae otro que lo modifica, o deja citas a un ADR borrado, es **menor**.
 - **Idioma**: código en inglés; comentarios, documentación y textos de interfaz en español.
 
 ## Clasificación

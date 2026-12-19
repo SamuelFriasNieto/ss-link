@@ -1,7 +1,7 @@
 # 0029. Formato de red del personaje en el mapa
 
-- Estado: Aceptado (el 0049 añade el Pokémon que sigue como campo opcional, sin subir la versión del mensaje)
 - Fecha: 2026-12-13
+- Precisado por 0049: el Pokémon que sigue va como campo opcional, sin subir la versión del mensaje.
 
 ## Contexto
 
