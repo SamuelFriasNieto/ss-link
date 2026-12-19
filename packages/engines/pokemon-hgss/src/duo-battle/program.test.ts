@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { runThumb } from '../test/thumb';
-import type { BattleCode, BattleFunction } from './functions';
+import type { BattleCode, BattleFunction, WildCode } from './functions';
 import { BOX, buildProgram, CALL, DUO_TYPE, ENCOUNTER, GAIN, MAX_MISSED, MON, OUT_ROOM, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
@@ -14,13 +14,14 @@ const [SAVE_PARTY, SAVE_PROFILE] = [0x02270000, 0x02271000];
 
 const fn = fakeLayout();
 const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsPointer: FAKE_POINTERS.commands, syncPointer: FAKE_POINTERS.sync };
+const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08 }, wildTaskAt: 0x02050b8c };
 
 /** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
 class Machine {
   readonly ram = new Uint8Array(0x400000);
   readonly dv = new DataView(this.ram.buffer);
   readonly log: string[] = [];
-  readonly program: Program = buildProgram(code, BASE);
+  readonly program: Program = buildProgram(code, BASE, WILD);
   /** El tamaño de cada tipo de paquete; los demás, variable. */
   sizes = new Map([[17, 1]]);
   /** Los tipos con un sitio propio. */
@@ -84,6 +85,7 @@ class Machine {
           game('freeEncounter', (a) => void this.log.push(`free ${a[0].toString(16)}`)),
           game('jumpTask', (a) => void this.log.push(`jump ${a[0].toString(16)} ${a[1] === (fn.blackout | 1) ? 'blackout' : '?'}`)),
           game('encounterTask', () => (this.log.push('game'), 0)),
+          [WILD.fn.wildTask, () => (this.log.push('wild game'), 0)],
           [0x02001000, (a) => (this.log.push(`called ${[...a.slice(0, 4), this.r(a[13]), this.r(a[13] + 4), this.r(a[13] + 8)].join(' ')}`), 99)],
         ]),
       },
@@ -127,6 +129,16 @@ class Machine {
     this.w(SETUP_AT + SETUP.profiles, ...PROFILES);
   }
   encounter = () => this.call(this.program.encounter, TASK_AT);
+
+  /** Un encuentro con un salvaje: su paso va en el entorno, no en la tarea. */
+  wildBattle(type = 0, state = 0, result = 0): void {
+    this.w(TASK_AT + TASK.state, 0, ENCOUNTER_AT);
+    this.w(ENCOUNTER_AT, state);
+    this.w(ENCOUNTER_AT + ENCOUNTER.setup, SETUP_AT);
+    this.w(SETUP_AT + SETUP.type, type, ...PARTIES, result);
+    this.w(SETUP_AT + SETUP.profiles, ...PROFILES);
+  }
+  wild = () => this.call(this.program.wild!, TASK_AT);
 }
 
 let m: Machine;
@@ -399,11 +411,107 @@ describe('cerrar el combate', () => {
     expect(m.mons(SAVE_PARTY).map(([pid]) => pid)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
+  test.each([
+    ['capturar', 4],
+    ['huir', 5],
+  ])('al compañero, %s no lo lleva al Centro Pokémon: para el juego es ganar', (_what, result) => {
+    after(1, result);
+    expect(m.log).toEqual(['game']);
+  });
+
+  test('al compañero, un empate sí, como hace el juego', () => {
+    after(1, 3);
+    expect(m.log).toEqual([`free ${ENCOUNTER_AT.toString(16)}`, `jump ${TASK_AT.toString(16)} blackout`]);
+  });
+
   test('el de otra tarea no se toca', () => {
     m.battle(TYPE.trainer, 3, 1);
     m.party(SAVE_PARTY, MINE);
     m.encounter();
     expect([m.log, m.box(BOX.phase)]).toEqual([['game'], PHASE.idle]);
+  });
+});
+
+describe('los salvajes en pareja', () => {
+  const ROAMER = 0x100;
+  const alone = () => {
+    m.box(BOX.phase, PHASE.alone);
+    m.wild();
+    m.log.length = 0;
+  };
+
+  test('el encuentro de andar pasa por aquí', () => {
+    expect(m.program.pieces).toContainEqual({ address: WILD.wildTaskAt, bytes: new Uint8Array(Uint32Array.of(m.program.wild!).buffer) });
+  });
+
+  test('sin las funciones de los salvajes, el encuentro de andar no se toca', () => {
+    const without = buildProgram(code, BASE, null);
+    expect(without.wild).toBeNull();
+    expect(without.pieces.some((p) => p.address === WILD.wildTaskAt)).toBe(false);
+  });
+
+  test('armado, un salvaje corriente espera hasta que se decide, y a solas sigue como si nada', () => {
+    m.wildBattle();
+    m.box(BOX.armedWild, 1);
+    expect([m.wild(), m.wild()]).toEqual([0, 0]);
+    expect(m.log).toEqual([]);
+    expect([m.box(BOX.phase), m.box(BOX.task), m.box(BOX.setup)]).toEqual([PHASE.held, TASK_AT, SETUP_AT]);
+    m.box(BOX.phase, PHASE.alone);
+    m.wild();
+    expect(m.log).toEqual(['wild game']);
+    expect([m.box(BOX.phase), m.box(BOX.task)]).toEqual([PHASE.idle, 0]);
+  });
+
+  test('armado, de cada dos encuentros uno se suelta entero, sin combate', () => {
+    m.box(BOX.armedWild, 1);
+    m.wildBattle();
+    m.wild();
+    alone();
+    m.wildBattle();
+    expect(m.wild()).toBe(1);
+    expect(m.log).toEqual([`free ${ENCOUNTER_AT.toString(16)}`]);
+    expect(m.box(BOX.phase)).toBe(PHASE.idle);
+    m.log.length = 0;
+    m.wildBattle();
+    expect(m.wild()).toBe(0);
+    expect(m.box(BOX.phase)).toBe(PHASE.held);
+  });
+
+  test('sin armar, sigue como siempre y no cuenta', () => {
+    m.wildBattle();
+    m.wild();
+    expect([m.log, m.box(BOX.phase)]).toEqual([['wild game'], PHASE.idle]);
+    m.box(BOX.armedWild, 1);
+    m.wildBattle();
+    expect(m.wild()).toBe(0);
+    expect(m.box(BOX.phase)).toBe(PHASE.held);
+  });
+
+  test('un errante no se retiene', () => {
+    m.box(BOX.armedWild, 1);
+    m.wildBattle(ROAMER);
+    m.wild();
+    expect([m.log, m.box(BOX.phase)]).toEqual([['wild game'], PHASE.idle]);
+  });
+
+  test('ya en otro paso, el juego sigue', () => {
+    m.box(BOX.armedWild, 1);
+    m.wildBattle(0, 2);
+    m.wild();
+    expect([m.log, m.box(BOX.phase)]).toEqual([['wild game'], PHASE.idle]);
+  });
+
+  test('al acabar, el retado se queda con lo suyo antes de que el juego lo copie a la partida', () => {
+    m.wildBattle(DUO_TYPE & ~TYPE.trainer, 3, 4);
+    for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+    m.party(SAVE_PARTY, [[1, 10], [2, 10], [3, 10], [4, 10]]);
+    m.party(PARTIES[0], [[1, 77], [2, 78], [3, 79]]);
+    m.put(SAVE_PROFILE, new Uint8Array(32).fill(0xaa));
+    m.wild();
+    expect(m.mons(PARTIES[0])).toEqual([[1, 77], [2, 78], [3, 79], [4, 10]]);
+    expect(m.bytes(PROFILES[0], 32)).toEqual(new Array(32).fill(0xaa));
+    expect(m.log).toEqual(['wild game']);
+    expect([m.box(BOX.phase), m.box(BOX.result), m.box(BOX.task)]).toEqual([PHASE.done, 4, 0]);
   });
 });
 

@@ -5,7 +5,7 @@
 // - El cierre: antes de que el juego copie nada a la partida, le pone delante lo que esa partida ya tenía, con los
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
 import type { MemoryPiece } from '@ss-link/core';
-import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode } from './functions';
+import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, type WildCode } from './functions';
 import { assemble } from '../thumb-asm';
 
 /** Lo que ocupa todo, y dónde va cada parte. */
@@ -61,7 +61,11 @@ export const BOX = {
   settled: 22,
   /** Quién ha subido de nivel: un bit por cada uno de los que cobran, en su orden. */
   levelUps: 23,
-  size: 24,
+  /** 1: retener el próximo encuentro de andar con un salvaje (ADR 0048). */
+  armedWild: 24,
+  /** Cuántos encuentros de andar han llegado armados: de cada dos, uno se suelta. */
+  wildCount: 25,
+  size: 26,
 } as const;
 export const MAX_ARGS = 7;
 export const CALL = { done: 0, asked: 1, running: 2, refused: 3 } as const;
@@ -99,7 +103,9 @@ export const GAIN = { size: 12, exp: 0, evs: 4 } as const;
 export const MON = { exp: 8, firstEv: 13, hp: 163 } as const;
 const NO_ROOM = 0xffff;
 
-const WON = 1;
+/** Lo que el juego no cuenta como ganar (`IsBattleResultWin`): capturar y huir sí lo son. */
+const LOST = 2;
+const DRAW = 3;
 /** Tareas del juego: en este paso, el combate ha acabado y va a copiarse a la partida. */
 const STATE_AFTER = 3;
 /** Lo que contesta `sendRoom` cuando está todo libre: el juego espera a ver justo este número. */
@@ -481,51 +487,20 @@ encounter:
   ldr r0, [r5, ${word(BOX.task)}]
   cmp r0, r4
   bne enc_game
-; El combate ha acabado, y el juego va a copiar a la partida el equipo y la ficha del primer jugador.
-  ldr r0, [r7, #${SETUP.result}]
-  str r0, [r5, ${word(BOX.result)}]
-  ldr r0, [r5, ${word(BOX.settled)}]
-  cmp r0, #0
-  bne enc_first           ; al repartir, el equipo propio ha pasado al primer sitio
-  ldr r0, [r5, ${word(BOX.side)}]
-  lsls r0, r0, #3
-  b enc_merge
-enc_first:
-  movs r0, #0
-enc_merge:
-  adds r0, r0, r7
-  ldr r0, [r0, #${SETUP.parties}]
-  ldr r1, [r5, ${word(BOX.party)}]
-  ldr r3, =merge
+  movs r0, r7
+  ldr r3, =close
   adds r3, #1
   blx r3
-  ldr r0, [r5, ${word(BOX.party)}]
-  ldr r1, [r7, #${SETUP.parties}]
-  ldr r3, =copyParty
-  blx r3
-  movs r0, r7
-  adds r0, #${SETUP.profiles}
-  ldr r1, [r0]
-  ldr r0, [r5, ${word(BOX.profile)}]
-  movs r2, #${PROFILE_SIZE / 4}
-enc_profile:
-  ldr r3, [r0]
-  str r3, [r1]
-  adds r0, #4
-  adds r1, #4
-  subs r2, #1
-  bne enc_profile
-  movs r0, #0
-  str r0, [r5, ${word(BOX.task)}]
-  movs r0, #${PHASE.done}
-  str r0, [r5, ${word(BOX.phase)}]
 ; Al retado, si pierde, lo lleva su guion al Centro Pokémon. Al compañero, nosotros: no tiene guion.
   ldr r0, [r5, ${word(BOX.side)}]
   cmp r0, #0
   beq enc_game
   ldr r0, [r7, #${SETUP.result}]
-  cmp r0, #${WON}
-  beq enc_game
+  cmp r0, #${LOST}
+  beq enc_lost
+  cmp r0, #${DRAW}
+  bne enc_game
+enc_lost:
   movs r0, r6
   ldr r3, =freeEncounter
   blx r3
@@ -573,6 +548,122 @@ enc_out:
   add sp, #4
   pop {r4, r5, r6, r7, pc}
 
+; ---- El combate (r0) ha acabado, y el juego va a copiar a la partida el equipo y la ficha del primer jugador: antes, se le
+; pone delante lo que esa partida ya tenía, con los que han luchado al día. r5: el buzón; r7: el combate.
+close:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #4
+  movs r7, r0
+  ldr r5, =box
+  ldr r0, [r7, #${SETUP.result}]
+  str r0, [r5, ${word(BOX.result)}]
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #0
+  bne close_first           ; al repartir, el equipo propio ha pasado al primer sitio
+  ldr r0, [r5, ${word(BOX.side)}]
+  lsls r0, r0, #3
+  b close_merge
+close_first:
+  movs r0, #0
+close_merge:
+  adds r0, r0, r7
+  ldr r0, [r0, #${SETUP.parties}]
+  ldr r1, [r5, ${word(BOX.party)}]
+  ldr r3, =merge
+  adds r3, #1
+  blx r3
+  ldr r0, [r5, ${word(BOX.party)}]
+  ldr r1, [r7, #${SETUP.parties}]
+  ldr r3, =copyParty
+  blx r3
+  movs r0, r7
+  adds r0, #${SETUP.profiles}
+  ldr r1, [r0]
+  ldr r0, [r5, ${word(BOX.profile)}]
+  movs r2, #${PROFILE_SIZE / 4}
+close_profile:
+  ldr r3, [r0]
+  str r3, [r1]
+  adds r0, #4
+  adds r1, #4
+  subs r2, #1
+  bne close_profile
+  movs r0, #0
+  str r0, [r5, ${word(BOX.task)}]
+  movs r0, #${PHASE.done}
+  str r0, [r5, ${word(BOX.phase)}]
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+
+.pool
+; ---- Lo que el juego ejecuta en vez de su tarea de salvaje, en los encuentros de andar (ADR 0048). Su paso va en el
+; entorno. r4: la tarea; r5: el buzón; r6: el encuentro; r7: el combate.
+wild:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #4
+  movs r4, r0
+  ldr r5, =box
+  ldr r6, [r4, #${TASK.env}]
+  ldr r7, [r6, #${ENCOUNTER.setup}]
+  ldr r0, [r6]
+  cmp r0, #0
+  beq wild_start
+  cmp r0, #${STATE_AFTER}
+  bne wild_game
+  ldr r0, [r5, ${word(BOX.task)}]
+  cmp r0, r4
+  bne wild_game
+  movs r0, r7
+  ldr r3, =close
+  adds r3, #1
+  blx r3
+  b wild_game
+wild_start:
+  ldr r0, [r5, ${word(BOX.task)}]
+  cmp r0, r4
+  beq wild_known
+  ldr r0, [r5, ${word(BOX.armedWild)}]
+  cmp r0, #0
+  beq wild_game
+  ldr r0, [r7]
+  cmp r0, #0
+  bne wild_game           ; un errante, o algo que no es un salvaje corriente
+  ldr r0, [r5, ${word(BOX.wildCount)}]
+  adds r0, #1
+  str r0, [r5, ${word(BOX.wildCount)}]
+  lsrs r0, r0, #1
+  bhs wild_hold           ; el primero, el tercero…: se retienen
+  movs r0, r6             ; el segundo, el cuarto…: se sueltan enteros, como si no hubiera salido nada
+  ldr r3, =freeEncounter
+  blx r3
+  movs r0, #1
+  b wild_out
+wild_hold:
+  str r4, [r5, ${word(BOX.task)}]
+  str r7, [r5, ${word(BOX.setup)}]
+  movs r0, #${PHASE.held}
+  str r0, [r5, ${word(BOX.phase)}]
+wild_wait:
+  movs r0, #0
+  b wild_out
+wild_known:
+  ldr r0, [r5, ${word(BOX.phase)}]
+  cmp r0, #${PHASE.held}
+  beq wild_wait
+  cmp r0, #${PHASE.alone}
+  bne wild_game
+  movs r0, #0
+  str r0, [r5, ${word(BOX.task)}]
+  str r0, [r5, ${word(BOX.phase)}]
+wild_game:
+  movs r0, r4
+  ldr r3, =wildTask
+  blx r3
+wild_out:
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+
+.pool
 ; ---- Pone al día en la partida (r1) a los Pokémon que han luchado (r0), reconocidos por su PID. No añade ni quita.
 merge:
   push {r4, r5, r6, r7, lr}
@@ -649,6 +740,8 @@ export interface Program {
   tick: number;
   wait: number;
   encounter: number;
+  /** Lo que sustituye a la tarea del salvaje en los encuentros de andar, o null si en esta versión no hay salvajes en pareja. */
+  wild: number | null;
   /** El código, y lo que se cambia en el del juego. */
   pieces: MemoryPiece[];
 }
@@ -662,7 +755,7 @@ const jump = (address: number, to: number): MemoryPiece => ({
 });
 
 /** El código para esta versión del juego, colocado en `base` (múltiplo de 4). */
-export function buildProgram(code: BattleCode, base: number): Program {
+export function buildProgram(code: BattleCode, base: number, wild: WildCode | null = null): Program {
   const thumb = Object.fromEntries(CALLED.map((name) => [name, code.fn[name] | 1]));
   const { bytes, labels } = assemble(SOURCE, base + CODE_AT, {
     ...thumb,
@@ -675,6 +768,7 @@ export function buildProgram(code: BattleCode, base: number): Program {
     outRoom: OUT_ROOM,
     allFree: ALL_FREE,
     notOurs: NOT_OURS,
+    wildTask: (wild?.fn.wildTask ?? 0) | 1,
   });
   if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + PACKED_WORDS * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
   const whole = new Uint8Array(BOX_AT);
@@ -685,6 +779,7 @@ export function buildProgram(code: BattleCode, base: number): Program {
   const stamp = whole.reduce((h, b) => Math.imul(h ^ b, 0x01000193), 0x811c9dc5) >>> 0; // FNV-1a
   dv.setUint32(STAMP_AT, stamp, true);
   const encounter = labels.encounter | 1;
+  const wildAt = wild ? labels.wild | 1 : null;
   return {
     base,
     stamp,
@@ -698,10 +793,12 @@ export function buildProgram(code: BattleCode, base: number): Program {
     tick: labels.tick | 1,
     wait: labels.wait | 1,
     encounter,
+    wild: wildAt,
     pieces: [
       { address: base, bytes: whole },
       ...REPLACED.map(([name, label]) => jump(code.fn[name], labels[label] | 1)),
       { address: code.encounterTaskAt, bytes: bytesOf(encounter & 0xffff, encounter >>> 16) },
+      ...(wild && wildAt ? [{ address: wild.wildTaskAt, bytes: bytesOf(wildAt & 0xffff, wildAt >>> 16) }] : []),
     ],
   };
 }
