@@ -46,8 +46,8 @@ gh pr list --state all --limit 300 --json number,state,headRefName,url --jq '.[]
 - **`closedByPullRequestsReferences` (paso 1) trae un PR abierto que no es de una rama `*issue-<n>`**: alguien lo está trabajando con otro nombre de rama, quizá a mano o en otra sesión. Díselo al propietario con el enlace del PR y pregúntale qué hacer. No empieces un trabajo paralelo.
 - **No hay nada**: empiezas en el paso 3.
 - **Hay worktree**: retomas en el paso 4.
-- **Hay nota o rama, pero no worktree**: créalo a partir de la rama (paso 3, solo el `git worktree add` y lo que le sigue, sin volver a asignar) y retoma en el paso 4.
-- **Solo hay rama remota** (por ejemplo, el worktree se borró): crea el worktree a partir de ella (paso 3) y retoma.
+- **Hay rama pero no worktree** (por ejemplo, el worktree se borró): créalo a partir de la rama con el paso 3 completo y retoma en el paso 4. Asignarse cuando ya estás asignado no cambia nada, y si el propietario devolvió el issue a la cola quitando la asignación, así vuelve a quedar marcado.
+- **Hay nota pero ni worktree ni rama** (nunca se publicó y se borró la rama local): pregúntale al propietario si empiezas de cero, con el paso 3 y una rama nueva.
 - **Hay una rama `agent/issue-<n>` del orquestador de `tools/agentes/`**: salió de `agentes`, no de `main`. Dile al propietario qué tiene (`git log --oneline origin/agentes..origin/agent/issue-<n>`) y pregúntale si aprovechas esos commits (con `cherry-pick` sobre tu rama) o empiezas de cero.
 
 Cuéntale en dos o tres líneas lo que has encontrado y por dónde sigues.
@@ -130,7 +130,7 @@ Con TDD, como dice `CLAUDE.md`: el test, míralo fallar, lo mínimo, míralo pas
 
 Si el cambio se nota en el juego o en la app, sigue «Pruebas con el juego real» de `CLAUDE.md`: siempre con copias de las partidas, en una carpeta temporal fuera del repositorio. Apunta esa carpeta en la nota, para borrarla aunque la sesión se corte.
 
-Las ROMs y las partidas: por defecto, si existe `C:\ss-agente\recursos\recursos.json` (o la carpeta de `SS_LINK_RECURSOS`), úsalas desde ahí, solo para leerlas y copiarlas. Si no existe, pregúntale al propietario dónde están.
+Las ROMs y las partidas: por defecto, si existe `C:\ss-agente\recursos\recursos.json`, úsalas desde ahí, solo para leerlas y copiarlas. Si no existe, pregúntale al propietario dónde están.
 
 ## 8. Publica, revisión y PR
 
@@ -143,7 +143,7 @@ Las ROMs y las partidas: por defecto, si existe `C:\ss-agente\recursos\recursos.
 4. Pon en la nota `Estado: PR abierto #<m>`.
 5. Dale al propietario el enlace del PR. **No lo unas tú**: unir a `main` publica la app (ADR 0017), y siempre lo decide él.
 
-**Deja el worktree y la asignación** hasta que se cierre el issue: el orquestador no ve los PR contra `main`, y sin la asignación volvería a hacer el issue. El worktree guarda los informes de revisión, y la puerta los necesita si hay que arreglar algo del PR. Para un arreglo pedido en el PR o una CI en rojo, invoca otra vez la skill con el mismo issue. Retoma en el worktree.
+**Deja el worktree y la asignación** hasta que se cierre el issue: el orquestador no ve los PR contra `main`, y sin la asignación volvería a hacer el issue. El worktree guarda los informes de revisión, y la puerta los necesita si hay que arreglar algo del PR. Para un arreglo pedido en el PR o una CI en rojo, invoca otra vez la skill con el mismo issue. Retoma en el worktree. Si el PR se cierra sin unirse, el issue sigue abierto y asignado, y el orquestador ya no lo cogerá: pregúntale al propietario si quitas la asignación (`gh issue edit <n> --remove-assignee @me`).
 
 ## 9. Cierre (cuando el issue ya está cerrado)
 
