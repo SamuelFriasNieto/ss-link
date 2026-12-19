@@ -146,7 +146,7 @@ export function installInteraction(memory: Memory, region: string): Interaction 
     },
     cancel() {
       this.peer = null;
-      refresh(0);
+      if (memory.read(region, { address: box, length: 12 })?.u32(box + 8) === 0x4b4c4154) refresh(0);
     },
   };
 }

@@ -72,3 +72,15 @@ test('la A da prioridad al personaje del juego y solo espera por un amigo hasta 
   run(task);
   expect(resume).toHaveBeenCalledOnce();
 });
+test('reconoce el enganche y cancelar tras cargar un estado anterior no pisa su memoria', () => {
+  const { game } = setup();
+  const before = game.ram.slice();
+  const write = vi.spyOn(game.memory, 'writeCode');
+  const talk = installInteraction(game.memory, 'main')!;
+  expect(installInteraction(game.memory, 'main')).toBeTruthy();
+  expect(write).toHaveBeenCalledOnce();
+  game.ram.set(before);
+  const data = vi.spyOn(game.memory, 'write');
+  talk.cancel();
+  expect(data).not.toHaveBeenCalled();
+});
