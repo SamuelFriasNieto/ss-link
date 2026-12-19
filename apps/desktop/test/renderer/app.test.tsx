@@ -276,10 +276,8 @@ test('la dificultad solo aparece en Ajustes → Juego y sigue los cambios de la 
   });
   publish('Hard');
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
-  const before = sent('plugin').length;
   fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
   fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
-  expect(sent('plugin').slice(before)).toContainEqual({ t: 'plugin', id: 'friend-panel', msg: { t: 'ready' } });
   publish('Hard');
   const panel = within(screen.getByRole('tabpanel'));
   const difficulty = panel.getByLabelText('Dificultad') as HTMLSelectElement;

@@ -282,6 +282,7 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
 test('solo ofrece ajustes con soporte y envía el cambio de la pareja', () => {
   const { ch, asked, send } = channel();
   render(<BattleSettings channel={ch} />);
+  expect(asked).toEqual([{ t: 'ready' }]);
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
   const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
   send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings } } });
