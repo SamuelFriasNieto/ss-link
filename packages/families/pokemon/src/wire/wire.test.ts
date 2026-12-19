@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import type { Actor } from '../capabilities';
+import type { Actor, Follower } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
 import { partyMon } from '../testing';
 import {
@@ -177,6 +177,42 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
 
   test.each([null, undefined, 'x', 3, []])('%j no es un personaje', (x) => {
     expect(parseWireActor(x)).toBeNull();
+  });
+
+  describe('con el Pokémon que le sigue (ADR 0049)', () => {
+    const follower: Follower = { species: 158, form: 0, female: true, shiny: true, x: 655, y: 408, facing: 'left' };
+    const withMon: Actor = { ...actor, follower };
+
+    test('viaja y se entiende al otro lado', () => {
+      expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor(withMon))))).toEqual({ protocol: 1, ...withMon });
+    });
+
+    test('sin él, el mensaje es el de siempre', () => {
+      expect(toWireActor(actor)).not.toHaveProperty('follower');
+      expect(parseWireActor(toWireActor(actor))).not.toHaveProperty('follower');
+    });
+
+    test('solo con los campos conocidos', () => {
+      const sent = toWireActor({ ...actor, follower: { ...follower, otra: 'cosa' } as Follower });
+      expect(sent.follower).toEqual(follower);
+      expect(parseWireActor({ ...sent, follower: { ...follower, otra: 'cosa' } })?.follower).toEqual(follower);
+    });
+
+    test.each([
+      ['una especie que no existe', { species: 0 }],
+      ['una especie fuera de rango', { species: 100000 }],
+      ['una forma rara', { form: -1 }],
+      ['hembra que no es sí o no', { female: 'sí' }],
+      ['variocolor que falta', { shiny: undefined }],
+      ['una casilla fuera de rango', { x: 70000 }],
+      ['una dirección que no existe', { facing: 'norte' }],
+    ])('con %s se descarta solo él: el jugador se sigue viendo', (_name, change) => {
+      expect(parseWireActor({ ...toWireActor(withMon), follower: { ...follower, ...change } })).toEqual(toWireActor(actor));
+    });
+
+    test.each([null, 'x', 3, []])('%j no es un Pokémon que sigue', (x) => {
+      expect(parseWireActor({ ...toWireActor(actor), follower: x })).toEqual(toWireActor(actor));
+    });
   });
 });
 
