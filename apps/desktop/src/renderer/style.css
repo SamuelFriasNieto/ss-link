@@ -1156,6 +1156,10 @@ select {
   user-select: text;
 }
 
+.exp-share label:not(:first-child) {
+  margin-top: 12px;
+}
+
 .exp-share label {
   display: flex;
   align-items: center;

@@ -7,10 +7,12 @@
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
 //     reparto y reparto-pareja: la experiencia para los que no combaten (ADR 0044), a solas y en pareja. Piden una partida
 //     con un Totodile en el segundo hueco y pocos niveles; el equipo se completa con copias, en memoria.
+//     tope y tope-pareja: misma copia de Totodile, con recorte, guardado y recarga en procesos independientes.
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
-import { mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
@@ -115,6 +117,32 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
   return !fighting();
 }
 
+async function reopen(p: Player, rom: string, expected: Save) {
+  const dir = mkdtempSync(join(tmpdir(), 'sslink-cap-'));
+  try {
+    await p.run(4, [], [129, 76]);
+    for (let i = 0; i < 250; i++) {
+      await p.run(2, ['A']);
+      await p.run(2);
+    }
+    await p.run(900);
+    const file = join(dir, 'guardada.sav');
+    await p.ask({ op: 'sav', file });
+    const next = new Player(p.name, rom, file);
+    try {
+      await next.label;
+      await next.boot();
+      const saved = await next.ask<Save>({ op: 'save' });
+      check(JSON.stringify(saved) === JSON.stringify(expected), `${p.name} conserva su equipo, experiencia, esfuerzo y dinero al guardar y volver a abrir`);
+      if (shotsDir) await next.ask({ op: 'shot', file: join(shotsDir, `recarga-${p.name}.png`) });
+    } finally {
+      next.kill();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 async function scenario(name: string): Promise<void> {
   console.log(`\n== ${name}`);
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
@@ -124,6 +152,15 @@ async function scenario(name: string): Promise<void> {
     await Promise.all([a.boot(), b.boot()]);
     await a.ask({ op: 'code' });
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
+    if (name === 'tope-pareja') {
+      for (const p of [a, b]) {
+        await p.ask({ op: 'code' });
+        await p.ask({ op: 'exp', exp: 20000 });
+        await p.ask({ op: 'exp', slot: 1, exp: 9 });
+        await p.ask({ op: 'share', percent: 100 });
+        console.log(p.name, await p.ask({ op: 'cap', level: p === a ? 3 : 4 }));
+      }
+    }
     const shares = name === 'reparto-pareja';
     if (shares)
       for (const [p, percent] of [[a, 50], [b, 100]] as const) {
@@ -235,6 +272,18 @@ async function scenario(name: string): Promise<void> {
     console.log(`      A está en ${JSON.stringify(where[0])}; B, en ${JSON.stringify(where[1])}`);
     if (won) check(where[1]?.map === startB.map && where[1].x === startB.x && where[1].z === startB.z, 'B sigue donde estaba');
     else check(where.every((w, i) => w !== null && w.map !== [SAGE.map, startB.map][i]), 'los dos están en un Centro Pokémon');
+    if (name === 'tope-pareja') {
+      for (const [i, p] of [a, b].entries()) {
+        const [first, second] = after[i].mons;
+        check(first.exp === before[i].mons[0].exp && first.evs === before[i].mons[0].evs, `${p.name} no gana por encima`);
+        check(second.exp === [57, 96][i] && second.level === 3 + i, `${p.name} llega exactamente a su tope`);
+        await reopen(p, i ? romB : romA, after[i]);
+        for (let n = 0; n < 4; n++) {
+          await p.run(5, ['B']);
+          await p.run(60);
+        }
+      }
+    }
     await room.step(40, { keys: ['DOWN'] });
     await room.step(40);
     const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
@@ -264,6 +313,17 @@ async function sharing(name: string): Promise<void> {
     await p.ask({ op: 'code' });
     await p.ask({ op: 'fill' });
     await p.run(60);
+    // Geodude de intercambio obedece a nivel 9. Se preparan ataque y velocidad en la copia
+    // para no perder contra los Bellsprout antes de comprobar las entregas.
+    if (name === 'tope') {
+      await p.ask({ op: 'exp', exp: 419 });
+      const [attack, speedStat, firstMove, firstPP] = [165, 167, 54, 58];
+      await p.ask({ op: 'set', slot: 0, what: attack, value: 100 });
+      await p.ask({ op: 'set', slot: 0, what: speedStat, value: 100 });
+      // Golpe Aéreo de primero para acabar antes de que los Bellsprout lo duerman.
+      await p.ask({ op: 'set', slot: 0, what: firstMove, value: 332 });
+      await p.ask({ op: 'set', slot: 0, what: firstPP, value: 20 });
+    }
     await p.ask({ op: 'set', slot: 3, what: IS_EGG, value: 1 });
     await p.ask({ op: 'set', slot: 4, what: HP, value: 0 });
 
@@ -281,7 +341,14 @@ async function sharing(name: string): Promise<void> {
       }
       await p.run(60);
       await onStart?.();
-      for (let i = 0; i < 400 && !(await inMap()); i++) {
+      for (let i = 0; i < (name === 'tope' ? 1800 : 400) && !(await inMap()); i++) {
+        if (name === 'tope') {
+          // A confirma el ataque. B sale de la pregunta de cambio tras cada rival.
+          await p.run(5, [i % 12 < 7 ? 'A' : 'B']);
+          await p.run(12);
+          if (shotsDir && i % 12 === 0) await p.ask({ op: 'shot', file: join(shotsDir, `${name}-${title}-${i}.png`) });
+          continue;
+        }
         // Luchar y el primer movimiento. Después, B hasta salir de cualquier menú en el que se haya entrado; a ratos, también
         // A: con un movimiento nuevo hay que decir que no a olvidar otro, y luego que sí a no aprenderlo.
         for (const t of [[128, 85], [64, 45]] as Point[]) {
@@ -302,9 +369,23 @@ async function sharing(name: string): Promise<void> {
       const exp = gained(before, after);
       const evs = after.mons.map((m, i) => m.evs - before.mons[i].evs);
       console.log(`      ${title}: experiencia ${exp.join(', ')} · esfuerzo ${evs.join(', ')} · niveles ${after.mons.map((m) => m.level).join(', ')}`);
-      check(exp[0] > 0 && exp[3] === 0 && exp[4] === 0, `${title}: gana quien lucha, y nada el huevo ni el debilitado`);
+      if (name !== 'tope') check(exp[0] > 0 && exp[3] === 0 && exp[4] === 0, `${title}: gana quien lucha, y nada el huevo ni el debilitado`);
       return { exp, evs };
     };
+    if (name === 'tope') {
+      await p.ask({ op: 'exp', slot: 1, exp: 9 });
+      console.log(await p.ask({ op: 'cap', level: 3 }));
+      const got = await battle('tope', 100);
+      check(got.exp[0] === 0 && got.evs[0] === 0, 'por encima, sin experiencia ni esfuerzo');
+      check(got.exp[1] === 48 && got.evs[1] === 1, 'Totodile llega justo al nivel 3 y gana esfuerzo');
+      // Sin reparto, el combatiente está a un punto del nivel 10. El siguiente rival ya no da EVs.
+      await p.ask({ op: 'exp', exp: 559 });
+      await p.ask({ op: 'cap', level: 10 });
+      const direct = await battle('normal', 0);
+      check(direct.exp[0] === 1 && direct.evs[0] === 1, 'el combatiente se detiene a mitad del combate');
+      await reopen(p, romA, await p.ask<Save>({ op: 'save' }));
+      return;
+    }
     /** Los que no luchan y pueden cobrar. */
     const bench = (all: number[]) => [all[1], all[2], all[5]];
     const each = (got: { exp: number[]; evs: number[] }, percent: number, what: string) =>
@@ -425,7 +506,7 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
-  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : name === 'reparto' ? sharing(name) : scenario(name));
+  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala') ? throughTheRoom(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 

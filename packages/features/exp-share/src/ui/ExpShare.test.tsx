@@ -36,3 +36,22 @@ test('si no se puede, dice por qué y no deja elegir', () => {
   expect(s.select().disabled).toBe(true);
   expect(screen.getByText('Esta versión del juego no permite repartir la experiencia.')).toBeTruthy();
 });
+
+test('solo ofrece el tope con tabla y envía el desfase', () => {
+  const s = open();
+  s.hear({ percent: 0, reason: null });
+  expect(screen.queryByLabelText('Tope de nivel')).toBeNull();
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Lance', level: 50, limit: 53, offset: 3 } });
+  expect(screen.getByText(/Lance.*50.*53/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Desfase'), { target: { value: '-10' } });
+  expect(s.sent.at(-1)).toEqual({ t: 'cap', offset: -10 });
+});
+
+test('al activar el tope se parte del siguiente líder sin desfase', () => {
+  const s = open();
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Pegaso', level: 13, limit: null, offset: null } });
+  const mode = screen.getByLabelText<HTMLSelectElement>('Tope de nivel');
+  expect(mode.options.length).toBe(2);
+  fireEvent.change(mode, { target: { value: 'leader' } });
+  expect(s.sent.at(-1)).toEqual({ t: 'cap', offset: 0 });
+});

@@ -4,7 +4,7 @@ import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
 import { monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { DUO_BATTLE, type DuoPacket, EXP_SHARE, PARTY, STORY } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,6 +48,8 @@ async function main(): Promise<void> {
   hgssEngine.activate(ctx, id.match);
   let app: App | null = null;
   const [duel, party, story, expShare] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY), capabilities.get(EXP_SHARE)];
+  const cap = capabilities.get(LEVEL_CAP);
+  let offset: number | null | undefined;
   let percent: number | null = null;
   let state: Uint8Array | null = null;
   if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story) || isUnavailable(expShare)) throw new Error('El motor no ofrece los combates en pareja');
@@ -97,6 +99,10 @@ async function main(): Promise<void> {
         received.push(...(o.packets ?? []).map(([from, type, data]) => ({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) })));
         for (let i = 0; i < o.frames; i++) {
           const heard = ticks++ % speed === 0;
+          if (heard && offset !== undefined && !isUnavailable(cap)) {
+            const result = cap.apply(offset);
+            if (isUnavailable(result)) throw new Error(result.reason);
+          }
           if (heard && percent !== null) expShare.share(percent);
           if (app && heard) app.frame();
           else if (!app && heard && o.engine !== false) for (const p of duel.exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
@@ -178,6 +184,13 @@ async function main(): Promise<void> {
         for (let i = count; i < 6; i++) emu.write('main', monAt(i), otherPid(v.bytes(monAt(i % count), 236)!, i));
         emu.write('main', monAt(0) - 4, Uint8Array.of(6, 0, 0, 0));
         return null;
+      }
+      case 'cap': {
+        if (isUnavailable(cap)) throw new Error(cap.reason);
+        const info = cap.apply(0);
+        if (isUnavailable(info) || !info.limit) throw new Error('No hay tope');
+        offset = o.level === null ? null : o.level - info.limit;
+        return cap.apply(offset);
       }
       case 'share': {
         const can = expShare.share((percent = o.percent));
