@@ -11,7 +11,7 @@ import { ENCOUNTER, PARTY, SETUP, TASK, TRAINER_SIZE } from '../duo-battle/progr
 import type { TrainerTeam } from '../duo-battle/trainers';
 import type { Field } from '../overworld/field';
 import type { GameCaller } from '../overworld/game-call';
-import { fakeBattleOverlay, fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
+import { FAKE_POINTERS, fakeBattleOverlay, fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
 import { runThumb } from './thumb';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -39,6 +39,10 @@ export const WILD_TASK_AT = ((WILD_AT.walkEncounter + WALK_READS_TASK + 4) & ~3)
 /** Los datos del mapa en marcha (`MapEvents`), con su tabla de encuentros. */
 export const EVENTS = 0x022a4000;
 export const ENCOUNTER_TABLE = EVENTS + 0x920;
+/** Las funciones del código fijo con las que cada juego mete lo capturado en su partida (las del trozo 12 de mentira). */
+export const KEEP_AT = { partyAdd: 0x02074524, findBox: 0x02073d54, placeInBox: 0x02073bfc, memo: 0x020720fc, caughtFlag: 0x0202a434, seenFlag: 0x0202a36c, pokedexGet: FAKE_POINTERS.pokedexGet } as const;
+export const POKEDEX = 0x022b8000;
+export const STORAGE = 0x022b9000;
 
 /** Un Pokémon de verdad, cifrado como en el juego. */
 export const mon = (pid: number, over: Partial<PartyMon> = {}) => encodePartyPk4(partyMon({ pid, species: 152, nickname: `M${pid}`, level: 13, hp: 30, maxHp: 30, ...over }));
@@ -160,6 +164,7 @@ export class FakeDuelGame {
     this.w(s + SETUP.parties, ...ADDR.parties);
     this.w(s + SETUP.profiles, ...ADDR.profiles);
     this.w(s + 0x14c, 3, 1);
+    this.w(s + 0x114, STORAGE); // las cajas del PC de la partida
     this.setParty(ADDR.parties[0], [1, 2, 3, 4, 5, 6].map((pid) => mon(pid)));
     this.setParty(ADDR.parties[1], [first]);
     this.setParty(ADDR.parties[2], []);
@@ -194,8 +199,33 @@ export class FakeDuelGame {
     [r[4], r[5], r[6], r[7], r[13]] = [41, 51, 61, 71, STACK];
     const calls = new Map<number, (r: Uint32Array) => number | void>();
     for (const [name, at] of [...Object.entries(this.fn), ...Object.entries(WILD_AT)] as [BattleFunction | WildFunction, number][]) calls.set(at, (a) => this.game(name, a));
+    for (const [name, at] of Object.entries(KEEP_AT) as [keyof typeof KEEP_AT, number][]) calls.set(at, (a) => this.keep(name, a));
     runThumb({ r, load16: (a) => this.dv.getUint16(a - MAIN.base, true), load32: this.r, store32: (a, v) => this.w(a, v), calls }, func, 50_000);
     return r[0];
+  }
+
+  /** En qué caja hay sitio (`PCStorage_FindFirstBoxWithEmptySlot`). */
+  freeBox = 0;
+
+  private keep(name: keyof typeof KEEP_AT, a: Uint32Array): number {
+    // De cada una, el PID del Pokémon que recibe.
+    const mon = { partyAdd: 1, placeInBox: 2, memo: 0, caughtFlag: 1, seenFlag: 1 }[name as string];
+    this.log.push(mon === undefined ? name : `${name} ${this.r(a[mon])}`);
+    switch (name) {
+      case 'pokedexGet':
+        return POKEDEX;
+      case 'partyAdd': {
+        const count = this.r(a[0] + PARTY.count);
+        if (count >= PARTY.max) return 0;
+        this.put(a[0] + PARTY.mons + count * PARTY.mon, this.bytes(a[1], PARTY.mon));
+        this.w(a[0] + PARTY.count, count + 1);
+        return 1;
+      }
+      case 'findBox':
+        return this.freeBox;
+      default:
+        return 0;
+    }
   }
 
   /** Lo que hace cada función del juego, lo justo. */

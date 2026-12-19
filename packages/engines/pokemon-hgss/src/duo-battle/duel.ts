@@ -6,7 +6,7 @@ import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoChallen
 import { CODE_PART, CodeFinder, inRam } from '../code-finder';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import type { FieldWatch } from '../overworld/field-watch';
-import { type BattleCode, findBattleCode, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
+import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
 import type { Overlay } from '@ss-link/system-nds';
 import { type CatchSites, catchPatches, findCatchSites } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
@@ -15,7 +15,7 @@ import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, DUO_TYPE, FOUND, GAIN, isOu
 import { StandIn } from './stand-in';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
-import { type GamePacket, isSafe, readOut, takeIn } from './wire';
+import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 /** Lo que ocupa un `BattleSetup`. */
@@ -29,6 +29,12 @@ const FOUR_PLAYERS = 14;
 const FIELD = { save: 0x0c, task: 0x10, events: 0x14 };
 /** En los datos del mapa, la tabla de encuentros cargada (`MapEvents.wildEncounters`). */
 const EVENTS_ENCOUNTERS = 0x920;
+/** En el combate (`BattleSetup`), las cajas del PC de la partida. */
+const SETUP_STORAGE = 0x114;
+/** Cuántas cajas tiene el PC: `PCStorage_FindFirstBoxWithEmptySlot` da este número si no hay sitio. */
+const BOXES = 18;
+/** Los datos del Pokémon que se mantienen al ponerle los datos de su entrenador (`MON_DATA_*`). */
+const MET = { location: 153, ball: 155, terrain: 158 };
 /** En el encuentro de un salvaje (`WildEncounter`), la entrada y la música que ha elegido el juego. */
 const WILD_ENCOUNTER = { transition: 4, music: 8 };
 /** Los salvajes en pareja: sin `TRAINER`, que hace rebotar las Balls (ADR 0048). */
@@ -107,6 +113,14 @@ export class Duel implements DuoBattle {
   private catchSites: CatchSites | null = null;
   /** Ya se ha cambiado en este combate. */
   private catching = false;
+  /** `Save_Pokedex_Get`, o null si no se encuentra. */
+  private pokedexGet: number | null = null;
+  /** De los salvajes en pareja: los dos salvajes tal como empezaron (los dos se apuntan como vistos), las cajas del PC, cuántos
+   * capturados del compañero se le han mandado ya, y lo que le ha llegado al compañero. */
+  private foes: Uint8Array[] = [];
+  private storage = 0;
+  private sentCatches = 0;
+  private caughtForMe: Uint8Array[] = [];
   private missing: string[] | null = null;
   private program: Program | null = null;
   /** Ya se ha pedido al juego que ponga en marcha el código. */
@@ -256,6 +270,9 @@ export class Duel implements DuoBattle {
     this.battlers = false;
     this.touchScreen = false;
     this.catching = false;
+    this.foes = [];
+    this.sentCatches = 0;
+    this.caughtForMe = [];
   }
 
   cancel(): void {
@@ -299,6 +316,7 @@ export class Duel implements DuoBattle {
       this.calmTouchScreen();
       this.allowCatching();
       this.collect();
+      if (this.current?.wild) this.watchCatches();
       if (this.gone) this.answerAlone();
       this.deliver();
     }
@@ -308,6 +326,8 @@ export class Duel implements DuoBattle {
 
   private receive(packets: readonly GamePacket[]): void {
     for (const p of packets) {
+      // Lo de ss-link no es para el juego. Al compañero le llega lo que ha capturado.
+      if (p.type === PACKET.caught && p.from === 0 && this.side === 1) this.caughtForMe.push(p.data);
       this.standIn.see(p);
       this.gains?.see(p);
       if (p.from === this.side) this.flying.shift(); // vuelven en el orden en que salieron
@@ -356,6 +376,7 @@ export class Duel implements DuoBattle {
       }
       this.code = found;
       this.wildCode = this.wildThere(view) ?? findWildCode(view);
+      this.pokedexGet = findPokedexGetter(view, found.fn.fillLinkSetup);
     }
     this.program = this.install(this.code);
     if (!this.program) return;
@@ -592,6 +613,7 @@ export class Duel implements DuoBattle {
     this.box('setup', setup);
     this.box('settled', 0);
     this.box('levelUps', 0);
+    if (this.current?.wild) this.storage = this.u32(setup + SETUP_STORAGE);
     this.w32(this.program!.missed, 0);
     this.gains = new Gains(
       side,
@@ -665,12 +687,81 @@ export class Duel implements DuoBattle {
     this.box('phase', PHASE.idle);
     // Con salvajes, la regla del juego: capturar y huir son ganar. Contra entrenadores, solo ganar cobra.
     const won = this.current?.wild ? result !== LOST && result !== DRAW : result === 1;
+    if (this.current?.wild) {
+      const mine = this.side === 0 ? this.listedCatches().filter((c) => c.thrower === 0).map((c) => c.mon) : this.caughtForMe.splice(0);
+      const [seen, partner] = [this.foes, this.side === 1];
+      this.chores.push(() => this.keepCaught(mine, seen, partner));
+    }
     const intact = this.check();
     const levels = intact ? this.leveled() : [];
     if (won && intact) this.pay();
     this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels);
     if (won) this.chores.push(() => this.standUp());
     yield* this.release();
+  }
+
+  /** Lo que ha apuntado el código del retado: quién lanzó la Ball y el Pokémon. */
+  private listedCatches(): { thrower: number; mon: Uint8Array }[] {
+    const at = this.program!.catches;
+    const count = Math.min(this.u32(at), MAX_CATCHES);
+    return Array.from({ length: count }, (_, i) => {
+      const entry = at + 4 + i * CATCH.size;
+      return { thrower: this.read(entry + CATCH.thrower, 1)?.[0] ?? 0xff, mon: this.read(entry + CATCH.mon, PARTY.mon) ?? new Uint8Array() };
+    }).filter((c) => decodePartyPk4(c.mon) !== null);
+  }
+
+  /** Mientras dura el combate: los dos salvajes al empezar, y al compañero, lo que capture, en cuanto lo captura. */
+  private watchCatches(): void {
+    const commands = this.u32(this.code!.commandsPointer);
+    if (this.foes.length === 0 && this.hasBattlers(commands)) {
+      const battle = this.u32(commands + COMMANDS_OWNER);
+      this.foes = [1, 3].map((b) => this.read(this.u32(battle + BATTLE_PARTIES + b * 4) + PARTY.mons, PARTY.mon)).filter((m): m is Uint8Array => m !== null && decodePartyPk4(m) !== null);
+    }
+    if (this.side !== 0 || !this.catching) return;
+    const listed = Math.min(this.u32(this.program!.catches), MAX_CATCHES);
+    for (; this.sentCatches < listed; this.sentCatches++) {
+      const entry = this.program!.catches + 4 + this.sentCatches * CATCH.size;
+      const mon = this.read(entry + CATCH.mon, PARTY.mon);
+      if (this.read(entry + CATCH.thrower, 1)?.[0] === 2 && mon) this.outbox.push({ from: 0, type: PACKET.caught, data: mon });
+    }
+  }
+
+  /**
+   * Con el mapa libre, lo capturado entra en la partida: en el equipo si cabe y si no en la primera caja con sitio, y se apunta
+   * en la Pokédex con los dos salvajes como vistos. Lo del compañero lleva antes sus propios datos de entrenador: el juego del
+   * retado le puso los suyos.
+   */
+  private *keepCaught(mine: readonly Uint8Array[], seen: readonly Uint8Array[], partner: boolean): Script {
+    const sites = this.catchSites;
+    const save = this.deps.save();
+    const field = this.deps.watch.read();
+    if (!sites || !save || !field || !this.program) return;
+    const scratch = this.program.catches;
+    const dex = this.pokedexGet === null ? undefined : yield* this.call(this.pokedexGet, [this.u32(field.at + FIELD.save)]);
+    const mark = function* (this: Duel, flag: number) {
+      if (dex) yield* this.call(flag, [dex, scratch]);
+    }.bind(this);
+    for (const raw of seen) {
+      this.write(scratch, raw);
+      yield* mark(sites.seenFlag);
+    }
+    for (const raw of mine) {
+      this.write(scratch, raw);
+      if (partner) {
+        const { getMon } = this.ready().fn;
+        const where = (yield* this.call(getMon, [scratch, MET.location, 0])) ?? 0;
+        const kind = (yield* this.call(getMon, [scratch, MET.ball, 0])) ?? 0;
+        const ground = (yield* this.call(getMon, [scratch, MET.terrain, 0])) ?? 0;
+        yield* this.call(sites.memo, [scratch, save.profile, kind, where, ground, FIELD_HEAP]);
+      }
+      yield* mark(sites.seenFlag);
+      yield* mark(sites.caughtFlag);
+      if (this.u32(save.party + PARTY.count) < PARTY.max) yield* this.call(sites.partyAdd, [save.party, scratch]);
+      else if (this.storage) {
+        const box = yield* this.call(sites.findBox, [this.storage]);
+        if (box !== undefined && box < BOXES) yield* this.call(sites.placeInBox, [this.storage, box, scratch]);
+      }
+    }
   }
 
   /** Los que han subido de nivel, y los movimientos para los que no tenían hueco. */

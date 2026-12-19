@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
+import { CATCH } from './program';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
@@ -419,6 +420,69 @@ describe('dos salvajes (ADR 0048)', () => {
       const ov = BLOCK_ADDR + CATCH_DATA.ov;
       expect([OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall, OV.memoInBattle].map((i) => g.r(ov + i * 4))).toEqual([SITES.targetMenu | 1, SITES.randomTarget | 1, SITES.freeTail | 1, SITES.exit | 1, SITES.deleteBall | 1, SITES.memoInBattle | 1]);
       expect(g.r(BLOCK_ADDR + CATCH_DATA.throws)).toBe(0);
+    });
+
+    /** El combate en marcha, con sus cuatro equipos. */
+    const running = () => {
+      g.w(0x022e0000 + 8, 0x022e1000);
+      g.w(0x022e1000 + 0x34, 0x022e2000, 0x022e2100);
+      g.w(0x022e1000 + 0x68, ...ADDR.parties);
+    };
+    /** El código del retado apunta un capturado: quién lo lanzó (0, él; 2, el compañero) y el Pokémon. */
+    const listed = (thrower: number, caught: Uint8Array) => {
+      const at = BLOCK_ADDR + CATCH_DATA.catches;
+      const n = g.r(at);
+      g.w(at, n + 1);
+      g.put(at + 4 + n * CATCH.size, [thrower, 4, 0, 0]);
+      g.put(at + 4 + n * CATCH.size + CATCH.mon, caught);
+    };
+    /** Acaba el combate, y vuelven al mapa. */
+    const back = () => {
+      g.field = { ...g.field, busy: false };
+      g.w(ADDR.field + 0x10, 0);
+      frames(80);
+    };
+    const PIDGEY_MON = mon(301, { species: PIDGEY, level: 3 });
+
+    test('lo que captura el compañero le llega en cuanto lo captura, en orden con el combate', () => {
+      together();
+      loaded();
+      running();
+      listed(2, PIDGEY_MON);
+      expect(duel.exchange([])).toContainEqual({ from: 0, type: PACKET.caught, data: PIDGEY_MON });
+      expect(duel.exchange([])).not.toContainEqual(expect.objectContaining({ type: PACKET.caught }));
+    });
+
+    test('al acabar, el retado mete lo suyo en su partida, y apunta en la Pokédex los dos vistos y lo capturado', () => {
+      together();
+      loaded();
+      running();
+      frames(1);
+      listed(0, mon(300, { species: RATTATA, level: 3 }));
+      g.w(ADDR.setup + SETUP.result, 4);
+      frames(1);
+      g.runWild(3);
+      back();
+      // Con el equipo lleno (seis), a la caja con sitio.
+      expect(g.log.filter((l) => l.startsWith('placeInBox'))).toEqual(['placeInBox 300']);
+      expect(g.log.filter((l) => /^(seen|caught)Flag/.test(l)).sort()).toEqual(['caughtFlag 300', 'seenFlag 300', 'seenFlag 80', 'seenFlag 200'].sort());
+      expect(g.log.some((l) => l.startsWith('memo'))).toBe(false);
+    });
+
+    test('el compañero mete lo suyo en su equipo, con sus datos de entrenador', () => {
+      g.setParty(ADDR.party, [1, 2, 3, 4].map((pid) => mon(pid)));
+      duel.join({ trainers: [], names: [], wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
+      frames(40);
+      g.w(FAKE_POINTERS.commands, 0x022e0000);
+      running();
+      frames(1);
+      duel.exchange([{ from: 0, type: PACKET.caught, data: PIDGEY_MON }]);
+      g.w(BOX_ADDR + BOX.result * 4, 4);
+      g.w(BOX_ADDR + BOX.phase * 4, PHASE.done);
+      back();
+      expect(g.log).toContain('memo 301');
+      expect(g.pids(ADDR.party)).toEqual([1, 2, 3, 4, 301]);
+      expect(g.log).toContain('caughtFlag 301');
     });
 
     test('contra entrenadores no se toca', () => {
