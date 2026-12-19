@@ -1,7 +1,7 @@
 # Emotes, seguir a un amigo y el Pokémon que sigue
 
 - Fecha: 2026-12-19
-- Estado: propuesto
+- Estado: aprobado
 - Issue: #76 (mapa #45). Decisiones: #56 (comentario de cierre) y #48, con su informe `docs/research/hgss-seguidor-emotes.md` (rama `research/hgss-seguidor-emotes`)
 
 ## Qué se quiere
@@ -84,11 +84,11 @@ Hoy las funcionalidades solo pintan en la columna. **La app gana una zona sobre 
 - **La flecha:** sobre su cabeza si `ON_SCREEN` lo da dentro de la pantalla. Si no, en el borde de la pantalla de arriba, en la línea que va del centro hacia su punto (el de `ON_SCREEN`, o el que sale de la diferencia de casillas si no es un personaje de tu mapa). En otro mapa, sin flecha.
 - En qué mapa y casilla está cada uno ya lo dicen `Overworld.self()` y el `WireActor` de cada amigo. La lógica calcula la etiqueta y la manda a la interfaz.
 
-**Propuesta: sin nombres de lugar en esta entrega.** #56 enseña «Ana · Torre Bellsprout · 11 casillas», pero la app no sabe el nombre de ningún mapa:
+**Sin nombres de lugar en esta entrega** (aprobado el 2026-12-19). #56 enseña «Ana · Torre Bellsprout · 11 casillas», pero la app no sabe el nombre de ningún mapa:
 
 - Sacarlos de la ROM necesita leer los textos de la 4.ª generación. Eso lo trae el PR #38 (`GAME_TEXT`, ADR 0042), aún sin unir.
 - Hacerlo aquí sería duplicarlo. Con #38 unido, añadir los lugares es un `names('places')` más y un ticket pequeño.
-- **A decidir por el propietario:** dejarlo para ese ticket, o esperar a #38.
+- Quedan para ese ticket, cuando se una #38.
 
 ### El Pokémon que sigue a cada amigo
 
@@ -145,7 +145,7 @@ export interface Follower { species: number; form: number; female: boolean; shin
 
 ## Fuera de esta entrega
 
-- Los nombres de lugar en la etiqueta, si se acepta la propuesta de arriba.
+- Los nombres de lugar en la etiqueta (ticket aparte, tras #38).
 - Los bocadillos del propio juego (las órdenes 75 y 103, y el efecto 18): los emotes son de la app.
 - Hablar con el Pokémon de un amigo: con `scriptId` 0 no hace nada.
 - Guardar a quién sigues entre sesiones.
