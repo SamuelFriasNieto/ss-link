@@ -3,83 +3,89 @@ import type { UiChannel } from '@ss-link/core';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { FriendsOnMapMsg, FriendsOnMapRequest } from '../messages';
+import { followed, resetFollowed } from './follow';
 import { FriendsOnMap } from './FriendsOnMap';
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  resetFollowed();
 });
+
+const msg = (friends: FriendsOnMapMsg['friends']): FriendsOnMapMsg => ({ friends, spots: null, emotes: { self: null, friends: {} }, reason: null });
+const ana = { id: 'p1', name: 'Ana', where: { kind: 'near', tiles: 3, dx: 3, dy: 0 } } as const;
+const leo = { id: 'p2', name: 'Leo', where: { kind: 'map' } } as const;
 
 function setup() {
   let cb: (m: FriendsOnMapMsg | FriendsOnMapRequest) => void = () => {};
   const asked: unknown[] = [];
   const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: (m) => void asked.push(m), on: (c) => ((cb = c), { dispose() {} }) };
   const view = render(<FriendsOnMap channel={channel} />);
-  const box = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Ver a mis amigos en el juego' });
-  return { asked, view, box, send: (m: FriendsOnMapMsg) => act(() => cb(m)) };
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: new RegExp(`${name}$`) });
+  return { asked, view, button, send: (m: FriendsOnMapMsg) => act(() => cb(m)) };
 }
 
-describe('FriendsOnMap', () => {
-  // Va dentro de la sección de la sala: es una casilla, no un panel.
-  test('no tiene título propio', () => {
-    setup();
+describe('FriendsOnMap: seguir a un amigo (ADR 0048)', () => {
+  // Va dentro de la sección de la sala: sin título propio.
+  test('no tiene título propio, y al montarse pide el estado', () => {
+    const { asked } = setup();
     expect(screen.queryByRole('heading')).toBeNull();
+    expect(asked).toEqual([{ ready: true }]);
   });
 
-  test('viene encendido y se lo dice a la lógica al montarse', () => {
-    const { asked, box } = setup();
-    expect(box().checked).toBe(true);
-    expect(asked).toEqual([{ enabled: true }]);
+  test('ya no hay interruptor para ver a los amigos', () => {
+    setup();
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  test('al apagarlo avisa a la lógica, y se recuerda la próxima vez', () => {
-    const { asked, box, view } = setup();
-    fireEvent.click(box());
-    expect(asked.at(-1)).toEqual({ enabled: false });
-    view.unmount();
-    const again = setup();
-    expect(again.box().checked).toBe(false);
-    expect(again.asked).toEqual([{ enabled: false }]);
+  test('un botón «Seguir» por amigo; de fábrica no se sigue a nadie', () => {
+    const { send, button } = setup();
+    send(msg([ana, leo]));
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(button('Ana').getAttribute('aria-pressed')).toBe('false');
+    expect(button('Ana').textContent).toContain('Seguir');
   });
 
-  test.each([
-    [['Ana'], 'Ves a Ana.'],
-    [['Ana', 'Leo'], 'Ves a Ana y Leo.'],
-    [['Ana', 'Leo', 'Eva'], 'Ves a Ana, Leo y Eva.'],
-    [[], 'Ahora no ves a ningún amigo.'],
-  ])('a quién se ve: %j', (seen, text) => {
-    const { send } = setup();
-    send({ seen, reason: null });
-    expect(screen.getByText(text)).toBeTruthy();
+  test('al pulsarlo se sigue, a varios a la vez, en orden; al pulsarlo otra vez, se deja', () => {
+    const { send, button } = setup();
+    send(msg([ana, leo]));
+    fireEvent.click(button('Leo'));
+    fireEvent.click(button('Ana'));
+    expect(followed()).toEqual(['p2', 'p1']);
+    expect(button('Ana').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Ana').textContent).toContain('Siguiendo');
+    fireEvent.click(button('Leo'));
+    expect(followed()).toEqual(['p1']);
+  });
+
+  test('quien se va de la sala deja de seguirse', () => {
+    const { send, button } = setup();
+    send(msg([ana, leo]));
+    fireEvent.click(button('Ana'));
+    send(msg([leo]));
+    expect(followed()).toEqual([]);
   });
 
   test('los nombres son texto, nunca HTML', () => {
     const { send, view } = setup();
-    send({ seen: ['<b>Ana</b>'], reason: null });
-    expect(screen.getByText('Ves a <b>Ana</b>.')).toBeTruthy();
+    send(msg([{ ...ana, name: '<b>Ana</b>' }]));
+    expect(screen.getByText('<b>Ana</b>')).toBeTruthy();
     expect(view.container.querySelector('b')).toBeNull();
   });
 
-  test('si ahora o en esta versión del juego no se puede, dice por qué', () => {
-    const { send } = setup();
-    send({ seen: [], reason: 'Esta versión del juego no se reconoce' });
-    expect(screen.getByText('Esta versión del juego no se reconoce: no puedes ver a los demás.')).toBeTruthy();
-  });
-
-  test('apagado, no dice a quién se ve', () => {
-    const { box, send } = setup();
-    fireEvent.click(box());
-    send({ seen: [], reason: null });
-    expect(screen.queryByText(/ningún amigo/)).toBeNull();
+  test('sin nadie en la sala, nada', () => {
+    const { send, view } = setup();
+    send(msg([]));
+    expect(view.container.textContent).toBe('');
   });
 
   test('tras usarlo con el ratón, el teclado vuelve al juego; con el teclado, se queda', () => {
-    const { box } = setup();
-    box().focus();
-    fireEvent.click(box()); // con la barra espaciadora
-    expect(document.activeElement).toBe(box());
-    fireEvent.pointerDown(box());
-    fireEvent.click(box());
-    expect(document.activeElement).not.toBe(box());
+    const { send, button } = setup();
+    send(msg([ana]));
+    button('Ana').focus();
+    fireEvent.click(button('Ana')); // con la barra espaciadora
+    expect(document.activeElement).toBe(button('Ana'));
+    fireEvent.pointerDown(button('Ana'));
+    fireEvent.click(button('Ana'));
+    expect(document.activeElement).not.toBe(button('Ana'));
   });
 });
