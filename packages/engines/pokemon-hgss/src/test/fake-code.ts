@@ -1,6 +1,6 @@
 // El código de un combate en pareja, de mentira, para los tests: cada función con su huella, puesta donde se diga y con
 // los saltos y las constantes que la distinguen de las que empiezan igual.
-import { type BattleFunction, PRINTS } from '../duo-battle/functions';
+import { type BattleFunction, PRINTS, WALK_READS_TASK, WILD_PRINTS } from '../duo-battle/functions';
 
 export const FAKE_POINTERS = { commands: 0x021d416c, sync: 0x021d418c };
 
@@ -44,4 +44,17 @@ export function writeFakeCode(
   if (has('syncInit')) literal(at('syncInit', 1), 0x4913, FAKE_POINTERS.sync);
   if (has('syncFree')) literal(at('syncFree', 1), 0x4804, FAKE_POINTERS.sync);
   if (has('callEncounter')) literal(at('callEncounter', 9), 0x4902, layout.encounterTask | 1);
+}
+
+/** Las dos funciones de los salvajes en pareja, de mentira: `Task_WildEncounter` y la que la crea al andar, con su literal. */
+export function writeFakeWildCode(
+  at: { wildTask: number; walkEncounter: number },
+  put16: (address: number, value: number) => void,
+  put32: (address: number, value: number) => void,
+  { pointsTo = at.wildTask | 1 } = {},
+): void {
+  for (const name of ['wildTask', 'walkEncounter'] as const) WILD_PRINTS[name].split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
+  const reads = at.walkEncounter + WALK_READS_TASK;
+  put16(reads, 0x4904);
+  put32(((reads + 4) & ~3) + 4 * 4, pointsTo);
 }

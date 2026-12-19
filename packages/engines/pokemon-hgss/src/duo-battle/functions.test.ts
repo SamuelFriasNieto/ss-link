@@ -1,7 +1,7 @@
 import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
-import { FAKE_POINTERS, fakeLayout, writeFakeCode } from '../test/fake-code';
-import { type BattleCode, type BattleFunction, findBattleCode, packCode, PRINTS, unpackCode } from './functions';
+import { FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
+import { type BattleCode, type BattleFunction, findBattleCode, findWildCode, packCode, PRINTS, unpackCode, WALK_READS_TASK } from './functions';
 import { REPLACED_FUNCTIONS } from './program';
 
 const PART = { name: 'main', base: 0x02000000, size: 0x110000 };
@@ -58,5 +58,28 @@ describe('con nuestro código ya puesto, dentro de un estado guardado', () => {
     expect(unpackCode(packCode({ ...code, fn: { ...code.fn, newSetup: code.fn.music } }), view, REPLACED_FUNCTIONS)).toBeNull();
     expect(unpackCode(packCode({ ...code, fn: { ...code.fn, netId: 0x04000000 } }), view, REPLACED_FUNCTIONS)).toBeNull();
     expect(unpackCode([1, 2, 3], view, REPLACED_FUNCTIONS)).toBeNull();
+  });
+});
+
+describe('los salvajes en pareja', () => {
+  const AT = { wildTask: 0x02050c18, walkEncounter: 0x02050b08 };
+  const wild = (pointsTo?: number, skip?: keyof typeof AT) => {
+    const { view } = game();
+    const dv = new DataView(view.raw.buffer);
+    writeFakeWildCode(AT, (a, v) => dv.setUint16(a - PART.base, v, true), (a, v) => dv.setUint32(a - PART.base, v, true), pointsTo === undefined ? {} : { pointsTo });
+    if (skip) view.raw.fill(0, AT[skip] - PART.base, AT[skip] - PART.base + 0x40);
+    return view;
+  };
+
+  test('encuentra la tarea del salvaje y dónde la elige el encuentro de andar', () => {
+    expect(findWildCode(wild())).toEqual({ fn: AT, wildTaskAt: ((AT.walkEncounter + WALK_READS_TASK + 4) & ~3) + 16 });
+  });
+
+  test.each(['wildTask', 'walkEncounter'] as const)('sin %s no hay salvajes en pareja', (name) => {
+    expect(findWildCode(wild(undefined, name))).toBeNull();
+  });
+
+  test('si el encuentro de andar no elige esa tarea, no se toca', () => {
+    expect(findWildCode(wild(0x02012345))).toBeNull();
   });
 });

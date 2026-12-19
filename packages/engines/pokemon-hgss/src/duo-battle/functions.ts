@@ -158,3 +158,33 @@ export function unpackCode(words: readonly number[], view: MemoryView, replaced:
   const [encounterTaskAt, commandsPointer, syncPointer] = words.slice(FUNCTIONS.length);
   return { fn, encounterTaskAt, commandsPointer, syncPointer };
 }
+
+// ---- Los salvajes en pareja (ADR 0048). Son aparte: si faltan, los combates contra entrenadores siguen igual.
+
+export const WILD_PRINTS = {
+  /** `Task_WildEncounter`: la tarea de un encuentro con un salvaje, que guarda su paso en su entorno (`WildEncounter`). */
+  wildTask: 'b570 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2805 d870 1800 4478 88c0 0400 1400 4487',
+  /**
+   * `sub_02050B08(mapa, combate)`: empieza un encuentro de andar (hierba, cuevas, Surf). Los de pescar, Golpe Cabeza, Golpe
+   * Roca y Dulce Aroma pasan por otra (`FieldSystem_StartForcedWildBattle`), que no se toca: se juegan a solas.
+   */
+  walkEncounter: 'b5f8 1c05 68e8 1c0c .... .... 9000 1c20 .... .... 1c06 1c20 .... .... 1c07 9800',
+} as const;
+export type WildFunction = keyof typeof WILD_PRINTS;
+
+/** En `walkEncounter`, la instrucción que lee la tarea de un salvaje corriente (ni Safari ni Concurso de Bichos). */
+export const WALK_READS_TASK = 0x70;
+
+export interface WildCode {
+  fn: Record<WildFunction, number>;
+  /** Dónde está escrito a qué tarea pasa un encuentro de andar. */
+  wildTaskAt: number;
+}
+
+/** Las funciones de los salvajes en pareja, o null si en esta versión no están todas. */
+export function findWildCode(view: MemoryView): WildCode | null {
+  const code = new CodeFinder(view);
+  const [wildTask, walkEncounter] = (['wildTask', 'walkEncounter'] as const).map((name) => code.only(fingerprint(WILD_PRINTS[name])));
+  if (wildTask === null || walkEncounter === null || code.pointerAt(walkEncounter + WALK_READS_TASK) !== (wildTask | 1)) return null;
+  return { fn: { wildTask, walkEncounter }, wildTaskAt: code.literalAt(walkEncounter + WALK_READS_TASK)! };
+}
