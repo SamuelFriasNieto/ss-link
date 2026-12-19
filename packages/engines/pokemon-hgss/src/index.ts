@@ -9,6 +9,7 @@ import { loadYields } from './duo-battle/yields';
 import { HgssExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
+import { FollowerLook } from './overworld/follower-look';
 import { GameCaller } from './overworld/game-call';
 import { createOverworld } from './overworld/overworld';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
@@ -23,6 +24,8 @@ const versions = loadVersions();
 
 /** El trozo de código que el juego carga con cada combate: el mismo número en todas las versiones. */
 const BATTLE_OVERLAY = 12;
+/** El del mapa, cargado mientras hay uno en marcha. */
+const FIELD_OVERLAY = 1;
 
 const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
 
@@ -53,7 +56,11 @@ export const hgssEngine: EnginePlugin = {
     const watch = memory && region !== undefined ? watchField(memory, region) : null;
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
-    const overworld = createOverworld(ctx, watch ?? undefined, caller);
+    const romFile = ctx.ports.get(ROM);
+    // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049): solo si se puede leer la ROM.
+    const monLook =
+      memory && region !== undefined && romFile ? new FollowerLook({ memory, region, fieldCode: () => openOverlay(romFile, FIELD_OVERLAY) }) : undefined;
+    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook);
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
@@ -81,7 +88,6 @@ export const hgssEngine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
-    const romFile = ctx.ports.get(ROM);
     if (romFile) provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
     if (version) {
       const locate = blockAt(version.saveBlockPointer);

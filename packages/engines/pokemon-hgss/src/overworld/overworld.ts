@@ -5,6 +5,7 @@ import { type Actor, type ActorLook, type ActorPace, type Facing, type Follower,
 import { WORLD } from '../capabilities';
 import { type Field, FLAG, FOLLOW_MON_ID, giveOrder, idAddress, isIdle, type MapCharacter, setFlags } from './field';
 import { type FieldWatch, watchField } from './field-watch';
+import type { FollowerLook } from './follower-look';
 import { GameCaller } from './game-call';
 import { project, type Vec } from './screen';
 import { isHarmlessScript } from './script';
@@ -97,8 +98,16 @@ function spotOf(f: Field, c: MapCharacter): ScreenSpot | null {
   return at && { screen: MAP_SCREEN, ...at };
 }
 
-/** `shared` y `calls`: el vigilante del mapa y quien llama al juego, si los comparte con otras partes del motor. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: FieldWatch, calls?: GameCaller): Overworld & OnScreen {
+/**
+ * `shared` y `calls`: el vigilante del mapa y quien llama al juego, si los comparte con otras partes del motor. `monLook`:
+ * quien hace que el juego dibuje el variocolor y el tamaño de los Pokémon de los amigos (ADR 0049).
+ */
+export function createOverworld(
+  ctx: Pick<SessionContext, 'ports'>,
+  shared?: FieldWatch,
+  calls?: GameCaller,
+  monLook?: Pick<FollowerLook, 'keep'>,
+): Overworld & OnScreen {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) {
@@ -178,6 +187,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
       for (const [id, { follower: mon, pace }] of visible) {
         if (mon && code.follower) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: code.follower.sprite(mon.species, mon.form, mon.female), mon });
       }
+      if (visible.some(([id]) => wanted.has(id + MON_AFTER))) monLook?.keep();
 
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];

@@ -406,6 +406,21 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     expect(game.followers).toEqual([]);
   });
 
+  test('pide el variocolor al juego solo mientras hay algún Pokémon que enseñar', () => {
+    const game = new FakeGame();
+    game.enterMap(33, 654, 408);
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    const look = { keep: vi.fn() };
+    const overworld = createOverworld({ ports }, undefined, undefined, look);
+    overworld.show(new Map([['ana', ana]]));
+    expect(look.keep).not.toHaveBeenCalled();
+    overworld.show(new Map([['ana', withMon]]));
+    expect(look.keep).toHaveBeenCalledTimes(1);
+    overworld.show(new Map([['ana', { ...withMon, mapId: 70, outdoors: false }]]));
+    expect(look.keep).toHaveBeenCalledTimes(1);
+  });
+
   test('tu propio Pokémon no se toca', () => {
     const { game, play } = start();
     const mine = game.follow(81);

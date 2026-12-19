@@ -1,7 +1,8 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { CHECKS, fakeFieldOverlay, GET_ID } from '../test/fake-field-overlay';
+import { FakeGame, FREE } from '../test/fake-game';
 import { runThumb } from '../test/thumb';
-import { buildLook, findChecks, LOOK_SIZE, MARK } from './follower-look';
+import { buildLook, findChecks, FollowerLook, LOOK_SIZE, MARK } from './follower-look';
 
 const BLOCK = 0x023d0f00;
 
@@ -65,5 +66,87 @@ describe('buildLook: nuestra función y los saltos a ella', () => {
 
   test('el juego saltaba a MapObject_GetID', () => {
     expect(checks.map(({ at, game }) => target(at, game))).toEqual(CHECKS.map(() => GET_ID));
+  });
+});
+
+describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el juego recarga el trozo', () => {
+  const overlay = fakeFieldOverlay();
+  const setup = ({ checks = true } = {}) => {
+    const game = new FakeGame();
+    const load = () => game.ram.set(overlay.code, overlay.base - 0x02000000);
+    const look = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => (checks ? overlay : null) });
+    const jumpsToUs = () => CHECKS.every((at) => game.r(at) !== new DataView(overlay.code.buffer).getUint32(at - overlay.base, true));
+    return { game, load, look, jumpsToUs };
+  };
+  const ready = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test('con el trozo del mapa cargado, lo cambia de una vez y con writeCode: ya se ha ejecutado', async () => {
+    const { game, load, look, jumpsToUs } = setup();
+    load();
+    await ready();
+    look.keep();
+    expect(game.codeWrites).toBe(1);
+    expect(jumpsToUs()).toBe(true);
+    look.keep();
+    look.keep();
+    expect(game.codeWrites).toBe(1);
+  });
+
+  test('si el juego lo vuelve a cargar (al volver de un combate), lo cambia otra vez', async () => {
+    const { game, load, look, jumpsToUs } = setup();
+    load();
+    await ready();
+    look.keep();
+    load();
+    look.keep();
+    expect(game.codeWrites).toBe(2);
+    expect(jumpsToUs()).toBe(true);
+  });
+
+  test('sin el trozo del mapa en la memoria, no toca nada', async () => {
+    const { game, look } = setup();
+    await ready();
+    look.keep();
+    expect(game.codeWrites).toBe(0);
+  });
+
+  test('en una versión sin las comprobaciones, no toca nada', async () => {
+    const { game, load, look } = setup({ checks: false });
+    load();
+    await ready();
+    look.keep();
+    expect(game.codeWrites).toBe(0);
+  });
+
+  test('si su sitio en la memoria libre lo usa otro, no toca nada', async () => {
+    const { game, load, look } = setup();
+    load();
+    await ready();
+    for (let a = FREE.from; a < FREE.to; a += 4) game.w(a, 0x12345678);
+    look.keep();
+    expect(game.codeWrites).toBe(0);
+  });
+
+  test('si el emulador no puede, espera antes de volver a probar: cada intento es una pausa', async () => {
+    const { game, load, look } = setup();
+    load();
+    await ready();
+    const writeCode = vi.spyOn(game.memory, 'writeCode').mockReturnValue(false);
+    for (let i = 0; i < 30; i++) look.keep();
+    expect(writeCode).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 60; i++) look.keep();
+    expect(writeCode).toHaveBeenCalledTimes(2);
+  });
+
+  test('lo de otra versión de la app (en un estado guardado) se pone al día', async () => {
+    const { game, load, look, jumpsToUs } = setup();
+    load();
+    await ready();
+    look.keep();
+    const at = Array.from({ length: (FREE.to - FREE.from) / 4 }, (_, i) => FREE.from + i * 4).find((a) => game.r(a) === MARK)!;
+    game.w(at + 4, 0x46c046c0); // otro código
+    look.keep();
+    expect(game.codeWrites).toBe(2);
+    expect(jumpsToUs()).toBe(true);
   });
 });
