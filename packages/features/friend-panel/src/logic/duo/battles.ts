@@ -156,7 +156,11 @@ export class DuoBattles {
       }
     }
     const ok = partner !== null && this.them?.able === true && this.them.battle === null && this.battle === null;
-    duel.expect(ok, ok && this.them?.wild === true && this.deps.near?.() === true);
+    // La pareja espera ante un miembro de la Liga (ADR 0056): si a este lo reta el mismo, su combate tiene que esperar para
+    // entrar a su lado. Con su invitación delante (`asked`), o sin ella si ya se rechazó por estar ocupado.
+    const seat = this.theirSeat;
+    const theyWait = partner !== null && this.them?.able === true && seat !== null && this.them.battle === seat.id && duel.fightBeside !== undefined && (this.battle === null || this.battle.id === seat.id);
+    duel.expect(ok || theyWait, ok && this.them?.wild === true && this.deps.near?.() === true);
   }
 
   private start(duel: DuoBattle): void {

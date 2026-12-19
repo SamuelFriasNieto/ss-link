@@ -755,6 +755,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
   try {
     await Promise.all([a.label, b.label]);
     await Promise.all([a.boot(), b.boot()]);
+    for (const p of [a, b]) await p.ask({ op: 'code' }); // `foes` las necesita antes de que el motor cambie el juego
     await b.ask({ op: 'rename', money: 77777 });
     const flagAt = async (p: Player, flag: number) => (await p.ask<number>({ op: 'block' })) + 0xdf4 + 368 * 2 + (flag >> 3);
     const flag = async (p: Player, flag: number) => ((await p.ask<number[]>({ op: 'peek', address: await flagAt(p, flag), length: 1 }))[0] >> (flag & 7)) & 1;

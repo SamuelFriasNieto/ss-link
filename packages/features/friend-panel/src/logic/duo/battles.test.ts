@@ -492,6 +492,25 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0056)', () => {
     expect(ana.duel.log).toEqual(['juntos']);
   });
 
+  test('mientras la pareja espera ante un miembro de la Liga, los combates siguen esperando, para poder entrar a su lado', () => {
+    ana.duel.challenged(mento());
+    room.run(100);
+    expect([samuel.duel.expecting, samuel.duel.expectingWild]).toEqual([true, false]);
+  });
+
+  test('mientras la pareja espera a otro entrenador, no', () => {
+    ana.duel.challenged();
+    room.run(100);
+    expect(samuel.duel.expecting).toBe(false);
+  });
+
+  test('un juego que no sabe ser el compañero retenido no hace esperar a sus combates mientras la pareja espera', () => {
+    samuel.duel.fightBeside = undefined;
+    ana.duel.challenged(mento());
+    room.run(100);
+    expect(samuel.duel.expecting).toBe(false);
+  });
+
   test('si la invitación llega justo cuando a este lo acaban de retar, entra a su lado igual', () => {
     ana.duel.challenged(mento());
     ana.battles.frame(); // la invitación sale
