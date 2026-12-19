@@ -2,8 +2,6 @@
 
 App de escritorio (y, algún día, web) para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins.
 
-- Diseño de la arquitectura: `docs/superpowers/specs/2026-12-07-arquitectura-hexagonal-plugins-design.md`
-- Diseño de este harness: `docs/superpowers/specs/2026-12-07-harness-ia-design.md`
 - Decisiones: `docs/adr/` (léelas antes de cambiar algo de arquitectura)
 
 ## Capas (ADR 0003, las comprueba `pnpm lint`)
@@ -19,7 +17,7 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 ```
 
 - **Plataforma** (`node:*`, `electron`, `koffi`): solo en `adapters/*`, `apps/*` y `src/desktop/` de una funcionalidad.
-- **React/DOM**: solo en `apps/*` y en `src/ui/` de una funcionalidad o de una familia (ADR 0022).
+- **React/DOM**: solo en `apps/*` y en `src/ui/` de una funcionalidad o de una familia (ADR 0052).
 - Una funcionalidad o un motor **nunca importa otra funcionalidad ni otro motor** (sí su familia y su sistema, según la tabla): se hablan por capacidades, eventos y puertos del núcleo.
 - El núcleo **no sabe nada** de Pokémon ni de ninguna consola concreta.
 - Lo específico de una **versión** de un juego es **dato** (`versions/*.json`), nunca código.
@@ -48,7 +46,7 @@ pnpm --filter <paquete> test            # un paquete
 ## Flujo de trabajo
 
 1. Una rama por cambio (`git switch -c <tipo>/<tema>`).
-2. **Diseño a la medida del cambio.** Si no toca contratos (puertos, capacidades, formato de red, la partida guardada) ni el harness y cabe en una sesión, acuerda el diseño en la conversación y ponte a programar: sin documento en `docs/superpowers/specs/` ni plan. Solo lo grande o de contrato lleva documento de diseño.
+2. **Diseño a la medida del cambio.** Si no toca contratos (puertos, capacidades, formato de red, la partida guardada) ni el harness y cabe en una sesión, acuerda el diseño en la conversación y ponte a programar, sin documento ni plan. Lo grande o de contrato se diseña por escrito en el issue (o en un comentario suyo) y se acuerda allí. Los diseños y planes no van al repositorio, aunque una skill los escriba en `docs/superpowers/` (está ignorado): lo que siga valiendo al terminar pasa al ADR, al `CLAUDE.md` del paquete o al código. Si la tarea no cabe en una sesión (500k tokens de contexto; el cálculo está en `.claude/skills/trabajar-issue/tamano.md`), divídela en issues y haz el primero.
 3. Desarrolla con TDD siguiendo estas reglas.
 4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) ejecuta lint, typecheck, tests y build de lo afectado, uses Bash o PowerShell. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
 5. **Publica la rama (`git push -u origin <rama>`).** El `pre-push` mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el push.
@@ -66,20 +64,35 @@ Si el cambio se nota en el juego o en la app, la descripción del PR enseña lo 
 1. Hazlas en una carpeta temporal **fuera del repositorio**: apunta ahí la carpeta de capturas de las herramientas de `tools/` y el `--screenshot` de la app.
 2. Súbelas a un gist secreto: `gh gist create` (sin `--public`: la imagen se ve igual en el PR) con un `.md` que diga de qué PR son, clónalo en la carpeta temporal, añade solo los `.png` que vas a enlazar y haz push.
 3. Enlázalas en «Cómo se ha probado» con `![qué se ve](https://gist.githubusercontent.com/<usuario>/<id>/raw/<archivo>.png)`.
-4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas.
+4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas. Bórrala con su ruta literal o con `rm -rf "${C:?}"`, nunca con `rm … "$C"/*`: la comprobación de seguridad de Claude Code rechaza una variable seguida de un comodín (si viniera vacía sería `rm /*`) y pide permiso a una persona; sin nadie delante, el borrado falla.
 
 El repositorio es público, y un gist secreto solo no sale en las listas: quien vea el PR ve las capturas. Que no salga en ellas nada personal. Si el cambio no tiene nada que se vea, dilo en esa sección.
 
+## Pruebas con el juego real
+
+Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con tests. Usa **siempre copias** de las partidas en una carpeta temporal **fuera del repositorio**, que también es donde van las capturas y los volcados. Bórrala al terminar.
+
+| Qué compruebas | Herramienta |
+| --- | --- |
+| Mapa, casilla y equipo que lee el motor, sin ventana | `pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <salida> <plan.json>` (plan de pulsaciones: `tools/headless/plan-ejemplo.json`) |
+| Combates en pareja y reparto de experiencia, dos juegos con el motor de la app | `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> [--casos …] [--capturas <carpeta>]` |
+| La interfaz y lo que se hace con amigos: dos copias de la app en una sala local | `pnpm --filter @ss-link/tools coop --rom=<rom> --sav-a=<sav> --sav-b=<sav>` (solo lee las partidas, para copiarlas) |
+| La interfaz de una sola app, sin hacer clic | en `apps/desktop`, tras `pnpm build`: `pnpm exec electron . --data-dir=<temporal> --rom=<rom> --press=… --screenshot=<temporal>/captura.png --after=<ms>`, con la copia del `.sav` en `<temporal>/saves/` |
+
+Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. El README («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
+
 ## Cuándo hace falta un ADR (usa `/adr`)
 
-- Un puerto o una capacidad nuevos o cambiados.
+Un ADR explica lo que el código no cuenta solo (ADR 0055):
+
+- Un puerto o una capacidad nuevos, o un cambio que obliga a cambiar a quien los usa.
 - Un cambio en las reglas de capas (`tools/layers/rules.mjs`).
 - Una dependencia externa nueva de peso.
-- Un cambio en el formato o el protocolo de red.
+- Un protocolo de red nuevo, o un cambio incompatible de uno (el que sube su versión).
 - Un tipo de plugin nuevo.
-- Cambiar una decisión ya registrada: el ADR viejo pasa a "Sustituido por NNNN".
+- Una decisión con alternativas descartadas que alguien desharía sin conocerlas.
 
-El ADR va en el mismo cambio que lo implementa. El revisor comprueba que no falte.
+Lo demás (un campo opcional, cómo funciona una funcionalidad, el detalle de una implementación) va en el comentario del código, en el `wire.ts` o en el `CLAUDE.md` del paquete. Si la decisión precisa un ADR que ya existe, edita ese ADR para que diga cómo es ahora; si lo sustituye entero, borra el viejo y pasa sus citas al nuevo. El ADR va en el mismo cambio que lo implementa. El revisor comprueba que no falte.
 
 ## Investigar la memoria de un juego
 

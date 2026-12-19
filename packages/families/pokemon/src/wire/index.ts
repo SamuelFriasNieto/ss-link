@@ -1,7 +1,7 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
-import type { Actor, ActorLook, ActorPace, Facing, StoryRun } from '../capabilities';
-import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
+import type { Actor, ActorLook, ActorPace, Facing, Follower, StoryRun } from '../capabilities';
+import { decodePartyPk4, MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
 import { ITEM_MAX } from '../item';
 
 export const WIRE_PROTOCOL = 1;
@@ -22,7 +22,7 @@ export interface WirePosition {
   y: number;
 }
 
-/** Lo que dibuja la tarjeta de un Pokémon (ADR 0021): naturaleza, forma, estadísticas, IVs y EVs. */
+/** Lo que dibuja la tarjeta de un Pokémon (ADR 0051): naturaleza, forma, estadísticas, IVs y EVs. */
 export interface WireMonDetails {
   nature: number;
   form: number;
@@ -32,7 +32,7 @@ export interface WireMonDetails {
 }
 
 /**
- * Resumen de un Pokémon del equipo (ADR 0015): lo que se muestra, con el detalle de su tarjeta (ADR 0021). No reparte
+ * Resumen de un Pokémon del equipo (ADR 0015): lo que se muestra, con el detalle de su tarjeta (ADR 0051). No reparte
  * por la sala los ids del entrenador ni los movimientos, que sí van en el PK4 completo (`WirePokemon`).
  */
 export interface WirePartyMon {
@@ -139,7 +139,9 @@ const FACINGS: readonly unknown[] = ['up', 'down', 'left', 'right'] satisfies Fa
 const LOOKS: readonly unknown[] = ['boy', 'girl'] satisfies ActorLook[];
 const PACES: readonly unknown[] = ['walk', 'run', 'bike'] satisfies ActorPace[];
 
-export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace }: Actor): WireActor => ({
+const pickFollower = ({ species, form, female, shiny, x, y, facing }: Follower): Follower => ({ species, form, female, shiny, x, y, facing });
+
+export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, follower }: Actor): WireActor => ({
   protocol: WIRE_PROTOCOL,
   world,
   mapId,
@@ -149,15 +151,29 @@ export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace }
   facing,
   look,
   pace,
+  ...(follower ? { follower: pickFollower(follower) } : {}),
 });
 
-/** Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
+/** El Pokémon que sigue a otro jugador, o null si algo no cuadra. */
+function parseFollower(x: unknown): Follower | null {
+  if (!isObj(x)) return null;
+  const { species, form, female, shiny, x: fx, y, facing } = x;
+  if (!isInt(species, 1, MAX_SPECIES) || !isInt(form, 0, FORM_MAX) || typeof female !== 'boolean' || typeof shiny !== 'boolean') return null;
+  if (!isInt(fx, 0, MAX_COORD) || !isInt(y, 0, MAX_COORD) || !FACINGS.includes(facing)) return null;
+  return { species, form, female, shiny, x: fx, y, facing: facing as Facing };
+}
+
+/**
+ * Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. Su Pokémon, si no
+ * cuadra, se descarta solo él (ADR 0049).
+ */
 export function parseWireActor(x: unknown): WireActor | null {
   const at = parseWirePosition(x);
   if (!at) return null;
   const { outdoors, facing, look, pace } = x as Obj;
   if (typeof outdoors !== 'boolean' || !FACINGS.includes(facing) || !LOOKS.includes(look) || !PACES.includes(pace)) return null;
-  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace };
+  const follower = parseFollower((x as Obj).follower);
+  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace, ...(follower ? { follower } : {}) };
 }
 
 const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
@@ -224,4 +240,26 @@ export const TRAINERS_MAX = TRAINER_NUMBER_MAX;
 export function parseTrainerNumbers(x: unknown): number[] | null {
   if (!Array.isArray(x) || x.length > TRAINERS_MAX || !x.every((n) => isInt(n, 1, TRAINER_NUMBER_MAX))) return null;
   return [...new Set(x as number[])].sort((a, b) => a - b);
+}
+
+/** El formato selecciona el decodificador y los límites de su generación (#58). */
+export function parseWirePokemon(value: unknown): WirePokemon | null {
+  if (!value || typeof value !== 'object') return null;
+  const { protocol, format, data } = value as Partial<WirePokemon>;
+  if (protocol !== WIRE_PROTOCOL || typeof data !== 'string') return null;
+  switch (format) {
+    case 'pk4': {
+      if (data.length !== Math.ceil(PK4_PARTY_SIZE / 3) * 4) return null;
+      const wire = { protocol, format, data } as const;
+      try {
+        const bytes = fromWire(wire);
+        const mon = decodePartyPk4(bytes); // comprueba también la especie
+        return mon && mon.item <= ITEM_MAX && toBase64(bytes) === data ? wire : null;
+      } catch {
+        return null;
+      }
+    }
+    default:
+      return null;
+  }
 }

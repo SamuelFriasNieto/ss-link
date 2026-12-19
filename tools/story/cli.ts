@@ -5,7 +5,7 @@
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
 // igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
+import { CapabilityRegistry, EMULATOR, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { OVERWORLD, STORY, type StoryGift } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -72,6 +72,7 @@ async function main(): Promise<void> {
 
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
+  ports.set(EMULATOR, emu);
   const capabilities = new CapabilityRegistry();
   hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const story = capabilities.get(STORY);
@@ -106,6 +107,13 @@ async function main(): Promise<void> {
     return isUnavailable(list) ? [] : list.map((b) => b.key);
   };
 
+  /** Lo que el motor encuentra guardado en el cartucho (ADR 0043). */
+  const inSave = () => {
+    const progress = story.saved();
+    if (isUnavailable(progress)) throw new Error(progress.reason);
+    return { bosses: progress.beaten.map((b) => b.key), trainers: progress.trainers };
+  };
+
   for (const step of plan) {
     if ('wait' in step) run(step.wait);
     else if ('press' in step) press(step.press, step.frames, step.after);
@@ -120,6 +128,11 @@ async function main(): Promise<void> {
   const who = story.run();
   console.log(`${id.match.label} · ${isUnavailable(who) ? who.reason : `${who.name}, ID ${who.trainerId & 0xffff}`} · mapa ${me.mapId}`);
   console.log(`      ya vencidos: ${beaten().join(' ') || '(ninguno)'}`);
+  const trainers = story.trainers();
+  check(
+    !isUnavailable(trainers) && trainers.join() === inSave().trainers.join() && beaten().join() === inSave().bosses.join(),
+    `recién abierta, lo vencido es lo que hay guardado (${inSave().bosses.length} jefes y ${inSave().trainers.length} entrenadores)`,
+  );
   const missing = bosses.filter((b) => !beaten().includes(b));
   check(missing.length > 0, `la partida aún no tiene a ${bosses.join(', ')} (si no, la prueba no prueba nada)`);
 
@@ -135,6 +148,7 @@ async function main(): Promise<void> {
     'se le dan los jefes que le faltaban',
   );
   check(story.catchUp(bosses).length === 0, 'pedirlo otra vez no da nada más');
+  check(!missing.some((b) => inSave().bosses.includes(b)), 'sin guardar, no cuentan como guardados');
   shot('1-dado');
 
   // La mochila, abierta en el juego y leída por donde dice él.
@@ -173,6 +187,7 @@ async function main(): Promise<void> {
   run(900);
   for (let i = 0; i < 4; i++) press(['B'], 4, 60);
   shot('3-guardada');
+  check(missing.every((b) => inSave().bosses.includes(b)), 'una vez guardada la partida, sí');
 
   const copy = join(work, 'guardada.sav');
   writeFileSync(copy, emu.saveRam()!);

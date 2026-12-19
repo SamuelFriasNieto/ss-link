@@ -1,0 +1,32 @@
+# 0044. La experiencia del resto del equipo la reparte el propio juego
+
+- Fecha: 2026-12-14
+
+## Contexto
+
+Se quiere que los Pokémon que no combaten ganen una parte de la experiencia (issue #36). En los combates normales la reparte el juego, con código que se carga con cada combate. En los combates en pareja la repartimos nosotros (ADR 0038), solo a los tres que luchan.
+
+## Decisión
+
+**Capacidad nueva de la familia, `EXP_SHARE`** (`pokemon.exp-share`): `share(percent)`, que se llama en cada `frame` con la parte elegida (0, apagado) y dice si en este juego se puede. La ofrece cada motor, sin respaldo de familia. Cuándo y cómo se toca el juego lo decide el motor.
+
+**En HeartGold y SoulSilver se cambian tres puntos del código del combate**, que saltan a un bloque nuestro en la memoria libre. Se localizan por su huella en el trozo de la ROM que los lleva, sin datos de la versión. Para leerlo, `system-nds` gana `openOverlay`.
+
+**Apagar no quita el código: pone a cero los datos que lee.** Con ellos a cero hace lo mismo que el original.
+
+**El código recién cargado se cambia con `Memory.write`.** El juego lo acaba de escribir, y con eso el emulador ha tirado lo que tuviera traducido. Solo si ya estaba en marcha hace falta `writeCode` (ADR 0037).
+
+**En pareja, el mismo porcentaje se aplica en nuestro reparto**, que pasa de los tres que luchan a todo el equipo. Cada juego usa el de su jugador: no cambia el formato de red.
+
+## Alternativas consideradas
+
+- **Cambiar los números desde la app en cada fotograma:** con el juego acelerado se saltaría repartos (ADR 0021).
+- **Sumar la experiencia al volver al mapa:** habría que rehacer niveles, movimientos y evoluciones.
+- **Poner y quitar el código al cambiar la opción,** como LinkCable: a mitad de un combate costaría una pausa, y un estado guardado podría traerlo puesto con la opción apagada.
+- **Usar siempre `writeCode`:** unos 55 ms de parón al empezar cada combate, sin necesidad.
+
+## Consecuencias
+
+- La experiencia ganada es del juego y acaba en el `.sav` al guardar, como cualquier otra.
+- Los estados de guardado llevan nuestro bloque. Se reconoce por su marca y se pone al día.
+- Si una versión del núcleo dejara de tirar la traducción al cargar el combate, el caso `reparto` de `tools/duo-battle` fallaría: entonces, `writeCode`.

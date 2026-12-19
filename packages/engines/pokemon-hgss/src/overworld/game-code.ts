@@ -1,10 +1,12 @@
 // Dónde están las funciones de HeartGold/SoulSilver que hacen falta para poner personajes en el mapa (ADR 0028). Se
 // buscan por su huella: las primeras instrucciones de cada una, iguales en todas las versiones aunque cambien de sitio.
 // Los nombres son los de github.com/pret/pokeheartgold.
-import type { MemoryView } from '@ss-link/core';
-import { CodeFinder, fingerprint } from '../code-finder';
+import type { MemoryPart, MemoryView } from '@ss-link/core';
+import { CodeFinder, fingerprint } from '@ss-link/system-nds';
+import { findFollowerCode, type FollowerCode } from './follower-code';
 
-export { CODE_PART } from '../code-finder';
+/** Donde vive el código fijo de HG/SS, que es donde se busca. Lo que se carga y se descarga va después. */
+export const CODE_PART: MemoryPart = { address: 0x02000000, length: 0x110000 };
 
 export interface GameCode {
   /** `MapObject_Create(manager, x, z, facing, sprite, movement, map)`: pone un personaje en el mapa. */
@@ -13,6 +15,8 @@ export interface GameCode {
   remove: number;
   /** Dirección fija con el puntero al mapa en marcha (`FieldSystem`). */
   fieldPointer: number;
+  /** Para el Pokémon que sigue a cada amigo (ADR 0049). Sin él, los amigos se ven igual, sin su Pokémon. */
+  follower: FollowerCode | null;
 }
 
 const CREATE = fingerprint('b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 .... .... b006 bd10');
@@ -26,5 +30,5 @@ export function findGameCode(view: MemoryView): GameCode | null {
   const [create, remove, field] = [CREATE, REMOVE, FIELD].map((print) => code.only(print));
   if (create === null || remove === null || field === null) return null;
   const fieldPointer = code.pointerAt(field);
-  return fieldPointer === null ? null : { create, remove, fieldPointer };
+  return fieldPointer === null ? null : { create, remove, fieldPointer, follower: findFollowerCode(view) };
 }

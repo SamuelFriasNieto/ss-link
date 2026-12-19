@@ -99,3 +99,53 @@ export function nclrFile(colors: number[]): Uint8Array {
   const section = [...ascii('TTLP'), ...u32(0x18 + data.length), ...u32(3), ...u32(0), ...u32(data.length), ...u32(0x10)];
   return new Uint8Array([...ascii('RLCN'), 0xff, 0xfe, 0, 1, ...u32(0x10 + section.length + data.length), ...u16(0x10), ...u16(1), ...section, ...data]);
 }
+
+/** Comprime como Nintendo el código de una ROM: de atrás adelante, con 8 bytes al final que dicen los tamaños. */
+export function blz(plain: Uint8Array): Uint8Array {
+  const r = [...plain].reverse();
+  const stream: number[] = [];
+  for (let at = 0; at < r.length; ) {
+    const flagAt = stream.push(0) - 1;
+    for (let bit = 7; bit >= 0 && at < r.length; bit--) {
+      let best = { length: 0, distance: 0 };
+      for (let distance = 3; distance <= Math.min(at, 0x1002); distance++) {
+        let length = 0;
+        while (length < 18 && at + length < r.length && r[at + length] === r[at + length - distance]) length++;
+        if (length > best.length) best = { length, distance };
+      }
+      if (best.length >= 3) {
+        const d = best.distance - 3;
+        stream.push(((best.length - 3) << 4) | (d >> 8), d & 0xff);
+        stream[flagAt] |= 1 << bit;
+        at += best.length;
+      } else stream.push(r[at++]);
+    }
+  }
+  const body = stream.reverse();
+  const padding = (4 - (body.length % 4)) % 4;
+  const total = body.length + padding + 8;
+  return Uint8Array.from([...body, ...new Array(padding).fill(0xff), ...u32((((padding + 8) << 24) | total) >>> 0), ...u32(plain.length - total)]);
+}
+
+/** Una ROM de DS con esos trozos de código, que el juego carga y descarga mientras funciona. */
+export function overlayRom(overlays: { id: number; base: number; file: Uint8Array; compressed?: boolean }[]): Uint8Array {
+  const tableAt = 0x200;
+  const fatAt = tableAt + overlays.length * 32;
+  let dataAt = fatAt + overlays.length * 8;
+  const table: number[] = [];
+  const fat: number[] = [];
+  const data: number[] = [];
+  overlays.forEach(({ id, base, file, compressed }, i) => {
+    table.push(...u32(id), ...u32(base), ...u32(file.length), ...u32(0), ...u32(0), ...u32(0), ...u32(i), ...u32(compressed ? 0x01000000 | file.length : 0));
+    fat.push(...u32(dataAt), ...u32(dataAt + file.length));
+    data.push(...file);
+    dataAt += file.length;
+  });
+  const rom = new Uint8Array(dataAt);
+  rom.set(u32(fatAt), 0x48);
+  rom.set(u32(fat.length), 0x4c);
+  rom.set(u32(tableAt), 0x50);
+  rom.set(u32(table.length), 0x54);
+  rom.set([...table, ...fat, ...data], tableAt);
+  return rom;
+}

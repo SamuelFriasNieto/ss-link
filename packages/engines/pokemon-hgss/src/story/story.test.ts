@@ -1,4 +1,4 @@
-import { isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
+import { EMULATOR, type Emulator, isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
 import { encodeText4, type Story } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { watchField } from '../overworld/field-watch';
@@ -23,6 +23,15 @@ const TMS = BLOCK + 0x9b0;
 const ELMS_LAB = 0x4108;
 const VIOLET = 73;
 const NEW_BARK = 60;
+/** Lo que ocupa en el cartucho la parte de la partida con el perfil, la mochila y las marcas, con su pie de 16 bytes. */
+const SAVED_SIZE = 0xf628;
+/** CRC-16/CCITT, bit a bit: el del juego, escrito de otra forma que en el motor. */
+const crc16 = (bytes: Uint8Array) =>
+  bytes.reduce((crc, byte) => {
+    crc ^= byte << 8;
+    for (let i = 0; i < 8; i++) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xffff;
+    return crc;
+  }, 0xffff);
 
 /** Una partida de SoulSilver en la memoria del juego de mentira, con el jugador en un mapa. */
 function start({ map = NEW_BARK, name = 'LIRA', version = 8 } = {}) {
@@ -52,13 +61,26 @@ function start({ map = NEW_BARK, name = 'LIRA', version = 8 } = {}) {
 
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
+  // La memoria de guardado del cartucho: dos mitades, y el juego guarda cada vez en la que no es la última.
+  const sram = new Uint8Array(0x80000).fill(0xff);
+  ports.set(EMULATOR, { saveRam: () => sram.slice() } as Partial<Emulator> as Emulator);
+  let count = 0;
+  /** Guarda dentro del juego, en la mitad `half`. */
+  const saveGame = (half = count % 2) => {
+    const at = half * 0x40000;
+    const from = BLOCK + 0x10 - 0x02000000;
+    sram.set(game.ram.subarray(from, from + SAVED_SIZE), at);
+    const footer = new DataView(sram.buffer, at + SAVED_SIZE - 16, 16);
+    [++count, SAVED_SIZE, 0x20060623, 0].forEach((v, i) => footer.setUint32(i * 4, v, true));
+    footer.setUint16(14, crc16(sram.subarray(at, at + SAVED_SIZE - 16)), true);
+  };
   const story: Story = createStory({ ports, memory: () => game.memory.read('main') }, blockAt(POINTER), SAVE_LAYOUT, watchField(game.memory, 'main'));
   const putKeyItem = (slot: number, item: number) => game.w(KEY_ITEMS + 4 * slot, item | (1 << 16));
   const goTo = (to: number) => game.w(BLOCK + SAVE_LAYOUT.location, to);
   const items = () => pocket(ITEMS, 165).map(([item]) => item);
   /** Un objeto en una posición cualquiera de la mochila, como las dejaban las versiones 0.3.14 a 0.3.17. */
   const putAt = (offset: number, item: number, quantity = 1) => game.w(BLOCK + offset, item | (quantity << 16));
-  return { items, putAt, game, story, flag, setFlag, variable, setVar, badges, setBadges, tms, putTm, putKeyItem, goTo, keyItems: () => pocket(KEY_ITEMS, 50).map(([item]) => item) };
+  return { sram, saveGame, ports, items, putAt, game, story, flag, setFlag, variable, setVar, badges, setBadges, tms, putTm, putKeyItem, goTo, keyItems: () => pocket(KEY_ITEMS, 50).map(([item]) => item) };
 }
 
 const FALKNER = 20;
@@ -837,5 +859,64 @@ describe('los entrenadores corrientes (ADR 0033)', () => {
     for (const b of BOSSES) for (const t of b.gym ?? []) expect(ORDINARY_TRAINERS.has(t), `${b.key}: ${t}`).toBe(true);
     for (const leader of [20, 21, 30, 31, 34, 33, 32, 35, 253, 254, 255, 256, 257, 258, 259, 261, 260, 486]) expect(ORDINARY_TRAINERS.has(leader)).toBe(false);
     expect(Math.max(...ORDINARY_TRAINERS)).toBeLessThanOrEqual(737);
+  });
+});
+
+describe('lo que hay guardado en la partida (ADR 0043)', () => {
+  const NOTHING = { beaten: [], trainers: [] };
+  const JOEY_ONLY = { beaten: [], trainers: [8] };
+
+  test('lo vencido después de guardar no cuenta hasta guardar otra vez', () => {
+    const s = start();
+    s.saveGame();
+    s.setFlag(trainerFlag(8));
+    s.setBadges(1 << 2);
+    expect(s.story.saved()).toEqual(NOTHING);
+    s.saveGame();
+    expect(s.story.saved()).toEqual({ beaten: [{ key: 'gym-whitney', name: 'Blanca' }], trainers: [8] });
+  });
+
+  test('vale el último guardado, esté en la mitad que esté', () => {
+    const s = start();
+    s.saveGame(1);
+    s.setFlag(trainerFlag(8));
+    s.saveGame(0);
+    expect(s.story.saved()).toEqual(JOEY_ONLY);
+    s.setFlag(trainerFlag(52));
+    s.saveGame(1);
+    expect(s.story.saved()).toEqual({ beaten: [], trainers: [8, 52] });
+  });
+
+  test('un guardado a medias no cuenta: vale el anterior, y el nuevo en cuanto acaba', () => {
+    const s = start();
+    s.setFlag(trainerFlag(8));
+    s.saveGame(0);
+    s.setFlag(trainerFlag(52));
+    s.saveGame(1);
+    const end = s.sram[0x40000 + 0x2000];
+    s.sram[0x40000 + 0x2000] = end ^ 1;
+    expect(s.story.saved()).toEqual(JOEY_ONLY);
+    s.sram[0x40000 + 0x2000] = end;
+    expect(s.story.saved()).toEqual({ beaten: [], trainers: [8, 52] });
+  });
+
+  test('sin nada guardado, o con la partida de otro en el cartucho, no hay nada', () => {
+    const s = start();
+    s.setFlag(trainerFlag(8));
+    expect(s.story.saved()).toEqual(NOTHING);
+    s.saveGame();
+    expect(s.story.saved()).toEqual(JOEY_ONLY);
+    s.game.w(PROFILE + 16, 1234); // una partida nueva, sin guardar
+    expect(s.story.saved()).toEqual(NOTHING);
+  });
+
+  test('sin partida empezada, o si no se puede leer el cartucho, no se sabe', () => {
+    const s = start();
+    s.ports.set(EMULATOR, { saveRam: () => null } as Partial<Emulator> as Emulator);
+    expect(isUnavailable(s.story.saved())).toBe(true);
+    const t = start();
+    t.saveGame();
+    t.game.w(POINTER, 0);
+    expect(isUnavailable(t.story.saved())).toBe(true);
   });
 });

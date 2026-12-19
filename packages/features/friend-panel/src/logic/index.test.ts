@@ -13,15 +13,16 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { DUO_BATTLE, type DuoBattle, GAME_TEXT, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, GAME_TEXT, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
+import { CHALLENGE_CHANNEL } from './challenge/wire';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_PANEL_ID, friendPanelLogic } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
-/** Lo que viaja por la sala de chikorita: el resumen y el detalle de su tarjeta (ADR 0021). */
+/** Lo que viaja por la sala de chikorita: el resumen y el detalle de su tarjeta (ADR 0051). */
 const chikoritaWire = {
   pid: 7,
   species: 152,
@@ -54,6 +55,7 @@ function fakeNetwork() {
     [FRIEND_PANEL_ID, []],
     [DUO_CHANNEL, []],
     [BATTLE_CHANNEL, []],
+    [CHALLENGE_CHANNEL, []],
   ]);
   const net: Network = {
     peers: () => peers,
@@ -71,6 +73,7 @@ function fakeNetwork() {
     net,
     sent: sentOn.get(FRIEND_PANEL_ID)!,
     duoSent: sentOn.get(DUO_CHANNEL)!,
+    challengeSent: sentOn.get(CHALLENGE_CHANNEL)!,
     battleSent: sentOn.get(BATTLE_CHANNEL)!,
     receiveBattle: (from: string, msg: unknown) => msgCbs.get(BATTLE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     setPeers: (p: RoomPeer[]) => ((peers = p), peerCbs.forEach((cb) => cb(p))),
@@ -87,10 +90,11 @@ const fakeStory = (game: { started: boolean }): Story => ({
   beaten: () => [],
   boss: () => null,
   trainers: () => [],
+  saved: () => ({ beaten: [], trainers: [] }),
   catchUp: () => [],
 });
 
-function setup({ story = false, sprites = false, names = false, duel = null as DuoBattle | null } = {}) {
+function setup({ player = null as PlayerBattle | null, story = false, sprites = false, names = false, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -119,6 +123,7 @@ function setup({ story = false, sprites = false, names = false, duel = null as D
   const playing = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   if (names) ctx.capabilities.provide(GAME_TEXT, { names: async (kind) => [kind + '0', kind + '1'] }, 'engine');
+  if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
@@ -357,7 +362,7 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
 
   test('con una partida de HG/SS manda su estado, y junto a quien también puede sale el botón', () => {
     const s = withPablo();
-    expect(s.duoSent).toContainEqual({ to: '*', msg: duoState(lira) });
+    expect(s.duoSent).toContainEqual({ to: '*', msg: { ...duoState(lira), saved: { beaten: [], trainers: [] } } });
     expect(s.last().friends[0].duo).toEqual({ state: 'none' });
   });
 
@@ -408,7 +413,7 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
   });
 });
 
-describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
+describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
   /** El juego, retado por Roque cuando se diga. */
   const fakeDuel = (why: string | null = null) => {
     const log: string[] = [];
@@ -488,4 +493,24 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0040)', () => {
     s.ui({ t: 'battle-learn', instead: null });
     expect(s.game.log).toEqual(['aprende 115 2', 'aprende 115 null']);
   });
+});
+
+test('el anuncio de reto exige capacidad y juego compatible, sin pareja ni cambios en el canal antiguo', () => {
+  const older = setup();
+  older.setPeers([pablo]);
+  expect(older.challengeSent).toEqual([]);
+  const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 123, busy: null as string | null };
+  const s = setup({ player: {
+    status: () => status, reserve: () => null, prepare: () => false, start() {}, cancel() {},
+    exchange: () => [], surrender() {}, opponentLeft() {}, outcome: () => null,
+  } });
+  s.setPeers([pablo, { ...pablo, id: 'sin', game: null }, { ...pablo, id: 'viejo', game: { ...game, familyWire: 0 } }]);
+  s.frames(5);
+  expect(s.challengeSent).toHaveLength(1);
+  expect(s.challengeSent[0]).toMatchObject({ to: 'p1', msg: { t: 'ready', you: 'p1', status } });
+  status.busy = 'Menú';
+  s.frames(2);
+  expect(s.challengeSent).toHaveLength(2);
+  expect(s.battleSent).toEqual([]);
+  expect(s.sent).toEqual([]);
 });

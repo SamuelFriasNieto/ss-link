@@ -87,7 +87,7 @@ export function checkRepo(root) {
           if (name !== p.name && !p.deps.includes(name)) {
             violations.push({ file: where, rule: 'undeclared', message: `importa ${name} sin declararlo en package.json` });
           }
-          // La interfaz de otro paquete (`@ss-link/x/ui`) es React: cuenta como DOM (ADR 0022).
+          // La interfaz de otro paquete (`@ss-link/x/ui`) es React: cuenta como DOM (ADR 0052).
           if (!isTest && isUiEntry(spec) && !may.dom) {
             violations.push({ file: where, rule: 'dom', message: DOM_MESSAGE(spec) });
           }

@@ -1,11 +1,10 @@
 # 0037. Escribir código en la memoria del juego con writeCode
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto
 
-Los combates en pareja (`docs/superpowers/specs/2026-12-14-combates-en-pareja-design.md`) necesitan cambiar unas pocas funciones del juego. `Memory.write` no sirve si el juego ya las ha ejecutado: melonDS traduce el código y guarda la traducción, y escribir desde fuera no la tira (ADR 0021). Con el juego real, tres de las funciones que hay que cambiar ya se habían ejecutado.
+Los combates en pareja necesitan cambiar unas pocas funciones del juego. `Memory.write` no sirve si el juego ya las ha ejecutado: melonDS traduce el código y guarda la traducción, y escribir desde fuera no la tira (ADR 0021). Con el juego real, tres de las funciones que hay que cambiar ya se habían ejecutado.
 
 ## Decisión
 

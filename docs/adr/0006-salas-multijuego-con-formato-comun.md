@@ -1,6 +1,5 @@
 # 0006. Salas multijuego con formato común de familia
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 - Precisado por 0015: el equipo viaja como resumen (`WirePartyMon`) y `POSITION` da el mundo.
 - Precisado por 0014: el transporte es un servidor de salas con WebSocket en Cloudflare, con su protocolo de sala.

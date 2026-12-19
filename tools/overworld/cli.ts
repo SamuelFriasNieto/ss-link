@@ -1,18 +1,25 @@
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
-// bici, que se limpia al cargar un estado y, sobre todo, que no se queda en la partida al guardar lo más deprisa posible.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>]
+// bici, con su Pokémon detrás y su variocolor (ADR 0049), que se limpia al cargar un estado y, sobre todo, que no se queda
+// en la partida al guardar lo más deprisa posible. En las capturas, una cruz donde `ON_SCREEN` dice que está cada cabeza.
+// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>] [--interaccion]
+// --interaccion usa una copia de totodile-segundo. Añade --dialogo tools/overworld/dialogo.json para probar
+// la prioridad al compartir casilla. El último paso del plan pulsa A mirando hacia arriba ante un personaje.
+// Comprobado en SoulSilver ES y EN con la misma copia, incluido el guardado y la reapertura en otro proceso.
 // El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él, vale para una partida
 // normal. Con --dialogo, otro plan que va desde ahí hasta hablar con alguien (su último paso abre el diálogo): comprueba
 // que el amigo sigue y que, si ese alguien guarda la partida, no se queda en ella. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type VideoFrame } from '@ss-link/core';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { type Actor, OVERWORLD } from '@ss-link/family-pokemon';
+import { type Actor, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { watchField } from '../../packages/engines/pokemon-hgss/src/overworld/field-watch';
+import { installInteraction } from '../../packages/engines/pokemon-hgss/src/overworld/interaction';
+import { createOverworld } from '../../packages/engines/pokemon-hgss/src/overworld/overworld';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
 
@@ -20,12 +27,14 @@ import { png } from '../headless/png';
 const COUNT_ONLY = '--contar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
+const interaction = args.indexOf('--interaccion');
+if (interaction >= 0) args.splice(interaction, 1);
 const talkAt = args.indexOf('--dialogo');
 const talkPath = talkAt < 0 ? '' : resolve(from, args.splice(talkAt, 2)[1] ?? '');
 const countOnly = args[0] === COUNT_ONLY;
 const [romPath, savPath, shotsDir, planPath] = args.slice(countOnly ? 1 : 0).map((a) => (a ? resolve(from, a) : ''));
 if (!savPath) {
-  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>]');
+  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>] [--interaccion]');
   process.exit(1);
 }
 
@@ -65,10 +74,14 @@ async function main(): Promise<void> {
 
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
+  ports.set(ROM, { read: async (offset: number, length: number) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
   hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
-  const overworld = capabilities.get(OVERWORLD);
+  let overworld = capabilities.get(OVERWORLD);
   if (isUnavailable(overworld)) throw new Error(overworld.reason);
+  const onScreen = capabilities.get(ON_SCREEN);
+  // El motor lee de la ROM lo que necesita (el trozo del mapa, ADR 0049): aquí el juego avanza sin soltar el hilo.
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
   let friends = new Map<string, Actor>();
   let seen: string[] = [];
@@ -100,23 +113,45 @@ async function main(): Promise<void> {
     return frames + 2;
   };
   const shot = (name: string) => {
-    if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
+    if (!shotsDir || !image) return;
+    const marked = { ...image, rgba: image.rgba.slice() };
+    const { self, friends: spots } = isUnavailable(onScreen) ? { self: null, friends: new Map() } : onScreen.where();
+    for (const spot of [self, ...spots.values()]) {
+      if (!spot) continue;
+      for (let d = -4; d <= 4; d++) {
+        for (const [x, y] of [[Math.round(spot.x) + d, Math.round(spot.y)], [Math.round(spot.x), Math.round(spot.y) + d]]) {
+          if (x < 0 || y < 0 || x >= marked.width || y >= 192) continue;
+          marked.rgba.set([255, 0, 255, 255], (y * marked.width + x) * 4);
+        }
+      }
+    }
+    png(join(shotsDir, `${name}.png`), marked);
   };
   /**
    * Los personajes nuestros que hay en la memoria, con su casilla. No usa el código del motor, para no repetir sus errores: busca en toda
    * la memoria algo activo, con un número nuestro y con una tarea que le apunte.
    */
-  const ours = (): { x: number; z: number }[] => {
+  const ours = ([from, to] = [232, 245]): { id: number; x: number; z: number; sprite: number; param: number[] }[] => {
     const view = emu.read('main')!;
-    const found: { x: number; z: number }[] = [];
+    const found: { id: number; x: number; z: number; sprite: number; param: number[] }[] = [];
     for (let a = 0x02200000; a < 0x023c0000; a += 4) {
       const n = view.u32(a + 8)!;
       const task = view.u32(a + 0xb0)!;
-      if (n >= 232 && n <= 238 && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) found.push({ x: view.u32(a + 100)!, z: view.u32(a + 108)! });
+      if (n >= from && n <= to && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) {
+        found.push({ id: n, x: view.u32(a + 100)!, z: view.u32(a + 108)!, sprite: view.u32(a + 16)!, param: [0, 4, 8].map((o) => view.u32(a + 0x38 + o)!) });
+      }
     }
     return found;
   };
+  /** Amigos y sus Pokémon: todo lo nuestro. */
   const inTheGame = () => ours().length;
+  const mons = () => ours([239, 245]);
+  /** Nuestra función del variocolor (ADR 0049), por su marca, en la memoria libre. */
+  const lookInstalled = () => {
+    const view = emu.read('main')!;
+    for (let a = 0x023c0000; a < 0x023e0000; a += 16) if (view.u32(a) === 0x4b4f4c53) return true;
+    return false;
+  };
 
   const follow = (steps: PlanStep[]) => {
     for (const step of steps) {
@@ -147,14 +182,52 @@ async function main(): Promise<void> {
     return;
   }
   console.log(`${id.match.label} · mapa ${me.mapId} (${me.x}, ${me.y}) · ${me.outdoors ? 'exterior' : 'interior'}`);
+  console.log(`      tu Pokémon que sigue: ${me.follower ? JSON.stringify(me.follower) : 'ninguno a la vista'}`);
 
+  const watch = watchField(emu, 'main');
+  const talk = interaction >= 0 ? installInteraction(emu, 'main') : null;
+  if (interaction >= 0 && !talk) throw new Error('No se pudo instalar la interacción');
+  const normal = overworld;
+  if (talk) overworld = createOverworld({ ports }, watch, undefined, undefined, talk);
   watching = true;
-  const ana: Actor = { ...me, x: me.x - 1, y: me.y - 1, facing: 'down', look: 'girl', pace: 'walk' };
+  // Sin el Pokémon que te sigue a ti: el suyo se pone aparte.
+  const here: Actor = { ...me };
+  delete here.follower;
+  const ana: Actor = { ...here, x: me.x - 1, y: me.y - 1, facing: 'down', look: 'girl', pace: 'walk' };
   const put = (change: Partial<Actor>, frames: number) => {
     friends = new Map([['ana', { ...ana, ...change }]]);
     run(frames);
   };
   put({}, 10);
+  if (talk) {
+    // Partida totodile-segundo: mirando hacia arriba, con una casilla libre delante.
+    const front = { x: me.x, y: me.y - 1, facing: 'up' as const };
+    put(front, 70);
+    shot('a-antes');
+    const friend = () => watch.read()!.characters.find((c) => c.id === 232)!;
+    const state = emu.saveState()!;
+    // Simula un desnivel cambiando únicamente la altura 3D del amigo.
+    emu.write('main', friend().at + 0x74, new Uint8Array(Uint32Array.of(friend().position[1] + 0x20000).buffer));
+    press(['A'], 4, 20);
+    check(!talk.peer && !watch.read()!.busy, 'a otra altura no se habla con el amigo');
+    check(emu.loadState(state), 'recupera el mapa con los enganches instalados');
+    press(['A'], 4, 30);
+    check(talk.peer === 'ana' && watch.read()!.busy, 'A reconoce a Ana');
+    put({ x: me.x + 4, pace: 'bike' }, 80);
+    press(['DOWN'], 30, 20);
+    const paused = watch.read()!;
+    check(paused.player.x === me.x && paused.player.z === me.y && paused.player.facing === 0, 'el jugador no se mueve');
+    check(friend().facing === 1 && friend().x === front.x && friend().z === front.y && friend().sprite === 97, 'Ana se gira y espera aunque se mueva en remoto');
+    shot('a-hablando');
+    talk.cancel();
+    run(60);
+    check(!watch.read()!.busy && !talk.peer && friend().x === me.x + 4, 'al cancelar vuelve el mapa y se actualiza Ana');
+    shot('a-cancelar');
+    friends.clear();
+    run(30);
+    overworld = normal;
+    put({}, 10);
+  }
   shot('1-aparece');
   check(seen.includes('ana') && inTheGame() === 1, 'el amigo aparece');
   put({ x: ana.x - 1 }, 8);
@@ -171,6 +244,32 @@ async function main(): Promise<void> {
   check(seen.includes('ana') && inTheGame() === 1, 'al irse lejos de golpe no deja a nadie atrás');
   put({}, 10);
 
+  // Su Pokémon detrás (ADR 0049): un Quilava variocolor.
+  const quilava = { species: 156, form: 0, female: false, shiny: true, x: ana.x, y: ana.y - 1, facing: 'down' as const };
+  put({ follower: quilava }, 20);
+  shot('7-pokemon');
+  const [mon] = mons();
+  check(inTheGame() === 2 && mon?.x === quilava.x && mon.z === quilava.y, 'su Pokémon aparece detrás');
+  check(mon?.param[0] === 156 && (mon.param[2] & 1) === 1, `  con su especie y su variocolor (datos: ${mon?.param.join(', ')}, dibujo ${mon?.sprite})`);
+  check(lookInstalled(), '  y el juego dibuja el variocolor de los nuestros');
+  for (let i = 1; i <= 3; i++) put({ x: ana.x - i, follower: { ...quilava, x: ana.x - i + 1, y: ana.y, facing: 'left' } }, 18);
+  shot('8-pokemon-andando');
+  check(mons()[0]?.x === ana.x - 2 && inTheGame() === 2, '  y la sigue al andar');
+  put({ pace: 'bike' }, 10);
+  check(inTheGame() === 1, '  en bici se va');
+  put({ follower: { ...quilava, shiny: false, species: 74, x: ana.x + 1, y: ana.y } }, 20);
+  shot('9-otro-pokemon');
+  check(mons()[0]?.param[0] === 74 && (mons()[0].param[2] & 1) === 0, '  si cambia de Pokémon, cambia');
+  // Para comparar en la captura: el de Ana, variocolor; el de Luis, el mismo sin variocolor.
+  friends = new Map([
+    ['ana', { ...ana, follower: { ...quilava, x: ana.x - 1, y: ana.y } }],
+    ['luis', { ...ana, x: ana.x + 3, look: 'boy', follower: { ...quilava, shiny: false, x: ana.x + 4, y: ana.y } }],
+  ]);
+  run(40);
+  shot('11-variocolor');
+  put({}, 10);
+
+  put({ follower: quilava }, 20);
   const state = emu.saveState()!;
   friends = new Map();
   run(10);
@@ -179,15 +278,17 @@ async function main(): Promise<void> {
     check(emu.loadState(state), `carga un estado que lo tiene dentro (${i + 1})`);
     run(10);
     check(inTheGame() === 0, '  y lo limpia');
-    put({}, 10);
-    check(inTheGame() === 1, '  y puede volver a aparecer');
+    put({ follower: quilava }, 20);
+    check(inTheGame() === 2, '  y puede volver a aparecer, con su Pokémon');
     friends = new Map();
   }
 
   // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A.
-  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }]));
-  run(30);
-  check(inTheGame() === 7, 'caben siete amigos');
+  const withMon = (a: Actor, i: number): Actor => ({ ...a, follower: { ...quilava, species: 152 + i, shiny: i % 2 === 0, x: a.x, y: a.y - 1 } });
+  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, withMon({ ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }, i)]));
+  run(60);
+  shot('10-siete');
+  check(inTheGame() === 14, `caben siete amigos con sus Pokémon (hay ${inTheGame()})`);
   speed = 5;
   const before = emu.saveRam()!.slice();
   const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
@@ -206,7 +307,7 @@ async function main(): Promise<void> {
   for (let i = 0; i < 4; i++) press(['B'], 4, 60);
   run(120);
   shot('6-despues');
-  check(inTheGame() === 7, 'al terminar, vuelven todos');
+  check(inTheGame() === 14, `al terminar, vuelven todos (hay ${inTheGame()})`);
 
   const counted = inTheSave();
   check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);
@@ -216,11 +317,24 @@ async function main(): Promise<void> {
     speed = 1;
     friends = new Map();
     run(60);
-    follow(talkPlan);
+    if (talk) {
+      follow(talkPlan.slice(0,-1));
+      const f = watch.read()!;
+      const other = f.characters.find((c) => c.id < 232 && c.x === f.player.x && c.z === f.player.z - 1);
+      if (!other) throw new Error(`Sin personaje delante de ${f.player.x}, ${f.player.z}`);
+      put({ x: other.x, y: other.z }, 30);
+      check(ours().some((c) => c.id === 232 && c.x === other.x && c.z === other.z), 'Ana comparte casilla con el personaje');
+      shot('a-solapados');
+      follow(talkPlan.slice(-1));
+      check(talkingTo() === other.at, 'el personaje del juego tiene prioridad');
+      shot('a-prioridad');
+    } else follow(talkPlan);
     const now = overworld.self();
     const npc = talkingTo();
     if (npc === null || typeof now === 'string' || isUnavailable(now)) throw new Error('El plan de --dialogo no acaba hablando con nadie');
-    const beside: Actor = { ...now, x: now.x - 1, y: now.y + 1, facing: 'down', look: 'girl', pace: 'walk' };
+    const there: Actor = { ...now };
+    delete there.follower;
+    const beside: Actor = { ...there, x: now.x - 1, y: now.y + 1, facing: 'down', look: 'girl', pace: 'walk' };
     friends = new Map([['ana', beside]]);
     run(10);
     check(talkingTo() !== null && seen.includes('ana') && inTheGame() === 1, 'el amigo aparece aunque estés hablando');

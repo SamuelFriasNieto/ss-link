@@ -1,6 +1,5 @@
 # 0010. React para la interfaz
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

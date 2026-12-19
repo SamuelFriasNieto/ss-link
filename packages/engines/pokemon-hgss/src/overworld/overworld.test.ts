@@ -1,7 +1,8 @@
 import { isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
-import type { Actor } from '@ss-link/family-pokemon';
+import type { Actor, Follower } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FakeGame } from '../test/fake-game';
+import { FollowerLook } from './follower-look';
 import { createOverworld } from './overworld';
 
 const NOCLIP = 1 << 18;
@@ -11,12 +12,13 @@ const PAUSED = 1 << 6;
 
 const ana: Actor = { world: 'johto', mapId: 33, x: 652, y: 407, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
 
-const start = (slots?: number) => {
-  const game = new FakeGame(slots);
+const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[1]) => {
+  const game = new FakeGame(slots, options);
   game.enterMap(33, 654, 408);
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
-  const overworld = createOverworld({ ports });
+  const monLook = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
+  const overworld = createOverworld({ ports }, undefined, undefined, monLook);
   /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
   const play = (frames: number, friends: Record<string, Actor> = {}) => {
     let seen: string[] = [];
@@ -27,6 +29,13 @@ const start = (slots?: number) => {
     return seen;
   };
   return { game, overworld, play };
+};
+
+/** Como `start`, cuando ya se ha leído de la ROM el trozo del mapa (para los Pokémon de los amigos). */
+const startReady = async (...args: Parameters<typeof start>) => {
+  const started = start(...args);
+  for (let i = 0; i < 3; i++) await Promise.resolve();
+  return started;
 };
 
 beforeEach(() => void vi.useFakeTimers());
@@ -98,6 +107,90 @@ describe('self: cómo te ven los demás', () => {
     const { game, overworld } = start();
     game.leaveMap();
     expect(overworld.self()).toBe('away');
+  });
+});
+
+describe('self: con tu Pokémon que sigue (ADR 0049)', () => {
+  test('especie, forma, sexo, variocolor, casilla y hacia dónde mira', () => {
+    const { game, overworld } = start();
+    game.follow(74, { gender: 1, shiny: true, form: 2 });
+    expect(overworld.self()).toMatchObject({ x: 654, y: 408, follower: { species: 74, form: 2, female: true, shiny: true, x: 654, y: 409, facing: 'down' } });
+  });
+
+  test('macho o sin sexo no es hembra', () => {
+    const { game, overworld } = start();
+    game.follow(81, { gender: 2 });
+    expect(overworld.self()).toMatchObject({ follower: { species: 81, female: false, shiny: false } });
+  });
+
+  test('si el juego no lo tiene activo, no va', () => {
+    const { game, overworld } = start();
+    game.follow(74);
+    game.followActive = false;
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('escondido (en bici, haciendo Surf, en un mapa que no lo deja), tampoco', () => {
+    const { game, overworld } = start();
+    const mon = game.follow(74);
+    game.w(mon.at, mon.flags | HIDE);
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('si su personaje no es el 253 o no está en el mapa, tampoco', () => {
+    const { game, overworld } = start();
+    const mon = game.follow(74);
+    game.w(mon.at + 8, 12);
+    expect(overworld.self()).not.toHaveProperty('follower');
+    game.w(mon.at + 8, 253);
+    game.w(mon.at, 0);
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('una especie que no existe no va', () => {
+    const { game, overworld } = start();
+    game.follow(0);
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('sin Pokémon que sigue, el de siempre', () => {
+    const { overworld } = start();
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+});
+
+describe('where: dónde sale cada uno en la pantalla (ADR 0048)', () => {
+  test('tú, encima de la cabeza, en el centro de la pantalla de arriba', () => {
+    const { overworld } = start();
+    const { self, friends } = overworld.where();
+    expect(self?.screen).toBe(0);
+    expect(self?.x).toBeCloseTo(128, 0);
+    expect(self!.y).toBeLessThan(96 - 12);
+    expect(self!.y).toBeGreaterThan(96 - 40);
+    expect(friends.size).toBe(0);
+  });
+
+  test('un amigo que se ve, donde está; uno que no, no sale', () => {
+    const { overworld, play } = start();
+    play(3, { ana, luis: { ...ana, mapId: 70, outdoors: false } });
+    const { self, friends } = overworld.where();
+    expect([...friends.keys()]).toEqual(['ana']);
+    const spot = friends.get('ana')!;
+    expect(spot.x).toBeLessThan(self!.x); // dos casillas a la izquierda
+    expect(spot.y).toBeLessThan(self!.y); // y una más arriba
+  });
+
+  test('lejos, fuera de la pantalla y del lado en que está', () => {
+    const { overworld, play } = start();
+    play(3, { ana: { ...ana, x: 700 } });
+    expect(overworld.where().friends.get('ana')!.x).toBeGreaterThan(256);
+  });
+
+  test('sin mapa en marcha, nadie', () => {
+    const { game, overworld, play } = start();
+    play(3, { ana });
+    game.leaveMap();
+    expect(overworld.where()).toEqual({ self: null, friends: new Map() });
   });
 });
 
@@ -237,6 +330,143 @@ describe('show: los amigos en tu mapa', () => {
     game.roomForMore = true;
     expect(play(10, { ana })).toEqual([]);
     expect(play(40, { ana })).toEqual(['ana']);
+  });
+});
+
+describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
+  const geodude: Follower = { species: 74, form: 0, female: false, shiny: false, x: 652, y: 406, facing: 'down' };
+  const withMon: Actor = { ...ana, follower: geodude };
+
+  test('aparece donde está, con su dibujo, atravesable, sin quedarse para siempre y con sus datos', async () => {
+    const { game, play } = await startReady();
+    expect(play(6, { ana: withMon })).toEqual(['ana']);
+    expect(game.friends).toHaveLength(1);
+    expect(game.followers).toMatchObject([{ id: 239, map: 33, sprite: 503, x: 652, z: 406, facing: 1, param: [74, 0x100 + 74, 0] }]);
+    expect(game.followers[0].flags & NOCLIP).toBe(NOCLIP);
+    expect(game.followers[0].flags & KEEP).toBe(0);
+  });
+
+  test('con su variocolor, que el juego ya ve al preparar su dibujo', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: { ...ana, follower: { ...geodude, shiny: true } } });
+    expect(game.followers[0].param[2] & 1).toBe(1);
+    expect(game.drawnAs.get(game.followers[0].at)).toEqual({ id: 239, shiny: true });
+  });
+
+  test('sus datos se ponen al crearlo, una vez, no en cada fotograma', async () => {
+    const { game, play } = await startReady();
+    play(30, { ana: withMon });
+    expect(game.paramCalls).toBe(1);
+  });
+
+  test('si cambia el variocolor, se crea de nuevo: el juego elige su paleta al crearlo', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: withMon });
+    play(8, { ana: { ...ana, follower: { ...geodude, shiny: true } } });
+    expect(game.followers).toMatchObject([{ param: [74, 0x100 + 74, 1] }]);
+    expect(game.paramCalls).toBe(2);
+  });
+
+  test('hasta que el juego no está listo para dibujarlo como el tuyo, no se pone', async () => {
+    const { game, play } = await startReady();
+    game.ram.fill(0, game.fieldOverlay.base - 0x02000000, game.fieldOverlay.base - 0x02000000 + game.fieldOverlay.code.length);
+    expect(play(6, { ana: withMon })).toEqual(['ana']);
+    expect(game.followers).toEqual([]);
+  });
+
+  test('anda hasta donde está ahora, al paso de su jugador', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: withMon });
+    const at = game.followers[0].at;
+    play(40, { ana: { ...withMon, x: 651, follower: { ...geodude, x: 651, facing: 'left' } } });
+    expect(game.followers).toMatchObject([{ at, x: 651, z: 406, facing: 2 }]);
+  });
+
+  test('si cambia de Pokémon, se cambia', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: withMon });
+    play(8, { ana: { ...ana, follower: { ...geodude, species: 156 } } });
+    expect(game.followers).toMatchObject([{ sprite: 586, param: [156, 0x100 + 156, 0] }]);
+  });
+
+  test('si deja de llevarlo (la bici, el Surf), se quita, y el amigo sigue', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: withMon });
+    expect(play(3, { ana })).toEqual(['ana']);
+    expect(game.followers).toEqual([]);
+    expect(game.friends).toHaveLength(1);
+  });
+
+  test('cada amigo con el suyo; si uno se va, se van él y su Pokémon', async () => {
+    const { game, play } = await startReady();
+    const luis: Actor = { ...ana, x: 656, follower: { ...geodude, species: 156, x: 656, y: 406 } };
+    play(12, { ana: withMon, luis });
+    expect(game.followers.map((o) => o.id).sort()).toEqual([239, 240]);
+    play(6, { luis });
+    expect(game.friends.map((o) => o.id)).toEqual([233]);
+    expect(game.followers).toMatchObject([{ id: 240, sprite: 586 }]);
+  });
+
+  test('con un menú, una puerta o un combate se quita, como su jugador', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: withMon });
+    game.busy = true;
+    play(4, { ana: withMon });
+    expect(game.followers).toEqual([]);
+    game.busy = false;
+    play(6, { ana: withMon });
+    expect(game.followers).toHaveLength(1);
+  });
+
+  test('un resto de un estado o de una partida se borra, aunque no haya nadie en la sala', async () => {
+    const { game, play } = await startReady();
+    game.put(241, 33, 503, 650, 400, 1);
+    play(3);
+    expect(game.followers).toEqual([]);
+  });
+
+  test.each(['getSprite', 'offset', 'setParams', 'redraw'] as const)('en una versión sin %s, el amigo se ve sin su Pokémon', async (withoutFollower) => {
+    const { game, play } = await startReady(undefined, { withoutFollower });
+    expect(play(6, { ana: withMon })).toEqual(['ana']);
+    expect(game.followers).toEqual([]);
+  });
+
+  test('pide el variocolor al juego solo mientras hay algún Pokémon que enseñar', async () => {
+    const game = new FakeGame();
+    game.enterMap(33, 654, 408);
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    const look = { keep: vi.fn(() => null) };
+    const overworld = createOverworld({ ports }, undefined, undefined, look);
+    overworld.show(new Map([['ana', ana]]));
+    expect(look.keep).not.toHaveBeenCalled();
+    overworld.show(new Map([['ana', withMon]]));
+    expect(look.keep).toHaveBeenCalledWith({ create: 0x0205e294, setParams: 0x02069ee8, redraw: 0x0205e3ac });
+    overworld.show(new Map([['ana', { ...withMon, mapId: 70, outdoors: false }]]));
+    expect(look.keep).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['a cientos de casillas', { x: 652 + 300, y: 406 }],
+    ['a tres casillas', { x: 652, y: 404 }],
+  ])('uno %s de su jugador no llega al juego: la casilla la escribe otro jugador', async (_where, far) => {
+    const { game, play } = await startReady();
+    expect(play(10, { ana: { ...ana, follower: { ...geodude, ...far } } })).toEqual(['ana']);
+    expect(game.friends).toHaveLength(1);
+    expect(game.followers).toEqual([]);
+  });
+
+  test('pegado a su jugador, en diagonal, sí (al girar se queda un paso atrás)', async () => {
+    const { game, play } = await startReady();
+    play(10, { ana: { ...ana, follower: { ...geodude, x: 653, y: 406 } } });
+    expect(game.followers).toHaveLength(1);
+  });
+
+  test('tu propio Pokémon no se toca', async () => {
+    const { game, play } = await startReady();
+    const mine = game.follow(81);
+    play(6, { ana: withMon });
+    expect(game.objects().find((o) => o.at === mine.at)).toMatchObject({ id: 253, sprite: 503 });
   });
 });
 
@@ -482,4 +712,29 @@ describe('si algo no cuadra, no se escribe nada', () => {
     expect(isUnavailable(overworld.self())).toBe(true);
     expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
   });
+});
+
+test('al hablar se queda mirando al jugador aunque se mueva en remoto y al irse no hereda la charla otro amigo', () => {
+  const game = new FakeGame();
+  game.enterMap(33, 654, 408);
+  const ports = new PortRegistry();
+  ports.set(MEMORY, game.memory);
+  let active = false;
+  const talk = { current: () => active ? game.friends[0]?.id ?? null : null, cancel: vi.fn(() => { active = false; }), peer: null as string | null };
+  const map = createOverworld({ ports }, undefined, undefined, undefined, talk);
+  const play = (name: string, actor: Actor) => {
+    for (let i = 0; i < 20; i++) {
+      map.show(new Map([[name, actor]]));
+      game.tick();
+    }
+  };
+  play('ana', { ...ana, x: 654, y: 409 });
+  game.busy = true;
+  active = true;
+  play('ana', { ...ana, x: 670, pace: 'bike' });
+  expect(talk.peer).toBe('ana');
+  expect(game.friends[0]).toMatchObject({ x: 654, z: 409, facing: 0 });
+  play('luis', ana);
+  expect(talk.cancel).toHaveBeenCalled();
+  expect(talk.peer).toBeNull();
 });

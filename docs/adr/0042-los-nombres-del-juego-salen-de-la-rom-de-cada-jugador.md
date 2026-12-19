@@ -1,6 +1,5 @@
 # 0042. Los nombres del juego salen de la ROM de cada jugador
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto

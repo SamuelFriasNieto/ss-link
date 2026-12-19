@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, describe, expect, test } from 'vitest';
 import { lookOf } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg } from '../messages';
-import { FriendPanel } from './FriendPanel';
+import { FriendPanel, BattleSettings } from './FriendPanel';
 
 afterEach(cleanup);
 
@@ -57,7 +57,7 @@ describe('FriendPanel', () => {
     expect(asked.at(-1)).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
   });
 
-  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0021)', () => {
+  test('al pasar el ratón por un Pokémon de un amigo sale su tarjeta, como la tuya (ADR 0051)', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
     const details = {
@@ -271,10 +271,43 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     expect(screen.getByText('Sin combates en pareja. Esta versión del juego no permite los combates en pareja')).toBeTruthy();
   });
 
+  test('«Unirme a los salvajes de mi pareja» viene marcada, y se puede desmarcar', () => {
+    const asked = open(undefined, {});
+    const box = screen.getByLabelText('Unirme a los salvajes de mi pareja') as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    expect(asked.at(-1)).toEqual({ t: 'wild-join', on: false });
+  });
+
   test('si te unes siempre, lo dice y se puede cambiar', () => {
     const asked = open(undefined, { always: true });
     expect(screen.getByText(/Te unes siempre a sus combates/)).toBeTruthy();
     click('Preguntarme antes');
     expect(asked.at(-1)).toEqual({ t: 'battle-ask-first' });
   });
+});
+
+test('solo ofrece ajustes con soporte y envía el cambio de la pareja', () => {
+  const { ch, asked, send } = channel();
+  render(<BattleSettings channel={ch} />);
+  expect(asked).toEqual([{ t: 'ready' }]);
+  expect(screen.queryByLabelText('Dificultad')).toBeNull();
+  const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
+  send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings } } });
+  fireEvent.change(screen.getByLabelText('Dificultad'), { target: { value: 'Hard' } });
+  expect(asked.at(-1)).toEqual({ t: 'duo-settings', settings: { ...settings, difficulty: 'Hard' } });
+  fireEvent.change(screen.getByLabelText('Jefes'), { target: { value: '' } });
+  expect(asked.at(-1)).toEqual({ t: 'duo-settings', settings: { ...settings, bosses: null } });
+});
+
+test('las flechas permiten recorrer varios niveles sin perder el foco', () => {
+  const { ch, send } = channel();
+  render(<BattleSettings channel={ch} />);
+  const settings = { difficulty: 'Normal', trainers: -2, bosses: -2 } as const;
+  send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: true, settings } } });
+  const control = screen.getByLabelText('Entrenadores');
+  control.focus();
+  fireEvent.keyDown(control, { key: 'ArrowDown' });
+  fireEvent.change(control, { target: { value: '-1' } });
+  expect(document.activeElement).toBe(control);
 });

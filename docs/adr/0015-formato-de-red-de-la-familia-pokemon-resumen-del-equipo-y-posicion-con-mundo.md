@@ -1,11 +1,11 @@
 # 0015. Formato de red de la familia Pokémon: resumen del equipo y posición con mundo
 
-- Estado: Aceptado (modificado por 0021: el resumen del equipo lleva también el detalle de la tarjeta)
 - Fecha: 2026-12-11
+- Precisado por 0051: el resumen del equipo lleva también el detalle de la tarjeta.
 
 ## Contexto
 
-El panel de amigos de la fase 2 (`docs/superpowers/specs/2026-12-10-red-y-salas-design.md`) muestra, de cada jugador de la sala, su posición (solo si está en el mismo mundo, ADR 0006) y su equipo con mote, especie, nivel y PS.
+El panel de amigos de la fase 2 muestra, de cada jugador de la sala, su posición (solo si está en el mismo mundo, ADR 0006) y su equipo con mote, especie, nivel y PS.
 
 La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`. Pero había tres problemas:
 

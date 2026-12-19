@@ -40,6 +40,21 @@ export interface Actor {
   facing: Facing;
   look: ActorLook;
   pace: ActorPace;
+  /** El Pokémon que le sigue, solo mientras el juego lo enseña (ADR 0049). Un motor que no sabe dibujarlo lo ignora. */
+  follower?: Follower;
+}
+
+/** El Pokémon que sigue a un jugador, tal como se ve (ADR 0049). */
+export interface Follower {
+  /** Número nacional. */
+  species: number;
+  form: number;
+  female: boolean;
+  shiny: boolean;
+  /** Casilla, en el mismo mapa que su jugador. */
+  x: number;
+  y: number;
+  facing: Facing;
 }
 
 /** El mapa del juego por dentro: tu personaje y los de tus amigos (ADR 0028). */
@@ -55,6 +70,22 @@ export interface Overworld {
    * acabe en la partida guardada. Devuelve los ids de los que se ven ahora mismo.
    */
   show(friends: ReadonlyMap<string, Actor>): string[];
+}
+
+/** Un punto de una de las pantallas de la consola (el índice de su `ScreenArea`), en sus píxeles. Puede caer fuera. */
+export interface ScreenSpot {
+  screen: number;
+  x: number;
+  y: number;
+}
+
+/** Dónde sale cada personaje en la pantalla, para dibujar encima del juego (ADR 0048). */
+export interface OnScreen {
+  /**
+   * Encima de la cabeza de cada personaje de tu mapa: tú (`self`) y los amigos que se pasaron a `Overworld.show` y se ven
+   * ahora (`friends`, por id de jugador). Un punto fuera de la pantalla dice hacia dónde está. Sin mapa en marcha, nadie.
+   */
+  where(): { self: ScreenSpot | null; friends: ReadonlyMap<string, ScreenSpot> };
 }
 
 /** De quién es una partida: la reconoce en otra sala, otro día o tras cargar un estado (ADR 0030). */
@@ -79,6 +110,12 @@ export interface StoryGift {
   got: string[];
 }
 
+/** Los jefes y los entrenadores corrientes vencidos, como en `Story.beaten` y `Story.trainers`. */
+export interface StoryProgress {
+  beaten: StoryBoss[];
+  trainers: number[];
+}
+
 /** La historia de una partida: qué jefes ha vencido, y alcanzar a otra que va por delante (ADR 0030). */
 export interface Story {
   /** De quién es la partida cargada. No disponible sin partida empezada, o con una versión que no se reconoce. */
@@ -90,6 +127,11 @@ export interface Story {
    * que les da su juego, en orden. No disponible en los mismos casos que `beaten` (ADR 0033).
    */
   trainers(): number[] | Unavailable;
+  /**
+   * Lo mismo, pero en lo último que se ha guardado dentro del juego: es lo que quedará si se sale ahora (ADR 0043). Todo
+   * vacío si lo guardado es de otra partida o no hay nada. No disponible si no se sabe.
+   */
+  saved(): StoryProgress | Unavailable;
   /** El jefe con esa clave en esta historia, o null si no es de ella. */
   boss(key: string): StoryBoss | null;
   /**
@@ -103,14 +145,32 @@ export interface Story {
   catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
+/** Dos salvajes que esperan a la pareja (ADR 0050). Todo son números del juego de quien los ha encontrado. */
+export interface DuoWild {
+  /** Las especies: la del que ha salido y la del segundo. */
+  species: number[];
+  /** La entrada al combate y su música. */
+  transition: number;
+  music: number;
+}
+
 /** Un combate de la historia que espera a que se decida si es a solas o en pareja (ADR 0038). */
 export interface DuoChallenge {
-  /** Los entrenadores, por el número que les da su juego: uno, o dos que retan juntos. */
+  /** Los entrenadores, por el número que les da su juego: uno, o dos que retan juntos. Ninguno si son salvajes. */
   trainers: number[];
   /** Sus nombres, para la interfaz. */
   names: string[];
   /** El escenario del combate, del juego del retado: el fondo y, en el byte de arriba, el suelo. */
   scene?: number;
+  /** Si son dos salvajes en vez de entrenadores (ADR 0050). */
+  wild?: DuoWild;
+  /**
+   * Un contrario que reta a cada uno en su propio juego, como un miembro de la Liga (ADR 0057): si los dos de la pareja esperan
+   * ante el mismo `seat`, un solo combate cuenta en las dos partidas. Es una clave del motor; quien la usa solo la compara.
+   */
+  seat?: string;
+  /** Con `seat`: si esta partida ya lo ha superado antes (ha ganado la Liga). Decide el juego de quien no. */
+  cleared?: boolean;
 }
 
 /** Un paquete entre los dos juegos de un combate en pareja. Solo el juego sabe qué dice. */
@@ -140,6 +200,8 @@ export interface DuoOutcome {
   prize: number;
   /** Los de esta partida que han subido de nivel, y a cuál. */
   levels: { name: string; level: number }[];
+  /** Con unos salvajes (ADR 0050): los nombres de lo que ha capturado esta partida. */
+  caught?: string[];
 }
 
 /** Un Pokémon que, al subir de nivel, quiere aprender un movimiento y ya tiene cuatro. */
@@ -151,6 +213,13 @@ export interface DuoMove {
   knows: number[];
 }
 
+/** Ajustes compartidos de la pareja. Cada desfase es de −50 a +50, o null para dejar los niveles del juego. */
+export interface DuoSettings {
+  difficulty: 'Normal' | 'Hard' | 'Harder';
+  bosses: number | null;
+  trainers: number | null;
+}
+
 /**
  * Los combates de la historia en pareja (ADR 0038): uno es retado por un entrenador, y el otro se une desde donde esté.
  * Quien la usa decide con quién y lleva los paquetes; quien la implementa, cuándo y cómo, sin saber de salas.
@@ -158,15 +227,33 @@ export interface DuoMove {
 export interface DuoBattle {
   /** Si en este juego y en esta partida se puede, o por qué no. Los motivos duran: estar en otro combate va en `phase`. */
   available(): true | Unavailable;
-  /** Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. */
-  expect(partner: boolean): void;
+  /**
+   * Si hay alguien a quien preguntar. Solo entonces se hace esperar a los combates de la historia. `wild`: además, la pareja
+   * está cerca y puede unirse ya a un salvaje (ADR 0050); solo entonces se hace esperar a los encuentros con salvajes.
+   */
+  expect(partner: boolean, wild?: boolean): void;
+  /**
+   * Si este juego puede unirse ya a dos salvajes de la pareja: el mapa libre, Pokémon que pueden luchar y nada que lo impida
+   * (un Repelente). Un juego sin salvajes en pareja no la tiene (ADR 0009).
+   */
+  wildReady?(): boolean;
+  /** Anular, sin combate, los salvajes que esperan: la pareja ha encontrado los suyos a la vez y entra en los de ella. */
+  drop?(): void;
   phase(): DuoPhase;
   /** El combate que espera, o null. */
   challenge(): DuoChallenge | null;
   /** Que el combate que espera siga a solas. */
   fightAlone(): void;
   /** Que el combate que espera sea en pareja. */
-  fightTogether(): void;
+  fightTogether(settings?: DuoSettings, partnerLevel?: number): void;
+  /** Solo en motores con ajustes de dificultad. Máximo de los que han entrado al combate. */
+  fighterLevel?(): number | undefined;
+  /**
+   * Que el combate que espera sea en pareja, pero lo decida el juego de la pareja, que espera ante el mismo `seat` (ADR 0057):
+   * este juego es el compañero, y su combate cuenta en su partida como si lo hubiera ganado a solas. `lead` es el combate de la
+   * pareja. Un motor que no sabe hacerlo no la tiene (ADR 0009), y cada uno pelea el suyo.
+   */
+  fightBeside?(lead: DuoChallenge): void;
   /** Unirse al combate de otro, en cuanto el mapa esté libre. */
   join(challenge: DuoChallenge): void;
   /** Dejar de esperar para unirse. Con el combate ya empezado no hace nada: para eso está `partnerGone`. */
@@ -186,6 +273,16 @@ export interface DuoBattle {
   moves(): readonly DuoMove[];
   /** Su respuesta: el que olvida, por su sitio (0 a 3), o null para no aprenderlo. */
   learn(pid: number, move: number, instead: number | null): void;
+}
+
+/** La experiencia para los Pokémon del equipo que no combaten (ADR 0044). */
+export interface ExpShare {
+  /**
+   * Qué parte de lo que gana cada uno de los que combaten ganan los demás del equipo: de 0 (apagado, el juego tal cual) a
+   * 100. Se llama en cada `frame`, también apagado, y cuenta desde el siguiente rival debilitado. Quien la implementa
+   * decide cuándo y cómo tocar el juego. Devuelve si en este juego se puede, o por qué no.
+   */
+  share(percent: number): true | Unavailable;
 }
 
 /** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */
@@ -213,10 +310,14 @@ export const POSITION = defineKey<PositionReader>('pokemon.position');
 export const BATTLE = defineKey<BattleReader>('pokemon.battle');
 /** La ofrece cada motor que sepa hacerlo en la versión cargada: no hay respaldo genérico de familia. */
 export const OVERWORLD = defineKey<Overworld>('pokemon.overworld');
+/** La ofrece cada motor que sepa dónde dibuja a cada personaje: no hay respaldo genérico de familia. */
+export const ON_SCREEN = defineKey<OnScreen>('pokemon.on-screen');
 /** La ofrece cada motor que sepa leer y escribir la historia de su juego: no hay respaldo genérico de familia. */
 export const STORY = defineKey<Story>('pokemon.story');
 /** La ofrece cada motor que sepa hacerlo con su juego: no hay respaldo genérico de familia. */
 export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
+/** La ofrece cada motor que sepa cambiar el reparto de su juego: no hay respaldo genérico de familia. */
+export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
 
@@ -230,3 +331,17 @@ export interface GameText {
 
 /** Sin respaldo de familia: cada motor sabe dónde están los textos en su ROM. */
 export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
+
+/** El motor conoce el progreso y las reglas de experiencia de este juego. */
+export interface LevelCapInfo {
+  leader: string;
+  level: number;
+  limit: number | null;
+}
+
+export interface LevelCap {
+  /** Cada fotograma, incluso apagado (null), por si se carga un estado. */
+  apply(offset: number | null): LevelCapInfo | Unavailable;
+}
+
+export const LEVEL_CAP = defineKey<LevelCap>('pokemon.level-cap');

@@ -20,7 +20,9 @@ function tryGit(git, args) {
   }
 }
 
-/** Punto de partida de la rama de `rev`: origin/main, main, el primer commit o el árbol vacío. Nunca lanza. */
+/**
+ * Punto de partida de la rama de `rev`: origin/main, main, el primer commit o el árbol vacío. Nunca lanza.
+ */
 export function resolveBase(git, rev = 'HEAD') {
   return (
     tryGit(git, ['merge-base', rev, 'origin/main']) ||

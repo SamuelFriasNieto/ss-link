@@ -23,7 +23,19 @@ export const PACKET = {
   firstOwn: 24,
   firstFoes: 29,
   lastOwn: 33,
+  /**
+   * Tipos reservados a ss-link (ADR 0050): van con los del juego, en el mismo orden, pero nunca llegan a él. El retado manda
+   * al compañero, en cuanto lo captura, cada Pokémon que el compañero ha capturado.
+   */
+  caught: 0xf0,
+  /** Una Ball que ha lanzado el compañero (su objeto): su juego no la resta, y el del retado sí. Y una suya que se ha devuelto. */
+  ball: 0xf1,
+  ballBack: 0xf2,
 } as const;
+/** El objeto más alto que puede ser una Ball. */
+const MAX_BALL = 0x1ff;
+/** Desde aquí, los tipos son de ss-link y no del juego. */
+export const RESERVED = 0xf0;
 /** Antes de los que siguen a este hace falta que el combate haya creado su tabla de paquetes; y antes de las órdenes, sus cuatro Pokémon. */
 const FIRST_OF_BATTLE = PACKET.close;
 
@@ -42,6 +54,13 @@ const ACTION = { header: 4, maxBody: 255 };
  */
 export function isSafe({ from, type, data }: GamePacket): boolean {
   if (from !== 0 && from !== 1) return false;
+  if (type === PACKET.caught) {
+    // Va a la partida del compañero: un Pokémon entero, que no sea un huevo y con un nivel posible.
+    const mon = from === 0 && data.length === PARTY.mon ? decodePartyPk4(data) : null;
+    return mon !== null && !mon.egg && mon.level >= 1 && mon.level <= 100;
+  }
+  if (type === PACKET.ball || type === PACKET.ballBack) return from === 0 && data.length === 2 && (data[0] | (data[1] << 8)) > 0 && (data[0] | (data[1] << 8)) <= MAX_BALL;
+  if (type >= RESERVED) return false;
   if (type === PACKET.action) {
     const body = data.length - ACTION.header;
     return body > 0 && body <= ACTION.maxBody && data[0] <= 2 && data[1] <= 3 && (data[2] | (data[3] << 8)) === body;
@@ -90,6 +109,10 @@ export function takeIn(inbox: GamePacket[], ready: Ready): { bytes: Uint8Array; 
   let pause = false;
   while (inbox.length > 0 && !pause) {
     const [{ type, data }] = inbox;
+    if (type >= RESERVED) {
+      inbox.shift(); // de ss-link: no es para el juego
+      continue;
+    }
     const length = (data.length + 11) & ~3;
     if (size + length > IN_ROOM || (type >= FIRST_OF_BATTLE && !ready.commands) || (type === PACKET.action && !ready.battlers)) break;
     parts.push(inbox.shift()!);

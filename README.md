@@ -43,6 +43,7 @@ packages/
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
+  features/exp-share/        experiencia para los Pokémon que no combaten
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
@@ -82,6 +83,7 @@ Los controles de fábrica. Se cambian en **Ajustes → Controles** (teclado y ma
 | Start | Enter | Start |
 | Select | Shift derecho | Back |
 | Pantalla táctil | Ratón sobre la pantalla de abajo | — |
+| Emotes (!, ?, ♥, sonrisa, ✖, ✔, …, Zzz) | 1 a 8 | Stick derecho: arriba es !, y siguen en el sentido de las agujas del reloj |
 
 Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con la ventana de la app delante.
 
@@ -93,7 +95,7 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, la barra lo dice y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
-| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué controles salen en la barra, y qué paneles salen en la columna y en qué orden. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego** y **Vídeo** aún están vacías | `Esc` cierra |
+| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué controles salen en la barra, y qué paneles salen en la columna y en qué orden. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego**: qué parte de la experiencia gana el resto del equipo (abajo). **Vídeo** todavía está vacía | `Esc` cierra |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
 | Columna | El último botón oculta la columna de la derecha (el rival en combate, la sala, los amigos, tu equipo y el chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
@@ -122,19 +124,29 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 
 `--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
 
+### Experiencia para el resto del equipo
+
+Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
+
+- El juego hace el resto: el mensaje de cada uno, los niveles, los movimientos y las evoluciones.
+- Los puntos de esfuerzo van enteros. Los huevos, los debilitados y los de nivel 100 no ganan nada.
+- Con esto encendido, el objeto Repartir Experiencia no hace nada más.
+- En los combates en pareja cada uno elige el suyo, y cobran también los que no entran en el combate.
+
 ### Jugar con un amigo (salas)
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
-**Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar.
+**Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
-- Al que hace Surf o Vuelo no se le ve.
-- Se apaga con la casilla **Ver a mis amigos en el juego**, en el panel **Sala**. Los demás te siguen viendo a ti.
+- Al que hace Surf o Vuelo no se le ve. En bici, o donde el juego no deja sacar al Pokémon, se le ve sin él.
+- **Emotes:** las teclas 1 a 8 o el stick derecho del mando. Sale un bocadillo sobre tu personaje durante 2 segundos, y los demás lo ven si te tienen a la vista.
+- **Seguir:** en el panel **Sala**, junto a cada amigo. Sale arriba del juego una etiqueta con dónde está («Ana · 11 casillas», «en otro mapa», «juega a…») y una flecha de su color: sobre su cabeza si le ves, o en el borde de la pantalla, hacia donde está. Puedes seguir a varios a la vez.
 
-**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento. También cuentan el rival, el Team Rocket, las chicas kimono y Rojo: lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
+**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo: lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
 
-- Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo**; si no, te volverá a llegar.
+- Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo.** Si sales sin guardar, solo te vuelve a llegar lo que tu pareja sí haya guardado: si no guarda ninguno, los dos volvéis a ese momento.
 - Nunca te quita nada de lo que ya tienes, pero una vez guardado no se puede deshacer.
 - La pareja se recuerda en este PC, para esa partida. **Deshacer pareja** deja de compartir; lo que ya tienes se queda.
 - Si vas por detrás, algunos te esperan hasta que llegas a ese punto de la historia, para que no te saltes nada que haga falta, como Surf.
@@ -225,7 +237,7 @@ python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 
 ## Comprobar los amigos en el mapa
 
-Los amigos son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, carga estados, guarda a 5× sin soltar la A y reabre la partida guardada para ver que no hay nadie. La carpeta de capturas es opcional; ponla fuera del repositorio.
+Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio.
 
 ```bash
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas"
@@ -238,6 +250,12 @@ pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/s
 ```bash
 pnpm --filter @ss-link/tools duo-battle -- "rom A.nds" copiaA.sav ["rom B.nds" copiaB.sav] [--casos ganar,sala] [--retraso 24] [--capturas carpeta]
 pnpm --filter @ss-link/tools duo-battle -- "otra rom.nds" copia.sav --huellas   # ¿encuentra todas las funciones en esta versión?
+```
+
+Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba con el compilador de TypeScript en memoria y mensajes en archivos temporales. Sigue habiendo un proceso por consola. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
+
+```powershell
+node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar
 ```
 
 ## Comprobar los iconos de los Pokémon

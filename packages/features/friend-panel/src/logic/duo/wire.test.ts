@@ -7,6 +7,7 @@ const eco = { story: 'hgss', name: 'Eco', trainerId: 7 };
 describe('los mensajes de la pareja (ADR 0031)', () => {
   test.each([
     ['el estado, con partida, pareja y jefes', { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52] }],
+    ['el estado con lo que hay guardado', { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52], saved: { beaten: ['gym-falkner'], trainers: [8] } }],
     ['el estado sin partida ni pareja', { v: DUO_VERSION, t: 'state', run: null, partner: null, beaten: [], trainers: [] }],
     ['pedir', { v: DUO_VERSION, t: 'ask' }],
     ['retirar la petición', { v: DUO_VERSION, t: 'cancel' }],
@@ -39,6 +40,8 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
     ['un estado con una pareja que no cuadra', { v: DUO_VERSION, t: 'state', run: lira, partner: { name: 'x' }, beaten: [] }],
     ['un estado con jefes que no cuadran', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: ['Pegaso!'] }],
     ['un estado con entrenadores que no cuadran', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: ['Joey'] }],
+    ['un estado con algo guardado que no cuadra', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: ['Pegaso!'], trainers: [] } }],
+    ['un estado con lo guardado a medias', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: [] } }],
     ['un estado sin jefes', { v: DUO_VERSION, t: 'state', run: lira, partner: null }],
     ['una respuesta sin decir sí o no', { v: DUO_VERSION, t: 'answer', taken: false }],
     ['algo que no es un objeto', 'ask'],
@@ -47,7 +50,7 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
   });
 });
 
-describe('los mensajes de los combates (ADR 0040)', () => {
+describe('los mensajes de los combates (ADR 0057)', () => {
   const ok = [
     { v: 1, t: 'ready', able: true, battle: null },
     { v: 1, t: 'ready', able: false, battle: 'ab12' },
@@ -81,6 +84,62 @@ describe('los mensajes de los combates (ADR 0040)', () => {
     ['un paquete enorme', { ...ok[8], p: [[0, 23, 'AAAA'.repeat(600)]] }],
     ['un número de mensaje negativo', { ...ok[8], n: -1 }],
     ['algo que no es un mensaje', 'hola'],
+  ])('%s se descarta entero', (_what, msg) => {
+    expect(parseBattleMsg(msg)).toBeNull();
+  });
+});
+
+test('valida nivel y ajustes de la pareja', () => {
+  const here = { v: 1, t: 'here', battle: 'a', level: 100 };
+  expect(parseBattleMsg(here)).toEqual(here);
+  for (const level of [0, 101, 2.5, '20']) expect(parseBattleMsg({ ...here, level })).toBeNull();
+  const settings = { difficulty: 'Harder', trainers: null, bosses: -50, at: 1 };
+  const msg = { v: 1, t: 'state', run: lira, partner: eco, beaten: [], trainers: [], settings };
+  expect(parseDuoMsg(msg)).toEqual(msg);
+  for (const bad of [{ difficulty: 'hard' }, { at: Infinity }, { trainers: 51 }, { bosses: -50.5 }])
+    expect(parseDuoMsg({ ...msg, settings: { ...settings, ...bad } })).toBeNull();
+});
+
+describe('salvajes en pareja (ADR 0050)', () => {
+  const WILD = { species: [19, 16], transition: 0, music: 1116 };
+  test('«puedo unirme a unos salvajes» y la invitación de unos salvajes, sin entrenadores', () => {
+    expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: true })).toEqual({ v: 1, t: 'ready', able: true, battle: null, wild: true });
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD })).toEqual({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD });
+  });
+
+  test.each([
+    ['sin especies', { ...WILD, species: [] }],
+    ['con una especie imposible', { ...WILD, species: [0] }],
+    ['con la música fuera de rango', { ...WILD, music: 0x10000 }],
+  ])('unos salvajes que no cuadran (%s) se descartan', (_what, wild) => {
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild })).toBeNull();
+  });
+
+  test('sin entrenadores y sin salvajes no es una invitación', () => {
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [] })).toBeNull();
+    expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: 'sí' })).toBeNull();
+  });
+});
+
+describe('los dos ante el mismo rival (ADR 0057)', () => {
+  const invite = { v: 1, t: 'invite', battle: 'ab12', trainers: [245], names: ['Mento'] };
+  test('la invitación lleva el rival compartido y si esta partida ya lo ha superado', () => {
+    expect(parseBattleMsg({ ...invite, seat: 'league-will', cleared: true })).toEqual({ ...invite, seat: 'league-will', cleared: true });
+    expect(parseBattleMsg({ ...invite, seat: 'league-will' })).toEqual({ ...invite, seat: 'league-will' });
+  });
+
+  test('`cleared: false` es como no decirlo', () => {
+    expect(parseBattleMsg({ ...invite, seat: 'league-will', cleared: false })).toEqual({ ...invite, seat: 'league-will' });
+  });
+
+  test.each([
+    ['un rival vacío', { ...invite, seat: '' }],
+    ['un rival larguísimo', { ...invite, seat: 'x'.repeat(17) }],
+    ['un rival con caracteres raros', { ...invite, seat: '../liga' }],
+    ['un rival que no es texto', { ...invite, seat: 7 }],
+    ['un «superado» que no es sí o no', { ...invite, seat: 'league-will', cleared: 'sí' }],
+    ['un «superado» sin rival', { ...invite, cleared: true }],
+    ['unos salvajes con rival', { v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: { species: [19], transition: 0, music: 1 }, seat: 'league-will' }],
   ])('%s se descarta entero', (_what, msg) => {
     expect(parseBattleMsg(msg)).toBeNull();
   });

@@ -1,11 +1,10 @@
 # 0026. La hora de la consola sigue al PC y se puede dejar fija
 
-- Estado: Aceptado
 - Fecha: 2026-12-13
 
 ## Contexto
 
-El usuario quiere un selector en la barra, como el de LinkCable, para dejar el juego de mañana, de día, de tarde o de noche, o que siga la hora del PC (`docs/superpowers/specs/2026-12-13-hora-del-juego-design.md`).
+El usuario quiere un selector en la barra, como el de LinkCable, para dejar el juego de mañana, de día, de tarde o de noche, o que siga la hora del PC.
 
 - **Las opciones de hora de melonDS DS solo valen al arrancar.** Con cualquiera de ellas hay que reiniciar el juego para cambiar.
 - **Hoy la hora se desvía.** El núcleo la coge del PC al cargar la ROM y después el reloj va con el juego: a 4× corre cuatro veces más. Un estado de guardado trae la suya (ADR 0025).

@@ -1,17 +1,23 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, GAME_TEXT, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
+import { loadPrevious } from './duo-battle/difficulty';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
+import { HgssLevelCap } from './exp-share/cap';
+import { HgssExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
+import { FollowerLook } from './overworld/follower-look';
 import { GameCaller } from './overworld/game-call';
+import { installInteraction, type Interaction } from './overworld/interaction';
 import { createOverworld } from './overworld/overworld';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
-import { createStory, PROFILE_AT } from './story/story';
+import { createStory, PROFILE, PROFILE_AT } from './story/story';
 import { gameText } from './text/names';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
@@ -20,6 +26,13 @@ export { loadVersions, type HgssVersion } from './versions';
 export { gameText } from './text/names';
 
 const versions = loadVersions();
+
+/** El trozo de código que el juego carga con cada combate: el mismo número en todas las versiones. */
+const BATTLE_OVERLAY = 12;
+/** La mochila durante un combate (ADR 0050). */
+const BAG_OVERLAY = 8;
+/** El del mapa, cargado mientras hay uno en marcha. */
+const FIELD_OVERLAY = 1;
 
 const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
 
@@ -50,19 +63,72 @@ export const hgssEngine: EnginePlugin = {
     const watch = memory && region !== undefined ? watchField(memory, region) : null;
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
-    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx, watch ?? undefined, caller), 'engine')];
-    // Los combates en pareja tampoco dependen de la versión: solo de dónde está la partida (ADR 0038).
-    const provideDuel = (locate: LocateBlock, layout: SaveLayout) => {
+    const romFile = ctx.ports.get(ROM);
+    // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049): solo si se puede leer la ROM.
+    const monLook =
+      memory && region !== undefined && romFile ? new FollowerLook({ memory, region, fieldCode: () => openOverlay(romFile, FIELD_OVERLAY) }) : undefined;
+    // El panel y los amigos en el mapa comparten la misma interacción. Registrar la capacidad
+    // no instala los enganches, ni siquiera en una ROM que los admita (ADR 0058).
+    let installed: Interaction | null = null;
+    const talk: Interaction = {
+      peer: null,
+      current: (field) => installed?.current(field) ?? null,
+      cancel() {
+        this.peer = null;
+        installed?.cancel();
+      },
+    };
+    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk);
+    // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
+    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
+    if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
+    if (watch && memory && region !== undefined) {
+      provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
+        listen() {
+          if (!watch.read()) return false;
+          installed = installInteraction(memory, region);
+          return installed !== null;
+        },
+        get peer() { return talk.peer; },
+        cancel: () => talk.cancel(),
+      }, 'engine'));
+      provided.push({ dispose: () => talk.cancel() });
+    }
+    // Los combates tampoco dependen de la versión: solo de dónde está la partida (ADR 0038 y 0044).
+    const provideBattles = (locate: LocateBlock, layout: SaveLayout) => {
       if (!memory || region === undefined || !watch || !caller) return;
       const save = () => {
         const view = ctx.memory();
         const block = view && locate(view);
         return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
       };
-      provided.push(ctx.capabilities.provide(DUO_BATTLE, new Duel({ memory, region, watch, caller, save, yields: async () => (romFile ? loadYields(romFile) : null), teams: async () => (romFile ? loadTeams(romFile) : null) }), 'engine'));
+      // La experiencia del resto del equipo (ADR 0044): en un combate corriente la reparte el juego; en pareja, nosotros.
+      const overlay = romFile ? openOverlay(romFile, BATTLE_OVERLAY) : Promise.resolve(null);
+      const badges = () => {
+        const profile = save()?.profile;
+        const data = profile && memory.read(region, { address: profile, length: PROFILE.size })?.raw;
+        return data ? data[PROFILE.johtoBadges] | (data[PROFILE.kantoBadges] << 8) : null;
+      };
+      const cap = romFile && new HgssLevelCap(memory, region, badges, romFile, overlay);
+      if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));
+      const share = romFile && new HgssExpShare({ memory, region, battleCode: () => overlay, party: () => save()?.party ?? null });
+      if (share) provided.push(ctx.capabilities.provide(EXP_SHARE, share, 'engine'));
+      const duel = new Duel({
+        memory,
+        region,
+        watch,
+        caller,
+        save,
+        yields: async () => (romFile ? loadYields(romFile) : null),
+        previous: async () => (romFile ? loadPrevious(romFile) : null),
+        teams: async () => (romFile ? loadTeams(romFile) : null),
+        expRoom: (species, level, exp) => cap?.room(species, level, exp),
+        percent: () => share?.percent ?? 0,
+        ...(romFile ? { battleCode: () => openOverlay(romFile, BATTLE_OVERLAY), bagCode: () => openOverlay(romFile, BAG_OVERLAY) } : {}),
+      });
+      provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
-    const romFile = ctx.ports.get(ROM);
     if (romFile) {
       provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
       // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
@@ -70,7 +136,7 @@ export const hgssEngine: EnginePlugin = {
     }
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
-      provideDuel(locate, version.saveBlock);
+      provideBattles(locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, version.saveBlock, watch), 'engine'));
       const party = partyReader(ctx, locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
@@ -80,7 +146,7 @@ export const hgssEngine: EnginePlugin = {
       // Sin datos de esta versión (otro idioma o región): se busca el bloque de la partida (ADR 0018). Si no aparece, el
       // equipo se busca como en cualquier otro juego de la familia.
       const locate = searchBlock(SAVE_LAYOUT);
-      provideDuel(locate, SAVE_LAYOUT);
+      provideBattles(locate, SAVE_LAYOUT);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, SAVE_LAYOUT, watch), 'engine'));
       const party = partyReader(ctx, locate, SAVE_LAYOUT, scanParty(ctx));
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));

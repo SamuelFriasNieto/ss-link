@@ -1,6 +1,5 @@
 # 0001. Arquitectura hexagonal
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 
 ## Contexto

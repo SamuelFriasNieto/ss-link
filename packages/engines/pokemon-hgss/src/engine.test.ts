@@ -1,9 +1,11 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, GAME_TEXT, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
+import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { hgssEngine } from './index';
 import { identifyHgss } from './identify';
+import { BATTLE_BASE, fakeBattle } from './test/fake-battle';
 import { FakeGame } from './test/fake-game';
 import { loadVersions, parseVersions, SAVE_LAYOUT } from './versions';
 
@@ -455,10 +457,33 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     };
     const match: EngineMatch = { engineId: 'pokemon-hgss', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' };
     const active = hgssEngine.activate(ctx, match);
+    const interaction = ctx.capabilities.get(FRIEND_INTERACTION);
+    expect(isUnavailable(interaction)).toBe(false);
+    expect(isUnavailable(ctx.capabilities.get(PLAYER_BATTLE))).toBe(true);
+    if (isUnavailable(interaction)) throw new Error(interaction.reason);
+    expect(interaction.peer).toBeNull();
+    expect(interaction.listen()).toBe(false); // el juego simulado no tiene las huellas
     const overworld = ctx.capabilities.get(OVERWORLD);
     expect(isUnavailable(overworld) ? overworld : overworld.self()).toMatchObject({ mapId: 33, x: 654, y: 408 });
+    const onScreen = ctx.capabilities.get(ON_SCREEN);
+    expect(isUnavailable(onScreen) ? onScreen : onScreen.where().self).toMatchObject({ screen: 0 });
     active.dispose();
+    expect(isUnavailable(ctx.capabilities.get(FRIEND_INTERACTION))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(OVERWORLD))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
+  });
+
+  test('sin memoria no dice dónde sale nadie', () => {
+    const ctx: SessionContext = {
+      rom: rom('x', 'IPGX'),
+      match: null,
+      capabilities: new CapabilityRegistry(),
+      ports: new PortRegistry(),
+      events: new EventBus<CoreEvents>(),
+      memory: () => null,
+    };
+    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', level: 'prefix', versionId: null, label: 'x' });
+    expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
   });
 });
 
@@ -493,5 +518,37 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
     const { ctx } = activate(new PortRegistry(), 'soul-silver-es');
     expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(true);
+  });
+});
+
+describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => {
+  const activate = (ports: PortRegistry, versionId: string | null) => {
+    const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    return ctx.capabilities.get(EXP_SHARE);
+  };
+
+  test.each(['soul-silver-es', null])('cambia el código del combate que hay en la ROM, con cualquier versión: %s', async (versionId) => {
+    const game = new FakeGame();
+    const file = overlayRom([{ id: 12, base: BATTLE_BASE, file: fakeBattle.bytes }]);
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
+    const share = activate(ports, versionId);
+    if (isUnavailable(share)) throw new Error(share.reason);
+    await new Promise((r) => setTimeout(r, 0));
+    const at = () => game.ram.slice(BATTLE_BASE - MAIN.base, BATTLE_BASE - MAIN.base + fakeBattle.bytes.length);
+    expect(share.share(50)).toBe(true);
+    game.ram.set(fakeBattle.bytes, BATTLE_BASE - MAIN.base);
+    expect(share.share(50)).toBe(true);
+    expect(at()).not.toEqual(fakeBattle.bytes);
+  });
+
+  test('donde no se puede leer la ROM o la memoria, no la ofrece', () => {
+    const onlyRom = new PortRegistry();
+    onlyRom.set(ROM, { read: async () => new Uint8Array(0) });
+    const onlyMemory = new PortRegistry();
+    onlyMemory.set(MEMORY, new FakeGame().memory);
+    for (const ports of [onlyRom, onlyMemory]) expect(isUnavailable(activate(ports, 'soul-silver-es'))).toBe(true);
   });
 });

@@ -63,7 +63,12 @@ export function stubBrowser(): { painted: Painted[]; gains: { gain: { value: num
   const painted: Painted[] = [];
   const gains: { gain: { value: number } }[] = [];
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
-    return { putImageData: (_image: unknown, ...args: number[]) => painted.push({ canvas: this, args }) };
+    // Lo demás (lo que se dibuja encima del juego) no hace nada.
+    const own: Record<string | symbol, unknown> = {
+      putImageData: (_image: unknown, ...args: number[]) => painted.push({ canvas: this, args }),
+      measureText: () => ({ width: 0 }),
+    };
+    return new Proxy(own, { get: (t, k) => (k in t ? t[k] : () => {}) });
   } as never;
   vi.stubGlobal(
     'ResizeObserver',

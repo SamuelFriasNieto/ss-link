@@ -58,6 +58,52 @@ describe('el reparto', () => {
   });
 });
 
+describe('con una parte para el resto del equipo (ADR 0044)', () => {
+  /** El segundo no sale a luchar; `rest` son los que ni siquiera han entrado en el combate. */
+  const shared = (percent: number, team: Fighter[], rest: Fighter[], orders = [show(1), show(0), faint(1)]) => {
+    const gains = new Gains(0, team, () => ({ species: 69, level: 7 }), () => FOE, rest, () => percent);
+    orders.forEach((o) => gains.see(o));
+    return gains.list();
+  };
+  const points = (...a: Parameters<typeof shared>) => shared(...a).map((g) => g.exp);
+
+  test('los que no luchan ganan su parte, también los que se quedan fuera, y los que luchan no pierden nada', () => {
+    expect(points(50, [fighter(), fighter()], [fighter(), fighter()])).toEqual([150, 75, 75, 75]);
+    expect(points(100, [fighter(), fighter()], [fighter()])).toEqual([150, 150, 150]);
+  });
+
+  test('la parte es de lo que gana cada uno de los que luchan', () => {
+    expect(points(50, [fighter(), fighter(), fighter()], [fighter()], [show(1), show(0, 0), show(0, 1), faint(1)])).toEqual([75, 75, 37, 37]);
+  });
+
+  test('con sus propios extras, sin nada para los debilitados ni los de nivel 100', () => {
+    expect(points(50, [fighter()], [fighter({ item: 231 }), fighter({ level: 100 })])).toEqual([150, 112, 0]);
+    expect(points(50, [fighter(), fighter()], [], [show(1), show(0, 0), faint(0), show(0, 1), faint(1)])).toEqual([0, 150]);
+  });
+
+  test('si los que lucharon caen a la vez que el rival, es la parte del total, como en el juego', () => {
+    const both = [show(1), show(0, 0), show(0, 1), faint(0), show(0, 0), faint(0), faint(1)];
+    expect(points(50, [fighter(), fighter()], [fighter()], both)).toEqual([0, 0, 75]);
+  });
+
+  test('de un rival al que no se enfrentó ninguno de los míos, nada', () => {
+    expect(points(50, [fighter()], [fighter()], [show(0), faint(0), show(1), faint(1)])).toEqual([0, 0]);
+  });
+
+  test('Repartir Experiencia no hace nada más', () => {
+    expect(points(50, [fighter(), fighter({ item: 216 })], [fighter({ item: 216 })])).toEqual([150, 75, 75]);
+  });
+
+  test('los puntos de esfuerzo van enteros', () => {
+    expect(shared(50, [fighter()], [fighter()])[1].evs).toEqual([0, 2, 0, 0, 0, 0]);
+  });
+
+  test('apagado, lo de siempre: quien se queda fuera no gana nada, ni con Repartir Experiencia', () => {
+    expect(points(0, [fighter(), fighter()], [fighter({ item: 216 })])).toEqual([150, 0, 0]);
+    expect(shared(0, [fighter()], [fighter()])[1].evs).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});
+
 describe('los puntos de esfuerzo', () => {
   const evs = (over: Partial<Fighter>) => fight([fighter(over)], [show(1), show(0), faint(1)]).list()[0].evs;
 
@@ -82,4 +128,17 @@ test('lo que da una especie sale de su ficha en la ROM', () => {
   // La de Bellsprout, tal como está en SoulSilver: da 84 puntos y 1 de Ataque.
   const bellsprout = Uint8Array.from([50, 75, 35, 40, 70, 30, 12, 3, 255, 84, 0x04, 0x00, 0, 0]);
   expect(parseYield(bellsprout)).toEqual({ exp: 84, evs: { ...none, atk: 1 } });
+});
+
+test.each([54, 61])('Totodile de nivel 2 con reparto completo y base %i se para en el nivel 3', (base) => {
+  // Curva parabólica, de 9 a 57 puntos. El entrenador da 81 o 91 tras el multiplicador.
+  const run = (expRoom?: number) => {
+    const gains = new Gains(0, [fighter()], () => ({ species: 69, level: 7 }), () => ({ ...FOE, exp: base }),
+      [fighter({ level: 2, expRoom: () => expRoom })], () => 100);
+    [show(0), show(1), show(3), faint(1), faint(3)].forEach((packet) => gains.see(packet));
+    return gains.list()[1];
+  };
+  expect(run(48)).toEqual({ exp: 48, evs: [0, 2, 0, 0, 0, 0] });
+  expect(run(0)).toEqual({ exp: 0, evs: [0, 0, 0, 0, 0, 0] });
+  expect(run()).toEqual({ exp: 2 * Math.floor(base * 1.5), evs: [0, 4, 0, 0, 0, 0] });
 });

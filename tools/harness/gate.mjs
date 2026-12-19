@@ -1,4 +1,4 @@
-// Puerta del harness (ADR 0012, cambiada por el ADR 0034).
+// Puerta del harness (ADR 0034).
 //   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build de lo afectado
 //   node tools/harness/gate.mjs push       ← pre-push de git: con Claude Code (CLAUDECODE=1) exige la revisión de lo
 //                                            que se publica; con una persona, no hace nada
@@ -126,13 +126,15 @@ export function parsePushes(stdin) {
 
 /**
  * @param {'commit'|'push'} mode
- * @param {{ agent?: boolean, pushes?: { ref: string, sha: string }[] }} input  agent: lo hace Claude Code; pushes: ref remota y commit que se publican
+ * @param {{ agent?: boolean, pushes?: { ref: string, sha: string }[] }} input  agent: lo hace Claude Code;
+ *   pushes: ref remota y commit que se publican
  * @param {{ git: (args: string[]) => string, run: (cmd: string) => { ok: boolean, output: string }, reviewsRoot: string }} deps
  * @returns {{ exit: 0 | 2, message: string }}
  */
 export function runGate(mode, input, deps) {
   try {
     if (mode === 'push') {
+      // una persona publica sin revisión
       if (!input.agent) return { exit: 0, message: '' };
       for (const { ref, sha } of input.pushes ?? []) {
         // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
@@ -155,7 +157,7 @@ export function runGate(mode, input, deps) {
     }
     const warning = stray.length ? `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(stray)}` : '';
 
-    const c = checks(deps, resolveBase(deps.git), ['lint', 'typecheck', 'test', 'build']);
+    const c = checks(deps, resolveBase(deps.git, 'HEAD'), ['lint', 'typecheck', 'test', 'build']);
     if (!c.ok) return { exit: 2, message: `Commit bloqueado: falla ${c.name}. Arréglalo y vuelve a intentarlo.\n${c.output}` };
     return { exit: 0, message: warning };
   } catch (err) {
@@ -182,11 +184,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mode = process.argv[2] === 'push' ? 'push' : 'commit';
   const root = realGit(process.cwd())(['rev-parse', '--show-toplevel']).trim();
   const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews') };
+  let pushes;
   const input = {
     agent: process.env.CLAUDECODE === '1',
-    // se lee dentro de la puerta: si falla, avisa como cualquier otro fallo suyo
+    // se lee dentro de la puerta: si falla, avisa como cualquier otro fallo suyo. Una sola vez: la entrada no se puede releer
     get pushes() {
-      return parsePushes(readFileSync(0, 'utf8'));
+      pushes ??= parsePushes(readFileSync(0, 'utf8'));
+      return pushes;
     },
   };
   const { exit, message } = runGate(mode, input, deps);

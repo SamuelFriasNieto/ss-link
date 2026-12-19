@@ -1,0 +1,8 @@
+[
+  { "press": "UP", "frames": 48, "after": 30 },
+  { "press": "RIGHT", "frames": 140, "after": 30 },
+  { "press": "DOWN", "frames": 46, "after": 30 },
+  { "press": "RIGHT", "frames": 92, "after": 30 },
+  { "press": "UP", "frames": 12, "after": 35 },
+  { "press": "A", "frames": 4, "after": 40 }
+]

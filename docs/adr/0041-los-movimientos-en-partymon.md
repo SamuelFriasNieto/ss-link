@@ -1,11 +1,10 @@
 # 0041. Los movimientos en PartyMon, solo locales
 
-- Estado: Propuesto
 - Fecha: 2026-12-14
 
 ## Contexto
 
-La tarjeta de un Pokémon no enseña sus movimientos, y el panel «Rival en combate» los necesita para enseñar el equipo de un entrenador (`docs/superpowers/specs/2026-12-14-rival-entrenadores-design.md`). El PK4 los guarda al principio del bloque B: cuatro u16 en `0x28` y sus PP, cuatro u8, en `0x30`. `monOrigin` ya leía los números, pero solo para repartir experiencia.
+La tarjeta de un Pokémon no enseña sus movimientos, y el panel «Rival en combate» los necesita para enseñar el equipo de un entrenador. El PK4 los guarda al principio del bloque B: cuatro u16 en `0x28` y sus PP, cuatro u8, en `0x30`. `monOrigin` ya leía los números, pero solo para repartir experiencia.
 
 ## Decisión
 

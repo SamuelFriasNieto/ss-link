@@ -1,11 +1,10 @@
 # 0019. Chat de la sala en la app y canales reservados app.*
 
-- Estado: Propuesto
 - Fecha: 2026-12-12
 
 ## Contexto
 
-Los jugadores de una sala quieren hablar entre ellos con un chat al uso: la hora y el minuto, quién lo ha escrito y emoticonos. Las imágenes quedan fuera por ahora (diseño `docs/superpowers/specs/2026-12-12-chat-de-sala-design.md`).
+Los jugadores de una sala quieren hablar entre ellos con un chat al uso: la hora y el minuto, quién lo ha escrito y emoticonos. Las imágenes quedan fuera por ahora.
 
 La sala es de la app (ADR 0013): existe sin juego cargado y sobrevive a los cambios de ROM. Las funcionalidades, en cambio, viven en el motor y solo existen con un juego. Además, la sala reparte los canales por id de funcionalidad, y el motor puede enviar por cualquier canal.
 

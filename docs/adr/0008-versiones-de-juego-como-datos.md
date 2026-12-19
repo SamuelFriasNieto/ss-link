@@ -1,6 +1,5 @@
 # 0008. Versiones de juego como datos e identificación en tres niveles
 
-- Estado: Aceptado
 - Fecha: 2026-12-07
 - Precisado por 0018: en HeartGold y SoulSilver, por prefijo también funciona la posición, sin datos de la versión.
 

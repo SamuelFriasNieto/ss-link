@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { classifyChange } from './classify.mjs';
+import { classifyChange, isHarnessPath } from './classify.mjs';
 
 const change = (path, added, removed = 0, status = 'M') => ({ path, added, removed, status });
 const level = (changes) => classifyChange(changes).level;
@@ -118,5 +118,15 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
 
   test('sin cambios no hay revisión', () => {
     expect(level([])).toBe('none');
+  });
+});
+
+describe('isHarnessPath', () => {
+  test('reconoce las rutas del harness, también con barras de Windows', () => {
+    expect(isHarnessPath('tools/harness/gate.mjs')).toBe(true);
+    expect(isHarnessPath('.claude\\settings.json')).toBe(true);
+    expect(isHarnessPath('CLAUDE.md')).toBe(true);
+    expect(isHarnessPath('packages/features/x/CLAUDE.md')).toBe(false);
+    expect(isHarnessPath('packages/core/src/ports.ts')).toBe(false);
   });
 });
