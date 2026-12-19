@@ -15,6 +15,7 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 **La Liga en pareja** (#50, #62, #94) añade un caso: los dos ante el mismo miembro del Alto Mando o ante Lance. Cada juego lo ha retado en su propia Liga, y la victoria tiene que contar en las dos partidas. A quien se une desde el mapa no se le puede dar (ADR 0053): su juego no pone la marca del miembro ni, con Lance, pasa por el Salón de la Fama. Solo cuenta si el combate que gana es el que lanzó su propio guion. Hasta ahora, dos juegos retados a la vez peleaban cada uno el suyo. Además:
 
 - Hay que elegir quién decide, con lo que saben los dos: decide el juego de quien aún no ha ganado la Liga. Si la han ganado los dos o ninguno, decide el del que llegó primero (#50).
+- Si la pareja va por la Liga pero aún no ha llegado a ese miembro, el primero la espera sin límite, y ella lo ve sin dejar de jugar y puede unirse desde donde esté (#50, #95). Si está fuera o ya lo ha pasado, la invitación de siempre, de un minuto.
 - Las dos invitaciones pueden cruzarse por la red.
 - Una app anterior no sabe nada de esto, y no puede quedarse colgada.
 
@@ -23,6 +24,7 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 **Un canal propio, `friend-panel.battle`,** como la pareja (ADR 0031): una app anterior no lo tiene y no ve nada. Solo se habla con la pareja mutua que está en la sala. Mensajes con `v: 1`, validados enteros o descartados:
 
 - `ready`: si puedo unirme a tus combates, en cuál estoy y, si no puedo por algo que dura, por qué (`why`, hasta 80 caracteres sin ocultos; el panel lo enseña). Se manda cuando cambia y al aparecer la pareja. Si llega el primero de alguien, se le contesta con el propio: el suyo pudo llegar antes de que su juego se conociera, y entonces se descartó.
+  - `ahead` (hasta 5 claves como las de `seat`): los contrarios compartidos que mi partida aún tiene por delante sin salir de donde está, en HG/SS los miembros de la Liga que me quedan en este intento. No va si está vacío.
 - `invite`: me ha retado un entrenador (uno o dos, con sus nombres de hasta 16 letras), con un número de combate de hasta 16 letras y cifras y, si se sabe, el escenario de mi combate (`scene`, de 0 a 0xFFFF).
   - Con `seat` (hasta 16 de `[a-z0-9-]`), el contrario reta a cada uno en su propio juego, como un miembro de la Liga. En HG/SS es `league-will`, `league-koga`, `league-bruno`, `league-karen` o `league-lance`.
   - `cleared: true` dice que mi partida ya lo ha superado (ha ganado la Liga). Solo va con `seat`, y nunca con unos salvajes.
@@ -57,7 +59,14 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 - Si el que decide llegó el segundo, su juego deja sin contestar la invitación del otro y manda la suya, con `seat`. El otro está retado ante el mismo `seat`, la recibe y hace lo de arriba.
 - Mientras la pareja espera ante el mismo `seat`, su `ready.battle` no la cuenta como ocupada.
 
-**En HG/SS** (`engines/pokemon-hgss`), el miembro sale del número de entrenador del combate retenido (`duo-battle/league.ts`, de pret, con el normal y el de revancha). `cleared` es `FLAG_GAME_CLEAR`.
+**Esperar a la pareja que viene por la Liga** (#95). `DUO_BATTLE` gana `ahead?()`: los `seat` que la partida aún tiene por delante. Solo lo tiene un motor con `fightBeside`, y cada lado lo cuenta en `ready.ahead`.
+
+- Si el `seat` del que está retado está en el `ahead` de la pareja, la invita aunque ahora esté en otro combate, y su plazo no corre mientras siga ahí. Si deja de estar (ha perdido y ha salido de la Liga), le queda el minuto entero desde ese momento.
+- La pareja que recibe una invitación con un `seat` de su propio `ahead` no ve el diálogo «¿Te unes?»: con él abierto, sus teclas no llegarían al juego. La guarda aparte de sus combates y la enseña en el panel, «Ana te espera ante Mento», con «Unirme desde aquí». Sus propios combates (los miembros de antes) los pelea a solas, y al llegar al mismo miembro entra a su lado, como arriba.
+- «Unirme desde aquí» la une desde el mapa: experiencia y premio, pero su Liga no avanza (ADR 0053). «Unirme siempre» no cuenta para estas invitaciones: unirse sola desde dentro de la Liga le haría perder su intento si pierden.
+- Si el `seat` sale de su `ahead`, el aviso pasa a ser la invitación de siempre, o un `answer` con `no` si ahora no puede. Si el retado deja de esperar (`over`) o se va de la sala, el aviso desaparece.
+
+**En HG/SS** (`engines/pokemon-hgss`), el miembro sale del número de entrenador del combate retenido (`duo-battle/league.ts`, de pret, con el normal y el de revancha). `cleared` es `FLAG_GAME_CLEAR`. `ahead` sale del mapa (300 a 305, la entrada y las salas) y de las marcas de los vencidos en este intento (`FLAG_DEFEATED_*`, 0xE4 a 0xE7, que el guion de la entrada borra al volver a entrar), más Lance, que no tiene marca.
 
 - El compañero retenido (`Duel`, `asBeside`) convierte su propio combate como el retado, pero en el lado 1. Su `Task_StartEncounter` sigue con el resultado para su guion, y el guion pone la marca del miembro, abre la puerta o, con Lance, sigue hacia el Salón de la Fama. Nada se escribe en la partida desde fuera.
 - Al perder, lo lleva al Centro Pokémon su guion (`WhiteOut`). Nuestro salto al Centro queda solo para el compañero sin guion (`BOX.scripted`).
@@ -72,6 +81,9 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 - **Que el compañero se una desde el mapa, como hoy, y darle la victoria escribiendo la marca del miembro:** con Lance no hay marca, y el Salón de la Fama, el final y el guardado los hace su guion (#62). Además, el ADR 0053 no da victorias de la Liga a quien no ha peleado en la suya.
 - **Un mensaje nuevo para decir «decide tú»:** con la regla común, `invite` y `answer` bastan. Un mensaje nuevo, una app anterior lo descartaría sin contestar, y el otro se quedaría esperando la respuesta.
 - **Subir a `v: 2`:** una app anterior dejaría de hablar con la nueva también para los demás combates.
+- **Saber si la pareja va por la Liga por su posición (`FriendState`):** la funcionalidad no conoce los mapas de ningún juego, y las marcas de los vencidos no viajan. Lo sabe su motor, y lo cuenta su `ready`.
+- **Un mensaje nuevo, «voy de camino», en respuesta a cada invitación:** es un aviso, no un estado. Tras un corte o si sale de la Liga habría que repetirlo o retirarlo. `ready.ahead` lo saben los dos en todo momento.
+- **Que la pareja vea la espera como el diálogo de siempre:** le pararía las teclas, y no podría llegar hasta el miembro.
 - **Preguntar «¿Te unes?» al compañero retenido:** los dos ya han elegido pelear contra ese miembro, y el que decide sigue teniendo «Pelear a solas». Lo decidió el propietario en #94.
 
 ## Consecuencias
@@ -79,5 +91,6 @@ En un combate en pareja (ADR 0038), el juego de cada uno manda paquetes al del o
 - Medido con dos juegos y el servidor de salas local: 12 mensajes por segundo en el combate, y como mucho 16 tras un corte de 15 s, sumando todos los canales.
 - Una app sin combates en pareja no recibe nada: no manda `ready`.
 - Con una app anterior, la invitación con `seat` le llega como una normal. Si está retada, la rechaza y cada uno pelea el suyo. Si está libre, se une desde el mapa, sin que avance su Liga. Nadie se queda colgado.
+- Una app anterior no manda `ahead`: para la nueva, está fuera de la Liga, y se la espera su minuto. Si es la anterior la que espera, no lo ve, y espera su minuto. Esperar sin límite solo pasa entre dos apps nuevas.
 - Un motor que ofrezca `seat` tiene que llevar al compañero retenido hasta el final de su propio combate, también si el otro se va: ninguno de los dos se queda sin su combate.
-- `tools/duo-battle` lo comprueba con los casos `sala`, `sala-corte` y `sala-corte-15`, y los de la Liga con `liga`, `liga-perder`, `liga-solo`, `liga-corte` y `liga-veterano`.
+- `tools/duo-battle` lo comprueba con los casos `sala`, `sala-corte` y `sala-corte-15`, y los de la Liga con `liga`, `liga-perder`, `liga-solo`, `liga-corte` y `liga-veterano`, más la espera y unirse desde fuera con `sala-liga-espera`, `sala-liga-desde-aqui` y `sala-liga-fuera`.
