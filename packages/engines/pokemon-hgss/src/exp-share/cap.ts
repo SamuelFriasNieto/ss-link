@@ -137,8 +137,9 @@ export class HgssLevelCap implements LevelCap {
   apply(offset: number | null) {
     const { sites, thresholds } = this;
     if (!sites || !thresholds) return unavailable('No hay datos para el tope de nivel');
-    // Localizar el perfil puede requerir una vista de toda la RAM.
-    if (this.refresh++ % 30 === 0) this.mask = this.badges();
+    // Un estado puede cambiar las medallas justo antes de una entrega. Solo se permite
+    // espaciar la lectura cuando el dato se usa exclusivamente para mostrar el líder.
+    if (offset !== null || this.refresh++ % 30 === 0) this.mask = this.badges();
     const info = capFor(this.mask ?? 0, this.mask === null ? null : offset);
     const { limit } = info;
     if (limit === null) this.current = null;

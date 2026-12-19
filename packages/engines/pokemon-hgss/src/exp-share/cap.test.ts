@@ -80,6 +80,12 @@ test('aplica la curva de la ROM, actualiza al ganar una medalla y restaura un es
   for (let i = 0; i < 30; i++) rule.apply(-10);
   expect(ram[gate]).toBe(7);
   expect(rule.room(158, 2, 9)).toBe(337);
+  // El estado guardado incluye el código y una partida anterior sin medallas.
+  badges = 0;
+  ram.set(state);
+  rule.apply(-10);
+  expect(ram[gate]).toBe(3);
+  expect(rule.room(158, 2, 9)).toBe(21);
   rule.apply(null);
   ram.set(state);
   rule.apply(null);

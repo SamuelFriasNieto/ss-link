@@ -52,12 +52,24 @@ export const expShareLogic: FeaturePlugin = {
     // Al abrir la partida o bajar el tope no hay subida. Comparamos el mismo Pokémon.
     const previous = new Map<number, number>();
     let announced = false;
+    let failure: string | null = null;
     let frames = 0;
     const updateCap = () => {
       if (isUnavailable(rule)) return;
       const info = rule.apply(offset ?? null);
-      const next = isUnavailable(info) ? undefined : { ...info, offset: offset ?? null };
-      if (next?.leader !== cap?.leader || next?.level !== cap?.level || next?.limit !== cap?.limit || next?.offset !== cap?.offset) {
+      if (isUnavailable(info)) {
+        // Durante el arranque todavía no sabemos si el juego admite la opción.
+        if (cap && failure !== info.reason) {
+          failure = info.reason;
+          cap = { ...cap, offset: offset ?? null, limit: null };
+          previous.clear();
+          post(`No se pudo aplicar el tope de nivel. ${failure}`);
+        }
+        return;
+      }
+      failure = null;
+      const next = { ...info, offset: offset ?? null };
+      if (next.leader !== cap?.leader || next.level !== cap.level || next.limit !== cap.limit || next.offset !== cap.offset) {
         previous.clear();
         cap = next;
         post();
