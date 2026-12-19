@@ -30,6 +30,8 @@ const TRAVEL = fingerprint('b530 b085 1c04 9808 9100 9003 9809 2120 9004 200b 92
 const TRAVEL_TASK = { readAt: 26 * 2, after: 0x91 };
 
 async function main(): Promise<void> {
+  if (process.env.SKIP_DEX) (globalThis as { SKIP_DEX?: boolean }).SKIP_DEX = true;
+  if (process.env.SKIP_ADD) (globalThis as { SKIP_ADD?: boolean }).SKIP_ADD = true;
   const work = mkdtempSync(join(tmpdir(), 'sslink-duo-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));
   const rom = new Uint8Array(readFileSync(romPath));
@@ -105,7 +107,7 @@ async function main(): Promise<void> {
         return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
       }
       case 'expect':
-        return duel.expect(o.partner);
+        return duel.expect(o.partner, o.wild);
       case 'alone':
         return duel.fightAlone();
       case 'together':
@@ -210,7 +212,7 @@ async function main(): Promise<void> {
             ? []
             : mons.mons.map((m, i) => {
                 const origin = monOrigin(emu.read('main', { address: saveBlock() + 0xa0 + 8 + i * 236, length: 236 })!.raw.slice());
-                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/') };
+                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/'), ot: origin?.trainerId };
               }),
         };
       }
@@ -233,6 +235,16 @@ async function main(): Promise<void> {
         return null;
       case 'code':
         return battleCode().fn;
+      case 'poke':
+        return emu.writeCode('main', [{ address: o.address, bytes: new Uint8Array(Uint16Array.from(o.halves).buffer) }]);
+      case 'block':
+        return saveBlock();
+      case 'pid':
+        return pidAt(view(), o.pid);
+      case 'duo':
+        return (freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
+      case 'peek':
+        return [...(emu.read('main', { address: o.address, length: o.length })?.raw ?? [])];
     }
   };
   const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;

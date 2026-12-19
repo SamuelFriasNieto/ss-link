@@ -13,6 +13,22 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core`, `system-n
   - El código cambia ocho funciones de comunicación (con `Memory.writeCode`, ADR 0037), retiene los combates de entrenador hasta que se decide, reparte experiencia y puntos de esfuerzo antes de que el juego mire las evoluciones, y al cerrar pone la partida delante de lo que copia el juego: una partida nunca acaba con datos de la otra. Además se guarda una copia y se compara al volver.
   - `duel.ts` (`Duel`) lleva cada combate con guiones que avanzan un poco en cada fotograma. Premio, experiencia, el segundo Pokémon prestado y los movimientos sin hueco salen de la ROM y de las reglas del juego (`prize.ts`, `gains.ts`, `trainers.ts`, `yields.ts`). Si el compañero se va, `stand-in.ts` contesta por él; si se va el retado, el compañero vuelve a un punto de retorno (`Memory.checkpoint`, ADR 0039).
   - Lo que llega del otro se comprueba con `isSafe` (`wire.ts`) antes de dárselo al juego. `tools/duo-battle` lo prueba todo con el juego real.
+  - **Los salvajes en pareja** (ADR 0050):
+    - **La espera:** se cambia solo el literal de `sub_02050B08` (los encuentros de andar) por el envoltorio `wild` (`program.ts`), que guarda su paso en el entorno. Retiene uno de cada dos encuentros armados (`armedWild`) y suelta el otro. Pesca, Golpe Cabeza, Golpe Roca, Dulce Aroma, errantes, Safari y Concurso no pasan por ahí: a solas.
+    - **El combate:** el segundo salvaje sale de la tabla de encuentros cargada (`wild.ts`) y lo crea el juego. El tipo es el de pareja sin `TRAINER`. El compañero no carga entrenadores: la entrada y la música llegan del retado.
+    - **Capturar** (`catch.ts`, por huella en los trozos 12 y 8): al cargarse uno de estos combates se cambian, solo mientras dura:
+      - la mochila, el menú de blanco y el blanco de la Ball;
+      - la Ball sin blanco, que se devuelve;
+      - seguir tras capturar, salvo la última captura del retado, que va como en el juego;
+      - «sin sitio» mira la partida.
+      Las rutinas están en `program.ts` (`catch_*`), con las Balls lanzadas y lo capturado en el bloque.
+    - **El cierre:**
+      - Huir con alguien en pie es huir, no perder: el modo por conexión lo da por perdido.
+      - Lo capturado entra en la partida con el mapa libre (`keepCaught`: equipo o caja, Pokédex y, al compañero, sus datos de entrenador).
+      - Las Balls y la mochila del compañero se cuadran en `settleBag` (`bag.ts`).
+      - Al compañero, lo suyo le llega por los tipos reservados de `wire.ts`.
+    - **El Repelente:** `wildReady` lo mira en los errantes de la partida.
+    - Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos salvaje,salvaje-huir,sala-salvaje,sala-salvaje-lejos`, y `salvaje-capturar` con los toques de su cabecera.
 - **La experiencia para el resto del equipo** (`exp-share/`, ADR 0044): `EXP_SHARE`. Solo se ofrece si se puede leer la ROM.
   - En un combate corriente la reparte el juego: tres puntos de su código de combate saltan a un bloque nuestro en la memoria libre, delante del de los combates en pareja (`code.ts`). Se encuentran por su huella en el trozo 12 de la ROM. **Con los datos del bloque a cero hace lo mismo que el original:** apagar es ponerlos a cero, nunca quitar el código.
   - `exp-share.ts` mira en cada llamada cómo está ese código, que el juego carga con cada combate. Recién cargado se cambia con `write`, sin pausa; si ya estaba en marcha, con `writeCode`.

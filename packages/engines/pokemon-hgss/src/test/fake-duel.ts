@@ -5,13 +5,13 @@ import { type Memory, type MemoryPart, type MemoryPiece, MemoryView } from '@ss-
 import { encodePartyPk4, encodeText4, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import type { DuelDeps } from '../duo-battle/duel';
-import type { BattleFunction } from '../duo-battle/functions';
+import { type BattleFunction, WALK_READS_TASK, type WildFunction } from '../duo-battle/functions';
 import type { Yield } from '../duo-battle/gains';
 import { ENCOUNTER, PARTY, SETUP, TASK, TRAINER_SIZE } from '../duo-battle/program';
 import type { TrainerTeam } from '../duo-battle/trainers';
 import type { Field } from '../overworld/field';
 import type { GameCaller } from '../overworld/game-call';
-import { fakeLayout, writeFakeCode } from './fake-code';
+import { FAKE_POINTERS, fakeBagOverlay, fakeBattleOverlay, fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
 import { runThumb } from './thumb';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -32,6 +32,19 @@ export const ADDR = {
   heap: 0x022d0000,
 };
 export const ROQUE = 51;
+/** Las funciones de los salvajes en pareja, detrás de las otras. */
+export const WILD_AT: Record<WildFunction, number> = { wildTask: 0x02060000, walkEncounter: 0x02060400, createMon: 0x02060800, roamers: 0x02060c00 };
+/** Los datos de los errantes de la partida, donde van los pasos que le quedan al Repelente (`+0x65`). */
+export const ROAMERS = 0x022ba000;
+/** Dónde está escrito a qué tarea pasa un encuentro de andar. */
+export const WILD_TASK_AT = ((WILD_AT.walkEncounter + WALK_READS_TASK + 4) & ~3) + 16;
+/** Los datos del mapa en marcha (`MapEvents`), con su tabla de encuentros. */
+export const EVENTS = 0x022a4000;
+export const ENCOUNTER_TABLE = EVENTS + 0x920;
+/** Las funciones del código fijo con las que cada juego mete lo capturado en su partida (las del trozo 12 de mentira). */
+export const KEEP_AT = { partyAdd: 0x02074524, findBox: 0x02073d54, placeInBox: 0x02073bfc, memo: 0x020720fc, caughtFlag: 0x0202a434, seenFlag: 0x0202a36c, pokedexGet: FAKE_POINTERS.pokedexGet } as const;
+export const POKEDEX = 0x022b8000;
+export const STORAGE = 0x022b9000;
 
 /** Un Pokémon de verdad, cifrado como en el juego. */
 export const mon = (pid: number, over: Partial<PartyMon> = {}) => encodePartyPk4(partyMon({ pid, species: 152, nickname: `M${pid}`, level: 13, hp: 30, maxHp: 30, ...over }));
@@ -56,6 +69,8 @@ export class FakeDuelGame {
 
   constructor() {
     writeFakeCode(this.fn, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v));
+    writeFakeWildCode(WILD_AT, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v));
+    this.w(ADDR.field + 0x14, EVENTS);
     this.w(0x023ffda0, 0x023c00f8);
     this.w(0x023ffdc4, 0x023e0000);
     this.w(ADDR.fieldPointer, ADDR.field);
@@ -111,6 +126,8 @@ export class FakeDuelGame {
       save: () => (this.saveGone ? null : { party: ADDR.party, profile: ADDR.profile }),
       yields: async () => yields,
       teams: async () => teams,
+      battleCode: async () => fakeBattleOverlay(),
+      bagCode: async () => fakeBagOverlay(),
       now,
     };
   }
@@ -139,6 +156,35 @@ export class FakeDuelGame {
     this.runTask(0);
   }
 
+  /**
+   * Sale un salvaje andando: el juego lo prepara (tipo 0, un solo Pokémon) y lo pasa por la tarea de los encuentros de
+   * andar, que guarda su paso en su entorno, junto a la entrada y la música.
+   */
+  wildEncounter(first: Uint8Array, type = 0): void {
+    const s = ADDR.setup;
+    this.put(s, new Uint8Array(0x1d4));
+    this.w(s + SETUP.type, type);
+    this.w(s + SETUP.parties, ...ADDR.parties);
+    this.w(s + SETUP.profiles, ...ADDR.profiles);
+    this.w(s + 0x14c, 3, 1);
+    this.w(s + 0x114, STORAGE); // las cajas del PC de la partida
+    this.setParty(ADDR.parties[0], [1, 2, 3, 4, 5, 6].map((pid) => mon(pid)));
+    this.setParty(ADDR.parties[1], [first]);
+    this.setParty(ADDR.parties[2], []);
+    this.setParty(ADDR.parties[3], []);
+    this.w(ADDR.encounter, 0, 5, 6, 0, s);
+    this.w(ADDR.task + TASK.func, this.r(WILD_TASK_AT), 0, ADDR.encounter);
+    this.w(ADDR.field + 0x10, ADDR.task);
+    this.field = { ...this.field, busy: true };
+    this.runWild(0);
+  }
+
+  /** El juego ejecuta la tarea del salvaje, con su paso en el entorno. */
+  runWild(state: number): number {
+    this.w(ADDR.encounter, state);
+    return this.run(this.r(ADDR.task + TASK.func) || 0, ADDR.task);
+  }
+
   /** El juego ejecuta la tarea del combate, en el paso `state`. Devuelve lo que devuelve. */
   runTask(state: number): number {
     this.w(ADDR.task + TASK.state, state);
@@ -155,14 +201,46 @@ export class FakeDuelGame {
     args.forEach((v, i) => (r[i] = v));
     [r[4], r[5], r[6], r[7], r[13]] = [41, 51, 61, 71, STACK];
     const calls = new Map<number, (r: Uint32Array) => number | void>();
-    for (const [name, at] of Object.entries(this.fn) as [BattleFunction, number][]) calls.set(at, (a) => this.game(name, a));
+    for (const [name, at] of [...Object.entries(this.fn), ...Object.entries(WILD_AT)] as [BattleFunction | WildFunction, number][]) calls.set(at, (a) => this.game(name, a));
+    for (const [name, at] of Object.entries(KEEP_AT) as [keyof typeof KEEP_AT, number][]) calls.set(at, (a) => this.keep(name, a));
     runThumb({ r, load16: (a) => this.dv.getUint16(a - MAIN.base, true), load32: this.r, store32: (a, v) => this.w(a, v), calls }, func, 50_000);
     return r[0];
   }
 
+  /** En qué caja hay sitio (`PCStorage_FindFirstBoxWithEmptySlot`). */
+  freeBox = 0;
+
+  private keep(name: keyof typeof KEEP_AT, a: Uint32Array): number {
+    // De cada una, el PID del Pokémon que recibe.
+    const mon = { partyAdd: 1, placeInBox: 2, memo: 0, caughtFlag: 1, seenFlag: 1 }[name as string];
+    this.log.push(mon === undefined ? name : `${name} ${this.r(a[mon])}`);
+    switch (name) {
+      case 'pokedexGet':
+        return POKEDEX;
+      case 'partyAdd': {
+        const count = this.r(a[0] + PARTY.count);
+        if (count >= PARTY.max) return 0;
+        this.put(a[0] + PARTY.mons + count * PARTY.mon, this.bytes(a[1], PARTY.mon));
+        this.w(a[0] + PARTY.count, count + 1);
+        return 1;
+      }
+      case 'findBox':
+        return this.freeBox;
+      default:
+        return 0;
+    }
+  }
+
   /** Lo que hace cada función del juego, lo justo. */
-  private game(name: BattleFunction, a: Uint32Array): number {
+  private game(name: BattleFunction | WildFunction, a: Uint32Array): number {
     this.log.push(name);
+    if (name === 'createMon') {
+      this.log.push(`createMon ${a[1]} ${a[2]}`);
+      this.put(a[0], mon(200, { species: a[1], level: a[2] }));
+      return 0;
+    }
+    if (name === 'wildTask' || name === 'walkEncounter') return 0;
+    if (name === 'roamers') return ROAMERS;
     this.hooks.get(name)?.();
     if (this.returns.has(name)) return this.returns.get(name)!;
     const alloc = (size: number) => ((this.nextHeap += size + 0x100), this.nextHeap - size - 0x100);

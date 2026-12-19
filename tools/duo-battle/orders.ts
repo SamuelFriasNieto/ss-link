@@ -8,7 +8,7 @@ export type WirePacket = [number, number, string];
 export type Order =
   /** `engine: false`: sin la app, como al abrir la partida. */
   | { op: 'run'; frames: number; keys?: string[]; touch?: [number, number]; packets?: WirePacket[]; engine?: boolean }
-  | { op: 'expect'; partner: boolean }
+  | { op: 'expect'; partner: boolean; wild?: boolean }
   | { op: 'alone' | 'together' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
   | { op: 'join'; challenge: DuoChallenge }
   | { op: 'travel'; map: number; x: number; y: number; facing: number }
@@ -27,6 +27,12 @@ export type Order =
   | { op: 'learn'; instead: number | null }
   | { op: 'moves' }
   | { op: 'foes'; trainer: number }
+  /** Ensayos: cambia código del juego (`hex`: medias palabras) o lee memoria. */
+  | { op: 'poke'; address: number; halves: number[] }
+  | { op: 'peek'; address: number; length: number }
+  | { op: 'block' | 'duo' }
+  /** Dónde aparece un PID en la memoria (para ver si un Pokémon ha llegado a una caja). */
+  | { op: 'pid'; pid: number }
   | { op: 'shot' | 'sav'; file: string }
   /** Con la app de verdad: abrirla y entrar en la sala, salir, pulsar algo, y qué enseña. */
   | { op: 'app'; url: string; name: string }

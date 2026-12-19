@@ -19,6 +19,7 @@ import {
 import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
 import { DuoBattles } from './duo/battles';
 import { Duo } from './duo/duo';
+import { isNear } from './duo/near';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
 
@@ -68,6 +69,13 @@ export const friendPanelLogic: FeaturePlugin = {
       partner: () => duo.partner(),
       send: (to, msg) => battleChannel.send(to, msg),
       always: { get: () => duo.always, set: (on) => (duo.always = on) },
+      joinWild: { get: () => duo.joinWild, set: (on) => (duo.joinWild = on) },
+      // Para los salvajes en pareja (ADR 0050): con la posición que manda cada uno.
+      near: () => {
+        const partner = duo.partner();
+        const theirs = partner ? received.get(partner.id) : undefined;
+        return isNear(mine?.position, theirs && theirs !== UNREADABLE ? theirs.position : null);
+      },
       tell: (news) => duo.tell(news),
     });
 
@@ -153,6 +161,7 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'duo-end') duo.end();
         else if (r.t === 'battle-answer' && typeof r.yes === 'boolean') battles.answer(r.yes, r.always === true);
         else if (r.t === 'battle-ask-first') duo.always = false;
+        else if (r.t === 'wild-join' && typeof r.on === 'boolean') duo.joinWild = r.on;
         else if (r.t === 'battle-alone') battles.alone();
         else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead)))) battles.learn(r.instead);
         // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).

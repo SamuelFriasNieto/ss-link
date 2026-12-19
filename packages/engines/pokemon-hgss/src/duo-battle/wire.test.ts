@@ -2,7 +2,7 @@ import { encodePartyPk4 } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { IN_ROOM } from './program';
-import { type GamePacket, isSafe, readOut, takeIn } from './wire';
+import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
 const packet = (type: number, data: number[] = [], from = 0): GamePacket => ({ from, type, data: Uint8Array.from(data) });
 const ALL = { commands: true, battlers: true };
@@ -80,4 +80,27 @@ describe('lo que llega de otro jugador', () => {
   ])('%s no llega al juego', (_what, p) => {
     expect(isSafe(p)).toBe(false);
   });
+});
+
+describe('lo capturado por el compañero (ADR 0050)', () => {
+  const caught = encodePartyPk4(partyMon({ pid: 7, species: 16, nickname: 'PIDGEY', level: 3, hp: 15, maxHp: 15 }));
+  test('solo lo manda el retado, y es un Pokémon entero', () => {
+    expect(isSafe({ from: 0, type: PACKET.caught, data: caught })).toBe(true);
+    expect(isSafe({ from: 1, type: PACKET.caught, data: caught })).toBe(false);
+    expect(isSafe({ from: 0, type: PACKET.caught, data: caught.slice(1) })).toBe(false);
+    expect(isSafe({ from: 0, type: PACKET.caught, data: new Uint8Array(caught.length).fill(0x33) })).toBe(false);
+    expect(isSafe({ from: 0, type: PACKET.caught, data: encodePartyPk4(partyMon({ pid: 8, species: 16, nickname: 'HUEVO', level: 1, hp: 10, maxHp: 10, egg: true })) })).toBe(false);
+  });
+
+  test('nunca llega al juego', () => {
+    const inbox: GamePacket[] = [{ from: 0, type: PACKET.caught, data: caught }];
+    expect(takeIn(inbox, { commands: true, battlers: true }).bytes.length).toBe(0);
+  });
+});
+
+test.each([PACKET.ball, PACKET.ballBack])('las Balls del compañero (%i): solo del retado, y un objeto', (type) => {
+  expect(isSafe({ from: 0, type, data: Uint8Array.of(4, 0) })).toBe(true);
+  expect(isSafe({ from: 1, type, data: Uint8Array.of(4, 0) })).toBe(false);
+  expect(isSafe({ from: 0, type, data: Uint8Array.of(4) })).toBe(false);
+  expect(isSafe({ from: 0, type, data: Uint8Array.of(0, 0) })).toBe(false);
 });

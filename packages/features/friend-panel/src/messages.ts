@@ -23,7 +23,7 @@ export interface DuoPanel {
    * Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. `noBattles`: por qué no os
    * podéis unir a los combates del otro, si es por algo que dura (ADR 0038).
    */
-  partner: { name: string; here: boolean; news?: string; always?: boolean; noBattles?: string } | null;
+  partner: { name: string; here: boolean; news?: string; always?: boolean; noBattles?: string; joinWild?: boolean } | null;
   /** Lo que hay que decidir de un combate en pareja (ADR 0038), o la espera. */
   battle?: DuoBattlePanel;
 }
@@ -58,6 +58,8 @@ export type FriendPanelRequest =
   | { t: 'battle-answer'; yes: boolean; always: boolean }
   /** Volver a preguntar antes de unirse. */
   | { t: 'battle-ask-first' }
+  /** «Unirme a los salvajes de mi pareja» (ADR 0050). */
+  | { t: 'wild-join'; on: boolean }
   /** No esperar a la pareja: pelear a solas. */
   | { t: 'battle-alone' }
   /** Qué movimiento olvida (0 a 3), o null para no aprender el nuevo. */

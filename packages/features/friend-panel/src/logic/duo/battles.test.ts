@@ -1,7 +1,7 @@
 import { unavailable } from '@ss-link/core';
 import type { DuoBattle, DuoChallenge, DuoMove, DuoOutcome, DuoPacket, DuoPhase } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { DuoBattles, INVITE_MS, LOST_MS } from './battles';
+import { DuoBattles, INVITE_MS, LOST_MS, WILD_ANSWER_MS } from './battles';
 import type { BattleMsg } from './wire';
 
 const ROQUE: DuoChallenge = { trainers: [51], names: ['Roque'], scene: 0x0207 };
@@ -16,6 +16,14 @@ class FakeDuel implements DuoBattle {
   /** El juego ha dado por ido al otro. */
   gave = false;
   expecting = false;
+  expectingWild = false;
+  /** Si puede unirse ya a unos salvajes. */
+  free = true;
+  // Como el motor: mientras retiene un combate, el mapa no está libre.
+  wildReady = () => this.free && this.now === 'idle' && !this.dropping;
+  /** Lo anulado sigue en el mapa hasta el siguiente fotograma del juego. */
+  private dropping = false;
+  drop = () => ((this.dropping = true), this.go('anula', 'idle'));
   log: string[] = [];
   got: string[] = [];
   out: DuoPacket[] = [];
@@ -23,7 +31,7 @@ class FakeDuel implements DuoBattle {
   learning: DuoMove[] = [];
   available = () => (this.can ? (true as const) : unavailable(this.why));
   alone = () => this.gave;
-  expect = (on: boolean) => void (this.expecting = on);
+  expect = (on: boolean, wild = false) => void ((this.expecting = on), (this.expectingWild = wild));
   phase = () => this.now;
   challenge = () => this.waiting;
   private go = (what: string, phase: DuoPhase) => {
@@ -38,6 +46,7 @@ class FakeDuel implements DuoBattle {
   cancel = () => this.go('deja de esperar', 'idle');
   partnerGone = () => void this.log.push('se ha ido');
   exchange = (received: readonly DuoPacket[]) => {
+    this.dropping = false;
     this.got.push(...received.map((p) => `${p.from}:${p.data[0]}`));
     return this.out.splice(0);
   };
@@ -51,9 +60,9 @@ class FakeDuel implements DuoBattle {
     this.log.push(`aprende ${pid} ${move} ${instead}`);
     this.learning = this.learning.filter((m) => m.move !== move);
   };
-  challenged() {
+  challenged(challenge: DuoChallenge = ROQUE) {
     this.now = 'challenged';
-    this.waiting = ROQUE;
+    this.waiting = challenge;
   }
   says(from: number, ...values: number[]) {
     this.out.push(...values.map((v) => ({ from, type: 23, data: Uint8Array.of(v) })));
@@ -90,6 +99,8 @@ class Room {
 class Side {
   duel = new FakeDuel();
   always = false;
+  joinWild = true;
+  near = true;
   news: string[] = [];
   open = true;
   battles: DuoBattles;
@@ -99,6 +110,8 @@ class Side {
       partner: () => (room.connected ? { id: room.ids[other], name } : null),
       send: (_to, msg) => void (room.connected && room.mail.push({ to: me === 'ana' ? 'samuel' : 'ana', msg })),
       always: { get: () => this.always, set: (on) => (this.always = on) },
+      joinWild: { get: () => this.joinWild, set: (on) => (this.joinWild = on) },
+      near: () => this.near,
       tell: (text) => void this.news.push(text),
       now: () => now,
     });
@@ -373,5 +386,86 @@ describe('por qué no hay combates en pareja', () => {
     ana.duel.challenged();
     room.run(100);
     expect(ana.duel.log).toEqual(['a solas']);
+  });
+});
+
+describe('salvajes en pareja (ADR 0050)', () => {
+  const WILD: DuoChallenge = { trainers: [], names: [], scene: 0x0200, wild: { species: [19, 16], transition: 0, music: 1116 } };
+
+  test('los encuentros de andar solo esperan si la pareja puede unirse ya y está cerca', () => {
+    room.run(1200);
+    expect(ana.duel.expectingWild).toBe(true);
+    samuel.near = false;
+    samuel.duel.free = false;
+    room.run(1200);
+    expect(ana.duel.expectingWild).toBe(false);
+    samuel.duel.free = true;
+    ana.near = false;
+    room.run(1200);
+    expect(ana.duel.expectingWild).toBe(false);
+    ana.near = true;
+    samuel.joinWild = false;
+    room.run(1200);
+    expect(ana.duel.expectingWild).toBe(false);
+  });
+
+  test('la pareja entra sola, sin que nadie le pregunte', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    expect(samuel.duel.joined).toEqual(WILD);
+    expect([ana.battles.panel(), samuel.battles.panel()]).toEqual([null, null]);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
+  test('con su casilla apagada contesta que no, y el otro lucha a solas', () => {
+    samuel.joinWild = false;
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    expect([ana.duel.log, samuel.duel.joined]).toEqual([['a solas'], null]);
+  });
+
+  test('si ya ha dicho que sí, se le espera aunque tarde en prepararse', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    expect(samuel.duel.joined).toEqual(WILD);
+    room.run(WILD_ANSWER_MS + 1000);
+    expect(ana.duel.log).toEqual([]);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
+  test('si no contesta enseguida, a solas', () => {
+    room.run(1200);
+    room.connected = false;
+    ana.duel.challenged(WILD);
+    room.run(WILD_ANSWER_MS + 100);
+    expect(ana.duel.log).toEqual(['a solas']);
+  });
+
+  test('al acabar, cuenta lo que ha capturado', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    ana.duel.finish({ result: 'won', trainers: [], names: [], prize: 0, levels: [], caught: ['RATTATA'] });
+    room.run(100);
+    expect(ana.news).toEqual(['Has capturado a RATTATA. Guarda la partida para conservarlo.']);
+  });
+
+  test('si los dos encuentran salvajes a la vez, vale uno y el otro anula los suyos y entra', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    samuel.duel.challenged(WILD);
+    room.run(200);
+    const dropped = [ana, samuel].filter((s) => s.duel.log.includes('anula'));
+    expect(dropped).toHaveLength(1);
+    expect(dropped[0].duel.joined).toEqual(WILD);
   });
 });

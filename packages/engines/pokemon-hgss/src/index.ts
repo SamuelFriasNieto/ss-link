@@ -24,6 +24,8 @@ const versions = loadVersions();
 
 /** El trozo de código que el juego carga con cada combate: el mismo número en todas las versiones. */
 const BATTLE_OVERLAY = 12;
+/** La mochila durante un combate (ADR 0050). */
+const BAG_OVERLAY = 8;
 /** El del mapa, cargado mientras hay uno en marcha. */
 const FIELD_OVERLAY = 1;
 
@@ -84,6 +86,7 @@ export const hgssEngine: EnginePlugin = {
         yields: async () => (romFile ? loadYields(romFile) : null),
         teams: async () => (romFile ? loadTeams(romFile) : null),
         percent: () => share?.percent ?? 0,
+        ...(romFile ? { battleCode: () => openOverlay(romFile, BATTLE_OVERLAY), bagCode: () => openOverlay(romFile, BAG_OVERLAY) } : {}),
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
