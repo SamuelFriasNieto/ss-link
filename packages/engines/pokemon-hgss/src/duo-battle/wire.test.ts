@@ -96,3 +96,10 @@ describe('lo capturado por el compañero (ADR 0048)', () => {
     expect(takeIn(inbox, { commands: true, battlers: true }).bytes.length).toBe(0);
   });
 });
+
+test.each([PACKET.ball, PACKET.ballBack])('las Balls del compañero (%i): solo del retado, y un objeto', (type) => {
+  expect(isSafe({ from: 0, type, data: Uint8Array.of(4, 0) })).toBe(true);
+  expect(isSafe({ from: 1, type, data: Uint8Array.of(4, 0) })).toBe(false);
+  expect(isSafe({ from: 0, type, data: Uint8Array.of(4) })).toBe(false);
+  expect(isSafe({ from: 0, type, data: Uint8Array.of(0, 0) })).toBe(false);
+});

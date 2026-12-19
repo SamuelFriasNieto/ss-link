@@ -28,7 +28,12 @@ export const PACKET = {
    * al compañero, en cuanto lo captura, cada Pokémon que el compañero ha capturado.
    */
   caught: 0xf0,
+  /** Una Ball que ha lanzado el compañero (su objeto): su juego no la resta, y el del retado sí. Y una suya que se ha devuelto. */
+  ball: 0xf1,
+  ballBack: 0xf2,
 } as const;
+/** El objeto más alto que puede ser una Ball. */
+const MAX_BALL = 0x1ff;
 /** Desde aquí, los tipos son de ss-link y no del juego. */
 export const RESERVED = 0xf0;
 /** Antes de los que siguen a este hace falta que el combate haya creado su tabla de paquetes; y antes de las órdenes, sus cuatro Pokémon. */
@@ -50,6 +55,7 @@ const ACTION = { header: 4, maxBody: 255 };
 export function isSafe({ from, type, data }: GamePacket): boolean {
   if (from !== 0 && from !== 1) return false;
   if (type === PACKET.caught) return from === 0 && data.length === PARTY.mon && decodePartyPk4(data) !== null;
+  if (type === PACKET.ball || type === PACKET.ballBack) return from === 0 && data.length === 2 && (data[0] | (data[1] << 8)) > 0 && (data[0] | (data[1] << 8)) <= MAX_BALL;
   if (type >= RESERVED) return false;
   if (type === PACKET.action) {
     const body = data.length - ACTION.header;

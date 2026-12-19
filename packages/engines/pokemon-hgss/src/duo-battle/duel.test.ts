@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
+import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
@@ -483,6 +484,69 @@ describe('dos salvajes (ADR 0048)', () => {
       expect(g.log).toContain('memo 301');
       expect(g.pids(ADDR.party)).toEqual([1, 2, 3, 4, 301]);
       expect(g.log).toContain('caughtFlag 301');
+    });
+
+    /** El código del retado apunta una Ball lanzada: el objeto, quién (0 o 2) y si se ha devuelto. */
+    const thrown = (item: number, thrower: number, back = false) => {
+      const at = BLOCK_ADDR + CATCH_DATA.throws;
+      const n = g.r(at);
+      g.w(at, n + 1);
+      g.w(at + 4 + n * 4, item | (thrower << CATCH.sideShift) | ((back ? 1 : 0) << CATCH.returnedShift));
+    };
+    const pocket = (address: number) => {
+      const dv = new DataView(g.bytes(address, BALL_SLOTS * 4).buffer);
+      return Array.from({ length: BALL_SLOTS }, (_, i) => [dv.getUint16(i * 4, true), dv.getUint16(i * 4 + 2, true)]).filter(([item]) => item);
+    };
+    const POKE_BALL = 4;
+    const GREAT_BALL = 3;
+
+    test('al compañero le llegan las Balls que lanza, y las que se le devuelven', () => {
+      together();
+      loaded();
+      running();
+      thrown(POKE_BALL, 2);
+      thrown(POKE_BALL, 0);
+      const first = duel.exchange([]).filter((p) => p.type >= 0xf0);
+      expect(first).toEqual([{ from: 0, type: PACKET.ball, data: Uint8Array.of(POKE_BALL, 0) }]);
+      g.w(BLOCK_ADDR + CATCH_DATA.throws + 4, POKE_BALL | (2 << CATCH.sideShift) | (1 << CATCH.returnedShift));
+      expect(duel.exchange([]).filter((p) => p.type >= 0xf0)).toEqual([{ from: 0, type: PACKET.ballBack, data: Uint8Array.of(POKE_BALL, 0) }]);
+      expect(duel.exchange([]).filter((p) => p.type >= 0xf0)).toEqual([]);
+    });
+
+    test('al acabar, el retado recupera las Balls del compañero y las suyas devueltas', () => {
+      g.put(ADDR.save + BAG.balls, [POKE_BALL, 0, 5, 0]);
+      together();
+      loaded();
+      running();
+      thrown(POKE_BALL, 2);
+      thrown(GREAT_BALL, 0, true);
+      thrown(POKE_BALL, 0);
+      g.w(ADDR.setup + SETUP.result, 5);
+      frames(1);
+      g.runWild(3);
+      back();
+      expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 6], [GREAT_BALL, 1]]);
+    });
+
+    test('el compañero se queda con su mochila del combate, menos las Balls que lanzó y no se le devolvieron', () => {
+      const copy = 0x022bc000;
+      const used = new Uint8Array(BAG.size);
+      used.set([17, 0, 2, 0]); // una Poción menos: le quedan dos
+      used.set([POKE_BALL, 0, 5, 0], BAG.balls - BAG.at);
+      g.put(copy, used);
+      duel.join({ trainers: [], names: [], wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
+      frames(40);
+      g.w(box('setup') + 0x108, copy);
+      duel.exchange([
+        { from: 0, type: PACKET.ball, data: Uint8Array.of(POKE_BALL, 0) },
+        { from: 0, type: PACKET.ball, data: Uint8Array.of(POKE_BALL, 0) },
+        { from: 0, type: PACKET.ballBack, data: Uint8Array.of(POKE_BALL, 0) },
+      ]);
+      g.w(BOX_ADDR + BOX.result * 4, 5);
+      g.w(BOX_ADDR + BOX.phase * 4, PHASE.done);
+      back();
+      expect(g.bytes(ADDR.save + BAG.at, 4)).toEqual(Uint8Array.of(17, 0, 2, 0));
+      expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 4]]);
     });
 
     test('contra entrenadores no se toca', () => {

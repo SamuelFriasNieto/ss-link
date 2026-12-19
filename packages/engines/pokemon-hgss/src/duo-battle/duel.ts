@@ -8,6 +8,7 @@ import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call
 import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
 import type { Overlay } from '@ss-link/system-nds';
+import { addBalls, BAG, BALL_SLOTS } from './bag';
 import { type CatchSites, catchPatches, findCatchSites } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
@@ -29,8 +30,11 @@ const FOUR_PLAYERS = 14;
 const FIELD = { save: 0x0c, task: 0x10, events: 0x14 };
 /** En los datos del mapa, la tabla de encuentros cargada (`MapEvents.wildEncounters`). */
 const EVENTS_ENCOUNTERS = 0x920;
-/** En el combate (`BattleSetup`), las cajas del PC de la partida. */
+/** En el combate (`BattleSetup`), la copia de la mochila y las cajas del PC de la partida. */
+const SETUP_BAG = 0x108;
 const SETUP_STORAGE = 0x114;
+/** La ficha está a esta distancia del principio del bloque de la partida, que es donde va la mochila. */
+const PROFILE_IN_BLOCK = 0x74;
 /** Cuántas cajas tiene el PC: `PCStorage_FindFirstBoxWithEmptySlot` da este número si no hay sitio. */
 const BOXES = 18;
 /** Los datos del Pokémon que se mantienen al ponerle los datos de su entrenador (`MON_DATA_*`). */
@@ -121,6 +125,10 @@ export class Duel implements DuoBattle {
   private storage = 0;
   private sentCatches = 0;
   private caughtForMe: Uint8Array[] = [];
+  /** Las Balls: cuántas lanzadas ya se han mirado, cuáles del compañero se han devuelto, y lo que debe el compañero. */
+  private sentThrows = 0;
+  private readonly backs = new Set<number>();
+  private owedBalls: number[] = [];
   private missing: string[] | null = null;
   private program: Program | null = null;
   /** Ya se ha pedido al juego que ponga en marcha el código. */
@@ -273,6 +281,9 @@ export class Duel implements DuoBattle {
     this.foes = [];
     this.sentCatches = 0;
     this.caughtForMe = [];
+    this.sentThrows = 0;
+    this.backs.clear();
+    this.owedBalls = [];
   }
 
   cancel(): void {
@@ -327,7 +338,12 @@ export class Duel implements DuoBattle {
   private receive(packets: readonly GamePacket[]): void {
     for (const p of packets) {
       // Lo de ss-link no es para el juego. Al compañero le llega lo que ha capturado.
-      if (p.type === PACKET.caught && p.from === 0 && this.side === 1) this.caughtForMe.push(p.data);
+      if (p.from === 0 && this.side === 1) {
+        const item = p.data[0] | (p.data[1] << 8);
+        if (p.type === PACKET.caught) this.caughtForMe.push(p.data);
+        else if (p.type === PACKET.ball) this.owedBalls.push(item);
+        else if (p.type === PACKET.ballBack && this.owedBalls.includes(item)) this.owedBalls.splice(this.owedBalls.indexOf(item), 1);
+      }
       this.standIn.see(p);
       this.gains?.see(p);
       if (p.from === this.side) this.flying.shift(); // vuelven en el orden en que salieron
@@ -690,7 +706,12 @@ export class Duel implements DuoBattle {
     if (this.current?.wild) {
       const mine = this.side === 0 ? this.listedCatches().filter((c) => c.thrower === 0).map((c) => c.mon) : this.caughtForMe.splice(0);
       const [seen, partner] = [this.foes, this.side === 1];
+      // El retado recupera las Balls que no eran suyas o no se lanzaron; el compañero, su mochila del combate, menos las suyas.
+      const refunds = partner ? [] : this.listedThrows().filter((t) => t.thrower === 2 || t.back).map((t) => t.item);
+      const bag = partner ? this.read(this.u32(this.box('setup') + SETUP_BAG), BAG.size) : null;
+      const owed = this.owedBalls.splice(0);
       this.chores.push(() => this.keepCaught(mine, seen, partner));
+      this.chores.push(() => this.settleBag(bag, refunds, owed));
     }
     const intact = this.check();
     const levels = intact ? this.leveled() : [];
@@ -710,6 +731,29 @@ export class Duel implements DuoBattle {
     }).filter((c) => decodePartyPk4(c.mon) !== null);
   }
 
+  /** Las Balls que ha apuntado el código del retado. */
+  private listedThrows(): { item: number; thrower: number; back: boolean }[] {
+    const at = this.program!.throws;
+    return Array.from({ length: Math.min(this.u32(at), MAX_THROWS) }, (_, i) => {
+      const w = this.u32(at + 4 + i * 4);
+      return { item: w & 0xffff, thrower: (w >>> CATCH.sideShift) & 0xff, back: (w >>> CATCH.returnedShift) !== 0 };
+    });
+  }
+
+  /** La mochila de la partida al acabar, con el mapa libre (las cuentas, en `bag.ts`). */
+  private *settleBag(bag: Uint8Array | null, refunds: readonly number[], owed: readonly number[]): Script {
+    const save = this.deps.save();
+    if (!save) return;
+    const block = save.profile - PROFILE_IN_BLOCK;
+    if (bag) this.write(block + BAG.at, bag);
+    let pocket = this.read(block + BAG.balls, BALL_SLOTS * 4);
+    if (!pocket) return;
+    for (const item of refunds) pocket = addBalls(pocket, item, 1);
+    for (const item of owed) pocket = addBalls(pocket, item, -1);
+    this.write(block + BAG.balls, pocket);
+    yield;
+  }
+
   /** Mientras dura el combate: los dos salvajes al empezar, y al compañero, lo que capture, en cuanto lo captura. */
   private watchCatches(): void {
     const commands = this.u32(this.code!.commandsPointer);
@@ -718,6 +762,18 @@ export class Duel implements DuoBattle {
       this.foes = [1, 3].map((b) => this.read(this.u32(battle + BATTLE_PARTIES + b * 4) + PARTY.mons, PARTY.mon)).filter((m): m is Uint8Array => m !== null && decodePartyPk4(m) !== null);
     }
     if (this.side !== 0 || !this.catching) return;
+    // Las Balls del compañero: en cuanto se lanzan, y si se le devuelven.
+    const throws = this.listedThrows();
+    throws.forEach(({ item, thrower, back }, i) => {
+      if (thrower !== 2) return;
+      const data = Uint8Array.of(item & 0xff, item >>> 8);
+      if (i >= this.sentThrows) this.outbox.push({ from: 0, type: PACKET.ball, data });
+      if (back && !this.backs.has(i)) {
+        this.backs.add(i);
+        this.outbox.push({ from: 0, type: PACKET.ballBack, data });
+      }
+    });
+    this.sentThrows = throws.length;
     const listed = Math.min(this.u32(this.program!.catches), MAX_CATCHES);
     for (; this.sentCatches < listed; this.sentCatches++) {
       const entry = this.program!.catches + 4 + this.sentCatches * CATCH.size;
