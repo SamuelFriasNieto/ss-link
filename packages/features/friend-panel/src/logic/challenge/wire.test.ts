@@ -6,7 +6,7 @@ import { parseChallenge } from './wire';
 const route = { v: 1, source: 'abc', target: 'xyz', owner: 'abc', n: 1 };
 const mon = (species: number, item: number) => toWire(encodePartyPk4(partyMon({ pid: 7, nickname: 'ANA', species, item, hp: 20, maxHp: 20, level: 5 })));
 const last = mon(MAX_SPECIES, ITEM_MAX);
-const accept = { ...route, t: 'accept', money: 123, team: [last] };
+const accept = { ...route, t: 'accept', money: 123, options: { wager: 100, exp: false, double: false }, team: [last] };
 
 test('equipo completo con los límites de su formato', () => {
   expect(parseChallenge(accept)).toEqual(accept);

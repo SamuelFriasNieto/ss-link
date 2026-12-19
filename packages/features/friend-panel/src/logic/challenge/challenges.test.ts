@@ -280,3 +280,75 @@ test('descarta el equipo rival incompleto en un doble antes de llamar a prepare'
   ana.panel.receive('bob', { ...mail.shift()!.msg, team: [pokemon] });
   expect(ana.game.prepare).not.toHaveBeenCalled();
 });
+
+test('un cruce conserva todos los mínimos aunque se pierda la oferta secundaria', () => {
+  const { ana, bob, deliver, mail } = room();
+  const minimum = { double: false, exp: false, wager: 100 };
+  ana.panel.offer('bob', options);
+  bob.panel.offer('ana', minimum);
+  const lost = mail.pop()!;
+  deliver();
+  for (const [side, player] of [ana, bob].entries()) {
+    expect(player.game.prepare).toHaveBeenCalledWith(side, minimum, [pokemon, pokemon]);
+    expect(player.game.start).toHaveBeenCalledOnce();
+  }
+  ana.panel.receive('bob', lost.msg);
+  expect(ana.game.start).toHaveBeenCalledOnce();
+});
+
+function prepared() {
+  const r = room();
+  const { ana, bob, mail } = r;
+  ana.panel.offer('bob', options);
+  bob.panel.receive('ana', mail.shift()!.msg);
+  bob.panel.answer(true);
+  ana.panel.receive('bob', mail.shift()!.msg);
+  bob.panel.receive('ana', mail.shift()!.msg);
+  expect(mail[0].msg.t).toBe('prepared');
+  return r;
+}
+
+test('cancelar con prepared en vuelo no arranca ningún motor', () => {
+  const { ana, bob, deliver } = prepared();
+  bob.panel.cancel();
+  deliver();
+  for (const player of [ana, bob]) {
+    expect(player.game.start).not.toHaveBeenCalled();
+    expect(player.game.cancel).toHaveBeenCalledOnce();
+    expect(player.panel.reserved()).toBe(false);
+  }
+});
+
+test.each(['start', 'started'])('recupera la pérdida de %s y arranca una sola vez', lost => {
+  const { ana, bob, mail, frame } = prepared();
+  ana.panel.receive('bob', mail.shift()!.msg);
+  if (lost === 'started') bob.panel.receive('ana', mail.shift()!.msg);
+  expect(mail.shift()?.msg.t).toBe(lost);
+  expect(ana.game.start).not.toHaveBeenCalled();
+  frame(1500);
+  for (const player of [ana, bob]) expect(player.game.start).toHaveBeenCalledOnce();
+});
+
+test('si nunca llega start, caducan ambas reservas sin arrancar', () => {
+  const { ana, bob, mail, frame } = prepared();
+  ana.panel.receive('bob', mail.shift()!.msg);
+  mail.length = 0;
+  frame(31000);
+  for (const player of [ana, bob]) {
+    expect(player.game.start).not.toHaveBeenCalled();
+    expect(player.panel.reserved()).toBe(false);
+  }
+});
+
+test('si se pierde un resultado cada motor conserva el suyo y se libera sin esperar para siempre', () => {
+  const { ana, bob, mail, frame } = fighting();
+  ana.game.outcome.mockReturnValueOnce('won');
+  bob.game.outcome.mockReturnValueOnce('lost');
+  ana.panel.frame();
+  expect(mail.shift()?.msg.t).toBe('result');
+  frame();
+  frame(31000);
+  expect(ana.panel.result).toBe('won');
+  expect(bob.panel.result).toBe('lost');
+  expect(bob.panel.reason('ana')).toBeNull();
+});

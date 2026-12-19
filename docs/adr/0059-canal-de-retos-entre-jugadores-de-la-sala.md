@@ -10,9 +10,9 @@ Cualquier jugador de la sala puede retar a otro compatible sin formar pareja. Do
 
 **friend-panel.challenge**, versión 1. Se usa el remitente de la sala, su anuncio de juego y un anuncio propio por sesión de juego con revisión, compatibilidad, disponibilidad, saldo y número de combatientes. La sala entrega el mensaje al destinatario. El anuncio le devuelve su id de sala para desempatar, porque Network solo enumera a los demás. El resto de los mensajes lleva ambas sesiones, la sesión que coordina y su número de intento.
 
-Un solo reto por jugador, con 30 segundos para contestar. En un cruce coordina el id de sala menor. Ambos aceptan los mínimos de apuesta, EXP y doble. Quien acepta reserva el juego y manda saldo y equipo. Quien coordina reserva el suyo, recorta la apuesta y confirma con su equipo. El otro prepara y avisa. Solo entonces se da la salida. Si falla la preparación, se liberan las reservas sin liquidar.
+Un solo reto por jugador, con 30 segundos para contestar. En un cruce coordina el id de sala menor. Ambos aceptan los mínimos de apuesta, EXP y doble. Quien acepta reserva el juego y manda saldo y equipo. Quien coordina reserva el suyo, recorta la apuesta y confirma con su equipo. La aceptación repite las opciones y, en un cruce, la oferta secundaria por si se perdió. La confirmación incluye las opciones finales. Los dos comprueban el acuerdo antes de preparar. El otro prepara y avisa. Quien coordina repite la orden de salida cada segundo hasta recibir el acuse o agotar el plazo de preparación de 30 segundos. Solo arranca al recibir el acuse. Si falla la preparación, se liberan las reservas sin liquidar.
 
-Los equipos viajan con formato explícito. La familia valida cada Pokémon según su generación y el motor comprueba el equipo rival. Cada combate tiene su propia Pipe (ADR 0057). El resultado comunicado sirve para cerrar el transporte. Solo el motor local resuelve la partida (ADR 0058).
+Los equipos viajan con formato explícito. La familia valida cada Pokémon según su generación y el motor comprueba el equipo rival. Cada combate tiene su propia Pipe (ADR 0057). El resultado comunicado sirve para cerrar el transporte. Con los paquetes ya confirmados, el resultado local libera la reserva tras cinco segundos aunque se pierda el remoto. Solo el motor local resuelve la partida (ADR 0058).
 
 ## Alternativas consideradas
 

@@ -9,13 +9,13 @@ export class Fight {
   private local: BattleResult | null = null;
   private remoteDone = false;
   private left = false;
-  private sentResult = false;
+  private sentResultAt: number | null = null;
 
   constructor(
     private readonly game: PlayerBattle,
     private readonly lead: boolean,
     private readonly send: (action: Action) => void,
-    now: () => number,
+    private readonly now: () => number,
   ) {
     this.pipe = new Pipe(data => send({ t: 'data', data }), now);
   }
@@ -57,10 +57,11 @@ export class Fight {
     if (this.left) return this.local;
     this.pipe.flush();
     if (!this.local || !this.pipe.drained()) return null;
-    if (!this.sentResult) {
-      this.sentResult = true;
+    if (this.sentResultAt === null) {
+      this.sentResultAt = this.now();
       this.send({ t: 'result', result: this.local });
     }
-    return this.remoteDone ? this.local : null;
+    // El resultado rival es informativo. Una vez vacía la cola no puede retener la partida.
+    return this.remoteDone || this.now() - this.sentResultAt >= 5000 ? this.local : null;
   }
 }

@@ -24,12 +24,15 @@ interface Attempt {
   route: Route;
   options: BattleOptions;
   until: number;
-  step: 'outgoing' | 'incoming' | 'accepted' | 'confirmed' | 'prepared' | 'fighting';
+  retryAt?: number;
+  counter?: { n: number; options: BattleOptions };
+  step: 'outgoing' | 'incoming' | 'accepted' | 'confirmed' | 'prepared' | 'starting' | 'fighting';
 }
 
 const need = (options?: BattleOptions) => options?.double ? 2 : 1;
 const enough = (status: PlayerStatus, options?: BattleOptions) => !status.busy && status.fighters >= need(options);
 const validWager = (wager: number, max: number) => wager === max || (wager <= max && wager % 100 === 0);
+const same = (a: BattleOptions, b: BattleOptions) => a.double === b.double && a.exp === b.exp && a.wager === b.wager;
 const lower = (a: BattleOptions, b: BattleOptions): BattleOptions => ({
   wager: Math.min(a.wager, b.wager), exp: a.exp && b.exp, double: a.double && b.double,
 });
@@ -134,9 +137,11 @@ export class Challenges {
       // Ambos han dicho que sí. Solo cambia el intento de quien recibe el reto ganador.
       const options = lower(mine.options, b.options);
       if (peer.hello!.you < id) {
+        mine.counter = { n: msg.n, options: msg.options };
         mine.options = options;
         return;
       }
+      b.counter = { n: mine.route.n, options: mine.options };
       b.options = options;
       b.until = mine.until;
       this.current = b;
@@ -180,8 +185,9 @@ export class Challenges {
     const team = this.reserve(b);
     if (!team) return;
     b.step = 'accepted';
-    b.options.wager = Math.min(b.options.wager, money);
-    this.send(b, { t: 'accept', money, team });
+    // Repite la oferta secundaria por si solo llegó la de quien coordina.
+    this.send(b, { t: 'accept', money, team, options: b.options, ...(b.counter ? { counter: b.counter } : {}) });
+    b.options = { ...b.options, wager: Math.min(b.options.wager, money) };
   }
 
   cancel(): void {
@@ -224,35 +230,58 @@ export class Challenges {
     if (msg.t === 'offer') return this.incoming(id, peer, msg);
     const b = this.current;
     if (!b || b.peer !== id || b.route.owner !== msg.owner || b.route.n !== msg.n) return;
-    if (this.fight) return this.fight.receive(msg);
+    if (this.fight) {
+      // Si se perdió el acuse, confirmar otra vez sin volver a arrancar.
+      if (msg.t === 'start' && b.route.owner === msg.source) return this.send(b, { t: 'started' });
+      if (msg.t === 'cancel') return this.fight.depart(false);
+      return this.fight.receive(msg);
+    }
     if (msg.t === 'cancel' || ((msg.t === 'reject' || msg.t === 'busy') && b.step === 'outgoing')) return this.leave();
 
     const game = this.deps.game;
     if (msg.t === 'accept' && b.step === 'outgoing') {
-      if (msg.team.length < need(b.options)) return this.cancel();
+      if (b.counter && (!msg.counter || b.counter.n !== msg.counter.n || !same(b.counter.options, msg.counter.options))) return this.cancel();
+      if (msg.counter && !b.counter) {
+        const { n, options } = msg.counter;
+        if (peer.hello.you >= id || n <= peer.last || !validWager(options.wager, Math.min(this.status().money, peer.hello.status.money))) return this.cancel();
+        peer.last = n;
+        b.options = lower(b.options, options);
+      }
+      if (!same(msg.options, b.options) || msg.team.length < need(b.options)) return this.cancel();
       const wager = Math.min(b.options.wager, msg.money, this.status().money);
       const team = this.reserve(b);
       if (!team) return;
       b.step = 'confirmed';
       b.options.wager = wager;
       if (!game.prepare(0, b.options, msg.team)) return this.cancel();
-      this.send(b, { t: 'confirm', wager, team });
+      this.send(b, { t: 'confirm', options: b.options, team });
     } else if (msg.t === 'confirm' && b.step === 'accepted') {
-      if (msg.team.length < need(b.options) || msg.wager > b.options.wager) return this.cancel();
-      b.options.wager = msg.wager;
+      const agreed = lower(b.options, msg.options);
+      if (msg.team.length < need(b.options) || !same(msg.options, { ...b.options, wager: agreed.wager })) return this.cancel();
+      b.options = msg.options;
       if (!game.prepare(1, b.options, msg.team)) return this.cancel();
       b.step = 'prepared';
       this.send(b, { t: 'prepared' });
     } else if (msg.t === 'prepared' && b.step === 'confirmed') {
-      this.start(b);
-      this.send(b, { t: 'start' });
+      b.step = 'starting';
+      this.requestStart(b);
     } else if (msg.t === 'start' && b.step === 'prepared') {
+      this.start(b);
+      this.send(b, { t: 'started' });
+    } else if (msg.t === 'started' && b.step === 'starting') {
       this.start(b);
     }
   }
 
+  private requestStart(b: Attempt): void {
+    b.retryAt = this.deps.now() + 1000;
+    this.send(b, { t: 'start' });
+  }
+
   frame(): void {
     this.expire();
+    const b = this.current;
+    if (b?.step === 'starting' && this.deps.now() >= b.retryAt!) this.requestStart(b);
     const result = this.fight?.frame();
     if (result) {
       this.result = result;

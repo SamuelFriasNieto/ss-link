@@ -14,9 +14,9 @@ export interface Route {
 
 export type Action =
   | { t: 'offer'; options: BattleOptions }
-  | { t: 'accept'; money: number; team: WirePokemon[] }
-  | { t: 'confirm'; wager: number; team: WirePokemon[] }
-  | { t: 'prepared' | 'start' | 'cancel' | 'reject' | 'busy' | 'surrender' }
+  | { t: 'accept'; money: number; options: BattleOptions; counter?: { n: number; options: BattleOptions }; team: WirePokemon[] }
+  | { t: 'confirm'; options: BattleOptions; team: WirePokemon[] }
+  | { t: 'prepared' | 'start' | 'started' | 'cancel' | 'reject' | 'busy' | 'surrender' }
   | { t: 'data'; data: DataMsg }
   | { t: 'result'; result: BattleResult };
 
@@ -69,9 +69,15 @@ export function parseChallenge(x: unknown): ChallengeMsg | null {
     case 'accept':
     case 'confirm': {
       const team = teamOf(x.team);
-      if (!team) return null;
-      if (t === 'accept') return money(x.money) ? { ...route, t, team, money: x.money } : null;
-      return money(x.wager) ? { ...route, t, team, wager: x.wager } : null;
+      const options = optionsOf(x.options);
+      if (!team || !options) return null;
+      if (t === 'confirm') return { ...route, t, team, options };
+      if (!money(x.money)) return null;
+      const accept = { ...route, t, team, money: x.money, options } as const;
+      if (x.counter === undefined) return accept;
+      if (!record(x.counter) || !count(x.counter.n) || !x.counter.n) return null;
+      const offer = optionsOf(x.counter.options);
+      return offer && { ...accept, counter: { n: x.counter.n, options: offer } };
     }
     case 'data': {
       const data = parseData(x.data);
@@ -81,6 +87,7 @@ export function parseChallenge(x: unknown): ChallengeMsg | null {
       return x.result === 'won' || x.result === 'lost' || x.result === 'draw' ? { ...route, t, result: x.result } : null;
     case 'prepared':
     case 'start':
+    case 'started':
     case 'cancel':
     case 'reject':
     case 'busy':
