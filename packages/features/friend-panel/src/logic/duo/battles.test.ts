@@ -555,6 +555,16 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
     expect(samuel.duel.log).toEqual(['juntos']);
   });
 
+  test('si le tocaba decidir pero acaba peleando a solas, contesta que no a la pareja, que no se queda esperando', () => {
+    ana.duel.challenged(mento(true));
+    room.run(100);
+    ana.duel.can = false; // la pareja deja de poder luchar justo entonces
+    room.run(1200);
+    samuel.duel.challenged(mento());
+    room.run(200);
+    expect([samuel.duel.log, ana.duel.log]).toEqual([['a solas'], ['a solas']]);
+  });
+
   test('si la han ganado los dos, decide el que llegó primero', () => {
     ana.duel.challenged(mento(true));
     room.run(100);

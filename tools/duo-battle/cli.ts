@@ -875,7 +875,6 @@ async function sharing(name: string): Promise<void> {
   }
 }
 
-/** La cadena entera, como en la app: la pareja, la pregunta, el combate por la sala y lo que cuenta el panel al acabar. */
 /**
  * `sala-liga`: los dos ante Mento, por el panel y la sala de verdad (ADR 0057). A llega primero y decide; a B se le pregunta
  * si se une, pero al hablar con Mento entra solo, desde su propio combate retenido. `sala-liga-veterano`: A ya ha ganado la
@@ -963,6 +962,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
   }
 }
 
+/** La cadena entera, como en la app: la pareja, la pregunta, el combate por la sala y lo que cuenta el panel al acabar. */
 async function throughTheRoom(name: string): Promise<void> {
   console.log(`\n== ${name}`);
   const server = await startLocalServer();

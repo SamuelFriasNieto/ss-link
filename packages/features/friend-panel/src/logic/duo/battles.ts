@@ -167,17 +167,25 @@ export class DuoBattles {
   private start(duel: DuoBattle): void {
     const challenge = duel.challenge();
     const asked = this.battle?.step === 'asked' ? this.battle : null;
+    /** La invitación de la pareja que se deja sin contestar porque decide este: si al final pelea a solas, se le dice que no. */
+    let unanswered: string | null = null;
     if (challenge && asked) {
       // Os han retado a los dos a la vez. Ante el mismo contrario de la Liga, un solo combate (ADR 0057): la pareja llegó
       // primero, así que decide su juego, salvo que ella ya haya ganado la Liga y este no.
       if (!this.shared(duel, challenge, asked)) this.answer(false, false);
-      else if (asked.cleared && !challenge.cleared) this.battle = null; // decide este: su invitación llega y la pareja entra
+      else if (asked.cleared && !challenge.cleared) {
+        this.battle = null; // decide este: su invitación llega y la pareja entra
+        unanswered = asked.id;
+      }
       else return this.beside(duel, asked);
     }
     if (!challenge || this.battle) return;
     const partner = this.deps.partner();
     const theyWait = this.them?.battle != null && this.them.battle === this.theirSeat?.id && this.shared(duel, challenge, this.theirSeat);
-    if (!partner || !this.them?.able || (this.them.battle !== null && !theyWait) || (challenge.wild && !this.them.wild)) return duel.fightAlone();
+    if (!partner || !this.them?.able || (this.them.battle !== null && !theyWait) || (challenge.wild && !this.them.wild)) {
+      if (unanswered) this.toPartner({ v: BATTLE_VERSION, t: 'answer', battle: unanswered, yes: false });
+      return duel.fightAlone();
+    }
     const id = Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
     this.begin(id, 0, 'asking', challenge, partner.name);
     if (challenge.wild) this.battle!.until = this.now() + WILD_ANSWER_MS;
