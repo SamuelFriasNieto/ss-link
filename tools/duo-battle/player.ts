@@ -237,6 +237,8 @@ async function main(): Promise<void> {
         return emu.writeCode('main', [{ address: o.address, bytes: new Uint8Array(Uint16Array.from(o.halves).buffer) }]);
       case 'block':
         return saveBlock();
+      case 'pid':
+        return pidAt(view(), o.pid);
       case 'duo':
         return (freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
       case 'peek':

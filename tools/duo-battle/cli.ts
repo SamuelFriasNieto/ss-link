@@ -120,6 +120,7 @@ async function wildScenario(name: string): Promise<void> {
       // Master Ball (1) en el primer hueco del bolsillo de Balls (+0xD14) de los dos.
       for (const p of [a, b]) await p.ask({ op: 'poke', address: (await p.ask<number>({ op: 'block' })) + 0xd14, halves: [1, 5] });
       await b.ask({ op: 'rename', money: 77777 }); // otro ID, para ver de quién es lo que captura cada uno
+      if (name === 'salvaje-capturar-lleno') await b.ask({ op: 'fill' }); // B, con el equipo lleno: lo suyo, a la caja
     }
     const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
@@ -139,6 +140,7 @@ async function wildScenario(name: string): Promise<void> {
     let done: boolean;
     if (name.startsWith('salvaje-capturar')) {
       await room.step(1500);
+      let pidB: number | null = null;
       // A: Bolsa, Poké Balls, la primera, Usar; y lo que salga. B: luchar con el primer movimiento.
       const points = (text: string) => text.split(' ').map((t) => t.split(',').map(Number) as Point);
       const taps = points(process.env.TAPS ?? '40,175 190,45 64,45 100,170');
@@ -153,6 +155,8 @@ async function wildScenario(name: string): Promise<void> {
         // Otra Ball cuando A vuelve a elegir: al que quede.
         if (i === 25) for (const p of taps.slice(0, 4)) await room.tap(p, [64, 45], 60);
         else if (i > 12) await room.press('A', 10);
+        const list = await a.ask<number[]>({ op: 'peek', address: (await a.ask<number>({ op: 'duo' })) + 0x6c00, length: 4 + 2 * 240 });
+        for (let k = 0; k < Math.min(list[0], 2); k++) if (list[4 + k * 240] === 2) pidB = (list[8 + k * 240] | (list[9 + k * 240] << 8) | (list[10 + k * 240] << 16) | (list[11 + k * 240] << 24)) >>> 0;
       }
       const catches = await a.ask<number[]>({ op: 'peek', address: (await a.ask<number>({ op: 'duo' })) + 0x6be0, length: 32 + 8 });
       console.log(`      Balls: ${catches.slice(0, 28).join(',')} · capturados: ${catches.slice(32, 34).join(',')}`);
@@ -162,6 +166,11 @@ async function wildScenario(name: string): Promise<void> {
       await room.shot(`${name}-fin`);
       const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
       for (const [i, s] of after.entries()) console.log(`      ${'AB'[i]} (${s.run}): ${s.mons.map((m) => `${m.species}/nv${m.level}/OT ${m.ot}`).join(', ')}`);
+      if (pidB !== null) {
+        const pid = pidB;
+        const where = await b.ask<number[]>({ op: 'pid', pid });
+        console.log(`      lo de B (PID ${pid.toString(16)}) está en B en: ${where.map((x) => x.toString(16)).join(', ')} · equipo de B: ${after[1].mons.length}`);
+      }
       for (const p of [a, b]) {
         const balls = await p.ask<number[]>({ op: 'peek', address: (await p.ask<number>({ op: 'block' })) + 0xd14, length: 16 });
         const dv = new DataView(Uint8Array.from(balls).buffer);

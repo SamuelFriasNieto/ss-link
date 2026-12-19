@@ -31,6 +31,8 @@ export type Order =
   | { op: 'poke'; address: number; halves: number[] }
   | { op: 'peek'; address: number; length: number }
   | { op: 'block' | 'duo' }
+  /** Dónde aparece un PID en la memoria (para ver si un Pokémon ha llegado a una caja). */
+  | { op: 'pid'; pid: number }
   | { op: 'shot' | 'sav'; file: string }
   /** Con la app de verdad: abrirla y entrar en la sala, salir, pulsar algo, y qué enseña. */
   | { op: 'app'; url: string; name: string }
