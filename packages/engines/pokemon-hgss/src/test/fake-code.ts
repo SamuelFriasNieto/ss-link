@@ -3,7 +3,7 @@
 import { CATCH_FUNCTIONS } from '../duo-battle/catch';
 import { type BattleFunction, PRINTS, WALK_READS_TASK, WILD_PRINTS } from '../duo-battle/functions';
 
-export const FAKE_POINTERS = { commands: 0x021d416c, sync: 0x021d418c };
+export const FAKE_POINTERS = { commands: 0x021d416c, sync: 0x021d418c, linkSetup: 0x0203f000, pokedexGet: 0x0203f100 };
 
 /** Dónde va cada función, a partir de `from`: separadas, y en un múltiplo de 4. */
 export function fakeLayout(from = 0x02030000): Record<BattleFunction, number> {
@@ -45,6 +45,12 @@ export function writeFakeCode(
   if (has('syncInit')) literal(at('syncInit', 1), 0x4913, FAKE_POINTERS.sync);
   if (has('syncFree')) literal(at('syncFree', 1), 0x4804, FAKE_POINTERS.sync);
   if (has('callEncounter')) literal(at('callEncounter', 9), 0x4902, layout.encounterTask | 1);
+  // Dentro de `fillLinkSetup`, la función que hace el trabajo, y en ella `Save_Pokedex_Get(partida)`.
+  if (has('fillLinkSetup')) {
+    call(at('fillLinkSetup', 11), FAKE_POINTERS.linkSetup);
+    put16(FAKE_POINTERS.linkSetup + 0x22, 0x68c0);
+    call(FAKE_POINTERS.linkSetup + 0x24, FAKE_POINTERS.pokedexGet);
+  }
 }
 
 /** Las dos funciones de los salvajes en pareja, de mentira: `Task_WildEncounter` y la que la crea al andar, con su literal. */

@@ -1,7 +1,7 @@
 import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
-import { type BattleCode, type BattleFunction, findBattleCode, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild, WALK_READS_TASK } from './functions';
+import { type BattleCode, type BattleFunction, findBattleCode, findPokedexGetter, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild, WALK_READS_TASK } from './functions';
 import { REPLACED_FUNCTIONS } from './program';
 
 const PART = { name: 'main', base: 0x02000000, size: 0x110000 };
@@ -59,6 +59,12 @@ describe('con nuestro código ya puesto, dentro de un estado guardado', () => {
     expect(unpackCode(packCode({ ...code, fn: { ...code.fn, netId: 0x04000000 } }), view, REPLACED_FUNCTIONS)).toBeNull();
     expect(unpackCode([1, 2, 3], view, REPLACED_FUNCTIONS)).toBeNull();
   });
+});
+
+test('la Pokédex de la partida se encuentra dentro de lo que prepara un combate por conexión', () => {
+  const { view, layout } = game();
+  expect(findPokedexGetter(view, layout.fillLinkSetup)).toBe(FAKE_POINTERS.pokedexGet);
+  expect(findPokedexGetter(view, layout.newSetup)).toBeNull();
 });
 
 describe('los salvajes en pareja', () => {

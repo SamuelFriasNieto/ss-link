@@ -207,3 +207,15 @@ export function unpackWild(words: readonly number[], view: MemoryView): WildCode
   if (!(Object.keys(fn) as WildFunction[]).every(matches) || new CodeFinder(view).literalAt(walkEncounter + WALK_READS_TASK) !== wildTaskAt) return null;
   return { fn, wildTaskAt };
 }
+
+/**
+ * `Save_Pokedex_Get(partida)`: la Pokédex de la partida, para apuntar lo visto y lo capturado en los salvajes en pareja.
+ * `fillLinkSetup` llama a la función que prepara el combate por conexión (`+0x16`), y esa a `Save_Pokedex_Get` (`+0x24`),
+ * justo después de leer la partida del mapa (`ldr r0, [r0, #0xc]`). Null si no está así.
+ */
+export function findPokedexGetter(view: MemoryView, fillLinkSetup: number): number | null {
+  const code = new CodeFinder(view);
+  const inner = code.callAt(fillLinkSetup + 0x16);
+  if (inner === null || view.u16(inner + 0x22) !== 0x68c0) return null;
+  return code.callAt(inner + 0x24);
+}
