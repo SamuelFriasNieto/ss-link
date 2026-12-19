@@ -20,3 +20,5 @@ Familia Pokémon (capa `family`, solo depende de `@ss-link/core`; React solo en 
   - Estrellas o barras (`useChartKind`): una sola elección para todas las listas, en `localStorage` (`status-panel.chart`, la clave de siempre); sin almacenamiento, estrellas.
   - Sin `style={…}` (la CSP de la ventana lo bloquea). Las clases están en `apps/desktop/src/renderer/style.css`.
 - `@ss-link/family-pokemon/testing`: `partyMon(...)` para los tests de quien use la familia. No es parte de la API de la app.
+
+- `LEVEL_CAP` (ADR 0056) es opcional, sin respaldo de familia. El motor calcula el siguiente líder y el tope efectivo y limita las entregas de experiencia de combate según las reglas de su generación.

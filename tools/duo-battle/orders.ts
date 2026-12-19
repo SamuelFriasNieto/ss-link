@@ -22,6 +22,7 @@ export type Order =
   /** Cambia un dato de un Pokémon (`MON_DATA_*`) con la función del juego. */
   | { op: 'set'; slot: number; what: number; value: number }
   /** Qué parte de la experiencia ganan los que no combaten (ADR 0044): se le pide al motor desde entonces, como la app. */
+  | { op: 'cap'; level: number | null }
   | { op: 'share'; percent: number }
   /** Un estado de guardado, en memoria. */
   | { op: 'state'; load: boolean }

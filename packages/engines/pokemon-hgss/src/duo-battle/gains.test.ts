@@ -129,3 +129,16 @@ test('lo que da una especie sale de su ficha en la ROM', () => {
   const bellsprout = Uint8Array.from([50, 75, 35, 40, 70, 30, 12, 3, 255, 84, 0x04, 0x00, 0, 0]);
   expect(parseYield(bellsprout)).toEqual({ exp: 84, evs: { ...none, atk: 1 } });
 });
+
+test.each([54, 61])('Totodile de nivel 2 con reparto completo y base %i se para en el nivel 3', (base) => {
+  // Curva parabólica, de 9 a 57 puntos. El entrenador da 81 o 91 tras el multiplicador.
+  const run = (expRoom?: number) => {
+    const gains = new Gains(0, [fighter()], () => ({ species: 69, level: 7 }), () => ({ ...FOE, exp: base }),
+      [fighter({ level: 2, expRoom: () => expRoom })], () => 100);
+    [show(0), show(1), show(3), faint(1), faint(3)].forEach((packet) => gains.see(packet));
+    return gains.list()[1];
+  };
+  expect(run(48)).toEqual({ exp: 48, evs: [0, 2, 0, 0, 0, 0] });
+  expect(run(0)).toEqual({ exp: 0, evs: [0, 0, 0, 0, 0, 0] });
+  expect(run()).toEqual({ exp: 2 * Math.floor(base * 1.5), evs: [0, 4, 0, 0, 0, 0] });
+});

@@ -92,6 +92,7 @@ export interface DuelDeps {
   teams(): Promise<readonly (TrainerTeam | null)[] | null>;
   /** Qué parte de la experiencia ganan los que no se enfrentan a un rival (ADR 0044). */
   percent?: () => number;
+  expRoom?: (species: number, level: number, exp: number) => number | undefined;
   /** La hora de la consola, que dice qué salvajes salen (ADR 0026: sigue al PC). */
   hour?: () => number;
   random?: () => number;
@@ -744,7 +745,7 @@ export class Duel implements DuoBattle {
       const [mon, origin] = [decodePartyPk4(raw), monOrigin(raw)];
       if (!mon || !origin) throw new GaveUp();
       const traded = origin.trainerId === own.getUint32(PROFILE.id, true) ? 'no' : origin.language === profile[PROFILE.language] ? 'same-language' : 'other-language';
-      return { item: mon.item, evs: mon.evs, level: mon.level, traded };
+      return { item: mon.item, evs: mon.evs, level: mon.level, expRoom: () => this.deps.expRoom?.(mon.species, mon.level, origin.exp), traded };
     });
   }
 
