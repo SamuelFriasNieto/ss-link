@@ -60,6 +60,11 @@ export class Pipe {
     this.out += p.length;
   }
 
+  /** Ya se han confirmado en ambos sentidos incluso los paquetes del último fotograma. */
+  drained(): boolean {
+    return this.pending.length === 0 && this.received === this.confirmed;
+  }
+
   /** Lo que el otro no ha confirmado vuelve a salir, al ritmo de siempre y agrupado: al volver tras un corte. */
   resend(): void {
     this.lastProgress = this.now();

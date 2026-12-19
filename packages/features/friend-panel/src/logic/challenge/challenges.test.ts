@@ -155,3 +155,66 @@ test('un tercero, un destinatario distinto o un mensaje repetido no pueden acept
   ana.panel.receive('bob', accept);
   expect(ana.game.reserve).not.toHaveBeenCalled();
 });
+
+function fighting() {
+  const r = room();
+  r.ana.panel.offer('bob', options);
+  r.deliver();
+  r.bob.panel.answer(true);
+  r.deliver();
+  return r;
+}
+
+test('quien coordina ordena incluso con repetidos y los dos juegos reciben la misma fila', () => {
+  const { ana, bob, deliver, mail, frame } = fighting();
+  const a = { from: 0, type: 1, data: Uint8Array.of(17) };
+  const b = { from: 1, type: 2, data: Uint8Array.of(23) };
+  bob.game.exchange.mockReturnValueOnce([b]);
+  bob.panel.frame();
+  mail.push(...mail);
+  deliver();
+  ana.game.exchange.mockReturnValueOnce([a]);
+  frame();
+  frame();
+  const got = (g: Game) => g.exchange.mock.calls.flatMap(([p]) => p);
+  expect(got(ana.game)).toEqual([b, a]);
+  expect(got(bob.game)).toEqual([b, a]);
+});
+
+test.each(['won', 'lost', 'draw'] as const)('el resultado %s del rival no decide el propio ni pierde los paquetes finales', result => {
+  const { ana, bob, frame } = fighting();
+  const packet = { from: 0, type: 1, data: Uint8Array.of(12) };
+  ana.game.exchange.mockReturnValueOnce([packet]);
+  ana.game.outcome.mockReturnValueOnce(result);
+  frame();
+  frame(600);
+  frame();
+  expect(bob.game.exchange).toHaveBeenCalledWith([packet]);
+  expect(bob.panel.reserved()).toBe(true);
+  expect(bob.game.opponentLeft).not.toHaveBeenCalled();
+  bob.game.outcome.mockReturnValueOnce('draw');
+  frame();
+  frame(600);
+  expect(ana.panel.reserved()).toBe(false);
+  expect(bob.panel.reserved()).toBe(false);
+  expect(ana.panel.result).toBe(result);
+  expect(bob.panel.result).toBe('draw');
+});
+
+test.each(['desconexión', 'rendición', 'cierre'])('avisa al motor una vez y espera su cierre: %s', reason => {
+  const { ana, bob, deliver, frame } = fighting();
+  if (reason === 'desconexión') ana.panel.peers([]);
+  else if (reason === 'cierre') bob.panel.dispose();
+  else {
+    bob.panel.surrender();
+    bob.panel.surrender();
+    expect(bob.game.surrender).toHaveBeenCalledOnce();
+  }
+  deliver();
+  expect(ana.game.opponentLeft).toHaveBeenCalledOnce();
+  expect(ana.game.cancel).not.toHaveBeenCalled();
+  expect(ana.panel.reserved()).toBe(true);
+  ana.game.outcome.mockReturnValueOnce('won');
+  frame();
+  expect(ana.panel.reserved()).toBe(false);
+});

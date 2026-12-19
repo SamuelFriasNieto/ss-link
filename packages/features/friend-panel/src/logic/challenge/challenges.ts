@@ -1,4 +1,5 @@
-import type { BattleOptions, PlayerBattle, PlayerStatus, WirePokemon } from '@ss-link/family-pokemon';
+import type { BattleOptions, BattleResult, PlayerBattle, PlayerStatus, WirePokemon } from '@ss-link/family-pokemon';
+import { Fight } from './fight';
 import { type Action, type ChallengeMsg, optionsOf, parseChallenge, type Route, teamOf } from './wire';
 
 interface Deps {
@@ -35,6 +36,8 @@ const lower = (a: BattleOptions, b: BattleOptions): BattleOptions => ({
 export class Challenges {
   private readonly known = new Map<string, Peer>();
   private current: Attempt | null = null;
+  result: BattleResult | null = null;
+  private fight: Fight | null = null;
   private revision = 0;
   private serial = 0;
 
@@ -180,7 +183,24 @@ export class Challenges {
     this.leave();
   }
 
+  surrender(): void {
+    this.fight?.depart(true);
+  }
+
+  dispose(): void {
+    if (this.fight) this.surrender();
+    else this.cancel();
+  }
+
+  private start(b: Attempt): void {
+    b.step = 'fighting';
+    this.result = null;
+    this.fight = new Fight(this.deps.game, b.route.owner === b.route.source, action => this.send(b, action), this.deps.now);
+    this.deps.game.start();
+  }
+
   private leave(): void {
+    if (this.fight) return this.fight.depart(false);
     if (this.reserved()) this.deps.game.cancel();
     this.current = null;
   }
@@ -196,7 +216,7 @@ export class Challenges {
     if (msg.t === 'offer') return this.incoming(id, peer, msg);
     const b = this.current;
     if (!b || b.peer !== id || b.route.owner !== msg.owner || b.route.n !== msg.n) return;
-    if (b.step === 'fighting') return;
+    if (this.fight) return this.fight.receive(msg);
     if (msg.t === 'cancel' || ((msg.t === 'reject' || msg.t === 'busy') && b.step === 'outgoing')) return this.leave();
 
     const game = this.deps.game;
@@ -215,17 +235,21 @@ export class Challenges {
       b.step = 'prepared';
       this.send(b, { t: 'prepared' });
     } else if (msg.t === 'prepared' && b.step === 'confirmed') {
-      b.step = 'fighting';
+      this.start(b);
       this.send(b, { t: 'start' });
-      game.start();
     } else if (msg.t === 'start' && b.step === 'prepared') {
-      b.step = 'fighting';
-      game.start();
+      this.start(b);
     }
   }
 
   frame(): void {
     this.expire();
+    const result = this.fight?.frame();
+    if (result) {
+      this.result = result;
+      this.fight = null;
+      this.current = null;
+    }
     if (!this.known.size) return;
     const mine = this.status();
     for (const [id, peer] of this.known) this.announce(id, peer, mine);
