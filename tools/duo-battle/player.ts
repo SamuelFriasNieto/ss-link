@@ -233,6 +233,12 @@ async function main(): Promise<void> {
         return null;
       case 'code':
         return battleCode().fn;
+      case 'poke':
+        return emu.writeCode('main', [{ address: o.address, bytes: new Uint8Array(Uint16Array.from(o.halves).buffer) }]);
+      case 'block':
+        return saveBlock();
+      case 'peek':
+        return [...(emu.read('main', { address: o.address, length: o.length })?.raw ?? [])];
     }
   };
   const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;

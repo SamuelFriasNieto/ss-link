@@ -109,6 +109,18 @@ async function wildScenario(name: string): Promise<void> {
     await a.ask({ op: 'code' });
     const room = new Room(a, b);
     await room.step(120);
+    if (name === 'salvaje-bolsa') {
+      const block = await a.ask<number>({ op: 'block' });
+      const raw = Uint8Array.from(await a.ask<number[]>({ op: 'peek', address: block, length: 0x1000 }));
+      const dv = new DataView(raw.buffer);
+      for (let i = 0; i < raw.length - 4; i += 4) if (dv.getUint16(i, true) === 4 && dv.getUint16(i + 2, true) === 5) console.log(`      Poké Ball x5 en +0x${i.toString(16)}`);
+      return;
+    }
+    if (name === 'salvaje-ensayo') {
+      // Master Ball (1) en vez de las Poké Balls del primer hueco del bolsillo de Balls (+0xD14).
+      const block = await a.ask<number>({ op: 'block' });
+      await a.ask({ op: 'poke', address: block + 0xd14, halves: [1] });
+    }
     const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
     await Promise.all([a.ask({ op: 'expect', partner: true, wild: true }), b.ask({ op: 'expect', partner: true, wild: true })]);
@@ -125,6 +137,23 @@ async function wildScenario(name: string): Promise<void> {
     await room.step(600);
     await room.shot(`${name}-entrada`);
     let done: boolean;
+    if (name === 'salvaje-ensayo') {
+      // Ensayo: la mochila abierta en el modo por conexión (ES: `beq` a `b` en la comprobación de LINK|FRONTIER).
+      await room.step(1500);
+      await Promise.all([a, b].map((p) => p.ask({ op: 'poke', address: Number(process.env.POKE_AT), halves: [Number(process.env.POKE_HALF)] })));
+      // A: Bolsa, Poké Balls, la primera, Usar. B: luchar con el primer movimiento contra el primero.
+      for (const [i, p] of ([[40, 175], [190, 45], [64, 45], [100, 170]] as Point[]).entries()) {
+        await room.tap(p, [64, 45], 60);
+        await room.shot(`${name}-bolsa-${i}`);
+      }
+      for (let i = 0; i < 60 && [a, b].some((p) => p.phase === 'fighting'); i++) {
+        await room.step(60);
+        if (i > 12) await room.press('A', 10);
+        await room.shot(`${name}-lanza-${String(i).padStart(2, '0')}`);
+      }
+      console.log(`      A: ${a.phase} ${JSON.stringify(a.outcome)} · B: ${b.phase} ${JSON.stringify(b.outcome)}`);
+      return;
+    }
     if (name === 'salvaje-huir') {
       // Huir, en la pantalla táctil, y decir que sí a abandonar.
       for (let i = 0; i < 40 && [a, b].some((p) => p.phase === 'fighting'); i++) {
