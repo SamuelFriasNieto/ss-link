@@ -26,7 +26,7 @@ export type Order =
   | { op: 'state'; load: boolean }
   | { op: 'learn'; instead: number | null }
   | { op: 'moves' }
-  | { op: 'foes'; trainer: number }
+  | { op: 'foes'; trainer: number; second?: number }
   /** Ensayos: cambia código del juego (`hex`: medias palabras) o lee memoria. */
   | { op: 'poke'; address: number; halves: number[] }
   | { op: 'peek'; address: number; length: number }

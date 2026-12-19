@@ -6,7 +6,7 @@ import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
 import { findBattleCode } from './functions';
-import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, DUO_TYPE, OV, PARTY, PHASE, SETUP, TYPE } from './program';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, OV, PARTY, PHASE, SETUP, TYPE } from './program';
 import { fakeBagOverlay, fakeBattleOverlay, ROOM_AT } from '../test/fake-code';
 import { findCatchSites } from './catch';
 import { ENCOUNTERS } from './wild';
@@ -180,6 +180,64 @@ describe('el retado', () => {
     g.w(BOX_ADDR + BOX.phase * 4, PHASE.idle);
     frames(2);
     expect(duel.outcome()?.result).toBe('void');
+  });
+});
+
+describe('con un acompañante de la historia', () => {
+  /** Lance, a tu lado, contra Atenea y un recluta. */
+  const LANCE = 675;
+  const GRUNT = 499;
+  const DRAGONITE = mon(80, { species: 149, level: 40 });
+  /** Lo que pone el juego con `MultiBattle`: el acompañante en el hueco 2, con su Dragonite ya fuera de la Ball. */
+  const companion = () => {
+    g.challenge([FOES[0]], 2, (s) => {
+      g.w(s + SETUP.type, COMPANION_TYPE);
+      g.w(s + SETUP.trainerIds + 8, LANCE, GRUNT);
+      g.setParty(ADDR.parties[2], [DRAGONITE]);
+      g.setParty(ADDR.parties[3], [FOES[1]]);
+      g.put(s + SETUP.outOfBall, [0xff, 0xff, 0, 0xff]);
+    });
+    frames(1);
+    expect(duel.phase()).toBe('challenged');
+  };
+  const companionThere = () => {
+    expect(g.r(ADDR.setup + SETUP.type)).toBe(COMPANION_TYPE);
+    expect(g.r(ADDR.setup + SETUP.trainerIds + 8)).toBe(LANCE);
+    expect(g.bytes(ADDR.setup + SETUP.outOfBall, 4)).toEqual(Uint8Array.of(0xff, 0xff, 0, 0xff));
+    expect(g.pids(ADDR.parties[2])).toEqual([80]);
+  };
+
+  test('espera con los dos rivales, sin el acompañante', () => {
+    companion();
+    expect(duel.challenge()?.trainers).toEqual([ROQUE, GRUNT]);
+  });
+
+  test('juntos, el compañero ocupa su sitio: el hueco del acompañante queda vacío', () => {
+    companion();
+    duel.fightTogether();
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+    expect(g.r(ADDR.setup + SETUP.trainerIds + 8)).toBe(0);
+    expect(g.bytes(ADDR.setup + SETUP.outOfBall, 4)).toEqual(Uint8Array.of(0xff, 0xff, 0xff, 0xff));
+    // Un rival a cada lado, sin partir a nadie.
+    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3], [90], [91]]);
+  });
+
+  test('a solas, el acompañante sigue a tu lado', () => {
+    companion();
+    duel.fightAlone();
+    g.runTask(0);
+    expect(g.log.at(-1)).toBe('encounterTask');
+    companionThere();
+  });
+
+  test('si algo falla antes de empezar, el acompañante vuelve a su sitio', () => {
+    g.returns.set('createHeap', 0);
+    companion();
+    duel.fightTogether();
+    frames(30);
+    expect(duel.outcome()?.result).toBe('void');
+    companionThere();
   });
 });
 
