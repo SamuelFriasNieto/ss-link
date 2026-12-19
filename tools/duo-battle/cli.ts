@@ -469,7 +469,8 @@ async function throughTheRoom(name: string): Promise<void> {
     await Promise.all([a.label, b.label]);
     await Promise.all([a.boot(), b.boot()]);
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
-    await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    if (!name.startsWith('sala-salvaje')) await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    if (name === 'sala-salvaje-lejos') await b.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
     await Promise.all([a.ask({ op: 'app', url: server.url, name: 'Ana' }), b.ask({ op: 'app', url: server.url, name: 'Samuel' })]);
     await Promise.all([a.ask({ op: 'enter', code: 'PRUEBA' }), b.ask({ op: 'enter', code: 'PRUEBA' })]);
     const room = new Room(a, b);
@@ -491,6 +492,37 @@ async function throughTheRoom(name: string): Promise<void> {
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
     await room.step(300);
+    if (name === 'sala-salvaje-lejos') {
+      // B en otro mapa: el encuentro de A es el de siempre, a solas.
+      for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
+      for (let i = 0; i < 400 && a.phase !== 'busy'; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      check(a.phase === 'busy' && b.phase === 'idle', `con B lejos, A tiene su combate a solas (${a.phase}, ${b.phase})`);
+      return;
+    }
+    if (name === 'sala-salvaje') {
+      // Los salvajes en pareja (ADR 0048): B, al lado de A en la misma ruta; A anda por la hierba de abajo, y B entra solo.
+      for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
+      for (let i = 0; i < 400 && !(a.phase === 'fighting' && b.phase === 'fighting'); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      check(a.phase === 'fighting' && b.phase === 'fighting', 'sale un salvaje y B entra sin que nadie le pregunte');
+      await room.step(1500);
+      await room.shot(`${name}-combate`);
+      for (let i = 0; i < 40 && [a, b].some((p) => p.phase !== 'idle'); i++) {
+        await room.tap([128, 170], [64, 45]);
+        await room.tap([64, 110], [64, 45]);
+        await room.press('A', 30);
+      }
+      check([a, b].every((p) => p.phase === 'idle'), 'A huye, y el combate acaba en los dos');
+      for (let i = 0; i < 10; i++) await room.press('B', 40);
+      await room.step(300);
+      const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+      check([0, 1].every((i) => after[i].run === before[i].run && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya');
+      const where = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+      await room.step(40, { keys: ['UP'] });
+      await room.step(40);
+      const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+      check(moved.every((m, i) => m !== null && (m.x !== where[i]?.x || m.z !== where[i]?.z)), 'los dos pueden andar');
+      return;
+    }
     for (let i = 0; i < 4; i++) await room.step(16, { keys: ['UP'] }, {});
     check(await until(async () => (await panel(a)).panel?.duo?.battle?.state === 'waiting', ['A']), 'a A la reta un entrenador, y su panel espera a B');
     check(await until(async () => (await panel(b)).panel?.duo?.battle?.state === 'asked'), `a B se le pregunta: ${JSON.stringify((await panel(b)).panel?.duo?.battle)}`);
