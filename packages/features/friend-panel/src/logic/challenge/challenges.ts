@@ -29,6 +29,7 @@ interface Attempt {
 
 const need = (options?: BattleOptions) => options?.double ? 2 : 1;
 const enough = (status: PlayerStatus, options?: BattleOptions) => !status.busy && status.fighters >= need(options);
+const validWager = (wager: number, max: number) => wager === max || (wager <= max && wager % 100 === 0);
 const lower = (a: BattleOptions, b: BattleOptions): BattleOptions => ({
   wager: Math.min(a.wager, b.wager), exp: a.exp && b.exp, double: a.double && b.double,
 });
@@ -103,7 +104,7 @@ export class Challenges {
     if (mine.busy || theirs.busy) return mine.busy ?? theirs.busy;
     if (!enough(mine, options) || !enough(theirs, options)) return 'Faltan Pokémon para combatir';
     const max = Math.min(mine.money, theirs.money);
-    if (options && (options.wager > max || (options.wager % 100 !== 0 && options.wager !== max))) return 'Apuesta no disponible';
+    if (options && !validWager(options.wager, max)) return 'Apuesta no disponible';
     return null;
   }
 
@@ -128,6 +129,8 @@ export class Challenges {
     const b: Attempt = { peer: id, route, options: msg.options, until: this.deps.now() + 30000, step: 'incoming' };
     const mine = this.current;
     if (mine?.peer === id && mine.step === 'outgoing') {
+      const limit = Math.min(this.status().money, peer.hello!.status.money);
+      if (!validWager(b.options.wager, limit)) return this.send(b, { t: 'reject' });
       // Ambos han dicho que sí. Solo cambia el intento de quien recibe el reto ganador.
       const options = lower(mine.options, b.options);
       if (peer.hello!.you < id) {
@@ -226,6 +229,7 @@ export class Challenges {
 
     const game = this.deps.game;
     if (msg.t === 'accept' && b.step === 'outgoing') {
+      if (msg.team.length < need(b.options)) return this.cancel();
       const wager = Math.min(b.options.wager, msg.money, this.status().money);
       const team = this.reserve(b);
       if (!team) return;
@@ -234,7 +238,7 @@ export class Challenges {
       if (!game.prepare(0, b.options, msg.team)) return this.cancel();
       this.send(b, { t: 'confirm', wager, team });
     } else if (msg.t === 'confirm' && b.step === 'accepted') {
-      if (msg.wager > b.options.wager) return this.cancel();
+      if (msg.team.length < need(b.options) || msg.wager > b.options.wager) return this.cancel();
       b.options.wager = msg.wager;
       if (!game.prepare(1, b.options, msg.team)) return this.cancel();
       b.step = 'prepared';

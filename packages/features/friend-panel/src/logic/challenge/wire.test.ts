@@ -25,3 +25,12 @@ test('descarta mensajes y rutas inválidos sin entregar partes al motor', () => 
   }
   expect(parseChallenge(null)).toBeNull();
 });
+
+test('el anuncio acepta los ids de la sala y descarta versiones y contadores inválidos', () => {
+  const msg = { v: 1, t: 'ready', you: 'ana.1', revision: 1, source: 'abc',
+    status: { format: 'pk4', rules: 'hgss', money: 500, fighters: 2, busy: null } };
+  expect(parseChallenge(msg)).toEqual(msg);
+  for (const change of [{ you: 'a'.repeat(41) }, { revision: -1 }, { v: 0 }, { status: { ...msg.status, fighters: 7 } }]) {
+    expect(parseChallenge({ ...msg, ...change })).toBeNull();
+  }
+});

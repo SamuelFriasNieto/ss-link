@@ -260,3 +260,23 @@ test('un tercero recibe ocupado aunque su oferta salga antes del anuncio de ocup
   expect(car.panel.pending()).toBeNull();
   expect(bob.panel.pending()?.peer).toBe('ana');
 });
+
+test('un cruce con apuesta inválida no cambia la oferta local ni la acepta', () => {
+  const { ana, bob, mail } = room();
+  ana.panel.offer('bob', options);
+  bob.panel.offer('ana', options);
+  for (const { from, to, msg } of mail.splice(0)) {
+    const target = to === 'ana' ? ana : bob;
+    target.panel.receive(from, { ...msg, options: { ...options, wager: 1 } });
+    expect(target.panel.pending()).toMatchObject({ step: 'outgoing', options });
+  }
+});
+
+test('descarta el equipo rival incompleto en un doble antes de llamar a prepare', () => {
+  const { ana, bob, deliver, mail } = room();
+  ana.panel.offer('bob', options);
+  deliver();
+  bob.panel.answer(true);
+  ana.panel.receive('bob', { ...mail.shift()!.msg, team: [pokemon] });
+  expect(ana.game.prepare).not.toHaveBeenCalled();
+});

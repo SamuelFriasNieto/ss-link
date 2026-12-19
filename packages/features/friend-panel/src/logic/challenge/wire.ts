@@ -1,4 +1,4 @@
-import { withoutHidden } from '@ss-link/core';
+import { isRoomId, withoutHidden } from '@ss-link/core';
 import { type BattleOptions, type BattleResult, parseWirePokemon, type PlayerStatus, type WirePokemon, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
 import { type DataMsg, MAX_DATA_CHARS, parseData } from '../duo/wire';
 
@@ -57,7 +57,7 @@ export function parseChallenge(x: unknown): ChallengeMsg | null {
   const { source, target, owner, n, t } = x;
   if (t === 'ready') {
     const status = statusOf(x.status);
-    return status && token(x.you) && count(x.revision) ? { v: 1, t, source, you: x.you, revision: x.revision, status } : null;
+    return status && isRoomId(x.you) && count(x.revision) ? { v: 1, t, source, you: x.you, revision: x.revision, status } : null;
   }
   if (!token(target) || source === target || (owner !== source && owner !== target) || !count(n) || !n) return null;
   const route = { v: 1, source, target, owner, n } as const;
