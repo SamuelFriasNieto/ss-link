@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import type { FriendsOnMapMsg, FriendsOnMapRequest } from '../messages';
 import { followed, resetFollowed } from './follow';
 import { FriendsOnMap } from './FriendsOnMap';
+import { COLORS } from './plan';
 
 afterEach(() => {
   cleanup();
@@ -53,6 +54,8 @@ describe('FriendsOnMap: seguir a un amigo (ADR 0048)', () => {
     expect(followed()).toEqual(['p2', 'p1']);
     expect(button('Ana').getAttribute('aria-pressed')).toBe('true');
     expect(button('Ana').textContent).toContain('Siguiendo');
+    // Con el color de su etiqueta y su flecha: el segundo seguido, el segundo color.
+    expect(button('Ana').querySelector('circle')?.getAttribute('fill')).toBe(COLORS[1]);
     fireEvent.click(button('Leo'));
     expect(followed()).toEqual(['p1']);
   });

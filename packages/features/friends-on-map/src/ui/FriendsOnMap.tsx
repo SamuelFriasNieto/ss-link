@@ -47,7 +47,10 @@ export function FriendsOnMap({ channel }: { channel: UiChannel<FriendsOnMapMsg |
             >
               {at >= 0 ? (
                 <>
-                  <span className={`follow-dot follow-color-${at % COLORS.length}`} aria-hidden="true" /> Siguiendo
+                  <svg className="follow-dot" viewBox="0 0 8 8" aria-hidden="true">
+                    <circle cx="4" cy="4" r="4" fill={COLORS[at % COLORS.length]} />
+                  </svg>{' '}
+                  Siguiendo
                 </>
               ) : (
                 'Seguir'

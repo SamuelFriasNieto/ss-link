@@ -121,3 +121,49 @@ test('setControls cambia las asignaciones en caliente', () => {
   reader.setControls(assign(DEFAULT_CONTROLS, 'gamepad', 'a', 0).controls);
   expect(reader.poll().buttons).toBe(bit(JOYPAD.A)); // B se ha quedado sin botón
 });
+
+test.each([
+  [0, -1, 'emote1'],
+  [0.7, -0.7, 'emote2'],
+  [1, 0, 'emote3'],
+  [0.7, 0.7, 'emote4'],
+  [0, 1, 'emote5'],
+  [-0.7, 0.7, 'emote6'],
+  [-1, 0, 'emote7'],
+  [-0.7, -0.7, 'emote8'],
+])('el stick derecho hacia (%d, %d) es %s: arriba el 1, y en el sentido de las agujas del reloj (ADR 0048)', (x, y, emote) => {
+  const p = pad();
+  pads = [p];
+  p.axes[2] = x;
+  p.axes[3] = y;
+  expect(reader.poll().shortcuts).toEqual([emote]);
+});
+
+test('el stick derecho: mantenerlo no repite; al soltarlo y volver a empujarlo, sí', () => {
+  const p = pad();
+  pads = [p];
+  p.axes[3] = -1;
+  expect(reader.poll().shortcuts).toEqual(['emote1']);
+  expect(reader.poll().shortcuts).toEqual([]);
+  p.axes[3] = -0.3; // casi suelto
+  expect(reader.poll().shortcuts).toEqual([]);
+  p.axes[3] = -1;
+  expect(reader.poll().shortcuts).toEqual(['emote1']);
+});
+
+test('el stick derecho: girarlo sin soltarlo a otra dirección es otro emote', () => {
+  const p = pad();
+  pads = [p];
+  p.axes[3] = -1;
+  reader.poll();
+  p.axes[3] = 0;
+  p.axes[2] = 1;
+  expect(reader.poll().shortcuts).toEqual(['emote3']);
+});
+
+test('el stick derecho no mueve al personaje', () => {
+  const p = pad();
+  pads = [p];
+  p.axes[2] = 1;
+  expect(reader.poll().buttons).toBe(0);
+});

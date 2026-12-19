@@ -83,6 +83,7 @@ Los controles de fábrica. Se cambian en **Ajustes → Controles** (teclado y ma
 | Start | Enter | Start |
 | Select | Shift derecho | Back |
 | Pantalla táctil | Ratón sobre la pantalla de abajo | — |
+| Emotes (!, ?, ♥, sonrisa, ✖, ✔, …, Zzz) | 1 a 8 | Stick derecho: arriba es !, y siguen en el sentido de las agujas del reloj |
 
 Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con la ventana de la app delante.
 
@@ -136,11 +137,12 @@ Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la exp
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
-**Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar.
+**Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
-- Al que hace Surf o Vuelo no se le ve.
-- Se apaga con la casilla **Ver a mis amigos en el juego**, en el panel **Sala**. Los demás te siguen viendo a ti.
+- Al que hace Surf o Vuelo no se le ve. En bici, o donde el juego no deja sacar al Pokémon, se le ve sin él.
+- **Emotes:** las teclas 1 a 8 o el stick derecho del mando. Sale un bocadillo sobre tu personaje durante 2 segundos, y los demás lo ven si te tienen a la vista.
+- **Seguir:** en el panel **Sala**, junto a cada amigo. Sale arriba del juego una etiqueta con dónde está («Ana · 11 casillas», «en otro mapa», «juega a…») y una flecha de su color: sobre su cabeza si le ves, o en el borde de la pantalla, hacia donde está. Puedes seguir a varios a la vez.
 
 **La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo: lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
 
@@ -235,7 +237,7 @@ python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 
 ## Comprobar los amigos en el mapa
 
-Los amigos son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, carga estados, guarda a 5× sin soltar la A y reabre la partida guardada para ver que no hay nadie. La carpeta de capturas es opcional; ponla fuera del repositorio.
+Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio.
 
 ```bash
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas"
