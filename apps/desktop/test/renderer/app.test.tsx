@@ -231,15 +231,56 @@ test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un jueg
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
 });
 
-test('la casilla de los amigos en el mapa va dentro de la sala, sin título propio', async () => {
+/** Lo que la lógica de los amigos en el mapa le dice a su interfaz. */
+const friendsOnMap = (over: Record<string, unknown> = {}) =>
+  ({
+    t: 'plugin',
+    id: 'friends-on-map',
+    msg: { friends: [{ id: 'p1', name: 'Ana', where: { kind: 'map' } }], spots: null, emotes: { self: null, friends: {} }, reason: null, ...over },
+  }) as never;
+
+test('los botones «Seguir» de los amigos en el mapa van dentro de la sala, sin título propio (ADR 0048)', async () => {
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
   await screen.findByText('Crear sala');
   const { engine } = engineArrives();
   engine(sessionOf({ features: ALL }));
-  const box = screen.getByRole('checkbox', { name: 'Ver a mis amigos en el juego' });
-  expect(within(box.closest('section')!).getByRole('heading').textContent).toBe('Sala');
+  engine(friendsOnMap());
+  const follow = screen.getByRole('button', { name: 'Seguir a Ana' });
+  expect(within(follow.closest('section')!).getByRole('heading').textContent).toBe('Sala');
   expect(headings()).not.toContain('Amigos en el mapa');
+  expect(screen.queryByRole('checkbox', { name: 'Ver a mis amigos en el juego' })).toBeNull();
+});
+
+test('encima del juego, el lienzo de los amigos en el mapa: no recibe el ratón', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  const overlay = document.querySelector('#game canvas.game-overlay');
+  expect(overlay).not.toBeNull();
+  expect(overlay!.getAttribute('aria-hidden')).toBe('true');
+});
+
+test('las teclas 1 a 8 mandan su emote a los amigos en el mapa', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine, sent } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  fireEvent.keyDown(window, { code: 'Digit3' });
+  expect(sent('plugin')).toContainEqual({ t: 'plugin', id: 'friends-on-map', msg: { emote: 3 } });
+});
+
+test('si en este juego no se puede ver a los demás, el motivo va al aviso de arriba de la columna', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  engine(friendsOnMap({ reason: 'Esta versión del juego no se reconoce' }));
+  const warning = document.querySelector('#side > .game-warning') as HTMLElement;
+  expect(within(warning).getByText('Amigos en el mapa: Esta versión del juego no se reconoce.')).toBeTruthy();
+  engine(friendsOnMap({ reason: null }));
+  expect(document.querySelector('#side > .game-warning')).toBeNull();
 });
 
 test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que sus diálogos salgan igual', async () => {
@@ -255,12 +296,14 @@ test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que
   expect(side.classList.contains('collapsed')).toBe(false);
 });
 
-test('sin amigos en el mapa disponibles, la sala no enseña su casilla', async () => {
+test('sin amigos en el mapa disponibles, ni botones «Seguir» ni lienzo encima del juego, y las teclas de los emotes no mandan nada', async () => {
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
   await screen.findByText('Crear sala');
   const { engine } = engineArrives();
   const off = { id: 'friends-on-map', name: 'Amigos en el mapa', available: false, reason: 'Le falta la capacidad overworld' };
   engine(sessionOf({ features: [ALL[0], ALL[1], off, ALL[3]] }));
-  expect(screen.queryByRole('checkbox', { name: 'Ver a mis amigos en el juego' })).toBeNull();
+  engine(friendsOnMap());
+  expect(screen.queryByRole('button', { name: 'Seguir a Ana' })).toBeNull();
+  expect(document.querySelector('#game canvas.game-overlay')).toBeNull();
 });

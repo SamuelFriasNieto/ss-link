@@ -1,6 +1,6 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
-- Estado: Aceptado (el 0036 deja a los amigos en el mapa durante los diálogos que no guardan)
+- Estado: Aceptado (el 0036 deja a los amigos en el mapa durante los diálogos que no guardan; el 0049 les pone su Pokémon detrás, con los números 239 a 245)
 - Fecha: 2026-12-13
 
 ## Contexto

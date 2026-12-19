@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { assign, DEFAULT_CONTROLS, dsBits, JOYPAD, loadControls, saveControls, type Controls } from '../../src/renderer/controls';
+import { assign, DEFAULT_CONTROLS, dsBits, emoteOf, EMOTE_SHORTCUTS, JOYPAD, loadControls, saveControls, type Controls } from '../../src/renderer/controls';
 
 const KEY = 'sslink.controls';
 const store = (saved: unknown) => ({ getItem: (k: string) => (k === KEY ? (typeof saved === 'string' ? saved : JSON.stringify(saved)) : null) });
@@ -10,8 +10,29 @@ describe('valores de fábrica', () => {
   });
 
   test('mando por posición: A de la DS es el botón de la derecha (1), B el de abajo (0)', () => {
-    expect(DEFAULT_CONTROLS.gamepad).toEqual({ a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, start: 9, select: 8, up: 12, down: 13, left: 14, right: 15, slower: 6, faster: 7, swap: 11 });
+    expect(DEFAULT_CONTROLS.gamepad).toMatchObject({ a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, start: 9, select: 8, up: 12, down: 13, left: 14, right: 15, slower: 6, faster: 7, swap: 11 });
   });
+
+  test('los emotes, con las teclas 1 a 8 y sin botón del mando: en el mando van con el stick derecho (ADR 0048)', () => {
+    expect(EMOTE_SHORTCUTS).toEqual(['emote1', 'emote2', 'emote3', 'emote4', 'emote5', 'emote6', 'emote7', 'emote8']);
+    EMOTE_SHORTCUTS.forEach((e, i) => {
+      expect(DEFAULT_CONTROLS.keyboard[e]).toBe(`Digit${i + 1}`);
+      expect(DEFAULT_CONTROLS.gamepad[e]).toBeNull();
+    });
+  });
+
+  test('a quien ya había usado una de esas teclas para otra cosa se le respeta, y ese emote se queda sin tecla', () => {
+    const saved = { keyboard: { ...DEFAULT_CONTROLS.keyboard, emote1: undefined, a: 'Digit1' } };
+    const controls = loadControls(store(saved));
+    expect(controls.keyboard.a).toBe('Digit1');
+    expect(controls.keyboard.emote1).toBeNull();
+    expect(controls.keyboard.emote2).toBe('Digit2');
+  });
+});
+
+test('emoteOf: el número de emote de un atajo', () => {
+  expect(emoteOf('emote3')).toBe(3);
+  expect(emoteOf('faster')).toBeNull();
 });
 
 describe('assign', () => {

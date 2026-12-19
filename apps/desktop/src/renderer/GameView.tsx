@@ -1,6 +1,6 @@
 // El hueco del juego: un lienzo por pantalla, colocados según la disposición elegida (ADR 0022).
-import type { ScreenArea } from '@ss-link/core';
-import { useEffect, useState, type RefObject } from 'react';
+import type { PlacedScreen, ScreenArea } from '@ss-link/core';
+import { useEffect, useState, type ReactNode, type RefObject } from 'react';
 import { placeScreens, type Arrangement } from './screen-layout';
 
 /** Lo que se dice un momento encima del juego. */
@@ -24,9 +24,11 @@ export interface GameViewProps {
   error: string | null;
   box: RefObject<HTMLDivElement | null>;
   canvases: RefObject<(HTMLCanvasElement | null)[]>;
+  /** Lo que se dibuja encima de las pantallas (ADR 0048), sabiendo dónde está cada una y cuánto mide el hueco. */
+  over?: (screens: PlacedScreen[], size: { width: number; height: number }) => ReactNode;
 }
 
-export function GameView({ screens, arrangement, size, notice, error, box, canvases }: GameViewProps) {
+export function GameView({ screens, arrangement, size, notice, error, box, canvases, over }: GameViewProps) {
   const [space, setSpace] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setSpace({ width: e.contentRect.width, height: e.contentRect.height }));
@@ -56,6 +58,7 @@ export function GameView({ screens, arrangement, size, notice, error, box, canva
           style={boxes[i]}
         />
       ))}
+      {over && screens.length > 0 && over(screens.map((area, i) => ({ area, ...boxes[i] })), space)}
       {full && error && <p className="alert">{error}</p>}
       {notice && (full || notice.always) && (
         <span className="notice" key={notice.id} style={{ animationDuration: `${notice.ms}ms` }}>

@@ -18,6 +18,11 @@ test('coma y punto cambian la velocidad, y E intercambia las pantallas', () => {
   expect(got).toEqual(['slower', 'faster', 'swap']);
 });
 
+test('las teclas 1 a 8 son los emotes (ADR 0048)', () => {
+  for (const code of ['Digit1', 'Digit5', 'Digit8', 'Digit9']) press(code);
+  expect(got).toEqual(['emote1', 'emote5', 'emote8']);
+});
+
 test('suspendidos, ni se ejecutan ni se les quita su efecto a las teclas; al reanudar, vuelven', () => {
   const down = (code: string) => {
     const e = new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true });

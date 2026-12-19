@@ -6,7 +6,7 @@
   "description": "Amigos en el mapa: cada jugador de la sala, andando por tu juego como un personaje más.",
   "exports": {
     "./logic": "./src/logic/index.ts",
-    "./ui": "./src/ui/FriendsOnMap.tsx"
+    "./ui": "./src/ui/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

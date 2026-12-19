@@ -5,9 +5,12 @@
 export const JOYPAD = { B: 0, Y: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, X: 9, L: 10, R: 11 } as const;
 
 export const DS_BUTTONS = ['a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'up', 'down', 'left', 'right'] as const;
-export const APP_SHORTCUTS = ['slower', 'faster', 'swap'] as const;
+/** Los emotes de los amigos en el mapa (ADR 0048), del 1 al 8. En el mando van con el stick derecho, en `gamepad.ts`. */
+export const EMOTE_SHORTCUTS = ['emote1', 'emote2', 'emote3', 'emote4', 'emote5', 'emote6', 'emote7', 'emote8'] as const;
+export const APP_SHORTCUTS = ['slower', 'faster', 'swap', ...EMOTE_SHORTCUTS] as const;
 export type DsButton = (typeof DS_BUTTONS)[number];
 export type AppShortcut = (typeof APP_SHORTCUTS)[number];
+export type EmoteShortcut = (typeof EMOTE_SHORTCUTS)[number];
 export type Action = DsButton | AppShortcut;
 /** En el orden de la pestaña Controles. Si al leer dos acciones comparten tecla, se la queda la primera. */
 export const ACTIONS: readonly Action[] = [...DS_BUTTONS, ...APP_SHORTCUTS];
@@ -54,9 +57,33 @@ export const DEFAULT_CONTROLS: Controls = {
     slower: 'Comma',
     faster: 'Period',
     swap: 'KeyE',
+    ...(Object.fromEntries(EMOTE_SHORTCUTS.map((e, i) => [e, `Digit${i + 1}`])) as Record<EmoteShortcut, string>),
   },
-  gamepad: { a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, start: 9, select: 8, up: 12, down: 13, left: 14, right: 15, slower: 6, faster: 7, swap: 11 },
+  gamepad: {
+    a: 1,
+    b: 0,
+    x: 3,
+    y: 2,
+    l: 4,
+    r: 5,
+    start: 9,
+    select: 8,
+    up: 12,
+    down: 13,
+    left: 14,
+    right: 15,
+    slower: 6,
+    faster: 7,
+    swap: 11,
+    ...(Object.fromEntries(EMOTE_SHORTCUTS.map((e) => [e, null])) as Record<EmoteShortcut, null>),
+  },
 };
+
+/** El número del emote (1 a 8) de un atajo, o null si no es de un emote. */
+export function emoteOf(shortcut: string): number | null {
+  const i = (EMOTE_SHORTCUTS as readonly string[]).indexOf(shortcut);
+  return i < 0 ? null : i + 1;
+}
 
 /** Teclas que no se pueden asignar: Esc sale de la pantalla completa y cancela; F1–F4 son los estados de guardado; la Mayús izquierda los guarda. */
 export const RESERVED_KEYS: readonly string[] = ['Escape', 'F1', 'F2', 'F3', 'F4', 'ShiftLeft'];
