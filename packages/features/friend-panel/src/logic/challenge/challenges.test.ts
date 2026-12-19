@@ -1,0 +1,157 @@
+import { encodePartyPk4, toWire, type BattleResult, type PlayerBattle, type PlayerStatus } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
+import { expect, test, vi } from 'vitest';
+import { Challenges } from './challenges';
+import type { ChallengeMsg } from './wire';
+
+const options = { wager: 500, exp: true, double: true };
+const pokemon = toWire(encodePartyPk4(partyMon({ pid: 7, nickname: 'ANA', species: 152, level: 5, hp: 20, maxHp: 20 })));
+class Game implements PlayerBattle {
+  info: PlayerStatus = { rules: 'hgss', format: 'pk4', fighters: 2, money: 750, busy: null };
+  status = () => this.info;
+  reserve = vi.fn(() => [pokemon, pokemon]);
+  prepare = vi.fn(() => true);
+  cancel = vi.fn();
+  start = vi.fn();
+  surrender = vi.fn();
+  opponentLeft = vi.fn();
+  outcome = vi.fn((): BattleResult | null => null);
+  exchange = vi.fn<PlayerBattle['exchange']>(() => []);
+}
+
+function room() {
+  let now = 0;
+  const mail: { from: string; to: string; msg: ChallengeMsg }[] = [];
+  const players = new Map<string, Challenges>();
+  function add(id: string) {
+    const game = new Game();
+    const duo = { busy: false };
+    const panel = new Challenges({
+      game, now: () => now, duoBusy: () => duo.busy,
+      send: (to, msg) => mail.push({ from: id, to, msg: structuredClone(msg) }),
+    });
+    players.set(id, panel);
+    return { panel, game, duo };
+  }
+  const ana = add('ana');
+  const bob = add('bob');
+  const car = add('car');
+  const deliver = () => {
+    for (let i = 0; mail.length; i++) {
+      if (i > 100) throw new Error('Eco de mensajes');
+      const { from, to, msg } = mail.shift()!;
+      players.get(to)?.receive(from, msg);
+    }
+  };
+  const frame = (ms = 16) => {
+    now += ms;
+    for (const p of players.values()) p.frame();
+    deliver();
+  };
+  for (const [id, p] of players) p.peers([...players.keys(), 'old'].filter(x => x !== id).map(id => ({ id, game: 'hgss' })));
+  frame();
+  return { ana, bob, car, mail, deliver, frame, advance: (ms: number) => { now += ms; } };
+}
+
+test('sin pareja, recorta al aceptar con los dos saldos actuales antes de arrancar', () => {
+  const { ana, bob, car, deliver, frame } = room();
+  expect(ana.panel.reason('old')).toBeTruthy();
+  expect(ana.panel.reason('bob')).toBeNull();
+  expect(ana.panel.offer('bob', options)).toBe(true);
+  expect(ana.panel.offer('car', options)).toBe(false);
+  deliver();
+  expect(bob.panel.pending()).toMatchObject({ peer: 'ana', options, step: 'incoming' });
+  frame();
+  expect(car.panel.reason('bob')).toBeTruthy();
+  ana.game.info.money = 201;
+  bob.game.info.money = 301;
+  bob.panel.answer(true);
+  expect(bob.panel.reserved()).toBe(true);
+  expect(bob.game.start).not.toHaveBeenCalled();
+  deliver();
+  for (const [side, player] of [ana, bob].entries()) {
+    expect(player.game.prepare).toHaveBeenCalledWith(side, { ...options, wager: 201 }, [pokemon, pokemon]);
+    expect(player.game.start).toHaveBeenCalledOnce();
+  }
+});
+
+test.each([true, false])('cruce por mínimos y puesto según id, orden inverso %s', reverse => {
+  const { ana, bob, deliver, mail } = room();
+  bob.panel.offer('ana', options);
+  ana.panel.offer('bob', { wager: 200, exp: false, double: true });
+  if (reverse) mail.reverse();
+  deliver();
+  expect(ana.game.prepare).toHaveBeenCalledWith(0, { wager: 200, exp: false, double: true }, [pokemon, pokemon]);
+  expect(bob.game.start).toHaveBeenCalledOnce();
+});
+
+test('la ocupación, las reglas y el equipo limitan las opciones, Todo incluye el resto', () => {
+  const { ana, bob, frame } = room();
+  bob.game.info.rules = 'otro';
+  frame();
+  expect(ana.panel.reason('bob')).toBeTruthy();
+  bob.game.info.rules = 'hgss';
+  bob.game.info.busy = 'Diálogo';
+  frame();
+  expect(ana.panel.reason('bob')).toBe('Diálogo');
+  bob.game.info.busy = null;
+  bob.game.info.fighters = 1;
+  frame();
+  expect(ana.panel.offer('bob', options)).toBe(false);
+  for (const wager of [1, 1200, -1, 1.5]) expect(ana.panel.offer('bob', { ...options, double: false, wager })).toBe(false);
+  expect(ana.panel.offer('bob', { ...options, double: false, wager: 750 })).toBe(true);
+});
+
+test.each(['rechazo', 'cancelación', 'ocupado', 'caduca', 'pareja', 'sale', 'equipo', 'preparación'])('sin liquidar si falla antes de iniciar: %s', why => {
+  const { ana, bob, deliver, frame, advance } = room();
+  ana.panel.offer('bob', options);
+  deliver();
+  if (why === 'rechazo') bob.panel.answer(false);
+  if (why === 'cancelación') ana.panel.cancel();
+  if (why === 'ocupado') ana.game.info.busy = 'Menú';
+  if (why === 'pareja') bob.duo.busy = true;
+  if (why === 'caduca') {
+    advance(30000);
+    bob.panel.answer(true);
+  }
+  if (why === 'sale') {
+    bob.panel.answer(true);
+    bob.panel.peers([]);
+    ana.panel.peers([]);
+  }
+  if (why === 'equipo') {
+    ana.game.info.fighters = 1;
+    bob.panel.answer(true);
+  }
+  if (why === 'preparación') {
+    bob.game.prepare.mockReturnValue(false);
+    bob.panel.answer(true);
+  }
+  frame();
+  for (const p of [ana, bob]) {
+    expect(p.panel.pending()).toBeNull();
+    expect(p.game.start).not.toHaveBeenCalled();
+    expect(p.game.opponentLeft).not.toHaveBeenCalled();
+    if (p.game.reserve.mock.calls.length) expect(p.game.cancel).toHaveBeenCalledOnce();
+  }
+});
+
+test('un tercero, un destinatario distinto o un mensaje repetido no pueden aceptar ni reabrir el reto', () => {
+  const { ana, bob, car, mail, deliver } = room();
+  ana.panel.offer('bob', options);
+  const offer = mail.find(m => m.msg.t === 'offer')!.msg;
+  car.panel.receive('ana', offer);
+  expect(car.panel.pending()).toBeNull();
+  deliver();
+  bob.panel.answer(true);
+  const accept = mail.find(m => m.msg.t === 'accept')!.msg;
+  ana.panel.receive('car', accept);
+  expect(ana.game.reserve).not.toHaveBeenCalled();
+  ana.panel.cancel();
+  deliver();
+  bob.panel.receive('ana', offer);
+  expect(bob.panel.pending()).toBeNull();
+  ana.panel.offer('bob', options);
+  ana.panel.receive('bob', accept);
+  expect(ana.game.reserve).not.toHaveBeenCalled();
+});
