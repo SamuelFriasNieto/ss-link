@@ -2,7 +2,7 @@
 // entre paréntesis, su nombre en github.com/pret/pokeheartgold. Si falta una sola, en esa versión no hay combates en
 // pareja y no se toca nada.
 import type { MemoryView } from '@ss-link/core';
-import { CodeFinder, fingerprint } from '../code-finder';
+import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 
 export const PRINTS = {
   // La conexión entre consolas. Las ocho primeras se sustituyen; el resto se llama.

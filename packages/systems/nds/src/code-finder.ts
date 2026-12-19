@@ -1,10 +1,8 @@
-// Encontrar funciones de HeartGold/SoulSilver por su huella: sus primeras instrucciones, iguales en todas las versiones
-// aunque cambien de sitio (ADR 0028 y 0038). Nunca hay direcciones escritas: lo que no se encuentra, no se usa.
-// Los nombres son los de github.com/pret/pokeheartgold.
-import type { MemoryPart, MemoryView } from '@ss-link/core';
+// Encontrar las funciones de un juego de DS por su huella: sus primeras instrucciones Thumb, iguales en todas las
+// versiones del juego aunque cambien de sitio (ADR 0028 y 0038). Nunca hay direcciones escritas: lo que no se encuentra,
+// no se usa. Dónde buscar (qué trozo de la memoria leer) lo decide cada motor.
+import type { MemoryView } from '@ss-link/core';
 
-/** Donde vive el código fijo del juego, que es donde se busca. Lo que se carga y se descarga va después. */
-export const CODE_PART: MemoryPart = { address: 0x02000000, length: 0x110000 };
 /** La memoria principal de la consola. */
 export const RAM = { from: 0x02000000, to: 0x02400000 };
 export const inRam = (address: number): boolean => address >= RAM.from && address < RAM.to;
