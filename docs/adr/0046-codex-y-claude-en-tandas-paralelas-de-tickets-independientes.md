@@ -1,6 +1,6 @@
 # 0046. Codex y Claude en tandas paralelas de tickets independientes
 
-- Estado: Propuesto
+- Estado: Sustituido por 0050
 - Fecha: 2026-12-18
 
 ## Contexto
