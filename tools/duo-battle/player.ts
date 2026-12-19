@@ -5,11 +5,10 @@ import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortR
 import { monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { DUO_BATTLE, type DuoPacket, EXP_SHARE, PARTY, STORY } from '@ss-link/family-pokemon';
-import { ndsSystem } from '@ss-link/system-nds';
+import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { CodeFinder, fingerprint } from '../../packages/engines/pokemon-hgss/src/code-finder';
 import { findBattleCode } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
