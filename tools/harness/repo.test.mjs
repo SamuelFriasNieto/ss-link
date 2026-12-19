@@ -117,3 +117,16 @@ describe('reglas deny', () => {
     }
   });
 });
+
+test('la CI se ejecuta en los push a main', () => {
+  const ci = readFileSync(join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+  expect(ci).toMatch(/push:\s*\n\s*branches: \[main\]/);
+});
+
+test('el ADR 0050 no manda retirar la carpeta de ROMs y partidas que usa /trabajar-issue', () => {
+  const skill = readFileSync(join(ROOT, '.claude/skills/trabajar-issue/SKILL.md'), 'utf8');
+  const adr = readFileSync(join(ROOT, 'docs/adr/0050-se-retiran-los-agentes-autonomos.md'), 'utf8');
+  const recursos = skill.match(/`(C:\\[^`]*?\\recursos)\\recursos\.json`/)?.[1];
+  expect(recursos).toBeTruthy();
+  expect(adr.toLowerCase()).toContain(`se queda \`${recursos}\``.toLowerCase());
+});

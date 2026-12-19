@@ -21,4 +21,4 @@ La etiqueta `ready-for-agent` sigue marcando los issues listos para `/trabajar-i
 
 - Menos reglas que leer en cada sesión y menos harness que revisar.
 - Volver a tener agentes autónomos exige otro diseño. El código queda en el historial de git (ADR 0045 y 0046).
-- Lo que se creó fuera del repositorio para el orquestador ya no lo usa nada y lo retira el propietario: la rama `agentes` y su ruleset en GitHub, las etiquetas `agente-trabajando` y `needs-human`, y la carpeta `C:\ss-agente`.
+- Lo que se creó fuera del repositorio solo para el orquestador lo retira el propietario: la rama `agentes` y su ruleset en GitHub, la etiqueta `agente-trabajando`, y en `C:\ss-agente` el clon, los registros y las carpetas de trabajo. Se queda `C:\ss-agente\recursos`: `/trabajar-issue` saca de ahí las ROMs y las partidas para probar con el juego. También se queda la etiqueta `needs-human`, que sirve para marcar un issue que espera una decisión del propietario.

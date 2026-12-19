@@ -53,7 +53,7 @@ Cuéntale en dos o tres líneas lo que has encontrado y por dónde sigues.
 
 ## 2b. ¿Cabe en una sesión? (solo al empezar)
 
-Antes de crear el worktree, lee el issue y lo justo del código para calcular su tamaño con [`tamano.md`](tamano.md). Si no cabe, divídelo como dice ese archivo y sigue con la primera parte. Al retomar no se vuelve a calcular.
+Antes de crear el worktree, mira si el issue ya está dividido: un comentario suyo con la lista de partes, o issues con «Parte k de #<n>». Si lo está, díselo al propietario y sigue con la primera parte abierta. Si no, lee el issue y lo justo del código para calcular su tamaño con [`tamano.md`](tamano.md). Si no cabe, divídelo como dice ese archivo y sigue con la primera parte. Al retomar no se vuelve a calcular.
 
 ## 3. Prepara el worktree (solo la primera vez)
 

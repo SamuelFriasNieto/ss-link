@@ -18,13 +18,13 @@ Está calibrado a grandes rasgos con las sesiones de los issues 74 y 76, que pas
 ## Cómo dividirlo
 
 1. **Partes que se puedan unir por separado**: cada una con sus tests, sin romper `main` y, si se nota en el juego, con algo que se pueda probar. Cada parte debe salir de 400k o menos con el mismo cálculo.
-2. **Lo que aún no se sabe del juego va primero.** Si las incógnitas solas no caben con el resto, la primera parte es la investigación: una rama `research/<tema>` con lo encontrado (direcciones, rutinas, formato) y sin código de la app.
+2. **Lo que aún no se sabe del juego va primero.** Si las incógnitas solas no caben con el resto, la primera parte es la investigación. Va en la rama `research/issue-<k>`, con lo encontrado (direcciones, rutinas, formato) y sin código de la app. No lleva PR: se publica la rama, se resume en un comentario del issue y se cierra con ese comentario (`gh issue close <k> --comment …`).
 3. **Crea los issues** en orden:
    ```bash
    gh issue create --title "<título del padre>: <parte>" --body "Parte <k> de #<n>. <qué entra y qué no, y cómo se prueba>
    Blocked by #<parte anterior>"
    ```
-   Sin la etiqueta `ready-for-agent`: esa la pone el propietario. Después, en el issue padre, comenta la lista de partes con el cálculo de cada una.
+   La primera parte no lleva `Blocked by` de otra parte, pero sí copia los `Blocked by` del padre. Sin la etiqueta `ready-for-agent`: esa la pone el propietario. No la nombres en el cuerpo: la regla `deny` bloquea cualquier `gh issue create` que la contenga. Después, en el issue padre, comenta la lista de partes con el cálculo de cada una, y asígnate el padre (`gh issue edit <n> --add-assignee @me`) para que otra sesión no lo vuelva a dividir.
 4. **Díselo al propietario** en dos o tres líneas, con el cálculo del issue entero, y **sigue con la primera parte** desde el paso 1, con su número. Esa parte no lleva `ready-for-agent`, pero sale de un issue que sí la tenía: no preguntes por la etiqueta. Las demás esperan a que el propietario las marque.
 5. **El padre sigue abierto.** El PR de la última parte lleva `Closes #<n>` además del suyo.
 
