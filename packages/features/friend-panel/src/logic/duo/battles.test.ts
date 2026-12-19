@@ -563,6 +563,29 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0056)', () => {
     expect(samuel.duel.log).toEqual(['a su lado', 'deja de esperar']);
   });
 
+  test('si el que decide se va a mitad, el compañero retenido sabe que pelea a solas', () => {
+    ana.duel.challenged(mento());
+    room.run(100);
+    samuel.duel.challenged(mento());
+    room.run(100);
+    ready(samuel);
+    room.connected = false;
+    room.run(LOST_MS + 100);
+    expect(samuel.duel.log).toEqual(['a su lado', 'se ha ido']);
+    expect(samuel.news.at(-1)).toBe('Ana se ha ido: peleas a solas contra Mento.');
+  });
+
+  test('quien se une desde el mapa al combate de un miembro de la Liga sigue donde estaba si el otro se va', () => {
+    ana.duel.challenged(mento());
+    room.run(100);
+    samuel.battles.answer(true, false);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    room.connected = false;
+    room.run(LOST_MS + 100);
+    expect(samuel.news.at(-1)).toBe('Ana se ha ido: el combate no cuenta, y sigues donde estabas.');
+  });
+
   test('un juego que no sabe ser el compañero retenido pelea el suyo, y la pareja también', () => {
     samuel.duel.fightBeside = undefined;
     ana.duel.challenged(mento());

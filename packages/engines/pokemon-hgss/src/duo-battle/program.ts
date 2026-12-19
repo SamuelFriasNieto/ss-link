@@ -92,7 +92,9 @@ export const BOX = {
   wildCount: 25,
   /** La Ball que está saliendo, en la lista de las lanzadas más 1; 0 si no cabía en ella. */
   lastThrow: 26,
-  size: 27,
+  /** 1: el compañero lucha desde su propio combate retenido, que lanzó un guion (ADR 0056): al perder, lo lleva su guion. */
+  scripted: 27,
+  size: 28,
 } as const;
 export const MAX_ARGS = 7;
 export const CALL = { done: 0, asked: 1, running: 2, refused: 3 } as const;
@@ -541,10 +543,14 @@ encounter:
   ldr r3, =close
   adds r3, #1
   blx r3
-; Al retado, si pierde, lo lleva su guion al Centro Pokémon. Al compañero, nosotros: no tiene guion.
+; Al retado, si pierde, lo lleva su guion al Centro Pokémon. Al compañero, nosotros: no tiene guion. Salvo al compañero
+; retenido ante el mismo miembro de la Liga, que sí lo tiene.
   ldr r0, [r5, ${word(BOX.side)}]
   cmp r0, #0
   beq enc_game
+  ldr r0, [r5, ${word(BOX.scripted)}]
+  cmp r0, #0
+  bne enc_game
   ldr r0, [r7, #${SETUP.result}]
   cmp r0, #${LOST}
   beq enc_lost

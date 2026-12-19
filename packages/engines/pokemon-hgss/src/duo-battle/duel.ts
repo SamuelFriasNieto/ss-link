@@ -16,6 +16,8 @@ import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, F
 import { StandIn } from './stand-in';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
+import { GAME_CLEAR, seatOf } from './league';
+import { FLAGS_AT } from '../story/story';
 import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
@@ -182,6 +184,11 @@ export class Duel implements DuoBattle {
   private standIn = new StandIn();
   /** Siendo el compañero: el momento de antes de unirse, para volver a él si el retado se va. */
   private wayBack: { back(): boolean } | null = null;
+  /**
+   * El compañero lucha desde su propio combate retenido, ante el mismo miembro de la Liga que el retado (ADR 0056): su guion
+   * recibe el resultado, y si algo falla o el retado se va, pelea ese combate a solas.
+   */
+  private beside = false;
 
   constructor(private readonly deps: DuelDeps) {
     this.now = deps.now ?? (() => Date.now());
@@ -278,6 +285,16 @@ export class Duel implements DuoBattle {
     this.script = this.asChallenged();
   }
 
+  /** Su combate retenido pasa a ser el lado 1 del de la pareja, que espera ante el mismo miembro de la Liga (ADR 0056). */
+  fightBeside(lead: DuoChallenge): void {
+    if (this.state !== 'challenged' || !this.stillHeld()) return;
+    if (!this.current?.seat || lead.seat !== this.current.seat) return this.fightAlone();
+    this.state = 'joining';
+    this.beside = true;
+    this.clearPackets();
+    this.script = this.asBeside();
+  }
+
   join(challenge: DuoChallenge): void {
     if (this.state !== 'idle' || this.available() !== true || this.inBattle()) return;
     // Lo manda el otro: un número fuera de la tabla haría que el juego leyera fuera de su archivo.
@@ -317,18 +334,27 @@ export class Duel implements DuoBattle {
 
   cancel(): void {
     if (this.state !== 'joining') return;
+    if (this.beside) {
+      this.script = null;
+      return this.abandon();
+    }
     if (this.program) this.box('phase', PHASE.idle); // la tarea que deja quieto el mapa acaba, si llegó a crearse
     this.reset();
   }
 
   partnerGone(): void {
-    if (this.state === 'joining') this.reset();
+    if (this.state === 'joining') {
+      if (this.beside) return this.cancel();
+      this.reset();
+    }
     if (this.state !== 'fighting') return;
     if (this.side === 0) this.gone = true;
     else if (this.wayBack?.back()) {
-      // El combate lo decide el juego que se ha ido: este vuelve a su mapa, como si no se hubiera unido.
+      // El combate lo decide el juego que se ha ido: este vuelve a su mapa, como si no se hubiera unido. Si luchaba desde
+      // su propio combate, vuelve a tenerlo retenido, y lo pelea a solas.
       this.script = null;
       this.linked = false; // en ese momento aún no se había preparado nada
+      if (this.beside) this.box('phase', PHASE.alone);
       this.finish('void');
     }
   }
@@ -485,9 +511,10 @@ export class Duel implements DuoBattle {
    */
   private abandon(): void {
     this.box('active', 0);
-    if (this.side === 0 && this.undo) for (const { address, bytes } of this.undo) this.write(address, bytes);
+    const own = this.side === 0 || this.beside; // el combate es suyo: sigue a solas
+    if (own && this.undo) for (const { address, bytes } of this.undo) this.write(address, bytes);
     this.undo = null;
-    this.box('phase', this.side === 0 ? PHASE.alone : PHASE.idle);
+    this.box('phase', own ? PHASE.alone : PHASE.idle);
     this.finish('void');
     this.script = this.release();
   }
@@ -513,8 +540,17 @@ export class Duel implements DuoBattle {
     const ids = [1, 3].map((i) => this.u32(setup + SETUP.trainerIds + i * 4)).filter((id, i, all) => id !== 0 && all.indexOf(id) === i);
     this.side = 0;
     const scene = this.read(setup + SETUP.scene, 8);
-    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)), ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}) };
+    const seat = seatOf(ids);
+    const league = seat ? { seat, ...(this.cleared() ? { cleared: true } : {}) } : {};
+    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)), ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}), ...league };
     this.state = 'challenged';
+  }
+
+  /** Si la partida ya ha ganado la Liga: decide el juego de quien no (ADR 0056). */
+  private cleared(): boolean {
+    const save = this.deps.save();
+    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_AT + (GAME_CLEAR >> 3), 1);
+    return (((byte?.[0] ?? 0) >> (GAME_CLEAR & 7)) & 1) === 1;
   }
 
   /** Ha salido un salvaje con la pareja cerca: se elige el segundo y se ofrece. Si no hay segundo, sigue a solas. */
@@ -600,6 +636,38 @@ export class Duel implements DuoBattle {
     }
   }
 
+  /**
+   * El compañero, desde su propio combate retenido ante el mismo miembro de la Liga (ADR 0056): como el retado, pero en el
+   * lado 1. Su tarea sigue desde el principio con el resultado para su guion, que pone la marca y abre la puerta, o lo lleva
+   * al Centro Pokémon si pierden. Los equipos de verdad de los contrarios llegan del retado.
+   */
+  private *asBeside(): Script {
+    const { fn } = this.ready();
+    this.side = 1;
+    const setup = this.box('setup');
+    const own = this.u32(setup + SETUP.parties);
+    const [foes, others] = [1, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
+    // Si el retado se va a mitad, se vuelve aquí: con el combate retenido.
+    this.wayBack = this.deps.memory.checkpoint();
+    if (!this.wayBack) throw new GaveUp();
+    this.remember();
+    this.prize = this.prizeOf(setup);
+    const undo = [setup, own, foes, others].map((address, i) => ({ address, bytes: this.read(address, i === 0 ? SETUP_SIZE : PARTY_SIZE) }));
+    if (undo.some((u) => !u.bytes)) throw new GaveUp();
+    this.undo = undo as MemoryPiece[];
+    this.fighters([...this.fought, ...this.rest]);
+    this.write(own, this.teamParty());
+    if (this.u32(foes + PARTY.count) === 1) yield* this.addSpare(setup, foes, others);
+    else this.split(setup, foes, others);
+    yield* this.call(fn.allySide, [setup]);
+    yield* this.connect();
+    this.become(setup, 1);
+    this.undo = null;
+    this.box('phase', PHASE.fight);
+    this.state = 'fighting';
+    yield* this.untilBack();
+  }
+
   private *asPartner(): Script {
     const { fn } = this.ready();
     this.side = 1;
@@ -678,6 +746,7 @@ export class Duel implements DuoBattle {
     this.box('setup', setup);
     this.box('settled', 0);
     this.box('levelUps', 0);
+    this.box('scripted', this.beside ? 1 : 0);
     if (this.current?.wild) this.storage = this.u32(setup + SETUP_STORAGE);
     this.w32(this.program!.missed, 0);
     this.gains = new Gains(
@@ -944,6 +1013,7 @@ export class Duel implements DuoBattle {
     this.current = null;
     this.gone = false;
     this.wayBack = null;
+    this.beside = false;
     this.inbox = [];
   }
 

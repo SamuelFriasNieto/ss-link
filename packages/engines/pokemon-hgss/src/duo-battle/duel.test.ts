@@ -346,6 +346,121 @@ describe('el compañero', () => {
   });
 });
 
+describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0056)', () => {
+  const MENTO = 245;
+  const KOGA = 247;
+  /** La marca de «ha ganado la Liga» (`FLAG_GAME_CLEAR`), en las marcas del bloque de la partida. */
+  const GAME_CLEAR_AT = ADDR.save + 0xdf4 + 368 * 2 + (2404 >> 3);
+  const mento = (trainer = MENTO) => {
+    g.challenge(foes, 2, (s) => g.w(s + SETUP.trainerIds + 4, trainer));
+    frames(1);
+    expect(duel.phase()).toBe('challenged');
+  };
+  const LEAD = { trainers: [702], names: ['Mento'], seat: 'league-will' };
+  const beside = () => {
+    mento();
+    duel.fightBeside!(LEAD);
+    frames(30);
+  };
+  const end = (result: number) => {
+    g.put(ADDR.parties[0] + 8, mon(1, { hp: 5 }));
+    g.w(ADDR.setup + SETUP.result, result);
+    frames(1);
+    g.runTask(3);
+    frames(10);
+  };
+
+  test('su combate dice ante qué miembro espera, y si la partida ya ha ganado la Liga', () => {
+    mento();
+    expect(duel.challenge()).toEqual({ trainers: [MENTO], names: ['Roque'], scene: 7 | (2 << 8), seat: 'league-will' });
+    duel.fightAlone();
+    g.runTask(0);
+    g.put(GAME_CLEAR_AT, [1 << (2404 & 7)]);
+    mento(702);
+    expect(duel.challenge()).toMatchObject({ trainers: [702], seat: 'league-will', cleared: true });
+  });
+
+  test('su propio combate retenido pasa a ser el lado 1, sin crear otro', () => {
+    beside();
+    expect([duel.phase(), box('phase'), box('side'), box('scripted'), box('task'), box('setup')]).toEqual(['fighting', PHASE.fight, 1, 1, ADDR.task, ADDR.setup]);
+    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3], [90], [91]]);
+    expect([g.r(ADDR.setup + SETUP.type), g.bytes(ADDR.setup + SETUP.side, 1)[0]]).toEqual([DUO_TYPE, 1]);
+    expect(g.log).toEqual(expect.arrayContaining(['allySide', 'createHeap', 'syncInit']));
+    expect(g.log).not.toContain('newSetup');
+    expect(g.log).not.toContain('newEncounter');
+    expect(g.checkpoints).toBe(1);
+    // El juego sigue con su tarea, desde el principio: al acabar, el resultado llega a su guion.
+    g.log.length = 0;
+    g.runTask(0);
+    expect(g.log.at(-1)).toBe('encounterTask');
+  });
+
+  test('ganar: su partida sigue con sus seis y cobra el premio de su entrenador; el resto lo hace su guion', () => {
+    beside();
+    end(1);
+    expect(duel.outcome()).toEqual({ result: 'won', trainers: [MENTO], names: ['Roque'], prize: 13 * 4 * 4, levels: [] });
+    expect(g.pids(ADDR.party)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(g.r(ADDR.profile + 20)).toBe(1000 + 13 * 4 * 4);
+    expect(g.log).not.toContain('jumpTask');
+  });
+
+  test('perder: no lo llevamos al Centro Pokémon, lo hace su guion', () => {
+    beside();
+    end(2);
+    expect(duel.outcome()).toMatchObject({ result: 'lost', prize: 0 });
+    expect(g.log).not.toContain('jumpTask');
+  });
+
+  test('ante otro miembro no entra: pelea el suyo a solas', () => {
+    mento(KOGA);
+    duel.fightBeside!(LEAD);
+    frames(5);
+    expect([duel.phase(), box('phase'), g.checkpoints]).toEqual(['idle', PHASE.alone, 0]);
+  });
+
+  test('si algo falla antes de empezar, pelea a solas su combate como estaba', () => {
+    g.returns.set('createHeap', 0);
+    beside();
+    expect([duel.outcome()?.result, duel.phase(), box('phase')]).toEqual(['void', 'idle', PHASE.alone]);
+    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3, 4, 5, 6], [90, 91], []]);
+    expect(g.r(ADDR.setup + SETUP.type)).toBe(TYPE.trainer);
+  });
+
+  test('si el que decide se va mientras se prepara, pelea a solas su combate como estaba', () => {
+    mento();
+    duel.fightBeside!(LEAD);
+    frames(3);
+    duel.cancel();
+    frames(10);
+    expect([duel.phase(), box('phase'), box('active')]).toEqual(['idle', PHASE.alone, 0]);
+    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1])]).toEqual([[1, 2, 3, 4, 5, 6], [90, 91]]);
+  });
+
+  test('si el que decide se va a mitad del combate, vuelve a estar retenido ante el miembro y pelea a solas', () => {
+    beside();
+    g.w(ADDR.profile + 20, 5);
+    duel.partnerGone();
+    expect(duel.outcome()?.result).toBe('void');
+    expect([duel.phase(), box('phase'), g.r(ADDR.profile + 20)]).toEqual(['idle', PHASE.alone, 1000]);
+    expect(g.pids(ADDR.parties[0])).toEqual([1, 2, 3, 4, 5, 6]);
+    g.log.length = 0;
+    g.runTask(0);
+    expect(g.log.at(-1)).toBe('encounterTask');
+  });
+
+  test('el siguiente compañero que se une desde el mapa no tiene guion', () => {
+    beside();
+    end(1);
+    duel.outcome();
+    g.field = { ...g.field, busy: false };
+    g.w(ADDR.field + 0x10, 0);
+    frames(5);
+    duel.join({ trainers: [ROQUE], names: ['Roque'] });
+    frames(40);
+    expect([duel.phase(), box('scripted')]).toEqual(['fighting', 0]);
+  });
+});
+
 test('si se carga un estado con el código de otra versión de la app, se cambia por el de esta', () => {
   // El código de antes también tiene la marca y sigue vivo: sus latidos avanzan. Solo se nota en lo que hace.
   const mine = g.bytes(BLOCK_ADDR, BOX_AT);

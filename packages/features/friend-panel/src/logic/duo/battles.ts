@@ -54,6 +54,8 @@ interface Battle {
   /** El contrario que reta a cada uno en su juego, y si la partida de quien invita ya lo ha superado (ADR 0056). */
   seat?: string;
   cleared?: boolean;
+  /** Este juego es el compañero desde su propio combate retenido ante ese contrario. */
+  beside?: true;
   partnerName: string;
   pipe: Pipe | null;
   /** Lo que falta por dar al juego propio, en orden. */
@@ -194,6 +196,7 @@ export class DuoBattles {
   private beside(duel: DuoBattle, b: Battle): void {
     this.toPartner({ v: BATTLE_VERSION, t: 'answer', battle: b.id, yes: true });
     b.step = 'joining';
+    b.beside = true;
     b.until = this.now() + INVITE_MS;
     duel.fightBeside!(this.challengeOf(b));
     this.notify();
@@ -353,7 +356,9 @@ export class DuoBattles {
       // Lo que ya estaba en la fila va primero. Lo que el juego mande ahora lo guarda el motor: ya no sale.
       duel.exchange(b.inbox.splice(0));
       duel.partnerGone();
-      this.deps.tell(b.side === 0 ? `${b.partnerName} se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.` : `${b.partnerName} se ha ido: el combate no cuenta, y sigues donde estabas.`);
+      // El compañero que luchaba desde su propio combate retenido (ADR 0056) vuelve a tenerlo, y lo pelea a solas.
+      const partnerSays = b.beside ? `peleas a solas contra ${list(b.names)}.` : 'el combate no cuenta, y sigues donde estabas.';
+      this.deps.tell(b.side === 0 ? `${b.partnerName} se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.` : `${b.partnerName} se ha ido: ${partnerSays}`);
     } else this.alone();
     this.notify();
   }
