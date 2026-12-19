@@ -428,6 +428,13 @@ async function throughTheRoom(name: string): Promise<void> {
     check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
+    // Esta prueba de victoria usa los niveles originales. Con la igualación de fábrica,
+    // los Bellsprout suben hasta poder derrotar al equipo del guion automático.
+    const options = async (p: Player) => (await panel(p)).panel?.duo?.partner?.settings;
+    check((await options(a))?.trainers === -2, 'el desfase inicial es −2');
+    const settings = { difficulty: 'Normal', bosses: null, trainers: null } as const;
+    await b.ask({ op: 'click', request: { t: 'duo-settings', settings } });
+    check(await until(async () => (await options(a))?.trainers === null), 'A recibe los niveles originales elegidos por B');
     await room.step(300);
     for (let i = 0; i < 4; i++) await room.step(16, { keys: ['UP'] }, {});
     check(await until(async () => (await panel(a)).panel?.duo?.battle?.state === 'waiting', ['A']), 'a A la reta un entrenador, y su panel espera a B');

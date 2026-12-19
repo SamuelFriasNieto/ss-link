@@ -714,6 +714,7 @@ test('la última edición de la pareja se anuncia y se recupera al volver', asyn
   await r.tick(2);
   expect(a.duo.settings).toEqual(last);
   r.leave('a');
+  r.leave('b'); // la elección tiene que venir del disco
   const back = r.add('a', 'Ana', lira, a.storage);
   await r.tick();
   expect(back.duo.settings).toEqual(last);
@@ -740,6 +741,7 @@ test('una marca en el máximo admitido no invalida el estado siguiente', async (
   await r.tick(2);
   expect(b.duo.settings.trainers).toBe(1);
   r.leave('a');
+  r.leave('b'); // la elección tiene que venir del disco
   const back = r.add('a', 'Ana', lira, a.storage);
   await r.tick();
   expect(back.duo.settings.trainers).toBe(1);
