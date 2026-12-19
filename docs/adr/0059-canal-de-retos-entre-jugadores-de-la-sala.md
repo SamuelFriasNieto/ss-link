@@ -14,6 +14,8 @@ Un solo reto por jugador, con 30 segundos para contestar. En un cruce coordina e
 
 Los equipos viajan con formato explícito. La familia valida cada Pokémon según su generación y el motor comprueba el equipo rival. Cada combate tiene su propia Pipe (ADR 0057). El resultado comunicado sirve para cerrar el transporte. Con los paquetes ya confirmados, el resultado local libera la reserva tras cinco segundos aunque se pierda el remoto. Solo el motor local resuelve la partida (ADR 0058).
 
+Los dos motores pueden terminar en fotogramas distintos. Al liberar la reserva se conserva el transporte del último combate terminado con cada rival de la sesión para confirmar sus reintentos tardíos. Esos datos se descartan sin entregarlos al motor, incluso si ya ha empezado otro combate. Al cambiar de sesión o salir de la sala se olvida ese cierre.
+
 ## Alternativas consideradas
 
 - Ampliar el canal de pareja obligaría a mezclar dos reglas de admisión y cambiar un protocolo que ya funciona.

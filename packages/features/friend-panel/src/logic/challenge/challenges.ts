@@ -1,5 +1,5 @@
 import type { BattleOptions, BattleResult, PlayerBattle, PlayerStatus, WirePokemon } from '@ss-link/family-pokemon';
-import { Fight } from './fight';
+import { type Acknowledgements, Fight } from './fight';
 import { type Action, type ChallengeMsg, optionsOf, parseChallenge, type Route, teamOf } from './wire';
 
 interface Deps {
@@ -15,6 +15,8 @@ interface Peer {
   session: string;
   hello?: Ready;
   retired: string[];
+  /** A lo sumo un cierre por rival y sesión, independiente del motor y del reto en curso. */
+  closed?: { owner: string; n: number; pipe: Acknowledgements };
   last: number;
   sent?: string;
 }
@@ -82,6 +84,7 @@ export class Challenges {
     if (!old || old.source !== msg.source) {
       if (this.current?.peer === id) this.leave();
       if (old) peer.retired = [old.source, ...peer.retired.slice(0, 15)];
+      peer.closed = undefined;
       peer.last = 0;
       peer.sent = undefined;
     }
@@ -231,6 +234,11 @@ export class Challenges {
     if (!msg) return;
     if (msg.t === 'ready') return this.hello(id, peer, msg);
     if (msg.source !== peer.hello?.source || msg.target !== peer.session) return;
+    const closed = peer.closed;
+    if (closed && closed.owner === msg.owner && closed.n === msg.n) {
+      if (msg.t === 'data') closed.pipe.receive(msg.data);
+      return;
+    }
     this.expire();
     if (msg.t === 'offer') return this.incoming(id, peer, msg);
     const b = this.current;
@@ -290,13 +298,21 @@ export class Challenges {
     const b = this.current;
     if (b?.step === 'starting' && this.deps.now() >= b.retryAt!) this.requestStart(b);
     const result = this.fight?.frame();
-    if (result) {
+    if (result && b && this.fight) {
+      const peer = this.known.get(b.peer);
+      const pipe = this.fight.acknowledgements();
+      if (pipe && peer?.hello?.source === b.route.target) {
+        peer.closed = { owner: b.route.owner, n: b.route.n, pipe };
+      }
       this.result = result;
       this.fight = null;
       this.current = null;
     }
     if (!this.known.size) return;
     const mine = this.status();
-    for (const [id, peer] of this.known) this.announce(id, peer, mine);
+    for (const [id, peer] of this.known) {
+      peer.closed?.pipe.flush();
+      this.announce(id, peer, mine);
+    }
   }
 }

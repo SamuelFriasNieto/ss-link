@@ -2,6 +2,8 @@ import type { BattleResult, DuoPacket, PlayerBattle } from '@ss-link/family-poke
 import { Pipe } from '../duo/pipe';
 import type { Action } from './wire';
 
+export type Acknowledgements = Pick<Pipe, 'receive' | 'flush'>;
+
 /** La fila de quien coordina se entrega a ambos motores (ADR 0057 y 0059). */
 export class Fight {
   private readonly pipe: Pipe;
@@ -30,6 +32,11 @@ export class Fight {
     const fresh = this.lead ? arrived.filter(p => p.from === 1) : arrived;
     if (this.lead) this.pipe.push(fresh);
     this.inbox.push(...fresh);
+  }
+
+  /** Tras cerrar solo quedan confirmaciones. Nunca se reenvía una cola abandonada por una salida. */
+  acknowledgements(): Acknowledgements | undefined {
+    return !this.left && this.local && this.pipe.drained() ? this.pipe : undefined;
   }
 
   depart(mine: boolean): void {

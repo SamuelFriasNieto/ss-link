@@ -374,3 +374,31 @@ test('tras enviar la salida no se puede eludir el combate cancelando mientras ll
   expect(ana.game.start).toHaveBeenCalledOnce();
   expect(bob.game.opponentLeft).not.toHaveBeenCalled();
 });
+
+test.each([true, false])('el cierre sigue confirmando el último paquete perdido sin ocupar el motor (coordina quien termina antes: %s)', leadFirst => {
+  const { ana, bob, car, mail, frame, deliver, advance } = fighting();
+  const [early, late] = leadFirst ? [ana, bob] : [bob, ana];
+  early.game.outcome.mockReturnValueOnce('won');
+  frame();
+  advance(4000);
+  late.game.exchange.mockReturnValueOnce([{ from: leadFirst ? 1 : 0, type: 1, data: Uint8Array.of(42) }]);
+  late.game.outcome.mockReturnValueOnce('lost');
+  late.panel.frame();
+  expect(mail.shift()?.msg.t).toBe('data'); // se pierde el último paquete
+  frame(1000);
+  expect(early.panel.result).toBe('won');
+  expect(late.panel.reserved()).toBe(true);
+  expect(early.panel.offer('car', options)).toBe(true);
+  deliver();
+  car.panel.answer(true);
+  deliver();
+  expect(early.panel.pending()?.step).toBe('fighting');
+  frame(2100); // reenvío del combate anterior
+  frame(600);
+  frame();
+  expect(late.panel.result).toBe('lost');
+  expect(late.panel.reserved()).toBe(false);
+  expect(early.panel.pending()?.peer).toBe('car');
+  expect(early.game.exchange.mock.calls.flatMap(([p]) => p)).toEqual([]);
+  expect(car.game.exchange.mock.calls.flatMap(([p]) => p)).toEqual([]);
+});
