@@ -1,5 +1,5 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, EXP_SHARE, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -13,6 +13,7 @@ import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
 import { FollowerLook } from './overworld/follower-look';
 import { GameCaller } from './overworld/game-call';
+import { installInteraction, type Interaction } from './overworld/interaction';
 import { createOverworld } from './overworld/overworld';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
@@ -64,10 +65,33 @@ export const hgssEngine: EnginePlugin = {
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049): solo si se puede leer la ROM.
     const monLook =
       memory && region !== undefined && romFile ? new FollowerLook({ memory, region, fieldCode: () => openOverlay(romFile, FIELD_OVERLAY) }) : undefined;
-    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook);
+    // El panel y los amigos en el mapa comparten la misma interacción. Registrar la capacidad
+    // no instala los enganches, ni siquiera en una ROM que los admita (ADR 0058).
+    let installed: Interaction | null = null;
+    const talk: Interaction = {
+      peer: null,
+      current: (field) => installed?.current(field) ?? null,
+      cancel() {
+        this.peer = null;
+        installed?.cancel();
+      },
+    };
+    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk);
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
+    if (watch && memory && region !== undefined) {
+      provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
+        listen() {
+          if (!watch.read()) return false;
+          installed = installInteraction(memory, region);
+          return installed !== null;
+        },
+        get peer() { return talk.peer; },
+        cancel: () => talk.cancel(),
+      }, 'engine'));
+      provided.push({ dispose: () => talk.cancel() });
+    }
     // Los combates tampoco dependen de la versión: solo de dónde está la partida (ADR 0038 y 0044).
     const provideBattles = (locate: LocateBlock, layout: SaveLayout) => {
       if (!memory || region === undefined || !watch || !caller) return;

@@ -1,3 +1,6 @@
+import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, PortRegistry, type CoreEvents } from '@ss-link/core';
+import { FRIEND_INTERACTION, OVERWORLD } from '@ss-link/family-pokemon';
+import { hgssEngine } from '../index';
 import { CodeFinder } from '@ss-link/system-nds';
 import { expect, test, vi } from 'vitest';
 import { FakeGame } from '../test/fake-game';
@@ -90,4 +93,27 @@ test('reconoce el enganche y cancelar tras cargar un estado anterior no pisa su 
   const data = vi.spyOn(game.memory, 'write');
   talk.cancel();
   expect(data).not.toHaveBeenCalled();
+});
+test('con huellas únicas registrar el motor y mostrar amigos no instala nada hasta pedir la escucha', () => {
+  const { game } = setup();
+  const write = vi.spyOn(game.memory, 'writeCode');
+  const capabilities = new CapabilityRegistry();
+  const ports = new PortRegistry();
+  ports.set(MEMORY, game.memory);
+  const match = { engineId: 'pokemon-hgss', level: 'prefix' as const, versionId: null, label: 'HGSS' };
+  const engine = hgssEngine.activate({
+    ports, capabilities, match, events: new EventBus<CoreEvents>(),
+    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGX' }, systemId: 'nds' },
+    memory: (region, part) => game.memory.read(region ?? 'main', part),
+  }, match);
+  const map = capabilities.get(OVERWORLD);
+  const talk = capabilities.get(FRIEND_INTERACTION);
+  if (isUnavailable(map) || isUnavailable(talk)) throw new Error('Falta el mapa o la interacción');
+  map.show(new Map());
+  expect(write).not.toHaveBeenCalled();
+  expect(talk.listen()).toBe(true);
+  expect(talk.listen()).toBe(true);
+  expect(write).toHaveBeenCalledOnce();
+  engine.dispose();
+  expect(isUnavailable(capabilities.get(FRIEND_INTERACTION))).toBe(true);
 });

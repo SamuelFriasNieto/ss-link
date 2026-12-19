@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -457,11 +457,18 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     };
     const match: EngineMatch = { engineId: 'pokemon-hgss', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' };
     const active = hgssEngine.activate(ctx, match);
+    const interaction = ctx.capabilities.get(FRIEND_INTERACTION);
+    expect(isUnavailable(interaction)).toBe(false);
+    expect(isUnavailable(ctx.capabilities.get(PLAYER_BATTLE))).toBe(true);
+    if (isUnavailable(interaction)) throw new Error(interaction.reason);
+    expect(interaction.peer).toBeNull();
+    expect(interaction.listen()).toBe(false); // el juego simulado no tiene las huellas
     const overworld = ctx.capabilities.get(OVERWORLD);
     expect(isUnavailable(overworld) ? overworld : overworld.self()).toMatchObject({ mapId: 33, x: 654, y: 408 });
     const onScreen = ctx.capabilities.get(ON_SCREEN);
     expect(isUnavailable(onScreen) ? onScreen : onScreen.where().self).toMatchObject({ screen: 0 });
     active.dispose();
+    expect(isUnavailable(ctx.capabilities.get(FRIEND_INTERACTION))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(OVERWORLD))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
   });

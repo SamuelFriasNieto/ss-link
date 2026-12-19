@@ -11,3 +11,4 @@ export * from './nature';
 export * from './species';
 export * from './sprites';
 export * from './wire';
+export * from './player-battle';
