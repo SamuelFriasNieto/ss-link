@@ -160,7 +160,7 @@ Primero lo que más puede fallar con la ROM, para no construir encima de algo qu
 ## Decidido al revisar el diseño (2026-12-19)
 
 1. **Cómo se elige a cuál apunta la Ball** con dos salvajes delante. (a) El menú de elegir blanco del propio juego, el de los movimientos: es lo natural en el juego, pero es otro parche en el overlay 12. (b) Desde el panel de la app, con un botón por salvaje mientras dura el combate (`aim`): más sencillo, y ya se ve el combate con el panel al lado. (c) El juego elige: el primero que quede. **Decidido: (a).** Si no sale en la fase 0, se vuelve a preguntar.
-2. **El mote de lo que captura el retado:** el juego lo pregunta, y se mantiene si sale en la fase 0. Si no, ninguno de los dos pone mote.
+2. **El mote de lo que captura el retado:** el juego lo pregunta, y se mantiene si sale en la fase 0. Si no, ninguno de los dos pone mote. **Decidido así.**
 3. **Día de Pago** en un salvaje en pareja: el dinero va a quien lo gana si el juego lo cuenta por lado; si no, se queda el retado (es poco dinero). Hay que mirarlo con la ROM. **Decidido así.**
 
 ## ADR que lleva
