@@ -5,6 +5,8 @@ import { runThumb } from '../test/thumb';
 import { buildLook, findChecks, FollowerLook, LOOK_SIZE, MARK } from './follower-look';
 
 const BLOCK = 0x023d0f00;
+/** `MapObject_Create` y `FollowMon_SetObjectParams`, donde los tenga esta versión. */
+const GAME = { create: 0x0205e294, setParams: 0x02069ee8, redraw: 0x0205e3ac };
 
 describe('findChecks: las cinco comprobaciones del número 253 en el trozo del mapa (ADR 0049)', () => {
   test('las encuentra, y los cinco saltos van a la misma función', () => {
@@ -21,7 +23,7 @@ describe('findChecks: las cinco comprobaciones del número 253 en el trozo del m
 
 describe('buildLook: nuestra función y los saltos a ella', () => {
   const checks = findChecks(fakeFieldOverlay())!;
-  const look = buildLook(checks, BLOCK);
+  const look = buildLook(checks, BLOCK, GAME);
 
   test('el bloque lleva la marca y cabe en su sitio', () => {
     expect(look.block.address).toBe(BLOCK);
@@ -64,6 +66,58 @@ describe('buildLook: nuestra función y los saltos a ella', () => {
     expect([0, 1, 238, 246, 250, 251, 253, 255].map(idSeen)).toEqual([0, 1, 238, 246, 250, 251, 253, 255]);
   });
 
+  test('crear un Pokémon: lo crea, le pone su número y sus datos y rehace su dibujo, que ya los ve; devuelve el personaje', () => {
+    const ram = new Map<number, number>();
+    const dv = new DataView(look.block.bytes.buffer);
+    const inBlock = (a: number) => a >= BLOCK && a < BLOCK + LOOK_SIZE;
+    const stack = 0x023ff000;
+    const r = new Uint32Array(16);
+    [r[0], r[1], r[2], r[3], r[13]] = [0x022a1000, 650, 400, 1, stack - 16];
+    [586, 0, 35].forEach((v, i) => ram.set(stack - 16 + i * 4, v)); // dibujo, movimiento y mapa, en la pila
+    [156, 0, 1, 239].forEach((v, i) => dv.setUint32(look.data - BLOCK + i * 4, v, true));
+    const order: string[] = [];
+    runThumb(
+      {
+        r,
+        load16: (a) => (inBlock(a) ? dv.getUint16(a - BLOCK, true) : 0),
+        load32: (a) => (inBlock(a) ? dv.getUint32(a - BLOCK, true) : (ram.get(a) ?? 0)),
+        store32: (a, v) => void ram.set(a, v),
+        calls: new Map<number, (r: Uint32Array) => number>([
+          [GAME.create, (a) => (order.push(`crear ${a[0].toString(16)} ${a[1]} ${a[2]} ${a[3]} ${ram.get(a[13])} ${ram.get(a[13] + 4)} ${ram.get(a[13] + 8)}`), 0x022a2000)],
+          [GAME.setParams, (a) => (order.push(`datos ${a[0].toString(16)} ${a[1]} ${a[2]} ${a[3]} (número ${ram.get(a[0] + 8)})`), 0)],
+          [GAME.redraw, (a) => (order.push(`dibujo ${a[0].toString(16)} ${a[1]} (número ${ram.get(a[0] + 8)})`), 0)],
+        ]),
+      },
+      look.createMon,
+    );
+    expect(order).toEqual(['crear 22a1000 650 400 1 586 0 35', 'datos 22a2000 156 0 1 (número 239)', 'dibujo 22a2000 586 (número 239)']);
+    expect(r[0]).toBe(0x022a2000);
+  });
+
+  test('si el juego no puede crearlo, no le pone datos', () => {
+    const dv = new DataView(look.block.bytes.buffer);
+    const r = new Uint32Array(16);
+    r[13] = 0x023ff000 - 16;
+    const setParams = vi.fn();
+    const stack = new Map<number, number>();
+    runThumb(
+      {
+        r,
+        load16: (a) => dv.getUint16(a - BLOCK, true),
+        load32: (a) => (a >= BLOCK && a < BLOCK + LOOK_SIZE ? dv.getUint32(a - BLOCK, true) : (stack.get(a) ?? 0)),
+        store32: (a, v) => void stack.set(a, v),
+        calls: new Map<number, (r: Uint32Array) => number | void>([
+          [GAME.create, () => 0],
+          [GAME.setParams, setParams],
+          [GAME.redraw, setParams],
+        ]),
+      },
+      look.createMon,
+    );
+    expect(setParams).not.toHaveBeenCalled();
+    expect(r[0]).toBe(0);
+  });
+
   test('el juego saltaba a MapObject_GetID', () => {
     expect(checks.map(({ at, game }) => target(at, game))).toEqual(CHECKS.map(() => GET_ID));
   });
@@ -84,11 +138,13 @@ describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el jue
     const { game, load, look, jumpsToUs } = setup();
     load();
     await ready();
-    look.keep();
+    expect(look.keep(GAME)).toBeNull(); // aún no estaba: se pone ahora
     expect(game.codeWrites).toBe(1);
     expect(jumpsToUs()).toBe(true);
-    look.keep();
-    look.keep();
+    const maker = look.keep(GAME);
+    expect(maker).toEqual({ createMon: expect.any(Number), data: expect.any(Number) });
+    expect(game.r(maker!.data - 4 - 0) >>> 0).toBe(MARK);
+    look.keep(GAME);
     expect(game.codeWrites).toBe(1);
   });
 
@@ -96,17 +152,17 @@ describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el jue
     const { game, load, look, jumpsToUs } = setup();
     load();
     await ready();
-    look.keep();
+    look.keep(GAME);
     load();
-    look.keep();
+    look.keep(GAME);
     expect(game.codeWrites).toBe(2);
     expect(jumpsToUs()).toBe(true);
   });
 
-  test('sin el trozo del mapa en la memoria, no toca nada', async () => {
+  test('sin el trozo del mapa en la memoria, no toca nada y no hay con qué crear', async () => {
     const { game, look } = setup();
     await ready();
-    look.keep();
+    expect(look.keep(GAME)).toBeNull();
     expect(game.codeWrites).toBe(0);
   });
 
@@ -114,7 +170,7 @@ describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el jue
     const { game, load, look } = setup({ checks: false });
     load();
     await ready();
-    look.keep();
+    look.keep(GAME);
     expect(game.codeWrites).toBe(0);
   });
 
@@ -123,7 +179,7 @@ describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el jue
     load();
     await ready();
     for (let a = FREE.from; a < FREE.to; a += 4) game.w(a, 0x12345678);
-    look.keep();
+    look.keep(GAME);
     expect(game.codeWrites).toBe(0);
   });
 
@@ -132,9 +188,9 @@ describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el jue
     load();
     await ready();
     const writeCode = vi.spyOn(game.memory, 'writeCode').mockReturnValue(false);
-    for (let i = 0; i < 30; i++) look.keep();
+    for (let i = 0; i < 30; i++) look.keep(GAME);
     expect(writeCode).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 60; i++) look.keep();
+    for (let i = 0; i < 60; i++) look.keep(GAME);
     expect(writeCode).toHaveBeenCalledTimes(2);
   });
 
@@ -142,10 +198,10 @@ describe('FollowerLook: lo pone cuando hace falta, y lo vuelve a poner si el jue
     const { game, load, look, jumpsToUs } = setup();
     load();
     await ready();
-    look.keep();
+    look.keep(GAME);
     const at = Array.from({ length: (FREE.to - FREE.from) / 4 }, (_, i) => FREE.from + i * 4).find((a) => game.r(a) === MARK)!;
-    game.w(at + 4, 0x46c046c0); // otro código
-    look.keep();
+    game.w(at + 0x18, 0x46c046c0); // otro código
+    look.keep(GAME);
     expect(game.codeWrites).toBe(2);
     expect(jumpsToUs()).toBe(true);
   });

@@ -16,6 +16,7 @@ describe('findFollowerCode: el dibujo y los datos del Pokémon que sigue (ADR 00
   test('encuentra las funciones y lee las tablas del juego', () => {
     const code = findFollowerCode(game())!;
     expect(code.setParams).toBe(FOLLOWER_AT.setParams);
+    expect(code.redraw).toBe(FOLLOWER_AT.redraw);
     expect(code.sprite(74, 0, false)).toBe(503);
   });
 
@@ -42,7 +43,7 @@ describe('findFollowerCode: el dibujo y los datos del Pokémon que sigue (ADR 00
     expect([code.sprite(0, 0, false), code.sprite(494, 0, false), code.sprite(-1, 0, false)]).toEqual([428, 428, 428]);
   });
 
-  test.each<FollowerPart>(['getSprite', 'offset', 'setParams'])('sin %s no hay nada', (without) => {
+  test.each<FollowerPart>(['getSprite', 'offset', 'setParams', 'redraw'])('sin %s no hay nada', (without) => {
     expect(findFollowerCode(game({ without }))).toBeNull();
   });
 });

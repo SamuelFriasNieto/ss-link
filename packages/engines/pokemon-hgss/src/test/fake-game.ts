@@ -1,6 +1,7 @@
 // Un HeartGold/SoulSilver de mentira para los tests: la memoria, con su código reconocible, el mapa, los personajes y sus
 // tareas. Cada `tick` es un fotograma: hace lo que haría el juego con cada personaje, y ejecuta el código que se le meta.
 import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
+import { fakeFieldOverlay } from './fake-field-overlay';
 import { FOLLOWER_AT, type FollowerPart, writeFakeFollowerCode } from './fake-follower';
 import { runThumb } from './thumb';
 
@@ -83,6 +84,8 @@ export class FakeGame {
   }
   /** Cuántas veces se han puesto los datos de un Pokémon. */
   paramCalls = 0;
+  /** Con qué número y qué variocolor se ha preparado el dibujo de cada personaje, la última vez. */
+  readonly drawnAs = new Map<number, { id: number; shiny: boolean }>();
 
   r = (at: number) => this.dv.getUint32(at - MAIN.base, true);
   w = (at: number, v: number) => this.dv.setUint32(at - MAIN.base, v >>> 0, true);
@@ -115,7 +118,11 @@ export class FakeGame {
   codeWrites = 0;
 
   /** El jugador aparece en un mapa. `matrix` 0 es el mapa grande de exteriores. */
+  /** El trozo de la ROM con el código del mapa, que el juego carga al entrar en uno. */
+  readonly fieldOverlay = fakeFieldOverlay();
+
   enterMap(map: number, x: number, z: number, matrix = 0): void {
+    this.ram.set(this.fieldOverlay.code, this.fieldOverlay.base - MAIN.base);
     this.ram.fill(0, OBJECTS - MAIN.base, OBJECTS - MAIN.base + this.slots * SLOT);
     this.ram.fill(0, TASKS - MAIN.base, TASKS - MAIN.base + this.slots * 28);
     this.moving.clear();
@@ -238,6 +245,7 @@ export class FakeGame {
     this.w(task + 16, at);
     this.w(task + 20, UPDATE | 1);
     this.place(at);
+    this.drawnAs.set(at, { id: 0, shiny: false }); // con el mapa en marcha, el juego lo prepara al crearlo
     return at;
   }
 
@@ -322,6 +330,7 @@ export class FakeGame {
           [REMOVE, (a) => void (this.r(a[0]) & 1 && this.free(a[0]))],
           [UPDATE, (a) => this.update(a[1])],
           [FOLLOWER_AT.setParams, (a) => void (this.r(a[0]) & 1 && this.setParams(a[0], a[1], a[2], a[3]))],
+          [FOLLOWER_AT.redraw, (a) => void (this.r(a[0]) & 1 && this.drawnAs.set(a[0], { id: this.r(a[0] + 8), shiny: (this.r(a[0] + 0x40) & 1) === 1 }))],
         ]),
       },
       func,

@@ -6,6 +6,11 @@ import { CodeFinder, fingerprint } from '../code-finder';
 export interface FollowerCode {
   /** `FollowMon_SetObjectParams(object, species, form, shiny)`: especie, tamaño y variocolor. Solo toca a ese personaje. */
   setParams: number;
+  /**
+   * `sub_0205E3AC(object, sprite)`: deshace el dibujo de un personaje y lo prepara de nuevo, con su número y sus datos de
+   * ese momento. Al crearlo con el mapa en marcha, el juego lo prepara en el acto, con el número 0 y sin datos.
+   */
+  redraw: number;
   /** Como `FollowMon_GetSpriteID`: el dibujo de un Pokémon en el mapa. */
   sprite(species: number, form: number, female: boolean): number;
 }
@@ -21,6 +26,7 @@ const OFFSET = fingerprint('0041 4801 5a40 4770');
 const COUNT = fingerprint('b508 2800 dd02 4906 4288 dd03 .... .... 2000 e000 1e40 0041 4802 5a40 bd08');
 const TABLE_LOAD = { offset: 2, count: 0x18 };
 const SET_PARAMS = fingerprint('b570 1c0c 1c05 1c16 1c19 .... .... 1c28 1c21 1c32 .... .... 1c28 1c21 2200 .... .... bd70');
+const REDRAW = fingerprint('b538 1c05 1c0c .... .... 2801 d102 1c28 .... .... 1c28 1c21 .... .... bd38');
 
 /** `SPRITE_FOLLOWER_MON_BULBASAUR` y `…_ARCEUS_DARK`: los dibujos de los Pokémon en el mapa. */
 const FIRST_SPRITE = 428;
@@ -32,8 +38,8 @@ const matches = (view: MemoryView, at: number, print: readonly (number | null)[]
 /** Null si algo no aparece exactamente una vez o no tiene la forma esperada: entonces no se pone ningún Pokémon. */
 export function findFollowerCode(view: MemoryView): FollowerCode | null {
   const code = new CodeFinder(view);
-  const [getSprite, setParams] = [GET_SPRITE, SET_PARAMS].map((print) => code.only(print));
-  if (getSprite === null || setParams === null) return null;
+  const [getSprite, setParams, redraw] = [GET_SPRITE, SET_PARAMS, REDRAW].map((print) => code.only(print));
+  if (getSprite === null || setParams === null || redraw === null) return null;
   const table = (call: number, print: typeof OFFSET, load: number) => {
     const at = code.callAt(getSprite + call);
     return at !== null && matches(view, at, print) ? code.pointerAt(at + load) : null;
@@ -48,6 +54,7 @@ export function findFollowerCode(view: MemoryView): FollowerCode | null {
 
   return {
     setParams,
+    redraw,
     sprite(species, form, isFemale) {
       if (!Number.isInteger(species) || species < 1 || species > SPECIES) return FIRST_SPRITE;
       let sprite = FIRST_SPRITE + offset[species]!;

@@ -183,17 +183,19 @@ export function createOverworld(
       const welcome = !f.busy || isHarmlessScript(memory, region, f);
       const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a));
       const wanted = new Map<number, Wanted>(visible.map(([id, a]) => [id, { x: a.x, y: a.y, facing: a.facing, pace: a.pace, sprite: spriteOf(a) }]));
-      // Detrás de los amigos, sus Pokémon: se crean después.
+      // Detrás de los amigos, sus Pokémon, si el juego está listo para dibujarlos como el tuyo: se crean después.
+      const follower = code.follower;
+      const maker = follower && visible.some(([, a]) => a.follower) ? (monLook?.keep({ create: code.create, setParams: follower.setParams, redraw: follower.redraw }) ?? null) : null;
       for (const [id, { follower: mon, pace }] of visible) {
-        if (mon && code.follower) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: code.follower.sprite(mon.species, mon.form, mon.female), mon });
+        if (mon && follower && maker) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: follower.sprite(mon.species, mon.form, mon.female), mon });
       }
-      if (visible.some(([id]) => wanted.has(id + MON_AFTER))) monLook?.keep();
 
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
       for (const c of f.characters.filter(isOurs)) {
         const want = wanted.get(c.id);
-        const fits = want && !present.has(c.id) && c.sprite === want.sprite && distance(c, want) <= MAX_BEHIND;
+        // Un Pokémon con otros datos (otro variocolor) se crea de nuevo: el juego elige su paleta al crearlo.
+        const fits = want && !present.has(c.id) && c.sprite === want.sprite && distance(c, want) <= MAX_BEHIND && !(want.mon && lacksParams(c, want.mon));
         if (fits) present.set(c.id, c);
         else extra.push(c);
       }
@@ -201,25 +203,19 @@ export function createOverworld(
       if (!caller.running()) {
         if (creating !== null && !present.has(creating)) retryAt.set(creating, frame + RETRY_FRAMES);
         creating = null;
-        const unset = [...present.values()].find((c) => {
-          const mon = wanted.get(c.id)!.mon;
-          return mon !== undefined && lacksParams(c, mon);
-        });
         // Primero quitar: un número no puede estar dos veces.
         if (extra.length > 0) {
           const [c] = extra;
           caller.start(f.playerTask, { func: code.remove, args: [c.at], onlyIf: { address: idAddress(c), value: c.id } });
-        } else if (unset && code.follower) {
-          // Recién creado, el Pokémon aún no tiene su especie, su tamaño ni su variocolor.
-          const { species, form, shiny } = wanted.get(unset.id)!.mon!;
-          const args = [unset.at, species, form, shiny ? 1 : 0];
-          caller.start(f.playerTask, { func: code.follower.setParams, args, onlyIf: { address: idAddress(unset), value: unset.id } });
         } else {
           const next = [...wanted].find(([id]) => !present.has(id) && frame >= (retryAt.get(id) ?? 0));
           if (next) {
             const [id, a] = next;
             const args = [f.manager, a.x, a.y, FACINGS.indexOf(a.facing), a.sprite, 0, f.map];
-            if (caller.start(f.playerTask, { func: code.create, args, tag: { id, flags: FLAG.noCollision } })) creating = id;
+            // Un Pokémon, con nuestra función: lo crea con su número y sus datos, como el juego al tuyo (ADR 0049).
+            if (a.mon && maker) memory.write(region, maker.data, new Uint8Array(Uint32Array.of(a.mon.species, a.mon.form, a.mon.shiny ? 1 : 0, id).buffer));
+            const func = a.mon && maker ? maker.createMon : code.create;
+            if (caller.start(f.playerTask, { func, args, tag: { id, flags: FLAG.noCollision } })) creating = id;
           }
         }
       }

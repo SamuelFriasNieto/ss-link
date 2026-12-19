@@ -12,9 +12,10 @@ import { BLOCK_SIZE as EXP_BLOCK_SIZE } from '../exp-share/code';
 import { assemble } from '../thumb-asm';
 import { CALLER_SIZE, freeMemory } from './game-call';
 
-/** Lo que ocupa nuestro bloque: la marca y la función. */
-export const LOOK_SIZE = 0x20;
-const CODE_AT = 4;
+/** Lo que ocupa nuestro bloque: la marca, los datos del Pokémon que se va a crear y el código. */
+export const LOOK_SIZE = 0x80;
+const DATA_AT = 4;
+const CODE_AT = 0x18;
 export const MARK = 0x4b4f4c53; // "SLOK"
 
 /** Las funciones, y en qué media palabra de cada una está el salto a `MapObject_GetID` que va antes de `cmp r0, #0xfd`. */
@@ -35,9 +36,42 @@ const FIRST = 239;
 const LAST = 245;
 const FOLLOW_MON_ID = 253;
 
-// Como `MapObject_GetID` (`ldr r0, [r0, #8]`), pero con nuestros números cambiados. Solo toca r0 y r1, que quien llama
-// no espera que se conserven.
+// `look_id`: como `MapObject_GetID` (`ldr r0, [r0, #8]`), pero con nuestros números cambiados. Solo toca r0 y r1, que
+// quien llama no espera que se conserven.
+// `create_mon`: como `MapObject_Create`, con los mismos datos. En cuanto existe le pone su número, su especie, su forma y
+// su variocolor (los de `data`) y le rehace el dibujo: con el mapa en marcha, el juego lo prepara al crearlo, cuando aún
+// tiene el número 0 y ningún dato, y es al prepararlo cuando elige la paleta.
 const SOURCE = `
+create_mon:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #12
+  ldr r4, [sp, #32]
+  str r4, [sp, #0]
+  ldr r4, [sp, #36]
+  str r4, [sp, #4]
+  ldr r4, [sp, #40]
+  str r4, [sp, #8]
+  ldr r4, =create
+  blx r4
+  movs r4, r0
+  beq create_out
+  ldr r3, =data
+  ldr r1, [r3, #12]
+  str r1, [r4, #8]
+  movs r0, r4
+  ldr r1, [r3, #0]
+  ldr r2, [r3, #4]
+  ldr r3, [r3, #8]
+  ldr r5, =set_params
+  blx r5
+  movs r0, r4
+  ldr r1, [sp, #32]
+  ldr r5, =redraw
+  blx r5
+create_out:
+  movs r0, r4
+  add sp, #12
+  pop {r4, r5, r6, r7, pc}
 look_id:
   ldr r0, [r0, #8]
   movs r1, r0
@@ -81,16 +115,33 @@ export interface Look {
   block: MemoryPiece;
   /** Los saltos, en el mismo orden que las comprobaciones. */
   sites: MemoryPiece[];
+  /** Nuestra `create_mon`, para llamarla como a `MapObject_Create`. */
+  createMon: number;
+  /** Dónde van la especie, la forma, el variocolor (1 o 0) y el número del que se va a crear, en palabras. */
+  data: number;
 }
 
-/** Nuestra función, colocada en `base` (múltiplo de 4), y los saltos a ella. */
-export function buildLook(checks: readonly Check[], base: number): Look {
-  const { bytes, labels } = assemble(SOURCE, base + CODE_AT);
+/** Las funciones del juego que llama `create_mon`. */
+export interface MonMaking {
+  create: number;
+  setParams: number;
+  redraw: number;
+}
+
+/** Nuestro código, colocado en `base` (múltiplo de 4), y los saltos a él. */
+export function buildLook(checks: readonly Check[], base: number, game: MonMaking): Look {
+  const symbols = { create: game.create | 1, set_params: game.setParams | 1, redraw: game.redraw | 1, data: base + DATA_AT };
+  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, symbols);
   if (CODE_AT + bytes.length > LOOK_SIZE) throw new Error(`La función del Pokémon que sigue no cabe en su sitio: ocupa ${CODE_AT + bytes.length} bytes`);
   const block = new Uint8Array(LOOK_SIZE);
   new DataView(block.buffer).setUint32(0, MARK, true);
   block.set(bytes, CODE_AT);
-  return { block: { address: base, bytes: block }, sites: checks.map(({ at }) => ({ address: at, bytes: callTo(at, labels.look_id) })) };
+  return {
+    block: { address: base, bytes: block },
+    sites: checks.map(({ at }) => ({ address: at, bytes: callTo(at, labels.look_id) })),
+    createMon: labels.create_mon | 1,
+    data: base + DATA_AT,
+  };
 }
 
 /** Si el emulador no puede cambiar el código, cuántas llamadas se espera para volver a intentarlo: cada vez es una pausa. */
@@ -112,7 +163,7 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
  */
 export class FollowerLook {
   private checks: Check[] | 'reading' | null = 'reading';
-  private look: Look | null = null;
+  private look: (Look & { game: MonMaking }) | null = null;
   private retryIn = 0;
 
   constructor(private readonly deps: FollowerLookDeps) {
@@ -122,25 +173,36 @@ export class FollowerLook {
     );
   }
 
-  /** Se llama en cada fotograma en el que hay algún Pokémon de un amigo. */
-  keep(): void {
+  /**
+   * Se llama en cada fotograma en el que hay algún Pokémon de un amigo. Devuelve con qué crearlos cuando todo está puesto,
+   * o null: aún no (se pone ahora), el trozo del mapa no está, o en esta versión no se puede.
+   */
+  keep(game: MonMaking): Pick<Look, 'createMon' | 'data'> | null {
     const { checks } = this;
-    if (checks === 'reading' || !checks) return;
+    if (checks === 'reading' || !checks) return null;
     const base = this.place();
     const block = base === null ? null : this.read(base, LOOK_SIZE);
-    if (base === null || !block) return;
+    if (base === null || !block) return null;
     const ours = new DataView(block.buffer, block.byteOffset).getUint32(0, true) === MARK;
-    if (!ours && block.some((b) => b !== 0)) return; // ese sitio lo usa otro
-    if (this.look?.block.address !== base) this.look = buildLook(checks, base);
-    const look = this.look;
+    if (!ours && block.some((b) => b !== 0)) return null; // ese sitio lo usa otro
+    const cached = this.look;
+    const look =
+      cached?.block.address === base && (['create', 'setParams', 'redraw'] as const).every((k) => cached.game[k] === game[k])
+        ? cached
+        : (this.look = { ...buildLook(checks, base, game), game });
 
     const now = checks.map((c) => this.read(c.at, 4));
     const each = now.map((b, i) => (b === null ? 'other' : same(b, look.sites[i].bytes) ? 'ours' : same(b, checks[i].game) || jumpsInto(checks[i].at, b, base) ? 'game' : 'other'));
-    if (each.includes('other')) return; // el trozo del mapa no está cargado
-    if (each.every((e) => e === 'ours') && same(block, look.block.bytes)) return;
-    if (this.retryIn > 0) return void this.retryIn--;
+    if (each.includes('other')) return null; // el trozo del mapa no está cargado
+    // Los datos del que se va a crear cambian: se compara solo lo demás.
+    const code = (b: Uint8Array) => [b.subarray(0, DATA_AT), b.subarray(CODE_AT)];
+    const [mark, rest] = code(block);
+    const [wantMark, wantRest] = code(look.block.bytes);
+    if (each.every((e) => e === 'ours') && same(mark, wantMark) && same(rest, wantRest)) return { createMon: look.createMon, data: look.data };
+    if (this.retryIn > 0) return this.retryIn--, null;
     const done = this.deps.memory.writeCode(this.deps.region, [look.block, ...look.sites]);
     this.retryIn = done ? 0 : RETRY_AFTER;
+    return null;
   }
 
   /** En la memoria libre, delante del bloque del reparto de experiencia. */

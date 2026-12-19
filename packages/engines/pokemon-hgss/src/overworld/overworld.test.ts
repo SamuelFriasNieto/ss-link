@@ -2,6 +2,7 @@ import { isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
 import type { Actor, Follower } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FakeGame } from '../test/fake-game';
+import { FollowerLook } from './follower-look';
 import { createOverworld } from './overworld';
 
 const NOCLIP = 1 << 18;
@@ -16,7 +17,8 @@ const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[
   game.enterMap(33, 654, 408);
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
-  const overworld = createOverworld({ ports });
+  const monLook = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
+  const overworld = createOverworld({ ports }, undefined, undefined, monLook);
   /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
   const play = (frames: number, friends: Record<string, Actor> = {}) => {
     let seen: string[] = [];
@@ -27,6 +29,13 @@ const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[
     return seen;
   };
   return { game, overworld, play };
+};
+
+/** Como `start`, cuando ya se ha leído de la ROM el trozo del mapa (para los Pokémon de los amigos). */
+const startReady = async (...args: Parameters<typeof start>) => {
+  const started = start(...args);
+  for (let i = 0; i < 3; i++) await Promise.resolve();
+  return started;
 };
 
 beforeEach(() => void vi.useFakeTimers());
@@ -328,8 +337,8 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
   const geodude: Follower = { species: 74, form: 0, female: false, shiny: false, x: 652, y: 406, facing: 'down' };
   const withMon: Actor = { ...ana, follower: geodude };
 
-  test('aparece donde está, con su dibujo, atravesable, sin quedarse para siempre y con sus datos', () => {
-    const { game, play } = start();
+  test('aparece donde está, con su dibujo, atravesable, sin quedarse para siempre y con sus datos', async () => {
+    const { game, play } = await startReady();
     expect(play(6, { ana: withMon })).toEqual(['ana']);
     expect(game.friends).toHaveLength(1);
     expect(game.followers).toMatchObject([{ id: 239, map: 33, sprite: 503, x: 652, z: 406, facing: 1, param: [74, 0x100 + 74, 0] }]);
@@ -337,43 +346,59 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     expect(game.followers[0].flags & KEEP).toBe(0);
   });
 
-  test('con su variocolor', () => {
-    const { game, play } = start();
+  test('con su variocolor, que el juego ya ve al preparar su dibujo', async () => {
+    const { game, play } = await startReady();
     play(6, { ana: { ...ana, follower: { ...geodude, shiny: true } } });
     expect(game.followers[0].param[2] & 1).toBe(1);
+    expect(game.drawnAs.get(game.followers[0].at)).toEqual({ id: 239, shiny: true });
   });
 
-  test('sus datos se ponen una vez, no en cada fotograma', () => {
-    const { game, play } = start();
+  test('sus datos se ponen al crearlo, una vez, no en cada fotograma', async () => {
+    const { game, play } = await startReady();
     play(30, { ana: withMon });
     expect(game.paramCalls).toBe(1);
   });
 
-  test('anda hasta donde está ahora, al paso de su jugador', () => {
-    const { game, play } = start();
+  test('si cambia el variocolor, se crea de nuevo: el juego elige su paleta al crearlo', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: withMon });
+    play(8, { ana: { ...ana, follower: { ...geodude, shiny: true } } });
+    expect(game.followers).toMatchObject([{ param: [74, 0x100 + 74, 1] }]);
+    expect(game.paramCalls).toBe(2);
+  });
+
+  test('hasta que el juego no está listo para dibujarlo como el tuyo, no se pone', async () => {
+    const { game, play } = await startReady();
+    game.ram.fill(0, game.fieldOverlay.base - 0x02000000, game.fieldOverlay.base - 0x02000000 + game.fieldOverlay.code.length);
+    expect(play(6, { ana: withMon })).toEqual(['ana']);
+    expect(game.followers).toEqual([]);
+  });
+
+  test('anda hasta donde está ahora, al paso de su jugador', async () => {
+    const { game, play } = await startReady();
     play(6, { ana: withMon });
     const at = game.followers[0].at;
     play(40, { ana: { ...withMon, x: 651, follower: { ...geodude, x: 651, facing: 'left' } } });
     expect(game.followers).toMatchObject([{ at, x: 651, z: 406, facing: 2 }]);
   });
 
-  test('si cambia de Pokémon, se cambia', () => {
-    const { game, play } = start();
+  test('si cambia de Pokémon, se cambia', async () => {
+    const { game, play } = await startReady();
     play(6, { ana: withMon });
     play(8, { ana: { ...ana, follower: { ...geodude, species: 156 } } });
     expect(game.followers).toMatchObject([{ sprite: 586, param: [156, 0x100 + 156, 0] }]);
   });
 
-  test('si deja de llevarlo (la bici, el Surf), se quita, y el amigo sigue', () => {
-    const { game, play } = start();
+  test('si deja de llevarlo (la bici, el Surf), se quita, y el amigo sigue', async () => {
+    const { game, play } = await startReady();
     play(6, { ana: withMon });
     expect(play(3, { ana })).toEqual(['ana']);
     expect(game.followers).toEqual([]);
     expect(game.friends).toHaveLength(1);
   });
 
-  test('cada amigo con el suyo; si uno se va, se van él y su Pokémon', () => {
-    const { game, play } = start();
+  test('cada amigo con el suyo; si uno se va, se van él y su Pokémon', async () => {
+    const { game, play } = await startReady();
     const luis: Actor = { ...ana, x: 656, follower: { ...geodude, species: 156, x: 656, y: 406 } };
     play(12, { ana: withMon, luis });
     expect(game.followers.map((o) => o.id).sort()).toEqual([239, 240]);
@@ -382,8 +407,8 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     expect(game.followers).toMatchObject([{ id: 240, sprite: 586 }]);
   });
 
-  test('con un menú, una puerta o un combate se quita, como su jugador', () => {
-    const { game, play } = start();
+  test('con un menú, una puerta o un combate se quita, como su jugador', async () => {
+    const { game, play } = await startReady();
     play(6, { ana: withMon });
     game.busy = true;
     play(4, { ana: withMon });
@@ -393,36 +418,36 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     expect(game.followers).toHaveLength(1);
   });
 
-  test('un resto de un estado o de una partida se borra, aunque no haya nadie en la sala', () => {
-    const { game, play } = start();
+  test('un resto de un estado o de una partida se borra, aunque no haya nadie en la sala', async () => {
+    const { game, play } = await startReady();
     game.put(241, 33, 503, 650, 400, 1);
     play(3);
     expect(game.followers).toEqual([]);
   });
 
-  test.each(['getSprite', 'offset', 'setParams'] as const)('en una versión sin %s, el amigo se ve sin su Pokémon', (withoutFollower) => {
-    const { game, play } = start(undefined, { withoutFollower });
+  test.each(['getSprite', 'offset', 'setParams', 'redraw'] as const)('en una versión sin %s, el amigo se ve sin su Pokémon', async (withoutFollower) => {
+    const { game, play } = await startReady(undefined, { withoutFollower });
     expect(play(6, { ana: withMon })).toEqual(['ana']);
     expect(game.followers).toEqual([]);
   });
 
-  test('pide el variocolor al juego solo mientras hay algún Pokémon que enseñar', () => {
+  test('pide el variocolor al juego solo mientras hay algún Pokémon que enseñar', async () => {
     const game = new FakeGame();
     game.enterMap(33, 654, 408);
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
-    const look = { keep: vi.fn() };
+    const look = { keep: vi.fn(() => null) };
     const overworld = createOverworld({ ports }, undefined, undefined, look);
     overworld.show(new Map([['ana', ana]]));
     expect(look.keep).not.toHaveBeenCalled();
     overworld.show(new Map([['ana', withMon]]));
-    expect(look.keep).toHaveBeenCalledTimes(1);
+    expect(look.keep).toHaveBeenCalledWith({ create: 0x0205e294, setParams: 0x02069ee8, redraw: 0x0205e3ac });
     overworld.show(new Map([['ana', { ...withMon, mapId: 70, outdoors: false }]]));
     expect(look.keep).toHaveBeenCalledTimes(1);
   });
 
-  test('tu propio Pokémon no se toca', () => {
-    const { game, play } = start();
+  test('tu propio Pokémon no se toca', async () => {
+    const { game, play } = await startReady();
     const mine = game.follow(81);
     play(6, { ana: withMon });
     expect(game.objects().find((o) => o.at === mine.at)).toMatchObject({ id: 253, sprite: 503 });
