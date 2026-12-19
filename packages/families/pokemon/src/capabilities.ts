@@ -164,6 +164,13 @@ export interface DuoChallenge {
   scene?: number;
   /** Si son dos salvajes en vez de entrenadores (ADR 0050). */
   wild?: DuoWild;
+  /**
+   * Un contrario que reta a cada uno en su propio juego, como un miembro de la Liga (ADR 0056): si los dos de la pareja esperan
+   * ante el mismo `seat`, un solo combate cuenta en las dos partidas. Es una clave del motor; quien la usa solo la compara.
+   */
+  seat?: string;
+  /** Con `seat`: si esta partida ya lo ha superado antes (ha ganado la Liga). Decide el juego de quien no. */
+  cleared?: boolean;
 }
 
 /** Un paquete entre los dos juegos de un combate en pareja. Solo el juego sabe qué dice. */
@@ -232,6 +239,12 @@ export interface DuoBattle {
   fightAlone(): void;
   /** Que el combate que espera sea en pareja. */
   fightTogether(): void;
+  /**
+   * Que el combate que espera sea en pareja, pero lo decida el juego de la pareja, que espera ante el mismo `seat` (ADR 0056):
+   * este juego es el compañero, y su combate cuenta en su partida como si lo hubiera ganado a solas. `lead` es el combate de la
+   * pareja. Un motor que no sabe hacerlo no la tiene (ADR 0009), y cada uno pelea el suyo.
+   */
+  fightBeside?(lead: DuoChallenge): void;
   /** Unirse al combate de otro, en cuanto el mapa esté libre. */
   join(challenge: DuoChallenge): void;
   /** Dejar de esperar para unirse. Con el combate ya empezado no hace nada: para eso está `partnerGone`. */

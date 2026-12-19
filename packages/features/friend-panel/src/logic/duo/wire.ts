@@ -88,9 +88,10 @@ export type BattleMsg =
   | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null; why?: string; wild?: true }
   /**
    * Me ha retado un entrenador: ¿te unes? Con el escenario de mi combate, para que el tuyo sea igual. Con `wild`, son unos
-   * salvajes, sin entrenadores, y no se pregunta (ADR 0050).
+   * salvajes, sin entrenadores, y no se pregunta (ADR 0050). Con `seat`, el contrario reta a cada uno en su juego, y `cleared`
+   * dice si mi partida ya lo ha superado (ADR 0056); una app anterior no los manda.
    */
-  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number; wild?: DuoWild }
+  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number; wild?: DuoWild; seat?: string; cleared?: true }
   | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }
   /** El compañero ya está preparado en su mapa: el combate puede empezar. */
   | { v: typeof BATTLE_VERSION; t: 'here'; battle: string }
@@ -108,6 +109,7 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 /** Un motivo para enseñar: texto corto y sin caracteres ocultos. */
 const isReason = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80 && withoutHidden(x) === x;
 const isBattleId = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}$/.test(x);
+const isSeat = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]{1,16}$/.test(x);
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
 const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x10000;
 const isPacket = (x: unknown): x is WirePacket =>
@@ -142,7 +144,11 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
       if (!Array.isArray(trainers) || trainers.length < (wild ? 0 : 1) || trainers.length > (wild ? 0 : 2) || !trainers.every(isTrainer)) return null;
       if (!Array.isArray(names) || names.length > 2 || !names.every((n) => typeof n === 'string' && n.length <= 16)) return null;
       if (x.scene !== undefined && !(isCount(x.scene) && x.scene <= 0xffff)) return null;
-      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names], ...(x.scene === undefined ? {} : { scene: x.scene }), ...(wild ? { wild } : {}) };
+      // Un contrario compartido es siempre un entrenador (ADR 0056).
+      if (x.seat !== undefined && (!isSeat(x.seat) || wild)) return null;
+      if (x.cleared !== undefined && (typeof x.cleared !== 'boolean' || x.seat === undefined)) return null;
+      const seat = x.seat === undefined ? {} : { seat: x.seat, ...(x.cleared === true ? { cleared: true as const } : {}) };
+      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names], ...(x.scene === undefined ? {} : { scene: x.scene }), ...(wild ? { wild } : {}), ...seat };
     }
     case 'answer':
       return typeof x.yes === 'boolean' ? { v, t: 'answer', battle, yes: x.yes } : null;

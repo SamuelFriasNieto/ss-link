@@ -43,6 +43,8 @@ class FakeDuel implements DuoBattle {
   fightTogether = () => this.go('juntos', 'fighting');
   joined: DuoChallenge | null = null;
   join = (c: DuoChallenge) => ((this.joined = c), this.go('se une', 'joining'));
+  /** Sin ella, como un motor que no sabe ser el compañero retenido. */
+  fightBeside?: (lead: DuoChallenge) => void = (c) => ((this.joined = c), this.go('a su lado', 'joining'));
   cancel = () => this.go('deja de esperar', 'idle');
   partnerGone = () => void this.log.push('se ha ido');
   exchange = (received: readonly DuoPacket[]) => {
@@ -467,5 +469,130 @@ describe('salvajes en pareja (ADR 0050)', () => {
     const dropped = [ana, samuel].filter((s) => s.duel.log.includes('anula'));
     expect(dropped).toHaveLength(1);
     expect(dropped[0].duel.joined).toEqual(WILD);
+  });
+});
+
+describe('los dos ante el mismo miembro de la Liga (ADR 0056)', () => {
+  const mento = (cleared = false): DuoChallenge => ({ trainers: [245], names: ['Mento'], seat: 'league-will', ...(cleared ? { cleared } : {}) });
+  /** Entra en el combate de la pareja como compañero retenido, y su juego queda listo. */
+  const ready = (side: Side) => {
+    side.duel.now = 'fighting';
+    room.run(100);
+  };
+
+  test('si el segundo llega ante el mismo miembro, entra sin preguntar en el combate del primero', () => {
+    ana.duel.challenged(mento());
+    room.run(100);
+    samuel.duel.challenged(mento());
+    room.run(100);
+    expect(samuel.duel.log).toEqual(['a su lado']);
+    expect(samuel.duel.joined).toEqual(mento());
+    expect(samuel.battles.panel()).toBeNull();
+    ready(samuel);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
+  test('si la invitación llega justo cuando a este lo acaban de retar, entra a su lado igual', () => {
+    ana.duel.challenged(mento());
+    ana.battles.frame(); // la invitación sale
+    samuel.duel.challenged(mento()); // y llega antes del siguiente fotograma de Samuel
+    room.run(100);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([[], ['a su lado']]);
+    ready(samuel);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
+  test('ante otro miembro, cada uno pelea el suyo', () => {
+    ana.duel.challenged(mento());
+    room.run(100);
+    samuel.duel.challenged({ trainers: [247], names: ['Koga'], seat: 'league-koga' });
+    room.run(300);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([['a solas'], ['a solas']]);
+  });
+
+  test('decide quien aún no ha ganado la Liga, aunque llegue el segundo', () => {
+    ana.duel.challenged(mento(true));
+    room.run(100);
+    samuel.duel.challenged(mento());
+    room.run(200);
+    expect(ana.duel.log).toEqual(['a su lado']);
+    expect(ana.duel.joined).toEqual(mento());
+    ready(ana);
+    expect(samuel.duel.log).toEqual(['juntos']);
+  });
+
+  test('si la han ganado los dos, decide el que llegó primero', () => {
+    ana.duel.challenged(mento(true));
+    room.run(100);
+    samuel.duel.challenged(mento(true));
+    room.run(100);
+    expect(samuel.duel.log).toEqual(['a su lado']);
+    ready(samuel);
+    expect(ana.duel.log).toEqual(['juntos']);
+  });
+
+  test.each([
+    ['ninguno la ha ganado', false, false],
+    ['los dos la han ganado', true, true],
+  ])('si los retan a la vez y %s, uno decide y el otro entra a su lado', (_what, a, b) => {
+    ana.duel.challenged(mento(a));
+    samuel.duel.challenged(mento(b));
+    room.run(200);
+    const [leader, beside] = ana.duel.log[0] === 'a su lado' ? [samuel, ana] : [ana, samuel];
+    expect([leader.duel.log, beside.duel.log]).toEqual([[], ['a su lado']]);
+    ready(beside);
+    expect([leader.duel.log, beside.duel.log]).toEqual([['juntos'], ['a su lado']]);
+  });
+
+  test('si los retan a la vez, decide quien no la ha ganado', () => {
+    ana.duel.challenged(mento(true));
+    samuel.duel.challenged(mento());
+    room.run(200);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([['a su lado'], []]);
+    ready(ana);
+    expect(samuel.duel.log).toEqual(['juntos']);
+  });
+
+  test('si el que decide se va antes de empezar, el compañero retenido deja de esperar', () => {
+    ana.duel.challenged(mento());
+    room.run(100);
+    samuel.duel.challenged(mento());
+    room.run(100);
+    room.connected = false;
+    room.run(100);
+    expect(samuel.duel.log).toEqual(['a su lado', 'deja de esperar']);
+  });
+
+  test('un juego que no sabe ser el compañero retenido pelea el suyo, y la pareja también', () => {
+    samuel.duel.fightBeside = undefined;
+    ana.duel.challenged(mento());
+    room.run(100);
+    samuel.duel.challenged(mento());
+    room.run(300);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([['a solas'], ['a solas']]);
+  });
+
+  test('una invitación sin miembro (de una app anterior) es como hoy', () => {
+    ana.duel.challenged({ trainers: [245], names: ['Mento'] });
+    room.run(100);
+    samuel.duel.challenged(mento());
+    room.run(300);
+    expect([ana.duel.log, samuel.duel.log]).toEqual([['a solas'], ['a solas']]);
+  });
+
+  test('la invitación lleva el miembro y si se ha ganado la Liga', () => {
+    const sent: BattleMsg[] = [];
+    const battles = new DuoBattles({
+      duel: () => ana.duel,
+      partner: () => ({ id: 's1', name: 'Samuel' }),
+      send: (_to, msg) => void sent.push(msg),
+      always: { get: () => false, set: () => {} },
+      tell: () => {},
+      now: () => now,
+    });
+    battles.receive('s1', { v: 1, t: 'ready', able: true, battle: null });
+    ana.duel.challenged(mento(true));
+    battles.frame();
+    expect(sent.find((m) => m.t === 'invite')).toMatchObject({ seat: 'league-will', cleared: true });
   });
 });

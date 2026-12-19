@@ -51,6 +51,9 @@ interface Battle {
   names: string[];
   scene?: number;
   wild?: DuoWild;
+  /** El contrario que reta a cada uno en su juego, y si la partida de quien invita ya lo ha superado (ADR 0056). */
+  seat?: string;
+  cleared?: boolean;
   partnerName: string;
   pipe: Pipe | null;
   /** Lo que falta por dar al juego propio, en orden. */
@@ -82,6 +85,8 @@ export class DuoBattles {
   private able: { at: number; yes: boolean; why?: string } = { at: -Infinity, yes: false };
   /** La última invitación rechazada por estar ocupado: a las repetidas no se contesta otra vez. */
   private refused = '';
+  /** La última invitación de la pareja ante un contrario compartido (ADR 0056): mientras espera, no está ocupada para él. */
+  private theirSeat: { id: string; seat: string } | null = null;
   private told = '';
   private shown = '';
   private readonly listeners = new Set<() => void>();
@@ -154,21 +159,47 @@ export class DuoBattles {
 
   private start(duel: DuoBattle): void {
     const challenge = duel.challenge();
-    if (challenge && this.battle?.step === 'asked') this.answer(false, false); // os han retado a los dos a la vez
+    const asked = this.battle?.step === 'asked' ? this.battle : null;
+    if (challenge && asked) {
+      // Os han retado a los dos a la vez. Ante el mismo contrario de la Liga, un solo combate (ADR 0056): la pareja llegó
+      // primero, así que decide su juego, salvo que ella ya haya ganado la Liga y este no.
+      if (!this.shared(duel, challenge, asked)) this.answer(false, false);
+      else if (asked.cleared && !challenge.cleared) this.battle = null; // decide este: su invitación llega y la pareja entra
+      else return this.beside(duel, asked);
+    }
     if (!challenge || this.battle) return;
     const partner = this.deps.partner();
-    if (!partner || !this.them?.able || this.them.battle !== null || (challenge.wild && !this.them.wild)) return duel.fightAlone();
+    const theyWait = this.them?.battle != null && this.them.battle === this.theirSeat?.id && this.shared(duel, challenge, this.theirSeat);
+    if (!partner || !this.them?.able || (this.them.battle !== null && !theyWait) || (challenge.wild && !this.them.wild)) return duel.fightAlone();
     const id = Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
     this.begin(id, 0, 'asking', challenge, partner.name);
     if (challenge.wild) this.battle!.until = this.now() + WILD_ANSWER_MS;
     const scene = challenge.scene === undefined ? {} : { scene: challenge.scene };
     const wild = challenge.wild ? { wild: challenge.wild } : {};
-    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names, ...scene, ...wild });
+    const seat = challenge.seat === undefined ? {} : { seat: challenge.seat, ...(challenge.cleared ? { cleared: true as const } : {}) };
+    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names, ...scene, ...wild, ...seat });
   }
 
-  private begin(id: string, side: 0 | 1, step: Step, { trainers, names, scene, wild }: DuoChallenge, partnerName: string): void {
-    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, ...(scene === undefined ? {} : { scene }), ...(wild ? { wild } : {}), partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
+  private begin(id: string, side: 0 | 1, step: Step, { trainers, names, scene, wild, seat, cleared }: DuoChallenge, partnerName: string): void {
+    const shared = seat === undefined ? {} : { seat, ...(cleared ? { cleared } : {}) };
+    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, ...(scene === undefined ? {} : { scene }), ...(wild ? { wild } : {}), ...shared, partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
   }
+
+  /** Si el combate que espera aquí y el de la pareja son ante el mismo contrario, y este juego sabe ser su compañero. */
+  private shared(duel: DuoBattle, challenge: DuoChallenge, theirs: { seat?: string }): boolean {
+    return challenge.seat !== undefined && challenge.seat === theirs.seat && duel.fightBeside !== undefined;
+  }
+
+  /** Este juego entra, sin preguntar, como compañero en el combate de la pareja ante el mismo contrario (ADR 0056). */
+  private beside(duel: DuoBattle, b: Battle): void {
+    this.toPartner({ v: BATTLE_VERSION, t: 'answer', battle: b.id, yes: true });
+    b.step = 'joining';
+    b.until = this.now() + INVITE_MS;
+    duel.fightBeside!(this.challengeOf(b));
+    this.notify();
+  }
+
+  private challengeOf = (b: Battle): DuoChallenge => ({ trainers: b.trainers, names: b.names, ...(b.scene === undefined ? {} : { scene: b.scene }), ...(b.wild ? { wild: b.wild } : {}), ...(b.seat === undefined ? {} : { seat: b.seat, ...(b.cleared ? { cleared: b.cleared } : {}) }) });
 
   receive(from: string, raw: unknown): void {
     const msg = parseBattleMsg(raw);
@@ -187,7 +218,10 @@ export class DuoBattles {
       if (b && (b.step === 'fighting' || b.step === 'closing') && msg.battle !== b.id) this.lost(duel);
       return;
     }
-    if (msg.t === 'invite') return this.invited(duel, msg.battle, { trainers: msg.trainers, names: msg.names, ...(msg.scene === undefined ? {} : { scene: msg.scene }), ...(msg.wild ? { wild: msg.wild } : {}) }, partner);
+    if (msg.t === 'invite') {
+      const seat = msg.seat === undefined ? {} : { seat: msg.seat, ...(msg.cleared ? { cleared: true } : {}) };
+      return this.invited(duel, msg.battle, { trainers: msg.trainers, names: msg.names, ...(msg.scene === undefined ? {} : { scene: msg.scene }), ...(msg.wild ? { wild: msg.wild } : {}), ...seat }, partner);
+    }
     const b = this.battle;
     if (!b || b.id !== msg.battle) return;
     if (msg.t === 'over') this.lost(duel);
@@ -207,8 +241,23 @@ export class DuoBattles {
   }
 
   private invited(duel: DuoBattle, id: string, challenge: DuoChallenge, partner: { id: string; name: string }): void {
-    // Unos salvajes a la vez en los dos juegos (ADR 0050): vale el de número menor; el otro anula los suyos y entra.
     const mine = this.battle;
+    this.theirSeat = challenge.seat === undefined ? null : { id, seat: challenge.seat };
+    // Los dos esperan ante el mismo contrario de la Liga (ADR 0056). Si la pareja invita, o ella llegó después y decide su
+    // juego porque este ya ha ganado la Liga, o las dos invitaciones se han cruzado: entonces, si no decide eso, vale la de
+    // número menor. Si decide este, la suya se deja sin contestar: la pareja hace lo mismo con esta y entra.
+    if (mine?.side === 0 && mine.step === 'asking' && this.shared(duel, { trainers: [], names: [], seat: mine.seat }, challenge)) {
+      const theyDecide = Boolean(challenge.cleared) !== Boolean(mine.cleared) ? !challenge.cleared : id < mine.id;
+      if (!theyDecide) return;
+      this.battle = null;
+      this.begin(id, 1, 'asked', challenge, partner.name);
+      return this.beside(duel, this.battle!);
+    }
+    // A este lo acaban de retar ante el mismo contrario y aún no ha invitado: la pareja llegó primero, y lo que haga cada uno
+    // lo decide `start` en este mismo fotograma.
+    const waiting = duel.phase() === 'challenged' ? duel.challenge() : null;
+    if (!mine && waiting && this.shared(duel, waiting, challenge)) return this.begin(id, 1, 'asked', challenge, partner.name);
+    // Unos salvajes a la vez en los dos juegos (ADR 0050): vale el de número menor; el otro anula los suyos y entra.
     const dropped = challenge.wild && mine?.wild && mine.side === 0 && mine.step === 'asking' && id < mine.id && duel.drop !== undefined;
     if (dropped) {
       duel.drop!();
@@ -238,7 +287,7 @@ export class DuoBattles {
     if (yes) {
       b.step = 'joining';
       b.until = this.now() + INVITE_MS;
-      this.deps.duel()?.join({ trainers: b.trainers, names: b.names, ...(b.scene === undefined ? {} : { scene: b.scene }), ...(b.wild ? { wild: b.wild } : {}) });
+      this.deps.duel()?.join(this.challengeOf(b));
     } else this.battle = null;
     this.notify();
   }
