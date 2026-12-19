@@ -1,5 +1,5 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, EXP_SHARE, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, EXP_SHARE, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -53,7 +53,10 @@ export const hgssEngine: EnginePlugin = {
     const watch = memory && region !== undefined ? watchField(memory, region) : null;
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
-    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, createOverworld(ctx, watch ?? undefined, caller), 'engine')];
+    const overworld = createOverworld(ctx, watch ?? undefined, caller);
+    // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
+    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
+    if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
     // Los combates tampoco dependen de la versión: solo de dónde está la partida (ADR 0038 y 0044).
     const provideBattles = (locate: LocateBlock, layout: SaveLayout) => {
       if (!memory || region === undefined || !watch || !caller) return;

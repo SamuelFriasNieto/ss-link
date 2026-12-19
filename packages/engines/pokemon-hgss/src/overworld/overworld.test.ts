@@ -101,6 +101,90 @@ describe('self: cómo te ven los demás', () => {
   });
 });
 
+describe('self: con tu Pokémon que sigue (ADR 0049)', () => {
+  test('especie, forma, sexo, variocolor, casilla y hacia dónde mira', () => {
+    const { game, overworld } = start();
+    game.follow(74, { gender: 1, shiny: true, form: 2 });
+    expect(overworld.self()).toMatchObject({ x: 654, y: 408, follower: { species: 74, form: 2, female: true, shiny: true, x: 654, y: 409, facing: 'down' } });
+  });
+
+  test('macho o sin sexo no es hembra', () => {
+    const { game, overworld } = start();
+    game.follow(81, { gender: 2 });
+    expect(overworld.self()).toMatchObject({ follower: { species: 81, female: false, shiny: false } });
+  });
+
+  test('si el juego no lo tiene activo, no va', () => {
+    const { game, overworld } = start();
+    game.follow(74);
+    game.followActive = false;
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('escondido (en bici, haciendo Surf, en un mapa que no lo deja), tampoco', () => {
+    const { game, overworld } = start();
+    const mon = game.follow(74);
+    game.w(mon.at, mon.flags | HIDE);
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('si su personaje no es el 253 o no está en el mapa, tampoco', () => {
+    const { game, overworld } = start();
+    const mon = game.follow(74);
+    game.w(mon.at + 8, 12);
+    expect(overworld.self()).not.toHaveProperty('follower');
+    game.w(mon.at + 8, 253);
+    game.w(mon.at, 0);
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('una especie que no existe no va', () => {
+    const { game, overworld } = start();
+    game.follow(0);
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+
+  test('sin Pokémon que sigue, el de siempre', () => {
+    const { overworld } = start();
+    expect(overworld.self()).not.toHaveProperty('follower');
+  });
+});
+
+describe('where: dónde sale cada uno en la pantalla (ADR 0048)', () => {
+  test('tú, encima de la cabeza, en el centro de la pantalla de arriba', () => {
+    const { overworld } = start();
+    const { self, friends } = overworld.where();
+    expect(self?.screen).toBe(0);
+    expect(self?.x).toBeCloseTo(128, 0);
+    expect(self!.y).toBeLessThan(96 - 12);
+    expect(self!.y).toBeGreaterThan(96 - 40);
+    expect(friends.size).toBe(0);
+  });
+
+  test('un amigo que se ve, donde está; uno que no, no sale', () => {
+    const { overworld, play } = start();
+    play(3, { ana, luis: { ...ana, mapId: 70, outdoors: false } });
+    const { self, friends } = overworld.where();
+    expect([...friends.keys()]).toEqual(['ana']);
+    const spot = friends.get('ana')!;
+    expect(spot.x).toBeLessThan(self!.x); // dos casillas a la izquierda
+    expect(spot.y).toBeLessThan(self!.y); // y una más arriba
+  });
+
+  test('lejos, fuera de la pantalla y del lado en que está', () => {
+    const { overworld, play } = start();
+    play(3, { ana: { ...ana, x: 700 } });
+    expect(overworld.where().friends.get('ana')!.x).toBeGreaterThan(256);
+  });
+
+  test('sin mapa en marcha, nadie', () => {
+    const { game, overworld, play } = start();
+    play(3, { ana });
+    game.leaveMap();
+    expect(overworld.where()).toEqual({ self: null, friends: new Map() });
+  });
+});
+
 describe('show: los amigos en tu mapa', () => {
   test('un amigo aparece donde está, atravesable y sin quedarse para siempre', () => {
     const { game, play } = start();

@@ -1,11 +1,12 @@
 // Los amigos de la sala en el mapa de HeartGold/SoulSilver (ADR 0028): personajes de verdad del juego, que él mismo
 // dibuja y mueve. Aquí se decide a quién crear, mover o quitar; todo lo que se escribe en el juego sale de aquí.
 import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
-import type { Actor, ActorLook, ActorPace, Facing, Overworld } from '@ss-link/family-pokemon';
+import { type Actor, type ActorLook, type ActorPace, type Facing, type Follower, MAX_SPECIES, type OnScreen, type Overworld, type ScreenSpot } from '@ss-link/family-pokemon';
 import { WORLD } from '../capabilities';
-import { type Field, FLAG, giveOrder, idAddress, isIdle, type MapCharacter, setFlags } from './field';
+import { type Field, FLAG, FOLLOW_MON_ID, giveOrder, idAddress, isIdle, type MapCharacter, setFlags } from './field';
 import { type FieldWatch, watchField } from './field-watch';
 import { GameCaller } from './game-call';
+import { project, type Vec } from './screen';
 import { isHarmlessScript } from './script';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
@@ -36,6 +37,11 @@ const SAME_MAP_SIGHT = 256;
 /** Si el juego no puede crear a alguien, cuántos fotogramas se espera para volver a pedirlo. */
 const RETRY_FRAMES = 60;
 
+/** Encima de la cabeza: casilla y media por encima de los pies (`fx32`). */
+const HEAD = 24 * 0x1000;
+/** El mapa se dibuja en la pantalla de arriba, la primera de las que declara la consola. */
+const MAP_SCREEN = 0;
+
 const isOurs = (c: MapCharacter) => c.id >= FIRST_ID && c.id < FIRST_ID + MAX_FRIENDS;
 const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' ? 'bike' : 'foot'];
 const distance = (c: MapCharacter, a: Actor) => Math.abs(a.x - c.x) + Math.abs(a.y - c.z);
@@ -59,11 +65,29 @@ function nextOrder(c: MapCharacter, a: Actor): number | null {
   return STEPS[a.pace][Math.min(far, MAX_BEHIND) - 1] + toward;
 }
 
+/** Tu Pokémon que sigue, si el juego lo enseña ahora. */
+function followerOf(f: Field): Follower | undefined {
+  const { object, species, female, active, shiny, form } = f.followMon;
+  const c = f.characters.find((o) => o.at === object && o.id === FOLLOW_MON_ID);
+  if (!active || !c || c.flags & FLAG.hidden || species < 1 || species > MAX_SPECIES) return undefined;
+  return { species, form, female, shiny, x: c.x, y: c.z, facing: FACINGS[c.facing] };
+}
+
+/** Encima de la cabeza de un personaje, en la pantalla. */
+function spotOf(f: Field, c: MapCharacter): ScreenSpot | null {
+  const [x, y, z] = c.position;
+  const head: Vec = [x, y + HEAD, z];
+  const at = f.camera && project(f.camera, head);
+  return at && { screen: MAP_SCREEN, ...at };
+}
+
 /** `shared` y `calls`: el vigilante del mapa y quien llama al juego, si los comparte con otras partes del motor. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: FieldWatch, calls?: GameCaller): Overworld {
+export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: FieldWatch, calls?: GameCaller): Overworld & OnScreen {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
-  if (!memory || region === undefined) return { self: () => unavailable('No hay memoria del juego'), show: () => [] };
+  if (!memory || region === undefined) {
+    return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }) };
+  }
 
   const caller = calls ?? new GameCaller(memory, region);
   const watch = shared ?? watchField(memory, region);
@@ -74,6 +98,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
   /** Qué número tiene cada amigo. */
   const ids = new Map<string, number>();
   let frame = 0;
+  /** Los números de los amigos que se veían en el último `show`. */
+  let shown = new Set<number>();
   /** El que se ha pedido crear, y los que el juego no ha podido. */
   let creating: number | null = null;
   const retryAt = new Map<number, number>();
@@ -107,14 +133,27 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
       look = found ?? look;
       if (flags & FLAG.hidden || SURFING.includes(sprite) || look === null) return 'hidden';
       const pace = sprite === SPRITES[look].bike ? 'bike' : walked;
-      return { world: WORLD, mapId: f.map, x, y: z, outdoors: f.outdoors, facing: FACINGS[facing], look, pace };
+      const follower = followerOf(f);
+      return { world: WORLD, mapId: f.map, x, y: z, outdoors: f.outdoors, facing: FACINGS[facing], look, pace, ...(follower ? { follower } : {}) };
+    },
+
+    where() {
+      const f = watch.read();
+      const friends = new Map<string, ScreenSpot>();
+      if (!f) return { self: null, friends };
+      for (const [player, id] of ids) {
+        const c = shown.has(id) ? f.characters.find((o) => o.id === id) : undefined;
+        const spot = c && spotOf(f, c);
+        if (spot) friends.set(player, spot);
+      }
+      return { self: spotOf(f, f.player), friends };
     },
 
     show(friends) {
       frame++;
       const f = watch.read();
       const code = watch.code();
-      if (!f || !code) return [];
+      if (!f || !code) return (shown = new Set()), [];
       // Con una tarea del mapa en marcha, solo si es un guion que no guarda: lo que haya en el mapa al guardar, se queda.
       const welcome = !f.busy || isHarmlessScript(memory, region, f);
       const wanted = new Map([...numbered(friends)].filter(([, a]) => welcome && inSight(f, a)));
@@ -152,6 +191,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, shared?: Fie
         if (order !== null) giveOrder(memory, region, { ...c, flags: now }, order);
         else if (now !== c.flags) setFlags(memory, region, c, now);
       }
+      shown = new Set(present.keys());
       return [...ids].filter(([, id]) => present.has(id)).map(([player]) => player);
     },
   };

@@ -18,6 +18,10 @@ const LOCATION = 0x022a0900;
 const MATRIX = 0x022a0a00;
 const STACK = 0x027e3000;
 const TASK = 0x022a0b00;
+const CAMERA = 0x022a0c00;
+/** La cámara de SoulSilver España en la Ruta 29: desde dónde mira, respecto a lo que mira (el protagonista). */
+const CAMERA_FROM: [number, number, number] = [0, 0x1f45ac, 0x1b845d];
+const FOLLOW_MON = 0xe4;
 const SCRIPT = { env: 0x022b0000, contexts: 0x022b0200, files: 0x022b1000, fileRoom: 0x1000 };
 const SLOT = 300;
 const PAUSED = 1 << 6;
@@ -108,10 +112,53 @@ export class FakeGame {
     this.ram[MATRIX + 2 - MAIN.base] = matrix;
     this.w(FIELD + 60, MANAGER);
     this.w(FIELD + 108, 1);
+    this.w(FIELD + 0x24, CAMERA);
+    [0x240, 0xfd7, 0x1555, 0x96000, 0x4b0000].forEach((v, i) => this.w(CAMERA + i * 4, v));
+    this.w(CAMERA + 0x30, 0x1000);
+    this.ram.fill(0, FIELD + FOLLOW_MON - MAIN.base, FIELD + FOLLOW_MON + 0x20 - MAIN.base);
     this.w(MANAGER + 4, this.slots);
     this.w(MANAGER + 292, OBJECTS);
     [map, 0xffffffff, x, z, 1].forEach((v, i) => this.w(LOCATION + i * 4, v));
     this.put(255, 1, 0, x, z, 1);
+    this.aim();
+  }
+
+  /** Dónde está un personaje en el mapa 3D (`fx32`): el centro de su casilla, a la altura del suelo. */
+  position(at: number): [number, number, number] {
+    return [0, 4, 8].map((off) => this.r(at + 0x70 + off) | 0) as [number, number, number];
+  }
+
+  private place(at: number): void {
+    this.w(at + 0x70, (this.r(at + 100) * 16 + 8) * 0x1000);
+    this.w(at + 0x74, 0x30000);
+    this.w(at + 0x78, (this.r(at + 108) * 16 + 8) * 0x1000);
+  }
+
+  /** La cámara mira al protagonista, como en el juego. */
+  private aim(): void {
+    const player = this.objects().find((o) => o.id === 255);
+    if (!player) return;
+    const target = this.position(player.at);
+    target.forEach((v, i) => {
+      this.w(CAMERA + 0x20 + i * 4, v);
+      this.w(CAMERA + 0x14 + i * 4, v + CAMERA_FROM[i]);
+    });
+  }
+
+  /** Tu Pokémon que sigue: detrás del protagonista. `gender` 1 es hembra, como en el juego. */
+  follow(species: number, { gender = 0, shiny = false, form = 0, x = this.player.x, z = this.player.z + 1 } = {}): FakeObject {
+    const at = this.put(253, this.r(LOCATION), 503, x, z, 1)!;
+    const f = FIELD + FOLLOW_MON;
+    this.w(f, at);
+    this.w(f + 0x10, species);
+    [gender, 0, 1, shiny ? 1 : 0].forEach((v, i) => (this.ram[f + 0x14 + i - MAIN.base] = v));
+    this.dv.setUint16(f + 0x18 - MAIN.base, form, true);
+    return this.objects().find((o) => o.at === at)!;
+  }
+
+  /** Lo que el juego dice de tu Pokémon que sigue: si está activo. */
+  set followActive(on: boolean) {
+    this.ram[FIELD + FOLLOW_MON + 0x16 - MAIN.base] = on ? 1 : 0;
   }
 
   leaveMap(): void {
@@ -128,6 +175,8 @@ export class FakeGame {
     [map, 0xffffffff, x, z].forEach((v, i) => this.w(LOCATION + i * 4, v));
     this.w(this.player.at + 100, x);
     this.w(this.player.at + 108, z);
+    this.place(this.player.at);
+    this.aim();
   }
 
   /** Empieza o acaba una tarea del mapa que no es un guion: un menú, una puerta, un combate que empieza… */
@@ -172,6 +221,7 @@ export class FakeGame {
     for (const [off, v] of [[0, 0x4021], [8, id], [12, map], [16, sprite], [40, facing], [100, x], [108, z], [0xa4, 255], [0xb0, task], [0xb4, MANAGER]]) this.w(at + off, v);
     this.w(task + 16, at);
     this.w(task + 20, UPDATE | 1);
+    this.place(at);
     return at;
   }
 
@@ -195,6 +245,13 @@ export class FakeGame {
   /** Los personajes que no son del juego. */
   get friends(): FakeObject[] {
     return this.objects().filter((o) => o.id >= 232 && o.id <= 238);
+  }
+
+  /** Los Pokémon que siguen a los amigos, con sus `param` (especie, tamaño y variocolor). */
+  get followers(): (FakeObject & { param: number[] })[] {
+    return this.objects()
+      .filter((o) => o.id >= 239 && o.id <= 245)
+      .map((o) => ({ ...o, param: [0, 1, 2].map((i) => this.r(o.at + 0x38 + i * 4)) }));
   }
 
   /** Un fotograma del juego. */
@@ -223,6 +280,7 @@ export class FakeGame {
       if (frames !== undefined) {
         this.w(at + 100, this.r(at + 100) + [0, 0, -1, 1][facing]);
         this.w(at + 108, this.r(at + 108) + [-1, 1, 0, 0][facing]);
+        this.place(at);
       }
       this.moving.set(at, (frames ?? 1) - 1);
     } else this.moving.set(at, left - 1);
