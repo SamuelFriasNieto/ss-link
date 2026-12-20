@@ -95,7 +95,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ talk = null as FriendInteraction | null, player = null as PlayerBattle | null, story = false, sprites = false, names = false, duel = null as DuoBattle | null } = {}) {
+function setup({ talk = null as FriendInteraction | null, player = null as PlayerBattle | null, story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -123,7 +123,13 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
   /** Con `started` a false, el juego vuelve a la pantalla de título. */
   const playing = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
-  if (names) ctx.capabilities.provide(GAME_TEXT, { names: async (kind) => [kind + '0', kind + '1'] }, 'engine');
+  const asked: number[] = [];
+  if (names || places)
+    ctx.capabilities.provide(
+      GAME_TEXT,
+      { names: async (kind) => [kind + '0', kind + '1'], ...(places ? { place: async (map: number) => (asked.push(map), places[map] ?? null) } : {}) },
+      'engine',
+    );
   if (talk) ctx.capabilities.provide(FRIEND_INTERACTION, talk, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
@@ -133,7 +139,7 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
     for (let i = 0; i < n; i++) events.emit('frame', ++count);
   };
   friendPanelLogic.activate(ctx);
-  return { ...room, posted, mine, playing, frames, last: () => posted.at(-1)!, ui: (m: unknown) => fromUi(m) };
+  return { ...room, posted, mine, playing, frames, asked, last: () => posted.at(-1)!, ui: (m: unknown) => fromUi(m) };
 }
 
 const state = (position: unknown, party: unknown) => ({ v: 1, position, party });
@@ -187,6 +193,67 @@ describe('friendPanelLogic: lo que se envía', () => {
     s.setPeers([pablo]);
     s.setPeers([pablo]);
     expect(s.sent.slice(1)).toEqual([{ to: 'p1', msg: state(herePosition, [chikoritaWire]) }]);
+  });
+});
+
+/** Deja que terminen las lecturas de la ROM que hay en marcha. */
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe('friendPanelLogic: el sitio donde está cada uno (#135)', () => {
+  test('manda el nombre de su sitio, sacado de su ROM, y lo renueva al cambiar de mapa', async () => {
+    const s = setup({ places: { 61: 'Ciudad Malva', 62: 'Ruta 32' } });
+    s.frames(10);
+    await settle();
+    s.frames(10);
+    expect(s.sent.at(-1)).toEqual({ to: '*', msg: { ...state(herePosition, [chikoritaWire]), place: 'Ciudad Malva' } });
+    s.mine.position = { world: 'johto', mapId: 62, x: 1, y: 1 };
+    s.frames(10);
+    await settle();
+    s.frames(10);
+    expect(s.sent.at(-1)).toEqual({ to: '*', msg: { ...state({ ...herePosition, mapId: 62, x: 1, y: 1 }, [chikoritaWire]), place: 'Ruta 32' } });
+  });
+
+  test('pregunta una vez por cada mapa, aunque vuelva a él o ande dentro', async () => {
+    const s = setup({ places: { 61: 'Ciudad Malva', 62: 'Ruta 32' } });
+    for (const [mapId, x] of [[61, 4], [61, 5], [62, 1], [61, 4]]) {
+      s.mine.position = { world: 'johto', mapId, x, y: 8 };
+      s.frames(10);
+      await settle();
+    }
+    expect(s.asked).toEqual([61, 62]);
+  });
+
+  test('sin el nombre (sin GAME_TEXT, un motor sin `place`, un sitio sin nombre o sin posición), no lo manda', async () => {
+    for (const s of [setup(), setup({ names: true }), setup({ places: {} })]) {
+      s.frames(10);
+      await settle();
+      s.frames(10);
+      expect(s.sent.at(-1)?.msg).toEqual(state(herePosition, [chikoritaWire]));
+    }
+    const s = setup({ places: { 61: 'Ciudad Malva' } });
+    s.mine.position = null;
+    s.frames(10);
+    await settle();
+    s.frames(10);
+    expect(s.sent.at(-1)?.msg).toEqual(state(null, [chikoritaWire]));
+  });
+
+  test('el de un amigo llega a la interfaz tal cual lo manda, en su idioma', () => {
+    const s = setup();
+    s.setPeers([pablo]);
+    s.receive('p1', { ...state(herePosition, [cyndaquil]), place: 'Route 31' });
+    expect(s.last().friends[0]).toMatchObject({ place: 'Route 31', party: [cyndaquil] });
+  });
+
+  test('uno que no cuadra se descarta solo él; sin él (una app anterior), no hay sitio', () => {
+    const s = setup();
+    s.setPeers([pablo]);
+    for (const place of ['', '   ', 'x'.repeat(41), 'Ruta\u202e31', 31, null, ['Ruta 31']]) {
+      s.receive('p1', { ...state(herePosition, [cyndaquil]), place });
+      expect(s.last().friends[0]).toEqual({ id: 'p1', name: 'Pablo', game: game.label, party: [cyndaquil] });
+    }
+    s.receive('p1', state(herePosition, [cyndaquil]));
+    expect(s.last().friends[0].place).toBeUndefined();
   });
 });
 

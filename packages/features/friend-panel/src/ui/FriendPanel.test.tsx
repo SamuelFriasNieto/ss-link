@@ -31,6 +31,16 @@ describe('FriendPanel', () => {
     expect(screen.getByText('Sin Pokémon en el equipo')).toBeTruthy();
   });
 
+  test('el sitio donde está cada amigo, como texto y tal como lo escribe su juego; sin él, nada (#135)', () => {
+    const { ch, send } = channel();
+    const { container } = render(<FriendPanel channel={ch} />);
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', place: 'Route 31', party: [fuego] }, { id: 'p2', name: 'Ana', game: 'SoulSilver', place: '<b>Ruta</b>', party: [] }, { id: 'p3', name: 'Eva', game: 'SoulSilver', party: [] }] });
+    expect(screen.getByText('En Route 31')).toBeTruthy();
+    expect(screen.getByText('En <b>Ruta</b>')).toBeTruthy();
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelectorAll('.friend-place')).toHaveLength(2);
+  });
+
   test('sin nadie más en la sala, lo dice', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
