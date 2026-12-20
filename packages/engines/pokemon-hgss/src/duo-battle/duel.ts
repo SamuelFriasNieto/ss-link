@@ -153,10 +153,13 @@ export class Duel implements DuoBattle {
   private started = false;
   private heard = { beats: 0, at: -Infinity };
   private partner = false;
+  /** Los ajustes de los combates que acaban a solas (#119), o null: el juego tal cual. */
+  private solo: DuoSettings | null = null;
   /** Si se puede luchar: descifrar el equipo cuesta, y no hace falta en cada fotograma. */
   private checked = { at: -Infinity, able: false };
 
-  private state: DuoPhase = 'idle';
+  /** `solo`: se aplican los ajustes a solas al combate retenido, y luego sigue el del juego. Fuera se ve como `fighting`. */
+  private state: DuoPhase | 'solo' = 'idle';
   private current: DuoChallenge | null = null;
   private script: Script | null = null;
   private side = 0;
@@ -228,7 +231,23 @@ export class Duel implements DuoBattle {
   expect(partner: boolean, wild = false): void {
     this.partner = partner;
     this.nearWild = partner && wild;
-    if (!partner || this.yields) return;
+    if (partner) this.load();
+  }
+
+  soloSettings(settings: DuoSettings | null): void {
+    this.solo = settings && { ...settings };
+    if (this.soloActive()) this.load();
+  }
+
+  /** Si los ajustes a solas cambian algo: solo entonces se retienen los combates sin pareja. */
+  private soloActive(): boolean {
+    const s = this.solo;
+    return s !== null && (s.difficulty !== 'Normal' || s.bosses !== null || s.trainers !== null);
+  }
+
+  /** Lo que hace falta de la ROM para retener: una vez. */
+  private load(): void {
+    if (this.yields) return;
     this.yields = 'reading';
     const none = () => void (this.yields = 'none');
     Promise.all([this.deps.yields(), this.deps.teams(), this.deps.previous()]).then(([yields, teams, previous]) => {
@@ -263,7 +282,7 @@ export class Duel implements DuoBattle {
     return this.roamers !== null && this.read(this.roamers + REPEL_STEPS, 1)?.[0] === 0;
   }
 
-  phase = (): DuoPhase => (this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
+  phase = (): DuoPhase => (this.state === 'solo' ? 'fighting' : this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
   alone = (): boolean => this.state === 'fighting' && this.gone;
   challenge = (): DuoChallenge | null => (this.state === 'challenged' ? this.current : null);
 
@@ -275,6 +294,11 @@ export class Duel implements DuoBattle {
 
   fightAlone(): void {
     if (this.state !== 'challenged') return;
+    if (this.soloActive() && !this.current?.wild && this.stillHeld()) {
+      this.state = 'solo';
+      this.script = this.asAlone(this.solo!);
+      return;
+    }
     this.box('phase', PHASE.alone);
     this.reset();
   }
@@ -389,9 +413,13 @@ export class Duel implements DuoBattle {
     this.keepAlive();
     // Un estado cargado mientras se esperaba a la pareja: el combate retenido ya no está, y el reto no vale.
     if (this.state === 'challenged' && !this.stillHeld()) this.reset();
+    if (this.state === 'solo' && !this.stillHeld()) {
+      this.undo = null;
+      this.reset();
+    }
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
-    const armed = this.partner && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
+    const armed = (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
     this.box('armed', armed ? 1 : 0);
     if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
@@ -459,7 +487,7 @@ export class Duel implements DuoBattle {
     this.linked = false;
     if (this.state !== 'idle') this.finish('void');
     const field = this.deps.watch.read();
-    if (!field || field.busy || (!this.partner && this.state === 'idle') || this.deps.caller.running()) return;
+    if (!field || field.busy || (!this.partner && !this.soloActive() && this.state === 'idle') || this.deps.caller.running()) return;
     if (!this.code) {
       const view = this.deps.memory.read(this.deps.region, CODE_PART);
       const found = view && (this.alreadyThere(view) ?? findBattleCode(view));
@@ -606,6 +634,38 @@ export class Duel implements DuoBattle {
       wild: { species: [first.species, second.species], transition: this.u32(env + WILD_ENCOUNTER.transition), music: this.u32(env + WILD_ENCOUNTER.music) },
     };
     this.state = 'challenged';
+  }
+
+  /**
+   * A solas, con los ajustes (#119): el contrario crece y sube de nivel, como en pareja pero sin repartir ni conectar, y
+   * sigue el combate del juego. Sin acompañantes. Si algo falla, su combate vuelve a como estaba.
+   */
+  private *asAlone(settings: DuoSettings): Script {
+    const setup = this.box('setup');
+    const done = () => {
+      this.undo = null;
+      this.box('phase', PHASE.alone);
+      this.reset();
+    };
+    if (this.u32(setup + SETUP.type) === COMPANION_TYPE) return done();
+    const single = this.current!.trainers.length < 2;
+    const sides = [1, 3].slice(0, single ? 1 : 2);
+    const parties = sides.map((side) => this.u32(setup + SETUP.parties + side * 4));
+    const undo = parties.map((address) => ({ address, bytes: this.read(address, PARTY_SIZE) }));
+    if (undo.some((u) => !u.bytes)) return done();
+    this.undo = undo as MemoryPiece[];
+    const level = Math.max(0, ...this.partyMons().map((mon) => (mon && !mon.egg ? mon.level : 0)));
+    for (const [i, side] of sides.entries()) {
+      const party = parties[i];
+      const id = this.u32(setup + SETUP.trainerIds + side * 4);
+      const original = this.u32(party + PARTY.count);
+      if (settings.difficulty !== 'Normal') yield* this.expand(party, id, settings.difficulty, single ? 6 : 3);
+      const offset = sources.has(id) ? settings.bosses : settings.trainers;
+      if (offset === null || !level) continue;
+      const custom = this.read(setup + SETUP.trainers + side * TRAINER_SIZE, 1)![0] & 1;
+      yield* this.raise(party, Math.max(1, Math.min(100, level + offset)), custom ? original : 0);
+    }
+    done();
   }
 
   private *asChallenged(settings?: DuoSettings, partnerLevel?: number): Script {
@@ -1058,7 +1118,8 @@ export class Duel implements DuoBattle {
 
   private finish(result: DuoOutcome['result'], prize = 0, levels: DuoOutcome['levels'] = [], caught?: string[]): void {
     const { trainers, names } = this.current ?? { trainers: [], names: [] };
-    this.ended = { result, trainers, names, prize, levels, ...(caught?.length ? { caught } : {}) };
+    // Un combate a solas no tiene nada que contar: lo lleva el juego.
+    if (this.state !== 'solo') this.ended = { result, trainers, names, prize, levels, ...(caught?.length ? { caught } : {}) };
     this.gains = null;
     this.reset();
   }
@@ -1066,6 +1127,11 @@ export class Duel implements DuoBattle {
   /** Deja de estar en nada. El guion sigue si aún tiene que recoger. */
   private reset(): void {
     if (this.state === 'joining' || this.state === 'challenged') this.script = null;
+    // A solas no hay nada que recoger: si el combate ya no está, su guion no puede volver a tocar esa memoria.
+    if (this.state === 'solo') {
+      this.script = null;
+      this.undo = null;
+    }
     this.state = 'idle';
     this.current = null;
     this.gone = false;

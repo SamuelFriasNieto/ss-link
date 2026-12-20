@@ -6,3 +6,4 @@ Funcionalidad «Tu equipo» (capa `feature`: depende de `core` y `family-pokemon
 - `src/ui` (`./ui`, corre en la ventana): `StatusPanel`, React. Todo el texto va como texto (los motes no se interpretan como HTML).
   - El equipo va en `PartyList` (`@ss-link/family-pokemon/ui`): el sprite de cada Pokémon, y su tarjeta al pasar el ratón; los huevos no la enseñan.
 - `src/messages.ts`: el contrato entre ambas partes (`StatusPanelMessage`, en los dos sentidos).
+- Los nombres del juego (movimientos, habilidades, objetos; ADR 0042): la lógica los manda al activarse y contesta `{ t: 'names' }` con `serveNames` sobre `GAME_TEXT`; la interfaz los usa por `PartyList`.

@@ -266,6 +266,14 @@ Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/spr
 pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida
 ```
 
+## Comprobar los nombres del juego
+
+Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros:
+
+```bash
+pnpm --filter @ss-link/tools names -- "ruta/a/la.rom.nds"
+```
+
 ## Comprobar el sonido acelerado
 
 El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprobarlo con un juego real, `tools/sound` graba la misma música con el juego sin tocar y acelerado, y mide cuánto se parecen. Las grabaciones quedan en la carpeta de salida, para escucharlas. El plan de pulsaciones lleva el juego hasta donde suene música:

@@ -7,6 +7,7 @@ import { type Field, FLAG, FOLLOW_MON_ID, giveOrder, idAddress, isIdle, type Map
 import { type FieldWatch, watchField } from './field-watch';
 import type { FollowerLook } from './follower-look';
 import { GameCaller } from './game-call';
+import type { Interaction } from './interaction';
 import { project, type Vec } from './screen';
 import { isHarmlessScript } from './script';
 
@@ -113,6 +114,7 @@ export function createOverworld(
   shared?: FieldWatch,
   calls?: GameCaller,
   monLook?: Pick<FollowerLook, 'keep'>,
+  talk?: Interaction,
 ): Overworld & OnScreen {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
@@ -184,11 +186,24 @@ export function createOverworld(
       frame++;
       const f = watch.read();
       const code = watch.code();
-      if (!f || !code) return (shown = new Set()), [];
+      if (!f || !code) {
+        if (talk?.peer) talk.cancel();
+        return (shown = new Set()), [];
+      }
+      // Antes de reasignar números, para que una baja no transfiera el diálogo al siguiente.
+      const target = talk?.current(f) ?? null;
+      const peer = target !== null && shown.has(target) ? [...ids].find(([, id]) => id === target)?.[0] : undefined;
+      const held = peer && friends.has(peer) ? f.characters.find(c => c.id === target) : undefined;
+      if (talk) {
+        talk.peer = held ? peer! : null;
+        if (target !== null && !held) talk.cancel();
+      }
       // Con una tarea del mapa en marcha, solo si es un guion que no guarda: lo que haya en el mapa al guardar, se queda.
-      const welcome = !f.busy || isHarmlessScript(memory, region, f);
+      const welcome = held !== undefined || !f.busy || isHarmlessScript(memory, region, f);
       const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a));
       const wanted = new Map<number, Wanted>(visible.map(([id, a]) => [id, { x: a.x, y: a.y, facing: a.facing, pace: a.pace, sprite: spriteOf(a) }]));
+      // Solo aquí: ignora hasta los cambios de mapa, aspecto o bici que mande el otro.
+      if (held) wanted.set(held.id, { x: held.x, y: held.z, sprite: held.sprite, facing: FACINGS[f.player.facing ^ 1], pace: 'walk' });
       // Detrás de los amigos, sus Pokémon, si el juego está listo para dibujarlos como el tuyo: se crean después.
       const follower = code.follower;
       const maker = follower && visible.some(([, a]) => a.follower) ? (monLook?.keep({ create: code.create, setParams: follower.setParams, redraw: follower.redraw }) ?? null) : null;

@@ -192,7 +192,7 @@ test('la columna va en el orden del jugador: rival, sala, amigos, tu equipo y ch
   const { engine } = engineArrives();
   engine(sessionOf({ features: ALL }));
   const wild = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
-  engine({ t: 'plugin', id: 'encounter-panel', msg: { opponents: [wild] } });
+  engine({ t: 'plugin', id: 'encounter-panel', msg: { kind: 'wild', foes: [{ trainer: null, mons: [wild], active: [0], seen: [0] }] } });
   expect(headings()).toEqual(['Chikorita salvaje', 'Sala', 'Amigos', 'Tu equipo', 'Chat']);
 });
 

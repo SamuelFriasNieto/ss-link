@@ -1,7 +1,10 @@
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
 // bici, con su Pokémon detrás y su variocolor (ADR 0049), que se limpia al cargar un estado y, sobre todo, que no se queda
 // en la partida al guardar lo más deprisa posible. En las capturas, una cruz donde `ON_SCREEN` dice que está cada cabeza.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>] [--interaccion]
+// --interaccion usa una copia de totodile-segundo. Añade --dialogo tools/overworld/dialogo.json para probar
+// la prioridad al compartir casilla. El último paso del plan pulsa A mirando hacia arriba ante un personaje.
+// Comprobado en SoulSilver ES y EN con la misma copia, incluido el guardado y la reapertura en otro proceso.
 // El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él, vale para una partida
 // normal. Con --dialogo, otro plan que va desde ahí hasta hablar con alguien (su último paso abre el diálogo): comprueba
 // que el amigo sigue y que, si ese alguien guarda la partida, no se queda en ella. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
@@ -14,6 +17,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { watchField } from '../../packages/engines/pokemon-hgss/src/overworld/field-watch';
+import { installInteraction } from '../../packages/engines/pokemon-hgss/src/overworld/interaction';
+import { createOverworld } from '../../packages/engines/pokemon-hgss/src/overworld/overworld';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
 
@@ -21,12 +27,14 @@ import { png } from '../headless/png';
 const COUNT_ONLY = '--contar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
+const interaction = args.indexOf('--interaccion');
+if (interaction >= 0) args.splice(interaction, 1);
 const talkAt = args.indexOf('--dialogo');
 const talkPath = talkAt < 0 ? '' : resolve(from, args.splice(talkAt, 2)[1] ?? '');
 const countOnly = args[0] === COUNT_ONLY;
 const [romPath, savPath, shotsDir, planPath] = args.slice(countOnly ? 1 : 0).map((a) => (a ? resolve(from, a) : ''));
 if (!savPath) {
-  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>]');
+  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>] [--interaccion]');
   process.exit(1);
 }
 
@@ -69,7 +77,7 @@ async function main(): Promise<void> {
   ports.set(ROM, { read: async (offset: number, length: number) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
   hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
-  const overworld = capabilities.get(OVERWORLD);
+  let overworld = capabilities.get(OVERWORLD);
   if (isUnavailable(overworld)) throw new Error(overworld.reason);
   const onScreen = capabilities.get(ON_SCREEN);
   // El motor lee de la ROM lo que necesita (el trozo del mapa, ADR 0049): aquí el juego avanza sin soltar el hilo.
@@ -176,6 +184,11 @@ async function main(): Promise<void> {
   console.log(`${id.match.label} · mapa ${me.mapId} (${me.x}, ${me.y}) · ${me.outdoors ? 'exterior' : 'interior'}`);
   console.log(`      tu Pokémon que sigue: ${me.follower ? JSON.stringify(me.follower) : 'ninguno a la vista'}`);
 
+  const watch = watchField(emu, 'main');
+  const talk = interaction >= 0 ? installInteraction(emu, 'main') : null;
+  if (interaction >= 0 && !talk) throw new Error('No se pudo instalar la interacción');
+  const normal = overworld;
+  if (talk) overworld = createOverworld({ ports }, watch, undefined, undefined, talk);
   watching = true;
   // Sin el Pokémon que te sigue a ti: el suyo se pone aparte.
   const here: Actor = { ...me };
@@ -186,6 +199,35 @@ async function main(): Promise<void> {
     run(frames);
   };
   put({}, 10);
+  if (talk) {
+    // Partida totodile-segundo: mirando hacia arriba, con una casilla libre delante.
+    const front = { x: me.x, y: me.y - 1, facing: 'up' as const };
+    put(front, 70);
+    shot('a-antes');
+    const friend = () => watch.read()!.characters.find((c) => c.id === 232)!;
+    const state = emu.saveState()!;
+    // Simula un desnivel cambiando únicamente la altura 3D del amigo.
+    emu.write('main', friend().at + 0x74, new Uint8Array(Uint32Array.of(friend().position[1] + 0x20000).buffer));
+    press(['A'], 4, 20);
+    check(!talk.peer && !watch.read()!.busy, 'a otra altura no se habla con el amigo');
+    check(emu.loadState(state), 'recupera el mapa con los enganches instalados');
+    press(['A'], 4, 30);
+    check(talk.peer === 'ana' && watch.read()!.busy, 'A reconoce a Ana');
+    put({ x: me.x + 4, pace: 'bike' }, 80);
+    press(['DOWN'], 30, 20);
+    const paused = watch.read()!;
+    check(paused.player.x === me.x && paused.player.z === me.y && paused.player.facing === 0, 'el jugador no se mueve');
+    check(friend().facing === 1 && friend().x === front.x && friend().z === front.y && friend().sprite === 97, 'Ana se gira y espera aunque se mueva en remoto');
+    shot('a-hablando');
+    talk.cancel();
+    run(60);
+    check(!watch.read()!.busy && !talk.peer && friend().x === me.x + 4, 'al cancelar vuelve el mapa y se actualiza Ana');
+    shot('a-cancelar');
+    friends.clear();
+    run(30);
+    overworld = normal;
+    put({}, 10);
+  }
   shot('1-aparece');
   check(seen.includes('ana') && inTheGame() === 1, 'el amigo aparece');
   put({ x: ana.x - 1 }, 8);
@@ -275,7 +317,18 @@ async function main(): Promise<void> {
     speed = 1;
     friends = new Map();
     run(60);
-    follow(talkPlan);
+    if (talk) {
+      follow(talkPlan.slice(0,-1));
+      const f = watch.read()!;
+      const other = f.characters.find((c) => c.id < 232 && c.x === f.player.x && c.z === f.player.z - 1);
+      if (!other) throw new Error(`Sin personaje delante de ${f.player.x}, ${f.player.z}`);
+      put({ x: other.x, y: other.z }, 30);
+      check(ours().some((c) => c.id === 232 && c.x === other.x && c.z === other.z), 'Ana comparte casilla con el personaje');
+      shot('a-solapados');
+      follow(talkPlan.slice(-1));
+      check(talkingTo() === other.at, 'el personaje del juego tiene prioridad');
+      shot('a-prioridad');
+    } else follow(talkPlan);
     const now = overworld.self();
     const npc = talkingTo();
     if (npc === null || typeof now === 'string' || isUnavailable(now)) throw new Error('El plan de --dialogo no acaba hablando con nadie');

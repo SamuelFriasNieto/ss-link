@@ -713,3 +713,28 @@ describe('si algo no cuadra, no se escribe nada', () => {
     expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
   });
 });
+
+test('al hablar se queda mirando al jugador aunque se mueva en remoto y al irse no hereda la charla otro amigo', () => {
+  const game = new FakeGame();
+  game.enterMap(33, 654, 408);
+  const ports = new PortRegistry();
+  ports.set(MEMORY, game.memory);
+  let active = false;
+  const talk = { current: () => active ? game.friends[0]?.id ?? null : null, cancel: vi.fn(() => { active = false; }), peer: null as string | null };
+  const map = createOverworld({ ports }, undefined, undefined, undefined, talk);
+  const play = (name: string, actor: Actor) => {
+    for (let i = 0; i < 20; i++) {
+      map.show(new Map([[name, actor]]));
+      game.tick();
+    }
+  };
+  play('ana', { ...ana, x: 654, y: 409 });
+  game.busy = true;
+  active = true;
+  play('ana', { ...ana, x: 670, pace: 'bike' });
+  expect(talk.peer).toBe('ana');
+  expect(game.friends[0]).toMatchObject({ x: 654, z: 409, facing: 0 });
+  play('luis', ana);
+  expect(talk.cancel).toHaveBeenCalled();
+  expect(talk.peer).toBeNull();
+});

@@ -13,6 +13,12 @@ export interface StatSet {
   spe: number;
 }
 
+/** Un movimiento que sabe un Pokémon, por su número (ver `moveName`), con los PP que le quedan. */
+export interface MonMove {
+  id: number;
+  pp: number;
+}
+
 /** Orden de las estadísticas en los EVs, los IVs y la zona de combate del PK4 de Gen 4. */
 const PK4_STAT_ORDER = ['hp', 'atk', 'def', 'spe', 'spa', 'spd'] as const satisfies readonly (keyof StatSet)[];
 
@@ -37,11 +43,14 @@ export interface PartyMon {
   evs: StatSet;
   /** El objeto que lleva, por su número en los juegos de la cuarta generación; 0 es ninguno. Ver `itemName`. */
   item: number;
+  /** Los movimientos que sabe, en su orden (hasta 4, sin huecos vacíos), con los PP que le quedan. Solo local: no viaja por la sala. */
+  moves: MonMove[];
 }
 
 const BLOCKS_START = 0x08;
 const BLOCKS_END = 0x88;
 const BLOCK_SIZE = 32;
+const MOVE_SLOTS = 4;
 const OFF = {
   pid: 0x00,
   checksum: 0x06,
@@ -56,6 +65,8 @@ const OFF = {
   language: 0x17,
   /** Cuatro u16 seguidos, al principio del bloque B. */
   moves: 0x28,
+  /** Los PP que quedan de cada movimiento: cuatro u8 tras los movimientos. */
+  pp: 0x30,
   ivs: 0x38,
   /** Bits 3-7: forma; los de abajo son encuentro fatídico y sexo. */
   form: 0x40,
@@ -152,6 +163,11 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     if (i > 0) stats[stat] = dv.getUint16(OFF.stats + (i - 1) * 2, true);
   });
 
+  const moves: MonMove[] = [];
+  for (let i = 0; i < MOVE_SLOTS; i++) {
+    const id = dv.getUint16(OFF.moves + i * 2, true);
+    if (id !== 0) moves.push({ id, pp: dv.getUint8(OFF.pp + i) });
+  }
   return {
     pid,
     species,
@@ -167,6 +183,7 @@ export function decodePartyPk4(raw: Uint8Array): PartyMon | null {
     ivs,
     evs,
     item: dv.getUint16(OFF.item, true),
+    moves,
   };
 }
 
@@ -203,6 +220,10 @@ export function encodePartyPk4(mon: PartyMon): Uint8Array {
 
   dv.setUint8(OFF.level, mon.level);
   dv.setUint8(OFF.ability, mon.ability);
+  mon.moves.slice(0, MOVE_SLOTS).forEach(({ id, pp }, i) => {
+    dv.setUint16(OFF.moves + i * 2, id, true);
+    dv.setUint8(OFF.pp + i, pp);
+  });
   dv.setUint16(OFF.hp, mon.hp, true);
   dv.setUint16(OFF.maxHp, mon.maxHp, true);
 

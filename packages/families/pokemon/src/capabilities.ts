@@ -15,13 +15,24 @@ export interface PositionReader {
   read(): { world: string; mapId: number; x: number; y: number } | Unavailable;
 }
 
+/** Un bando rival del combate (ADR 0024): un entrenador con su equipo, o los salvajes. */
+export interface BattleSide {
+  /** El nombre del entrenador; null en un salvaje o si no se ha podido leer. */
+  trainer: string | null;
+  /** Su equipo entero, en el orden del juego. */
+  mons: PartyMon[];
+  /** Qué huecos de `mons` están ahora en el campo (uno, o dos en un doble de un solo entrenador); vacío si no se sabe. */
+  active: number[];
+}
+
 export interface BattleReader {
   /**
-   * Los rivales que están en el campo en este momento (1 en un combate individual, 2 en uno doble). Sin combate,
-   * no disponible con motivo. `engine`: leído con los datos de la versión; `scan`: estructura encontrada buscando.
-   * Dónde está el combate depende de cada juego: no hay respaldo genérico de familia.
+   * El combate en marcha: si es contra salvajes o contra entrenadores, y cada bando rival (uno en los combates
+   * individuales y en los dobles de un entrenador; dos con dos entrenadores o con unos salvajes en pareja). Sin combate,
+   * no disponible con motivo. `engine`: leído con los datos de la versión; `scan`: estructura encontrada buscando. Dónde
+   * está el combate depende de cada juego: no hay respaldo genérico de familia.
    */
-  read(): { opponents: PartyMon[]; source: 'engine' | 'scan' } | Unavailable;
+  read(): { kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' } | Unavailable;
 }
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
@@ -249,6 +260,14 @@ export interface DuoBattle {
   /** Solo en motores con ajustes de dificultad. Máximo de los que han entrado al combate. */
   fighterLevel?(): number | undefined;
   /**
+   * Solo en motores con ajustes de dificultad (ADR 0047). Los ajustes de los combates de entrenador que acaben a solas, o
+   * null para dejarlos como en el juego. Se llama en cada fotograma. Si cambian algo, se retienen también sin pareja, y
+   * `fightAlone` los aplica con el nivel más alto del equipo. Quien la llame tiene que soltar cada combate retenido
+   * (`fightAlone` o `fightTogether`) aunque no haya pareja: si no, el juego se queda esperando. Mientras se aplican,
+   * `phase()` dice `fighting`.
+   */
+  soloSettings?(settings: DuoSettings | null): void;
+  /**
    * Que el combate que espera sea en pareja, pero lo decida el juego de la pareja, que espera ante el mismo `seat` (ADR 0057):
    * este juego es el compañero, y su combate cuenta en su partida como si lo hubiera ganado a solas. `lead` es el combate de la
    * pareja. Un motor que no sabe hacerlo no la tiene (ADR 0009), y cada uno pelea el suyo.
@@ -326,6 +345,17 @@ export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
 export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
+
+export type NameKind = 'move' | 'ability' | 'item';
+
+/** Los textos del propio juego, sacados de la ROM de quien los ve (ADR 0042). */
+export interface GameText {
+  /** Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. */
+  names(kind: NameKind): Promise<readonly string[] | null>;
+}
+
+/** Sin respaldo de familia: cada motor sabe dónde están los textos en su ROM. */
+export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
 
 /** El motor conoce el progreso y las reglas de experiencia de este juego. */
 export interface LevelCapInfo {

@@ -1,7 +1,7 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, Follower, StoryRun } from '../capabilities';
-import { MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
+import { decodePartyPk4, MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
 import { ITEM_MAX } from '../item';
 
 export const WIRE_PROTOCOL = 1;
@@ -240,4 +240,26 @@ export const TRAINERS_MAX = TRAINER_NUMBER_MAX;
 export function parseTrainerNumbers(x: unknown): number[] | null {
   if (!Array.isArray(x) || x.length > TRAINERS_MAX || !x.every((n) => isInt(n, 1, TRAINER_NUMBER_MAX))) return null;
   return [...new Set(x as number[])].sort((a, b) => a - b);
+}
+
+/** El formato selecciona el decodificador y los límites de su generación (#58). */
+export function parseWirePokemon(value: unknown): WirePokemon | null {
+  if (!value || typeof value !== 'object') return null;
+  const { protocol, format, data } = value as Partial<WirePokemon>;
+  if (protocol !== WIRE_PROTOCOL || typeof data !== 'string') return null;
+  switch (format) {
+    case 'pk4': {
+      if (data.length !== Math.ceil(PK4_PARTY_SIZE / 3) * 4) return null;
+      const wire = { protocol, format, data } as const;
+      try {
+        const bytes = fromWire(wire);
+        const mon = decodePartyPk4(bytes); // comprueba también la especie
+        return mon && mon.item <= ITEM_MAX && toBase64(bytes) === data ? wire : null;
+      } catch {
+        return null;
+      }
+    }
+    default:
+      return null;
+  }
 }

@@ -4,7 +4,7 @@ import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
 import { decodePartyPk4, monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { DUO_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,6 +117,8 @@ async function main(): Promise<void> {
         return duel.fightAlone();
       case 'together':
         return duel.fightTogether(o.settings, o.level);
+      case 'solo':
+        return duel.soloSettings(o.settings);
       case 'join':
         return duel.join(o.challenge);
       case 'beside':
@@ -164,7 +166,8 @@ async function main(): Promise<void> {
         const setup = view().u32(box + BOX.setup * 4)!;
         return [1, 3].flatMap(side => {
           const party = view().u32(setup + SETUP.parties + side * 4)!;
-          return Array.from({ length: Math.min(3, view().u32(party + TEAM.count)!) }, (_, i) => {
+          // Hasta seis: a solas, un jefe en Harder los lleva todos en su lado.
+          return Array.from({ length: Math.min(6, view().u32(party + TEAM.count)!) }, (_, i) => {
             const raw = emu.read('main', { address: party + TEAM.mons + i * TEAM.mon, length: TEAM.mon })!.raw.slice();
             const mon = decodePartyPk4(raw)!;
             return [mon.species, mon.level, monOrigin(raw)?.moves[0]];
@@ -273,6 +276,12 @@ async function main(): Promise<void> {
         return (freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
       case 'peek':
         return [...(emu.read('main', { address: o.address, length: o.length })?.raw ?? [])];
+      case 'battle': {
+        const battle = capabilities.get(BATTLE);
+        return isUnavailable(battle) ? battle : battle.read();
+      }
+      case 'party':
+        return isUnavailable(party) ? party : party.read();
     }
   };
   const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;

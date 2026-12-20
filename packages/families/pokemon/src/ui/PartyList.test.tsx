@@ -3,9 +3,12 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Sprite } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
+import type { NamesRequest } from '../names';
+import { itemName } from '../item';
 import { lookOf, spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
 import { partyMon } from '../testing';
 import { toWirePartyMon } from '../wire';
+import { resetGameNamesForTests } from './testing';
 import { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
 
 /** Lo pintado en los lienzos: jsdom no sabe pintar. */
@@ -26,6 +29,7 @@ beforeEach(() => {
     },
   );
 });
+beforeEach(resetGameNamesForTests);
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -34,11 +38,13 @@ afterEach(() => {
 
 /** El canal de la funcionalidad, con lo que se le pide a la lógica y lo que contesta. */
 function channel() {
-  const asked: SpriteRequest[] = [];
+  const asked: SpriteRequest[] = []; // las de sprites
+  const all: (SpriteRequest | NamesRequest)[] = []; // todas
   const listeners = new Set<(m: unknown) => void>();
   return {
-    ch: { post: (m: SpriteRequest) => void asked.push(m), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) },
+    ch: { post: (m: SpriteRequest | NamesRequest) => void (all.push(m), m.t === 'sprites' && asked.push(m)), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) },
     asked,
+    all,
     answer: (m: SpriteMsg | object) => act(() => listeners.forEach((cb) => cb(m))),
     listeners,
   };
@@ -126,6 +132,34 @@ describe('un equipo', () => {
     hover('Gator');
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(cell('Gator').title).toBe('Gator (Feraligatr) · Nv. 50 · PS 100/231');
+  });
+});
+
+describe('los nombres de la ROM (ADR 0042)', () => {
+  const armed = partyMon({ ...gator, item: 1, moves: [{ id: 33, pp: 35 }], ability: 51 });
+  test('al montarse pide los nombres, una vez', () => {
+    const { ch, all } = channel();
+    const { rerender } = render(<PartyList mons={[gator]} channel={ch} />);
+    rerender(<PartyList mons={[gator, egg]} channel={ch} />);
+    expect(all.filter((m) => m.t === 'names')).toEqual([{ t: 'names' }]);
+  });
+
+  test('el objeto sale con el nombre de la ROM cuando llega', () => {
+    const { ch, answer } = channel();
+    render(<PartyList mons={[armed]} channel={ch} />);
+    expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe(itemName(1));
+    answer({ t: 'names', moves: null, abilities: null, items: ['', 'Objeto de la ROM'] });
+    expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe('Objeto de la ROM');
+  });
+
+  test('la tarjeta usa el nombre de movimiento de la ROM', () => {
+    const { ch, answer } = channel();
+    render(<PartyList mons={[armed]} channel={ch} />);
+    const moves = Array.from({ length: 40 }, () => '');
+    moves[33] = 'Embestida ROM';
+    answer({ t: 'names', moves, abilities: null, items: null });
+    hover('Gator');
+    expect(card().getByText('Embestida ROM')).toBeTruthy();
   });
 });
 
@@ -239,5 +273,55 @@ describe('estrella o barras', () => {
     fireEvent.click(screen.getByRole('button', { name: /^elegida:/ }));
     hover('Gator');
     expect(card().getByRole('button', { name: 'Barras' }).getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('qué se enseña de cada uno', () => {
+  const first = partyMon({ ...gator, item: 249, moves: [{ id: 33, pp: 35 }] });
+  const second = partyMon({ ...gator, pid: 5, species: 25, nickname: 'Pika', item: 249, moves: [{ id: 33, pp: 35 }] });
+  const mons = [first, second];
+
+  test('sin nivel, objeto ni PS en `hidden`, la fila no los lleva (las celdas quedan vacías)', () => {
+    const { container } = render(<PartyList mons={mons} channel={quiet} hidden={['level', 'item', 'hp']} />);
+    expect(container.querySelector('.mon-level')?.textContent).toBe('');
+    expect(container.querySelector('.mon-item')?.textContent).toBe('');
+    expect(container.querySelector('meter')).toBeNull();
+    expect(container.querySelector('.mon-hp')).toBeNull();
+    expect(container.textContent).not.toContain('Nv.');
+    expect(container.textContent).not.toContain('Carbón');
+  });
+
+  test('la tarjeta recibe lo oculto', () => {
+    render(<PartyList mons={mons} channel={quiet} hidden={['moves']} />);
+    fireEvent.mouseEnter(screen.getAllByRole('listitem')[0]);
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Movimientos' })).toBeNull();
+  });
+
+  test('los que están en el campo van marcados', () => {
+    render(<PartyList mons={mons} channel={quiet} active={[1]} />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows[1].className).toContain('active');
+    expect(rows[1].getAttribute('aria-current')).toBe('true');
+    expect(rows[0].className).not.toContain('active');
+  });
+
+  test('uno sin desvelar es «?», sin nombre, nivel, objeto, PS, título ni tarjeta, y no se pide su icono', () => {
+    const { ch, asked } = channel();
+    const { container } = render(<PartyList mons={mons} channel={ch} unseen={[0]} />);
+    const row = screen.getAllByRole('listitem')[0];
+    expect(within(row).getByText('???')).toBeTruthy();
+    expect(row.querySelector('.mon-unknown')?.textContent).toBe('?');
+    expect(row.querySelector('.mon-item')?.textContent).toBe('');
+    expect(row.getAttribute('title')).toBeNull();
+    // Nivel y PS dirían algo de quien aún no ha salido. La celda del nivel queda vacía para que la rejilla no se mueva.
+    expect(row.querySelector('.mon-level')?.textContent).toBe('');
+    expect(row.querySelector('meter')).toBeNull();
+    expect(row.querySelector('.mon-hp')).toBeNull();
+    expect(screen.getAllByRole('listitem')[1].textContent).toContain(`Nv. ${second.level}`);
+    fireEvent.mouseEnter(row);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(asked).toEqual([{ t: 'sprites', looks: [lookOf(second)] }]); // el icono del tapado no se pide
+    expect(container.textContent).not.toContain(first.nickname);
   });
 });

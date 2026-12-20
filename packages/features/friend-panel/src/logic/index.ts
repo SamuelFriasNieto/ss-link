@@ -5,9 +5,12 @@ import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, STORAGE, UI_
 import {
   DUO_BATTLE,
   PARTY,
+  PLAYER_BATTLE,
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
+  GAME_TEXT,
+  serveNames,
   serveSprites,
   SPRITES,
   STORY,
@@ -17,6 +20,8 @@ import {
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
+import { Challenges } from './challenge/challenges';
+import { CHALLENGE_CHANNEL } from './challenge/wire';
 import { DuoBattles } from './duo/battles';
 import { Duo } from './duo/duo';
 import { isNear } from './duo/near';
@@ -65,7 +70,9 @@ export const friendPanelLogic: FeaturePlugin = {
       const duel = ctx.capabilities.get(DUO_BATTLE);
       return !isUnavailable(duel) && !!duel.fighterLevel;
     };
+    let challenges: Challenges | null = null;
     const battles = new DuoBattles({
+      reserved: () => challenges?.reserved() ?? false,
       settings: () => duo.settings,
       duel: () => {
         const duel = ctx.capabilities.get(DUO_BATTLE);
@@ -83,6 +90,20 @@ export const friendPanelLogic: FeaturePlugin = {
       },
       tell: (news) => duo.tell(news),
     });
+
+    const player = ctx.capabilities.get(PLAYER_BATTLE);
+    const challengeChannel = net.channel(CHALLENGE_CHANNEL);
+    if (!isUnavailable(player)) {
+      challenges = new Challenges({
+        game: player,
+        send: (to, msg) => challengeChannel.send(to, msg),
+        duoBusy: () => battles.occupied(),
+        now: Date.now,
+      });
+    }
+    const challengePeers = (peers: RoomPeer[]) => challenges?.peers(
+      peers.filter(p => incompatibility(p) === null).map(p => ({ id: p.id, game: JSON.stringify(p.game) })),
+    );
 
     let mine: FriendState | null = null;
     let mineJson = '';
@@ -138,8 +159,10 @@ export const friendPanelLogic: FeaturePlugin = {
       ui.post(msg);
     };
 
+    const sendNames = () => void serveNames(ctx.capabilities.get(GAME_TEXT), (n) => ui.post(n));
     const subs = [
       net.onPeers((peers) => {
+        challengePeers(peers);
         const ids = new Set(peers.map((p) => p.id));
         for (const id of [...received.keys()]) if (!ids.has(id)) received.delete(id);
         for (const peer of peers) {
@@ -175,9 +198,12 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead)))) battles.learn(r.instead);
         // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
         else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
+        // Los nombres del equipo de un amigo también salen de tu ROM (ADR 0042): por la sala no viaja ninguno.
+        else if (r.t === 'names') sendNames();
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),
+      challengeChannel.on((from, msg) => challenges?.receive(from, msg)),
       battleChannel.on((from, msg) => battles.receive(from, msg)),
       battles.onChange(publish),
       channel.on((from, msg) => {
@@ -185,6 +211,7 @@ export const friendPanelLogic: FeaturePlugin = {
         publish();
       }),
       ctx.events.on('frame', (n) => {
+        challenges?.frame();
         battles.frame(); // el juego de un combate en pareja avanza con esto: en todos los fotogramas
         if (n % DUO_EVERY_FRAMES === 0) duo.tick();
         if (n % READ_EVERY_FRAMES !== 0) return;
@@ -197,6 +224,12 @@ export const friendPanelLogic: FeaturePlugin = {
       }),
     ];
     publish();
-    return { dispose: () => subs.forEach((s) => s.dispose()) };
+    // Sin que se los pidan, para que un cambio de ROM renueve los de la ventana (si aún no escucha, los pide al montarse).
+    sendNames();
+    challengePeers(net.peers());
+    return { dispose() {
+      challenges?.dispose();
+      subs.forEach(s => s.dispose());
+    } };
   },
 };

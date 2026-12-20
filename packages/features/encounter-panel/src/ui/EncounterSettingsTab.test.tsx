@@ -1,0 +1,70 @@
+// @vitest-environment jsdom
+import { MON_FIELDS } from '@ss-link/family-pokemon';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { EncounterSettingsTab } from './EncounterSettingsTab';
+import { DEFAULT_SETTINGS, resetEncounterSettingsForTests, useEncounterSettings } from './settings';
+
+beforeEach(() => {
+  localStorage.clear();
+  resetEncounterSettingsForTests();
+});
+afterEach(cleanup);
+
+const group = (name: string) => screen.getByRole('group', { name });
+const box = (scope: HTMLElement, name: string) => within(scope).getByRole('checkbox', { name }) as HTMLInputElement;
+const settings = () => renderHook(() => useEncounterSettings()).result;
+
+describe('pestaña de qué se ve del rival', () => {
+  test('de fábrica: los salvajes se ven con todo y los entrenadores no, con sus casillas apagadas', () => {
+    render(<EncounterSettingsTab />);
+    expect(screen.getByRole('heading', { name: 'Rival en combate' })).toBeTruthy();
+    const wild = group('Salvajes');
+    expect(box(wild, 'Verlos').checked).toBe(true);
+    expect(box(wild, 'IVs').checked).toBe(true);
+    expect(box(wild, 'IVs').disabled).toBe(false);
+    const trainer = group('Entrenadores');
+    expect(box(trainer, 'Verlos').checked).toBe(false);
+    expect(box(trainer, 'IVs').disabled).toBe(true);
+    expect(box(trainer, 'Ocultar los que aún no han salido').checked).toBe(true);
+    expect(within(wild).queryByRole('checkbox', { name: 'Ocultar los que aún no han salido' })).toBeNull();
+  });
+
+  test('«Verlos» enciende los entrenadores y se guarda', () => {
+    render(<EncounterSettingsTab />);
+    fireEvent.click(box(group('Entrenadores'), 'Verlos'));
+    expect(box(group('Entrenadores'), 'IVs').disabled).toBe(false);
+    expect(settings().current[0].trainer.show).toBe(true);
+  });
+
+  test('una casilla oculta ese dato solo en su grupo', () => {
+    render(<EncounterSettingsTab />);
+    fireEvent.click(box(group('Salvajes'), 'EVs'));
+    expect(settings().current[0]).toEqual({ ...DEFAULT_SETTINGS, wild: { show: true, hidden: ['evs'] } });
+  });
+
+  test('«Desmarcar todo» y «Marcar todo» cambian los datos pero no tocan «Ocultar»', () => {
+    render(<EncounterSettingsTab />);
+    const trainer = group('Entrenadores');
+    fireEvent.click(box(trainer, 'Verlos'));
+    fireEvent.click(within(trainer).getByRole('button', { name: 'Desmarcar todo' }));
+    expect(settings().current[0].trainer).toEqual({ show: true, hidden: MON_FIELDS.map((f) => f.id), hideUnseen: true });
+    fireEvent.click(within(trainer).getByRole('button', { name: 'Marcar todo' }));
+    expect(settings().current[0].trainer).toEqual({ show: true, hidden: [], hideUnseen: true });
+  });
+
+  test('«Ocultar los que aún no han salido» se desmarca', () => {
+    render(<EncounterSettingsTab />);
+    const trainer = group('Entrenadores');
+    fireEvent.click(box(trainer, 'Verlos'));
+    fireEvent.click(box(trainer, 'Ocultar los que aún no han salido'));
+    expect(settings().current[0].trainer.hideUnseen).toBe(false);
+  });
+
+  test('un cambio hecho en otro sitio se ve en la pestaña', () => {
+    render(<EncounterSettingsTab />);
+    const s = settings();
+    act(() => s.current[1]({ ...DEFAULT_SETTINGS, wild: { show: false, hidden: [] } }));
+    expect(box(group('Salvajes'), 'Verlos').checked).toBe(false);
+  });
+});

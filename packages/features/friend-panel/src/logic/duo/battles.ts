@@ -33,6 +33,8 @@ export interface BattlesDeps {
   near?: () => boolean;
   tell: (news: string) => void;
   now?: () => number;
+  /** Desde que acepta un reto hasta que el motor termina de restaurar la partida. */
+  reserved?: () => boolean;
 }
 
 type Step =
@@ -119,6 +121,11 @@ export class DuoBattles {
     return partner && this.them?.id === partner.id && !this.them.able && this.them.why ? `${partner.name}: ${this.them.why}` : null;
   }
 
+  occupied(): boolean {
+    const duel = this.deps.duel();
+    return !!this.battle || (!!duel && duel.phase() !== 'idle');
+  }
+
   panel(): DuoBattlePanel | null {
     const b = this.battle;
     if (b?.wild && b.step !== 'fighting' && b.step !== 'closing') return null; // con unos salvajes no se pregunta ni se espera
@@ -148,6 +155,18 @@ export class DuoBattles {
   frame(): void {
     const duel = this.deps.duel();
     if (!duel) return;
+    if (this.deps.reserved?.()) {
+      // Avisa a la pareja y suelta incluso un encuentro retenido entre dos fotogramas.
+      const partner = this.deps.partner();
+      if (partner && this.told !== partner.id + ':reserved') {
+        this.told = partner.id + ':reserved';
+        this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'ready', able: false, battle: null });
+      }
+      duel.expect(false, false);
+      if (duel.challenge()) duel.fightAlone();
+      duel.exchange([]);
+      return;
+    }
     this.meet(duel);
     this.wait();
     this.start(duel);
@@ -297,6 +316,11 @@ export class DuoBattles {
       // Está en la sala, pero ya no en este combate: ha cerrado la app o ha cargado otra partida.
       const b = this.battle;
       if (b && (b.step === 'fighting' || b.step === 'closing') && msg.battle !== b.id) this.lost(duel);
+      return;
+    }
+    if (msg.t === 'invite' && this.deps.reserved?.()) {
+      if (this.refused !== msg.battle) this.deps.send(from, { v: BATTLE_VERSION, t: 'answer', battle: msg.battle, yes: false });
+      this.refused = msg.battle;
       return;
     }
     if (msg.t === 'invite') {

@@ -11,6 +11,8 @@ export type Order =
   | { op: 'expect'; partner: boolean; wild?: boolean }
   | { op: 'alone' | 'opponents' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
   | { op: 'together'; settings?: DuoSettings; level?: number }
+  /** Los ajustes de los combates que acaban a solas (#119). */
+  | { op: 'solo'; settings: DuoSettings | null }
   | { op: 'join'; challenge: DuoChallenge }
   /** El compañero retenido ante el mismo miembro de la Liga (ADR 0057): `challenge` es el combate del que decide. */
   | { op: 'beside'; challenge: DuoChallenge }
@@ -34,6 +36,10 @@ export type Order =
   /** Ensayos: cambia código del juego (`hex`: medias palabras) o lee memoria. */
   | { op: 'poke'; address: number; halves: number[] }
   | { op: 'peek'; address: number; length: number }
+  /** Lo que lee ahora la capacidad `BATTLE` del motor (ADR 0024). */
+  | { op: 'battle' }
+  /** Lo que lee ahora la capacidad `PARTY`: el equipo que enseña «Tu equipo». */
+  | { op: 'party' }
   | { op: 'block' | 'duo' }
   /** Dónde aparece un PID en la memoria (para ver si un Pokémon ha llegado a una caja). */
   | { op: 'pid'; pid: number }

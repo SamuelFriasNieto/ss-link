@@ -1,4 +1,13 @@
-import type { PartyMon } from '@ss-link/family-pokemon';
+import type { BattleSide, NamesMsg, NamesRequest, SpriteMsg, SpriteRequest } from '@ss-link/family-pokemon';
 
-/** Lo que la lógica (motor) envía a la interfaz: los rivales en el campo, o por qué no hay. */
-export type EncounterMsg = { opponents: PartyMon[] } | { reason: string };
+/** Un bando rival como lo ve la interfaz: el de `BATTLE` y lo que ya ha salido al campo en este combate. */
+export interface EncounterSide extends BattleSide {
+  /** Los huecos de `mons` que han estado en el campo alguna vez en este combate (en un salvaje, todos). */
+  seen: number[];
+}
+
+/** Lo que la lógica (motor) envía a la interfaz: el combate, por bandos, o por qué no hay. */
+export type EncounterMsg = { kind: 'wild' | 'trainer'; foes: EncounterSide[] } | { reason: string };
+
+/** Todo lo que va por el canal, en los dos sentidos: el combate, y los nombres del juego (ADR 0042) y los sprites (ADR 0035) que pide la interfaz. */
+export type EncounterPanelMessage = EncounterMsg | NamesMsg | NamesRequest | SpriteMsg | SpriteRequest;

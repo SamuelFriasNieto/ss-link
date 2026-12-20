@@ -112,6 +112,7 @@ class Side {
   always = false;
   joinWild = true;
   near = true;
+  reserved = false;
   news: string[] = [];
   open = true;
   battles: DuoBattles;
@@ -124,6 +125,7 @@ class Side {
       always: { get: () => this.always, set: (on) => (this.always = on) },
       joinWild: { get: () => this.joinWild, set: (on) => (this.joinWild = on) },
       near: () => this.near,
+      reserved: () => this.reserved,
       tell: (text) => void this.news.push(text),
       now: () => now,
     });
@@ -887,4 +889,25 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
     expect(samuel.battles.panel()).toEqual({ state: 'asked', names: ['Koga'] });
     expect(ana.battles.panel()).toEqual({ state: 'waiting', coming: false });
   });
+});
+
+test('la reserva desarma salvajes y entrenadores, rechaza incluso una invitación en vuelo y luego libera la pareja', () => {
+  samuel.always = true;
+  expect(samuel.duel.expectingWild).toBe(true);
+  ana.duel.challenged();
+  ana.battles.frame();
+  expect(ana.battles.occupied()).toBe(true);
+  samuel.reserved = true;
+  room.run(100);
+  expect(samuel.duel.expecting).toBe(false);
+  expect(samuel.duel.expectingWild).toBe(false);
+  expect(ana.duel.log).toContain('a solas');
+  expect(samuel.duel.joined).toBeNull();
+  expect(ana.duel.expecting).toBe(false);
+  samuel.duel.challenged();
+  room.run(100);
+  expect(samuel.duel.log).toContain('a solas');
+  samuel.reserved = false;
+  room.run(1100);
+  expect(ana.duel.expecting).toBe(true);
 });
