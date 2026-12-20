@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, type NamesMsg, type PartyMon } from '@ss-link/family-pokemon';
+import { BATTLE, GAME_TEXT, lookOf, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { EncounterPanelMessage } from '../messages';
@@ -127,5 +127,14 @@ describe('encounterPanelLogic', () => {
     encounterPanelLogic.activate(c).dispose();
     await ui({ t: 'names' });
     expect(posted.filter((m) => 't' in m)).toHaveLength(1); // solo el de la activación, que ya salió
+  });
+
+  test('contesta con los sprites que pide la lista del entrenador', async () => {
+    const { c, posted, ui } = ctx();
+    const sprite = { width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 255]) };
+    c.capabilities.provide(SPRITES, { icon: async () => sprite }, 'engine');
+    encounterPanelLogic.activate(c);
+    await ui({ t: 'sprites', looks: [lookOf(sentret)] });
+    expect(posted.filter((m) => 't' in m && m.t === 'sprite')).toEqual([{ t: 'sprite', key: spriteKey(lookOf(sentret)), sprite }]);
   });
 });
