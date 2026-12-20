@@ -5,8 +5,8 @@ import { useEffect, useId, useState } from 'react';
 import type { EncounterMsg, EncounterPanelMessage } from '../messages';
 
 /**
- * El rival salvaje del combate, con su tarjeta abierta: naturaleza, stats, IVs, EVs y habilidad. Fuera de combate no
- * enseña nada. Todo el texto va como texto.
+ * Los salvajes del combate, con su tarjeta abierta: naturaleza, stats, IVs, EVs, habilidad y movimientos. Fuera de
+ * combate, o contra un entrenador (llegará con sus ajustes, #116), no enseña nada. Todo el texto va como texto.
  */
 export function EncounterPanel({ channel }: { channel: UiChannel<EncounterPanelMessage> }) {
   const [msg, setMsg] = useState<EncounterMsg | null>(null);
@@ -16,15 +16,15 @@ export function EncounterPanel({ channel }: { channel: UiChannel<EncounterPanelM
   useEffect(() => {
     // Por el canal van también los nombres del juego, que no son del combate.
     const sub = channel.on((m) => {
-      if ('reason' in m || 'opponents' in m) setMsg(m);
+      if (typeof m === 'object' && m !== null && ('reason' in m || 'foes' in m)) setMsg(m);
     });
     return () => sub.dispose();
   }, [channel]);
 
-  if (!msg || 'reason' in msg) return null;
+  if (!msg || 'reason' in msg || msg.kind !== 'wild') return null;
   return (
     <>
-      {msg.opponents.map((mon, i) => (
+      {msg.foes.flatMap((side) => side.mons).map((mon, i) => (
         <div key={`${mon.pid}-${i}`} className="encounter">
           <h2>{speciesName(mon.species)} salvaje</h2>
           <p className="mono">{`Nv. ${mon.level} · PS ${mon.hp}/${mon.maxHp}`}</p>

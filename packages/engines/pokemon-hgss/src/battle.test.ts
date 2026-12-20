@@ -1,8 +1,8 @@
 import { isUnavailable, MemoryView, unavailable } from '@ss-link/core';
-import { encodePartyPk4, type PartyReader } from '@ss-link/family-pokemon';
+import { encodePartyPk4, encodeText4, type PartyReader } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { battleReader, battleVia, findBattlePointer, NO_BATTLE, NOT_WILD, readBattle, searchBattle } from './battle';
+import { battleReader, battleVia, findBattlePointer, NO_BATTLE, readBattle, searchBattle } from './battle';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const at = (addr: number) => addr - MAIN.base;
@@ -27,16 +27,44 @@ function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnTyp
   mons.forEach((m, i) => buf.set(encodePartyPk4(m), at(addr) + 8 + i * 236));
 }
 
-/** RAM en combate (o, con `inBattle: false`, como fuera de combate: en +0x6C hay un 1, no un puntero). */
-function ram({ inBattle = true, enemies = [hoothoot], pointer = true, stale = false, decoy = false } = {}) {
+/** El contexto del combate (`BattleContext`), con el hueco del equipo de cada combatiente en +0x21AC. */
+const CTX = 0x022c3000;
+const OTHER_PARTY = 0x022cb8ac;
+
+/**
+ * RAM en combate (o, con `inBattle: false`, como fuera de combate: en +0x6C hay un 1, no un puntero). `type` es el tipo
+ * de combate del juego; `selected`, el hueco de cada combatiente (jugador, rival, jugador 2, rival 2); `names`, los de los
+ * cuatro entrenadores; `others`, el equipo del rival 2 (+0x74), que solo usa el juego en los combates de dos entrenadores.
+ */
+function ram({
+  inBattle = true,
+  enemies = [hoothoot],
+  pointer = true,
+  stale = false,
+  decoy = false,
+  type = 0,
+  selected = [0, 0, 0, 0] as number[] | null,
+  names = ['', '', '', ''],
+  others = null as ReturnType<typeof partyMon>[] | null,
+} = {}) {
   const buf = new Uint8Array(MAIN.size);
   const dv = new DataView(buf.buffer);
   if (pointer) dv.setUint32(at(POINTER), ROOT, true);
   if (inBattle) {
+    dv.setUint32(at(ROOT + 0x2c), type, true);
+    if (selected) {
+      dv.setUint32(at(ROOT + 0x30), CTX, true);
+      buf.set(selected, at(CTX + 0x21ac));
+    }
+    names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
     dv.setUint32(at(ROOT + 0x6c), ENEMY_PARTY, true);
     writeParty(dv, buf, PLAYER_PARTY, [chikorita]);
     writeParty(dv, buf, ENEMY_PARTY, enemies);
+    if (others) {
+      dv.setUint32(at(ROOT + 0x74), OTHER_PARTY, true);
+      writeParty(dv, buf, OTHER_PARTY, others);
+    }
   } else {
     dv.setUint32(at(ROOT + 0x68), 0x02353250, true);
     dv.setUint32(at(ROOT + 0x6c), 1, true);
@@ -50,9 +78,64 @@ function ram({ inBattle = true, enemies = [hoothoot], pointer = true, stale = fa
   return new MemoryView(MAIN, buf);
 }
 
+/** Tipos de combate del juego (`BATTLE_TYPE_*` de pret). */
+const TYPE = { trainer: 1, doubles: 2, link: 4, multi: 8 };
+const bellsprout = (pid: number) => partyMon({ pid, species: 69, nickname: 'BELLSPROUT', level: 3, hp: 16, maxHp: 16 });
+
 describe('readBattle', () => {
-  test('en combate: los dos equipos', () => {
-    expect(readBattle(ram(), ROOT, pids)).toMatchObject({ player: [{ species: 152 }], opponent: [{ species: 163, ability: 51 }] });
+  test('en combate: tu equipo y el bando rival', () => {
+    expect(readBattle(ram(), ROOT, pids)).toMatchObject({ player: [{ species: 152 }], foes: [{ mons: [{ species: 163, ability: 51 }] }] });
+  });
+
+  test('un salvaje: sin entrenador y en el campo', () => {
+    expect(readBattle(ram(), ROOT, pids)).toMatchObject({ kind: 'wild', foes: [{ trainer: null, active: [0] }] });
+  });
+
+  test('un entrenador: su nombre, su equipo entero y quién está en el campo', () => {
+    const enemies = [bellsprout(7), bellsprout(7), bellsprout(7)];
+    const start = readBattle(ram({ type: TYPE.trainer, enemies, names: ['CHASE', 'NICO', 'CHASE', ''] }), ROOT, pids);
+    expect(start).toMatchObject({ kind: 'trainer', foes: [{ trainer: 'NICO', active: [0] }] });
+    expect(start?.foes).toHaveLength(1);
+    expect(start?.foes[0].mons).toHaveLength(3);
+    const later = readBattle(ram({ type: TYPE.trainer, enemies, names: ['CHASE', 'NICO'], selected: [0, 1, 0, 0] }), ROOT, pids);
+    expect(later?.foes[0].active).toEqual([1]);
+  });
+
+  test('un doble de un solo entrenador: un bando con dos en el campo', () => {
+    const view = ram({ type: TYPE.trainer | TYPE.doubles, enemies: [bellsprout(1), bellsprout(2), bellsprout(3)], selected: [0, 0, 1, 2] });
+    expect(readBattle(view, ROOT, pids)?.foes).toEqual([expect.objectContaining({ active: [0, 2] })]);
+  });
+
+  test('dos entrenadores a la vez: dos bandos, cada uno con su equipo y su nombre', () => {
+    const view = ram({
+      type: TYPE.trainer | TYPE.doubles | TYPE.multi,
+      enemies: [bellsprout(1), bellsprout(2)],
+      others: [sentret],
+      names: ['', 'NICO', '', 'EDMOND'],
+      selected: [0, 1, 0, 0],
+    });
+    expect(readBattle(view, ROOT, pids)?.foes).toMatchObject([
+      { trainer: 'NICO', active: [1], mons: [{ species: 69 }, { species: 69 }] },
+      { trainer: 'EDMOND', active: [0], mons: [{ species: 161 }] },
+    ]);
+  });
+
+  test('unos salvajes en pareja (sin el bit de entrenador): dos bandos, sin nombre', () => {
+    const view = ram({ type: TYPE.doubles | TYPE.link | TYPE.multi, others: [sentret], names: ['', 'X', '', 'Y'] });
+    expect(readBattle(view, ROOT, pids)).toMatchObject({ kind: 'wild', foes: [{ trainer: null, active: [0] }, { trainer: null, active: [0] }] });
+  });
+
+  test('un hueco fuera del equipo, o sin contexto: nadie en el campo, y el resto vale', () => {
+    const out = readBattle(ram({ type: TYPE.trainer, enemies: [bellsprout(1)], selected: [0, 5, 0, 0], names: ['', 'NICO'] }), ROOT, pids);
+    expect(out?.foes[0]).toMatchObject({ trainer: 'NICO', active: [] });
+    expect(readBattle(ram({ type: TYPE.trainer, selected: null }), ROOT, pids)?.foes[0].active).toEqual([]);
+  });
+
+  test('un nombre vacío o ilegible es null', () => {
+    const view = ram({ type: TYPE.trainer, names: ['', ''] });
+    expect(readBattle(view, ROOT, pids)?.foes[0].trainer).toBeNull();
+    view.raw.fill(0x00, at(ROOT + 0xac + 0x34 + 0x14), at(ROOT + 0xac + 0x34 + 0x24));
+    expect(readBattle(view, ROOT, pids)?.foes[0].trainer).toBeNull();
   });
 
   test('fuera de combate: null', () => {
@@ -78,7 +161,7 @@ describe('readBattle', () => {
 
 describe('localizar el combate', () => {
   test('con el puntero de la versión', () => {
-    expect(battleVia(POINTER)(ram(), pids)?.opponent).toHaveLength(1);
+    expect(battleVia(POINTER)(ram(), pids)?.foes[0].mons).toHaveLength(1);
     expect(battleVia(POINTER)(ram({ inBattle: false }), pids)).toBeNull();
   });
 
@@ -104,14 +187,14 @@ describe('localizar el combate', () => {
       expect(search(out, pids)).toBeNull(); // busca y no hay
       expect(search(ram(), pids)).toBeNull(); // aún no toca volver a buscar
       vi.advanceTimersByTime(5000);
-      expect(search(ram(), pids)?.opponent).toHaveLength(1);
+      expect(search(ram(), pids)?.foes[0].mons).toHaveLength(1);
     });
 
     test('con el puntero recordado, el combate siguiente se encuentra sin volver a buscar', () => {
       const search = searchBattle();
-      expect(search(ram(), pids)?.opponent).toHaveLength(1); // busca y lo encuentra
+      expect(search(ram(), pids)?.foes[0].mons).toHaveLength(1); // busca y lo encuentra
       expect(search(ram({ inBattle: false }), pids)).toBeNull(); // fin del combate
-      expect(search(ram(), pids)?.opponent).toHaveLength(1); // otro combate, dentro del plazo: sin buscar
+      expect(search(ram(), pids)?.foes[0].mons).toHaveLength(1); // otro combate, dentro del plazo: sin buscar
     });
   });
 });
@@ -122,7 +205,11 @@ describe('battleReader', () => {
 
   test('un salvaje: su tarjeta completa', () => {
     const r = battleReader(ctx(ram()), party(), [{ locate: battleVia(POINTER), source: 'engine' }]).read();
-    expect(r).toMatchObject({ source: 'engine', opponents: [{ species: 163, level: 2, ability: 51, nickname: 'HOOTHOOT' }] });
+    expect(r).toMatchObject({
+      source: 'engine',
+      kind: 'wild',
+      foes: [{ trainer: null, active: [0], mons: [{ species: 163, level: 2, ability: 51, nickname: 'HOOTHOOT' }] }],
+    });
   });
 
   test('sin combate, con motivo (y nunca la copia vieja)', () => {
@@ -130,9 +217,9 @@ describe('battleReader', () => {
     expect(r).toEqual({ unavailable: true, reason: NO_BATTLE });
   });
 
-  test('un equipo rival de varios (un entrenador): aún no, con motivo', () => {
-    const r = battleReader(ctx(ram({ enemies: [hoothoot, sentret] })), party(), [{ locate: battleVia(POINTER), source: 'engine' }]).read();
-    expect(r).toEqual({ unavailable: true, reason: NOT_WILD });
+  test('un entrenador también se da, con su equipo entero', () => {
+    const r = battleReader(ctx(ram({ type: TYPE.trainer, enemies: [hoothoot, sentret], names: ['', 'NICO'] })), party(), [{ locate: battleVia(POINTER), source: 'engine' }]).read();
+    expect(r).toMatchObject({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [{ species: 163 }, { species: 161 }] }] });
   });
 
   test('sin memoria o sin equipo propio, no disponible', () => {
@@ -147,7 +234,7 @@ describe('battleReader', () => {
       { locate: searchBattle(), source: 'scan' as const },
     ];
     const r = battleReader(ctx(ram()), party(), locators).read();
-    expect(r).toMatchObject({ source: 'scan', opponents: [{ species: 163 }] });
+    expect(r).toMatchObject({ source: 'scan', foes: [{ mons: [{ species: 163 }] }] });
   });
 
   test('si el puntero de la versión vale, no busca: engine', () => {

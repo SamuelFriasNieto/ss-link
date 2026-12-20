@@ -1,20 +1,33 @@
-// El combate de HG/SS: una estructura en memoria dinámica, con un puntero fijo en cada versión (`battlePointer`).
-// Dentro, cuatro punteros a equipos de combate: +0x68 el jugador, +0x6C el rival, +0x70 y +0x74 los otros dos de un
-// combate doble (fase 2). Cada equipo de combate tiene la forma del equipo del jugador: se lee con `readParty`.
-// Al huir, el juego deja una copia suelta y vieja del salvaje: aquí nunca vale un PK4 suelto, solo la estructura entera.
+// El combate de HG/SS (`BattleSystem` en pret): una estructura en memoria dinámica, con un puntero fijo en cada versión
+// (`battlePointer`). Dentro, el tipo de combate (+0x2C), su contexto (+0x30), cuatro punteros a equipos de combate (+0x68
+// el jugador, +0x6C el rival, +0x70 y +0x74 los otros dos de un doble) y los cuatro entrenadores (+0xAC, 0x34 bytes cada
+// uno, con el nombre en +0x14). En el contexto, +0x21AC dice qué hueco de su equipo tiene en el campo cada combatiente
+// (`selectedMonIndex`): comprobado con HeartGold EU. Cada equipo de combate tiene la forma del equipo del jugador: se lee
+// con `readParty`. Al huir, el juego deja una copia suelta y vieja del salvaje: aquí nunca vale un PK4 suelto, solo la
+// estructura entera. Los Pokémon iguales de un entrenador comparten PID: quién está en el campo no se puede saber por él.
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
-import { type BattleReader, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
+import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
 
-export const BATTLE_LAYOUT = { player: 0x68, opponent: 0x6c } as const;
+export const BATTLE_LAYOUT = { type: 0x2c, context: 0x30, player: 0x68, opponent: 0x6c, others: 0x74, trainers: 0xac } as const;
+/** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
+const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
+/** En el contexto del combate, el hueco del equipo de cada combatiente (jugador, rival, jugador 2, rival 2). */
+const SELECTED = 0x21ac;
+/** Tipos de combate (`BATTLE_TYPE_*` de pret). */
+const TYPE = { trainer: 1, doubles: 2, multi: 8 } as const;
+/** Los combatientes rivales: el 1 y el 3. */
+const FOE = 1;
+const FOE2 = 3;
+
 export const NO_BATTLE = 'No hay combate';
-export const NOT_WILD = 'No hay un salvaje en combate';
 
 /** Recorrer los 4 MiB de memoria cuesta varios milisegundos: no se repite en cada lectura (como en save-block.ts). */
 const RETRY_MS = 5000;
 
 export interface BattleSides {
   player: PartyMon[];
-  opponent: PartyMon[];
+  kind: 'wild' | 'trainer';
+  foes: BattleSide[];
 }
 
 /** El puntero guardado en `addr`, si apunta dentro de la RAM. */
@@ -30,12 +43,45 @@ const fullParty = (view: MemoryView, addr: number | null): PartyMon[] | null => 
   return mons && mons.length === view.u32(addr + 4) ? mons : null;
 };
 
-/** Los dos lados del combate en `root`, si es un combate válido en el que está tu equipo; si no, null. */
+/** El nombre del entrenador del combatiente `battler`, o null si está vacío o no se lee. */
+function trainerName(view: MemoryView, root: number, battler: number): string | null {
+  const at = root + BATTLE_LAYOUT.trainers + battler * TRAINER.size + TRAINER.name;
+  const units = new Uint16Array(TRAINER.chars);
+  for (let i = 0; i < TRAINER.chars; i++) {
+    const u = view.u16(at + i * 2);
+    if (u === null) return null;
+    units[i] = u;
+  }
+  const name = decodeText4(units).trim();
+  return name && !name.includes('?') ? name : null;
+}
+
+/**
+ * Los lados del combate en `root`, si es un combate válido en el que está tu equipo; si no, null. Lo que no cuadra del
+ * resto (el hueco en el campo, el nombre) se deja sin saber, sin tirar el combate.
+ */
 export function readBattle(view: MemoryView, root: number, playerPids: ReadonlySet<number>): BattleSides | null {
   const player = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.player));
   const opponent = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.opponent));
   if (!player || !opponent || !player.some((m) => playerPids.has(m.pid))) return null;
-  return { player, opponent };
+  const type = view.u32(root + BATTLE_LAYOUT.type) ?? 0;
+  const kind = type & TYPE.trainer ? 'trainer' : 'wild';
+  const context = pointerAt(view, root + BATTLE_LAYOUT.context);
+  /** El hueco en el campo del combatiente, si es uno de su equipo. */
+  const slot = (battler: number, mons: PartyMon[]): number[] => {
+    const s = context === null ? null : view.u8(context + SELECTED + battler);
+    return s !== null && s < mons.length ? [s] : [];
+  };
+  const side = (battler: number, mons: PartyMon[], active: number[]): BattleSide => ({
+    trainer: kind === 'trainer' ? trainerName(view, root, battler) : null,
+    mons,
+    active,
+  });
+  // Con dos entrenadores (o unos salvajes en pareja), cada combatiente rival tiene su equipo; si no, los dos usan el del 1.
+  const others = type & TYPE.multi ? fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.others)) : null;
+  if (others) return { player, kind, foes: [side(FOE, opponent, slot(FOE, opponent)), side(FOE2, others, slot(FOE2, others))] };
+  const active = type & TYPE.doubles ? [...new Set([...slot(FOE, opponent), ...slot(FOE2, opponent)])] : slot(FOE, opponent);
+  return { player, kind, foes: [side(FOE, opponent, active)] };
 }
 
 /** Dónde está el combate ahora mismo (o null si no hay). */
@@ -97,9 +143,8 @@ export interface BattleLocator {
 }
 
 /**
- * Fase 1: solo el rival de un combate contra un salvaje (el equipo rival tiene un único Pokémon). Prueba los
- * localizadores en orden: el puntero de la versión primero y, si la ROM solo coincide por código (sus datos pueden no
- * ser los suyos), la búsqueda después.
+ * El combate en marcha, por bandos (ADR 0024). Prueba los localizadores en orden: el puntero de la versión primero y, si
+ * la ROM solo coincide por código (sus datos pueden no ser los suyos), la búsqueda después.
  */
 export function battleReader(ctx: Pick<SessionContext, 'memory'>, party: PartyReader, locators: BattleLocator[]): BattleReader {
   return {
@@ -111,9 +156,7 @@ export function battleReader(ctx: Pick<SessionContext, 'memory'>, party: PartyRe
       const pids = new Set(own.mons.map((m) => m.pid));
       for (const { locate, source } of locators) {
         const battle = locate(view, pids);
-        if (!battle) continue;
-        if (battle.opponent.length !== 1) return unavailable(NOT_WILD);
-        return { opponents: battle.opponent, source };
+        if (battle) return { kind: battle.kind, foes: battle.foes, source };
       }
       return unavailable(NO_BATTLE);
     },

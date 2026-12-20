@@ -1,11 +1,15 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
 import { BATTLE, GAME_TEXT, serveNames } from '@ss-link/family-pokemon';
 import type { EncounterMsg, EncounterPanelMessage } from '../messages';
+import { Seen } from './seen';
 
 export const ENCOUNTER_PANEL_ID = 'encounter-panel';
 const REFRESH_EVERY_FRAMES = 6;
 
-/** Rival en combate: cada 6 fotogramas lee BATTLE y envía los rivales a su interfaz, o el motivo si no hay; y los nombres del juego (ADR 0042). */
+/**
+ * Rival en combate: cada 6 fotogramas lee BATTLE y envía a su interfaz los bandos rivales, con lo que ya se ha desvelado
+ * de cada uno, o el motivo si no hay combate; y los nombres del juego (ADR 0042).
+ */
 export const encounterPanelLogic: FeaturePlugin = {
   kind: 'feature',
   id: ENCOUNTER_PANEL_ID,
@@ -14,10 +18,16 @@ export const encounterPanelLogic: FeaturePlugin = {
   requiresPorts: [UI_BRIDGE],
   activate(ctx) {
     const channel = ctx.ports.get(UI_BRIDGE)!.channel<EncounterPanelMessage>(ENCOUNTER_PANEL_ID);
+    const seen = new Seen();
     const read = (): EncounterMsg => {
       const cap = ctx.capabilities.get(BATTLE);
       const battle = isUnavailable(cap) ? cap : cap.read();
-      return isUnavailable(battle) ? { reason: battle.reason } : { opponents: battle.opponents };
+      if (isUnavailable(battle)) {
+        seen.none();
+        return { reason: battle.reason };
+      }
+      const revealed = seen.see(battle.kind, battle.foes);
+      return { kind: battle.kind, foes: battle.foes.map((side, i) => ({ ...side, seen: revealed[i] })) };
     };
     const sendNames = () => void serveNames(ctx.capabilities.get(GAME_TEXT), (n) => channel.post(n));
     const subs = [
