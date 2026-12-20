@@ -18,6 +18,7 @@
 //     tope y tope-pareja: misma copia de Totodile, con recorte, guardado y recarga en procesos independientes.
 //     Hard y Harder: Pegaso contra dos copias con Totodile al nivel 14 en el segundo hueco. Guarda y vuelve a abrir ambas.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
+//     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Juego (#121).
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
@@ -759,6 +760,8 @@ const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - b
 /**
  * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el sabio pasa a ser Pegaso, que
  * trae sus Pokémon de más. solo-niveles: el sabio, 5 niveles por encima del equipo. solo-normal: no se retiene nada.
+ * solo-app: como solo-niveles, pero por el panel de amigos, sin sala ni pareja: la ventana pide los ajustes propios
+ * (`solo-settings`) y el panel los pasa al motor y suelta el combate (#121).
  */
 async function soloScenario(name: string): Promise<void> {
   console.log(`\n== ${name}`);
@@ -768,8 +771,11 @@ async function soloScenario(name: string): Promise<void> {
     'solo-harder': { difficulty: 'Harder', bosses: null, trainers: null },
     'solo-niveles': { difficulty: 'Normal', bosses: null, trainers: 5 },
     'solo-normal': { difficulty: 'Normal', bosses: null, trainers: null },
+    'solo-app': { difficulty: 'Normal', bosses: null, trainers: 5 },
   }[name] as DuoSettings | undefined;
   if (!settings) return check(false, `no conozco el caso ${name}`);
+  const viaApp = name === 'solo-app';
+  const server = viaApp ? await startLocalServer() : null;
   const shot = (what: string) => (shotsDir ? p.ask({ op: 'shot', file: join(shotsDir, `${name}-${what}.png`) }) : null);
   try {
     console.log(await p.label);
@@ -780,10 +786,33 @@ async function soloScenario(name: string): Promise<void> {
     await p.run(420);
     const before = await p.ask<Save>({ op: 'save' });
     const top = Math.max(...before.mons.filter((m) => !m.egg).map((m) => m.level));
-    await p.ask({ op: 'expect', partner: false });
-    await p.ask({ op: 'solo', settings });
+    if (server) {
+      const panel = async () => (await p.ask<{ panel: FriendPanelMsg | null }>({ op: 'panel' })).panel;
+      await p.ask({ op: 'app', url: server.url, name: 'Ana' });
+      await p.run(60);
+      const factory = (await panel())?.solo;
+      check(JSON.stringify(factory) === JSON.stringify({ difficulty: 'Normal', bosses: null, trainers: null }), `sin pareja, el panel ofrece los ajustes a solas de fábrica: ${JSON.stringify(factory)}`);
+      await p.ask({ op: 'click', request: { t: 'solo-settings', settings } });
+      check(JSON.stringify((await panel())?.solo) === JSON.stringify(settings), 'y guarda lo que pide la ventana');
+    } else {
+      await p.ask({ op: 'expect', partner: false });
+      await p.ask({ op: 'solo', settings });
+    }
     await p.run(90);
     const inMap = async () => (await p.ask({ op: 'where' })) !== null;
+    if (viaApp) {
+      // El panel suelta el combate retenido en cuanto aparece: se mira el equipo del sabio al empezar.
+      for (let i = 0; i < 60 && (await inMap()); i++) {
+        await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
+        await p.run(16);
+      }
+      await p.run(120);
+      const team = await p.ask<number[][]>({ op: 'opponents' });
+      check(team.length > 0 && team.every((m) => m[1] >= top + 5), `por el panel, el sabio a nivel ${top + 5} o más: ${JSON.stringify(team)}`);
+      await p.run(480);
+      await shot('combate');
+      return;
+    }
     for (let i = 0; i < 60 && !p.challenge && (await inMap()); i++) {
       await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
       await p.run(16);
@@ -811,6 +840,7 @@ async function soloScenario(name: string): Promise<void> {
     check(p.phase === 'busy' && !(await inMap()), 'el combate del juego empieza, y mientras está ocupado');
   } finally {
     p.kill();
+    await server?.close();
   }
 }
 
