@@ -346,6 +346,16 @@ export class Duo {
     return id !== null && theirs && this.mine.run && sameRun(theirs, this.mine.run) ? { id, name: this.name(id) } : null;
   }
 
+  /** La partida cargada, o null si no hay (otro juego, la pantalla de título). */
+  get run(): StoryRun | null {
+    return this.mine.run;
+  }
+
+  /** Si esta partida tiene pareja, esté o no en la sala, o null mientras no se sabe (se está leyendo). */
+  get paired(): boolean | null {
+    return this.record === undefined ? null : !!this.record;
+  }
+
   get settings(): DuoSettings {
     const { difficulty, bosses, trainers } = this.record?.settings ?? { difficulty: 'Normal', bosses: -2, trainers: -2 };
     return { difficulty, bosses, trainers };

@@ -41,6 +41,11 @@ export interface FriendPanelMsg {
   friends: FriendView[];
   /** Solo si hay algo que enseñar: una pregunta o una pareja. */
   duo?: DuoPanel;
+  /**
+   * Los ajustes propios de los combates a solas (ADR 0047): solo sin pareja, con una partida y con un motor que los
+   * aplique. Con pareja valen los suyos, y estos se conservan sin enseñarse.
+   */
+  solo?: DuoSettings;
 }
 
 /**
@@ -56,6 +61,8 @@ export type FriendPanelRequest =
   | { t: 'duo-end' }
   /** Ajustes compartidos para los siguientes combates. */
   | { t: 'duo-settings'; settings: DuoSettings }
+  /** Ajustes propios para los siguientes combates a solas. */
+  | { t: 'solo-settings'; settings: DuoSettings }
   /** Unirse o no al combate de la pareja, y si hacerlo siempre sin preguntar. */
   | { t: 'battle-answer'; yes: boolean; always: boolean }
   /** Volver a preguntar antes de unirse. */

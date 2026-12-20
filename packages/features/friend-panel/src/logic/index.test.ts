@@ -514,3 +514,75 @@ test('el anuncio de reto exige capacidad y juego compatible, sin pareja ni cambi
   expect(s.battleSent).toEqual([]);
   expect(s.sent).toEqual([]);
 });
+
+describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
+  const NORMAL = { difficulty: 'Normal', bosses: null, trainers: null };
+  const harder = { difficulty: 'Harder', bosses: 2, trainers: null };
+  /** Un motor con dificultad: apunta los ajustes a solas que recibe. */
+  const withDifficulty = (solo = true) => {
+    const got: unknown[] = [];
+    const duel: DuoBattle = {
+      available: () => true,
+      expect: () => {},
+      phase: () => 'idle',
+      challenge: () => null,
+      fightAlone: () => {},
+      fightTogether: () => {},
+      join: () => {},
+      cancel: () => {},
+      partnerGone: () => {},
+      exchange: () => [],
+      outcome: () => null,
+      moves: () => [],
+      learn: () => {},
+      alone: () => false,
+      fighterLevel: () => 14,
+      ...(solo ? { soloSettings: (s) => void got.push(s) } : {}),
+    };
+    return { duel, got };
+  };
+
+  test('sin pareja, la ventana recibe los propios (de fábrica, el juego tal cual) y los cambia; el motor los recibe', () => {
+    const { duel, got } = withDifficulty();
+    const s = setup({ story: true, duel });
+    s.frames(31); // la partida se mira en el fotograma 30, y el motor recibe sus ajustes en el siguiente
+    expect(s.last().solo).toEqual(NORMAL);
+    expect(got.at(-1)).toEqual(NORMAL);
+    s.ui({ t: 'solo-settings', settings: harder });
+    expect(s.last().solo).toEqual(harder);
+    s.frames(1);
+    expect(got.at(-1)).toEqual(harder);
+    s.ui({ t: 'solo-settings', settings: { difficulty: 'Imposible', bosses: null, trainers: null } });
+    expect(s.last().solo).toEqual(harder);
+  });
+
+  test('con pareja no salen los propios: el motor recibe los de la pareja', () => {
+    const { duel, got } = withDifficulty();
+    const s = setup({ story: true, duel });
+    s.frames(30);
+    s.ui({ t: 'solo-settings', settings: harder });
+    s.setPeers([pablo]);
+    s.receiveDuo('p1', { v: 1, t: 'state', run: eco, partner: null, beaten: [], trainers: [] });
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    s.ui({ t: 'duo-answer', yes: true });
+    s.frames(1);
+    expect(s.last()).not.toHaveProperty('solo');
+    expect(s.last().duo?.partner?.settings).toEqual({ difficulty: 'Normal', bosses: -2, trainers: -2 });
+    expect(got.at(-1)).toEqual({ difficulty: 'Normal', bosses: -2, trainers: -2 });
+  });
+
+  test('sin historia, o con un motor sin ajustes a solas, ni apartado ni petición', () => {
+    const plain = withDifficulty(false);
+    const s = setup({ story: true, duel: plain.duel });
+    s.frames(30);
+    expect(s.last()).not.toHaveProperty('solo');
+    s.ui({ t: 'solo-settings', settings: harder });
+    expect(s.last()).not.toHaveProperty('solo');
+
+    const { duel, got } = withDifficulty();
+    const other = setup({ duel });
+    other.frames(30);
+    expect(other.last()).not.toHaveProperty('solo');
+    expect(got.at(-1)).toBeNull();
+  });
+});
