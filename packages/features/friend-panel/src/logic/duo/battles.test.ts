@@ -872,6 +872,18 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
     expect(samuel.duel.log).toEqual(['juntos']);
   });
 
+  test('con un reto aceptado (la partida reservada), «Unirme desde aquí» no se puede', () => {
+    behind('league-will', 'league-koga');
+    ana.duel.challenged(koga);
+    room.run(100);
+    samuel.reserved = true;
+    room.run(100);
+    expect(samuel.battles.awaits()).toEqual({ names: ['Koga'], join: false });
+    samuel.battles.joinNow();
+    room.run(100);
+    expect(samuel.duel.log).not.toContain('se une');
+  });
+
   test('si quien espera se va de la sala, el aviso desaparece', () => {
     behind('league-will', 'league-koga');
     ana.duel.challenged(koga);

@@ -146,9 +146,10 @@ export class DuoBattles {
     return b.step === 'asking' && b.seat !== undefined && this.them?.ahead?.includes(b.seat) === true;
   }
 
+  /** Con la partida reservada para un reto (desde que se acepta hasta que se restaura), no. */
   private canJoinNow(): boolean {
     const duel = this.deps.duel();
-    return this.battle === null && duel !== null && duel.phase() === 'idle' && duel.available() === true;
+    return this.battle === null && duel !== null && duel.phase() === 'idle' && duel.available() === true && !this.deps.reserved?.();
   }
 
   /** En cada fotograma: hace avanzar el combate del juego y todo lo que depende de él. */
