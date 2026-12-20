@@ -286,6 +286,25 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
     expect(gains(100)).toEqual({ exp: [192, 192, 192, 192, 0, 0], joins: [6, 0, 0, 0] });
   });
 
+  /** El combate acaba ganado, y lo que cuenta el aviso. */
+  const told = () => {
+    g.w(ADDR.setup + SETUP.result, 1);
+    frames(1);
+    g.runTask(3);
+    frames(10);
+    return duel.outcome();
+  };
+
+  test('al acabar cuenta lo que ha ganado cada uno de esta partida, también los que cobran desde fuera', () => {
+    gains(50);
+    expect(told()?.exp).toEqual([192, 96, 96, 96, 96, 96].map((exp, i) => ({ name: `M${i + 1}`, exp })));
+  });
+
+  test('al acabar no cuenta a quien no ha ganado nada', () => {
+    gains(0);
+    expect(told()?.exp).toEqual([{ name: 'M1', exp: 192 }]);
+  });
+
   test('apagado, solo el que luchó, y nadie se pone detrás', () => {
     expect(gains(0)).toEqual({ exp: [192, 0, 0, 0, 0, 0], joins: [0, 0, 0, 0] });
   });
