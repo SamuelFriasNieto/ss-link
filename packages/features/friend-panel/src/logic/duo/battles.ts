@@ -35,6 +35,11 @@ export interface BattlesDeps {
   now?: () => number;
   /** Desde que acepta un reto hasta que el motor termina de restaurar la partida. */
   reserved?: () => boolean;
+  /**
+   * Los ajustes de los combates que acaben a solas (ADR 0047): los de la pareja si la hay, los propios si no, o null para
+   * dejarlos como en el juego. Sin ella, null.
+   */
+  solo?: () => DuoSettings | null;
 }
 
 type Step =
@@ -131,7 +136,10 @@ export class DuoBattles {
   frame(): void {
     const duel = this.deps.duel();
     if (!duel) return;
-    if (this.deps.reserved?.()) {
+    // Antes de mirar el combate que espera: `fightAlone` aplica los últimos recibidos. El de un reto reservado, como en el juego.
+    const reserved = this.deps.reserved?.() === true;
+    duel.soloSettings?.(reserved ? null : (this.deps.solo?.() ?? null));
+    if (reserved) {
       // Avisa a la pareja y suelta incluso un encuentro retenido entre dos fotogramas.
       const partner = this.deps.partner();
       if (partner && this.told !== partner.id + ':reserved') {

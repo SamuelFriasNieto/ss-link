@@ -60,7 +60,9 @@ interface DuoRecord extends DuoProgress {
 }
 
 const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, '0')).join('');
-const storageKey = (run: StoryRun) => `duo/${run.story}-${run.trainerId}-${hex(run.name)}.json`;
+/** El nombre del archivo de una partida en `STORAGE`, dentro de `folder`: historia, ID y nombre en hex. */
+export const runFile = (folder: string, run: StoryRun) => `${folder}/${run.story}-${run.trainerId}-${hex(run.name)}.json`;
+const storageKey = (run: StoryRun) => runFile('duo', run);
 
 const NOTHING: DuoProgress = { beaten: [], trainers: [] };
 const only = ({ beaten, trainers }: DuoProgress): DuoProgress => ({ beaten, trainers });
