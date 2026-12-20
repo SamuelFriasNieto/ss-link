@@ -377,6 +377,10 @@ test('Retar y Combate usan las mismas opciones, recortadas al saldo y al equipo'
   send({ friends, dialog: { peer: 'p1', step: 'options' } });
   expect(screen.getByText('Sin apuesta')).toBeTruthy();
   expect(screen.getAllByRole('checkbox').every(c => !(c as HTMLInputElement).checked)).toBe(true);
+  const slider = screen.getByRole('slider', { name: 'Apuesta' });
+  expect(fireEvent.mouseDown(slider)).toBe(true);
+  fireEvent.change(slider, { target: { value: '800' } });
+  expect(screen.getByText('Apuesta · ₽800')).toBeTruthy();
   click('Todo');
   click('Con EXP y EVs');
   click('Combate doble');

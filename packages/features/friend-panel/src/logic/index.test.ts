@@ -75,7 +75,7 @@ function fakeNetwork() {
     duoSent: sentOn.get(DUO_CHANNEL)!,
     challengeSent: sentOn.get(CHALLENGE_CHANNEL)!,
     battleSent: sentOn.get(BATTLE_CHANNEL)!,
-    challenge: (msg: unknown) => msgCbs.get(CHALLENGE_CHANNEL)?.forEach(cb => cb('p1', msg)),
+    challenge: (msg: unknown, from = 'p1') => msgCbs.get(CHALLENGE_CHANNEL)?.forEach(cb => cb(from, msg)),
     receiveBattle: (from: string, msg: unknown) => msgCbs.get(BATTLE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     setPeers: (p: RoomPeer[]) => ((peers = p), peerCbs.forEach((cb) => cb(p))),
     receive: (from: string, msg: unknown) => msgCbs.get(FRIEND_PANEL_ID)?.forEach((cb) => cb(from, msg)),
@@ -644,4 +644,23 @@ test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto'
   expect(s.last().dialog).toEqual(d);
   s.ui({ t: 'challenge-close', id: 'p1', token: d.token });
   expect(s.last().dialog).toBeUndefined();
+});
+
+test('una respuesta tardía no acepta el reto de otro jugador con el mismo identificador remoto', () => {
+  const s = readyRoom();
+  s.setPeers([pablo, { ...pablo, id: 'p2', name: 'Ana' }]);
+  s.challenge(s.hello, 'p2');
+  const offer = (id: string, wager: number) => {
+    const ready = s.challengeSent.find(m => m.to === id)?.msg as { source: string };
+    const route = { v: 1, source: 'other', owner: 'other', target: ready.source, n: 1 };
+    s.challenge({ ...route, t: 'offer', options: { wager, double: false, exp: false } }, id);
+    return route;
+  };
+  const first = offer('p1', 0);
+  const d = s.last().dialog;
+  if (d?.step !== 'incoming') throw new Error('Falta el reto');
+  s.challenge({ ...first, t: 'cancel' });
+  offer('p2', 300);
+  s.ui({ t: 'challenge-answer', token: d.token, yes: true });
+  expect(s.last().dialog).toMatchObject({ step: 'incoming', peer: 'p2', options: { wager: 300 } });
 });

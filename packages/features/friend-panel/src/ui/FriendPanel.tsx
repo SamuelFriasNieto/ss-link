@@ -20,6 +20,7 @@ function Dialog({ title, children, onEscape }: { title: string; children: ReactN
   };
   // Un clic en el fondo no se lleva el foco: si no, las teclas volverían al juego con el diálogo abierto.
   const keepFocus = (e: MouseEvent) => {
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
     box.current?.focus();
   };

@@ -110,7 +110,8 @@ export class Challenges {
 
   token() {
     const route = this.current?.route;
-    return route && route.owner + ':' + route.n;
+    // La sesión local distingue a dos rivales aunque ambos elijan el mismo identificador.
+    return route && [route.source, route.owner, route.n].join(':');
   }
 
   pending() {
