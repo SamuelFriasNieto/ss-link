@@ -60,7 +60,9 @@ interface DuoRecord extends DuoProgress {
 }
 
 const hex = (s: string) => Array.from(new TextEncoder().encode(s), (b) => b.toString(16).padStart(2, '0')).join('');
-const storageKey = (run: StoryRun) => `duo/${run.story}-${run.trainerId}-${hex(run.name)}.json`;
+/** El nombre del archivo de una partida en `STORAGE`, dentro de `folder`: historia, ID y nombre en hex. */
+export const runFile = (folder: string, run: StoryRun) => `${folder}/${run.story}-${run.trainerId}-${hex(run.name)}.json`;
+const storageKey = (run: StoryRun) => runFile('duo', run);
 
 const NOTHING: DuoProgress = { beaten: [], trainers: [] };
 const only = ({ beaten, trainers }: DuoProgress): DuoProgress => ({ beaten, trainers });
@@ -342,6 +344,16 @@ export class Duo {
     const id = this.partnerId();
     const theirs = id === null ? null : this.theirs.get(id)?.partner;
     return id !== null && theirs && this.mine.run && sameRun(theirs, this.mine.run) ? { id, name: this.name(id) } : null;
+  }
+
+  /** La partida cargada, o null si no hay (otro juego, la pantalla de título). */
+  get run(): StoryRun | null {
+    return this.mine.run;
+  }
+
+  /** Si esta partida tiene pareja, esté o no en la sala, o null mientras no se sabe (se está leyendo). */
+  get paired(): boolean | null {
+    return this.record === undefined ? null : !!this.record;
   }
 
   get settings(): DuoSettings {

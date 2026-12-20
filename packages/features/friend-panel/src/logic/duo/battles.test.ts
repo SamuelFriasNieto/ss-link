@@ -43,6 +43,9 @@ class FakeDuel implements DuoBattle {
   options?: DuoSettings;
   level?: number;
   fighterLevel = () => 17;
+  /** Los últimos ajustes a solas recibidos (undefined: nunca se han dado). */
+  solo?: DuoSettings | null;
+  soloSettings?: (settings: DuoSettings | null) => void = (settings) => void (this.solo = settings);
   fightTogether = (settings?: DuoSettings, level?: number) => {
     this.options = settings;
     this.level = level;
@@ -113,6 +116,7 @@ class Side {
   joinWild = true;
   near = true;
   reserved = false;
+  solo: DuoSettings | null = null;
   news: string[] = [];
   open = true;
   battles: DuoBattles;
@@ -126,6 +130,7 @@ class Side {
       joinWild: { get: () => this.joinWild, set: (on) => (this.joinWild = on) },
       near: () => this.near,
       reserved: () => this.reserved,
+      solo: () => this.solo,
       tell: (text) => void this.news.push(text),
       now: () => now,
     });
@@ -925,4 +930,41 @@ test('la reserva desarma salvajes y entrenadores, rechaza incluso una invitació
   samuel.reserved = false;
   room.run(1100);
   expect(ana.duel.expecting).toBe(true);
+});
+
+describe('los combates que acaban a solas (ADR 0047)', () => {
+  const harder: DuoSettings = { difficulty: 'Harder', bosses: 2, trainers: null };
+
+  test('en cada fotograma el motor recibe los ajustes que le tocan, o null', () => {
+    ana.solo = harder;
+    ana.battles.frame();
+    expect(ana.duel.solo).toEqual(harder);
+    ana.solo = null;
+    ana.battles.frame();
+    expect(ana.duel.solo).toBeNull();
+  });
+
+  test('con un reto reservado, null: el combate del reto no se toca', () => {
+    ana.solo = harder;
+    ana.reserved = true;
+    ana.duel.challenged();
+    ana.battles.frame();
+    expect(ana.duel.solo).toBeNull();
+    expect(ana.duel.log).toContain('a solas');
+  });
+
+  test('sin pareja, el combate retenido por los ajustes a solas se suelta a solas', () => {
+    room.connected = false;
+    ana.solo = harder;
+    ana.duel.challenged();
+    ana.battles.frame();
+    expect(ana.duel.solo).toEqual(harder);
+    expect(ana.duel.log).toEqual(['a solas']);
+  });
+
+  test('un motor sin ajustes a solas sigue funcionando', () => {
+    ana.duel.soloSettings = undefined;
+    ana.solo = harder;
+    expect(() => ana.battles.frame()).not.toThrow();
+  });
 });

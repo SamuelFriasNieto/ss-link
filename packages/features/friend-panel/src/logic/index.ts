@@ -24,6 +24,7 @@ import { Challenges } from './challenge/challenges';
 import { CHALLENGE_CHANNEL } from './challenge/wire';
 import { DuoBattles } from './duo/battles';
 import { Duo } from './duo/duo';
+import { Solo } from './duo/solo';
 import { isNear } from './duo/near';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
@@ -70,10 +71,19 @@ export const friendPanelLogic: FeaturePlugin = {
       const duel = ctx.capabilities.get(DUO_BATTLE);
       return !isUnavailable(duel) && !!duel.fighterLevel;
     };
+    /** Los ajustes propios de los combates a solas (ADR 0047), por partida. Por la sala no viajan. */
+    const solo = new Solo(ctx.ports.get(STORAGE) ?? null);
+    const supportsSolo = () => {
+      const duel = ctx.capabilities.get(DUO_BATTLE);
+      return !isUnavailable(duel) && !!duel.soloSettings;
+    };
+    /** Los que se aplican a solas: con pareja, los suyos; sin ella, los propios; mientras no se sabe, ninguno. */
+    const soloSettings = () => (duo.paired === null ? null : duo.paired ? duo.settings : solo.settings);
     let challenges: Challenges | null = null;
     const battles = new DuoBattles({
       reserved: () => challenges?.reserved() ?? false,
       settings: () => duo.settings,
+      solo: soloSettings,
       duel: () => {
         const duel = ctx.capabilities.get(DUO_BATTLE);
         return isUnavailable(duel) ? null : duel;
@@ -152,7 +162,8 @@ export const friendPanelLogic: FeaturePlugin = {
       if (pair.partner && supportsSettings()) pair.partner.settings = duo.settings;
       const noBattles = pair.partner?.here ? battles.reason() : null;
       const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
-      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}) };
+      const own = duo.paired === false && supportsSolo() ? solo.settings : null;
+      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;
@@ -189,6 +200,7 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'duo-cancel') duo.cancel();
         else if (r.t === 'duo-answer' && typeof r.yes === 'boolean') duo.answer(r.yes);
         else if (r.t === 'duo-settings' && supportsSettings()) duo.configure(r.settings);
+        else if (r.t === 'solo-settings' && supportsSolo()) solo.configure(r.settings);
         else if (r.t === 'duo-end') duo.end();
         else if (r.t === 'battle-answer' && typeof r.yes === 'boolean') battles.answer(r.yes, r.always === true);
         else if (r.t === 'battle-ask-first') duo.always = false;
@@ -203,6 +215,7 @@ export const friendPanelLogic: FeaturePlugin = {
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),
+      solo.onChange(publish),
       challengeChannel.on((from, msg) => challenges?.receive(from, msg)),
       battleChannel.on((from, msg) => battles.receive(from, msg)),
       battles.onChange(publish),
@@ -213,7 +226,10 @@ export const friendPanelLogic: FeaturePlugin = {
       ctx.events.on('frame', (n) => {
         challenges?.frame();
         battles.frame(); // el juego de un combate en pareja avanza con esto: en todos los fotogramas
-        if (n % DUO_EVERY_FRAMES === 0) duo.tick();
+        if (n % DUO_EVERY_FRAMES === 0) {
+          duo.tick();
+          solo.follow(duo.run);
+        }
         if (n % READ_EVERY_FRAMES !== 0) return;
         const next = readMine();
         const json = JSON.stringify(next);
