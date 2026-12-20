@@ -27,7 +27,7 @@ function room() {
     const game = new Game();
     const duo = { busy: false };
     const panel = new Challenges({
-      game, now: () => now, duoBusy: () => duo.busy,
+      game, name: id => id.toUpperCase(), now: () => now, duoBusy: () => duo.busy,
       send: (to, msg) => mail.push({ from: id, to, msg: structuredClone(msg) }),
     });
     players.set(id, panel);
@@ -459,4 +459,11 @@ test('la espera de la copia se cancela al ocuparse y nunca arranca después', ()
   frame();
   expect(ana.panel.pending()).toBeNull();
   expect(bob.game.reserve).toHaveBeenCalledOnce();
+});
+
+test('el resto de la sala ve con quién combate cada jugador', () => {
+  const { car, frame } = fighting();
+  frame();
+  expect(car.panel.reason('ana')).toBe('En combate con BOB');
+  expect(car.panel.reason('bob')).toBe('En combate con ANA');
 });

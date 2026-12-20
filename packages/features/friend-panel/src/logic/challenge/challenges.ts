@@ -4,6 +4,7 @@ import { type Action, type ChallengeMsg, optionsOf, parseChallenge, type Route, 
 
 interface Deps {
   game: PlayerBattle;
+  name(id: string): string;
   send(to: string, msg: ChallengeMsg): void;
   duoBusy(): boolean;
   now(): number;
@@ -71,7 +72,9 @@ export class Challenges {
   }
 
   private announce(id: string, peer: Peer, mine: PlayerStatus): void {
-    const status = this.current && this.current.peer !== id ? { ...mine, busy: 'Ocupado con otro reto' } : mine;
+    const rival = this.current?.step === 'fighting' ? this.deps.name(this.current.peer) : null;
+    const busy = rival ? 'En combate con ' + rival : 'Ocupado con otro reto';
+    const status = this.current && this.current.peer !== id ? { ...mine, busy } : mine;
     // Solo importa si puede jugar individual o doble. HG/SS puede estar leyendo
     // un Pokémon y alternar entre dos y tres aptos cada fotograma (40 mensajes/s por sala).
     const json = JSON.stringify({ ...status, fighters: Math.min(2, status.fighters) });

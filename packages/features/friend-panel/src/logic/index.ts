@@ -108,6 +108,7 @@ export const friendPanelLogic: FeaturePlugin = {
     if (!isUnavailable(player)) {
       challenges = new Challenges({
         game: player,
+        name: id => net.peers().find(p => p.id === id)?.name ?? 'otro jugador',
         send: (to, msg) => challengeChannel.send(to, msg),
         duoBusy: () => battles.occupied(),
         now: Date.now,

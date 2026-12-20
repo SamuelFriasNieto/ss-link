@@ -71,7 +71,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, news, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, fighting, news, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; fighting: boolean; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -81,8 +81,8 @@ function Friend({ f, news, always, joinWild, noBattles, awaits, send, onEnd, cha
       </p>
       {f.challenge && (
         <p>
-          <button type="button" disabled={!!f.challenge.reason} onClick={() => send({ t: 'challenge-open', id: f.id })}>Retar</button>{' '}
-          <span className="muted">{f.challenge.reason}</span>
+          <button type="button" disabled={fighting || !!f.challenge.reason} onClick={() => send({ t: 'challenge-open', id: f.id })}>Retar</button>{' '}
+          <span className="muted">{fighting ? `En combate con ${f.name}` : f.challenge.reason}</span>
         </p>
       )}
       {news && <p>{news}</p>}
@@ -331,7 +331,6 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
           {partner.news && <p>{partner.news}</p>}
         </div>
       )}
-      {msg?.dialog?.step === 'fighting' && <p>En combate con {msg.friends.find(f => f.id === msg.dialog?.peer)?.name}</p>}
       {!msg ? (
         <p className="muted">Esperando…</p>
       ) : msg.friends.length === 0 ? (
@@ -340,6 +339,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
         msg.friends.map((f) => (
           <Friend
             key={f.id}
+            fighting={msg.dialog?.step === 'fighting' && msg.dialog.peer === f.id}
             f={f}
             news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined}
             always={f.duo?.state === 'partner' && partner?.always}
