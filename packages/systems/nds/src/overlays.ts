@@ -50,7 +50,7 @@ export async function openOverlay(rom: RomReader, id: number): Promise<Overlay |
  * Nintendo comprime el código de atrás adelante, para poder descomprimirlo en su sitio. Los 8 últimos bytes dicen cuánto
  * ocupa lo comprimido (con ellos y el relleno), cuánto de eso es cola, y cuánto crece. Lo de delante va tal cual.
  */
-function decompress(packed: Uint8Array): Uint8Array | null {
+export function decompress(packed: Uint8Array): Uint8Array | null {
   if (packed.length < FOOTER) return null;
   const sizes = dv(packed).getUint32(packed.length - 8, true);
   const grows = dv(packed).getUint32(packed.length - 4, true);

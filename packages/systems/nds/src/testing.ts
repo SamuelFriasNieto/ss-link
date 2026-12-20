@@ -149,3 +149,25 @@ export function overlayRom(overlays: { id: number; base: number; file: Uint8Arra
   rom.set([...table, ...fat, ...data], tableAt);
   return rom;
 }
+
+/** Lo que va delante del código principal en `withArm9`, sin comprimir: ahí están sus parámetros (`ModuleParams`). */
+export const ARM9_PREFIX = 0x80;
+const MODULE_PARAMS = 0x40;
+
+/**
+ * Esa ROM con un código principal (ARM9): `ARM9_PREFIX` bytes con sus parámetros y detrás `body`, comprimido o no
+ * como lo comprime Nintendo. `params: false`, sin la marca de los parámetros.
+ */
+export function withArm9(rom: Uint8Array, body: Uint8Array, { load, compressed = false, params = true }: { load: number; compressed?: boolean; params?: boolean }): Uint8Array {
+  const prefix = Uint8Array.from({ length: ARM9_PREFIX }, (_, i) => (i * 3) & 0xff);
+  const tail = compressed ? blz(body) : body;
+  const end = compressed ? load + ARM9_PREFIX + tail.length : 0;
+  if (params) prefix.set([...new Array(20).fill(0), ...u32(end), ...u32(0), ...u32(0xdec00621), ...u32(0x2106c0de)], MODULE_PARAMS);
+  const at = rom.length + ((4 - (rom.length % 4)) % 4);
+  const out = new Uint8Array(at + ARM9_PREFIX + tail.length);
+  out.set(rom);
+  out.set(prefix, at);
+  out.set(tail, at + ARM9_PREFIX);
+  out.set([...u32(at), ...u32(load), ...u32(load), ...u32(ARM9_PREFIX + tail.length)], 0x20);
+  return out;
+}
