@@ -1,7 +1,7 @@
 // Un HeartGold/SoulSilver de mentira para los tests: la memoria, con su código reconocible, el mapa, los personajes y sus
 // tareas. Cada `tick` es un fotograma: hace lo que haría el juego con cada personaje, y ejecuta el código que se le meta.
 import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
-import { fakeFieldOverlay } from './fake-field-overlay';
+import { fakeFieldOverlay, SURF_MOUNT } from './fake-field-overlay';
 import { FOLLOWER_AT, type FollowerPart, writeFakeFollowerCode } from './fake-follower';
 import { runThumb } from './thumb';
 
@@ -60,11 +60,12 @@ export class FakeGame {
   roomForMore = true;
   ticks = 0;
 
-  /** `withoutFollower`: una versión en la que no aparece el código del Pokémon que sigue. */
+  /** `withoutFollower`: una versión en la que no aparece el código del Pokémon que sigue. `overlay`: cómo es su trozo del mapa. */
   constructor(
     readonly slots = 12,
-    { withoutFollower }: { withoutFollower?: FollowerPart } = {},
+    { withoutFollower, overlay }: { withoutFollower?: FollowerPart; overlay?: Parameters<typeof fakeFieldOverlay>[0] } = {},
   ) {
+    this.fieldOverlay = fakeFieldOverlay(overlay);
     const code = (at: number, text: string) => text.split(' ').forEach((h, i) => this.dv.setUint16(at - MAIN.base + i * 2, parseInt(h, 16), true));
     code(FIELD_CODE, '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0');
     this.w(FIELD_CODE + 20, FIELD_POINTER);
@@ -119,7 +120,9 @@ export class FakeGame {
 
   /** El jugador aparece en un mapa. `matrix` 0 es el mapa grande de exteriores. */
   /** El trozo de la ROM con el código del mapa, que el juego carga al entrar en uno. */
-  readonly fieldOverlay = fakeFieldOverlay();
+  readonly fieldOverlay: ReturnType<typeof fakeFieldOverlay>;
+  /** A qué personajes se les ha puesto el Pokémon de Surf (`ov01_021FE7DC`), con qué casilla, dirección y si le sigue. */
+  readonly surfMounts: { at: number; x: number; z: number; facing: number; follow: number }[] = [];
 
   enterMap(map: number, x: number, z: number, matrix = 0): void {
     this.ram.set(this.fieldOverlay.code, this.fieldOverlay.base - MAIN.base);
@@ -329,6 +332,7 @@ export class FakeGame {
           [CREATE, (a) => (a[0] === MANAGER ? (this.put(0, load32(a[13] + 8), load32(a[13]), a[1], a[2], a[3]) ?? 0) : 0)],
           [REMOVE, (a) => void (this.r(a[0]) & 1 && this.free(a[0]))],
           [UPDATE, (a) => this.update(a[1])],
+          [SURF_MOUNT, (a) => void this.surfMounts.push({ at: a[0], x: a[1], z: a[2], facing: a[3], follow: load32(a[13]) })],
           [FOLLOWER_AT.setParams, (a) => void (this.r(a[0]) & 1 && this.setParams(a[0], a[1], a[2], a[3]))],
           [FOLLOWER_AT.redraw, (a) => void (this.r(a[0]) & 1 && this.drawnAs.set(a[0], { id: this.r(a[0] + 8), shiny: (this.r(a[0] + 0x40) & 1) === 1 }))],
         ]),

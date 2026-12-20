@@ -137,7 +137,7 @@ export type WireActor = { protocol: 1 } & Actor;
 
 const FACINGS: readonly unknown[] = ['up', 'down', 'left', 'right'] satisfies Facing[];
 const LOOKS: readonly unknown[] = ['boy', 'girl'] satisfies ActorLook[];
-const PACES: readonly unknown[] = ['walk', 'run', 'bike'] satisfies ActorPace[];
+const PACES: readonly unknown[] = ['walk', 'run', 'bike', 'surf'] satisfies ActorPace[];
 
 const pickFollower = ({ species, form, female, shiny, x, y, facing }: Follower): Follower => ({ species, form, female, shiny, x, y, facing });
 

@@ -1,5 +1,5 @@
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
-// bici, con su Pokémon detrás y su variocolor (ADR 0049), que se limpia al cargar un estado y, sobre todo, que no se queda
+// bici, con su Pokémon detrás y su variocolor (ADR 0049), que hace Surf con el Pokémon de Surf debajo (#133), que se limpia al cargar un estado y, sobre todo, que no se queda
 // en la partida al guardar lo más deprisa posible. En las capturas, una cruz donde `ON_SCREEN` dice que está cada cabeza.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [carpeta-de-capturas] [plan.json] [--dialogo <plan.json>] [--interaccion]
 // --interaccion usa una copia de totodile-segundo. Añade --dialogo tools/overworld/dialogo.json para probar
@@ -131,14 +131,16 @@ async function main(): Promise<void> {
    * Los personajes nuestros que hay en la memoria, con su casilla. No usa el código del motor, para no repetir sus errores: busca en toda
    * la memoria algo activo, con un número nuestro y con una tarea que le apunte.
    */
-  const ours = ([from, to] = [232, 245]): { id: number; x: number; z: number; sprite: number; param: number[] }[] => {
+  const ours = ([from, to] = [232, 245]): { id: number; x: number; z: number; sprite: number; param: number[]; lifted: boolean }[] => {
     const view = emu.read('main')!;
-    const found: { id: number; x: number; z: number; sprite: number; param: number[] }[] = [];
+    const found: { id: number; x: number; z: number; sprite: number; param: number[]; lifted: boolean }[] = [];
     for (let a = 0x02200000; a < 0x023c0000; a += 4) {
       const n = view.u32(a + 8)!;
       const task = view.u32(a + 0xb0)!;
       if (n >= from && n <= to && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) {
-        found.push({ id: n, x: view.u32(a + 100)!, z: view.u32(a + 108)!, sprite: view.u32(a + 16)!, param: [0, 4, 8].map((o) => view.u32(a + 0x38 + o)!) });
+        // `lifted`: algo lo levanta (`+0x88`), como el Pokémon de Surf, que lo pone a cero al irse.
+        const lifted = [0x88, 0x8c, 0x90].some((o) => view.u32(a + o) !== 0);
+        found.push({ id: n, x: view.u32(a + 100)!, z: view.u32(a + 108)!, sprite: view.u32(a + 16)!, param: [0, 4, 8].map((o) => view.u32(a + 0x38 + o)!), lifted });
       }
     }
     return found;
@@ -244,6 +246,16 @@ async function main(): Promise<void> {
   check(seen.includes('ana') && inTheGame() === 1, 'al irse lejos de golpe no deja a nadie atrás');
   put({}, 10);
 
+  // Haciendo Surf (#133): sentada, con el Pokémon de Surf debajo, que la sigue; al bajar, a pie y sin él.
+  put({ pace: 'surf' }, 30);
+  shot('12-surf');
+  check(seen.includes('ana') && inTheGame() === 1 && ours()[0]?.sprite === 179 && ours()[0].lifted, 'hace Surf: sentada y con el Pokémon de Surf debajo');
+  for (let i = 1; i <= 3; i++) put({ pace: 'surf', x: ana.x - i, facing: 'left' }, 18);
+  shot('13-surf-andando');
+  check(inTheGame() === 1 && ours()[0]?.x === ana.x - 3 && ours()[0].lifted, '  y la sigue al moverse');
+  put({}, 40);
+  check(inTheGame() === 1 && ours()[0]?.sprite === 97 && !ours()[0].lifted, '  al bajar del agua va a pie, sin él');
+
   // Su Pokémon detrás (ADR 0049): un Quilava variocolor.
   const quilava = { species: 156, form: 0, female: false, shiny: true, x: ana.x, y: ana.y - 1, facing: 'down' as const };
   put({ follower: quilava }, 20);
@@ -283,12 +295,14 @@ async function main(): Promise<void> {
     friends = new Map();
   }
 
-  // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A.
+  // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A. El último hace Surf (sin Pokémon detrás).
   const withMon = (a: Actor, i: number): Actor => ({ ...a, follower: { ...quilava, species: 152 + i, shiny: i % 2 === 0, x: a.x, y: a.y - 1 } });
-  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, withMon({ ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }, i)]));
+  const someone = (i: number): Actor => (i === 6 ? { ...ana, x: ana.x - i, pace: 'surf' } : withMon({ ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }, i));
+  friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, someone(i)]));
+  const everyone = 13;
   run(60);
   shot('10-siete');
-  check(inTheGame() === 14, `caben siete amigos con sus Pokémon (hay ${inTheGame()})`);
+  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === 179 && c.lifted), `caben siete amigos con sus Pokémon, uno haciendo Surf (hay ${inTheGame()})`);
   speed = 5;
   const before = emu.saveRam()!.slice();
   const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
@@ -307,7 +321,7 @@ async function main(): Promise<void> {
   for (let i = 0; i < 4; i++) press(['B'], 4, 60);
   run(120);
   shot('6-despues');
-  check(inTheGame() === 14, `al terminar, vuelven todos (hay ${inTheGame()})`);
+  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === 179 && c.lifted), `al terminar, vuelven todos, también el que hace Surf (hay ${inTheGame()})`);
 
   const counted = inTheSave();
   check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);

@@ -10,7 +10,7 @@ En #56 se decidió que el Pokémon que sigue a cada amigo se ve siempre en tu ma
 - **El juego solo dibuja el variocolor y el tamaño si el número del personaje es el 253**, el de tu Pokémon. Además, trata como «tu Pokémon» al primer personaje con ese número.
 - `FollowMon_InitMapObject` y `FollowMon_ChangeMon` escriben en la partida.
 
-El ADR 0029 dice que añadir algo al personaje pide subir la versión del mensaje, porque una app anterior dejaría de dibujar al jugador.
+El ADR 0029 decía entonces que añadir algo al personaje pedía subir la versión del mensaje, porque una app anterior dejaría de dibujar al jugador.
 
 ## Decisión
 

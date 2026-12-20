@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FakeGame } from '../test/fake-game';
 import { FollowerLook } from './follower-look';
 import { createOverworld } from './overworld';
+import { SurfMount } from './surf-mount';
 
 const NOCLIP = 1 << 18;
 const KEEP = 1 << 10;
@@ -18,7 +19,8 @@ const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   const monLook = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
-  const overworld = createOverworld({ ports }, undefined, undefined, monLook);
+  const surf = new SurfMount({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
+  const overworld = createOverworld({ ports }, undefined, undefined, monLook, undefined, surf);
   /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
   const play = (frames: number, friends: Record<string, Actor> = {}) => {
     let seen: string[] = [];
@@ -31,7 +33,7 @@ const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[
   return { game, overworld, play };
 };
 
-/** Como `start`, cuando ya se ha leído de la ROM el trozo del mapa (para los Pokémon de los amigos). */
+/** Como `start`, cuando ya se ha leído de la ROM el trozo del mapa (para los Pokémon de los amigos y el de Surf). */
 const startReady = async (...args: Parameters<typeof start>) => {
   const started = start(...args);
   for (let i = 0; i < 3; i++) await Promise.resolve();
@@ -83,10 +85,50 @@ describe('self: cómo te ven los demás', () => {
     expect(overworld.self()).toMatchObject({ pace: 'bike', look: 'girl' });
   });
 
-  test.each([178, 179])('haciendo Surf (aspecto %i) no se le dibuja', (sprite) => {
+  test.each([
+    [178, 'boy'],
+    [179, 'girl'],
+  ] as const)('haciendo Surf (aspecto %i), con ese paso y su aspecto (%s)', (sprite, look) => {
     const { game, overworld } = start();
     game.w(game.player.at + 16, sprite);
+    expect(overworld.self()).toMatchObject({ x: 654, y: 408, look, pace: 'surf' });
+  });
+
+  test('haciendo Surf, si el juego lo esconde, no se le dibuja', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 16, 178);
+    game.w(game.player.at, game.player.flags | HIDE);
     expect(overworld.self()).toBe('hidden');
+  });
+
+  test('al llegar volando sigue oculto hasta que se puede mover: el juego lo enseña un momento con la pantalla en negro', () => {
+    const { game, overworld } = start();
+    overworld.self();
+    game.w(game.player.at, game.player.flags | HIDE); // el pájaro se lo lleva
+    expect(overworld.self()).toBe('hidden');
+    game.leaveMap();
+    expect(overworld.self()).toBe('away');
+    game.enterMap(67, 564, 392);
+    game.busy = true;
+    expect(overworld.self()).toBe('hidden'); // los 11 fotogramas en negro
+    game.w(game.player.at, game.player.flags | HIDE); // el pájaro baja con él
+    expect(overworld.self()).toBe('hidden');
+    game.w(game.player.at, game.player.flags & ~HIDE);
+    expect(overworld.self()).toBe('hidden'); // ya en tierra, aún sin poder moverse
+    game.busy = false;
+    expect(overworld.self()).toMatchObject({ mapId: 67, x: 564, y: 392 });
+    game.busy = true; // y después, un menú no lo esconde
+    expect(overworld.self()).toMatchObject({ mapId: 67 });
+  });
+
+  test('al volver de un combate, o al cruzar una puerta sin que el juego lo esconda, se le ve en seguida', () => {
+    const { game, overworld } = start();
+    overworld.self();
+    game.leaveMap();
+    expect(overworld.self()).toBe('away');
+    game.enterMap(33, 654, 408);
+    game.busy = true;
+    expect(overworld.self()).toMatchObject({ mapId: 33 });
   });
 
   test('si el juego lo esconde (Vuelo, una puerta), tampoco', () => {
@@ -225,8 +267,9 @@ describe('show: los amigos en tu mapa', () => {
     ['walk', 12],
     ['run', 88],
     ['bike', 16],
-  ] as const)('su paso (%s) es el suyo', (pace, order) => {
-    const { game, play } = start();
+    ['surf', 16],
+  ] as const)('su paso (%s) es el suyo', async (pace, order) => {
+    const { game, play } = await startReady();
     play(3, { ana: { ...ana, pace } });
     play(2, { ana: { ...ana, pace, x: 653 } });
     expect(game.r(game.friends[0].at + 0xa4)).toBe(order + 3);
@@ -245,8 +288,9 @@ describe('show: los amigos en tu mapa', () => {
     ['walk', 16],
     ['run', 8],
     ['bike', 4],
-  ] as const)('sigue a quien no para (%s, una casilla cada %i fotogramas) sin quedarse atrás ni dar saltos', (pace, frames) => {
-    const { game, play } = start();
+    ['surf', 8],
+  ] as const)('sigue a quien no para (%s, una casilla cada %i fotogramas) sin quedarse atrás ni dar saltos', async (pace, frames) => {
+    const { game, play } = await startReady();
     play(3, { ana: { ...ana, pace } });
     const at = game.friends[0].at;
     let behind = 0;
@@ -274,6 +318,13 @@ describe('show: los amigos en tu mapa', () => {
     play(3, { ana });
     play(5, { ana: { ...ana, pace: 'bike' } });
     expect(game.friends).toMatchObject([{ sprite: 98 }]);
+  });
+
+  test('al subirse al agua cambia de aspecto', async () => {
+    const { game, play } = await startReady();
+    play(3, { ana });
+    play(5, { ana: { ...ana, pace: 'surf' } });
+    expect(game.friends).toMatchObject([{ sprite: 179 }]);
   });
 
   test('en otra zona de exteriores se ve si está a 20 casillas o menos; las coordenadas siguen', () => {
@@ -467,6 +518,66 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     const mine = game.follow(81);
     play(6, { ana: withMon });
     expect(game.objects().find((o) => o.at === mine.at)).toMatchObject({ id: 253, sprite: 503 });
+  });
+});
+
+describe('show: un amigo haciendo Surf (#133)', () => {
+  const surfing: Actor = { ...ana, pace: 'surf' };
+
+  test('sale sentado, con su aspecto, y con el Pokémon de Surf debajo, que le sigue', async () => {
+    const { game, play } = await startReady();
+    expect(play(6, { ana: surfing })).toEqual(['ana']);
+    expect(game.friends).toMatchObject([{ sprite: 179, x: 652, z: 407 }]);
+    expect(game.surfMounts).toEqual([{ at: game.friends[0].at, x: 652, z: 407, facing: 1, follow: 1 }]);
+  });
+
+  test('el chico, con el suyo', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: { ...surfing, look: 'boy' } });
+    expect(game.friends).toMatchObject([{ sprite: 178 }]);
+  });
+
+  test('el Pokémon de Surf se pone una vez, no en cada fotograma ni al moverse', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: surfing });
+    const at = game.friends[0].at;
+    play(40, { ana: { ...surfing, x: 650, facing: 'left' } });
+    expect(game.friends).toMatchObject([{ at, x: 650 }]);
+    expect(game.surfMounts).toHaveLength(1);
+  });
+
+  test('al bajar del agua vuelve a ir a pie, sin él; al subir otra vez se le pone de nuevo', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: surfing });
+    play(6, { ana });
+    expect(game.friends).toMatchObject([{ sprite: 97 }]);
+    expect(game.surfMounts).toHaveLength(1);
+    play(6, { ana: surfing });
+    expect(game.friends).toMatchObject([{ sprite: 179 }]);
+    expect(game.surfMounts.map((m) => m.at)).toEqual([expect.any(Number), game.friends[0].at]);
+  });
+
+  test('si el juego lo quita (al cruzar a otra zona), al volver a aparecer se le pone otra vez, aunque sea en el mismo hueco', async () => {
+    const { game, play } = await startReady();
+    play(6, { ana: surfing });
+    const at = game.friends[0].at;
+    game.crossTo(67, 575, 400);
+    play(6, { ana: { ...surfing, mapId: 67, x: 577, y: 400 } });
+    expect(game.friends).toMatchObject([{ at, map: 67, x: 577 }]);
+    expect(game.surfMounts.map((m) => m.at)).toEqual([at, at]);
+  });
+
+  test('si el trozo del mapa no tiene la función, al que hace Surf no se le dibuja; a los demás sí', async () => {
+    const { game, play } = await startReady(undefined, { overlay: { broken: 3 } });
+    expect(play(6, { ana: surfing, leo: { ...ana, x: 650 } })).toEqual(['leo']);
+    expect(game.friends).toMatchObject([{ x: 650 }]);
+    expect(game.surfMounts).toEqual([]);
+  });
+
+  test('hasta que se ha leído la ROM, tampoco', () => {
+    const { game, play } = start();
+    expect(play(6, { ana: surfing })).toEqual([]);
+    expect(game.friends).toEqual([]);
   });
 });
 

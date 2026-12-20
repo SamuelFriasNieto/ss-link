@@ -1,7 +1,7 @@
 # 0029. Formato de red del personaje en el mapa
 
 - Fecha: 2026-12-13
-- Precisado por 0049: el Pokémon que sigue va como campo opcional, sin subir la versión del mensaje.
+- Revisado: 2026-12-20, con Surf (#134)
 
 ## Contexto
 
@@ -9,13 +9,20 @@ Para dibujar a un jugador en el mapa de los demás (ADR 0028) no basta con `Wire
 
 El panel de amigos manda la posición con el equipo, unas 6 veces por segundo. Para ver andar a alguien hace falta más a menudo, y el servidor corta a 40 mensajes por segundo y jugador, sumando todos los canales (ADR 0014).
 
+Una app anterior toma por `null` («no me dibujes») un mensaje cuya `v` no conoce, y también un personaje con un `look` o un `pace` que no conoce. Los campos que no conoce, en cambio, los ignora (lo investigó el #133).
+
 ## Decisión
 
-- **La familia gana `WireActor`:** lo de `WirePosition` más `outdoors`, `facing` (`up`, `down`, `left`, `right`), `look` (`boy`, `girl`) y `pace` (`walk`, `run`, `bike`). Son palabras y no números del juego, para que valga con otros motores.
+- **La familia tiene `WireActor`:** lo de `WirePosition` más `outdoors`, `facing` (`up`, `down`, `left`, `right`), `look` (`boy`, `girl`) y `pace` (`walk`, `run`, `bike`, `surf`). Son palabras y no números del juego, para que valga con otros motores.
+  - `surf` es ir por el agua con Surf. El motor lo dibuja con el aspecto de Surf del juego.
+  - `follower`, opcional, es el Pokémon que le sigue (ADR 0049). Si no cuadra se descarta solo él.
 - **`parseWireActor` lo valida entero o lo descarta entero**, y se queda solo con los campos conocidos.
-- **Va por el canal de `friends-on-map`** en `{ v: 1, actor: WireActor | null }`. `null` significa «no me dibujes» (Surf, Vuelo). Lo que no se entiende cuenta como `null`.
+- **Va por el canal de `friends-on-map`** en `{ v: 1, actor: WireActor | null }`. `null` significa «no me dibujes» (Vuelo, o cuando el juego te esconde). Lo que no se entiende cuenta como `null`.
 - **Se manda cuando cambia, 15 veces por segundo como mucho**, y a quien entra en la sala. Fuera del mapa no se manda nada: para los demás, ese jugador sigue donde estaba.
-- `WIRE_PROTOCOL` sigue en 1: es un tipo nuevo y no cambia ninguno de los que ya viajan.
+- **Cuándo se sube la versión del mensaje.** Se sube solo si una app anterior dibujaría mal lo nuevo. Sin subirla:
+  - Un valor nuevo de `look` o de `pace`, cuando para una app anterior basta con no dibujar al jugador mientras dure. Ella lo toma por `null` y, en cuanto vuelve a un valor que conoce, lo dibuja otra vez. Así llegó `surf`: antes, quien hacía Surf mandaba `null`.
+  - Un campo opcional nuevo, si la app anterior puede dibujar al jugador sin él. Así llegó `follower`.
+- `WIRE_PROTOCOL` sigue en 1: es un tipo propio y no cambia ninguno de los que ya viajan.
 
 ## Alternativas consideradas
 
@@ -23,10 +30,14 @@ El panel de amigos manda la posición con el equipo, unas 6 veces por segundo. P
 - **Un solo mensaje para el panel y el mapa:** mandaría el equipo entero 15 veces por segundo.
 - **Mandar cada paso en vez de dónde se está:** si se pierde uno, el personaje queda descolocado para siempre.
 - **Repetirlo cada segundo, como LinkCable:** el WebSocket ya entrega todo y en orden.
+- **Surf con `v: 2`:** una app anterior dejaría de dibujar al jugador también a pie.
+- **Surf con `v: 2` por otro canal, además del de siempre:** se mandaría todo dos veces, unos 36 mensajes por segundo de los 40 que admite el servidor.
 
 ## Consecuencias
 
-- Con una app anterior no pasa nada: su anuncio no incluye `friends-on-map`, así que ni se le manda ni se le ve.
+- Con una app que no tiene `friends-on-map` no pasa nada: su anuncio no lo incluye, así que ni se le manda ni se le ve.
+- Con una app anterior a Surf, quien hace Surf desaparece mientras está en el agua, como antes, y a pie se le ve igual.
+- Un motor que no sabe dibujar un `pace` no dibuja a ese jugador mientras dure.
 - Un jugador cuya versión no se reconoce manda lo que sabe por `POSITION`, sin exterior y con aspecto de chico.
-- Añadir aspectos o pasos (Surf, el Pokémon que sigue) pide subir la versión del mensaje: una app anterior descartaría el valor nuevo y dejaría de dibujar al jugador.
+- Si alguna vez hace falta algo que una app anterior dibujaría mal, hay que subir la versión, y entonces deja de ver también al jugador a pie.
 - Se suma al tráfico del panel de amigos. Entre los dos no pasan de unos 21 mensajes por segundo.

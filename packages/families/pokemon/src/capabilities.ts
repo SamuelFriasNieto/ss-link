@@ -41,7 +41,8 @@ export interface BattleReader {
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
 export type ActorLook = 'boy' | 'girl';
-export type ActorPace = 'walk' | 'run' | 'bike';
+/** `surf`: en el agua, con Surf. Una app anterior no lo conoce y lo toma por «no me dibujes» (ADR 0029). */
+export type ActorPace = 'walk' | 'run' | 'bike' | 'surf';
 
 /** Un jugador tal como se ve en el mapa del juego (ADR 0028). */
 export interface Actor {
@@ -75,7 +76,7 @@ export interface Follower {
 /** El mapa del juego por dentro: tu personaje y los de tus amigos (ADR 0028). */
 export interface Overworld {
   /**
-   * Tu personaje. `hidden`: está, pero los demás no deben dibujarlo (Surf, Vuelo). `away`: ahora no hay mapa (un combate,
+   * Tu personaje. `hidden`: está, pero los demás no deben dibujarlo (Vuelo, o el juego lo esconde). `away`: ahora no hay mapa (un combate,
    * el título). No disponible, con motivo: en esta versión del juego no se puede, o aún está arrancando.
    */
   self(): Actor | 'hidden' | 'away' | Unavailable;
