@@ -202,7 +202,15 @@ export class Duel implements DuoBattle {
   private beside = false;
 
   private screens: ScreenPatch[] | null = null;
-  private contest: { double: boolean; prepared: boolean; started: boolean; patched: boolean } | null = null;
+  private contest: {
+    wager: number;
+    double: boolean;
+    prepared: boolean;
+    started: boolean;
+    patched: boolean;
+    closing?: boolean;
+    forced?: { result: 'won' | 'lost'; frames: number };
+  } | null = null;
   // null cancela la reserva. undefined indica que no hay restauración pendiente.
   private pendingReturn: BattleResult | null | undefined;
   private result: BattleResult | null = null;
@@ -231,7 +239,7 @@ export class Duel implements DuoBattle {
       this.result = null;
       this.clearPackets();
       this.state = 'joining';
-      this.contest = { double: false, prepared: false, started: false, patched: false };
+      this.contest = { wager: 0, double: false, prepared: false, started: false, patched: false };
       this.box('armed', 0);
       this.box('armedWild', 0);
       this.script = this.asPartner();
@@ -240,12 +248,16 @@ export class Duel implements DuoBattle {
     },
     prepare: (side, options, rival) => {
       const match = this.contest;
-      if (!match || match.prepared || options.wager || options.exp || !rival.length || rival.length > PARTY.max) return false;
+      if (!match || match.prepared || options.exp || !rival.length || rival.length > PARTY.max) return false;
+      const save = this.deps.save();
+      const { wager } = options;
+      if (!save || !Number.isInteger(wager) || wager < 0 || wager > MAX_MONEY || wager > this.u32(save.profile + PROFILE.money)) return false;
       const needed = options.double ? 2 : 1;
       if (this.able().length < needed || !rival.every(parseWirePokemon)) return false;
       const able = rival.map(w => decodePartyPk4(fromWire(w))).filter(m => m && !m.egg && m.hp > 0);
       if (able.length < needed) return false;
       this.side = side;
+      match.wager = wager;
       match.double = options.double;
       match.prepared = true;
       return true;
@@ -262,11 +274,21 @@ export class Duel implements DuoBattle {
         return [];
       }
       if (!this.contest?.started) return [];
-      if (received.some(p => !isSafe(p) || p.type > PACKET.lastOwn || (p.type >= PACKET.firstFoes && p.type < PACKET.lastOwn))) {
-        this.rollbackContest('draw');
-        return [];
+      const { forced } = this.contest;
+      if (forced) {
+        // Si el 22 interrumpe una animación, el juego puede quedarse en negro.
+        // Limitar la espera a cuatro segundos de juego y recuperar el mapa.
+        if (++forced.frames >= 240) {
+          this.rollbackContest(forced.result);
+          return [];
+        }
+      } else {
+        if (received.some(p => !isSafe(p) || p.type > PACKET.lastOwn || (p.type >= PACKET.firstFoes && p.type < PACKET.lastOwn))) {
+          this.rollbackContest('draw');
+          return [];
+        }
+        this.inbox.push(...received);
       }
-      this.inbox.push(...received);
       if (this.script) this.advance(this.script);
       if (!this.contest || !this.box('active')) return [];
       if (this.screens!.every(p => this.matches(p.address, p.original))) {
@@ -277,13 +299,32 @@ export class Duel implements DuoBattle {
         this.contest.patched = true;
       }
       this.collect();
+      // Sin sala, el servidor necesita recibir su propio 22.
+      if (forced) this.inbox.push(...this.outbox.filter(p => p.type === PACKET.close));
       this.deliver();
       return this.outbox.splice(0);
     },
-    surrender: () => this.rollbackContest('lost'),
-    opponentLeft: () => this.rollbackContest('won'),
+    surrender: () => this.endContest('lost'),
+    opponentLeft: () => this.endContest('won'),
     outcome: () => this.result,
   };
+
+  private endContest(result: 'won' | 'lost'): void {
+    const match = this.contest;
+    if (!match?.started || match.closing || this.box('phase') === PHASE.done || match.forced || this.pendingReturn !== undefined) return;
+    const commands = this.u32(this.code!.commandsPointer);
+    const battle = commands && this.u32(commands + COMMANDS_OWNER);
+    if (!this.box('active') || !inRam(battle) || !inRam(battle + 0x2423) ||
+        !this.hasBattlers(commands) || (this.u32(battle + 0x23fc) & 255) !== 1 - this.side) {
+      return this.rollbackContest(result);
+    }
+    // El servidor ejecuta el turno. TRY_FLEE evita los guiones y hace que emita el 22.
+    // Al cliente hay que entregárselo como si lo hubiera mandado el servidor.
+    match.forced = { result, frames: 0 };
+    this.w32(battle + 0x2420, 0x80 | (result === 'won' ? 1 : LOST));
+    this.inbox = [];
+    if (this.side === 1) this.inbox.push({ from: 0, type: PACKET.close, data: new Uint8Array() });
+  }
 
   private matches(address: number, bytes: Uint8Array): boolean {
     return this.read(address, bytes.length)?.every((v, i) => v === bytes[i]) ?? false;
@@ -299,6 +340,18 @@ export class Duel implements DuoBattle {
     this.pendingReturn = undefined;
     this.linked = false;
     this.script = null;
+    this.settleContest(result);
+  }
+
+  private settleContest(result: BattleResult | null): void {
+    const { wager, started } = this.contest!;
+    if (started && wager && (result === 'won' || result === 'lost')) {
+      const save = this.deps.save();
+      if (!save) return this.rollbackContest('draw');
+      const address = save.profile + PROFILE.money;
+      const money = this.u32(address) + (result === 'won' ? wager : -wager);
+      this.w32(address, Math.max(0, Math.min(MAX_MONEY, money)));
+    }
     this.contest = null;
     this.result = result;
     this.reset();
@@ -314,9 +367,7 @@ export class Duel implements DuoBattle {
     if (!save || !this.before) throw new GaveUp();
     if (!this.matches(save.party, this.before.party)) this.write(save.party, this.before.party);
     this.check();
-    this.result = result === 1 ? 'won' : result === LOST ? 'lost' : 'draw';
-    this.contest = null;
-    this.reset();
+    this.settleContest(this.contest!.forced?.result ?? (result === 1 ? 'won' : result === LOST ? 'lost' : 'draw'));
   }
 
   constructor(private readonly deps: DuelDeps) {
@@ -1060,6 +1111,7 @@ export class Duel implements DuoBattle {
       }
       yield;
     }
+    if (this.contest) this.contest.closing = true;
     const result = this.box('result');
     // Lo que quede por mandar al otro sale ya: lo que hace falta para que su juego también acabe.
     while (this.u32(this.program!.out) > 0) yield;
