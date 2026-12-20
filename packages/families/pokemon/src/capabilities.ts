@@ -260,6 +260,12 @@ export interface DuoBattle {
   /** Solo en motores con ajustes de dificultad. Máximo de los que han entrado al combate. */
   fighterLevel?(): number | undefined;
   /**
+   * Solo en motores con ajustes de dificultad (ADR 0047). Los ajustes de los combates de entrenador que acaben a solas, o
+   * null para dejarlos como en el juego. Se llama en cada fotograma. Si cambian algo, se retienen también sin pareja, y
+   * `fightAlone` los aplica con el nivel más alto del equipo.
+   */
+  soloSettings?(settings: DuoSettings | null): void;
+  /**
    * Que el combate que espera sea en pareja, pero lo decida el juego de la pareja, que espera ante el mismo `seat` (ADR 0057):
    * este juego es el compañero, y su combate cuenta en su partida como si lo hubiera ganado a solas. `lead` es el combate de la
    * pareja. Un motor que no sabe hacerlo no la tiene (ADR 0009), y cada uno pelea el suyo.
