@@ -9,7 +9,7 @@ const pokemon = toWire(encodePartyPk4(partyMon({ pid: 7, nickname: 'ANA', specie
 class Game implements PlayerBattle {
   info: PlayerStatus = { rules: 'hgss', format: 'pk4', fighters: 2, money: 750, busy: null };
   status = () => this.info;
-  reserve = vi.fn(() => [pokemon, pokemon]);
+  reserve = vi.fn<PlayerBattle['reserve']>(() => [pokemon, pokemon]);
   prepare = vi.fn(() => true);
   cancel = vi.fn();
   start = vi.fn();
@@ -433,4 +433,30 @@ test('las lecturas transitorias del equipo no saturan la sala ni ocultan un bloq
   ana.game.info.busy = 'Menú';
   ana.panel.frame();
   expect(mail[0]?.msg).toMatchObject({ status: { busy: 'Menú' } });
+});
+
+test('si el equipo aún no se puede copiar se reintenta en los siguientes fotogramas de ambos juegos', () => {
+  const { ana, bob, deliver, frame } = room();
+  ana.game.reserve.mockReturnValueOnce(null);
+  bob.game.reserve.mockReturnValueOnce(null);
+  ana.panel.offer('bob', options);
+  deliver();
+  bob.panel.answer(true);
+  frame();
+  frame();
+  expect(ana.game.start).toHaveBeenCalledOnce();
+  expect(bob.game.start).toHaveBeenCalledOnce();
+});
+
+test('la espera de la copia se cancela al ocuparse y nunca arranca después', () => {
+  const { ana, bob, deliver, frame } = room();
+  bob.game.reserve.mockReturnValueOnce(null);
+  ana.panel.offer('bob', options);
+  deliver();
+  bob.panel.answer(true);
+  expect(bob.panel.reserved()).toBe(true);
+  bob.game.info.busy = 'Menú';
+  frame();
+  expect(ana.panel.pending()).toBeNull();
+  expect(bob.game.reserve).toHaveBeenCalledOnce();
 });

@@ -28,7 +28,8 @@ interface Attempt {
   until: number;
   retryAt?: number;
   counter?: { n: number; options: BattleOptions };
-  step: 'outgoing' | 'incoming' | 'accepted' | 'confirmed' | 'prepared' | 'starting' | 'fighting';
+  retryCopy?: () => void;
+  step: 'reserving' | 'outgoing' | 'incoming' | 'accepted' | 'confirmed' | 'prepared' | 'starting' | 'fighting';
 }
 
 const need = (options?: BattleOptions) => options?.double ? 2 : 1;
@@ -181,16 +182,26 @@ export class Challenges {
     if (!other || mine.rules !== other.rules || mine.format !== other.format || !enough(mine, b.options) || !enough(other, b.options)) this.cancel();
   }
 
-  private reserve(b: Attempt): WirePokemon[] | null {
-    // Los 30 s son para responder. El montaje no hereda un plazo a punto de vencer.
+  private reserve(b: Attempt, ready: (team: WirePokemon[], money: number) => void): void {
+    // HG/SS puede estar modificando un Pokémon justo cuando llega la respuesta.
+    // Solo se vuelve a pedir una copia si no se obtuvo ninguna y el mapa sigue libre.
+    b.step = 'reserving';
     b.until = this.deps.now() + 30000;
-    const team = teamOf(this.deps.game.reserve());
-    if (!team || team.length < need(b.options)) {
-      this.deps.game.cancel();
-      this.cancel();
-      return null;
-    }
-    return team;
+    let attempts = 12;
+    const copy = () => {
+      const mine = this.status();
+      if (!enough(mine, b.options)) return this.cancel();
+      const raw = this.deps.game.reserve();
+      if (!raw && --attempts > 0) {
+        b.retryCopy = copy;
+        return;
+      }
+      b.retryCopy = undefined;
+      const team = teamOf(raw);
+      if (!team || team.length < need(b.options)) return this.cancel();
+      ready(team, mine.money);
+    };
+    copy();
   }
 
   answer(yes: boolean): void {
@@ -201,13 +212,12 @@ export class Challenges {
       this.send(b, { t: 'reject' });
       return this.leave();
     }
-    const money = this.status().money;
-    const team = this.reserve(b);
-    if (!team) return;
-    b.step = 'accepted';
-    // Repite la oferta secundaria por si solo llegó la de quien coordina.
-    this.send(b, { t: 'accept', money, team, options: b.options, ...(b.counter ? { counter: b.counter } : {}) });
-    b.options = { ...b.options, wager: Math.min(b.options.wager, money) };
+    this.reserve(b, (team, money) => {
+      b.step = 'accepted';
+      // Repite la oferta secundaria por si solo llegó la de quien coordina.
+      this.send(b, { t: 'accept', money, team, options: b.options, ...(b.counter ? { counter: b.counter } : {}) });
+      b.options = { ...b.options, wager: Math.min(b.options.wager, money) };
+    });
   }
 
   cancel(): void {
@@ -278,13 +288,12 @@ export class Challenges {
         b.options = lower(b.options, options);
       }
       if (!same(msg.options, b.options) || msg.team.length < need(b.options)) return this.cancel();
-      const wager = Math.min(b.options.wager, msg.money, this.status().money);
-      const team = this.reserve(b);
-      if (!team) return;
-      b.step = 'confirmed';
-      b.options.wager = wager;
-      if (!game.prepare(0, b.options, msg.team)) return this.cancel();
-      this.send(b, { t: 'confirm', options: b.options, team });
+      this.reserve(b, (team, money) => {
+        b.step = 'confirmed';
+        b.options.wager = Math.min(b.options.wager, msg.money, money);
+        if (!game.prepare(0, b.options, msg.team)) return this.cancel();
+        this.send(b, { t: 'confirm', options: b.options, team });
+      });
     } else if (msg.t === 'confirm' && b.step === 'accepted') {
       const agreed = lower(b.options, msg.options);
       if (msg.team.length < need(b.options) || !same(msg.options, { ...b.options, wager: agreed.wager })) return this.cancel();
@@ -312,6 +321,7 @@ export class Challenges {
 
   frame(): void {
     this.expire();
+    this.current?.retryCopy?.();
     const b = this.current;
     if (b?.step === 'starting' && this.deps.now() >= b.retryAt!) this.requestStart(b);
     const result = this.fight?.frame();
