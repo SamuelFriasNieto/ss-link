@@ -126,8 +126,9 @@ it.each([0, 1] as const)('lado %i: si se atasca la salida vuelve al mapa y respe
   expect(player.status().money).toBe(1100);
 });
 
-it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con resultado %i', async result => {
-  const { player, g, frames, box } = await game();
+async function earned() {
+  const match = await game();
+  const { player, g, frames, box } = match;
   await Promise.resolve();
   await Promise.resolve();
   const team = player.reserve()!;
@@ -145,6 +146,25 @@ it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con 
   player.exchange([action(1, 3), action(0, 3), action(0, 26)]);
   let levels = 0;
   g.hooks.set('tryLevelUp', () => g.returns.set('tryLevelUp', levels++ === 0 ? 1 : 0));
+  return { ...match, setup, first };
+}
+
+it('si debe restaurar el mapa tras abandonar conserva lo ganado una sola vez', async () => {
+  const { player, g, frames, duel } = await earned();
+  player.surrender();
+  frames(15);
+  expect(player.outcome()).toBe('lost');
+  expect(g.log.filter(f => f === 'calcStats')).toHaveLength(1);
+  expect(duel.moves()).toEqual([]);
+});
+
+it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con resultado %i', async result => {
+  const { g, setup, first, box, frames, duel } = await earned();
+  let asked = false;
+  g.hooks.set('learnMove', () => {
+    g.returns.set('learnMove', asked ? 0 : 0xffff);
+    asked = true;
+  });
   g.w(setup + SETUP.result, result);
   g.frame();
   expect(g.r(first + PARTY.mons)).toBe(1);
@@ -157,5 +177,6 @@ it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con 
   g.w(task + TASK.state, 3);
   g.run(g.r(task + TASK.func), task);
   frames(12);
+  expect(duel.moves()).toMatchObject([{ pid: 1 }]);
   expect(g.bytes(box('party') + PARTY.mons, PARTY.mon)).toEqual(upgraded);
 });

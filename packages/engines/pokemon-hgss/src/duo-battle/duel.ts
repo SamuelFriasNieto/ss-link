@@ -282,7 +282,7 @@ export class Duel implements DuoBattle {
       if (forced) {
         // Si el 22 interrumpe una animación, el juego puede quedarse en negro.
         // Limitar la espera a cuatro segundos de juego y recuperar el mapa.
-        if (++forced.frames >= 240) {
+        if (++forced.frames >= 240 && this.box('settled') !== 1) {
           this.rollbackContest(forced.result);
           return [];
         }
@@ -346,6 +346,28 @@ export class Duel implements DuoBattle {
     this.pendingReturn = undefined;
     this.linked = false;
     this.script = null;
+    if ((result === 'won' || result === 'lost') && this.gains?.list().some(g => g.exp)) {
+      this.contest.closing = true;
+      this.contest.forced = undefined;
+      this.script = this.recoverGains(result);
+      this.advance(this.script);
+      return;
+    }
+    this.settleContest(result);
+  }
+
+  /** El punto de retorno es anterior al combate. Hay que volver a dejar el reparto en el buzón. */
+  private *recoverGains(result: BattleResult): Script {
+    const save = this.deps.save();
+    if (!save || !this.program) throw new GaveUp();
+    this.box('setup', 0);
+    this.box('party', save.party);
+    this.box('scripted', 2);
+    this.box('settled', 0);
+    this.w32(this.program.missed, 0);
+    this.writeGains();
+    yield* this.call(this.program.settle, []);
+    if (this.check()) this.leveled();
     this.settleContest(result);
   }
 

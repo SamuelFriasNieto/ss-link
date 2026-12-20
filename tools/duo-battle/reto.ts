@@ -89,7 +89,7 @@ async function main() {
     for (const k of [5, 23]) {
       const packets = (await both((p, i) => {
         const flee = mode === 'empate' || (mode === 'huir' && i === 1);
-        return p.run(k, closed && exp && mode === 'doble' && i === lead && k === 5 ? ['A'] : [], !closed && exp && mode === 'doble' && i === lead && k === 5 ? (flee ? [120, 175] : points[n % points.length]) : undefined);
+        return p.run(k, closed && exp && mode === 'doble' && i === lead && k === 5 ? ['A'] : [], !closed && k === 5 ? (flee ? [120, 175] : points[n % points.length]) : undefined);
       })).flat();
       if (disconnected) {
         serverClosed ||= packets.some(([from, type]) => from === 0 && type === 22);
