@@ -15,7 +15,7 @@ export interface PositionReader {
   read(): { world: string; mapId: number; x: number; y: number } | Unavailable;
 }
 
-/** Un bando rival del combate (ADR 0024): un entrenador con su equipo, o los salvajes. */
+/** Un bando del combate (ADR 0024): un entrenador con su equipo, o los salvajes. */
 export interface BattleSide {
   /** El nombre del entrenador; null en un salvaje o si no se ha podido leer. */
   trainer: string | null;
@@ -31,8 +31,12 @@ export interface BattleReader {
    * individuales y en los dobles de un entrenador; dos con dos entrenadores o con unos salvajes en pareja). Sin combate,
    * no disponible con motivo. `engine`: leído con los datos de la versión; `scan`: estructura encontrada buscando. Dónde
    * está el combate depende de cada juego: no hay respaldo genérico de familia.
+   *
+   * `player`: tu bando, si el motor lo sabe leer. Es el equipo con el que lucha el combate, en su orden: en algunos juegos
+   * (Gen 4) es una copia que solo se vuelca a `PARTY` al acabar, así que durante el combate los PS y el nivel de verdad
+   * son los de aquí. `active`, solo tus huecos en el campo (no los de un compañero que luche a tu lado).
    */
-  read(): { kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' } | Unavailable;
+  read(): { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable;
 }
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
