@@ -9,6 +9,7 @@ import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { BATTLE_LAYOUT, findBattlePointer } from '../../packages/engines/pokemon-hgss/src/battle';
 import { findBattleCode, findPokedexGetter } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
@@ -79,6 +80,8 @@ async function main(): Promise<void> {
   if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story) || isUnavailable(expShare)) throw new Error('El motor no ofrece los combates en pareja');
 
   const view = (): MemoryView => emu.read('main')!;
+  /** Dónde guarda el juego el puntero al combate, si ya se ha encontrado (`context`). */
+  let battlePointer: number | null = null;
   let fieldPointer = 0;
   const field = () => {
     fieldPointer ||= findGameCode(view())?.fieldPointer ?? 0;
@@ -367,6 +370,19 @@ async function main(): Promise<void> {
       }
       case 'party':
         return isUnavailable(party) ? party : party.read();
+      case 'context': {
+        // El combate se busca por su forma, como sin datos de versión (`findBattlePointer`): solo se fía del motor para el
+        // equipo, y el contexto sale del puntero de `BATTLE_LAYOUT`. La búsqueda tarda: se recuerda el puntero.
+        const own = isUnavailable(party) ? null : party.read();
+        if (!own || isUnavailable(own)) return null;
+        const v = view();
+        const pids = new Set(own.mons.map((m) => m.pid));
+        const rootOf = (at: number | null) => (at === null ? null : v.u32(at));
+        let root = rootOf(battlePointer);
+        if (!root || !v.contains(root)) root = rootOf((battlePointer = findBattlePointer(v, pids)));
+        const ctx = root && v.contains(root) ? v.u32(root + BATTLE_LAYOUT.context) : null;
+        return ctx && v.contains(ctx) ? [...(v.bytes(ctx, o.length) ?? [])] : null;
+      }
     }
   };
   const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;
