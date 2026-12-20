@@ -80,6 +80,7 @@ function Friend({ f, fighting, news, always, joinWild, noBattles, awaits, send, 
         <span className="muted">{` — ${f.game ?? 'sin juego'}`}</span>
         <FriendDuo f={f} send={send} onEnd={onEnd} />
       </p>
+      {f.place && <p className="muted friend-place">{`En ${f.place}`}</p>}
       {f.challenge && (
         <p>
           <button type="button" disabled={fighting || !!f.challenge.reason} onClick={() => send({ t: 'challenge-open', id: f.id })}>Retar</button>{' '}

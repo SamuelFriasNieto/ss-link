@@ -357,6 +357,11 @@ export type NameKind = 'move' | 'ability' | 'item';
 export interface GameText {
   /** Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. */
   names(kind: NameKind): Promise<readonly string[] | null>;
+  /**
+   * El nombre del sitio (ciudad, ruta o edificio) de ese mapa, el de `POSITION`, tal como lo escribe la ROM, o null si no
+   * se puede saber. Opcional: un motor que no sepa hacerlo no lo ofrece.
+   */
+  place?(mapId: number): Promise<string | null>;
 }
 
 /** Sin respaldo de familia: cada motor sabe dónde están los textos en su ROM. */

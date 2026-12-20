@@ -29,7 +29,7 @@ import { Duo } from './duo/duo';
 import { Solo } from './duo/solo';
 import { isNear } from './duo/near';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
-import { FRIEND_STATE_VERSION, parseFriendState, type FriendState } from './state';
+import { FRIEND_STATE_VERSION, parseFriendState, parsePlace, type FriendState } from './state';
 
 export const FRIEND_PANEL_ID = 'friend-panel';
 /** Cada cuántos fotogramas se leen posición y equipo (~6 veces por segundo). Solo se mandan si han cambiado. */
@@ -38,6 +38,10 @@ const READ_EVERY_FRAMES = 10;
 const DUO_EVERY_FRAMES = 30;
 
 const UNREADABLE = 'Ha enviado datos que no se entienden';
+/** El nombre del sitio de un mapa que se está leyendo de la ROM (#135). */
+const ASKING = Symbol('asking');
+/** Cuántas lecturas se espera como mucho al nombre del sitio de un mapa nuevo antes de mandar sin él (~1 s). */
+const WAIT_PLACE = 6;
 
 /** Por qué no se puede trabajar con ese jugador, o null si se puede (ADR 0013). */
 function incompatibility(peer: RoomPeer): string | null {
@@ -141,12 +145,39 @@ export const friendPanelLogic: FeaturePlugin = {
     const greeted = new Set<string>();
     let lastUi = '';
 
-    /** La posición va para las versiones anteriores de la app, que la enseñan; esta no. */
-    const readMine = (): FriendState => {
+    /**
+     * El nombre del sitio de cada mapa en el que se ha estado (#135), de la ROM propia, o null si no lo hay. Se pregunta
+     * una vez por mapa; mientras llega la respuesta, `ASKING`.
+     */
+    const places = new Map<number, string | null | typeof ASKING>();
+    const placeOf = (mapId: number): string | null | typeof ASKING => {
+      const known = places.get(mapId);
+      if (known !== undefined) return known;
+      const text = ctx.capabilities.get(GAME_TEXT);
+      if (isUnavailable(text) || !text.place) return null;
+      places.set(mapId, ASKING);
+      text.place(mapId).then(
+        (name) => places.set(mapId, parsePlace(name)),
+        () => places.delete(mapId),
+      );
+      return ASKING;
+    };
+    /** Cuántas lecturas seguidas se ha esperado al nombre de un sitio. */
+    let waited = 0;
+
+    /**
+     * La posición va para las versiones anteriores de la app, que la enseñan; esta no. Null mientras se espera el nombre
+     * del sitio de un mapa nuevo (como mucho `WAIT_PLACE` lecturas): así el amigo no ve desaparecer un momento el sitio.
+     */
+    const readMine = (): FriendState | null => {
       const positionCap = ctx.capabilities.get(POSITION);
       const partyCap = ctx.capabilities.get(PARTY);
       const position = isUnavailable(positionCap) ? positionCap : positionCap.read();
       const party = isUnavailable(partyCap) ? partyCap : partyCap.read();
+      const found = isUnavailable(position) ? null : placeOf(position.mapId);
+      if (found === ASKING && waited++ < WAIT_PLACE) return null;
+      waited = 0;
+      const place = found === ASKING ? null : found;
       return {
         v: FRIEND_STATE_VERSION,
         position: isUnavailable(position) ? null : { protocol: WIRE_PROTOCOL, world: position.world, mapId: position.mapId, x: position.x, y: position.y },
@@ -157,6 +188,7 @@ export const friendPanelLogic: FeaturePlugin = {
               .slice(0, WIRE_PARTY_MAX)
               .map((m) => parseWirePartyMon(toWirePartyMon(m)))
               .filter((m): m is WirePartyMon => m !== null),
+        ...(place === null ? {} : { place }),
       };
     };
 
@@ -169,7 +201,7 @@ export const friendPanelLogic: FeaturePlugin = {
       const got = received.get(peer.id);
       if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
       if (got === UNREADABLE) return { ...base, party: { reason: UNREADABLE } };
-      return { ...base, party: got.party ?? { reason: 'Su equipo no está disponible' } };
+      return { ...base, ...(got.place ? { place: got.place } : {}), party: got.party ?? { reason: 'Su equipo no está disponible' } };
     };
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
@@ -278,6 +310,7 @@ export const friendPanelLogic: FeaturePlugin = {
           publish();
         }
         const next = readMine();
+        if (!next) return;
         const json = JSON.stringify(next);
         if (json === mineJson) return;
         mine = next;

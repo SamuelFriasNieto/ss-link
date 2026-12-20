@@ -6,6 +6,8 @@ export interface FriendView {
   name: string;
   /** Lo que juega (el `label` de su anuncio), o null sin juego. */
   game: string | null;
+  /** El sitio donde está, como lo escribe su juego (#135). Sin esto, no se sabe: no se enseña. */
+  place?: string;
   /** Su equipo, o el motivo de no tenerlo. */
   party: WirePartyMon[] | { reason: string };
   /** La pareja con él (ADR 0030). Sin esto, no hay botón: no puede emparejarse contigo. */

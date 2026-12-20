@@ -1,6 +1,6 @@
 import type { RomReader } from '@ss-link/core';
 import { encodeText4 } from '@ss-link/family-pokemon';
-import { narcFile, ndsRom } from '@ss-link/system-nds/testing';
+import { ARM9_PREFIX, narcFile, ndsRom, withArm9 } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
 import { gameText } from './names';
 
@@ -32,15 +32,42 @@ function encodeMessages(texts: string[], seed: number): Uint8Array {
 const MOVES = ['-', 'Destructor', 'Síntesis'];
 const ABILITIES = ['-', 'Hedor'];
 const ITEMS = ['-', 'Master Ball', 'Ultra Ball'];
+const PLACES = ['Lugar misterioso', 'Pueblo Primavera', 'Ruta 31', ''];
 
-/** Una ROM con el paquete de textos: 751 archivos, casi todos vacíos, y los de movimientos, habilidades y objetos. */
-function rom(files: Record<string, Uint8Array> | null = null) {
+const LOAD = 0x02000000;
+const MAPS = 540;
+/** Dónde ponen la función y la tabla de mapas `codeWith` dentro de su código. */
+const FN_AT = 0x40;
+const TABLE_AT = 0x80;
+
+/**
+ * El código principal de una ROM de mentira, con la función del juego que da el sitio de un mapa (`b508 … bd08`, con su
+ * constante detrás) y su tabla de 540 mapas de 24 bytes: el sitio de cada uno en `+0x12`, y el byte de al lado lleno.
+ */
+function codeWith(sections: Record<number, number>, { print = 0x8a40, twice = false } = {}): Uint8Array {
+  const body = new Uint8Array(TABLE_AT + MAPS * 24);
+  const dv = new DataView(body.buffer);
+  const fn = (at: number) => {
+    [0xb508, 0xf7ff, 0xff00, 0x2118, 0x4341, 0x4803, 0x1840, print, 0x0600, 0x0e00, 0xbd08, 0x46c0].forEach((h, i) => dv.setUint16(at + i * 2, h, true));
+    dv.setUint32(at + 24, LOAD + ARM9_PREFIX + TABLE_AT, true);
+  };
+  fn(FN_AT);
+  if (twice) fn(FN_AT - 0x20);
+  for (let m = 0; m < MAPS; m++) body[TABLE_AT + m * 24 + 0x13] = 0x55;
+  for (const [map, section] of Object.entries(sections)) body[TABLE_AT + Number(map) * 24 + 0x12] = section;
+  return body;
+}
+
+/** Una ROM con el paquete de textos: 751 archivos, casi todos vacíos, y los de movimientos, habilidades, objetos y sitios. */
+function rom(files: Record<string, Uint8Array> | null = null, code: Uint8Array | null = codeWith({ 35: 2, 60: 1, 539: 3 })) {
   const empty = encodeMessages([], 1);
   const list = Array.from({ length: 751 }, () => empty);
   list[750] = encodeMessages(MOVES, 0x1234);
   list[720] = encodeMessages(ABILITIES, 0x2345);
   list[222] = encodeMessages(ITEMS, 0x3456);
-  const bytes = ndsRom(files ?? { 'a/0/2/7': narcFile(list) });
+  list[279] = encodeMessages(PLACES, 0x4567);
+  const fs = ndsRom(files ?? { 'a/0/2/7': narcFile(list) });
+  const bytes = code ? withArm9(fs, code, { load: LOAD }) : fs;
   const reads: number[] = [];
   const reader: RomReader = { read: async (o, n) => (reads.push(n), bytes.slice(o, o + n)) };
   return { reader, reads };
@@ -97,5 +124,47 @@ describe('gameText', () => {
     const once = reads.length;
     await text.names('move');
     expect(reads.length).toBe(once);
+  });
+
+  describe('el sitio de cada mapa (#135)', () => {
+    test('su nombre, por la tabla de mapas del código principal y el archivo de sitios', async () => {
+      const text = gameText(rom().reader);
+      expect(await text.place!(35)).toBe('Ruta 31');
+      expect(await text.place!(60)).toBe('Pueblo Primavera');
+      expect(await text.place!(0)).toBe('Lugar misterioso');
+    });
+
+    test('un mapa que no existe, un sitio sin nombre o sin nombre en la lista es null', async () => {
+      const text = gameText(rom(null, codeWith({ 35: 2, 36: 200 })).reader);
+      expect(await text.place!(540)).toBeNull();
+      expect(await text.place!(-1)).toBeNull();
+      expect(await text.place!(1.5)).toBeNull();
+      expect(await text.place!(36)).toBeNull();
+      expect(await gameText(rom().reader).place!(539)).toBeNull(); // el texto está vacío
+    });
+
+    test('sin la función del juego, o si sale dos veces, null: nunca una tabla adivinada', async () => {
+      expect(await gameText(rom(null, null).reader).place!(35)).toBeNull();
+      expect(await gameText(rom(null, codeWith({ 35: 2 }, { print: 0x8a41 })).reader).place!(35)).toBeNull();
+      expect(await gameText(rom(null, codeWith({ 35: 2 }, { twice: true })).reader).place!(35)).toBeNull();
+    });
+
+    test('el código principal se lee una vez', async () => {
+      const { reader, reads } = rom();
+      const text = gameText(reader);
+      await text.place!(35);
+      const before = reads.length;
+      expect(await text.place!(60)).toBe('Pueblo Primavera');
+      expect(reads.length).toBe(before);
+    });
+
+    test('tras un fallo de lectura da null, y se vuelve a intentar', async () => {
+      const good = rom().reader;
+      let fail = true;
+      const text = gameText({ read: async (o, n) => (fail ? Promise.reject(new Error('disco')) : good.read(o, n)) });
+      expect(await text.place!(35)).toBeNull();
+      fail = false;
+      expect(await text.place!(35)).toBe('Ruta 31');
+    });
   });
 });

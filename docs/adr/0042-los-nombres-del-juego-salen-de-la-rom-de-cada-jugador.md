@@ -14,8 +14,12 @@ La tarjeta de un Pokémon enseña sus movimientos (ADR 0041), su habilidad y su 
 - Además de contestar la petición, la lógica de cada funcionalidad **manda los nombres al activarse**, para que un cambio de ROM los renueve. En la ventana hay **un almacén por ventana**, compartido por todos los paneles, que acepta respuestas no pedidas y se pide solo al montarse.
 - Respaldo: mientras no llegan, o si falta uno, las listas de la app; si tampoco, el número, salvo en los objetos: un objeto desconocido no se enseña.
 - Los equipos de los amigos se ven con los nombres de tu ROM: por la sala solo viajan números. El formato de red no cambia.
+- **Los sitios** (#135): `place(mapId)`, opcional en `GAME_TEXT`, da el nombre del sitio (ciudad, ruta o edificio) de un mapa de `POSITION`. En HG/SS el sitio de cada mapa está en la tabla de cabeceras de mapa del código principal (`openArm9`, de la familia de sistema), que se encuentra por la huella de la función del juego que la lee, y su nombre en el archivo 279 del mismo paquete de textos.
+- **El sitio de un amigo se ve en el idioma de su juego, no del tuyo.** Al revés que los equipos, cada app manda por la sala el nombre de su sitio ya escrito (`place`, opcional, en el estado del panel de amigos): «Route 31» si juega en inglés. Una app anterior no lo manda y no se ve; la que lo recibe sin conocerlo lo ignora.
 
 ## Alternativas consideradas
+
+- **El sitio del amigo con tu ROM, desde el número de mapa que ya viaja:** sin cambiar lo que viaja, pero en tu idioma, y solo si los dos jugáis al mismo juego: los números de mapa son de cada juego.
 
 - **Corregir las listas de la app con los nombres de SoulSilver español:** siempre en español, aunque la ROM sea inglesa, y otro juego traería otros nombres.
 - **Corregir a mano solo los nombres distintos, sin abreviar:** más legible, pero no es lo que dice el juego.
