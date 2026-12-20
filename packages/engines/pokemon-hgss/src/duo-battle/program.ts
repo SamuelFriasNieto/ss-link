@@ -717,6 +717,10 @@ close_add_copy:
 close_kept:
   ldr r0, [r7, #${SETUP.result}]
   str r0, [r5, ${word(BOX.result)}]
+; En un reto se devuelve el equipo anterior sin mezclar PS, PP ni objetos del combate.
+  ldr r0, [r5, ${word(BOX.scripted)}]
+  cmp r0, #2
+  beq close_restore
   ldr r0, [r5, ${word(BOX.settled)}]
   cmp r0, #0
   bne close_first           ; al repartir, el equipo propio ha pasado al primer sitio
@@ -732,6 +736,7 @@ close_merge:
   ldr r3, =merge
   adds r3, #1
   blx r3
+close_restore:
   ldr r0, [r5, ${word(BOX.party)}]
   ldr r1, [r7, #${SETUP.parties}]
   ldr r3, =copyParty
