@@ -71,7 +71,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, news, always, joinWild, noBattles, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, news, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -80,6 +80,18 @@ function Friend({ f, news, always, joinWild, noBattles, send, onEnd, channel }: 
         <FriendDuo f={f} send={send} onEnd={onEnd} />
       </p>
       {news && <p>{news}</p>}
+      {awaits && (
+        // Sin diálogo: con uno abierto, las teclas no llegan al juego, y tiene que poder seguir hasta ese miembro.
+        <div className="awaits">
+          <p>
+            <strong>{`${f.name} te espera ante ${awaits.names.join(' y ') || 'un miembro de la Liga'}.`}</strong>
+          </p>
+          <p className="muted">Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.</p>
+          <button type="button" disabled={!awaits.join} onClick={() => send({ t: 'battle-join-now' })}>
+            Unirme desde aquí
+          </button>
+        </div>
+      )}
       {noBattles && <p className="muted">{`Sin combates en pareja. ${noBattles}`}</p>}
       {always && (
         <p className="muted">
@@ -134,7 +146,7 @@ function BattleDialog({ battle, partner, send }: { battle: DuoBattlePanel; partn
     const alone = () => send({ t: 'battle-alone' });
     return (
       <Dialog title={`Esperando a ${partner}`} onEscape={alone}>
-        <p>{battle.coming ? 'Se une al combate. Empezará en cuanto esté libre en su partida.' : 'Le hemos preguntado si se une al combate.'}</p>
+        <p>{battle.coming ? 'Se une al combate. Empezará en cuanto esté libre en su partida.' : battle.later ? `${partner} viene por la Liga: esperamos hasta que llegue aquí. Mientras, puede unirse desde donde está.` : 'Le hemos preguntado si se une al combate.'}</p>
         <div className="actions">
           <button type="button" onClick={alone}>
             Pelear a solas
@@ -292,6 +304,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
             always={f.duo?.state === 'partner' && partner?.always}
             joinWild={f.duo?.state === 'partner' ? partner?.joinWild !== false : undefined}
             noBattles={f.duo?.state === 'partner' ? partner?.noBattles : undefined}
+            awaits={f.duo?.state === 'partner' && partner?.here ? msg.duo?.awaits : undefined}
             send={send}
             onEnd={onEnd}
             channel={channel}

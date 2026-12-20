@@ -144,3 +144,22 @@ describe('los dos ante el mismo rival (ADR 0057)', () => {
     expect(parseBattleMsg(msg)).toBeNull();
   });
 });
+
+describe('la pareja cuenta lo que le queda por delante (ADR 0057)', () => {
+  const ready = { v: 1, t: 'ready', able: true, battle: null };
+  test('`ready` lleva los rivales compartidos que aún tiene por delante', () => {
+    expect(parseBattleMsg({ ...ready, ahead: ['league-koga', 'league-lance'] })).toEqual({ ...ready, ahead: ['league-koga', 'league-lance'] });
+  });
+
+  test('una lista vacía es como no decirlo', () => {
+    expect(parseBattleMsg({ ...ready, ahead: [] })).toEqual(ready);
+  });
+
+  test.each([
+    ['que no es una lista', { ...ready, ahead: 'league-koga' }],
+    ['con un rival que no cuadra', { ...ready, ahead: ['league-koga', '../liga'] }],
+    ['con más de cinco', { ...ready, ahead: ['a', 'b', 'c', 'd', 'e', 'f'] }],
+  ])('una lista %s se descarta entera', (_what, msg) => {
+    expect(parseBattleMsg(msg)).toBeNull();
+  });
+});

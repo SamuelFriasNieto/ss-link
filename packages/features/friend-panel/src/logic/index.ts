@@ -147,11 +147,12 @@ export const friendPanelLogic: FeaturePlugin = {
     /** Avisa a la interfaz, solo si algo ha cambiado. */
     const publish = () => {
       const battle = battles.panel();
+      const awaits = battles.awaits();
       const pair = duo.panel();
       if (pair.partner && supportsSettings()) pair.partner.settings = duo.settings;
       const noBattles = pair.partner?.here ? battles.reason() : null;
-      const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}) };
-      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle ? { duo: panel } : {}) };
+      const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
+      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;
@@ -193,6 +194,7 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'battle-ask-first') duo.always = false;
         else if (r.t === 'wild-join' && typeof r.on === 'boolean') duo.joinWild = r.on;
         else if (r.t === 'battle-alone') battles.alone();
+        else if (r.t === 'battle-join-now') battles.joinNow();
         else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead)))) battles.learn(r.instead);
         // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
         else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));

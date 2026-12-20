@@ -273,6 +273,12 @@ export interface DuoBattle {
    * pareja. Un motor que no sabe hacerlo no la tiene (ADR 0009), y cada uno pelea el suyo.
    */
   fightBeside?(lead: DuoChallenge): void;
+  /**
+   * Los `seat` que esta partida aún tiene por delante sin salir de donde está, en orden (ADR 0057): en HG/SS, los miembros de
+   * la Liga que le quedan en este intento, o ninguno fuera de ella. Si a la pareja la reta uno de ellos, espera sin límite a
+   * que este llegue. Solo lo tiene un motor con `fightBeside`; sin ella (ADR 0009), la pareja espera lo de siempre.
+   */
+  ahead?(): string[];
   /** Unirse al combate de otro, en cuanto el mapa esté libre. */
   join(challenge: DuoChallenge): void;
   /** Dejar de esperar para unirse. Con el combate ya empezado no hace nada: para eso está `partnerGone`. */
