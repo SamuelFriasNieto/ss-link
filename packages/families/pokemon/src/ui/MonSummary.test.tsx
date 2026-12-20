@@ -166,4 +166,51 @@ describe('qué datos se ocultan', () => {
     draw(full, ['moves']);
     expect(screen.queryByRole('list', { name: 'Movimientos' })).toBeNull();
   });
+
+  test('con una sola de IV y EV, la leyenda de las barras dice solo esa', () => {
+    for (const layout of ['beside', 'inline'] as const) {
+      const { container } = render(<MonSummary mon={full} id="c" chart="bars" onChart={() => {}} hidden={['ivs']} layout={layout} />);
+      expect(Array.from(container.querySelectorAll('.bars-legend')).map((l) => l.textContent)).toEqual(['EV']);
+      cleanup();
+      const ivs = render(<MonSummary mon={full} id="c" chart="bars" onChart={() => {}} hidden={['evs']} layout={layout} />);
+      expect(Array.from(ivs.container.querySelectorAll('.bars-legend')).map((l) => l.textContent)).toEqual(['IV']);
+      cleanup();
+    }
+  });
+
+  test('sin estadísticas, la naturaleza va en su línea, sobre la tabla: en la columna de los nombres la ensancharía', () => {
+    const { container } = draw(full, ['stats']);
+    expect(container.querySelector('p.mon-card-nature')?.textContent).toMatch(/^Naturaleza/);
+    expect(container.querySelector('td.mon-card-nature')?.textContent ?? '').toBe('');
+  });
+
+  /** El ancho de cada fila de la tabla en columnas, contando los `colSpan` y las celdas que bajan de filas anteriores (`rowSpan`). */
+  function rowWidths(table: HTMLTableElement): number[] {
+    const carried: number[] = []; // por cada fila futura, las columnas que ya ocupa una celda de arriba
+    return Array.from(table.rows).map((row, r) => {
+      let width = carried[r] ?? 0;
+      for (const cell of Array.from(row.cells)) {
+        width += cell.colSpan;
+        for (let k = 1; k < cell.rowSpan; k++) carried[r + k] = (carried[r + k] ?? 0) + cell.colSpan;
+      }
+      return width;
+    });
+  }
+
+  test('las filas de la tabla tienen todas el mismo número de columnas, se oculte lo que se oculte', () => {
+    const optional: MonField[] = ['nature', 'stats', 'ivs', 'evs'];
+    for (let mask = 0; mask < 1 << optional.length; mask++) {
+      const hidden = optional.filter((_, i) => mask & (1 << i));
+      for (const layout of ['beside', 'inline'] as const) {
+        for (const chart of ['star', 'bars'] as const) {
+          const { container } = render(<MonSummary mon={full} id="c" chart={chart} onChart={() => {}} hidden={hidden} layout={layout} />);
+          for (const table of Array.from(container.querySelectorAll('table'))) {
+            const widths = rowWidths(table);
+            expect(new Set(widths), `${hidden.join(',') || 'nada'} · ${layout} · ${chart}: ${widths.join(' ')}`).toHaveLength(1);
+          }
+          cleanup();
+        }
+      }
+    }
+  });
 });

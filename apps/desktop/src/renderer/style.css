@@ -827,6 +827,12 @@ select {
   margin: 0 0 4px;
 }
 
+/* Sin Base y Valor, la naturaleza va en su línea, sobre la tabla (MonSummary). */
+p.mon-card-nature {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
 /* Los movimientos de la tarjeta: dos columnas, nombre y PP (MonSummary). */
 .mon-card-moves {
   display: grid;
