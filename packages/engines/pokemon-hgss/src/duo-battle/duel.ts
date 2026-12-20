@@ -257,7 +257,7 @@ export class Duel implements DuoBattle {
       this.inbox.push(...received);
       if (this.script) this.advance(this.script);
       if (!this.contest || !this.box('active')) return [];
-      if (!this.contest.patched && this.screens!.every(p => this.matches(p.address, p.original))) {
+      if (this.screens!.every(p => this.matches(p.address, p.original))) {
         if (!this.deps.memory.writeCode(this.deps.region, this.screens!)) {
           this.rollbackContest('draw');
           return [];
@@ -967,6 +967,10 @@ export class Duel implements DuoBattle {
     while (this.box('phase') !== PHASE.done) {
       if (this.box('phase') === PHASE.idle) {
         this.linked = false; // se ha cargado un estado de antes del combate: no hay nada preparado
+        if (this.contest) {
+          this.wayBack = null;
+          return this.rollbackContest('draw');
+        }
         return this.finish('void');
       }
       yield;

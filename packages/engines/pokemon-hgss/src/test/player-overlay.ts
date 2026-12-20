@@ -8,4 +8,3 @@ export function screens() {
   put(0x1d4, '39680820084230d000243d1c201c');
   return { base: 0x02240000, code };
 }
-

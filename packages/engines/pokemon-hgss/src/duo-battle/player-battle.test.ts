@@ -56,6 +56,10 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
     g.put(overlay.base, overlay.code);
     frames(2);
     expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
+    // Si se vuelve a cargar el trozo 12 hay que volver a omitir las pantallas.
+    g.put(overlay.base, overlay.code);
+    frames(1);
+    expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
     const task = box('task');
     g.w(g.r(task + TASK.env) + ENCOUNTER.setup, setup);
     g.w(setup + SETUP.result, result);
