@@ -876,9 +876,12 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
     behind('league-will', 'league-koga');
     ana.duel.challenged(koga);
     room.run(100);
+    let told = 0;
+    samuel.battles.onChange(() => told++);
     samuel.reserved = true;
     room.run(100);
     expect(samuel.battles.awaits()).toEqual({ names: ['Koga'], join: false });
+    expect(told).toBeGreaterThan(0); // la interfaz se entera y desactiva el botón
     samuel.battles.joinNow();
     room.run(100);
     expect(samuel.duel.log).not.toContain('se une');

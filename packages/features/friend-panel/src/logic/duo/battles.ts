@@ -166,7 +166,7 @@ export class DuoBattles {
       duel.expect(false, false);
       if (duel.challenge()) duel.fightAlone();
       duel.exchange([]);
-      return;
+      return this.notify(); // «Unirme desde aquí» deja de poderse
     }
     this.meet(duel);
     this.wait();
