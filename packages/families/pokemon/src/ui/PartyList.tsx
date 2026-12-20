@@ -66,7 +66,7 @@ function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
  * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. `hidden` quita datos de todas las filas y de la tarjeta
  * (sin ella, todo se ve; la celda de un dato oculto queda vacía para que la rejilla no se descoloque), `active` marca
  * los huecos que están en el campo y `unseen` pinta los que aún no se han desvelado con «?» en vez del icono y «???»
- * como nombre, sin objeto, `title` ni tarjeta. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta.
+ * como nombre, sin nivel, objeto, PS, `title` ni tarjeta. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta.
  * Ratón y foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la
  * tarjeta (al interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
@@ -139,11 +139,11 @@ export function PartyList({
             {!mon.egg && (
               <>
                 {/* Nivel y objeto, aunque se oculten, dejan su celda vacía: si no, la rejilla correría el resto. */}
-                <span className="mon-level">{shows('level') ? `Nv. ${mon.level}` : null}</span>
+                <span className="mon-level">{!masked && shows('level') ? `Nv. ${mon.level}` : null}</span>
                 <span className="mon-item" title={masked || !shows('item') ? undefined : (item ?? undefined)}>
                   {masked || !shows('item') ? null : item}
                 </span>
-                {shows('hp') && (
+                {!masked && shows('hp') && (
                   <>
                     <Hp hp={mon.hp} maxHp={mon.maxHp} />
                     <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
