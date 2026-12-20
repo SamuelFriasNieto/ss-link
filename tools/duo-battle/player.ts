@@ -118,8 +118,10 @@ async function main(): Promise<void> {
         return status;
       }
       case 'reserve': return player.reserve();
+      case 'leave': return player.surrender();
+      case 'left': return player.opponentLeft();
       case 'challenge': {
-        if (!player.prepare(o.side, { double: o.double, wager: 0, exp: false }, o.team)) throw new Error('No se pudo preparar');
+        if (!player.prepare(o.side, { double: o.double, wager: o.wager, exp: false }, o.team)) throw new Error('No se pudo preparar');
         contest = true;
         return player.start();
       }

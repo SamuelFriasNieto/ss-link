@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { FAKE_POINTERS } from '../test/fake-code';
 import { FakeDuelGame, mon } from '../test/fake-duel';
 import { screens } from '../test/player-overlay';
 import { CALLER_SIZE } from '../overworld/game-call';
@@ -100,3 +101,24 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
     expect(player.reserve()).toEqual(team);
   },
 );
+
+it.each([0, 1] as const)('lado %i: si se atasca la salida vuelve al mapa y respeta el primer resultado', async side => {
+  const { player, g, frames, box } = await game();
+  const team = player.reserve()!;
+  expect(player.prepare(side, { double: false, wager: 100, exp: false }, team)).toBe(true);
+  player.start();
+  frames(25);
+  const commands = 0x02290000;
+  const battle = 0x02291000;
+  g.w(FAKE_POINTERS.commands, commands);
+  g.w(commands + 8, battle);
+  g.w(battle + 0x34, battle + 100, battle + 200);
+  g.w(battle + 0x23fc, 1 - side);
+  player.opponentLeft();
+  player.surrender();
+  expect(g.r(battle + 0x2420)).toBe(0x81);
+  frames(300);
+  expect(box('active')).toBe(0);
+  expect(player.outcome()).toBe('won');
+  expect(player.status().money).toBe(1100);
+});
