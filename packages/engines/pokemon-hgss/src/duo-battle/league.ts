@@ -22,3 +22,29 @@ export function seatOf(trainers: readonly number[]): string | undefined {
   if (trainers.length !== 1) return undefined;
   return Object.keys(MEMBERS).find((seat) => MEMBERS[seat].includes(trainers[0]));
 }
+
+/**
+ * La Liga, en orden, con la marca que le pone a cada miembro su guion al vencerle en este intento (`FLAG_DEFEATED_*`, de pret
+ * `include/constants/flags.h`). Lance no tiene: tras vencerle se sale al Salón de la Fama. El guion de la entrada borra las
+ * marcas cada vez que se entra en ella, así que solo dicen lo de este intento.
+ */
+const ORDER: readonly (readonly [seat: string, flag: number | null])[] = [
+  ['league-will', 0xe4],
+  ['league-koga', 0xe5],
+  ['league-bruno', 0xe6],
+  ['league-karen', 0xe7],
+  ['league-lance', null],
+];
+
+/** Los mapas de la Liga (de pret `include/constants/maps.h`): 300, la entrada con su Centro, y 301 a 305, las salas. */
+const LEAGUE_MAPS = { first: 300, last: 305 };
+
+/**
+ * Los miembros que una partida aún tiene por delante sin salir de la Liga (ADR 0057): en ella, los que no tienen su marca de
+ * vencido; fuera (o sin saber dónde está), ninguno. Al perder ante un miembro se vuelve al Centro de la entrada (el 300, si
+ * fue el último en el que se curó), y al entrar en ella el juego borra las marcas: le vuelven a quedar todos.
+ */
+export function aheadOf(mapId: number | null, beaten: (flag: number) => boolean): string[] {
+  if (mapId === null || mapId < LEAGUE_MAPS.first || mapId > LEAGUE_MAPS.last) return [];
+  return ORDER.filter(([, flag]) => flag === null || !beaten(flag)).map(([seat]) => seat);
+}

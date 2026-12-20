@@ -2,7 +2,8 @@
 // dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
-import { decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
+import { playerScreens, type ScreenPatch } from './player-screens';
+import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
 import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import { CODE_PART } from '../overworld/game-code';
@@ -17,7 +18,7 @@ import { StandIn } from './stand-in';
 import { extras, sources } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
-import { GAME_CLEAR, seatOf } from './league';
+import { aheadOf, GAME_CLEAR, seatOf } from './league';
 import { FLAGS_AT } from '../story/story';
 import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
@@ -102,6 +103,8 @@ export interface DuelDeps {
   battleCode?: () => Promise<Overlay | null>;
   /** El de la mochila (el trozo 8), para que «sin sitio, no se lanza» mire la partida. */
   bagCode?: () => Promise<Overlay | null>;
+  /** El mapa en el que está el jugador, o null si no se sabe: dice si va por la Liga (ADR 0057). */
+  mapId?: () => number | null;
   now?: () => number;
 }
 
@@ -198,10 +201,179 @@ export class Duel implements DuoBattle {
    */
   private beside = false;
 
+  private screens: ScreenPatch[] | null = null;
+  private contest: {
+    wager: number;
+    double: boolean;
+    prepared: boolean;
+    started: boolean;
+    patched: boolean;
+    closing?: boolean;
+    forced?: { result: 'won' | 'lost'; frames: number };
+  } | null = null;
+  // null cancela la reserva. undefined indica que no hay restauración pendiente.
+  private pendingReturn: BattleResult | null | undefined;
+  private result: BattleResult | null = null;
+
+  readonly player: PlayerBattle = {
+    status: () => {
+      if (this.pendingReturn === null) this.rollbackContest(null);
+      if (this.screens && !this.contest && this.state === 'idle') this.keepAlive(true);
+      const save = this.deps.save();
+      const fighters = this.able().length;
+      const free = this.screens && this.started && save && fighters && !this.script && this.phase() === 'idle'
+        && this.deps.watch.read()?.busy === false && this.box('phase') === PHASE.idle;
+      return { rules: 'hgss', format: 'pk4', money: save ? this.u32(save.profile + PROFILE.money) : 0,
+        fighters, busy: free ? null : 'No se puede combatir ahora' };
+    },
+    reserve: () => {
+      if (this.player.status().busy) return null;
+      const save = this.deps.save();
+      const party = save && this.read(save.party, PARTY_SIZE);
+      if (!party) return null;
+      const count = new DataView(party.buffer, party.byteOffset).getUint32(PARTY.count, true);
+      if (!count || count > PARTY.max) return null;
+      const team = Array.from({ length: count }, (_, i) =>
+        toWire(party.slice(PARTY.mons + i * PARTY.mon, PARTY.mons + (i + 1) * PARTY.mon)));
+      if (!team.every(parseWirePokemon)) return null;
+      this.result = null;
+      this.clearPackets();
+      this.state = 'joining';
+      this.contest = { wager: 0, double: false, prepared: false, started: false, patched: false };
+      this.box('armed', 0);
+      this.box('armedWild', 0);
+      this.script = this.asPartner();
+      this.advance(this.script);
+      return this.contest ? team : null;
+    },
+    prepare: (side, options, rival) => {
+      const match = this.contest;
+      if (!match || match.prepared || options.exp || !rival.length || rival.length > PARTY.max) return false;
+      const save = this.deps.save();
+      const { wager } = options;
+      if (!save || !Number.isInteger(wager) || wager < 0 || wager > MAX_MONEY || wager > this.u32(save.profile + PROFILE.money)) return false;
+      const needed = options.double ? 2 : 1;
+      if (this.able().length < needed || !rival.every(parseWirePokemon)) return false;
+      const able = rival.map(w => decodePartyPk4(fromWire(w))).filter(m => m && !m.egg && m.hp > 0);
+      if (able.length < needed) return false;
+      this.side = side;
+      match.wager = wager;
+      match.double = options.double;
+      match.prepared = true;
+      return true;
+    },
+    cancel: () => {
+      if (this.contest && !this.contest.started) this.rollbackContest(null);
+    },
+    start: () => {
+      if (this.contest?.prepared) this.contest.started = true;
+    },
+    exchange: received => {
+      if (this.pendingReturn !== undefined) {
+        this.rollbackContest(this.pendingReturn);
+        return [];
+      }
+      if (!this.contest?.started) return [];
+      const { forced } = this.contest;
+      if (forced) {
+        // Si el 22 interrumpe una animación, el juego puede quedarse en negro.
+        // Limitar la espera a cuatro segundos de juego y recuperar el mapa.
+        if (++forced.frames >= 240) {
+          this.rollbackContest(forced.result);
+          return [];
+        }
+      } else {
+        if (received.some(p => !isSafe(p) || p.type > PACKET.lastOwn || (p.type >= PACKET.firstFoes && p.type < PACKET.lastOwn))) {
+          this.rollbackContest('draw');
+          return [];
+        }
+        this.inbox.push(...received);
+      }
+      if (this.script) this.advance(this.script);
+      if (!this.contest || !this.box('active')) return [];
+      if (this.screens!.every(p => this.matches(p.address, p.original))) {
+        if (!this.deps.memory.writeCode(this.deps.region, this.screens!)) {
+          this.rollbackContest('draw');
+          return [];
+        }
+        this.contest.patched = true;
+      }
+      this.collect();
+      // Sin sala, el servidor necesita recibir su propio 22.
+      if (forced) this.inbox.push(...this.outbox.filter(p => p.type === PACKET.close));
+      this.deliver();
+      return this.outbox.splice(0);
+    },
+    surrender: () => this.endContest('lost'),
+    opponentLeft: () => this.endContest('won'),
+    outcome: () => this.result,
+  };
+
+  private endContest(result: 'won' | 'lost'): void {
+    const match = this.contest;
+    if (!match?.started || match.closing || this.box('phase') === PHASE.done || match.forced || this.pendingReturn !== undefined) return;
+    const commands = this.u32(this.code!.commandsPointer);
+    const battle = commands && this.u32(commands + COMMANDS_OWNER);
+    if (!this.box('active') || !inRam(battle) || !inRam(battle + 0x2423) ||
+        !this.hasBattlers(commands) || (this.u32(battle + 0x23fc) & 255) !== 1 - this.side) {
+      return this.rollbackContest(result);
+    }
+    // El servidor ejecuta el turno. TRY_FLEE evita los guiones y hace que emita el 22.
+    // Al cliente hay que entregárselo como si lo hubiera mandado el servidor.
+    match.forced = { result, frames: 0 };
+    this.w32(battle + 0x2420, 0x80 | (result === 'won' ? 1 : LOST));
+    this.inbox = [];
+    if (this.side === 1) this.inbox.push({ from: 0, type: PACKET.close, data: new Uint8Array() });
+  }
+
+  private matches(address: number, bytes: Uint8Array): boolean {
+    return this.read(address, bytes.length)?.every((v, i) => v === bytes[i]) ?? false;
+  }
+
+  private rollbackContest(result: BattleResult | null): void {
+    if (!this.contest) return;
+    if (this.pendingReturn !== undefined) result = this.pendingReturn;
+    if (this.wayBack && !this.wayBack.back()) {
+      this.pendingReturn = result;
+      return;
+    }
+    this.pendingReturn = undefined;
+    this.linked = false;
+    this.script = null;
+    this.settleContest(result);
+  }
+
+  private settleContest(result: BattleResult | null): void {
+    const { wager, started } = this.contest!;
+    if (started && wager && (result === 'won' || result === 'lost')) {
+      const save = this.deps.save();
+      if (!save) return this.rollbackContest('draw');
+      const address = save.profile + PROFILE.money;
+      const money = this.u32(address) + (result === 'won' ? wager : -wager);
+      this.w32(address, Math.max(0, Math.min(MAX_MONEY, money)));
+    }
+    this.contest = null;
+    this.result = result;
+    this.reset();
+  }
+
+  private *finishContest(result: number): Script {
+    yield* this.release();
+    if (this.contest!.patched && this.screens!.every(p => this.matches(p.address, p.bytes))) {
+      if (!this.deps.memory.writeCode(this.deps.region, this.screens!.map(p => ({ address: p.address, bytes: p.original })))) throw new GaveUp();
+    }
+    while (this.deps.watch.read()?.busy !== false) yield;
+    const save = this.deps.save();
+    if (!save || !this.before) throw new GaveUp();
+    if (!this.matches(save.party, this.before.party)) this.write(save.party, this.before.party);
+    this.check();
+    this.settleContest(this.contest!.forced?.result ?? (result === 1 ? 'won' : result === LOST ? 'lost' : 'draw'));
+  }
+
   constructor(private readonly deps: DuelDeps) {
     this.now = deps.now ?? (() => Date.now());
     deps.battleCode?.().then(
-      (code) => void (this.catchSites = code && findCatchSites(code)),
+      (code) => { this.screens = code && playerScreens(code); this.catchSites = code && findCatchSites(code); },
       () => void (this.catchSites = null),
     );
     deps.bagCode?.().then(
@@ -321,6 +493,11 @@ export class Duel implements DuoBattle {
     this.script = this.asChallenged(settings && { ...settings }, partnerLevel);
   }
 
+  /** Los miembros de la Liga que le quedan en este intento, o ninguno fuera de ella (ADR 0057). */
+  ahead(): string[] {
+    return aheadOf(this.deps.mapId?.() ?? null, (flag) => this.flag(flag));
+  }
+
   /** Su combate retenido pasa a ser el lado 1 del de la pareja, que espera ante el mismo miembro de la Liga (ADR 0057). */
   fightBeside(lead: DuoChallenge): void {
     if (this.state !== 'challenged' || !this.stillHeld()) return;
@@ -369,7 +546,7 @@ export class Duel implements DuoBattle {
   }
 
   cancel(): void {
-    if (this.state !== 'joining') return;
+    if (this.contest || this.state !== 'joining') return;
     if (this.beside) {
       this.script = null;
       return this.abandon();
@@ -379,6 +556,7 @@ export class Duel implements DuoBattle {
   }
 
   partnerGone(): void {
+    if (this.contest) return;
     if (this.state === 'joining') {
       if (this.beside) return this.cancel();
       this.reset();
@@ -396,6 +574,8 @@ export class Duel implements DuoBattle {
   }
 
   exchange(received: readonly DuoPacket[]): DuoPacket[] {
+    if (this.pendingReturn === null) this.rollbackContest(null);
+    if (this.contest) return [];
     // Lo que no cuadra no llega al juego: sin ello el combate no puede seguir, así que es como si el otro se hubiera ido.
     if (this.state === 'fighting') {
       // Dado por ido, lo suyo ya no cuenta.
@@ -467,7 +647,7 @@ export class Duel implements DuoBattle {
   // ---- El código dentro del juego
 
   /** Lo pone si hace falta, con el mapa libre, y comprueba que sigue ahí: un estado de guardado puede no traerlo. */
-  private keepAlive(): void {
+  private keepAlive(player = false): void {
     if (this.missing) return;
     // Un estado de guardado de otra versión de la app trae su código, vivo y con la misma marca: ese hay que cambiarlo.
     if (this.program && this.started && isOurs(this.u32(this.program.base)) && this.u32(this.program.base + STAMP_AT) === this.program.stamp) {
@@ -480,7 +660,7 @@ export class Duel implements DuoBattle {
     this.linked = false;
     if (this.state !== 'idle') this.finish('void');
     const field = this.deps.watch.read();
-    if (!field || field.busy || (!this.partner && !this.soloActive() && this.state === 'idle') || this.deps.caller.running()) return;
+    if (!field || field.busy || (!player && !this.partner && !this.soloActive() && this.state === 'idle') || this.deps.caller.running()) return;
     if (!this.code) {
       const view = this.deps.memory.read(this.deps.region, CODE_PART);
       const found = view && (this.alreadyThere(view) ?? findBattleCode(view));
@@ -548,6 +728,7 @@ export class Duel implements DuoBattle {
       if (script.next().done && this.script === script) this.script = null;
     } catch (err) {
       if (!(err instanceof GaveUp)) throw err;
+      if (this.contest) return this.rollbackContest('draw');
       this.abandon();
     }
   }
@@ -595,9 +776,14 @@ export class Duel implements DuoBattle {
 
   /** Si la partida ya ha ganado la Liga: decide el juego de quien no (ADR 0057). */
   private cleared(): boolean {
+    return this.flag(GAME_CLEAR);
+  }
+
+  /** Una marca del bloque de la partida (sin partida, ninguna). */
+  private flag(flag: number): boolean {
     const save = this.deps.save();
-    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_AT + (GAME_CLEAR >> 3), 1);
-    return (((byte?.[0] ?? 0) >> (GAME_CLEAR & 7)) & 1) === 1;
+    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_AT + (flag >> 3), 1);
+    return (((byte?.[0] ?? 0) >> (flag & 7)) & 1) === 1;
   }
 
   /** Ha salido un salvaje con la pareja cerca: se elige el segundo y se ofrece. Si no hay segundo, sigue a solas. */
@@ -798,29 +984,30 @@ export class Duel implements DuoBattle {
     const field = this.deps.watch.read();
     if (!field) throw new GaveUp();
     this.remember();
-    const setup = yield* this.need(fn.newSetup, [FIELD_HEAP, DUO_TYPE]);
-    this.write(this.program!.slots, Uint8Array.from({ length: PARTY.max }, (_, i) => (this.fought[i] ?? -1) + 1));
+    const type = this.contest ? TYPE.trainer | TYPE.link | (this.contest.double ? TYPE.doubles : 0) : DUO_TYPE;
+    const setup = yield* this.need(fn.newSetup, [FIELD_HEAP, type]);
+    this.write(this.program!.slots, this.contest ? new Uint8Array(PARTY.max) : Uint8Array.from({ length: PARTY.max }, (_, i) => (this.fought[i] ?? -1) + 1));
     yield* this.call(fn.fillLinkSetup, [setup, field.at, this.program!.slots]);
-    const { scene } = this.current!;
+    const scene = this.current?.scene;
     if (scene !== undefined) {
       this.w32(setup + SETUP.scene, scene & 0xff);
       this.w32(setup + SETUP.scene + 4, scene >>> 8);
     }
-    const { wild } = this.current!;
-    if (!wild) {
+    const wild = this.current?.wild;
+    if (!wild && !this.contest) {
       const [first, second = first] = this.current!.trainers;
       this.w32(setup + SETUP.trainerIds + 4, first);
       this.w32(setup + SETUP.trainerIds + 12, second);
       // Los equipos de verdad llegan del retado: esto es para la entrada y la música de ese entrenador.
       yield* this.call(fn.loadTrainers, [setup, this.u32(field.at + FIELD.save), FIELD_HEAP]);
     }
-    this.prize = wild ? 0 : this.prizeOf(setup);
+    this.prize = wild || this.contest ? 0 : this.prizeOf(setup);
     yield* this.connect();
     // Un salvaje no tiene entrenador del que sacarlas: llegan del otro juego.
     const transition = wild ? wild.transition : ((yield* this.call(fn.transition, [setup])) ?? 0);
     const music = wild ? wild.music : ((yield* this.call(fn.music, [setup])) ?? 0);
     const encounter = yield* this.need(fn.newEncounter, [setup, transition, music, 0]);
-    this.become(setup, 1);
+    this.become(setup, this.side);
     this.box('phase', PHASE.fight);
     this.w32(task + TASK.state, 0);
     this.w32(task + TASK.env, encounter);
@@ -841,17 +1028,18 @@ export class Duel implements DuoBattle {
   }
 
   private become(setup: number, side: number): void {
-    this.w32(setup + SETUP.type, this.current?.wild ? WILD_DUO_TYPE : DUO_TYPE);
+    if (!this.contest) this.w32(setup + SETUP.type, this.current?.wild ? WILD_DUO_TYPE : DUO_TYPE);
     for (let i = 0; i < 4; i++) this.w32(setup + SETUP.positions + i * 4, i);
-    this.write(setup + SETUP.side, Uint8Array.of(side, 0, FOUR_PLAYERS));
+    this.write(setup + SETUP.side, Uint8Array.of(side, 0, this.contest ? (this.contest.double ? 7 : 0) : FOUR_PLAYERS));
     const save = this.deps.save();
     if (!save) throw new GaveUp();
     this.box('party', save.party);
     this.box('profile', save.profile);
     this.box('setup', setup);
-    this.box('settled', 0);
+    this.box('settled', this.contest ? 1 : 0);
     this.box('levelUps', 0);
-    this.box('scripted', this.beside ? 1 : 0);
+    this.box('scripted', this.contest ? 2 : this.beside ? 1 : 0);
+    if (this.contest) return;
     if (this.current?.wild) this.storage = this.u32(setup + SETUP_STORAGE);
     this.w32(this.program!.missed, 0);
     this.gains = new Gains(
@@ -915,15 +1103,21 @@ export class Duel implements DuoBattle {
     while (this.box('phase') !== PHASE.done) {
       if (this.box('phase') === PHASE.idle) {
         this.linked = false; // se ha cargado un estado de antes del combate: no hay nada preparado
+        if (this.contest) {
+          this.wayBack = null;
+          return this.rollbackContest('draw');
+        }
         return this.finish('void');
       }
       yield;
     }
+    if (this.contest) this.contest.closing = true;
     const result = this.box('result');
     // Lo que quede por mandar al otro sale ya: lo que hace falta para que su juego también acabe.
     while (this.u32(this.program!.out) > 0) yield;
     this.box('active', 0);
     this.box('phase', PHASE.idle);
+    if (this.contest) return yield* this.finishContest(result);
     // Con salvajes, la regla del juego: capturar y huir son ganar. Contra entrenadores, solo ganar cobra.
     const won = this.current?.wild ? result !== LOST && result !== DRAW : result === 1;
     let caught: string[] | undefined;

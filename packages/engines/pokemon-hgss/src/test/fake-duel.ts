@@ -273,6 +273,7 @@ export class FakeDuelGame {
       }
       case 'fillLinkSetup': {
         const slots = [...this.bytes(a[2], 6)].filter((x) => x > 0);
+        if (!slots.length) for (let i = 1; i <= this.r(ADDR.party + PARTY.count); i++) slots.push(i);
         this.setParty(this.r(a[0] + SETUP.parties), slots.map((x) => this.bytes(ADDR.party + PARTY.mons + (x - 1) * PARTY.mon, PARTY.mon)));
         return 0;
       }

@@ -433,6 +433,7 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
       moves: () => [{ pid: 9, name: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] }],
       learn: (_pid, move, instead) => void log.push(`aprende ${move} ${instead}`),
       alone: () => false,
+      fightBeside: () => void (log.push('a su lado'), (phase = 'joining')),
     };
     return { duel, log, challenged: () => (phase = 'challenged') };
   };
@@ -484,6 +485,17 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
     s.setPeers([pablo, { ...pablo, id: 'p2', name: 'Otro' }]);
     s.receiveBattle('p2', { v: 1, t: 'invite', battle: 'ab', trainers: [51], names: ['Roque'] });
     expect(s.last().duo?.battle?.state).not.toBe('asked');
+  });
+
+  test('si la pareja te espera ante un miembro que aún tienes por delante, el panel lo avisa y puedes unirte desde aquí', () => {
+    const s = paired();
+    s.game.duel.ahead = () => ['league-koga'];
+    s.receiveBattle('p1', { v: 1, t: 'invite', battle: 'ab', trainers: [247], names: ['Koga'], seat: 'league-koga' });
+    expect(s.last().duo?.battle?.state).not.toBe('asked'); // sin diálogo: puede seguir jugando
+    expect(s.last().duo?.awaits).toEqual({ names: ['Koga'], join: true });
+    s.ui({ t: 'battle-join-now' });
+    expect(s.game.log).toEqual(['se une']);
+    expect(s.last().duo).not.toHaveProperty('awaits');
   });
 
   test('el movimiento que se olvida va al juego, y lo que no cuadra se ignora', () => {
