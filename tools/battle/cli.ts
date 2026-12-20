@@ -27,7 +27,7 @@ const shotsDir = option('--capturas');
 const exp = option('--exp');
 const shots = shotsDir ? resolve(from, shotsDir) : null;
 const [rom, sav] = args.map((a) => resolve(from, a));
-if (!sav || (difficulty !== null && difficulty !== 'Hard' && difficulty !== 'Harder')) {
+if (!sav || (difficulty !== null && difficulty !== 'Hard' && difficulty !== 'Harder') || (exp !== null && !/^\d+$/.test(exp))) {
   console.error('Uso: pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard|Harder] [--exp <n>] [--capturas <carpeta>]');
   process.exit(1);
 }

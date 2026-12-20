@@ -76,6 +76,25 @@ describe('statusPanelLogic', () => {
       expect(posted).toEqual([{ party: { mons: [geodude, hurt], source: 'engine', active: [1] } }]);
     });
 
+    // Un Pokémon del rival a medio descifrar tira una lectura del combate: el panel no vuelve por eso al equipo de antes.
+    test('una lectura suelta sin combate no devuelve el equipo de la partida; varias seguidas, sí', () => {
+      const { c, posted, frames } = withParty();
+      const fighting = { kind: 'wild' as const, foes: [], player: side([hurt], [0]), source: 'engine' as const };
+      let battle: ReturnType<BattleReader['read']> = fighting;
+      c.capabilities.provide(BATTLE, { read: () => battle }, 'engine');
+      statusPanelLogic.activate(c);
+      frames(6);
+      battle = unavailable('No hay combate');
+      frames(6);
+      battle = fighting;
+      frames(6);
+      battle = unavailable('No hay combate');
+      frames(6 * 3);
+      const fromBattle = { party: { mons: [hurt], source: 'engine', active: [0] } };
+      const fromParty = { party: { mons: [chikorita], source: 'engine' } };
+      expect(posted).toEqual([fromBattle, fromBattle, fromBattle, fromBattle, fromBattle, fromParty]);
+    });
+
     test('sin combate, o si el motor no da tu bando, el equipo de la partida', () => {
       const { c, posted, frames } = withParty();
       let battle: ReturnType<BattleReader['read']> = unavailable('No hay combate');
