@@ -43,6 +43,17 @@ describe('describeBattle', () => {
     expect(describeBattle(battle)).toBe('combate contra salvaje (buscado en la memoria): [BELLSPROUT Nv. 3 PS 16/16]');
   });
 
+  // #127: lo que enseña «Tu equipo» en combate.
+  test('con tu bando, al final y del mismo modo', () => {
+    const battle = {
+      kind: 'wild' as const,
+      foes: [{ trainer: null, mons: [bellsprout], active: [0] }],
+      player: { trainer: null, mons: [bellsprout, chikorita], active: [1] },
+      source: 'engine' as const,
+    };
+    expect(describeBattle(battle)).toBe('combate contra salvaje: [BELLSPROUT Nv. 3 PS 16/16] | tú: BELLSPROUT Nv. 3 PS 16/16, [CHIKORITA Nv. 9 PS 17/28]');
+  });
+
   test('sin combate o sin la capacidad', () => {
     expect(describeBattle(unavailable('No hay combate'))).toBe('combate: No hay combate');
     expect(describeBattle(null)).toBe('combate: no hay quien lo lea');
