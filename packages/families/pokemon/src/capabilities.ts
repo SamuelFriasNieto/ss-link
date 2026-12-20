@@ -321,6 +321,17 @@ export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
 
+export type NameKind = 'move' | 'ability' | 'item';
+
+/** Los textos del propio juego, sacados de la ROM de quien los ve (ADR 0042). */
+export interface GameText {
+  /** Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. */
+  names(kind: NameKind): Promise<readonly string[] | null>;
+}
+
+/** Sin respaldo de familia: cada motor sabe dónde están los textos en su ROM. */
+export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
+
 /** El motor conoce el progreso y las reglas de experiencia de este juego. */
 export interface LevelCapInfo {
   leader: string;

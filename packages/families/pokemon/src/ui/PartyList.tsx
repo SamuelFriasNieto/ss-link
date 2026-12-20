@@ -1,11 +1,12 @@
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 import type { PartyMon } from '../gen4/pk4';
-import { itemName } from '../item';
+import type { MonField } from '../mon-fields';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
 import type { WirePartyMon } from '../wire';
 import { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 import { type ChartKind, type MonCard, MonSummary } from './MonSummary';
+import { useGameNames } from './useGameNames';
 
 /** Dónde se recuerda si los IVs y EVs se ven como estrellas o como barras: la clave que ya usaba la versión publicada. */
 export const CHART_STORAGE_KEY = 'status-panel.chart';
@@ -62,16 +63,35 @@ function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
 
 /**
  * Un equipo, el propio o el de un amigo: una fila por Pokémon con su sprite (que pide por el canal de la funcionalidad,
- * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta. Ratón y
- * foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la tarjeta (al
- * interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
+ * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. `hidden` quita datos de todas las filas y de la tarjeta
+ * (sin ella, todo se ve; la celda de un dato oculto queda vacía para que la rejilla no se descoloque), `active` marca
+ * los huecos que están en el campo y `unseen` pinta los que aún no se han desvelado con «?» en vez del icono y «???»
+ * como nombre, sin objeto, `title` ni tarjeta. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta.
+ * Ratón y foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la
+ * tarjeta (al interruptor) no la cierra. Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
-export function PartyList({ mons, channel }: { mons: readonly (PartyMon | WirePartyMon)[]; channel: SpriteChannel }) {
+export function PartyList({
+  mons,
+  channel,
+  hidden,
+  active,
+  unseen,
+}: {
+  mons: readonly (PartyMon | WirePartyMon)[];
+  channel: SpriteChannel;
+  /** Lo que no se enseña de ninguno (ver `MON_FIELDS`). Sin ella, todo. */
+  hidden?: readonly MonField[];
+  /** Los huecos que están ahora en el campo. */
+  active?: readonly number[];
+  /** Los huecos que aún no se han desvelado: se pintan como «?», sin tarjeta. */
+  unseen?: readonly number[];
+}) {
   const [chart, setChart] = useChartKind();
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const baseId = useId();
-  const spriteOf = useSprites(channel, mons.map(lookOf));
+  const names = useGameNames(channel);
+  const spriteOf = useSprites(channel, mons.filter((_, i) => !unseen?.includes(i)).map(lookOf));
 
   // Un hueco que desaparece con el ratón encima no avisa con `mouseleave`: si el equipo vuelve a crecer, no debe
   // reaparecer su tarjeta abierta.
@@ -80,21 +100,25 @@ export function PartyList({ mons, channel }: { mons: readonly (PartyMon | WirePa
     if (focused !== null && focused >= mons.length) setFocused(null);
   }, [mons.length, hovered, focused]);
 
+  const shows = (f: MonField) => !hidden?.includes(f);
   const open = hovered ?? focused;
   return (
     <ul className="party">
       {mons.map((mon, i) => {
-        const card = cardOf(mon);
-        const item = itemName(mon.item ?? 0);
+        const masked = unseen?.includes(i) ?? false;
+        const card = masked ? null : cardOf(mon);
+        const item = names.item(mon.item ?? 0);
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
-        const title = `${mon.nickname} (${speciesName(mon.species)}) · Nv. ${mon.level} · PS ${mon.hp}/${mon.maxHp}`;
+        const facts = [shows('level') && `Nv. ${mon.level}`, shows('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
+        const title = [`${mon.nickname} (${speciesName(mon.species)})`, ...facts].join(' · ');
         return (
           <li
             key={`${mon.pid}-${i}`}
-            className="party-mon"
+            className={active?.includes(i) ? 'party-mon active' : 'party-mon'}
+            aria-current={active?.includes(i) ? 'true' : undefined}
             tabIndex={0}
-            title={card || mon.egg ? undefined : title}
+            title={masked || card || mon.egg ? undefined : title}
             aria-describedby={shown ? cardId : undefined}
             onMouseEnter={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
@@ -104,19 +128,30 @@ export function PartyList({ mons, channel }: { mons: readonly (PartyMon | WirePa
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(null);
             }}
           >
-            <MonSprite sprite={spriteOf(lookOf(mon))} />
-            <span className="mon-name">{mon.egg ? 'Huevo' : mon.nickname}</span>
+            {masked ? (
+              <span className="mon-unknown" aria-hidden="true">
+                ?
+              </span>
+            ) : (
+              <MonSprite sprite={spriteOf(lookOf(mon))} />
+            )}
+            <span className="mon-name">{masked ? '???' : mon.egg ? 'Huevo' : mon.nickname}</span>
             {!mon.egg && (
               <>
-                <span className="mon-level">{`Nv. ${mon.level}`}</span>
-                <span className="mon-item" title={item ?? undefined}>
-                  {item}
+                {/* Nivel y objeto, aunque se oculten, dejan su celda vacía: si no, la rejilla correría el resto. */}
+                <span className="mon-level">{shows('level') ? `Nv. ${mon.level}` : null}</span>
+                <span className="mon-item" title={masked || !shows('item') ? undefined : (item ?? undefined)}>
+                  {masked || !shows('item') ? null : item}
                 </span>
-                <Hp hp={mon.hp} maxHp={mon.maxHp} />
-                <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
+                {shows('hp') && (
+                  <>
+                    <Hp hp={mon.hp} maxHp={mon.maxHp} />
+                    <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
+                  </>
+                )}
               </>
             )}
-            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} />}
+            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} hidden={hidden} names={names} />}
           </li>
         );
       })}

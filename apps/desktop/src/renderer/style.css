@@ -771,6 +771,22 @@ select {
   outline: none;
 }
 
+/* En el campo ahora mismo (el panel del rival). */
+.party-mon.active {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Un Pokémon aún sin desvelar: ocupa el sitio del icono (32 px, como .mon-sprite). */
+.mon-unknown {
+  grid-row: 1 / 3;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
 /* La tarjeta cuelga del equipo entero, no de la celda: así no tapa a los demás Pokémon. */
 .party:has(.mon-card) {
   anchor-name: --party;
@@ -809,6 +825,26 @@ select {
 
 .mon-card-ability {
   margin: 0 0 4px;
+}
+
+/* Los movimientos de la tarjeta: dos columnas, nombre y PP (MonSummary). */
+.mon-card-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 12px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mon-card-moves li {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mon-card-moves .mono {
+  color: var(--muted);
 }
 
 .mon-card-body {
@@ -1245,6 +1281,20 @@ select {
 .layout button[aria-disabled='true'] {
   color: var(--disabled);
   cursor: default;
+}
+
+/* Las casillas de qué datos de un Pokémon se ven (MonFieldsPicker). */
+.mon-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mon-fields:disabled {
+  color: var(--disabled);
 }
 
 .themes {

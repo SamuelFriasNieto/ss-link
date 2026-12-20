@@ -1,5 +1,5 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -18,10 +18,12 @@ import { createOverworld } from './overworld/overworld';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT } from './story/story';
+import { gameText } from './text/names';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
 export { loadVersions, type HgssVersion } from './versions';
+export { gameText } from './text/names';
 
 const versions = loadVersions();
 
@@ -127,7 +129,11 @@ export const hgssEngine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
-    if (romFile) provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
+    if (romFile) {
+      provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
+      // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
+      provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
+    }
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
       provideBattles(locate, version.saveBlock);
