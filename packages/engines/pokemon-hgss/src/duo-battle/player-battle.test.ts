@@ -159,7 +159,7 @@ it('si debe restaurar el mapa tras abandonar conserva lo ganado una sola vez', a
 });
 
 it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con resultado %i', async result => {
-  const { g, setup, first, box, frames, duel } = await earned();
+  const { g, setup, first, box, frames, duel, player } = await earned();
   let asked = false;
   g.hooks.set('learnMove', () => {
     g.returns.set('learnMove', asked ? 0 : 0xffff);
@@ -170,6 +170,9 @@ it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con 
   expect(g.r(first + PARTY.mons)).toBe(1);
   expect(g.log).toContain('calcStats');
   expect(g.r(setup + SETUP.levelUps)).toBe(result === 1 ? 1 : 0);
+  // El otro juego puede abandonar la sala mientras este sigue en la evolución.
+  player.opponentLeft();
+  expect(player.outcome()).toBeNull();
   const upgraded = mon(1, { level: 14 });
   g.put(first + PARTY.mons, upgraded);
   const task = box('task');
@@ -177,6 +180,7 @@ it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con 
   g.w(task + TASK.state, 3);
   g.run(g.r(task + TASK.func), task);
   frames(12);
+  expect(player.outcome()).toBe(['won', 'lost', 'draw'][result - 1]);
   expect(duel.moves()).toMatchObject([{ pid: 1 }]);
   expect(g.bytes(box('party') + PARTY.mons, PARTY.mon)).toEqual(upgraded);
 });
