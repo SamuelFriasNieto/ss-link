@@ -277,6 +277,8 @@ async function main(): Promise<void> {
         const battle = capabilities.get(BATTLE);
         return isUnavailable(battle) ? battle : battle.read();
       }
+      case 'party':
+        return isUnavailable(party) ? party : party.read();
     }
   };
   const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;

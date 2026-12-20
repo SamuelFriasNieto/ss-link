@@ -4,7 +4,7 @@
 // combate: el juego pelea como siempre. Nunca se escribe en el .sav.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools battle -- <rom> <copia.sav>
 import { isUnavailable, type Unavailable } from '@ss-link/core';
-import type { BattleSide } from '@ss-link/family-pokemon';
+import type { BattleSide, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
 import { describeBattle } from '../headless/report';
 import { Player } from '../duo-battle/remote';
@@ -54,6 +54,12 @@ async function main() {
   check(side?.mons.length === 3, 'con su equipo entero (3)');
   check(JSON.stringify(side?.active) === '[0]', 'con el primero en el campo');
   // Pulsa A (el primer movimiento) hasta que el primero caiga, y B para no cambiar el propio cuando lo pregunte el juego.
+  // Los PP de tu primer Pokémon según `PARTY` (lo que enseña «Tu equipo»): ¿bajan en pleno combate o al acabar?
+  const pp = async () => {
+    const own = await p.ask<{ mons: PartyMon[] } | Unavailable>({ op: 'party' });
+    return isUnavailable(own) ? '?' : own.mons[0].moves.map((m) => m.pp).join('/');
+  };
+  const ppBefore = await pp();
   // Cuenta las lecturas sin combate en pleno combate: el juego descifra cada Pokémon en su sitio mientras lo usa.
   let now: Battle = start;
   let reads = 0;
@@ -71,6 +77,7 @@ async function main() {
   for (let i = 0; i < 240 && !second(now); i++) await step(i % 4 === 3 ? 'A' : 'B');
   console.log(`tras caer el primero: ${describeBattle(now)}`);
   console.log(`lecturas en pleno combate: ${reads}, sin combate: ${lost}`);
+  console.log(`PP de tu primer Pokémon según PARTY: al empezar ${ppBefore}, en pleno combate ${await pp()}`);
   check(lost <= reads / 10, 'casi ninguna lectura se pierde en pleno combate');
   check(!isUnavailable(now) && now.foes[0].mons[0].hp === 0, 'el primero del rival cae');
   check(!isUnavailable(now) && JSON.stringify(now.foes[0].active) === '[1]', 'y el campo pasa al segundo');
