@@ -352,6 +352,28 @@ describe('el combate', () => {
     expect([ana.duel.expecting, ana.duel.log]).toEqual([true, ['juntos']]);
   });
 
+  test('al acabar cuenta la experiencia que ha ganado cada Pokémon de esta partida, con quien sube de nivel', () => {
+    const exp = [{ name: 'BAYLEEF', exp: 320 }, { name: 'PIDGEY', exp: 160 }];
+    ana.duel.finish({ ...won, exp });
+    room.run(50);
+    samuel.duel.finish({ ...won, levels: [], exp: [] });
+    room.run(200);
+    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. BAYLEEF gana 320 puntos de experiencia y sube al nivel 17. PIDGEY gana 160 puntos de experiencia. Guarda la partida para conservarlo.']);
+    expect(samuel.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. Guarda la partida para conservarlo.']);
+  });
+
+  test('con dos Pokémon del mismo nombre, la subida de nivel va con el que la tuvo', () => {
+    ana.duel.finish({ ...won, levels: [{ name: 'RATTATA', level: 9 }], exp: [{ name: 'RATTATA', exp: 300 }, { name: 'RATTATA', exp: 40 }] });
+    room.run(200);
+    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. RATTATA gana 300 puntos de experiencia y sube al nivel 9. RATTATA gana 40 puntos de experiencia. Guarda la partida para conservarlo.']);
+  });
+
+  test('al perder también cuenta la experiencia que se ha ganado', () => {
+    ana.duel.finish({ ...won, result: 'lost', prize: 0, levels: [], exp: [{ name: 'BAYLEEF', exp: 50 }] });
+    room.run(200);
+    expect(ana.news).toEqual(['Habéis perdido contra Roque. BAYLEEF gana 50 puntos de experiencia.']);
+  });
+
   test('un compañero no puede hacerse pasar por el retado', () => {
     samuel.duel.says(0, 66);
     samuel.duel.says(1, 5);
@@ -483,6 +505,17 @@ describe('salvajes en pareja (ADR 0050)', () => {
     ana.duel.finish({ result: 'won', trainers: [], names: [], prize: 0, levels: [], caught: ['RATTATA'] });
     room.run(100);
     expect(ana.news).toEqual(['Has capturado a RATTATA. Guarda la partida para conservarlo.']);
+  });
+
+  test('con unos salvajes, cuenta la experiencia aunque no haya capturado nada', () => {
+    room.run(1200);
+    ana.duel.challenged(WILD);
+    room.run(100);
+    samuel.duel.now = 'fighting';
+    room.run(100);
+    ana.duel.finish({ result: 'won', trainers: [], names: [], prize: 0, levels: [], exp: [{ name: 'CYNDAQUIL', exp: 52 }] });
+    room.run(100);
+    expect(ana.news).toEqual(['CYNDAQUIL gana 52 puntos de experiencia. Guarda la partida para conservarlo.']);
   });
 
   test('si los dos encuentran salvajes a la vez, vale uno y el otro anula los suyos y entra', () => {

@@ -75,11 +75,27 @@ interface Battle {
 
 const list = (items: string[]) => items.filter(Boolean).join(' y ');
 
-function newsOf({ result, names, trainers, prize, levels, caught = [] }: DuoOutcome): string | null {
+/**
+ * Lo que ha ganado cada uno y quién sube de nivel. Las dos listas van en el orden del equipo, y quien sube ha ganado
+ * experiencia: cada subida va con el primero de ese nombre que aún no la tiene.
+ */
+function gainsOf(levels: DuoOutcome['levels'], exp: DuoOutcome['exp']): string {
+  if (!exp) return levels.map((l) => ` ${l.name} sube al nivel ${l.level}.`).join('');
+  const ups = [...levels];
+  return exp
+    .map(({ name, exp: points }) => {
+      const up = ups.findIndex((l) => l.name === name);
+      const level = up >= 0 ? ups.splice(up, 1)[0].level : null;
+      return ` ${name} gana ${points} puntos de experiencia${level === null ? '' : ` y sube al nivel ${level}`}.`;
+    })
+    .join('');
+}
+
+function newsOf({ result, names, trainers, prize, levels, exp, caught = [] }: DuoOutcome): string | null {
   const who = list(names) || (trainers.length === 0 ? 'los salvajes' : 'el entrenador');
   if (result === 'void') return null;
-  if (result === 'lost') return `Habéis perdido contra ${who}.`;
-  const ups = levels.map((l) => ` ${l.name} sube al nivel ${l.level}.`).join('');
+  const ups = gainsOf(levels, exp);
+  if (result === 'lost') return `Habéis perdido contra ${who}.${ups}`;
   if (trainers.length === 0) {
     const got = caught.length > 0 ? `Has capturado a ${list(caught)}.` : '';
     const text = `${got}${ups}`.trim();
