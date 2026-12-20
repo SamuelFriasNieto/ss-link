@@ -13,7 +13,7 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { DUO_BATTLE, GAME_TEXT, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import { FRIEND_INTERACTION, type FriendInteraction, DUO_BATTLE, GAME_TEXT, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
@@ -75,6 +75,7 @@ function fakeNetwork() {
     duoSent: sentOn.get(DUO_CHANNEL)!,
     challengeSent: sentOn.get(CHALLENGE_CHANNEL)!,
     battleSent: sentOn.get(BATTLE_CHANNEL)!,
+    challenge: (msg: unknown) => msgCbs.get(CHALLENGE_CHANNEL)?.forEach(cb => cb('p1', msg)),
     receiveBattle: (from: string, msg: unknown) => msgCbs.get(BATTLE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     setPeers: (p: RoomPeer[]) => ((peers = p), peerCbs.forEach((cb) => cb(p))),
     receive: (from: string, msg: unknown) => msgCbs.get(FRIEND_PANEL_ID)?.forEach((cb) => cb(from, msg)),
@@ -94,7 +95,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ player = null as PlayerBattle | null, story = false, sprites = false, names = false, duel = null as DuoBattle | null } = {}) {
+function setup({ talk = null as FriendInteraction | null, player = null as PlayerBattle | null, story = false, sprites = false, names = false, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -123,6 +124,7 @@ function setup({ player = null as PlayerBattle | null, story = false, sprites = 
   const playing = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   if (names) ctx.capabilities.provide(GAME_TEXT, { names: async (kind) => [kind + '0', kind + '1'] }, 'engine');
+  if (talk) ctx.capabilities.provide(FRIEND_INTERACTION, talk, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
@@ -597,4 +599,49 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
     expect(other.last()).not.toHaveProperty('solo');
     expect(got.at(-1)).toBeNull();
   });
+});
+
+function readyRoom(talk: FriendInteraction | null = null) {
+  const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 500, busy: null };
+  const s = setup({ talk, player: {
+    status: () => status, reserve: () => null, prepare: () => false, start() {}, cancel() {},
+    exchange: () => [], surrender() {}, opponentLeft() {}, outcome: () => null,
+  } });
+  s.setPeers([pablo]);
+  const hello = { v: 1, t: 'ready', source: 'other', you: 'me', revision: 1, status: { ...status, money: 350 } };
+  s.challenge(hello);
+  s.frames(10);
+  return { ...s, hello };
+}
+
+test('Retar sin interacción respeta el saldo menor y el bloqueo posterior', () => {
+  const s = readyRoom();
+  expect(s.last().friends[0]?.challenge).toEqual({ max: 350, double: true, reason: null });
+  s.ui({ t: 'challenge-open', id: 'p1' });
+  expect(s.last().dialog).toEqual({ peer: 'p1', step: 'options' });
+  s.challenge({ ...s.hello, revision: 2, status: { ...s.hello.status, busy: 'Menú' } });
+  s.frames(10);
+  expect(s.last().friends[0]?.challenge?.reason).toBe('Menú');
+  s.ui({ t: 'challenge-send', id: 'p1', options: { wager: 0, exp: false, double: false } });
+  expect(s.challengeSent.at(-1)?.msg).not.toMatchObject({ t: 'offer' });
+});
+
+test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto', () => {
+  const talk = { peer: null as string | null, listen: () => true, cancel() { this.peer = null; } };
+  const s = readyRoom(talk);
+  talk.peer = 'p1';
+  s.frames(10);
+  expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu' });
+  s.ui({ t: 'challenge-open', id: 'p1' });
+  expect(talk.peer).toBeNull();
+  const options = { wager: 350, exp: true, double: true };
+  s.ui({ t: 'challenge-send', id: 'p1', options });
+  expect(s.challengeSent.at(-1)?.msg).toMatchObject({ t: 'offer', options });
+  expect(s.last().dialog).toMatchObject({ step: 'outgoing', options });
+  const d = s.last().dialog;
+  if (d?.step !== 'outgoing') throw new Error('Falta el reto');
+  s.ui({ t: 'challenge-close', id: 'p1', token: 'anterior' });
+  expect(s.last().dialog).toEqual(d);
+  s.ui({ t: 'challenge-close', id: 'p1', token: d.token });
+  expect(s.last().dialog).toBeUndefined();
 });

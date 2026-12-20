@@ -92,6 +92,21 @@ export class Challenges {
     this.announce(id, peer, this.status());
   }
 
+  view(id: string) {
+    const mine = this.status();
+    const other = this.known.get(id)?.hello?.status;
+    return {
+      reason: this.reason(id),
+      max: Math.min(mine.money, other?.money ?? 0),
+      double: mine.fighters >= 2 && (other?.fighters ?? 0) >= 2,
+    };
+  }
+
+  token() {
+    const route = this.current?.route;
+    return route && route.owner + ':' + route.n;
+  }
+
   pending() {
     const b = this.current;
     return b && { peer: b.peer, step: b.step, options: { ...b.options } };
