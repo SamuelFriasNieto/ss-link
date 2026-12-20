@@ -224,25 +224,52 @@ function useFriends(channel: UiChannel<FriendPanelMessage>) {
   return msg;
 }
 
-/** Comparte canal con Amigos. Al abrir Ajustes → Juego pide el estado actual de la pareja. */
+/**
+ * Comparte canal con Amigos. Al abrir Ajustes → Juego pide el estado actual. Con pareja, sus ajustes, que valen también
+ * cuando un combate acaba a solas; sin ella, los propios de los combates a solas (ADR 0047).
+ */
 export function BattleSettings({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
-  const partner = useFriends(channel)?.duo?.partner;
-  const settings = partner?.settings;
-  if (!partner || !settings) return null;
-  const change = (patch: Partial<DuoSettings>) => channel.post({ t: 'duo-settings', settings: { ...settings, ...patch } });
+  const msg = useFriends(channel);
+  const partner = msg?.duo?.partner;
+  if (partner?.settings) {
+    const settings = partner.settings;
+    return (
+      <SettingsForm settings={settings} level="Pareja" change={(patch) => channel.post({ t: 'duo-settings', settings: { ...settings, ...patch } })}>
+        <h3>Combates en pareja</h3>
+        <p className="muted">Tú y {partner.name} compartís estos ajustes, también cuando uno pelea a solas. Los cambios se aplican desde el próximo combate.</p>
+      </SettingsForm>
+    );
+  }
+  const solo = msg?.solo;
+  if (partner || !solo) return null;
+  return (
+    <SettingsForm settings={solo} level="Tu nivel" alone change={(patch) => channel.post({ t: 'solo-settings', settings: { ...solo, ...patch } })}>
+      <h3>Combates a solas</h3>
+      <p className="muted">Para los combates contra entrenadores. Los cambios se aplican desde el próximo combate.</p>
+    </SettingsForm>
+  );
+}
+
+function SettingsForm({ settings, level, alone = false, change, children }: {
+  settings: DuoSettings;
+  /** Con qué se iguala: «Pareja», «Tu nivel». */
+  level: string;
+  alone?: boolean;
+  change: (patch: Partial<DuoSettings>) => void;
+  children: ReactNode;
+}) {
   const levels = (key: 'bosses' | 'trainers', label: string) => (
     <label>
       {label}
       <select value={settings[key] ?? ''} onChange={e => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
         <option value="">Como en el juego</option>
-        {offsets.map(n => <option key={n} value={n}>Pareja{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
+        {offsets.map(n => <option key={n} value={n}>{level}{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
       </select>
     </label>
   );
   return (
     <section className="duo-settings">
-      <h3>Combates en pareja</h3>
-      <p className="muted">Tú y {partner.name} compartís estos ajustes. Los cambios se aplican desde el próximo combate.</p>
+      {children}
       <label>
         Dificultad
         <select value={settings.difficulty} onChange={e => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
@@ -253,7 +280,14 @@ export function BattleSettings({ channel }: { channel: UiChannel<FriendPanelMess
       <h3>Igualar niveles</h3>
       {levels('bosses', 'Jefes')}
       {levels('trainers', 'Entrenadores')}
-      <p className="muted">Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.</p>
+      {alone ? (
+        <p className="muted">
+          Solo suben los niveles del contrario. Se toma el nivel más alto de tu equipo. Como el premio lo calcula el juego con
+          el nivel del último Pokémon del entrenador, a solas se gana más dinero.
+        </p>
+      ) : (
+        <p className="muted">Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.</p>
+      )}
     </section>
   );
 }

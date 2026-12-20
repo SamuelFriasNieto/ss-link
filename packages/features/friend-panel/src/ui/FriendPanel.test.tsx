@@ -311,3 +311,35 @@ test('las flechas permiten recorrer varios niveles sin perder el foco', () => {
   fireEvent.change(control, { target: { value: '-1' } });
   expect(document.activeElement).toBe(control);
 });
+
+describe('BattleSettings: los combates a solas (ADR 0047)', () => {
+  const NORMAL = { difficulty: 'Normal', bosses: null, trainers: null } as const;
+
+  test('sin pareja, «Combates a solas» con sus valores de fábrica, y cada cambio pide solo-settings', () => {
+    const { ch, asked, send } = channel();
+    render(<BattleSettings channel={ch} />);
+    send({ friends: [], solo: NORMAL });
+    expect(screen.getByRole('heading', { name: 'Combates a solas' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Combates en pareja' })).toBeNull();
+    expect((screen.getByLabelText('Dificultad') as HTMLSelectElement).value).toBe('Normal');
+    expect((screen.getByLabelText('Jefes') as HTMLSelectElement).value).toBe('');
+    expect((screen.getByLabelText('Entrenadores') as HTMLSelectElement).value).toBe('');
+    expect(screen.getByText(/nivel más alto de tu equipo/)).toBeTruthy();
+    expect(screen.getByText(/se gana más dinero/)).toBeTruthy();
+    expect(within(screen.getByLabelText('Jefes')).getByRole('option', { name: 'Tu nivel +3' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Dificultad'), { target: { value: 'Harder' } });
+    expect(asked.at(-1)).toEqual({ t: 'solo-settings', settings: { ...NORMAL, difficulty: 'Harder' } });
+    fireEvent.change(screen.getByLabelText('Entrenadores'), { target: { value: '-1' } });
+    expect(asked.at(-1)).toEqual({ t: 'solo-settings', settings: { ...NORMAL, trainers: -1 } });
+  });
+
+  test('con pareja, solo el apartado compartido, que también vale a solas', () => {
+    const { ch, send } = channel();
+    render(<BattleSettings channel={ch} />);
+    const settings = { difficulty: 'Hard', trainers: 0, bosses: 0 } as const;
+    send({ friends: [], duo: { asked: null, partner: { name: 'Ana', here: true, settings } } });
+    expect(screen.getByRole('heading', { name: 'Combates en pareja' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Combates a solas' })).toBeNull();
+    expect(screen.getByText(/Tú y Ana compartís estos ajustes, también cuando uno pelea a solas/)).toBeTruthy();
+  });
+});
