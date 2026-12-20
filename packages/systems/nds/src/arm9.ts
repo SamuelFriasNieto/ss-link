@@ -8,8 +8,8 @@ const HEADER = { size: 0x30, offset: 0x20, load: 0x28, length: 0x2c };
 /** La memoria principal de la consola: nada de lo que se carga en ella es más grande. */
 const MAX_SIZE = 0x400000;
 /**
- * Los parámetros del código (`ModuleParams` del SDK de Nintendo) terminan en esta marca. Seis palabras antes está hasta
- * dónde va comprimido (`compressed_static_end`, en la dirección del juego), o 0 si no lo va.
+ * Los parámetros del código (`ModuleParams` del SDK de Nintendo) terminan en esta marca. Su sexta palabra, dos antes de
+ * la marca, dice hasta dónde va comprimido (`compressed_static_end`, en la dirección del juego), o 0 si no lo va.
  */
 const MAGIC = [0xdec00621, 0x2106c0de];
 const COMPRESSED_END = -0x08;

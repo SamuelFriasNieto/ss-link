@@ -1,7 +1,6 @@
 # 0042. Los nombres del juego salen de la ROM de cada jugador
 
 - Fecha: 2026-12-14
-- Ampliado por #135: los nombres de los sitios, y el del amigo viaja por la sala.
 
 ## Contexto
 

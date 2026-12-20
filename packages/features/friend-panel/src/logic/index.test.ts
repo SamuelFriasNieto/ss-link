@@ -13,7 +13,7 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { FRIEND_INTERACTION, type FriendInteraction, DUO_BATTLE, GAME_TEXT, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import { FRIEND_INTERACTION, type FriendInteraction, DUO_BATTLE, GAME_TEXT, type GameText, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
@@ -124,12 +124,8 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
   const playing = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   const asked: number[] = [];
-  if (names || places)
-    ctx.capabilities.provide(
-      GAME_TEXT,
-      { names: async (kind) => [kind + '0', kind + '1'], ...(places ? { place: async (map: number) => (asked.push(map), places[map] ?? null) } : {}) },
-      'engine',
-    );
+  const text: GameText = { names: async (kind) => [kind + '0', kind + '1'], ...(places ? { place: async (map: number) => (asked.push(map), places[map] ?? null) } : {}) };
+  if (names || places) ctx.capabilities.provide(GAME_TEXT, text, 'engine');
   if (talk) ctx.capabilities.provide(FRIEND_INTERACTION, talk, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
@@ -139,7 +135,7 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
     for (let i = 0; i < n; i++) events.emit('frame', ++count);
   };
   friendPanelLogic.activate(ctx);
-  return { ...room, posted, mine, playing, frames, asked, last: () => posted.at(-1)!, ui: (m: unknown) => fromUi(m) };
+  return { ...room, posted, mine, playing, frames, asked, text, last: () => posted.at(-1)!, ui: (m: unknown) => fromUi(m) };
 }
 
 const state = (position: unknown, party: unknown) => ({ v: 1, position, party });
@@ -211,6 +207,28 @@ describe('friendPanelLogic: el sitio donde está cada uno (#135)', () => {
     await settle();
     s.frames(10);
     expect(s.sent.at(-1)).toEqual({ to: '*', msg: { ...state({ ...herePosition, mapId: 62, x: 1, y: 1 }, [chikoritaWire]), place: 'Ruta 32' } });
+  });
+
+  test('al entrar en un mapa nuevo espera a tener su nombre: el amigo no ve desaparecer el sitio un momento', async () => {
+    const s = setup({ places: { 61: 'Ciudad Malva', 62: 'Ruta 32' } });
+    s.frames(10);
+    await settle();
+    s.frames(10);
+    s.mine.position = { world: 'johto', mapId: 62, x: 1, y: 1 };
+    s.frames(10);
+    await settle();
+    s.frames(10);
+    expect(s.sent.map((m) => (m.msg as { place?: string }).place)).toEqual(['Ciudad Malva', 'Ruta 32']);
+  });
+
+  test('si el nombre no llega, no espera más de 6 lecturas: manda sin él', () => {
+    const s = setup({ names: true });
+    // Un motor cuyo `place` no contesta nunca.
+    s.text.place = () => new Promise(() => {});
+    s.frames(60);
+    expect(s.sent).toEqual([]);
+    s.frames(10);
+    expect(s.sent).toEqual([{ to: '*', msg: state(herePosition, [chikoritaWire]) }]);
   });
 
   test('pregunta una vez por cada mapa, aunque vuelva a él o ande dentro', async () => {
