@@ -48,7 +48,11 @@ export type Order =
   | { op: 'pid'; pid: number }
   | { op: 'shot' | 'sav'; file: string }
   /** Con la app de verdad: abrirla y entrar en la sala, salir, pulsar algo, y qué enseña. */
-  | { op: 'app'; url: string; name: string }
+  | { op: 'app'; url: string; name: string; onMap?: boolean }
+  /** Nuestros personajes (los amigos y sus Pokémon, del 232 al 245) en el mapa en marcha, o null sin mapa. */
+  | { op: 'friends' }
+  /** La partida que ve `STORY` (o por qué no se ve) y una huella de lo que hay guardado en el cartucho. */
+  | { op: 'story' | 'saved' }
   | { op: 'enter'; code: string }
   | { op: 'click'; request: FriendPanelRequest }
   | { op: 'exit' | 'panel' };

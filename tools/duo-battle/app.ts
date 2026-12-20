@@ -1,7 +1,9 @@
-// Lo que rodea al motor en la app, sin ventana: el panel de amigos, que lleva los combates en pareja, y la sala por WebSocket.
+// Lo que rodea al motor en la app, sin ventana: el panel de amigos, que lleva los combates en pareja, los amigos en el mapa y
+// la sala por WebSocket.
 import { type CoreEvents, type Disposable, EventBus, NETWORK, type PeerHello, PortRegistry, type SessionContext, STORAGE, UI_BRIDGE } from '@ss-link/core';
 import { RoomClient } from '../../packages/adapters/network-websocket/src/client';
-import { friendPanelLogic } from '../../packages/features/friend-panel/src/logic/index';
+import { FRIEND_PANEL_ID, friendPanelLogic } from '../../packages/features/friend-panel/src/logic/index';
+import { friendsOnMapLogic } from '../../packages/features/friends-on-map/src/logic/index';
 import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 
 export interface App {
@@ -17,10 +19,11 @@ export interface App {
   busiest(): number;
 }
 
-export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents> } & SessionContext, url: string, name: string, label: string): App {
+/** `onMap`: también los amigos en el mapa, como en la app (cada uno ve al otro como un personaje de su juego). */
+export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents> } & SessionContext, url: string, name: string, label: string, onMap = false): App {
   const client = new RoomClient({ serverUrl: url, appVersion: '0.0.0' });
   const sentAt: number[] = [];
-  const hello: PeerHello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: null, label, familyWire: 1, features: ['friend-panel'] };
+  const hello: PeerHello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: null, label, familyWire: 1, features: ['friend-panel', ...(onMap ? ['friends-on-map'] : [])] };
   client.setGame(hello);
   ctx.ports.set(NETWORK, {
     peers: () => client.peers,
@@ -36,17 +39,21 @@ export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents>
   const news: string[] = [];
   let toLogic: (m: unknown) => void = () => {};
   ctx.ports.set(UI_BRIDGE, {
-    channel: <M>() => ({
+    channel: <M>(id: string) => ({
       post: (m: M) => {
-        if (!('friends' in (m as object))) return;
+        if (id !== FRIEND_PANEL_ID || !('friends' in (m as object))) return;
         panel = m as FriendPanelMsg;
         const now = panel.duo?.partner?.news;
         if (now && now !== news.at(-1)) news.push(now);
       },
-      on: (cb: (m: M) => void) => ((toLogic = cb as (m: unknown) => void), { dispose() {} }),
+      on: (cb: (m: M) => void) => {
+        if (id === FRIEND_PANEL_ID) toLogic = cb as (m: unknown) => void;
+        return { dispose() {} };
+      },
     }),
   });
   friendPanelLogic.activate(ctx);
+  if (onMap) friendsOnMapLogic.activate(ctx);
   let frames = 0;
   return {
     panel: () => panel,

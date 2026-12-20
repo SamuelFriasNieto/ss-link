@@ -202,6 +202,19 @@ async function main(): Promise<void> {
         const a = duel.available();
         return a === true ? true : a.reason;
       }
+      case 'friends': {
+        const f = field();
+        return f && f.characters.filter((c) => c.id >= 232 && c.id <= 245).map((c) => ({ id: c.id, x: c.x, z: c.z }));
+      }
+      case 'story': {
+        const run = story.run();
+        return isUnavailable(run) ? run.reason : run && `${run.name} ${run.trainerId}`;
+      }
+      case 'saved': {
+        let hash = 0x811c9dc5;
+        for (const b of emu.saveRam()!) hash = Math.imul(hash ^ b, 0x01000193) >>> 0;
+        return hash;
+      }
       case 'where': {
         const f = field();
         return f && { map: f.map, x: f.location.x, z: f.location.z, busy: f.busy };
@@ -320,7 +333,7 @@ async function main(): Promise<void> {
         };
       }
       case 'app':
-        app = openApp(ctx, o.url, o.name, id.match!.label);
+        app = openApp(ctx, o.url, o.name, id.match!.label, o.onMap);
         return null;
       case 'enter':
         return app!.join(o.code);
