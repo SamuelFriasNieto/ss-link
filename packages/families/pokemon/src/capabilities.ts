@@ -76,7 +76,7 @@ export interface Follower {
 /** El mapa del juego por dentro: tu personaje y los de tus amigos (ADR 0028). */
 export interface Overworld {
   /**
-   * Tu personaje. `hidden`: está, pero los demás no deben dibujarlo (Surf, Vuelo). `away`: ahora no hay mapa (un combate,
+   * Tu personaje. `hidden`: está, pero los demás no deben dibujarlo (Vuelo, o el juego lo esconde). `away`: ahora no hay mapa (un combate,
    * el título). No disponible, con motivo: en esta versión del juego no se puede, o aún está arrancando.
    */
   self(): Actor | 'hidden' | 'away' | Unavailable;
