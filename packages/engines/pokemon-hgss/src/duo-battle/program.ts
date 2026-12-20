@@ -92,7 +92,7 @@ export const BOX = {
   wildCount: 25,
   /** La Ball que está saliendo, en la lista de las lanzadas más 1; 0 si no cabía en ella. */
   lastThrow: 26,
-  /** 1: el compañero lucha desde su propio combate retenido, que lanzó un guion (ADR 0057): al perder, lo lleva su guion. */
+  /** 1: el compañero lucha desde su propio combate retenido, que lanzó un guion (ADR 0057): al perder, lo lleva su guion. 2: reto sin guion, siempre vuelve al mapa. */
   scripted: 27,
   size: 28,
 } as const;
@@ -717,6 +717,16 @@ close_add_copy:
 close_kept:
   ldr r0, [r7, #${SETUP.result}]
   str r0, [r5, ${word(BOX.result)}]
+; En un reto se devuelve el equipo anterior sin mezclar PS, PP ni objetos del combate.
+  ldr r0, [r5, ${word(BOX.scripted)}]
+  cmp r0, #2
+  bne close_duo
+; El récord y el resultado ya están guardados. La tarea de historia solo
+; vuelve al mapa por sí sola si IsBattleResultWin da verdadero.
+  movs r0, #1
+  str r0, [r7, #${SETUP.result}]
+  b close_restore
+close_duo:
   ldr r0, [r5, ${word(BOX.settled)}]
   cmp r0, #0
   bne close_first           ; al repartir, el equipo propio ha pasado al primer sitio
@@ -732,6 +742,7 @@ close_merge:
   ldr r3, =merge
   adds r3, #1
   blx r3
+close_restore:
   ldr r0, [r5, ${word(BOX.party)}]
   ldr r1, [r7, #${SETUP.parties}]
   ldr r3, =copyParty
