@@ -140,7 +140,7 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 **Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
-- Al que hace Surf o Vuelo no se le ve. En bici, o donde el juego no deja sacar al Pokémon, se le ve sin él.
+- Al que hace Surf se le ve en el agua, sobre su Pokémon de Surf. Al que usa Vuelo no se le ve mientras vuela: aparece donde llega. En bici, haciendo Surf o donde el juego no deja sacar al Pokémon, se le ve sin él.
 - **Emotes:** las teclas 1 a 8 o el stick derecho del mando. Sale un bocadillo sobre tu personaje durante 2 segundos, y los demás lo ven si te tienen a la vista.
 - **Seguir:** en el panel **Sala**, junto a cada amigo. Sale arriba del juego una etiqueta con dónde está («Ana · 11 casillas», «en otro mapa», «juega a…») y una flecha de su color: sobre su cabeza si le ves, o en el borde de la pantalla, hacia donde está. Puedes seguir a varios a la vez.
 
