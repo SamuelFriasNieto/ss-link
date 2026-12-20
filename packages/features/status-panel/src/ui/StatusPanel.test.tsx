@@ -248,6 +248,16 @@ test('se llama «Tu equipo» y enseña el equipo, sin mapa ni coordenadas', () =
   expect(screen.queryByText(/automáticamente/)).toBeNull();
 });
 
+// #127: en combate, la lógica manda el equipo de combate con los que están en el campo.
+test('marca los Pokémon que están en el campo', () => {
+  const { ch, send } = channel();
+  render(<StatusPanel channel={ch} />);
+  send({ party: { mons: [mon('GEODUDE', 74, { pid: 2 }), mon('CHIKORITA', 152)], source: 'engine', active: [1] } });
+  const rows = screen.getAllByRole('listitem');
+  expect(rows[0].getAttribute('aria-current')).toBeNull();
+  expect(rows[1].getAttribute('aria-current')).toBe('true');
+});
+
 test('marca el equipo encontrado buscando en la memoria', () => {
   const { ch, send } = channel();
   render(<StatusPanel channel={ch} />);

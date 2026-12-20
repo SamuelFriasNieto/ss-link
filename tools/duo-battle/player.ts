@@ -9,7 +9,7 @@ import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { findBattleCode } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
+import { findBattleCode, findPokedexGetter } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
 import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
@@ -54,6 +54,7 @@ async function main(): Promise<void> {
   // OverlayManager de Battle_Run. Args apunta al setup, proc_state lo precede.
   let manager = 0;
   let stats = 0;
+  let marks = 0;
   const states = new Set<number>();
   const word = (address: number) => emu.read('main',{ address, length: 4 })?.u32(address) ?? 0;
   let mailbox = 0;
@@ -65,7 +66,11 @@ async function main(): Promise<void> {
       const v = view();
       manager = pidAt(v, setup).find(a => v.u32(a - 12) === 12 && (v.u32(a - 4) ?? 99) < 16) ?? 0;
     }
-    if (manager && word(manager) === setup) states.add(word(manager - 4));
+    if (manager && word(manager) === setup) {
+      const state = word(manager - 4);
+      states.add(state);
+      if (state === 13) marks |= word(setup + SETUP.levelUps);
+    }
   };
   const cap = capabilities.get(LEVEL_CAP);
   let offset: number | null | undefined;
@@ -121,7 +126,7 @@ async function main(): Promise<void> {
       case 'leave': return player.surrender();
       case 'left': return player.opponentLeft();
       case 'challenge': {
-        if (!player.prepare(o.side, { double: o.double, wager: o.wager, exp: false }, o.team)) throw new Error('No se pudo preparar');
+        if (!player.prepare(o.side, { double: o.double, wager: o.wager, exp: !!o.exp }, o.team)) throw new Error('No se pudo preparar');
         contest = true;
         return player.start();
       }
@@ -137,11 +142,27 @@ async function main(): Promise<void> {
         });
         return { offset: address - base, values };
       }
+      case 'details': {
+        const get = findPokedexGetter(view(), battleCode().fn.fillLinkSetup);
+        const f = field();
+        if (!get || !f) throw new Error('No se encuentra la Pokédex');
+        callHeld(get, [word(f.at + 0x0c)]);
+        const dex = word(mailbox + BOX.returned * 4);
+        const flags = [...view().bytes(dex + 4, 128)!];
+        const mons = [0, 1].map(i => {
+          const at = monAt(i);
+          callHeld(battleCode().fn.getMon, [at, 160, 0]);
+          const status = word(mailbox + BOX.returned * 4);
+          const mon = decodePartyPk4(view().bytes(at, TEAM.mon)!)!;
+          return { status, item: mon.item, moves: mon.moves };
+        });
+        return { flags, mons };
+      }
       case 'info': {
         const battle = word(word(battleCode().commandsPointer) + 8);
         const parties = [0, 1, 2, 3].map(i => word(word(battle + 0x68 + 4 * i) + TEAM.count));
         return { states: [...states], result: player.outcome(), server: word(battle + 0x23fc) & 255,
-          parties, marks: word(mailbox + BOX.levelUps * 4) };
+          parties, marks, levels: word(mailbox + BOX.levelUps * 4) };
       }
       case 'run': {
         emu.setInput({ buttons: (o.keys ?? []).reduce((m, k) => m | (1 << JOYPAD[k as keyof typeof JOYPAD]), 0), pointer: o.touch ? point(o.touch) : still });

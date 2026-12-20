@@ -20,16 +20,15 @@ export function describeGame(position: Position, party: Party): string {
   return `${where} | ${team}`;
 }
 
-type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' } | Unavailable | null;
+type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable | null;
 
-/** El combate que lee el motor: cada bando rival, con los que están en el campo entre corchetes. */
+/** El combate que lee el motor: cada bando rival y, si lo da, el tuyo, con los que están en el campo entre corchetes. */
 export function describeBattle(battle: Battle): string {
   if (battle === null) return 'combate: no hay quien lo lea';
   if (isUnavailable(battle)) return `combate: ${battle.reason}`;
   const fighter = (m: PartyMon) => `${m.nickname} Nv. ${m.level} PS ${m.hp}/${m.maxHp}`;
-  const sides = battle.foes.map((s) => {
-    const mons = s.mons.map((m, i) => (s.active.includes(i) ? `[${fighter(m)}]` : fighter(m))).join(', ');
-    return s.trainer ? `${s.trainer}: ${mons}` : mons;
-  });
-  return `combate contra ${battle.kind === 'trainer' ? 'entrenador' : 'salvaje'}${battle.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${sides.join(' · ')}`;
+  const team = (s: BattleSide) => s.mons.map((m, i) => (s.active.includes(i) ? `[${fighter(m)}]` : fighter(m))).join(', ');
+  const sides = battle.foes.map((s) => (s.trainer ? `${s.trainer}: ${team(s)}` : team(s)));
+  const you = battle.player ? ` | tú: ${team(battle.player)}` : '';
+  return `combate contra ${battle.kind === 'trainer' ? 'entrenador' : 'salvaje'}${battle.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${sides.join(' · ')}${you}`;
 }

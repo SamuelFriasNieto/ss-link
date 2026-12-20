@@ -76,7 +76,7 @@ Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con 
 | --- | --- |
 | Mapa, casilla y equipo que lee el motor, sin ventana | `pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <salida> <plan.json>` (plan de pulsaciones: `tools/headless/plan-ejemplo.json`) |
 | Combates en pareja y reparto de experiencia, dos juegos con el motor de la app | `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> [--casos …] [--capturas <carpeta>]` |
-| Lo que lee `BATTLE` en un combate de entrenador: bando, nombre y quién está en el campo | `pnpm --filter @ss-link/tools battle -- <rom> <copia.sav>` |
+| Lo que lee `BATTLE` en un combate de entrenador: bando, nombre y quién está en el campo, y tu bando frente a `PARTY` hasta el final | `pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard\|Harder] [--exp <n>] [--capturas <carpeta>]` |
 | La interfaz y lo que se hace con amigos: dos copias de la app en una sala local | `pnpm --filter @ss-link/tools coop --rom=<rom> --sav-a=<sav> --sav-b=<sav>` (solo lee las partidas, para copiarlas) |
 | La interfaz de una sola app, sin hacer clic | en `apps/desktop`, tras `pnpm build`: `pnpm exec electron . --data-dir=<temporal> --rom=<rom> --press=… --screenshot=<temporal>/captura.png --after=<ms>`, con la copia del `.sav` en `<temporal>/saves/` |
 

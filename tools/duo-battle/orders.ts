@@ -7,8 +7,8 @@ export type WirePacket = [number, number, string];
 
 export type Order =
   | { op: 'record'; offset?: number }
-  | { op: 'status' | 'reserve' | 'info' | 'leave' | 'left' }
-  | { op: 'challenge'; wager: number; side: 0 | 1; double: boolean; team: import('@ss-link/family-pokemon').WirePokemon[] }
+  | { op: 'status' | 'reserve' | 'info' | 'details' | 'leave' | 'left' }
+  | { op: 'challenge'; exp?: boolean; wager: number; side: 0 | 1; double: boolean; team: import('@ss-link/family-pokemon').WirePokemon[] }
   /** `engine: false`: sin la app, como al abrir la partida. */
   | { op: 'run'; frames: number; keys?: string[]; touch?: [number, number]; packets?: WirePacket[]; engine?: boolean }
   | { op: 'expect'; partner: boolean; wild?: boolean }

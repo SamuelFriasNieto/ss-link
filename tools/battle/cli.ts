@@ -1,23 +1,34 @@
 // Comprueba con un HeartGold o SoulSilver real lo que lee `BATTLE` (ADR 0024) en un combate de entrenador: el sabio Nico
 // de la Torre Bellsprout, con tres Pokémon. Mira que sea de entrenador, con un bando, su nombre, su equipo entero y el
-// primero en el campo; y que, al caer ese, el campo pase al segundo. Usa el jugador de `tools/duo-battle`, sin retener el
-// combate: el juego pelea como siempre. Nunca se escribe en el .sav.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools battle -- <rom> <copia.sav>
+// primero en el campo; y que, al caer ese, el campo pase al segundo. Mira también tu bando (#127): el equipo de combate,
+// que cambia mientras `PARTY` sigue como antes de empezar, y que al acabar `PARTY` tiene lo mismo. Usa el jugador de
+// `tools/duo-battle`. Con `--dificultad Hard|Harder`, el combate pasa por la retención de los combates a solas (#119);
+// sin ella, el juego pelea como siempre. Nunca se escribe en el .sav.
+// Uso (desde la raíz): pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard|Harder] [--exp <n>] [--capturas <carpeta>]
 import { isUnavailable, type Unavailable } from '@ss-link/core';
-import type { BattleSide, PartyMon } from '@ss-link/family-pokemon';
+import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
 import { describeBattle } from '../headless/report';
 import { Player } from '../duo-battle/remote';
 
-type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' } | Unavailable;
+type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable;
+type Party = { mons: PartyMon[] } | Unavailable;
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const [rom, sav] = process.argv
-  .slice(2)
-  .filter((a) => a !== '--')
-  .map((a) => resolve(from, a));
-if (!sav) {
-  console.error('Uso: pnpm --filter @ss-link/tools battle -- <rom> <copia.sav>');
+const args = process.argv.slice(2).filter((a) => a !== '--');
+const option = (name: string) => {
+  const at = args.indexOf(name);
+  return at >= 0 ? args.splice(at, 2)[1] : null;
+};
+const difficulty = option('--dificultad');
+/** Carpeta para las capturas (fuera del repositorio): en pleno combate y, si no termina, dónde se ha quedado. */
+const shotsDir = option('--capturas');
+/** La experiencia del primer Pokémon antes del combate (solo en la memoria): justo por debajo de su siguiente nivel, para verlo subir. */
+const exp = option('--exp');
+const shots = shotsDir ? resolve(from, shotsDir) : null;
+const [rom, sav] = args.map((a) => resolve(from, a));
+if (!sav || (difficulty !== null && difficulty !== 'Hard' && difficulty !== 'Harder') || (exp !== null && !/^\d+$/.test(exp))) {
+  console.error('Uso: pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard|Harder] [--exp <n>] [--capturas <carpeta>]');
   process.exit(1);
 }
 
@@ -29,20 +40,42 @@ const check = (ok: boolean, what: string) => {
   if (!ok) failed++;
 };
 
+/** Lo que enseña «Tu equipo» de cada Pokémon, y sus PP: lo que cambia en un combate. */
+const shown = (mons: PartyMon[]) => mons.map((m) => `${m.nickname} Nv. ${m.level} PS ${m.hp}/${m.maxHp} PP ${m.moves.map((x) => x.pp).join('/')}`).join(', ');
+
 async function main() {
   const p = new Player('A', rom, sav);
-  console.log(`juego: ${await p.label}`);
+  console.log(`juego: ${await p.label}${difficulty ? ` · dificultad ${difficulty}, a solas` : ''}`);
   await p.boot();
   const battle = () => p.ask<Battle>({ op: 'battle' });
+  const party = async () => {
+    const own = await p.ask<Party>({ op: 'party' });
+    return isUnavailable(own) ? [] : own.mons;
+  };
   check(isUnavailable(await battle()), 'fuera de combate no hay combate');
+  if (difficulty) {
+    await p.ask({ op: 'code' });
+    await p.ask({ op: 'expect', partner: false });
+    await p.ask({ op: 'solo', settings: { difficulty, bosses: null, trainers: null } satisfies DuoSettings });
+  }
   await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
   await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
-  await p.ask({ op: 'run', frames: 420 });
-  for (let i = 0; i < 4; i++) await p.ask({ op: 'run', frames: 16, keys: ['UP'] });
+  await p.run(420);
+  if (exp !== null) await p.ask({ op: 'exp', exp: Number(exp) });
+  const saved = await party();
+  for (let i = 0; i < 4; i++) await p.run(16, ['UP']);
   let start: Battle = await battle();
+  let held = false;
   for (let i = 0; i < 200 && isUnavailable(start); i++) {
-    await p.ask({ op: 'run', frames: 6, keys: ['A'] });
-    await p.ask({ op: 'run', frames: 16 });
+    await p.run(6, ['A']);
+    await p.run(16);
+    // Con dificultad, el combate espera a que se suelte. Como en `solo-harder` de `tools/duo-battle`, el sabio pasa a ser
+    // Pegaso, que trae Pokémon de más: el combate es más duro y tu bando recibe daño.
+    if (p.challenge && !held) {
+      held = true;
+      await p.ask({ op: 'foes', trainer: 20 });
+      await p.ask({ op: 'alone' });
+    }
     start = await battle();
   }
   console.log(`al empezar: ${describeBattle(start)}`);
@@ -51,25 +84,30 @@ async function main() {
   check(start.kind === 'trainer', 'es un combate de entrenador');
   check(start.foes.length === 1, 'con un solo bando rival');
   check(side?.trainer !== null && side?.trainer !== undefined, `con el nombre del entrenador (${side?.trainer})`);
-  check(side?.mons.length === 3, 'con su equipo entero (3)');
+  if (difficulty) check(held && (side?.mons.length ?? 0) > 3, `con dificultad, el combate ha esperado y el rival trae más (${side?.mons.length})`);
+  else check(side?.mons.length === 3, 'con su equipo entero (3)');
   check(JSON.stringify(side?.active) === '[0]', 'con el primero en el campo');
+  // Tu bando: los mismos que la partida, en su orden, con el primero que puede luchar en el campo.
+  const mine = start.player;
+  check(mine !== undefined && mine.mons.map((m) => m.pid).join() === saved.map((m) => m.pid).join(), 'tu bando: tu equipo, en el orden de la partida');
+  const lead = saved.findIndex((m) => !m.egg && m.hp > 0);
+  check(JSON.stringify(mine?.active) === JSON.stringify([lead]), `tu bando: en el campo, el primero que puede luchar (${lead})`);
   // Pulsa A (el primer movimiento) hasta que el primero caiga, y B para no cambiar el propio cuando lo pregunte el juego.
-  // Los PP de tu primer Pokémon según `PARTY` (lo que enseña «Tu equipo»): ¿bajan en pleno combate o al acabar?
-  const pp = async () => {
-    const own = await p.ask<{ mons: PartyMon[] } | Unavailable>({ op: 'party' });
-    return isUnavailable(own) ? '?' : own.mons[0].moves.map((m) => m.pp).join('/');
-  };
-  const ppBefore = await pp();
   // Cuenta las lecturas sin combate en pleno combate: el juego descifra cada Pokémon en su sitio mientras lo usa.
   let now: Battle = start;
+  let last: BattleSide | undefined = mine;
   let reads = 0;
   let lost = 0;
-  const step = async (key: string) => {
-    await p.ask({ op: 'run', frames: 8, keys: [key] });
-    await p.ask({ op: 'run', frames: 8 });
+  let grew: string | null = null;
+  const step = async (key: string, touch?: [number, number]) => {
+    await p.run(8, touch ? [] : [key], touch);
+    await p.run(8);
     now = await battle();
     reads++;
     if (isUnavailable(now)) lost++;
+    else last = now.player ?? last;
+    // La primera vez que tu bando sube de nivel: qué dice entonces PARTY.
+    if (exp !== null && grew === null && last && last.mons[0].level > saved[0].level) grew = `tu bando Nv. ${last.mons[0].level}, PARTY Nv. ${(await party())[0]?.level}`;
   };
   const fallen = (b: Battle) => !isUnavailable(b) && b.foes[0].mons[0].hp === 0;
   const second = (b: Battle) => !isUnavailable(b) && JSON.stringify(b.foes[0].active) === '[1]';
@@ -77,10 +115,49 @@ async function main() {
   for (let i = 0; i < 240 && !second(now); i++) await step(i % 4 === 3 ? 'A' : 'B');
   console.log(`tras caer el primero: ${describeBattle(now)}`);
   console.log(`lecturas en pleno combate: ${reads}, sin combate: ${lost}`);
-  console.log(`PP de tu primer Pokémon según PARTY: al empezar ${ppBefore}, en pleno combate ${await pp()}`);
   check(lost <= reads / 10, 'casi ninguna lectura se pierde en pleno combate');
   check(!isUnavailable(now) && now.foes[0].mons[0].hp === 0, 'el primero del rival cae');
   check(!isUnavailable(now) && JSON.stringify(now.foes[0].active) === '[1]', 'y el campo pasa al segundo');
+  // Lo que arregla #127: en pleno combate, tu bando ya ha gastado PP y la partida aún no.
+  const during = await party();
+  console.log(`en pleno combate, tu bando: ${last ? shown(last.mons) : '?'}`);
+  console.log(`en pleno combate, PARTY:     ${shown(during)}`);
+  check(last !== undefined && shown(last.mons) !== shown(during), 'en pleno combate tu bando ya ha cambiado y PARTY aún no');
+  if (shots) await p.ask({ op: 'shot', file: resolve(shots, `combate${difficulty ? `-${difficulty}` : ''}.png`) });
+  // Hasta el final, como `fight` de `tools/duo-battle`: tocar dos veces arriba a la izquierda (luchar y el primer
+  // movimiento), y B para los textos, para no cambiar el propio cuando lo pregunte el juego y para no aprender nada.
+  const inMap = async () => (await p.ask({ op: 'where' })) !== null;
+  // Las B, primero: sacan del menú del equipo si se ha entrado en él (tocarlo elegiría otro Pokémon). Si cae el tuyo, el
+  // juego pide otro y la B no sale: si el combate no cambia en un rato, como `fight` de `tools/duo-battle`, se quita el
+  // aviso, se elige otro hueco del menú del equipo y se toca «Shift».
+  const slots: [number, number][] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
+  let seen = '';
+  let still = 0;
+  let tries = 0;
+  for (let i = 0; i < 1500 && !(await inMap()); i++) {
+    await step('B', i % 6 >= 4 ? [64, 45] : undefined);
+    const state = JSON.stringify(now);
+    still = state === seen ? still + 1 : 0;
+    seen = state;
+    if (still >= 12) {
+      for (const t of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as [number, number][]) await step('B', t);
+      still = 0;
+    }
+  }
+  await p.run(120);
+  if (shots && !(await inMap())) await p.ask({ op: 'shot', file: resolve(shots, 'atasco.png') });
+  const after = await party();
+  console.log(`tu bando, en la última lectura: ${last ? shown(last.mons) : '?'}`);
+  console.log(`PARTY, al acabar:               ${shown(after)}`);
+  check(isUnavailable(await battle()), 'al acabar no hay combate');
+  if (exp !== null) {
+    check(grew !== null && grew.endsWith(`PARTY Nv. ${saved[0].level}`), `al subir de nivel en pleno combate, tu bando lo enseña y PARTY aún no (${grew})`);
+    check(after[0]?.level === last?.mons[0].level, `al acabar, PARTY tiene el nivel nuevo (${after[0]?.level})`);
+  }
+  // Al perder, el Centro Pokémon cura el equipo: no se compara. El orden puede volver al de la partida: se compara por PID.
+  const byPid = (mons: PartyMon[]) => shown([...mons].sort((a, b) => a.pid - b.pid));
+  if (last?.mons.every((m) => m.egg || m.hp === 0)) console.log('(has perdido: el Centro Pokémon cura el equipo y no se compara)');
+  else check(last !== undefined && byPid(last.mons) === byPid(after), 'al acabar, PARTY tiene lo mismo que tu bando en combate');
 }
 
 main()

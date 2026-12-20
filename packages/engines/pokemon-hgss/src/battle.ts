@@ -21,7 +21,9 @@ export const BATTLE_CONTEXT = { selected: 0x219c } as const;
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
 const TYPE = { trainer: 1, doubles: 2, multi: 8 } as const;
-/** Los combatientes rivales: el 1 y el 3. */
+/** Los combatientes: el jugador es el 0 (y su segundo en un doble, el 2); los rivales, el 1 y el 3. */
+const PLAYER = 0;
+const PLAYER2 = 2;
 const FOE = 1;
 const FOE2 = 3;
 
@@ -31,7 +33,8 @@ export const NO_BATTLE = 'No hay combate';
 const RETRY_MS = 5000;
 
 export interface BattleSides {
-  player: PartyMon[];
+  /** Tu bando: el equipo de combate (`+0x68`), que el juego solo vuelca a la partida al acabar (#127). */
+  player: BattleSide;
   kind: 'wild' | 'trainer';
   foes: BattleSide[];
 }
@@ -42,10 +45,10 @@ const pointerAt = (view: MemoryView, addr: number): number | null => {
   return p !== null && p !== 0 && view.contains(p) ? p : null;
 };
 
-/** Un equipo de combate entero: todos sus Pokémon se descifran. */
-const fullParty = (view: MemoryView, addr: number | null): PartyMon[] | null => {
+/** Un equipo de combate entero: todos sus Pokémon se descifran, o están en `before` (la lectura anterior). */
+const fullParty = (view: MemoryView, addr: number | null, before: readonly PartyMon[] = []): PartyMon[] | null => {
   if (addr === null) return null;
-  const mons = readParty(view, addr);
+  const mons = readParty(view, addr, before);
   return mons && mons.length === view.u32(addr + 4) ? mons : null;
 };
 
@@ -64,10 +67,11 @@ function trainerName(view: MemoryView, root: number, battler: number): string | 
 
 /**
  * Los lados del combate en `root`, si es un combate válido en el que está tu equipo; si no, null. Lo que no cuadra del
- * resto (el hueco en el campo, el nombre) se deja sin saber, sin tirar el combate.
+ * resto (el hueco en el campo, el nombre) se deja sin saber, sin tirar el combate. `before`: tu bando en la lectura
+ * anterior, para el Pokémon que el juego tenga a medio descifrar. Solo el tuyo: los iguales de un rival comparten PID.
  */
-export function readBattle(view: MemoryView, root: number, playerPids: ReadonlySet<number>): BattleSides | null {
-  const player = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.player));
+export function readBattle(view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
+  const player = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.player), before);
   const opponent = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.opponent));
   if (!player || !opponent || !player.some((m) => playerPids.has(m.pid))) return null;
   const type = view.u32(root + BATTLE_LAYOUT.type) ?? 0;
@@ -83,22 +87,26 @@ export function readBattle(view: MemoryView, root: number, playerPids: ReadonlyS
     mons,
     active,
   });
-  // Con dos entrenadores (o unos salvajes en pareja), cada combatiente rival tiene su equipo; si no, los dos usan el del 1.
-  const others = type & TYPE.multi ? fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.others)) : null;
-  if (others) return { player, kind, foes: [side(FOE, opponent, slot(FOE, opponent)), side(FOE2, others, slot(FOE2, others))] };
-  const active = type & TYPE.doubles ? [...new Set([...slot(FOE, opponent), ...slot(FOE2, opponent)])] : slot(FOE, opponent);
-  return { player, kind, foes: [side(FOE, opponent, active)] };
+  /** Los huecos en el campo de los combatientes `a` y `b`, que comparten el equipo `mons` en un doble. */
+  const both = (a: number, b: number, mons: PartyMon[]) => (type & TYPE.doubles ? [...new Set([...slot(a, mons), ...slot(b, mons)])] : slot(a, mons));
+  // Con `MULTI` cada combatiente tiene su equipo: el 2 es tu compañero (la pareja o un acompañante), y el 3, otro rival
+  // (o el segundo salvaje de una pareja). Sin él, el 2 y el 3 usan el equipo del 0 y del 1.
+  const multi = (type & TYPE.multi) !== 0;
+  const you = side(PLAYER, player, multi ? slot(PLAYER, player) : both(PLAYER, PLAYER2, player));
+  const others = multi ? fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.others)) : null;
+  if (others) return { player: you, kind, foes: [side(FOE, opponent, slot(FOE, opponent)), side(FOE2, others, slot(FOE2, others))] };
+  return { player: you, kind, foes: [side(FOE, opponent, both(FOE, FOE2, opponent))] };
 }
 
-/** Dónde está el combate ahora mismo (o null si no hay). */
-export type LocateBattle = (view: MemoryView, playerPids: ReadonlySet<number>) => BattleSides | null;
+/** Dónde está el combate ahora mismo (o null si no hay). `before`, como en `readBattle`. */
+export type LocateBattle = (view: MemoryView, playerPids: ReadonlySet<number>, before?: readonly PartyMon[]) => BattleSides | null;
 
 /** Versión con datos: el puntero fijo está en su JSON. */
 export const battleVia =
   (pointer: number): LocateBattle =>
-  (view, pids) => {
+  (view, pids, before) => {
     const root = pointerAt(view, pointer);
-    return root === null ? null : readBattle(view, root, pids);
+    return root === null ? null : readBattle(view, root, pids, before);
   };
 
 /**
@@ -131,14 +139,14 @@ export function findBattlePointer(view: MemoryView, playerPids: ReadonlySet<numb
 export function searchBattle(): LocateBattle {
   let pointer: number | null = null;
   let lastSearch = -Infinity;
-  return (view, pids) => {
-    const known = pointer === null ? null : battleVia(pointer)(view, pids);
+  return (view, pids, before) => {
+    const known = pointer === null ? null : battleVia(pointer)(view, pids, before);
     if (known) return known;
     const now = Date.now();
     if (now - lastSearch < RETRY_MS) return null;
     lastSearch = now;
     pointer = findBattlePointer(view, pids) ?? pointer;
-    return pointer === null ? null : battleVia(pointer)(view, pids);
+    return pointer === null ? null : battleVia(pointer)(view, pids, before);
   };
 }
 
@@ -150,9 +158,11 @@ export interface BattleLocator {
 
 /**
  * El combate en marcha, por bandos (ADR 0024). Prueba los localizadores en orden: el puntero de la versión primero y, si
- * la ROM solo coincide por código (sus datos pueden no ser los suyos), la búsqueda después.
+ * la ROM solo coincide por código (sus datos pueden no ser los suyos), la búsqueda después. Recuerda tu bando de la
+ * última lectura, para el Pokémon que el juego tenga a medio descifrar.
  */
 export function battleReader(ctx: Pick<SessionContext, 'memory'>, party: PartyReader, locators: BattleLocator[]): BattleReader {
+  let before: PartyMon[] = [];
   return {
     read() {
       const view = ctx.memory();
@@ -161,9 +171,13 @@ export function battleReader(ctx: Pick<SessionContext, 'memory'>, party: PartyRe
       if (isUnavailable(own)) return unavailable(NO_BATTLE);
       const pids = new Set(own.mons.map((m) => m.pid));
       for (const { locate, source } of locators) {
-        const battle = locate(view, pids);
-        if (battle) return { kind: battle.kind, foes: battle.foes, source };
+        const battle = locate(view, pids, before);
+        if (battle) {
+          before = battle.player.mons;
+          return { kind: battle.kind, foes: battle.foes, player: battle.player, source };
+        }
       }
+      before = [];
       return unavailable(NO_BATTLE);
     },
   };

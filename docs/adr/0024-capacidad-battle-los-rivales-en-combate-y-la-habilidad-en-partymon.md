@@ -1,6 +1,6 @@
 # 0024. Capacidad BATTLE: el combate por bandos, y la habilidad en PartyMon
 
-- Fecha: 2026-12-12 (por bandos: 2026-12-20, #115)
+- Fecha: 2026-12-12 (por bandos: 2026-12-20, #115; tu bando: 2026-12-20, #127)
 
 ## Contexto
 
@@ -9,24 +9,27 @@ Se quiere ver la tarjeta del Pokémon salvaje durante el combate y, después, el
 - Al huir queda en memoria una copia vieja del salvaje, que un buscador genérico de PK4 confundiría con un rival actual.
 - El byte `0x15` del PK4 es la habilidad, que la tarjeta aún no mostraba.
 
+En Gen 4 el combate trabaja además con **su propia copia de tu equipo** y solo la vuelca a la partida al acabar: durante el combate, `PARTY` enseña los PS, el nivel y el orden de antes de empezar (#127).
+
 Para los entrenadores hace falta saber además quién está en el campo. Los Pokémon iguales de un entrenador **comparten PID** (los tres Bellsprout de un sabio tienen el mismo), así que no se puede saber por él: hay que leer el hueco del equipo que el juego tiene en el campo para cada combatiente.
 
 ## Decisión
 
-- **Capacidad `BATTLE`** (`pokemon.battle`) en `capabilities.ts` de la familia Pokémon. `read()` devuelve `{ kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' }` o no disponible con motivo.
-- **Cada `BattleSide`** es un bando rival:
+- **Capacidad `BATTLE`** (`pokemon.battle`) en `capabilities.ts` de la familia Pokémon. `read()` devuelve `{ kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' }` o no disponible con motivo.
+- **Cada `BattleSide`** es un bando (rival en `foes`, el tuyo en `player`):
   - `trainer`: su nombre, o null en un salvaje o si no se lee;
   - `mons`: su equipo entero;
   - `active`: qué huecos de ese equipo están ahora en el campo, vacío si no se sabe.
 - **Cuántos bandos:** uno en los combates individuales y en los dobles de un entrenador (con dos huecos en `active`). Dos cuando hay dos entrenadores o unos salvajes en pareja (ADR 0050).
+- **Tu bando (`player`, opcional, #127):** el equipo con el que lucha el combate, en su orden, con tus huecos en el campo (no los de un compañero que luche a tu lado, que tiene su propio equipo). Es opcional para que un motor que no sepa leerlo no tenga que cambiar. Quien enseña tu equipo durante un combate lo toma de aquí y, al acabar, vuelve a `PARTY`, que ya tiene lo que ha volcado el juego. El equipo de combate **no viaja por la sala**: los amigos siguen viendo el de `PARTY`, y el formato de red no cambia.
 - **Sin respaldo de familia** (ADR 0009): dónde está el combate depende de cada juego, así que solo lo ofrece cada motor. El motor da hechos. Qué se enseña, y qué se ha desvelado ya, lo decide cada funcionalidad.
 - **En HG/SS** (`BattleSystem` de pret):
   - el tipo de combate está en `+0x2C` (`kind` sale del bit `TRAINER`);
   - los equipos, en `+0x68`;
   - los entrenadores, en `+0xAC`, con el nombre en `+0x14`;
-  - en el contexto (`+0x30`), el hueco de cada combatiente está desde `+0x21AB`.
+  - en el contexto (`+0x30`), el hueco de cada combatiente está desde `+0x219C`. Se comprueba con un entrenador que no saque en orden: `+0x21AB`, el que se tomó primero, acertaba con el primero y el segundo y luego se quedaba quieto (#128). `tools/battle --buscar` lo encuentra en otro juego.
 
-  Sin `MULTI`, los dos combatientes rivales usan el mismo equipo. Lo que no cuadra (un hueco fuera del equipo, un nombre ilegible) se deja sin saber, sin tirar el combate.
+  Sin `MULTI`, los dos combatientes rivales usan el mismo equipo, y tus dos combatientes (0 y 2), el tuyo; con `MULTI`, el 2 es tu compañero. Lo que no cuadra (un hueco fuera del equipo, un nombre ilegible) se deja sin saber, sin tirar el combate.
 - **`PartyMon.ability`** cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). `MonCard.ability` es opcional y **solo local**: la habilidad no viaja por la red y `WireMonDetails` no cambia, así que no se toca el formato de red (ADR 0015, 0051).
 - **`battlePointer`:** dato de versión opcional del motor de HG/SS (`versions/*.json`), nunca código.
 
@@ -34,6 +37,7 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
 
 - **Buscar cualquier PK4 válido que no sea del equipo**: enseñaría la copia vieja del salvaje tras huir.
 - **Meter el rival en `PARTY`**: mezcla dos cosas que cambian a ritmos distintos.
+- **Que `PARTY` dé el equipo de combate durante un combate** (#127): `PARTY` es el equipo de la partida, el que viaja a los amigos y el que leen otras partes del motor; cambiarlo a mitad de combate cambiaría lo que ven todos. Tu bando va en `BATTLE`, y cada funcionalidad decide si lo usa.
 - **Saber quién está en el campo por su PID**, comparándolo con los datos de combate de cada combatiente: los Pokémon iguales de un entrenador comparten PID.
 - **Que el motor recuerde lo desvelado:** es una decisión de lo que se enseña, no un hecho del juego. La lleva la funcionalidad (`encounter-panel`, `seen`).
 
