@@ -421,3 +421,16 @@ test('rendirse tras el resultado local no interrumpe la confirmación del últim
   expect(ana.panel.reserved()).toBe(false);
   expect(bob.panel.reserved()).toBe(false);
 });
+
+test('las lecturas transitorias del equipo no saturan la sala ni ocultan un bloqueo', () => {
+  const { ana, mail, advance } = room();
+  for (let i = 0; i < 60; i++) {
+    ana.game.info.fighters = i % 2 ? 3 : 2;
+    advance(16);
+    ana.panel.frame();
+  }
+  expect(mail).toHaveLength(0);
+  ana.game.info.busy = 'Menú';
+  ana.panel.frame();
+  expect(mail[0]?.msg).toMatchObject({ status: { busy: 'Menú' } });
+});

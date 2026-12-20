@@ -71,7 +71,9 @@ export class Challenges {
 
   private announce(id: string, peer: Peer, mine: PlayerStatus): void {
     const status = this.current && this.current.peer !== id ? { ...mine, busy: 'Ocupado con otro reto' } : mine;
-    const json = JSON.stringify(status);
+    // Solo importa si puede jugar individual o doble. HG/SS puede estar leyendo
+    // un Pokémon y alternar entre dos y tres aptos cada fotograma (40 mensajes/s por sala).
+    const json = JSON.stringify({ ...status, fighters: Math.min(2, status.fighters) });
     if (peer.sent === json) return;
     peer.sent = json;
     this.deps.send(id, { v: 1, t: 'ready', source: peer.session, you: id, revision: ++this.revision, status });
