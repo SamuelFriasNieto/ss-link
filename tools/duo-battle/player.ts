@@ -4,7 +4,7 @@ import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
 import { decodePartyPk4, monOrigin, moveName } from '@ss-link/family-pokemon';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { BATTLE, DUO_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,6 +49,24 @@ async function main(): Promise<void> {
   hgssEngine.activate(ctx, id.match);
   let app: App | null = null;
   const [duel, party, story, expShare] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY), capabilities.get(EXP_SHARE)];
+  const player = capabilities.get(PLAYER_BATTLE);
+  let contest = false;
+  // OverlayManager de Battle_Run. Args apunta al setup, proc_state lo precede.
+  let manager = 0;
+  let stats = 0;
+  const states = new Set<number>();
+  const word = (address: number) => emu.read('main',{ address, length: 4 })?.u32(address) ?? 0;
+  let mailbox = 0;
+  const trace = () => {
+    const setup = word(mailbox + BOX.setup*4);
+    if (!setup || !word(mailbox + BOX.active*4)) return;
+    if (!stats) stats = word(setup + 0x144);
+    if (!manager && ticks % 8 === 0) {
+      const v = view();
+      manager = pidAt(v, setup).find(a => v.u32(a - 12) === 12 && (v.u32(a - 4) ?? 99) < 16) ?? 0;
+    }
+    if (manager && word(manager) === setup) states.add(word(manager - 4));
+  };
   const cap = capabilities.get(LEVEL_CAP);
   let offset: number | null | undefined;
   let percent: number | null = null;
@@ -93,6 +111,36 @@ async function main(): Promise<void> {
 
   const obey = (o: Order): unknown => {
     switch (o.op) {
+      case 'status': {
+        battleCode();
+        const status = player.status();
+        mailbox = ((freeMemory(a => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
+        return status;
+      }
+      case 'reserve': return player.reserve();
+      case 'challenge': {
+        if (!player.prepare(o.side, { double: o.double, wager: 0, exp: false }, o.team)) throw new Error('No se pudo preparar');
+        contest = true;
+        return player.start();
+      }
+      case 'record': {
+        const get = new CodeFinder(view()).only(fingerprint('b5f8 1c0f 1c05 1c38 .... .... 1c04 1c28 1c39 .... .... 1c28 1c39 .... .... 1c06'));
+        if (!get) throw new Error('No se encuentra GameStats_GetCapped');
+        const base = saveBlock();
+        const address = o.offset === undefined ? stats : base + o.offset;
+        if (!mailbox || address <= base || address >= base + 0x10000) throw new Error('No se encuentra el récord');
+        const values = [21, 22, 23, 24].map(index => {
+          callHeld(get, [address, index]);
+          return word(mailbox + BOX.returned * 4);
+        });
+        return { offset: address - base, values };
+      }
+      case 'info': {
+        const battle = word(word(battleCode().commandsPointer) + 8);
+        const parties = [0, 1, 2, 3].map(i => word(word(battle + 0x68 + 4 * i) + TEAM.count));
+        return { states: [...states], result: player.outcome(), server: word(battle + 0x23fc) & 255,
+          parties, marks: word(mailbox + BOX.levelUps * 4) };
+      }
       case 'run': {
         emu.setInput({ buttons: (o.keys ?? []).reduce((m, k) => m | (1 << JOYPAD[k as keyof typeof JOYPAD]), 0), pointer: o.touch ? point(o.touch) : still });
         const out: WirePacket[] = [];
@@ -106,7 +154,8 @@ async function main(): Promise<void> {
           }
           if (heard && percent !== null) expShare.share(percent);
           if (app && heard) app.frame();
-          else if (!app && heard && o.engine !== false) for (const p of duel.exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
+          else if (!app && heard && o.engine !== false) for (const p of (contest ? player : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
+          if (contest) trace();
           emu.runFrame(i === o.frames - 1);
         }
         return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };

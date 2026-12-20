@@ -1,0 +1,97 @@
+import { expect, it } from 'vitest';
+import { FakeDuelGame, mon } from '../test/fake-duel';
+import { screens } from '../test/player-overlay';
+import { CALLER_SIZE } from '../overworld/game-call';
+import { Duel } from './duel';
+import { BLOCK_SIZE, BOX, BOX_AT, ENCOUNTER, PARTY, SETUP, TASK } from './program';
+
+async function game() {
+  const g = new FakeDuelGame();
+  const overlay = screens();
+  const duel = new Duel({ ...g.deps(() => 100), battleCode: async () => overlay });
+  const player = duel.player;
+  await Promise.resolve();
+  player.status();
+  g.frame();
+  const frames = (n: number) => {
+    for (let i = 0; i < n; i++) {
+      player.exchange([]);
+      g.frame();
+    }
+  };
+  const box = (k: keyof typeof BOX) => g.r(((0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT + BOX[k] * 4);
+  return { g, player, frames, box, overlay, duel };
+}
+
+it('reserva solo el mapa libre y descarta equipos inválidos o insuficientes', async () => {
+  const { player, g } = await game();
+  g.field!.busy = true;
+  expect(player.reserve()).toBeNull();
+  g.field!.busy = false;
+  expect(player.status()).toMatchObject({ fighters: 6, money: 1000, busy: null });
+  const team = player.reserve()!;
+  expect(team).toHaveLength(6);
+  expect(player.reserve()).toBeNull();
+  const opts = { wager: 0, exp: false, double: true };
+  expect(player.prepare(1, opts, team.slice(0, 1))).toBe(false);
+  expect(player.prepare(1, opts, [...team.slice(1), { ...team[0], data: 'mal' }])).toBe(false);
+  expect(player.prepare(1, opts, team)).toBe(true);
+  player.cancel();
+  expect(player.status().busy).toBeNull();
+  expect(g.log).not.toContain('createHeap');
+});
+
+it('conserva el resultado pendiente si falla la primera vuelta al mapa', async () => {
+  const { player, g, frames, box } = await game();
+  const checkpoint = g.memory.checkpoint()!;
+  let attempts = 0;
+  g.memory.checkpoint = () => ({ back: () => ++attempts > 1 && checkpoint.back() });
+  const team = player.reserve()!;
+  expect(player.prepare(0, { double: false, wager: 0, exp: false }, team)).toBe(true);
+  player.start();
+  frames(25);
+  player.surrender();
+  expect(player.outcome()).toBeNull();
+  expect(box('active')).toBe(1);
+  player.exchange([]);
+  expect(attempts).toBe(2);
+  expect(box('active')).toBe(0);
+  expect(player.outcome()).toBe('lost');
+  expect(player.status().busy).toBeNull();
+});
+
+it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as const)(
+  'lado %i, doble %s, resultado %i, vuelve sin mezclar los equipos', async (side, double, result, outcome) => {
+    const { player, frames, g, box, overlay, duel } = await game();
+    const team = player.reserve()!;
+    expect(player.prepare(side, { double, wager: 0, exp: false }, team)).toBe(true);
+    player.start();
+    frames(25);
+    const setup = box('setup');
+    expect(g.r(setup)).toBe(double ? 7 : 5);
+    expect([...g.bytes(setup + SETUP.side, 3)]).toEqual([side, 0, double ? 7 : 0]);
+    expect(g.r(g.r(setup + SETUP.parties) + PARTY.count)).toBe(6);
+    expect(g.log).not.toContain('loadTrainers');
+    g.put(overlay.base, overlay.code);
+    frames(2);
+    expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
+    // Si se vuelve a cargar el trozo 12 hay que volver a omitir las pantallas.
+    g.put(overlay.base, overlay.code);
+    frames(1);
+    expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
+    const task = box('task');
+    g.w(g.r(task + TASK.env) + ENCOUNTER.setup, setup);
+    g.w(setup + SETUP.result, result);
+    g.setParty(g.r(setup + SETUP.parties), [mon(1, { hp: 0 })]);
+    g.w(task + TASK.state, 3);
+    g.run(g.r(task + TASK.func), task);
+    // La tarea de historia no retorna al mapa al perder. El resultado real ya está en el buzón.
+    expect(g.r(setup + SETUP.result)).toBe(1);
+    frames(12);
+    expect(player.outcome()).toBe(outcome);
+    expect(duel.outcome()).toBeNull();
+    expect(g.bytes(overlay.base, overlay.code.length)).toEqual(overlay.code);
+    expect(g.log).toContain('destroyHeap');
+    expect(player.reserve()).toEqual(team);
+  },
+);

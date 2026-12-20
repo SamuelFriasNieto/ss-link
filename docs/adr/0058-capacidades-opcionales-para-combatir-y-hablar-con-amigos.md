@@ -20,4 +20,4 @@ La familia Pokémon define dos capacidades sin respaldo (ADR 0009). **FRIEND_INT
 
 ## Consecuencias
 
-El motor puede ofrecer cada capacidad por separado. Sin consumidor, pulsar A conserva el comportamiento habitual. HG/SS solo registra la interacción hasta que implemente el combate real.
+El motor puede ofrecer cada capacidad por separado. Sin consumidor, pulsar A conserva el comportamiento habitual. HG/SS registra la interacción y, con acceso a la ROM, también PLAYER_BATTLE. Los combates individuales y dobles comparten el conector de los combates en pareja.
