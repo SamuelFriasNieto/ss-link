@@ -14,6 +14,8 @@ export type Order =
   | { op: 'expect'; partner: boolean; wild?: boolean }
   | { op: 'alone' | 'opponents' | 'gone' | 'available' | 'where' | 'tasks' | 'save' | 'code' }
   | { op: 'together'; settings?: DuoSettings; level?: number }
+  /** Los ajustes de los combates que acaban a solas (#119). */
+  | { op: 'solo'; settings: DuoSettings | null }
   | { op: 'join'; challenge: DuoChallenge }
   /** El compañero retenido ante el mismo miembro de la Liga (ADR 0057): `challenge` es el combate del que decide. */
   | { op: 'beside'; challenge: DuoChallenge }

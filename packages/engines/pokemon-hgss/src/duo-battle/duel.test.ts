@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
+import type { DuoSettings } from '@ss-link/family-pokemon';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROAMERS, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
@@ -857,5 +858,99 @@ describe('dos salvajes (ADR 0050)', () => {
   test('a unos salvajes que no existen no se une', () => {
     duel.join({ trainers: [], names: [], wild: { species: [0, 5000], transition: 5, music: 6 } });
     expect(duel.phase()).toBe('idle');
+  });
+});
+
+describe('a solas, con la dificultad (#119)', () => {
+  const FALKNER = 20;
+  const boss = () => {
+    g.challenge(FOES, 2, (s) => g.w(s + SETUP.trainerIds + 4, FALKNER));
+    frames(1);
+    expect(duel.phase()).toBe('challenged');
+  };
+  const solo = async (settings: DuoSettings | null) => {
+    duel.expect(false);
+    duel.soloSettings(settings);
+    await new Promise((r) => setTimeout(r, 0));
+    frames(2);
+  };
+
+  test('sin pareja ni ajustes a solas, los combates no esperan', async () => {
+    await solo(null);
+    expect(box('armed')).toBe(0);
+  });
+
+  test('con Normal y los niveles del juego tampoco', async () => {
+    await solo({ difficulty: 'Normal', bosses: null, trainers: null });
+    expect(box('armed')).toBe(0);
+  });
+
+  test('sin pareja y en Hard, el jefe espera y a solas trae sus Pokémon de más', async () => {
+    await solo({ difficulty: 'Hard', bosses: null, trainers: null });
+    expect(box('armed')).toBe(1);
+    boss();
+    duel.fightAlone();
+    frames(30);
+    expect(g.pids(ADDR.parties[1])).toEqual([90, 91, 99, 99]);
+    expect(box('phase')).toBe(PHASE.alone);
+    g.runTask(0);
+    expect([duel.phase(), g.log.at(-1), duel.outcome()]).toEqual(['idle', 'encounterTask', null]);
+  });
+
+  test('iguala al más alto del equipo más el desfase', async () => {
+    await solo({ difficulty: 'Normal', bosses: null, trainers: 1 });
+    challenged();
+    duel.fightAlone();
+    frames(30);
+    // Los dos del rival (12 y 13) suben a 14: el equipo es de nivel 13.
+    expect(g.log.filter((x) => x === 'calcStats')).toHaveLength(2);
+    expect(box('phase')).toBe(PHASE.alone);
+  });
+
+  test('con pareja, si el combate acaba a solas también se aplican', () => {
+    duel.soloSettings({ difficulty: 'Harder', bosses: null, trainers: null });
+    boss();
+    duel.fightAlone();
+    frames(30);
+    expect(g.pids(ADDR.parties[1])).toEqual([90, 91, 99, 99]);
+  });
+
+  test('si algo falla, su combate queda como estaba y sigue como en el juego', async () => {
+    g.returns.set('createTrainerMon', 0);
+    await solo({ difficulty: 'Hard', bosses: null, trainers: null });
+    boss();
+    duel.fightAlone();
+    frames(30);
+    expect(g.pids(ADDR.parties[1])).toEqual([90, 91]);
+    expect([box('phase'), duel.phase(), duel.outcome()]).toEqual([PHASE.alone, 'idle', null]);
+  });
+
+  test('si el combate desaparece a medias (se carga un estado), no vuelve a llamar al juego ni toca los equipos', async () => {
+    await solo({ difficulty: 'Harder', bosses: 5, trainers: 5 });
+    boss();
+    duel.fightAlone();
+    frames(2);
+    const calls = g.log.length;
+    g.w(BOX_ADDR + BOX.phase * 4, PHASE.idle);
+    const foes = g.bytes(ADDR.parties[1], PARTY.mons + PARTY.max * PARTY.mon);
+    frames(30);
+    expect(g.log.slice(calls).filter((x) => ['createTrainerMon', 'setMon', 'calcStats', 'setMove', 'initMoves'].includes(x))).toEqual([]);
+    expect(g.bytes(ADDR.parties[1], PARTY.mons + PARTY.max * PARTY.mon)).toEqual(foes);
+    expect(duel.phase()).toBe('idle');
+  });
+
+  test('con un acompañante de la historia, el combate del juego', async () => {
+    await solo({ difficulty: 'Harder', bosses: 5, trainers: 5 });
+    g.challenge([FOES[0]], 2, (s) => {
+      g.w(s + SETUP.type, COMPANION_TYPE);
+      g.w(s + SETUP.trainerIds + 4, FALKNER);
+      g.w(s + SETUP.trainerIds + 8, 675, 499);
+      g.setParty(ADDR.parties[3], [FOES[1]]);
+    });
+    frames(1);
+    duel.fightAlone();
+    frames(30);
+    expect([g.pids(ADDR.parties[1]), g.log.filter((x) => x === 'calcStats')]).toEqual([[90], []]);
+    expect(box('phase')).toBe(PHASE.alone);
   });
 });
