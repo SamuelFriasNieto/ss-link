@@ -24,7 +24,7 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
   - el tipo de combate está en `+0x2C` (`kind` sale del bit `TRAINER`);
   - los equipos, en `+0x68`;
   - los entrenadores, en `+0xAC`, con el nombre en `+0x14`;
-  - en el contexto (`+0x30`), el hueco de cada combatiente está en `+0x21AC`.
+  - en el contexto (`+0x30`), el hueco de cada combatiente está desde `+0x21AB`.
 
   Sin `MULTI`, los dos combatientes rivales usan el mismo equipo. Lo que no cuadra (un hueco fuera del equipo, un nombre ilegible) se deja sin saber, sin tirar el combate.
 - **`PartyMon.ability`** cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). `MonCard.ability` es opcional y **solo local**: la habilidad no viaja por la red y `WireMonDetails` no cambia, así que no se toca el formato de red (ADR 0015, 0051).

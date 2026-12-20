@@ -12,8 +12,9 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core`, `system-n
     - el contexto en `+0x30`;
     - cuatro punteros a equipos de combate: `+0x68` el jugador, `+0x6C` el rival, `+0x70` y `+0x74` los otros dos de un doble;
     - los cuatro entrenadores en `+0xAC`, de `0x34` cada uno, con el nombre en `+0x14`.
-  - **Quién está en el campo:** en el contexto, `+0x21AC` dice qué hueco de su equipo tiene en el campo cada combatiente (comprobado con HeartGold EU).
+  - **Quién está en el campo:** en el contexto, desde `+0x21AB`, qué hueco de su equipo tiene en el campo cada combatiente (comprobado con HeartGold EU).
   - **Cuántos bandos:** sin `MULTI`, los combatientes rivales 1 y 3 usan el mismo equipo y sale un bando. Con `MULTI`, dos.
+  - Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools battle -- <rom> <copia.sav>` (el sabio Nico de la Torre Bellsprout: nombre, equipo y el cambio al segundo). `tools/headless` también dice qué lee `BATTLE` en cada captura.
   - Con `battlePointer` en los datos se lee directo (fuente `engine`); sin él se busca su forma y se recuerda el puntero (como mucho cada 5 s; fuente `scan`). Si la ROM solo coincide por código (no verificada), sus punteros pueden no valer: se prueba el puntero y, si falla, se busca.
 - Nunca vale un PK4 suelto: al huir el juego deja una copia vieja del salvaje. Solo vale la estructura entera con tu equipo en el lado del jugador. Tampoco vale el PID para saber quién está en el campo: los Pokémon iguales de un entrenador lo comparten.
 - `hgssEngine` ofrece `DUO_BATTLE` (`src/duo-battle/`, ADR 0038, 0039 y 0057): los combates de la historia en pareja, con el modo por conexión del propio juego. **Un solo código para todas las versiones:** las funciones se buscan por su huella (`functions.ts`, con `CodeFinder` del sistema `nds`) y el código que va dentro del juego (`program.ts`) se ensambla al arrancar con esas direcciones (`assemble`, también del sistema `nds`). Si falta una huella, no se ofrece y no se toca nada. Nunca se miran los datos de la versión (lo comprueba `tools/duo-battle/one-code.test.ts`).

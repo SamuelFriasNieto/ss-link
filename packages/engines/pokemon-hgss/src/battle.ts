@@ -1,7 +1,7 @@
 // El combate de HG/SS (`BattleSystem` en pret): una estructura en memoria dinámica, con un puntero fijo en cada versión
 // (`battlePointer`). Dentro, el tipo de combate (+0x2C), su contexto (+0x30), cuatro punteros a equipos de combate (+0x68
 // el jugador, +0x6C el rival, +0x70 y +0x74 los otros dos de un doble) y los cuatro entrenadores (+0xAC, 0x34 bytes cada
-// uno, con el nombre en +0x14). En el contexto, +0x21AC dice qué hueco de su equipo tiene en el campo cada combatiente
+// uno, con el nombre en +0x14). En el contexto, desde +0x21AB, qué hueco de su equipo tiene en el campo cada combatiente
 // (`selectedMonIndex`): comprobado con HeartGold EU. Cada equipo de combate tiene la forma del equipo del jugador: se lee
 // con `readParty`. Al huir, el juego deja una copia suelta y vieja del salvaje: aquí nunca vale un PK4 suelto, solo la
 // estructura entera. Los Pokémon iguales de un entrenador comparten PID: quién está en el campo no se puede saber por él.
@@ -12,7 +12,7 @@ export const BATTLE_LAYOUT = { type: 0x2c, context: 0x30, player: 0x68, opponent
 /** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
 /** En el contexto del combate, el hueco del equipo de cada combatiente (jugador, rival, jugador 2, rival 2). */
-const SELECTED = 0x21ac;
+const SELECTED = 0x21ab;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
 const TYPE = { trainer: 1, doubles: 2, multi: 8 } as const;
 /** Los combatientes rivales: el 1 y el 3. */

@@ -27,7 +27,7 @@ function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnTyp
   mons.forEach((m, i) => buf.set(encodePartyPk4(m), at(addr) + 8 + i * 236));
 }
 
-/** El contexto del combate (`BattleContext`), con el hueco del equipo de cada combatiente en +0x21AC. */
+/** El contexto del combate (`BattleContext`), con el hueco del equipo de cada combatiente desde +0x21AB. */
 const CTX = 0x022c3000;
 const OTHER_PARTY = 0x022cb8ac;
 
@@ -54,7 +54,7 @@ function ram({
     dv.setUint32(at(ROOT + 0x2c), type, true);
     if (selected) {
       dv.setUint32(at(ROOT + 0x30), CTX, true);
-      buf.set(selected, at(CTX + 0x21ac));
+      buf.set(selected, at(CTX + 0x21ab));
     }
     names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
