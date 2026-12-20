@@ -36,3 +36,7 @@ La historia compartida (ADR 0030) no cambia: sigue esperando a que no haya ningu
 - En los mapas donde se puede guardar hablando, los amigos siguen desapareciendo en todos los diálogos del mapa. También en los de algún otro cuyo archivo tiene por casualidad los mismos bytes.
 - Si un diálogo abre otra cosa (un combate, ponerle nombre a un Pokémon, cambiar de mapa), se van mientras dura.
 - Los números de las órdenes son los de SoulSilver España y los de pret. Falta comprobarlos con HeartGold y otros idiomas.
+- **El Salón de la Fama** (mapa 306) también guarda, con `HOFCredits` (`0xA3`, en `Task_GameClear`), que no copia los personajes y no está en la lista: no hace falta (#96).
+  - Hoy los amigos no se ven en el Salón por casualidad: su archivo de guiones (el 825) tiene en mitad de sus datos los bytes de `ScrCmd_579`, igual en SoulSilver España y Europa.
+  - Sin esa casualidad se ven, y la partida que queda guardada sale limpia igualmente: tras los créditos, «Continuar» lleva a la habitación del jugador (`Location_SetToPlayerRoom`), que se carga desde los datos del mapa.
+  - Lo comprueba `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos sala-liga-lance`, que abre en otro proceso la partida que deja el Salón.
