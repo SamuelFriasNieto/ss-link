@@ -235,6 +235,18 @@ Si quedan muchos candidatos, añade más pasos al plan o di el valor que esperas
 python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 ```
 
+### Quién está en el campo en un combate
+
+`BATTLE` dice qué Pokémon de cada bando está en el campo. En HG/SS es un byte por combatiente en el contexto del combate (`BATTLE_CONTEXT.selected` en `battle.ts`, `+0x219C`: jugador, rival, jugador 2, rival 2). Otro juego de la 4.ª generación tiene el mismo campo en otro sitio, y se encuentra igual:
+
+```bash
+pnpm --filter @ss-link/tools battle -- "ruta/a/la.rom.nds" copia.sav --dificultad Harder --buscar
+```
+
+Contra Pegaso con `Harder`, tu primer Pokémon, reforzado solo en la memoria, tumba a cada rival de un golpe. La herramienta no se fía de ningún byte para saber quién está en el campo: es **el que pierde PS** (`tools/battle/field.ts`). Con esa secuencia vuelca el contexto en cada cambio y busca con `tools/scan` los bytes que la siguen. Al acabar dice la secuencia, lo que leyó `BATTLE` en cada cambio y los desplazamientos candidatos. Con HeartGold EU: `0, 5, 1, 3, 2, 4` y un solo candidato, `+0x219C`.
+
+**Hace falta un rival que no saque en orden.** Con el sabio Nico (tres Pokémon, en orden) aciertan muchos bytes que no son: `+0x21AB` pasó esa prueba y luego se quedaba en el segundo (#128). Para otro juego hace falta, además, un motor que sepa encontrar el combate (`findBattlePointer`) y su guion para llegar a un entrenador.
+
 ## Comprobar los amigos en el mapa
 
 Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio.
