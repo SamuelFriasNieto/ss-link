@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, type NamesMsg } from '@ss-link/family-pokemon';
+import { BATTLE, GAME_TEXT, type NamesMsg, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { EncounterPanelMessage } from '../messages';
@@ -31,15 +31,53 @@ function ctx() {
   return { c, posted, frames, ui };
 }
 
+const wild = (mons: PartyMon[] = [hoothoot]) => ({ kind: 'wild' as const, foes: [{ trainer: null, mons, active: [0] }], source: 'engine' as const });
+const bellsprout = partyMon({ pid: 7, species: 69, nickname: 'BELLSPROUT', level: 3, hp: 16, maxHp: 16 });
+const sentret = partyMon({ pid: 8, species: 161, nickname: 'SENTRET', level: 3, hp: 15, maxHp: 15 });
+const nico = (active: number[], mons = [bellsprout, bellsprout, sentret]) => ({ kind: 'trainer' as const, foes: [{ trainer: 'NICO', mons, active }], source: 'engine' as const });
+
 describe('encounterPanelLogic', () => {
-  test('cada 6 fotogramas envía el rival salvaje', () => {
+  test('cada 6 fotogramas envía el combate: un salvaje, desvelado', () => {
     const { c, posted, frames } = ctx();
-    c.capabilities.provide(BATTLE, { read: () => ({ opponents: [hoothoot], source: 'engine' }) }, 'engine');
+    c.capabilities.provide(BATTLE, { read: () => wild() }, 'engine');
     encounterPanelLogic.activate(c);
     frames(5);
     expect(posted).toEqual([]);
     frames(1);
-    expect(posted).toEqual([{ opponents: [hoothoot] }]);
+    expect(posted).toEqual([{ kind: 'wild', foes: [{ trainer: null, mons: [hoothoot], active: [0], seen: [0] }] }]);
+  });
+
+  /** Lo desvelado de cada lectura, leyendo el combate que diga `battle()` en cada vuelta. */
+  function seenAlong(reads: (ReturnType<typeof nico> | ReturnType<typeof unavailable>)[]) {
+    const { c, posted, frames } = ctx();
+    let i = 0;
+    c.capabilities.provide(BATTLE, { read: () => reads[Math.min(i++, reads.length - 1)] }, 'engine');
+    encounterPanelLogic.activate(c);
+    frames(6 * reads.length);
+    return posted.map((m) => ('foes' in m ? m.foes.map((s) => s.seen) : null));
+  }
+
+  test('lo desvelado se acumula: el que sale y se va sigue desvelado', () => {
+    expect(seenAlong([nico([0]), nico([1]), nico([2])])).toEqual([[[0]], [[0, 1]], [[0, 1, 2]]]);
+  });
+
+  test('otro combate (otros rivales) empieza de cero', () => {
+    expect(seenAlong([nico([0]), nico([1]), nico([0], [sentret, bellsprout])])).toEqual([[[0]], [[0, 1]], [[0]]]);
+  });
+
+  test('una lectura suelta sin combate no lo borra; el final del combate sí', () => {
+    const gone = unavailable('No hay combate');
+    expect(seenAlong([nico([0]), nico([1]), gone, nico([1])])).toEqual([[[0]], [[0, 1]], null, [[0, 1]]]);
+    expect(seenAlong([nico([0]), nico([1]), gone, gone, gone, nico([0])])).toEqual([[[0]], [[0, 1]], null, null, null, [[0]]]);
+  });
+
+  test('con dos bandos, cada uno lleva lo suyo', () => {
+    const { c, posted, frames } = ctx();
+    const two = { kind: 'trainer' as const, foes: [{ trainer: 'NICO', mons: [bellsprout, bellsprout], active: [1] }, { trainer: 'EDMOND', mons: [sentret], active: [0] }], source: 'engine' as const };
+    c.capabilities.provide(BATTLE, { read: () => two }, 'engine');
+    encounterPanelLogic.activate(c);
+    frames(6);
+    expect(posted).toEqual([{ kind: 'trainer', foes: [{ ...two.foes[0], seen: [1] }, { ...two.foes[1], seen: [0] }] }]);
   });
 
   test('sin combate, envía el motivo', () => {

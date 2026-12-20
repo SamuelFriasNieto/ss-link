@@ -15,13 +15,24 @@ export interface PositionReader {
   read(): { world: string; mapId: number; x: number; y: number } | Unavailable;
 }
 
+/** Un bando rival del combate (ADR 0024): un entrenador con su equipo, o los salvajes. */
+export interface BattleSide {
+  /** El nombre del entrenador; null en un salvaje o si no se ha podido leer. */
+  trainer: string | null;
+  /** Su equipo entero, en el orden del juego. */
+  mons: PartyMon[];
+  /** Qué huecos de `mons` están ahora en el campo (uno, o dos en un doble de un solo entrenador); vacío si no se sabe. */
+  active: number[];
+}
+
 export interface BattleReader {
   /**
-   * Los rivales que están en el campo en este momento (1 en un combate individual, 2 en uno doble). Sin combate,
-   * no disponible con motivo. `engine`: leído con los datos de la versión; `scan`: estructura encontrada buscando.
-   * Dónde está el combate depende de cada juego: no hay respaldo genérico de familia.
+   * El combate en marcha: si es contra salvajes o contra entrenadores, y cada bando rival (uno en los combates
+   * individuales y en los dobles de un entrenador; dos con dos entrenadores o con unos salvajes en pareja). Sin combate,
+   * no disponible con motivo. `engine`: leído con los datos de la versión; `scan`: estructura encontrada buscando. Dónde
+   * está el combate depende de cada juego: no hay respaldo genérico de familia.
    */
-  read(): { opponents: PartyMon[]; source: 'engine' | 'scan' } | Unavailable;
+  read(): { kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' } | Unavailable;
 }
 
 export type Facing = 'up' | 'down' | 'left' | 'right';

@@ -423,12 +423,12 @@ describe('BATTLE', () => {
 
   test('HeartGold Europa: el salvaje en combate, por el puntero de la versión', () => {
     const battle = battleOf(hg, hgInBattle());
-    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine', opponents: [{ species: 163, ability: 51 }] });
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine', foes: [{ mons: [{ species: 163, ability: 51 }] }] });
   });
 
   test('coincidencia solo por código (no verificada) con el puntero vacío: busca la estructura y declara scan', () => {
     const battle = battleOf(hgByCode, hgInBattle(0x021d1150));
-    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'scan', opponents: [{ species: 163 }] });
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'scan', foes: [{ mons: [{ species: 163 }] }] });
   });
 
   test('coincidencia por código con el puntero bueno: engine', () => {

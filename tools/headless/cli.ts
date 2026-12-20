@@ -1,17 +1,17 @@
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
-// captura imprime lo que lee el motor (mapa, casilla y equipo), para comprobar una versión sin abrir la app.
+// captura imprime lo que lee el motor (mapa, casilla, equipo y combate), para comprobar una versión sin abrir la app.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json>
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, MEMORY, PortRegistry, startSession, type Plugins, type VideoFrame } from '@ss-link/core';
 import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { PARTY, POSITION, pokemonFamily } from '@ss-link/family-pokemon';
+import { BATTLE, PARTY, POSITION, pokemonFamily } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parsePlan } from './plan';
 import { png } from './png';
-import { describeGame } from './report';
+import { describeBattle, describeGame } from './report';
 
 // pnpm deja pasar el separador "--" y ejecuta el script desde tools/: las rutas relativas son respecto a donde se lanzó.
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -47,8 +47,9 @@ async function main() {
   const game = () => {
     const position = session?.ctx.capabilities.get(POSITION);
     const party = session?.ctx.capabilities.get(PARTY);
+    const battle = session?.ctx.capabilities.get(BATTLE);
     const read = <T,>(cap: { read(): T } | { unavailable: true; reason: string } | undefined) => (cap === undefined ? null : 'read' in cap ? cap.read() : cap);
-    return describeGame(read(position), read(party));
+    return `${describeGame(read(position), read(party))} | ${describeBattle(read(battle))}`;
   };
 
   let frames = 0;
