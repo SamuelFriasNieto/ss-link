@@ -125,3 +125,37 @@ it.each([0, 1] as const)('lado %i: si se atasca la salida vuelve al mapa y respe
   expect(player.outcome()).toBe('won');
   expect(player.status().money).toBe(1100);
 });
+
+it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con resultado %i', async result => {
+  const { player, g, frames, box } = await game();
+  await Promise.resolve();
+  await Promise.resolve();
+  const team = player.reserve()!;
+  expect(player.prepare(1, { double: false, wager: 0, exp: true }, team)).toBe(true);
+  player.start();
+  frames(25);
+  const setup = box('setup');
+  const first = g.r(setup + SETUP.parties);
+  g.setParty(first, [mon(90)]);
+  const action = (who: number, order: number) => {
+    const data = new Uint8Array(28);
+    data.set([1, who, 24, 0, order]);
+    return { from: 0, type: 23, data };
+  };
+  player.exchange([action(1, 3), action(0, 3), action(0, 26)]);
+  let levels = 0;
+  g.hooks.set('tryLevelUp', () => g.returns.set('tryLevelUp', levels++ === 0 ? 1 : 0));
+  g.w(setup + SETUP.result, result);
+  g.frame();
+  expect(g.r(first + PARTY.mons)).toBe(1);
+  expect(g.log).toContain('calcStats');
+  expect(g.r(setup + SETUP.levelUps)).toBe(result === 1 ? 1 : 0);
+  const upgraded = mon(1, { level: 14 });
+  g.put(first + PARTY.mons, upgraded);
+  const task = box('task');
+  g.w(g.r(task + TASK.env) + ENCOUNTER.setup, setup);
+  g.w(task + TASK.state, 3);
+  g.run(g.r(task + TASK.func), task);
+  frames(12);
+  expect(g.bytes(box('party') + PARTY.mons, PARTY.mon)).toEqual(upgraded);
+});

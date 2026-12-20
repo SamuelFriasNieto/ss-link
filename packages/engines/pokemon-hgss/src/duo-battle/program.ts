@@ -381,6 +381,17 @@ settle:
   movs r0, #0
   str r0, [sp, #12]
   ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r0, [r5, ${word(BOX.scripted)}]
+  cmp r0, #2
+  bne settle_duo
+; El reto reparte sobre el equipo intacto, antes del estado 13.
+  ldr r6, [r1, #${SETUP.parties}]
+  movs r1, r6
+  ldr r0, [r5, ${word(BOX.party)}]
+  ldr r3, =copyParty
+  blx r3
+  b settle_joined
+settle_duo:
   ldr r0, [r5, ${word(BOX.side)}]
   lsls r0, r0, #3
   adds r0, r0, r1
@@ -505,6 +516,14 @@ settle_next:
   ldr r0, [sp, #12]
   str r0, [r5, ${word(BOX.levelUps)}]
   ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r2, [r5, ${word(BOX.scripted)}]
+  cmp r2, #2
+  bne settle_marks
+  ldr r2, [r1, #${SETUP.result}]
+  cmp r2, #1
+  beq settle_marks
+  movs r0, #0
+settle_marks:
   ldr r2, =${SETUP.levelUps}
   str r0, [r1, r2]
   add sp, #20
@@ -725,6 +744,13 @@ close_kept:
 ; vuelve al mapa por sí sola si IsBattleResultWin da verdadero.
   movs r0, #1
   str r0, [r7, #${SETUP.result}]
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #1
+  bne close_restore
+  ldr r0, [r7, #${SETUP.parties}]
+  ldr r1, [r5, ${word(BOX.party)}]
+  ldr r3, =copyParty
+  blx r3
   b close_restore
 close_duo:
   ldr r0, [r5, ${word(BOX.settled)}]

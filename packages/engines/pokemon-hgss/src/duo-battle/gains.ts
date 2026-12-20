@@ -18,6 +18,7 @@ export interface Foe {
 export interface Fighter {
   /** Margen desde la experiencia inicial hasta el tope que esté vigente en esta entrega. */
   expRoom?: () => number | undefined;
+  unavailable?: boolean;
   item: number;
   evs: StatSet;
   level: number;
@@ -111,7 +112,7 @@ export class Gains {
 
   private share(faced: ReadonlySet<number>, total: number, gives: Yield): void {
     const percent = this.percent();
-    const alive = this.everyone.map((_, i) => i).filter((i) => !this.fainted.has(i));
+    const alive = this.everyone.map((_, i) => i).filter((i) => !this.everyone[i].unavailable && !this.fainted.has(i));
     const fought = alive.filter((i) => faced.has(i));
     // Si ya cobra todo el equipo, el objeto no cuenta: quitaría la mitad a los que luchan.
     const holders = percent > 0 ? [] : alive.filter((i) => this.team[i]?.item === ITEM.expShare);
