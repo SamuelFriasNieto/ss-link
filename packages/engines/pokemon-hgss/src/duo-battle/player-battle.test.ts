@@ -41,6 +41,25 @@ it('reserva solo el mapa libre y descarta equipos inválidos o insuficientes', a
   expect(g.log).not.toContain('createHeap');
 });
 
+it('conserva el resultado pendiente si falla la primera vuelta al mapa', async () => {
+  const { player, g, frames, box } = await game();
+  const checkpoint = g.memory.checkpoint()!;
+  let attempts = 0;
+  g.memory.checkpoint = () => ({ back: () => ++attempts > 1 && checkpoint.back() });
+  const team = player.reserve()!;
+  expect(player.prepare(0, { double: false, wager: 0, exp: false }, team)).toBe(true);
+  player.start();
+  frames(25);
+  player.surrender();
+  expect(player.outcome()).toBeNull();
+  expect(box('active')).toBe(1);
+  player.exchange([]);
+  expect(attempts).toBe(2);
+  expect(box('active')).toBe(0);
+  expect(player.outcome()).toBe('lost');
+  expect(player.status().busy).toBeNull();
+});
+
 it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as const)(
   'lado %i, doble %s, resultado %i, vuelve sin mezclar los equipos', async (side, double, result, outcome) => {
     const { player, frames, g, box, overlay, duel } = await game();

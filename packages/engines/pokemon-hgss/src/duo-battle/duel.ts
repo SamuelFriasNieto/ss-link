@@ -198,10 +198,13 @@ export class Duel implements DuoBattle {
 
   private screens: ScreenPatch[] | null = null;
   private contest: { double: boolean; prepared: boolean; started: boolean; patched: boolean } | null = null;
+  // null cancela la reserva. undefined indica que no hay restauración pendiente.
+  private pendingReturn: BattleResult | null | undefined;
   private result: BattleResult | null = null;
 
   readonly player: PlayerBattle = {
     status: () => {
+      if (this.pendingReturn === null) this.rollbackContest(null);
       if (this.screens && !this.contest && this.state === 'idle') this.keepAlive(true);
       const save = this.deps.save();
       const fighters = this.able().length;
@@ -249,6 +252,10 @@ export class Duel implements DuoBattle {
       if (this.contest?.prepared) this.contest.started = true;
     },
     exchange: received => {
+      if (this.pendingReturn !== undefined) {
+        this.rollbackContest(this.pendingReturn);
+        return [];
+      }
       if (!this.contest?.started) return [];
       if (received.some(p => !isSafe(p) || p.type > PACKET.lastOwn || (p.type >= PACKET.firstFoes && p.type < PACKET.lastOwn))) {
         this.rollbackContest('draw');
@@ -279,7 +286,12 @@ export class Duel implements DuoBattle {
 
   private rollbackContest(result: BattleResult | null): void {
     if (!this.contest) return;
-    this.wayBack?.back();
+    if (this.pendingReturn !== undefined) result = this.pendingReturn;
+    if (this.wayBack && !this.wayBack.back()) {
+      this.pendingReturn = result;
+      return;
+    }
+    this.pendingReturn = undefined;
     this.linked = false;
     this.script = null;
     this.contest = null;
@@ -480,6 +492,7 @@ export class Duel implements DuoBattle {
   }
 
   exchange(received: readonly DuoPacket[]): DuoPacket[] {
+    if (this.pendingReturn === null) this.rollbackContest(null);
     if (this.contest) return [];
     // Lo que no cuadra no llega al juego: sin ello el combate no puede seguir, así que es como si el otro se hubiera ido.
     if (this.state === 'fighting') {
