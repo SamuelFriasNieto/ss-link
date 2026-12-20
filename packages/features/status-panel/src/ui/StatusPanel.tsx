@@ -26,7 +26,7 @@ export function StatusPanel({ channel }: { channel: UiChannel<StatusPanelMessage
         <p className="muted">{party.reason}</p>
       ) : (
         <>
-          <PartyList mons={party.mons} channel={channel} />
+          <PartyList mons={party.mons} channel={channel} active={party.active} />
           {party.source === 'scan' && <p className="muted">equipo encontrado automáticamente</p>}
         </>
       )}

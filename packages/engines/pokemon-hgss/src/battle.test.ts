@@ -19,6 +19,8 @@ const STALE = 0x022a77dc;
 const chikorita = partyMon({ pid: 0x1641a4af, species: 152, nickname: 'CHIKORITA', level: 5, hp: 19, maxHp: 20, ability: 65 });
 const hoothoot = partyMon({ pid: 0x80c7a1df, species: 163, nickname: 'HOOTHOOT', level: 2, hp: 14, maxHp: 14, ability: 51 });
 const sentret = partyMon({ pid: 0x1234, species: 161, nickname: 'SENTRET', level: 3, hp: 15, maxHp: 15 });
+const geodude = partyMon({ pid: 0x5555, species: 74, nickname: 'GEODUDE', level: 9, hp: 0, maxHp: 32 });
+const zubat = partyMon({ pid: 0x6666, species: 41, nickname: 'ZUBAT', level: 5, hp: 19, maxHp: 19 });
 const pids = new Set([chikorita.pid]);
 
 function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnType<typeof partyMon>[]) {
@@ -34,7 +36,8 @@ const OTHER_PARTY = 0x022cb8ac;
 /**
  * RAM en combate (o, con `inBattle: false`, como fuera de combate: en +0x6C hay un 1, no un puntero). `type` es el tipo
  * de combate del juego; `selected`, el hueco de cada combatiente (jugador, rival, jugador 2, rival 2); `names`, los de los
- * cuatro entrenadores; `others`, el equipo del rival 2 (+0x74), que solo usa el juego en los combates de dos entrenadores.
+ * cuatro entrenadores; `others`, el equipo del rival 2 (+0x74), que solo usa el juego en los combates de dos entrenadores;
+ * `mine`, el equipo de combate del jugador (+0x68), que el juego cambia durante el combate sin tocar el de la partida.
  */
 function ram({
   inBattle = true,
@@ -46,6 +49,7 @@ function ram({
   selected = [0, 0, 0, 0] as number[] | null,
   names = ['', '', '', ''],
   others = null as ReturnType<typeof partyMon>[] | null,
+  mine = [chikorita],
 } = {}) {
   const buf = new Uint8Array(MAIN.size);
   const dv = new DataView(buf.buffer);
@@ -59,7 +63,7 @@ function ram({
     names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
     dv.setUint32(at(ROOT + 0x6c), ENEMY_PARTY, true);
-    writeParty(dv, buf, PLAYER_PARTY, [chikorita]);
+    writeParty(dv, buf, PLAYER_PARTY, mine);
     writeParty(dv, buf, ENEMY_PARTY, enemies);
     if (others) {
       dv.setUint32(at(ROOT + 0x74), OTHER_PARTY, true);
@@ -84,7 +88,32 @@ const bellsprout = (pid: number) => partyMon({ pid, species: 69, nickname: 'BELL
 
 describe('readBattle', () => {
   test('en combate: tu equipo y el bando rival', () => {
-    expect(readBattle(ram(), ROOT, pids)).toMatchObject({ player: [{ species: 152 }], foes: [{ mons: [{ species: 163, ability: 51 }] }] });
+    expect(readBattle(ram(), ROOT, pids)).toMatchObject({ player: { mons: [{ species: 152 }] }, foes: [{ mons: [{ species: 163, ability: 51 }] }] });
+  });
+
+  // #127: «Tu equipo» enseña el equipo de combate, con el que está en el campo marcado, como el rival.
+  test('tu bando: el equipo de combate en el orden del juego, y quién está en el campo', () => {
+    const view = ram({ mine: [geodude, chikorita], selected: [1, 0, 0, 0] });
+    expect(readBattle(view, ROOT, pids)?.player).toMatchObject({ mons: [{ species: 74 }, { species: 152 }], active: [1] });
+  });
+
+  test('tu bando en un doble: los dos huecos en el campo', () => {
+    const view = ram({ type: TYPE.trainer | TYPE.doubles, mine: [chikorita, geodude, zubat], selected: [2, 0, 0, 0] });
+    expect(readBattle(view, ROOT, pids)?.player.active).toEqual([2, 0]);
+  });
+
+  // Con dos entrenadores de tu lado (la pareja, o un acompañante), el combatiente 2 es el otro, con su propio equipo.
+  test('tu bando en un combate de dos entrenadores: solo tu hueco', () => {
+    const view = ram({ type: TYPE.trainer | TYPE.doubles | TYPE.multi, mine: [chikorita, geodude], others: [sentret], selected: [1, 0, 0, 0] });
+    expect(readBattle(view, ROOT, pids)?.player.active).toEqual([1]);
+  });
+
+  // El juego descifra cada Pokémon en su sitio: con la lectura anterior, el que está a medias no tira el combate.
+  test('un Pokémon tuyo a medio descifrar sale como en la lectura anterior', () => {
+    const view = ram({ mine: [chikorita] });
+    view.raw.fill(0x5a, at(PLAYER_PARTY) + 8 + 0x10, at(PLAYER_PARTY) + 8 + 0x40);
+    expect(readBattle(view, ROOT, pids)).toBeNull();
+    expect(readBattle(view, ROOT, pids, [chikorita])?.player.mons).toEqual([chikorita]);
   });
 
   test('un salvaje: sin entrenador y en el campo', () => {
@@ -235,6 +264,21 @@ describe('battleReader', () => {
     ];
     const r = battleReader(ctx(ram()), party(), locators).read();
     expect(r).toMatchObject({ source: 'scan', foes: [{ mons: [{ species: 163 }] }] });
+  });
+
+  // #127: durante el combate el juego trabaja con su copia del equipo, y solo la vuelca a la partida al acabar.
+  test('tu bando sale del equipo de combate, no del de la partida', () => {
+    const hurt = { ...chikorita, hp: 3 };
+    const r = battleReader(ctx(ram({ mine: [hurt] })), party(), [{ locate: battleVia(POINTER), source: 'engine' }]).read();
+    expect(r).toMatchObject({ player: { trainer: null, active: [0], mons: [{ species: 152, hp: 3 }] } });
+  });
+
+  test('recuerda la lectura anterior de tu bando: un Pokémon a medio descifrar no tira el combate', () => {
+    const view = ram();
+    const reader = battleReader(ctx(view), party(), [{ locate: battleVia(POINTER), source: 'engine' }]);
+    expect(isUnavailable(reader.read())).toBe(false);
+    view.raw.fill(0x5a, at(PLAYER_PARTY) + 8 + 0x10, at(PLAYER_PARTY) + 8 + 0x40);
+    expect(reader.read()).toMatchObject({ player: { mons: [{ species: 152, hp: 19 }] } });
   });
 
   test('si el puntero de la versión vale, no busca: engine', () => {

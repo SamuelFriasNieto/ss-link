@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { GAME_TEXT, lookOf, PARTY, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
+import { BATTLE, type BattleReader, type BattleSide, GAME_TEXT, lookOf, PARTY, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { StatusMsg } from '../messages';
@@ -54,6 +54,57 @@ describe('statusPanelLogic', () => {
     expect(posted).toEqual([]);
     frames(1);
     expect(posted).toEqual([{ party: { mons: [chikorita], source: 'engine' } }]);
+  });
+
+  // #127: en Gen 4 el combate lucha con su copia del equipo y solo la vuelca a la partida al acabar.
+  describe('en combate', () => {
+    const hurt = { ...chikorita, hp: 3 };
+    const geodude = partyMon({ pid: 2, species: 74, nickname: 'GEODUDE', level: 9, hp: 0, maxHp: 32 });
+    const side = (mons: PartyMon[], active: number[]): BattleSide => ({ trainer: null, mons, active });
+    const withParty = () => {
+      const t = ctx();
+      t.c.capabilities.provide(PARTY, { read: () => ({ mons: [chikorita], source: 'engine' }) }, 'engine');
+      return t;
+    };
+
+    test('envía tu bando del combate, con los que están en el campo', () => {
+      const { c, posted, frames } = withParty();
+      const battle = { kind: 'wild' as const, foes: [], player: side([geodude, hurt], [1]), source: 'engine' as const };
+      c.capabilities.provide(BATTLE, { read: () => battle }, 'engine');
+      statusPanelLogic.activate(c);
+      frames(6);
+      expect(posted).toEqual([{ party: { mons: [geodude, hurt], source: 'engine', active: [1] } }]);
+    });
+
+    // Un Pokémon del rival a medio descifrar tira una lectura del combate: el panel no vuelve por eso al equipo de antes.
+    test('una lectura suelta sin combate no devuelve el equipo de la partida; varias seguidas, sí', () => {
+      const { c, posted, frames } = withParty();
+      const fighting = { kind: 'wild' as const, foes: [], player: side([hurt], [0]), source: 'engine' as const };
+      let battle: ReturnType<BattleReader['read']> = fighting;
+      c.capabilities.provide(BATTLE, { read: () => battle }, 'engine');
+      statusPanelLogic.activate(c);
+      frames(6);
+      battle = unavailable('No hay combate');
+      frames(6);
+      battle = fighting;
+      frames(6);
+      battle = unavailable('No hay combate');
+      frames(6 * 3);
+      const fromBattle = { party: { mons: [hurt], source: 'engine', active: [0] } };
+      const fromParty = { party: { mons: [chikorita], source: 'engine' } };
+      expect(posted).toEqual([fromBattle, fromBattle, fromBattle, fromBattle, fromBattle, fromParty]);
+    });
+
+    test('sin combate, o si el motor no da tu bando, el equipo de la partida', () => {
+      const { c, posted, frames } = withParty();
+      let battle: ReturnType<BattleReader['read']> = unavailable('No hay combate');
+      c.capabilities.provide(BATTLE, { read: () => battle }, 'engine');
+      statusPanelLogic.activate(c);
+      frames(6);
+      battle = { kind: 'wild', foes: [side([geodude], [0])], source: 'engine' };
+      frames(6);
+      expect(posted).toEqual([0, 1].map(() => ({ party: { mons: [chikorita], source: 'engine' } })));
+    });
   });
 
   // El panel ya no enseña el mapa ni las coordenadas: leerlas copiaría memoria para nada.
