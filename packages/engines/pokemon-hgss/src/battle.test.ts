@@ -27,7 +27,10 @@ function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnTyp
   mons.forEach((m, i) => buf.set(encodePartyPk4(m), at(addr) + 8 + i * 236));
 }
 
-/** El contexto del combate (`BattleContext`), con el hueco del equipo de cada combatiente desde +0x21AB. */
+/**
+ * El contexto del combate (`BattleContext`), con el hueco del equipo de cada combatiente desde +0x219C. En +0x21AB el juego
+ * deja otros bytes que solo coinciden si el entrenador saca en orden (#128): aquí, siempre el 1 del rival.
+ */
 const CTX = 0x022c3000;
 const OTHER_PARTY = 0x022cb8ac;
 
@@ -54,7 +57,8 @@ function ram({
     dv.setUint32(at(ROOT + 0x2c), type, true);
     if (selected) {
       dv.setUint32(at(ROOT + 0x30), CTX, true);
-      buf.set(selected, at(CTX + 0x21ab));
+      buf.set(selected, at(CTX + 0x219c));
+      buf.set([0, 1, 0, 0], at(CTX + 0x21ab));
     }
     names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
@@ -99,6 +103,13 @@ describe('readBattle', () => {
     expect(start?.foes[0].mons).toHaveLength(3);
     const later = readBattle(ram({ type: TYPE.trainer, enemies, names: ['CHASE', 'NICO'], selected: [0, 1, 0, 0] }), ROOT, pids);
     expect(later?.foes[0].active).toEqual([1]);
+  });
+
+  test('un entrenador que no saca en orden: en el campo, el hueco que eligió (#128)', () => {
+    // Pegaso con Harder (HeartGold EU): tras el primero sacó el sexto; +0x21AB seguía diciendo el segundo.
+    const enemies = [1, 2, 3, 4, 5, 6].map(bellsprout);
+    const view = ram({ type: TYPE.trainer, enemies, names: ['', 'PEGASO'], selected: [0, 5, 0, 0] });
+    expect(readBattle(view, ROOT, pids)?.foes[0].active).toEqual([5]);
   });
 
   test('un doble de un solo entrenador: un bando con dos en el campo', () => {

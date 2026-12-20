@@ -1,18 +1,24 @@
 // El combate de HG/SS (`BattleSystem` en pret): una estructura en memoria dinámica, con un puntero fijo en cada versión
 // (`battlePointer`). Dentro, el tipo de combate (+0x2C), su contexto (+0x30), cuatro punteros a equipos de combate (+0x68
 // el jugador, +0x6C el rival, +0x70 y +0x74 los otros dos de un doble) y los cuatro entrenadores (+0xAC, 0x34 bytes cada
-// uno, con el nombre en +0x14). En el contexto, desde +0x21AB, qué hueco de su equipo tiene en el campo cada combatiente
-// (`selectedMonIndex`): comprobado con HeartGold EU. Cada equipo de combate tiene la forma del equipo del jugador: se lee
+// uno, con el nombre en +0x14). En el contexto, desde +0x219C, qué hueco de su equipo tiene en el campo cada combatiente
+// (`selectedMonIndex`): comprobado con HeartGold EU y un entrenador que no saca en orden (#128; `tools/battle`, caso
+// «fuera de orden»). Un cambio en orden no basta para comprobarlo: +0x21AB, que se tomó antes, acierta con el primero y el
+// segundo y luego se queda quieto. Cada equipo de combate tiene la forma del equipo del jugador: se lee
 // con `readParty`. Al huir, el juego deja una copia suelta y vieja del salvaje: aquí nunca vale un PK4 suelto, solo la
 // estructura entera. Los Pokémon iguales de un entrenador comparten PID: quién está en el campo no se puede saber por él.
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
 
 export const BATTLE_LAYOUT = { type: 0x2c, context: 0x30, player: 0x68, opponent: 0x6c, others: 0x74, trainers: 0xac } as const;
+/**
+ * Dentro del contexto del combate (`BATTLE_LAYOUT.context`): `selected`, el hueco del equipo de cada combatiente (jugador,
+ * rival, jugador 2, rival 2), un byte cada uno. Otro juego de la 4.ª generación tiene el mismo campo en otro sitio:
+ * `tools/battle --buscar` lo encuentra.
+ */
+export const BATTLE_CONTEXT = { selected: 0x219c } as const;
 /** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
-/** En el contexto del combate, el hueco del equipo de cada combatiente (jugador, rival, jugador 2, rival 2). */
-const SELECTED = 0x21ab;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
 const TYPE = { trainer: 1, doubles: 2, multi: 8 } as const;
 /** Los combatientes rivales: el 1 y el 3. */
@@ -69,7 +75,7 @@ export function readBattle(view: MemoryView, root: number, playerPids: ReadonlyS
   const context = pointerAt(view, root + BATTLE_LAYOUT.context);
   /** El hueco en el campo del combatiente, si es uno de su equipo. */
   const slot = (battler: number, mons: PartyMon[]): number[] => {
-    const s = context === null ? null : view.u8(context + SELECTED + battler);
+    const s = context === null ? null : view.u8(context + BATTLE_CONTEXT.selected + battler);
     return s !== null && s < mons.length ? [s] : [];
   };
   const side = (battler: number, mons: PartyMon[], active: number[]): BattleSide => ({
