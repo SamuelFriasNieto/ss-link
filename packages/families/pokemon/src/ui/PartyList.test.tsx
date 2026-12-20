@@ -306,7 +306,7 @@ describe('qué se enseña de cada uno', () => {
     expect(rows[0].className).not.toContain('active');
   });
 
-  test('uno sin desvelar es «?», sin nombre, objeto, título ni tarjeta, y no se pide su icono', () => {
+  test('uno sin desvelar es «?», sin nombre, nivel, objeto, PS, título ni tarjeta, y no se pide su icono', () => {
     const { ch, asked } = channel();
     const { container } = render(<PartyList mons={mons} channel={ch} unseen={[0]} />);
     const row = screen.getAllByRole('listitem')[0];
@@ -314,7 +314,11 @@ describe('qué se enseña de cada uno', () => {
     expect(row.querySelector('.mon-unknown')?.textContent).toBe('?');
     expect(row.querySelector('.mon-item')?.textContent).toBe('');
     expect(row.getAttribute('title')).toBeNull();
-    expect(row.textContent).toContain(`Nv. ${first.level}`);
+    // Nivel y PS dirían algo de quien aún no ha salido. La celda del nivel queda vacía para que la rejilla no se mueva.
+    expect(row.querySelector('.mon-level')?.textContent).toBe('');
+    expect(row.querySelector('meter')).toBeNull();
+    expect(row.querySelector('.mon-hp')).toBeNull();
+    expect(screen.getAllByRole('listitem')[1].textContent).toContain(`Nv. ${second.level}`);
     fireEvent.mouseEnter(row);
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(asked).toEqual([{ t: 'sprites', looks: [lookOf(second)] }]); // el icono del tapado no se pide

@@ -3,12 +3,26 @@ import type { UiChannel } from '@ss-link/core';
 import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
 import type { PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { EncounterPanelMessage } from '../messages';
 import { EncounterPanel } from './EncounterPanel';
+import { DEFAULT_SETTINGS, ENCOUNTER_STORAGE_KEY, type EncounterSettings, resetEncounterSettingsForTests, useEncounterSettings } from './settings';
 
-beforeEach(resetGameNamesForTests);
+beforeEach(() => {
+  resetGameNamesForTests();
+  localStorage.clear();
+  resetEncounterSettingsForTests();
+});
+
+/** Lo que se ha elegido en Ajustes, como si se hubiera guardado antes. */
+function chosen(s: { wild?: Partial<EncounterSettings['wild']>; trainer?: Partial<EncounterSettings['trainer']> }) {
+  localStorage.setItem(
+    ENCOUNTER_STORAGE_KEY,
+    JSON.stringify({ wild: { ...DEFAULT_SETTINGS.wild, ...s.wild }, trainer: { ...DEFAULT_SETTINGS.trainer, ...s.trainer } }),
+  );
+  resetEncounterSettingsForTests();
+}
 afterEach(cleanup);
 
 function channel() {
@@ -23,11 +37,108 @@ const hoothoot = partyMon({ pid: 2, species: 163, nickname: 'HOOTHOOT', level: 2
 const wild = (mon: PartyMon): EncounterPanelMessage => ({ kind: 'wild', foes: [{ trainer: null, mons: [mon], active: [0], seen: [0] }] });
 
 describe('panel del rival en combate', () => {
-  test('contra un entrenador, de momento, no enseña nada (llegará con sus ajustes, #116)', () => {
+  test('de fábrica, contra un entrenador no enseña nada', () => {
     const { ch, send } = channel();
     const { container } = render(<EncounterPanel channel={ch} />);
     send({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [hoothoot], active: [0], seen: [0] }] });
     expect(container.textContent).toBe('');
+  });
+
+  const bellsprout = partyMon({ pid: 7, species: 69, nickname: 'BELLSPROUT', level: 3, hp: 16, maxHp: 16 });
+  const sentret = partyMon({ pid: 8, species: 161, nickname: 'SENTRET', level: 5, hp: 15, maxHp: 20 });
+  const nico = (seen: number[], active = [0]): EncounterPanelMessage => ({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [bellsprout, sentret], active, seen }] });
+  const rows = () => screen.getAllByRole('listitem').map((li) => li.querySelector('.mon-name')!.textContent);
+
+  test('con los entrenadores a la vista: su nombre y su equipo, con «?» en los que aún no han salido', () => {
+    chosen({ trainer: { show: true } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(nico([0]));
+    expect(screen.getByRole('heading', { name: 'NICO' })).toBeTruthy();
+    expect(rows()).toEqual(['BELLSPROUT', '???']);
+  });
+
+  test('el que está en el campo va marcado', () => {
+    chosen({ trainer: { show: true, hideUnseen: false } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(nico([0, 1], [1]));
+    expect(screen.getAllByRole('listitem').map((li) => li.getAttribute('aria-current'))).toEqual([null, 'true']);
+  });
+
+  test('sin «Ocultar», se ve el equipo entero desde el principio', () => {
+    chosen({ trainer: { show: true, hideUnseen: false } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(nico([0]));
+    expect(rows()).toEqual(['BELLSPROUT', 'SENTRET']);
+  });
+
+  test('solo pide los sprites de los que se ven', () => {
+    chosen({ trainer: { show: true } });
+    const { ch, asked, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(nico([0]));
+    const looks = asked.flatMap((m) => ('t' in m && m.t === 'sprites' ? m.looks : []));
+    expect(looks.map((l) => l.species)).toEqual([69]);
+  });
+
+  test('los datos ocultos en Entrenadores no salen en su lista', () => {
+    chosen({ trainer: { show: true, hideUnseen: false, hidden: ['level'] } });
+    const { ch, send } = channel();
+    const { container } = render(<EncounterPanel channel={ch} />);
+    send(nico([0, 1]));
+    expect(container.textContent).not.toContain('Nv. 5');
+    expect(container.textContent).toContain('15/20');
+  });
+
+  test('dos entrenadores a la vez: un bloque cada uno; sin nombre leído, «Entrenador»', () => {
+    chosen({ trainer: { show: true } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send({
+      kind: 'trainer',
+      foes: [
+        { trainer: 'NICO', mons: [bellsprout], active: [0], seen: [0] },
+        { trainer: null, mons: [sentret], active: [0], seen: [0] },
+      ],
+    });
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['NICO', 'Entrenador']);
+  });
+
+  test('sin «Verlos» en Salvajes, contra un salvaje no enseña nada', () => {
+    chosen({ wild: { show: false } });
+    const { ch, send } = channel();
+    const { container } = render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    expect(container.textContent).toBe('');
+  });
+
+  test('los datos ocultos en Salvajes no salen: ni el nivel de la cabecera ni la habilidad', () => {
+    chosen({ wild: { hidden: ['level', 'ability'] } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    expect(screen.getByText('PS 14/14')).toBeTruthy();
+    expect(screen.queryByText('Habilidad Vista Lince')).toBeNull();
+  });
+
+  test('sin nivel ni PS, el salvaje no tiene línea de datos', () => {
+    chosen({ wild: { hidden: ['level', 'hp'] } });
+    const { ch, send } = channel();
+    const { container } = render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    expect(container.querySelector('.encounter > p.mono')).toBeNull();
+  });
+
+  test('un cambio en Ajustes se ve al momento en el panel', () => {
+    const { ch, send } = channel();
+    const { container } = render(<EncounterPanel channel={ch} />);
+    send(nico([0]));
+    expect(container.textContent).toBe('');
+    const { result } = renderHook(() => useEncounterSettings());
+    act(() => result.current[1]({ ...DEFAULT_SETTINGS, trainer: { ...DEFAULT_SETTINGS.trainer, show: true } }));
+    expect(screen.getByRole('heading', { name: 'NICO' })).toBeTruthy();
   });
 
   test('unos salvajes en pareja: los dos', () => {

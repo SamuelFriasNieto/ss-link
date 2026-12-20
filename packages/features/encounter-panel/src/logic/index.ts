@@ -1,5 +1,5 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, serveNames } from '@ss-link/family-pokemon';
+import { BATTLE, GAME_TEXT, serveNames, serveSprites, SPRITES } from '@ss-link/family-pokemon';
 import type { EncounterMsg, EncounterPanelMessage } from '../messages';
 import { Seen } from './seen';
 
@@ -32,7 +32,9 @@ export const encounterPanelLogic: FeaturePlugin = {
     const sendNames = () => void serveNames(ctx.capabilities.get(GAME_TEXT), (n) => channel.post(n));
     const subs = [
       channel.on((m) => {
-        if (typeof m === 'object' && m !== null && 't' in m && m.t === 'names') sendNames();
+        if (typeof m !== 'object' || m === null || !('t' in m)) return;
+        if (m.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), m.looks, (s) => channel.post(s));
+        else if (m.t === 'names') sendNames();
       }),
       ctx.events.on('frame', (n) => {
         if (n % REFRESH_EVERY_FRAMES === 0) channel.post(read());

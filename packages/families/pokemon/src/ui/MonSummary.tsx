@@ -58,6 +58,17 @@ const CHARTS: readonly { kind: ChartKind; label: string; icon: ReactNode }[] = [
   },
 ];
 
+/** La leyenda de las barras: «IV · EV», o solo la que se ve. */
+function BarsLegend({ iv, ev }: { iv: boolean; ev: boolean }) {
+  return (
+    <>
+      {iv && <span className="legend-iv">IV</span>}
+      {iv && ev && ' · '}
+      {ev && <span className="legend-ev">EV</span>}
+    </>
+  );
+}
+
 /**
  * Tarjeta con el resumen de un Pokémon de un equipo (el propio o el de un amigo): naturaleza, stats base,
  * estadísticas, IVs y EVs, con los IVs y EVs dibujados como dos estrellas o como barras, y sus movimientos con los PP.
@@ -95,6 +106,9 @@ export function MonSummary({
   const natureText = !showNature ? null : !nature ? 'Naturaleza desconocida' : `Naturaleza ${nature.name}${up ? '' : ' (neutra)'}`;
   const charts = showIvs || showEvs;
   const table = showStats || charts;
+  // Sin Base y Valor, en la fila de la tabla solo tendría la columna de los nombres, y la ensancharía: entonces va en su
+  // propia línea, sobre la tabla (y así también se ve cuando no hay tabla).
+  const natureInTable = showStats ? natureText : null;
   // Columnas a la izquierda del interruptor (Est., y Base y Valor si se ven) y debajo de él (IV y EV, las que se vean).
   const left = 1 + (showStats ? 2 : 0);
   const right = (showIvs ? 1 : 0) + (showEvs ? 1 : 0);
@@ -111,15 +125,16 @@ export function MonSummary({
       {shows('ability') && mon.ability !== undefined && mon.ability > 0 && (
         <p className="mon-card-ability">Habilidad {names.ability(mon.ability)}</p>
       )}
+      {natureText && !natureInTable && <p className="mon-card-nature">{natureText}</p>}
       {table && (
         <div className="mon-card-body">
           <table className="mon-card-table mono">
             <thead>
               {/* La naturaleza y, encima de IV y EV, el interruptor: lo de su izquierda no cambia, así que no se mueve. */}
-              {(natureText || charts) && (
+              {(natureInTable || charts) && (
                 <tr className="chart-row">
                   <td colSpan={left} className="mon-card-nature">
-                    {natureText}
+                    {natureInTable}
                   </td>
                   {charts && (
                     <th colSpan={right}>
@@ -153,7 +168,7 @@ export function MonSummary({
                 {showEvs && <th scope="col">EV</th>}
                 {sideBars && (
                   <th scope="col" className="bars-legend">
-                    <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
+                    <BarsLegend iv={showIvs} ev={showEvs} />
                   </th>
                 )}
                 {sideStars && (
@@ -225,7 +240,7 @@ export function MonSummary({
                 <tr>
                   <td />
                   <th scope="col" className="bars-legend">
-                    <span className="legend-iv">IV</span> · <span className="legend-ev">EV</span>
+                    <BarsLegend iv={showIvs} ev={showEvs} />
                   </th>
                 </tr>
               </thead>
