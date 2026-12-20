@@ -1204,6 +1204,44 @@ select {
   border-top: 1px solid var(--line);
 }
 
+/* Qué se ve del rival (Ajustes → Juego): un grupo para los salvajes y otro para los entrenadores. */
+.encounter-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.encounter-settings-group {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.encounter-settings-group legend {
+  padding: 0 4px;
+  font-weight: 600;
+}
+
+.encounter-settings-group > label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.encounter-settings-group > label:has(:disabled) {
+  color: var(--disabled);
+}
+
+.encounter-settings-all {
+  display: flex;
+  gap: 8px;
+}
+
 .duo-settings small {
   color: var(--muted);
 }

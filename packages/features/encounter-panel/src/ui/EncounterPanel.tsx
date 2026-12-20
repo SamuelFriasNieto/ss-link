@@ -1,35 +1,69 @@
 import type { UiChannel } from '@ss-link/core';
-import { speciesName } from '@ss-link/family-pokemon';
-import { MonSummary, useChartKind, useGameNames } from '@ss-link/family-pokemon/ui';
+import { type GameNames, speciesName } from '@ss-link/family-pokemon';
+import { MonSummary, PartyList, useChartKind, useGameNames } from '@ss-link/family-pokemon/ui';
 import { useEffect, useId, useState } from 'react';
-import type { EncounterMsg, EncounterPanelMessage } from '../messages';
+import type { EncounterMsg, EncounterPanelMessage, EncounterSide } from '../messages';
+import { type EncounterSettings, useEncounterSettings } from './settings';
 
 /**
- * Los salvajes del combate, con su tarjeta abierta: naturaleza, stats, IVs, EVs, habilidad y movimientos. Fuera de
- * combate, o contra un entrenador (llegará con sus ajustes, #116), no enseña nada. Todo el texto va como texto.
+ * El rival en combate, con lo que se ha elegido ver en Ajustes → Juego (`useEncounterSettings`). Fuera de combate, o
+ * en un tipo de combate que no se quiere ver, no enseña nada. Todo el texto va como texto.
  */
 export function EncounterPanel({ channel }: { channel: UiChannel<EncounterPanelMessage> }) {
   const [msg, setMsg] = useState<EncounterMsg | null>(null);
-  const [chart, setChart] = useChartKind();
-  const baseId = useId();
+  const [settings] = useEncounterSettings();
+  // Al montarse, aunque aún no haya combate: así los nombres de la ROM ya están cuando empieza uno.
   const names = useGameNames(channel);
   useEffect(() => {
-    // Por el canal van también los nombres del juego, que no son del combate.
+    // Por el canal van también los nombres y los sprites, que no son del combate.
     const sub = channel.on((m) => {
       if (typeof m === 'object' && m !== null && ('reason' in m || 'foes' in m)) setMsg(m);
     });
     return () => sub.dispose();
   }, [channel]);
 
-  if (!msg || 'reason' in msg || msg.kind !== 'wild') return null;
+  if (!msg || 'reason' in msg) return null;
+  if (msg.kind === 'wild') return settings.wild.show ? <Wild foes={msg.foes} hidden={settings.wild.hidden} names={names} /> : null;
+  return settings.trainer.show ? <Trainers foes={msg.foes} settings={settings.trainer} channel={channel} /> : null;
+}
+
+/** Los salvajes, con su tarjeta abierta (las gráficas debajo de la tabla, para que quepa en la columna). */
+function Wild({ foes, hidden, names }: { foes: EncounterSide[]; hidden: EncounterSettings['wild']['hidden']; names: GameNames }) {
+  const [chart, setChart] = useChartKind();
+  const baseId = useId();
   return (
     <>
-      {msg.foes.flatMap((side) => side.mons).map((mon, i) => (
-        <div key={`${mon.pid}-${i}`} className="encounter">
-          <h2>{speciesName(mon.species)} salvaje</h2>
-          <p className="mono">{`Nv. ${mon.level} · PS ${mon.hp}/${mon.maxHp}`}</p>
-          {/* La columna lateral es estrecha: las gráficas, debajo de la tabla. */}
-          <MonSummary mon={mon} id={`${baseId}-${i}`} chart={chart} onChart={setChart} layout="inline" names={names} />
+      {foes.flatMap((side) => side.mons).map((mon, i) => {
+        const facts = [!hidden.includes('level') && `Nv. ${mon.level}`, !hidden.includes('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
+        return (
+          <div key={`${mon.pid}-${i}`} className="encounter">
+            <h2>{speciesName(mon.species)} salvaje</h2>
+            {facts.length > 0 && <p className="mono">{facts.join(' · ')}</p>}
+            <MonSummary mon={mon} id={`${baseId}-${i}`} chart={chart} onChart={setChart} layout="inline" hidden={hidden} names={names} />
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Un bloque por entrenador: su nombre y su equipo en una lista como «Tu equipo», con los que están en el campo marcados
+ * y, si se ha elegido, los que aún no han salido como «?». Al pasar el ratón, la tarjeta.
+ */
+function Trainers({ foes, settings, channel }: { foes: EncounterSide[]; settings: EncounterSettings['trainer']; channel: UiChannel<EncounterPanelMessage> }) {
+  return (
+    <>
+      {foes.map((side, i) => (
+        <div key={i} className="encounter-trainer">
+          <h2>{side.trainer ?? 'Entrenador'}</h2>
+          <PartyList
+            mons={side.mons}
+            channel={channel}
+            hidden={settings.hidden}
+            active={side.active}
+            unseen={settings.hideUnseen ? side.mons.map((_, j) => j).filter((j) => !side.seen.includes(j)) : undefined}
+          />
         </div>
       ))}
     </>
