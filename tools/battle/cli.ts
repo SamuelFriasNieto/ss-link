@@ -13,6 +13,7 @@ import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
 import { BATTLE_CONTEXT } from '../../packages/engines/pokemon-hgss/src/battle';
+import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
 import { hit, misread, type Reading, slotOffsets, turns } from './field';
 import { Player } from '../duo-battle/remote';
@@ -119,8 +120,13 @@ async function main() {
   // Cada lectura del rival, para saber quién está en el campo por los golpes. El contexto solo se vuelca cuando cambian
   // los PS, que es cuando `turns` lo usa.
   const readings: Reading[] = [];
+  // Lo que desvela «Rival en combate» con «Ocultar», con las mismas lecturas que el panel.
+  const panel = new Seen();
+  let revealed: number[] = [];
   const note = async (b: Battle) => {
-    if (isUnavailable(b) || !b.foes[0]) return;
+    if (isUnavailable(b)) return panel.none();
+    if (!b.foes[0]) return;
+    revealed = panel.see(b.kind, b.foes)[0] ?? [];
     const hp = b.foes[0].mons.map((m) => m.hp);
     const prev = readings.at(-1);
     const changed = search && prev !== undefined && hit(prev.hp, hp) !== null;
@@ -187,7 +193,7 @@ async function main() {
   await p.run(120);
   if (shots && !(await inMap())) await p.ask({ op: 'shot', file: resolve(shots, 'atasco.png') });
   const after = await party();
-  reportField(readings);
+  reportField(readings, revealed);
   console.log(`tu bando, en la última lectura: ${last ? shown(last.mons) : '?'}`);
   console.log(`PARTY, al acabar:               ${shown(after)}`);
   check(isUnavailable(await battle()), 'al acabar no hay combate');
@@ -201,10 +207,14 @@ async function main() {
   else check(last !== undefined && byPid(last.mons) === byPid(after), 'al acabar, PARTY tiene lo mismo que tu bando en combate');
 }
 
-/** Quién estuvo en el campo según los golpes, frente a lo que dijo `BATTLE`; con `--buscar`, qué bytes lo siguen. */
-function reportField(readings: Reading[]) {
+/**
+ * Quién estuvo en el campo según los golpes, frente a lo que dijo `BATTLE` y a lo que desveló el panel (`revealed`); con
+ * `--buscar`, qué bytes lo siguen.
+ */
+function reportField(readings: Reading[], revealed: number[]) {
   const list = turns(readings);
   const slots = list.map((t) => t.slot);
+  check(slots.every((s) => revealed.includes(s)), `con «Ocultar», «Rival en combate» ha desvelado a todos los que han salido (${revealed.join(', ')})`);
   console.log(`en el campo, según los golpes: ${slots.join(', ')}; según BATTLE: ${list.map((t) => t.active.join('+') || '?').join(', ')}`);
   const wrong = misread(list);
   check(list.length >= 2 && wrong.length === 0, `en cada cambio, BATTLE dice el que recibe los golpes (${list.length - wrong.length} de ${list.length})`);
