@@ -309,7 +309,7 @@ export class Duel implements DuoBattle {
 
   private endContest(result: 'won' | 'lost'): void {
     const match = this.contest;
-    if (!match?.started || match.closing || match.forced || this.pendingReturn !== undefined) return;
+    if (!match?.started || match.closing || this.box('phase') === PHASE.done || match.forced || this.pendingReturn !== undefined) return;
     const commands = this.u32(this.code!.commandsPointer);
     const battle = commands && this.u32(commands + COMMANDS_OWNER);
     if (!this.box('active') || !inRam(battle) || !inRam(battle + 0x2423) ||
