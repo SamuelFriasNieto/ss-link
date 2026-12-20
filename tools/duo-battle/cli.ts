@@ -17,12 +17,14 @@
 //     con un Totodile en el segundo hueco y pocos niveles; el equipo se completa con copias, en memoria.
 //     tope y tope-pareja: misma copia de Totodile, con recorte, guardado y recarga en procesos independientes.
 //     Hard y Harder: Pegaso contra dos copias con Totodile al nivel 14 en el segundo hueco. Guarda y vuelve a abrir ambas.
+//     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
 //   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
 // Las copias tienen que estar guardadas al aire libre. Nunca se escribe en los .sav.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { DuoSettings } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import { BOX, BOX_AT } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
@@ -754,6 +756,64 @@ const EXP_SHARE_ITEM = 216;
 /** Lo que ha ganado cada uno. */
 const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - before.mons[i].exp);
 
+/**
+ * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el sabio pasa a ser Pegaso, que
+ * trae sus Pokémon de más. solo-niveles: el sabio, 5 niveles por encima del equipo. solo-normal: no se retiene nada.
+ */
+async function soloScenario(name: string): Promise<void> {
+  console.log(`\n== ${name}`);
+  const p = new Player('A', romA, savA, speed);
+  const settings = {
+    'solo-hard': { difficulty: 'Hard', bosses: null, trainers: null },
+    'solo-harder': { difficulty: 'Harder', bosses: null, trainers: null },
+    'solo-niveles': { difficulty: 'Normal', bosses: null, trainers: 5 },
+    'solo-normal': { difficulty: 'Normal', bosses: null, trainers: null },
+  }[name] as DuoSettings | undefined;
+  if (!settings) return check(false, `no conozco el caso ${name}`);
+  const shot = (what: string) => (shotsDir ? p.ask({ op: 'shot', file: join(shotsDir, `${name}-${what}.png`) }) : null);
+  try {
+    console.log(await p.label);
+    await p.boot();
+    await p.ask({ op: 'code' });
+    await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
+    await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    await p.run(420);
+    const before = await p.ask<Save>({ op: 'save' });
+    const top = Math.max(...before.mons.filter((m) => !m.egg).map((m) => m.level));
+    await p.ask({ op: 'expect', partner: false });
+    await p.ask({ op: 'solo', settings });
+    await p.run(90);
+    const inMap = async () => (await p.ask({ op: 'where' })) !== null;
+    for (let i = 0; i < 60 && !p.challenge && (await inMap()); i++) {
+      await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
+      await p.run(16);
+    }
+    if (name === 'solo-normal') {
+      await p.run(300);
+      await shot('combate');
+      check(!p.challenge && !(await inMap()), 'con Normal y los niveles del juego, el combate empieza sin esperar');
+      return;
+    }
+    check(p.challenge?.trainers[0] === SAGE.trainer, `sin pareja, el entrenador reta y espera: ${JSON.stringify(p.challenge)}`);
+    if (!p.challenge) return;
+    if (name !== 'solo-niveles') await p.ask({ op: 'foes', trainer: 20 }); // Pegaso
+    await p.ask({ op: 'alone' });
+    await p.run(120);
+    const team = await p.ask<number[][]>({ op: 'opponents' });
+    if (name === 'solo-niveles') {
+      check(team.length > 0 && team.every((m) => m[1] >= top + 5), `el sabio, a nivel ${top + 5} o más: ${JSON.stringify(team)}`);
+    } else {
+      const expected = name === 'solo-hard' ? [16, 17, 396, 163] : [16, 17, 396, 163, 276, 198];
+      check(team.map((m) => m[0]).join() === expected.join() && team.every((m) => m[2]), `Pegaso, en su lado, con ${expected.length} y sus movimientos: ${JSON.stringify(team)}`);
+    }
+    await p.run(480);
+    await shot('combate');
+    check(p.phase === 'busy' && !(await inMap()), 'el combate del juego empieza, y mientras está ocupado');
+  } finally {
+    p.kill();
+  }
+}
+
 /** A solas, con el reparto del propio juego: el sabio Nicolás, una y otra vez, con la opción de distintas maneras. */
 async function sharing(name: string): Promise<void> {
   console.log(`\n== ${name}`);
@@ -1083,7 +1143,7 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
-  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
+  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) await (name.startsWith('solo-') ? soloScenario(name) : name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 
