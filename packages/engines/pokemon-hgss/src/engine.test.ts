@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -423,12 +423,12 @@ describe('BATTLE', () => {
 
   test('HeartGold Europa: el salvaje en combate, por el puntero de la versión', () => {
     const battle = battleOf(hg, hgInBattle());
-    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine', opponents: [{ species: 163, ability: 51 }] });
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine', foes: [{ mons: [{ species: 163, ability: 51 }] }] });
   });
 
   test('coincidencia solo por código (no verificada) con el puntero vacío: busca la estructura y declara scan', () => {
     const battle = battleOf(hgByCode, hgInBattle(0x021d1150));
-    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'scan', opponents: [{ species: 163 }] });
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'scan', foes: [{ mons: [{ species: 163 }] }] });
   });
 
   test('coincidencia por código con el puntero bueno: engine', () => {
@@ -487,7 +487,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
   });
 });
 
-describe('los sprites (SPRITES, ADR 0035)', () => {
+describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () => {
   const activate = (ports: PortRegistry, versionId: string | null) => {
     const ctx: SessionContext = {
       rom: rom('x', 'IPGX'),
@@ -508,12 +508,16 @@ describe('los sprites (SPRITES, ADR 0035)', () => {
     const sprites = ctx.capabilities.get(SPRITES);
     const look = { species: 152, form: 0, egg: false };
     expect(isUnavailable(sprites) ? sprites : await sprites.icon(look)).toBeNull(); // esa ROM está vacía
+    expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(false);
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(true);
   });
 
   test('donde no se puede leer la ROM, no los ofrece', () => {
-    expect(isUnavailable(activate(new PortRegistry(), 'soul-silver-es').ctx.capabilities.get(SPRITES))).toBe(true);
+    const { ctx } = activate(new PortRegistry(), 'soul-silver-es');
+    expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(true);
   });
 });
 

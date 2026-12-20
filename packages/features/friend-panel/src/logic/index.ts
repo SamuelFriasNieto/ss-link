@@ -9,6 +9,8 @@ import {
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
+  GAME_TEXT,
+  serveNames,
   serveSprites,
   SPRITES,
   STORY,
@@ -156,6 +158,7 @@ export const friendPanelLogic: FeaturePlugin = {
       ui.post(msg);
     };
 
+    const sendNames = () => void serveNames(ctx.capabilities.get(GAME_TEXT), (n) => ui.post(n));
     const subs = [
       net.onPeers((peers) => {
         challengePeers(peers);
@@ -193,6 +196,8 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead)))) battles.learn(r.instead);
         // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
         else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
+        // Los nombres del equipo de un amigo también salen de tu ROM (ADR 0042): por la sala no viaja ninguno.
+        else if (r.t === 'names') sendNames();
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),
@@ -217,6 +222,8 @@ export const friendPanelLogic: FeaturePlugin = {
       }),
     ];
     publish();
+    // Sin que se los pidan, para que un cambio de ROM renueve los de la ventana (si aún no escucha, los pide al montarse).
+    sendNames();
     challengePeers(net.peers());
     return { dispose() {
       challenges?.dispose();

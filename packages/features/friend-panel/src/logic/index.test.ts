@@ -13,7 +13,7 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { DUO_BATTLE, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, GAME_TEXT, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
@@ -94,7 +94,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ player = null as PlayerBattle | null, story = false, sprites = false, duel = null as DuoBattle | null } = {}) {
+function setup({ player = null as PlayerBattle | null, story = false, sprites = false, names = false, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -122,6 +122,7 @@ function setup({ player = null as PlayerBattle | null, story = false, sprites = 
   /** Con `started` a false, el juego vuelve a la pantalla de título. */
   const playing = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
+  if (names) ctx.capabilities.provide(GAME_TEXT, { names: async (kind) => [kind + '0', kind + '1'] }, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
@@ -291,6 +292,7 @@ describe('friendPanelLogic: los sprites (ADR 0035)', () => {
 
   test('los que pide la interfaz salen de la ROM propia: por la sala no viaja nada', async () => {
     const s = setup({ sprites: true });
+    await new Promise((r) => setTimeout(r, 0)); // los nombres de la activación
     const before = s.posted.length;
     s.ui({ t: 'sprites', looks: [look] });
     await new Promise((r) => setTimeout(r, 0));
@@ -303,6 +305,36 @@ describe('friendPanelLogic: los sprites (ADR 0035)', () => {
     s.mine.party = [{ ...chikorita, egg: true }];
     s.frames(10);
     expect((s.sent.at(-1)!.msg as { party: object[] }).party).toMatchObject([{ egg: true }]);
+  });
+});
+
+describe('friendPanelLogic: los nombres del juego (ADR 0042)', () => {
+  const namesMsg = { t: 'names', moves: ['move0', 'move1'], abilities: ['ability0', 'ability1'], items: ['item0', 'item1'] };
+  const wait = () => new Promise((r) => setTimeout(r, 0));
+
+  test('al activarse los manda sin que se los pidan', async () => {
+    const s = setup({ names: true });
+    await wait();
+    expect(s.posted.filter((m) => (m as { t?: string }).t === 'names')).toEqual([namesMsg]);
+  });
+
+  test('los que pide la interfaz salen de la ROM propia: por la sala no viaja nada', async () => {
+    const s = setup({ names: true });
+    await wait();
+    const before = s.posted.length;
+    s.ui({ t: 'names' });
+    await wait();
+    expect(s.posted.slice(before)).toEqual([namesMsg]);
+    expect(s.sent.every((m) => (m.msg as { t?: string }).t !== 'names')).toBe(true);
+  });
+
+  test('sin GAME_TEXT, contesta las tres listas a null', async () => {
+    const s = setup();
+    await wait();
+    const before = s.posted.length;
+    s.ui({ t: 'names' });
+    await wait();
+    expect(s.posted.slice(before)).toEqual([{ t: 'names', moves: null, abilities: null, items: null }]);
   });
 });
 

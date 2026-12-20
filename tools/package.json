@@ -6,9 +6,11 @@
   "description": "Herramientas del repositorio: reglas de capas, puerta del harness, scripts de investigación de memoria",
   "scripts": {
     "test": "vitest run",
+    "battle": "tsx battle/cli.ts",
     "headless": "tsx headless/cli.ts",
     "scan": "tsx scan/cli.ts",
     "sprites": "tsx sprites/cli.ts",
+    "names": "tsx names/cli.ts",
     "sound": "tsx sound/cli.ts",
     "typecheck": "tsc --noEmit",
     "states": "tsx states/cli.ts",

@@ -1,7 +1,7 @@
 import { unavailable } from '@ss-link/core';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
-import { describeGame } from './report';
+import { describeBattle, describeGame } from './report';
 
 const chikorita = partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 9, hp: 17, maxHp: 28 });
 
@@ -27,5 +27,24 @@ describe('describeGame', () => {
 
   test('sin la capacidad', () => {
     expect(describeGame(null, null)).toBe('posición: no hay quien la lea | equipo: no hay quien lo lea');
+  });
+});
+
+describe('describeBattle', () => {
+  const bellsprout = partyMon({ pid: 7, species: 69, nickname: 'BELLSPROUT', level: 3, hp: 16, maxHp: 16 });
+
+  test('un entrenador: su nombre, su equipo y, entre corchetes, quién está en el campo', () => {
+    const battle = { kind: 'trainer' as const, foes: [{ trainer: 'NICO', mons: [bellsprout, chikorita], active: [1] }], source: 'engine' as const };
+    expect(describeBattle(battle)).toBe('combate contra entrenador: NICO: BELLSPROUT Nv. 3 PS 16/16, [CHIKORITA Nv. 9 PS 17/28]');
+  });
+
+  test('un salvaje, buscado en la memoria; y un bando sin nombre', () => {
+    const battle = { kind: 'wild' as const, foes: [{ trainer: null, mons: [bellsprout], active: [0] }], source: 'scan' as const };
+    expect(describeBattle(battle)).toBe('combate contra salvaje (buscado en la memoria): [BELLSPROUT Nv. 3 PS 16/16]');
+  });
+
+  test('sin combate o sin la capacidad', () => {
+    expect(describeBattle(unavailable('No hay combate'))).toBe('combate: No hay combate');
+    expect(describeBattle(null)).toBe('combate: no hay quien lo lea');
   });
 });

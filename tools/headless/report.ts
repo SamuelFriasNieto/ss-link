@@ -1,6 +1,6 @@
 // Lo que lee el motor, en una línea: así se comprueba una versión del juego sin abrir la app.
 import { isUnavailable, type Unavailable } from '@ss-link/core';
-import { speciesName, type PartyMon } from '@ss-link/family-pokemon';
+import { type BattleSide, speciesName, type PartyMon } from '@ss-link/family-pokemon';
 
 type Position = { world: string; mapId: number; x: number; y: number } | Unavailable | null;
 type Party = { mons: PartyMon[]; source: 'engine' | 'scan' } | Unavailable | null;
@@ -18,4 +18,18 @@ export function describeGame(position: Position, party: Party): string {
         ? `equipo: ${party.reason}`
         : `equipo${party.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${party.mons.map(mon).join(', ')}`;
   return `${where} | ${team}`;
+}
+
+type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; source: 'engine' | 'scan' } | Unavailable | null;
+
+/** El combate que lee el motor: cada bando rival, con los que están en el campo entre corchetes. */
+export function describeBattle(battle: Battle): string {
+  if (battle === null) return 'combate: no hay quien lo lea';
+  if (isUnavailable(battle)) return `combate: ${battle.reason}`;
+  const fighter = (m: PartyMon) => `${m.nickname} Nv. ${m.level} PS ${m.hp}/${m.maxHp}`;
+  const sides = battle.foes.map((s) => {
+    const mons = s.mons.map((m, i) => (s.active.includes(i) ? `[${fighter(m)}]` : fighter(m))).join(', ');
+    return s.trainer ? `${s.trainer}: ${mons}` : mons;
+  });
+  return `combate contra ${battle.kind === 'trainer' ? 'entrenador' : 'salvaje'}${battle.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${sides.join(' · ')}`;
 }

@@ -6,7 +6,7 @@
   "description": "Panel del rival en combate: la tarjeta del Pokémon salvaje (naturaleza, stats, IVs, EVs y habilidad).",
   "exports": {
     "./logic": "./src/logic/index.ts",
-    "./ui": "./src/ui/EncounterPanel.tsx"
+    "./ui": "./src/ui/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
