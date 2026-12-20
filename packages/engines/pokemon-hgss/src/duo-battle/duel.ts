@@ -1115,6 +1115,11 @@ export class Duel implements DuoBattle {
   /** Deja de estar en nada. El guion sigue si aún tiene que recoger. */
   private reset(): void {
     if (this.state === 'joining' || this.state === 'challenged') this.script = null;
+    // A solas no hay nada que recoger: si el combate ya no está, su guion no puede volver a tocar esa memoria.
+    if (this.state === 'solo') {
+      this.script = null;
+      this.undo = null;
+    }
     this.state = 'idle';
     this.current = null;
     this.gone = false;

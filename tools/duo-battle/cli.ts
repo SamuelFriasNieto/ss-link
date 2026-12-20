@@ -24,11 +24,11 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import type { DuoSettings } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import { BOX, BOX_AT } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
 import type { WirePacket } from './orders';
-import type { DuoSettings } from '@ss-link/family-pokemon';
 import { Player, type Point, type Save } from './remote';
 
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -756,7 +756,6 @@ const EXP_SHARE_ITEM = 216;
 /** Lo que ha ganado cada uno. */
 const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - before.mons[i].exp);
 
-/** A solas, con el reparto del propio juego: el sabio Nicolás, una y otra vez, con la opción de distintas maneras. */
 /**
  * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el sabio pasa a ser Pegaso, que
  * trae sus Pokémon de más. solo-niveles: el sabio, 5 niveles por encima del equipo. solo-normal: no se retiene nada.
@@ -815,6 +814,7 @@ async function soloScenario(name: string): Promise<void> {
   }
 }
 
+/** A solas, con el reparto del propio juego: el sabio Nicolás, una y otra vez, con la opción de distintas maneras. */
 async function sharing(name: string): Promise<void> {
   console.log(`\n== ${name}`);
   const p = new Player('A', romA, savA, speed);

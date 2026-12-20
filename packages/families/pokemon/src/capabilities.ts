@@ -262,7 +262,9 @@ export interface DuoBattle {
   /**
    * Solo en motores con ajustes de dificultad (ADR 0047). Los ajustes de los combates de entrenador que acaben a solas, o
    * null para dejarlos como en el juego. Se llama en cada fotograma. Si cambian algo, se retienen también sin pareja, y
-   * `fightAlone` los aplica con el nivel más alto del equipo.
+   * `fightAlone` los aplica con el nivel más alto del equipo. Quien la llame tiene que soltar cada combate retenido
+   * (`fightAlone` o `fightTogether`) aunque no haya pareja: si no, el juego se queda esperando. Mientras se aplican,
+   * `phase()` dice `fighting`.
    */
   soloSettings?(settings: DuoSettings | null): void;
   /**

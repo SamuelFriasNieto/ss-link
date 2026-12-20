@@ -925,6 +925,20 @@ describe('a solas, con la dificultad (#119)', () => {
     expect([box('phase'), duel.phase(), duel.outcome()]).toEqual([PHASE.alone, 'idle', null]);
   });
 
+  test('si el combate desaparece a medias (se carga un estado), no vuelve a llamar al juego ni toca los equipos', async () => {
+    await solo({ difficulty: 'Harder', bosses: 5, trainers: 5 });
+    boss();
+    duel.fightAlone();
+    frames(2);
+    const calls = g.log.length;
+    g.w(BOX_ADDR + BOX.phase * 4, PHASE.idle);
+    const foes = g.bytes(ADDR.parties[1], PARTY.mons + PARTY.max * PARTY.mon);
+    frames(30);
+    expect(g.log.slice(calls).filter((x) => ['createTrainerMon', 'setMon', 'calcStats', 'setMove', 'initMoves'].includes(x))).toEqual([]);
+    expect(g.bytes(ADDR.parties[1], PARTY.mons + PARTY.max * PARTY.mon)).toEqual(foes);
+    expect(duel.phase()).toBe('idle');
+  });
+
   test('con un acompañante de la historia, el combate del juego', async () => {
     await solo({ difficulty: 'Harder', bosses: 5, trainers: 5 });
     g.challenge([FOES[0]], 2, (s) => {
