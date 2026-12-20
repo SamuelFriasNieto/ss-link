@@ -12,6 +12,7 @@ import { HgssExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
 import { FollowerLook } from './overworld/follower-look';
+import { SurfMount } from './overworld/surf-mount';
 import { GameCaller } from './overworld/game-call';
 import { installInteraction, type Interaction } from './overworld/interaction';
 import { createOverworld } from './overworld/overworld';
@@ -64,9 +65,12 @@ export const hgssEngine: EnginePlugin = {
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
     const romFile = ctx.ports.get(ROM);
-    // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049): solo si se puede leer la ROM.
-    const monLook =
-      memory && region !== undefined && romFile ? new FollowerLook({ memory, region, fieldCode: () => openOverlay(romFile, FIELD_OVERLAY) }) : undefined;
+    // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
+    // solo si se puede leer la ROM. Los dos buscan en el mismo trozo del mapa, que se lee una vez.
+    let fieldOverlay: ReturnType<typeof openOverlay> | null = null;
+    const fieldCode = romFile ? () => (fieldOverlay ??= openOverlay(romFile, FIELD_OVERLAY)) : null;
+    const monLook = memory && region !== undefined && fieldCode ? new FollowerLook({ memory, region, fieldCode }) : undefined;
+    const surf = memory && region !== undefined && fieldCode ? new SurfMount({ memory, region, fieldCode }) : undefined;
     // El panel y los amigos en el mapa comparten la misma interacción. Registrar la capacidad
     // no instala los enganches, ni siquiera en una ROM que los admita (ADR 0058).
     let installed: Interaction | null = null;
@@ -78,7 +82,7 @@ export const hgssEngine: EnginePlugin = {
         installed?.cancel();
       },
     };
-    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk);
+    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk, surf);
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));

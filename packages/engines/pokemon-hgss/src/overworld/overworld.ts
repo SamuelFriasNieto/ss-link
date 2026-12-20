@@ -10,12 +10,12 @@ import { GameCaller } from './game-call';
 import type { Interaction } from './interaction';
 import { project, type Vec } from './screen';
 import { isHarmlessScript } from './script';
+import type { SurfMount } from './surf-mount';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 
-/** Los aspectos del protagonista (`SPRITE_HERO`, `SPRITE_HEROINE` y sus bicis). */
-const SPRITES: Record<ActorLook, { foot: number; bike: number }> = { boy: { foot: 0, bike: 21 }, girl: { foot: 97, bike: 98 } };
-const SURFING = [178, 179];
+/** Los aspectos del protagonista (`SPRITE_HERO`, `SPRITE_HEROINE`, sus bicis y sentados haciendo Surf, `SPRITE_SWIMHERO…`). */
+const SPRITES: Record<ActorLook, { foot: number; bike: number; surf: number }> = { boy: { foot: 0, bike: 21, surf: 178 }, girl: { foot: 97, bike: 98, surf: 179 } };
 
 /** Órdenes del juego; se les suma la dirección. Las de andar no distinguen cómo se anda: solo cuánto se tarda. */
 const ORDER = { face: 0, step16: 12, step8: 16, step4: 20, step2: 84, run: 88 };
@@ -25,6 +25,7 @@ const STEPS: Record<ActorPace, [number, number, number]> = {
   walk: [ORDER.step16, ORDER.step8, ORDER.step4],
   run: [ORDER.run, ORDER.step4, ORDER.step2],
   bike: [ORDER.step8, ORDER.step4, ORDER.step2],
+  surf: [ORDER.step8, ORDER.step4, ORDER.step2],
 };
 /** Más lejos de su sitio que esto, se le pone allí directamente. */
 const MAX_BEHIND = 3;
@@ -65,7 +66,7 @@ interface Wanted {
 }
 
 const isOurs = (c: MapCharacter) => c.id >= FIRST_ID && c.id < FIRST_ID + MAX_FRIENDS + MAX_FRIENDS;
-const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' ? 'bike' : 'foot'];
+const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' || a.pace === 'surf' ? a.pace : 'foot'];
 const distance = (c: MapCharacter, a: Pick<Actor, 'x' | 'y'>) => Math.abs(a.x - c.x) + Math.abs(a.y - c.z);
 /** Si sus datos (especie y variocolor) no son ya los de ese Pokémon. */
 const lacksParams = (c: MapCharacter, mon: Follower) => c.param[0] !== mon.species || (c.param[2] & 1) !== (mon.shiny ? 1 : 0);
@@ -107,7 +108,8 @@ function spotOf(f: Field, c: MapCharacter): ScreenSpot | null {
 
 /**
  * `shared` y `calls`: el vigilante del mapa y quien llama al juego, si los comparte con otras partes del motor. `monLook`:
- * quien hace que el juego dibuje el variocolor y el tamaño de los Pokémon de los amigos (ADR 0049).
+ * quien hace que el juego dibuje el variocolor y el tamaño de los Pokémon de los amigos (ADR 0049). `surf`: la función que
+ * pone el Pokémon de Surf debajo de un amigo; sin ella, al que hace Surf no se le dibuja.
  */
 export function createOverworld(
   ctx: Pick<SessionContext, 'ports'>,
@@ -115,6 +117,7 @@ export function createOverworld(
   calls?: GameCaller,
   monLook?: Pick<FollowerLook, 'keep'>,
   talk?: Interaction,
+  surf?: Pick<SurfMount, 'func'>,
 ): Overworld & OnScreen {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
@@ -127,6 +130,13 @@ export function createOverworld(
 
   let look: ActorLook | null = null;
   let walked: ActorPace = 'walk';
+  /**
+   * Vuelo: el juego te esconde mientras el pájaro te lleva, cambia de mapa y, antes de esconderte otra vez para aterrizar,
+   * te enseña unos fotogramas con la pantalla aún en negro (#133). Si te escondió antes de quedarte sin mapa, sigues
+   * escondido hasta que puedas moverte. `hiddenLast`: lo último que se dijo con mapa fue que estabas escondido.
+   */
+  let hiddenLast = false;
+  let landing = false;
 
   /** Qué número tiene cada amigo. */
   const ids = new Map<string, number>();
@@ -136,6 +146,8 @@ export function createOverworld(
   /** El que se ha pedido crear, y los que el juego no ha podido. */
   let creating: number | null = null;
   const retryAt = new Map<number, number>();
+  /** A qué personaje (su dirección) se le ha puesto el Pokémon de Surf, por su número. */
+  const mounted = new Map<number, number>();
 
   const numbered = (friends: ReadonlyMap<string, Actor>): Map<number, Actor> => {
     for (const player of [...ids.keys()]) if (!friends.has(player)) ids.delete(player);
@@ -157,15 +169,20 @@ export function createOverworld(
       const f = watch.read();
       if (watch.unknown()) return unavailable('Esta versión del juego no se reconoce');
       if (!watch.code()) return unavailable('El juego aún está arrancando');
-      if (!f) return 'away';
+      if (!f) {
+        landing ||= hiddenLast;
+        return 'away';
+      }
+      if (landing && !f.busy) landing = false;
       const { sprite, order, flags, x, z, facing } = f.player;
       const base = order & ~3;
       if (base === ORDER.run) walked = 'run';
       else if (WALKING.includes(base)) walked = 'walk';
-      const found = (Object.keys(SPRITES) as ActorLook[]).find((l) => SPRITES[l].foot === sprite || SPRITES[l].bike === sprite);
+      const found = (Object.keys(SPRITES) as ActorLook[]).find((l) => Object.values(SPRITES[l]).includes(sprite));
       look = found ?? look;
-      if (flags & FLAG.hidden || SURFING.includes(sprite) || look === null) return 'hidden';
-      const pace = sprite === SPRITES[look].bike ? 'bike' : walked;
+      hiddenLast = (flags & FLAG.hidden) !== 0 || look === null;
+      if (hiddenLast || landing || look === null) return 'hidden';
+      const pace = sprite === SPRITES[look].bike ? 'bike' : sprite === SPRITES[look].surf ? 'surf' : walked;
       const follower = followerOf(f);
       return { world: WORLD, mapId: f.map, x, y: z, outdoors: f.outdoors, facing: FACINGS[facing], look, pace, ...(follower ? { follower } : {}) };
     },
@@ -200,7 +217,9 @@ export function createOverworld(
       }
       // Con una tarea del mapa en marcha, solo si es un guion que no guarda: lo que haya en el mapa al guardar, se queda.
       const welcome = held !== undefined || !f.busy || isHarmlessScript(memory, region, f);
-      const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a));
+      // Al que hace Surf, solo con su Pokémon de Surf debajo.
+      const mount = surf?.func() ?? null;
+      const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a) && (a.pace !== 'surf' || mount !== null));
       const wanted = new Map<number, Wanted>(visible.map(([id, a]) => [id, { x: a.x, y: a.y, facing: a.facing, pace: a.pace, sprite: spriteOf(a) }]));
       // Solo aquí: ignora hasta los cambios de mapa, aspecto o bici que mande el otro.
       if (held) wanted.set(held.id, { x: held.x, y: held.z, sprite: held.sprite, facing: FACINGS[f.player.facing ^ 1], pace: 'walk' });
@@ -222,6 +241,10 @@ export function createOverworld(
         else extra.push(c);
       }
 
+      // El Pokémon de Surf se borra solo con su personaje: el que no está, o es otro, ya no lo tiene.
+      for (const [id, at] of mounted) if (present.get(id)?.at !== at) mounted.delete(id);
+      const unmounted = mount === null ? undefined : [...present.values()].find((c) => c.sprite === wanted.get(c.id)?.sprite && Object.values(SPRITES).some((s) => s.surf === c.sprite) && !mounted.has(c.id));
+
       if (!caller.running()) {
         if (creating !== null && !present.has(creating)) retryAt.set(creating, frame + RETRY_FRAMES);
         creating = null;
@@ -229,6 +252,10 @@ export function createOverworld(
         if (extra.length > 0) {
           const [c] = extra;
           caller.start(f.playerTask, { func: code.remove, args: [c.at], onlyIf: { address: idAddress(c), value: c.id } });
+        } else if (unmounted && mount !== null) {
+          // Recién creado: con `sigue` a 1, el Pokémon de Surf va con él desde su casilla.
+          const args = [unmounted.at, unmounted.x, unmounted.z, unmounted.facing, 1];
+          if (caller.start(f.playerTask, { func: mount, args, onlyIf: { address: idAddress(unmounted), value: unmounted.id } })) mounted.set(unmounted.id, unmounted.at);
         } else {
           const next = [...wanted].find(([id]) => !present.has(id) && frame >= (retryAt.get(id) ?? 0));
           if (next) {

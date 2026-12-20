@@ -41,7 +41,8 @@ export interface BattleReader {
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
 export type ActorLook = 'boy' | 'girl';
-export type ActorPace = 'walk' | 'run' | 'bike';
+/** `surf`: en el agua, con Surf. Una app anterior no lo conoce y lo toma por «no me dibujes» (ADR 0029). */
+export type ActorPace = 'walk' | 'run' | 'bike' | 'surf';
 
 /** Un jugador tal como se ve en el mapa del juego (ADR 0028). */
 export interface Actor {

@@ -156,6 +156,11 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
     expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor(actor))))).toEqual({ protocol: 1, ...actor });
   });
 
+  test('con Surf, el paso es `surf` (ADR 0029): una app anterior lo toma por «no me dibujes»', () => {
+    const surfing: Actor = { ...actor, pace: 'surf' };
+    expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor(surfing))))).toEqual({ protocol: 1, ...surfing });
+  });
+
   test('solo con los campos conocidos', () => {
     expect(parseWireActor({ ...toWireActor(actor), otra: 'cosa' })).toEqual(toWireActor(actor));
     expect(toWireActor({ ...actor, otra: 'cosa' } as Actor)).toEqual(toWireActor(actor));
