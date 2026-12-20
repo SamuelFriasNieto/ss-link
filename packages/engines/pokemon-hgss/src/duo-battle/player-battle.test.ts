@@ -32,9 +32,10 @@ it('reserva solo el mapa libre y descarta equipos inválidos o insuficientes', a
   const team = player.reserve()!;
   expect(team).toHaveLength(6);
   expect(player.reserve()).toBeNull();
-  const opts = { wager: 0, exp: false, double: true };
+  const opts = { wager: 1000, exp: false, double: true };
   expect(player.prepare(1, opts, team.slice(0, 1))).toBe(false);
   expect(player.prepare(1, opts, [...team.slice(1), { ...team[0], data: 'mal' }])).toBe(false);
+  for (const wager of [-1, 0.5, 1001, NaN]) expect(player.prepare(1, { ...opts, wager }, team)).toBe(false);
   expect(player.prepare(1, opts, team)).toBe(true);
   player.cancel();
   expect(player.status().busy).toBeNull();
@@ -47,7 +48,7 @@ it('conserva el resultado pendiente si falla la primera vuelta al mapa', async (
   let attempts = 0;
   g.memory.checkpoint = () => ({ back: () => ++attempts > 1 && checkpoint.back() });
   const team = player.reserve()!;
-  expect(player.prepare(0, { double: false, wager: 0, exp: false }, team)).toBe(true);
+  expect(player.prepare(0, { double: false, wager: 1000, exp: false }, team)).toBe(true);
   player.start();
   frames(25);
   player.surrender();
@@ -57,6 +58,7 @@ it('conserva el resultado pendiente si falla la primera vuelta al mapa', async (
   expect(attempts).toBe(2);
   expect(box('active')).toBe(0);
   expect(player.outcome()).toBe('lost');
+  expect(player.status().money).toBe(0);
   expect(player.status().busy).toBeNull();
 });
 
@@ -64,7 +66,7 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
   'lado %i, doble %s, resultado %i, vuelve sin mezclar los equipos', async (side, double, result, outcome) => {
     const { player, frames, g, box, overlay, duel } = await game();
     const team = player.reserve()!;
-    expect(player.prepare(side, { double, wager: 0, exp: false }, team)).toBe(true);
+    expect(player.prepare(side, { double, wager: 1000, exp: false }, team)).toBe(true);
     player.start();
     frames(25);
     const setup = box('setup');
@@ -89,6 +91,9 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
     expect(g.r(setup + SETUP.result)).toBe(1);
     frames(12);
     expect(player.outcome()).toBe(outcome);
+    player.opponentLeft();
+    frames(3);
+    expect(player.status().money).toBe({ won: 2000, lost: 0, draw: 1000 }[outcome]);
     expect(duel.outcome()).toBeNull();
     expect(g.bytes(overlay.base, overlay.code.length)).toEqual(overlay.code);
     expect(g.log).toContain('destroyHeap');

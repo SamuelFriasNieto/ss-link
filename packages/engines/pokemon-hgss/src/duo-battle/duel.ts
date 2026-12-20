@@ -200,7 +200,7 @@ export class Duel implements DuoBattle {
   private beside = false;
 
   private screens: ScreenPatch[] | null = null;
-  private contest: { double: boolean; prepared: boolean; started: boolean; patched: boolean } | null = null;
+  private contest: { wager: number; double: boolean; prepared: boolean; started: boolean; patched: boolean } | null = null;
   // null cancela la reserva. undefined indica que no hay restauración pendiente.
   private pendingReturn: BattleResult | null | undefined;
   private result: BattleResult | null = null;
@@ -229,7 +229,7 @@ export class Duel implements DuoBattle {
       this.result = null;
       this.clearPackets();
       this.state = 'joining';
-      this.contest = { double: false, prepared: false, started: false, patched: false };
+      this.contest = { wager: 0, double: false, prepared: false, started: false, patched: false };
       this.box('armed', 0);
       this.box('armedWild', 0);
       this.script = this.asPartner();
@@ -238,12 +238,16 @@ export class Duel implements DuoBattle {
     },
     prepare: (side, options, rival) => {
       const match = this.contest;
-      if (!match || match.prepared || options.wager || options.exp || !rival.length || rival.length > PARTY.max) return false;
+      if (!match || match.prepared || options.exp || !rival.length || rival.length > PARTY.max) return false;
+      const save = this.deps.save();
+      const { wager } = options;
+      if (!save || !Number.isInteger(wager) || wager < 0 || wager > MAX_MONEY || wager > this.u32(save.profile + PROFILE.money)) return false;
       const needed = options.double ? 2 : 1;
       if (this.able().length < needed || !rival.every(parseWirePokemon)) return false;
       const able = rival.map(w => decodePartyPk4(fromWire(w))).filter(m => m && !m.egg && m.hp > 0);
       if (able.length < needed) return false;
       this.side = side;
+      match.wager = wager;
       match.double = options.double;
       match.prepared = true;
       return true;
@@ -297,6 +301,18 @@ export class Duel implements DuoBattle {
     this.pendingReturn = undefined;
     this.linked = false;
     this.script = null;
+    this.settleContest(result);
+  }
+
+  private settleContest(result: BattleResult | null): void {
+    const { wager, started } = this.contest!;
+    if (started && wager && (result === 'won' || result === 'lost')) {
+      const save = this.deps.save();
+      if (!save) return this.rollbackContest('draw');
+      const address = save.profile + PROFILE.money;
+      const money = this.u32(address) + (result === 'won' ? wager : -wager);
+      this.w32(address, Math.max(0, Math.min(MAX_MONEY, money)));
+    }
     this.contest = null;
     this.result = result;
     this.reset();
@@ -312,9 +328,7 @@ export class Duel implements DuoBattle {
     if (!save || !this.before) throw new GaveUp();
     if (!this.matches(save.party, this.before.party)) this.write(save.party, this.before.party);
     this.check();
-    this.result = result === 1 ? 'won' : result === LOST ? 'lost' : 'draw';
-    this.contest = null;
-    this.reset();
+    this.settleContest(result === 1 ? 'won' : result === LOST ? 'lost' : 'draw');
   }
 
   constructor(private readonly deps: DuelDeps) {
