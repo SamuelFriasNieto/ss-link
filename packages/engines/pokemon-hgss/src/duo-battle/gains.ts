@@ -18,6 +18,7 @@ export interface Foe {
 export interface Fighter {
   /** Margen desde la experiencia inicial hasta el tope que esté vigente en esta entrega. */
   expRoom?: () => number | undefined;
+  unavailable?: boolean;
   item: number;
   evs: StatSet;
   level: number;
@@ -43,11 +44,11 @@ const MAX_LEVEL = 100;
 const ORDER = { showAtStart: 3, show: 4, faint: 26 } as const;
 const AT = { to: 0, battler: 1, order: 4, slot: 16 } as const;
 const TO_CLIENT = 1;
-const FOES = [1, 3];
+
 
 export class Gains {
-  /** El hueco de quien tengo en el campo, o null. */
-  private active: number | null = null;
+  /** Hueco del equipo por puesto propio en el campo. */
+  private readonly active = new Map<number, number>();
   private readonly fainted = new Set<number>();
   /** Los que han estado en el campo alguna vez: para la Moneda Amuleto. */
   private readonly sent = new Set<number>();
@@ -65,12 +66,15 @@ export class Gains {
     rest: readonly Fighter[] = [],
     /** Qué parte ganan los que no se enfrentan a un rival, en este momento (ADR 0044). */
     private readonly percent: () => number = () => 0,
+    contest = false,
   ) {
-    this.mine = side * 2;
+    this.mine = contest ? [side, side + 2] : [side * 2];
+    this.rivals = contest ? [1 - side, 3 - side] : [1, 3];
     this.everyone = [...team, ...rest];
     this.gained = this.everyone.map((f) => ({ exp: 0, evs: EV_ORDER.map((stat) => f.evs[stat]) }));
   }
-  private readonly mine: number;
+  private readonly mine: number[];
+  private readonly rivals: number[];
   private readonly everyone: readonly Fighter[];
 
   list = (): readonly Gain[] => this.gained;
@@ -85,17 +89,18 @@ export class Gains {
   }
 
   private shown(battler: number, slot: number): void {
-    if (battler === this.mine) {
-      this.active = slot;
+    if (this.mine.includes(battler)) {
+      this.active.set(battler, slot);
       this.sent.add(slot);
       for (const foe of this.foes.values()) foe.faced.add(slot);
-    } else if (FOES.includes(battler)) this.foes.set(battler, { slot, faced: new Set(this.active === null ? [] : [this.active]) });
+    } else if (this.rivals.includes(battler)) this.foes.set(battler, { slot, faced: new Set(this.active.values()) });
   }
 
   private faints(battler: number): void {
-    if (battler === this.mine && this.active !== null) {
-      this.fainted.add(this.active);
-      this.active = null;
+    const own = this.active.get(battler);
+    if (own !== undefined) {
+      this.fainted.add(own);
+      this.active.delete(battler);
     }
     const fallen = this.foes.get(battler);
     if (!fallen) return;
@@ -107,7 +112,7 @@ export class Gains {
 
   private share(faced: ReadonlySet<number>, total: number, gives: Yield): void {
     const percent = this.percent();
-    const alive = this.everyone.map((_, i) => i).filter((i) => !this.fainted.has(i));
+    const alive = this.everyone.map((_, i) => i).filter((i) => !this.everyone[i].unavailable && !this.fainted.has(i));
     const fought = alive.filter((i) => faced.has(i));
     // Si ya cobra todo el equipo, el objeto no cuenta: quitaría la mitad a los que luchan.
     const holders = percent > 0 ? [] : alive.filter((i) => this.team[i]?.item === ITEM.expShare);

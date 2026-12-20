@@ -142,3 +142,11 @@ test.each([54, 61])('Totodile de nivel 2 con reparto completo y base %i se para 
   expect(run(0)).toEqual({ exp: 0, evs: [0, 0, 0, 0, 0, 0] });
   expect(run()).toEqual({ exp: 2 * Math.floor(base * 1.5), evs: [0, 4, 0, 0, 0, 0] });
 });
+
+test.each([0, 1])('en un reto doble reparte entre los dos del lado %i y conserva los cambios', side => {
+  const gains = new Gains(side, [fighter(), fighter(), fighter()], () => ({ species: 69, level: 7 }), () => FOE, [], undefined, true);
+  const rival = 1 - side;
+  [show(side), show(rival), show(side + 2, 1), show(rival + 2, 1), faint(rival + 2), show(side, 2), faint(side + 2), faint(rival)]
+    .forEach(o => gains.see(o));
+  expect(gains.list().map(g => g.exp)).toEqual([150, 75, 75]);
+});

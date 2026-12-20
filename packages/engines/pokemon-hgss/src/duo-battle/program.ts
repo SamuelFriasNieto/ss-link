@@ -82,7 +82,7 @@ export const BOX = {
   returned: 19,
   ifAddress: 20,
   ifValue: 21,
-  /** 1 cuando ya se ha repartido la experiencia. Desde entonces, el equipo propio está en el primer sitio. */
+  /** 2 si el reto no da EXP. 1 cuando ya se ha repartido la experiencia. Desde entonces, el equipo propio está en el primer sitio. */
   settled: 22,
   /** Quién ha subido de nivel: un bit por cada uno de los que cobran, en su orden. */
   levelUps: 23,
@@ -381,6 +381,23 @@ settle:
   movs r0, #0
   str r0, [sp, #12]
   ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r0, [r5, ${word(BOX.scripted)}]
+  cmp r0, #2
+  bne settle_duo
+; Al volver al punto de retorno ya no hay combate. Se reparte en el equipo restaurado.
+  cmp r1, #0
+  bne settle_contest
+  ldr r6, [r5, ${word(BOX.party)}]
+  b settle_joined
+settle_contest:
+; El reto reparte sobre el equipo intacto, antes del estado 13.
+  ldr r6, [r1, #${SETUP.parties}]
+  movs r1, r6
+  ldr r0, [r5, ${word(BOX.party)}]
+  ldr r3, =copyParty
+  blx r3
+  b settle_joined
+settle_duo:
   ldr r0, [r5, ${word(BOX.side)}]
   lsls r0, r0, #3
   adds r0, r0, r1
@@ -505,8 +522,19 @@ settle_next:
   ldr r0, [sp, #12]
   str r0, [r5, ${word(BOX.levelUps)}]
   ldr r1, [r5, ${word(BOX.setup)}]
+  ldr r2, [r5, ${word(BOX.scripted)}]
+  cmp r2, #2
+  bne settle_marks
+  cmp r1, #0
+  beq settle_done
+  ldr r2, [r1, #${SETUP.result}]
+  cmp r2, #1
+  beq settle_marks
+  movs r0, #0
+settle_marks:
   ldr r2, =${SETUP.levelUps}
   str r0, [r1, r2]
+settle_done:
   add sp, #20
   pop {r4, r5, r6, r7, pc}
 
@@ -725,6 +753,13 @@ close_kept:
 ; vuelve al mapa por sí sola si IsBattleResultWin da verdadero.
   movs r0, #1
   str r0, [r7, #${SETUP.result}]
+  ldr r0, [r5, ${word(BOX.settled)}]
+  cmp r0, #1
+  bne close_restore
+  ldr r0, [r7, #${SETUP.parties}]
+  ldr r1, [r5, ${word(BOX.party)}]
+  ldr r3, =copyParty
+  blx r3
   b close_restore
 close_duo:
   ldr r0, [r5, ${word(BOX.settled)}]
@@ -1145,6 +1180,7 @@ export interface Program {
   out: number;
   in: number;
   tick: number;
+  settle: number;
   wait: number;
   encounter: number;
   /** Lo que sustituye a la tarea del salvaje en los encuentros de andar, o null si en esta versión no hay salvajes en pareja. */
@@ -1216,6 +1252,7 @@ export function buildProgram(code: BattleCode, base: number, wild: WildCode | nu
     out: base + OUT_AT,
     in: base + IN_AT,
     tick: labels.tick | 1,
+    settle: labels.settle | 1,
     wait: labels.wait | 1,
     encounter,
     wild: wildAt,
