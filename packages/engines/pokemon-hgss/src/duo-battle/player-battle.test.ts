@@ -62,6 +62,8 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
     g.setParty(g.r(setup + SETUP.parties), [mon(1, { hp: 0 })]);
     g.w(task + TASK.state, 3);
     g.run(g.r(task + TASK.func), task);
+    // La tarea de historia no retorna al mapa al perder. El resultado real ya está en el buzón.
+    expect(g.r(setup + SETUP.result)).toBe(1);
     frames(12);
     expect(player.outcome()).toBe(outcome);
     expect(duel.outcome()).toBeNull();
