@@ -1,5 +1,5 @@
 import type { UiChannel } from '@ss-link/core';
-import { type DuoSettings, moveName } from '@ss-link/family-pokemon';
+import { type BattleOptions, type DuoSettings, moveName } from '@ss-link/family-pokemon';
 import { PartyList, type SpriteChannel } from '@ss-link/family-pokemon/ui';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DuoBattlePanel, DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
@@ -20,6 +20,7 @@ function Dialog({ title, children, onEscape }: { title: string; children: ReactN
   };
   // Un clic en el fondo no se lleva el foco: si no, las teclas volverían al juego con el diálogo abierto.
   const keepFocus = (e: MouseEvent) => {
+    if (e.target !== e.currentTarget) return;
     e.preventDefault();
     box.current?.focus();
   };
@@ -71,7 +72,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, news, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, fighting, news, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; fighting: boolean; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -79,6 +80,12 @@ function Friend({ f, news, always, joinWild, noBattles, awaits, send, onEnd, cha
         <span className="muted">{` — ${f.game ?? 'sin juego'}`}</span>
         <FriendDuo f={f} send={send} onEnd={onEnd} />
       </p>
+      {f.challenge && (
+        <p>
+          <button type="button" disabled={fighting || !!f.challenge.reason} onClick={() => send({ t: 'challenge-open', id: f.id })}>Retar</button>{' '}
+          <span className="muted">{fighting ? `En combate con ${f.name}` : f.challenge.reason}</span>
+        </p>
+      )}
       {news && <p>{news}</p>}
       {awaits && (
         // Sin diálogo: con uno abierto, las teclas no llegan al juego, y tiene que poder seguir hasta ese miembro.
@@ -333,6 +340,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
         msg.friends.map((f) => (
           <Friend
             key={f.id}
+            fighting={msg.dialog?.step === 'fighting' && msg.dialog.peer === f.id}
             f={f}
             news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined}
             always={f.duo?.state === 'partner' && partner?.always}
@@ -345,7 +353,83 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
           />
         ))
       )}
+      {msg?.dialog && <ChallengeDialog msg={msg} send={send} />}
       <DuoDialogs duo={msg?.duo} ending={ending} send={send} setEnding={setEnding} />
     </>
+  );
+}
+
+const optionsKey = 'friend-panel.challenge.options';
+const amount = (n: number) => '₽' + String(n).replace(/(\d)(?=\d{3}$)/, '$1 ');
+
+function remembered(): BattleOptions {
+  try {
+    const saved = JSON.parse(localStorage.getItem(optionsKey) ?? 'null');
+    if (saved && Number.isInteger(saved.wager) && saved.wager >= 0 && saved.wager <= 999999
+      && typeof saved.exp === 'boolean' && typeof saved.double === 'boolean') return saved;
+  } catch { /* El almacenamiento puede no estar disponible. */ }
+  return { wager: 0, exp: false, double: false };
+}
+
+function Options({ friend, limits, send, close }: {
+  friend: FriendView; limits: NonNullable<FriendView['challenge']>; send: Send; close: () => void;
+}) {
+  const [draft, set] = useState(remembered);
+  const { max, reason } = limits;
+  const wager = draft.wager >= max ? max : Math.floor(draft.wager / 100) * 100;
+  const options = { wager, exp: draft.exp, double: draft.double && limits.double };
+  const submit = () => {
+    try { localStorage.setItem(optionsKey, JSON.stringify(options)); } catch { /* Se puede retar sin almacenamiento. */ }
+    send({ t: 'challenge-send', id: friend.id, options });
+  };
+  return (
+    <Dialog title={`Retar a ${friend.name}`} onEscape={close}>
+      <strong>Apuesta · {amount(wager)}</strong>
+      <div className="actions">
+        <button onClick={() => set({ ...draft, wager: 0 })}>Sin apuesta</button>
+        <input aria-label="Apuesta" type="range" min={0} max={Math.floor(max / 100) * 100} step={100}
+          value={Math.floor(wager / 100) * 100} onChange={e => set({ ...draft, wager: Number(e.target.value) })} />
+        <button onClick={() => set({ ...draft, wager: max })}>Todo</button>
+      </div>
+      <label><input type="checkbox" checked={options.exp} onChange={e => set({ ...draft, exp: e.target.checked })} /> Con EXP y EVs</label>
+      <label><input type="checkbox" disabled={!limits.double} checked={options.double}
+        onChange={e => set({ ...draft, double: e.target.checked })} /> Combate doble</label>
+      {!limits.double && <p>Para un doble hacen falta dos Pokémon por equipo que puedan luchar.</p>}
+      {reason && <p role="status">{reason}</p>}
+      <div className="actions">
+        <button onClick={close}>Cancelar</button>
+        <button disabled={!!reason} onClick={submit}>Enviar reto</button>
+      </div>
+    </Dialog>
+  );
+}
+
+function ChallengeDialog({ msg, send }: { msg: FriendPanelMsg; send: Send }) {
+  const d = msg.dialog;
+  const friend = msg.friends.find(f => f.id === d?.peer);
+  if (!d || !friend?.challenge || d.step === 'fighting' || d.step === 'starting') return null;
+  const close = () => send({ t: 'challenge-close', id: friend.id, ...('token' in d ? { token: d.token } : {}) });
+  if (d.step === 'menu') return (
+    <Dialog title={friend.name} onEscape={close}>
+      <div className="actions">
+        <button onClick={close}>Cancelar</button>
+        <button onClick={() => send({ t: 'challenge-open', id: friend.id })}>Combate</button>
+      </div>
+    </Dialog>
+  );
+  if (!('options' in d)) return <Options key={friend.id} friend={friend} limits={friend.challenge} send={send} close={close} />;
+  const { wager, exp, double } = d.options;
+  const incoming = d.step === 'incoming';
+  const answer = (yes: boolean) => send({ t: 'challenge-answer', token: d.token, yes });
+  return (
+    <Dialog title={incoming ? `${friend.name} quiere combatir` : `Esperando a ${friend.name}`} onEscape={incoming ? () => answer(false) : close}>
+      <p>{[wager ? 'Por ' + amount(wager) : 'Sin apuesta', exp ? 'Con EXP' : 'Sin EXP', double ? 'Combate doble' : 'Combate individual'].join(' · ')}</p>
+      <div className="actions">
+        {incoming ? <>
+          <button onClick={() => answer(false)}>Rechazar</button>
+          <button onClick={() => answer(true)}>Aceptar</button>
+        </> : <button onClick={close}>Cancelar reto</button>}
+      </div>
+    </Dialog>
   );
 }

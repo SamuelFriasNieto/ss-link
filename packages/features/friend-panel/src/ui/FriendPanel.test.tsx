@@ -363,3 +363,52 @@ describe('BattleSettings: los combates a solas (ADR 0047)', () => {
     expect(screen.getByText(/Tú y Ana compartís estos ajustes, también cuando uno pelea a solas/)).toBeTruthy();
   });
 });
+
+const rival = { id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [], challenge: { reason: null, max: 2150, double: true } };
+test('Retar y Combate usan las mismas opciones, recortadas al saldo y al equipo', () => {
+  localStorage.clear();
+  const { ch, send, asked } = channel();
+  render(<FriendPanel channel={ch} />);
+  const friends = [rival];
+  send({ friends });
+  const click = (name: string) => fireEvent.click(screen.getByText(name));
+  click('Retar');
+  expect(asked.at(-1)).toEqual({ t: 'challenge-open', id: 'p1' });
+  send({ friends, dialog: { peer: 'p1', step: 'options' } });
+  expect(screen.getByText('Sin apuesta')).toBeTruthy();
+  expect(screen.getAllByRole('checkbox').every(c => !(c as HTMLInputElement).checked)).toBe(true);
+  const slider = screen.getByRole('slider', { name: 'Apuesta' });
+  expect(fireEvent.mouseDown(slider)).toBe(true);
+  fireEvent.change(slider, { target: { value: '800' } });
+  expect(screen.getByText('Apuesta · ₽800')).toBeTruthy();
+  click('Todo');
+  click('Con EXP y EVs');
+  click('Combate doble');
+  click('Enviar reto');
+  expect(asked.at(-1)).toEqual({ t: 'challenge-send', id: 'p1', options: { wager: 2150, exp: true, double: true } });
+  send({ friends, dialog: { peer: 'p1', step: 'menu' } });
+  click('Combate');
+  expect(asked.at(-1)).toEqual({ t: 'challenge-open', id: 'p1' });
+  send({ friends: [{ ...rival, challenge: { reason: null, max: 321, double: false } }], dialog: { peer: 'p1', step: 'options' } });
+  click('Enviar reto');
+  expect(asked.at(-1)).toMatchObject({ options: { wager: 321, exp: true, double: false } });
+  localStorage.clear();
+});
+
+test('muestra el bloqueo, el resumen, las dos respuestas y el combate en curso', () => {
+  const { ch, send, asked } = channel();
+  render(<FriendPanel channel={ch} />);
+  send({ friends: [{ ...rival, challenge: { ...rival.challenge, reason: 'Menú' } }] });
+  expect(screen.getByText('Menú')).toBeTruthy();
+  expect((screen.getByText('Retar') as HTMLButtonElement).disabled).toBe(true);
+  const dialog = { peer: 'p1', token: 'n', options: { wager: 2000, exp: true, double: true } };
+  send({ friends: [rival], dialog: { ...dialog, step: 'incoming' } });
+  expect(screen.getByText('Por ₽2 000 · Con EXP · Combate doble')).toBeTruthy();
+  for (const yes of [false, true]) {
+    fireEvent.click(screen.getByText(yes ? 'Aceptar' : 'Rechazar'));
+    expect(asked.at(-1)).toEqual({ t: 'challenge-answer', token: 'n', yes });
+  }
+  send({ friends: [rival], dialog: { ...dialog, step: 'fighting' } });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByText('En combate con Pablo')).toBeTruthy();
+});

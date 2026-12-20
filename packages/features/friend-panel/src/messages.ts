@@ -1,4 +1,4 @@
-import type { DuoSettings, NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
+import type { BattleOptions, DuoSettings, NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
 
 /** Un jugador de la sala, como lo muestra el panel. Todo lo que viene de él (nombre, juego, motes) va como texto. */
 export interface FriendView {
@@ -10,6 +10,7 @@ export interface FriendView {
   party: WirePartyMon[] | { reason: string };
   /** La pareja con él (ADR 0030). Sin esto, no hay botón: no puede emparejarse contigo. */
   duo?: DuoView;
+  challenge?: { reason: string | null; max: number; double: boolean };
 }
 
 /** La pareja vista desde la línea de un amigo. `none`: se le puede pedir, con un aviso si lo hay. */
@@ -47,6 +48,9 @@ export type DuoBattlePanel =
 /** Lo que la lógica (motor) envía a la interfaz (ventana). */
 export interface FriendPanelMsg {
   friends: FriendView[];
+  dialog?:
+    | { peer: string; step: 'menu' | 'options' }
+    | { peer: string; step: 'incoming' | 'outgoing' | 'starting' | 'fighting'; options: BattleOptions; token: string };
   /** Solo si hay algo que enseñar: una pregunta o una pareja. */
   duo?: DuoPanel;
   /**
@@ -62,6 +66,9 @@ export interface FriendPanelMsg {
  */
 export type FriendPanelRequest =
   | { t: 'ready' }
+  | { t: 'challenge-open' | 'challenge-close'; id: string; token?: string }
+  | { t: 'challenge-send'; id: string; options: BattleOptions }
+  | { t: 'challenge-answer'; token: string; yes: boolean }
   /** Pedir a un amigo ser su pareja, retirar la petición, contestar a la de otro o deshacer la pareja. */
   | { t: 'duo-ask'; id: string }
   | { t: 'duo-cancel' }

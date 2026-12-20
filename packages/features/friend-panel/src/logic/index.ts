@@ -3,9 +3,11 @@
 // memoria del juego, pero pide al motor, por `STORY`, que la partida alcance a la de la pareja.
 import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, STORAGE, UI_BRIDGE } from '@ss-link/core';
 import {
+  type BattleOptions,
   DUO_BATTLE,
   PARTY,
   PLAYER_BATTLE,
+  FRIEND_INTERACTION,
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
@@ -106,11 +108,27 @@ export const friendPanelLogic: FeaturePlugin = {
     if (!isUnavailable(player)) {
       challenges = new Challenges({
         game: player,
+        name: id => net.peers().find(p => p.id === id)?.name ?? 'otro jugador',
         send: (to, msg) => challengeChannel.send(to, msg),
         duoBusy: () => battles.occupied(),
         now: Date.now,
       });
     }
+    const interaction = ctx.capabilities.get(FRIEND_INTERACTION);
+    const talk = isUnavailable(interaction) || !challenges ? null : interaction;
+    let listening = false;
+    let editing: string | null = null;
+    const dialog = (): FriendPanelMsg['dialog'] => {
+      const pending = challenges?.pending();
+      if (pending) {
+        const { peer, step, options } = pending;
+        return { peer, options, token: challenges!.token()!,
+          step: step === 'incoming' || step === 'outgoing' || step === 'fighting' ? step : 'starting' };
+      }
+      if (talk?.peer) return { peer: talk.peer, step: 'menu' };
+      if (editing) return { peer: editing, step: 'options' };
+      return undefined;
+    };
     const challengePeers = (peers: RoomPeer[]) => challenges?.peers(
       peers.filter(p => incompatibility(p) === null).map(p => ({ id: p.id, game: JSON.stringify(p.game) })),
     );
@@ -146,7 +164,7 @@ export const friendPanelLogic: FeaturePlugin = {
       const incompatible = incompatibility(peer);
       // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
       const pair = incompatible === null ? duo.view(peer.id) : null;
-      const base = { id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(pair ? { duo: pair } : {}) };
+      const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(pair ? { duo: pair } : {}) };
       const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       const got = received.get(peer.id);
       if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
@@ -163,7 +181,8 @@ export const friendPanelLogic: FeaturePlugin = {
       const noBattles = pair.partner?.here ? battles.reason() : null;
       const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
       const own = duo.paired === false && supportsSolo() ? solo.settings : null;
-      const msg: FriendPanelMsg = { friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
+      const current = dialog();
+      const msg: FriendPanelMsg = { ...(current ? { dialog: current } : {}), friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;
@@ -174,6 +193,8 @@ export const friendPanelLogic: FeaturePlugin = {
     const subs = [
       net.onPeers((peers) => {
         challengePeers(peers);
+        if (editing && !peers.some(p => p.id === editing)) editing = null;
+        if (talk?.peer && !peers.some(p => p.id === talk.peer)) talk.cancel();
         const ids = new Set(peers.map((p) => p.id));
         for (const id of [...received.keys()]) if (!ids.has(id)) received.delete(id);
         for (const peer of peers) {
@@ -193,7 +214,23 @@ export const friendPanelLogic: FeaturePlugin = {
       ui.on((m) => {
         if (typeof m !== 'object' || m === null || !('t' in m)) return;
         const r = m as Record<string, unknown>;
-        if (r.t === 'ready') {
+        if (challenges && typeof r.t === 'string' && r.t.startsWith('challenge-')) {
+          const d = dialog();
+          if (r.t === 'challenge-open' && typeof r.id === 'string' && net.peers().some(p => p.id === r.id)
+              && (!d || (d.step === 'menu' && d.peer === r.id))) {
+            if (talk?.peer) talk.cancel();
+            editing = r.id;
+          } else if (r.t === 'challenge-close' && d?.peer === r.id && d) {
+            if (d.step === 'menu') talk?.cancel();
+            if (d.step === 'options') editing = null;
+            if (d.step === 'outgoing' && d.token === r.token) challenges.cancel();
+          } else if (r.t === 'challenge-send' && editing && editing === r.id && d?.step === 'options') {
+            if (challenges.offer(editing, r.options as BattleOptions)) editing = null;
+          } else if (r.t === 'challenge-answer' && d?.step === 'incoming' && d.token === r.token && typeof r.yes === 'boolean') {
+            challenges.answer(r.yes);
+          }
+          publish();
+        } else if (r.t === 'ready') {
           lastUi = ''; // la interfaz acaba de montarse: el estado actual, aunque no haya cambiado
           publish();
         } else if (r.t === 'duo-ask' && typeof r.id === 'string') duo.ask(r.id);
@@ -216,7 +253,11 @@ export const friendPanelLogic: FeaturePlugin = {
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),
       solo.onChange(publish),
-      challengeChannel.on((from, msg) => challenges?.receive(from, msg)),
+      challengeChannel.on((from, msg) => {
+        challenges?.receive(from, msg);
+        if (challenges?.pending()) editing = null;
+        publish();
+      }),
       battleChannel.on((from, msg) => battles.receive(from, msg)),
       battles.onChange(publish),
       channel.on((from, msg) => {
@@ -231,6 +272,11 @@ export const friendPanelLogic: FeaturePlugin = {
           solo.follow(duo.run);
         }
         if (n % READ_EVERY_FRAMES !== 0) return;
+        if (challenges && net.peers().length) {
+          if (talk && !listening) listening = talk.listen();
+          if (talk?.peer && (challenges.pending() || !net.peers().some(p => p.id === talk.peer))) talk.cancel();
+          publish();
+        }
         const next = readMine();
         const json = JSON.stringify(next);
         if (json === mineJson) return;
@@ -244,6 +290,7 @@ export const friendPanelLogic: FeaturePlugin = {
     sendNames();
     challengePeers(net.peers());
     return { dispose() {
+      talk?.cancel();
       challenges?.dispose();
       subs.forEach(s => s.dispose());
     } };

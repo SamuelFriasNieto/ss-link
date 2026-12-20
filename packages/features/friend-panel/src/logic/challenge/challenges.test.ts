@@ -9,7 +9,7 @@ const pokemon = toWire(encodePartyPk4(partyMon({ pid: 7, nickname: 'ANA', specie
 class Game implements PlayerBattle {
   info: PlayerStatus = { rules: 'hgss', format: 'pk4', fighters: 2, money: 750, busy: null };
   status = () => this.info;
-  reserve = vi.fn(() => [pokemon, pokemon]);
+  reserve = vi.fn<PlayerBattle['reserve']>(() => [pokemon, pokemon]);
   prepare = vi.fn(() => true);
   cancel = vi.fn();
   start = vi.fn();
@@ -27,7 +27,7 @@ function room() {
     const game = new Game();
     const duo = { busy: false };
     const panel = new Challenges({
-      game, now: () => now, duoBusy: () => duo.busy,
+      game, name: id => id.toUpperCase(), now: () => now, duoBusy: () => duo.busy,
       send: (to, msg) => mail.push({ from: id, to, msg: structuredClone(msg) }),
     });
     players.set(id, panel);
@@ -420,4 +420,50 @@ test('rendirse tras el resultado local no interrumpe la confirmación del últim
   expect(bob.panel.result).toBe('lost');
   expect(ana.panel.reserved()).toBe(false);
   expect(bob.panel.reserved()).toBe(false);
+});
+
+test('las lecturas transitorias del equipo no saturan la sala ni ocultan un bloqueo', () => {
+  const { ana, mail, advance } = room();
+  for (let i = 0; i < 60; i++) {
+    ana.game.info.fighters = i % 2 ? 3 : 2;
+    advance(16);
+    ana.panel.frame();
+  }
+  expect(mail).toHaveLength(0);
+  ana.game.info.busy = 'Menú';
+  ana.panel.frame();
+  expect(mail[0]?.msg).toMatchObject({ status: { busy: 'Menú' } });
+});
+
+test('si el equipo aún no se puede copiar se reintenta en los siguientes fotogramas de ambos juegos', () => {
+  const { ana, bob, deliver, frame } = room();
+  ana.game.reserve.mockReturnValueOnce(null);
+  bob.game.reserve.mockReturnValueOnce(null);
+  ana.panel.offer('bob', options);
+  deliver();
+  bob.panel.answer(true);
+  frame();
+  frame();
+  expect(ana.game.start).toHaveBeenCalledOnce();
+  expect(bob.game.start).toHaveBeenCalledOnce();
+});
+
+test('la espera de la copia se cancela al ocuparse y nunca arranca después', () => {
+  const { ana, bob, deliver, frame } = room();
+  bob.game.reserve.mockReturnValueOnce(null);
+  ana.panel.offer('bob', options);
+  deliver();
+  bob.panel.answer(true);
+  expect(bob.panel.reserved()).toBe(true);
+  bob.game.info.busy = 'Menú';
+  frame();
+  expect(ana.panel.pending()).toBeNull();
+  expect(bob.game.reserve).toHaveBeenCalledOnce();
+});
+
+test('el resto de la sala ve con quién combate cada jugador', () => {
+  const { car, frame } = fighting();
+  frame();
+  expect(car.panel.reason('ana')).toBe('En combate con BOB');
+  expect(car.panel.reason('bob')).toBe('En combate con ANA');
 });
