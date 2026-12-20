@@ -353,7 +353,7 @@ describe('el combate', () => {
   });
 
   test('al acabar cuenta la experiencia que ha ganado cada Pokémon de esta partida, con quien sube de nivel', () => {
-    const exp = [{ name: 'BAYLEEF', exp: 320 }, { name: 'PIDGEY', exp: 160 }];
+    const exp = [{ name: 'BAYLEEF', exp: 320, level: 17 }, { name: 'PIDGEY', exp: 160 }];
     ana.duel.finish({ ...won, exp });
     room.run(50);
     samuel.duel.finish({ ...won, levels: [], exp: [] });
@@ -363,9 +363,15 @@ describe('el combate', () => {
   });
 
   test('con dos Pokémon del mismo nombre, la subida de nivel va con el que la tuvo', () => {
-    ana.duel.finish({ ...won, levels: [{ name: 'RATTATA', level: 9 }], exp: [{ name: 'RATTATA', exp: 300 }, { name: 'RATTATA', exp: 40 }] });
+    ana.duel.finish({ ...won, levels: [{ name: 'RATTATA', level: 9 }], exp: [{ name: 'RATTATA', exp: 300 }, { name: 'RATTATA', exp: 40, level: 9 }] });
     room.run(200);
-    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. RATTATA gana 300 puntos de experiencia y sube al nivel 9. RATTATA gana 40 puntos de experiencia. Guarda la partida para conservarlo.']);
+    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. RATTATA gana 300 puntos de experiencia. RATTATA gana 40 puntos de experiencia y sube al nivel 9. Guarda la partida para conservarlo.']);
+  });
+
+  test('sin la experiencia de cada uno (otro motor), al perder cuenta solo quién sube de nivel', () => {
+    ana.duel.finish({ ...won, result: 'lost', prize: 0 });
+    room.run(200);
+    expect(ana.news).toEqual(['Habéis perdido contra Roque. BAYLEEF sube al nivel 17.']);
   });
 
   test('al perder también cuenta la experiencia que se ha ganado', () => {

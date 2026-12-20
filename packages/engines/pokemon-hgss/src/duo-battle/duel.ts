@@ -11,7 +11,7 @@ import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
 import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
-import { type Fighter, type Gain, Gains, type Yield } from './gains';
+import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, PROFILE_SIZE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, SETUP, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
@@ -188,6 +188,8 @@ export class Duel implements DuoBattle {
   private previous: Awaited<ReturnType<DuelDeps['previous']>> = null;
   private teams: readonly (TrainerTeam | null)[] = [];
   private gains: Gains | null = null;
+  /** La experiencia que se ha dejado al juego para cada uno, en el orden de `[...fought, ...joined]`. */
+  private written: number[] = [];
   private prize = 0;
   private readonly toLearn: DuoMove[] = [];
   /** Lo que queda por hacer con el mapa libre. */
@@ -1109,18 +1111,14 @@ export class Duel implements DuoBattle {
     return this.monsAt(this.u32(battle + BATTLE_PARTIES + battler * 4))[slot] ?? null;
   }
 
-  /** Lo que cobra cada uno, en el orden de `[...fought, ...joined]`: los que luchan y, detrás, los de fuera que ganan algo. */
-  private paid(): { paid: Gain[]; joined: number[] } {
-    const all = this.gains?.list() ?? [];
-    const [mine, rest] = [all.slice(0, this.fought.length), all.slice(this.fought.length)];
-    return { paid: [...mine, ...rest.filter((r) => r.exp > 0)], joined: this.rest.filter((_, i) => rest[i].exp > 0) };
-  }
-
   /** Deja al código del juego lo que le toca a cada uno. Lo reparte él, en cuanto acaba el combate. */
   private writeGains(): void {
     if (!this.gains || !this.program || this.box('settled')) return;
-    const { paid, joined } = this.paid();
-    this.joined = joined;
+    const all = this.gains.list();
+    const [mine, rest] = [all.slice(0, this.fought.length), all.slice(this.fought.length)];
+    this.joined = this.rest.filter((_, i) => rest[i].exp > 0);
+    const paid = [...mine, ...rest.filter((r) => r.exp > 0)];
+    this.written = paid.map((p) => p.exp);
     this.write(this.program.joins, Uint8Array.from({ length: PARTY.max + 1 }, (_, i) => (this.joined[i] ?? -1) + 1));
     paid.forEach(({ exp, evs }, i) => {
       const at = this.program!.gains + i * GAIN.size;
@@ -1312,13 +1310,13 @@ export class Duel implements DuoBattle {
     return slots.flatMap((slot, i) => (ups & (1 << i) && now[slot] ? [{ name: now[slot].nickname, level: now[slot].level }] : []));
   }
 
-  /** Lo que ha ganado cada uno de esta partida, con su nombre de ahora: lo mismo que se dejó al juego para repartir. */
+  /** Lo que ha ganado cada uno de esta partida, con su nombre de ahora: lo que se dejó al juego para repartir. */
   private earned(): NonNullable<DuoOutcome['exp']> {
     const now = this.partyMons();
-    const { paid } = this.paid();
+    const ups = this.box('levelUps');
     return [...this.fought, ...this.joined].flatMap((slot, i) => {
-      const [mon, exp] = [now[slot], paid[i]?.exp ?? 0];
-      return mon && exp > 0 ? [{ name: mon.nickname, exp }] : [];
+      const [mon, exp] = [now[slot], this.written[i] ?? 0];
+      return mon && exp > 0 ? [{ name: mon.nickname, exp, ...(ups & (1 << i) ? { level: mon.level } : {}) }] : [];
     });
   }
 
@@ -1356,6 +1354,7 @@ export class Duel implements DuoBattle {
     // Un combate a solas no tiene nada que contar: lo lleva el juego.
     if (this.state !== 'solo') this.ended = { result, trainers, names, prize, levels, ...(caught?.length ? { caught } : {}), ...(exp.length ? { exp } : {}) };
     this.gains = null;
+    this.written = [];
     this.reset();
   }
 

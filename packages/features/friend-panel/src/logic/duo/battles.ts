@@ -75,20 +75,10 @@ interface Battle {
 
 const list = (items: string[]) => items.filter(Boolean).join(' y ');
 
-/**
- * Lo que ha ganado cada uno y quién sube de nivel. Las dos listas van en el orden del equipo, y quien sube ha ganado
- * experiencia: cada subida va con el primero de ese nombre que aún no la tiene.
- */
+/** Lo que ha ganado cada uno y quién sube de nivel. Sin la experiencia (otro motor), solo quién sube. */
 function gainsOf(levels: DuoOutcome['levels'], exp: DuoOutcome['exp']): string {
   if (!exp) return levels.map((l) => ` ${l.name} sube al nivel ${l.level}.`).join('');
-  const ups = [...levels];
-  return exp
-    .map(({ name, exp: points }) => {
-      const up = ups.findIndex((l) => l.name === name);
-      const level = up >= 0 ? ups.splice(up, 1)[0].level : null;
-      return ` ${name} gana ${points} puntos de experiencia${level === null ? '' : ` y sube al nivel ${level}`}.`;
-    })
-    .join('');
+  return exp.map(({ name, exp: points, level }) => ` ${name} gana ${points} puntos de experiencia${level === undefined ? '' : ` y sube al nivel ${level}`}.`).join('');
 }
 
 function newsOf({ result, names, trainers, prize, levels, exp, caught = [] }: DuoOutcome): string | null {

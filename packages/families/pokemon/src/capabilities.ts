@@ -217,10 +217,10 @@ export interface DuoOutcome {
   /** Los de esta partida que han subido de nivel, y a cuál. */
   levels: { name: string; level: number }[];
   /**
-   * Lo que ha ganado cada Pokémon de esta partida que ha ganado experiencia, en el orden del equipo. Sin él (otro motor),
-   * no se cuenta.
+   * Lo que ha ganado cada Pokémon de esta partida que ha ganado experiencia, y a qué nivel ha subido si ha subido. Sin él
+   * (otro motor), no se cuenta.
    */
-  exp?: { name: string; exp: number }[];
+  exp?: { name: string; exp: number; level?: number }[];
   /** Con unos salvajes (ADR 0050): los nombres de lo que ha capturado esta partida. */
   caught?: string[];
 }
