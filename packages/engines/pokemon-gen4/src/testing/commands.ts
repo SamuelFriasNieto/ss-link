@@ -9,7 +9,7 @@ import { CALLER_SIZE, freeMemory, GameCaller } from '../overworld/game-call';
 import { findGameCode } from '../overworld/game-code';
 
 export type TestOrder =
-  | { op: 'prepare'; evolution: boolean }
+  | { op: 'prepare'; evolution: boolean; sharing?: boolean; wild?: boolean }
   | { op: 'record'; offset?: number }
   | { op: 'info' | 'details' }
   | { op: 'opponents' | 'where' | 'tasks' | 'save' | 'code' }
@@ -29,8 +29,19 @@ export type TestOrder =
   | { op: 'pid'; pid: number }
   | { op: 'friends' };
 
-import { battleTeam, setTeam } from './team';
+import { battleTeam, setTeam, sharingTeam } from './team';
 import { travel } from './map';
+
+// Save_Roamers_Get usa la entrada 21 de SaveData. En HG/SS empieza tras la
+// cabecera de 16 bytes y el desplazamiento 0x68a4 de la tabla de guardado.
+export function clearRepel(memory: Pick<Memory, 'write'>, block: number) {
+  if (!memory.write('main', block + 0x68b4 + 0x65, Uint8Array.of(0))) throw new Error('No se pudo quitar el Repelente');
+}
+
+// Solo en reparto: el equipo de prueba de nivel 40 obedece con las ocho medallas.
+export function allowSharingTeam(memory: Pick<Memory, 'write'>, block: number) {
+  if (!memory.write('main', block + 0x74 + 26, Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
+}
 
 export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry) {
   const party = capabilities.get(PARTY);
@@ -149,17 +160,17 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   const obey = (o: TestOrder): unknown => {
     switch (o.op) {
       case 'prepare': {
-        const current = party.read();
-        if (!isUnavailable(current) && !o.evolution && current.mons.length === 2 &&
-          current.mons.every((m, i) => m.species === [74, 158][i] && m.level === [11, 14][i] && m.hp > 0 && !m.egg && m.moves[0]?.pp)) return;
-        const team = battleTeam(o.evolution);
+        const team = o.sharing ? sharingTeam() : battleTeam(o.evolution).map((mon, i) => ({
+          ...mon, exp: i ? 1985 : o.evolution ? 3119 : 756,
+        }));
         setTeam(emu, team);
+        if (o.sharing) allowSharingTeam(emu, saveBlock());
+        if (o.wild) clearRepel(emu, saveBlock());
         const owner = word(saveBlock() + 0x74 + 16);
         for (const slot of team.keys()) {
           setMon(slot, 7, owner);
-          setMon(slot, 8, slot ? 1985 : o.evolution ? 3119 : 756);
+          setMon(slot, 8, team[slot].exp);
           call(battleCode().fn.calcStats, [monAt(slot)]);
-          setMon(slot, 163, decodePartyPk4(view().bytes(monAt(slot), TEAM.mon)!)!.maxHp);
         }
         return;
       }

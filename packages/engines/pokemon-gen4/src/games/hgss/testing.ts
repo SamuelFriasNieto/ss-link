@@ -46,11 +46,11 @@ const CASES: TestData['scenes'] = [
     flags: [123],
     visits: [{ what: 'el rival, a la salida de Pueblo Azalea', map: 74, x: 397, y: 463, walk: ['LEFT', 3], scene: gone }],
   },
-  { boss: 'rival-burned-tower', visits: [{ what: 'el rival, en la Torre Quemada', map: 7, x: 22, y: 21, walk: ['UP', 3], scene: gone, gone: [0] }] },
+  { boss: 'rival-burned-tower', clear: [454], visits: [{ what: 'el rival, en la Torre Quemada', map: 7, x: 22, y: 21, walk: ['UP', 3], scene: gone, gone: [0] }] },
   {
     boss: 'rocket-hideout',
     vars: [[0x40a8, 1]],
-    clear: [504],
+    clear: [504, 498, 499, 488, 587, 589, 594],
     visits: [
       { what: 'Lance, en la tienda de Pueblo Caoba', map: 116, x: 5, y: 8, scene: gone, gone: [4, 5, 7, 8] },
       { what: 'los Rocket, en el segundo sótano', map: 248, x: 30, y: 21, walk: ['UP', 3], scene: gone, gone: [2, 3, 4], arrives: [0, 1] },
@@ -61,7 +61,8 @@ const CASES: TestData['scenes'] = [
   {
     boss: 'rocket-radio-tower',
     vars: [[0x4077, 4], [0x40f8, 2]],
-    flags: [2459, 0x2c1],
+    flags: [2459, 0x2c1, 710],
+    clear: [711, 449, 198],
     items: [[475, 475], [476, 476], [483, 482]],
     visits: [
       { what: 'Ciudad Trigal', map: 76, x: 352, y: 370, open: true, scene: calm, gone: [10, 11, 12, 13, 18], arrives: [0, 1, 2, 3] },
@@ -73,14 +74,14 @@ const CASES: TestData['scenes'] = [
   {
     boss: 'kimono-girls',
     vars: [[0x410c, 4]],
-    clear: [572],
+    clear: [572, 576],
     items: [[474, 503]],
     visits: [
       { what: 'las chicas kimono, en su teatro', map: 86, x: 7, y: 15, scene: gone, gone: [4, 5, 7, 8, 10] },
       { what: 'su baile ante Lugia', map: 244, x: 16, y: 38, walk: ['UP', 3], scene: appears },
     ],
   },
-  { boss: 'rival-victory-road', visits: [{ what: 'el rival, en la Calle Victoria', map: 179, x: 38, y: 23, walk: ['UP', 3], scene: gone }] },
+  { boss: 'rival-victory-road', clear: [522], visits: [{ what: 'el rival, en la Calle Victoria', map: 179, x: 38, y: 23, walk: ['UP', 3], scene: gone }] },
   {
     boss: 'gym-misty', // con la pista de Suicune ya empezada en la Ruta 14
     flags: [GAME_CLEAR, 333],
@@ -88,12 +89,15 @@ const CASES: TestData['scenes'] = [
   },
   {
     boss: 'rival-mt-moon',
+    clear: [604, 227],
     flags: [GAME_CLEAR],
     visits: [{ what: 'el rival, en el Mt. Moon', map: 107, x: 17, y: 8, scene: gone, gone: [0] }],
   },
   {
     boss: 'red',
-    flags: [GAME_CLEAR],
+    vars: [[0x4131, 0]],
+    clear: [607],
+    flags: [GAME_CLEAR, 766, 767, 768],
     visits: [
       { what: 'Rojo, en la cima', map: 465, x: 30, y: 12, talk: true, scene: gone, gone: [0] },
       { what: 'Oak y los iniciales de Kanto', map: 505, x: 8, y: 11, scene: appears, arrives: [4, 5, 6], ends: [0x4131, 2] },

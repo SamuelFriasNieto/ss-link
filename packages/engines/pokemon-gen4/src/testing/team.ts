@@ -39,3 +39,13 @@ export function battleTeam(evolution: boolean): PartyMon[] {
     mon(158, 14, [44, 43, 55, 99]),
   ];
 }
+
+/** El margen hasta el nivel 41 evita diálogos de movimientos en mitad de la serie. */
+export function sharingTeam() {
+  const pair = battleTeam(false);
+  return Array.from({ length: 6 }, (_, index) => {
+    const mon = pair[index % 2];
+    const pid = mon.pid + 256 * index;
+    return { ...mon, pid, nature: pid % 25, level: 40, exp: 56660, moves: [{ id: 332, pp: 20 }] };
+  });
+}

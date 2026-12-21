@@ -108,7 +108,7 @@ const flag = (p: Player, id: number) => p.ask<number>({ op: 'flag', id });
 const scripted = (p: Player) => p.ask<number>({ op: 'scripted' });
 
 async function prepare(p: Player, name: string) {
-  await p.ask({ op: 'prepare', evolution: name === 'subir' || name === 'salvaje' });
+  await p.ask({ op: 'prepare', wild: name.includes('salvaje'), sharing: name === 'reparto', evolution: name === 'subir' || name === 'salvaje' });
   if (name.includes('liga')) {
     const flags = [data.clear];
     if (name !== 'sala-liga-lance') {
@@ -914,26 +914,14 @@ async function sharing(name: string): Promise<void> {
       }
       await p.run(60);
       await onStart?.();
-      for (let i = 0; i < (name === 'tope' ? 1800 : 400) && !(await inMap()); i++) {
-        if (name === 'tope') {
-          // A confirma el ataque. B sale de la pregunta de cambio tras cada rival.
-          await p.run(5, [i % 12 < 7 ? 'A' : 'B']);
-          await p.run(12);
-          if (shotsDir && i % 12 === 0) await p.ask({ op: 'shot', file: join(shotsDir, `${name}-${title}-${i}.png`) });
-          continue;
-        }
-        // Luchar y el primer movimiento. Después, B hasta salir de cualquier menú en el que se haya entrado; a ratos, también
-        // A: con un movimiento nuevo hay que decir que no a olvidar otro, y luego que sí a no aprenderlo.
-        for (const t of [[128, 85], [64, 45]] as Point[]) {
-          await p.run(6, [], t);
-          await p.run(30);
-        }
-        for (let n = 0; n < 4; n++) {
-          await p.run(6, [i % 3 === 2 && n % 2 ? 'A' : 'B']);
-          await p.run(20);
-        }
-        if (shotsDir && i % 5 === 0) await p.ask({ op: 'shot', file: join(shotsDir, `${name}-${title.replace(/\W+/g, '-')}-${String(i).padStart(3, '0')}.png`) });
+      // A confirma el primer ataque y B cancela la pregunta de cambio.
+      // Los toques a ciegas pueden abrir el equipo y quedarse sobre un huevo.
+      for (let i = 0; i < 1800 && !(await inMap()); i++) {
+        await p.run(5, [i % 12 < 7 ? 'A' : 'B']);
+        await p.run(12);
+        if (shotsDir && i % 36 === 0) await p.ask({ op: 'shot', file: join(shotsDir, name + '-' + title.replace(/\W+/g, '-') + '-' + i + '.png') });
       }
+      if (!(await inMap())) throw new Error('El combate de reparto no terminó: ' + title);
       for (let i = 0; i < 30; i++) {
         await p.run(6, ['B']);
         await p.run(30);
