@@ -35,3 +35,14 @@ test('si parar el motor falla, la ventana se puede cerrar igual', async () => {
   expect(closing.done).toBe(true);
   error.mockRestore();
 });
+
+test('un cambio rechazado no cierra la ventana ni impide cerrar después', async () => {
+  const stop = vi.fn(async (changing?: boolean) => {
+    if (changing) throw Error('combate');
+  });
+  const closing = new Closing(stop);
+  await expect(closing.changeGame()).rejects.toThrow('combate');
+  expect(closing.done).toBe(false);
+  await closing.shutdown();
+  expect(closing.done).toBe(true);
+});

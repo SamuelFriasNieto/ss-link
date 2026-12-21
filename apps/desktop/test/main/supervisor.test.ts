@@ -134,3 +134,16 @@ describe('EngineSupervisor', () => {
     });
   });
 });
+
+test('un cambio rechazado no mata al motor', async () => {
+  const { sup, children } = setup();
+  await sup.load('a.nds');
+  const changing = sup.stop(3000, true);
+  children[0].emit('message', { t: 'blocked', message: 'combate' });
+  await expect(changing).rejects.toThrow('combate');
+  expect(sup.running).toBe(true);
+  const retry = sup.stop(3000, true);
+  children[0].emit('message', { t: 'stopped' });
+  await retry;
+  expect(sup.running).toBe(false);
+});

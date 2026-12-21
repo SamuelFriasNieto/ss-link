@@ -121,7 +121,11 @@ describe('runEngineProcess', () => {
     port.receive({ t: 'room', peers: [] });
     port.receive({ t: 'net', from: 'p1', ch: 'x', msg: 1 });
     await flush();
-    expect(got).toEqual([{ t: 'load', romPath: 'a.nds' }, { t: 'room', peers: [] }, { t: 'net', from: 'p1', ch: 'x', msg: 1 }]);
+    expect(got).toEqual([
+      { t: 'load', romPath: 'a.nds' },
+      { t: 'room', peers: [] },
+      { t: 'net', from: 'p1', ch: 'x', msg: 1 },
+    ]);
     expect(port.posted.filter((m) => m.t === 'error')).toHaveLength(0);
   });
 
@@ -133,4 +137,17 @@ describe('runEngineProcess', () => {
     await flush();
     expect(parent.posted).toEqual([{ t: 'stopped' }]);
   });
+});
+
+test('el cambio rechazado llega al principal sin anunciar una parada', async () => {
+  const { parent } = start(() => ({
+    handle: async () => {},
+    stop: async (changing) => {
+      if (changing) throw Error('combate');
+    },
+  }));
+  parent.send({ t: 'load', romPath: 'a.nds' });
+  parent.send({ t: 'stop', changing: true });
+  await flush();
+  expect(parent.posted).toEqual([{ t: 'blocked', message: 'combate' }]);
 });

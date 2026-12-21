@@ -23,7 +23,7 @@ export interface EngineConfig {
 
 export interface HostLike {
   handle(m: ToEngine): Promise<void>;
-  stop(): Promise<void>;
+  stop(changing?: boolean): Promise<void>;
 }
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err)) || 'error sin mensaje';
@@ -47,10 +47,12 @@ export function runEngineProcess(parent: ParentLike, createHost: (config: Engine
   async function handle(m: ToEngine): Promise<void> {
     if (m.t === 'stop') {
       try {
-        await host?.stop();
-      } finally {
-        parent.postMessage({ t: 'stopped' });
+        await host?.stop(m.changing);
+      } catch (err) {
+        if (m.changing) return parent.postMessage({ t: 'blocked', message: message(err) });
+        fail(err);
       }
+      parent.postMessage({ t: 'stopped' });
       return;
     }
     if (m.t === 'load' && !host) {

@@ -15,6 +15,7 @@ export type SupervisorEvent = { t: 'engine-crashed'; code: number };
 const isStopped = (m: unknown) => typeof m === 'object' && m !== null && (m as { t?: unknown }).t === 'stopped';
 
 export class EngineSupervisor {
+  private reply?: (reason?: string) => void;
   private child: ChildLike | null = null;
   /** Procesos que matamos nosotros: su salida no es una caída. */
   private readonly expected = new WeakSet<ChildLike>();
@@ -43,7 +44,13 @@ export class EngineSupervisor {
       await this.stop(stopTimeoutMs);
       const child = this.spawn();
       this.child = child;
+      child.on('message', (m) => {
+        if (this.child !== child) return;
+        if (isStopped(m)) this.reply?.();
+        else if (m && typeof m === 'object' && 't' in m && m.t === 'blocked' && 'message' in m) this.reply?.(String(m.message));
+      });
       child.on('exit', (code: number) => {
+        if (this.child === child) this.reply?.('Se cerró el motor');
         if (this.child === child) this.child = null;
         if (!this.expected.has(child)) this.onEvent({ t: 'engine-crashed', code });
       });
@@ -54,22 +61,23 @@ export class EngineSupervisor {
     return run;
   }
 
-  /** Pide al motor que guarde y pare; espera su "stopped" como mucho `timeoutMs` y luego lo mata. */
-  async stop(timeoutMs = 3000): Promise<void> {
+  /** Solo al cerrar la app se permite forzar la salida por tiempo agotado. */
+  async stop(timeoutMs = 3000, changing = false): Promise<void> {
     const child = this.child;
     if (!child) return;
-    this.expected.add(child);
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, timeoutMs);
-      child.on('message', (m: unknown) => {
-        if (isStopped(m)) {
-          clearTimeout(timer);
-          resolve();
-        }
-      });
-      child.postMessage({ t: 'stop' });
+    if (!changing) this.expected.add(child);
+    await new Promise<void>((resolve, reject) => {
+      const timer = changing ? undefined : setTimeout(resolve, timeoutMs);
+      this.reply = (reason) => {
+        clearTimeout(timer);
+        if (reason && changing) reject(Error(reason));
+        else resolve();
+      };
+      child.postMessage(changing ? { t: 'stop', changing } : { t: 'stop' });
+    }).finally(() => {
+      this.reply = undefined;
     });
-    this.kill();
+    if (this.child === child) this.kill();
   }
 
   private kill(): void {
