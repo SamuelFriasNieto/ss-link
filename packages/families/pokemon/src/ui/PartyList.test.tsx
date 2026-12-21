@@ -325,3 +325,13 @@ describe('qué se enseña de cada uno', () => {
     expect(container.textContent).not.toContain(first.nickname);
   });
 });
+
+describe('los puntos de esfuerzo en la tarjeta', () => {
+  test('con `evYield`, la tarjeta los lleva; sin él, no', () => {
+    const { rerender } = render(<PartyList mons={[gator]} channel={quiet} evYield />);
+    hover('Gator');
+    expect(card().getByText('PE al derrotarlo: 2 Ataque · 1 Defensa')).toBeTruthy();
+    rerender(<PartyList mons={[gator]} channel={quiet} />);
+    expect(card().queryByText(/^PE al derrotarlo/)).toBeNull();
+  });
+});

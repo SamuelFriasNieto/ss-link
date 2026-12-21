@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
-import { type MonLook, speciesName, type WildMethod, type WildMon, type WildPeriod } from '@ss-link/family-pokemon';
-import { type DexState, MonSprite, PokeBallMark, useGameNames, useSprites } from '@ss-link/family-pokemon/ui';
+import { evYield, evYieldText, type MonLook, speciesName, type WildMethod, type WildMon, type WildPeriod } from '@ss-link/family-pokemon';
+import { type DexState, MonSprite, PokeBallMark, useEvYields, useGameNames, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { WildMsg, WildPanelMessage } from '../messages';
 
@@ -30,11 +30,13 @@ const levels = (m: WildMon) => (m.min === m.max ? `Nv. ${m.min}` : `Nv. ${m.min}
 
 /**
  * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio y la franja en el título, y un grupo por método
- * con cada especie, sus niveles, su probabilidad y los objetos que puede llevar. Sin nada que enseñar, no pinta nada.
+ * con cada especie, sus niveles, su probabilidad, los objetos que puede llevar y, si se quiere (`useEvYields`), los
+ * puntos de esfuerzo que da al derrotarlo. Sin nada que enseñar, no pinta nada.
  */
 export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> }) {
   const [msg, setMsg] = useState<WildMsg | null>(null);
   const names = useGameNames(channel);
+  const [evYields] = useEvYields();
   useEffect(() => {
     // Por el canal van también los nombres y los sprites, que no son de los salvajes.
     const sub = channel.on((m) => {
@@ -62,6 +64,7 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
           <ul className="party" aria-label={methodName(g.method)}>
             {g.mons.map((m) => {
               const mark = dexOf(m.species);
+              const evs = evYields ? evYield(m.species) : null;
               const items = m.items.map((it) => `${names.item(it.item) ?? `#${it.item}`} ${it.chance} %`).join(' · ');
               return (
                 <li key={m.species} className="wild-mon">
@@ -69,6 +72,11 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
                   <span className="mon-name">
                     {speciesName(m.species)}
                     {mark && <PokeBallMark dex={mark} />}
+                    {evs && (
+                      <small className="mon-ev" title={`PE al derrotarlo: ${evYieldText(evs)}`}>
+                        {evYieldText(evs, 'short')}
+                      </small>
+                    )}
                   </span>
                   {items && (
                     <span className="mon-item" title={items}>

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
-import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
+import { useEvYields } from '@ss-link/family-pokemon/ui';
+import { resetEvYieldsForTests, resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
 import type { PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
-import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { EncounterPanelMessage } from '../messages';
 import { EncounterPanel } from './EncounterPanel';
@@ -206,5 +207,35 @@ describe('panel del rival en combate', () => {
     const { container } = render(<EncounterPanel channel={ch} />);
     send({ t: 'names', moves: null, abilities: null, items: null });
     expect(container.textContent).toBe('');
+  });
+});
+
+describe('los puntos de esfuerzo que da al derrotarlo', () => {
+  beforeEach(resetEvYieldsForTests);
+  const line = () => screen.queryByText(/^PE al derrotarlo/);
+
+  test('de fábrica, la tarjeta del salvaje los lleva', () => {
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    expect(line()?.textContent).toBe('PE al derrotarlo: 1 PS');
+  });
+
+  test('y la de cada Pokémon del entrenador', () => {
+    chosen({ trainer: { show: true } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [hoothoot], active: [0], seen: [0] }] });
+    fireEvent.mouseEnter(screen.getByText('HOOTHOOT').closest('li')!);
+    expect(line()?.textContent).toBe('PE al derrotarlo: 1 PS');
+  });
+
+  test('si se han apagado, no', () => {
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    const set = renderHook(() => useEvYields()).result.current[1];
+    act(() => set(false));
+    expect(line()).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
 import { type GameNames, speciesName } from '@ss-link/family-pokemon';
-import { MonSummary, PartyList, useChartKind, useGameNames } from '@ss-link/family-pokemon/ui';
+import { MonSummary, PartyList, useChartKind, useEvYields, useGameNames } from '@ss-link/family-pokemon/ui';
 import { useEffect, useId, useState } from 'react';
 import type { EncounterMsg, EncounterPanelMessage, EncounterSide } from '../messages';
 import { type EncounterSettings, useEncounterSettings } from './settings';
@@ -30,6 +30,7 @@ export function EncounterPanel({ channel }: { channel: UiChannel<EncounterPanelM
 /** Los salvajes, con su tarjeta abierta (las gráficas debajo de la tabla, para que quepa en la columna). */
 function Wild({ foes, hidden, names }: { foes: EncounterSide[]; hidden: EncounterSettings['wild']['hidden']; names: GameNames }) {
   const [chart, setChart] = useChartKind();
+  const [evYields] = useEvYields();
   const baseId = useId();
   return (
     <>
@@ -39,7 +40,7 @@ function Wild({ foes, hidden, names }: { foes: EncounterSide[]; hidden: Encounte
           <div key={`${mon.pid}-${i}`} className="encounter">
             <h2>{speciesName(mon.species)} salvaje</h2>
             {facts.length > 0 && <p className="mono">{facts.join(' · ')}</p>}
-            <MonSummary mon={mon} id={`${baseId}-${i}`} chart={chart} onChart={setChart} layout="inline" hidden={hidden} names={names} />
+            <MonSummary mon={mon} id={`${baseId}-${i}`} chart={chart} onChart={setChart} layout="inline" hidden={hidden} names={names} evYield={evYields} />
           </div>
         );
       })}
@@ -52,6 +53,7 @@ function Wild({ foes, hidden, names }: { foes: EncounterSide[]; hidden: Encounte
  * y, si se ha elegido, los que aún no han salido como «?». Al pasar el ratón, la tarjeta.
  */
 function Trainers({ foes, settings, channel }: { foes: EncounterSide[]; settings: EncounterSettings['trainer']; channel: UiChannel<EncounterPanelMessage> }) {
+  const [evYields] = useEvYields();
   return (
     <>
       {foes.map((side, i) => (
@@ -63,6 +65,7 @@ function Trainers({ foes, settings, channel }: { foes: EncounterSide[]; settings
             hidden={settings.hidden}
             active={side.active}
             unseen={settings.hideUnseen ? side.mons.map((_, j) => j).filter((j) => !side.seen.includes(j)) : undefined}
+            evYield={evYields}
           />
         </div>
       ))}

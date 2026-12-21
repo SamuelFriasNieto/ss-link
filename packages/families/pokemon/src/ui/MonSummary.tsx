@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { baseStats, baseStatsTotal } from '../gen4/base-stats';
+import { evYield as evYieldOf, evYieldText } from '../gen4/ev-yield';
 import type { MonMove, StatSet } from '../gen4/pk4';
 import type { MonField } from '../mon-fields';
 import { type GameNames, gameNames } from '../names';
@@ -84,6 +85,7 @@ export function MonSummary({
   layout = 'beside',
   hidden,
   names = APP_NAMES,
+  evYield = false,
 }: {
   mon: MonCard;
   /** La línea de arriba: quién es. Sin ella, ya lo dice quien la enseña. */
@@ -96,7 +98,11 @@ export function MonSummary({
   hidden?: readonly MonField[];
   /** Cómo se llaman los movimientos y las habilidades (los de la ROM). Sin ella, los de la app. */
   names?: GameNames;
+  /** Si lleva los puntos de esfuerzo que da su especie al derrotarla (los rivales y los salvajes, no los equipos). */
+  evYield?: boolean;
 }) {
+  const evs = evYield ? evYieldOf(mon.species, mon.form) : null;
+  const evText = evs ? evYieldText(evs) : '';
   const shows = (f: MonField) => !hidden?.includes(f);
   const [showStats, showIvs, showEvs] = [shows('stats'), shows('ivs'), shows('evs')];
   const showNature = shows('nature');
@@ -125,6 +131,7 @@ export function MonSummary({
       {shows('ability') && mon.ability !== undefined && mon.ability > 0 && (
         <p className="mon-card-ability">Habilidad {names.ability(mon.ability)}</p>
       )}
+      {evText && <p className="mon-card-ev-yield">{`PE al derrotarlo: ${evText}`}</p>}
       {natureText && !natureInTable && <p className="mon-card-nature">{natureText}</p>}
       {table && (
         <div className="mon-card-body">
