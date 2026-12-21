@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["headless/**/*.ts", "states/**/*.ts", "scan/**/*.ts", "sprites/**/*.ts", "coop/**/*.ts"]
+  "include": ["**/*.ts"]
 }

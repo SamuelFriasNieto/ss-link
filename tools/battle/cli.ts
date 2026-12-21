@@ -12,7 +12,7 @@
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
-import { BATTLE_CONTEXT } from '../../packages/engines/pokemon-gen4/src/battle';
+import { BATTLE_CONTEXT } from '@ss-link/engine-pokemon-gen4/testing';
 import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
 import { hit, misread, type Reading, slotOffsets, turns } from './field';
@@ -51,7 +51,7 @@ const FOE = 1;
  */
 const STRONG = [[165, 999], [166, 999], [167, 999], [54, 332], [58, 30]] as const;
 /** Un entrenador de la Torre Bellsprout con tres Pokémon, y dónde ponerse para que rete. */
-const SAGE = { trainer: 51, map: 155, x: 20, y: 17 };
+import { game, missingRole, required, UnavailableTest } from '../game';
 let failed = 0;
 const check = (ok: boolean, what: string) => {
   console.log(`${ok ? 'bien' : 'MAL '}  ${what}`);
@@ -62,9 +62,14 @@ const check = (ok: boolean, what: string) => {
 const shown = (mons: PartyMon[]) => mons.map((m) => `${m.nickname} Nv. ${m.level} PS ${m.hp}/${m.maxHp} PP ${m.moves.map((x) => x.pp).join('/')}`).join(', ');
 
 async function main() {
+  const { roles } = await game(rom);
+  const reason = missingRole(difficulty ? [roles.approaching, roles.boss] : [roles.approaching]);
+  if (reason) return console.log('No disponible en este juego:', reason);
+  const SAGE = required(roles.approaching);
   const p = new Player('A', rom, sav);
   console.log(`juego: ${await p.label}${difficulty ? ` · dificultad ${difficulty}, a solas` : ''}`);
   await p.boot();
+  await p.ask({ op: 'prepare', evolution: false });
   const battle = () => p.ask<Battle>({ op: 'battle' });
   const party = async () => {
     const own = await p.ask<Party>({ op: 'party' });
@@ -77,7 +82,7 @@ async function main() {
   if (exp !== null) await p.ask({ op: 'exp', exp: Number(exp) });
   // Con el mapa en marcha (`set` llama al juego) y antes de armar la dificultad, que parte del equipo de ese momento.
   if (search) for (const [what, value] of STRONG) await p.ask({ op: 'set', slot: 0, what, value });
-  if (difficulty) {
+  if (difficulty === 'Hard' || difficulty === 'Harder') {
     await p.ask({ op: 'code' });
     await p.ask({ op: 'expect', partner: false });
     await p.ask({ op: 'solo', settings: { difficulty, bosses: null, trainers: null } satisfies DuoSettings });
@@ -94,7 +99,7 @@ async function main() {
     // Pegaso, que trae Pokémon de más: el combate es más duro y tu bando recibe daño.
     if (p.challenge && !held) {
       held = true;
-      await p.ask({ op: 'foes', trainer: 20 });
+      await p.ask({ op: 'foes', trainer: required(roles.boss).trainer });
       await p.ask({ op: 'alone' });
     }
     start = await battle();
@@ -106,7 +111,7 @@ async function main() {
   check(start.foes.length === 1, 'con un solo bando rival');
   check(side?.trainer !== null && side?.trainer !== undefined, `con el nombre del entrenador (${side?.trainer})`);
   if (difficulty) check(held && (side?.mons.length ?? 0) > 3, `con dificultad, el combate ha esperado y el rival trae más (${side?.mons.length})`);
-  else check(side?.mons.length === 3, 'con su equipo entero (3)');
+  else check(side?.mons.length === SAGE.size, 'con su equipo entero');
   check(JSON.stringify(side?.active) === '[0]', 'con el primero en el campo');
   // Tu bando: los mismos que la partida, en su orden, con el primero que puede luchar en el campo.
   const mine = start.player;
@@ -234,6 +239,10 @@ main()
     process.exit(failed ? 1 : 0);
   })
   .catch((e) => {
+    if (e instanceof UnavailableTest) {
+      console.log('No disponible en este juego:', e.message);
+      process.exit(0);
+    }
     console.error(e);
     process.exit(1);
   });

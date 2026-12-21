@@ -175,3 +175,13 @@ describe('checkRepo', () => {
     expect(rules(checkRepo(root))).toEqual(['platform', 'platform', 'platform']);
   });
 });
+
+test('solo las pruebas pueden importar /testing de motores y familias en los paquetes', () => {
+  const root = repo({
+    ...base,
+    'apps/demo/package.json': pkg('@ss-link/demo', { '@ss-link/engine-hgss': '*', '@ss-link/family-pokemon': '*' }),
+    'apps/demo/src/app.ts': "import '@ss-link/engine-hgss/testing'; export { x } from '@ss-link/family-pokemon/testing';",
+    'apps/demo/src/app.test.ts': "import '@ss-link/engine-hgss/testing';",
+  });
+  expect(rules(checkRepo(root))).toEqual(['testing', 'testing']);
+});

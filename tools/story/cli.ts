@@ -1,7 +1,8 @@
+import { game, requireSameProgram } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [--rom-b <rom>] [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
 // Sin jefes, da a Pegaso. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
 // igualmente una COPIA.
@@ -15,12 +16,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
-import { openBag, POCKET } from './bag';
+import { openBag, POCKET } from '@ss-link/engine-pokemon-gen4/testing';
 
 /** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
 const LIST_ONLY = '--listar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
+const partnerAt = args.indexOf('--rom-b');
+const partner = partnerAt < 0 ? null : resolve(from, args.splice(partnerAt, 2)[1]);
 const option = (name: string): string => {
   const i = args.indexOf(name);
   if (i < 0) return '';
@@ -32,11 +35,11 @@ const planPath = option('--plan');
 const listOnly = args[0] === LIST_ONLY;
 const [romArg, savArg, ...bossArgs] = args.slice(listOnly ? 1 : 0);
 if (!savArg) {
-  console.error('Uso: pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>] [--plan <plan.json>]');
+  console.error('Uso: pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [--rom-b <rom>] [jefe…] [--capturas <carpeta>] [--plan <plan.json>]');
   process.exit(1);
 }
 const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
-const bosses = bossArgs.length ? bossArgs : ['gym-falkner'];
+import { sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 
 const TO_THE_MAP: unknown = [
   { wait: 400 },
@@ -64,6 +67,7 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
+  if (partner) requireSameProgram(testData(id.match).program, (await game(partner)).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -135,6 +139,15 @@ async function main(): Promise<void> {
     !isUnavailable(trainers) && trainers.join() === inSave().trainers.join() && beaten().join() === inSave().bosses.join(),
     `recién abierta, lo vencido es lo que hay guardado (${inSave().bosses.length} jefes y ${inSave().trainers.length} entrenadores)`,
   );
+  const data = testData(id.match);
+  const bosses = bossArgs.length ? bossArgs : [data.storyBoss];
+  if (me.mapId !== data.outside.map) {
+    travel(emu, data.outside);
+    run(420);
+  }
+  const { reset } = sceneChecks(emu, data);
+  for (const boss of bosses) reset(boss);
+  const originallySaved = inSave().bosses;
   const missing = bosses.filter((b) => !beaten().includes(b));
   check(missing.length > 0, `la partida aún no tiene a ${bosses.join(', ')} (si no, la prueba no prueba nada)`);
 
@@ -150,7 +163,7 @@ async function main(): Promise<void> {
     'se le dan los jefes que le faltaban',
   );
   check(story.catchUp(bosses).length === 0, 'pedirlo otra vez no da nada más');
-  check(!missing.some((b) => inSave().bosses.includes(b)), 'sin guardar, no cuentan como guardados');
+  check(inSave().bosses.join() === originallySaved.join(), 'sin guardar, el cartucho sigue igual');
   shot('1-dado');
 
   // La mochila, abierta en el juego y leída por donde dice él.

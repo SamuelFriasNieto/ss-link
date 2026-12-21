@@ -6,8 +6,8 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame } from '@ss-link/core';
-import { loadVersions } from '@ss-link/engine-pokemon-gen4';
-import { encodePartyPk4, lookOf, type MonLook, type PartyMon, PK4_PARTY_SIZE, readParty, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
+import { setTeam } from '@ss-link/engine-pokemon-gen4/testing';
+import { lookOf, type MonLook, type PartyMon, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -58,8 +58,7 @@ function sheet(file: string, sprites: (Sprite | null)[], columns: number): void 
 async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
-  const version = loadVersions().find((v) => v.id === id?.match?.versionId);
-  if (!id?.match || !version) throw new Error('Hace falta una versión de HeartGold o SoulSilver con datos (versions/*.json)');
+  if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
@@ -103,27 +102,8 @@ async function main(): Promise<number> {
   run(400);
   for (const [b, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) press(b, after);
 
-  /** Dónde está el equipo, cuando ningún hueco está a medio descifrar: escribir encima de uno lo rompería. */
-  const partyAt = (): number => {
-    for (let tries = 0; tries < 600; tries++, run(1)) {
-      const view = emu.read('main');
-      const block = view?.u32(version.saveBlockPointer);
-      if (!view || !block) continue;
-      const at = block + version.saveBlock.party;
-      if (readParty(view, at)?.length === view.u32(at + 4)) return at;
-    }
-    throw new Error('No se encuentra el equipo: la partida no ha llegado al mapa');
-  };
-  const setTeam = (team: PartyMon[]) => {
-    const party = new Uint8Array(8 + 6 * PK4_PARTY_SIZE);
-    new DataView(party.buffer).setUint32(0, 6, true);
-    new DataView(party.buffer).setUint32(4, team.length, true);
-    team.forEach((m, i) => party.set(encodePartyPk4(m), 8 + i * PK4_PARTY_SIZE));
-    emu.write('main', partyAt(), party);
-  };
-
   for (const [t, team] of TEAMS.entries()) {
-    setTeam(team);
+    setTeam(emu, team);
     press('X', 60); // menú: la Pokédex, y debajo el equipo. La segunda vez el cursor ya está en él.
     if (t === 0) press('DOWN', 20);
     press('A', 150);

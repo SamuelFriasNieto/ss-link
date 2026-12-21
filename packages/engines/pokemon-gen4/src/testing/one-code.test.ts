@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 
-const SRC = join(__dirname, '..', '..', 'packages', 'engines', 'pokemon-gen4', 'src');
+const SRC = join(__dirname, '..');
 const files = ['duo-battle', 'exp-share'].flatMap((dir) => readdirSync(join(SRC, dir)).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts')).map((f) => join(dir, f)));
 
 test('hay algo que mirar', () => expect(files.length).toBeGreaterThan(2));

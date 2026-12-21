@@ -1,5 +1,6 @@
 // Un juego de verdad en su propio proceso (player.ts, ADR 0005), y cómo darle órdenes. Lo usan las pruebas con el juego
 // real que necesitan luchar, a solas o en pareja (cli.ts).
+import { UnavailableTest } from '../game';
 import { type ChildProcess, fork } from 'node:child_process';
 import { join } from 'node:path';
 import type { DuoChallenge, DuoOutcome, DuoPhase } from '@ss-link/family-pokemon';
@@ -37,7 +38,7 @@ export class Player {
     this.child.on('message', (a: Answer) => {
       const w = this.waiting.get(a.id);
       this.waiting.delete(a.id);
-      if ('error' in a) w?.no(new Error(`${name}: ${a.error}`));
+      if ('error' in a) w?.no(a.skipped ? new UnavailableTest(a.error) : new Error(`${name}: ${a.error}`));
       else w?.ok(a.result);
     });
     this.child.on('exit', (code) => this.waiting.forEach((w) => w.no(new Error(`${name} se ha cerrado (${code})`))));

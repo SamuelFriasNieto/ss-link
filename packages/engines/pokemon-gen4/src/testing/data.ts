@@ -1,0 +1,67 @@
+type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+/** Una visita a un mapa: llegar a una casilla, andar o hablar, y mirar qué pasa. */
+interface Visit {
+  what: string;
+  map: number;
+  x: number;
+  y: number;
+  /** Hacia dónde anda y cuántas casillas. */
+  walk?: [Direction, number];
+  /** Habla con quien tenga encima. */
+  talk?: boolean;
+  /** ¿Salta una escena (algo que espera a que pulses)? Sin dar al jefe y una vez dado. */
+  scene: { before: boolean; after: boolean };
+  /** Quién está solo sin dar al jefe y quién solo una vez dado, por el número de personaje que les pone el mapa. */
+  gone?: number[];
+  arrives?: number[];
+  /** Una vez dado, pulsando sin parar la escena tiene que acabar y dejar esta variable al menos así. */
+  ends?: [number, number];
+  /** Se puede dar estando ya en este mapa: aquí no hay nadie ni nada que cambie de golpe. */
+  open?: boolean;
+  /** Qué se pulsa para acabarla, si no es A (con A, César pide un Bonguri). */
+  with?: 'B';
+}
+interface Case {
+  /** El jefe, o un nombre para un grupo de entrenadores corrientes (`trainers`). */
+  boss: string;
+  /** Entrenadores corrientes que se dan en vez de un jefe (ADR 0033): no se cuentan, solo dejan de retarte. */
+  trainers?: number[];
+  /** El punto de la historia en el que el juego te enfrentaría a él. */
+  vars?: [number, number][];
+  flags?: number[];
+  clear?: number[];
+  /** Los objetos clave que tienen que verse en la mochila, uno por juego si cambian: [HeartGold, SoulSilver]. */
+  items?: [number, number][];
+  visits: Visit[];
+}
+
+type Role<T> = T | { ausente: string };
+type Tile = { map: number; x: number; y: number };
+type Trainer = Tile & { trainer: number; size: number };
+type Companion = Tile & {
+  walk: string; facing: number; variable: number; value: number; won: number;
+  before: readonly (readonly number[])[]; flags: readonly number[]; trainers: readonly number[];
+};
+export interface TestData {
+  program: string;
+  VARS: number;
+  FLAGS: number;
+  NOWHERE: number;
+  scenes: Case[];
+  dialogue: Tile;
+  outside: Tile;
+  maps: number;
+  samples: number[];
+  storyBoss: string;
+  clear: number;
+  roles: {
+    approaching: Role<Trainer>;
+    single: Role<{ trainer: number }>;
+    defeat: Role<{ trainer: number }>;
+    boss: Role<{ trainer: number; hard: number[]; harder: number[] }>;
+    companion: Role<Companion>;
+    secondCompanion: Role<Companion>;
+    league: Role<Tile & { seat: string; flag: number; door: number }>;
+    champion: Role<Tile & { seat: string; hall: number }>;
+  };
+}

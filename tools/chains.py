@@ -4,7 +4,7 @@ Uso: python chains.py <out> <dump_run1>:<objetivo_hex> <dump_run2>:<objetivo_hex
 """
 import struct, sys
 
-BASE = 0x02000000
+BASE = None
 MAXOFF = 0x40000
 out = sys.argv[1]
 runs = []
@@ -12,7 +12,13 @@ for arg in sys.argv[2:]:
     name, target = arg.split(':')
     data = open(f'{out}/{name}.ram', 'rb').read()
     words = struct.unpack(f'<{len(data) // 4}I', data)
-    runs.append((words, int(target, 16)))
+    # La región principal de la DS está alineada al tamaño del volcado completo.
+    address = int(target, 16)
+    base = address - address % len(data)
+    if BASE is not None and BASE != base:
+        sys.exit('Los objetivos deben pertenecer a la misma región de memoria')
+    BASE = base
+    runs.append((words, address))
 
 
 def pointers_to(words, target, maxoff):

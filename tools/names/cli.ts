@@ -2,8 +2,10 @@
 // cuántos hay, cuántos difieren (y los diez primeros) y cuántos huecos la app no nombra. Y el sitio de cada mapa (#135):
 // cuántos de los 540 tienen nombre, y el de unos cuantos.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
-import { gameText } from '@ss-link/engine-pokemon-gen4';
-import { abilityName, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
+import { identifyRom, isUnavailable, PortRegistry, ROM, startSession } from '@ss-link/core';
+import { testData } from '@ss-link/engine-pokemon-gen4/testing';
+import { plugins } from '../../apps/desktop/src/plugins';
+import { GAME_TEXT, abilityName, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { differences, unnamed } from './compare';
@@ -21,12 +23,16 @@ const LISTS: [NameKind, string, (id: number) => string | null][] = [
   ['item', 'objetos', itemName],
 ];
 
-/** Unos mapas de las partidas de prueba (README) y la Liga. */
-const SAMPLE_MAPS = [35, 60, 156, 300];
-
 async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const text = gameText({ read: async (offset, length) => rom.slice(offset, offset + length) });
+  const id = await identifyRom(rom, romPath, plugins);
+  if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
+  const { maps, samples } = testData(id.match);
+  const ports = new PortRegistry();
+  ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
+  const session = startSession(id, { ...plugins, features: [] }, ports);
+  const text = session.ctx.capabilities.get(GAME_TEXT);
+  if (isUnavailable(text)) throw new Error(text.reason);
   let failures = 0;
   for (const [kind, label, app] of LISTS) {
     const names = await text.names(kind);
@@ -40,10 +46,10 @@ async function main(): Promise<number> {
     console.log(`${label}: ${names.length} nombres, ${diff.length} distintos, ${gaps.length} que la app no nombra`);
     for (const d of diff.slice(0, 10)) console.log(`  ${d.id} «${d.app ?? '(sin nombre)'}» → «${d.game}»`);
   }
-  const named = (await Promise.all(Array.from({ length: 540 }, (_, map) => text.place!(map)))).filter((p) => p !== null);
-  console.log(`sitios: ${named.length} de 540 mapas con nombre`);
+  const named = (await Promise.all(Array.from({ length: maps }, (_, map) => text.place!(map)))).filter((p) => p !== null);
+  console.log(`sitios: ${named.length} de ${maps} mapas con nombre`);
   if (!named.length) failures++;
-  for (const map of SAMPLE_MAPS) console.log(`  mapa ${map} → «${(await text.place!(map)) ?? '(sin nombre)'}»`);
+  for (const map of samples) console.log(`  mapa ${map} → «${(await text.place!(map)) ?? '(sin nombre)'}»`);
   return failures;
 }
 
