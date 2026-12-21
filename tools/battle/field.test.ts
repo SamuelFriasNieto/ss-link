@@ -67,8 +67,7 @@ describe('slotOffsets', () => {
 test('rechaza el cambio aunque el motor ya anuncie al siguiente rival antes del diálogo', () => {
   const button = battleButton();
   expect(button([16, 16, 16])).toBe('A');
-  expect(button([0, 16, 16])).toBe('B');
-  for (let i = 0; i < 100; i++) button([0, 16, 16]);
+  for (let i = 0; i < 60; i++) expect(button([0, 16, 16])).toBe('B');
   expect(button([0, 16, 16])).toBe('A');
   expect(button([0, 0, 16])).toBe('B');
 });
