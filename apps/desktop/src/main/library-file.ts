@@ -42,6 +42,15 @@ function missing(err: unknown) {
   return (err as NodeJS.ErrnoException).code === 'ENOENT';
 }
 
+function list(dir: string): string[] {
+  try {
+    return readdirSync(dir);
+  } catch (err) {
+    if (missing(err)) return [];
+    throw err;
+  }
+}
+
 export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibrary {
   const file = join(root, 'rom-library.json');
   const saves = join(root, 'saves');
@@ -68,17 +77,18 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
     },
     saves() {
       const times = new Map<string, number>();
-      let files: string[];
-      try {
-        files = readdirSync(saves);
-      } catch (err) {
-        if (missing(err)) return times;
-        throw err;
-      }
-      for (const name of files) {
+      for (const name of list(saves)) {
         if (/\.sav$/i.test(name)) times.set(name.slice(0, -4), statSync(join(saves, name)).mtimeMs);
       }
       return times;
+    },
+    stateAndBackupNames() {
+      const names = list(join(root, 'states'));
+      for (const file of list(saves)) {
+        const backup = /^(.+)\.sav(?:\.estado)?\.bak$/i.exec(file);
+        if (backup) names.push(backup[1]);
+      }
+      return names;
     },
     async inspect(path) {
       const id = await identifyRom(await readFile(path), path, plugins);

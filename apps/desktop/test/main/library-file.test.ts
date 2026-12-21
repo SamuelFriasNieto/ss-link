@@ -38,3 +38,31 @@ test('una lista dañada no se sustituye ni permite salir de saves', async ({ onT
   await expect(s.lib.add(s.path)).rejects.toThrow();
   expect(readFileSync(s.file, 'utf8')).toBe(bad);
 });
+
+test('la última ROM ilegible no impide abrir otra ni adopta su partida', async ({ onTestFinished }) => {
+  const s = setup();
+  onTestFinished(s.cleanup);
+  const old = join(s.root, 'Rota.nds');
+  writeFileSync(old, '');
+  mkdirSync(join(s.root, 'saves'));
+  writeFileSync(join(s.root, 'saves/Rota.sav'), 'anterior');
+  await s.lib.migrate(old);
+  expect((await s.lib.add(s.path, true))?.save).toBe('Juego');
+  writeFileSync(old, romWithCode('IPGS'));
+  expect(await s.lib.add(old)).toBeNull();
+  expect(readFileSync(join(s.root, 'saves/Rota.sav'), 'utf8')).toBe('anterior');
+});
+
+test('los estados y las copias de seguridad sin .sav también reservan su nombre', async ({ onTestFinished }) => {
+  const s = setup();
+  onTestFinished(s.cleanup);
+  const dir = join(s.root, 'states/Juego');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, '1.state'), 'estado');
+  mkdirSync(join(s.root, 'saves'));
+  writeFileSync(join(s.root, 'saves/Juego (2).sav.bak'), 'anterior');
+  writeFileSync(join(s.root, 'saves/Juego (3).sav.estado.bak'), 'anterior');
+  await s.lib.migrate();
+  expect((await s.lib.add(s.path, true))?.save).toBe('Juego (4)');
+  expect(readFileSync(join(dir, '1.state'), 'utf8')).toBe('estado');
+});

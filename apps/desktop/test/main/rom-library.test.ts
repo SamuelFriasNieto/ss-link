@@ -19,6 +19,7 @@ function setup(last?: string) {
     exists: (path: string) => files.has(path),
     inspect: async (path: string) => ({ path, sha1: 'a'.repeat(40), game: 'Plata', version: 'es' }),
     saves: () => saves,
+    stateAndBackupNames: () => [],
     ask: async (_message: string, choices: string[]) => {
       questions.push(choices);
       return answers.shift() ?? -1;

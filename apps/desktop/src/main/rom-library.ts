@@ -21,6 +21,7 @@ export interface LibraryStore {
   exists(path: string): boolean;
   inspect(path: string): Promise<Rom>;
   saves(): Map<string, number>;
+  stateAndBackupNames(): string[];
   /** Índice elegido o -1 al cancelar. */
   ask(message: string, choices: string[], defaultId?: number): Promise<number>;
 }
@@ -41,7 +42,10 @@ export class RomLibrary {
     if (this.store.read()) return;
     const entries: Entry[] = [];
     if (last && this.store.exists(last)) {
-      entries.push(fresh(await this.store.inspect(last), parse(last).name));
+      // La app anterior recordaba incluso archivos que luego no podía abrir.
+      // Si no podemos identificarlos, la partida queda reservada en disco.
+      const rom = await this.store.inspect(last).catch(() => null);
+      if (rom) entries.push(fresh(rom, parse(last).name));
     }
     this.store.write(entries);
   }
@@ -118,6 +122,8 @@ export class RomLibrary {
       if (old) return this.select(entries, { ...old, ...rom });
       if (reserved && i === matches.length) return this.select(entries, fresh(rom, reserved));
     }
+    // Sin .sav también puede haber un estado rápido o una copia de seguridad.
+    for (const name of this.store.stateAndBackupNames()) occupied.add(key(name));
     let save = base;
     for (let n = 2; occupied.has(key(save)) || disk.has(key(save)); n++) save = base + ' (' + n + ')';
     return this.select(entries, fresh(rom, save));
