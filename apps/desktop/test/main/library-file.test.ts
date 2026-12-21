@@ -66,3 +66,15 @@ test('los estados y las copias de seguridad sin .sav también reservan su nombre
   expect((await s.lib.add(s.path, true))?.save).toBe('Juego (4)');
   expect(readFileSync(join(dir, '1.state'), 'utf8')).toBe('estado');
 });
+
+test('actualiza etiquetas antiguas sin perder ids, y rechaza juegos desconocidos en el selector', async ({ onTestFinished }) => {
+  const s = setup();
+  onTestFinished(s.cleanup);
+  await s.lib.migrate(s.path);
+  const [entry] = JSON.parse(readFileSync(s.file, 'utf8'));
+  writeFileSync(s.file, JSON.stringify([{ ...entry, game: 'Pokémon SoulSilver', code: undefined }]));
+  await s.lib.migrate();
+  expect(JSON.parse(readFileSync(s.file, 'utf8'))[0]).toMatchObject({ id: entry.id, game: 'soul-silver', code: 'IPGS' });
+  writeFileSync(s.path, romWithCode('ZZZZ'));
+  await expect(s.lib.preview(s.path)).rejects.toThrow(/compatible/);
+});

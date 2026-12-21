@@ -152,3 +152,29 @@ test('no entrega al motor una asociación si falla la migración', async () => {
   const session = new LibrarySession(s.lib, a);
   await expect(session.load(a)).rejects.toThrow('disco lleno');
 });
+
+test('el selector solo abre ids activos y conserva la partida al localizar', async () => {
+  const s = setup(a);
+  const session = new LibrarySession(s.lib, a);
+  const [first] = await session.list();
+  expect(first).toMatchObject({ name: 'Juego.nds', missing: false });
+  s.files.delete(a);
+  expect((await session.list())[0].missing).toBe(true);
+  await session.preview(b);
+  expect(await session.accept(first.id)).toMatchObject({ id: first.id, save: 'Juego', path: b });
+  expect(await session.path(first.id)).toBe(b);
+  await session.remove(first.id);
+  expect(await session.list()).toEqual([]);
+  await expect(session.path(first.id)).rejects.toThrow();
+  await expect(session.path('/archivo.nds')).rejects.toThrow();
+});
+
+test('la confirmación solo sirve para el archivo mostrado', async () => {
+  const s = setup();
+  const session = new LibrarySession(s.lib);
+  await session.preview(a);
+  const inspect = s.store.inspect;
+  s.store.inspect = async (path) => ({ ...(await inspect(path)), sha1: 'b'.repeat(40) });
+  await expect(session.accept()).rejects.toThrow(/cambiado/);
+  expect(s.store.read()).toEqual([]);
+});
