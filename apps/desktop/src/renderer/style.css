@@ -1580,6 +1580,7 @@ p.mon-card-nature {
 .selector button { padding: 9px 16px; font-weight: 600; }
 .selector .play-game { color: var(--bg); background: var(--accent); padding-inline: 24px; }
 .selector .play-game:hover { filter: brightness(1.1); }
+.game-cover canvas { width: 100%; }
 .game-cover {
   width: 76px;
   aspect-ratio: 1;

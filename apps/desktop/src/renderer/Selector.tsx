@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { LibraryApi, RomRow } from '../preload/preload';
 
 type Catalog = Awaited<ReturnType<LibraryApi['catalog']>>;
@@ -22,14 +22,36 @@ const languages: Record<string, string> = {
 };
 const language = (rom: RomRow) => languages[rom.code?.[3] ?? ''] ?? 'Idioma desconocido';
 
-function Cover({ game }: { game: Game }) {
+function Cover({ game, api }: { game: Game; api: LibraryApi }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void api
+      .cover(game.id)
+      .then(async (bytes) => {
+        if (!bytes || !active) return;
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+        const ctx = canvas.current?.getContext('2d');
+        if (active && ctx) {
+          ctx.drawImage(bitmap, 0, 0, 384, 384);
+          setReady(true);
+        }
+        bitmap.close();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [api, game.id]);
   const initials = game.name
     .split(' ')
     .at(-1)
     ?.replace(/[^A-Z]/g, '');
   return (
     <span className="game-cover" aria-hidden="true">
-      {initials || game.name[0]}
+      {!ready && (initials || game.name[0])}
+      <canvas hidden={!ready} width={384} height={384} ref={canvas} />
     </span>
   );
 }
@@ -111,7 +133,7 @@ export function Selector({ api, play, ref }: { api: LibraryApi; play: (path: str
     const count = rows(game).length;
     return (
       <article className={hero ? 'featured' : ''} key={game.id}>
-        <Cover game={game} />
+        <Cover game={game} api={api} />
         <div className="game-info">
           {hero && <small>Último juego</small>}
           {hero ? <h1>{game.name}</h1> : <strong>{game.name}</strong>}

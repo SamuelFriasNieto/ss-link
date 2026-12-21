@@ -12,6 +12,7 @@ const games = [
 const row = { name: 'Juego.nds', id: 'a', path: '/a/Juego.nds', game: 'one', missing: false, code: 'IPGS', verified: true };
 function show(entries: RomRow[] = []) {
   const api: LibraryApi = {
+    cover: async () => null,
     catalog: async () => ({ games, entries }),
     preview: vi.fn(async () => ({ game: 'one', verified: true, name: 'Juego.nds' })),
     accept: vi.fn(async () => 'a'),

@@ -21,7 +21,8 @@ beforeEach(() => {
   stubBrowser();
   const api: SslinkApi = {
     library: {
-      catalog: async () => ({games:[],entries:[]}), preview: async () => null,
+      cover: async () => null,
+    catalog: async () => ({games:[],entries:[]}), preview: async () => null,
       accept: async () => null, remove: async () => {}, path: async () => '',
     },
     pickRom: async () => null,

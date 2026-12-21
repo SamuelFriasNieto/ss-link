@@ -12,6 +12,7 @@ export interface RomRow {
 }
 
 export interface LibraryApi {
+  cover(id: string): Promise<Uint8Array | null>;
   catalog(): Promise<{ games: { id: string; name: string }[]; entries: RomRow[] }>;
   preview(): Promise<{ game: string | null; verified: boolean; name: string } | null>;
   accept(locate?: string): Promise<string | null>;
@@ -38,6 +39,7 @@ export interface SslinkApi {
 
 const api: SslinkApi = {
   library: {
+    cover: (id) => ipcRenderer.invoke('cover', id),
     catalog: () => ipcRenderer.invoke('catalog'),
     preview: () => ipcRenderer.invoke('preview-rom'),
     accept: (id) => ipcRenderer.invoke('accept-rom', id),

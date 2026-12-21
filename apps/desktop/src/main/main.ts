@@ -1,11 +1,12 @@
 // Proceso principal: ventana aislada (sin Node), un proceso de motor por ROM y el canal entre ambos (ADR 0005).
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeImage, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
+import { cover } from './covers';
 import { Closing } from './closing';
 import { devOptions, half } from './dev-options';
 import { plugins } from '../plugins';
@@ -140,6 +141,13 @@ function run(): void {
   if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room }));
   const games = plugins.engines.flatMap(e => e.games.map(({id,name}) => ({id,name})));
+  ipcMain.handle('cover', (_,id:string) => {
+    const game = plugins.engines.flatMap(e => e.games).find(g => g.id === id);
+    if (!game) return null;
+    return cover(join(app.getPath('userData'), 'covers'), game.coverUrl, fetch, bytes =>
+      bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47 &&
+      bytes.readUInt32BE(16) <= 2048 && bytes.readUInt32BE(20) <= 2048 && !nativeImage.createFromBuffer(bytes).isEmpty());
+  });
   ipcMain.handle('catalog', async () => ({games, entries:await session.list()}));
   ipcMain.handle('preview-rom', async () => {
     const path = await choose(readConfig().lastRom);
