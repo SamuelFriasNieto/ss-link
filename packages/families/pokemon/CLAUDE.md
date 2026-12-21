@@ -27,3 +27,4 @@ Familia Pokémon (capa `family`, solo depende de `@ss-link/core`; React solo en 
 - `@ss-link/family-pokemon/ui/testing`: `resetGameNamesForTests` y similares, para los tests de interfaz. No es API de la app.
 
 - `LEVEL_CAP` (ADR 0056) es opcional, sin respaldo de familia. El motor calcula el siguiente líder y el tope efectivo y limita las entregas de experiencia de combate según las reglas de su generación.
+- `WILD_ENCOUNTERS` (ADR 0060), sin respaldo de familia: `here()`, los salvajes del mapa actual por método (`WildMethod`), con la franja o estación (`WildPeriod`) solo si la tabla cambia con ella. Las dos listas crecen con cada juego: quien las enseñe necesita un nombre genérico para lo que no conozca. El nombre del sitio es `GAME_TEXT.place`.

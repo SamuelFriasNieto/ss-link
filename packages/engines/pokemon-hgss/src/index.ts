@@ -1,5 +1,5 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, isUnavailable, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -20,6 +20,8 @@ import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT } from './story/story';
 import { gameText } from './text/names';
+import { loadHeldItems } from './wild/items';
+import { wildEncounters } from './wild/wild-encounters';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
@@ -86,6 +88,26 @@ export const hgssEngine: EnginePlugin = {
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
+    // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Los objetos que
+    // pueden llevar salen de la ROM la primera vez que se piden.
+    if (watch && memory && region !== undefined) {
+      // Se leen una sola vez: una ROM sin esos datos no los tendrá después.
+      let items: ReadonlyMap<number, WildItem[]> | null = null;
+      let asked = false;
+      provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wildEncounters({
+        field: () => watch.read()?.at ?? null,
+        read: (address, length) => memory.read(region, { address, length })?.raw ?? null,
+        // La de la consola, como los salvajes en pareja (ADR 0050).
+        hour: () => new Date().getHours(),
+        items() {
+          if (!asked && romFile) {
+            asked = true;
+            loadHeldItems(romFile).then((m) => (items = m), () => undefined);
+          }
+          return items;
+        },
+      }), 'engine'));
+    }
     if (watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {

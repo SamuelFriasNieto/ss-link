@@ -380,3 +380,55 @@ export interface LevelCap {
 }
 
 export const LEVEL_CAP = defineKey<LevelCap>('pokemon.level-cap');
+
+/**
+ * Cuándo vale una tabla de salvajes (ADR 0060): la franja del día (HG/SS, Platino) o la estación (Blanco/Negro). Lista
+ * que crece con cada juego.
+ */
+export type WildPeriod = 'morning' | 'day' | 'night' | 'spring' | 'summer' | 'autumn' | 'winter';
+
+/**
+ * Cómo se encuentra un grupo de salvajes (ADR 0060). Lista cerrada que crece con cada juego: quien la enseñe debe tener un
+ * nombre genérico para un método que no conozca.
+ */
+export type WildMethod = 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod';
+
+/** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
+export interface WildItem {
+  item: number;
+  chance: number;
+}
+
+/** Una especie de un grupo, con todos sus huecos juntos. */
+export interface WildMon {
+  /** Número nacional. */
+  species: number;
+  min: number;
+  max: number;
+  /** Probabilidad, en tanto por ciento, de que salga en este grupo. */
+  chance: number;
+  /** Vacío si no lleva ninguno o aún no se sabe. */
+  items: WildItem[];
+}
+
+export interface WildGroup {
+  method: WildMethod;
+  /** De más a menos probable. */
+  mons: WildMon[];
+}
+
+export interface WildHere {
+  /** Solo si los salvajes de este mapa cambian con ella; null si son siempre los mismos. */
+  period: WildPeriod | null;
+  /** Vacío: en este mapa no salen salvajes. */
+  groups: WildGroup[];
+}
+
+/** Los salvajes que pueden salir (ADR 0060). El nombre del sitio está en `GAME_TEXT.place`. */
+export interface WildEncounters {
+  /** Los del mapa donde está el jugador, ahora. No disponible sin mapa en marcha (un combate, el título). */
+  here(): WildHere | Unavailable;
+}
+
+/** Sin respaldo de familia: cada motor sabe dónde están sus tablas de encuentros. */
+export const WILD_ENCOUNTERS = defineKey<WildEncounters>('pokemon.wild-encounters');
