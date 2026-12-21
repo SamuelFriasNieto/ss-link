@@ -80,7 +80,7 @@ describe('identifyHgss', () => {
   const v = loadVersions();
 
   test('exacta por la huella', () => {
-    expect(identifyHgss(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({ engineId: 'pokemon-hgss', gameId: 'game', level: 'exact', versionId: 'soul-silver-es' });
+    expect(identifyHgss(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({ engineId: 'pokemon-hgss', gameId: 'soul-silver', level: 'exact', versionId: 'soul-silver-es' });
   });
 
   test('HeartGold Europa, exacta por la huella', () => {
@@ -147,9 +147,9 @@ function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS'
   return ctx.capabilities;
 }
 
-const exact: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'game', level: 'exact', versionId: 'soul-silver-es', label: 'SS ES' };
+const exact: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: 'exact', versionId: 'soul-silver-es', label: 'SS ES' };
 const code: EngineMatch = { ...exact, level: 'code' };
-const prefix: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'game', level: 'prefix', versionId: null, label: 'SoulSilver (IPGE)' };
+const prefix: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: 'prefix', versionId: null, label: 'SoulSilver (IPGE)' };
 
 describe('capacidades del motor', () => {
   test('con la versión exacta lee posición y equipo por el puntero al bloque de partida', () => {
@@ -432,7 +432,7 @@ describe('versión sin datos (otro idioma o región)', () => {
 
 describe('BATTLE', () => {
   const HG = 'eb47ab4ba0326ae842135f62c7ec68cf85c9785f';
-  const hg: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'game', level: 'exact', versionId: 'heart-gold-en', label: 'HG EU' };
+  const hg: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'heart-gold', level: 'exact', versionId: 'heart-gold-en', label: 'HG EU' };
   const hgByCode: EngineMatch = { ...hg, level: 'code', label: 'HG (no verificada)' };
   const at = (addr: number) => addr - MAIN.base;
 
@@ -497,7 +497,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
       events: new EventBus<CoreEvents>(),
       memory: (region, part) => game.memory.read(region ?? 'main', part),
     };
-    const match: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'game', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' };
+    const match: EngineMatch = { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' };
     const active = hgssEngine.activate(ctx, match);
     const interaction = ctx.capabilities.get(FRIEND_INTERACTION);
     expect(isUnavailable(interaction)).toBe(false);
@@ -526,7 +526,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
       events: new EventBus<CoreEvents>(),
       memory: () => null,
     };
-    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', gameId: 'game', level: 'prefix', versionId: null, label: 'x' });
+    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: 'prefix', versionId: null, label: 'x' });
     expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(WILD_ENCOUNTERS))).toBe(true);
   });
@@ -542,7 +542,7 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
       events: new EventBus<CoreEvents>(),
       memory: () => null,
     };
-    const active = hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', gameId: 'game', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    const active = hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
     return { ctx, active };
   };
 
@@ -569,7 +569,7 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
 describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => {
   const activate = (ports: PortRegistry, versionId: string | null) => {
     const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
-    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', gameId: 'game', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
     return ctx.capabilities.get(EXP_SHARE);
   };
 

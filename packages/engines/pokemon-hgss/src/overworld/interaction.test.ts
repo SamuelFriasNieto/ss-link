@@ -100,7 +100,7 @@ test('con huellas únicas registrar el motor y mostrar amigos no instala nada ha
   const capabilities = new CapabilityRegistry();
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
-  const match = { engineId: 'pokemon-hgss', gameId: 'game', level: 'prefix' as const, versionId: null, label: 'HGSS' };
+  const match = { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: 'prefix' as const, versionId: null, label: 'HGSS' };
   const engine = hgssEngine.activate({
     ports, capabilities, match, events: new EventBus<CoreEvents>(),
     rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGX' }, systemId: 'nds' },
