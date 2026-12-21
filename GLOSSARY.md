@@ -20,6 +20,10 @@ _Evitar_: save, guardado, archivo de guardado
 Una foto del momento exacto del emulador, en uno de sus huecos, que no sustituye a la partida.
 _Evitar_: save state, punto de guardado
 
+**Motor**:
+Lo que sabe jugar a todos los juegos de una generación de una consola, como la cuarta en DS (HeartGold, SoulSilver, Diamante, Perla y Platino); cada juego y cada versión le llegan como datos.
+_Evitar_: emulador, núcleo
+
 ## La sala
 
 **Sala**:
