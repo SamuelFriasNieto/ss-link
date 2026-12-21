@@ -110,6 +110,9 @@
   --picked-line: light-dark(#8ba6e6, #4f6597);
   --ball-red: light-dark(#d03a32, #ef5a50);
   --ball-white: light-dark(#ffffff, #f2f2f2);
+  /* El rosa de la enfermera del Centro Pokémon: el botón de curar (ADR 0063). */
+  --nurse: light-dark(#c2366f, #f48fb8);
+  --nurse-glow: light-dark(#f7c6db, #5a2440);
   --hp-good: #4fc26b;
   --hp-low: #e8b93f;
   --hp-danger: #e0584f;
@@ -833,6 +836,113 @@ select {
 .dex-seen .dex-bottom,
 .dex-seen .dex-button {
   fill: none;
+}
+
+/* «Tu equipo»: el título y, a su derecha, el botón de curar (ADR 0063); el aviso, debajo, a lo ancho. */
+.status-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 8px;
+}
+
+.status-head h2 {
+  margin: 0;
+  flex: 1;
+}
+
+.heal-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px 2px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
+}
+
+.heal-button:not([aria-disabled='true']):hover,
+.heal-button:not([aria-disabled='true']):focus-visible {
+  border-color: var(--nurse);
+  color: var(--nurse);
+  box-shadow: 0 0 0 3px var(--nurse-glow);
+}
+
+.heal-button[aria-disabled='true'] {
+  background: none;
+  color: var(--disabled);
+  cursor: default;
+}
+
+.heal-button[aria-disabled='true'] .heal-mark {
+  opacity: 0.45;
+}
+
+.heal-button.healing {
+  color: var(--nurse);
+  border-color: var(--nurse);
+  animation: heal-glow 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes heal-glow {
+  from { box-shadow: 0 0 0 0 var(--nurse-glow); }
+  to { box-shadow: 0 0 0 5px var(--nurse-glow); }
+}
+
+.heal-mark {
+  flex: none;
+  stroke-width: 1;
+}
+
+.heal-mark-top { fill: var(--ball-red); }
+.heal-mark-bottom { fill: var(--ball-white); }
+.heal-mark-ring { fill: none; stroke: var(--text); }
+.heal-mark-cross { fill: var(--ball-white); stroke: var(--ball-red); stroke-width: 0.5; }
+
+.heal-button.healing .heal-mark {
+  animation: heal-spin 1.2s linear infinite;
+}
+
+@keyframes heal-spin {
+  to { transform: rotate(360deg); }
+}
+
+.heal-mark {
+  transform-origin: 50% 50%;
+}
+
+.heal-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.heal-note.ok {
+  color: var(--nurse);
+  font-weight: 600;
+  animation: heal-note-in 0.3s ease-out;
+}
+
+@keyframes heal-note-in {
+  from { opacity: 0; transform: translateY(-3px); }
+}
+
+/* Las barras de PS crecen poco a poco al curar, en vez de saltar. */
+.hp::-webkit-meter-optimum-value,
+.hp::-webkit-meter-suboptimum-value,
+.hp::-webkit-meter-even-less-good-value {
+  transition: width 0.6s ease-out, background-color 0.6s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heal-button.healing,
+  .heal-button.healing .heal-mark,
+  .heal-note.ok {
+    animation: none;
+  }
 }
 
 /* Los puntos de esfuerzo que da, en corto, detrás del nombre (el largo, en su title). */
