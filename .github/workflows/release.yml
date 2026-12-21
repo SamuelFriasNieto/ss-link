@@ -1,5 +1,7 @@
-# Publicación automática (ADR 0017): cada vez que se une algo a main que cambia la app, se publica una versión nueva y
-# las apps instaladas la descargan solas. En los PR que tocan la publicación se ensaya todo, sin publicar.
+# Publicación con release-please (ADR 0017). Al unir algo a main, release-please pone al día su PR de versión (el número
+# que toca y el changelog). Al unir ese PR crea la etiqueta y la versión en borrador; aquí se construye y se ensaya el
+# instalador, se sube al borrador y se publica, y las apps instaladas la descargan solas. En los PR que tocan la
+# publicación se ensaya todo, sin publicar.
 name: Publicar
 
 on:
@@ -8,6 +10,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .release-please-manifest.json
+      - release-please-config.json
       - apps/desktop/build.mjs
       - apps/desktop/scripts/**
       - apps/desktop/src/build/**
@@ -19,7 +23,7 @@ on:
 permissions:
   contents: read
 
-# De una en una y en orden. Si se unen varios cambios seguidos, la siguiente versión los lleva todos.
+# De una en una y en orden.
 concurrency:
   group: publicar-${{ github.ref }}
 
@@ -29,33 +33,58 @@ defaults:
 
 # Las acciones van fijadas por commit, no por etiqueta: de aquí sale lo que se instala solo en los PC de los amigos.
 jobs:
-  version:
-    name: Qué versión toca
+  # Solo al unir a main. No ejecuta código del repositorio: lee su configuración y escribe el PR, la etiqueta y el borrador.
+  release-please:
+    name: PR de versión
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      version: ${{ steps.release.outputs.version }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  rehearsal:
+    name: Versión de ensayo
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0 # con las etiquetas, para saber cuál fue la última versión
+          fetch-depth: 0 # con las etiquetas, para ensayar la actualización desde la última versión
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - id: next
-        run: node tools/release/next.mjs ${{ github.event_name == 'pull_request' && '--rehearse' || '' }} | tee -a "$GITHUB_OUTPUT"
+        run: node tools/release/next.mjs | tee -a "$GITHUB_OUTPUT"
 
   installer:
     name: Instalador
-    needs: version
-    if: needs.version.outputs.version != ''
+    needs: [release-please, rehearsal]
+    # Una de las dos se salta siempre; !cancelled() deja seguir igualmente, y la condición exige que la otra haya ido bien.
+    if: ${{ !cancelled() && (needs.release-please.outputs.release_created == 'true' || needs.rehearsal.result == 'success') }}
     runs-on: windows-latest
     timeout-minutes: 45
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.release-please.outputs.version || needs.rehearsal.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # Al publicar, el código de la etiqueta y no el último de main: release-please también crea la versión de un
+          # PR de versión unido en una ejecución que se canceló, y entonces main puede ir por delante.
+          ref: ${{ needs.release-please.outputs.tag }}
           persist-credentials: false
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
@@ -70,6 +99,12 @@ jobs:
 
       - name: Núcleo melonDS DS
         run: pnpm fetch-core
+
+      - name: La versión del borrador es la de la app
+        if: github.event_name == 'push'
+        run: |
+          app=$(node -p "require('./apps/desktop/package.json').version")
+          if [ "$app" != "$VERSION" ]; then echo "::error::release-please creó la $VERSION, pero apps/desktop/package.json dice $app."; exit 1; fi
 
       - name: Comprobaciones
         run: pnpm lint && pnpm typecheck && pnpm build && pnpm test
@@ -115,13 +150,13 @@ jobs:
   # Aparte, para que lo que construye e instala dependencias nunca tenga permiso de escritura.
   publish:
     name: Publicar
-    needs: [version, installer]
-    if: github.event_name == 'push'
+    needs: [release-please, installer]
+    if: ${{ !cancelled() && needs.release-please.outputs.release_created == 'true' && needs.installer.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.release-please.outputs.version }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -130,12 +165,14 @@ jobs:
           name: instalador
           path: instalador
       - name: No hay otra versión posterior
-        # Otra vez aquí, porque «Re-run failed jobs» no repite el trabajo que eligió la versión.
+        # Relanzar una publicación antigua cuando ya ha salido otra repartiría código viejo con un número más alto.
         run: |
           latest=$(gh release list --exclude-drafts --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
           if [ -n "$latest" ]; then
-            status=$(gh api "repos/$GH_REPO/compare/$latest...$GITHUB_SHA" --jq .status)
+            status=$(gh api "repos/$GH_REPO/compare/$latest...v$VERSION" --jq .status)
             if [ "$status" != ahead ]; then echo "::error::$latest ya lleva este código o uno posterior ($status): no se publica."; exit 1; fi
           fi
+      - name: Instalador en el borrador
+        run: gh release upload "v$VERSION" instalador/* --clobber
       - name: Versión en GitHub
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --generate-notes --title "ss-link $VERSION" instalador/*
+        run: gh release edit "v$VERSION" --draft=false --latest --title "ss-link $VERSION"

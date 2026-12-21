@@ -34,7 +34,7 @@ El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y desh
 - **Reponer la memoria de guardado de antes, como LinkCable:** no se puede en melonDS DS y descuadraría el siguiente guardado de HG/SS (ver Contexto).
 - **Dejar que el estado traiga su partida guardada al disco:** nunca se descuadra, pero cargar y cerrar sin guardar perdería el último guardado del juego, justo lo que LinkCable promete que no pasa.
 - **Los estados como funcionalidad:** solo existirían con juego cargado, y para mandar sobre el emulador y el guardado del `.sav` necesitarían puertos que ninguna funcionalidad debe tener.
-- **Exigir la misma versión del núcleo:** cada actualización del núcleo, que se publica sola (ADR 0017), dejaría inservibles los estados de todos.
+- **Exigir la misma versión del núcleo:** cada actualización del núcleo, que llega sola a las apps instaladas (ADR 0017), dejaría inservibles los estados de todos.
 
 ## Consecuencias
 

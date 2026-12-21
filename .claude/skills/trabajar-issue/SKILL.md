@@ -139,12 +139,12 @@ Las ROMs y las partidas: por defecto, si existe `C:\ss-agente\recursos\recursos.
 
 1. `git push -u origin <tipo>/issue-<n>`. Si la puerta pide revisión, lanza el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
 2. Con hallazgos críticos o importantes, arréglalos con un test que primero falle, haz commit y repite el push. **Tras dos rondas con hallazgos, para y explícaselo al propietario**: decide él (`CLAUDE.md`, paso 6 del flujo).
-3. Abre el PR contra `main` con la plantilla (`gh pr create --base main`):
+3. Abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
    - en «Qué cambia y por qué», `Closes #<n>`;
    - el resumen de las revisiones y los hallazgos menores pendientes;
    - las capturas, como dice «Capturas en el PR». Borra la carpeta temporal en cuanto estén subidas.
 4. Pon en la nota `Estado: PR abierto #<m>`.
-5. Dale al propietario el enlace del PR. **No lo unas tú**: unir a `main` publica la app (ADR 0017), y siempre lo decide él.
+5. Dale al propietario el enlace del PR. **No lo unas tú**: siempre lo decide él, y lo que se une acaba en la siguiente versión de la app (ADR 0017).
 
 **Deja el worktree y la asignación** hasta que se cierre el issue: la asignación evita que otra sesión lo coja. El worktree guarda los informes de revisión, y la puerta los necesita si hay que arreglar algo del PR. Para un arreglo pedido en el PR o una CI en rojo, invoca otra vez la skill con el mismo issue. Retoma en el worktree. Si el PR se cierra sin unirse, el issue sigue abierto y asignado: pregúntale al propietario si quitas la asignación (`gh issue edit <n> --remove-assignee @me`).
 
