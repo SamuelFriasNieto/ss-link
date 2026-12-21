@@ -10,7 +10,7 @@
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
 
-export const BATTLE_LAYOUT = { type: 0x2c, context: 0x30, player: 0x68, opponent: 0x6c, others: 0x74, trainers: 0xac } as const;
+export const BATTLE_LAYOUT = { type: 0x2c, context: 0x30, player: 0x68, opponent: 0x6c, ally: 0x70, others: 0x74, trainers: 0xac } as const;
 /**
  * Dentro del contexto del combate (`BATTLE_LAYOUT.context`): `selected`, el hueco del equipo de cada combatiente (jugador,
  * rival, jugador 2, rival 2), un byte cada uno. Otro juego de la 4.ª generación tiene el mismo campo en otro sitio:
@@ -71,10 +71,21 @@ function trainerName(view: MemoryView, root: number, battler: number): string | 
  * anterior, para el Pokémon que el juego tenga a medio descifrar. Solo el tuyo: los iguales de un rival comparten PID.
  */
 export function readBattle(view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
-  const player = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.player), before);
-  const opponent = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.opponent));
-  if (!player || !opponent || !player.some((m) => playerPids.has(m.pid))) return null;
   const type = view.u32(root + BATTLE_LAYOUT.type) ?? 0;
+  // Con `MULTI` cada combatiente tiene su equipo: el 0 y el 2 son tu lado (tú y tu pareja o un acompañante), y el 3, otro
+  // rival (o el segundo salvaje de una pareja). Sin él, el 2 y el 3 usan el equipo del 0 y del 1.
+  const multi = (type & TYPE.multi) !== 0;
+  const yours = (at: number) => {
+    const mons = fullParty(view, pointerAt(view, root + at), before);
+    return mons?.some((m) => playerPids.has(m.pid)) ? mons : null;
+  };
+  // En un combate en pareja, el compañero (el que se une al combate del retado) no es el combatiente 0: su juego pone ahí
+  // al retado, y a él en el 2 (+0x70). Comprobado con dos partidas de HeartGold EU en `tools/duo-battle`.
+  const first = yours(BATTLE_LAYOUT.player);
+  const me = first ? PLAYER : PLAYER2;
+  const player = first ?? (multi ? yours(BATTLE_LAYOUT.ally) : null);
+  const opponent = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.opponent));
+  if (!player || !opponent) return null;
   const kind = type & TYPE.trainer ? 'trainer' : 'wild';
   const context = pointerAt(view, root + BATTLE_LAYOUT.context);
   /** El hueco en el campo del combatiente, si es uno de su equipo. */
@@ -89,10 +100,7 @@ export function readBattle(view: MemoryView, root: number, playerPids: ReadonlyS
   });
   /** Los huecos en el campo de los combatientes `a` y `b`, que comparten el equipo `mons` en un doble. */
   const both = (a: number, b: number, mons: PartyMon[]) => (type & TYPE.doubles ? [...new Set([...slot(a, mons), ...slot(b, mons)])] : slot(a, mons));
-  // Con `MULTI` cada combatiente tiene su equipo: el 2 es tu compañero (la pareja o un acompañante), y el 3, otro rival
-  // (o el segundo salvaje de una pareja). Sin él, el 2 y el 3 usan el equipo del 0 y del 1.
-  const multi = (type & TYPE.multi) !== 0;
-  const you = side(PLAYER, player, multi ? slot(PLAYER, player) : both(PLAYER, PLAYER2, player));
+  const you = side(me, player, multi ? slot(me, player) : both(PLAYER, PLAYER2, player));
   const others = multi ? fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.others)) : null;
   if (others) return { player: you, kind, foes: [side(FOE, opponent, slot(FOE, opponent)), side(FOE2, others, slot(FOE2, others))] };
   return { player: you, kind, foes: [side(FOE, opponent, both(FOE, FOE2, opponent))] };

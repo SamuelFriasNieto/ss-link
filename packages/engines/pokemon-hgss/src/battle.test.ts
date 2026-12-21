@@ -35,12 +35,14 @@ function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnTyp
  */
 const CTX = 0x022c3000;
 const OTHER_PARTY = 0x022cb8ac;
+const ALLY_PARTY = 0x022cbe7c;
 
 /**
  * RAM en combate (o, con `inBattle: false`, como fuera de combate: en +0x6C hay un 1, no un puntero). `type` es el tipo
  * de combate del juego; `selected`, el hueco de cada combatiente (jugador, rival, jugador 2, rival 2); `names`, los de los
  * cuatro entrenadores; `others`, el equipo del rival 2 (+0x74), que solo usa el juego en los combates de dos entrenadores;
  * `mine`, el equipo de combate del jugador (+0x68), que el juego cambia durante el combate sin tocar el de la partida.
+ * `partner`: el combate es el de tu pareja, como lo ve el invitado; su equipo va en +0x68 y `mine` en +0x70.
  */
 function ram({
   inBattle = true,
@@ -53,6 +55,7 @@ function ram({
   names = ['', '', '', ''],
   others = null as ReturnType<typeof partyMon>[] | null,
   mine = [chikorita],
+  partner = null as ReturnType<typeof partyMon>[] | null,
 } = {}) {
   const buf = new Uint8Array(MAIN.size);
   const dv = new DataView(buf.buffer);
@@ -67,7 +70,11 @@ function ram({
     names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
     dv.setUint32(at(ROOT + 0x6c), ENEMY_PARTY, true);
-    writeParty(dv, buf, PLAYER_PARTY, mine);
+    writeParty(dv, buf, PLAYER_PARTY, partner ?? mine);
+    if (partner) {
+      dv.setUint32(at(ROOT + 0x70), ALLY_PARTY, true);
+      writeParty(dv, buf, ALLY_PARTY, mine);
+    }
     writeParty(dv, buf, ENEMY_PARTY, enemies);
     if (others) {
       dv.setUint32(at(ROOT + 0x74), OTHER_PARTY, true);
@@ -110,6 +117,29 @@ describe('readBattle', () => {
   test('tu bando en un combate de dos entrenadores: solo tu hueco', () => {
     const view = ram({ type: TYPE.trainer | TYPE.doubles | TYPE.multi, mine: [chikorita, geodude], others: [sentret], selected: [1, 0, 0, 0] });
     expect(readBattle(view, ROOT, pids)?.player.active).toEqual([1]);
+  });
+
+  // Al invitado de un combate en pareja, el juego le pone a la pareja de combatiente 0 y a él de 2: su equipo está en +0x70.
+  test('el invitado de un combate en pareja: su bando es el del combatiente 2, y el rival se ve igual', () => {
+    const view = ram({
+      type: TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi,
+      mine: [chikorita, geodude],
+      partner: [sentret],
+      enemies: [bellsprout(1), bellsprout(2)],
+      others: [zubat],
+      names: ['', 'NICO', '', 'NICO'],
+      selected: [0, 1, 1, 0],
+    });
+    expect(readBattle(view, ROOT, pids)).toMatchObject({
+      kind: 'trainer',
+      player: { mons: [{ species: 152 }, { species: 74 }], active: [1] },
+      foes: [{ trainer: 'NICO', active: [1] }, { trainer: 'NICO', active: [0] }],
+    });
+  });
+
+  test('sin dos entrenadores de tu lado, tu equipo solo vale en el primer lado', () => {
+    const view = ram({ type: TYPE.trainer | TYPE.doubles, mine: [chikorita], partner: [sentret] });
+    expect(readBattle(view, ROOT, pids)).toBeNull();
   });
 
   // El juego descifra cada Pokémon en su sitio: con la lectura anterior, el que está a medias no tira el combate.
