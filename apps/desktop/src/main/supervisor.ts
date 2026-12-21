@@ -39,12 +39,12 @@ export class EngineSupervisor {
 
   /**
    * Arranca un proceso nuevo para esta ROM. Si había otro, primero le pide que guarde la partida y pare
-   * (como al cerrar la ventana), para no perder un guardado reciente.
+   * sin forzar su salida. Si rechaza el cambio sigue en marcha.
    */
-  load(romPath: string, stopTimeoutMs = 3000, binding?: SaveBinding): Promise<void> {
+  load(romPath: string, binding?: SaveBinding): Promise<void> {
     const run = this.queue.then(async () => {
       if (this.stopping) throw Error('Ya se está cerrando el juego');
-      await this.stop(stopTimeoutMs, true);
+      await this.stop(undefined, true);
       if (this.closing) throw Error('Se está cerrando la aplicación');
       const child = this.spawn();
       this.child = child;

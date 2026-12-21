@@ -40,10 +40,11 @@ function setup() {
 describe('EngineSupervisor', () => {
   test('cada ROM arranca un proceso nuevo, conectado', async () => {
     const { sup, children, connected } = setup();
-    await sup.load('a.nds');
+    const binding = { save: 'a (2)', sha1: 'huella' };
+    await sup.load('a.nds', binding);
     expect(children).toHaveLength(1);
     expect(connected).toEqual(children);
-    expect(children[0].sent).toEqual([{ t: 'load', romPath: 'a.nds' }]);
+    expect(children[0].sent).toEqual([{ t: 'load', romPath: 'a.nds', binding }]);
   });
 
   test('al cargar otra ROM, el motor anterior guarda y para antes de arrancar el nuevo', async () => {

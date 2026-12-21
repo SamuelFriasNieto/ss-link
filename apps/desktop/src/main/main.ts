@@ -129,7 +129,7 @@ function run(): void {
       const cli = romPath === autoload;
       autoload = undefined;
       const { save, sha1 } = await session.load(resolve(romPath), cli);
-      await supervisor.load(romPath, undefined, { save, sha1 });
+      await supervisor.load(romPath, { save, sha1 });
     },
   });
 
