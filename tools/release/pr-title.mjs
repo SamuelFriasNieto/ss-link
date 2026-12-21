@@ -1,6 +1,6 @@
 // Comprueba el título de un PR (ADR 0017). Los PR se unen con squash: el título es el commit en main, y release-please
 // saca de él el número de la versión (feat sube el segundo, fix el tercero) y la línea del changelog.
-// La usa .github/workflows/ci.yml:
+// La usa .github/workflows/pr-title.yml:
 //   PR_TITLE="fix(desktop): …" node tools/release/pr-title.mjs
 import { fileURLToPath } from 'node:url';
 

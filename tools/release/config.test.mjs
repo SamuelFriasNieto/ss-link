@@ -1,5 +1,6 @@
 // La configuración de release-please (ADR 0017) decide qué número lleva cada versión y qué cambios cuentan.
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
@@ -42,9 +43,8 @@ describe('release-please', () => {
   });
 
   test('de tools/ solo cuenta el núcleo fijado: una herramienta nueva hay que añadirla a exclude-paths', () => {
-    const tools = readdirSync(join(root, 'tools'), { withFileTypes: true })
-      .filter((d) => d.isDirectory() && d.name !== 'node_modules')
-      .map((d) => `tools/${d.name}`);
+    // Las versionadas: una carpeta local que git no ve (la salida de una herramienta) no cuenta.
+    const tools = execFileSync('git', ['ls-tree', '-d', '--name-only', 'HEAD', 'tools/'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
     expect(tools).toContain('tools/core');
     for (const tool of tools) expect(excluded.has(tool), tool).toBe(tool !== 'tools/core');
   });
