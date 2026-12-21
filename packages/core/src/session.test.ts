@@ -20,12 +20,12 @@ const system: SystemPlugin = {
 
 function engine(id: string, level: EngineMatch['level'] | null, log: string[] = []): EnginePlugin {
   return {
-    kind: 'engine',
+    kind: 'engine', games: [],
     id,
     name: id,
     systemId: 'sys',
     familyId: 'fam',
-    identify: (rom: RomInfo) => (level ? { engineId: id, level, versionId: level === 'prefix' ? null : 'v1', label: `${id} ${rom.header.gameCode}` } : null),
+    identify: (rom: RomInfo) => (level ? { engineId: id, gameId: 'game', level, versionId: level === 'prefix' ? null : 'v1', label: `${id} ${rom.header.gameCode}` } : null),
     activate: (ctx) => {
       log.push(`engine:${id}`);
       return ctx.capabilities.provide(CAP, { value: 1 }, 'engine');
@@ -87,7 +87,7 @@ describe('startSession', () => {
   test('activa familias, luego el motor y luego las funcionalidades disponibles', () => {
     const log: string[] = [];
     const s = startSession(
-      identity({ engineId: 'e', level: 'exact', versionId: 'v1', label: 'E' }),
+      identity({ engineId: 'e', gameId: 'game', level: 'exact', versionId: 'v1', label: 'E' }),
       plugins({ families: [family(log)], engines: [engine('e', 'exact', log)], features: [feature('f', [CAP], log)] }),
       new PortRegistry(),
     );
@@ -180,7 +180,7 @@ describe('puertos y fallos de los plugins', () => {
     const badFamily: FamilyPlugin = { ...family(log), activate: () => { throw new Error('familia rota'); } };
     const badEngine: EnginePlugin = { ...engine('e', 'exact', log), activate: () => { throw new Error('motor roto'); } };
     const s = startSession(
-      { ...identity, match: { engineId: 'e', level: 'exact', versionId: 'v1', label: 'E' } },
+      { ...identity, match: { engineId: 'e', gameId: 'game', level: 'exact', versionId: 'v1', label: 'E' } },
       plugins({ families: [badFamily], engines: [badEngine], features: [feature('g', [], log)] }),
       new PortRegistry(),
     );

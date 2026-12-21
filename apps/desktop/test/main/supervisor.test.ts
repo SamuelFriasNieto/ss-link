@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { Closing } from '../../src/main/closing';
 import { EngineSupervisor, type ChildLike, type SupervisorEvent } from '../../src/main/supervisor';
 
 class FakeChild implements ChildLike {
@@ -39,10 +40,11 @@ function setup() {
 describe('EngineSupervisor', () => {
   test('cada ROM arranca un proceso nuevo, conectado', async () => {
     const { sup, children, connected } = setup();
-    await sup.load('a.nds');
+    const binding = { save: 'a (2)', sha1: 'huella' };
+    await sup.load('a.nds', binding);
     expect(children).toHaveLength(1);
     expect(connected).toEqual(children);
-    expect(children[0].sent).toEqual([{ t: 'load', romPath: 'a.nds' }]);
+    expect(children[0].sent).toEqual([{ t: 'load', romPath: 'a.nds', binding }]);
   });
 
   test('al cargar otra ROM, el motor anterior guarda y para antes de arrancar el nuevo', async () => {
@@ -50,7 +52,7 @@ describe('EngineSupervisor', () => {
     await sup.load('a.nds');
     const loadingB = sup.load('b.nds');
     await Promise.resolve();
-    expect(children[0].sent.at(-1)).toEqual({ t: 'stop' });
+    expect(children[0].sent.at(-1)).toEqual({ t: 'stop', changing: true });
     expect(children).toHaveLength(1); // el nuevo espera a que el anterior termine de guardar
     children[0].emit('message', { t: 'stopped' });
     await loadingB;
@@ -133,4 +135,47 @@ describe('EngineSupervisor', () => {
       await expect(setup().sup.stop()).resolves.toBeUndefined();
     });
   });
+});
+
+test('un cambio rechazado no mata al motor', async () => {
+  const { sup, children } = setup();
+  await sup.load('a.nds');
+  const changing = sup.stop(3000, true);
+  children[0].emit('message', { t: 'blocked', message: 'combate' });
+  await expect(changing).rejects.toThrow('combate');
+  expect(sup.running).toBe(true);
+  const retry = sup.stop(3000, true);
+  children[0].emit('message', { t: 'stopped' });
+  await retry;
+  expect(sup.running).toBe(false);
+});
+
+test('una segunda carga no sustituye al motor si rechaza el cambio', async () => {
+  const { sup, children } = setup();
+  await sup.load('a.nds');
+  const next = sup.load('b.nds');
+  await Promise.resolve();
+  children[0].emit('message', { t: 'blocked', message: 'combate' });
+  await expect(next).rejects.toThrow('combate');
+  expect(children).toHaveLength(1);
+  expect(children[0].killed).toBe(false);
+});
+test('el plazo de cierre solo comienza al cerrar, incluso con un cambio en curso', async () => {
+  vi.useFakeTimers();
+  try {
+    const { sup, children } = setup();
+    const closing = new Closing((changing) => sup.stop(40, changing));
+    await sup.load('a.nds');
+    const change = closing.changeGame();
+    await vi.advanceTimersByTimeAsync(80);
+    expect(children[0].killed).toBe(false);
+    const end = closing.shutdown();
+    await vi.advanceTimersByTimeAsync(40);
+    expect(children[0].killed).toBe(true);
+    expect(children[0].sent).toHaveLength(2);
+    await Promise.all([change, end]);
+    expect(closing.done).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });

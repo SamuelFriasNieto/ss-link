@@ -646,16 +646,28 @@ export class EngineHost {
     this.beforeStateBackup = null;
   }
 
-  /** Para el bucle, escribe la partida si ha cambiado y descarga todo. Siempre termina avisando con `stopped`. */
-  async stop(): Promise<void> {
+  /** Al cambiar, congela los fotogramas pero conserva el bucle hasta confirmar la escritura. */
+  async stop(changing = false): Promise<void> {
+    const checkBattle = () => {
+      if (changing && this.inDuoBattle()) throw Error('No puedes cambiar de juego durante un combate en pareja.');
+    };
+    checkBattle();
     this.stopped = true;
-    this.cancelLoop();
     try {
-      await this.flushSave();
+      await this.stateOrders;
+      try {
+        await this.flushSave();
+      } catch (err) {
+        const reason = `No se pudo guardar la partida: ${message(err)}`;
+        if (changing) throw Error(reason, { cause: err });
+        this.deps.post({ t: 'error', message: reason });
+      }
+      checkBattle();
     } catch (err) {
-      this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}` });
+      this.stopped = false;
+      throw err;
     }
-    await this.stateOrders; // un estado que se estaba escribiendo termina antes de cerrar
+    this.cancelLoop();
     try {
       this.session?.dispose();
     } catch (err) {

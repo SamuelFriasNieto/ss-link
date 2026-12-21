@@ -1,9 +1,28 @@
 // Preload de la ventana (aislada, sin Node): solo expone lo mínimo y reenvía el canal del motor.
 import { contextBridge, ipcRenderer } from 'electron';
 
+export interface RomRow {
+  id: string;
+  path: string;
+  name: string;
+  game: string | null;
+  code?: string;
+  missing: boolean;
+  verified?: boolean;
+}
+
+export interface LibraryApi {
+  cover(id: string): Promise<Uint8Array | null>;
+  catalog(): Promise<{ games: { id: string; name: string }[]; entries: RomRow[] }>;
+  preview(): Promise<{ game: string | null; verified: boolean; name: string } | null>;
+  accept(locate?: string): Promise<string | null>;
+  remove(id: string): Promise<void>;
+  path(id: string): Promise<string>;
+}
+
 export interface SslinkApi {
-  pickRom(): Promise<string | null>;
-  lastRom(): Promise<string | null>;
+  library: LibraryApi;
+  changeGame(): Promise<void>;
   loadRom(path: string): Promise<void>;
   onEngineCrashed(cb: (code: number) => void): void;
   onAutoload(cb: (path: string) => void): void;
@@ -18,8 +37,15 @@ export interface SslinkApi {
 }
 
 const api: SslinkApi = {
-  pickRom: () => ipcRenderer.invoke('pick-rom'),
-  lastRom: () => ipcRenderer.invoke('last-rom'),
+  library: {
+    cover: (id) => ipcRenderer.invoke('cover', id),
+    catalog: () => ipcRenderer.invoke('catalog'),
+    preview: () => ipcRenderer.invoke('preview-rom'),
+    accept: (id) => ipcRenderer.invoke('accept-rom', id),
+    remove: (id) => ipcRenderer.invoke('remove-rom', id),
+    path: (id) => ipcRenderer.invoke('library-path', id),
+  },
+  changeGame: () => ipcRenderer.invoke('change-game'),
   loadRom: (path) => ipcRenderer.invoke('load-rom', path),
   onEngineCrashed: (cb) => void ipcRenderer.on('engine-crashed', (_e, code: number) => cb(code)),
   onAutoload: (cb) => void ipcRenderer.on('autoload', (_e, path: string) => cb(path)),

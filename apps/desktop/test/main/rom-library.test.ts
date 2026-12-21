@@ -131,7 +131,8 @@ test('la barra recuerda la elegida y el motor recibe su partida, sin volver a pr
   const s = setup();
   const session = new LibrarySession(s.lib, a);
   s.answers.push(0);
-  expect(await session.pick(b)).toBe(a);
+  await session.preview(b);
+  expect((await session.accept())?.path).toBe(a);
   expect(await session.load(a)).toMatchObject({ save: 'Juego' });
   expect(await session.load(b, true)).toMatchObject({ save: 'Juego (2)' });
   expect(s.questions).toHaveLength(1);
@@ -151,4 +152,47 @@ test('no entrega al motor una asociación si falla la migración', async () => {
   };
   const session = new LibrarySession(s.lib, a);
   await expect(session.load(a)).rejects.toThrow('disco lleno');
+});
+
+test('el selector solo abre ids activos y conserva la partida al localizar', async () => {
+  const s = setup(a);
+  const session = new LibrarySession(s.lib, a);
+  const [first] = await session.list();
+  expect(first).toMatchObject({ name: 'Juego.nds', missing: false });
+  s.files.delete(a);
+  expect((await session.list())[0].missing).toBe(true);
+  await session.preview(b);
+  expect(await session.accept(first.id)).toMatchObject({ id: first.id, save: 'Juego', path: b });
+  expect(await session.path(first.id)).toBe(b);
+  await session.remove(first.id);
+  expect(await session.list()).toEqual([]);
+  await expect(session.path(first.id)).rejects.toThrow();
+  await expect(session.path('/archivo.nds')).rejects.toThrow();
+});
+
+test('la confirmación solo sirve para el archivo mostrado', async () => {
+  const s = setup();
+  const session = new LibrarySession(s.lib);
+  await session.preview(a);
+  const inspect = s.store.inspect;
+  s.store.inspect = async (path) => ({ ...(await inspect(path)), sha1: 'b'.repeat(40) });
+  await expect(session.accept()).rejects.toThrow(/cambiado/);
+  expect(s.store.read()).toEqual([]);
+});
+
+test.runIf(process.platform === 'win32')('el diálogo y --rom pueden usar separadores distintos', async () => {
+  const s = setup();
+  await s.start();
+  const added = await s.lib.add('C:/roms/Juego.nds');
+  expect((await s.lib.add('C:\\roms\\Juego.nds'))?.id).toBe(added?.id);
+  expect(s.store.read()).toHaveLength(1);
+});
+
+test('una entrada quitada no se puede volver a abrir con la ruta anterior', async () => {
+  const s = setup(a);
+  const session = new LibrarySession(s.lib, a);
+  const [entry] = await session.list();
+  const path = await session.path(entry.id);
+  await session.remove(entry.id);
+  await expect(session.load(path)).rejects.toThrow(/selector/);
 });

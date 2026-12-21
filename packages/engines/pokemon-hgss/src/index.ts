@@ -9,7 +9,7 @@ import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
 import { HgssLevelCap } from './exp-share/cap';
 import { HgssExpShare } from './exp-share/exp-share';
-import { ENGINE_ID, identifyHgss } from './identify';
+import { ENGINE_ID, games, identifyHgss } from './identify';
 import { watchField } from './overworld/field-watch';
 import { FollowerLook } from './overworld/follower-look';
 import { SurfMount } from './overworld/surf-mount';
@@ -54,6 +54,7 @@ function battleLocators(version: HgssVersion, level: EngineMatch['level']): Batt
 /** Motor Pokémon HeartGold/SoulSilver: el mismo código para todas sus versiones (ADR 0008). */
 export const hgssEngine: EnginePlugin = {
   kind: 'engine',
+  games,
   id: ENGINE_ID,
   name: 'Pokémon HeartGold/SoulSilver',
   systemId: 'nds',

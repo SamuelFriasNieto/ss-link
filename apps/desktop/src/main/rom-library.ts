@@ -6,6 +6,8 @@ interface Rom {
   sha1: string;
   game: string | null;
   version: string | null;
+  code?: string;
+  verified?: boolean;
 }
 
 export interface Entry extends Rom {
@@ -20,13 +22,14 @@ export interface LibraryStore {
   write(entries: Entry[]): void;
   exists(path: string): boolean;
   inspect(path: string): Promise<Rom>;
+  upgrade?(entry: Entry): Promise<Entry>;
   saves(): Map<string, number>;
   stateAndBackupNames(): string[];
   /** Índice elegido o -1 al cancelar. */
   ask(message: string, choices: string[], defaultId?: number): Promise<number>;
 }
 
-const key = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
 const fresh = (rom: Rom, save: string): Entry => ({
   ...rom,
   save,
@@ -39,7 +42,15 @@ export class RomLibrary {
   constructor(private readonly store: LibraryStore) {}
 
   async migrate(last?: string): Promise<void> {
-    if (this.store.read()) return;
+    const previous = this.store.read();
+    if (previous) {
+      if (this.store.upgrade && previous.some((e) => e.code === undefined)) {
+        const updated: Entry[] = [];
+        for (const entry of previous) updated.push(entry.code === undefined ? await this.store.upgrade(entry) : entry);
+        this.store.write(updated);
+      }
+      return;
+    }
     const entries: Entry[] = [];
     if (last && this.store.exists(last)) {
       // La app anterior recordaba incluso archivos que luego no podía abrir.
@@ -56,6 +67,22 @@ export class RomLibrary {
     return entries;
   }
 
+  list() {
+    return this.entries()
+      .filter((e) => !e.removed)
+      .map((e) => ({
+        ...e,
+        name: parse(e.path).base,
+        missing: !this.store.exists(e.path),
+      }));
+  }
+
+  async preview(path: string) {
+    const rom = await this.store.inspect(path);
+    if (!rom.game) throw Error('Este juego no es compatible. Elige una ROM de la lista.');
+    return rom;
+  }
+
   remove(id: string): void {
     this.store.write(this.entries().map((e) => (e.id === id ? { ...e, removed: true } : e)));
   }
@@ -66,20 +93,22 @@ export class RomLibrary {
     return selected;
   }
 
-  async locate(id: string, path: string): Promise<Entry | null> {
+  async locate(id: string, path: string, expected?: string): Promise<Entry | null> {
     const entries = this.entries();
     const old = entries.find((e) => e.id === id && !e.removed);
     if (!old || this.store.exists(old.path)) throw Error('Solo se puede localizar una ROM ausente');
     if (entries.some((e) => !e.removed && key(e.path) === key(path))) throw Error('Esa ruta ya pertenece a otra ROM');
     const rom = await this.store.inspect(path);
+    if (expected && rom.sha1 !== expected) throw Error('El archivo ha cambiado');
     if (rom.sha1 === old.sha1) return this.select(entries, { ...old, ...rom });
     if ((await this.store.ask('La huella es distinta. Se conserva la ROM anterior.', ['Añadir como nueva'])) !== 0) return null;
-    return this.add(path);
+    return this.add(path, false, rom.sha1);
   }
 
-  async add(path: string, cli = false): Promise<Entry | null> {
+  async add(path: string, cli = false, expected?: string): Promise<Entry | null> {
     const entries = this.entries();
     const rom = await this.store.inspect(path);
+    if (expected && rom.sha1 !== expected) throw Error('El archivo ha cambiado');
     const active = entries.find((e) => !e.removed && key(e.path) === key(path));
     if (active) {
       if (active.sha1 !== rom.sha1) throw Error('La ROM en esta ruta ha cambiado. Elige otro archivo para proteger la partida.');
@@ -133,7 +162,7 @@ export class RomLibrary {
 /** El diálogo y las órdenes IPC pueden solaparse mientras se calcula una huella. */
 export class LibrarySession {
   private queue: Promise<void>;
-  private picked?: Entry;
+  private pending?: Rom;
 
   constructor(
     private readonly library: RomLibrary,
@@ -155,18 +184,47 @@ export class LibrarySession {
     return result;
   }
 
-  pick(path: string) {
+  list() {
+    return this.run(async () => this.library.list());
+  }
+
+  path(id: string) {
     return this.run(async () => {
-      this.picked = (await this.library.add(path)) ?? undefined;
-      return this.picked?.path ?? null;
+      const entry = this.library.list().find((e) => e.id === id);
+      if (!entry || entry.missing || !entry.game) throw Error('No se encuentra la ROM elegida');
+      return entry.path;
+    });
+  }
+
+  remove(id: string) {
+    return this.run(async () => {
+      this.library.remove(id);
+    });
+  }
+
+  preview(path: string) {
+    return this.run(async () => {
+      this.pending = undefined;
+      const rom = await this.library.preview(path);
+      this.pending = rom;
+      return { game: rom.game, verified: !!rom.verified, name: parse(path).base };
+    });
+  }
+
+  accept(id?: string) {
+    return this.run(async () => {
+      const rom = this.pending;
+      this.pending = undefined;
+      if (!rom) throw Error('Elige una ROM primero');
+      return id ? this.library.locate(id, rom.path, rom.sha1) : this.library.add(rom.path, false, rom.sha1);
     });
   }
 
   load(path: string, cli = false) {
     return this.run(async () => {
-      const picked = this.picked;
-      this.picked = undefined;
-      const entry = picked?.path === path ? picked : await this.library.add(path, cli);
+      const active = this.library.list().find((e) => key(e.path) === key(path));
+      if (!cli && !active?.game) throw Error('Vuelve a elegir la ROM en el selector');
+      const entry = await this.library.add(path, cli, active?.sha1);
       if (!entry) throw Error('Carga cancelada');
       return entry;
     });

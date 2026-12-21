@@ -10,7 +10,7 @@ function validate(data: unknown): Entry[] {
   const ids = new Set<string>();
   const names = new Set<string>();
   const paths = new Set<string>();
-  const key = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+  const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
   if (!Array.isArray(data)) throw Error('Lista de ROMs dañada');
   for (const e of data) {
     if (
@@ -90,10 +90,28 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
       }
       return names;
     },
+    async upgrade(entry) {
+      // La primera biblioteca guardaba la etiqueta, incluso para ROMs ahora ausentes.
+      const current = await this.inspect(entry.path).catch(() => null);
+      if (current?.sha1 === entry.sha1) return { ...entry, ...current };
+      const code = entry.game?.match(/\(([A-Z0-9]{4})\)$/)?.[1] ?? '';
+      const match = plugins.engines
+        .map((e) => e.identify({ sha1: entry.sha1, systemId: e.systemId, header: { title: '', gameCode: code } }))
+        .find((m) => m !== null);
+      const game = match?.gameId ?? plugins.engines.flatMap((e) => e.games).find((g) => entry.version?.startsWith(g.id + '-'))?.id;
+      return { ...entry, game: game ?? null, code, verified: match?.level === 'exact' };
+    },
     async inspect(path) {
       const id = await identifyRom(await readFile(path), path, plugins);
       if (!id) throw Error('Ningún sistema reconoce esta ROM');
-      return { path, sha1: id.rom.sha1, game: id.match?.label ?? null, version: id.match?.versionId ?? null };
+      return {
+        path,
+        code: id.rom.header.gameCode,
+        verified: id.match?.level === 'exact',
+        sha1: id.rom.sha1,
+        game: id.match?.gameId ?? null,
+        version: id.match?.versionId ?? null,
+      };
     },
   });
 }

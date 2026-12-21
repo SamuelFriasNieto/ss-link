@@ -15,9 +15,7 @@ export interface ToolbarProps {
   game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
   /** Lo que pasa mientras no hay juego («Cargando…»). */
   status: string;
-  lastRom: string | null;
   onPick(): void;
-  onLast(): void;
   settings: Settings;
   onChange(patch: Partial<Settings>): void;
   /** A qué velocidad va de verdad el juego, si se sabe. */
@@ -173,29 +171,25 @@ function openSelect(e: Element | null): boolean {
   }
 }
 
-function Game({ game, status, lastRom, onPick, onLast }: ToolbarProps) {
+function Game({ game, status, onPick }: ToolbarProps) {
   const now = useNow(30_000, game?.savedAt);
   if (!game) {
     return (
       <>
-        <button type="button" onClick={onPick}>
+        <button type="button" disabled={!!status} onClick={onPick}>
           <GameIcon />
           Cargar ROM
         </button>
-        {lastRom && (
-          <button type="button" title={lastRom} onClick={onLast}>
-            Última ROM
-          </button>
-        )}
         {status && <span className="muted status">{status}</span>}
       </>
     );
   }
   return (
     <>
-      <button type="button" title={`${game.path}\nPulsa para cargar otra ROM`} onClick={onPick}>
+      <button type="button" aria-label={`Cambiar de juego · ${game.label}`} title={`${game.path}\nCambiar de juego`} onClick={onPick}>
         <GameIcon />
         <span className="status">{game.label}</span>
+        <span>Cambiar de juego</span>
       </button>
       <span className="muted" title="La última vez que guardaste dentro del juego">
         {game.savedAt === null ? 'Sin guardar' : `Guardado ${ago(game.savedAt, now)}`}

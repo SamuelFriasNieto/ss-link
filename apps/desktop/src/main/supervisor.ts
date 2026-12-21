@@ -15,6 +15,9 @@ export type SupervisorEvent = { t: 'engine-crashed'; code: number };
 const isStopped = (m: unknown) => typeof m === 'object' && m !== null && (m as { t?: unknown }).t === 'stopped';
 
 export class EngineSupervisor {
+  private closing = false;
+  private stopping?: Promise<void>;
+  private reply?: (reason?: string) => void;
   private child: ChildLike | null = null;
   /** Procesos que matamos nosotros: su salida no es una caída. */
   private readonly expected = new WeakSet<ChildLike>();
@@ -36,14 +39,22 @@ export class EngineSupervisor {
 
   /**
    * Arranca un proceso nuevo para esta ROM. Si había otro, primero le pide que guarde la partida y pare
-   * (como al cerrar la ventana), para no perder un guardado reciente.
+   * sin forzar su salida. Si rechaza el cambio sigue en marcha.
    */
-  load(romPath: string, stopTimeoutMs = 3000, binding?: SaveBinding): Promise<void> {
+  load(romPath: string, binding?: SaveBinding): Promise<void> {
     const run = this.queue.then(async () => {
-      await this.stop(stopTimeoutMs);
+      if (this.stopping) throw Error('Ya se está cerrando el juego');
+      await this.stop(undefined, true);
+      if (this.closing) throw Error('Se está cerrando la aplicación');
       const child = this.spawn();
       this.child = child;
+      child.on('message', (m) => {
+        if (this.child !== child) return;
+        if (isStopped(m)) this.reply?.();
+        else if (m && typeof m === 'object' && 't' in m && m.t === 'blocked' && 'message' in m) this.reply?.(String(m.message));
+      });
       child.on('exit', (code: number) => {
+        if (this.child === child) this.reply?.('Se cerró el motor');
         if (this.child === child) this.child = null;
         if (!this.expected.has(child)) this.onEvent({ t: 'engine-crashed', code });
       });
@@ -54,22 +65,40 @@ export class EngineSupervisor {
     return run;
   }
 
-  /** Pide al motor que guarde y pare; espera su "stopped" como mucho `timeoutMs` y luego lo mata. */
-  async stop(timeoutMs = 3000): Promise<void> {
+  /** Si se cierra la ventana durante un cambio, se espera la misma escritura con el plazo de cierre. */
+  async stop(timeoutMs = 3000, changing = false): Promise<void> {
+    if (!changing) this.closing = true;
     const child = this.child;
     if (!child) return;
-    this.expected.add(child);
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, timeoutMs);
-      child.on('message', (m: unknown) => {
-        if (isStopped(m)) {
-          clearTimeout(timer);
-          resolve();
+    if (!changing) this.expected.add(child);
+    const timer = changing ? undefined : setTimeout(() => this.reply?.(), timeoutMs);
+    try {
+      if (this.stopping) {
+        try {
+          return await this.stopping;
+        } catch (err) {
+          // Un cambio rechazado conserva el motor. La X sí tiene que cerrarlo.
+          if (changing || this.child !== child) throw err;
         }
-      });
-      child.postMessage({ t: 'stop' });
-    });
-    this.kill();
+      }
+      this.stopping = new Promise<void>((resolve, reject) => {
+        this.reply = (reason) => {
+          if (reason && changing) reject(Error(reason));
+          else resolve();
+        };
+        child.postMessage(changing ? { t: 'stop', changing } : { t: 'stop' });
+      })
+        .then(() => {
+          if (this.child === child) this.kill();
+        })
+        .finally(() => {
+          this.reply = undefined;
+          this.stopping = undefined;
+        });
+      await this.stopping;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private kill(): void {

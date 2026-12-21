@@ -1,13 +1,15 @@
 // Proceso principal: ventana aislada (sin Node), un proceso de motor por ROM y el canal entre ambos (ADR 0005).
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeImage, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
+import { cover } from './covers';
 import { Closing } from './closing';
 import { devOptions, half } from './dev-options';
+import { plugins } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
@@ -96,49 +98,76 @@ function run(): void {
 
   // La ventana solo puede cargar ROMs que haya entregado la app (diálogo, última ROM, `--rom`).
   const rom = arg('rom');
+  let autoload = rom;
   const library = desktopLibrary(app.getPath('userData'), async (message, choices, defaultId = 0) => {
     const cancelId = choices.length;
     const { response } = await dialog.showMessageBox(win, {
-      type: 'question', message, buttons: [...choices, 'Cancelar'], cancelId,
-      defaultId: defaultId < 0 ? cancelId : defaultId, noLink: true,
+      type: 'question',
+      message,
+      buttons: [...choices, 'Cancelar'],
+      cancelId,
+      defaultId: defaultId < 0 ? cancelId : defaultId,
+      noLink: true,
     });
     return response === cancelId ? -1 : response;
   });
   const session = new LibrarySession(library, readConfig().lastRom);
+  const choose = async (last?: string) => {
+    const res = await dialog.showOpenDialog(win, {
+      title: 'Elige tu ROM',
+      defaultPath: last ? dirname(last) : undefined,
+      filters: [{ name: 'ROM de Nintendo DS', extensions: ['nds'] }],
+      properties: ['openFile'],
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    return res.filePaths[0];
+  };
   const roms = new RomAccess({
-    choose: async (last) => {
-      const res = await dialog.showOpenDialog(win, {
-        title: 'Elige tu ROM',
-        defaultPath: last ? dirname(last) : undefined,
-        filters: [{ name: 'ROM de Nintendo DS', extensions: ['nds'] }],
-        properties: ['openFile'],
-      });
-      if (res.canceled || !res.filePaths[0]) return null;
-      try {
-        return await session.pick(res.filePaths[0]);
-      } catch (err) {
-        dialog.showErrorBox('No se pudo abrir la ROM', String(err));
-        return null;
-      }
-    },
-    lastRom: () => readConfig().lastRom,
     rememberLastRom: (lastRom) => writeConfig({ ...readConfig(), lastRom }),
     exists: existsSync,
     load: async (romPath) => {
-      const { save, sha1 } = await session.load(resolve(romPath), romPath === rom);
-      await supervisor.load(romPath, undefined, { save, sha1 });
+      const cli = romPath === autoload;
+      autoload = undefined;
+      const { save, sha1 } = await session.load(resolve(romPath), cli);
+      await supervisor.load(romPath, { save, sha1 });
     },
   });
 
   const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url, { release });
-  if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
+  if (ignoredFlag)
+    console.warn(
+      `--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`,
+    );
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room }));
-  ipcMain.handle('last-rom', () => roms.last());
-  ipcMain.handle('pick-rom', () => roms.pick());
+  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name })));
+  ipcMain.handle('cover', (_, id: string) => {
+    const game = plugins.engines.flatMap((e) => e.games).find((g) => g.id === id);
+    if (!game) return null;
+    return cover(
+      join(app.getPath('userData'), 'covers'),
+      game.coverUrl,
+      fetch,
+      (bytes) =>
+        bytes.length >= 24 &&
+        bytes.readUInt32BE(0) === 0x89504e47 &&
+        bytes.readUInt32BE(16) <= 2048 &&
+        bytes.readUInt32BE(20) <= 2048 &&
+        !nativeImage.createFromBuffer(bytes).isEmpty(),
+    );
+  });
+  ipcMain.handle('catalog', async () => ({ games, entries: await session.list() }));
+  ipcMain.handle('preview-rom', async () => {
+    const path = await choose(readConfig().lastRom);
+    return path ? session.preview(path) : null;
+  });
+  ipcMain.handle('accept-rom', async (_, id?: string) => (await session.accept(id))?.id ?? null);
+  ipcMain.handle('remove-rom', (_, id: string) => session.remove(id));
+  ipcMain.handle('library-path', async (_, id: string) => roms.allow(await session.path(id)));
   ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));
 
   // Cerrar la ventana: primero el motor guarda la partida y para; después se cierra.
-  const closing = new Closing(() => supervisor.stop(3000));
+  const closing = new Closing((changing) => supervisor.stop(3000, changing));
+  ipcMain.handle('change-game', () => closing.changeGame());
   win.on('close', (e) => {
     if (closing.done) return;
     e.preventDefault();
@@ -153,7 +182,9 @@ function run(): void {
       const url = updates.newsUrl();
       if (url) void shell.openExternal(url);
     });
-    ipcMain.handle('update-restart', () => updates.restart({ playing: () => supervisor.running, confirm: () => confirmRestart(win), shutdown: () => closing.shutdown() }));
+    ipcMain.handle('update-restart', () =>
+      updates.restart({ playing: () => supervisor.running, confirm: () => confirmRestart(win), shutdown: () => closing.shutdown() }),
+    );
     updates.start();
   }
 
@@ -162,7 +193,8 @@ function run(): void {
   // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos, para pruebas sin manos.
   for (const step of (arg('press') ?? '').split(',').filter(Boolean)) {
     const [ms, code] = step.split(':');
-    const key = (type: string) => win.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('${type}', { code: ${JSON.stringify(code)} }))`);
+    const key = (type: string) =>
+      win.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('${type}', { code: ${JSON.stringify(code)} }))`);
     setTimeout(() => {
       void key('keydown');
       setTimeout(() => void key('keyup'), 120);
@@ -189,11 +221,14 @@ function run(): void {
         writeFileSync(shot, Buffer.from(dataUrl.split(',')[1], 'base64'));
       }
     };
-    setTimeout(() => {
-      capture()
-        .catch((err) => console.error('No se pudo capturar la ventana:', err))
-        .finally(() => win.close());
-    }, Number(arg('after') ?? 10000));
+    setTimeout(
+      () => {
+        capture()
+          .catch((err) => console.error('No se pudo capturar la ventana:', err))
+          .finally(() => win.close());
+      },
+      Number(arg('after') ?? 10000),
+    );
   }
 }
 

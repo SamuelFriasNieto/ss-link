@@ -17,7 +17,15 @@ export interface RomInfo {
 }
 
 /** Cómo reconoció un motor la ROM (ADR 0008). */
+export interface EngineGame {
+  id: string;
+  name: string;
+  prefixes: readonly string[];
+  coverUrl: string;
+}
+
 export interface EngineMatch {
+  gameId: string;
   engineId: string;
   level: 'exact' | 'code' | 'prefix';
   versionId: string | null;
@@ -110,6 +118,7 @@ export interface FamilyPlugin {
 
 export interface EnginePlugin {
   kind: 'engine';
+  games: readonly EngineGame[];
   id: string;
   name: string;
   systemId: string;

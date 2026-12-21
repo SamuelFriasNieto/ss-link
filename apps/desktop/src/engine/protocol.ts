@@ -7,7 +7,7 @@ export interface SaveBinding {
   save: string;
   sha1: string;
 }
-export type FromMain = { t: 'load'; romPath: string; binding?: SaveBinding } | { t: 'stop' };
+export type FromMain = { t: 'load'; romPath: string; binding?: SaveBinding } | { t: 'stop'; changing?: boolean };
 
 /** Las velocidades que se pueden elegir; el motor no acepta otras. */
 export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];

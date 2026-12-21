@@ -25,6 +25,8 @@ import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
 import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { romError } from './rom-error';
+import { Selector } from './Selector';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
 import { ThemeTab } from './ThemeTab';
@@ -46,6 +48,7 @@ const FAILURE_MS = 5000;
 const FRIENDS_ON_MAP = 'friends-on-map';
 
 export function App() {
+  const picker = useRef<{open():void}>(null);
   const game = useRef<HTMLDivElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const screens = useRef<SessionInfo['screens']>([]);
@@ -79,10 +82,12 @@ export function App() {
   // Teclado y mando: qué hace cada tecla y cada botón (se recuerda). Se cambia en la ventana Ajustes.
   const [controls, setControls] = useState(() => loadControls(window.localStorage));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [changing, setChanging] = useState<'confirm' | 'saving' | null>(null);
+  const modal = settingsOpen || !!changing;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
   const live = useRef({ controls, settingsOpen });
-  live.current = { controls, settingsOpen };
+  live.current = { controls, settingsOpen: modal };
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -95,11 +100,13 @@ export function App() {
     window.addEventListener('message', onPort);
     window.sslink.onEngineCrashed((code) => {
       setError(`El motor se ha cerrado inesperadamente (código ${code}). Puedes volver a cargar la ROM.`);
+      setChanging(null);
+      setStatus('');
       setClient(null); // ese motor ya no existe: la sala deja de anunciar su juego
       setSession(null);
     });
     window.sslink.onAutoload((path) => void load(path));
-    void window.sslink.lastRom().then(setLastRom);
+
     void window.sslink.appInfo().then(({ version, roomsUrl, joinRoom }) => {
       const client = roomsUrl ? new RoomClient({ serverUrl: roomsUrl, appVersion: version }) : null;
       try {
@@ -140,7 +147,7 @@ export function App() {
       client.on('speed', (m) => setRealSpeed(m.real)),
       client.on('error', (m) => {
         setError(m.message);
-        saveFailed.current = m.saving ?? false;
+        if (m.saving) saveFailed.current = true;
         setStatus('');
       }),
     ];
@@ -162,6 +169,7 @@ export function App() {
       cancelAnimationFrame(next);
       subs.forEach((s) => s.dispose());
       inputNow.current = null;
+      setInput(null);
       inputs.dispose();
       sound.stop();
       setRealSpeed(null);
@@ -181,8 +189,8 @@ export function App() {
   useEffect(() => saveControls(window.localStorage, controls), [controls]);
   useEffect(() => input?.setKeys(controls.keyboard), [input, controls.keyboard]);
   useEffect(() => shortcutKeys.current?.setKeys(controls.keyboard), [controls.keyboard]);
-  useEffect(() => input?.setSuspended(settingsOpen), [input, settingsOpen]);
-  useEffect(() => shortcutKeys.current?.setSuspended(settingsOpen), [settingsOpen]);
+  useEffect(() => input?.setSuspended(modal), [input, modal]);
+  useEffect(() => shortcutKeys.current?.setSuspended(modal), [modal]);
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
   useEffect(() => saveSettings(window.localStorage, settings), [settings]);
@@ -280,6 +288,28 @@ export function App() {
     return () => link.dispose();
   }, [room, client]);
 
+  function requestGame() {
+    if (!session) return picker.current?.open();
+    if (saveFailed.current) return setError('No se pudo guardar la partida. Espera al siguiente guardado antes de cambiar de juego.');
+    setChanging('confirm');
+  }
+
+  async function changeGame() {
+    setChanging('saving');
+    try {
+      if (saveFailed.current) throw Error('No se pudo guardar la partida.');
+      await window.sslink.changeGame();
+      setSession(null);
+      setClient(null);
+      setNotice(null);
+      setError(null);
+    } catch (err) {
+      setError(romError(err));
+    } finally {
+      setChanging(null);
+    }
+  }
+
   async function load(path: string | null) {
     if (!path) return;
     setError(null);
@@ -292,7 +322,7 @@ export function App() {
       game.current?.focus();
     } catch (err) {
       setStatus('');
-      setError(`No se pudo cargar: ${(err as Error).message}`);
+      setError(`No se pudo cargar: ${romError(err)}`);
     }
   }
 
@@ -306,12 +336,10 @@ export function App() {
   return (
     <>
       <Toolbar
-        inert={settingsOpen}
+        inert={modal}
         game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
         status={status}
-        lastRom={lastRom}
-        onPick={async () => load(await window.sslink.pickRom())}
-        onLast={() => load(lastRom)}
+        onPick={requestGame}
         settings={settings}
         onChange={change}
         realSpeed={realSpeed}
@@ -322,14 +350,14 @@ export function App() {
         onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
         onSettings={() => setSettingsOpen(true)}
       />
-      <UpdateBar api={window.sslink} inert={settingsOpen} />
+      <UpdateBar api={window.sslink} inert={modal} />
       {error && (
-        <p className="error" inert={settingsOpen}>
+        <p className="error" inert={modal}>
           {error}
         </p>
       )}
-      <main inert={settingsOpen}>
-        <GameView
+      <main inert={modal}>
+        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : <GameView
           screens={session?.screens ?? []}
           arrangement={settings}
           size={settings.size}
@@ -338,7 +366,7 @@ export function App() {
           box={game}
           canvases={canvases}
           over={overGame}
-        />
+        />}
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
@@ -370,6 +398,17 @@ export function App() {
           })}
         </aside>
       </main>
+      {changing && (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true" aria-label="Cambiar de juego"
+            onKeyDown={e => { if (changing === 'confirm' && e.key === 'Escape') setChanging(null); }}>
+            <strong>¿Cambiar de juego?</strong>
+            <p>Guarda dentro del juego antes de salir. Perderás el progreso sin guardar. La sala y el chat seguirán abiertos.</p>
+            <button autoFocus disabled={changing === 'saving'} onClick={() => setChanging(null)}>Cancelar</button>
+            <button disabled={changing === 'saving'} onClick={changeGame}>{changing === 'saving' ? 'Guardando…' : 'Volver al selector'}</button>
+          </div>
+        </div>
+      )}
       {settingsOpen && (
         <SettingsWindow
           tabs={[
