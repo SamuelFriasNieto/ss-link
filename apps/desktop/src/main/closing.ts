@@ -21,7 +21,7 @@ export class Closing {
   }
 
   shutdown(): Promise<void> {
-    this.pending ??= (this.changing ? this.changing.catch(() => this.stop()) : this.stop())
+    this.pending ??= this.stop()
       .catch((err) => console.error('El motor no paró bien al cerrar:', err))
       .then(() => void (this.stopped = true));
     return this.pending;

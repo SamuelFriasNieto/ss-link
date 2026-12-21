@@ -15,6 +15,8 @@ export type SupervisorEvent = { t: 'engine-crashed'; code: number };
 const isStopped = (m: unknown) => typeof m === 'object' && m !== null && (m as { t?: unknown }).t === 'stopped';
 
 export class EngineSupervisor {
+  private closing = false;
+  private stopping?: Promise<void>;
   private reply?: (reason?: string) => void;
   private child: ChildLike | null = null;
   /** Procesos que matamos nosotros: su salida no es una caída. */
@@ -41,7 +43,9 @@ export class EngineSupervisor {
    */
   load(romPath: string, stopTimeoutMs = 3000, binding?: SaveBinding): Promise<void> {
     const run = this.queue.then(async () => {
-      await this.stop(stopTimeoutMs);
+      if (this.stopping) throw Error('Ya se está cerrando el juego');
+      await this.stop(stopTimeoutMs, true);
+      if (this.closing) throw Error('Se está cerrando la aplicación');
       const child = this.spawn();
       this.child = child;
       child.on('message', (m) => {
@@ -61,23 +65,40 @@ export class EngineSupervisor {
     return run;
   }
 
-  /** Solo al cerrar la app se permite forzar la salida por tiempo agotado. */
+  /** Si se cierra la ventana durante un cambio, se espera la misma escritura con el plazo de cierre. */
   async stop(timeoutMs = 3000, changing = false): Promise<void> {
+    if (!changing) this.closing = true;
     const child = this.child;
     if (!child) return;
     if (!changing) this.expected.add(child);
-    await new Promise<void>((resolve, reject) => {
-      const timer = changing ? undefined : setTimeout(resolve, timeoutMs);
-      this.reply = (reason) => {
-        clearTimeout(timer);
-        if (reason && changing) reject(Error(reason));
-        else resolve();
-      };
-      child.postMessage(changing ? { t: 'stop', changing } : { t: 'stop' });
-    }).finally(() => {
-      this.reply = undefined;
-    });
-    if (this.child === child) this.kill();
+    const timer = changing ? undefined : setTimeout(() => this.reply?.(), timeoutMs);
+    try {
+      if (this.stopping) {
+        try {
+          return await this.stopping;
+        } catch (err) {
+          // Un cambio rechazado conserva el motor. La X sí tiene que cerrarlo.
+          if (changing || this.child !== child) throw err;
+        }
+      }
+      this.stopping = new Promise<void>((resolve, reject) => {
+        this.reply = (reason) => {
+          if (reason && changing) reject(Error(reason));
+          else resolve();
+        };
+        child.postMessage(changing ? { t: 'stop', changing } : { t: 'stop' });
+      })
+        .then(() => {
+          if (this.child === child) this.kill();
+        })
+        .finally(() => {
+          this.reply = undefined;
+          this.stopping = undefined;
+        });
+      await this.stopping;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private kill(): void {
