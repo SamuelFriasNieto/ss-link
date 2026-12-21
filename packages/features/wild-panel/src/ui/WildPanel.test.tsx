@@ -18,6 +18,7 @@ function channel() {
 
 const ROUTE: WildPanelMessage = {
   place: 'Ruta 29',
+  dex: null,
   period: 'morning',
   groups: [
     {
@@ -42,6 +43,24 @@ test('el sitio y la franja, y un grupo por método con cada especie, niveles, pr
   expect(screen.getByRole('list', { name: 'Caña Vieja' })).toBeTruthy();
 });
 
+test('la Pokédex junto a cada especie: llena si está capturada, hueca si solo vista, nada si ni vista', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send({ ...ROUTE, dex: { caught: [16], seen: [16, 161] } });
+  const [pidgey, sentret] = within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem');
+  expect(within(pidgey).getByRole('img', { name: 'Capturado' })).toBeTruthy();
+  expect(within(sentret).getByRole('img', { name: 'Visto' })).toBeTruthy();
+  const magikarp = within(screen.getByRole('list', { name: 'Caña Vieja' })).getByRole('listitem');
+  expect(within(magikarp).queryByRole('img', { name: /Capturado|Visto/ })).toBeNull();
+});
+
+test('sin Pokédex, ninguna marca', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send(ROUTE);
+  expect(screen.queryAllByRole('img', { name: /Capturado|Visto/ })).toEqual([]);
+});
+
 test('pide los sprites de las especies', () => {
   const { ch, asked, send } = channel();
   render(<WildPanel channel={ch} />);
@@ -59,14 +78,14 @@ test('sin sitio ni franja, solo el título', () => {
 test('un mapa sin salvajes lo dice', () => {
   const { ch, send } = channel();
   render(<WildPanel channel={ch} />);
-  send({ place: 'Pueblo Primavera', period: null, groups: [] });
+  send({ place: 'Pueblo Primavera', period: null, groups: [], dex: null });
   expect(screen.getByText('Aquí no salen Pokémon salvajes.')).toBeTruthy();
 });
 
 test('un método que no conoce sale como «Otros»', () => {
   const { ch, send } = channel();
   render(<WildPanel channel={ch} />);
-  send({ place: null, period: null, groups: [{ method: 'dark-grass' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
+  send({ place: null, period: null, dex: null, groups: [{ method: 'dark-grass' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
   expect(screen.getByRole('list', { name: 'Otros' })).toBeTruthy();
 });
 

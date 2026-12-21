@@ -1,6 +1,6 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
-import { GAME_TEXT, POSITION, serveNames, serveSprites, SPRITES, WILD_ENCOUNTERS, type WildHere } from '@ss-link/family-pokemon';
-import type { WildMsg, WildPanelMessage } from '../messages';
+import { GAME_TEXT, POKEDEX, POSITION, serveNames, serveSprites, SPRITES, WILD_ENCOUNTERS, type WildHere } from '@ss-link/family-pokemon';
+import type { WildDex, WildMsg, WildPanelMessage } from '../messages';
 
 export const WILD_PANEL_ID = 'wild-panel';
 const REFRESH_EVERY_FRAMES = 30;
@@ -31,6 +31,16 @@ export const wildPanelLogic: FeaturePlugin = {
       }
       return places.get(mapId) ?? null;
     };
+    /** Lo de la Pokédex (ADR 0061), solo de las especies del mapa: se relee siempre, también en un combate. */
+    const dexOf = (here: WildHere): WildDex | null => {
+      const dex = ctx.capabilities.get(POKEDEX);
+      if (isUnavailable(dex)) return null;
+      const caught = dex.caught();
+      const seen = dex.seen();
+      if (isUnavailable(caught) || isUnavailable(seen)) return null;
+      const species = [...new Set(here.groups.flatMap((g) => g.mons.map((m) => m.species)))];
+      return { caught: species.filter((s) => caught.has(s)), seen: species.filter((s) => seen.has(s)) };
+    };
     const read = (): WildMsg => {
       const cap = ctx.capabilities.get(WILD_ENCOUNTERS);
       const here = isUnavailable(cap) ? cap : cap.here();
@@ -41,7 +51,7 @@ export const wildPanelLogic: FeaturePlugin = {
         const at = isUnavailable(position) ? position : position.read();
         last = { here, mapId: isUnavailable(at) ? null : at.mapId };
       }
-      return { ...last.here, place: last.mapId === null ? null : placeOf(last.mapId) };
+      return { ...last.here, place: last.mapId === null ? null : placeOf(last.mapId), dex: dexOf(last.here) };
     };
     const sendNames = () => void serveNames(ctx.capabilities.get(GAME_TEXT), (n) => channel.post(n));
     const subs = [

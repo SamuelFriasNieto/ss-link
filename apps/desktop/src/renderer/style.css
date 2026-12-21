@@ -108,6 +108,8 @@
   --note-text: light-dark(#6b4300, #f0c98a);
   --picked: light-dark(#ccdafb, #3a4a6b);
   --picked-line: light-dark(#8ba6e6, #4f6597);
+  --ball-red: light-dark(#d03a32, #ef5a50);
+  --ball-white: light-dark(#ffffff, #f2f2f2);
   --hp-good: #4fc26b;
   --hp-low: #e8b93f;
   --hp-danger: #e0584f;
@@ -804,6 +806,33 @@ select {
 .wild-mon .mon-name {
   grid-column: 2;
   grid-row: 1;
+}
+
+/* La marca de la Pokédex junto al nombre (PokeBallMark, ADR 0061): llena si está capturado, hueca si solo visto. */
+.dex-mark {
+  margin-left: 4px;
+  vertical-align: -1px;
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+
+.dex-caught .dex-top {
+  fill: var(--ball-red);
+}
+
+.dex-caught .dex-bottom,
+.dex-caught .dex-button {
+  fill: var(--ball-white);
+}
+
+.dex-seen {
+  stroke: var(--muted);
+}
+
+.dex-seen .dex-top,
+.dex-seen .dex-bottom,
+.dex-seen .dex-button {
+  fill: none;
 }
 
 .wild-mon .mon-item {

@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POKEDEX, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -242,6 +242,41 @@ describe('la historia de la partida (ADR 0030)', () => {
     if (isUnavailable(story)) throw new Error(story.reason);
     expect(isUnavailable(story.run())).toBe(true);
     expect(story.catchUp(['gym-falkner'])).toEqual([]);
+  });
+});
+
+describe('la Pokédex de la partida (ADR 0061)', () => {
+  /** Una Pokédex con Chikorita capturado y Pidgey visto, en algún sitio del bloque. */
+  function withDex(view: MemoryView, block = 0x0227c2d8): MemoryView {
+    const dex = block + 0x12b8 - MAIN.base;
+    new DataView(view.raw.buffer).setUint32(dex, 0xbeefcafe, true);
+    const put = (from: number, s: number) => (view.raw[dex + from + ((s - 1) >> 3)] |= 1 << ((s - 1) & 7));
+    put(0x04, 152);
+    put(0x44, 152);
+    put(0x44, 16);
+    return view;
+  }
+
+  const read = (view: MemoryView, match = exact, gameCode = 'IPGS') => {
+    const dex = activate(match, view, gameCode).get(POKEDEX);
+    if (isUnavailable(dex)) throw new Error(dex.reason);
+    const caught = dex.caught();
+    const seen = dex.seen();
+    return isUnavailable(caught) || isUnavailable(seen) ? null : { caught: [...caught], seen: [...seen].sort((a, b) => a - b) };
+  };
+
+  test('con la versión exacta, lo capturado y lo visto', () => {
+    expect(read(withDex(realLikeRam()))).toEqual({ caught: [152], seen: [16, 152] });
+  });
+
+  test('sin datos de la versión también, encontrando sola la partida', () => {
+    const view = realLikeRam({ pointer: false });
+    new DataView(view.raw.buffer).setUint32(0x0210f6e0 - MAIN.base, 0x0227c2d8, true);
+    expect(read(withDex(view), prefix, 'IPGE')).toEqual({ caught: [152], seen: [16, 152] });
+  });
+
+  test('sin bloque de partida, no disponible', () => {
+    expect(read(withDex(realLikeRam({ pointer: false })))).toBeNull();
   });
 });
 

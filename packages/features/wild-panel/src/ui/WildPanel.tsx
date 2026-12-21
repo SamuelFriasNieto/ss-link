@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
 import { type MonLook, speciesName, type WildMethod, type WildMon, type WildPeriod } from '@ss-link/family-pokemon';
-import { MonSprite, useGameNames, useSprites } from '@ss-link/family-pokemon/ui';
+import { type DexState, MonSprite, PokeBallMark, useGameNames, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { WildMsg, WildPanelMessage } from '../messages';
 
@@ -47,6 +47,10 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
   const spriteOf = useSprites(channel, species.map(lookOf));
 
   if (!msg || 'reason' in msg) return null;
+  const dex = msg.dex;
+  /** Lo que dice la Pokédex de la partida (ADR 0061): nada si no se ha visto o no se puede leer. */
+  const dexOf = (species: number): DexState | null =>
+    dex?.caught.includes(species) ? 'caught' : dex?.seen.includes(species) ? 'seen' : null;
   const title = ['Salvajes', msg.place, msg.period && periodName(msg.period)].filter(Boolean).join(' · ');
   return (
     <>
@@ -57,11 +61,15 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
           <h3>{methodName(g.method)}</h3>
           <ul className="party" aria-label={methodName(g.method)}>
             {g.mons.map((m) => {
+              const mark = dexOf(m.species);
               const items = m.items.map((it) => `${names.item(it.item) ?? `#${it.item}`} ${it.chance} %`).join(' · ');
               return (
                 <li key={m.species} className="wild-mon">
                   <MonSprite sprite={spriteOf(lookOf(m.species))} />
-                  <span className="mon-name">{speciesName(m.species)}</span>
+                  <span className="mon-name">
+                    {speciesName(m.species)}
+                    {mark && <PokeBallMark dex={mark} />}
+                  </span>
                   {items && (
                     <span className="mon-item" title={items}>
                       {items}
