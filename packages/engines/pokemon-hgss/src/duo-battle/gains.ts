@@ -40,8 +40,11 @@ const MAX_EVS = 510;
 const MAX_EV = 255;
 const MAX_LEVEL = 100;
 
-/** Las órdenes que dicen quién está en el campo, y dónde van en ellas el Pokémon del campo y el hueco de su equipo. */
-const ORDER = { showAtStart: 3, show: 4, faint: 26 } as const;
+/**
+ * Las órdenes que dicen quién está en el campo, y dónde van en ellas el Pokémon del campo y el hueco de su equipo. Un salvaje
+ * no sale de una Ball: tiene la suya, sin hueco (es el único de su equipo).
+ */
+const ORDER = { wild: 2, showAtStart: 3, show: 4, faint: 26 } as const;
 const AT = { to: 0, battler: 1, order: 4, slot: 16 } as const;
 const TO_CLIENT = 1;
 
@@ -52,8 +55,8 @@ export class Gains {
   private readonly fainted = new Set<number>();
   /** Los que han estado en el campo alguna vez: para la Moneda Amuleto. */
   private readonly sent = new Set<number>();
-  /** Cada rival del campo: su hueco y quiénes de los míos se han enfrentado a él. */
-  private readonly foes = new Map<number, { slot: number; faced: Set<number> }>();
+  /** Cada rival del campo: su hueco, si es salvaje y quiénes de los míos se han enfrentado a él. */
+  private readonly foes = new Map<number, { slot: number; wild: boolean; faced: Set<number> }>();
   private readonly gained: Gain[];
 
   constructor(
@@ -84,16 +87,17 @@ export class Gains {
   see({ from, type, data }: GamePacket): void {
     if (from !== 0 || type !== PACKET.action || data[AT.to] !== TO_CLIENT) return;
     const [battler, order] = [data[AT.battler], data[AT.order]];
-    if ((order === ORDER.showAtStart || order === ORDER.show) && data.length >= AT.slot + 4) this.shown(battler, data[AT.slot]);
+    if (order === ORDER.wild) this.shown(battler, 0, true);
+    else if ((order === ORDER.showAtStart || order === ORDER.show) && data.length >= AT.slot + 4) this.shown(battler, data[AT.slot]);
     else if (order === ORDER.faint) this.faints(battler);
   }
 
-  private shown(battler: number, slot: number): void {
+  private shown(battler: number, slot: number, wild = false): void {
     if (this.mine.includes(battler)) {
       this.active.set(battler, slot);
       this.sent.add(slot);
       for (const foe of this.foes.values()) foe.faced.add(slot);
-    } else if (this.rivals.includes(battler)) this.foes.set(battler, { slot, faced: new Set(this.active.values()) });
+    } else if (this.rivals.includes(battler)) this.foes.set(battler, { slot, wild, faced: new Set(this.active.values()) });
   }
 
   private faints(battler: number): void {
@@ -107,10 +111,10 @@ export class Gains {
     this.foes.delete(battler);
     const foe = this.foe(battler, fallen.slot);
     const gives = foe && this.yieldOf(foe.species);
-    if (foe && gives) this.share(fallen.faced, Math.floor((gives.exp * foe.level) / 7), gives);
+    if (foe && gives) this.share(fallen.faced, Math.floor((gives.exp * foe.level) / 7), gives, fallen.wild);
   }
 
-  private share(faced: ReadonlySet<number>, total: number, gives: Yield): void {
+  private share(faced: ReadonlySet<number>, total: number, gives: Yield, wild: boolean): void {
     const percent = this.percent();
     const alive = this.everyone.map((_, i) => i).filter((i) => !this.everyone[i].unavailable && !this.fainted.has(i));
     const fought = alive.filter((i) => faced.has(i));
@@ -127,7 +131,7 @@ export class Gains {
       if (exp === 0 || fighter.level >= MAX_LEVEL) continue;
       const boost = (percent: number) => (exp = Math.floor((exp * percent) / 100));
       if (fighter.item === ITEM.luckyEgg) boost(150);
-      boost(150); // es de un entrenador
+      if (!wild) boost(150); // es de un entrenador
       if (fighter.traded !== 'no') boost(fighter.traded === 'other-language' ? 170 : 150);
       const remaining = (fighter.expRoom?.() ?? Infinity) - this.gained[i].exp;
       if (remaining <= 0) continue;

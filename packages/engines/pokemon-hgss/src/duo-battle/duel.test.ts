@@ -778,6 +778,42 @@ describe('dos salvajes (ADR 0050)', () => {
       expect(g.log).toContain('caughtFlag 301');
     });
 
+    describe('el resultado, que el juego solo le dice al compañero si pierde', () => {
+      const CLOSE = { from: 0, type: PACKET.close, data: new Uint8Array() };
+      const RESULT = 0x022e1000 + 0x2420;
+      const start = (side: 0 | 1) => {
+        if (side === 0) together();
+        else {
+          duel.join({ trainers: [], names: [], wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
+          frames(40);
+        }
+        g.w(FAKE_POINTERS.commands, 0x022e0000);
+        running();
+        g.w(RESULT, 0x100); // es un byte: el siguiente es de otra cosa, y en el juego vale 1
+      };
+
+      test('al acabar sin perder, ha ganado: sin resultado, su juego no reparte la experiencia ni mira si evolucionan', () => {
+        start(1);
+        frames(1);
+        expect(g.r(RESULT)).toBe(0x100);
+        duel.exchange([CLOSE]);
+        expect(g.r(RESULT)).toBe(0x101);
+      });
+
+      test('si ha perdido, se queda como está', () => {
+        start(1);
+        g.w(RESULT, 0x102);
+        duel.exchange([CLOSE]);
+        expect(g.r(RESULT)).toBe(0x102);
+      });
+
+      test('el retado tiene el suyo: no se toca', () => {
+        start(0);
+        duel.exchange([CLOSE]);
+        expect(g.r(RESULT)).toBe(0x100);
+      });
+    });
+
     /** El código del retado apunta una Ball lanzada: el objeto, quién (0 o 2) y si se ha devuelto. */
     const thrown = (item: number, thrower: number, back = false) => {
       const at = BLOCK_ADDR + CATCH_DATA.throws;

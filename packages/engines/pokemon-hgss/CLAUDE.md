@@ -30,6 +30,7 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core`, `system-n
   - **Los salvajes en pareja** (ADR 0050):
     - **La espera:** se cambia solo el literal de `sub_02050B08` (los encuentros de andar) por el envoltorio `wild` (`program.ts`), que guarda su paso en el entorno. Retiene uno de cada dos encuentros armados (`armedWild`) y suelta el otro. Pesca, Golpe Cabeza, Golpe Roca, Dulce Aroma, errantes, Safari y Concurso no pasan por ahí: a solas.
     - **El combate:** el segundo salvaje sale de la tabla de encuentros cargada (`wild.ts`) y lo crea el juego. El tipo es el de pareja sin `TRAINER`. El compañero no carga entrenadores: la entrada y la música llegan del retado.
+    - **La experiencia:** un salvaje sale con la orden 2, no con la 3 o la 4 de los que salen de una Ball, y no lleva el extra de los de entrenador (`gains.ts`). El juego solo le dice al compañero cómo ha acabado si pierden: si ganan o capturan, lo pone `tellResult` al entregarle el cierre. Sin resultado, su juego no reparte ni mira evoluciones.
     - **Capturar** (`catch.ts`, por huella en los trozos 12 y 8): al cargarse uno de estos combates se cambian, solo mientras dura:
       - la mochila, el menú de blanco y el blanco de la Ball;
       - la Ball sin blanco, que se devuelve;
@@ -42,7 +43,7 @@ Motor Pokémon HeartGold/SoulSilver (capa `engine`: depende de `core`, `system-n
       - Las Balls y la mochila del compañero se cuadran en `settleBag` (`bag.ts`).
       - Al compañero, lo suyo le llega por los tipos reservados de `wire.ts`.
     - **El Repelente:** `wildReady` lo mira en los errantes de la partida.
-    - Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos salvaje,salvaje-huir,sala-salvaje,sala-salvaje-lejos`, y `salvaje-capturar` con los toques de su cabecera.
+    - Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos salvaje,salvaje-huir,salvaje-perder,sala-salvaje,sala-salvaje-lejos`, y `salvaje-capturar` con los toques de su cabecera.
 - **La experiencia para el resto del equipo** (`exp-share/`, ADR 0044): `EXP_SHARE`. Solo se ofrece si se puede leer la ROM.
   - En un combate corriente la reparte el juego: tres puntos de su código de combate saltan a un bloque nuestro en la memoria libre, delante del de los combates en pareja (`code.ts`). Se encuentran por su huella en el trozo 12 de la ROM. **Con los datos del bloque a cero hace lo mismo que el original:** apagar es ponerlos a cero, nunca quitar el código.
   - `exp-share.ts` mira en cada llamada cómo está ese código, que el juego carga con cada combate. Recién cargado se cambia con `write`, sin pausa; si ya estaba en marcha, con `writeCode`.
