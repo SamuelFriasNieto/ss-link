@@ -33,7 +33,7 @@ describe('qué cambios llegan a la app', () => {
     'apps/desktop/rooms.json',
     'apps/desktop/assets/icon.ico',
     'packages/features/friend-panel/src/ui/index.tsx',
-    'packages/engines/pokemon-hgss/versions/soul-silver-es.json',
+    'packages/engines/pokemon-gen4/versions/soul-silver-es.json',
     'tools/core/pinned-core.mjs',
     'pnpm-lock.yaml',
     'tsconfig.base.json',

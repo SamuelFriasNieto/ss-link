@@ -32,7 +32,7 @@ describe('EngineHost', () => {
     await host.handle({ t: 'load', romPath: PATH });
     const session = posted.find((m) => m.t === 'session');
     expect(session).toMatchObject({
-      hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: 'soul-silver-es', familyWire: 1, features: ['quieta'] },
+      hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-gen4', versionId: 'soul-silver-es', familyWire: 1, features: ['quieta'] },
     });
   });
 

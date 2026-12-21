@@ -6,7 +6,7 @@ import { startLocalServer, type LocalServer } from './node-server';
 const hello: PeerHello = {
   systemId: 'nds',
   familyId: 'pokemon',
-  engineId: 'pokemon-hgss',
+  engineId: 'pokemon-gen4',
   versionId: 'soul-silver-es',
   label: 'SoulSilver',
   familyWire: 1,

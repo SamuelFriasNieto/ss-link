@@ -10,7 +10,7 @@ Lo que cambia entre versiones es solo la dirección del puntero al bloque de la 
 
 ## Decisión
 
-El motor `pokemon-hgss` ofrece `POSITION` y `PARTY` también en las versiones sin datos, encontrando el puntero solo (`save-block.ts`):
+El motor `pokemon-gen4` ofrece `POSITION` y `PARTY` también en las versiones sin datos, encontrando el puntero solo (`save-block.ts`):
 
 1. Busca el equipo en la memoria por su contenido, como ya hace la familia (ADR 0009), y **también el equipo vacío** de una partida recién empezada. El juego no deja ceros en un hueco libre, sino un Pokémon vacío cifrado: seis seguidos son 1424 bytes fijos, que no salen por casualidad.
 2. Le resta la distancia conocida (`SAVE_LAYOUT`) y obtiene dónde empieza el bloque.

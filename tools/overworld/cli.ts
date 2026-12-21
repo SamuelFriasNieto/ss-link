@@ -1,3 +1,4 @@
+import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
 // bici, con su Pokémon detrás y su variocolor (ADR 0049), que hace Surf con el Pokémon de Surf debajo (#133), que se limpia al cargar un estado y, sobre todo, que no se queda
 // en la partida al guardar lo más deprisa posible. En las capturas, una cruz donde `ON_SCREEN` dice que está cada cabeza.
@@ -10,16 +11,15 @@
 // que el amigo sigue y que, si ese alguien guarda la partida, no se queda en ella. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type VideoFrame } from '@ss-link/core';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { type Actor, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { watchField } from '../../packages/engines/pokemon-hgss/src/overworld/field-watch';
-import { installInteraction } from '../../packages/engines/pokemon-hgss/src/overworld/interaction';
-import { createOverworld } from '../../packages/engines/pokemon-hgss/src/overworld/overworld';
+import { watchField } from '../../packages/engines/pokemon-gen4/src/overworld/field-watch';
+import { installInteraction } from '../../packages/engines/pokemon-gen4/src/overworld/interaction';
+import { createOverworld } from '../../packages/engines/pokemon-gen4/src/overworld/overworld';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
 
@@ -63,8 +63,8 @@ const check = (ok: boolean, what: string) => {
 
 async function main(): Promise<void> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
-  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+  const id = await identifyRom(rom, romPath, plugins);
+  if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
@@ -76,7 +76,9 @@ async function main(): Promise<void> {
   ports.set(MEMORY, emu);
   ports.set(ROM, { read: async (offset: number, length: number) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
-  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
+  if (!engine) throw new Error('No hay motor para esta ROM');
+  engine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   let overworld = capabilities.get(OVERWORLD);
   if (isUnavailable(overworld)) throw new Error(overworld.reason);
   const onScreen = capabilities.get(ON_SCREEN);

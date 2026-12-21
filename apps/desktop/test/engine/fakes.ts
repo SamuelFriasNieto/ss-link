@@ -1,6 +1,6 @@
 // Dobles de prueba del motor: un emulador y un almacenamiento de mentira, y un EngineHost que se mueve a mano.
 import { MemoryView, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Memory, type Plugins, type Storage, type SystemPlugin, type VideoFrame } from '@ss-link/core';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
+import { gen4Engine } from '@ss-link/engine-pokemon-gen4';
 import { pokemonFamily } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { EngineHost } from '../../src/engine/host';
@@ -137,7 +137,7 @@ export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; syst
   const storage = new FakeStorage();
   const posted: FromEngine[] = [];
   let now = 0;
-  const plugins: Plugins = { systems: [{ ...ndsSystem, ...opts.system }], families: [pokemonFamily], engines: [hgssEngine], features: opts.features ?? [] };
+  const plugins: Plugins = { systems: [{ ...ndsSystem, ...opts.system }], families: [pokemonFamily], engines: [gen4Engine], features: opts.features ?? [] };
   const host = new EngineHost({
     emulator,
     storage,

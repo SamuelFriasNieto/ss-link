@@ -37,7 +37,7 @@ const cyndaquil = { pid: 8, species: 155, nickname: 'Fuego', level: 7, hp: 22, m
 const game: PeerHello = {
   systemId: 'nds',
   familyId: 'pokemon',
-  engineId: 'pokemon-hgss',
+  engineId: 'pokemon-gen4',
   versionId: 'soul-silver-es',
   label: 'Pokémon Edición Plata SoulSilver (España)',
   familyWire: 1,

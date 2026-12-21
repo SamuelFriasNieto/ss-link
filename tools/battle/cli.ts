@@ -12,7 +12,7 @@
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
-import { BATTLE_CONTEXT } from '../../packages/engines/pokemon-hgss/src/battle';
+import { BATTLE_CONTEXT } from '../../packages/engines/pokemon-gen4/src/battle';
 import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
 import { hit, misread, type Reading, slotOffsets, turns } from './field';

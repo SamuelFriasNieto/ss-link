@@ -32,7 +32,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
-import { BOX, BOX_AT } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
+import { BOX, BOX_AT } from '../../packages/engines/pokemon-gen4/src/duo-battle/program';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
 import type { WirePacket } from './orders';
 import { Player, type Point, type Save } from './remote';

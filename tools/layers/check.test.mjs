@@ -44,7 +44,7 @@ describe('kindOf', () => {
   });
 
   test('acepta rutas de Windows', () => {
-    expect(kindOf('packages\\engines\\pokemon-hgss')).toBe('engine');
+    expect(kindOf('packages\\engines\\pokemon-gen4')).toBe('engine');
   });
 });
 

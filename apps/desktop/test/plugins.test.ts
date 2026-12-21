@@ -1,5 +1,5 @@
 import { isRoomId, ROOM_LIMITS } from '@ss-link/core';
-import { loadVersions } from '@ss-link/engine-pokemon-hgss';
+import { loadVersions } from '@ss-link/engine-pokemon-gen4';
 import { expect, test } from 'vitest';
 import { plugins } from '../src/plugins';
 import { isAppChannel } from '../src/renderer/room-link';

@@ -1,3 +1,4 @@
+import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
@@ -6,7 +7,6 @@
 // igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EMULATOR, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { OVERWORLD, STORY, type StoryGift } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawnSync } from 'node:child_process';
@@ -61,8 +61,8 @@ const check = (ok: boolean, what: string) => {
 
 async function main(): Promise<void> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
-  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+  const id = await identifyRom(rom, romPath, plugins);
+  if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
@@ -74,7 +74,9 @@ async function main(): Promise<void> {
   ports.set(MEMORY, emu);
   ports.set(EMULATOR, emu);
   const capabilities = new CapabilityRegistry();
-  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
+  if (!engine) throw new Error('No hay motor para esta ROM');
+  engine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const story = capabilities.get(STORY);
   const overworld = capabilities.get(OVERWORLD);
   if (isUnavailable(story)) throw new Error(story.reason);

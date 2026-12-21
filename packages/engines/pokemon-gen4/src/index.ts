@@ -51,12 +51,12 @@ function battleLocators(version: HgssVersion, level: EngineMatch['level']): Batt
   return level === 'exact' ? [byPointer] : [byPointer, searchLocator()];
 }
 
-/** Motor Pokémon HeartGold/SoulSilver: el mismo código para todas sus versiones (ADR 0008). */
-export const hgssEngine: EnginePlugin = {
+/** Motor Pokémon (4.ª generación): el mismo código para todas sus versiones (ADR 0008). */
+export const gen4Engine: EnginePlugin = {
   kind: 'engine',
   games,
   id: ENGINE_ID,
-  name: 'Pokémon HeartGold/SoulSilver',
+  name: 'Pokémon (4.ª generación)',
   systemId: 'nds',
   familyId: 'pokemon',
   identify: (rom) => identifyHgss(rom, versions),

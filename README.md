@@ -39,7 +39,7 @@ packages/
   core/                      núcleo: puertos, capacidades, eventos, sesión (no sabe nada de juegos)
   systems/nds/               Nintendo DS: mapa de memoria, cabecera de ROM y sus archivos
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
-  engines/pokemon-hgss/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
+  engines/pokemon-gen4/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
@@ -212,7 +212,7 @@ La app de prueba busca las actualizaciones en `http://127.0.0.1:8799`: sirve ah�
 
 ## Añadir una versión de un juego
 
-Las versiones son **datos** (ADR 0008): `packages/engines/pokemon-hgss/versions/<id>.json`, con la huella SHA-1 de la ROM, su código, idioma y direcciones. Lo que ya sabemos de SoulSilver España (`soul-silver-es.json`): `0x021118C0` apunta al bloque de datos de la partida; en `+0xA0` está el equipo y en `+0x1244` la posición (mapa, entrada, x, y; 4 bytes cada uno). Una ROM con el mismo código pero otra huella se usa como "no verificada"; una de otro idioma o región, sin datos, también debería funcionar: la app encuentra sola el equipo y la posición (ADR 0018), aunque aún no se ha probado con una ROM real de otro idioma. Añadir sus datos es opcional.
+Las versiones son **datos** (ADR 0008): `packages/engines/pokemon-gen4/versions/<id>.json`, con la huella SHA-1 de la ROM, su código, idioma y direcciones. Lo que ya sabemos de SoulSilver España (`soul-silver-es.json`): `0x021118C0` apunta al bloque de datos de la partida; en `+0xA0` está el equipo y en `+0x1244` la posición (mapa, entrada, x, y; 4 bytes cada uno). Una ROM con el mismo código pero otra huella se usa como "no verificada"; una de otro idioma o región, sin datos, también debería funcionar: la app encuentra sola el equipo y la posición (ADR 0018), aunque aún no se ha probado con una ROM real de otro idioma. Añadir sus datos es opcional.
 
 ## Cómo encontrar direcciones
 

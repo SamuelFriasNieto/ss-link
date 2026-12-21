@@ -1,3 +1,4 @@
+import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba los iconos de los Pokémon (ADR 0035) con el juego real. Saca de la ROM los de todas las especies, formas y
 // huevos, en hojas PNG para mirarlos; y, en una COPIA de una partida, cambia el equipo en la memoria por otros
 // inventados, abre el menú de equipo y busca el icono de cada uno, píxel a píxel, en lo que pinta el juego.
@@ -5,7 +6,7 @@
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame } from '@ss-link/core';
-import { hgssEngine, loadVersions } from '@ss-link/engine-pokemon-hgss';
+import { loadVersions } from '@ss-link/engine-pokemon-gen4';
 import { encodePartyPk4, lookOf, type MonLook, type PartyMon, PK4_PARTY_SIZE, readParty, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -56,7 +57,7 @@ function sheet(file: string, sprites: (Sprite | null)[], columns: number): void 
 
 async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
+  const id = await identifyRom(rom, romPath, plugins);
   const version = loadVersions().find((v) => v.id === id?.match?.versionId);
   if (!id?.match || !version) throw new Error('Hace falta una versión de HeartGold o SoulSilver con datos (versions/*.json)');
 
@@ -65,7 +66,9 @@ async function main(): Promise<number> {
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   ports.set(MEMORY, emu);
   const capabilities = new CapabilityRegistry();
-  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
+  if (!engine) throw new Error('No hay motor para esta ROM');
+  engine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const sprites = capabilities.get(SPRITES);
   if (isUnavailable(sprites)) throw new Error(sprites.reason);
 

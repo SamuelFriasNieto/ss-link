@@ -2,7 +2,7 @@
 // cuántos hay, cuántos difieren (y los diez primeros) y cuántos huecos la app no nombra. Y el sitio de cada mapa (#135):
 // cuántos de los 540 tienen nombre, y el de unos cuantos.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
-import { gameText } from '@ss-link/engine-pokemon-hgss';
+import { gameText } from '@ss-link/engine-pokemon-gen4';
 import { abilityName, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';

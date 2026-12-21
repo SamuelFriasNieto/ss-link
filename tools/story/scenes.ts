@@ -1,3 +1,4 @@
+import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba dentro del juego que un jefe con escena, una vez dado (ADR 0053), ya no te enfrenta y la historia sigue.
 // No hacen falta partidas de cada momento: pone a la copia en el punto de la historia en el que toca y la lleva al sitio.
 // Cada prueba se hace dos veces: sin dar al jefe, la escena tiene que saltar (si no, la prueba no prueba nada), y dado, no.
@@ -5,7 +6,7 @@
 // La copia tiene que estar guardada al aire libre, cerca de una puerta. Nunca se escribe en el .sav.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
-import { hgssEngine, loadVersions } from '@ss-link/engine-pokemon-hgss';
+import { loadVersions } from '@ss-link/engine-pokemon-gen4';
 import { POSITION, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -171,8 +172,8 @@ async function main(): Promise<number> {
   const work = mkdtempSync(join(tmpdir(), 'sslink-escenas-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
-  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+  const id = await identifyRom(rom, romPath, plugins);
+  if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -181,7 +182,9 @@ async function main(): Promise<number> {
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
   const capabilities = new CapabilityRegistry();
-  hgssEngine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
+  if (!engine) throw new Error('No hay motor para esta ROM');
+  engine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const story = capabilities.get(STORY);
   const position = capabilities.get(POSITION);
   if (isUnavailable(story) || isUnavailable(position)) throw new Error('El motor no ofrece la historia');

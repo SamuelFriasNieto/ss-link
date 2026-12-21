@@ -26,7 +26,7 @@ El ADR 0029 decía entonces que añadir algo al personaje pedía subir la versi�
 - Un `follower` que no cuadra se descarta solo él, como el `details` de `WirePartyMon`.
 - `WIRE_PROTOCOL` sigue en 1, y no se manda ningún mensaje más.
 
-**En HG/SS** (`packages/engines/pokemon-hgss/src/overworld/`):
+**En HG/SS** (`packages/engines/pokemon-gen4/src/overworld/`):
 
 - **Números 239 a 245, uno por amigo** (el del amigo + 7), atravesables y no permanentes. `isOurs` cubre del 232 al 245, así que la limpieza de restos, el guardado y «con una tarea del mapa en marcha no hay nadie» valen igual (ADR 0028 y 0036).
 - **El dibujo**, como `FollowMon_GetSpriteID`, con sus tablas leídas de la memoria.

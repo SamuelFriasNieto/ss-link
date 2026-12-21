@@ -1,20 +1,20 @@
+import { plugins } from '../../apps/desktop/src/plugins';
 // Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type MemoryView, type VideoFrame } from '@ss-link/core';
 import { decodePartyPk4, monOrigin, moveName } from '@ss-link/family-pokemon';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BATTLE_LAYOUT, findBattlePointer } from '../../packages/engines/pokemon-hgss/src/battle';
-import { findBattleCode, findPokedexGetter } from '../../packages/engines/pokemon-hgss/src/duo-battle/functions';
-import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
-import { readField } from '../../packages/engines/pokemon-hgss/src/overworld/field';
-import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-hgss/src/overworld/game-call';
-import { findGameCode } from '../../packages/engines/pokemon-hgss/src/overworld/game-code';
+import { BATTLE_LAYOUT, findBattlePointer } from '../../packages/engines/pokemon-gen4/src/battle';
+import { findBattleCode, findPokedexGetter } from '../../packages/engines/pokemon-gen4/src/duo-battle/functions';
+import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../../packages/engines/pokemon-gen4/src/duo-battle/program';
+import { readField } from '../../packages/engines/pokemon-gen4/src/overworld/field';
+import { CALLER_SIZE, freeMemory, GameCaller } from '../../packages/engines/pokemon-gen4/src/overworld/game-call';
+import { findGameCode } from '../../packages/engines/pokemon-gen4/src/overworld/game-code';
 import { png } from '../headless/png';
 import { type App, openApp } from './app';
 import type { Answer, Order, WirePacket } from './orders';
@@ -35,8 +35,8 @@ async function main(): Promise<void> {
   const work = mkdtempSync(join(tmpdir(), 'sslink-duo-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, { systems: [ndsSystem], families: [], engines: [hgssEngine], features: [] });
-  if (!id?.match) throw new Error('No es un HeartGold o SoulSilver que el motor reconozca');
+  const id = await identifyRom(rom, romPath, plugins);
+  if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -47,7 +47,9 @@ async function main(): Promise<void> {
   ports.set(ROM, { size: rom.length, read: async (offset, length) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
   const ctx = { ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part) };
-  hgssEngine.activate(ctx, id.match);
+  const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
+  if (!engine) throw new Error('No hay motor para esta ROM');
+  engine.activate(ctx, id.match);
   let app: App | null = null;
   const [duel, party, story, expShare] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(STORY), capabilities.get(EXP_SHARE)];
   const player = capabilities.get(PLAYER_BATTLE);
