@@ -1,5 +1,6 @@
 // Qué versión enseña la app de desarrollo (la usa build.mjs, que carga este archivo con Node: no puede importar nada).
-// El número de package.json no vale: solo marca un mínimo, y el de verdad lo pone la publicación (ADR 0017).
+// El número de package.json solo dice cuál fue la última versión (lo pone release-please, ADR 0017): git dice además
+// cuántos commits van desde ella.
 
 /** `described`: lo que da `git describe --tags --long --dirty`, o null si no se puede saber. */
 export function devVersion(described: string | null): string {

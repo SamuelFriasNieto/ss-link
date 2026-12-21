@@ -65,6 +65,8 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
       'tools/harness/gate.test.mjs',
       'tools/layers/check.mjs',
       'tools/release/next.mjs',
+      'release-please-config.json',
+      '.release-please-manifest.json',
       '.claude/settings.json',
       '.claude/agents/revisor.md',
       '.claude/skills/adr/SKILL.md',
