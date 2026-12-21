@@ -79,7 +79,12 @@ class Machine {
             mon.set(161, level);
             return 1;
           }),
-          game('calcStats', (a) => void this.log.push(`stats ${this.mon(a[0]).get(161)}`)),
+          // Como la del juego, antes pone el nivel que toca por la experiencia: de golpe, no de uno en uno.
+          game('calcStats', (a) => {
+            const mon = this.mon(a[0]);
+            mon.set(161, Math.floor(mon.get(MON.exp)! / 100));
+            this.log.push(`stats ${mon.get(161)}`);
+          }),
           game('learnMove', (a) => {
             const at = this.r(a[1]);
             const next = this.moves.get(this.mon(a[0]).get(161)!)?.[at];
@@ -303,7 +308,7 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
     expect(m.stats.get(mon(side, 0))).toEqual(new Map([[MON.exp, 650], [161, 6], ...[1, 2, 3, 4, 5, 6].map((v, i) => [MON.firstEv + i, v] as [number, number])]));
     expect(m.stats.has(mon(side, 1))).toBe(false);
     expect(m.stats.get(mon(side, 2))!.get(MON.firstEv + 2)).toBe(9);
-    expect(m.log).toEqual(['sync', 'stats 5', 'stats 6']);
+    expect(m.log).toEqual(['sync', 'stats 6']);
     // El juego busca quién evoluciona en el equipo del primer sitio: tiene que ser el propio.
     expect(m.r(SETUP_AT + SETUP.parties)).toBe(PARTIES[side * 2]);
     expect(m.r(SETUP_AT + SETUP.parties + 8)).toBe(PARTIES[2 - side * 2]);
