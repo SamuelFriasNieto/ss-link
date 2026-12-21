@@ -65,7 +65,7 @@ Lo que uno de la pareja gana en la historia (medallas, jefes, entrenadores venci
 _Evitar_: sincronización, progreso compartido
 
 **Jefe**:
-Un entrenador clave del juego (líderes de gimnasio, el rival, los ejecutivos del Team Rocket, las chicas kimono, el Alto Mando, Lance, Azul y Rojo), al que la dificultad trae Pokémon de más; la victoria de la mayoría llega a la partida del otro (ver _Historia compartida_).
+Un entrenador clave del juego, al que la dificultad trae Pokémon de más: los líderes de gimnasio, el rival, el Alto Mando y el Campeón, y los jefes del equipo villano (los ejecutivos del Team Rocket en HG/SS; Mars, Jupiter, Saturn y Cyrus en Platino), y en HG/SS también las chicas kimono, Azul y Rojo; un recluta nunca lo es, aunque dé algo necesario. La victoria de la mayoría llega a la partida del otro (ver _Historia compartida_).
 _Evitar_: boss, evento
 
 **Rival**:
@@ -85,7 +85,7 @@ El entrenador, o los dos, que están al otro lado de un combate en pareja.
 _Evitar_: rival, oponente, enemigo
 
 **Acompañante de la historia**:
-Alguien que la historia pone a luchar a tu lado en un combate doble, como Lance en la guarida Rocket; en un combate en pareja, su sitio lo ocupa el otro de la pareja.
+Alguien que la historia pone a luchar a tu lado en un combate doble, como Lance en la guarida Rocket; en un combate en pareja, su sitio lo ocupa el otro de la pareja. Los que caminan contigo por un mapa (Cheryl o Riley en Platino) no dejan sitio: con ellos se lucha a solas.
 _Evitar_: aliado, compañero de la IA, partner
 
 **Salvajes en pareja**:
