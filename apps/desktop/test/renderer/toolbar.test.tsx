@@ -12,9 +12,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
   const all: ToolbarProps = {
     game: { label: 'SoulSilver', path: 'F:/juego.nds', savedAt: Date.now() - 5 * 60_000, keepsSound: true },
     status: '',
-    lastRom: null,
     onPick: vi.fn(),
-    onLast: vi.fn(),
     settings: { ...DEFAULTS, ...settings },
     onChange,
     realSpeed: null,
@@ -35,17 +33,15 @@ const openScreens = () => fireEvent.click(screen.getByRole('button', { name: 'Pa
 const SCREEN_CONTROLS = ['Tamaño del juego', 'Pantalla de arriba', 'Disposición', 'Intercambiar pantallas'];
 
 describe('Toolbar: el juego', () => {
-  test('sin juego ofrece cargar una ROM, o la última', () => {
-    const { onPick, onLast } = show({ game: null, lastRom: 'F:/juego.nds' });
+  test('sin juego ofrece cargar una ROM desde el selector', () => {
+    const { onPick } = show({ game: null });
     fireEvent.click(screen.getByText('Cargar ROM'));
-    fireEvent.click(screen.getByText('Última ROM'));
     expect(onPick).toHaveBeenCalledTimes(1);
-    expect(onLast).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/Guardado/)).toBeNull();
   });
 
   test('con juego, su nombre (y la ruta al pasar el ratón) y cuándo se guardó; pulsarlo elige otra ROM', () => {
-    const { onPick } = show({ lastRom: 'F:/juego.nds' });
+    const { onPick } = show();
     const game = screen.getByText('SoulSilver').closest('button')!;
     expect(game.title).toContain('F:/juego.nds');
     expect(screen.getByText('Guardado hace 5 min')).toBeTruthy();
@@ -340,7 +336,7 @@ describe('Toolbar: lo que se quita en Ajustes → Disposición', () => {
 
   test('quitado todo, quedan el juego y Ajustes', () => {
     show({}, { hiddenTools: ALL });
-    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['SoulSilver', 'Ajustes']);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Cambiar de juego · SoulSilver', 'Ajustes']);
     expect(screen.queryByLabelText('Velocidad')).toBeNull();
   });
 

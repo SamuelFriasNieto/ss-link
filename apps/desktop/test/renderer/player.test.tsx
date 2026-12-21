@@ -19,8 +19,7 @@ beforeEach(() => {
     catalog: async () => ({games:[],entries:[]}), preview: async () => null,
       accept: async () => null, remove: async () => {}, path: async () => '',
     },
-    pickRom: async () => null,
-    lastRom: async () => 'F:/anterior.nds',
+    changeGame: async () => {},
     loadRom: async () => {},
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: (cb) => void (autoload = cb),
@@ -425,7 +424,7 @@ describe('la partida y los ajustes', () => {
     await playing();
     expect(screen.queryByText('Última ROM')).toBeNull();
     await act(async () => crashed(1));
-    expect(screen.getByText('Última ROM').title).toBe('F:/juego.nds');
+    expect(await screen.findByText('Empieza a jugar')).toBeTruthy();
     expect(screen.queryByText('Cargando…')).toBeNull();
   });
 });
@@ -522,4 +521,31 @@ describe('controles', () => {
       delete (navigator as { getGamepads?: unknown }).getGamepads;
     }
   });
+});
+
+test('cambiar de juego permite cancelar, mantiene el motor si se rechaza y vuelve al selector si se guarda', async()=>{
+ await playing();
+ const change=window.sslink.changeGame=vi.fn().mockRejectedValueOnce(Error('Combate en pareja')).mockResolvedValue(undefined);
+ const request=()=>fireEvent.click(screen.getByText('Cambiar de juego'));
+ request();
+ expect(screen.getByText(/guarda dentro del juego/i)).toBeTruthy();
+ fireEvent.click(screen.getByText('Cancelar'));
+ expect(change).not.toHaveBeenCalled();
+ request();
+ fireEvent.click(screen.getByText('Volver al selector'));
+ expect(await screen.findByText(/Combate en pareja/)).toBeTruthy();
+ expect(canvases()).toHaveLength(2);
+ request();
+ fireEvent.click(screen.getByText('Volver al selector'));
+ expect(await screen.findByText('Empieza a jugar')).toBeTruthy();
+ expect(canvases()).toHaveLength(0);
+});
+
+test('si ha fallado el guardado no se pide cambiar de juego',async()=>{
+ const e=await playing();
+ e.engine({t:'error',saving:true,message:'disco lleno'});
+ fireEvent.click(screen.getByText('Cambiar de juego'));
+ expect(screen.getByText(/no se pudo guardar/i)).toBeTruthy();
+ expect(screen.queryByText('Volver al selector')).toBeNull();
+ expect(canvases()).toHaveLength(2);
 });

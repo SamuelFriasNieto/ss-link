@@ -156,12 +156,11 @@ function run(): void {
   ipcMain.handle('accept-rom', async (_,id?: string) => (await session.accept(id))?.id ?? null);
   ipcMain.handle('remove-rom', (_,id:string) => session.remove(id));
   ipcMain.handle('library-path', async (_,id:string) => roms.allow(await session.path(id)));
-  ipcMain.handle('last-rom', () => roms.last());
-  ipcMain.handle('pick-rom', () => roms.pick());
   ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));
 
   // Cerrar la ventana: primero el motor guarda la partida y para; después se cierra.
-  const closing = new Closing(() => supervisor.stop(3000));
+  const closing = new Closing(changing => supervisor.stop(3000, changing));
+  ipcMain.handle('change-game', () => closing.changeGame());
   win.on('close', (e) => {
     if (closing.done) return;
     e.preventDefault();
