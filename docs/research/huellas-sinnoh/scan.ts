@@ -127,7 +127,7 @@ async function main() {
   const from = process.env.INIT_CWD ?? process.cwd();
   const paths = process.argv.slice(2).filter((a) => a !== '--').map((a) => resolve(from, a));
   const prints = [...enginePrints(), ...variants(enginePrints())];
-  console.log(`${prints.length} huellas en ${new Set(prints.map((p) => p.file)).size} archivos`);
+  console.log(`${enginePrints().length} huellas del motor y ${prints.length - enginePrints().length} variantes`);
   for (const path of paths) await scan(path, prints);
 }
 
