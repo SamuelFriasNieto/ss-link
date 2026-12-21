@@ -447,8 +447,17 @@ async function scenario(name: string): Promise<void> {
     if (hard) await a.ask({ op: 'foes', trainer: 20 }); // Pegaso
     const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
     const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
-    await Promise.all([a.ask({ op: 'together', settings, level }), b.ask({ op: 'join', challenge: a.challenge })]);
+    const asked = a.challenge;
+    await Promise.all([a.ask({ op: 'together', settings, level }), b.ask({ op: 'join', challenge: asked })]);
     await room.step(hard ? 120 : 60);
+    // La entrada y la música, del entorno del encuentro de cada uno (+4 y +8): el compañero, las del combate del retado.
+    const intro = async (p: Player) => {
+      const u32 = async (address: number) => new DataView(Uint8Array.from(await p.ask<number[]>({ op: 'peek', address, length: 4 })).buffer).getUint32(0, true);
+      const env = await u32((await u32((await p.ask<number>({ op: 'duo' })) + BOX_AT + BOX.task * 4)) + 12);
+      return `${await u32(env + 4)}/${await u32(env + 8)}`;
+    };
+    const intros = await Promise.all([intro(a), intro(b)]);
+    check(intros[0] === intros[1] && intros[0] === `${asked.intro?.transition}/${asked.intro?.music}`, `los dos con la entrada y la música del retado (${intros.join(', ')})`);
     if (hard) {
       const team = await a.ask<number[][]>({ op: 'opponents' });
       const expected = name === 'Hard' ? [16, 17, 396, 163] : [16, 17, 396, 163, 276, 198];

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { DuoBattles, INVITE_MS, LOST_MS, WILD_ANSWER_MS } from './battles';
 import type { BattleMsg } from './wire';
 
-const ROQUE: DuoChallenge = { trainers: [51], names: ['Roque'], scene: 0x0207 };
+const ROQUE: DuoChallenge = { trainers: [51], names: ['Roque'], scene: 0x0207, intro: { transition: 9, music: 1116 } };
 const won: DuoOutcome = { result: 'won', ...ROQUE, prize: 144, levels: [{ name: 'BAYLEEF', level: 17 }] };
 
 /** El juego de uno de los dos: apunta lo que se le pide y lo que le llega. */
@@ -181,7 +181,7 @@ describe('preguntar', () => {
     samuel.battles.answer(true, false);
     room.run(5000);
     expect(samuel.duel.log).toEqual(['se une']);
-    expect(samuel.duel.joined).toEqual(ROQUE); // con el escenario del combate de Ana
+    expect(samuel.duel.joined).toEqual(ROQUE); // con el escenario, la entrada y la música del combate de Ana
     expect(ana.battles.panel()).toEqual({ state: 'waiting', coming: true });
     expect(ana.duel.log).toEqual([]);
     samuel.duel.now = 'fighting';

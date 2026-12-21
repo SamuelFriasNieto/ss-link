@@ -161,13 +161,16 @@ export interface Story {
   catchUp(keys: readonly string[], trainers?: readonly number[]): StoryGift[];
 }
 
-/** Dos salvajes que esperan a la pareja (ADR 0050). Todo son números del juego de quien los ha encontrado. */
-export interface DuoWild {
-  /** Las especies: la del que ha salido y la del segundo. */
-  species: number[];
-  /** La entrada al combate y su música. */
+/** La entrada al combate y su música, números del juego de quien lo ha encontrado. */
+export interface DuoIntro {
   transition: number;
   music: number;
+}
+
+/** Dos salvajes que esperan a la pareja (ADR 0050), con la entrada y la música. Todo son números del juego de quien los ha encontrado. */
+export interface DuoWild extends DuoIntro {
+  /** Las especies: la del que ha salido y la del segundo. */
+  species: number[];
 }
 
 /** Un combate de la historia que espera a que se decida si es a solas o en pareja (ADR 0038). */
@@ -180,6 +183,11 @@ export interface DuoChallenge {
   scene?: number;
   /** Si son dos salvajes en vez de entrenadores (ADR 0050). */
   wild?: DuoWild;
+  /**
+   * Con entrenadores: la entrada y la música que el juego del retado eligió para ellos (la de un líder, por ejemplo). El
+   * compañero las usa tal cual: su combate es por conexión y el juego le daría otras. Una app anterior no las manda.
+   */
+  intro?: DuoIntro;
   /**
    * Un contrario que reta a cada uno en su propio juego, como un miembro de la Liga (ADR 0057): si los dos de la pareja esperan
    * ante el mismo `seat`, un solo combate cuenta en las dos partidas. Es una clave del motor; quien la usa solo la compara.

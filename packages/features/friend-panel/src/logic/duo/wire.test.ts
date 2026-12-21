@@ -121,6 +121,23 @@ describe('salvajes en pareja (ADR 0050)', () => {
   });
 });
 
+describe('la entrada y la música de un combate con entrenadores', () => {
+  const invite = { v: 1, t: 'invite', battle: 'ab', trainers: [51], names: ['Roque'] };
+  test('la invitación las lleva; una app anterior no las manda', () => {
+    expect(parseBattleMsg({ ...invite, intro: { transition: 9, music: 1116 } })).toEqual({ ...invite, intro: { transition: 9, music: 1116 } });
+    expect(parseBattleMsg(invite)).toEqual(invite);
+  });
+
+  test.each([
+    ['con la música fuera de rango', { ...invite, intro: { transition: 9, music: 0x10000 } }],
+    ['con la entrada negativa', { ...invite, intro: { transition: -1, music: 1 } }],
+    ['sin la música', { ...invite, intro: { transition: 9 } }],
+    ['con unos salvajes, que ya llevan las suyas', { ...invite, trainers: [], wild: { species: [19], transition: 0, music: 1 }, intro: { transition: 9, music: 1 } }],
+  ])('una invitación %s se descarta entera', (_what, msg) => {
+    expect(parseBattleMsg(msg)).toBeNull();
+  });
+});
+
 describe('los dos ante el mismo rival (ADR 0057)', () => {
   const invite = { v: 1, t: 'invite', battle: 'ab12', trainers: [245], names: ['Mento'] };
   test('la invitación lleva el rival compartido y si esta partida ya lo ha superado', () => {

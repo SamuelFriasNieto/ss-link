@@ -1,7 +1,7 @@
 // Lo que la pareja manda por la sala (ADR 0031), en su propio canal: así una app que aún no la tiene no ve mensajes que
 // no entiende en el del panel. Lo que llega de otro jugador se valida entero o se descarta entero.
 import { withoutHidden } from '@ss-link/core';
-import { type DuoWild, type DuoSettings, parseStoryKeys, parseTrainerNumbers, parseWireRun, type WireRun } from '@ss-link/family-pokemon';
+import { type DuoIntro, type DuoWild, type DuoSettings, parseStoryKeys, parseTrainerNumbers, parseWireRun, type WireRun } from '@ss-link/family-pokemon';
 
 export const DUO_CHANNEL = 'friend-panel.duo';
 export const DUO_VERSION = 1;
@@ -112,9 +112,10 @@ export type BattleMsg =
   /**
    * Me ha retado un entrenador: ¿te unes? Con el escenario de mi combate, para que el tuyo sea igual. Con `wild`, son unos
    * salvajes, sin entrenadores, y no se pregunta (ADR 0050). Con `seat`, el contrario reta a cada uno en su juego, y `cleared`
-   * dice si mi partida ya lo ha superado (ADR 0057); una app anterior no los manda.
+   * dice si mi partida ya lo ha superado (ADR 0057); una app anterior no los manda. Con entrenadores, `intro`: la entrada y
+   * la música que mi juego eligió para ellos (los salvajes ya las llevan en `wild`); una app anterior no la manda.
    */
-  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number; wild?: DuoWild; seat?: string; cleared?: true }
+  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number; wild?: DuoWild; intro?: DuoIntro; seat?: string; cleared?: true }
   | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }
   /** El compañero ya está preparado en su mapa: el combate puede empezar. */
   | { v: typeof BATTLE_VERSION; t: 'here'; battle: string; level?: number }
@@ -139,13 +140,21 @@ const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x1000
 const isPacket = (x: unknown): x is WirePacket =>
   Array.isArray(x) && x.length === 3 && (x[0] === 0 || x[0] === 1) && isCount(x[1]) && x[1] < 0x100 && typeof x[2] === 'string' && x[2].length <= Math.ceil(MAX_PACKET_BYTES / 3) * 4 && BASE64.test(x[2]);
 
-/** Dos salvajes: sus especies (como mucho las de la Gen 4: lo valida también el motor), la entrada y la música, números del juego. */
+/** La entrada y la música de un combate, números del juego (lo valida también el motor). */
+function parseIntro(x: unknown): DuoIntro | null {
+  if (!isObj(x)) return null;
+  const { transition, music } = x;
+  if (!isCount(transition) || transition > 0xffff || !isCount(music) || music > 0xffff) return null;
+  return { transition, music };
+}
+
+/** Dos salvajes: sus especies (como mucho las de la Gen 4: lo valida también el motor), la entrada y la música. */
 function parseWild(x: unknown): DuoWild | null {
   if (!isObj(x)) return null;
-  const { species, transition, music } = x;
+  const { species } = x;
   if (!Array.isArray(species) || species.length < 1 || species.length > 2 || !species.every((s) => isCount(s) && s > 0 && s <= 0xffff)) return null;
-  if (!isCount(transition) || transition > 0xffff || !isCount(music) || music > 0xffff) return null;
-  return { species: [...species] as number[], transition, music };
+  const intro = parseIntro(x);
+  return intro && { species: [...species] as number[], ...intro };
 }
 
 /** Un mensaje de los combates que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
@@ -168,6 +177,9 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
       const { trainers, names } = x;
       const wild = x.wild === undefined ? undefined : parseWild(x.wild);
       if (wild === null) return null;
+      // Unos salvajes llevan las suyas en `wild`.
+      const intro = x.intro === undefined ? undefined : wild ? null : parseIntro(x.intro);
+      if (intro === null) return null;
       if (!Array.isArray(trainers) || trainers.length < (wild ? 0 : 1) || trainers.length > (wild ? 0 : 2) || !trainers.every(isTrainer)) return null;
       if (!Array.isArray(names) || names.length > 2 || !names.every((n) => typeof n === 'string' && n.length <= 16)) return null;
       if (x.scene !== undefined && !(isCount(x.scene) && x.scene <= 0xffff)) return null;
@@ -175,7 +187,7 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
       if (x.seat !== undefined && (!isSeat(x.seat) || wild)) return null;
       if (x.cleared !== undefined && (typeof x.cleared !== 'boolean' || x.seat === undefined)) return null;
       const seat = x.seat === undefined ? {} : { seat: x.seat, ...(x.cleared === true ? { cleared: true as const } : {}) };
-      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names], ...(x.scene === undefined ? {} : { scene: x.scene }), ...(wild ? { wild } : {}), ...seat };
+      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names], ...(x.scene === undefined ? {} : { scene: x.scene }), ...(wild ? { wild } : {}), ...(intro ? { intro } : {}), ...seat };
     }
     case 'answer':
       return typeof x.yes === 'boolean' ? { v, t: 'answer', battle, yes: x.yes } : null;

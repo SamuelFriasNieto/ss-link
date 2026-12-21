@@ -32,6 +32,8 @@ export const ADDR = {
   heap: 0x022d0000,
 };
 export const ROQUE = 51;
+/** La entrada y la música que el juego elige para el combate de Roque (la de un líder de gimnasio). */
+export const INTRO = { transition: 9, music: 0x45c };
 /** Las funciones de los salvajes en pareja, detrás de las otras. */
 export const WILD_AT: Record<WildFunction, number> = { wildTask: 0x02060000, walkEncounter: 0x02060400, createMon: 0x02060800, roamers: 0x02060c00 };
 /** Los datos de los errantes de la partida, donde van los pasos que le quedan al Repelente (`+0x65`). */
@@ -151,6 +153,8 @@ export class FakeDuelGame {
     this.setParty(ADDR.parties[2], []);
     this.setParty(ADDR.parties[3], []);
     more?.(s);
+    // El encuentro, con la entrada y la música que el juego ha elegido para este entrenador.
+    this.w(ADDR.encounter + 4, INTRO.transition, INTRO.music);
     this.w(ADDR.encounter + ENCOUNTER.setup, s);
     // La tarea de los combates de la historia es la que diga `callEncounter`: la nuestra, una vez puesto el código.
     this.w(ADDR.task + TASK.func, this.r(((this.fn.callEncounter + 18 + 4) & ~3) + 8));
@@ -243,6 +247,7 @@ export class FakeDuelGame {
       this.put(a[0], mon(200, { species: a[1], level: a[2] }));
       return 0;
     }
+    if (name === 'newEncounter') this.log.push(`newEncounter ${a[1]} ${a[2]}`);
     if (name === 'wildTask' || name === 'walkEncounter') return 0;
     if (name === 'roamers') return ROAMERS;
     this.hooks.get(name)?.();
