@@ -248,7 +248,7 @@ describe('la historia de la partida (ADR 0030)', () => {
 describe('la Pokédex de la partida (ADR 0061)', () => {
   /** Una Pokédex con Chikorita capturado y Pidgey visto, en algún sitio del bloque. */
   function withDex(view: MemoryView, block = 0x0227c2d8): MemoryView {
-    const dex = block + 0x12e8 - MAIN.base;
+    const dex = block + 0x12b8 - MAIN.base;
     new DataView(view.raw.buffer).setUint32(dex, 0xbeefcafe, true);
     const put = (from: number, s: number) => (view.raw[dex + from + ((s - 1) >> 3)] |= 1 << ((s - 1) & 7));
     put(0x04, 152);

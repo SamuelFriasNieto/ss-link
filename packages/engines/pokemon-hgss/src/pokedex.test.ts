@@ -3,7 +3,8 @@ import { describe, expect, test } from 'vitest';
 import { DEX, DEX_SEARCH, pokedexReader } from './pokedex';
 
 const BLOCK = 0x02270000;
-const AT = 0x12e8;
+/** Donde está en HeartGold EU. */
+const AT = 0x12b8;
 
 /** Una partida de mentira: el bloque entero, con la Pokédex en `at` si se da, y lo leído contado. */
 function save({ at = AT as number | null, caught = [] as number[], seen = [] as number[] } = {}) {
