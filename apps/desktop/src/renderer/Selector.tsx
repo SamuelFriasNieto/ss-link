@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { romError } from './rom-error';
 import type { LibraryApi, RomRow } from '../preload/preload';
 
 type Catalog = Awaited<ReturnType<LibraryApi['catalog']>>;
@@ -77,14 +78,14 @@ export function Selector({ api, play, ref }: { api: LibraryApi; play: (path: str
     try {
       await action();
     } catch (err) {
-      setError((err as Error).message);
+      setError(romError(err));
       await refresh().catch(() => {});
     } finally {
       setBusy(false);
     }
   }
   useEffect(() => {
-    void refresh().catch((err) => setError(err.message));
+    void refresh().catch((err) => setError(romError(err)));
   }, [api]);
   useImperativeHandle(ref, () => ({
     open: () => {
@@ -118,7 +119,7 @@ export function Selector({ api, play, ref }: { api: LibraryApi; play: (path: str
     const check = async () => {
       await verify(preview.verified, preview.name, accept);
     };
-    if (target && game.id !== target.id && !locate) {
+    if (target && game.id !== target.id) {
       setPrompt({
         title: 'Esta ROM es de ' + game.name,
         detail: preview.name + ' · Has elegido ' + target.name + '. ¿Quieres añadirla al juego correcto?',

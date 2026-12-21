@@ -68,8 +68,16 @@ test('versión no verificada se puede cancelar', async () => {
 });
 test('una ROM desconocida se explica y no se carga', async () => {
   const { api, play } = show();
-  vi.mocked(api.preview).mockRejectedValue(Error('Juego no compatible'));
+  vi.mocked(api.preview).mockRejectedValue(Error("Error invoking remote method 'preview-rom': Error: Juego no compatible"));
   await click('Abrir archivo .nds');
   expect(await screen.findByText('Juego no compatible')).toBeTruthy();
   expect(play).not.toHaveBeenCalled();
+});
+
+test('localizar otro juego también permite cancelar antes de cambiar la asociación', async () => {
+  const { api } = show([{ ...row, game: 'two', missing: true }]);
+  await click('Localizar ROM');
+  expect(await screen.findByText('Esta ROM es de Pokémon SoulSilver')).toBeTruthy();
+  await click('Cancelar');
+  expect(api.accept).not.toHaveBeenCalled();
 });

@@ -25,6 +25,7 @@ import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
 import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { romError } from './rom-error';
 import { Selector } from './Selector';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
@@ -303,7 +304,7 @@ export function App() {
       setNotice(null);
       setError(null);
     } catch (err) {
-      setError((err as Error).message);
+      setError(romError(err));
     } finally {
       setChanging(null);
     }
@@ -321,7 +322,7 @@ export function App() {
       game.current?.focus();
     } catch (err) {
       setStatus('');
-      setError(`No se pudo cargar: ${(err as Error).message}`);
+      setError(`No se pudo cargar: ${romError(err)}`);
     }
   }
 
