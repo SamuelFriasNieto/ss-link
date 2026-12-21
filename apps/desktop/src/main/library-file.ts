@@ -93,7 +93,7 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
     async inspect(path) {
       const id = await identifyRom(await readFile(path), path, plugins);
       if (!id) throw Error('Ningún sistema reconoce esta ROM');
-      return { path, sha1: id.rom.sha1, game: id.match?.label ?? null, version: id.match?.versionId ?? null };
+      return { path, sha1: id.rom.sha1, game: id.match?.gameId ?? null, version: id.match?.versionId ?? null };
     },
   });
 }

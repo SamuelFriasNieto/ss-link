@@ -23,7 +23,7 @@ const family = (id: string, wireVersion?: number, applies = true): FamilyPlugin 
 });
 
 const engine: EnginePlugin = {
-  kind: 'engine',
+  kind: 'engine', games: [],
   id: 'eng',
   name: 'Motor',
   systemId: 'sys',
@@ -33,7 +33,7 @@ const engine: EnginePlugin = {
 };
 
 const rom = { sha1: 'abc', header: { title: 'TITULO', gameCode: 'ABCD' }, systemId: 'sys' };
-const withEngine: SessionIdentity = { rom, match: { engineId: 'eng', level: 'exact', versionId: 'v-es', label: 'Juego (España)' } };
+const withEngine: SessionIdentity = { rom, match: { engineId: 'eng', gameId: 'game', level: 'exact', versionId: 'v-es', label: 'Juego (España)' } };
 const withoutEngine: SessionIdentity = { rom, match: null };
 
 const features: FeatureStatus[] = [
@@ -71,7 +71,7 @@ describe('peerHello', () => {
   });
 
   test('un motor reconocido que no está registrado se trata como sin motor: la primera familia que se aplica', () => {
-    const unknownEngine: SessionIdentity = { rom, match: { engineId: 'otro', level: 'code', versionId: null, label: 'Otro juego' } };
+    const unknownEngine: SessionIdentity = { rom, match: { engineId: 'otro', gameId: 'game', level: 'code', versionId: null, label: 'Otro juego' } };
     expect(peerHello(unknownEngine, plugins([family('fam-a', 2)]), [])).toMatchObject({ familyId: 'fam-a', familyWire: 2, engineId: 'otro', label: 'Otro juego' });
   });
 
@@ -80,7 +80,7 @@ describe('peerHello', () => {
   });
 
   test('una versión con etiqueta vacía se anuncia con el título de la cabecera', () => {
-    const emptyLabel: SessionIdentity = { rom, match: { engineId: 'eng', level: 'code', versionId: null, label: '' } };
+    const emptyLabel: SessionIdentity = { rom, match: { engineId: 'eng', gameId: 'game', level: 'code', versionId: null, label: '' } };
     expect(peerHello(emptyLabel, plugins([]), []).label).toBe('TITULO');
   });
 
@@ -97,7 +97,7 @@ describe('peerHello', () => {
   });
 
   test('una etiqueta larga se recorta para que el anuncio quepa en la sala', () => {
-    const long: SessionIdentity = { rom, match: { engineId: 'eng', level: 'exact', versionId: 'v', label: 'é'.repeat(100) } };
+    const long: SessionIdentity = { rom, match: { engineId: 'eng', gameId: 'game', level: 'exact', versionId: 'v', label: 'é'.repeat(100) } };
     const hello = peerHello(long, plugins([family('fam-b', 1)]), features);
     expect(hello.label).toBe('é'.repeat(80));
     expect(parsePeerHello(hello)).toEqual(hello);
