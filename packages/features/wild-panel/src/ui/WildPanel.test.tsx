@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
-import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { useEvYields } from '@ss-link/family-pokemon/ui';
+import { resetEvYieldsForTests, resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
+import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { WildPanelMessage } from '../messages';
 import { WildPanel } from './WildPanel';
 
 beforeEach(resetGameNamesForTests);
+beforeEach(() => (localStorage.clear(), resetEvYieldsForTests()));
 afterEach(cleanup);
 
 function channel() {
@@ -39,7 +41,7 @@ test('el sitio y la franja, y un grupo por método con cada especie, niveles, pr
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Salvajes · Ruta 29 · Mañana');
   const grass = screen.getByRole('list', { name: 'Hierba' });
   const rows = within(grass).getAllByRole('listitem');
-  expect(rows.map((r) => r.textContent)).toEqual(['PidgeyNv. 2–355 %', 'SentretBaya Aranja 5 %Nv. 245 %']);
+  expect(rows.map((r) => r.textContent)).toEqual(['Pidgey1 Vel.Nv. 2–355 %', 'Sentret1 At.Baya Aranja 5 %Nv. 245 %']);
   expect(screen.getByRole('list', { name: 'Caña Vieja' })).toBeTruthy();
 });
 
@@ -95,4 +97,28 @@ test('sin salvajes que enseñar (aún no hay mapa), no enseña nada', () => {
   expect(container.textContent).toBe('');
   send({ reason: 'No hay mapa en marcha' });
   expect(container.textContent).toBe('');
+});
+
+describe('los puntos de esfuerzo que da cada especie', () => {
+  beforeEach(resetEvYieldsForTests);
+  const ev = (row: HTMLElement) => row.querySelector('.mon-ev');
+
+  test('de fábrica, junto al nombre en corto, y en largo al pasar el ratón', () => {
+    const { ch, send } = channel();
+    render(<WildPanel channel={ch} />);
+    send(ROUTE);
+    const [pidgey, sentret] = within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem');
+    expect(ev(pidgey)?.textContent).toBe('1 Vel.');
+    expect(ev(pidgey)?.getAttribute('title')).toBe('PE al derrotarlo: 1 Velocidad');
+    expect(ev(sentret)?.textContent).toBe('1 At.');
+  });
+
+  test('si se han apagado, no', () => {
+    const { ch, send } = channel();
+    render(<WildPanel channel={ch} />);
+    send(ROUTE);
+    const set = renderHook(() => useEvYields()).result.current[1];
+    act(() => set(false));
+    expect(document.querySelector('.mon-ev')).toBeNull();
+  });
 });

@@ -214,3 +214,28 @@ describe('qué datos se ocultan', () => {
     }
   });
 });
+
+describe('los puntos de esfuerzo que da al derrotarlo', () => {
+  const feraligatr: MonCard = { ...card, species: 160 };
+  const line = () => screen.queryByText(/^PE al derrotarlo/);
+
+  test('con `evYield`, una línea con los de su especie', () => {
+    render(<MonSummary mon={feraligatr} id="c" chart="star" onChart={() => {}} evYield />);
+    expect(line()?.textContent).toBe('PE al derrotarlo: 2 Ataque · 1 Defensa');
+  });
+
+  test('salen los de su forma', () => {
+    render(<MonSummary mon={{ ...card, species: 386, form: 3 }} id="c" chart="star" onChart={() => {}} evYield />);
+    expect(line()?.textContent).toBe('PE al derrotarlo: 3 Velocidad');
+  });
+
+  test('sin `evYield` (tu equipo, el de un amigo) no hay línea', () => {
+    draw(feraligatr);
+    expect(line()).toBeNull();
+  });
+
+  test('una especie sin datos no pone línea', () => {
+    render(<MonSummary mon={{ ...card, species: 600 }} id="c" chart="star" onChart={() => {}} evYield />);
+    expect(line()).toBeNull();
+  });
+});

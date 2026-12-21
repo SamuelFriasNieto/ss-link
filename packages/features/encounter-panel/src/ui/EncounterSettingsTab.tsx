@@ -1,5 +1,5 @@
 import { MON_FIELDS, type MonField } from '@ss-link/family-pokemon';
-import { MonFieldsPicker } from '@ss-link/family-pokemon/ui';
+import { MonFieldsPicker, useEvYields } from '@ss-link/family-pokemon/ui';
 import type { ReactNode } from 'react';
 import { type EncounterSettings, useEncounterSettings } from './settings';
 
@@ -38,6 +38,7 @@ function GroupFields({ title, group, onChange, children }: { title: string; grou
 export function EncounterSettingsTab() {
   const [settings, setSettings] = useEncounterSettings();
   const { wild, trainer } = settings;
+  const [evYields, setEvYields] = useEvYields();
   return (
     <section className="encounter-settings">
       <h3>Rival en combate</h3>
@@ -54,6 +55,10 @@ export function EncounterSettingsTab() {
           Ocultar los que aún no han salido
         </label>
       </GroupFields>
+      <label className="encounter-settings-ev">
+        <input type="checkbox" checked={evYields} onChange={() => setEvYields(!evYields)} />
+        Mostrar los puntos de esfuerzo que da al derrotarlo (también en Salvajes)
+      </label>
     </section>
   );
 }

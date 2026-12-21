@@ -76,6 +76,7 @@ export function PartyList({
   hidden,
   active,
   unseen,
+  evYield,
 }: {
   mons: readonly (PartyMon | WirePartyMon)[];
   channel: SpriteChannel;
@@ -85,6 +86,8 @@ export function PartyList({
   active?: readonly number[];
   /** Los huecos que aún no se han desvelado: se pintan como «?», sin tarjeta. */
   unseen?: readonly number[];
+  /** Si las tarjetas llevan los puntos de esfuerzo que da cada uno al derrotarlo (los rivales). */
+  evYield?: boolean;
 }) {
   const [chart, setChart] = useChartKind();
   const [hovered, setHovered] = useState<number | null>(null);
@@ -151,7 +154,7 @@ export function PartyList({
                 )}
               </>
             )}
-            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} hidden={hidden} names={names} />}
+            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} hidden={hidden} names={names} evYield={evYield} />}
           </li>
         );
       })}

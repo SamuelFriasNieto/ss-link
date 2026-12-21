@@ -2,6 +2,8 @@
 import { MON_FIELDS } from '@ss-link/family-pokemon';
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { useEvYields } from '@ss-link/family-pokemon/ui';
+import { resetEvYieldsForTests } from '@ss-link/family-pokemon/ui/testing';
 import { EncounterSettingsTab } from './EncounterSettingsTab';
 import { DEFAULT_SETTINGS, resetEncounterSettingsForTests, useEncounterSettings } from './settings';
 
@@ -66,5 +68,24 @@ describe('pestaña de qué se ve del rival', () => {
     const s = settings();
     act(() => s.current[1]({ ...DEFAULT_SETTINGS, wild: { show: false, hidden: [] } }));
     expect(box(group('Salvajes'), 'Verlos').checked).toBe(false);
+  });
+});
+
+describe('los puntos de esfuerzo', () => {
+  beforeEach(resetEvYieldsForTests);
+  const evBox = () => screen.getByRole('checkbox', { name: /puntos de esfuerzo/ }) as HTMLInputElement;
+
+  test('de fábrica, marcada; al desmarcarla se apagan en toda la ventana', () => {
+    render(<EncounterSettingsTab />);
+    expect(evBox().checked).toBe(true);
+    fireEvent.click(evBox());
+    expect(evBox().checked).toBe(false);
+    expect(renderHook(() => useEvYields()).result.current[0]).toBe(false);
+  });
+
+  test('no depende de «Verlos»: también vale para el panel de salvajes', () => {
+    render(<EncounterSettingsTab />);
+    fireEvent.click(box(group('Salvajes'), 'Verlos'));
+    expect(evBox().disabled).toBe(false);
   });
 });

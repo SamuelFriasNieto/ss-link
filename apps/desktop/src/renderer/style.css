@@ -835,6 +835,14 @@ select {
   fill: none;
 }
 
+/* Los puntos de esfuerzo que da, en corto, detrás del nombre (el largo, en su title). */
+.wild-mon .mon-ev {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .wild-mon .mon-item {
   grid-column: 2;
   grid-row: 2;
@@ -901,6 +909,12 @@ select {
 
 .mon-card-ability {
   margin: 0 0 4px;
+}
+
+/* Los puntos de esfuerzo que da al derrotarlo (MonSummary de un rival). */
+.mon-card-ev-yield {
+  margin: 0 0 4px;
+  color: var(--muted);
 }
 
 /* Sin Base y Valor, la naturaleza va en su línea, sobre la tabla (MonSummary). */
@@ -1317,6 +1331,13 @@ p.mon-card-nature {
 
 .encounter-settings-group > label:has(:disabled) {
   color: var(--disabled);
+}
+
+/* Los puntos de esfuerzo: fuera de los grupos, porque valen para los dos y para el panel de salvajes. */
+.encounter-settings-ev {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 
 .encounter-settings-all {
