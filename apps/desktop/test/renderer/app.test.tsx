@@ -20,6 +20,10 @@ beforeEach(() => {
   window.localStorage.clear();
   stubBrowser();
   const api: SslinkApi = {
+    library: {
+      catalog: async () => ({games:[],entries:[]}), preview: async () => null,
+      accept: async () => null, remove: async () => {}, path: async () => '',
+    },
     pickRom: async () => null,
     lastRom: async () => null,
     loadRom: async () => {},

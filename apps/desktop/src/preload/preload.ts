@@ -1,7 +1,26 @@
 // Preload de la ventana (aislada, sin Node): solo expone lo mínimo y reenvía el canal del motor.
 import { contextBridge, ipcRenderer } from 'electron';
 
+export interface RomRow {
+  id: string;
+  path: string;
+  name: string;
+  game: string | null;
+  code?: string;
+  missing: boolean;
+  verified?: boolean;
+}
+
+export interface LibraryApi {
+  catalog(): Promise<{ games: { id: string; name: string }[]; entries: RomRow[] }>;
+  preview(): Promise<{ game: string | null; verified: boolean; name: string } | null>;
+  accept(locate?: string): Promise<string | null>;
+  remove(id: string): Promise<void>;
+  path(id: string): Promise<string>;
+}
+
 export interface SslinkApi {
+  library: LibraryApi;
   pickRom(): Promise<string | null>;
   lastRom(): Promise<string | null>;
   loadRom(path: string): Promise<void>;
@@ -18,6 +37,13 @@ export interface SslinkApi {
 }
 
 const api: SslinkApi = {
+  library: {
+    catalog: () => ipcRenderer.invoke('catalog'),
+    preview: () => ipcRenderer.invoke('preview-rom'),
+    accept: (id) => ipcRenderer.invoke('accept-rom', id),
+    remove: (id) => ipcRenderer.invoke('remove-rom', id),
+    path: (id) => ipcRenderer.invoke('library-path', id),
+  },
   pickRom: () => ipcRenderer.invoke('pick-rom'),
   lastRom: () => ipcRenderer.invoke('last-rom'),
   loadRom: (path) => ipcRenderer.invoke('load-rom', path),

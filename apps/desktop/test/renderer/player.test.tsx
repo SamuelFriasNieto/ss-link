@@ -14,6 +14,10 @@ beforeEach(() => {
   window.localStorage.clear();
   browser = stubBrowser();
   const api: SslinkApi = {
+    library: {
+      catalog: async () => ({games:[],entries:[]}), preview: async () => null,
+      accept: async () => null, remove: async () => {}, path: async () => '',
+    },
     pickRom: async () => null,
     lastRom: async () => 'F:/anterior.nds',
     loadRom: async () => {},
@@ -116,7 +120,7 @@ describe('velocidad y sonido', () => {
 describe('pantallas', () => {
   test('sin juego no hay lienzos, y se dice qué hacer', async () => {
     render(<App />);
-    expect(await screen.findByText(/Carga una ROM/)).toBeTruthy();
+    expect(await screen.findByText(/Empieza a jugar/)).toBeTruthy();
     expect(canvases()).toEqual([]);
   });
 

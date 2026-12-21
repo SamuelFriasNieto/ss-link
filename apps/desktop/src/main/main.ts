@@ -8,6 +8,7 @@ import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
 import { Closing } from './closing';
 import { devOptions, half } from './dev-options';
+import { plugins } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
@@ -105,8 +106,7 @@ function run(): void {
     return response === cancelId ? -1 : response;
   });
   const session = new LibrarySession(library, readConfig().lastRom);
-  const roms = new RomAccess({
-    choose: async (last) => {
+  const choose = async (last?: string) => {
       const res = await dialog.showOpenDialog(win, {
         title: 'Elige tu ROM',
         defaultPath: last ? dirname(last) : undefined,
@@ -114,8 +114,14 @@ function run(): void {
         properties: ['openFile'],
       });
       if (res.canceled || !res.filePaths[0]) return null;
+      return res.filePaths[0];
+  };
+  const roms = new RomAccess({
+    choose: async last => {
+      const path = await choose(last);
+      if (!path) return null;
       try {
-        return await session.pick(res.filePaths[0]);
+        return await session.pick(path);
       } catch (err) {
         dialog.showErrorBox('No se pudo abrir la ROM', String(err));
         return null;
@@ -133,6 +139,15 @@ function run(): void {
   const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url, { release });
   if (ignoredFlag) console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room }));
+  const games = plugins.engines.flatMap(e => e.games.map(({id,name}) => ({id,name})));
+  ipcMain.handle('catalog', async () => ({games, entries:await session.list()}));
+  ipcMain.handle('preview-rom', async () => {
+    const path = await choose(readConfig().lastRom);
+    return path ? session.preview(path) : null;
+  });
+  ipcMain.handle('accept-rom', async (_,id?: string) => (await session.accept(id))?.id ?? null);
+  ipcMain.handle('remove-rom', (_,id:string) => session.remove(id));
+  ipcMain.handle('library-path', async (_,id:string) => roms.allow(await session.path(id)));
   ipcMain.handle('last-rom', () => roms.last());
   ipcMain.handle('pick-rom', () => roms.pick());
   ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));

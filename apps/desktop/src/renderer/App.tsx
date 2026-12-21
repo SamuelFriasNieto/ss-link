@@ -25,6 +25,7 @@ import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
 import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
+import { Selector } from './Selector';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
 import { ThemeTab } from './ThemeTab';
@@ -46,6 +47,7 @@ const FAILURE_MS = 5000;
 const FRIENDS_ON_MAP = 'friends-on-map';
 
 export function App() {
+  const picker = useRef<{open():void}>(null);
   const game = useRef<HTMLDivElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const screens = useRef<SessionInfo['screens']>([]);
@@ -310,7 +312,7 @@ export function App() {
         game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
         status={status}
         lastRom={lastRom}
-        onPick={async () => load(await window.sslink.pickRom())}
+        onPick={() => session ? void window.sslink.pickRom().then(load) : picker.current?.open()}
         onLast={() => load(lastRom)}
         settings={settings}
         onChange={change}
@@ -329,7 +331,7 @@ export function App() {
         </p>
       )}
       <main inert={settingsOpen}>
-        <GameView
+        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : <GameView
           screens={session?.screens ?? []}
           arrangement={settings}
           size={settings.size}
@@ -338,7 +340,7 @@ export function App() {
           box={game}
           canvases={canvases}
           over={overGame}
-        />
+        />}
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
