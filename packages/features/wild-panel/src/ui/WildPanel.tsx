@@ -1,0 +1,80 @@
+import type { UiChannel } from '@ss-link/core';
+import { type MonLook, speciesName, type WildMethod, type WildMon, type WildPeriod } from '@ss-link/family-pokemon';
+import { MonSprite, useGameNames, useSprites } from '@ss-link/family-pokemon/ui';
+import { useEffect, useState } from 'react';
+import type { WildMsg, WildPanelMessage } from '../messages';
+
+const METHODS: Record<WildMethod, string> = {
+  grass: 'Hierba',
+  surf: 'Surf',
+  'rock-smash': 'Golpe Roca',
+  'old-rod': 'Caña Vieja',
+  'good-rod': 'Caña Buena',
+  'super-rod': 'Supercaña',
+};
+const PERIODS: Record<WildPeriod, string> = {
+  morning: 'Mañana',
+  day: 'Día',
+  night: 'Noche',
+  spring: 'Primavera',
+  summer: 'Verano',
+  autumn: 'Otoño',
+  winter: 'Invierno',
+};
+/** Un método o un momento de un juego que esta versión de la app aún no conoce (ADR 0060). */
+const methodName = (m: WildMethod): string => (Object.hasOwn(METHODS, m) ? METHODS[m] : 'Otros');
+const periodName = (p: WildPeriod): string | null => (Object.hasOwn(PERIODS, p) ? PERIODS[p] : null);
+
+const lookOf = (species: number): MonLook => ({ species, form: 0, egg: false });
+const levels = (m: WildMon) => (m.min === m.max ? `Nv. ${m.min}` : `Nv. ${m.min}–${m.max}`);
+
+/**
+ * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio y la franja en el título, y un grupo por método
+ * con cada especie, sus niveles, su probabilidad y los objetos que puede llevar. Sin nada que enseñar, no pinta nada.
+ */
+export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> }) {
+  const [msg, setMsg] = useState<WildMsg | null>(null);
+  const names = useGameNames(channel);
+  useEffect(() => {
+    // Por el canal van también los nombres y los sprites, que no son de los salvajes.
+    const sub = channel.on((m) => {
+      if (typeof m === 'object' && m !== null && ('reason' in m || 'groups' in m)) setMsg(m);
+    });
+    return () => sub.dispose();
+  }, [channel]);
+  const groups = msg && 'groups' in msg ? msg.groups : [];
+  const species = [...new Set(groups.flatMap((g) => g.mons.map((m) => m.species)))];
+  const spriteOf = useSprites(channel, species.map(lookOf));
+
+  if (!msg || 'reason' in msg) return null;
+  const title = ['Salvajes', msg.place, msg.period && periodName(msg.period)].filter(Boolean).join(' · ');
+  return (
+    <>
+      <h2>{title}</h2>
+      {groups.length === 0 && <p className="muted">Aquí no salen Pokémon salvajes.</p>}
+      {groups.map((g, i) => (
+        <section key={`${g.method}-${i}`} className="wild-group">
+          <h3>{methodName(g.method)}</h3>
+          <ul className="party" aria-label={methodName(g.method)}>
+            {g.mons.map((m) => {
+              const items = m.items.map((it) => `${names.item(it.item) ?? `#${it.item}`} ${it.chance} %`).join(' · ');
+              return (
+                <li key={m.species} className="wild-mon">
+                  <MonSprite sprite={spriteOf(lookOf(m.species))} />
+                  <span className="mon-name">{speciesName(m.species)}</span>
+                  {items && (
+                    <span className="mon-item" title={items}>
+                      {items}
+                    </span>
+                  )}
+                  <span className="mon-level">{levels(m)}</span>
+                  <span className="mon-hp">{`${m.chance} %`}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </>
+  );
+}

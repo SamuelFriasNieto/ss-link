@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -467,7 +467,9 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     expect(isUnavailable(overworld) ? overworld : overworld.self()).toMatchObject({ mapId: 33, x: 654, y: 408 });
     const onScreen = ctx.capabilities.get(ON_SCREEN);
     expect(isUnavailable(onScreen) ? onScreen : onScreen.where().self).toMatchObject({ screen: 0 });
+    expect(isUnavailable(ctx.capabilities.get(WILD_ENCOUNTERS))).toBe(false);
     active.dispose();
+    expect(isUnavailable(ctx.capabilities.get(WILD_ENCOUNTERS))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(FRIEND_INTERACTION))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(OVERWORLD))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
@@ -484,6 +486,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     };
     hgssEngine.activate(ctx, { engineId: 'pokemon-hgss', level: 'prefix', versionId: null, label: 'x' });
     expect(isUnavailable(ctx.capabilities.get(ON_SCREEN))).toBe(true);
+    expect(isUnavailable(ctx.capabilities.get(WILD_ENCOUNTERS))).toBe(true);
   });
 });
 

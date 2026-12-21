@@ -6,6 +6,7 @@ import { BattleSettings, FriendPanel } from '@ss-link/feature-friend-panel/ui';
 import { FriendsOnMap, FriendsOnMapOverlay } from '@ss-link/feature-friends-on-map/ui';
 import { StatusPanel } from '@ss-link/feature-status-panel/ui';
 import type { ComponentType } from 'react';
+import { WildPanel } from '@ss-link/feature-wild-panel/ui';
 
 export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
 /** Lo que una funcionalidad dibuja encima del juego (ADR 0048): sabe dónde se ve cada pantalla y cuánto mide el hueco. */
@@ -16,6 +17,7 @@ export const features: Record<string, FeatureUi> = {
   'friend-panel': FriendPanel as FeatureUi,
   'encounter-panel': EncounterPanel as FeatureUi,
   'friends-on-map': FriendsOnMap as FeatureUi,
+  'wild-panel': WildPanel as FeatureUi,
 };
 
 /**
@@ -23,7 +25,7 @@ export const features: Record<string, FeatureUi> = {
  * pueden ir dentro de otras sin conocerse. `room` es la sección de la sala, con dentro las de `IN_ROOM`; `chat`, el chat.
  * El rival en combate va arriba del todo y fuera del combate no pinta nada.
  */
-export const COLUMN: readonly string[] = ['encounter-panel', 'room', 'friend-panel', 'status-panel', 'chat'];
+export const COLUMN: readonly string[] = ['encounter-panel', 'room', 'friend-panel', 'status-panel', 'wild-panel', 'chat'];
 
 /** Dentro de la sección de la sala, debajo de la lista de jugadores. */
 export const IN_ROOM: readonly string[] = ['friends-on-map'];

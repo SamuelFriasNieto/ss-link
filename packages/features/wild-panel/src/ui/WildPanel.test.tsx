@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import type { UiChannel } from '@ss-link/core';
+import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import type { WildPanelMessage } from '../messages';
+import { WildPanel } from './WildPanel';
+
+beforeEach(resetGameNamesForTests);
+afterEach(cleanup);
+
+function channel() {
+  const listeners = new Set<(m: WildPanelMessage) => void>();
+  const asked: WildPanelMessage[] = [];
+  const ch: UiChannel<WildPanelMessage> = { post: (m) => void asked.push(m), on: (f) => (listeners.add(f), { dispose: () => void listeners.delete(f) }) };
+  return { ch, asked, send: (m: WildPanelMessage) => act(() => listeners.forEach((cb) => cb(m))) };
+}
+
+const ROUTE: WildPanelMessage = {
+  place: 'Ruta 29',
+  period: 'morning',
+  groups: [
+    {
+      method: 'grass',
+      mons: [
+        { species: 16, min: 2, max: 3, chance: 55, items: [] },
+        { species: 161, min: 2, max: 2, chance: 45, items: [{ item: 155, chance: 5 }] },
+      ],
+    },
+    { method: 'old-rod', mons: [{ species: 129, min: 10, max: 10, chance: 100, items: [] }] },
+  ],
+};
+
+test('el sitio y la franja, y un grupo por método con cada especie, niveles, probabilidad y objeto', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send(ROUTE);
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Salvajes · Ruta 29 · Mañana');
+  const grass = screen.getByRole('list', { name: 'Hierba' });
+  const rows = within(grass).getAllByRole('listitem');
+  expect(rows.map((r) => r.textContent)).toEqual(['PidgeyNv. 2–355 %', 'SentretBaya Aranja 5 %Nv. 245 %']);
+  expect(screen.getByRole('list', { name: 'Caña Vieja' })).toBeTruthy();
+});
+
+test('pide los sprites de las especies', () => {
+  const { ch, asked, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send(ROUTE);
+  expect(asked).toContainEqual({ t: 'sprites', looks: [{ species: 16, form: 0, egg: false }, { species: 161, form: 0, egg: false }, { species: 129, form: 0, egg: false }] });
+});
+
+test('sin sitio ni franja, solo el título', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send({ ...ROUTE, place: null, period: null });
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Salvajes');
+});
+
+test('un mapa sin salvajes lo dice', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send({ place: 'Pueblo Primavera', period: null, groups: [] });
+  expect(screen.getByText('Aquí no salen Pokémon salvajes.')).toBeTruthy();
+});
+
+test('un método que no conoce sale como «Otros»', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  send({ place: null, period: null, groups: [{ method: 'dark-grass' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
+  expect(screen.getByRole('list', { name: 'Otros' })).toBeTruthy();
+});
+
+test('sin salvajes que enseñar (aún no hay mapa), no enseña nada', () => {
+  const { ch, send } = channel();
+  const { container } = render(<WildPanel channel={ch} />);
+  expect(container.textContent).toBe('');
+  send({ reason: 'No hay mapa en marcha' });
+  expect(container.textContent).toBe('');
+});

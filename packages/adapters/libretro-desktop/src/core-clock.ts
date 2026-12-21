@@ -52,6 +52,11 @@ export class CoreClock {
     this.hour = hour;
   }
 
+  /** La hora que tiene ahora la consola: la elegida, o la del PC. */
+  currentHour(): number {
+    return this.hour ?? this.now().getHours();
+  }
+
   /**
    * Antes de cada fotograma: cada vez que el PC cambia de hora, el desfase es otro. Nunca antes de cargar el juego: la
    * biblioteca lee la zona del PC la primera vez que se le pide la hora. Antes no se sabe cuál es, y borraría la puesta.

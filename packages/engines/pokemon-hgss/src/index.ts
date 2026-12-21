@@ -1,5 +1,5 @@
-import { type Disposable, type EngineMatch, type EnginePlugin, isUnavailable, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY } from '@ss-link/family-pokemon';
+import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, MEMORY, ROM } from '@ss-link/core';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -20,6 +20,9 @@ import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT } from './story/story';
 import { gameText } from './text/names';
+import { consoleHour } from './wild/console-hour';
+import { loadHeldItems } from './wild/items';
+import { wildEncounters } from './wild/wild-encounters';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
@@ -65,6 +68,8 @@ export const hgssEngine: EnginePlugin = {
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
     const romFile = ctx.ports.get(ROM);
+    // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
+    const hour = consoleHour(ctx.ports.get(EMULATOR));
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
     // solo si se puede leer la ROM. Los dos buscan en el mismo trozo del mapa, que se lee una vez.
     let fieldOverlay: ReturnType<typeof openOverlay> | null = null;
@@ -86,6 +91,25 @@ export const hgssEngine: EnginePlugin = {
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
+    // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Los objetos que
+    // pueden llevar salen de la ROM la primera vez que se piden.
+    if (watch && memory && region !== undefined) {
+      // Se leen una sola vez: una ROM sin esos datos no los tendrá después.
+      let items: ReadonlyMap<number, WildItem[]> | null = null;
+      let asked = false;
+      provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wildEncounters({
+        field: () => watch.read()?.at ?? null,
+        read: (address, length) => memory.read(region, { address, length })?.raw ?? null,
+        hour,
+        items() {
+          if (!asked && romFile) {
+            asked = true;
+            loadHeldItems(romFile).then((m) => (items = m), () => undefined);
+          }
+          return items;
+        },
+      }), 'engine'));
+    }
     if (watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {
@@ -125,6 +149,7 @@ export const hgssEngine: EnginePlugin = {
       };
       const duel = new Duel({
         mapId,
+        hour,
         memory,
         region,
         watch,

@@ -39,6 +39,15 @@ describe('CoreClock', () => {
     return zone.west === null ? 'la del PC' : seen(utc, zone.west);
   };
 
+  test('la hora que tiene la consola: la elegida, o la del PC', () => {
+    now = '2026-12-13T09:15:30Z'; // las 10 en Madrid
+    expect(clock.currentHour()).toBe(10);
+    clock.setHour(22);
+    expect(clock.currentHour()).toBe(22);
+    clock.setHour(null);
+    expect(clock.currentHour()).toBe(10);
+  });
+
   test('mientras nadie elija una hora, no se toca nada', () => {
     expect(at('2026-12-13T09:15:30Z')).toBe('la del PC');
   });
