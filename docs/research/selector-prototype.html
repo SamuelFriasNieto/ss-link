@@ -1,0 +1,105 @@
+﻿<!doctype html>
+<!-- Prototipo desechable. ¿Elegir por juego, por ROM o por última sesión? ?variant=A/B/C -->
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>ss-link · Prototipo del selector</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#15171c;color:#e6e8ee;font:16px/1.5 system-ui;color-scheme:dark}
+header,footer,.row,nav{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{padding:14px 5%;border-bottom:1px solid #303441}header strong{font-size:21px;color:#91acff}
+main{width:min(94%,940px);margin:7vh auto 150px}h1{font-size:32px;letter-spacing:-1px;margin:6px 0}
+h2{font-size:21px;margin:12px 0 4px}small,p{color:#aab2c3}p{margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:16px}
+article,.row,section,dialog{background:#1c1f26;border:1px solid #353b4b;border-radius:15px;padding:20px}
+article{display:flex;flex-direction:column}article button{margin-top:auto}
+i{display:grid;place-items:center;width:54px;height:54px;border-radius:10px;background:var(--ink);color:#182033;font:bold 20px system-ui}
+article i{width:100%;height:130px;font-size:40px;background:repeating-linear-gradient(130deg,transparent 0 14px,#ffffff20 14px 22px),var(--ink)}
+button,select{font:600 14px system-ui;background:#303748;color:inherit;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}
+.primary{background:#91acff;color:#101626}button:hover{filter:brightness(1.23)}.push{margin-left:auto}
+.row{margin:8px 0;padding:14px}section{padding:32px;background:linear-gradient(115deg,#273652,#1c1f26)}
+section h1{font-size:clamp(28px,5vw,52px)}footer{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#edeff7;color:#15171c;border-radius:24px;padding:6px;justify-content:center;box-shadow:0 4px 24px #0008;width:max-content;max-width:96%}
+footer button,footer select{background:#d6ddee;color-scheme:light}footer b{min-width:140px;text-align:center}
+dialog{width:min(440px,94%);color:inherit}dialog::backdrop{background:#090b11cc}dialog button{display:block;width:100%;margin-top:9px}
+</style>
+<header><strong>ss-link</strong><span> / &nbsp; Juegos</span><small class="push" id="status"></small></header>
+<main></main><dialog></dialog>
+<footer><button onclick="cycle(-1)" aria-label="Anterior">←</button><b></b><button onclick="cycle(1)" aria-label="Siguiente">→</button>
+<select aria-label="Escenario" onchange="reset(this.selectedIndex)"><option>Prototipo · Con ROMs</option><option>Primera vez</option><option>ROM movida</option><option>En una sala</option><option>Combate en pareja</option><option>Error al guardar</option></select></footer>
+<script>
+const games=[['SoulSilver','SS','#abd4ed'],['HeartGold','HG','#f3c371'],['Platino','PL','#c7b9ef']]
+const names=['A · Catálogo','B · Mis ROMs','C · Último juego']
+const dialog=document.querySelector('dialog'), main=document.querySelector('main')
+let variant=Math.max(0,'ABC'.indexOf(new URLSearchParams(location.search).get('variant')||'A'))
+let scene,files,last,active
+function reset(n){
+ scene=n
+ files=n===1?{}:{0:'Español · SoulSilver.nds',2:'Inglés · Platinum.nds'}
+ last=n===1?-1:0
+ active=n>=3
+ render()
+}
+function badge(i){return '<i style="--ink:'+games[i][2]+'">'+games[i][1]+'</i>'}
+function button(label,action,primary=false){return '<button class="'+(primary?'primary':'')+'" onclick="'+action+'">'+label+'</button>'}
+function detail(i){return i===0&&scene===2?'No se encuentra SoulSilver.nds':files[i]||'Sin ROM añadida'}
+function action(i){return button(!files[i]?'Añadir ROM':i===0&&scene===2?'Localizar ROM':'Jugar',files[i]&&!(i===0&&scene===2)?'play('+i+')':'pick('+i+')',!!files[i])}
+function row(i){return '<div class="row">'+badge(i)+'<div><strong>Pokémon '+games[i][0]+'</strong><br><small>'+detail(i)+'</small></div><div class="push">'+action(i)+'</div></div>'}
+function catalog(){
+ return '<h1>Elige un juego</h1><p>Nintendo DS · Añade tu propia ROM en formato .nds para jugar.</p><div class="grid">'+games.map(([name],i)=>'<article>'+badge(i)+'<h2>Pokémon '+name+'</h2><p>'+detail(i)+'</p>'+action(i)+'</article>').join('')+'</div>'
+}
+function library(){
+ return '<nav><h1>Mis ROMs</h1><div class="push">'+button('+ Añadir ROM','pick(-1)',true)+'</div></nav>'+
+ (Object.keys(files).length?Object.keys(files).map(Number).map(row).join(''):'<section><h2>Añade tu primera ROM</h2>Elige un archivo .nds de tu equipo. Detectaremos el juego y el idioma.</section>')+
+ '<h2>Juegos compatibles</h2><small>'+games.map(g=>g[0]).join(' · ')+'</small>'
+}
+function recent(){
+ return '<section>'+ (files[last]?'<small>ÚLTIMO JUEGO</small><h1>Pokémon '+games[last][0]+'</h1><p>'+detail(last)+'</p>'+action(last):
+ '<h1>Empieza a jugar</h1><p>Elige una ROM de Nintendo DS para empezar.</p>'+button('Abrir archivo .nds','pick(-1)',true))+'</section><h2>' + (last===-1?'Juegos compatibles':'Otros juegos compatibles') + '</h2>'+games.map((_,i)=>files[last]&&i===last?'':row(i)).join('')
+}
+function render(){
+ dialog.close()
+ document.querySelector('footer b').textContent=names[variant]
+ document.querySelector('#status').textContent=(scene===3||scene===4?'Sala LUNA · 2 jugadores':'Sin sala')+'   /   '+Object.keys(files).length+' ROMs'
+ main.innerHTML=active?'<section><small>SIMULACIÓN · '+(scene===4?'COMBATE EN PAREJA':'EN JUEGO')+'</small><h1>Pokémon '+games[last][0]+'</h1><p>'+detail(last)+'</p>'+button('Volver a Juegos','leave()')+'</section>':[catalog,library,recent][variant]()
+}
+function ask(title,copy,buttons=''){
+ dialog.innerHTML='<h2>'+title+'</h2><p>'+copy+'</p>'+buttons+button('Cancelar','dialog.close()')
+ dialog.showModal()
+}
+function pick(i){
+ ask(i<0?'Añadir ROM':'Pokémon '+games[i][0], 'Archivos simulados. No se lee nada de tu equipo.',
+ games.map(([name],j)=>button(name+'.nds','choose('+i+','+j+',false)')).join('')+
+ button('Copia modificada · Sin verificar','choose('+i+','+Math.max(i,0)+',true)')+
+ button('Desconocida.nds', "ask(\'Juego desconocido\',\'Elige una ROM compatible de Nintendo DS.\')"))
+}
+function choose(i,j,unknown){
+ if(i>=0&&i!==j)return ask('Esta ROM es de '+games[j][0],'Elige un archivo de '+games[i][0]+'. La partida sigue en su sitio.',button('Elegir otra ROM','pick('+i+')',true))
+ if(unknown)return ask('Versión no verificada','Reconocemos '+games[j][0]+', pero el archivo difiere de la versión probada. Algunas funciones podrían fallar.',button('Usar de todos modos','add('+j+',true)',true))
+ add(j,false)
+}
+function add(j,unknown){
+ files[j]=unknown?'Sin verificar · Copia.nds':'Español · '+games[j][0]+'.nds'
+ if(j===0&&scene===2){scene=0;document.querySelector('select').selectedIndex=0}
+ if(last===-1)return play(j)
+ render()
+}
+function play(i){last=i;active=true;render()}
+function leave(){
+ if(scene===4)return ask('Combate en pareja','Termina el combate antes de cambiar de juego.')
+ ask('¿Cerrar el juego?','Guarda dentro del juego antes de salir. Perderás el progreso sin guardar.'+(scene===3?' Seguirás en la sala LUNA.':''),button('Ya he guardado · Salir','closeGame()',true))
+}
+function closeGame(){
+ if(scene===5)return ask('No se pudo escribir la partida','El juego sigue abierto. Comprueba el espacio disponible y vuelve a guardar.')
+ active=false;render()
+}
+function cycle(delta){
+ variant=(variant+delta+3)%3
+ const url=new URL(location.href)
+ url.searchParams.set('variant','ABC'[variant])
+ history.replaceState(null,'',url)
+ render()
+}
+onkeydown=e=>{
+ if(dialog.open||e.target.matches('input,textarea,select,[contenteditable]'))return
+ if(['ArrowLeft','ArrowRight'].includes(e.key))cycle(e.key==='ArrowLeft'?-1:1)
+}
+reset(0)
+</script></html>
