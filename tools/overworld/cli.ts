@@ -1,4 +1,4 @@
-import { game, requireSameProgram } from '../game';
+import { game, partnerPath, requireSameProgram } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
 // bici, con su Pokémon detrás y su variocolor (ADR 0049), que hace Surf con el Pokémon de Surf debajo (#133), que se limpia al cargar un estado y, sobre todo, que no se queda
@@ -24,8 +24,8 @@ import { png } from '../headless/png';
 const COUNT_ONLY = '--contar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
-const partnerAt = args.indexOf('--rom-b');
-const partner = partnerAt < 0 ? null : resolve(from, args.splice(partnerAt, 2)[1]);
+
+const partner = partnerPath(args);
 const interaction = args.indexOf('--interaccion');
 if (interaction >= 0) args.splice(interaction, 1);
 const talkAt = args.indexOf('--dialogo');
@@ -64,7 +64,7 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
-  if (partner) requireSameProgram(testData(id.match).program, (await game(partner)).program);
+  if (partner) requireSameProgram(testData(id.match).program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -322,7 +322,7 @@ async function main(): Promise<void> {
     } else press(['A'], 4, 40);
     const now = overworld.self();
     const npc = talkingTo();
-    if (npc === null || typeof now === 'string' || isUnavailable(now)) throw new Error('El plan de --dialogo no acaba hablando con nadie');
+    if (npc === null || typeof now === 'string' || isUnavailable(now)) throw new Error('No hay diálogo en la casilla de prueba');
     const there: Actor = { ...now };
     delete there.follower;
     const beside: Actor = { ...there, x: now.x - 1, y: now.y + 1, facing: 'down', look: 'girl', pace: 'walk' };

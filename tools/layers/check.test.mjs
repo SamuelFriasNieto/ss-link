@@ -185,3 +185,12 @@ test('solo las pruebas pueden importar /testing de motores y familias en los paq
   });
   expect(rules(checkRepo(root))).toEqual(['testing', 'testing']);
 });
+
+test('el motor no puede incorporar su propia entrada de prueba por ruta relativa', () => {
+  const root = repo({
+    ...base,
+    'packages/engines/hgss/src/index.ts': "export * from './testing';",
+    'packages/engines/hgss/src/testing/index.ts': "export * from './commands';",
+  });
+  expect(rules(checkRepo(root))).toEqual(['testing']);
+});

@@ -1,4 +1,4 @@
-import { game, requireSameProgram } from '../game';
+import { game, partnerPath, requireSameProgram } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí.
@@ -22,8 +22,8 @@ import { openBag, POCKET } from '@ss-link/engine-pokemon-gen4/testing';
 const LIST_ONLY = '--listar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
-const partnerAt = args.indexOf('--rom-b');
-const partner = partnerAt < 0 ? null : resolve(from, args.splice(partnerAt, 2)[1]);
+
+const partner = partnerPath(args);
 const option = (name: string): string => {
   const i = args.indexOf(name);
   if (i < 0) return '';
@@ -67,7 +67,7 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
-  if (partner) requireSameProgram(testData(id.match).program, (await game(partner)).program);
+  if (partner) requireSameProgram(testData(id.match).program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));

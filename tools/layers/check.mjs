@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import { join, relative, resolve } from 'node:path';
-import { ALLOWED_DEPS, DOM_MODULES, LAYOUT, PLATFORM_MODULES, allows, testingOnly } from './rules.mjs';
+import { ALLOWED_DEPS, DOM_MODULES, LAYOUT, PLATFORM_MODULES, allows, testingOnly, testingSource } from './rules.mjs';
 
 const slash = (p) => p.replaceAll('\\', '/');
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
@@ -81,6 +81,9 @@ export function checkRepo(root) {
       for (const spec of specifiers(readFileSync(file, 'utf8'))) {
         if (spec.startsWith('.')) {
           const target = slash(relative(pkgRoot, resolve(file, '..', spec)));
+          if (!isTest && !testingSource(p.kind, rel) && testingSource(p.kind, target)) {
+            violations.push({ file: where, rule: 'testing', message: 'El código de la app no puede cargar las ayudas de prueba' });
+          }
           if (target.startsWith('..')) violations.push({ file: where, rule: 'escape', message: `'${spec}' sale del paquete ${p.name}` });
         } else if (spec.startsWith('@ss-link/')) {
           const name = packageName(spec);

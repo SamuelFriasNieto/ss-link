@@ -50,5 +50,6 @@ export function sceneChecks(emu: Memory, layout: { VARS: number; FLAGS: number; 
       else setVar(condition.var, condition.min);
     }
   };
-  return { reset, setVar, setFlag, variable, busy, people, edition, away };
+  const resetTrainer = (id: number) => setFlag(1360 + id, false);
+  return { reset, resetTrainer, setVar, setFlag, variable, busy, people, edition, away };
 }

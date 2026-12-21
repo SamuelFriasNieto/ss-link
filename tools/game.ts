@@ -23,3 +23,12 @@ export function required<T extends object>(role: T | { ausente: string }): T {
   if ('ausente' in role) throw new UnavailableTest(role.ausente);
   return role;
 }
+
+/** Con una sola copia, el compañero simulado juega con el mismo programa. */
+export function partnerPath(args: string[]) {
+  const index = args.indexOf('--rom-b');
+  if (index < 0) return;
+  const [, path] = args.splice(index, 2);
+  if (!path || path.startsWith('--')) throw new Error('Falta la ROM de --rom-b');
+  return path;
+}

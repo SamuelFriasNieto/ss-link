@@ -77,7 +77,7 @@ async function main(): Promise<number> {
   const here = where();
   if (!here) throw new Error('El juego no ha llegado al mapa');
 
-  const { reset, busy, people, setVar, setFlag, variable, edition, away } = sceneChecks(emu, testData(id.match));
+  const { reset, resetTrainer, busy, people, setVar, setFlag, variable, edition, away } = sceneChecks(emu, testData(id.match));
   const start = emu.saveState()!;
   const goTo = (map: number, x: number, y: number): boolean => {
     travel(emu, { map, x, y });
@@ -110,7 +110,7 @@ async function main(): Promise<number> {
         emu.loadState(start);
         run(5);
         reset(c.boss);
-        for (const trainer of c.trainers ?? []) setFlag(1360 + trainer, false);
+        for (const trainer of c.trainers ?? []) resetTrainer(trainer);
         for (const [id, x] of c.vars ?? []) setVar(id, x);
         for (const f of c.flags ?? []) setFlag(f);
         for (const f of c.clear ?? []) setFlag(f, false);
@@ -119,11 +119,11 @@ async function main(): Promise<number> {
           for (let i = 0; i < 300 && !gifts; i++) {
             // Como si estuviera en otro sitio: donde está guardada la copia podría ser uno en el que ese jefe espera.
             away(() => {
-            if (c.trainers) {
-              story.catchUp([], c.trainers);
-              const now = story.trainers();
-              gifts = !isUnavailable(now) && c.trainers.every((t) => now.includes(t)) ? 1 : 0;
-            } else gifts = story.catchUp([c.boss]).length;
+              if (c.trainers) {
+                story.catchUp([], c.trainers);
+                const now = story.trainers();
+                gifts = !isUnavailable(now) && c.trainers.every((t) => now.includes(t)) ? 1 : 0;
+              } else gifts = story.catchUp([c.boss]).length;
             });
             emu.runFrame();
           }

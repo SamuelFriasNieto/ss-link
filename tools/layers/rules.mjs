@@ -46,3 +46,7 @@ export function allows(kind, rel) {
 export function testingOnly(kind, spec) {
   return (kind === 'engine' || kind === 'family') && spec.split('/')[2] === 'testing';
 }
+
+export function testingSource(kind, path) {
+  return (kind === 'engine' || kind === 'family') && /^src\/(?:games\/[^/]+\/)?testing(?:[./]|$)/.test(path);
+}

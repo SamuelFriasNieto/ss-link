@@ -109,6 +109,14 @@ const scripted = (p: Player) => p.ask<number>({ op: 'scripted' });
 
 async function prepare(p: Player, name: string) {
   await p.ask({ op: 'prepare', evolution: name === 'subir' || name === 'salvaje' });
+  if (name.includes('liga')) {
+    const flags = [data.clear];
+    if (name !== 'sala-liga-lance') {
+      const room = required(data.roles.league);
+      flags.push(room.flag, room.door);
+    }
+    for (const id of flags) await p.ask({ op: 'flag', id, value: false });
+  }
   if (name.includes('salvaje')) {
     await p.ask({ op: 'travel', ...data.outside, facing: 0 });
     await p.ask({ op: 'run', frames: 420, engine: false });
@@ -649,7 +657,7 @@ async function companionScenario(name: string): Promise<void> {
 /**
  * Mento, en su sala de la Liga (mapa 301, de pret). Al entrar, la escena de la sala lleva al jugador 6 casillas al norte,
  * hasta él. Su marca de vencido es `FLAG_DEFEATED_WILL`; la puerta de la salida se esconde con `FLAG_HIDE_WILLS_ROOM_EXIT`, y
- * haber ganado la Liga es `FLAG_data.clear`.
+ * haber ganado la Liga es `FLAG_GAME_CLEAR`.
  */
 
 /**
@@ -1127,7 +1135,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
 /**
  * Lance, en su sala de la Liga (mapa 305, de pret). Al entrar por abajo, la escena de la sala lleva al jugador 6 casillas al
  * norte, y al pisar la fila 10 (x de 5 a 7) Lance le reta. Al vencerle, su guion lleva al Salón de la Fama (306), y el del
- * Salón acaba en `HOFCredits`: `Task_GameClear` pone `FLAG_data.clear`, guarda la partida, pasa los créditos y reinicia la
+ * Salón acaba en `HOFCredits`: `Task_GameClear` pone `FLAG_GAME_CLEAR`, guarda la partida, pasa los créditos y reinicia la
  * consola. Tras el reinicio, «Continuar» lleva a la habitación del jugador (`Location_SetToPlayerRoom`).
  */
 
@@ -1253,7 +1261,7 @@ async function championThroughTheRoom(name: string): Promise<void> {
       check(at !== null && at.map === track[n].map, `${p.name}: la partida guardada se abre bien, donde el juego tras el reinicio`);
       check(there !== null && there.length === 0, `${p.name}: en ella no hay ningún personaje ajeno (${JSON.stringify(there)})`);
       check(saved.run === before[n].run && saved.mons.map((m) => m.pid).join() === before[n].mons.map((m) => m.pid).join(), `${p.name}: con su ficha y su equipo`);
-      check((await flag(c, data.clear)) === 1, `${p.name}: con la Liga ganada (FLAG_data.clear)`);
+      check((await flag(c, data.clear)) === 1, `${p.name}: con la Liga ganada (FLAG_GAME_CLEAR)`);
       if (shotsDir) await c.ask({ op: 'shot', file: join(shotsDir, `${name}-guardada-${p.name}.png`) });
       c.kill();
     }
