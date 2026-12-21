@@ -29,7 +29,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { DuoSettings } from '@ss-link/family-pokemon';
+import type { DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import { BOX, BOX_AT } from '../../packages/engines/pokemon-hgss/src/duo-battle/program';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
@@ -467,6 +467,7 @@ async function scenario(name: string): Promise<void> {
     const mon = (m: Save['mons'][number]) => `especie ${m.species} nivel ${m.level} (${m.exp} puntos; ${m.moves})`;
     [a, b].forEach((p, i) => console.log(`      ${p.name}: ${before[i].mons.slice(0, 2).map(mon).join(', ')}\n       → ${after[i].mons.slice(0, 2).map(mon).join(', ')} · ${JSON.stringify(p.outcome)}`));
     if (won) check([0, 1].every((i) => after[i].mons.some((m, n) => m.exp > before[i].mons[n].exp) && after[i].money > before[i].money), 'los dos ganan experiencia y dinero');
+    [a, b].forEach((p, i) => check(told(p.outcome) === real(before[i], after[i]), `${p.name}: lo que cuenta (${told(p.outcome)}) es lo que gana cada uno (${real(before[i], after[i])})`));
     if (name === 'subir') {
       check(after.every((s) => s.mons[0].level === CHIKORITA.level && s.mons[0].species === CHIKORITA.evolved), 'los dos suben de nivel y evolucionan');
       for (const p of [a, b]) {
@@ -760,6 +761,9 @@ const [ITEM, IS_EGG, HP] = [6, 76, 163];
 const EXP_SHARE_ITEM = 216;
 /** Lo que ha ganado cada uno. */
 const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - before.mons[i].exp);
+/** Lo que ha ganado cada uno, sin los que no han ganado nada y de menos a más; y lo que cuenta el aviso del combate. */
+const real = (before: Save, after: Save) => gained(before, after).filter((e) => e > 0).sort((x, y) => x - y).join();
+const told = (outcome: DuoOutcome | null) => (outcome?.exp ?? []).map((e) => e.exp).sort((x, y) => x - y).join();
 
 /**
  * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el sabio pasa a ser Pegaso, que
@@ -1365,6 +1369,10 @@ async function throughTheRoom(name: string): Promise<void> {
     check([pa, pb].every(({ busiest }) => busiest <= 40), 'nadie pasa del límite del servidor');
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     check([0, 1].every((i) => after[i].run === before[i].run && after[i].money > before[i].money && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya, con su premio');
+    [pa, pb].forEach(({ news }, i) => {
+      const exp = gained(before[i], after[i]).filter((e) => e > 0);
+      check(exp.length > 0 && exp.every((e) => news.some((n) => n.includes(` gana ${e} puntos de experiencia`))), `${'AB'[i]}: el panel cuenta lo que gana cada uno (${exp.join(', ')})`);
+    });
     const beaten = await Promise.all([a, b].map((p) => p.ask<number[]>({ op: 'beaten', trainers: [SAGE.trainer] })));
     check(beaten.every(([x]) => x === 1), 'el entrenador cuenta como vencido en las dos');
   } finally {

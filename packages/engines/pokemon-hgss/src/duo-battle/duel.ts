@@ -188,6 +188,8 @@ export class Duel implements DuoBattle {
   private previous: Awaited<ReturnType<DuelDeps['previous']>> = null;
   private teams: readonly (TrainerTeam | null)[] = [];
   private gains: Gains | null = null;
+  /** La experiencia que se ha dejado al juego para cada uno, en el orden de `[...fought, ...joined]`. */
+  private written: number[] = [];
   private prize = 0;
   private readonly toLearn: DuoMove[] = [];
   /** Lo que queda por hacer con el mapa libre. */
@@ -1116,6 +1118,7 @@ export class Duel implements DuoBattle {
     const [mine, rest] = [all.slice(0, this.fought.length), all.slice(this.fought.length)];
     this.joined = this.rest.filter((_, i) => rest[i].exp > 0);
     const paid = [...mine, ...rest.filter((r) => r.exp > 0)];
+    this.written = paid.map((p) => p.exp);
     this.write(this.program.joins, Uint8Array.from({ length: PARTY.max + 1 }, (_, i) => (this.joined[i] ?? -1) + 1));
     paid.forEach(({ exp, evs }, i) => {
       const at = this.program!.gains + i * GAIN.size;
@@ -1171,8 +1174,9 @@ export class Duel implements DuoBattle {
     }
     const intact = this.check();
     const levels = intact ? this.leveled() : [];
+    const exp = intact ? this.earned() : [];
     if (won && intact) this.pay();
-    this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels, caught);
+    this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels, caught, exp);
     if (won) this.chores.push(() => this.standUp());
     yield* this.release();
   }
@@ -1306,6 +1310,16 @@ export class Duel implements DuoBattle {
     return slots.flatMap((slot, i) => (ups & (1 << i) && now[slot] ? [{ name: now[slot].nickname, level: now[slot].level }] : []));
   }
 
+  /** Lo que ha ganado cada uno de esta partida, con su nombre de ahora: lo que se dejó al juego para repartir. */
+  private earned(): NonNullable<DuoOutcome['exp']> {
+    const now = this.partyMons();
+    const ups = this.box('levelUps');
+    return [...this.fought, ...this.joined].flatMap((slot, i) => {
+      const [mon, exp] = [now[slot], this.written[i] ?? 0];
+      return mon && exp > 0 ? [{ name: mon.nickname, exp, ...(ups & (1 << i) ? { level: mon.level } : {}) }] : [];
+    });
+  }
+
   private movesOf(slot: number): number[] | null {
     const save = this.deps.save();
     const raw = save && this.read(save.party + PARTY.mons + slot * PARTY.mon, PARTY.mon);
@@ -1335,11 +1349,12 @@ export class Duel implements DuoBattle {
     if (save && slot >= 0) yield* this.call(this.ready().fn.setMove, [save.party + PARTY.mons + slot * PARTY.mon, move, instead]);
   }
 
-  private finish(result: DuoOutcome['result'], prize = 0, levels: DuoOutcome['levels'] = [], caught?: string[]): void {
+  private finish(result: DuoOutcome['result'], prize = 0, levels: DuoOutcome['levels'] = [], caught?: string[], exp: DuoOutcome['exp'] = []): void {
     const { trainers, names } = this.current ?? { trainers: [], names: [] };
     // Un combate a solas no tiene nada que contar: lo lleva el juego.
-    if (this.state !== 'solo') this.ended = { result, trainers, names, prize, levels, ...(caught?.length ? { caught } : {}) };
+    if (this.state !== 'solo') this.ended = { result, trainers, names, prize, levels, ...(caught?.length ? { caught } : {}), ...(exp.length ? { exp } : {}) };
     this.gains = null;
+    this.written = [];
     this.reset();
   }
 
