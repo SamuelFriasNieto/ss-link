@@ -14,3 +14,7 @@ test('el reparto usa un equipo que no sube de nivel ni pide aprender un movimien
   expect(members.every(m => m.exp === 56660 && m.level === 40)).toBe(true);
   expect(new Set(members.map(m => m.pid)).size).toBe(6);
 });
+
+test('el primer ataque de la prueba de BATTLE acierta y tiene ventaja contra los Pokémon de tipo Planta', () => {
+  expect(battleTeam(false, true)[0].moves[0]).toEqual({ id: 332, pp: 20 });
+});

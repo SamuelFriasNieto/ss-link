@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { type CapabilityRegistry, type Emulator, type Memory } from '@ss-link/core';
 import { hgss } from '../games/hgss/testing';
-import { testCommands, clearRepel, allowSharingTeam } from './commands';
+import { testCommands, clearRepel, allowTestTeam } from './commands';
 import * as teams from './team';
 
 test('la Torre Quemada vuelve a mostrar al rival de una partida avanzada', () => {
@@ -36,6 +36,6 @@ test('reemplaza el equipo incluso si coinciden especies y niveles pero no puede 
 
 test('el equipo de reparto de nivel 40 obedece incluso al empezar la partida', () => {
   const write = vi.fn(() => true);
-  allowSharingTeam({ write }, 100);
+  allowTestTeam({ write }, 100);
   expect(write).toHaveBeenCalledWith('main', 100 + 0x74 + 26, Uint8Array.of(255));
 });

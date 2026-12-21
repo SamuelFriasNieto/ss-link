@@ -9,7 +9,7 @@ import { CALLER_SIZE, freeMemory, GameCaller } from '../overworld/game-call';
 import { findGameCode } from '../overworld/game-code';
 
 export type TestOrder =
-  | { op: 'prepare'; evolution: boolean; sharing?: boolean; wild?: boolean }
+  | { op: 'prepare'; evolution: boolean; sharing?: boolean; wild?: boolean; solo?: boolean }
   | { op: 'record'; offset?: number }
   | { op: 'info' | 'details' }
   | { op: 'opponents' | 'where' | 'tasks' | 'save' | 'code' }
@@ -38,8 +38,8 @@ export function clearRepel(memory: Pick<Memory, 'write'>, block: number) {
   if (!memory.write('main', block + 0x68b4 + 0x65, Uint8Array.of(0))) throw new Error('No se pudo quitar el Repelente');
 }
 
-// Solo en reparto: el equipo de prueba de nivel 40 obedece con las ocho medallas.
-export function allowSharingTeam(memory: Pick<Memory, 'write'>, block: number) {
+// En reparto y en la prueba de BATTLE el equipo de prueba obedece con las ocho medallas.
+export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number) {
   if (!memory.write('main', block + 0x74 + 26, Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
 }
 
@@ -160,11 +160,11 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   const obey = (o: TestOrder): unknown => {
     switch (o.op) {
       case 'prepare': {
-        const team = o.sharing ? sharingTeam() : battleTeam(o.evolution).map((mon, i) => ({
+        const team = o.sharing ? sharingTeam() : battleTeam(o.evolution, o.solo).map((mon, i) => ({
           ...mon, exp: i ? 1985 : o.evolution ? 3119 : 756,
         }));
         setTeam(emu, team);
-        if (o.sharing) allowSharingTeam(emu, saveBlock());
+        if (o.sharing || o.solo) allowTestTeam(emu, saveBlock());
         if (o.wild) clearRepel(emu, saveBlock());
         const owner = word(saveBlock() + 0x74 + 16);
         for (const slot of team.keys()) {
