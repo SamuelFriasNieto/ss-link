@@ -2,7 +2,7 @@
 //   pnpm --filter @ss-link/desktop installer [--version=0.3.1] [--previous=<carpeta>] [--test]
 // Sin `--version`, la de package.json (al publicar la elige tools/release/next.mjs, ADR 0017); `--previous` es una carpeta con el RELEASES y el
 // paquete completo (*-full.nupkg) de la versión anterior, para crear además el diferencial; `--test` hace la variante de prueba.
-import { createPackageWithOptions, listPackage } from '@electron/asar';
+import { createPackageWithOptions, extractFile, listPackage } from '@electron/asar';
 import { packager } from '@electron/packager';
 import { createWindowsInstaller } from 'electron-winstaller';
 import { execFileSync } from 'node:child_process';
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CORE, ensureCore } from '../../../tools/core/pinned-core.mjs';
 import { buildApp } from '../build.mjs';
-import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion } from '../src/build/installer.ts';
+import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion, versionProblem } from '../src/build/installer.ts';
 import { PRODUCT, TEST_PRODUCT } from '../src/build/product.ts';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
@@ -90,16 +90,21 @@ const [appDir] = await packager({
   quiet: true,
 });
 const resources = join(appDir, 'resources');
+// packager ha puesto su `appVersion` (la de Electron) en el package.json, y de ahí sale app.getVersion(): vuelve el nuestro.
+cpSync(join(stage, 'package.json'), join(resources, 'app', 'package.json'));
 await createPackageWithOptions(join(resources, 'app'), join(resources, 'app.asar'), { unpack: '**/*.node' });
 rmSync(join(resources, 'app'), { recursive: true });
 
-// 4. Antes de repartirla: que no lleve nada privado, que cargue el núcleo y que abra su ventana.
+// 4. Antes de repartirla: que no lleve nada privado, que diga su versión, que cargue el núcleo y que abra su ventana.
 const files = [
   ...readdirSync(appDir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(appDir, join(f.parentPath, f.name))),
   ...listPackage(join(resources, 'app.asar'), { isPack: false }),
 ];
 const forbidden = forbiddenFiles(files);
 if (forbidden.length) throw new Error(`El paquete lleva archivos que no pueden salir de aquí: ${forbidden.join(', ')}`);
+
+const wrongVersion = versionProblem(extractFile(join(resources, 'app.asar'), 'package.json').toString('utf8'), version);
+if (wrongVersion) throw new Error(`La app empaquetada ${wrongVersion}`);
 
 const probe = `
   const { join } = require('node:path');
