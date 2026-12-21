@@ -1041,7 +1041,7 @@ export class Duel implements DuoBattle {
       const [first, second = first] = this.current!.trainers;
       this.w32(setup + SETUP.trainerIds + 4, first);
       this.w32(setup + SETUP.trainerIds + 12, second);
-      // Los equipos de verdad llegan del retado: esto es para la entrada y la música de ese entrenador.
+      // Los equipos de verdad llegan del retado: esto es para el premio, y la entrada y la música si una app anterior no las manda.
       yield* this.call(fn.loadTrainers, [setup, this.u32(field.at + FIELD.save), FIELD_HEAP]);
     }
     this.prize = wild || this.contest ? 0 : this.prizeOf(setup);
