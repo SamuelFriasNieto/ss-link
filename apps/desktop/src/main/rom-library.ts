@@ -123,3 +123,46 @@ export class RomLibrary {
     return this.select(entries, fresh(rom, save));
   }
 }
+
+/** El diálogo y las órdenes IPC pueden solaparse mientras se calcula una huella. */
+export class LibrarySession {
+  private queue: Promise<void>;
+  private picked?: Entry;
+
+  constructor(
+    private readonly library: RomLibrary,
+    private readonly last?: string,
+  ) {
+    // Si falla al arrancar, se vuelve a intentar y se muestra el error al abrir.
+    this.queue = library.migrate(last).catch(() => {});
+  }
+
+  private run<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(async () => {
+      await this.library.migrate(this.last);
+      return action();
+    });
+    this.queue = result.then(
+      () => {},
+      () => {},
+    );
+    return result;
+  }
+
+  pick(path: string) {
+    return this.run(async () => {
+      this.picked = (await this.library.add(path)) ?? undefined;
+      return this.picked?.path ?? null;
+    });
+  }
+
+  load(path: string, cli = false) {
+    return this.run(async () => {
+      const picked = this.picked;
+      this.picked = undefined;
+      const entry = picked?.path === path ? picked : await this.library.add(path, cli);
+      if (!entry) throw Error('Carga cancelada');
+      return entry;
+    });
+  }
+}

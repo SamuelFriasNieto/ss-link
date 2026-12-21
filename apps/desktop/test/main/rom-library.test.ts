@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { RomLibrary, type Entry } from '../../src/main/rom-library';
+import { LibrarySession, RomLibrary, type Entry } from '../../src/main/rom-library';
 
 const a = '/uno/Juego.nds';
 const b = '/dos/Juego.nds';
@@ -124,4 +124,30 @@ test('una copia puede usar un guardado antiguo de su mismo nombre por elección 
   s.answers.push(1);
   expect((await s.lib.add('/Copia.nds'))?.save).toBe('Copia');
   expect(s.questions[0].join()).toContain('Copia.sav');
+});
+
+test('la barra recuerda la elegida y el motor recibe su partida, sin volver a preguntar', async () => {
+  const s = setup();
+  const session = new LibrarySession(s.lib, a);
+  s.answers.push(0);
+  expect(await session.pick(b)).toBe(a);
+  expect(await session.load(a)).toMatchObject({ save: 'Juego' });
+  expect(await session.load(b, true)).toMatchObject({ save: 'Juego (2)' });
+  expect(s.questions).toHaveLength(1);
+});
+
+test('dos aperturas simultáneas no pueden asignar el mismo nombre', async () => {
+  const s = setup();
+  const session = new LibrarySession(s.lib);
+  const [first, second] = await Promise.all([session.load(a, true), session.load(b, true)]);
+  expect(first.save).not.toBe(second.save);
+});
+
+test('no entrega al motor una asociación si falla la migración', async () => {
+  const s = setup();
+  s.store.write = () => {
+    throw Error('disco lleno');
+  };
+  const session = new LibrarySession(s.lib, a);
+  await expect(session.load(a)).rejects.toThrow('disco lleno');
 });

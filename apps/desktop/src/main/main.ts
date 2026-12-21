@@ -8,6 +8,8 @@ import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
 import { Closing } from './closing';
 import { devOptions, half } from './dev-options';
+import { desktopLibrary } from './library-file';
+import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
 import { pickRoomsUrl } from './rooms-url';
 import { lockNavigation } from './secure';
@@ -93,6 +95,16 @@ function run(): void {
   );
 
   // La ventana solo puede cargar ROMs que haya entregado la app (diálogo, última ROM, `--rom`).
+  const rom = arg('rom');
+  const library = desktopLibrary(app.getPath('userData'), async (message, choices, defaultId = 0) => {
+    const cancelId = choices.length;
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'question', message, buttons: [...choices, 'Cancelar'], cancelId,
+      defaultId: defaultId < 0 ? cancelId : defaultId, noLink: true,
+    });
+    return response === cancelId ? -1 : response;
+  });
+  const session = new LibrarySession(library, readConfig().lastRom);
   const roms = new RomAccess({
     choose: async (last) => {
       const res = await dialog.showOpenDialog(win, {
@@ -101,12 +113,21 @@ function run(): void {
         filters: [{ name: 'ROM de Nintendo DS', extensions: ['nds'] }],
         properties: ['openFile'],
       });
-      return res.canceled ? null : (res.filePaths[0] ?? null);
+      if (res.canceled || !res.filePaths[0]) return null;
+      try {
+        return await session.pick(res.filePaths[0]);
+      } catch (err) {
+        dialog.showErrorBox('No se pudo abrir la ROM', String(err));
+        return null;
+      }
     },
     lastRom: () => readConfig().lastRom,
     rememberLastRom: (lastRom) => writeConfig({ ...readConfig(), lastRom }),
     exists: existsSync,
-    load: (romPath) => supervisor.load(romPath), // si había otra ROM, su motor guarda la partida antes
+    load: async (romPath) => {
+      const { save, sha1 } = await session.load(resolve(romPath), romPath === rom);
+      await supervisor.load(romPath, undefined, { save, sha1 });
+    },
   });
 
   const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url, { release });
@@ -136,7 +157,6 @@ function run(): void {
     updates.start();
   }
 
-  const rom = arg('rom');
   if (rom) win.webContents.once('did-finish-load', () => win.webContents.send('autoload', roms.allow(rom)));
 
   // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos, para pruebas sin manos.

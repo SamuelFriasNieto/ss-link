@@ -1,8 +1,8 @@
 // Supervisa el proceso del motor (ADR 0005): uno por ROM, aviso si cae, parada ordenada al cerrar.
 
-/** Lo que usamos de un `UtilityProcess` de Electron (inyectable para los tests). */
 import type { SaveBinding } from '../engine/protocol';
 
+/** Lo que usamos de un `UtilityProcess` de Electron (inyectable para los tests). */
 export interface ChildLike {
   postMessage(message: unknown, transfer?: never[]): void;
   on(event: 'message', cb: (message: unknown) => void): void;
