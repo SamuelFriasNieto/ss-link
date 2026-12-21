@@ -3,7 +3,11 @@ import type { NetSend, RoomToEngine } from '@ss-link/adapter-network-websocket';
 import type { AvInfo, EngineMatch, FeatureStatus, InputState, PeerHello, ScreenArea } from '@ss-link/core';
 
 /** Órdenes que solo da el proceso principal (por `parentPort`): qué ROM se carga y cuándo se para. */
-export type FromMain = { t: 'load'; romPath: string } | { t: 'stop' };
+export interface SaveBinding {
+  save: string;
+  sha1: string;
+}
+export type FromMain = { t: 'load'; romPath: string; binding?: SaveBinding } | { t: 'stop' };
 
 /** Las velocidades que se pueden elegir; el motor no acepta otras. */
 export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
