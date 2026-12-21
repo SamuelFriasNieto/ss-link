@@ -97,7 +97,7 @@ describe('reglas deny', () => {
     'gh api *--method DELETE*',
     'gh secret:*',
     'gh ruleset:*',
-    'gh label:*',
+    'gh label delete:*',
     // ready-for-agent la pone el propietario: Claude crea issues (al dividir uno grande) pero sin marcarlos
     'gh issue edit *ready-for-agent*',
     'gh issue create *ready-for-agent*',
