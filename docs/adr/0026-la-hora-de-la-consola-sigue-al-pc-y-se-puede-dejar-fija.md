@@ -15,6 +15,7 @@ El usuario quiere un selector en la barra, como el de LinkCable, para dejar el j
 
 - **El núcleo arranca siempre con el reloj sincronizado.** La consola tiene la hora del PC a cualquier velocidad, también tras cargar un estado.
 - **El puerto `Emulator` gana `setClockHour(hour: number | null): void`.** Con un número de 0 a 23, la consola se queda en esa hora; con null, sigue al PC. La fecha, los minutos y los segundos son siempre los del PC.
+- **Y `clockHour?(): number`, opcional, la dice:** la elegida o la del PC. Los motores la usan para lo que depende de la hora del juego, como qué salvajes salen (ADR 0050 y 0060); sin ella, toman la del PC. Leerla del reloj que guarda el juego en su memoria pediría buscar dónde está en cada juego.
 - **`LibretroEmulator` lo consigue cambiando la zona horaria de `msvcrt.dll`** (`core-clock.ts`). Antes de cada fotograma mira si el desfase sigue valiendo: cambia con cada hora del PC, a medianoche no se lleva la fecha y tiene en cuenta el horario de verano. Al seguir al PC o al descargar, la zona vuelve a ser la del sistema.
 - **No se usa la variable de entorno `TZ`,** que es de todo el proceso.
 - **La hora la manda solo la app,** desde la barra (ADR 0022, «Barra del emulador en la app»), con la orden `clock` de la ventana. Las franjas y su hora (8, 13, 18 y 22) están en `protocol.ts`: son horas del día normales, no datos de un juego.

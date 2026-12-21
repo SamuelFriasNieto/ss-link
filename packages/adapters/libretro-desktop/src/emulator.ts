@@ -105,6 +105,10 @@ export class LibretroEmulator implements Emulator, Memory {
     this.clock.setHour(hour);
   }
 
+  clockHour(): number {
+    return this.clock.currentHour();
+  }
+
   regions(): MemoryRegion[] {
     return this.memoryMap;
   }

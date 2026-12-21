@@ -62,6 +62,11 @@ export interface Emulator {
    * 23, se queda en esa hora: la fecha, los minutos y los segundos siguen siendo los del PC (ADR 0026).
    */
   setClockHour(hour: number | null): void;
+  /**
+   * La hora que tiene ahora el reloj de la consola, de 0 a 23: la de `setClockHour`, o la del PC (ADR 0026). Opcional:
+   * quien no la sepa no la ofrece, y quien la use cae en la del PC.
+   */
+  clockHour?(): number;
   unload(): void;
 }
 

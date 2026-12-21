@@ -6,6 +6,7 @@ export const PANEL_NAMES: Record<string, string> = {
   room: 'Sala',
   'friend-panel': 'Amigos',
   'status-panel': 'Tu equipo',
+  'wild-panel': 'Salvajes',
   chat: 'Chat',
 };
 

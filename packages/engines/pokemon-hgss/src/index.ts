@@ -1,4 +1,4 @@
-import { type Disposable, type EngineMatch, type EnginePlugin, isUnavailable, MEMORY, ROM } from '@ss-link/core';
+import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, MEMORY, ROM } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
@@ -20,6 +20,7 @@ import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT } from './story/story';
 import { gameText } from './text/names';
+import { consoleHour } from './wild/console-hour';
 import { loadHeldItems } from './wild/items';
 import { wildEncounters } from './wild/wild-encounters';
 import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
@@ -67,6 +68,8 @@ export const hgssEngine: EnginePlugin = {
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
     const romFile = ctx.ports.get(ROM);
+    // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
+    const hour = consoleHour(ctx.ports.get(EMULATOR));
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
     // solo si se puede leer la ROM. Los dos buscan en el mismo trozo del mapa, que se lee una vez.
     let fieldOverlay: ReturnType<typeof openOverlay> | null = null;
@@ -97,8 +100,7 @@ export const hgssEngine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wildEncounters({
         field: () => watch.read()?.at ?? null,
         read: (address, length) => memory.read(region, { address, length })?.raw ?? null,
-        // La de la consola, como los salvajes en pareja (ADR 0050).
-        hour: () => new Date().getHours(),
+        hour,
         items() {
           if (!asked && romFile) {
             asked = true;
@@ -147,6 +149,7 @@ export const hgssEngine: EnginePlugin = {
       };
       const duel = new Duel({
         mapId,
+        hour,
         memory,
         region,
         watch,

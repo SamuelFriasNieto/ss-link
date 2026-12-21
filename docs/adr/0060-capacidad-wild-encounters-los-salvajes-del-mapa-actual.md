@@ -13,7 +13,7 @@ La familia Pokémon define **`WILD_ENCOUNTERS`**, sin respaldo de familia (ADR 0
 - `here()` da los salvajes del mapa actual, o no disponible sin mapa en marcha. `period` (`WildPeriod`) es el momento cuya tabla se enseña, solo si la del mapa cambia con él; `groups`, un grupo por método (`WildMethod`) con cada especie una vez: niveles, probabilidad sumada de sus huecos y objetos que puede llevar (por número).
 - `WildPeriod` y `WildMethod` son listas cerradas que crecen con cada juego. Quien las enseñe tiene un nombre genérico para lo que no conozca.
 - El nombre del sitio no va aquí: ya lo da `GAME_TEXT.place` con el mapa de `POSITION`.
-- **HG/SS** la saca de la tabla que el juego tiene cargada del mapa actual (`EncounterData` en `field → events + 0x920`, la misma de los salvajes en pareja, ADR 0050), con el código del mapa encontrado por su huella: sin datos por versión. La franja sigue la regla del juego (`GF_RTC_GetTimeOfDay`) con la hora de la consola, como ADR 0050. Los objetos salen de los datos de especie de la ROM.
+- **HG/SS** la saca de la tabla que el juego tiene cargada del mapa actual (`EncounterData` en `field → events + 0x920`, la misma de los salvajes en pareja, ADR 0050), con el código del mapa encontrado por su huella: sin datos por versión. La franja sigue la regla del juego (`GF_RTC_GetTimeOfDay`) con la hora de la consola, la de `Emulator.clockHour` (ADR 0026), que puede ser la elegida en la app. Los objetos salen de los datos de especie de la ROM.
 - Solo lectura: no escribe en la memoria ni llama al juego, así que no toca la partida.
 
 ## Alternativas consideradas

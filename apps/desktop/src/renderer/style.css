@@ -785,6 +785,44 @@ select {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
+/* Los salvajes del mapa (wild-panel): el sprite a la izquierda, el nombre y debajo lo que puede llevar, y a la derecha
+   los niveles y la probabilidad. Las columnas, iguales en todas las filas. */
+.wild-group h3 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.wild-mon {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 56px 40px;
+  column-gap: 8px;
+  align-items: center;
+  padding: 2px 4px;
+}
+
+.wild-mon .mon-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.wild-mon .mon-item {
+  grid-column: 2;
+  grid-row: 2;
+  text-align: left;
+}
+
+.wild-mon .mon-level {
+  grid-column: 3;
+  grid-row: 1 / 3;
+}
+
+.wild-mon .mon-hp {
+  grid-column: 4;
+  grid-row: 1 / 3;
+  text-align: right;
+}
+
 /* Un Pokémon aún sin desvelar: ocupa el sitio del icono (32 px, como .mon-sprite). */
 .mon-unknown {
   grid-row: 1 / 3;
