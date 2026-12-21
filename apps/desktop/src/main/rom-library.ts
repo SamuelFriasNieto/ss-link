@@ -162,7 +162,6 @@ export class RomLibrary {
 /** El diálogo y las órdenes IPC pueden solaparse mientras se calcula una huella. */
 export class LibrarySession {
   private queue: Promise<void>;
-  private picked?: Entry;
   private pending?: Rom;
 
   constructor(
@@ -199,7 +198,6 @@ export class LibrarySession {
 
   remove(id: string) {
     return this.run(async () => {
-      this.picked = undefined;
       this.library.remove(id);
     });
   }
@@ -222,18 +220,11 @@ export class LibrarySession {
     });
   }
 
-  pick(path: string) {
-    return this.run(async () => {
-      this.picked = (await this.library.add(path)) ?? undefined;
-      return this.picked?.path ?? null;
-    });
-  }
-
   load(path: string, cli = false) {
     return this.run(async () => {
-      const picked = this.picked;
-      this.picked = undefined;
-      const entry = picked?.path === path ? picked : await this.library.add(path, cli);
+      const active = this.library.list().find((e) => key(e.path) === key(path));
+      if (!cli && !active?.game) throw Error('Vuelve a elegir la ROM en el selector');
+      const entry = await this.library.add(path, cli, active?.sha1);
       if (!entry) throw Error('Carga cancelada');
       return entry;
     });

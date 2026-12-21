@@ -131,7 +131,8 @@ test('la barra recuerda la elegida y el motor recibe su partida, sin volver a pr
   const s = setup();
   const session = new LibrarySession(s.lib, a);
   s.answers.push(0);
-  expect(await session.pick(b)).toBe(a);
+  await session.preview(b);
+  expect((await session.accept())?.path).toBe(a);
   expect(await session.load(a)).toMatchObject({ save: 'Juego' });
   expect(await session.load(b, true)).toMatchObject({ save: 'Juego (2)' });
   expect(s.questions).toHaveLength(1);
@@ -185,4 +186,13 @@ test.runIf(process.platform === 'win32')('el diálogo y --rom pueden usar separa
   const added = await s.lib.add('C:/roms/Juego.nds');
   expect((await s.lib.add('C:\\roms\\Juego.nds'))?.id).toBe(added?.id);
   expect(s.store.read()).toHaveLength(1);
+});
+
+test('una entrada quitada no se puede volver a abrir con la ruta anterior', async () => {
+  const s = setup(a);
+  const session = new LibrarySession(s.lib, a);
+  const [entry] = await session.list();
+  const path = await session.path(entry.id);
+  await session.remove(entry.id);
+  await expect(session.load(path)).rejects.toThrow(/selector/);
 });
