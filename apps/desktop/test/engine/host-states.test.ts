@@ -31,6 +31,21 @@ const fiveSeconds = async (s: S) => {
 const done = (posted: FromEngine[]) => posted.filter((m) => m.t === 'state-done');
 const lastStates = (posted: FromEngine[]) => posted.filter((m) => m.t === 'states').at(-1);
 
+test('la asociación elegida manda sobre el nombre de la ROM para partida y estados', async () => {
+  const s = setup();
+  s.storage.data.set('saves/Otra.sav', new Uint8Array([9]));
+  await s.host.handle({ t: 'load', romPath: PATH, binding: { save: 'Otra', sha1: ROM_SHA1 } });
+  expect(s.emulator.written).toEqual([new Uint8Array([9])]);
+  await s.host.handle({ t: 'state', action: 'save', slot: 2 });
+  expect(s.storage.data.has('states/Otra/2.state')).toBe(true);
+});
+
+test('si cambia el archivo después de elegirlo no carga la partida', async () => {
+  const s = setup();
+  await s.host.handle({ t: 'load', romPath: PATH, binding: { save: 'juego', sha1: 'otra' } });
+  expect(s.posted).toContainEqual({ t: 'error', message: 'La ROM ha cambiado desde que se eligió' });
+});
+
 describe('EngineHost: estados de guardado', () => {
   test('la sesión dice qué huecos tienen estado y cuándo se guardaron, y que no hay carga que deshacer', async () => {
     const s = setup();

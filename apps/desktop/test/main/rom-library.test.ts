@@ -1,0 +1,154 @@
+import { expect, test } from 'vitest';
+import { LibrarySession, RomLibrary, type Entry } from '../../src/main/rom-library';
+
+const a = '/uno/Juego.nds';
+const b = '/dos/Juego.nds';
+const c = '/tres/Juego.nds';
+
+function setup(last?: string) {
+  let disk: Entry[] | undefined;
+  const files = new Set([a, b, c]);
+  const saves = new Map<string, number>();
+  const questions: string[][] = [];
+  const answers: number[] = [];
+  const store = {
+    read: () => disk,
+    write: (entries: Entry[]) => {
+      disk = structuredClone(entries);
+    },
+    exists: (path: string) => files.has(path),
+    inspect: async (path: string) => ({ path, sha1: 'a'.repeat(40), game: 'Plata', version: 'es' }),
+    saves: () => saves,
+    stateAndBackupNames: () => [],
+    ask: async (_message: string, choices: string[]) => {
+      questions.push(choices);
+      return answers.shift() ?? -1;
+    },
+  };
+  const lib = new RomLibrary(store);
+  return { lib, store, files, saves, questions, answers, start: () => lib.migrate(last) };
+}
+
+test('migra una sola vez sin adoptar otras partidas', async () => {
+  const s = setup(a);
+  s.saves.set('Juego', 1).set('Otro', 2);
+  await s.start();
+  await s.lib.migrate(b);
+  expect(s.store.read()).toEqual([expect.objectContaining({ path: a, save: 'Juego', removed: false })]);
+  expect(s.questions).toHaveLength(0);
+});
+
+test.each([undefined, '/perdida.nds'])('sin última ROM disponible (%s), reserva y pregunta', async (last) => {
+  const s = setup(last);
+  s.saves.set('Juego', 1).set('Juego (2)', 2);
+  await s.start();
+  expect(s.store.read()).toEqual([]);
+  expect(await s.lib.add(a)).toBeNull();
+  s.answers.push(1);
+  expect((await s.lib.add(a))?.save).toBe('Juego (3)');
+  expect((await s.lib.add(b, true))?.save).toBe('Juego');
+  expect(s.questions).toHaveLength(2);
+});
+
+test('la partida anterior se puede aceptar', async () => {
+  const s = setup();
+  s.saves.set('Juego', 1);
+  await s.start();
+  s.answers.push(0);
+  expect((await s.lib.add(a))?.save).toBe('Juego');
+});
+
+test('misma ruta, elegir la existente o añadir copia independiente', async () => {
+  const s = setup(a);
+  await s.start();
+  const original = await s.lib.add(a);
+  s.answers.push(0, 1);
+  expect((await s.lib.add(b))?.id).toBe(original?.id);
+  expect((await s.lib.add(b))?.save).toBe('Juego (2)');
+  expect((await s.lib.add(b))?.save).toBe('Juego (2)');
+  expect(s.questions).toHaveLength(2);
+});
+
+test('localizar conserva la partida solo con la huella correcta', async () => {
+  const s = setup(a);
+  await s.start();
+  const old = s.store.read()![0];
+  s.files.delete(a);
+  const same = s.store.inspect;
+  s.store.inspect = async (path) => ({ ...(await same(path)), sha1: 'b'.repeat(40) });
+  expect(await s.lib.locate(old.id, b)).toBeNull();
+  expect(s.store.read()).toEqual([old]);
+  s.answers.push(0);
+  expect((await s.lib.locate(old.id, b))?.save).toBe('Juego (2)');
+  s.store.inspect = same;
+  expect(await s.lib.locate(old.id, c)).toMatchObject({ id: old.id, save: 'Juego', path: c });
+});
+
+test('las quitadas reservan nombre y se recuperan por elección, incluso con varias', async () => {
+  const s = setup(a);
+  await s.start();
+  const first = s.store.read()![0];
+  s.lib.remove(first.id);
+  s.answers.push(1);
+  const second = (await s.lib.add(b))!;
+  expect(second.save).toBe('Juego (2)');
+  s.lib.remove(second.id);
+  expect(await s.lib.add(c)).toBeNull();
+  expect(s.questions.at(-1)).toHaveLength(3);
+  s.answers.push(1);
+  expect(await s.lib.add(c)).toMatchObject({ id: second.id, save: second.save, removed: false });
+});
+
+test('si falla la escritura no queda una asociación en memoria', async () => {
+  const s = setup();
+  await s.start();
+  s.store.write = () => {
+    throw Error('disco lleno');
+  };
+  await expect(s.lib.add(a)).rejects.toThrow(/disco lleno/);
+  expect(s.store.read()).toEqual([]);
+});
+
+test('ofrece también las quitadas si queda una copia activa', async () => {
+  const s = setup(a);
+  await s.start();
+  const copy = (await s.lib.add(b, true))!;
+  s.lib.remove(copy.id);
+  s.answers.push(1);
+  expect((await s.lib.add(c))?.id).toBe(copy.id);
+});
+
+test('una copia puede usar un guardado antiguo de su mismo nombre por elección explícita', async () => {
+  const s = setup(a);
+  await s.start();
+  s.saves.set('Copia', 1);
+  s.answers.push(1);
+  expect((await s.lib.add('/Copia.nds'))?.save).toBe('Copia');
+  expect(s.questions[0].join()).toContain('Copia.sav');
+});
+
+test('la barra recuerda la elegida y el motor recibe su partida, sin volver a preguntar', async () => {
+  const s = setup();
+  const session = new LibrarySession(s.lib, a);
+  s.answers.push(0);
+  expect(await session.pick(b)).toBe(a);
+  expect(await session.load(a)).toMatchObject({ save: 'Juego' });
+  expect(await session.load(b, true)).toMatchObject({ save: 'Juego (2)' });
+  expect(s.questions).toHaveLength(1);
+});
+
+test('dos aperturas simultáneas no pueden asignar el mismo nombre', async () => {
+  const s = setup();
+  const session = new LibrarySession(s.lib);
+  const [first, second] = await Promise.all([session.load(a, true), session.load(b, true)]);
+  expect(first.save).not.toBe(second.save);
+});
+
+test('no entrega al motor una asociación si falla la migración', async () => {
+  const s = setup();
+  s.store.write = () => {
+    throw Error('disco lleno');
+  };
+  const session = new LibrarySession(s.lib, a);
+  await expect(session.load(a)).rejects.toThrow('disco lleno');
+});

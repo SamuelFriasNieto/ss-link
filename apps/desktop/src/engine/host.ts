@@ -27,7 +27,7 @@ import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
 import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
-import { DAY_TIMES, SPEEDS, STATE_SLOTS, type FromEngine, type ToEngine } from './protocol';
+import { DAY_TIMES, SPEEDS, STATE_SLOTS, type FromEngine, type SaveBinding, type ToEngine } from './protocol';
 import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
@@ -90,9 +90,6 @@ export const everyTick = (tick: () => boolean) => {
 };
 
 const romName = (romPath: string) => romPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '');
-const saveKey = (romPath: string) => `saves/${romName(romPath)}.sav`;
-/** Los estados de guardado de una ROM, al lado de su partida (ADR 0025). */
-const statesDir = (romPath: string) => `states/${romName(romPath)}`;
 type StateOrder = Extract<ToEngine, { t: 'state' }>;
 
 /** La orden tal como la entiende el motor, o null si no es válida. */
@@ -182,7 +179,7 @@ export class EngineHost {
   }
 
   async handle(m: ToEngine): Promise<void> {
-    if (m.t === 'load') return this.load(m.romPath);
+    if (m.t === 'load') return this.load(m.romPath, m.binding);
     if (m.t === 'input') return this.deps.emulator.setInput(m.state);
     if (m.t === 'frame-ack') {
       this.unconfirmed = Math.max(0, this.unconfirmed - 1);
@@ -214,7 +211,7 @@ export class EngineHost {
     if (m.t === 'stop') return this.stop();
   }
 
-  private async load(romPath: string): Promise<void> {
+  private async load(romPath: string, binding?: SaveBinding): Promise<void> {
     const { emulator, storage, plugins, post } = this.deps;
     if (this.loadRequested) {
       return post({ t: 'error', message: 'Este proceso ya cargó una ROM: cada ROM necesita un proceso del motor nuevo' });
@@ -226,14 +223,16 @@ export class EngineHost {
       if (!id) return post({ t: 'error', message: 'Ningún sistema reconoce esta ROM' });
 
       if (this.stopped) return;
+      if (binding && binding.sha1 !== id.rom.sha1) return post({ t: 'error', message: 'La ROM ha cambiado desde que se eligió' });
       this.pacing = this.prepareSound(rom, id.rom.systemId); // ya identificada: estos cambios no cuentan en su huella
       const av = emulator.load(rom, romPath);
       this.fps = av.fps;
-      const key = saveKey(romPath);
+      const save = binding?.save ?? romName(romPath);
+      const key = `saves/${save}.sav`;
       const saved = await storage.get(key);
       const savedAt = await this.lastSave(key);
       if (this.stopped) return; // llegó stop mientras se leía: no arrancar ni guardar nada
-      this.statesDir = statesDir(romPath);
+      this.statesDir = `states/${save}`;
       this.slots = await this.stateTimes();
       if (this.stopped) return;
       if (saved && !emulator.writeSaveRam(saved)) {
