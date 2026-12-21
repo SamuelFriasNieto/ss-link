@@ -474,10 +474,7 @@ settle_level:
   ldr r3, =tryLevelUp
   blx r3
   cmp r0, #0
-  beq settle_next
-  movs r0, r6
-  ldr r3, =calcStats
-  blx r3
+  beq settle_stats
   ldr r0, [sp, #12]
   ldr r1, [sp, #16]
   orrs r0, r1
@@ -509,6 +506,14 @@ settle_learn:
   orrs r2, r3
   str r2, [r1, #4]
   b settle_learn
+settle_stats:             ; al final: calcStats pone de golpe el último nivel, y se saltaría los movimientos de los de en medio
+  ldr r0, [sp, #12]
+  ldr r1, [sp, #16]
+  tst r0, r1
+  beq settle_next
+  movs r0, r6
+  ldr r3, =calcStats
+  blx r3
 settle_next:
   ldr r0, [sp, #16]
   lsls r0, r0, #1

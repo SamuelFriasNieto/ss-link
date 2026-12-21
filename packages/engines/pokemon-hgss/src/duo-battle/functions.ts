@@ -74,7 +74,7 @@ export const PRINTS = {
   setMon: 'b570 1c05 88a8 1c0c 1c16 07c0 0fc0 d122 1c28 682a',
   /** `Pokemon_TryLevelUp(pokémon)`: 1 si con su experiencia le toca otro nivel, y se lo pone. */
   tryLevelUp: 'b538 b082 2105 2200 1c04 .... .... 0400 0c05 1c20',
-  /** `CalcMonLevelAndStats(pokémon)`. */
+  /** `CalcMonLevelAndStats(pokémon)`: antes de las estadísticas pone el nivel que toca por la experiencia, de golpe. */
   calcStats: 'b538 1c05 .... .... 1c04 1c28 .... .... 9000 1c28',
   /** `MonTryLearnMoveOnLevelUp(pokémon, por dónde va, movimiento)`: 0, ninguno más; 0xFFFF, no hay hueco. */
   learnMove: 'b5f8 b084 1c07 1c0d 2000 212c 9200 9002 .... .... 1c04',
