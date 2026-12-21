@@ -25,7 +25,7 @@ function engine(id: string, level: EngineMatch['level'] | null, log: string[] = 
     name: id,
     systemId: 'sys',
     familyId: 'fam',
-    identify: (rom: RomInfo) => (level ? { engineId: id, level, versionId: level === 'prefix' ? null : 'v1', label: `${id} ${rom.header.gameCode}` } : null),
+    identify: (rom: RomInfo) => (level ? { engineId: id, gameId: 'game', level, versionId: level === 'prefix' ? null : 'v1', label: `${id} ${rom.header.gameCode}` } : null),
     activate: (ctx) => {
       log.push(`engine:${id}`);
       return ctx.capabilities.provide(CAP, { value: 1 }, 'engine');
