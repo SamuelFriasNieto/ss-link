@@ -4,7 +4,7 @@
 //
 // El retado pone el orden: lo suyo y lo que le llega del compañero va a los dos juegos en la misma fila. Por eso, si el
 // compañero se va, al retado no le falta nada.
-import type { DuoBattle, DuoChallenge, DuoOutcome, DuoPacket, DuoSettings, DuoWild } from '@ss-link/family-pokemon';
+import type { DuoBattle, DuoChallenge, DuoIntro, DuoOutcome, DuoPacket, DuoSettings, DuoWild } from '@ss-link/family-pokemon';
 import type { DuoBattlePanel } from '../../messages';
 import { Pipe } from './pipe';
 import { BATTLE_VERSION, type BattleMsg, parseBattleMsg } from './wire';
@@ -59,6 +59,8 @@ interface Battle {
   names: string[];
   scene?: number;
   wild?: DuoWild;
+  /** Con entrenadores, la entrada y la música del combate del retado. */
+  intro?: DuoIntro;
   /** El contrario que reta a cada uno en su juego, y si la partida de quien invita ya lo ha superado (ADR 0057). */
   seat?: string;
   cleared?: boolean;
@@ -290,13 +292,14 @@ export class DuoBattles {
     if (challenge.wild) this.battle!.until = this.now() + WILD_ANSWER_MS;
     const scene = challenge.scene === undefined ? {} : { scene: challenge.scene };
     const wild = challenge.wild ? { wild: challenge.wild } : {};
+    const intro = challenge.intro && !challenge.wild ? { intro: challenge.intro } : {};
     const seat = challenge.seat === undefined ? {} : { seat: challenge.seat, ...(challenge.cleared ? { cleared: true as const } : {}) };
-    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names, ...scene, ...wild, ...seat });
+    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names, ...scene, ...wild, ...intro, ...seat });
   }
 
-  private begin(id: string, side: 0 | 1, step: Step, { trainers, names, scene, wild, seat, cleared }: DuoChallenge, partnerName: string): void {
+  private begin(id: string, side: 0 | 1, step: Step, { trainers, names, scene, wild, intro, seat, cleared }: DuoChallenge, partnerName: string): void {
     const shared = seat === undefined ? {} : { seat, ...(cleared ? { cleared } : {}) };
-    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, ...(scene === undefined ? {} : { scene }), ...(wild ? { wild } : {}), ...shared, partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
+    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, ...(scene === undefined ? {} : { scene }), ...(wild ? { wild } : {}), ...(intro ? { intro } : {}), ...shared, partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
   }
 
   /** Si el combate que espera aquí y el de la pareja son ante el mismo contrario, y este juego sabe ser su compañero. */
@@ -314,7 +317,7 @@ export class DuoBattles {
     this.notify();
   }
 
-  private challengeOf = (b: Battle): DuoChallenge => ({ trainers: b.trainers, names: b.names, ...(b.scene === undefined ? {} : { scene: b.scene }), ...(b.wild ? { wild: b.wild } : {}), ...(b.seat === undefined ? {} : { seat: b.seat, ...(b.cleared ? { cleared: b.cleared } : {}) }) });
+  private challengeOf = (b: Battle): DuoChallenge => ({ trainers: b.trainers, names: b.names, ...(b.scene === undefined ? {} : { scene: b.scene }), ...(b.wild ? { wild: b.wild } : {}), ...(b.intro ? { intro: b.intro } : {}), ...(b.seat === undefined ? {} : { seat: b.seat, ...(b.cleared ? { cleared: b.cleared } : {}) }) });
 
   receive(from: string, raw: unknown): void {
     const msg = parseBattleMsg(raw);
@@ -340,7 +343,7 @@ export class DuoBattles {
     }
     if (msg.t === 'invite') {
       const seat = msg.seat === undefined ? {} : { seat: msg.seat, ...(msg.cleared ? { cleared: true } : {}) };
-      return this.invited(duel, msg.battle, { trainers: msg.trainers, names: msg.names, ...(msg.scene === undefined ? {} : { scene: msg.scene }), ...(msg.wild ? { wild: msg.wild } : {}), ...seat }, partner);
+      return this.invited(duel, msg.battle, { trainers: msg.trainers, names: msg.names, ...(msg.scene === undefined ? {} : { scene: msg.scene }), ...(msg.wild ? { wild: msg.wild } : {}), ...(msg.intro ? { intro: msg.intro } : {}), ...seat }, partner);
     }
     if (msg.t === 'over' && this.awaited?.id === msg.battle) {
       this.awaited = null;

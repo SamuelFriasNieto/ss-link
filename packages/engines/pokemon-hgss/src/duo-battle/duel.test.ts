@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { DuoSettings } from '@ss-link/family-pokemon';
 import { FAKE_POINTERS } from '../test/fake-code';
-import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, ROAMERS, ROQUE } from '../test/fake-duel';
+import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, INTRO, ROAMERS, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
 import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
@@ -53,7 +53,7 @@ const challenged = () => {
 describe('el retado', () => {
   test('el combate de un entrenador espera, y a solas sigue como si nada', () => {
     challenged();
-    expect(duel.challenge()).toEqual({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8) });
+    expect(duel.challenge()).toEqual({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8), intro: INTRO });
     duel.fightAlone();
     g.runTask(0);
     expect([duel.phase(), box('phase'), g.log.at(-1)]).toEqual(['idle', PHASE.idle, 'encounterTask']);
@@ -381,6 +381,26 @@ describe('el compañero', () => {
     expect([duel.outcome()?.result, duel.phase(), box('phase')]).toEqual(['void', 'idle', PHASE.idle]);
   });
 
+  test('con la entrada y la música del combate del retado: el modo por conexión le pondría las de la Frontera', () => {
+    duel.join({ trainers: [ROQUE], names: ['Roque'], intro: { transition: 9, music: 0x45c } });
+    frames(40);
+    expect(duel.phase()).toBe('fighting');
+    expect(g.log).toContain(`newEncounter 9 ${0x45c}`);
+    expect(g.log).not.toContain('transition');
+    expect(g.log).not.toContain('music');
+  });
+
+  test('sin ellas (una app anterior), las pide a su juego', () => {
+    join();
+    expect(duel.phase()).toBe('fighting');
+    expect(g.log).toEqual(expect.arrayContaining(['transition', 'music']));
+  });
+
+  test('con una música fuera de rango no se une', () => {
+    duel.join({ trainers: [ROQUE], names: ['Roque'], intro: { transition: 9, music: 0x10000 } });
+    expect(duel.phase()).toBe('idle');
+  });
+
   test('a un combate con un entrenador que no existe no se une', () => {
     duel.join({ trainers: [5000], names: [] });
     expect(duel.phase()).toBe('idle');
@@ -413,7 +433,7 @@ describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0057)', (
 
   test('su combate dice ante qué miembro espera, y si la partida ya ha ganado la Liga', () => {
     mento();
-    expect(duel.challenge()).toEqual({ trainers: [MENTO], names: ['Roque'], scene: 7 | (2 << 8), seat: 'league-will' });
+    expect(duel.challenge()).toEqual({ trainers: [MENTO], names: ['Roque'], scene: 7 | (2 << 8), seat: 'league-will', intro: INTRO });
     duel.fightAlone();
     g.runTask(0);
     g.put(GAME_CLEAR_AT, [1 << (2404 & 7)]);

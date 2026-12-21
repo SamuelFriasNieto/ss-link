@@ -3,7 +3,7 @@
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
-import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
+import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
 import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import { CODE_PART } from '../overworld/game-code';
@@ -45,8 +45,8 @@ const REPEL_STEPS = 0x65;
 const BOXES = 18;
 /** Los datos del Pokémon que se mantienen al ponerle los datos de su entrenador (`MON_DATA_*`). */
 const MET = { location: 153, ball: 155, terrain: 158 };
-/** En el encuentro de un salvaje (`WildEncounter`), la entrada y la música que ha elegido el juego. */
-const WILD_ENCOUNTER = { transition: 4, music: 8 };
+/** En el entorno de un encuentro (`Encounter` y `WildEncounter`, de pret), la entrada y la música que ha elegido el juego. */
+const INTRO_AT = { transition: 4, music: 8 };
 /** Los salvajes en pareja: sin `TRAINER`, que hace rebotar las Balls (ADR 0050). */
 const WILD_DUO_TYPE = DUO_TYPE & ~TYPE.trainer;
 /** Cómo crea el juego un salvaje: IV al azar. Y los datos que se le cambian después (`MON_DATA_*`). */
@@ -548,8 +548,10 @@ export class Duel implements DuoBattle {
     if (this.state !== 'idle' || this.available() !== true || this.inBattle()) return;
     // Lo manda el otro: un número fuera de la tabla haría que el juego leyera fuera de su archivo.
     if (!challenge.trainers.every((t) => t > 0 && t < this.teams.length)) return;
-    const { wild } = challenge;
-    if (wild && !(this.wildCode && wild.species.every((s) => s > 0 && s <= MAX_SPECIES) && [wild.transition, wild.music].every((n) => n >= 0 && n <= 0xffff))) return;
+    const { wild, intro } = challenge;
+    const fits = (i: DuoIntro) => [i.transition, i.music].every((n) => n >= 0 && n <= 0xffff);
+    if (wild && !(this.wildCode && wild.species.every((s) => s > 0 && s <= MAX_SPECIES) && fits(wild))) return;
+    if (intro && !fits(intro)) return;
     if (!wild && challenge.trainers.length === 0) return;
     this.state = 'joining';
     this.clearPackets();
@@ -806,8 +808,14 @@ export class Duel implements DuoBattle {
     const scene = this.read(setup + SETUP.scene, 8);
     const seat = seatOf(ids);
     const league = seat ? { seat, ...(this.cleared() ? { cleared: true } : {}) } : {};
-    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)), ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}), ...league };
+    this.current = { trainers: ids, names: ids.map((_, i) => this.trainerName(setup, i === 0 ? 1 : 3)), ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}), ...league, intro: this.intro() };
     this.state = 'challenged';
+  }
+
+  /** La entrada y la música que el juego ha elegido para el combate retenido, de su encuentro. */
+  private intro(): DuoIntro {
+    const env = this.u32(this.box('task') + TASK.env);
+    return { transition: this.u32(env + INTRO_AT.transition), music: this.u32(env + INTRO_AT.music) };
   }
 
   /** Si la partida ya ha ganado la Liga: decide el juego de quien no (ADR 0057). */
@@ -834,14 +842,13 @@ export class Duel implements DuoBattle {
       return;
     }
     this.second = { ...second, form: second.species === UNOWN ? first.form : 0 };
-    const env = this.u32(this.box('task') + TASK.env);
     const scene = this.read(setup + SETUP.scene, 8);
     this.side = 0;
     this.current = {
       trainers: [],
       names: [],
       ...(scene ? { scene: scene[0] | (scene[4] << 8) } : {}),
-      wild: { species: [first.species, second.species], transition: this.u32(env + WILD_ENCOUNTER.transition), music: this.u32(env + WILD_ENCOUNTER.music) },
+      wild: { species: [first.species, second.species], ...this.intro() },
     };
     this.state = 'challenged';
   }
@@ -1039,9 +1046,12 @@ export class Duel implements DuoBattle {
     }
     this.prize = wild || this.contest ? 0 : this.prizeOf(setup);
     yield* this.connect();
-    // Un salvaje no tiene entrenador del que sacarlas: llegan del otro juego.
-    const transition = wild ? wild.transition : ((yield* this.call(fn.transition, [setup])) ?? 0);
-    const music = wild ? wild.music : ((yield* this.call(fn.music, [setup])) ?? 0);
+    // Llegan del otro juego: un salvaje no tiene entrenador del que sacarlas, y con entrenadores el juego miraría el tipo
+    // por conexión (con `FRONTIER`) y daría las de la Frontera en vez de las suyas, como la de un líder. Una app anterior
+    // no las manda: entonces, las del juego.
+    const intro = wild ?? this.current?.intro;
+    const transition = intro ? intro.transition : ((yield* this.call(fn.transition, [setup])) ?? 0);
+    const music = intro ? intro.music : ((yield* this.call(fn.music, [setup])) ?? 0);
     const encounter = yield* this.need(fn.newEncounter, [setup, transition, music, 0]);
     this.become(setup, this.side);
     this.box('phase', PHASE.fight);
