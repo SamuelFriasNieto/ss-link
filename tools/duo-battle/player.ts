@@ -286,6 +286,18 @@ async function main(): Promise<void> {
       }
       case 'set':
         return setMon(o.slot, o.what, o.value);
+      case 'repid': {
+        // Otros PID para todo el equipo, para que las dos partidas no compartan ninguno. Con todos legibles: uno que el juego
+        // tenga a medio descifrar se estropearía.
+        const count = view().u32(monAt(0) - 4)!;
+        const readable = () => Array.from({ length: count }, (_, i) => monOrigin(view().bytes(monAt(i), 236)!)).every(Boolean);
+        for (let i = 0; !readable(); i++) {
+          if (i > 120) throw new Error('Un Pokémon del equipo no se puede leer');
+          emu.runFrame();
+        }
+        for (let i = 0; i < count; i++) emu.write('main', monAt(i), otherPid(view().bytes(monAt(i), 236)!, 0x40 + i));
+        return null;
+      }
       case 'fill': {
         const v = view();
         const count = v.u32(monAt(0) - 4)!;

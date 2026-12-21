@@ -26,6 +26,8 @@ export type Order =
   | { op: 'exp'; exp: number; slot?: number }
   /** Completa el equipo hasta seis con copias de los que hay. */
   | { op: 'fill' }
+  /** Otros PID para todo el equipo de la partida (como `fill`, sin cambiar nada más). */
+  | { op: 'repid' }
   /** Cambia un dato de un Pokémon (`MON_DATA_*`) con la función del juego. */
   | { op: 'set'; slot: number; what: number; value: number }
   /** Qué parte de la experiencia ganan los que no combaten (ADR 0044): se le pide al motor desde entonces, como la app. */

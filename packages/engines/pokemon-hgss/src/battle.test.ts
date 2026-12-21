@@ -23,8 +23,8 @@ const geodude = partyMon({ pid: 0x5555, species: 74, nickname: 'GEODUDE', level:
 const zubat = partyMon({ pid: 0x6666, species: 41, nickname: 'ZUBAT', level: 5, hp: 19, maxHp: 19 });
 const pids = new Set([chikorita.pid]);
 
-function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnType<typeof partyMon>[]) {
-  dv.setUint32(at(addr), 6, true);
+function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnType<typeof partyMon>[], capacity = 6) {
+  dv.setUint32(at(addr), capacity, true);
   dv.setUint32(at(addr) + 4, mons.length, true);
   mons.forEach((m, i) => buf.set(encodePartyPk4(m), at(addr) + 8 + i * 236));
 }
@@ -42,7 +42,8 @@ const ALLY_PARTY = 0x022cbe7c;
  * de combate del juego; `selected`, el hueco de cada combatiente (jugador, rival, jugador 2, rival 2); `names`, los de los
  * cuatro entrenadores; `others`, el equipo del rival 2 (+0x74), que solo usa el juego en los combates de dos entrenadores;
  * `mine`, el equipo de combate del jugador (+0x68), que el juego cambia durante el combate sin tocar el de la partida.
- * `partner`: el combate es el de tu pareja, como lo ve el invitado; su equipo va en +0x68 y `mine` en +0x70.
+ * `partner`: el combate es el de tu pareja, como lo ve el invitado; su equipo va en +0x68 y `mine` en +0x70, con
+ * capacidad 3 (HeartGold EU, `tools/duo-battle`).
  */
 function ram({
   inBattle = true,
@@ -73,7 +74,7 @@ function ram({
     writeParty(dv, buf, PLAYER_PARTY, partner ?? mine);
     if (partner) {
       dv.setUint32(at(ROOT + 0x70), ALLY_PARTY, true);
-      writeParty(dv, buf, ALLY_PARTY, mine);
+      writeParty(dv, buf, ALLY_PARTY, mine, 3); // como en el juego: el del combatiente 2 se crea con capacidad 3
     }
     writeParty(dv, buf, ENEMY_PARTY, enemies);
     if (others) {
