@@ -1,0 +1,89 @@
+import { randomUUID } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { identifyRom } from '@ss-link/core';
+import { plugins } from '../plugins';
+import { RomLibrary, type Entry, type LibraryStore } from './rom-library';
+
+function validate(data: unknown): Entry[] {
+  const ids = new Set<string>();
+  const names = new Set<string>();
+  const paths = new Set<string>();
+  const key = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+  if (!Array.isArray(data)) throw Error('Lista de ROMs dañada');
+  for (const e of data) {
+    if (
+      !e ||
+      typeof e.id !== 'string' ||
+      !e.id ||
+      ids.has(e.id) ||
+      typeof e.save !== 'string' ||
+      !e.save ||
+      /[\\/:]/.test(e.save) ||
+      /^\.+$/.test(e.save) ||
+      names.has(key(e.save)) ||
+      typeof e.path !== 'string' ||
+      !e.path ||
+      (!e.removed && paths.has(key(e.path))) ||
+      typeof e.sha1 !== 'string' ||
+      !/^[a-f0-9]{40}$/.test(e.sha1) ||
+      typeof e.removed !== 'boolean'
+    )
+      throw Error('Entrada dañada en rom-library.json');
+    ids.add(e.id);
+    names.add(key(e.save));
+    if (!e.removed) paths.add(key(e.path));
+  }
+  return data;
+}
+
+function missing(err: unknown) {
+  return (err as NodeJS.ErrnoException).code === 'ENOENT';
+}
+
+export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibrary {
+  const file = join(root, 'rom-library.json');
+  const saves = join(root, 'saves');
+  return new RomLibrary({
+    ask,
+    exists: existsSync,
+    read() {
+      try {
+        return validate(JSON.parse(readFileSync(file, 'utf8')));
+      } catch (err) {
+        if (missing(err)) return undefined;
+        throw err;
+      }
+    },
+    write(entries) {
+      const temp = file + '.' + randomUUID() + '.tmp';
+      try {
+        writeFileSync(temp, JSON.stringify(validate(entries), null, 2), { flag: 'wx', flush: true });
+        renameSync(temp, file);
+      } catch (err) {
+        rmSync(temp, { force: true });
+        throw Error('No se pudo guardar rom-library.json: ' + String(err), { cause: err });
+      }
+    },
+    saves() {
+      const times = new Map<string, number>();
+      let files: string[];
+      try {
+        files = readdirSync(saves);
+      } catch (err) {
+        if (missing(err)) return times;
+        throw err;
+      }
+      for (const name of files) {
+        if (/\.sav$/i.test(name)) times.set(name.slice(0, -4), statSync(join(saves, name)).mtimeMs);
+      }
+      return times;
+    },
+    async inspect(path) {
+      const id = await identifyRom(await readFile(path), path, plugins);
+      if (!id) throw Error('Ningún sistema reconoce esta ROM');
+      return { path, sha1: id.rom.sha1, game: id.match?.label ?? null, version: id.match?.versionId ?? null };
+    },
+  });
+}
