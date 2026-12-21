@@ -437,3 +437,14 @@ export interface WildEncounters {
 
 /** Sin respaldo de familia: cada motor sabe dónde están sus tablas de encuentros. */
 export const WILD_ENCOUNTERS = defineKey<WildEncounters>('pokemon.wild-encounters');
+
+/** La Pokédex de la partida (ADR 0061), con números nacionales. Se lee de la partida: cuenta lo intercambiado o liberado. */
+export interface Pokedex {
+  /** Las especies registradas como capturadas. */
+  caught(): ReadonlySet<number> | Unavailable;
+  /** Las especies registradas como vistas: incluye las capturadas. */
+  seen(): ReadonlySet<number> | Unavailable;
+}
+
+/** Sin respaldo de familia: cada motor sabe dónde guarda su juego la Pokédex. */
+export const POKEDEX = defineKey<Pokedex>('pokemon.pokedex');

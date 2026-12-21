@@ -1,5 +1,5 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -16,6 +16,7 @@ import { SurfMount } from './overworld/surf-mount';
 import { GameCaller } from './overworld/game-call';
 import { installInteraction, type Interaction } from './overworld/interaction';
 import { createOverworld } from './overworld/overworld';
+import { pokedexReader } from './pokedex';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT } from './story/story';
@@ -171,10 +172,21 @@ export const hgssEngine: EnginePlugin = {
       // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
       provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
     }
+    // La Pokédex de la partida (ADR 0061): solo lee, dentro del bloque de la partida, con o sin datos de la versión.
+    const providePokedex = (locate: LocateBlock) => {
+      const block = () => {
+        const view = ctx.memory();
+        const at = view && locate(view);
+        return typeof at === 'number' ? at : null;
+      };
+      const read = (address: number, length: number) => ctx.memory()?.bytes(address, length) ?? null;
+      provided.push(ctx.capabilities.provide(POKEDEX, pokedexReader({ block, read }), 'engine'));
+    };
     if (version) {
       const locate = blockAt(version.saveBlockPointer);
       provideBattles(locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, version.saveBlock, watch), 'engine'));
+      providePokedex(locate);
       const party = partyReader(ctx, locate, version.saveBlock);
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
       provided.push(ctx.capabilities.provide(POSITION, positionReader(ctx, locate, version.saveBlock), 'engine'));
@@ -185,6 +197,7 @@ export const hgssEngine: EnginePlugin = {
       const locate = searchBlock(SAVE_LAYOUT);
       provideBattles(locate, SAVE_LAYOUT);
       provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, SAVE_LAYOUT, watch), 'engine'));
+      providePokedex(locate);
       const party = partyReader(ctx, locate, SAVE_LAYOUT, scanParty(ctx));
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
       provided.push(ctx.capabilities.provide(POSITION, positionReader(ctx, locate, SAVE_LAYOUT), 'engine'));
