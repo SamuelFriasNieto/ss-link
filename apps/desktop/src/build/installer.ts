@@ -16,6 +16,12 @@ export function interfaceProblem(text: string): string | null {
   return text.trim() ? `la interfaz no ha cargado, y la ventana dice: ${text.trim().slice(0, 200)}` : 'la ventana sale vacía';
 }
 
+/** Qué falla en el `package.json` ya empaquetado, del que Electron saca `app.getVersion()`; null si dice la versión que se publica. */
+export function versionProblem(packageJson: string, version: string): string | null {
+  const packaged = (JSON.parse(packageJson) as { version?: string }).version;
+  return packaged === version ? null : `dice que es la versión ${packaged ?? '(ninguna)'} y es la ${version}`;
+}
+
 /** `core.source`: si el núcleo lleva cambios y dónde está su código; lo da `tools/core/pinned-core.mjs` (ADR 0032). */
 export function notices(o: { version: string; repoUrl: string; core: { version: string; source: string } }): string {
   return [

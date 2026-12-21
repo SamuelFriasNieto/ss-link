@@ -1,11 +1,17 @@
 import { expect, test } from 'vitest';
-import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion } from '../../src/build/installer';
+import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion, versionProblem } from '../../src/build/installer';
 
 test('la versión tiene que ser X.Y.Z', () => {
   expect(releaseVersion('0.3.0')).toBe('0.3.0');
   expect(() => releaseVersion('v0.3.0')).toThrow(/v0\.3\.0/);
   expect(() => releaseVersion('0.3')).toThrow(/0\.3/);
   expect(() => releaseVersion('0.3.0-beta.1')).toThrow(/beta/); // Squirrel ordena mal las versiones con sufijo
+});
+
+test('la app empaquetada tiene que decir su versión, no la de Electron', () => {
+  expect(versionProblem('{"version":"0.3.61"}', '0.3.61')).toBeNull();
+  expect(versionProblem('{"version":"45.6.1"}', '0.3.61')).toMatch(/45\.6\.1.*0\.3\.61/);
+  expect(versionProblem('{}', '0.3.61')).toMatch(/0\.3\.61/);
 });
 
 test('en el paquete no puede ir nada privado ni ajeno: ROMs, partidas, BIOS ni secretos', () => {
