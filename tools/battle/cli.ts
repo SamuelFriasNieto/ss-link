@@ -16,7 +16,7 @@ import { BATTLE_CONTEXT } from '@ss-link/engine-pokemon-gen4/testing';
 import { game, missingRole, required, UnavailableTest } from '../game';
 import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
-import { hit, misread, type Reading, slotOffsets, turns } from './field';
+import { battleButton, hit, misread, type Reading, slotOffsets, turns } from './field';
 import { Player } from '../duo-battle/remote';
 
 type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable;
@@ -176,10 +176,9 @@ async function main() {
   let seen = '';
   let still = 0;
   let tries = 0;
+  const button = battleButton();
   for (let i = 0; i < 1500 && !(await inMap()); i++) {
-    // Alterna A y B para avanzar los textos y rechazar cambios. Los toques pueden dejar
-    // el juego alternando entre los menús de lucha y movimientos según la velocidad del texto.
-    await step(i % 12 < 7 ? 'A' : 'B');
+    await step(isUnavailable(now) ? 'B' : button(now.foes[0].mons.map(m => m.hp)));
     const state = JSON.stringify(now);
     still = state === seen ? still + 1 : 0;
     seen = state;

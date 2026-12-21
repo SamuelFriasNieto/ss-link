@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hit, misread, slotOffsets, turns, type Reading } from './field';
+import { battleButton, hit, misread, slotOffsets, turns, type Reading } from './field';
 
 /** Un contexto de mentira con el hueco de cada combatiente desde `at`, y basura que no sigue a nadie. */
 function context(at: number, slots: number[], noise = 0): Uint8Array {
@@ -62,4 +62,13 @@ describe('slotOffsets', () => {
     const t = turns([reading([9, 9], 0), { hp: [0, 9], active: [0], context: null }, reading([0, 0], 1)]);
     expect(slotOffsets(t, 1)).toEqual([]);
   });
+});
+
+test('rechaza el cambio aunque el motor ya anuncie al siguiente rival antes del diálogo', () => {
+  const button = battleButton();
+  expect(button([16, 16, 16])).toBe('A');
+  expect(button([0, 16, 16])).toBe('B');
+  for (let i = 0; i < 100; i++) button([0, 16, 16]);
+  expect(button([0, 16, 16])).toBe('A');
+  expect(button([0, 0, 16])).toBe('B');
 });
