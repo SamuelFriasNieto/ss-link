@@ -10,7 +10,7 @@ function validate(data: unknown): Entry[] {
   const ids = new Set<string>();
   const names = new Set<string>();
   const paths = new Set<string>();
-  const key = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+  const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
   if (!Array.isArray(data)) throw Error('Lista de ROMs dañada');
   for (const e of data) {
     if (

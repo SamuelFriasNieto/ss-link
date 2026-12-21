@@ -29,7 +29,7 @@ export interface LibraryStore {
   ask(message: string, choices: string[], defaultId?: number): Promise<number>;
 }
 
-const key = (name: string) => (process.platform === 'win32' ? name.toLowerCase() : name);
+const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
 const fresh = (rom: Rom, save: string): Entry => ({
   ...rom,
   save,

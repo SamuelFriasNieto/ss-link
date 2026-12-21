@@ -178,3 +178,11 @@ test('la confirmación solo sirve para el archivo mostrado', async () => {
   await expect(session.accept()).rejects.toThrow(/cambiado/);
   expect(s.store.read()).toEqual([]);
 });
+
+test.runIf(process.platform === 'win32')('el diálogo y --rom pueden usar separadores distintos', async () => {
+  const s = setup();
+  await s.start();
+  const added = await s.lib.add('C:/roms/Juego.nds');
+  expect((await s.lib.add('C:\\roms\\Juego.nds'))?.id).toBe(added?.id);
+  expect(s.store.read()).toHaveLength(1);
+});
