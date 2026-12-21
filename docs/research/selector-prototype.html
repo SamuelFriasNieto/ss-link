@@ -59,10 +59,40 @@ function missing(i){return i===0&&scene===2&&files[i]==='Español · SoulSilver.
 function manage(i){
  ask('ROMs de '+games[i][0],'Elige el archivo que quieres usar. Cada ROM conserva su partida.',
  libraryByGame[i].map((file,k)=>button((file===files[i]?'✓ ':'')+file,'selectFile('+i+','+k+')')).join('')+
- button('+ Añadir otra ROM','pick('+i+')',true))
+  button('+ Añadir otra ROM','pick('+i+')',true)+button('Quitar la ROM seleccionada','forget('+i+')'))
+}
+function forget(i){
+ ask('¿Quitar del selector?',files[i]+'. Se conservarán el archivo y la partida.',button('Quitar','removeFile('+i+')',true))
+}
+function removeFile(i){
+ const list=libraryByGame[i]
+ list.splice(list.indexOf(files[i]),1)
+ if(list.length)files[i]=list[0]
+ else{
+  delete files[i]
+  delete libraryByGame[i]
+  if(last===i)last=-1
+ }
+ render()
+}
+function locate(){
+ ask('Localizar ROM','Elige el archivo que moviste. Comprobaremos su huella antes de asociar la partida.',
+ button('SoulSilver renombrada.nds','recover()')+button('Otra versión.nds','mismatch()'))
+}
+function mismatch(){
+ ask('La huella no coincide','Tu partida sigue vinculada a la ROM anterior.',button('Buscar de nuevo','locate()',true))
+}
+function recover(){
+ const list=libraryByGame[0]
+ const index=list.indexOf(files[0])
+ files[0]=list[index]='Español · SoulSilver renombrada.nds'
+ scene=0
+ document.querySelector('select').selectedIndex=0
+ render()
+ ask('Partida recuperada','La huella coincide. Puedes seguir jugando con la misma partida.',button('Jugar','play(0)',true))
 }
 function selectFile(i,k){files[i]=libraryByGame[i][k];render()}
-function action(i){return button(!files[i]?'Añadir ROM':missing(i)?'Localizar ROM':'Jugar',files[i]&&!(missing(i))?'play('+i+')':'pick('+i+')',!!files[i])+(files[i]?button('Mis ROMs ('+libraryByGame[i].length+')','manage('+i+')'):'')}
+function action(i){return button(!files[i]?'Añadir ROM':missing(i)?'Localizar ROM':'Jugar',missing(i)?'locate()':files[i]?'play('+i+')':'pick('+i+')',!!files[i])+(files[i]?button('Mis ROMs ('+libraryByGame[i].length+')','manage('+i+')'):'')}
 function row(i){return '<div class="row">'+badge(i)+'<div><strong>Pokémon '+games[i][0]+'</strong><br><small>'+detail(i)+'</small></div><div class="push">'+action(i)+'</div></div>'}
 function catalog(){
  return '<h1>Elige un juego</h1><p>Nintendo DS · Añade tu propia ROM en formato .nds para jugar.</p><div class="grid">'+games.map(([name],i)=>'<article>'+badge(i)+'<h2>Pokémon '+name+'</h2><p>'+detail(i)+'</p>'+action(i)+'</article>').join('')+'</div>'
@@ -79,8 +109,9 @@ function recent(){
 function render(){
  dialog.close()
  document.querySelector('footer b').textContent=names[variant]
- document.querySelector('#status').textContent=(scene===3||scene===4?'Sala LUNA · 2 jugadores':'Sin sala')+'   /   '+Object.values(libraryByGame).flat().length+' ROMs'
- main.innerHTML=active?'<section><small>SIMULACIÓN · '+(scene===4?'COMBATE EN PAREJA':'EN JUEGO')+'</small><h1>Pokémon '+games[last][0]+'</h1><p>'+detail(last)+'</p>'+button('Volver a Juegos','leave()')+'</section>':[catalog,library,recent][variant]()
+ const count=Object.values(libraryByGame).flat().length
+ document.querySelector('#status').textContent=(scene===3||scene===4?'Sala LUNA · 2 jugadores':'Sin sala')+'   /   '+count+(count===1?' ROM':' ROMs')
+ main.innerHTML=active?'<section><small>SIMULACIÓN · '+(scene===4?'COMBATE EN PAREJA':'EN JUEGO')+'</small><h1>Pokémon '+games[last][0]+'</h1><p>'+detail(last)+'</p>'+button('Cambiar de juego','leave()')+'</section>':[catalog,library,recent][variant]()
 }
 function ask(title,copy,buttons=''){
  dialog.innerHTML='<h2>'+title+'</h2><p>'+copy+'</p>'+buttons+button('Cancelar','dialog.close()')
@@ -94,7 +125,7 @@ function pick(i){
  button('Desconocida.nds', "ask(\'Juego desconocido\',\'Elige una ROM compatible de Nintendo DS.\')"))
 }
 function choose(i,j,unknown){
- if(i>=0&&i!==j)return ask('Esta ROM es de '+games[j][0],'Elige un archivo de '+games[i][0]+'. La partida sigue en su sitio.',button('Elegir otra ROM','pick('+i+')',true))
+ if(i>=0&&i!==j)return ask('Esta ROM es de '+games[j][0],'Has elegido '+games[i][0]+'. ¿Quieres añadir el archivo al juego correcto?',button('Añadir a '+games[j][0],'add('+j+',false)',true)+button('Elegir otra ROM','pick('+i+')'))
  if(unknown)return ask('Versión no verificada','Reconocemos '+games[j][0]+', pero el archivo difiere de la versión probada. Algunas funciones podrían fallar.',button('Usar de todos modos','add('+j+',true)',true))
  add(j,false)
 }
@@ -103,13 +134,17 @@ function add(j,unknown,english=false){
  const list=libraryByGame[j]??=[]
  if(!list.includes(files[j]))list.push(files[j])
  if(j===0&&scene===2&&!english&&!unknown){scene=0;document.querySelector('select').selectedIndex=0}
- if(last===-1)return play(j)
+ if(last===-1)return startGame(j)
  render()
 }
-function play(i){last=i;active=true;render()}
+function play(i){
+ if(files[i].startsWith('Sin verificar'))return ask('Versión no verificada','Algunas funciones podrían fallar.',button('Jugar de todos modos','startGame('+i+')',true))
+ startGame(i)
+}
+function startGame(i){last=i;active=true;render()}
 function leave(){
  if(scene===4)return ask('Combate en pareja','Termina el combate antes de cambiar de juego.')
- ask('¿Cerrar el juego?','Guarda dentro del juego antes de salir. Perderás el progreso sin guardar.'+(scene===3?' Seguirás en la sala LUNA.':''),button('Ya he guardado · Salir','closeGame()',true))
+ ask('¿Cerrar el juego?','Guarda dentro del juego antes de salir. Perderás el progreso sin guardar.'+(scene===3?' Seguirás en la sala LUNA con el chat abierto.':''),button('Ya he guardado · Salir','closeGame()',true))
 }
 function closeGame(){
  if(scene===5)return ask('No se pudo escribir la partida','El juego sigue abierto. Comprueba el espacio disponible y vuelve a guardar.')
