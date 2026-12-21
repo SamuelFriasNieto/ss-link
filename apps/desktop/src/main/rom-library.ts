@@ -91,33 +91,32 @@ export class RomLibrary {
     };
     const matches = entries.filter((e) => e.sha1 === rom.sha1);
     const copies = matches.filter((e) => !e.removed && this.store.exists(e.path));
-    if (!cli && copies.length) {
-      const i = await this.store.ask('Ya tienes esta ROM: ' + copies[0].path, [
+    const missing = matches.filter((e) => !e.removed && !this.store.exists(e.path));
+    const removed = matches.filter((e) => e.removed);
+    const base = parse(path).name;
+    const reserved = !occupied.has(key(base)) ? disk.get(key(base)) : undefined;
+    if (cli && reserved) return this.select(entries, fresh(rom, reserved));
+
+    if (!cli && (matches.length || reserved)) {
+      const recover = [...missing, ...removed];
+      const message = copies.length
+        ? 'Ya tienes esta ROM: ' + copies[0].path
+        : reserved
+          ? 'Hay una partida de antes, ' + label(reserved) + '. ¿Usarla con esta ROM?'
+          : '¿Qué partida quieres recuperar?';
+      const choices = [
         ...copies.map((e) => 'Usar ' + e.path),
-        'Añadir copia con partida nueva',
-      ]);
+        ...missing.map((e) => 'Localizar ROM: ' + label(e.save)),
+        ...removed.map((e) => 'Recuperar ' + label(e.save)),
+        ...(reserved ? ['Usar ' + label(reserved)] : []),
+        copies.length ? 'Añadir copia con partida nueva' : 'Partida nueva',
+      ];
+      const i = await this.store.ask(message, choices, choices.length === 2 ? 0 : -1);
       if (i < 0) return null;
       if (copies[i]) return this.select(entries, copies[i]);
-    }
-    const removed = matches.filter((e) => e.removed);
-    if (!cli && !copies.length && removed.length) {
-      const i = await this.store.ask(
-        '¿Qué partida quieres recuperar?',
-        [...removed.map((e) => label(e.save)), 'Partida nueva'],
-        removed.length === 1 ? 0 : -1,
-      );
-      if (i < 0) return null;
-      if (removed[i]) return this.select(entries, { ...removed[i], ...rom });
-    }
-
-    const base = parse(path).name;
-    const reserved = disk.get(key(base));
-    if (reserved && !occupied.has(key(base)) && (cli || (!copies.length && !removed.length))) {
-      const i = cli
-        ? 0
-        : await this.store.ask('Hay una partida de antes, ' + label(reserved) + '. ¿Usarla con esta ROM?', ['Usarla', 'Partida nueva']);
-      if (i < 0) return null;
-      if (i === 0) return this.select(entries, fresh(rom, reserved));
+      const old = recover[i - copies.length];
+      if (old) return this.select(entries, { ...old, ...rom });
+      if (reserved && i === matches.length) return this.select(entries, fresh(rom, reserved));
     }
     let save = base;
     for (let n = 2; occupied.has(key(save)) || disk.has(key(save)); n++) save = base + ' (' + n + ')';

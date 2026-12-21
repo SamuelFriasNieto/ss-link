@@ -107,3 +107,21 @@ test('si falla la escritura no queda una asociación en memoria', async () => {
   await expect(s.lib.add(a)).rejects.toThrow(/disco lleno/);
   expect(s.store.read()).toEqual([]);
 });
+
+test('ofrece también las quitadas si queda una copia activa', async () => {
+  const s = setup(a);
+  await s.start();
+  const copy = (await s.lib.add(b, true))!;
+  s.lib.remove(copy.id);
+  s.answers.push(1);
+  expect((await s.lib.add(c))?.id).toBe(copy.id);
+});
+
+test('una copia puede usar un guardado antiguo de su mismo nombre por elección explícita', async () => {
+  const s = setup(a);
+  await s.start();
+  s.saves.set('Copia', 1);
+  s.answers.push(1);
+  expect((await s.lib.add('/Copia.nds'))?.save).toBe('Copia');
+  expect(s.questions[0].join()).toContain('Copia.sav');
+});
