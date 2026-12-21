@@ -56,6 +56,16 @@ describe('readParty', () => {
     });
   });
 
+  // En un combate de dos entrenadores de un lado, el juego crea el equipo de combate del segundo con capacidad 3 (#238).
+  test('con capacidad menor que 6: solo si se pide, y sin pasar de ella', () => {
+    const view = ramWithParty();
+    new DataView(view.raw.buffer).setUint32(PARTY_AT - RAM_BASE, 3, true);
+    expect(readParty(view, PARTY_AT)).toBeNull();
+    expect(readParty(view, PARTY_AT, [], { anyCapacity: true })!.map((m) => m.species)).toEqual([155, 16]);
+    new DataView(view.raw.buffer).setUint32(PARTY_AT - RAM_BASE, 1, true);
+    expect(readParty(view, PARTY_AT, [], { anyCapacity: true })).toBeNull();
+  });
+
   test('cabecera inválida devuelve null', () => {
     expect(readParty(ramWithParty(), PARTY_AT + 4)).toBeNull();
   });

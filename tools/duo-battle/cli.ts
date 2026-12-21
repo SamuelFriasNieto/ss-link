@@ -414,6 +414,8 @@ async function scenario(name: string): Promise<void> {
         check((await p.ask({ op: 'share', percent })) === true, `${p.name} reparte el ${percent} %`);
       }
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
+    // Con la misma partida en los dos, el equipo de A también tiene los PID de B: `BATTLE` de B lo daría por suyo.
+    if (name === 'ganar') await b.ask({ op: 'repid' });
     await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
     const room = new Room(a, b);
     await room.step(420);
@@ -486,6 +488,17 @@ async function scenario(name: string): Promise<void> {
       if (!is || !was || (was.x === is.x && was.z === is.z)) console.log(`      ${stays.name}: ${JSON.stringify([was, is])} · ${await stays.ask<string>({ op: 'tasks' })}`);
       check(was !== null && is !== null && (was.x !== is.x || was.z !== is.z), `${stays.name} puede andar`);
       return;
+    }
+    if (name === 'ganar') {
+      // El compañero lee el combate con su equipo y el rival: su juego le pone en el combatiente 2, con un equipo de
+      // capacidad 3 (#238).
+      const mine = new Set(before[1].mons.map((m) => m.pid));
+      let seen: { foes?: unknown[]; player?: { mons: { pid: number }[] } } | null = null;
+      for (let i = 0; i < 20 && !seen?.player; i++) {
+        await room.step(60);
+        seen = await b.ask<typeof seen>({ op: 'battle' });
+      }
+      check(!!seen?.player?.mons.length && seen.player.mons.every((m) => mine.has(m.pid)) && !!seen.foes?.length, `B ve el combate con su equipo y el rival: ${JSON.stringify(seen?.player?.mons.map((m) => m.pid) ?? seen)}`);
     }
     const done = await fight(room, name);
     await room.shot(`${name}-acabado`);
