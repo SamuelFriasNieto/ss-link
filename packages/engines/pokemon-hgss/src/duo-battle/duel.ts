@@ -54,6 +54,7 @@ const RANDOM_IVS = 0x20;
 const MON_DATA = { otId: 7, form: 112 };
 const NATURES = 25;
 const UNOWN = 201;
+const WON = 1;
 /** Lo que el juego no cuenta como ganar (`IsBattleResultWin`). */
 const LOST = 2;
 const DRAW = 3;
@@ -63,6 +64,8 @@ const COMMANDS_OWNER = 8;
 const BATTLERS = 0x34;
 /** Y los equipos de los cuatro. */
 const BATTLE_PARTIES = 0x68;
+/** Y cómo va a acabar, que al cerrarse pasa a `BattleSetup`. Un byte: 0 si el juego no lo ha dicho. */
+const BATTLE_RESULT = 0x2420;
 /** En un entrenador: su clase, si siempre saca dos a la vez, y su nombre. */
 const TRAINER = { class: 1, pair: 0x10, name: 0x14, nameChars: 8 };
 /** En la ficha del jugador. */
@@ -331,7 +334,7 @@ export class Duel implements DuoBattle {
     // El servidor ejecuta el turno. TRY_FLEE evita los guiones y hace que emita el 22.
     // Al cliente hay que entregárselo como si lo hubiera mandado el servidor.
     match.forced = { result, frames: 0 };
-    this.w32(battle + 0x2420, 0x80 | (result === 'won' ? 1 : LOST));
+    this.w32(battle + BATTLE_RESULT, 0x80 | (result === 'won' ? 1 : LOST));
     this.inbox = [];
     if (this.side === 1) this.inbox.push({ from: 0, type: PACKET.close, data: new Uint8Array() });
   }
@@ -1523,11 +1526,23 @@ export class Duel implements DuoBattle {
     if (this.pausedAt !== null && (beats - this.pausedAt) >>> 0 < PAUSE_BEATS) return;
     this.pausedAt = null;
     const commands = this.u32(this.code!.commandsPointer);
+    const closing = this.inbox.some((p) => p.type === PACKET.close);
     const { bytes, pause } = takeIn(this.inbox, { commands: commands !== 0, battlers: this.hasBattlers(commands) });
     if (bytes.length === 0) return;
+    if (closing && !this.inbox.some((p) => p.type === PACKET.close)) this.tellResult(commands);
     this.write(program.in + 4, bytes);
     this.w32(program.in, bytes.length);
     if (pause) this.pausedAt = beats;
+  }
+
+  /**
+   * El retado cierra el combate. Contra entrenadores ya ha dicho cómo ha acabado; contra salvajes, el juego solo lo dice si se
+   * pierde. Sin resultado, el del compañero no repartiría la experiencia ni miraría si alguien evoluciona: ha ganado.
+   */
+  private tellResult(commands: number): void {
+    if (this.side !== 1 || !this.current?.wild) return;
+    const battle = this.u32(commands + COMMANDS_OWNER);
+    if (inRam(battle) && this.read(battle + BATTLE_RESULT, 1)?.[0] === 0) this.write(battle + BATTLE_RESULT, Uint8Array.of(WON));
   }
 
   /**

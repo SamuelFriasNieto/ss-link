@@ -11,6 +11,8 @@ const order = (battler: number, what: number, slot = 0): GamePacket => {
   return { from: 0, type: PACKET.action, data };
 };
 const show = (battler: number, slot = 0) => order(battler, 4, slot);
+// Un salvaje no sale de una Ball: tiene su propia orden, con otros datos (en el 16, una estadística y no un hueco).
+const appear = (battler: number) => order(battler, 2, 35);
 const faint = (battler: number) => order(battler, 26);
 // Un rival de nivel 7 que da 100: el total son 100 puntos, y 150 por ser de un entrenador.
 const FOE: Yield = { exp: 100, evs: { ...none, atk: 2 } };
@@ -149,4 +151,21 @@ test.each([0, 1])('en un reto doble reparte entre los dos del lado %i y conserva
   [show(side), show(rival), show(side + 2, 1), show(rival + 2, 1), faint(rival + 2), show(side, 2), faint(side + 2), faint(rival)]
     .forEach(o => gains.see(o));
   expect(gains.list().map(g => g.exp)).toEqual([150, 75, 75]);
+});
+
+describe('contra salvajes', () => {
+  test.each([0, 1])('el jugador %i gana por los dos, sin el extra de los entrenadores', (side) => {
+    expect(exp([fighter()], [appear(1), appear(3), show(0), show(2), faint(3), faint(1)], side)).toEqual([200]);
+  });
+
+  test('es el primero y único del equipo de su sitio', () => {
+    const asked: number[][] = [];
+    const gains = new Gains(0, [fighter()], (...at) => (asked.push(at), { species: 19, level: 7 }), () => FOE);
+    [appear(1), appear(3), show(0), faint(3)].forEach((o) => gains.see(o));
+    expect(asked).toEqual([[3, 0]]);
+  });
+
+  test('por el que no cae (capturado, o se huye) no se gana', () => {
+    expect(exp([fighter()], [appear(1), appear(3), show(0), faint(1)])).toEqual([100]);
+  });
 });
