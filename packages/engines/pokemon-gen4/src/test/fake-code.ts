@@ -10,12 +10,13 @@ export function fakeLayout(from = 0x02030000): Record<BattleFunction, number> {
   return Object.fromEntries((Object.keys(PRINTS) as BattleFunction[]).map((name, i) => [name, from + i * 0x200])) as Record<BattleFunction, number>;
 }
 
-/** Escribe ese código con `put16` y `put32`. `skip`: las que faltan en esta versión. */
+/** Escribe ese código con `put16` y `put32`. `skip`: las que faltan en esta versión. `form`: cuál de sus huellas lleva cada función que tiene varias (0, HG/SS; 1, Platino). */
 export function writeFakeCode(
   layout: Record<BattleFunction, number>,
   put16: (address: number, value: number) => void,
   put32: (address: number, value: number) => void,
   skip: readonly BattleFunction[] = [],
+  form = 0,
 ): void {
   const call = (at: number, to: number) => {
     const offset = to - (at + 4);
@@ -24,7 +25,7 @@ export function writeFakeCode(
   };
   /** La constante del `ldr rX, [pc, …]` que hay en `at`. */
   const literal = (at: number, half: number, value: number) => put32(((at + 4) & ~3) + (half & 0xff) * 4, value);
-  const prints = Object.fromEntries(Object.entries(PRINTS).map(([n, p]) => [n, p[0].print.split(' ')])) as Record<BattleFunction, string[]>;
+  const prints = Object.fromEntries(Object.entries(PRINTS).map(([n, p]) => [n, (p[form as 0] ?? p[0]).print.split(' ')])) as Record<BattleFunction, string[]>;
   for (const name of Object.keys(PRINTS) as BattleFunction[]) {
     if (skip.includes(name)) continue;
     prints[name].forEach((h, i) => {
@@ -42,7 +43,7 @@ export function writeFakeCode(
     literal(at('dispatch', 12), 0x4813, FAKE_POINTERS.commands);
   }
   if (has('freeCommands')) literal(at('freeCommands', 1), 0x4805, FAKE_POINTERS.commands);
-  if (has('syncInit')) literal(at('syncInit', 1), 0x4913, FAKE_POINTERS.sync);
+  if (has('syncInit')) literal(at('syncInit', 1), parseInt(prints.syncInit[1], 16), FAKE_POINTERS.sync);
   if (has('syncFree')) literal(at('syncFree', 1), 0x4804, FAKE_POINTERS.sync);
   if (has('callEncounter')) literal(at('callEncounter', 9), 0x4902, layout.encounterTask | 1);
   // Dentro de `fillLinkSetup`, la función que hace el trabajo, y en ella `Save_Pokedex_Get(partida)`.

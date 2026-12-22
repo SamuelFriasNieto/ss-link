@@ -7,13 +7,13 @@ import { REPLACED_FUNCTIONS } from './program';
 const PART = { name: 'main', base: 0x02000000, size: 0x110000 };
 const NAMES = Object.keys(PRINTS) as BattleFunction[];
 
-function game({ from = 0x02030000, skip = [] as BattleFunction[], twice = null as BattleFunction | null } = {}) {
+function game({ from = 0x02030000, skip = [] as BattleFunction[], twice = null as BattleFunction | null, form = 0 } = {}) {
   const raw = new Uint8Array(PART.size);
   const dv = new DataView(raw.buffer);
   const layout = fakeLayout(from);
   const put16 = (a: number, v: number) => dv.setUint16(a - PART.base, v, true);
   const put32 = (a: number, v: number) => dv.setUint32(a - PART.base, v, true);
-  writeFakeCode(layout, put16, put32, skip);
+  writeFakeCode(layout, put16, put32, skip, form);
   if (twice) {
     const [src, dst] = [layout[twice] - PART.base, 0xf0000 + ((layout[twice] - PART.base) & 3)];
     raw.copyWithin(dst, src, src + 0x100);
@@ -21,8 +21,15 @@ function game({ from = 0x02030000, skip = [] as BattleFunction[], twice = null a
   return { view: new MemoryView(PART, raw), layout };
 }
 
-test.each([0x02030000, 0x02041234 & ~3])('encuentra todas las funciones y los punteros estén donde estén (0x%s)', (from) => {
-  const { view, layout } = game({ from });
+/** Las que en Platino son otro código, medido en `CPUS` y `CPUE` (#223). */
+const PLATINUM: BattleFunction[] = ['sendData', 'sendHuge', 'sendDataServer', 'sendHugeServer', 'netId', 'syncInit', 'syncUpdate', 'newSetup', 'loadTrainers', 'transition', 'music', 'encounterTask', 'copyParty'];
+
+test('solo tienen segunda forma las que en Platino son otro código', () => {
+  expect(NAMES.filter((name) => PRINTS[name].length > 1)).toEqual(NAMES.filter((name) => PLATINUM.includes(name)));
+});
+
+test.each([[0x02030000, 0], [0x02041234 & ~3, 0], [0x02030000, 1], [0x02041234 & ~3, 1]])('encuentra todas las funciones y los punteros estén donde estén (0x%s, forma %i)', (from, form) => {
+  const { view, layout } = game({ from, form });
   expect(findBattleCode(view)).toEqual({
     fn: layout,
     encounterTaskAt: ((layout.callEncounter + 18 + 4) & ~3) + 8,
@@ -32,7 +39,7 @@ test.each([0x02030000, 0x02041234 & ~3])('encuentra todas las funciones y los pu
 });
 
 test.each(NAMES)('sin %s no hay combates en pareja en esa versión, y dice que falta', (name) => {
-  expect(findBattleCode(game({ skip: [name] }).view)).toMatchObject({ missing: expect.arrayContaining([name]) as string[] });
+  for (const form of [0, 1]) expect(findBattleCode(game({ skip: [name], form }).view)).toMatchObject({ missing: expect.arrayContaining([name]) as string[] });
 });
 
 test('si una función aparece dos veces, no se sabe cuál es y no se usa ninguna', () => {
@@ -40,15 +47,15 @@ test('si una función aparece dos veces, no se sabe cuál es y no se usa ninguna
 });
 
 describe('con nuestro código ya puesto, dentro de un estado guardado', () => {
-  const patched = () => {
-    const { view } = game();
+  const patched = (form = 0) => {
+    const { view } = game({ form });
     const code = findBattleCode(view) as BattleCode;
     for (const name of REPLACED_FUNCTIONS) view.raw.fill(0x47, code.fn[name] - PART.base, code.fn[name] - PART.base + 8);
     return { view, code };
   };
 
-  test('las cambiadas ya no tienen su huella, pero se sabe dónde estaban', () => {
-    const { view, code } = patched();
+  test.each([0, 1])('las cambiadas ya no tienen su huella, pero se sabe dónde estaban (forma %i)', (form) => {
+    const { view, code } = patched(form);
     expect(findBattleCode(view)).toHaveProperty('missing');
     expect(unpackCode(packCode(code), view, REPLACED_FUNCTIONS)).toEqual(code);
   });

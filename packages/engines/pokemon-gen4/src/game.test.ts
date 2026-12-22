@@ -84,6 +84,14 @@ test('el hueco del acompañante es opcional y debe caber en el combate', () => {
   expect(() => parseGame({ ...raw, partnerFlag: -1 })).toThrow();
 });
 
+test('el combate de Platino es más corto que el de HG/SS, y su fondo va cuatro bytes después', () => {
+  const { setup, setupSize, getter } = dataFor('platinum');
+  expect(setupSize).toBe(0x1c8);
+  expect(setup).toEqual({ ...raw.setup, scene: raw.setup.scene + 4, outOfBall: undefined });
+  expect(getter).toEqual({ ...raw.getter, goesOn: 31, caught: 32 }); // sin el paso del Concurso de Bichos
+  expect(dataFor('platinum').battleCtx).toEqual(raw.battleCtx);
+});
+
 test('para la historia hacen falta los datos de la partida, pero no todos los del motor', () => {
   expect(hasStory(dataFor('heart-gold'))).toBe(true);
   expect(hasStory(dataFor('platinum'))).toBe(true);

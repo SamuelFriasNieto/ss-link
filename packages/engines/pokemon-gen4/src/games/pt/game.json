@@ -32,6 +32,10 @@
   "fieldOverlay": 5,
   "battleLayout": {"type": 44, "context": 48, "player": 104, "opponent": 108, "ally": 112, "others": 116, "trainers": 172},
   "battleContext": {"selected": 8604},
+  "setup": {"scene": 336, "type": 0, "parties": 4, "result": 20, "trainerIds": 24, "trainers": 40, "profiles": 248, "positions": 416, "side": 432, "mode": 434, "levelUps": 376},
+  "setupSize": 456,
+  "battleCtx": {"attacker": 100, "target": 108, "actions": 8616, "hp": 11660, "battleMon": 192},
+  "getter": {"ctx": 4, "ballData": 8, "captureType": 36, "state": 40, "ballId": 44, "counter": 52, "goesOn": 31, "caught": 32},
   "eventsEncounters": 2336,
   "wildSpecial": {
     "pages": {"at": 131108, "size": 16, "location": 8, "data": 20},
