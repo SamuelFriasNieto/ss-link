@@ -350,9 +350,24 @@ describe('Platino (#212, #217)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, STORY];
+    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
+  });
+
+  test('la historia en pareja, sí, con la suya: no la de HeartGold/SoulSilver', () => {
+    const view = platinum(0x021c0600);
+    onRoute(view, 344);
+    const profile = at(BLOCK + 0x7c);
+    const dv = new DataView(view.raw.buffer, view.raw.byteOffset);
+    [...encodeText4('MAYA'), 0xffff].forEach((c, i) => dv.setUint16(profile + i * 2, c, true));
+    dv.setUint32(profile + 16, 1234, true);
+    dv.setUint8(profile + 28, 12);
+    const story = activate(prefixPt, view, 'CPUS').get(STORY);
+    if (isUnavailable(story)) throw new Error(story.reason);
+    expect(story.run()).toEqual({ story: 'pt', name: 'MAYA', trainerId: 1234 });
+    expect(story.boss('gym-roark')).toEqual({ key: 'gym-roark', name: 'Roco' });
+    expect(story.boss('gym-falkner')).toBeNull();
   });
 
   test('los amigos en el mapa y dónde salen en la pantalla, sí; con el mapa en marcha dice cómo te ven', () => {

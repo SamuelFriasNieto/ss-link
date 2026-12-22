@@ -86,7 +86,8 @@ function fakeNetwork() {
 /** Una partida de SoulSilver con su historia, sin jefes vencidos. */
 const lira = { story: 'hgss', name: 'Lira', trainerId: 1 };
 const eco = { story: 'hgss', name: 'Eco', trainerId: 2 };
-const fakeStory = (game: { started: boolean }): Story => ({
+const fakeStory = (game: { started: boolean; waits?: string }): Story => ({
+  pending: () => (game.waits ? [{ boss: { key: 'gym-byron', name: 'Acerón' }, place: game.waits }] : []),
   run: () => (game.started ? lira : unavailable('En la pantalla de título')),
   beaten: () => [],
   boss: () => null,
@@ -121,7 +122,7 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
   ctx.capabilities.provide(POSITION, { read: () => mine.position ?? unavailable('sin posición') }, 'engine');
   ctx.capabilities.provide(PARTY, { read: () => (mine.party ? { mons: mine.party, source: 'engine' } : unavailable('sin equipo')) }, 'engine');
   /** Con `started` a false, el juego vuelve a la pantalla de título. */
-  const playing = { started: true };
+  const playing: { started: boolean; waits?: string } = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   const asked: number[] = [];
   const text: GameText = { names: async (kind) => [kind + '0', kind + '1'], ...(places ? { place: async (map: number) => (asked.push(map), places[map] ?? null) } : {}) };
@@ -438,6 +439,16 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     return s;
   };
 
+  test('a dónde hay que ir para seguir la historia llega a la ventana, aunque no haya pareja ni nadie en la sala', () => {
+    const s = setup({ story: true });
+    s.playing.waits = 'el gimnasio de Ciudad Canal';
+    s.frames(60);
+    expect(s.last().duo).toEqual({ asked: null, partner: null, pending: ['el gimnasio de Ciudad Canal'] });
+    s.playing.waits = undefined;
+    s.frames(60);
+    expect(s.last()).not.toHaveProperty('duo');
+  });
+
   test('sin la historia de la partida (otro juego), ni manda nada por su canal ni hay botones', () => {
     const s = setup();
     s.frames(60);
@@ -470,7 +481,7 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     s.ui({ t: 'duo-answer', yes: true });
     expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'answer', yes: true, taken: false } });
     expect(s.last().friends[0].duo).toEqual({ state: 'partner' });
-    expect(s.last().duo).toEqual({ asked: null, partner: { name: 'Pablo', here: true } });
+    expect(s.last().duo).toEqual({ asked: null, partner: { name: 'Pablo', here: true, noWild: true } });
   });
 
   test('si vuelves a la pantalla de título con la pregunta abierta, el diálogo se cierra y el otro lo sabe', () => {
@@ -560,6 +571,17 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
     expect(s.last().duo?.partner).toMatchObject({ always: true });
     s.ui({ t: 'battle-ask-first' });
     expect(s.last().duo?.partner).not.toHaveProperty('always');
+  });
+
+  test('en un juego sin combates en pareja, la ventana sabe que tampoco hay salvajes en pareja', () => {
+    expect(paired().last().duo?.partner).not.toHaveProperty('noWild');
+    const s = setup({ story: true });
+    s.frames(30);
+    s.setPeers([pablo]);
+    s.receiveDuo('p1', { v: 1, t: 'state', run: eco, partner: null, beaten: [], trainers: [] });
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    s.ui({ t: 'duo-answer', yes: true });
+    expect(s.last().duo?.partner).toMatchObject({ noWild: true });
   });
 
   test('si esta versión no permite los combates, el panel lo dice junto a la pareja', () => {

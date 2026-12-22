@@ -25,6 +25,9 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - **Los objetos clave** van detrás de los que hay en su bolsillo, como en el juego. Si ya los tiene, no se repiten. Si no caben, el jefe entero espera.
 - **La guarida de Pueblo Caoba y la Torre Radio son un jefe cada una,** el último (Atenea y Atlas): sus batallas intermedias no dejan la historia en un punto del que se pueda salir.
 
+- **La escena de la puerta del gimnasio espera a que entres en él (`exit`).** En Platino, Brega, Mananti y Acerón dejan lista una escena que salta al entrar en su ciudad, porque el juego da por hecho que sales por la puerta. Dado el líder desde lejos, saltaría al llegar por cualquier otro sitio, con los personajes colocados para la puerta. Lo que la prepara se retiene, y se pone cuando el jugador está dentro de ese gimnasio, aunque ya no haya pareja. La medalla, la MT y los entrenadores llegan como siempre, y el panel dice a qué gimnasio hay que ir (`Story.pending`).
+  - Que falta por poner se apunta en la propia partida, con la marca de entrenador vencido del líder, que el juego ni pone ni mira. Así vale en otra sesión y tras cargar un estado, y a quien vence él mismo al líder no se le toca nada. De la medalla y las variables no se puede deducir: el almacén de Rocavelo baja la de Ciudad Pradera, también con Mananti ya vencido.
+
 **El Alto Mando y Lance no se comparten.** El juego borra sus marcas cada vez que entras en la Liga, así que compartirlas impediría volver a combatir contra ellos, y a Lance no hay forma de darlo por vencido sin dar también el final del juego. Cada uno gana su Liga.
 
 **Cada jefe con escena se comprueba dentro del juego con `tools/story/scenes.ts`.** Pone una copia de la partida en el punto de la historia que toca, la lleva al sitio y mira dos veces: sin darlo, la escena tiene que saltar; dado, no, y la que viene después, sí. También comprueba que, estando ya allí, no se da. No hacen falta partidas de cada momento.
@@ -33,13 +36,16 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 
 - **Dar siempre y saltar hacia delante, como LinkCable:** allí los dos han luchado juntos, y aun así puede dejar a alguien sin Surf.
 - **Dar también lo que se salta (Surf, los objetos, las escenas):** habría que rehacer media historia a mano para cada jefe.
+- **Dejar lista la escena de la puerta sin esperar, como hace LinkCable en Platino:** salta en medio de la ciudad.
+- **Dar esa escena por pasada:** la historia no se pararía, pero nadie contaría a dónde hay que ir después. LinkCable, en Negro y Blanco, espera a que entres en el gimnasio y avisa: es lo que se hace aquí.
 - **Compartir la Liga:** tiene sentido cuando se combata juntos (fase 2).
 
 ## Consecuencias
 
-- Quien va por detrás no ve al momento lo que ha ganado su pareja: le llega al alcanzar ese punto. El panel aún no dice que hay algo esperando.
+- Quien va por detrás no ve al momento lo que ha ganado su pareja: le llega al alcanzar ese punto. El panel aún no dice que hay un jefe esperando.
+- Con la escena de la puerta pendiente, la historia no sigue hasta que el jugador va a ese gimnasio: por eso el aviso del panel no se quita.
 - Un jefe nuevo pide decidir su `ready`, su `done` y sus `steps` leyendo su guion entero, con sus llamadas con condición, **lo que pasa entre llegar a él y pelear, y lo que viene después**, y pasar `scenes.ts`.
 - Con el jefe delante no se da: quien va directo a Protón o a Atlas lo combate, aunque su pareja ya lo haya vencido.
 - Los números de los mapas y las casillas de `scenes.ts` salen de pret. La herramienta cambia el destino de una puerta mientras el juego funde a negro: si una versión del núcleo lo impidiera, fallaría al llegar, no en silencio.
-- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile.
+- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los líderes de Platino, con España y Europa (inglés).
 - Sin comprobar: vencer a los Electrode de la guarida y recibir la MO05 de Lance tras haber recibido a Atenea. Lance está y habla, y es el mismo estado en que queda el juego si sales y vuelves a entrar.

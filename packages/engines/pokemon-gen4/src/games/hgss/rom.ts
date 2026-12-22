@@ -7,6 +7,3 @@ export const ROM_PATHS = {
   teams: 'a/0/5/6',
 };
 export const PALETTE_FILE = 0;
-
-// PlayerProfile, un byte de medallas por región (Johto, Kanto).
-export const BADGE_BYTES = [26, 31];

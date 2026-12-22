@@ -126,6 +126,15 @@ export interface StoryGift {
   got: string[];
 }
 
+/**
+ * Un jefe recibido cuya escena espera a que el jugador entre en un sitio y vuelva a salir: hasta entonces, la historia no
+ * sigue. `place`, para decírselo: «el gimnasio de Ciudad Canal».
+ */
+export interface StoryPending {
+  boss: StoryBoss;
+  place: string;
+}
+
 /** Los jefes y los entrenadores corrientes vencidos, como en `Story.beaten` y `Story.trainers`. */
 export interface StoryProgress {
   beaten: StoryBoss[];
@@ -148,6 +157,11 @@ export interface Story {
    * vacío si lo guardado es de otra partida o no hay nada. No disponible si no se sabe.
    */
   saved(): StoryProgress | Unavailable;
+  /**
+   * Lo recibido que espera a que el jugador vaya a un sitio, en el orden de la historia. Opcional: un motor en cuyos juegos
+   * nada espera no lo ofrece. No disponible en los mismos casos que `beaten`.
+   */
+  pending?(): StoryPending[] | Unavailable;
   /** El jefe con esa clave en esta historia, o null si no es de ella. */
   boss(key: string): StoryBoss | null;
   /**

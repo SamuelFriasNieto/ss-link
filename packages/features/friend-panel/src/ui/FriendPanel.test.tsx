@@ -204,6 +204,25 @@ describe('FriendPanel: la historia en pareja', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  test('en un juego sin combates en pareja no se ofrece unirse a los salvajes', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'partner' } }], duo: { asked: null, partner: { name: 'Pablo', here: true } } });
+    expect(screen.getByRole('checkbox', { name: /Unirme a los salvajes/ })).toBeTruthy();
+    send({ friends: [{ ...pablo, duo: { state: 'partner' } }], duo: { asked: null, partner: { name: 'Pablo', here: true, noWild: true } } });
+    expect(screen.queryByRole('checkbox', { name: /Unirme a los salvajes/ })).toBeNull();
+  });
+
+  test('si algo recibido espera a que vayas a un sitio, lo dice, haya o no alguien en la sala', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [], duo: { asked: null, partner: null, pending: ['el gimnasio de Ciudad Pradera', 'el gimnasio de Ciudad Canal'] } });
+    expect(screen.getByText('Para seguir la historia, entra en el gimnasio de Ciudad Pradera y vuelve a salir.')).toBeTruthy();
+    expect(screen.getByText('Para seguir la historia, entra en el gimnasio de Ciudad Canal y vuelve a salir.')).toBeTruthy();
+    send({ friends: [] });
+    expect(screen.queryByText(/Para seguir la historia/)).toBeNull();
+  });
+
   test('con pareja: lo dice junto al amigo, con lo último que ha llegado, y se puede deshacer confirmándolo', () => {
     const { ch, send, asked } = channel();
     render(<FriendPanel channel={ch} />);

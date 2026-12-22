@@ -37,6 +37,7 @@ const structures = {
   varsFlags: 'at vars varBase flags',
   itemPocket: 'at slots',
   keyPocket: 'at slots',
+  keyItems: 'from to',
   tmPocket: 'at slots',
   bag: 'at size balls',
   textFiles: 'move ability item place',
@@ -45,7 +46,7 @@ const structures = {
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
 const archives = ['messages', 'icons', 'personal'] as const;
-const lists = ['halves', 'saving', 'saves'];
+const lists = ['halves', 'saving', 'saves', 'badges'];
 
 function natural(value: unknown, key: string) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 0xffffffff) throw Error('Dato de juego inválido en ' + key);
@@ -99,6 +100,12 @@ const mapKeys = ['field', 'camera', 'location', 'manager', 'object', 'task', 'ou
 export type MapProgram = Program & Pick<Game, (typeof mapKeys)[number]>;
 export const hasMap = (program: Program): program is MapProgram => mapKeys.every(key => program[key] !== undefined);
 
+/** Lo que hace falta para leer y escribir la historia en la partida (ADR 0030), también la que hay guardada en el cartucho. */
+const storyKeys = ['profile', 'badges', 'varsFlags', 'itemPocket', 'keyPocket', 'keyItems', 'tmPocket', 'version', 'trainerFlagBase', 'halves', 'cartridgeSize',
+  'footer', 'blockHeader'] as const;
+export type StoryProgram = Program & Pick<Game, (typeof storyKeys)[number]>;
+export const hasStory = (program: Program): program is StoryProgram => storyKeys.every(key => program[key] !== undefined);
+
 /** Los datos que trae se comprueban siempre, y los básicos no pueden faltar. */
 export function parseGame(value: unknown): Program {
   const data = value as Program;
@@ -147,11 +154,12 @@ export function parseGame(value: unknown): Program {
     if (data.setupSize === undefined || data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');
   }
   if (data.repel && data.repel.part > 255) throw Error('Parte del Repelente inválida');
-  for (const list of [data.halves, data.saving, data.saves]) {
+  for (const list of [data.halves, data.saving, data.saves, data.badges]) {
     if (list !== undefined && (!Array.isArray(list) || !list.length)) throw Error('Lista de juego inválida');
   }
   data.halves?.forEach(n => natural(n, 'halves'));
   data.saving?.forEach(n => natural(n, 'saving'));
+  data.badges?.forEach(n => natural(n, 'badges'));
   for (const bytes of data.saves ?? []) {
     if (!Array.isArray(bytes) || !bytes.length) throw Error('Orden de guardado inválida');
     for (const byte of bytes) {

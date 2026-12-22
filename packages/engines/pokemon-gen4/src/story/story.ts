@@ -1,54 +1,27 @@
-// La historia de una partida de HeartGold/SoulSilver (ADR 0030): qué jefes ha vencido y darle los que haya vencido otra.
+// La historia de una partida (ADR 0030): qué jefes ha vencido y darle los que haya vencido otra.
 // Es lo único del motor que escribe en la partida a propósito, para que se quede al guardar. Por eso solo escribe con el
 // mapa en marcha y libre, que es cuando el juego no está en una escena ni guardando.
-import { BADGE_BYTES } from '../tables';
-import { game } from '../game';
+import type { StoryProgram } from '../game';
 import { EMULATOR, isUnavailable, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
 import { decodeText4, sameRun, type Story, type StoryBoss, type StoryGift, type StoryRun } from '@ss-link/family-pokemon';
 import type { FieldWatch } from '../overworld/field-watch';
 import type { LocateBlock } from '../save-block';
-import type { SaveLayout } from '../versions';
-import { type Boss, BOSSES, type Changes, type Condition } from './bosses';
+import type { Boss, Changes, Condition } from './bosses';
 import { lastSaved } from './cartridge';
-import { ORDINARY_TRAINERS } from './trainers';
+import type { StoryTables } from './tables';
 
-/**
- * Dónde está cada cosa dentro del bloque de la partida. Como el resto del bloque, es del juego y no de cada versión
- * (ADR 0018): son las partes `PlayerProfile`, `Bag` y `SaveVarsFlags` de pret, cada una seguida de 4 bytes de control.
- * Comprobado con una partida de SoulSilver España.
- */
-export const readBadges = (read: (offset: number) => number) =>
-  BADGE_BYTES.reduce((bits, offset, i) => bits | (read(offset) << (8 * i)), 0);
+/** Las medallas, todas seguidas: cada región tiene su byte en el perfil. */
+export const readBadges = ({ badges }: Pick<StoryProgram, 'badges'>, read: (offset: number) => number) =>
+  badges.reduce((bits, offset, i) => bits | (read(offset) << (8 * i)), 0);
 
-export const PROFILE_AT = game.profile.at;
-export const PROFILE = game.profile;
-const VARS_FLAGS = game.varsFlags;
-/** Las marcas, en el bloque de la partida: también las lee `Duel` (ADR 0057). */
-export const FLAGS_AT = VARS_FLAGS.at + VARS_FLAGS.vars * 2;
-const VARS_FLAGS_SIZE = VARS_FLAGS.vars * 2 + VARS_FLAGS.flags / 8;
-/**
- * Los bolsillos de la mochila. Comprobado con lo que hay en una partida de verdad, no solo sumando tamaños: antes del
- * +0x654 van el equipo y los efectos de los zumos de Bonguri, que son 32 bytes fáciles de olvidar. Coinciden con PKHeX.
- */
-const ITEM_POCKET = game.itemPocket;
-const KEY_POCKET = game.keyPocket;
-const TM_POCKET = game.tmPocket;
-type Pocket = typeof ITEM_POCKET;
+/** Las marcas de la historia, en el bloque de la partida: también las lee `Duel` (ADR 0057). */
+export const flagsAt = ({ varsFlags }: Pick<StoryProgram, 'varsFlags'>) => varsFlags.at + varsFlags.vars * 2;
+
+type Pocket = StoryProgram['itemPocket'];
 /** MT y MO, por su número de objeto. */
 const isMachine = (item: number) => item >= 328 && item <= 427;
-/** Los objetos clave de HG/SS van después de las MO. */
-const isKeyItem = (item: number) => item >= 428 && item <= 536;
-/** Los objetos clave que puede dar un jefe. */
-const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
-/** La partida de cada juego lleva su número. Otro valor: no es una partida de HG/SS. */
-const EDITIONS = new Map(Object.entries(game.version).map(([key, value]) => [value, key]));
-const TRAINER_FLAG_BASE = game.trainerFlagBase;
 const QUANTITY_MAX = 99;
 const EOS = 0xffff;
-
-export const STORY_ID = game.storyId;
-
-const trainerFlag = (trainer: number) => TRAINER_FLAG_BASE + trainer;
 
 interface Slot {
   item: number;
@@ -56,16 +29,35 @@ interface Slot {
 }
 const byNumber = (slots: Slot[]) => slots.sort((a, b) => a.item - b.item);
 
-/** Lo que se lee y se escribe de la partida: del principio del bloque al final de las marcas. */
-const SAVE_SIZE = FLAGS_AT + VARS_FLAGS.flags / 8;
-/** Los trozos que se pueden cambiar: se escribe de vuelta solo el que haya cambiado, entero. */
-const PARTS = [
-  [PROFILE.at, PROFILE.size],
-  [ITEM_POCKET.at, ITEM_POCKET.slots * 4],
-  [KEY_POCKET.at, KEY_POCKET.slots * 4],
-  [TM_POCKET.at, TM_POCKET.slots * 4],
-  [VARS_FLAGS.at, VARS_FLAGS_SIZE],
-] as const;
+/**
+ * Dónde está cada cosa dentro del bloque de la partida. Como el resto del bloque, es del programa y no de cada versión
+ * (ADR 0018): son las partes `PlayerProfile`, `Bag` y `SaveVarsFlags` de pret, cada una seguida de su control. Los
+ * bolsillos se comprobaron con lo que hay en una partida de verdad, no solo sumando tamaños: en HG/SS, antes van el equipo
+ * y los efectos de los zumos de Bonguri, que son 32 bytes fáciles de olvidar. Coinciden con PKHeX.
+ */
+function layoutOf(program: StoryProgram, { bosses }: StoryTables) {
+  const { profile, varsFlags, itemPocket, keyPocket, tmPocket, keyItems } = program;
+  const flags = flagsAt(program);
+  const flagBytes = varsFlags.flags / 8;
+  return {
+    program,
+    flags,
+    /** Lo que se lee y se escribe de la partida: del principio del bloque al final de las marcas. */
+    size: flags + flagBytes,
+    /** Los trozos que se pueden cambiar: se escribe de vuelta solo el que haya cambiado, entero. */
+    parts: [
+      [profile.at, profile.size],
+      ...[itemPocket, keyPocket, tmPocket].map((p) => [p.at, p.slots * 4] as const),
+      [varsFlags.at, varsFlags.vars * 2 + flagBytes],
+    ] as const,
+    /** La partida de cada juego lleva su número. Otro valor: no es una partida de este programa. */
+    editions: new Map(Object.entries(program.version).map(([key, value]) => [value, key])),
+    isKeyItem: (item: number) => item >= keyItems.from && item <= keyItems.to,
+    /** Los objetos clave que puede dar un jefe. */
+    given: new Set(bosses.flatMap((b) => [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item))),
+  };
+}
+type Layout = ReturnType<typeof layoutOf>;
 
 /** Una copia de la partida tal como está ahora en la memoria. Se cambia la copia, y `commit` lleva los cambios al juego. */
 class Save {
@@ -76,8 +68,9 @@ class Save {
   constructor(
     view: MemoryView,
     readonly block: number,
+    private readonly at: Layout,
   ) {
-    this.before = view.bytes(block, SAVE_SIZE)?.slice() ?? new Uint8Array();
+    this.before = view.bytes(block, at.size)?.slice() ?? new Uint8Array();
     this.bytes = this.before.slice();
     this.dv = new DataView(this.bytes.buffer);
   }
@@ -89,7 +82,7 @@ class Save {
 
   /** Escribe en el juego los trozos que han cambiado. */
   commit(write: (address: number, bytes: Uint8Array) => boolean): void {
-    for (const [at, size] of PARTS) {
+    for (const [at, size] of this.at.parts) {
       const now = this.bytes.subarray(at, at + size);
       if (now.some((x, i) => x !== this.before[at + i])) write(this.block + at, now.slice());
     }
@@ -97,44 +90,54 @@ class Save {
 
   /** Cabe entera en la copia que se tiene. */
   fits(): boolean {
-    return this.bytes.length === SAVE_SIZE;
+    return this.bytes.length === this.at.size;
   }
 
   run(): StoryRun | null {
     if (!this.edition()) return null;
+    const { profile, storyId } = this.at.program;
     const units: number[] = [];
-    for (let i = 0; i < PROFILE.nameChars; i++) {
-      const unit = this.u16(PROFILE.at + PROFILE.name + i * 2);
+    for (let i = 0; i < profile.nameChars; i++) {
+      const unit = this.u16(profile.at + profile.name + i * 2);
       if (unit === EOS) break;
       units.push(unit);
     }
     const name = decodeText4(Uint16Array.from(units));
-    if (units.length === 0 || units.length === PROFILE.nameChars || name.length === 0) return null;
-    return { story: STORY_ID, name, trainerId: this.dv.getUint32(PROFILE.at + PROFILE.id, true) };
+    if (units.length === 0 || units.length === profile.nameChars || name.length === 0) return null;
+    return { story: storyId, name, trainerId: this.dv.getUint32(profile.at + profile.id, true) };
   }
 
-  edition = () => EDITIONS.get(this.u8(PROFILE.at + PROFILE.version));
+  edition(): string | undefined {
+    const { profile } = this.at.program;
+    return this.at.editions.get(this.u8(profile.at + profile.version));
+  }
 
-  badges = () => readBadges(offset => this.u8(PROFILE.at + offset));
+  badges = () => readBadges(this.at.program, (offset) => this.u8(this.at.program.profile.at + offset));
   giveBadge(bit: number): void {
-    const offset = BADGE_BYTES[bit >> 3];
+    const { badges, profile } = this.at.program;
+    const offset = badges[bit >> 3];
     if (offset === undefined) return;
-    const mask = 1 << (bit & 7);
-    this.put8(PROFILE.at + offset, this.u8(PROFILE.at + offset) | mask);
+    this.put8(profile.at + offset, this.u8(profile.at + offset) | (1 << (bit & 7)));
   }
 
-  flag = (flag: number) => (this.u8(FLAGS_AT + (flag >> 3)) >> (flag & 7)) & 1;
+  flag = (flag: number) => (this.u8(this.at.flags + (flag >> 3)) >> (flag & 7)) & 1;
   setFlag(flag: number, on = true): void {
-    if (flag <= 0 || flag >= VARS_FLAGS.flags) return;
-    const at = FLAGS_AT + (flag >> 3);
+    if (flag <= 0 || flag >= this.at.program.varsFlags.flags) return;
+    const at = this.at.flags + (flag >> 3);
     const bit = 1 << (flag & 7);
     this.put8(at, on ? this.u8(at) | bit : this.u8(at) & ~bit);
   }
 
-  private varAt = (id: number) => VARS_FLAGS.at + 2 * (id - VARS_FLAGS.varBase);
+  /** La marca de entrenador vencido. */
+  beat = (trainer: number, on = true) => this.setFlag(this.trainerFlag(trainer), on);
+  hasBeaten = (trainer: number) => this.flag(this.trainerFlag(trainer)) === 1;
+  private trainerFlag = (trainer: number) => this.at.program.trainerFlagBase + trainer;
+
+  private varAt = (id: number) => this.at.program.varsFlags.at + 2 * (id - this.at.program.varsFlags.varBase);
   variable = (id: number) => this.u16(this.varAt(id));
   setVar(id: number, value: number): void {
-    if (id < VARS_FLAGS.varBase || id >= VARS_FLAGS.varBase + VARS_FLAGS.vars) return;
+    const { varBase, vars } = this.at.program.varsFlags;
+    if (id < varBase || id >= varBase + vars) return;
     this.put16(this.varAt(id), value);
   }
 
@@ -148,15 +151,15 @@ class Save {
     }
   }
 
-  hasKeyItem = (item: number) => this.pocket(KEY_POCKET).some((s) => s.item === item);
-  roomForKeyItems = () => KEY_POCKET.slots - this.pocket(KEY_POCKET).length;
+  hasKeyItem = (item: number) => this.pocket(this.at.program.keyPocket).some((s) => s.item === item);
+  roomForKeyItems = () => this.at.program.keyPocket.slots - this.pocket(this.at.program.keyPocket).length;
   /** Mete un objeto clave detrás de los que hay, como el juego: ese bolsillo no se ordena. */
   addKeyItem(item: number): void {
-    this.fill(KEY_POCKET, [...this.pocket(KEY_POCKET), { item, quantity: 1 }]);
+    this.fill(this.at.program.keyPocket, [...this.pocket(this.at.program.keyPocket), { item, quantity: 1 }]);
   }
 
   /** En cada bolsillo hay lo que tiene que haber. Si no, es que no están donde creemos, y no se toca la mochila. */
-  bagLooksRight = () => this.pocket(KEY_POCKET).every((s) => isKeyItem(s.item)) && this.pocket(TM_POCKET).every((s) => isMachine(s.item));
+  bagLooksRight = () => this.pocket(this.at.program.keyPocket).every((s) => this.at.isKeyItem(s.item)) && this.pocket(this.at.program.tmPocket).every((s) => isMachine(s.item));
 
   /**
    * Devuelve a su bolsillo lo que las versiones 0.3.14 a 0.3.17 de la app dejaron fuera: escribían 32 bytes antes. Al
@@ -164,9 +167,11 @@ class Save {
    * recibidos quedaban al final de los objetos corrientes. Nada se borró: basta con recolocarlo.
    */
   repairBag(): void {
-    const [items, keys, tms] = [ITEM_POCKET, KEY_POCKET, TM_POCKET].map(this.pocket);
+    const { itemPocket, keyPocket, tmPocket } = this.at.program;
+    const { isKeyItem, given } = this.at;
+    const [items, keys, tms] = [itemPocket, keyPocket, tmPocket].map(this.pocket);
     const lostMachines = keys.filter((s) => isMachine(s.item));
-    const lostKeys = [...tms.filter((s) => isKeyItem(s.item)), ...items.filter((s) => OUR_KEY_ITEMS.has(s.item))];
+    const lostKeys = [...tms.filter((s) => isKeyItem(s.item)), ...items.filter((s) => given.has(s.item))];
     if (lostMachines.length === 0 && lostKeys.length === 0) return;
     // Corre sola, en la partida de cualquiera: con algo que no se reconoce, no se toca nada.
     if (![...keys, ...tms].every((s) => isMachine(s.item) || isKeyItem(s.item))) return;
@@ -174,10 +179,10 @@ class Save {
     for (const s of [...tms.filter((x) => isMachine(x.item)), ...lostMachines]) machines.set(s.item, Math.min(QUANTITY_MAX, (machines.get(s.item) ?? 0) + s.quantity));
     const kept = keys.filter((s) => !isMachine(s.item));
     for (const s of lostKeys) if (!kept.some((k) => k.item === s.item)) kept.push({ item: s.item, quantity: 1 });
-    if (machines.size > TM_POCKET.slots || kept.length > KEY_POCKET.slots) return;
-    this.fill(TM_POCKET, byNumber([...machines].map(([item, quantity]) => ({ item, quantity }))));
-    this.fill(KEY_POCKET, kept);
-    if (items.some((s) => OUR_KEY_ITEMS.has(s.item))) this.fill(ITEM_POCKET, items.filter((s) => !OUR_KEY_ITEMS.has(s.item)));
+    if (machines.size > tmPocket.slots || kept.length > keyPocket.slots) return;
+    this.fill(tmPocket, byNumber([...machines].map(([item, quantity]) => ({ item, quantity }))));
+    this.fill(keyPocket, kept);
+    if (items.some((s) => given.has(s.item))) this.fill(itemPocket, items.filter((s) => !given.has(s.item)));
   }
 
   holds(c: Condition): boolean {
@@ -187,17 +192,16 @@ class Save {
 
   /** Mete una MT en su bolsillo como el juego: si ya hay, suma; si no, entra; y lo ordena por número. False si no cabe. */
   addTm(item: number): boolean {
-    const tms = this.pocket(TM_POCKET);
+    const { tmPocket } = this.at.program;
+    const tms = this.pocket(tmPocket);
     const same = tms.find((s) => s.item === item);
-    if (same ? same.quantity >= QUANTITY_MAX : tms.length >= TM_POCKET.slots) return false;
+    if (same ? same.quantity >= QUANTITY_MAX : tms.length >= tmPocket.slots) return false;
     if (same) same.quantity++;
     else tms.push({ item, quantity: 1 });
-    this.fill(TM_POCKET, byNumber(tms));
+    this.fill(tmPocket, byNumber(tms));
     return true;
   }
 }
-
-const trainersIn = (save: Save) => [...ORDINARY_TRAINERS].filter((t) => save.flag(trainerFlag(t)) === 1);
 
 const bossOf = (b: Boss): StoryBoss => ({ key: b.key, name: b.name });
 
@@ -206,8 +210,6 @@ const bossOf = (b: Boss): StoryBoss => ({ key: b.key, name: b.name });
  * victoria a medias no debe llegar a la pareja (ni volver de ella adelantando la medalla).
  */
 const beatenIn = (save: Save, b: Boss) => save.holds(b.badge ? { badge: b.badge.bit } : b.done!);
-
-const bossesIn = (save: Save) => BOSSES.filter((b) => beatenIn(save, b)).map(bossOf);
 
 /** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
 const changesFor = (save: Save, b: Boss): Changes[] =>
@@ -219,6 +221,17 @@ const readyIn = (save: Save, b: Boss, map: number | null) =>
   save.bagLooksRight() &&
   (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && newItems(save, b).length <= save.roomForKeyItems();
 
+function apply(save: Save, c: Changes): void {
+  for (const f of c.set ?? []) save.setFlag(f);
+  for (const f of c.clear ?? []) save.setFlag(f, false);
+  for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
+  for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
+  if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
+}
+
+/** Lo que falta por preparar de un jefe dado: la escena de la puerta de su gimnasio, si aún no se ha entrado en él. */
+const pendingIn = (save: Save, b: Boss) => (b.exit && beatenIn(save, b) && save.hasBeaten(b.exit.leader) ? b.exit : null);
+
 /** Le da a la partida lo que trae haber vencido al jefe, y dice qué. */
 function grant(save: Save, b: Boss): string[] {
   const got: string[] = [];
@@ -226,15 +239,10 @@ function grant(save: Save, b: Boss): string[] {
     save.giveBadge(b.badge.bit);
     got.push(`la ${b.badge.name}`);
   }
-  for (const t of b.gym ?? []) save.setFlag(trainerFlag(t));
+  for (const t of b.gym ?? []) save.beat(t);
+  if (b.exit) save.beat(b.exit.leader);
   const items = newItems(save, b);
-  for (const c of changesFor(save, b)) {
-    for (const f of c.set ?? []) save.setFlag(f);
-    for (const f of c.clear ?? []) save.setFlag(f, false);
-    for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
-    for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
-    if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
-  }
+  for (const c of changesFor(save, b)) apply(save, c);
   for (const { item, name } of items) {
     save.addKeyItem(item);
     got.push(name);
@@ -248,9 +256,11 @@ function grant(save: Save, b: Boss): string[] {
 
 /**
  * `watch`: el mapa en marcha, compartido con los amigos del mapa; sin él (no hay memoria donde escribir) nunca se da nada.
- * `layout`: dónde está la posición del jugador.
  */
-export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locate: LocateBlock, layout: SaveLayout, watch: FieldWatch | null): Story {
+export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locate: LocateBlock, program: StoryProgram, tables: StoryTables, watch: FieldWatch | null): Story {
+  const layout = layoutOf(program, tables);
+  const trainersIn = (save: Save) => [...tables.trainers].filter(save.hasBeaten);
+  const bossesIn = (save: Save) => tables.bosses.filter((b) => beatenIn(save, b)).map(bossOf);
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
 
@@ -264,9 +274,9 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
     if (!view) return unavailable('No hay memoria del juego');
     const block = locate(view);
     if (typeof block !== 'number') return block;
-    const save = new Save(view, block);
-    if (!save.fits() || !save.run()) return unavailable('La partida aún no ha empezado o no es de HeartGold/SoulSilver');
-    return { save, map: view.u32(block + layout.location) };
+    const save = new Save(view, block, layout);
+    if (!save.fits() || !save.run()) return unavailable('La partida aún no ha empezado o no es de este juego');
+    return { save, map: view.u32(block + program.saveLayout.location) };
   };
 
   return {
@@ -287,15 +297,23 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       if (isUnavailable(opened)) return opened;
       const sram = ctx.ports.get(EMULATOR)?.saveRam();
       if (!sram) return unavailable('No se puede leer la partida guardada');
-      const view = lastSaved(sram, game);
-      const save = view && new Save(view, 0);
+      const view = lastSaved(sram, program);
+      const save = view && new Save(view, 0, layout);
       const run = save?.run();
       // Una partida nueva sin guardar: lo que hay en el cartucho es de otra.
       if (!save || !run || !sameRun(run, opened.save.run()!)) return { beaten: [], trainers: [] };
       return { beaten: bossesIn(save), trainers: trainersIn(save) };
     },
+    pending() {
+      const opened = open();
+      if (isUnavailable(opened)) return opened;
+      return tables.bosses.flatMap((b) => {
+        const exit = pendingIn(opened.save, b);
+        return exit ? [{ boss: bossOf(b), place: exit.place }] : [];
+      });
+    },
     boss(key) {
-      const b = BOSSES.find((x) => x.key === key);
+      const b = tables.bosses.find((x) => x.key === key);
       return b ? bossOf(b) : null;
     },
     catchUp(keys, trainers = []) {
@@ -304,12 +322,18 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       const opened = open();
       if (isUnavailable(opened) || !memory || region === undefined) return [];
       const { save, map } = opened;
-      save.repairBag();
-      for (const t of trainers) if (ORDINARY_TRAINERS.has(t)) save.setFlag(trainerFlag(t));
+      if (tables.repairBag) save.repairBag();
+      for (const t of trainers) if (tables.trainers.has(t)) save.beat(t);
       const gifts: StoryGift[] = [];
-      for (const b of BOSSES) {
+      for (const b of tables.bosses) {
         if (!keys.includes(b.key) || beatenIn(save, b) || !readyIn(save, b, map)) continue;
         gifts.push({ boss: bossOf(b), got: grant(save, b) });
+      }
+      for (const b of tables.bosses) {
+        const exit = pendingIn(save, b);
+        if (!exit || exit.map !== map) continue;
+        apply(save, exit);
+        save.beat(exit.leader, false);
       }
       save.commit((address, bytes) => memory.write(region, address, bytes));
       return gifts;

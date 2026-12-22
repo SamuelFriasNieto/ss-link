@@ -121,6 +121,8 @@ export class Duo {
   private askedOf: { id: string; until: number } | null = null;
   private incoming: { id: string; until: number } | null = null;
   private news: string | undefined;
+  /** Los sitios en los que espera algo de la historia que ha llegado de la pareja (`Story.pending`). */
+  private places: string[] = [];
   private sent = '';
   private readonly listeners = new Set<() => void>();
 
@@ -215,7 +217,17 @@ export class Duo {
     if (this.record && story) this.share(story, now);
     // Sin pareja también: el motor aprovecha para devolver a su sitio lo que una versión anterior de la app dejó mal.
     else if (this.mine.run && story) story.catchUp([]);
+    this.lookPending(story);
     this.flush();
+  }
+
+  /** Mira a dónde hay que ir para que siga la historia. También sin pareja: puede quedar algo de una que ya no está. */
+  private lookPending(story: Story | null): void {
+    const pending = (this.mine.run && story?.pending?.()) || [];
+    const places = isUnavailable(pending) ? [] : pending.map((p) => p.place);
+    if (places.join('\n') === this.places.join('\n')) return;
+    this.places = places;
+    this.changed();
   }
 
   /** Manda el estado a toda la sala, si ha cambiado. Sin partida, solo si antes la había: que sepan que ya no está. */
@@ -280,10 +292,11 @@ export class Duo {
 
   panel(): DuoPanel {
     const asked = this.incoming ? { id: this.incoming.id, name: this.name(this.incoming.id) } : null;
-    if (!this.record) return { asked, partner: null };
+    const pending = this.places.length ? { pending: this.places } : {};
+    if (!this.record) return { asked, partner: null, ...pending };
     const here = this.partnerId();
     const partner = { name: here ? this.name(here) : this.record.name, here: here !== null, ...(this.always ? { always: true } : {}), ...(this.joinWild ? {} : { joinWild: false }) };
-    return { asked, partner: this.news ? { ...partner, news: this.news } : partner };
+    return { asked, partner: this.news ? { ...partner, news: this.news } : partner, ...pending };
   }
 
   /** Lo que se manda a la sala, o null mientras no se sepa si esta partida tiene pareja. */

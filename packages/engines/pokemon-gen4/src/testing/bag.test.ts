@@ -23,16 +23,16 @@ function memory(offsets = OFFSETS) {
 
 describe('la mochila, según el juego', () => {
   test('abierta, cada bolsillo se lee por donde dice él', () => {
-    const bag = openBag(memory().view);
+    const bag = openBag(memory().view, 101);
     expect([POCKET.machines, POCKET.key, POCKET.items].map((p) => bag?.(p))).toEqual([[378], [468], []]);
   });
 
   test('cerrada, no hay nada que leer', () => {
-    expect(openBag(new MemoryView({ name: 'main', base: BASE, size: 0x400000 }, new Uint8Array(0x400000)))).toBeNull();
+    expect(openBag(new MemoryView({ name: 'main', base: BASE, size: 0x400000 }, new Uint8Array(0x400000)), 101)).toBeNull();
   });
 
   test('algo que se parece, pero con los bolsillos repetidos o muy lejos unos de otros, no es la mochila', () => {
-    expect(openBag(memory(OFFSETS.map(() => 0)).view)).toBeNull();
-    expect(openBag(memory(OFFSETS.map((_, i) => i * 0x1000)).view)).toBeNull();
+    expect(openBag(memory(OFFSETS.map(() => 0)).view, 101)).toBeNull();
+    expect(openBag(memory(OFFSETS.map((_, i) => i * 0x1000)).view, 101)).toBeNull();
   });
 });
