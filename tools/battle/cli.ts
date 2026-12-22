@@ -16,7 +16,7 @@ import { BATTLE_CONTEXT } from '@ss-link/engine-pokemon-gen4/testing';
 import { game, missingRole, required, UnavailableTest } from '../game';
 import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
-import { battleButton, hit, misread, type Reading, slotOffsets, turns } from './field';
+import { replacement, battleButton, hit, misread, type Reading, slotOffsets, turns } from './field';
 import { Player } from '../duo-battle/remote';
 
 type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable;
@@ -175,17 +175,15 @@ async function main() {
   const slots: [number, number][] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
   let seen = '';
   let still = 0;
-  let tries = 0;
   const button = battleButton();
   for (let i = 0; i < 1500 && !(await inMap()); i++) {
-    await step(isUnavailable(now) ? 'B' : button(now.foes[0].mons.map(m => m.hp)));
+    const slot = last ? replacement(last.mons.map(m => m.hp), last.active) : -1;
+    await step(slot >= 0 || isUnavailable(now) ? 'B' : button(now.foes[0].mons.map(m => m.hp)));
     const state = JSON.stringify(now);
     still = state === seen ? still + 1 : 0;
     seen = state;
-    // Solo si ha caído el tuyo: quieto también está mientras el juego pregunta si cambias el tuyo.
-    const down = last !== undefined && last.active.length > 0 && last.active.every((i) => last?.mons[i]?.hp === 0);
-    if (still >= 12 && down) {
-      for (const t of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as [number, number][]) await step('B', t);
+    if (still >= 12 && slot >= 0) {
+      for (const t of [slots[slot], [128, 110]] as [number, number][]) await step('B', t);
       still = 0;
     }
   }

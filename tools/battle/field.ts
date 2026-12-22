@@ -67,3 +67,9 @@ export function battleButton() {
     return 'B';
   };
 }
+
+/** El hueco activo puede quedar vacío mientras el juego pide un sustituto. */
+export function replacement(hp: number[], active: number[]) {
+  if (!hp.includes(0) || active.some(i => hp[i] > 0)) return -1;
+  return hp.findIndex(value => value > 0);
+}
