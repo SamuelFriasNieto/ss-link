@@ -1,6 +1,7 @@
 // Las funciones de HeartGold/SoulSilver que hacen falta para un combate en pareja (ADR 0038), por su huella. En cada una,
 // entre paréntesis, su nombre en github.com/pret/pokeheartgold. Si falta una sola, en esa versión no hay combates en
 // pareja y no se toca nada.
+import { game } from '../game';
 import type { MemoryView } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 
@@ -183,7 +184,7 @@ export const WILD_PRINTS = {
   /** `CreateMonWithNature(pokémon, especie, nivel, IV, naturaleza)`: como crea el juego un salvaje (IV 0x20, al azar). */
   createMon: 'b5f8 b086 9204 9305 9c0c 1c06 1c0f .... .... 1c05 .... .... 0400 4305 1c28 .... .... 4284 d1f3',
   /** `Save_Roamers_Get(partida)`: los errantes, y con ellos los pasos que le quedan al Repelente (`repelSteps`, `+0x65`). */
-  roamers: '4b01 2115 4718 46c0',
+  roamers: `4b01 21${game.repel.part.toString(16).padStart(2, '0')} 4718 46c0`,
 } as const;
 export type WildFunction = keyof typeof WILD_PRINTS;
 

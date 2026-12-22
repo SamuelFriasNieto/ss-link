@@ -1,4 +1,4 @@
-﻿import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
@@ -40,4 +40,12 @@ test.each(files.filter(f => !/^(games?\/|test\/|testing\/|versions\/|identify\.t
     ts.forEachChild(n, check);
   }
   check(source(f));
+});
+
+test('el hueco del acompañante es opcional y debe caber en el combate', () => {
+  const setup = { ...raw.setup, outOfBall: undefined };
+  expect(parseGame({ ...raw, setup }).setup.outOfBall).toBeUndefined();
+  expect(() => parseGame({ ...raw, setup: { ...setup, outOfBall: raw.setupSize } })).toThrow();
+  expect(() => parseGame({ ...raw, repel: { part: 256, offset: 0 } })).toThrow();
+  expect(() => parseGame({ ...raw, partnerFlag: -1 })).toThrow();
 });

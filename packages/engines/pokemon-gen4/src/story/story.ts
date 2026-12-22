@@ -37,7 +37,7 @@ const isKeyItem = (item: number) => item >= 428 && item <= 536;
 /** Los objetos clave que puede dar un jefe. */
 const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, b.hg ?? {}, b.ss ?? {}]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
 /** La partida de cada juego lleva su número. Otro valor: no es una partida de HG/SS. */
-const VERSION = { heartGold: 7, soulSilver: 8 };
+const VERSION = game.version;
 const VERSIONS = Object.values(VERSION);
 const TRAINER_FLAG_BASE = game.trainerFlagBase;
 const QUANTITY_MAX = 99;

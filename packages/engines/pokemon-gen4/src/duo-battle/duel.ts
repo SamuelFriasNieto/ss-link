@@ -25,23 +25,23 @@ import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 /** Lo que ocupa un `BattleSetup`. */
-const SETUP_SIZE = 0x1d4;
+const SETUP_SIZE = game.setupSize;
 /** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
 const LINK_HEAP = { id: 15, parent: 3, size: 0x7080 };
 const FIELD_HEAP = 11;
 /** El modo de reglas que usa el juego para cuatro combatientes. */
 const FOUR_PLAYERS = 14;
 /** En el mapa (`FieldSystem`): la partida, la tarea en marcha y sus datos (`MapEvents`). */
-const FIELD = { save: 0x0c, task: 0x10, events: 0x14 };
+const FIELD = game.field;
 /** En los datos del mapa, la tabla de encuentros cargada (`MapEvents.wildEncounters`). */
-const EVENTS_ENCOUNTERS = 0x920;
+const EVENTS_ENCOUNTERS = game.eventsEncounters;
 /** En el combate (`BattleSetup`), la copia de la mochila y las cajas del PC de la partida. */
-const SETUP_BAG = 0x108;
-const SETUP_STORAGE = 0x114;
+const SETUP_BAG = game.setupBag;
+const SETUP_STORAGE = game.setupStorage;
 /** La ficha está a esta distancia del principio del bloque de la partida, que es donde va la mochila. */
-const PROFILE_IN_BLOCK = 0x74;
+const PROFILE_IN_BLOCK = game.profile.at;
 /** En los errantes de la partida (`RoamerSaveData`), los pasos que le quedan al Repelente. */
-const REPEL_STEPS = 0x65;
+const REPEL_STEPS = game.repel.offset;
 /** Cuántas cajas tiene el PC: `PCStorage_FindFirstBoxWithEmptySlot` da este número si no hay sitio. */
 const BOXES = 18;
 /** Los datos del Pokémon que se mantienen al ponerle los datos de su entrenador (`MON_DATA_*`). */
@@ -64,13 +64,13 @@ const MAX_SPECIES = 493;
 const COMMANDS_OWNER = 8;
 const BATTLERS = 0x34;
 /** Y los equipos de los cuatro. */
-const BATTLE_PARTIES = 0x68;
+const BATTLE_PARTIES = game.battleLayout.player;
 /** Y cómo va a acabar, que al cerrarse pasa a `BattleSetup`. Un byte: 0 si el juego no lo ha dicho. */
-const BATTLE_RESULT = 0x2420;
+const BATTLE_RESULT = game.battleResult;
 /** En un entrenador: su clase, si siempre saca dos a la vez, y su nombre. */
 const TRAINER = { class: 1, pair: 0x10, name: 0x14, nameChars: 8 };
 /** En la ficha del jugador. */
-const PROFILE = { id: 16, money: 20, language: 25 };
+const PROFILE = game.profile;
 
 /** Fotogramas del juego entre un «todos han llegado» y lo siguiente. */
 const PAUSE_BEATS = 2;
@@ -431,7 +431,7 @@ export class Duel implements DuoBattle {
   private inBattle(): boolean {
     const pointer = this.deps.watch.code()?.fieldPointer;
     const field = this.code && pointer ? this.u32(pointer) : 0;
-    const task = field ? this.u32(field + FIELD.task) : 0;
+    const task = field ? this.u32(field + FIELD.taskman) : 0;
     return task !== 0 && this.u32(task + TASK.func) === (this.code!.fn.battleTask | 1);
   }
 
@@ -631,7 +631,7 @@ export class Duel implements DuoBattle {
     }
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
-    const armed = (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
+    const armed = (game.partnerFlag === undefined || !this.flag(game.partnerFlag)) && (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
     this.box('armed', armed ? 1 : 0);
     if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
@@ -944,7 +944,7 @@ export class Duel implements DuoBattle {
       // El compañero ocupa el sitio del acompañante: su hueco, el 2, queda como en un combate de dos entrenadores. Su
       // ficha la pisa `allySide`, y su equipo, la conexión.
       this.w32(setup + SETUP.trainerIds + 2 * 4, 0);
-      this.write(setup + SETUP.outOfBall + 2, Uint8Array.of(0xff));
+      if (SETUP.outOfBall !== undefined) this.write(setup + SETUP.outOfBall + 2, Uint8Array.of(0xff));
     }
     yield* this.call(fn.allySide, [setup]);
     yield* this.connect();
@@ -1015,7 +1015,7 @@ export class Duel implements DuoBattle {
         this.wayBack = this.deps.memory.checkpoint();
         if (!this.wayBack) throw new GaveUp();
         this.box('phase', PHASE.held);
-        task = (yield* this.call(fn.createFieldTask, [field.at, this.program!.wait, 0], { address: field.at + FIELD.task, value: 0 })) ?? 0;
+        task = (yield* this.call(fn.createFieldTask, [field.at, this.program!.wait, 0], { address: field.at + FIELD.taskman, value: 0 })) ?? 0;
         if (!task) this.box('phase', PHASE.idle);
       }
       if (!task) {

@@ -11,8 +11,18 @@ export const games = [
 
 // El esquema es independiente de los valores del fichero, incluidos los campos obligatorios.
 const structures = {
+  battleLayout: 'type context player opponent ally others trainers',
+  battleContext: 'selected',
+  setup: 'scene type parties result trainerIds trainers profiles positions side mode levelUps',
+  battleCtx: 'attacker target actions hp battleMon',
+  getter: 'ctx ballData captureType state ballId counter',
+  ram: 'from to',
+  common: 'from to',
+  footer: 'size count length crc',
+  version: 'heartGold soulSilver',
+  repel: 'part offset',
   saveLayout: 'party location',
-  field: 'size taskman location camera matrix objects running followMon',
+  field: 'size taskman location camera matrix objects running followMon events save',
   camera: 'size fovySin fovyCos aspect near position target up',
   followMon: 'object species gender active shiny form',
   location: 'size map x z',
@@ -20,7 +30,7 @@ const structures = {
   object: 'size flags id map sprite facing param x z position order step task',
   task: 'size data',
   flag: 'active stepping ordered orderDone paused hidden noCollision',
-  profile: 'at name nameChars id version johtoBadges kantoBadges size',
+  profile: 'at name nameChars id version johtoBadges kantoBadges size money language',
   varsFlags: 'at vars varBase flags',
   itemPocket: 'at slots',
   keyPocket: 'at slots',
@@ -33,7 +43,7 @@ function natural(value: unknown, key: string) {
 }
 
 export function parseGame(value: unknown) {
-  const data = value as Omit<typeof raw, 'hiddenMaps'> & { hiddenMaps: number[] };
+  const data = value as Omit<typeof raw, 'hiddenMaps'> & { hiddenMaps: number[]; partnerFlag?: number };
   if (!data || !['johto', 'sinnoh'].includes(data.wildTable) || typeof data.rules !== 'string' || !data.rules || !data.world || !data.storyId ||
       typeof data.world !== 'string' || typeof data.storyId !== 'string' || !Array.isArray(data.hiddenMaps)) throw Error('Datos de juego inválidos');
   data.hiddenMaps.forEach(map => natural(map, 'hiddenMaps'));
@@ -41,7 +51,25 @@ export function parseGame(value: unknown) {
   for (const [section, keys] of Object.entries(structures)) {
     for (const key of keys.split(' ')) natural(fields[section]?.[key], section + '.' + key);
   }
-  for (const key of 'outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay'.split(' ')) natural(fields[key], key);
+  for (const key of 'outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ')) natural(fields[key], key);
+  if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
+  if (data.setup.outOfBall !== undefined) {
+    natural(data.setup.outOfBall, 'outOfBall');
+    if (data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');
+  }
+  if (data.repel.part > 255) throw Error('Parte del Repelente inválida');
+  for (const list of [data.halves, data.saving, data.saves]) {
+    if (!Array.isArray(list) || !list.length) throw Error('Lista de juego inválida');
+  }
+  data.halves.forEach(n => natural(n, 'halves'));
+  data.saving.forEach(n => natural(n, 'saving'));
+  for (const bytes of data.saves) {
+    if (!Array.isArray(bytes) || !bytes.length) throw Error('Orden de guardado inválida');
+    for (const byte of bytes) {
+      natural(byte, 'saves');
+      if (byte > 255) throw Error('Byte inválido');
+    }
+  }
   return data;
 }
 

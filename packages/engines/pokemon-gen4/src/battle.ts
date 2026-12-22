@@ -7,16 +7,17 @@
 // segundo y luego se queda quieto. Cada equipo de combate tiene la forma del equipo del jugador: se lee
 // con `readParty`. Al huir, el juego deja una copia suelta y vieja del salvaje: aquí nunca vale un PK4 suelto, solo la
 // estructura entera. Los Pokémon iguales de un entrenador comparten PID: quién está en el campo no se puede saber por él.
+import { game } from './game';
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
 
-export const BATTLE_LAYOUT = { type: 0x2c, context: 0x30, player: 0x68, opponent: 0x6c, ally: 0x70, others: 0x74, trainers: 0xac } as const;
+export const BATTLE_LAYOUT = game.battleLayout;
 /**
  * Dentro del contexto del combate (`BATTLE_LAYOUT.context`): `selected`, el hueco del equipo de cada combatiente (jugador,
  * rival, jugador 2, rival 2), un byte cada uno. Otro juego de la 4.ª generación tiene el mismo campo en otro sitio:
  * `tools/battle --buscar` lo encuentra.
  */
-export const BATTLE_CONTEXT = { selected: 0x219c } as const;
+export const BATTLE_CONTEXT = game.battleContext;
 /** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
