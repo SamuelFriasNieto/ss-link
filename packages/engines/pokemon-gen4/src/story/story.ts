@@ -20,7 +20,7 @@ export const flagsAt = ({ varsFlags }: Pick<StoryProgram, 'varsFlags'>) => varsF
 type Pocket = StoryProgram['itemPocket'];
 /** MT y MO, por su número de objeto. */
 const isMachine = (item: number) => item >= 328 && item <= 427;
-/** Las Balls de los dos programas que da un jefe: las de siempre. */
+/** Las Balls corrientes (objetos 1 a 16), por si un jefe da una: las de siempre. */
 const isBall = (item: number) => item >= 1 && item <= 16;
 const QUANTITY_MAX = 99;
 const BALLS_MAX = 999;
