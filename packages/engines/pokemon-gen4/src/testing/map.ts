@@ -1,5 +1,6 @@
 import { type Memory, type Emulator } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
+import { game } from '../game';
 import { GameCaller } from '../overworld/game-call';
 import { watchField } from '../overworld/field-watch';
 
@@ -14,7 +15,7 @@ export function travel(emu: Emulator & Memory, destination: { map: number; x: nu
   const code = new CodeFinder(emu.read('main')!);
   const at = code.only(TRAVEL, (a) => code.pointerAt(a + TRAVEL_TASK.readAt) === a + TRAVEL_TASK.after);
   if (at === null) throw new Error('No encuentro la función que lleva al jugador a otro mapa');
-  const caller = new GameCaller(emu, 'main');
+  const caller = new GameCaller(emu, 'main', game);
   const args = [field.at, destination.map, 0xffffffff, destination.x, destination.y, destination.facing ?? 0];
   if (!caller.start(field.playerTask, { func: at, args })) throw new Error('El juego no admite ahora una llamada');
   for (let i = 0; i < 60 && caller.running(); i++) emu.runFrame();

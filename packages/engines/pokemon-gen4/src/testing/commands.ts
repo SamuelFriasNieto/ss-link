@@ -88,7 +88,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     if ('missing' in found) throw new Error(`Faltan funciones: ${found.missing.join(', ')}`);
     return (known = found);
   };
-  const caller = new GameCaller(emu, 'main');
+  const caller = new GameCaller(emu, 'main', game);
   /** Pide al juego que ejecute una función y espera. */
   const call = (func: number, args: number[]) => {
     const f = field();
@@ -98,7 +98,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
 
   /** Lo mismo con el mapa ocupado por un combate que espera: por el buzón del motor, que sigue vivo. */
   const callHeld = (func: number, args: number[]) => {
-    const box = ((freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+    const box = ((freeMemory((a) => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
     const put = (field: number, ...values: number[]) => emu.write('main', box + field * 4, new Uint8Array(Uint32Array.from(values).buffer));
     put(BOX.func, func | 1, ...Array.from({ length: 7 }, (_, i) => args[i] ?? 0));
     put(BOX.ifAddress, 0, 0);
@@ -153,10 +153,10 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     battleCode();
     if (isUnavailable(player)) throw new Error(player.reason);
     const status = player.status();
-    mailbox = ((freeMemory(a => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
+    mailbox = ((freeMemory(a => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
     return status;
   };
-  const duo = () => (freeMemory(a => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
+  const duo = () => (freeMemory(a => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
   const bytes = (address: number, length: number) => [...(emu.read('main', { address, length })?.raw ?? [])];
   const obey = (o: TestOrder): unknown => {
     switch (o.op) {
@@ -240,7 +240,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return null;
       }
       case 'opponents': {
-        const box = ((freeMemory((a) => view().u32(a))!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+        const box = ((freeMemory((a) => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
         const setup = view().u32(box + BOX.setup * 4)!;
         return [1, 3].flatMap(side => {
           const party = view().u32(setup + SETUP.parties + side * 4)!;

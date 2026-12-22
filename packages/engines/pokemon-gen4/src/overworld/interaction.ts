@@ -3,6 +3,7 @@ import type { Memory } from '@ss-link/core';
 import { assemble, CodeFinder } from '@ss-link/system-nds';
 import { callTo } from '../exp-share/code';
 import type { Field } from './field';
+import { game } from '../game';
 import { freeMemory } from './game-call';
 import { CODE_PART } from './game-code';
 
@@ -110,7 +111,7 @@ export function installInteraction(memory: Memory, region: string): Interaction 
   const start = findAlternative(finder, START)?.at ?? null;
   if (face === null || start === null) return null;
   const scripts = finder.pointerAt(start + 30);
-  const free = freeMemory(address => memory.read(region, { address, length: 4 })?.u32(address) ?? null);
+  const free = freeMemory(address => memory.read(region, { address, length: 4 })?.u32(address) ?? null, game);
   if (!scripts || !(scripts & 1) || !view.contains(scripts) || !free) return null;
   // Por debajo del tope de nivel y los demás bloques del motor (ocupan 0x7a20 desde el final).
   const box = (free.to - 0x8000) & ~15;
