@@ -3,17 +3,17 @@
 // del mapa). Recibe cualquier personaje y, con `sigue` a 1, va con él: le sigue, sube y baja, y gira con él. Se borra
 // solo en cuanto el personaje deja de existir. Nombres y direcciones de github.com/pret/pokeheartgold
 // (`asm/overlay_01_021FE780.s`); la huella aparece una sola vez en SoulSilver ES y EN.
+import { findAlternative } from '../patterns';
 import { type Memory, MemoryView } from '@ss-link/core';
-import { CodeFinder, fingerprint, type Overlay } from '@ss-link/system-nds';
+import { CodeFinder, type Overlay } from '@ss-link/system-nds';
 
-const PRINT = fingerprint('b570 b08c 1c0c 1c16 aa05 2100 6011 6051 1c05 6091 9308 .... .... 2104 9009 .... .... 900a 9810 950b 2800');
-/** Cuántos bytes del principio se comparan para saber si el trozo está cargado: los de antes del primer salto. */
-const HEAD = 22;
+/** reads indica cuántos bytes se comparan para saber si el trozo está cargado. */
+const PRINT = [{ print: 'b570 b08c 1c0c 1c16 aa05 2100 6011 6051 1c05 6091 9308 .... .... .... 9009 .... .... 900a 9810 950b 2800', reads: 22 }];
 
 /** La función y sus primeros bytes en la ROM, o null si no aparece exactamente una vez. */
 export function findSurfMount({ base, code }: Overlay): { at: number; head: Uint8Array } | null {
-  const at = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code)).only(PRINT);
-  return at === null ? null : { at, head: code.slice(at - base, at - base + HEAD) };
+  const hit = findAlternative(new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code)), PRINT);
+  return hit && { at: hit.at, head: code.slice(hit.at - base, hit.at - base + hit.reads) };
 }
 
 export interface SurfMountDeps {
@@ -40,7 +40,7 @@ export class SurfMount {
   func(): number | null {
     const { found } = this;
     if (found === 'reading' || !found) return null;
-    const now = this.deps.memory.read(this.deps.region, { address: found.at, length: HEAD })?.raw;
+    const now = this.deps.memory.read(this.deps.region, { address: found.at, length: found.head.length })?.raw;
     return now && now.every((b, i) => b === found.head[i]) ? found.at : null;
   }
 }

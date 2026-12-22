@@ -38,7 +38,7 @@ describe('los sitios del código de combate para capturar', () => {
 
 describe('la mochila (trozo 8): «sin sitio, no se lanza»', () => {
   const BAG_BASE = 0x0221be60;
-  const bag = (print: string = ROOM.print) => {
+  const bag = (print: string = ROOM[0].print) => {
     const code = new Uint8Array(0x10000);
     const dv = new DataView(code.buffer);
     print.split(' ').forEach((h, i) => dv.setUint16(0x6f06 + i * 2, h === '....' ? 0xf000 : parseInt(h, 16), true));
@@ -46,11 +46,11 @@ describe('la mochila (trozo 8): «sin sitio, no se lanza»', () => {
   };
 
   test('el sitio es la llamada que cuenta el equipo, con lo que tiene el juego ahí', () => {
-    expect(findRoomSite(bag())).toEqual({ at: BAG_BASE + 0x6f06 + ROOM.at, game: bag().code.slice(0x6f06 + ROOM.at, 0x6f06 + ROOM.at + 8) });
+    expect(findRoomSite(bag())).toEqual({ at: BAG_BASE + 0x6f06 + ROOM[0].reads, game: bag().code.slice(0x6f06 + ROOM[0].reads, 0x6f06 + ROOM[0].reads + 8) });
   });
 
   test('si no está, no se toca', () => {
-    expect(findRoomSite(bag(ROOM.print.replace('2806', '2807')))).toBeNull();
+    expect(findRoomSite(bag(ROOM[0].print.replace('2806', '2807')))).toBeNull();
   });
 });
 

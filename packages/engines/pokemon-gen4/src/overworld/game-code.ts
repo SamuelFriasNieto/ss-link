@@ -1,8 +1,9 @@
 // Dónde están las funciones de HeartGold/SoulSilver que hacen falta para poner personajes en el mapa (ADR 0028). Se
 // buscan por su huella: las primeras instrucciones de cada una, iguales en todas las versiones aunque cambien de sitio.
 // Los nombres son los de github.com/pret/pokeheartgold.
+import { findAlternative } from '../patterns';
 import type { MemoryPart, MemoryView } from '@ss-link/core';
-import { CodeFinder, fingerprint } from '@ss-link/system-nds';
+import { CodeFinder } from '@ss-link/system-nds';
 import { findFollowerCode, type FollowerCode } from './follower-code';
 
 /** Donde vive el código fijo de HG/SS, que es donde se busca. Lo que se carga y se descarga va después. */
@@ -19,16 +20,17 @@ export interface GameCode {
   follower: FollowerCode | null;
 }
 
-const CREATE = fingerprint('b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 .... .... b006 bd10');
-const REMOVE = fingerprint('b538 1c04 .... .... 1c05 1c20 .... .... 0429 0c09 .... .... 1c20 .... .... bd38');
+const CREATE = [{ print: 'b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 .... .... b006 bd10', reads: 0 }];
+const REMOVE = [{ print: 'b538 1c04 .... .... 1c05 1c20 .... .... 0429 0c09 .... .... 1c20 .... .... bd38', reads: 0 }];
 /** `sub_0203E324`: una función corta que lee el puntero del mapa. Su dirección es la constante que usa. */
-const FIELD = fingerprint('4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0');
+const FIELD = [{ print: '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0', reads: 0 }];
 
 /** Null si alguna no aparece exactamente una vez: en esa versión no se toca nada. */
 export function findGameCode(view: MemoryView): GameCode | null {
   const code = new CodeFinder(view);
-  const [create, remove, field] = [CREATE, REMOVE, FIELD].map((print) => code.only(print));
+  const [create, remove] = [CREATE, REMOVE].map((print) => findAlternative(code, print)?.at ?? null);
+  const field = findAlternative(code, FIELD);
   if (create === null || remove === null || field === null) return null;
-  const fieldPointer = code.pointerAt(field);
+  const fieldPointer = code.pointerAt(field.at + field.reads);
   return fieldPointer === null ? null : { create, remove, fieldPointer, follower: findFollowerCode(view) };
 }

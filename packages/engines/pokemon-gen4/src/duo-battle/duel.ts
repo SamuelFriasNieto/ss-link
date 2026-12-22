@@ -1,6 +1,7 @@
 // Un combate de la historia en pareja (ADR 0038): pone el código en el juego, retiene el combate, lo convierte en uno de
 // dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
+import { patches } from '../patterns';
 import { game } from '../game';
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
@@ -9,7 +10,7 @@ import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
-import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
+import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, unpackCode, unpackWild, type WildCode } from './functions';
 import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
@@ -1564,8 +1565,8 @@ export class Duel implements DuoBattle {
     if (this.touchScreen || !this.u32(this.code!.commandsPointer)) return;
     this.touchScreen = true;
     const view = this.deps.memory.read(this.deps.region);
-    const at = view && new CodeFinder(view).only(FRONTIER_CHECK);
-    if (at) this.deps.memory.writeCode(this.deps.region, [{ address: at, bytes: NOT_FRONTIER }]);
+    const changes = view && patches(new CodeFinder(view), FRONTIER_CHECK);
+    if (changes) this.deps.memory.writeCode(this.deps.region, changes);
   }
 
   /**

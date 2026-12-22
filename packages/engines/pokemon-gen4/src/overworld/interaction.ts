@@ -1,5 +1,6 @@
+import { findAlternative } from '../patterns';
 import type { Memory } from '@ss-link/core';
-import { assemble, CodeFinder, fingerprint } from '@ss-link/system-nds';
+import { assemble, CodeFinder } from '@ss-link/system-nds';
 import { callTo } from '../exp-share/code';
 import type { Field } from './field';
 import { freeMemory } from './game-call';
@@ -7,8 +8,8 @@ import { CODE_PART } from './game-code';
 
 // sub_0203DC64 y StartMapSceneScript (pret). Solo cambian las llamadas BL.
 // En SoulSilver ES y EN, una coincidencia de cada una en el código fijo.
-const FACE = fingerprint('b538 1c0c 1c05 .... .... 6820 2800 d00b .... .... 2801 d107 6c28 6821 .... .... 2801 d101 2001 bd38 2000 bd38');
-const START = fingerprint('b5f8 1c05 1c0e 1c17 .... .... 1c04 2000 9000 1c28 1c21 1c32 1c3b .... .... 4903 1c28 1c22 .... .... bdf8');
+const FACE = [{ print: 'b538 1c0c 1c05 .... .... 6820 2800 d00b .... .... 2801 d107 .... 6821 .... .... 2801 d101 2001 bd38 2000 bd38', reads: 0 }];
+const START = [{ print: 'b5f8 1c05 1c0e 1c17 .... .... 1c04 2000 9000 1c28 1c21 1c32 1c3b .... .... 4903 1c28 1c22 .... .... bdf8', reads: 0 }];
 
 // Al volver de FieldSystem_GetFacingObject, r4 apunta al resultado y r5 al mapa.
 // Si sale primero uno nuestro, busca un personaje del juego en esa casilla.
@@ -105,8 +106,8 @@ export function installInteraction(memory: Memory, region: string): Interaction 
   const view = memory.read(region, CODE_PART);
   if (!view) return null;
   const finder = new CodeFinder(view);
-  const face = finder.only(FACE);
-  const start = finder.only(START);
+  const face = findAlternative(finder, FACE)?.at ?? null;
+  const start = findAlternative(finder, START)?.at ?? null;
   if (face === null || start === null) return null;
   const scripts = finder.pointerAt(start + 30);
   const free = freeMemory(address => memory.read(region, { address, length: 4 })?.u32(address) ?? null);

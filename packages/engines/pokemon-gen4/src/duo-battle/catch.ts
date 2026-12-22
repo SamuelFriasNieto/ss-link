@@ -6,8 +6,9 @@
 // - `BattleControllerPlayer_ItemInput`: el blanco de la Ball es uno de los rivales al azar (`aim`).
 // - `Task_GetPokemon`: lanza siempre al primero que quede (`battler`), y la captura acaba el combate y guarda el Pokémon en
 //   el equipo del primer jugador (`caught`). `start` es su primer paso: donde se devuelve la Ball que se ha quedado sin blanco.
-import type { MemoryPiece } from '@ss-link/core';
-import type { Overlay } from '@ss-link/system-nds';
+import { findAlternative } from '../patterns';
+import { MemoryView, type MemoryPiece } from '@ss-link/core';
+import { CodeFinder, type Overlay } from '@ss-link/system-nds';
 
 interface Site {
   /** Desde el principio de la función. */
@@ -22,9 +23,9 @@ interface Call {
 }
 
 export const CATCH_FUNCTIONS = {
-  selection: {
+  selection: [{
     print: 'b5f8 b0a8 1c07 9107 .... .... 9019 1c38',
-    sites: {
+    reads: {
       /** `beq` a «Items can't be used here» si el combate es `LINK` o `FRONTIER`. */
       bagBlock: { at: 0x398, game: [0xd01d] },
       /** `movs r0, #13; strb r0, [r5]`: lo elegido en la mochila, a actuar. */
@@ -32,17 +33,17 @@ export const CATCH_FUNCTIONS = {
       /** `BattleCommand_EmitShowTargetSelectMenu`, el menú de elegir blanco de los movimientos. */
       targetMenu: { at: 0x55c, call: true },
     },
-  },
-  itemInput: {
+  }],
+  itemInput: [{
     print: 'b5f8 1c0c 1c22 32ec 6812 1c07 18a3 4a4b 5c9a 6662 .... .... 66e0',
-    sites: {
+    reads: {
       /** `Battler_GetRandomOpposingBattlerId`. */
       aim: { at: 0x14, call: true },
     },
-  },
-  getPokemon: {
+  }],
+  getPokemon: [{
     print: 'b5f8 b0d6 1c0c 9004 6820 .... .... 9008 6820 .... .... 1c05 6820 .... .... 2701 9009 1c38 6866 .... .... 49cb 5c71 4208 d000 2703 6aa0 2821 d901',
-    sites: {
+    reads: {
       /** `tst; beq; movs r7, #3`: el primero que quede. */
       battler: { at: 0x2e, game: [0x4208, 0xd000, 0x2703] },
       /** El primer paso: `ldr r0, [r4, #0x24]; cmp r0, #0`. */
@@ -66,8 +67,8 @@ export const CATCH_FUNCTIONS = {
       /** `BattleSystem_SetPokedexCaught`, que en el modo por conexión no apunta nada. */
       dexCaughtInBattle: { at: 0x8fc, call: true },
     },
-  },
-} as const satisfies Record<string, { print: string; sites: Record<string, Site | Call> }>;
+  }],
+} as const satisfies Record<string, readonly { print: string; reads: Record<string, Site | Call> }[]>;
 
 /** Funciones del código fijo a las que llaman las de arriba: `[desde, a cuánto]`. */
 const FOLLOW = {
@@ -105,30 +106,15 @@ export interface CatchSites {
 export function findCatchSites({ base, code }: Overlay): CatchSites | null {
   const dv = new DataView(code.buffer, code.byteOffset, code.byteLength);
   const half = (address: number) => (address >= base && address + 2 <= base + code.length ? dv.getUint16(address - base, true) : -1);
-  const only = (print: string): number | null => {
-    const want = print.split(' ').map((h) => (h === '....' ? null : parseInt(h, 16)));
-    let found: number | null = null;
-    for (let a = base; a + want.length * 2 <= base + code.length; a += 2) {
-      if (!want.every((h, i) => h === null || h === half(a + i * 2))) continue;
-      if (found !== null) return null;
-      found = a;
-    }
-    return found;
-  };
-  const callAt = (address: number): number | null => {
-    const [high, low] = [half(address), half(address + 2)];
-    if (high >> 11 !== 0b11110 || low >> 11 !== 0b11111) return null;
-    const offset = ((high & 0x7ff) << 12) | ((low & 0x7ff) << 1);
-    return address + 4 + (offset & 0x400000 ? offset - 0x800000 : offset);
-  };
+  const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
   const out: Record<string, number> = {};
   for (const fn of Object.values(CATCH_FUNCTIONS)) {
-    const start = only(fn.print);
+    const start = findAlternative<Record<string, Site | Call>>(finder, fn);
     if (start === null) return null;
-    for (const [name, site] of Object.entries(fn.sites) as [string, Site | Call][]) {
-      const at = start + site.at;
+    for (const [name, site] of Object.entries(start.reads)) {
+      const at = start.at + site.at;
       if ('call' in site) {
-        const to = callAt(at);
+        const to = finder.callAt(at);
         if (to === null) return null;
         // De `aim` interesa el sitio (se cambia) y adónde va (se llama); de las demás, solo adónde va.
         out[name] = name === 'aim' ? at : to;
@@ -140,7 +126,7 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
     }
   }
   for (const [name, [from, at]] of Object.entries(FOLLOW)) {
-    const to = callAt(out[from] + at);
+    const to = finder.callAt(out[from] + at);
     if (to === null) return null;
     out[name] = to;
   }
@@ -181,23 +167,19 @@ export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiec
  * pareja tiene 3 y nunca está lleno: la llamada a `Party_GetCount` pasa a contar el de la partida. La mochila se carga cada
  * vez que se abre, en el juego de cada uno: se mira en cada fotograma.
  */
-export const ROOM = {
+export const ROOM = [{
   print: '6820 6921 .... .... 1c06 6820 .... .... 1c04 1c30 .... .... 2806 d111 1c20 .... .... 2812 d10c',
   /** La llamada a `Party_GetCount`, desde el principio de la huella. */
-  at: 0x14,
-} as const;
+  reads: 0x14,
+}] as const;
 
 /** Dónde está esa llamada en la mochila de esta versión, y lo que hay ahí con `cmp r0, #6; bne` detrás. Null si no aparece una sola vez. */
 export function findRoomSite({ base, code }: Overlay): { at: number; game: Uint8Array } | null {
-  const dv = new DataView(code.buffer, code.byteOffset, code.byteLength);
-  const want = ROOM.print.split(' ').map((h) => (h === '....' ? null : parseInt(h, 16)));
-  let found: number | null = null;
-  for (let a = 0; a + want.length * 2 <= code.length; a += 2) {
-    if (!want.every((h, i) => h === null || h === dv.getUint16(a + i * 2, true))) continue;
-    if (found !== null) return null;
-    found = a;
-  }
-  return found === null ? null : { at: base + found + ROOM.at, game: code.slice(found + ROOM.at, found + ROOM.at + 8) };
+  const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
+  const hit = findAlternative(finder, ROOM);
+  if (!hit) return null;
+  const at = hit.at + hit.reads;
+  return { at, game: code.slice(at - base, at - base + 8) };
 }
 
 /** Lo que se escribe: la llamada, a lo nuestro. */

@@ -24,7 +24,7 @@ export function writeFakeCode(
   };
   /** La constante del `ldr rX, [pc, …]` que hay en `at`. */
   const literal = (at: number, half: number, value: number) => put32(((at + 4) & ~3) + (half & 0xff) * 4, value);
-  const prints = Object.fromEntries(Object.entries(PRINTS).map(([n, p]) => [n, p.split(' ')])) as Record<BattleFunction, string[]>;
+  const prints = Object.fromEntries(Object.entries(PRINTS).map(([n, p]) => [n, p[0].print.split(' ')])) as Record<BattleFunction, string[]>;
   for (const name of Object.keys(PRINTS) as BattleFunction[]) {
     if (skip.includes(name)) continue;
     prints[name].forEach((h, i) => {
@@ -60,7 +60,7 @@ export function writeFakeWildCode(
   put32: (address: number, value: number) => void,
   { pointsTo = at.wildTask | 1 } = {},
 ): void {
-  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const) WILD_PRINTS[name].split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
+  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const) WILD_PRINTS[name][0].print.split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
   const reads = at.walkEncounter + WALK_READS_TASK;
   put16(reads, 0x4904);
   put32(((reads + 4) & ~3) + 4 * 4, pointsTo);
@@ -86,30 +86,30 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
     if (name === skip) continue;
     put(
       CATCH_AT[name],
-      fn.print.split(' ').map((h) => (h === '....' ? 0 : parseInt(h, 16))),
+      fn[0].print.split(' ').map((h) => (h === '....' ? 0 : parseInt(h, 16))),
     );
-    for (const site of Object.values(fn.sites)) if ('game' in site) put(CATCH_AT[name] + site.at, site.game);
+    for (const site of Object.values(fn[0].reads)) if ('game' in site) put(CATCH_AT[name] + site.at, site.game);
   }
-  call(CATCH_AT.selection + CATCH_FUNCTIONS.selection.sites.targetMenu.at, 0x0226303c);
-  call(CATCH_AT.itemInput + CATCH_FUNCTIONS.itemInput.sites.aim.at, 0x02253de0);
-  call(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.deleteBall.at, 0x02233f0c);
-  const sites = CATCH_FUNCTIONS.getPokemon.sites;
+  call(CATCH_AT.selection + CATCH_FUNCTIONS.selection[0].reads.targetMenu.at, 0x0226303c);
+  call(CATCH_AT.itemInput + CATCH_FUNCTIONS.itemInput[0].reads.aim.at, 0x02253de0);
+  call(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon[0].reads.deleteBall.at, 0x02233f0c);
+  const sites = CATCH_FUNCTIONS.getPokemon[0].reads;
   for (const [name, to] of [['memoInBattle', 0x02256814], ['partyAdd', 0x02074524], ['findBox', 0x02073d54], ['placeInBox', 0x02073bfc], ['dexCaughtInBattle', 0x0223c330]] as const) call(CATCH_AT.getPokemon + sites[name].at, to);
   // Las que se llaman desde esas: los datos de entrenador y las marcas de la Pokédex.
   call(0x02256814 + 0x50, 0x020720fc);
   call(0x0223c330 + 0x38, 0x0202a434);
   call(0x0223c330 - 0x26, 0x0202a36c);
-  if (wrong) put(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon.sites.caught.at, [0x4770]);
+  if (wrong) put(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon[0].reads.caught.at, [0x4770]);
   return { base: BASE, code };
 }
 
 
 /** La mochila de mentira (el trozo 8), con la llamada que cuenta el equipo. */
 export const BAG_OVERLAY_BASE = 0x0221be60;
-export const ROOM_AT = BAG_OVERLAY_BASE + 0x6f06 + ROOM.at;
+export const ROOM_AT = BAG_OVERLAY_BASE + 0x6f06 + ROOM[0].reads;
 export function fakeBagOverlay() {
   const code = new Uint8Array(0x10000);
   const dv = new DataView(code.buffer);
-  ROOM.print.split(' ').forEach((h, i) => dv.setUint16(0x6f06 + i * 2, h === '....' ? 0xf000 : parseInt(h, 16), true));
+  ROOM[0].print.split(' ').forEach((h, i) => dv.setUint16(0x6f06 + i * 2, h === '....' ? 0xf000 : parseInt(h, 16), true));
   return { base: BAG_OVERLAY_BASE, code };
 }
