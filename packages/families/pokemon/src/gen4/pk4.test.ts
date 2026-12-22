@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { decodePartyPk4, encodePartyPk4, monOrigin, PK4_PARTY_SIZE, type PartyMon, type StatSet } from './pk4';
+import { decodePartyPk4, encodePartyPk4, isHealthy, maxPp, monCare, monOrigin, PK4_PARTY_SIZE, type PartyMon, type StatSet } from './pk4';
 import { partyMon } from '../testing';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });
@@ -167,6 +167,56 @@ test('de dónde es y qué movimientos tiene', () => {
   dv.setUint16(0x90, 20, true);
   expect(monOrigin(encryptPid0(plain))).toEqual({ trainerId: 0x89abcdef, exp: 1348, language: 7, moves: [33, 45, 75, 0] });
   expect(monOrigin(new Uint8Array(PK4_PARTY_SIZE).fill(3))).toBeNull();
+});
+
+test('lo que cura un Centro Pokémon: PS, estado y, de cada movimiento, sus PP y sus Más PP', () => {
+  const plain = new Uint8Array(PK4_PARTY_SIZE);
+  const dv = new DataView(plain.buffer);
+  dv.setUint16(0x08, 152, true);
+  [33, 0, 75, 22].forEach((m, i) => dv.setUint16(0x28 + i * 2, m, true));
+  [35, 0, 4, 9].forEach((pp, i) => dv.setUint8(0x30 + i, pp));
+  [0, 0, 3, 1].forEach((ups, i) => dv.setUint8(0x34 + i, ups));
+  dv.setUint32(0x88, 8, true); // envenenado
+  dv.setUint16(0x8e, 7, true);
+  dv.setUint16(0x90, 20, true);
+  expect(monCare(encryptPid0(plain))).toEqual({
+    egg: false,
+    hp: 7,
+    maxHp: 20,
+    status: 8,
+    moves: [
+      { id: 33, pp: 35, ppUps: 0 },
+      { id: 75, pp: 4, ppUps: 3 },
+      { id: 22, pp: 9, ppUps: 1 },
+    ],
+  });
+  expect(monCare(new Uint8Array(PK4_PARTY_SIZE).fill(3))).toBeNull();
+});
+
+test('los PP máximos: cada Más PP suma un quinto de los base, sin decimales', () => {
+  expect([0, 1, 2, 3].map((ups) => maxPp(35, ups))).toEqual([35, 42, 49, 56]);
+  expect([0, 1, 2, 3].map((ups) => maxPp(5, ups))).toEqual([5, 6, 7, 8]);
+  expect(maxPp(1, 3)).toBe(1);
+});
+
+describe('en plena forma: nada que curar', () => {
+  const fine = { egg: false, hp: 20, maxHp: 20, status: 0, moves: [{ id: 33, pp: 35, ppUps: 0 }, { id: 75, pp: 35, ppUps: 2 }] };
+  const base = (id: number) => ({ 33: 35, 75: 25 })[id] ?? null;
+  test('con todos los PS, sin estado y con los PP al máximo', () => expect(isHealthy(fine, base)).toBe(true));
+  test('sin todos los PS, no', () => expect(isHealthy({ ...fine, hp: 19 }, base)).toBe(false));
+  test('envenenado, no', () => expect(isHealthy({ ...fine, status: 8 }, base)).toBe(false));
+  test('con un PP gastado, no', () => expect(isHealthy({ ...fine, moves: [fine.moves[0], { id: 75, pp: 34, ppUps: 2 }] }, base)).toBe(false));
+  test('si no se saben los PP de un movimiento, no se puede decir que sí', () => expect(isHealthy(fine, () => null)).toBe(false));
+  test('un huevo no se cura: siempre lo está', () => expect(isHealthy({ ...fine, egg: true, hp: 0 }, () => null)).toBe(true));
+});
+
+test('un huevo se dice', () => {
+  const plain = new Uint8Array(PK4_PARTY_SIZE);
+  const dv = new DataView(plain.buffer);
+  dv.setUint16(0x08, 152, true);
+  dv.setUint32(0x38, 1 << 30, true);
+  dv.setUint16(0x90, 20, true);
+  expect(monCare(encryptPid0(plain))?.egg).toBe(true);
 });
 
 test('los movimientos y sus PP están al principio del bloque B (0x28 y 0x30), sin los huecos vacíos', () => {

@@ -1,7 +1,7 @@
 # 0016. Instalador y actualizaciones con Squirrel y GitHub Releases
 
 - Fecha: 2026-12-12
-- Precisado por 0017: las versiones se publican solas al unir a `main`, sin borrador ni etiquetas a mano.
+- Precisado por 0017: release-please mantiene un PR de versión; al unirlo crea la etiqueta y el borrador, y la publicación sube el instalador y lo publica, sin pasos a mano.
 - Precisado por 0032: el núcleo fijado puede ser uno propio, compilado y publicado desde este repositorio.
 
 ## Contexto
@@ -32,7 +32,7 @@ La lógica de actualización vive en el proceso principal de la app y no es un p
 
 ## Consecuencias
 
-- Publicar es subir `version` en `apps/desktop/package.json`, empujar la etiqueta y pulsar un botón en GitHub.
+- Publicar es unir el PR de versión de release-please (ADR 0017).
 - `id`, `name` y `feedUrl` no se pueden cambiar: las apps instaladas dejarían de actualizarse.
 - Sin firma, Windows avisa en la primera instalación y, con el *Control inteligente de aplicaciones* activado, puede bloquearla. Las actualizaciones se fían de la cuenta de GitHub: quien la controle puede mandar código a los amigos.
 - Al desinstalar, Squirrel deja unos 4 MB suyos y, a veces, el ejecutable (250 MB) si Windows aún lo tiene cogido. Se asume: borrarlos después exige dejar un proceso oculto en marcha, que bloqueó la desinstalación en las pruebas y que un antivirus vería con malos ojos en una app sin firma. Volver a instalar los limpia.

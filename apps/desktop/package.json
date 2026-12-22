@@ -1,7 +1,7 @@
 {
   "name": "@ss-link/desktop",
   "productName": "ss-link",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Juega a juegos de consola con amigos por internet",
   "private": true,
   "license": "GPL-3.0-or-later",

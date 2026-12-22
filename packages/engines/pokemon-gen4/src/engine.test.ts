@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, POKEDEX, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -249,6 +249,18 @@ describe('la historia de la partida (ADR 0030)', () => {
     if (isUnavailable(story)) throw new Error(story.reason);
     expect(isUnavailable(story.run())).toBe(true);
     expect(story.catchUp(['gym-falkner'])).toEqual([]);
+  });
+});
+
+describe('curar el equipo (ADR 0063)', () => {
+  test('con memoria del juego la ofrece; sin el mapa en marcha, aún no se puede', () => {
+    const care = activate(exact, realLikeRam()).get(PARTY_CARE);
+    if (isUnavailable(care)) throw new Error(care.reason);
+    expect(care.blocked()).toBe('not-on-field');
+  });
+
+  test('sin memoria donde escribir, no la ofrece', () => {
+    expect(isUnavailable(activate(exact, realLikeRam(), 'IPGS', false).get(PARTY_CARE))).toBe(true);
   });
 });
 

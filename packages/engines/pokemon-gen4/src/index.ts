@@ -1,5 +1,5 @@
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, MEMORY, ROM } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -16,6 +16,8 @@ import { SurfMount } from './overworld/surf-mount';
 import { GameCaller } from './overworld/game-call';
 import { installInteraction, type Interaction } from './overworld/interaction';
 import { createOverworld } from './overworld/overworld';
+import { loadBasePp } from './party-care/base-pp';
+import { HgssPartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
@@ -165,6 +167,27 @@ export const gen4Engine: EnginePlugin = {
         ...(romFile ? { battleCode: () => openOverlay(romFile, BATTLE_OVERLAY), bagCode: () => openOverlay(romFile, BAG_OVERLAY) } : {}),
       });
       if (romFile) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
+      // Curar el equipo (ADR 0063): lo hace el juego, por el mismo `caller` que el mapa. Los PP base se leen de la ROM una sola vez, al
+      // mirarlos por primera vez; sin ellos, nunca se da el equipo por curado.
+      let basePp: ReadonlyMap<number, number> | null = null;
+      let askedPp = false;
+      provided.push(ctx.capabilities.provide(PARTY_CARE, new HgssPartyCare({
+        read: (address, length) => memory.read(region, { address, length }),
+        field: () => watch.read(),
+        caller,
+        party: () => save()?.party ?? null,
+        fighting() {
+          const battle = ctx.capabilities.get(BATTLE);
+          return !isUnavailable(battle) && !isUnavailable(battle.read());
+        },
+        basePp(move) {
+          if (!askedPp && romFile) {
+            askedPp = true;
+            loadBasePp(romFile).then((pp) => (basePp = pp), () => undefined);
+          }
+          return basePp?.get(move) ?? null;
+        },
+      }), 'engine'));
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).

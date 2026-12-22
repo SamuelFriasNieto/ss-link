@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { BATTLE, type BattleReader, type BattleSide, GAME_TEXT, lookOf, PARTY, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
+import { BATTLE, type BattleReader, type BattleSide, type CareBlock, GAME_TEXT, lookOf, PARTY, PARTY_CARE, type PartyCare, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { StatusMsg } from '../messages';
@@ -186,5 +186,95 @@ describe('statusPanelLogic', () => {
     frames(12);
     await ui({ t: 'sprites', looks: [lookOf(chikorita)] });
     expect(posted.filter((m) => (m as { t?: string }).t !== 'names')).toEqual([]); // los nombres de la activación ya salieron
+  });
+});
+
+// ADR 0063: curar el equipo desde el panel, con la función del propio juego.
+describe('curar el equipo', () => {
+  const careWorld = () => {
+    const t = ctx();
+    t.c.capabilities.provide(PARTY, { read: () => ({ mons: [chikorita], source: 'engine' }) }, 'engine');
+    const game = { blocked: null as CareBlock | null, answer: 'started' as ReturnType<PartyCare['heal']>, healing: false, asked: 0 };
+    const care: PartyCare = {
+      blocked: () => game.blocked,
+      heal: () => (game.asked++, game.answer === 'started' && (game.healing = true), game.answer),
+      healing: () => game.healing,
+    };
+    t.c.capabilities.provide(PARTY_CARE, care, 'engine');
+    statusPanelLogic.activate(t.c);
+    const results = () => t.posted.filter((m) => (m as { t?: string }).t === 'heal-result');
+    return { ...t, game, results };
+  };
+
+  test('con el equipo va si ahora se puede curar, o por qué no', () => {
+    const { posted, frames, game } = careWorld();
+    frames(6);
+    expect(posted.at(-1)).toEqual({ party: { mons: [chikorita], source: 'engine' }, care: null });
+    game.blocked = 'battle';
+    frames(6);
+    expect(posted.at(-1)).toMatchObject({ care: 'battle' });
+  });
+
+  test('sin la capacidad, el equipo va sin nada de curar: el panel no enseña el botón', () => {
+    const { c, posted, frames } = ctx();
+    c.capabilities.provide(PARTY, { read: () => ({ mons: [chikorita], source: 'engine' }) }, 'engine');
+    statusPanelLogic.activate(c);
+    frames(6);
+    expect(posted.at(-1)).not.toHaveProperty('care');
+  });
+
+  test('al pedirlo, el juego cura y se avisa cuando lo ha hecho', async () => {
+    const { ui, frames, game, results } = careWorld();
+    await ui({ t: 'heal' });
+    frames(1);
+    expect(game.asked).toBe(1);
+    expect(results()).toEqual([]);
+    game.healing = false; // el juego avanza
+    frames(1);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'healed' }]);
+    frames(60);
+    expect(game.asked).toBe(1);
+  });
+
+  test('si la app está pidiendo otra cosa al juego, lo vuelve a intentar', async () => {
+    const { ui, frames, game, results } = careWorld();
+    game.answer = 'busy';
+    await ui({ t: 'heal' });
+    frames(3);
+    expect(game.asked).toBe(3);
+    game.answer = 'started';
+    frames(1);
+    game.healing = false;
+    frames(1);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'healed' }]);
+  });
+
+  test('si no se puede, dice por qué y no insiste', async () => {
+    const { ui, frames, game, results } = careWorld();
+    game.answer = 'healthy';
+    await ui({ t: 'heal' });
+    frames(10);
+    expect(game.asked).toBe(1);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'healthy' }]);
+  });
+
+  test('si el juego no lo hace en unos segundos, se rinde y lo dice', async () => {
+    const { ui, frames, game, results } = careWorld();
+    game.answer = 'busy';
+    await ui({ t: 'heal' });
+    frames(299);
+    expect(results()).toEqual([]);
+    frames(1);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'timeout' }]);
+    frames(30);
+    expect(results()).toHaveLength(1);
+  });
+
+  test('dos peticiones seguidas son una sola cura', async () => {
+    const { ui, frames, game } = careWorld();
+    await ui({ t: 'heal' });
+    await ui({ t: 'heal' });
+    frames(5);
+    expect(game.asked).toBe(1);
   });
 });

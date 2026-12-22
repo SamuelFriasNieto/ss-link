@@ -296,3 +296,70 @@ test('pide por su canal los sprites del equipo, y que lleguen no toca lo demás 
   send({ t: 'sprite', key: 'otro', sprite: null });
   expect(screen.getByText('CHIKORITA')).toBeTruthy();
 });
+
+// ADR 0063: el botón de curar, junto al título.
+describe('curar el equipo', () => {
+  const team = { mons: [mon('Poto', 155)], source: 'engine' as const };
+  const healButton = () => screen.queryByRole('button', { name: /curar/i });
+
+  test('sin `care`, no hay botón: este juego no sabe curar', () => {
+    const { ch, send } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ party: team });
+    expect(healButton()).toBeNull();
+  });
+
+  test('tampoco si en esta versión no se sabe hacer', () => {
+    const { ch, send } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ party: team, care: 'unsupported' });
+    expect(healButton()).toBeNull();
+  });
+
+  test('se puede: al pulsar lo pide, dice que está curando y, cuando el juego acaba, que está como nuevo', () => {
+    const { ch, send, asked } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ party: team, care: null });
+    const button = healButton()!;
+    expect(button.getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(button);
+    expect(asked).toContainEqual({ t: 'heal' });
+    expect(button.textContent).toMatch(/Curando/);
+    send({ t: 'heal-result', result: 'healed' });
+    expect(screen.getByRole('status').textContent).toBe('¡Tu equipo está como nuevo!');
+    expect(button.textContent).toMatch(/^Curar$/);
+  });
+
+  test('mientras cura, otro clic no pide otra vez', () => {
+    const { ch, send, asked } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ party: team, care: null });
+    fireEvent.click(healButton()!);
+    fireEvent.click(healButton()!);
+    expect(asked.filter((m) => 't' in m && m.t === 'heal')).toHaveLength(1);
+  });
+
+  test.each([
+    ['battle', 'No se puede durante un combate'],
+    ['not-on-field', 'Sal al mapa para curar'],
+    ['healthy', 'Tu equipo ya está en plena forma'],
+  ] as const)('con %s, desactivado y con el motivo al pasar el ratón; un clic no pide nada', (care, why) => {
+    const { ch, send, asked } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ party: team, care });
+    const button = healButton()!;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.getAttribute('title')).toBe(why);
+    fireEvent.click(button);
+    expect(asked.filter((m) => 't' in m && m.t === 'heal')).toEqual([]);
+  });
+
+  test('si no se ha podido, lo dice', () => {
+    const { ch, send } = channel();
+    render(<StatusPanel channel={ch} />);
+    send({ party: team, care: null });
+    fireEvent.click(healButton()!);
+    send({ t: 'heal-result', result: 'timeout' });
+    expect(screen.getByRole('status').textContent).toBe('El juego no ha respondido: prueba otra vez');
+  });
+});

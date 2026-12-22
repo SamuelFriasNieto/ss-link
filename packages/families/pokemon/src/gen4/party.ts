@@ -5,10 +5,11 @@ import { decodePartyPk4, emptyPartyPk4, PK4_PARTY_SIZE, type PartyMon } from './
 export const PARTY_CAPACITY = 6;
 const HEADER = 8;
 
-function header(view: MemoryView, addr: number): number | null {
-  if (view.u32(addr) !== PARTY_CAPACITY) return null;
+function header(view: MemoryView, addr: number, anyCapacity = false): number | null {
+  const capacity = view.u32(addr);
+  if (capacity === null || (anyCapacity ? capacity < 1 || capacity > PARTY_CAPACITY : capacity !== PARTY_CAPACITY)) return null;
   const count = view.u32(addr + 4);
-  if (count === null || count < 1 || count > PARTY_CAPACITY) return null;
+  if (count === null || count < 1 || count > capacity) return null;
   return view.contains(addr, HEADER + PARTY_CAPACITY * PK4_PARTY_SIZE) ? count : null;
 }
 
@@ -22,9 +23,13 @@ const BROKEN = 0b100;
  * El juego descifra un Pokémon en su sitio, lo usa y lo vuelve a cifrar, y con varios en el equipo es fácil mirar justo a
  * medias (comprobado con seis: 4 de cada 10 fotogramas). Con `before`, la lectura anterior, ese Pokémon sigue como estaba en ella:
  * se reconoce por su PID, que no va cifrado.
+ *
+ * Con `anyCapacity`, vale también una capacidad de 1 a 6 (el sitio siempre es el de 6): en un combate de dos
+ * entrenadores de un lado, el juego crea con capacidad 3 el equipo de combate del segundo. Sin ella, solo 6, que es lo
+ * que distingue un equipo al buscarlo por la memoria.
  */
-export function readParty(view: MemoryView, addr: number, before: readonly PartyMon[] = []): PartyMon[] | null {
-  const count = header(view, addr);
+export function readParty(view: MemoryView, addr: number, before: readonly PartyMon[] = [], { anyCapacity = false } = {}): PartyMon[] | null {
+  const count = header(view, addr, anyCapacity);
   if (count === null) return null;
   const mons: PartyMon[] = [];
   for (let i = 0; i < count; i++) {

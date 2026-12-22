@@ -45,10 +45,13 @@ const pointerAt = (view: MemoryView, addr: number): number | null => {
   return p !== null && p !== 0 && view.contains(p) ? p : null;
 };
 
-/** Un equipo de combate entero: todos sus Pokémon se descifran, o están en `before` (la lectura anterior). */
+/**
+ * Un equipo de combate entero: todos sus Pokémon se descifran, o están en `before` (la lectura anterior). Con cualquier
+ * capacidad: el del combatiente 2 de un combate en pareja el juego lo crea con 3.
+ */
 const fullParty = (view: MemoryView, addr: number | null, before: readonly PartyMon[] = []): PartyMon[] | null => {
   if (addr === null) return null;
-  const mons = readParty(view, addr, before);
+  const mons = readParty(view, addr, before, { anyCapacity: true });
   return mons && mons.length === view.u32(addr + 4) ? mons : null;
 };
 
@@ -80,7 +83,7 @@ export function readBattle(view: MemoryView, root: number, playerPids: ReadonlyS
     return mons?.some((m) => playerPids.has(m.pid)) ? mons : null;
   };
   // En un combate en pareja, el compañero (el que se une al combate del retado) no es el combatiente 0: su juego pone ahí
-  // al retado, y a él en el 2 (+0x70). Comprobado con dos partidas de HeartGold EU en `tools/duo-battle`.
+  // al retado, y a él en el 2 (+0x70), con un equipo de capacidad 3. Lo comprueba el caso `ganar` de `tools/duo-battle`.
   const first = yours(BATTLE_LAYOUT.player);
   const me = first ? PLAYER : PLAYER2;
   const player = first ?? (multi ? yours(BATTLE_LAYOUT.ally) : null);

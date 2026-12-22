@@ -456,3 +456,28 @@ export interface Pokedex {
 
 /** Sin respaldo de familia: cada motor sabe dónde guarda su juego la Pokédex. */
 export const POKEDEX = defineKey<Pokedex>('pokemon.pokedex');
+
+/**
+ * Por qué ahora no se puede curar el equipo (ADR 0063): en un combate, fuera del mapa libre (un diálogo, una puerta,
+ * una escena; lo que el juego cuente como tal), en plena forma (nada que curar) o porque en esta versión no se sabe hacer.
+ */
+export type CareBlock = 'battle' | 'not-on-field' | 'healthy' | 'unsupported';
+
+/**
+ * Curar el equipo como en un Centro Pokémon (ADR 0063): todos los PS, sin estado y los PP al máximo. Lo hace el propio
+ * juego, solo con el mapa en marcha y libre. Cambia la partida en memoria: queda en el `.sav` cuando el jugador guarda.
+ */
+export interface PartyCare {
+  /** Null si ahora se puede curar; si no, por qué. Barato: se puede mirar en cada refresco. */
+  blocked(): CareBlock | null;
+  /**
+   * Pide al juego que cure el equipo: `started` si lo hará en cuanto avance; `busy` si el juego está haciendo otra cosa
+   * por la app y hay que volver a pedirlo; o por qué no. Con una cura a medias no se pide otra.
+   */
+  heal(): 'started' | 'busy' | CareBlock;
+  /** Si la última cura pedida aún no se ha hecho. */
+  healing(): boolean;
+}
+
+/** Sin respaldo de familia: cada motor sabe cómo cura su juego. */
+export const PARTY_CARE = defineKey<PartyCare>('pokemon.party-care');

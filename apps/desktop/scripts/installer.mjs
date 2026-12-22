@@ -1,6 +1,6 @@
 // Construye el instalador de Windows (ADR 0016) en apps/desktop/installer/. Uso:
 //   pnpm --filter @ss-link/desktop installer [--version=0.3.1] [--previous=<carpeta>] [--test]
-// Sin `--version`, la de package.json (al publicar la elige tools/release/next.mjs, ADR 0017); `--previous` es una carpeta con el RELEASES y el
+// Sin `--version`, la de package.json (al publicar, la que eligió release-please, ADR 0017); `--previous` es una carpeta con el RELEASES y el
 // paquete completo (*-full.nupkg) de la versión anterior, para crear además el diferencial; `--test` hace la variante de prueba.
 import { createPackageWithOptions, extractFile, listPackage } from '@electron/asar';
 import { packager } from '@electron/packager';
