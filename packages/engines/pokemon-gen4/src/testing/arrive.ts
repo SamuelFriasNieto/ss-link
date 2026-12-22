@@ -1,4 +1,4 @@
-// Lleva al jugador a una casilla en un juego donde aún no se puede pedir (`travel`), cambiando una copia de la partida.
+// Lleva al jugador a una casilla sin pedírselo al juego (`travel`), cambiando una copia de la partida.
 import type { Program } from '../game';
 import { lastHalf, crc16 } from '../story/cartridge';
 

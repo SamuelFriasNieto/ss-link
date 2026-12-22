@@ -1,4 +1,4 @@
-import { dataForMatch, isComplete } from './game';
+import { dataForMatch, hasMap, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
@@ -25,7 +25,6 @@ import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT, readBadges } from './story/story';
 import { gameText } from './text/names';
 import { consoleHour } from './wild/console-hour';
-import { runningField } from './wild/running-field';
 import { wildOf } from './wild/wild-encounters';
 import { type GameVersion, loadVersions } from './versions';
 
@@ -36,9 +35,7 @@ export { gameText } from './text/names';
 const versions = loadVersions();
 
 /** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
-const NEEDS_ALL: Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, PLAYER_BATTLE, STORY,
-];
+const NEEDS_ALL: Key<unknown>[] = [DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE, STORY];
 const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
@@ -102,27 +99,23 @@ export const gen4Engine: EnginePlugin = {
     const region = memory?.regions()[0]?.name;
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
     // comparten los amigos del mapa, la historia (ADR 0030) y los salvajes.
-    const watch = isComplete(game) && memory && region !== undefined ? watchField(memory, region) : null;
+    const map = hasMap(game) ? game : null;
+    const watch = map && memory && region !== undefined ? watchField(memory, region, map) : null;
     // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
     const hour = consoleHour(ctx.ports.get(EMULATOR));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
-    if (memory && region !== undefined && game.field) {
-      const field = watch ? () => watch.read()?.at ?? null : runningField(memory, region, game.field);
-      const wild = wildOf(game, { memory, region, rom: romFile, field, block, hour });
+    if (memory && region !== undefined && watch) {
+      const wild = wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour });
       if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild, 'engine'));
     }
     const dispose = () => provided.forEach((d) => d.dispose());
-    if (!isComplete(game)) {
-      for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
-      return { dispose };
-    }
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
-    const caller = memory && region !== undefined ? new GameCaller(memory, region, game) : undefined;
+    const caller = memory && region !== undefined && map ? new GameCaller(memory, region, map) : undefined;
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
     // solo si se puede leer la ROM. Los dos buscan en el mismo trozo del mapa, que se lee una vez.
     let fieldOverlay: ReturnType<typeof openOverlay> | null = null;
-    const fieldCode = romFile ? () => (fieldOverlay ??= openOverlay(romFile, game.fieldOverlay)) : null;
-    const monLook = memory && region !== undefined && fieldCode ? new FollowerLook({ memory, region, fieldCode }) : undefined;
+    const fieldCode = romFile && map ? () => (fieldOverlay ??= openOverlay(romFile, map.fieldOverlay)) : null;
+    const monLook = memory && region !== undefined && fieldCode && game.followMon ? new FollowerLook({ memory, region, fieldCode }) : undefined;
     const surf = memory && region !== undefined && fieldCode ? new SurfMount({ memory, region, fieldCode }) : undefined;
     // El panel y los amigos en el mapa comparten la misma interacción. Registrar la capacidad
     // no instala los enganches, ni siquiera en una ROM que los admita (ADR 0058).
@@ -135,10 +128,16 @@ export const gen4Engine: EnginePlugin = {
         installed?.cancel();
       },
     };
-    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk, surf, game.hiddenMaps);
-    // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
-    provided.push(ctx.capabilities.provide(OVERWORLD, overworld, 'engine'));
-    if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
+    if (map) {
+      const overworld = createOverworld(ctx, map, { shared: watch ?? undefined, calls: caller, monLook, talk, surf });
+      provided.push(ctx.capabilities.provide(OVERWORLD, overworld, 'engine'));
+      // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
+      if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
+    }
+    if (!isComplete(game)) {
+      for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
+      return { dispose };
+    }
     if (watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {

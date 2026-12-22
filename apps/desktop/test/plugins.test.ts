@@ -28,15 +28,15 @@ test('la app no lleva el explorador de memoria', () => {
   expect(plugins.features.map((f) => f.id)).not.toContain('memory-explorer');
 });
 
-test('con un juego a medio hacer, la columna dice qué falta y lo demás funciona', () => {
+// Platino aún no ofrece la historia ni los combates en pareja, pero ninguna funcionalidad entera depende de eso.
+test('con Platino, todas las funcionalidades están disponibles y la columna no avisa de nada', () => {
   const match = plugins.engines.map((e) => e.identify({ sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' })).find((m) => m);
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, { channel: () => ({ post: () => {}, on: () => ({ dispose() {} }) }) });
   ports.set(MEMORY, { regions: () => [{ name: 'main', base: 0x02000000, size: 0x400000 }], read: () => null, write: () => false, writeCode: () => false, checkpoint: () => null });
   ports.set(NETWORK, { channel: () => ({ send: () => {}, on: () => ({ dispose() {} }) }), peers: () => [], onPeers: () => ({ dispose() {} }) } as never);
   const session = startSession({ rom: { sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' }, match: match! }, plugins, ports);
-  expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([
-    'Amigos en el mapa: Todavía no está hecho para este juego.',
-  ]);
+  expect(session.features.map((f) => f.id)).toContain('friends-on-map');
+  expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([]);
   session.dispose();
 });

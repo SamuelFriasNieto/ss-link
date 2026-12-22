@@ -1,6 +1,6 @@
-import { type Memory, type Emulator } from '@ss-link/core';
+import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
-import { game } from '../game';
+import { dataForMatch, hasMap, type MapProgram } from '../game';
 import { GameCaller } from '../overworld/game-call';
 import { watchField } from '../overworld/field-watch';
 
@@ -9,13 +9,20 @@ const TRAVEL = fingerprint('b530 b085 1c04 9808 9100 9003 9809 2120 9004 200b 92
 /** Otra función es igual salvo por la tarea que lanza. La de esta va justo detrás de ella. */
 const TRAVEL_TASK = { readAt: 26 * 2, after: 0x91 };
 
-export function travel(emu: Emulator & Memory, destination: { map: number; x: number; y: number; facing?: number }) {
-  const field = watchField(emu, 'main').read();
+/** Los datos del mapa del juego que se prueba. */
+export function mapProgram(match: EngineMatch): MapProgram {
+  const program = dataForMatch(match);
+  if (!hasMap(program)) throw new Error('Faltan los datos del mapa de ' + match.label);
+  return program;
+}
+
+export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {
+  const field = watchField(emu, 'main', program).read();
   if (!field) throw new Error('No hay mapa en marcha');
   const code = new CodeFinder(emu.read('main')!);
   const at = code.only(TRAVEL, (a) => code.pointerAt(a + TRAVEL_TASK.readAt) === a + TRAVEL_TASK.after);
   if (at === null) throw new Error('No encuentro la función que lleva al jugador a otro mapa');
-  const caller = new GameCaller(emu, 'main', game);
+  const caller = new GameCaller(emu, 'main', program);
   const args = [field.at, destination.map, 0xffffffff, destination.x, destination.y, destination.facing ?? 0];
   if (!caller.start(field.playerTask, { func: at, args })) throw new Error('El juego no admite ahora una llamada');
   for (let i = 0; i < 60 && caller.running(); i++) emu.runFrame();

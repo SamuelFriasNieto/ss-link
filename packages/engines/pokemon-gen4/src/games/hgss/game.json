@@ -48,6 +48,7 @@
   "saving": [2005, 2006],
   "saves": [[254, 0, 12, 128], [67, 2]],
   "common": {"from": 2000, "to": 2500},
+  "scriptContexts": 3,
   "halves": [0, 262144],
   "footer": {"size": 16, "count": 0, "length": 4, "crc": 14},
   "blockHeader": 16,

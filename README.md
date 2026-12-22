@@ -137,9 +137,9 @@ Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la exp
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
-**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. Los amigos en el mapa, la historia y los combates en pareja aún no están.
+**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. A quien juega a Platino como tú lo ves además en el mapa. Hablar con él, la historia y los combates en pareja aún no están.
 
-**Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
+**Amigos en el mapa.** Con HeartGold, SoulSilver o Platino, en cualquier idioma que la app reconozca, los demás jugadores de la sala que estén en tu región andan por tu juego como un personaje más. En HeartGold y SoulSilver, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
 - Al que hace Surf se le ve en el agua, sobre su Pokémon de Surf. Al que usa Vuelo no se le ve mientras vuela: aparece donde llega. En bici, haciendo Surf o donde el juego no deja sacar al Pokémon, se le ve sin él.
@@ -265,7 +265,7 @@ pnpm --filter @ss-link/tools free-memory -- "ruta/a/la.rom.nds" copia.sav [--cas
 
 ## Comprobar los amigos en el mapa
 
-Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio.
+Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio. Vale también para Platino, sin lo del Pokémon que sigue ni `--interaccion`; con `--casilla mapa,x,y` empieza en otro sitio.
 
 ```bash
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas" --dialogo --interaccion

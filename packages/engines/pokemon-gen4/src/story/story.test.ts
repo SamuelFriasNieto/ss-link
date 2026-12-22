@@ -1,6 +1,7 @@
 import { EMULATOR, type Emulator, isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
 import { encodeText4, type Story } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { game as hgss } from '../game';
 import { watchField } from '../overworld/field-watch';
 import { blockAt } from '../save-block';
 import { FakeGame } from '../test/fake-game';
@@ -74,7 +75,7 @@ function start({ map = NEW_BARK, name = 'LIRA', version = 8 } = {}) {
     [++count, SAVED_SIZE, 0x20060623, 0].forEach((v, i) => footer.setUint32(i * 4, v, true));
     footer.setUint16(14, crc16(sram.subarray(at, at + SAVED_SIZE - 16)), true);
   };
-  const story: Story = createStory({ ports, memory: () => game.memory.read('main') }, blockAt(POINTER), SAVE_LAYOUT, watchField(game.memory, 'main'));
+  const story: Story = createStory({ ports, memory: () => game.memory.read('main') }, blockAt(POINTER), SAVE_LAYOUT, watchField(game.memory, 'main', hgss));
   const putKeyItem = (slot: number, item: number) => game.w(KEY_ITEMS + 4 * slot, item | (1 << 16));
   const goTo = (to: number) => game.w(BLOCK + SAVE_LAYOUT.location, to);
   const items = () => pocket(ITEMS, 165).map(([item]) => item);

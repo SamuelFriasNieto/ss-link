@@ -60,6 +60,21 @@ describe('GameCaller: pedirle al juego que ejecute una de sus funciones', () => 
     expect(game.friends.map((f) => f.id)).toEqual([232, 233]);
   });
 
+  test('mientras el juego aún la está ejecutando sigue pendiente, y otra no cambia lo que se le ha pedido', () => {
+    const { game, caller, task, create } = start();
+    const seen: unknown[] = [];
+    game.whileCreating = () => {
+      seen.push(caller.running(), caller.result(), create({ id: 233, flags: 0 }));
+      // Tampoco quien no sabe de esa llamada: otro GameCaller, o el mismo tras cargar un estado.
+      seen.push(new GameCaller(game.memory, 'main', hgss).start(task(), { func: REMOVE, args: [0] }));
+    };
+    create();
+    game.tick();
+    expect(seen).toEqual([true, null, false, false]);
+    expect(caller.running()).toBe(false);
+    expect(game.friends.map((f) => f.id)).toEqual([232]);
+  });
+
   test('con el código aún enganchado, otro GameCaller tampoco lo engancha dos veces (el juego se colgaría)', () => {
     const { game, task, create } = start();
     create(); // p. ej. un estado guardado justo en este momento y cargado después

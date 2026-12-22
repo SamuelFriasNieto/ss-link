@@ -77,7 +77,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   let fieldPointer = 0;
   const field = () => {
     fieldPointer ||= findGameCode(view())?.fieldPointer ?? 0;
-    const f = fieldPointer ? readField(emu, 'main', fieldPointer) : 'none';
+    const f = fieldPointer ? readField(emu, 'main', fieldPointer, game) : 'none';
     return typeof f === 'string' ? null : f;
   };
   let known: ReturnType<typeof findBattleCode> | null = null;
@@ -217,7 +217,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const f = field();
         return f && { map: f.map, x: f.location.x, z: f.location.z, busy: f.busy };
       }
-      case 'travel': return travel(emu, o);
+      case 'travel': return travel(emu, game, o);
       case 'unbeat': {
         // La bandera de entrenador vencido (1360 + número), en la copia en memoria.
         const block = saveBlock();

@@ -29,7 +29,8 @@ const BOX_AT = 0x80;
 const MARK = 0x4b4c5353; // "SSLK"
 
 /** Los campos del buzón, en palabras. Si cambian, cambia el código. */
-const BOX = { func: 0, args: 1, ifAddress: 8, ifValue: 9, tagId: 10, tagFlags: 11, original: 12, result: 13 } as const;
+const BOX = { func: 0, args: 1, ifAddress: 8, ifValue: 9, tagId: 10, tagFlags: 11, original: 12, result: 13, busy: 14 } as const;
+const BOX_WORDS = BOX.busy + 1;
 const MAX_ARGS = 7;
 
 /** En una tarea (`SysTask`): la función que se ejecuta en cada fotograma. */
@@ -39,21 +40,24 @@ const TASK_FUNC = 20;
 const CODE = [
   0xb5f0, 0xb083,         // push {r4-r7, lr}; sub sp, #12
   0x1c04, 0x1c0d,         // r4 = tarea, r5 = sus datos
-  0x4e13,                 // r6 = buzón
+  0x4e14,                 // r6 = buzón
   0x6b30, 0x6160,         // tarea.func = original
+  0x63b4,                 // buzón.ocupado = tarea
   0x6a30, 0x2800, 0xd003, // ¿hay condición?
   0x6800, 0x6a71, 0x4288, //   [ifAddress] == ifValue
-  0xd117,                 //   si no, al final
+  0xd116,                 //   si no, al final
   0x6970, 0x69b1, 0x69f2, // args 4, 5 y 6, a la pila
   0x9000, 0x9101, 0x9202,
   0x6870, 0x68b1, 0x68f2, 0x6933, // args 0 a 3
   0x6837, 0x47b8,         // func(…)
-  0x6370, 0x46c0,         // buzón.resultado = lo que contesta (y nada, para que la constante de detrás quede alineada)
+  0x6370,                 // buzón.resultado = lo que contesta
   0x2800, 0xd007,         // ¿ha creado algo?
   0x6ab1, 0x2900, 0xd004, //   ¿hay que marcarlo?
   0x6081,                 //   objeto.id = tagId
   0x6802, 0x6af1, 0x430a, 0x6002, // objeto.flags |= tagFlags
-  0x1c20, 0x1c29, 0x6b33, 0x4798, // original(tarea, datos)
+  0x6b33,                 // r3 = original
+  0x2000, 0x63b0,         // buzón.ocupado = 0: desde aquí puede llegar otra llamada
+  0x1c20, 0x1c29, 0x4798, // original(tarea, datos)
   0xb003, 0xbdf0,         // add sp, #12; pop {r4-r7, pc}
 ];
 
@@ -86,10 +90,12 @@ export class GameCaller {
     const original = this.u32(task + TASK_FUNC);
     if (original === null || original < this.area.ram.from || original >= this.area.ram.to) return false;
     const base = this.freePlace();
+    // Otro GameCaller, o el de antes de cargar un estado, puede tener una llamada a medio ejecutar.
+    if (base !== null && this.busy(base)) return false;
     // Un enganche a nuestro bloque (de esta versión del código o de otra) se llamaría a sí mismo, y mientras esté no se
     // puede cambiar el código.
     if (base === null || (original >= base && original < base + SIZE) || !this.install(base)) return false;
-    const box = new Array<number>(BOX.result + 1).fill(0);
+    const box = new Array<number>(BOX_WORDS).fill(0);
     box[BOX.func] = call.func | 1;
     call.args.forEach((v, i) => (box[BOX.args + i] = v));
     if (call.onlyIf) [box[BOX.ifAddress], box[BOX.ifValue]] = [call.onlyIf.address, call.onlyIf.value];
@@ -101,10 +107,16 @@ export class GameCaller {
     return true;
   }
 
-  /** Si la última llamada sigue pendiente. Deja de estarlo al hacerse o si el juego ha deshecho la tarea. */
+  /**
+   * Si la última llamada sigue pendiente. Deja de estarlo al acabar o si el juego ha deshecho la tarea. Un fotograma puede
+   * terminar con el juego en mitad de ella (crear un personaje en un mapa con muchos tarda): hasta que acabe, el buzón es suyo.
+   */
   running(): boolean {
-    return this.task !== 0 && this.base !== null && this.u32(this.task + TASK_FUNC) === this.hook(this.base);
+    return this.task !== 0 && this.base !== null && (this.u32(this.task + TASK_FUNC) === this.hook(this.base) || this.busy(this.base));
   }
+
+  /** ¿Está el juego ejecutando ahora nuestro código? Solo vale si lo que hay ahí es nuestro. */
+  private busy = (base: number) => this.u32(base) === MARK && (this.u32(base + BOX_AT + BOX.busy * 4) ?? 0) !== 0;
 
   /**
    * Lo que ha contestado la función de la última llamada, o null si sigue pendiente o no se ha pedido ninguna. También es

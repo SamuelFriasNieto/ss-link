@@ -46,8 +46,8 @@ type Companion = Tile & {
 export interface TestData {
   program: string;
   /**
-   * La bandera de `arriveAt`, en un juego al que aún no se le puede pedir que lleve al jugador (`travel`): las
-   * herramientas que solo leen lo llevan cambiando su copia de la partida.
+   * La bandera de `arriveAt`, en un juego donde los combates aún solo se leen: las herramientas que no usan el motor para
+   * escribir llevan al jugador cambiando su copia de la partida.
    */
   continueFlag?: number;
   VARS: number;
@@ -56,6 +56,8 @@ export interface TestData {
   scenes: Role<Case[]>;
   dialogue: Role<Tile>;
   outside: Role<Tile>;
+  /** Dónde se toca «Guardar» en la pantalla de abajo; sin ello, está en un menú que se abre con X. */
+  saveTouch?: { x: number; y: number };
   maps: number;
   samples: number[];
   storyBoss: Role<{ key: string }>;

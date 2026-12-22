@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { dataFor, games, isComplete, parseGame } from './game';
+import { dataFor, games, hasMap, isComplete, parseGame } from './game';
 import raw from './games/hgss/game.json';
 import pt from './games/pt/game.json';
 import { loadVersions } from './versions';
@@ -80,4 +80,18 @@ test('el hueco del acompañante es opcional y debe caber en el combate', () => {
   expect(() => parseGame({ ...raw, setup: { ...setup, outOfBall: raw.setupSize } })).toThrow();
   expect(() => parseGame({ ...raw, repel: { part: 256, offset: 0 } })).toThrow();
   expect(() => parseGame({ ...raw, partnerFlag: -1 })).toThrow();
+});
+
+test('para poner personajes en el mapa hacen falta sus datos, pero no todos los del motor', () => {
+  expect(hasMap(dataFor('heart-gold'))).toBe(true);
+  expect(hasMap(dataFor('platinum'))).toBe(true);
+  for (const key of ['field', 'object', 'commands', 'common', 'scriptContexts', 'saves', 'ram', 'fieldOverlay']) expect(hasMap(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
+  expect(() => parseGame({ ...pt, playerSprites: { boy: [-1], girl: [211] } })).toThrow();
+  expect(() => parseGame({ ...pt, playerSprites: { boy: [210] } })).toThrow();
+  expect(() => parseGame({ ...pt, undergroundMaps: [-1] })).toThrow();
+});
+
+test('lo que el mapa da por común a la generación es igual en los dos programas', () => {
+  for (const key of ['camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag'] as const) expect(pt[key], key).toEqual(raw[key]);
+  expect({ ...pt.object, size: 0 }).toEqual({ ...raw.object, size: 0 });
 });

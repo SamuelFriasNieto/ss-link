@@ -96,7 +96,7 @@ export function planOverlay(msg: FriendsOnMapMsg, followed: readonly string[], s
       : friend.where.kind === 'near' && friend.where.tiles > 0
         ? Math.atan2(friend.where.dy, friend.where.dx)
         : null;
-    if (angle !== null) arrows.push({ screen: spot?.screen ?? 0, ...onEdge(angle, screen), edge: true, angle, color });
+    if (angle !== null) arrows.push({ screen: spot?.screen ?? spots.self?.screen ?? 0, ...onEdge(angle, screen), edge: true, angle, color });
   }
   return { bubbles, labels, arrows };
 }

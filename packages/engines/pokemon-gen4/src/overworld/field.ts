@@ -1,15 +1,13 @@
 // El mapa en marcha y sus personajes, tal como los guarda el juego. Los nombres y la forma son los de
-// github.com/pret/pokeheartgold (`FieldSystem`, `MapObjectManager`, `LocalMapObject`), iguales en todas las versiones.
-import { game } from '../game';
+// github.com/pret/pokeheartgold (`FieldSystem`, `MapObjectManager`, `LocalMapObject`), iguales en todas las versiones. De un
+// programa a otro solo cambian dónde está cada cosa en `FieldSystem`, cuánto ocupa un personaje y si te sigue un Pokémon.
+import { game, type MapProgram } from '../game';
 import type { Memory, MemoryView } from '@ss-link/core';
 import type { Camera, Vec } from './screen';
 
-/** Desplazamientos dentro de cada estructura. */
-const FIELD = game.field;
+// Desplazamientos dentro de cada estructura, los comunes a la generación (`game.test.ts` comprueba que lo son).
 /** `Camera`: la perspectiva, y desde dónde, hacia dónde y con qué «arriba» mira (`fx32`). */
 const CAMERA = game.camera;
-/** `FollowMon`, dentro de `FieldSystem`: tu Pokémon que sigue. */
-const FOLLOW_MON = game.followMon;
 const FEMALE = 1;
 const LOCATION = game.location;
 const MANAGER = game.manager;
@@ -72,11 +70,14 @@ export interface Field {
   characters: MapCharacter[];
   /** La cámara con la que se dibuja el mapa, o null si no cuadra. */
   camera: Camera | null;
-  followMon: FollowMon;
+  /** Null en un juego en el que no te sigue ninguno. */
+  followMon: FollowMon | null;
 }
 
 /** `none`: no hay ningún mapa en marcha. `odd`: lo hay, pero no tiene la forma que debe. */
-export function readField(memory: Memory, region: string, fieldPointer: number): Field | 'none' | 'odd' {
+export function readField(memory: Memory, region: string, fieldPointer: number, data: Pick<MapProgram, 'field' | 'object' | 'followMon'>): Field | 'none' | 'odd' {
+  const { field: FIELD, followMon: FOLLOW_MON } = data;
+  const slot = data.object.size;
   const part = (address: number | null | undefined, length: number): MemoryView | null =>
     address ? memory.read(region, { address, length }) : null;
 
@@ -97,12 +98,12 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
   const count = header.u32(manager + MANAGER.count)!;
   const first = header.u32(manager + MANAGER.objects)!;
   if (count < 1 || count > MAX_OBJECTS) return 'odd';
-  const objects = part(first, count * OBJECT.size);
+  const objects = part(first, count * slot);
   if (!objects) return 'odd';
 
   const characters: MapCharacter[] = [];
   for (let i = 0; i < count; i++) {
-    const o = first + i * OBJECT.size;
+    const o = first + i * slot;
     const u32 = (offset: number) => objects.u32(o + offset)!;
     if (!(u32(OBJECT.flags) & FLAG.active)) continue;
     characters.push({
@@ -125,7 +126,6 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
   if (part(playerTask, TASK.size)?.u32(playerTask + TASK.data) !== player.at) return 'odd';
 
   const task = field.u32(at + FIELD.taskman)!;
-  const mon = at + FIELD.followMon;
   return {
     at,
     map: location.u32(locationAt + LOCATION.map)!,
@@ -138,14 +138,18 @@ export function readField(memory: Memory, region: string, fieldPointer: number):
     location: { x: location.u32(locationAt + LOCATION.x)! | 0, z: location.u32(locationAt + LOCATION.z)! | 0 },
     characters,
     camera: readCamera(part, field.u32(at + FIELD.camera)!),
-    followMon: {
-      object: field.u32(mon + FOLLOW_MON.object)!,
-      species: field.u32(mon + FOLLOW_MON.species)!,
-      female: field.u8(mon + FOLLOW_MON.gender) === FEMALE,
-      active: field.u8(mon + FOLLOW_MON.active) !== 0,
-      shiny: field.u8(mon + FOLLOW_MON.shiny) !== 0,
-      form: field.u16(mon + FOLLOW_MON.form)!,
-    },
+    followMon: FOLLOW_MON ? readFollowMon(field, at + FIELD.followMon, FOLLOW_MON) : null,
+  };
+}
+
+function readFollowMon(field: MemoryView, mon: number, FOLLOW_MON: NonNullable<MapProgram['followMon']>): FollowMon {
+  return {
+    object: field.u32(mon + FOLLOW_MON.object)!,
+    species: field.u32(mon + FOLLOW_MON.species)!,
+    female: field.u8(mon + FOLLOW_MON.gender) === FEMALE,
+    active: field.u8(mon + FOLLOW_MON.active) !== 0,
+    shiny: field.u8(mon + FOLLOW_MON.shiny) !== 0,
+    form: field.u16(mon + FOLLOW_MON.form)!,
   };
 }
 
