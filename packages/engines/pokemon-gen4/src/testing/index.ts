@@ -1,6 +1,7 @@
 export * from './commands';
 export * from './bag';
-export { BATTLE_CONTEXT } from '../battle';
+export { arriveAt } from './arrive';
+export { dataForMatch } from '../game';
 export { watchField } from '../overworld/field-watch';
 export { installInteraction } from '../overworld/interaction';
 export { createOverworld } from '../overworld/overworld';

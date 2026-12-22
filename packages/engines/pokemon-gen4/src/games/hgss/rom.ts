@@ -1,4 +1,4 @@
-// Archivos NARC de pret/pokeheartgold (personal, growtbl, waza_tbl, evo, trdata, trpoke, msg y poke_icon).
+// Archivos NARC de pret/pokeheartgold (personal, growtbl, waza_tbl, evo, trdata y trpoke). Los de textos e iconos están en game.json.
 export const ROM_PATHS = {
   personal: 'a/0/0/2',
   growth: 'a/0/0/3',
@@ -6,10 +6,7 @@ export const ROM_PATHS = {
   evolutions: 'a/0/3/4',
   trainers: 'a/0/5/5',
   teams: 'a/0/5/6',
-  messages: 'a/0/2/7',
-  icons: 'a/0/2/0',
 };
-export const FILES = { move: 750, ability: 720, item: 222, place: 279 };
 export const PALETTE_FILE = 0;
 
 // PlayerProfile, un byte de medallas por región (Johto, Kanto).

@@ -2,7 +2,7 @@ import { dataForMatch, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
-import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
+import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
 import { loadPrevious } from './duo-battle/difficulty';
@@ -37,20 +37,20 @@ const versions = loadVersions();
 
 /** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
 const NEEDS_ALL: Key<unknown>[] = [
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, PLAYER_BATTLE, SPRITES, STORY, WILD_ENCOUNTERS,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, PLAYER_BATTLE, STORY, WILD_ENCOUNTERS,
 ];
 const NOT_YET = 'Todavía no está hecho para este juego';
 
-const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
+const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
 
 /**
  * El combate (ADR 0024): por el puntero de la versión si lo trae. Si la ROM solo coincide por código (no verificada) sus
  * punteros pueden no ser los suyos: se prueba el puntero y, si no vale, se busca la estructura.
  */
-function battleLocators(version: GameVersion, level: EngineMatch['level']): BattleLocator[] {
-  if (version.battlePointer === null) return [searchLocator()];
-  const byPointer: BattleLocator = { locate: battleVia(version.battlePointer), source: 'engine' };
-  return level === 'exact' ? [byPointer] : [byPointer, searchLocator()];
+function battleLocators(data: BattleData, version: GameVersion, level: EngineMatch['level']): BattleLocator[] {
+  if (version.battlePointer === null) return [searchLocator(data)];
+  const byPointer: BattleLocator = { locate: battleVia(data, version.battlePointer), source: 'engine' };
+  return level === 'exact' ? [byPointer] : [byPointer, searchLocator(data)];
 }
 
 /** Motor Pokémon (4.ª generación): el mismo código para todas sus versiones (ADR 0008). */
@@ -84,6 +84,19 @@ export const gen4Engine: EnginePlugin = {
       ctx.capabilities.provide(POSITION, position, 'engine'),
       ctx.capabilities.provide(POKEDEX, pokedex, 'engine'),
     ];
+    // El combate en curso (ADR 0024): por el puntero de la versión o buscándolo. Solo lee.
+    const { battleLayout, battleContext, archives, textFiles, maps } = game;
+    if (battleLayout && battleContext) {
+      const data = { battleLayout, battleContext };
+      const locators = version ? battleLocators(data, version, match.level) : [searchLocator(data)];
+      provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, locators), 'engine'));
+    }
+    // Los iconos (ADR 0035) y los nombres (ADR 0042) salen de la ROM: no dependen de la versión, solo del programa.
+    const romFile = ctx.ports.get(ROM);
+    if (romFile && archives) {
+      provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile, archives.icons), 'engine'));
+      if (textFiles && maps !== undefined) provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile, { archives, textFiles, maps }), 'engine'));
+    }
     const dispose = () => provided.forEach((d) => d.dispose());
     if (!isComplete(game)) {
       for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
@@ -96,7 +109,6 @@ export const gen4Engine: EnginePlugin = {
     const watch = memory && region !== undefined ? watchField(memory, region) : null;
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
-    const romFile = ctx.ports.get(ROM);
     // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
     const hour = consoleHour(ctx.ports.get(EMULATOR));
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
@@ -215,15 +227,8 @@ export const gen4Engine: EnginePlugin = {
       }), 'engine'));
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
-    // Los sprites tampoco: están en el mismo sitio de la ROM en todas (ADR 0035).
-    if (romFile) {
-      provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile), 'engine'));
-      // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
-      provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
-    }
     provideBattles();
     provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, game.saveLayout, watch), 'engine'));
-    provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, version ? battleLocators(version, match.level) : [searchLocator()]), 'engine'));
     return { dispose };
   },
 };

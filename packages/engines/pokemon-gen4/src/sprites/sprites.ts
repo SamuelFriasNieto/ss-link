@@ -1,12 +1,10 @@
 // Los iconos del menú de equipo, sacados de la ROM (ADR 0035): el primero de sus dos fotogramas.
-import { ROM_PATHS, PALETTE_FILE } from '../tables';
+import { PALETTE_FILE } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import type { Sprite, SpriteReader } from '@ss-link/family-pokemon';
 import { type Narc, ncgr, nclr, openNarc, romFiles } from '@ss-link/system-nds';
 import { type Icon, iconOf } from './icon-of';
 
-/** El paquete de iconos (`poke_icon`), en el mismo sitio en todas las versiones. */
-const ARCHIVE = ROM_PATHS.icons;
 /** El archivo del paquete con las paletas de todos los iconos, de 16 colores cada una. */
 const COLORS = 16;
 
@@ -42,13 +40,14 @@ function remember<T>(known: Map<string, Promise<T>>, key: string, load: () => Pr
   return value;
 }
 
-export function spriteReader(rom: RomReader): SpriteReader {
+/** `path`: el paquete de iconos (`poke_icon`), en el mismo sitio en todas las versiones de un programa. */
+export function spriteReader(rom: RomReader, path: string): SpriteReader {
   const archives = new Map<string, Promise<Narc | null>>();
   const sprites = new Map<string, Promise<Sprite | null>>();
 
   async function read({ image, palette }: Icon): Promise<Sprite | null> {
-    const archive = await remember(archives, ARCHIVE, async () => {
-      const file = (await romFiles(rom)).open(ARCHIVE);
+    const archive = await remember(archives, path, async () => {
+      const file = (await romFiles(rom)).open(path);
       return file && openNarc(file);
     });
     const tiles = await archive?.file(image);

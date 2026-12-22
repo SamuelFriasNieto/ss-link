@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { identifyRom } from '@ss-link/core';
-import { testData } from '@ss-link/engine-pokemon-gen4/testing';
+import { dataForMatch, testData } from '@ss-link/engine-pokemon-gen4/testing';
 import { plugins } from '../apps/desktop/src/plugins';
 
 export async function game(path: string) {
   const identity = await identifyRom(new Uint8Array(readFileSync(path)), path, plugins);
   if (!identity?.match) throw new Error('Ningún motor reconoce la ROM');
-  return testData(identity.match);
+  return { ...testData(identity.match), battleContext: dataForMatch(identity.match).battleContext };
 }
 
 export function requireSameProgram(first: string, second: string) {

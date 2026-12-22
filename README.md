@@ -137,7 +137,7 @@ Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la exp
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
-**Pokémon Platino.** De momento se juega con «Tu equipo», la sala, el chat y el equipo de tus amigos, también si ellos juegan a HeartGold o SoulSilver. El mapa, la historia y los combates en pareja aún no están, ni tampoco los paneles del rival y de los salvajes.
+**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. Los amigos en el mapa, la historia y los combates en pareja aún no están, ni tampoco el panel de los salvajes.
 
 **Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
@@ -239,7 +239,7 @@ python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 
 ### Quién está en el campo en un combate
 
-`BATTLE` dice qué Pokémon de cada bando está en el campo. En HG/SS es un byte por combatiente en el contexto del combate (`BATTLE_CONTEXT.selected` en `battle.ts`, `+0x219C`: jugador, rival, jugador 2, rival 2). Otro juego de la 4.ª generación tiene el mismo campo en otro sitio, y se encuentra igual:
+`BATTLE` dice qué Pokémon de cada bando está en el campo. En HG/SS es un byte por combatiente en el contexto del combate (`battleContext.selected` en el `game.json` de su programa, `+0x219C`, igual en Platino: jugador, rival, jugador 2, rival 2). Otro juego de la 4.ª generación tiene el mismo campo en otro sitio, y se encuentra igual:
 
 ```bash
 pnpm --filter @ss-link/tools battle -- "ruta/a/la.rom.nds" copia.sav --dificultad Harder --buscar
@@ -252,6 +252,8 @@ Contra Pegaso con `Harder`, tu primer Pokémon, reforzado solo en la memoria, tu
 ## Partidas para las pruebas
 
 Usa copias de partidas pasadas la introducción. Las herramientas preparan en memoria el equipo, la posición y el progreso que necesitan. En `duo-battle` las dos ROMs deben ser del mismo programa. En `story` y `overworld` se simula al compañero y se puede comprobar la compatibilidad con otra ROM usando `--rom-b <rom>`. Para comprobar las escenas de historia, ejecuta `pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav>`.
+
+En Platino, donde el motor aún solo lee, `battle` cambia su propia copia de la partida para continuar delante de un entrenador de la Ruta 203, y no admite `--dificultad`, `--buscar` ni `--exp`.
 
 ## Comprobar los amigos en el mapa
 
@@ -281,12 +283,12 @@ node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copia
 Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara dieciocho, píxel a píxel, con el menú de equipo del juego, con formas y huevos. Las hojas llevan dibujos del juego: no las subas al repositorio.
 
 ```bash
-pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida
+pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida [--sin-pokedex]   # si la partida aún no tiene la Pokédex
 ```
 
 ## Comprobar los nombres del juego
 
-Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros, y cuántos de los 540 mapas tienen sitio (#135), con el de unos cuantos:
+Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros, y cuántos mapas (540 en HG/SS, 593 en Platino) tienen sitio (#135), con el de unos cuantos:
 
 ```bash
 pnpm --filter @ss-link/tools names -- "ruta/a/la.rom.nds"

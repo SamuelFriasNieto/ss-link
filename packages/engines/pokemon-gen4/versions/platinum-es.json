@@ -5,5 +5,6 @@
   "gameCode": "CPUS",
   "language": "es",
   "saveBlockPointer": "0x021C0994",
+  "battlePointer": "0x021BF880",
   "gameId": "platinum"
 }

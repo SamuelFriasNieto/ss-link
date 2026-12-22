@@ -14,7 +14,9 @@ test.each(games.map((g) => g.id))('%s tiene datos de prueba, con las variables d
 });
 
 test('lo que aún no se prueba en Platino dice por qué, para que las herramientas lo salten', () => {
-  const { roles, scenes, storyBoss, dialogue, outside, program } = dataOf('platinum');
+  const { roles: { approaching, ...roles }, scenes, storyBoss, dialogue, outside, program } = dataOf('platinum');
   expect(program).not.toBe(dataOf('heart-gold').program);
   for (const role of [...Object.values(roles), scenes, storyBoss, dialogue, outside]) expect(role).toEqual({ ausente: expect.stringMatching(/\S/) });
+  // Al que te ve se llega con una copia de la partida (`arriveAt`): para leer un combate basta.
+  expect(approaching).toMatchObject({ trainer: 4, size: 2 });
 });

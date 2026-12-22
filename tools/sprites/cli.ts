@@ -2,11 +2,12 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba los iconos de los Pokémon (ADR 0035) con el juego real. Saca de la ROM los de todas las especies, formas y
 // huevos, en hojas PNG para mirarlos; y, en una COPIA de una partida, cambia el equipo en la memoria por otros
 // inventados, abre el menú de equipo y busca el icono de cada uno, píxel a píxel, en lo que pinta el juego.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools sprites -- <rom> <copia.sav> <carpeta-salida>
+// Uso (desde la raíz): pnpm --filter @ss-link/tools sprites -- <rom> <copia.sav> <carpeta-salida> [--sin-pokedex]
+// `--sin-pokedex`: la partida aún no la tiene, y el equipo es lo primero del menú.
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame } from '@ss-link/core';
-import { setTeam } from '@ss-link/engine-pokemon-gen4/testing';
+import { dataForMatch, setTeam } from '@ss-link/engine-pokemon-gen4/testing';
 import { lookOf, type MonLook, type PartyMon, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -17,9 +18,11 @@ import type { Button } from '../headless/plan';
 import { findSprite } from './compare';
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const [romPath, savPath, outDir] = process.argv.slice(2).filter((a) => a !== '--').map((a) => resolve(from, a));
+const args = process.argv.slice(2);
+const pokedex = !args.includes('--sin-pokedex');
+const [romPath, savPath, outDir] = args.filter((a) => !a.startsWith('--')).map((a) => resolve(from, a));
 if (!outDir) {
-  console.error('Uso: pnpm --filter @ss-link/tools sprites -- <rom> <copia.sav> <carpeta-salida>');
+  console.error('Uso: pnpm --filter @ss-link/tools sprites -- <rom> <copia.sav> <carpeta-salida> [--sin-pokedex]');
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
@@ -60,6 +63,7 @@ async function main(): Promise<number> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
+  const { saveLayout } = dataForMatch(id.match);
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -103,16 +107,24 @@ async function main(): Promise<number> {
   for (const [b, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) press(b, after);
 
   for (const [t, team] of TEAMS.entries()) {
-    setTeam(emu, team);
+    setTeam(emu, team, saveLayout);
     press('X', 60); // menú: la Pokédex, y debajo el equipo. La segunda vez el cursor ya está en él.
-    if (t === 0) press('DOWN', 20);
+    if (t === 0 && pokedex) press('DOWN', 20);
     press('A', 150);
     const best = team.map(() => Infinity);
     const icons = await Promise.all(team.map((m) => sprites.icon(lookOf(m))));
     if (frame) png(join(outDir, `equipo-${t + 1}.png`), frame);
-    for (let n = 0; n < LOOKS && best.some((b) => b > 0); n++, run(3)) {
-      const now = frame;
-      if (now) icons.forEach((icon, i) => icon && best[i] > 0 && (best[i] = Math.min(best[i], findSprite(now, icon).missed)));
+    const watch = () => {
+      for (let n = 0; n < LOOKS && best.some((b) => b > 0); n++, run(3)) {
+        const now = frame;
+        if (now) icons.forEach((icon, i) => icon && best[i] > 0 && (best[i] = Math.min(best[i], findSprite(now, icon).missed)));
+      }
+    };
+    watch();
+    // En Platino, la Ball del elegido tapa parte de su icono: con el cursor en otro se ve entero.
+    if (best.some((b) => b > 0)) {
+      press('DOWN', 20);
+      watch();
     }
     team.forEach((m, i) => {
       const ok = best[i] === 0;
