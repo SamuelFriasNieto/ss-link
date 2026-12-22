@@ -26,8 +26,9 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   const clear = new Set(parts.flatMap((c) => c.clear ?? []));
   const vars = new Set(parts.flatMap((c) => [...(c.vars ?? []).map(([id]) => id), ...(c.add ?? []), ...(c.then ? [c.then.set[0]] : [])]));
   const badges = new Set(bosses.flatMap((x) => (x.badge ? [x.badge.bit] : [])));
-  const keys = new Set(parts.flatMap((c) => (c.items ?? []).map((i) => i.item)));
-  const tms = new Set(bosses.flatMap((x) => (x.tm ? [x.tm.item] : [])));
+  const items = parts.flatMap((c) => (c.items ?? []).map((i) => i.item));
+  const tms = new Set([...items, ...bosses.flatMap((x) => (x.tm ? [x.tm.item] : []))]);
+  const balls = new Set(bosses.flatMap((x) => (x.bonus ? [x.bonus.item] : [])));
 
   /** Los bytes que ya se han mirado por lo que significan. */
   const known = new Set<number>();
@@ -52,7 +53,8 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   }
   claim(at(varsFlags.at), varsFlags.vars * 2);
 
-  for (const [name, pocket, gives] of [['objetos', data.itemPocket, new Set<number>()], ['objetos clave', data.keyPocket, keys], ['MT y MO', data.tmPocket, tms]] as const) {
+  for (const [name, pocket, gives] of [['objetos', data.itemPocket, new Set<number>()], ['objetos clave', data.keyPocket, new Set(items)], ['MT y MO', data.tmPocket, tms],
+    ...(data.ballPocket ? [['Balls', data.ballPocket, balls] as const] : [])] as const) {
     const [was, is] = [a, b].map((dv) => {
       const held = new Map<number, number>();
       for (let i = 0; i < pocket.slots; i++) {

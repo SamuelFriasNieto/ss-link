@@ -202,6 +202,10 @@ async function main(): Promise<void> {
       given.every((item) => machines.includes(item)),
       `el juego enseña las MT recibidas en su bolsillo (${machines.map((item) => item - 327).join(', ') || 'vacío'})`,
     );
+    const surf = gifts.some((g) => g.got.includes('la MO03 (Surf)'));
+    if (surf) check(machines.includes(422), 'el juego enseña la MO03 en el bolsillo de las MT');
+    const master = gifts.some((g) => g.got.includes('una Master Ball'));
+    if (master) check(bag(POCKET.balls).includes(1), `el juego enseña la Master Ball en su bolsillo (${bag(POCKET.balls).join(', ')})`);
     const isMachine = (item: number) => item >= 328 && item <= 427;
     check(machines.every(isMachine) && !bag(POCKET.key).some(isMachine) && !bag(POCKET.items).some((item) => item >= 428), 'cada objeto está en el bolsillo que le toca');
   }

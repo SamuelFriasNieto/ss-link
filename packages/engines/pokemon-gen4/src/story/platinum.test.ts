@@ -21,9 +21,10 @@ const VARS = BLOCK + 0xdc0;
 const FLAGS = VARS + 288 * 2;
 const KEY_ITEMS = BLOCK + 0x8d8;
 const TMS = BLOCK + 0x9a0;
+const BALLS = BLOCK + 0xd00;
 const LOCATION = BLOCK + 0x1294;
-/** Un mapa en el que no espera ningún jefe: la Ruta 203. */
-const ROUTE = 344;
+/** Un mapa en el que no espera ningún jefe: la Ruta 202. */
+const ROUTE = 343;
 const [VEILSTONE_GYM, PASTORIA_GYM, CANALAVE_GYM] = [133, 122, 35];
 const [MAYLENE, WAKE, BYRON] = [317, 316, 250];
 
@@ -48,6 +49,10 @@ function start({ map = ROUTE, version = 12 } = {}) {
   const badges = () => game.ram[PROFILE + 26 - 0x02000000];
   const setBadges = (bits: number) => u8(PROFILE + 26, bits);
   const tms = () => Array.from({ length: 100 }, (_, i) => game.r(TMS + 4 * i) & 0xffff).filter((x) => x);
+  /** Los objetos de un bolsillo, con cuántos hay de cada uno. */
+  const pocket = (at: number, slots: number) => Array.from({ length: slots }, (_, i) => game.r(at + 4 * i)).filter((x) => x).map((x) => [x & 0xffff, x >>> 16]);
+  const balls = () => pocket(BALLS, 15);
+  const fill = (at: number, items: [number, number][]) => items.forEach(([item, n], i) => game.w(at + 4 * i, item | (n << 16)));
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   ports.set(EMULATOR, { saveRam: () => new Uint8Array(0x80000) } as Partial<Emulator> as Emulator);
@@ -60,14 +65,17 @@ function start({ map = ROUTE, version = 12 } = {}) {
   }
   /** Pone la partida en el punto en que el juego ya enfrentaría a ese jefe. */
   const readyFor = (key: string) => {
-    for (const r of tables.bosses.find((b) => b.key === key)!.ready ?? []) if ('var' in r) setVar(r.var, Math.max(r.min, variable(r.var)));
+    for (const r of tables.bosses.find((b) => b.key === key)!.ready ?? []) {
+      if ('var' in r) setVar(r.var, Math.max(r.min, variable(r.var)));
+      if ('flag' in r) setFlag(r.flag);
+    }
   };
   const beaten = () => {
     const list = story.beaten();
     if (isUnavailable(list)) throw new Error(list.reason);
     return list.map((b) => b.key);
   };
-  return { game, story, goTo, flag, setFlag, variable, setVar, badges, setBadges, tms, readyFor, beaten, putKeyItem: (item: number) => game.w(KEY_ITEMS, item | (1 << 16)) };
+  return { game, story, goTo, balls, fill, flag, setFlag, variable, setVar, badges, setBadges, tms, readyFor, beaten, putKeyItem: (item: number) => game.w(KEY_ITEMS, item | (1 << 16)) };
 }
 const trainerFlag = (n: number) => 1360 + n;
 
@@ -128,14 +136,208 @@ describe('los líderes', () => {
   });
 
   test('cada uno, al darse, queda vencido y no se da dos veces', () => {
-    for (const b of tables.bosses) {
+    for (const b of tables.bosses.filter((x) => x.badge)) {
       const s = start();
       s.readyFor(b.key);
       expect(s.story.catchUp([b.key]).map((g) => g.got.length), b.key).toEqual([2]);
-      expect(s.beaten()).toEqual([b.key]);
+      expect(s.beaten()).toContain(b.key);
       expect(s.tms()).toEqual([b.tm!.item]);
       expect(s.story.catchUp([b.key]), b.key).toEqual([]);
     }
+  });
+});
+
+describe('los demás jefes', () => {
+  const others = tables.bosses.filter((b) => !b.badge);
+
+  test('el rival, los comandantes, Helio y los de después de la Liga, en el orden de la historia', () => {
+    expect(tables.bosses.map((b) => b.key)).toEqual([
+      'rival-route-203', 'gym-roark', 'mars-windworks', 'gym-gardenia', 'jupiter-eterna', 'gym-fantina', 'rival-hearthome', 'gym-maylene',
+      'rival-pastoria', 'gym-wake', 'cyrus-celestic', 'rival-canalave', 'gym-byron', 'saturn-valor', 'mars-verity', 'gym-candice',
+      'cyrus-hq', 'saturn-hq', 'gym-volkner', 'rival-league', 'volkner-flint', 'mars-jupiter-stark',
+    ]);
+  });
+
+  test('cada uno, al darse, queda vencido y no se da dos veces', () => {
+    for (const b of others) {
+      const s = start();
+      s.readyFor(b.key);
+      expect(s.beaten(), b.key).not.toContain(b.key);
+      expect(s.story.catchUp([b.key]).map((g) => g.boss.key), b.key).toEqual([b.key]);
+      expect(s.beaten(), b.key).toContain(b.key);
+      expect(s.story.catchUp([b.key]), b.key).toEqual([]);
+    }
+  });
+
+  test.each([
+    ['mars-windworks', 16521, 1],
+    ['jupiter-eterna', 16506, 2],
+    ['rival-hearthome', 16507, 1],
+    ['rival-pastoria', 16508, 1],
+    ['saturn-valor', 16504, 5],
+    ['cyrus-hq', 16595, 2],
+    ['saturn-hq', 16595, 2],
+  ])('%s espera a que la variable %i llegue a %i', (key, id, value) => {
+    const s = start();
+    s.setVar(id, value - 1);
+    expect(s.story.catchUp([key])).toEqual([]);
+    s.setVar(id, value);
+    expect(s.story.catchUp([key])).toHaveLength(1);
+  });
+
+  test.each([
+    ['cyrus-celestic', 166],
+    ['mars-verity', 318],
+    ['volkner-flint', 2404],
+    ['mars-jupiter-stark', 2404],
+  ])('%s espera a la marca %i', (key, flag) => {
+    const s = start();
+    expect(s.story.catchUp([key])).toEqual([]);
+    s.setFlag(flag);
+    expect(s.story.catchUp([key])).toHaveLength(1);
+  });
+
+  test('Venus en el Valle Eólico: la charla de Handsome en la puerta se da por vista, y su guardia ya no está', () => {
+    const s = start();
+    s.readyFor('mars-windworks');
+    [383, 505, 506].forEach(s.setFlag);
+    s.story.catchUp(['mars-windworks']);
+    expect([16521, 16591, 16670].map(s.variable)).toEqual([2, 2, 2]);
+    expect([418, 421, 504, 398, 420].map(s.flag)).toEqual([1, 1, 1, 1, 1]);
+    expect([383, 505, 506].map(s.flag)).toEqual([0, 0, 1]);
+    expect(s.story.pending!()).toEqual([]);
+  });
+
+  test('Ceres en Vetusta: Handsome tampoco espera en la planta baja', () => {
+    const s = start();
+    s.readyFor('jupiter-eterna');
+    [402, 510, 512].forEach(s.setFlag);
+    s.story.catchUp(['jupiter-eterna']);
+    expect([16506, 16669].map(s.variable)).toEqual([3, 1]);
+    expect([129, 509, 443, 450, 511].map(s.flag)).toEqual([1, 1, 1, 1, 1]);
+    expect([402, 510, 512].map(s.flag)).toEqual([0, 0, 0]);
+  });
+
+  test('Fantina y el rival de la salida a la Ruta 209, a la vez: el rival no se queda esperando', () => {
+    const s = start();
+    expect(s.story.catchUp(['gym-fantina', 'rival-hearthome'])).toHaveLength(2);
+    expect(s.variable(16507)).toBe(2);
+    expect(s.flag(519)).toBe(1);
+  });
+
+  test('Venus en el Lago Veraz: Serbal ya no pide ayuda al entrar', () => {
+    const s = start();
+    s.readyFor('mars-verity');
+    s.setFlag(442);
+    s.story.catchUp(['mars-verity']);
+    expect([16535, 16595].map(s.variable)).toEqual([1, 1]);
+    expect([448, 186, 666, 442].map(s.flag)).toEqual([1, 1, 1, 0]);
+  });
+
+  test('Saturno en la Base Galaxia: cuenta al pulsar el botón, que es como se sale de la sala, y se dan las dos cosas', () => {
+    const s = start();
+    s.readyFor('saturn-hq');
+    s.setFlag(173);
+    expect(s.beaten()).toEqual([]);
+    [661, 386].forEach(s.setFlag);
+    s.story.catchUp(['saturn-hq']);
+    expect(s.beaten()).toEqual(['saturn-hq']);
+    expect([173, 2429, 565, 566, 567, 661, 386].map(s.flag)).toEqual([1, 1, 1, 1, 1, 0, 0]);
+    expect([16553, 16653].map(s.variable)).toEqual([1, 0]);
+  });
+
+  test('Lectro y Fausto en la Zona de Combate: el paso se abre solo con la Pokédex Nacional, como en el juego', () => {
+    const s = start();
+    s.readyFor('volkner-flint');
+    s.story.catchUp(['volkner-flint']);
+    expect([482, 483, 467, 468, 660].map(s.flag)).toEqual([1, 1, 1, 1, 0]);
+    const national = start();
+    national.readyFor('volkner-flint');
+    national.putKeyItem(431); // el Poké Radar, que se da con ella
+    national.story.catchUp(['volkner-flint']);
+    expect(national.flag(660)).toBe(1);
+  });
+});
+
+describe('Helio en Pueblo Caelestis', () => {
+  const [RUINS, TOWN] = [449, 442];
+  const [SURF, TOWN_STATE] = [422, 16500];
+  const ready = () => {
+    const s = start();
+    s.readyFor('cyrus-celestic');
+    s.setFlag(445);
+    return s;
+  };
+
+  test('da la MO03 en el bolsillo de las MT, y ya no sale al mirar la pintura', () => {
+    const s = ready();
+    expect(s.story.catchUp(['cyrus-celestic'])).toEqual([{ boss: { key: 'cyrus-celestic', name: 'Helio en Pueblo Caelestis' }, got: ['la MO03 (Surf)'] }]);
+    expect(s.tms()).toEqual([SURF]);
+    expect([428, 667, 553, 167].map(s.flag)).toEqual([1, 1, 1, 1]);
+    expect(s.variable(16625)).toBe(1);
+  });
+
+  test('si ya la tiene, no se repite', () => {
+    const s = ready();
+    s.fill(TMS, [[SURF, 1]]);
+    expect(s.story.catchUp(['cyrus-celestic'])[0].got).toEqual([]);
+    expect(s.game.r(TMS)).toBe(SURF | (1 << 16));
+  });
+
+  test('si no le cabe, espera: sin Surf la historia se atasca', () => {
+    const s = ready();
+    s.fill(TMS, Array.from({ length: 100 }, (_, i) => [i < 94 ? 328 + i : Math.min(427, 329 + i), 1]));
+    // En el juego caben las cien que hay: para llenarlos sin la MO03, se repite una.
+    expect(s.story.catchUp(['cyrus-celestic'])).toEqual([]);
+  });
+
+  test('Cintia, que abre la Ruta 218, espera a que entres en las ruinas y salgas', () => {
+    const s = ready();
+    s.story.catchUp(['cyrus-celestic']);
+    expect(s.variable(TOWN_STATE)).toBe(0);
+    expect(s.beaten()).toEqual(['cyrus-celestic']);
+    expect(s.story.pending!()).toMatchObject([{ place: 'las ruinas de Pueblo Caelestis' }]);
+    s.goTo(TOWN);
+    s.story.catchUp([]);
+    expect(s.variable(TOWN_STATE)).toBe(0);
+    s.goTo(RUINS);
+    s.story.catchUp([]);
+    expect(s.variable(TOWN_STATE)).toBe(1);
+    expect(s.flag(445)).toBe(0);
+    expect(s.story.pending!()).toEqual([]);
+  });
+});
+
+describe('Helio en la Base Galaxia da la Master Ball', () => {
+  const give = (balls: [number, number][]) => {
+    const s = start();
+    s.readyFor('cyrus-hq');
+    s.fill(BALLS, balls);
+    return { s, got: s.story.catchUp(['cyrus-hq'])[0]?.got };
+  };
+
+  test('detrás de las que hay', () => {
+    const { s, got } = give([[4, 20]]);
+    expect(got).toEqual(['una Master Ball']);
+    expect(s.balls()).toEqual([[4, 20], [1, 1]]);
+  });
+
+  test('si ya tiene una, se suma, como en el juego', () => {
+    expect(give([[1, 1], [4, 20]]).s.balls()).toEqual([[1, 2], [4, 20]]);
+  });
+
+  test('si no cabe, el jefe se da igual, sin ella', () => {
+    const full = Array.from({ length: 15 }, (_, i): [number, number] => [i + 2, 1]);
+    const { s, got } = give(full);
+    expect(got).toEqual([]);
+    expect(s.balls()).toEqual(full);
+    expect(s.beaten()).toEqual(['cyrus-hq']);
+  });
+
+  test('si en ese bolsillo hay algo que no es una Ball, no se toca nada', () => {
+    const { s, got } = give([[300, 1]]);
+    expect(got).toBeUndefined();
+    expect(s.balls()).toEqual([[300, 1]]);
   });
 });
 
@@ -240,8 +442,34 @@ describe('los datos', () => {
 
   test('ningún jefe se da en un mapa cuya escena deja lista', () => {
     // Las escenas que saltan por casilla o al entrar, de los datos de los mapas de pret: [mapa, variable, valor]. Solo las
-    // de variables que toca algún jefe. Lo de `exit` no cuenta: solo se pone dentro del gimnasio.
+    // de variables que toca algún jefe. Lo de `exit` no cuenta: solo se pone dentro del sitio.
     const SCENES: [number, number, number][] = [
+      [344, 16520, 0], // ROUTE_203
+      [347, 16521, 0], // ROUTE_205_SOUTH
+      [347, 16521, 1], // ROUTE_205_SOUTH
+      [200, 16670, 1], // VALLEY_WINDWORKS_OUTSIDE
+      [201, 16591, 0], // VALLEY_WINDWORKS_BUILDING
+      [201, 16591, 1], // VALLEY_WINDWORKS_BUILDING
+      [65, 16506, 0], // ETERNA_CITY
+      [65, 16506, 1], // ETERNA_CITY
+      [65, 16506, 3], // ETERNA_CITY
+      [65, 16506, 4], // ETERNA_CITY
+      [72, 16669, 0], // TEAM_GALACTIC_ETERNA_BUILDING_1F
+      [120, 16508, 1], // PASTORIA_CITY
+      [120, 16508, 4], // PASTORIA_CITY
+      [120, 16508, 5], // PASTORIA_CITY
+      [442, 16500, 1], // CELESTIC_TOWN
+      [442, 16625, 0], // CELESTIC_TOWN
+      [33, 16504, 0], // CANALAVE_CITY
+      [33, 16504, 4], // CANALAVE_CITY
+      [312, 16535, 0], // LAKE_VERITY
+      [318, 16595, 1], // LAKE_ACUITY
+      [308, 16598, 0], // GALACTIC_HQ_4F
+      [494, 16653, 1], // GALACTIC_HQ_CONTROL_ROOM
+      [208, 16553, 1], // MT_CORONET_2F
+      [175, 16623, 0], // POKEMON_LEAGUE_NORTH_POKECENTER_1F
+      [188, 16513, 0], // FIGHT_AREA
+      [263, 16557, 0], // STARK_MOUNTAIN_ROOM_1
       [3, 0x40f0, 0], // JUBILIFE_CITY
       [3, 0x4076, 1], // JUBILIFE_CITY
       [3, 0x4077, 0], // JUBILIFE_CITY

@@ -23,6 +23,7 @@
   "itemPocket": {"at": 1604, "slots": 165},
   "keyPocket": {"at": 2264, "slots": 50},
   "tmPocket": {"at": 2464, "slots": 100},
+  "ballPocket": {"at": 3328, "slots": 15},
   "keyItems": {"from": 428, "to": 467},
   "badges": [26],
   "trainerFlagBase": 1360,

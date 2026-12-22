@@ -32,6 +32,14 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 
 **Cada jefe con escena se comprueba dentro del juego con `tools/story/scenes.ts`.** Pone una copia de la partida en el punto de la historia que toca, la lleva al sitio y mira dos veces: sin darlo, la escena tiene que saltar; dado, no, y la que viene después, sí. También comprueba que, estando ya allí, no se da. No hacen falta partidas de cada momento.
 
+**En Platino** (#220), con las mismas reglas:
+
+- **Helio en Pueblo Caelestis también usa `exit`:** al salir de las ruinas, Cintia manda a Ciudad Canal. La MO03 (Surf) llega en el momento, porque sin ella no se puede seguir; solo la escena espera a que el jugador entre en las ruinas.
+- **Helio y Saturno en la Base Galaxia esperan a la escena del Lago Agudeza,** que trae al recluta de la llave. Dados antes, se abriría el Monte Corona a quien no ha pasado por los lagos. Saturno va junto con el botón que suelta a los tres Pokémon: tras el combate, el juego no deja salir de la sala sin pulsarlo.
+- **La escena de Handsome en el Valle Eólico se da por pasada** con Venus: no abre nada, y quien no tenga la llave no puede entrar en el edificio para que salte al salir.
+- **La Master Ball de Helio es un extra (`bonus`):** no hace falta para seguir, así que si no cabe el jefe se da igual, como hace el juego.
+- **No se comparten** la Columna Lanza y el Mundo Distorsión (el guion va de Venus y Ceres a la escena de Helio y a otro mapa sin un punto intermedio, y una sola variable lleva todo el avance por el Mundo Distorsión, con sus puzles), la Liga ni las revanchas. Tampoco el rival de la Ruta 201: se saltaría la elección del inicial, que mueve la misma variable.
+
 ## Alternativas consideradas
 
 - **Dar siempre y saltar hacia delante, como LinkCable:** allí los dos han luchado juntos, y aun así puede dejar a alguien sin Surf.
@@ -47,5 +55,5 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - Un jefe nuevo pide decidir su `ready`, su `done` y sus `steps` leyendo su guion entero, con sus llamadas con condición, **lo que pasa entre llegar a él y pelear, y lo que viene después**, y pasar `scenes.ts`.
 - Con el jefe delante no se da: quien va directo a Protón o a Atlas lo combate, aunque su pareja ya lo haya vencido.
 - Los números de los mapas y las casillas de `scenes.ts` salen de pret. La herramienta cambia el destino de una puerta mientras el juego funde a negro: si una versión del núcleo lo impidiera, fallaría al llegar, no en silencio.
-- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los líderes de Platino, con España y Europa (inglés).
+- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los jefes de Platino, con España y Europa (inglés).
 - Sin comprobar: vencer a los Electrode de la guarida y recibir la MO05 de Lance tras haber recibido a Atenea. Lance está y habla, y es el mismo estado en que queda el juego si sales y vuelves a entrar.

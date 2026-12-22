@@ -83,6 +83,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
   /** El pie de cada mitad del cartucho. `partCount`: el segundo contador, el de la parte, que solo lleva Platino. */
   footer: typeof raw.footer & { partCount?: number };
   partnerFlag?: number;
+  /** El bolsillo de las Balls, si algún jefe de su historia da una. */
+  ballPocket?: { at: number; slots: number };
   wildSpecial?: WildSpecial;
   /** Otros dibujos con los que el protagonista va a pie, en algún mapa que lo pinta de otra manera. */
   playerSprites?: { boy: number[]; girl: number[] };
@@ -129,6 +131,7 @@ export function parseGame(value: unknown): Program {
   }
   if (data.footer?.partCount !== undefined) natural(data.footer.partCount, 'footer.partCount');
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
+  if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);
   if (data.wildSpecial !== undefined) {
     const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;
     for (const [section, keys] of Object.entries(wildSpecial)) for (const key of keys.split(' ')) natural(special[section]?.[key], 'wildSpecial.' + section + '.' + key);

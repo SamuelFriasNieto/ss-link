@@ -20,7 +20,10 @@ export const flagsAt = ({ varsFlags }: Pick<StoryProgram, 'varsFlags'>) => varsF
 type Pocket = StoryProgram['itemPocket'];
 /** MT y MO, por su número de objeto. */
 const isMachine = (item: number) => item >= 328 && item <= 427;
+/** Las Balls corrientes (objetos 1 a 16), por si un jefe da una: las de siempre. */
+const isBall = (item: number) => item >= 1 && item <= 16;
 const QUANTITY_MAX = 99;
+const BALLS_MAX = 999;
 const EOS = 0xffff;
 
 interface Slot {
@@ -36,7 +39,7 @@ const byNumber = (slots: Slot[]) => slots.sort((a, b) => a.item - b.item);
  * y los efectos de los zumos de Bonguri, que son 32 bytes fáciles de olvidar. Coinciden con PKHeX.
  */
 function layoutOf(program: StoryProgram, { bosses }: StoryTables) {
-  const { profile, varsFlags, itemPocket, keyPocket, tmPocket, keyItems } = program;
+  const { profile, varsFlags, itemPocket, keyPocket, tmPocket, ballPocket, keyItems } = program;
   const flags = flagsAt(program);
   const flagBytes = varsFlags.flags / 8;
   return {
@@ -47,7 +50,7 @@ function layoutOf(program: StoryProgram, { bosses }: StoryTables) {
     /** Los trozos que se pueden cambiar: se escribe de vuelta solo el que haya cambiado, entero. */
     parts: [
       [profile.at, profile.size],
-      ...[itemPocket, keyPocket, tmPocket].map((p) => [p.at, p.slots * 4] as const),
+      ...[itemPocket, keyPocket, tmPocket, ...(ballPocket ? [ballPocket] : [])].map((p) => [p.at, p.slots * 4] as const),
       [varsFlags.at, varsFlags.vars * 2 + flagBytes],
     ] as const,
     /** La partida de cada juego lleva su número. Otro valor: no es una partida de este programa. */
@@ -151,15 +154,36 @@ class Save {
     }
   }
 
-  hasKeyItem = (item: number) => this.pocket(this.at.program.keyPocket).some((s) => s.item === item);
-  roomForKeyItems = () => this.at.program.keyPocket.slots - this.pocket(this.at.program.keyPocket).length;
-  /** Mete un objeto clave detrás de los que hay, como el juego: ese bolsillo no se ordena. */
-  addKeyItem(item: number): void {
-    this.fill(this.at.program.keyPocket, [...this.pocket(this.at.program.keyPocket), { item, quantity: 1 }]);
+  /** El bolsillo de lo que hace falta para seguir: el de las MT y MO o el de los objetos clave. */
+  private pocketOf = (item: number) => (isMachine(item) ? this.at.program.tmPocket : this.at.program.keyPocket);
+  hasItem = (item: number) => this.pocket(this.pocketOf(item)).some((s) => s.item === item);
+  /** Caben todos: ninguno está ya, así que cada uno pide un hueco. */
+  fitsItems = (items: number[]) =>
+    [this.at.program.keyPocket, this.at.program.tmPocket].every((p) => this.pocket(p).length + items.filter((i) => this.pocketOf(i) === p).length <= p.slots);
+  /** Mete un objeto clave detrás de los que hay, como el juego: ese bolsillo no se ordena. Una MO, por su número. */
+  addItem(item: number): void {
+    if (isMachine(item)) this.addTm(item);
+    else this.fill(this.at.program.keyPocket, [...this.pocket(this.at.program.keyPocket), { item, quantity: 1 }]);
+  }
+
+  /** Suma una Ball a las que haya o la pone detrás, como el juego. False si no cabe. */
+  addBall(item: number): boolean {
+    const { ballPocket } = this.at.program;
+    if (!ballPocket) return false;
+    const balls = this.pocket(ballPocket);
+    const same = balls.find((s) => s.item === item);
+    if (same ? same.quantity >= BALLS_MAX : balls.length >= ballPocket.slots) return false;
+    if (same) same.quantity++;
+    else balls.push({ item, quantity: 1 });
+    this.fill(ballPocket, balls);
+    return true;
   }
 
   /** En cada bolsillo hay lo que tiene que haber. Si no, es que no están donde creemos, y no se toca la mochila. */
-  bagLooksRight = () => this.pocket(this.at.program.keyPocket).every((s) => this.at.isKeyItem(s.item)) && this.pocket(this.at.program.tmPocket).every((s) => isMachine(s.item));
+  bagLooksRight = () => {
+    const { keyPocket, tmPocket, ballPocket } = this.at.program;
+    return this.pocket(keyPocket).every((s) => this.at.isKeyItem(s.item)) && this.pocket(tmPocket).every((s) => isMachine(s.item)) && (!ballPocket || this.pocket(ballPocket).every((s) => isBall(s.item)));
+  };
 
   /**
    * Devuelve a su bolsillo lo que las versiones 0.3.14 a 0.3.17 de la app dejaron fuera: escribían 32 bytes antes. Al
@@ -187,6 +211,7 @@ class Save {
 
   holds(c: Condition): boolean {
     if ('badge' in c) return ((this.badges() >> c.badge) & 1) === 1;
+    if ('item' in c) return this.hasItem(c.item);
     return 'flag' in c ? this.flag(c.flag) === 1 : this.variable(c.var) >= c.min;
   }
 
@@ -214,12 +239,12 @@ const beatenIn = (save: Save, b: Boss) => save.holds(b.badge ? { badge: b.badge.
 /** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
 const changesFor = (save: Save, b: Boss): Changes[] =>
   [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, b.editions?.[save.edition()!] ?? {}];
-const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasKeyItem(item));
+const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasItem(item));
 
-/** ¿Se le puede dar ya? Los objetos clave tienen que caber: sin ellos, la historia se atascaría. */
+/** ¿Se le puede dar ya? Los objetos clave y las MO tienen que caber: sin ellos, la historia se atascaría. */
 const readyIn = (save: Save, b: Boss, map: number | null) =>
   save.bagLooksRight() &&
-  (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && newItems(save, b).length <= save.roomForKeyItems();
+  (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && save.fitsItems(newItems(save, b).map((i) => i.item));
 
 function apply(save: Save, c: Changes): void {
   for (const f of c.set ?? []) save.setFlag(f);
@@ -229,7 +254,7 @@ function apply(save: Save, c: Changes): void {
   if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
 }
 
-/** Lo que falta por preparar de un jefe dado: la escena de la puerta de su gimnasio, si aún no se ha entrado en él. */
+/** Lo que falta por preparar de un jefe dado: la escena de la puerta de su sitio, si aún no se ha entrado en él. */
 const pendingIn = (save: Save, b: Boss) => (b.exit && beatenIn(save, b) && save.hasBeaten(b.exit.leader) ? b.exit : null);
 
 /** Le da a la partida lo que trae haber vencido al jefe, y dice qué. */
@@ -244,13 +269,14 @@ function grant(save: Save, b: Boss): string[] {
   const items = newItems(save, b);
   for (const c of changesFor(save, b)) apply(save, c);
   for (const { item, name } of items) {
-    save.addKeyItem(item);
+    save.addItem(item);
     got.push(name);
   }
   if (b.tm && !save.flag(b.tm.flag) && save.addTm(b.tm.item)) {
     save.setFlag(b.tm.flag);
     got.push(`la ${b.tm.name}`);
   }
+  if (b.bonus && save.addBall(b.bonus.item)) got.push(b.bonus.name);
   return got;
 }
 
