@@ -70,6 +70,9 @@ test('rechaza el cambio aunque el motor ya anuncie al siguiente rival antes del 
   for (let i = 0; i < 60; i++) expect(button([0, 16, 16])).toBe('B');
   expect(button([0, 16, 16])).toBe('A');
   expect(button([0, 0, 16])).toBe('B');
+  const patient = battleButton(61);
+  for (let i = 0; i < 61; i++) expect(patient([0, 16])).toBe('B');
+  expect(patient([0, 16])).toBe('A');
 });
 
 test('si cae el primero se elige al compañero que puede luchar incluso sin hueco activo', () => {

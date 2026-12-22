@@ -4,13 +4,14 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type VideoFrame } from '@ss-link/core';
-import { testCommands } from '@ss-link/engine-pokemon-gen4/testing';
+import { commandProgram, testCommands, testData } from '@ss-link/engine-pokemon-gen4/testing';
 import { moveName, BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { png } from '../headless/png';
+import { findSaveButton, saveGame } from '../story/save-game';
 import { type App, openApp } from './app';
 import type { Answer, Order, WirePacket } from './orders';
 
@@ -48,7 +49,12 @@ async function main(): Promise<void> {
   let offset: number | null | undefined;
   let percent: number | null = null;
   let state: Uint8Array | null = null;
-  if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(story)) throw new UnavailableTest('Falta combate en pareja, equipo o historia');
+  if (isUnavailable(party) || isUnavailable(story)) throw new UnavailableTest('Falta el equipo o la historia');
+  /** Los casos a solas (`reparto`, `tope`) no lo usan: valen también donde aún no se ofrece. */
+  const pair = () => {
+    if (isUnavailable(duel)) throw new UnavailableTest(duel.reason);
+    return duel;
+  };
   const opponent = () => {
     if (isUnavailable(player)) throw new UnavailableTest(player.reason);
     return player;
@@ -57,7 +63,7 @@ async function main(): Promise<void> {
   const still = { x: 0, y: 0, pressed: false };
   const point = ([x, y]: [number, number]) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
 
-  const commands = testCommands(emu, capabilities);
+  const commands = testCommands(emu, capabilities, commandProgram(id.match));
   const obey = (o: Order): unknown => {
     switch (o.op) {
       case 'status': return commands.status();
@@ -82,30 +88,34 @@ async function main(): Promise<void> {
           }
           if (heard && percent !== null && !isUnavailable(expShare)) expShare.share(percent);
           if (app && heard) app.frame();
-          else if (!app && heard && o.engine !== false) for (const p of (contest ? opponent() : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
+          else if (!app && heard && o.engine !== false && !isUnavailable(duel)) for (const p of (contest ? opponent() : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           if (contest) commands.trace(ticks);
           emu.runFrame(i === o.frames - 1);
         }
-        return { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
+        return isUnavailable(duel) ? { out, phase: 'idle', challenge: null, outcome: null } : { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
       }
       case 'expect':
-        return duel.expect(o.partner, o.wild);
+        return pair().expect(o.partner, o.wild);
       case 'alone':
-        return duel.fightAlone();
+        return pair().fightAlone();
       case 'together':
-        return duel.fightTogether(o.settings, o.level);
-      case 'solo':
-        if (!duel.soloSettings) throw new UnavailableTest('Sin ajustes a solas');
-        return duel.soloSettings(o.settings);
+        return pair().fightTogether(o.settings, o.level);
+      case 'solo': {
+        const alone = pair();
+        if (!alone.soloSettings) throw new UnavailableTest('Sin ajustes a solas');
+        return alone.soloSettings(o.settings);
+      }
       case 'join':
-        return duel.join(o.challenge);
-      case 'beside':
-        if (!duel.fightBeside) throw new UnavailableTest('Sin compañero retenido');
-        return duel.fightBeside(o.challenge);
+        return pair().join(o.challenge);
+      case 'beside': {
+        const two = pair();
+        if (!two.fightBeside) throw new UnavailableTest('Sin compañero retenido');
+        return two.fightBeside(o.challenge);
+      }
       case 'gone':
-        return duel.partnerGone();
+        return pair().partnerGone();
       case 'available': {
-        const a = duel.available();
+        const a = pair().available();
         return a === true ? true : a.reason;
       }
       case 'story': {
@@ -129,16 +139,21 @@ async function main(): Promise<void> {
         const can = expShare.share((percent = o.percent));
         return can === true ? true : can.reason;
       }
+      case 'save-game': {
+        const inMap = () => commands.obey({ op: 'where' }) !== null;
+        return saveGame(emu, findSaveButton(emu, testData(id.match!).saveTouch, inMap));
+      }
       case 'state':
         if (o.load) return emu.loadState(state!);
         return (state = emu.saveState()) !== null;
       case 'moves':
-        return duel.moves().map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
+        return pair().moves().map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
       case 'learn': {
-        const [m] = duel.moves();
-        return m && duel.learn(m.pid, m.move, o.instead);
+        const [m] = pair().moves();
+        return m && pair().learn(m.pid, m.move, o.instead);
       }
       case 'app':
+        pair();
         app = openApp(ctx, o.url, o.name, id.match!.label, o.onMap);
         return null;
       case 'enter':

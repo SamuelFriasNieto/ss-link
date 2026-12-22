@@ -52,15 +52,15 @@ export function slotOffsets(list: Turn[], battler: number): number[] {
 }
 
 /** El campo ya puede haber cambiado cuando aún se pregunta si queremos cambiar de Pokémon.
- * Tras cada baja damos margen al diálogo con B (60 pasos de 16 fotogramas) antes de atacar. */
-export function battleButton() {
+ * Tras cada baja damos margen al diálogo con B (`margin` pasos de unos 16 fotogramas) antes de atacar. */
+export function battleButton(margin = 60) {
   let fallen = 0;
   let wait = 0;
   return (hp: number[]) => {
     const count = hp.filter(value => value === 0).length;
     if (count > fallen) {
       fallen = count;
-      wait = count < hp.length ? 60 : 0;
+      wait = count < hp.length ? margin : 0;
     }
     if (!wait) return 'A';
     wait--;

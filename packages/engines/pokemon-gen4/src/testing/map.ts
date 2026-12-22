@@ -1,7 +1,8 @@
 import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
-import { dataForMatch, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
+import { dataForMatch, hasExp, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
 import { GameCaller } from '../overworld/game-call';
+import type { CommandProgram } from './commands';
 import { watchField } from '../overworld/field-watch';
 
 /** `sub_020538C0(mapa en marcha, mapa, puerta, x, y, dirección)`: lleva al jugador a una casilla. */
@@ -21,6 +22,14 @@ export function storyProgram(match: EngineMatch): MapProgram & StoryProgram {
   const program = mapProgram(match);
   if (!hasStory(program)) throw new Error('Faltan los datos de la historia de ' + match.label);
   return program;
+}
+
+/** Los mismos, si además tiene los de los combates a solas. */
+export function commandProgram(match: EngineMatch): CommandProgram {
+  const program = storyProgram(match);
+  const { battleLayout, battleContext } = program;
+  if (!hasExp(program) || !battleLayout || !battleContext) throw new Error('Faltan los datos de los combates de ' + match.label);
+  return { ...program, battleLayout, battleContext };
 }
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {
