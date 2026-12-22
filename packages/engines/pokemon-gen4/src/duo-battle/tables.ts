@@ -2,8 +2,9 @@
 import type { Program } from '../game';
 import * as hgssBosses from '../games/hgss/difficulty';
 import hgssData from '../games/hgss/game.json';
-import { FIRST_RIVAL, LEAGUE } from '../games/pt/alone';
+import { FIRST_RIVAL } from '../games/pt/alone';
 import ptData from '../games/pt/game.json';
+import { LEAGUE as ptLeague } from '../games/pt/league';
 import * as pt from '../games/pt/prize';
 import * as hgss from '../tables';
 import { bossSources, type Sources } from './difficulty';
@@ -22,7 +23,7 @@ export interface DuoTables {
 
 const tables = new Map<string, DuoTables>([
   [hgssData.storyId, { prizes: hgss.PRIZES, sources: bossSources(hgssBosses), league: hgss.LEAGUE }],
-  [ptData.storyId, { prizes: pt.PRIZES, alone: new Set([...FIRST_RIVAL, ...LEAGUE]) }],
+  [ptData.storyId, { prizes: pt.PRIZES, league: ptLeague, alone: new Set(FIRST_RIVAL) }],
 ]);
 
 /** Las de ese programa, o null si aún no se han hecho. */

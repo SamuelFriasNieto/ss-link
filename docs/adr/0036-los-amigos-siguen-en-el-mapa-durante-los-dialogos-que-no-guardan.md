@@ -40,4 +40,4 @@ La historia compartida (ADR 0030) no cambia: sigue esperando a que no haya ningu
 - **El Salón de la Fama** (mapa 306) también guarda, con `HOFCredits` (`0xA3`, en `Task_GameClear`), que no copia los personajes y no está en la lista: no hace falta (#96).
   - Hoy los amigos no se ven en el Salón por casualidad: su archivo de guiones (el 825) tiene en mitad de sus datos los bytes de `ScrCmd_579`, igual en SoulSilver España y Europa.
   - Sin esa casualidad se ven, y la partida que queda guardada sale limpia igualmente: tras los créditos, «Continuar» lleva a la habitación del jugador (`Location_SetToPlayerRoom`), que se carga desde los datos del mapa.
-  - Lo comprueba `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos sala-liga-lance`, que abre en otro proceso la partida que deja el Salón.
+  - Lo comprueba `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos sala-liga-campeon`, que abre en otro proceso la partida que deja el Salón.
