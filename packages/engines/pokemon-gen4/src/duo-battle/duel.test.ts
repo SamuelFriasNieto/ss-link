@@ -1212,9 +1212,8 @@ describe('en Platino, con sus números (#223)', () => {
     expect(inLeague.ahead()).toEqual(['league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
   });
 
-  test('ni dificultad, ni salvajes, ni la Liga de HeartGold y SoulSilver', () => {
+  test('ni salvajes, ni la Liga de HeartGold y SoulSilver', () => {
     const offered: DuoBattle = duel;
-    expect([offered.fighterLevel, offered.soloSettings]).toEqual([undefined, undefined]);
     expect([box('armedWild'), offered.wildReady, offered.ahead?.()]).toEqual([0, undefined, []]);
     // El 245 es Mento en HG/SS, y un entrenador cualquiera en Platino.
     againstTrainer(245);

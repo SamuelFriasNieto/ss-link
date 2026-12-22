@@ -20,7 +20,7 @@
 //       unirse desde fuera, sin que avance su Liga.
 //     sala-liga-campeon: los dos ganan juntos a Lance o a Cintia, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
 //       guarda, los créditos y el reinicio. Mira la partida guardada (en otro proceso) y que la pareja siga tras el reinicio.
-//     En Platino no hay salvajes, dificultad ni solo-*: aún no se ofrecen.
+//     En Platino no hay salvajes: aún no se ofrecen.
 //     reparto y tope son a solas.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
@@ -370,15 +370,9 @@ async function checkSaves(players: Player[], after: Save[]): Promise<void> {
       await player.ask({ op: 'sav', file });
       const old = readFileSync(file);
       check(old.equals(readFileSync(i ? savB : savA)), player.name + ' conserva el cartucho hasta guardar');
-      await player.run(5, [], [129, 76]);
-      for (let n = 0; n < 150; n++) {
-        await player.run(4, ['A']);
-        await player.run(16);
-        await player.ask({ op: 'sav', file });
-        if (!old.equals(readFileSync(file))) break;
-      }
-      // «Guardando muchos datos» tarda más de 900 fotogramas desde la primera escritura.
-      await player.run(2100);
+      await player.ask({ op: 'save-game' });
+      // «Guardando muchos datos» tarda más de los 900 fotogramas que espera `save-game` desde la primera escritura.
+      await player.run(1200);
       await player.ask({ op: 'sav', file });
       check(!old.equals(readFileSync(file)), player.name + ' guarda');
       const reopened = new Player(player.name, i ? romB : romA, file);
@@ -468,7 +462,7 @@ async function scenario(name: string): Promise<void> {
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: required(data.roles.defeat).trainer });
     if (name === 'uno') await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer });
-    if (hard) await a.ask({ op: 'foes', trainer: required(data.roles.boss).trainer }); // Pegaso
+    if (hard) await a.ask({ op: 'foes', trainer: required(data.roles.boss).trainer });
     const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
     const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
     const asked = a.challenge;
@@ -481,7 +475,7 @@ async function scenario(name: string): Promise<void> {
     if (hard) {
       const team = await a.ask<number[][]>({ op: 'opponents' });
       const expected = name === 'Hard' ? required(data.roles.boss).hard : required(data.roles.boss).harder;
-      check(team.map(m => m[0]).join() === expected.join() && team.every(m => m[1] === 15 && m[2]), 'equipo de Pegaso con movimientos a nivel 15 ' + JSON.stringify(team));
+      check(team.map(m => m[0]).join() === expected.join() && team.every(m => m[1] === 15 && m[2]), 'equipo del jefe, con movimientos a nivel 15 ' + JSON.stringify(team));
     }
     if (name.startsWith('se-va-')) {
       const [leaves, stays] = name.startsWith('se-va-a') ? [a, b] : [b, a];
@@ -819,13 +813,15 @@ const real = (before: Save, after: Save) => gained(before, after).filter((e) => 
 const told = (outcome: DuoOutcome | null) => (outcome?.exp ?? []).map((e) => e.exp).sort((x, y) => x - y).join();
 
 /**
- * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el sabio pasa a ser Pegaso, que
- * trae sus Pokémon de más. solo-niveles: el sabio, 5 niveles por encima del equipo. solo-normal: no se retiene nada.
+ * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el entrenador pasa a ser un jefe
+ * (en HG/SS, Pegaso; en Platino, Roco), que trae sus Pokémon de más. solo-niveles: el entrenador, 5 niveles por encima
+ * del equipo. solo-normal: no se retiene nada.
  * solo-app: como solo-niveles, pero por el panel de amigos, sin sala ni pareja: la ventana pide los ajustes propios
  * (`solo-settings`) y el panel los pasa al motor y suelta el combate (#121).
  */
 async function soloScenario(name: string): Promise<void> {
   const SAGE = required(data.roles.approaching);
+  const walk = SAGE.walk ?? 'UP';
   console.log(`\n== ${name}`);
   const p = new Player('A', romA, savA, speed);
   const settings = {
@@ -845,7 +841,7 @@ async function soloScenario(name: string): Promise<void> {
     await prepare(p, name);
     await p.ask({ op: 'code' });
     await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
-    await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: facingOf(walk) });
     await p.run(420);
     const before = await p.ask<Save>({ op: 'save' });
     const top = Math.max(...before.mons.filter((m) => !m.egg).map((m) => m.level));
@@ -864,20 +860,20 @@ async function soloScenario(name: string): Promise<void> {
     await p.run(90);
     const inMap = async () => (await p.ask({ op: 'where' })) !== null;
     if (viaApp) {
-      // El panel suelta el combate retenido en cuanto aparece: se mira el equipo del sabio al empezar.
+      // El panel suelta el combate retenido en cuanto aparece: se mira el equipo del entrenador al empezar.
       for (let i = 0; i < 60 && (await inMap()); i++) {
-        await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
+        await p.run(i < 4 ? 16 : 6, [i < 4 ? walk : 'A']);
         await p.run(16);
       }
       await p.run(120);
       const team = await p.ask<number[][]>({ op: 'opponents' });
-      check(team.length > 0 && team.every((m) => m[1] >= top + 5), `por el panel, el sabio a nivel ${top + 5} o más: ${JSON.stringify(team)}`);
+      check(team.length > 0 && team.every((m) => m[1] >= top + 5), `por el panel, el entrenador a nivel ${top + 5} o más: ${JSON.stringify(team)}`);
       await p.run(480);
       await shot('combate');
       return;
     }
     for (let i = 0; i < 60 && !p.challenge && (await inMap()); i++) {
-      await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
+      await p.run(i < 4 ? 16 : 6, [i < 4 ? walk : 'A']);
       await p.run(16);
     }
     if (name === 'solo-normal') {
@@ -888,15 +884,15 @@ async function soloScenario(name: string): Promise<void> {
     }
     check(p.challenge?.trainers[0] === SAGE.trainer, `sin pareja, el entrenador reta y espera: ${JSON.stringify(p.challenge)}`);
     if (!p.challenge) return;
-    if (name !== 'solo-niveles') await p.ask({ op: 'foes', trainer: required(data.roles.boss).trainer }); // Pegaso
+    if (name !== 'solo-niveles') await p.ask({ op: 'foes', trainer: required(data.roles.boss).trainer });
     await p.ask({ op: 'alone' });
     await p.run(120);
     const team = await p.ask<number[][]>({ op: 'opponents' });
     if (name === 'solo-niveles') {
-      check(team.length > 0 && team.every((m) => m[1] >= top + 5), `el sabio, a nivel ${top + 5} o más: ${JSON.stringify(team)}`);
+      check(team.length > 0 && team.every((m) => m[1] >= top + 5), `el entrenador, a nivel ${top + 5} o más: ${JSON.stringify(team)}`);
     } else {
       const expected = name === 'solo-hard' ? required(data.roles.boss).hard : required(data.roles.boss).harder;
-      check(team.map((m) => m[0]).join() === expected.join() && team.every((m) => m[2]), `Pegaso, en su lado, con ${expected.length} y sus movimientos: ${JSON.stringify(team)}`);
+      check(team.map((m) => m[0]).join() === expected.join() && team.every((m) => m[2]), `el jefe, en su lado, con ${expected.length} y sus movimientos: ${JSON.stringify(team)}`);
     }
     await p.run(480);
     await shot('combate');
