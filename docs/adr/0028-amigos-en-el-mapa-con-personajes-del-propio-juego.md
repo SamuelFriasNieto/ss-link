@@ -6,7 +6,7 @@
 
 ## Contexto
 
-El usuario quiere ver a los demás jugadores de la sala andando por su mapa, como en LinkCable, y que funcione entre versiones de HeartGold y SoulSilver.
+El usuario quiere ver a los demás jugadores de la sala andando por su mapa, como en LinkCable, y que funcione entre versiones de HeartGold y SoulSilver. Platino tiene el mismo mapa por dentro (#217).
 
 - **Para que se vean bien tienen que ser personajes del juego.** Dibujados encima de la imagen taparían casas, árboles y menús.
 - **Crear un personaje exige llamar a funciones del juego.** Moverlo no: basta con escribirle órdenes en su memoria. LinkCable las llama desde un DeSmuME modificado; melonDS DS no lo permite, y el usuario decidió seguir con él.
@@ -22,10 +22,10 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 - `show(friends)` recibe en cada `frame` la lista completa de quién debe verse, y devuelve a quién se ve.
 - Quien pide decide **a quién** enseñar. El motor decide **cuándo y cómo** es seguro, porque de eso depende la partida.
 
-**El motor HG/SS la implementa así** (`packages/engines/pokemon-gen4/src/overworld/`):
+**El motor de la 4.ª generación la implementa así**, en HG/SS y en Platino (`packages/engines/pokemon-gen4/src/overworld/`):
 
 - **Encuentra las funciones por su huella** (`game-code.ts`): sus primeras instrucciones, sin los saltos, que son lo que cambia. Si alguna no aparece **exactamente una vez**, en esa versión no se escribe nada. Las huellas son del juego, no de una versión, como la forma del bloque de la partida (ADR 0018).
-- **Llama al juego con un trocito de código y un buzón** (`game-call.ts`). Van en los últimos 256 bytes de la memoria que el sistema del juego declara libre. El código se engancha a la tarea que mueve al protagonista, se ejecuta una vez dentro del bucle normal del juego y deja la tarea como estaba.
+- **Llama al juego con un trocito de código y un buzón** (`game-call.ts`). Van en los últimos 256 bytes de la memoria que el sistema del juego declara libre. El código se engancha a la tarea que mueve al protagonista, se ejecuta una vez dentro del bucle normal del juego y deja la tarea como estaba. El buzón dice también si la función sigue en marcha: crear un personaje puede durar más de un fotograma, y no se pide otra cosa hasta que acaba.
 - **Cada amigo es un personaje con un número propio** (del 232 al 238, los de LinkCable), atravesable y no permanente. El propio código lo marca al crearlo, así que nunca hay uno nuestro sin marca.
 - **Con una tarea del mapa en marcha no hay amigos.** Un menú, un diálogo, una puerta o el principio de un combate los quitan a todos, y vuelven al terminar. El juego solo guarda dentro de una tarea de esas, también cuando guarda la historia.
 - **Lo que tenga uno de esos números y no toque se borra**, aunque no haya sala: restos de un estado de guardado, de un combate o de una partida.
@@ -45,6 +45,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 ## Consecuencias
 
 - Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A y con siete amigos, la partida sale limpia: desde que se toca Guardar, se van en 38 fotogramas y la partida no empieza a escribirse hasta los 322. **Falta HeartGold y cualquier otro idioma.**
+- Comprobado con Platino España y Europa (inglés): lo mismo, y también la Plaza Amistad, bajar al Subsuelo (que guarda la partida) y, en España, dos apps en una sala con Surf y con Vuelo. Desde que se abre el menú, se van en 64 fotogramas y la partida no empieza a escribirse hasta los 336.
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.
 - **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` no se exporta: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.
