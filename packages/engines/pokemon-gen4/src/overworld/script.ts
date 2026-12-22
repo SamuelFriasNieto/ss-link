@@ -1,6 +1,7 @@
 // El guion del juego en marcha: un diálogo, un cartel, un entrenador que te reta… Mientras dura se puede ver a los amigos,
 // salvo que el guion pueda guardar la partida: el juego guarda también a los personajes que haya (ADR 0036).
 // Los nombres y la forma son los de github.com/pret/pokeheartgold (`TaskManager`, `ScriptEnvironment`, `ScriptContext`).
+import { game } from '../game';
 import type { Memory, MemoryView } from '@ss-link/core';
 import type { Field } from './field';
 
@@ -13,21 +14,18 @@ const BLOCK = { before: 0x20, mark: 0x5544, size: 4, own: 16 };
 /** La marca de los guiones en marcha. */
 const SCRIPT_MARK = 222271;
 /** Cuántas órdenes tienen los guiones del juego. Con otra cantidad, los números de abajo podrían ser otros. */
-const COMMANDS = 853;
+const COMMANDS = game.commands;
 /** El archivo de guiones más grande del juego tiene 8728 bytes. */
 const MAX_FILE = 0x4000;
 
 /** Los guiones comunes: un solo archivo que usan todos los mapas (la enfermera, los carteles, recibir un objeto…). */
-const COMMON = { from: 2000, to: 2500 };
+const COMMON = game.common;
 /** Los dos guiones comunes que guardan. Ningún otro de su archivo llega a esa parte. */
-const SAVING = [2005, 2006];
+const SAVING = game.saving;
 
 /** Las órdenes que apuntan en la partida a los personajes del mapa, tal como van en los archivos. */
 // prettier-ignore
-const SAVES = [
-  [0xfe, 0x00, 0x0c, 0x80], // SaveGameNormal: guarda; siempre deja el resultado en la misma variable
-  [0x43, 0x02],             // ScrCmd_579: los copia, para que un programa aparte guarde después
-];
+const SAVES = game.saves;
 /** `CallStd` a uno de los que guardan. */
 const CALLS_SAVING = SAVING.map((n) => [0x14, 0x00, n & 0xff, n >> 8]);
 

@@ -13,14 +13,14 @@ const PAUSED = 1 << 6;
 
 const ana: Actor = { world: 'johto', mapId: 33, x: 652, y: 407, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
 
-const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[1]) => {
+const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[1], hiddenMaps: number[] = []) => {
   const game = new FakeGame(slots, options);
   game.enterMap(33, 654, 408);
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   const monLook = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
   const surf = new SurfMount({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
-  const overworld = createOverworld({ ports }, undefined, undefined, monLook, undefined, surf);
+  const overworld = createOverworld({ ports }, undefined, undefined, monLook, undefined, surf, hiddenMaps);
   /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
   const play = (frames: number, friends: Record<string, Actor> = {}) => {
     let seen: string[] = [];
@@ -42,6 +42,18 @@ const startReady = async (...args: Parameters<typeof start>) => {
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
+
+test('un mapa oculto no anuncia al jugador ni muestra amigos de ese mapa o de un exterior contiguo', () => {
+  const { game, overworld, play } = start(undefined, undefined, [34]);
+  expect(overworld.self()).toMatchObject({ mapId: 33 });
+  expect(play(15, { ana })).toEqual(['ana']);
+  expect(play(15, { ana: { ...ana, mapId: 34 } })).toEqual([]);
+  game.enterMap(34, 654, 408);
+  expect(overworld.self()).toBe('hidden');
+  expect(play(15, { ana })).toEqual([]);
+  game.enterMap(33, 654, 408);
+  expect(play(15, { ana })).toEqual(['ana']);
+});
 
 describe('self: cómo te ven los demás', () => {
   test('mapa, casilla, exterior, hacia dónde miras y aspecto', () => {

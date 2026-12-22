@@ -1,0 +1,63 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { expect, test } from 'vitest';
+import { dataFor, games, parseGame } from './game';
+import raw from './games/hgss/game.json';
+import { loadVersions } from './versions';
+
+test('la versión y el prefijo remiten al mismo programa', () => {
+  for (const version of loadVersions()) {
+    expect(dataFor(version.gameId)).toBe(dataFor('heart-gold'));
+    expect(dataFor(version.gameId).saveLayout).toEqual(version.saveBlock);
+  }
+  expect(() => dataFor('otro')).toThrow();
+});
+
+test('valida los datos antes de usarlos', () => {
+  expect(() => parseGame({ ...raw, hiddenMaps: [-1] })).toThrow();
+  expect(() => parseGame({ ...raw, field: {} })).toThrow();
+  expect(() => parseGame({ ...raw, wildTable: 'otra' })).toThrow();
+});
+
+const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
+  .map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+const source = (f: string) => ts.createSourceFile(f, readFileSync(join(__dirname, f), 'utf8'), ts.ScriptTarget.Latest, true);
+
+test.each(files.filter(f => f.startsWith('games/')))('%s solo declara datos', f => {
+  function check(n: ts.Node) {
+    if (ts.isImportDeclaration(n)) expect(n.importClause?.isTypeOnly).toBe(true);
+    expect(ts.isFunctionLike(n) || ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isClassDeclaration(n)).toBe(false);
+    ts.forEachChild(n, check);
+  }
+  check(source(f));
+});
+
+const identities = new Set(games.flatMap(g => [g.id, g.name, ...g.prefixes]));
+const programNames = readdirSync(join(__dirname, 'games'), { withFileTypes: true })
+  .filter(entry => entry.isDirectory()).map(entry => entry.name);
+
+test.each(files.filter(f => !/^(games\/|test\/|testing\/|versions\/|identify\.ts|game\.ts)/.test(f)))('%s no distingue juegos', f => {
+  function check(n: ts.Node) {
+    if (ts.isIdentifier(n) && ['gameId', 'programId', 'prefixes', 'gameCode'].includes(n.text)) throw Error(n.text);
+    if (ts.isStringLiteral(n)) expect(n.text).not.toMatch(/^a\/\d\//);
+    if (ts.isStringLiteralLike(n)) {
+      expect(identities.has(n.text) || programNames.includes(n.text), n.text).toBe(false);
+      expect(n.text).not.toMatch(/^(gameId|programId|gameCode|prefixes)$/);
+    }
+    if (ts.isIdentifier(n)) expect(n.text).not.toMatch(/^(is)?(HeartGold|SoulSilver)$/i);
+    if (ts.isPropertyAccessExpression(n) && ['game', 'program', 'match'].includes(n.expression.getText())) {
+      expect(n.name.text).not.toMatch(/^(id|name|prefix)$/);
+    }
+    ts.forEachChild(n, check);
+  }
+  check(source(f));
+});
+
+test('el hueco del acompañante es opcional y debe caber en el combate', () => {
+  const setup = { ...raw.setup, outOfBall: undefined };
+  expect(parseGame({ ...raw, setup }).setup.outOfBall).toBeUndefined();
+  expect(() => parseGame({ ...raw, setup: { ...setup, outOfBall: raw.setupSize } })).toThrow();
+  expect(() => parseGame({ ...raw, repel: { part: 256, offset: 0 } })).toThrow();
+  expect(() => parseGame({ ...raw, partnerFlag: -1 })).toThrow();
+});

@@ -4,6 +4,7 @@
 // - La espera: un combate de la historia no empieza hasta que se decide si es a solas o en pareja.
 // - El cierre: antes de que el juego copie nada a la partida, le pone delante lo que esa partida ya tenía, con los
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
+import { game } from '../game';
 import type { MemoryPiece } from '@ss-link/core';
 import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, packWild, WILD_WORDS, type WildCode } from './functions';
 import { assemble } from '@ss-link/system-nds';
@@ -40,8 +41,8 @@ export const MAX_THROWS = 128;
 export const MAX_CATCHES = 2;
 export const CATCH = { size: 240, thrower: 0, ball: 1, mon: 4, sideShift: 16, returnedShift: 24 } as const;
 /** En el combate (`BattleContext`) y en la tarea que captura (`GetterWork`). */
-export const BATTLE_CTX = { attacker: 0x64, target: 0x6c, actions: 0x21a8, hp: 0x2d8c, battleMon: 0xc0 } as const;
-export const GETTER = { ctx: 4, ballData: 8, captureType: 0x24, state: 0x28, ballId: 0x2c, counter: 0x34 } as const;
+export const BATTLE_CTX = game.battleCtx;
+export const GETTER = game.getter;
 /** `BTLPOCKETLIST_BALLS`, y el alcance con el que el menú de blanco solo deja elegir a un rival (`RANGE_FRONT`). */
 const BALLS_PAGE = 2;
 const FOES_ONLY = 0x400;
@@ -113,25 +114,11 @@ export const PHASE = {
 } as const;
 
 /** Campos de las estructuras del juego. */
-export const SETUP = {
-  scene: 0x14c,
-  type: 0,
-  parties: 4,
-  result: 0x14,
-  trainerIds: 0x18,
-  trainers: 0x28,
-  profiles: 0xf8,
-  positions: 0x1a0,
-  side: 0x1b0,
-  mode: 0x1b2,
-  levelUps: 0x178,
-  /** Un byte por hueco (`unk1CC` de pret; 0xFF de fábrica). Deducido: qué Pokémon sale ya fuera de la Ball, como el Dragonite de Lance. */
-  outOfBall: 0x1cc,
-} as const;
+export const SETUP = game.setup;
 export const TASK = { func: 4, state: 8, env: 12 } as const;
 export const ENCOUNTER = { setup: 0x10 } as const;
 export const PARTY = { capacity: 0, count: 4, mons: 8, mon: 236, max: 6 } as const;
-export const PROFILE_SIZE = 0x20;
+export const PROFILE_SIZE = game.profile.size;
 export const TRAINER_SIZE = 0x34;
 
 /** Tipos de combate (`BATTLE_TYPE_*`). */

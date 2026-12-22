@@ -1,12 +1,13 @@
 // WILD_ENCOUNTERS (ADR 0060): los salvajes del mapa actual, de la tabla que el juego tiene cargada. Solo lee.
+import { game } from '../game';
 import { unavailable } from '@ss-link/core';
 import type { WildEncounters, WildItem } from '@ss-link/family-pokemon';
 import { ENCOUNTERS } from '../duo-battle/wild';
 import { readEncounters } from './encounters';
 
 /** En el mapa en marcha (`FieldSystem`), sus eventos (`MapEvents`); en ellos, la tabla de encuentros (ADR 0050). */
-const FIELD_EVENTS = 0x14;
-const EVENTS_ENCOUNTERS = 0x920;
+const FIELD_EVENTS = game.field.events;
+const EVENTS_ENCOUNTERS = game.eventsEncounters;
 
 export interface WildDeps {
   /** El mapa en marcha, ya comprobado (`FieldWatch`), o null. */

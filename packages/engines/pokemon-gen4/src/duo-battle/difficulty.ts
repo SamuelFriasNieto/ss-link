@@ -1,3 +1,4 @@
+import { ROM_PATHS } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import { type DuoSettings, MAX_SPECIES } from '@ss-link/family-pokemon';
 import { openNarc, romFiles } from '@ss-link/system-nds';
@@ -36,7 +37,7 @@ const OTHER_THRESHOLD = 30;
 const BY_LEVEL = new Set([4, 8, 9, 10, 11, 12, 13, 14, 22, 23]);
 
 export async function loadPrevious(rom: RomReader) {
-  const file = (await romFiles(rom)).open('a/0/3/4');
+  const file = (await romFiles(rom)).open(ROM_PATHS.evolutions);
   const archive = file && await openNarc(file);
   if (!archive) return null;
   const previous = new Map<number, Mon>();

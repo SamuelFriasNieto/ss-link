@@ -4,8 +4,9 @@
 // - `count`, en `BtlCmd_CalcExpGain`: cuántos llevan Repartir Experiencia, que quita la mitad a los que luchan.
 // El bloque lee dos datos: qué huecos del equipo pueden cobrar sin luchar, y qué parte. Con los dos a cero, hace lo mismo
 // que el original: apagar la opción es ponerlos a cero, sin tocar código.
+import { findAlternative } from '../patterns';
 import { MemoryView, type MemoryPiece } from '@ss-link/core';
-import { assemble, CodeFinder, fingerprint, type Overlay } from '@ss-link/system-nds';
+import { assemble, CodeFinder, type Overlay } from '@ss-link/system-nds';
 
 /** Lo que ocupa el bloque: la marca, los dos datos y el código. */
 export const BLOCK_SIZE = 0x80;
@@ -26,9 +27,9 @@ export function benchExp(exp: number, percent: number): number {
 
 /** En cada punto: su huella, y dónde van en ella las dos instrucciones (4 bytes) que se cambian por el salto. */
 const POINTS = {
-  scan: { print: '6861 980a 1840 30a4 6800 4210 d106', at: 3 },
-  total: { print: '9911 008a 9909 1889 31a4 6809 4208 d003 9809 309c 6800 900e 9806 2833 d106', at: 4 },
-  count: { print: '2833 d102 9800 1c40 9000 1c38', at: 2 },
+  scan: [{ print: '6861 980a 1840 30a4 6800 4210 d106', reads: 3 }],
+  total: [{ print: '9911 008a 9909 1889 31a4 6809 4208 d003 9809 309c 6800 900e 9806 2833 d106', reads: 4 }],
+  count: [{ print: '2833 d102 9800 1c40 9000 1c38', reads: 2 }],
 } as const;
 type Point = keyof typeof POINTS;
 
@@ -92,9 +93,9 @@ export function findSites({ base, code }: Overlay): Site[] | null {
   const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
   const sites: Site[] = [];
   for (const name of Object.keys(POINTS) as Point[]) {
-    const found = finder.only(fingerprint(POINTS[name].print));
+    const found = findAlternative(finder, POINTS[name]);
     if (found === null) return null;
-    const at = found + POINTS[name].at * 2;
+    const at = found.at + found.reads * 2;
     sites.push({ name, at, game: code.slice(at - base, at - base + 4) });
   }
   return sites;

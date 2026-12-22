@@ -13,6 +13,10 @@ El código se escribe una vez por **motor** (juegos que comparten código fuente
 
 En DS, `pokemon-gen4` agrupa los juegos de cuarta generación. Separar sus motores duplicaría el código común que depende de la consola, porque la familia no puede depender de `system-nds` (ADR 0003).
 
+El prefijo identifica el juego aunque falte la versión. Cada versión declara su juego con `gameId`. HeartGold y SoulSilver comparten los datos de un programa en `games/hgss/`. Los números y rasgos se validan en `game.json` y las tablas se declaran en módulos TypeScript de solo datos. Se prefiere leer un número del código localizado por huella antes que declararlo como dato. Solo los números comunes a la generación quedan fijos en el motor.
+
+El motor decide por datos, rasgos y funciones encontradas. `game.test.ts` vigila que la identidad quede en la identificación y la carga de datos y que los módulos de datos carezcan de funciones e importaciones de valores.
+
 ## Alternativas consideradas
 
 - **Código por versión**: duplica lógica y no escala.

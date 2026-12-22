@@ -198,7 +198,7 @@ describe('con un acompañante de la historia', () => {
       g.w(s + SETUP.trainerIds + 8, LANCE, GRUNT);
       g.setParty(ADDR.parties[2], [DRAGONITE]);
       g.setParty(ADDR.parties[3], [FOES[1]]);
-      g.put(s + SETUP.outOfBall, [0xff, 0xff, 0, 0xff]);
+      g.put(s + SETUP.outOfBall!, [0xff, 0xff, 0, 0xff]);
     });
     frames(1);
     expect(duel.phase()).toBe('challenged');
@@ -206,7 +206,7 @@ describe('con un acompañante de la historia', () => {
   const companionThere = () => {
     expect(g.r(ADDR.setup + SETUP.type)).toBe(COMPANION_TYPE);
     expect(g.r(ADDR.setup + SETUP.trainerIds + 8)).toBe(LANCE);
-    expect(g.bytes(ADDR.setup + SETUP.outOfBall, 4)).toEqual(Uint8Array.of(0xff, 0xff, 0, 0xff));
+    expect(g.bytes(ADDR.setup + SETUP.outOfBall!, 4)).toEqual(Uint8Array.of(0xff, 0xff, 0, 0xff));
     expect(g.pids(ADDR.parties[2])).toEqual([80]);
   };
 
@@ -221,7 +221,7 @@ describe('con un acompañante de la historia', () => {
     frames(30);
     expect(box('phase')).toBe(PHASE.fight);
     expect(g.r(ADDR.setup + SETUP.trainerIds + 8)).toBe(0);
-    expect(g.bytes(ADDR.setup + SETUP.outOfBall, 4)).toEqual(Uint8Array.of(0xff, 0xff, 0xff, 0xff));
+    expect(g.bytes(ADDR.setup + SETUP.outOfBall!, 4)).toEqual(Uint8Array.of(0xff, 0xff, 0xff, 0xff));
     // Un rival a cada lado, sin partir a nadie.
     expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3], [90], [91]]);
   });
@@ -640,6 +640,22 @@ describe('dos salvajes (ADR 0050)', () => {
     near();
     await new Promise((r) => setTimeout(r, 0));
     frames(3);
+  });
+
+  test('la marca de acompañante desarma ambos encuentros solo mientras esté puesta', async () => {
+    const partnerFlag = 19;
+    duel = new Duel({ ...g.deps(() => now), partnerFlag });
+    duel.expect(true, true);
+    await new Promise(r => setTimeout(r, 0));
+    const at = ADDR.save + 0xdf4 + 368 * 2 + (partnerFlag >> 3);
+    const armed = (byte: number) => {
+      g.put(at, [byte]);
+      frames(3);
+      return [box('armed'), box('armedWild')];
+    };
+    expect(armed(0)).toEqual([1, 1]);
+    expect(armed(1 << (partnerFlag & 7))).toEqual([0, 0]);
+    expect(armed(0)).toEqual([1, 1]);
   });
 
   test('con la pareja cerca, un encuentro de andar espera, con el segundo salvaje ya elegido de la tabla del mapa', () => {

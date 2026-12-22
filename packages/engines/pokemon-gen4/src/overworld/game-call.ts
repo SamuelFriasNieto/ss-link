@@ -2,6 +2,7 @@
 // libre van un trocito de código y un buzón con lo que hay que llamar. El código se engancha a una tarea del juego, que
 // lo ejecuta una vez dentro de su bucle normal: lo primero que hace es dejar la tarea como estaba, y al acabar sigue con
 // lo que la tarea tenía que hacer.
+import { game } from '../game';
 import type { Memory } from '@ss-link/core';
 
 export interface GameCall {
@@ -18,9 +19,9 @@ export interface GameCall {
  * Dónde apunta el sistema de la consola el principio y el final de la memoria que el juego no usa (`OS_GetMainArenaLo/Hi`).
  * Es del sistema de Nintendo: está en el mismo sitio en todos los juegos.
  */
-const FREE_FROM = 0x023ffda0;
-const FREE_TO = 0x023ffdc4;
-const RAM = { from: 0x02000000, to: 0x023e0000 };
+const FREE_FROM = game.freeFrom;
+const FREE_TO = game.freeTo;
+const RAM = game.ram;
 
 /** Lo que ocupa `GameCaller`, al final de esa memoria: la marca, el código y el buzón. */
 export const CALLER_SIZE = 0x100;

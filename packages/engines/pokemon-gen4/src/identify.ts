@@ -3,13 +3,8 @@ import type { HgssVersion } from './versions';
 
 export const ENGINE_ID = 'pokemon-gen4';
 
-const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
-export const games = [
-  { id: 'soul-silver', name: 'Pokémon SoulSilver', prefixes: ['IPG'],
-    coverUrl: covers + 'd/d0/latest/20241023140611/Pokémon_Edición_Plata_SoulSilver_carátula_ES.png' },
-  { id: 'heart-gold', name: 'Pokémon HeartGold', prefixes: ['IPK'],
-    coverUrl: covers + '1/17/latest/20241023140413/Pokémon_Edición_Oro_HeartGold_carátula_ES.png' },
-];
+import { games } from './game';
+export { games };
 
 /**
  * Identificación en tres niveles (ADR 0008): huella exacta; mismo código completo (no verificada);

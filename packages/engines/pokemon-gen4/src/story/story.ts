@@ -1,6 +1,8 @@
 // La historia de una partida de HeartGold/SoulSilver (ADR 0030): qué jefes ha vencido y darle los que haya vencido otra.
 // Es lo único del motor que escribe en la partida a propósito, para que se quede al guardar. Por eso solo escribe con el
 // mapa en marcha y libre, que es cuando el juego no está en una escena ni guardando.
+import { BADGE_BYTES } from '../tables';
+import { game } from '../game';
 import { EMULATOR, isUnavailable, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
 import { decodeText4, sameRun, type Story, type StoryBoss, type StoryGift, type StoryRun } from '@ss-link/family-pokemon';
 import type { FieldWatch } from '../overworld/field-watch';
@@ -15,9 +17,12 @@ import { ORDINARY_TRAINERS } from './trainers';
  * (ADR 0018): son las partes `PlayerProfile`, `Bag` y `SaveVarsFlags` de pret, cada una seguida de 4 bytes de control.
  * Comprobado con una partida de SoulSilver España.
  */
-export const PROFILE_AT = 0x74;
-export const PROFILE = { at: PROFILE_AT, name: 0, nameChars: 8, id: 16, version: 28, johtoBadges: 26, kantoBadges: 31, size: 32 };
-const VARS_FLAGS = { at: 0xdf4, vars: 368, varBase: 0x4000, flags: 2912 };
+export const readBadges = (read: (offset: number) => number) =>
+  BADGE_BYTES.reduce((bits, offset, i) => bits | (read(offset) << (8 * i)), 0);
+
+export const PROFILE_AT = game.profile.at;
+export const PROFILE = game.profile;
+const VARS_FLAGS = game.varsFlags;
 /** Las marcas, en el bloque de la partida: también las lee `Duel` (ADR 0057). */
 export const FLAGS_AT = VARS_FLAGS.at + VARS_FLAGS.vars * 2;
 const VARS_FLAGS_SIZE = VARS_FLAGS.vars * 2 + VARS_FLAGS.flags / 8;
@@ -25,24 +30,23 @@ const VARS_FLAGS_SIZE = VARS_FLAGS.vars * 2 + VARS_FLAGS.flags / 8;
  * Los bolsillos de la mochila. Comprobado con lo que hay en una partida de verdad, no solo sumando tamaños: antes del
  * +0x654 van el equipo y los efectos de los zumos de Bonguri, que son 32 bytes fáciles de olvidar. Coinciden con PKHeX.
  */
-const ITEM_POCKET = { at: 0x654, slots: 165 };
-const KEY_POCKET = { at: 0x8e8, slots: 50 };
-const TM_POCKET = { at: 0x9b0, slots: 101 };
+const ITEM_POCKET = game.itemPocket;
+const KEY_POCKET = game.keyPocket;
+const TM_POCKET = game.tmPocket;
 type Pocket = typeof ITEM_POCKET;
 /** MT y MO, por su número de objeto. */
 const isMachine = (item: number) => item >= 328 && item <= 427;
 /** Los objetos clave de HG/SS van después de las MO. */
 const isKeyItem = (item: number) => item >= 428 && item <= 536;
 /** Los objetos clave que puede dar un jefe. */
-const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, b.hg ?? {}, b.ss ?? {}]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
+const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
 /** La partida de cada juego lleva su número. Otro valor: no es una partida de HG/SS. */
-const VERSION = { heartGold: 7, soulSilver: 8 };
-const VERSIONS = Object.values(VERSION);
-const TRAINER_FLAG_BASE = 0x550;
+const EDITIONS = new Map(Object.entries(game.version).map(([key, value]) => [value, key]));
+const TRAINER_FLAG_BASE = game.trainerFlagBase;
 const QUANTITY_MAX = 99;
 const EOS = 0xffff;
 
-export const STORY_ID = 'hgss';
+export const STORY_ID = game.storyId;
 
 const trainerFlag = (trainer: number) => TRAINER_FLAG_BASE + trainer;
 
@@ -97,7 +101,7 @@ class Save {
   }
 
   run(): StoryRun | null {
-    if (!VERSIONS.includes(this.u8(PROFILE.at + PROFILE.version))) return null;
+    if (!this.edition()) return null;
     const units: number[] = [];
     for (let i = 0; i < PROFILE.nameChars; i++) {
       const unit = this.u16(PROFILE.at + PROFILE.name + i * 2);
@@ -109,11 +113,13 @@ class Save {
     return { story: STORY_ID, name, trainerId: this.dv.getUint32(PROFILE.at + PROFILE.id, true) };
   }
 
-  isHeartGold = () => this.u8(PROFILE.at + PROFILE.version) === VERSION.heartGold;
+  edition = () => EDITIONS.get(this.u8(PROFILE.at + PROFILE.version));
 
-  badges = () => this.u8(PROFILE.at + PROFILE.johtoBadges) | (this.u8(PROFILE.at + PROFILE.kantoBadges) << 8);
+  badges = () => readBadges(offset => this.u8(PROFILE.at + offset));
   giveBadge(bit: number): void {
-    const [offset, mask] = bit < 8 ? [PROFILE.johtoBadges, 1 << bit] : [PROFILE.kantoBadges, 1 << (bit - 8)];
+    const offset = BADGE_BYTES[bit >> 3];
+    if (offset === undefined) return;
+    const mask = 1 << (bit & 7);
     this.put8(PROFILE.at + offset, this.u8(PROFILE.at + offset) | mask);
   }
 
@@ -205,7 +211,7 @@ const bossesIn = (save: Save) => BOSSES.filter((b) => beatenIn(save, b)).map(bos
 
 /** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
 const changesFor = (save: Save, b: Boss): Changes[] =>
-  [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, (save.isHeartGold() ? b.hg : b.ss) ?? {}];
+  [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, b.editions?.[save.edition()!] ?? {}];
 const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasKeyItem(item));
 
 /** ¿Se le puede dar ya? Los objetos clave tienen que caber: sin ellos, la historia se atascaría. */

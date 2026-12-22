@@ -1,10 +1,11 @@
 // Los objetos que puede llevar un salvaje, de los datos de cada especie en la ROM (`a/0/0/2`, `BASE_STATS` de pret), como los
 // lee el juego al crearlo: el de `item1` con un 50 %, el de `item2` con un 5 % y, si son el mismo, siempre.
+import { ROM_PATHS } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type WildItem } from '@ss-link/family-pokemon';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 
-const PERSONAL = 'a/0/0/2';
+const PERSONAL = ROM_PATHS.personal;
 const ITEM_COMMON = 12;
 const ITEM_RARE = 14;
 

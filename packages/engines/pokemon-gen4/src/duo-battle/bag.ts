@@ -1,9 +1,10 @@
+import { game } from '../game';
 // La mochila de la partida en los salvajes en pareja (ADR 0050): las Balls que el juego del retado ha gastado de la suya
 // pero eran del compañero, o que se han devuelto sin lanzarse, y las que el compañero ha lanzado y su juego no ha restado.
 
 /** En el bloque de la partida: la mochila entera (como la copia el juego al combate) y su bolsillo de Balls. */
-export const BAG = { at: 0x654, size: 0x798, balls: 0xd14 } as const;
-export const BALL_SLOTS = 24;
+export const BAG = game.bag;
+export const BALL_SLOTS = game.ballSlots;
 const MAX_COUNT = 999;
 const SLOT = 4;
 

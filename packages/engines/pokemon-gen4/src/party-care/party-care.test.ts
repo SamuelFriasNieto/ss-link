@@ -1,3 +1,4 @@
+import { fingerprint } from '@ss-link/system-nds';
 import { MemoryView } from '@ss-link/core';
 import { emptyPartyPk4, encodePartyPk4, type PartyMon, PK4_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
@@ -18,7 +19,7 @@ const BASE_PP: Record<number, number> = { 33: 35 };
 function world({ code = true, mons = [hurt] }: { code?: boolean; mons?: (Uint8Array | PartyMon)[] } = {}) {
   const raw = new Uint8Array(MAIN.size);
   const dv = new DataView(raw.buffer);
-  if (code) HEAL_PARTY.forEach((h, i) => dv.setUint16(HEAL_AT - MAIN.base + i * 2, h ?? 0, true));
+  if (code) fingerprint(HEAL_PARTY[0].print).forEach((h, i) => dv.setUint16(HEAL_AT - MAIN.base + i * 2, h ?? 0, true));
   dv.setUint32(PARTY - MAIN.base, 6, true);
   dv.setUint32(PARTY - MAIN.base + 4, mons.length, true);
   for (let i = 0; i < 6; i++) {

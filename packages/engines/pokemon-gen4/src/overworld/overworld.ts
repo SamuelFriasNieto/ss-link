@@ -1,5 +1,6 @@
 // Los amigos de la sala en el mapa de HeartGold/SoulSilver (ADR 0028): personajes de verdad del juego, que él mismo
 // dibuja y mueve. Aquí se decide a quién crear, mover o quitar; todo lo que se escribe en el juego sale de aquí.
+import { game } from '../game';
 import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
 import { type Actor, type ActorLook, type ActorPace, type Facing, type Follower, MAX_SPECIES, type OnScreen, type Overworld, type ScreenSpot } from '@ss-link/family-pokemon';
 import { WORLD } from '../capabilities';
@@ -72,8 +73,8 @@ const distance = (c: MapCharacter, a: Pick<Actor, 'x' | 'y'>) => Math.abs(a.x - 
 const lacksParams = (c: MapCharacter, mon: Follower) => c.param[0] !== mon.species || (c.param[2] & 1) !== (mon.shiny ? 1 : 0);
 
 /** ¿Cae dentro de lo que se ve desde donde está el jugador? */
-function inSight(field: Field, a: Actor): boolean {
-  if (a.world !== WORLD) return false;
+function inSight(field: Field, a: Actor, hiddenMaps: readonly number[]): boolean {
+  if (a.world !== WORLD || hiddenMaps.includes(field.map) || hiddenMaps.includes(a.mapId)) return false;
   const away = Math.max(Math.abs(a.x - field.player.x), Math.abs(a.y - field.player.z));
   return a.mapId === field.map ? away <= SAME_MAP_SIGHT : a.outdoors && field.outdoors && away <= SIGHT;
 }
@@ -118,6 +119,7 @@ export function createOverworld(
   monLook?: Pick<FollowerLook, 'keep'>,
   talk?: Interaction,
   surf?: Pick<SurfMount, 'func'>,
+  hiddenMaps: readonly number[] = game.hiddenMaps,
 ): Overworld & OnScreen {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
@@ -181,7 +183,7 @@ export function createOverworld(
       const found = (Object.keys(SPRITES) as ActorLook[]).find((l) => Object.values(SPRITES[l]).includes(sprite));
       look = found ?? look;
       hiddenLast = (flags & FLAG.hidden) !== 0 || look === null;
-      if (hiddenLast || landing || look === null) return 'hidden';
+      if (hiddenMaps.includes(f.map) || hiddenLast || landing || look === null) return 'hidden';
       const pace = sprite === SPRITES[look].bike ? 'bike' : sprite === SPRITES[look].surf ? 'surf' : walked;
       const follower = followerOf(f);
       return { world: WORLD, mapId: f.map, x, y: z, outdoors: f.outdoors, facing: FACINGS[facing], look, pace, ...(follower ? { follower } : {}) };
@@ -219,7 +221,7 @@ export function createOverworld(
       const welcome = held !== undefined || !f.busy || isHarmlessScript(memory, region, f);
       // Al que hace Surf, solo con su Pokémon de Surf debajo.
       const mount = surf?.func() ?? null;
-      const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a) && (a.pace !== 'surf' || mount !== null));
+      const visible = [...numbered(friends)].filter(([, a]) => welcome && inSight(f, a, hiddenMaps) && (a.pace !== 'surf' || mount !== null));
       const wanted = new Map<number, Wanted>(visible.map(([id, a]) => [id, { x: a.x, y: a.y, facing: a.facing, pace: a.pace, sprite: spriteOf(a) }]));
       // Solo aquí: ignora hasta los cambios de mapa, aspecto o bici que mande el otro.
       if (held) wanted.set(held.id, { x: held.x, y: held.z, sprite: held.sprite, facing: FACINGS[f.player.facing ^ 1], pace: 'walk' });

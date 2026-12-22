@@ -1,6 +1,8 @@
 // Un combate de la historia en pareja (ADR 0038): pone el código en el juego, retiene el combate, lo convierte en uno de
 // dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
+import { patches } from '../patterns';
+import { game } from '../game';
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
 import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
@@ -8,7 +10,7 @@ import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
-import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, NOT_FRONTIER, unpackCode, unpackWild, type WildCode } from './functions';
+import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, unpackCode, unpackWild, type WildCode } from './functions';
 import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
@@ -24,23 +26,23 @@ import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 /** Lo que ocupa un `BattleSetup`. */
-const SETUP_SIZE = 0x1d4;
+const SETUP_SIZE = game.setupSize;
 /** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
 const LINK_HEAP = { id: 15, parent: 3, size: 0x7080 };
 const FIELD_HEAP = 11;
 /** El modo de reglas que usa el juego para cuatro combatientes. */
 const FOUR_PLAYERS = 14;
 /** En el mapa (`FieldSystem`): la partida, la tarea en marcha y sus datos (`MapEvents`). */
-const FIELD = { save: 0x0c, task: 0x10, events: 0x14 };
+const FIELD = game.field;
 /** En los datos del mapa, la tabla de encuentros cargada (`MapEvents.wildEncounters`). */
-const EVENTS_ENCOUNTERS = 0x920;
+const EVENTS_ENCOUNTERS = game.eventsEncounters;
 /** En el combate (`BattleSetup`), la copia de la mochila y las cajas del PC de la partida. */
-const SETUP_BAG = 0x108;
-const SETUP_STORAGE = 0x114;
+const SETUP_BAG = game.setupBag;
+const SETUP_STORAGE = game.setupStorage;
 /** La ficha está a esta distancia del principio del bloque de la partida, que es donde va la mochila. */
-const PROFILE_IN_BLOCK = 0x74;
+const PROFILE_IN_BLOCK = game.profile.at;
 /** En los errantes de la partida (`RoamerSaveData`), los pasos que le quedan al Repelente. */
-const REPEL_STEPS = 0x65;
+const REPEL_STEPS = game.repel.offset;
 /** Cuántas cajas tiene el PC: `PCStorage_FindFirstBoxWithEmptySlot` da este número si no hay sitio. */
 const BOXES = 18;
 /** Los datos del Pokémon que se mantienen al ponerle los datos de su entrenador (`MON_DATA_*`). */
@@ -63,13 +65,13 @@ const MAX_SPECIES = 493;
 const COMMANDS_OWNER = 8;
 const BATTLERS = 0x34;
 /** Y los equipos de los cuatro. */
-const BATTLE_PARTIES = 0x68;
+const BATTLE_PARTIES = game.battleLayout.player;
 /** Y cómo va a acabar, que al cerrarse pasa a `BattleSetup`. Un byte: 0 si el juego no lo ha dicho. */
-const BATTLE_RESULT = 0x2420;
+const BATTLE_RESULT = game.battleResult;
 /** En un entrenador: su clase, si siempre saca dos a la vez, y su nombre. */
 const TRAINER = { class: 1, pair: 0x10, name: 0x14, nameChars: 8 };
 /** En la ficha del jugador. */
-const PROFILE = { id: 16, money: 20, language: 25 };
+const PROFILE = game.profile;
 
 /** Fotogramas del juego entre un «todos han llegado» y lo siguiente. */
 const PAUSE_BEATS = 2;
@@ -83,6 +85,7 @@ const JOIN_MS = 60_000;
 const CALL_MS = 10_000;
 
 export interface DuelDeps {
+  partnerFlag?: number;
   memory: Memory;
   region: string;
   watch: FieldWatch;
@@ -230,7 +233,7 @@ export class Duel implements DuoBattle {
       const fighters = this.able().length;
       const free = this.screens && this.started && save && fighters && !this.script && this.phase() === 'idle'
         && this.deps.watch.read()?.busy === false && this.box('phase') === PHASE.idle;
-      return { rules: 'hgss', format: 'pk4', money: save ? this.u32(save.profile + PROFILE.money) : 0,
+      return { rules: game.rules, format: 'pk4', money: save ? this.u32(save.profile + PROFILE.money) : 0,
         fighters, busy: free ? null : 'No se puede combatir ahora' };
     },
     reserve: () => {
@@ -430,7 +433,7 @@ export class Duel implements DuoBattle {
   private inBattle(): boolean {
     const pointer = this.deps.watch.code()?.fieldPointer;
     const field = this.code && pointer ? this.u32(pointer) : 0;
-    const task = field ? this.u32(field + FIELD.task) : 0;
+    const task = field ? this.u32(field + FIELD.taskman) : 0;
     return task !== 0 && this.u32(task + TASK.func) === (this.code!.fn.battleTask | 1);
   }
 
@@ -630,7 +633,7 @@ export class Duel implements DuoBattle {
     }
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
-    const armed = (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
+    const armed = (this.deps.partnerFlag === undefined || !this.flag(this.deps.partnerFlag)) && (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
     this.box('armed', armed ? 1 : 0);
     if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
@@ -943,7 +946,7 @@ export class Duel implements DuoBattle {
       // El compañero ocupa el sitio del acompañante: su hueco, el 2, queda como en un combate de dos entrenadores. Su
       // ficha la pisa `allySide`, y su equipo, la conexión.
       this.w32(setup + SETUP.trainerIds + 2 * 4, 0);
-      this.write(setup + SETUP.outOfBall + 2, Uint8Array.of(0xff));
+      if (SETUP.outOfBall !== undefined) this.write(setup + SETUP.outOfBall + 2, Uint8Array.of(0xff));
     }
     yield* this.call(fn.allySide, [setup]);
     yield* this.connect();
@@ -1014,7 +1017,7 @@ export class Duel implements DuoBattle {
         this.wayBack = this.deps.memory.checkpoint();
         if (!this.wayBack) throw new GaveUp();
         this.box('phase', PHASE.held);
-        task = (yield* this.call(fn.createFieldTask, [field.at, this.program!.wait, 0], { address: field.at + FIELD.task, value: 0 })) ?? 0;
+        task = (yield* this.call(fn.createFieldTask, [field.at, this.program!.wait, 0], { address: field.at + FIELD.taskman, value: 0 })) ?? 0;
         if (!task) this.box('phase', PHASE.idle);
       }
       if (!task) {
@@ -1076,7 +1079,8 @@ export class Duel implements DuoBattle {
   private become(setup: number, side: number): void {
     if (!this.contest) this.w32(setup + SETUP.type, this.current?.wild ? WILD_DUO_TYPE : DUO_TYPE);
     for (let i = 0; i < 4; i++) this.w32(setup + SETUP.positions + i * 4, i);
-    this.write(setup + SETUP.side, Uint8Array.of(side, 0, this.contest ? (this.contest.double ? 7 : 0) : FOUR_PLAYERS));
+    this.write(setup + SETUP.side, Uint8Array.of(side, 0));
+    this.write(setup + SETUP.mode, Uint8Array.of(this.contest ? (this.contest.double ? 7 : 0) : FOUR_PLAYERS));
     const save = this.deps.save();
     if (!save) throw new GaveUp();
     this.box('party', save.party);
@@ -1563,8 +1567,8 @@ export class Duel implements DuoBattle {
     if (this.touchScreen || !this.u32(this.code!.commandsPointer)) return;
     this.touchScreen = true;
     const view = this.deps.memory.read(this.deps.region);
-    const at = view && new CodeFinder(view).only(FRONTIER_CHECK);
-    if (at) this.deps.memory.writeCode(this.deps.region, [{ address: at, bytes: NOT_FRONTIER }]);
+    const changes = view && patches(new CodeFinder(view), FRONTIER_CHECK);
+    if (changes) this.deps.memory.writeCode(this.deps.region, changes);
   }
 
   /**

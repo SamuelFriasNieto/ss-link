@@ -1,3 +1,4 @@
+import { game } from './game';
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type PartyMon, readParty, type PartyReader, type PositionReader } from '@ss-link/family-pokemon';
 import { NO_BLOCK, type LocateBlock } from './save-block';
@@ -14,7 +15,7 @@ const NO_MAP = 0;
  * Mundo de la posición (ADR 0015). Todos los mapas de HG/SS, también Kanto, comparten numeración: dos jugadores de
  * HeartGold o SoulSilver, de cualquier versión, se ven en el mapa. Como en LinkCable, se llama como la región del juego.
  */
-export const WORLD = 'johto';
+export const WORLD = game.world;
 
 const s32 = (view: MemoryView, addr: number) => {
   const u = view.u32(addr);

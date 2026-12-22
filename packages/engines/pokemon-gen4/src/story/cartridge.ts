@@ -1,4 +1,5 @@
 // Lo último que se ha guardado dentro del juego, leído de la memoria de guardado del cartucho (ADR 0043). Solo se lee.
+import { game } from '../game';
 import { MemoryView } from '@ss-link/core';
 
 /**
@@ -7,11 +8,11 @@ import { MemoryView } from '@ss-link/core';
  * un pie: cuántas veces se ha guardado (u32), lo que ocupan con el pie (u32), una marca, y el CRC de los datos (u16).
  * Es igual en todas las versiones de HG/SS. Comprobado con partidas de SoulSilver España.
  */
-const HALVES = [0, 0x40000];
-const SIZE = 0xf628;
-const FOOTER = { size: 16, count: 0, length: 4, crc: 14 };
+const HALVES = game.halves;
+const SIZE = game.cartridgeSize;
+const FOOTER = game.footer;
 /** Lo que ocupa en la memoria la cabecera del bloque, que no se guarda. */
-const BLOCK_HEADER = 0x10;
+const BLOCK_HEADER = game.blockHeader;
 
 /** CRC-16/CCITT, el que usa el juego. */
 const CRC_TABLE = Uint16Array.from({ length: 256 }, (_, byte) => {

@@ -1,17 +1,14 @@
+import { findAlternative } from '../patterns';
+import { ROM_PATHS } from '../tables';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
-import { assemble, CodeFinder, fingerprint, inRam, openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
+import { assemble, CodeFinder, inRam, openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE } from '../overworld/follower-look';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
 
-// Máximos de los primeros combates (#60). En Kanto, por nivel, con Lance en la octava medalla.
-const LEADERS: readonly [string, number][] = [
-  ['Pegaso', 13], ['Antón', 17], ['Blanca', 19], ['Morti', 25], ['Aníbal', 31], ['Yasmina', 35],
-  ['Fredo', 34], ['Débora', 41], ['Lance', 50], ['Teniente Surge', 53], ['Brock', 54], ['Misty', 54],
-  ['Sabrina', 55], ['Erika', 56], ['Blaine', 59], ['Azul', 60], ['Rojo', 88],
-];
+import { LEADERS } from '../tables';
 
 export function capFor(badges: number, offset: number | null): LevelCapInfo {
   let count = 0;
@@ -24,8 +21,8 @@ export function capFor(badges: number, offset: number | null): LevelCapInfo {
 // a/0/0/2 indica la curva de la especie. a/0/0/3 da la experiencia acumulada de cada nivel.
 async function growth(rom: RomReader) {
   const files = await romFiles(rom);
-  const personal = files.open('a/0/0/2');
-  const growth = files.open('a/0/0/3');
+  const personal = files.open(ROM_PATHS.personal);
+  const growth = files.open(ROM_PATHS.growth);
   const mons = personal && await openNarc(personal);
   const tables = growth && await openNarc(growth);
   if (!mons || !tables) return null;
@@ -48,20 +45,22 @@ async function growth(rom: RomReader) {
   return (level: number) => Uint32Array.from({ length: MAX_SPECIES + 1 }, (_, i) => species[i]?.getUint32(level * 4, true) ?? 0);
 }
 
-const GATE = fingerprint('1c30 21a1 2200 .... .... 2864 d100 e085 6860 9009 1c28');
-const SUM = fingerprint('9913 1a08 63e0 9913 980e 180a 9213 6863');
+const GATE = [{ print: '1c30 21a1 2200 .... .... 2864 d100 e085 6860 9009 1c28', reads: { getMon: 6, patch: 10, distance: 0xc2 } }];
+const SUM = [{ print: '9913 1a08 63e0 9913 980e 180a 9213 6863', reads: 10 }];
 
 export function findCap({ base, code }: Overlay) {
   const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
-  const check = finder.only(GATE);
-  const add = finder.only(SUM);
-  if (check === null || add === null || add - check !== 0xc2) return null;
-  const getMon = finder.callAt(check + 6);
+  const gate = findAlternative(finder, GATE);
+  const sum = findAlternative(finder, SUM);
+  if (!gate || !sum || sum.at - gate.at !== gate.reads.distance) return null;
+  const check = gate.at;
+  const add = sum.at;
+  const getMon = finder.callAt(check + gate.reads.getMon);
   return getMon && inRam(getMon) ? {
-    gate: check + 10, sum: add + 10, getMon,
-    before: code.slice(check - base, check - base + 10),
-    after: code.slice(check - base + 14, check - base + 22),
-    adding: code.slice(add - base, add - base + 10),
+    gate: check + gate.reads.patch, sum: add + sum.reads, getMon,
+    before: code.slice(check - base, check - base + gate.reads.patch),
+    after: code.slice(check - base + gate.reads.patch + 4, check - base + gate.reads.patch + 12),
+    adding: code.slice(add - base, add - base + sum.reads),
   } : null;
 }
 

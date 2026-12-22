@@ -5,8 +5,5 @@
   "gameCode": "IPGS",
   "language": "es",
   "saveBlockPointer": "0x021118C0",
-  "saveBlock": {
-    "party": "0xA0",
-    "location": "0x1244"
-  }
+  "gameId": "soul-silver"
 }

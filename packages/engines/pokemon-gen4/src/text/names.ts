@@ -1,14 +1,13 @@
 // Los nombres del juego (movimientos, habilidades, objetos y sitios), sacados de los textos de la ROM (ADR 0042): salen
 // como en la partida de cada uno, con sus abreviaturas y en su idioma.
+import { ROM_PATHS, FILES } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import { decodeMessages, type GameText, type NameKind } from '@ss-link/family-pokemon';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 import { mapSections } from './places';
 
 /** El paquete de textos del juego, en el mismo sitio en HeartGold EU (inglés) y SoulSilver ES y EN. */
-const ARCHIVE = 'a/0/2/7';
-/** Dónde está cada lista dentro del paquete. Iguales en las versiones comprobadas; si una cambia, pasa a sus datos. */
-const FILES: Record<NameKind | 'place', number> = { move: 750, ability: 720, item: 222, place: 279 };
+const ARCHIVE = ROM_PATHS.messages;
 
 export function gameText(rom: RomReader): GameText {
   const known = new Map<NameKind | 'place' | 'sections', Promise<unknown>>();
