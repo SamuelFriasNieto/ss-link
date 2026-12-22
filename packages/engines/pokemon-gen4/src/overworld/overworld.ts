@@ -127,7 +127,7 @@ export function createOverworld(
     return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }) };
   }
 
-  const caller = calls ?? new GameCaller(memory, region);
+  const caller = calls ?? new GameCaller(memory, region, game);
   const watch = shared ?? watchField(memory, region);
 
   let look: ActorLook | null = null;

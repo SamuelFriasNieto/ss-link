@@ -1,6 +1,7 @@
 export * from './commands';
 export * from './bag';
 export { arriveAt } from './arrive';
+export { freeProbe } from './free-memory';
 export { dataForMatch } from '../game';
 export { watchField } from '../overworld/field-watch';
 export { installInteraction } from '../overworld/interaction';

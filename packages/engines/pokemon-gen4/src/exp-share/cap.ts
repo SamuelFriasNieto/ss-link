@@ -154,7 +154,7 @@ export class HgssLevelCap implements LevelCap {
       return now && same(now, expected);
     };
     if (!check(sites.gate - 10, sites.before) || !check(sites.gate + 4, sites.after) || !check(sites.sum - 10, sites.adding)) return info;
-    const free = freeMemory((address) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? null);
+    const free = freeMemory((address) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? null, game);
     const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - LOOK_SIZE - SIZE) & ~15;
     if (!free || base < free.from) return unavailable('Sin espacio para el tope');
     const jump = callTo(sites.sum, base + 4);

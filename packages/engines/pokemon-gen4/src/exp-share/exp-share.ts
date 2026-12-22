@@ -4,6 +4,7 @@ import { type Memory, type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk4, type ExpShare } from '@ss-link/family-pokemon';
 import type { Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_BLOCK_SIZE, PARTY } from '../duo-battle/program';
+import { game } from '../game';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE, buildHooks, DATA_AT, DATA_SIZE, findSites, type Hooks, MARK, shareFactor, type Site } from './code';
 
@@ -130,7 +131,7 @@ export class HgssExpShare implements ExpShare {
     const free = freeMemory((address) => {
       const b = this.read(address, 4);
       return b && new DataView(b.buffer, b.byteOffset).getUint32(0, true);
-    });
+    }, game);
     const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_BLOCK_SIZE - BLOCK_SIZE) & ~0xf;
     return free && base >= free.from ? base : null;
   }

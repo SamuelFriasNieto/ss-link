@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { dataFor, game as hgss } from '../game';
 import { FakeGame, FREE } from '../test/fake-game';
 import { GameCaller } from './game-call';
 
@@ -10,7 +11,7 @@ const NOCLIP = 1 << 18;
 const start = () => {
   const game = new FakeGame();
   game.enterMap(33, 654, 408);
-  const caller = new GameCaller(game.memory, 'main');
+  const caller = new GameCaller(game.memory, 'main', hgss);
   const task = () => game.r(game.player.at + 0xb0);
   const create = (tag = { id: 232, flags: NOCLIP }) => caller.start(task(), { func: CREATE, args: [MANAGER, 652, 407, 1, 97, 0, 33], tag });
   return { game, caller, task, create };
@@ -62,7 +63,7 @@ describe('GameCaller: pedirle al juego que ejecute una de sus funciones', () => 
   test('con el código aún enganchado, otro GameCaller tampoco lo engancha dos veces (el juego se colgaría)', () => {
     const { game, task, create } = start();
     create(); // p. ej. un estado guardado justo en este momento y cargado después
-    const other = new GameCaller(game.memory, 'main');
+    const other = new GameCaller(game.memory, 'main', hgss);
     expect(other.start(task(), { func: CREATE, args: [MANAGER, 1, 1, 1, 0, 0, 33], tag: { id: 234, flags: 0 } })).toBe(false);
     game.tick(3);
     expect(game.friends.map((f) => f.id)).toEqual([232]);
@@ -143,7 +144,7 @@ describe('GameCaller: pedirle al juego que ejecute una de sus funciones', () => 
     const at = FREE.to - 0x100 - 0x02000000;
     game.ram.fill(0xff, at + 8, at + 12);
     const before = game.ram.slice();
-    const other = new GameCaller(game.memory, 'main');
+    const other = new GameCaller(game.memory, 'main', hgss);
     expect(other.start(task(), { func: CREATE, args: [MANAGER, 1, 1, 1, 0, 0, 33] })).toBe(false);
     expect(game.ram).toEqual(before);
   });
@@ -165,5 +166,44 @@ describe('GameCaller: pedirle al juego que ejecute una de sus funciones', () => 
     expect(caller.start(0, call)).toBe(false);
     expect(caller.start(0x02300000, call)).toBe(false); // a cero: no apunta a ninguna función
     expect(game.ram).toEqual(before);
+  });
+
+  test('devuelve lo que ha contestado la función, cuando ya se ha hecho', () => {
+    const { game, caller, task, create } = start();
+    expect(caller.result()).toBeNull(); // aún no se ha pedido nada
+    create();
+    expect(caller.result()).toBeNull(); // pedida, pero el juego no ha avanzado
+    game.tick();
+    expect(caller.result()).toBe(game.friends[0].at);
+    // La siguiente no llega a llamarse: su condición no se cumple.
+    caller.start(task(), { func: REMOVE, args: [0], onlyIf: { address: game.friends[0].at + 8, value: 5 } });
+    expect(caller.result()).toBeNull();
+    game.tick();
+    expect(caller.result()).toBe(0); // no queda el resultado de la llamada anterior
+  });
+
+  test('si el juego deshace la tarea sin ejecutarla, no hay resultado', () => {
+    const { game, caller, create } = start();
+    create();
+    game.enterMap(70, 4, 8, 97);
+    game.tick();
+    expect(caller.result()).toBe(0);
+  });
+
+  test('el código va donde dicen los datos de su programa', () => {
+    const { game, task } = start();
+    const data = { freeFrom: 0x02300000, freeTo: 0x02300004, ram: hgss.ram };
+    game.w(data.freeFrom, 0x02301000);
+    game.w(data.freeTo, 0x02302000);
+    const caller = new GameCaller(game.memory, 'main', data);
+    expect(caller.start(task(), { func: CREATE, args: [MANAGER, 652, 407, 1, 97, 0, 33], tag: { id: 232, flags: 0 } })).toBe(true);
+    expect(game.r(task() + 20)).toBe(0x02302000 - 0x100 + 4 + 1);
+    game.tick();
+    expect(game.friends).toHaveLength(1);
+  });
+
+  test('Platino trae los datos de su memoria libre', () => {
+    const { freeFrom, freeTo, ram } = dataFor('platinum');
+    expect({ freeFrom, freeTo, ram }).toEqual({ freeFrom: 0x023ffda0, freeTo: 0x023ffdc4, ram: { from: 0x02000000, to: 0x023e0000 } });
   });
 });

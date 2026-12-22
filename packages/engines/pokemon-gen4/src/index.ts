@@ -117,7 +117,7 @@ export const gen4Engine: EnginePlugin = {
       return { dispose };
     }
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
-    const caller = memory && region !== undefined ? new GameCaller(memory, region) : undefined;
+    const caller = memory && region !== undefined ? new GameCaller(memory, region, game) : undefined;
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
     // solo si se puede leer la ROM. Los dos buscan en el mismo trozo del mapa, que se lee una vez.
     let fieldOverlay: ReturnType<typeof openOverlay> | null = null;

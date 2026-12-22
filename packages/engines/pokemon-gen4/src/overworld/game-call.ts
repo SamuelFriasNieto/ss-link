@@ -2,7 +2,7 @@
 // libre van un trocito de código y un buzón con lo que hay que llamar. El código se engancha a una tarea del juego, que
 // lo ejecuta una vez dentro de su bucle normal: lo primero que hace es dejar la tarea como estaba, y al acabar sigue con
 // lo que la tarea tenía que hacer.
-import { game } from '../game';
+import type { Game } from '../game';
 import type { Memory } from '@ss-link/core';
 
 export interface GameCall {
@@ -19,9 +19,7 @@ export interface GameCall {
  * Dónde apunta el sistema de la consola el principio y el final de la memoria que el juego no usa (`OS_GetMainArenaLo/Hi`).
  * Es del sistema de Nintendo: está en el mismo sitio en todos los juegos.
  */
-const FREE_FROM = game.freeFrom;
-const FREE_TO = game.freeTo;
-const RAM = game.ram;
+export type FreeArea = Pick<Game, 'freeFrom' | 'freeTo' | 'ram'>;
 
 /** Lo que ocupa `GameCaller`, al final de esa memoria: la marca, el código y el buzón. */
 export const CALLER_SIZE = 0x100;
@@ -31,7 +29,7 @@ const BOX_AT = 0x80;
 const MARK = 0x4b4c5353; // "SSLK"
 
 /** Los campos del buzón, en palabras. Si cambian, cambia el código. */
-const BOX = { func: 0, args: 1, ifAddress: 8, ifValue: 9, tagId: 10, tagFlags: 11, original: 12 } as const;
+const BOX = { func: 0, args: 1, ifAddress: 8, ifValue: 9, tagId: 10, tagFlags: 11, original: 12, result: 13 } as const;
 const MAX_ARGS = 7;
 
 /** En una tarea (`SysTask`): la función que se ejecuta en cada fotograma. */
@@ -41,15 +39,16 @@ const TASK_FUNC = 20;
 const CODE = [
   0xb5f0, 0xb083,         // push {r4-r7, lr}; sub sp, #12
   0x1c04, 0x1c0d,         // r4 = tarea, r5 = sus datos
-  0x4e12,                 // r6 = buzón
+  0x4e13,                 // r6 = buzón
   0x6b30, 0x6160,         // tarea.func = original
   0x6a30, 0x2800, 0xd003, // ¿hay condición?
   0x6800, 0x6a71, 0x4288, //   [ifAddress] == ifValue
-  0xd115,                 //   si no, al final
+  0xd117,                 //   si no, al final
   0x6970, 0x69b1, 0x69f2, // args 4, 5 y 6, a la pila
   0x9000, 0x9101, 0x9202,
   0x6870, 0x68b1, 0x68f2, 0x6933, // args 0 a 3
   0x6837, 0x47b8,         // func(…)
+  0x6370, 0x46c0,         // buzón.resultado = lo que contesta (y nada, para que la constante de detrás quede alineada)
   0x2800, 0xd007,         // ¿ha creado algo?
   0x6ab1, 0x2900, 0xd004, //   ¿hay que marcarlo?
   0x6081,                 //   objeto.id = tagId
@@ -60,10 +59,10 @@ const CODE = [
 
 const words = (values: number[]) => new Uint8Array(Uint32Array.from(values).buffer);
 
-/** La memoria que el juego declara libre, o null si los límites no tienen sentido. */
-export function freeMemory(read: (address: number) => number | null): { from: number; to: number } | null {
-  const [from, to] = [read(FREE_FROM), read(FREE_TO)];
-  return from === null || to === null || from < RAM.from || to > RAM.to || from > to ? null : { from, to };
+/** La memoria que el juego de `area` declara libre, o null si los límites no tienen sentido. */
+export function freeMemory(read: (address: number) => number | null, { freeFrom, freeTo, ram }: FreeArea): { from: number; to: number } | null {
+  const [from, to] = [read(freeFrom), read(freeTo)];
+  return from === null || to === null || from < ram.from || to > ram.to || from > to ? null : { from, to };
 }
 
 export class GameCaller {
@@ -74,6 +73,7 @@ export class GameCaller {
   constructor(
     private readonly memory: Memory,
     private readonly region: string,
+    private readonly area: FreeArea,
   ) {}
 
   /**
@@ -84,12 +84,12 @@ export class GameCaller {
     if (call.args.length > MAX_ARGS) throw new Error(`Una función del juego recibe ${MAX_ARGS} datos como mucho`);
     if (this.running()) return false;
     const original = this.u32(task + TASK_FUNC);
-    if (original === null || original < RAM.from || original >= RAM.to) return false;
+    if (original === null || original < this.area.ram.from || original >= this.area.ram.to) return false;
     const base = this.freePlace();
     // Un enganche a nuestro bloque (de esta versión del código o de otra) se llamaría a sí mismo, y mientras esté no se
     // puede cambiar el código.
     if (base === null || (original >= base && original < base + SIZE) || !this.install(base)) return false;
-    const box = new Array<number>(BOX.original + 1).fill(0);
+    const box = new Array<number>(BOX.result + 1).fill(0);
     box[BOX.func] = call.func | 1;
     call.args.forEach((v, i) => (box[BOX.args + i] = v));
     if (call.onlyIf) [box[BOX.ifAddress], box[BOX.ifValue]] = [call.onlyIf.address, call.onlyIf.value];
@@ -106,11 +106,20 @@ export class GameCaller {
     return this.task !== 0 && this.base !== null && this.u32(this.task + TASK_FUNC) === this.hook(this.base);
   }
 
+  /**
+   * Lo que ha contestado la función de la última llamada, o null si sigue pendiente o no se ha pedido ninguna. También es
+   * 0 si no llegó a llamarse: su condición no se cumplía o el juego deshizo la tarea.
+   * Míralo en cuanto deje de estar pendiente: el buzón es de todos los `GameCaller`, y otra llamada o un estado lo cambian.
+   */
+  result(): number | null {
+    return this.task === 0 || this.base === null || this.running() ? null : this.u32(this.base + BOX_AT + BOX.result * 4);
+  }
+
   private hook = (base: number) => (base + CODE_AT) | 1;
 
   /** Dónde va lo nuestro: al final de la memoria que el juego declara libre. Null si no hay sitio. */
   private freePlace(): number | null {
-    const free = freeMemory(this.u32);
+    const free = freeMemory(this.u32, this.area);
     return free && free.to - free.from >= SIZE ? (free.to - SIZE) & ~3 : null;
   }
 

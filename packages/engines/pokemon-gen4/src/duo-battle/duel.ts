@@ -722,7 +722,7 @@ export class Duel implements DuoBattle {
 
   /** Dónde va nuestro bloque: al final de la memoria libre, justo delante de `GameCaller`. */
   private place(): number | null {
-    const free = freeMemory(this.u32);
+    const free = freeMemory(this.u32, game);
     const base = ((free?.to ?? 0) - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
     return free && base >= free.from ? base : null;
   }

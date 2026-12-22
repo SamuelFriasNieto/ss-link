@@ -31,6 +31,7 @@
         "tools/coop",
         "tools/duo-battle",
         "tools/harness",
+        "tools/free-memory",
         "tools/headless",
         "tools/layers",
         "tools/names",
