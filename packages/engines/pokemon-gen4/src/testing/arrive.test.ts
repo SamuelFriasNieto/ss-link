@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { dataFor } from '../game';
+import { dataFor, type Game } from '../game';
 import { crc16, lastSaved } from '../story/cartridge';
 import { arriveAt } from './arrive';
 
@@ -42,5 +42,5 @@ test('la copia continúa en esa casilla, con el entrenador sin vencer y las cuen
 
 test('una partida sin ningún guardado que cuadre no vale', () => {
   expect(() => arriveAt(new Uint8Array(0x80000), PT, place)).toThrow(/guardad/);
-  expect(lastSaved(new Uint8Array(0x80000))).toBeNull();
+  expect(lastSaved(new Uint8Array(0x80000), PT as Game)).toBeNull();
 });

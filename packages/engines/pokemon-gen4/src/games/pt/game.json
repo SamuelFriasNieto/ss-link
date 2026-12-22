@@ -51,7 +51,7 @@
   "undergroundMaps": [2],
   "playerSprites": {"boy": [210], "girl": [211]},
   "halves": [0, 262144],
-  "footer": {"size": 20, "count": 0, "length": 8, "crc": 18},
+  "footer": {"size": 20, "count": 0, "partCount": 4, "length": 8, "crc": 18},
   "blockHeader": 20,
   "version": {"pt": 12},
   "cartridgeSize": 53036

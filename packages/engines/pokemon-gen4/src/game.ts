@@ -77,8 +77,10 @@ const wildSpecial = {
 };
 
 /** Todos los datos de un programa: con ellos el motor lo ofrece todo. */
-export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup'> & {
+export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
   hiddenMaps: number[];
+  /** El pie de cada mitad del cartucho. `partCount`: el segundo contador, el de la parte, que solo lleva Platino. */
+  footer: typeof raw.footer & { partCount?: number };
   partnerFlag?: number;
   wildSpecial?: WildSpecial;
   /** Otros dibujos con los que el protagonista va a pie, en algún mapa que lo pinta de otra manera. */
@@ -118,6 +120,7 @@ export function parseGame(value: unknown): Program {
     if (!editions.length || new Set(editions).size !== editions.length) throw Error('Versiones de perfil inválidas');
     editions.forEach(n => natural(n, 'version'));
   }
+  if (data.footer?.partCount !== undefined) natural(data.footer.partCount, 'footer.partCount');
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
   if (data.wildSpecial !== undefined) {
     const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;
