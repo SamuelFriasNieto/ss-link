@@ -139,8 +139,9 @@ function realLikeRam(opts: { mapId?: number; x?: number; y?: number; party?: boo
 }
 
 /** `writable`: con la memoria del juego como puerto, para que el motor pueda escribir (la historia, ADR 0030). */
-function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS', writable = true) {
+function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS', writable = true, romFile?: { read(offset: number, length: number): Promise<Uint8Array> }) {
   const ports = new PortRegistry();
+  if (romFile) ports.set(ROM, romFile);
   if (view && writable)
     ports.set(MEMORY, {
       regions: () => [MAIN],
@@ -350,7 +351,7 @@ describe('Platino (#212, #217)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [PLAYER_BATTLE, PARTY_CARE];
+    const rest = [PARTY_CARE];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
@@ -359,6 +360,12 @@ describe('Platino (#212, #217)', () => {
     const duo = activate(prefixPt, platinum(0x021c0600), 'CPUS').get(DUO_BATTLE);
     if (isUnavailable(duo)) throw new Error(duo.reason);
     expect([duo.phase(), typeof duo.fighterLevel, typeof duo.soloSettings, typeof duo.wildReady]).toEqual(['idle', 'function', 'function', 'function']);
+  });
+
+  test('los combates entre jugadores, sí, con reglas propias: solo contra otro Platino (#226)', () => {
+    const player = activate(prefixPt, platinum(0x021c0600), 'CPUS', true, { read: async () => new Uint8Array() }).get(PLAYER_BATTLE);
+    if (isUnavailable(player)) throw new Error(player.reason);
+    expect(player.status()).toMatchObject({ rules: 'pt', format: 'pk4' });
   });
 
   test('la historia en pareja, sí, con la suya: no la de HeartGold/SoulSilver', () => {

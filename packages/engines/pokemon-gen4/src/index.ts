@@ -37,7 +37,7 @@ export { gameText } from './text/names';
 const versions = loadVersions();
 
 /** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
-const NEEDS_ALL: Key<unknown>[] = [PARTY_CARE, PLAYER_BATTLE];
+const NEEDS_ALL: Key<unknown>[] = [PARTY_CARE];
 const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
@@ -204,8 +204,9 @@ export const gen4Engine: EnginePlugin = {
         ...(romFile && hasWildDuo(game) ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
+      // Los retos cambian el código de combate de la ROM (ADR 0058).
+      if (romFile && hasWildDuo(game)) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
       if (!whole) return;
-      if (romFile) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
       // Curar el equipo (ADR 0063): lo hace el juego, por el mismo `caller` que el mapa. Los PP base se leen de la ROM una sola vez, al
       // mirarlos por primera vez; sin ellos, nunca se da el equipo por curado.
       let basePp: ReadonlyMap<number, number> | null = null;
