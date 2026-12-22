@@ -3,16 +3,20 @@ import { FRIEND_INTERACTION, OVERWORLD } from '@ss-link/family-pokemon';
 import { gen4Engine } from '../index';
 import { CodeFinder } from '@ss-link/system-nds';
 import { expect, test, vi } from 'vitest';
+import { dataFor, type MapProgram } from '../game';
 import { FakeGame } from '../test/fake-game';
 import { runThumb } from '../test/thumb';
 import { installInteraction } from './interaction';
 
 const FACE = 0x02022000;
 const START = 0x02024000;
+const HGSS = dataFor('soul-silver') as MapProgram;
+const PT = dataFor('platinum') as MapProgram;
+const PROGRAMS = [['HeartGold y SoulSilver', HGSS], ['Platino', PT]] as const;
 const face = 'b538 1c0c 1c05 f7ff ffc5 6820 2800 d00b f021 fd28 2801 d107 6c28 6821 f7ff ffa8 2801 d101 2001 bd38 2000 bd38';
 const start = 'b5f8 1c05 1c0e 1c17 f000 f8ce 1c04 2000 9000 1c28 1c21 1c32 1c3b f000 f8e5 4903 1c28 1c22 f010 fb2a bdf8 46c0';
-function setup() {
-  const game = new FakeGame();
+function setup(program = HGSS) {
+  const game = new FakeGame(12, { program });
   game.enterMap(33, 654, 408);
   const code = (at: number, text: string) => game.memory.write('main', at, new Uint8Array(Uint16Array.from(text.split(' '), x => parseInt(x, 16)).buffer));
   code(FACE, face);
@@ -26,17 +30,17 @@ test.each(['ausente', 'repetida'])('con una huella %s no escribe nada', (which) 
   if (which === 'ausente') game.w(START, 0);
   else code(FACE + 128, face);
   const before = game.ram.slice();
-  expect(installInteraction(game.memory, 'main')).toBeNull();
+  expect(installInteraction(game.memory, 'main', HGSS)).toBeNull();
   expect(game.ram.every((v,i) => v === before[i])).toBe(true);
 });
 
-test('la A da prioridad al personaje del juego y solo espera por un amigo hasta cancelar', () => {
-  const { game } = setup();
+test.each(PROGRAMS)('en %s, la A da prioridad al personaje del juego y solo espera por un amigo hasta cancelar', (_, program) => {
+  const { game } = setup(program);
   const friend = game.put(232, 33, 97, 654, 407, 1)!;
   const npc = game.put(10, 33, 2, 654, 407, 1)!;
   const find = () => new CodeFinder(game.memory.read('main')!);
   const original = find();
-  const talk = installInteraction(game.memory, 'main')!;
+  const talk = installInteraction(game.memory, 'main', program)!;
   expect(talk).toBeTruthy();
   const patched = find();
   const r = new Uint32Array(16);
@@ -86,24 +90,27 @@ test('reconoce el enganche y cancelar tras cargar un estado anterior no pisa su 
   const { game } = setup();
   const before = game.ram.slice();
   const write = vi.spyOn(game.memory, 'writeCode');
-  const talk = installInteraction(game.memory, 'main')!;
-  expect(installInteraction(game.memory, 'main')).toBeTruthy();
+  const talk = installInteraction(game.memory, 'main', HGSS)!;
+  expect(installInteraction(game.memory, 'main', HGSS)).toBeTruthy();
   expect(write).toHaveBeenCalledOnce();
   game.ram.set(before);
   const data = vi.spyOn(game.memory, 'write');
   talk.cancel();
   expect(data).not.toHaveBeenCalled();
 });
-test('con huellas únicas registrar el motor y mostrar amigos no instala nada hasta pedir la escucha', () => {
-  const { game } = setup();
+test.each([
+  ['soul-silver', 'IPGX', HGSS],
+  ['platinum', 'CPUX', PT],
+] as const)('con %s, registrar el motor y mostrar amigos no instala nada hasta pedir la escucha', (gameId, gameCode, program) => {
+  const { game } = setup(program);
   const write = vi.spyOn(game.memory, 'writeCode');
   const capabilities = new CapabilityRegistry();
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
-  const match = { engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'prefix' as const, versionId: null, label: 'HGSS' };
+  const match = { engineId: 'pokemon-gen4', gameId, level: 'prefix' as const, versionId: null, label: gameId };
   const engine = gen4Engine.activate({
     ports, capabilities, match, events: new EventBus<CoreEvents>(),
-    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGX' }, systemId: 'nds' },
+    rom: { sha1: 'x', header: { title: 'T', gameCode }, systemId: 'nds' },
     memory: (region, part) => game.memory.read(region ?? 'main', part),
   }, match);
   const map = capabilities.get(OVERWORLD);

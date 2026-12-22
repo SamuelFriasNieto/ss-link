@@ -172,7 +172,7 @@ async function main(): Promise<void> {
   console.log(`      tu Pokémon que sigue: ${me.follower ? JSON.stringify(me.follower) : 'ninguno a la vista'}`);
 
   const watch = watchField(emu, 'main', program);
-  const talk = interaction >= 0 ? installInteraction(emu, 'main') : null;
+  const talk = interaction >= 0 ? installInteraction(emu, 'main', program) : null;
   if (interaction >= 0 && !talk) throw new Error('No se pudo instalar la interacción');
   if (talk) overworld = createOverworld({ ports }, program, { shared: watch, talk });
   watching = true;

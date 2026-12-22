@@ -350,7 +350,7 @@ describe('Platino (#212, #217)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE, STORY];
+    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, STORY];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });

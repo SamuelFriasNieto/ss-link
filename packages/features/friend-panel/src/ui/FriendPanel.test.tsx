@@ -405,6 +405,16 @@ test('Retar y Combate usan las mismas opciones, recortadas al saldo y al equipo'
   localStorage.clear();
 });
 
+test('el menú de un juego sin combates entre jugadores dice por qué y solo deja cerrarlo', () => {
+  const { ch, send, asked } = channel();
+  render(<FriendPanel channel={ch} />);
+  send({ friends: [{ ...rival, challenge: undefined }], dialog: { peer: 'p1', step: 'menu', reason: 'Todavía no está hecho para este juego' } });
+  expect(screen.getByText('Todavía no está hecho para este juego')).toBeTruthy();
+  expect((screen.getByText('Combate') as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText('Cancelar'));
+  expect(asked.at(-1)).toEqual({ t: 'challenge-close', id: 'p1' });
+});
+
 test('muestra el bloqueo, el resumen, las dos respuestas y el combate en curso', () => {
   const { ch, send, asked } = channel();
   render(<FriendPanel channel={ch} />);

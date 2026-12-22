@@ -408,16 +408,18 @@ function Options({ friend, limits, send, close }: {
 function ChallengeDialog({ msg, send }: { msg: FriendPanelMsg; send: Send }) {
   const d = msg.dialog;
   const friend = msg.friends.find(f => f.id === d?.peer);
-  if (!d || !friend?.challenge || d.step === 'fighting' || d.step === 'starting') return null;
+  if (!d || !friend || d.step === 'fighting' || d.step === 'starting') return null;
   const close = () => send({ t: 'challenge-close', id: friend.id, ...('token' in d ? { token: d.token } : {}) });
   if (d.step === 'menu') return (
     <Dialog title={friend.name} onEscape={close}>
+      {d.reason && <p role="status">{d.reason}</p>}
       <div className="actions">
         <button onClick={close}>Cancelar</button>
-        <button onClick={() => send({ t: 'challenge-open', id: friend.id })}>Combate</button>
+        <button disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>Combate</button>
       </div>
     </Dialog>
   );
+  if (!friend.challenge) return null;
   if (!('options' in d)) return <Options key={friend.id} friend={friend} limits={friend.challenge} send={send} close={close} />;
   const { wager, exp, double } = d.options;
   const incoming = d.step === 'incoming';
