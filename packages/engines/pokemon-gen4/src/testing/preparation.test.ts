@@ -7,7 +7,8 @@ import { hgss } from '../games/hgss/testing';
 import { testCommands, setRepel, allowTestTeam } from './commands';
 import * as teams from './team';
 
-const platinum = dataFor('platinum') as CommandProgram;
+const platinum = { ...dataFor('platinum'), linkRecord: 20 } as CommandProgram;
+const hgssProgram: CommandProgram = { ...game, linkRecord: 21 };
 
 /** Una memoria que es solo esos bytes. */
 const flat = (bytes: Uint8Array): Pick<Memory, 'read' | 'write'> => ({
@@ -27,7 +28,7 @@ test('en HG/SS, quita el Repelente activo en las dos copias y conserva los bytes
     const bytes = new Uint8Array(0x7000);
     const offset = 0x68b4 + 0x65;
     bytes.set([21, steps, 99], offset - 1);
-    setRepel(flat(bytes), 0, game as CommandProgram, 0);
+    setRepel(flat(bytes), 0, hgssProgram, 0);
     expect([...bytes.slice(offset - 1, offset + 2)]).toEqual([21, 0, 99]);
   }
 });
@@ -46,7 +47,7 @@ test('reemplaza el equipo incluso si coinciden especies y niveles pero no puede 
   const emu = {} as Emulator & Memory;
   const write = vi.spyOn(teams, 'setTeam').mockImplementation(() => { throw new Error('equipo preparado'); });
   try {
-    expect(() => testCommands(emu, capabilities, game).obey({ op: 'prepare', evolution: false })).toThrow('equipo preparado');
+    expect(() => testCommands(emu, capabilities, hgssProgram).obey({ op: 'prepare', evolution: false })).toThrow('equipo preparado');
     expect(write.mock.calls[0][1][0].moves[0].id).toBe(33);
   } finally {
     write.mockRestore();
@@ -62,7 +63,7 @@ test('el equipo de reparto de nivel 40 obedece incluso al empezar la partida', (
 });
 
 test.each([
-  ['HG/SS', game, 0x02111880, 0xa0, 0xdf4 + 368 * 2],
+  ['HG/SS', hgssProgram, 0x02111880, 0xa0, 0xdf4 + 368 * 2],
   ['Platino, sin combates en pareja', platinum, 0x021c0994, 0xac, 0xdc0 + 288 * 2],
 ] as const)('las órdenes encuentran la partida y sus marcas donde las pone su programa: %s', (_name, program, pointer, partyAt, flagsAt) => {
   const [block, trainer] = [0x02270000, 4];

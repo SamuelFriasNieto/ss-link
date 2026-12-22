@@ -209,7 +209,7 @@ export class Duel implements DuoBattle {
     started: boolean;
     patched: boolean;
     closing?: boolean;
-    forced?: { result: 'won' | 'lost'; frames: number };
+    forced?: { result: 'won' | 'lost'; frames: number; at: number };
   } | null = null;
   // null cancela la reserva. undefined indica que no hay restauración pendiente.
   private pendingReturn: BattleResult | null | undefined;
@@ -222,10 +222,13 @@ export class Duel implements DuoBattle {
       if (this.screens && !this.contest && this.state === 'idle') this.keepAlive(true);
       const save = this.deps.save();
       const fighters = this.able().length;
+      const field = this.deps.watch.read();
+      // En el Subsuelo el juego ya tiene abierta su propia conexión con otras consolas.
+      const underground = field && this.deps.program.undergroundMaps?.includes(field.map);
       const free = this.screens && this.started && save && fighters && !this.script && this.phase() === 'idle'
-        && this.deps.watch.read()?.busy === false && this.box('phase') === PHASE.idle;
+        && field?.busy === false && this.box('phase') === PHASE.idle;
       return { rules: this.deps.program.rules, format: 'pk4', money: save ? this.u32(save.profile + this.deps.program.profile.money) : 0,
-        fighters, busy: free ? null : 'No se puede combatir ahora' };
+        fighters, busy: underground ? 'No se puede combatir en el Subsuelo' : free ? null : 'No se puede combatir ahora' };
     },
     reserve: () => {
       if (this.player.status().busy) return null;
@@ -280,8 +283,12 @@ export class Duel implements DuoBattle {
       const { forced } = this.contest;
       if (forced) {
         // Si el 22 interrumpe una animación, el juego puede quedarse en negro.
-        // Limitar la espera a cuatro segundos de juego y recuperar el mapa.
-        if (++forced.frames >= 240 && this.box('settled') !== 1) {
+        // Limitar la espera a cuatro segundos de juego y recuperar el mapa. Colgado, cada fotograma puede tardar más de un
+        // segundo: cuenta por los que habrían pasado, con un segundo como mucho por si la app estaba en pausa.
+        const now = this.now();
+        forced.frames += Math.max(1, Math.min(60, Math.round((now - forced.at) * 0.06)));
+        forced.at = now;
+        if (forced.frames >= 240 && this.box('settled') !== 1) {
           this.rollbackContest(forced.result);
           return [];
         }
@@ -327,7 +334,7 @@ export class Duel implements DuoBattle {
     }
     // El servidor ejecuta el turno. TRY_FLEE evita los guiones y hace que emita el 22.
     // Al cliente hay que entregárselo como si lo hubiera mandado el servidor.
-    match.forced = { result, frames: 0 };
+    match.forced = { result, frames: 0, at: this.now() };
     this.w32(battle + this.wildData!.battleResult, 0x80 | (result === 'won' ? 1 : LOST));
     this.inbox = [];
     if (this.side === 1) this.inbox.push({ from: 0, type: PACKET.close, data: new Uint8Array() });

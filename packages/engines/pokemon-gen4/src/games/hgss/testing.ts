@@ -127,7 +127,7 @@ export const hgss = {
     league: { map: 301, x: 6, y: 17, who: 'Mento', seat: 'league-will', flag: 0xe4, door: 0x211 },
     champion: { map: 305, x: 6, y: 27, who: 'Lance', seat: 'league-lance', hall: 306 },
   },
-  program: 'hgss', VARS, FLAGS, NOWHERE, scenes: CASES,
+  program: 'hgss', VARS, FLAGS, NOWHERE, linkRecord: 21, scenes: CASES,
   dialogue: { map: 35, x: 540, y: 272 },
   outside: { map: 35, x: 524, y: 273 },
   grass: { map: 35, x: 524, y: 273 },

@@ -4,15 +4,15 @@ import { FakeDuelGame, mon } from '../test/fake-duel';
 import { screens } from '../test/player-overlay';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { game as hgss } from '../game';
-import { Duel } from './duel';
+import { Duel, type DuelDeps } from './duel';
 import { BLOCK_SIZE, BOX, BOX_AT, ENCOUNTER, PARTY, TASK } from './program';
 
 const SETUP = hgss.setup;
 
-async function game() {
+async function game(data: Partial<DuelDeps['program']> = {}, now = () => 100) {
   const g = new FakeDuelGame();
   const overlay = screens();
-  const duel = new Duel({ ...g.deps(() => 100), battleCode: async () => overlay });
+  const duel = new Duel({ ...g.deps(now), program: { ...g.deps(now).program, ...data }, battleCode: async () => overlay });
   const player = duel.player;
   await Promise.resolve();
   player.status();
@@ -44,6 +44,15 @@ it('reserva solo el mapa libre y descarta equipos inválidos o insuficientes', a
   player.cancel();
   expect(player.status().busy).toBeNull();
   expect(g.log).not.toContain('createHeap');
+});
+
+it('no reserva el mapa en el Subsuelo de Platino, donde el juego ya usa la conexión (#226)', async () => {
+  const { player, g } = await game({ undergroundMaps: [2] });
+  g.field = { ...g.field, map: 2 };
+  expect(player.status().busy).toBe('No se puede combatir en el Subsuelo');
+  expect(player.reserve()).toBeNull();
+  g.field = { ...g.field, map: 3 };
+  expect(player.status().busy).toBeNull();
 });
 
 it('conserva el resultado pendiente si falla la primera vuelta al mapa', async () => {
@@ -127,6 +136,31 @@ it.each([0, 1] as const)('lado %i: si se atasca la salida vuelve al mapa y respe
   expect(box('active')).toBe(0);
   expect(player.outcome()).toBe('won');
   expect(player.status().money).toBe(1100);
+});
+
+it('si el juego colgado va a menos de un fotograma por segundo, vuelve al mapa en segundos (#226)', async () => {
+  let ms = 100;
+  const { player, g, frames, box } = await game({}, () => ms);
+  expect(player.prepare(0, { double: false, wager: 100, exp: false }, player.reserve()!)).toBe(true);
+  player.start();
+  frames(25);
+  const commands = 0x02290000;
+  const battle = 0x02291000;
+  g.w(FAKE_POINTERS.commands, commands);
+  g.w(commands + 8, battle);
+  g.w(battle + 0x34, battle + 100, battle + 200);
+  g.w(battle + 0x23fc, 1);
+  player.opponentLeft();
+  // Una pausa larga de la app no cuenta como tiempo colgado.
+  ms += 60_000;
+  frames(1);
+  expect(box('active')).toBe(1);
+  for (let i = 0; i < 5; i++) {
+    ms += 1300;
+    frames(1);
+  }
+  expect(box('active')).toBe(0);
+  expect(player.outcome()).toBe('won');
 });
 
 async function earned() {

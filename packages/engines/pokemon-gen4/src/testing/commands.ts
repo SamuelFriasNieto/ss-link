@@ -57,7 +57,10 @@ export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { pr
 }
 
 /** Lo que hace falta de un programa. */
-export type CommandProgram = StoryProgram & WildDuoProgram & Pick<Game, 'battleContext'>;
+export type CommandProgram = StoryProgram & WildDuoProgram & Pick<Game, 'battleContext'> & {
+  /** El primero de los récords de combates por conexión: los hechos, y detrás los ganados, los perdidos y los empates. */
+  linkRecord: number;
+};
 
 export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry, program: CommandProgram) {
   const at = { party: program.saveLayout.party, profile: program.profile.at, vars: program.varsFlags.at, flags: flagsAt(program) };
@@ -79,7 +82,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     if (!stats) stats = word(setup + 0x144);
     if (!manager && ticks % 8 === 0) {
       const v = view();
-      manager = pidAt(v, setup).find(a => v.u32(a - 12) === 12 && (v.u32(a - 4) ?? 99) < 16) ?? 0;
+      manager = pidAt(v, setup).find(a => v.u32(a - 12) === program.battleOverlay && (v.u32(a - 4) ?? 99) < 16) ?? 0;
     }
     if (manager && word(manager) === setup) {
       const state = word(manager - 4);
@@ -185,8 +188,10 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         if (o.sharing || o.solo) allowTestTeam(emu, saveBlock(), program);
         if (o.wild) setRepel(emu, saveBlock(), program, 0);
         const owner = word(saveBlock() + at.profile + 16);
+        const language = view().u8(saveBlock() + at.profile + program.profile.language)!;
         for (const slot of team.keys()) {
           setMon(slot, 7, owner);
+          setMon(slot, 12, language); // MON_DATA_LANGUAGE: uno de otro idioma gana más experiencia al cambiar de dueño
           setMon(slot, 8, team[slot].exp);
           call(battleCode().fn.calcStats, [monAt(slot)]);
         }
@@ -198,7 +203,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const base = saveBlock();
         const address = o.offset === undefined ? stats : base + o.offset;
         if (!mailbox || address <= base || address >= base + 0x10000) throw new Error('No se encuentra el récord');
-        const values = [21, 22, 23, 24].map(index => {
+        const values = Array.from({ length: 4 }, (_, i) => program.linkRecord + i).map(index => {
           callHeld(get, [address, index]);
           return word(mailbox + BOX.returned * 4);
         });

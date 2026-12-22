@@ -4,6 +4,7 @@ import { dataForMatch, hasDuo, hasMap, hasStory, hasWildDuo, type MapProgram, ty
 import { GameCaller } from '../overworld/game-call';
 import type { CommandProgram } from './commands';
 import { watchField } from '../overworld/field-watch';
+import { testData } from './programs';
 
 /** `sub_020538C0(mapa en marcha, mapa, puerta, x, y, dirección)`: lleva al jugador a una casilla. */
 const TRAVEL = fingerprint('b530 b085 1c04 9808 9100 9003 9809 2120 9004 200b 9201 9302 .... .... 1c02 2000');
@@ -29,7 +30,7 @@ export function commandProgram(match: EngineMatch): CommandProgram {
   const program = storyProgram(match);
   const { battleContext } = program;
   if (!hasDuo(program) || !hasWildDuo(program) || !battleContext) throw new Error('Faltan los datos de los combates de ' + match.label);
-  return { ...program, battleContext };
+  return { ...program, battleContext, linkRecord: testData(match).linkRecord };
 }
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {

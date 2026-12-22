@@ -1,11 +1,14 @@
-// pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <salida temporal> <individual|doble|huir|empate|corte0|corte1|entrada> <rom A> <rom B> <copia.sav> [--exp]
+// pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <salida temporal> <individual|doble|huir|empate|corte0|corte1|entrada|sala> <rom A> <rom B> <copia.sav> [copia B.sav] [--exp]
+// `sala`: con el panel y el servidor de salas. Entre dos juegos iguales se combate, y entre dos distintos no se puede retar.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { Player, type Point, type Save } from './remote';
 import type { WirePokemon } from '@ss-link/family-pokemon';
+import { startLocalServer } from '../../apps/rooms-server/src/node-server';
+import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
 
-const [dir, mode, a, b, copy] = process.argv.slice(2);
-assert(copy && ['individual', 'doble', 'huir', 'empate', 'corte0', 'corte1', 'entrada'].includes(mode));
+const [dir, mode, a, b, copy, copyB = copy] = process.argv.slice(2).filter(x => !x.startsWith('--'));
+assert(copy && ['individual', 'doble', 'huir', 'empate', 'corte0', 'corte1', 'entrada', 'sala'].includes(mode));
 const exp = process.argv.includes('--exp');
 if (exp) assert(['individual', 'doble', 'corte1'].includes(mode));
 const early = mode === 'entrada';
@@ -13,9 +16,10 @@ const cut = early ? 1 : ['corte0', 'corte1'].indexOf(mode);
 const lead = exp && cut === 1 ? 1 : 0;
 const loser = cut === 0 ? 0 : 1;
 const roms = [a, b];
-const players = roms.map((rom, i) => new Player(String(i), rom, copy));
+const players = roms.map((rom, i) => new Player(String(i), rom, [copy, copyB][i]));
 const both = <T>(fn: (p: Player, i: number) => Promise<T>) => Promise.all(players.map(fn));
 const shot = (n: number) => both(p => p.ask({ op: 'shot', file: join(dir, mode + n + '-' + p.name + '.png') }));
+const points: Point[] = [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]];
 interface RecordData { offset: number; values: number[] }
 interface Details { flags: number[] }
 interface Info { levels: number; states: number[]; result: string | null; server: number; parties: number[]; marks: number }
@@ -24,15 +28,7 @@ async function reopen(p: Player, i: number, record: RecordData) {
   const file = join(dir, mode + i + '.sav');
   const details = await p.ask({ op: 'details' });
   const save = await p.ask({ op: 'save' });
-  await p.run(6, ['X']);
-  await p.run(60);
-  await p.run(6, [], [129, 76]);
-  await p.run(60);
-  for (let j = 0; j < 40; j++) {
-    await p.run(6, ['A']);
-    await p.run(30);
-  }
-  await p.run(300);
+  assert(await p.ask({ op: 'save-game' }), 'El juego no ha guardado');
   await p.ask({ op: 'sav', file });
   const again = new Player('recarga' + i, roms[i], file);
   try {
@@ -49,10 +45,69 @@ async function reopen(p: Player, i: number, record: RecordData) {
   }
 }
 
+async function room() {
+  const server = await startLocalServer({ port: 0 });
+  try {
+    await both((p, i) => p.ask({ op: 'app', url: server.url, name: ['Ana', 'Leo'][i] }));
+    await both(p => p.ask({ op: 'enter', code: 'PRUEBA' }));
+    const panels = () => both(async p => (await p.ask<{ panel: FriendPanelMsg | null }>({ op: 'panel' })).panel);
+    const until = async (what: string, ok: (now: (FriendPanelMsg | null)[]) => boolean) => {
+      for (let n = 0; n < 200; n++) {
+        const now = await panels();
+        if (ok(now)) return now;
+        await both(p => p.run(10));
+      }
+      throw new Error(what + ': ' + JSON.stringify(await panels()));
+    };
+    const same = new Set(await both(async p => (await p.ask<{ rules: string }>({ op: 'status' })).rules)).size === 1;
+    const seen = await until('No se ven en la sala', now => now.every(x => x?.friends[0]?.challenge && (same ? !x.friends[0].challenge.reason : x.friends[0].game)));
+    const [ana, leo] = seen.map(x => x!.friends[0]);
+    console.log('En la sala', seen.map(x => x!.friends[0].game + ': ' + (x!.friends[0].challenge!.reason ?? 'se puede retar')));
+    const options = { wager: 0, exp: false, double: false };
+    // `friends[0]` es el otro: Ana reta a quien ve en su panel.
+    await players[0].ask({ op: 'click', request: { t: 'challenge-open', id: ana.id } });
+    await players[0].ask({ op: 'click', request: { t: 'challenge-send', id: ana.id, options } });
+    if (!same) {
+      for (let n = 0; n < 30; n++) {
+        await both(p => p.run(10));
+        for (const x of await panels()) {
+          assert.equal(x!.friends[0].challenge!.reason, 'Juego incompatible o sin anuncio');
+          assert(!x!.dialog || ['menu', 'options'].includes(x!.dialog.step));
+        }
+      }
+      return console.log('Juegos distintos: no se puede retar');
+    }
+    const asked = await until('No llega el reto', now => now[1]?.dialog?.step === 'incoming');
+    const dialog = asked[1]!.dialog!;
+    assert(dialog.step === 'incoming' && dialog.peer === leo.id);
+    await players[1].ask({ op: 'click', request: { t: 'challenge-answer', token: dialog.token, yes: true } });
+    await until('No empieza', now => now.every(x => x?.dialog?.step === 'fighting'));
+    for (let n = 0; n < 450; n++) {
+      await both(p => p.run(5, [], points[n % points.length]));
+      await both(p => p.run(23));
+      if (n % 10) continue;
+      await shot(n);
+      if (n === 40) assert((await both(p => p.ask<Info>({ op: 'info' }))).every(x => x.parties[0] === 2 && x.parties[1] === 2));
+      const info = await both(p => p.ask<Info>({ op: 'info' }));
+      if (!info.every(x => x.result)) continue;
+      assert.deepEqual(info.map(x => x.result), ['won', 'lost']);
+      return console.log('Combate por la sala terminado', info.map(x => x.result));
+    }
+    throw new Error('El combate no terminó');
+  } finally {
+    await server.close();
+  }
+}
+
 async function main() {
   await both(async p => { await p.label; await p.boot(); });
+  // Geodude y Totodile, que se preparan en memoria si la copia trae otros.
+  await both(async p => {
+    const { mons } = await p.ask<Save>({ op: 'save' });
+    if (mons.map(m => m.species).join() !== '74,158') await p.ask({ op: 'prepare', evolution: false });
+  });
   await players[1].ask({ op: 'rename', money: cut === 0 ? 999950 : 1000 });
-  // Partida de prueba con Geodude y Totodile. Acelerar el desenlace sin alterar las reglas.
+  // Acelerar el desenlace sin alterar las reglas.
   if (exp) {
     await players[lead].ask({ op: 'exp', exp: 970 });
     await players[lead].ask({ op: 'set', slot: 0, what: 6, value: 231 });
@@ -64,11 +119,14 @@ async function main() {
   }
   if (mode === 'individual') await players[0].ask({ op: 'set', slot: 1, what: 160, value: 64 });
   for (const slot of [0, 1]) {
-    await players[1 - lead].ask({ op: 'set', slot, what: 163, value: mode === 'individual' && slot === 1 ? 0 : 1 });
+    await players[1 - lead].ask({ op: 'set', slot, what: 163, value: ['individual', 'sala'].includes(mode) && slot === 1 ? 0 : 1 });
     for (const [what, value] of [[165, 150], [167, 100], [54, 332], [58, 20]]) {
       await players[lead].ask({ op: 'set', slot, what, value });
     }
+    // Por la sala los turnos no caen siempre en el mismo toque: cualquier movimiento vale.
+    if (mode === 'sala') for (const what of [55, 56, 57]) await players[lead].ask({ op: 'set', slot, what, value: 332 });
   }
+  if (mode === 'sala') return room();
   const where = await both(p => p.ask({ op: 'where' }));
   const before = await both(p => p.ask<Save>({ op: 'save' }));
   const wager = Math.min(1000, ...before.map(s => s.money));
@@ -84,7 +142,6 @@ async function main() {
   let serverClosed = false;
   let closed = false;
   let initial: RecordData[] = [];
-  const points: Point[] = [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]];
   for (let n = 0; n < 450; n++) {
     for (const k of [5, 23]) {
       const packets = (await both((p, i) => {

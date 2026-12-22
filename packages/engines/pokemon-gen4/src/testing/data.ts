@@ -59,6 +59,8 @@ export interface TestData {
   VARS: number;
   FLAGS: number;
   NOWHERE: number;
+  /** El primero de los cuatro récords de combates por conexión (`GameRecords`). */
+  linkRecord: number;
   scenes: Role<Case[]>;
   dialogue: Role<Tile>;
   outside: Role<Tile>;
