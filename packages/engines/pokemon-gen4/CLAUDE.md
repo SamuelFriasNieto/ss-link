@@ -106,7 +106,7 @@ Busca cada número primero en el código encontrado por huella. Si no se puede l
 - El premio (`games/pt/prize.ts`) va por número de clase.
 - En el «esperar a todos», el juego de Platino manda el 17 una sola vez, sin reintentarlo como HG/SS. Con nuestra cola llega siempre, porque `send` solo dice que no si la cola está llena.
 
-Comprobado en `CPUS` y `CPUE` con `duo-battle --casos ganar,perder,uno,solo,subir,reparto-pareja,tope-pareja,se-va-a,se-va-b,sala` y `acompanante-jubileo` y `acompanante-segundo` (también con `-perder` y `-solo`), y con todos los casos `liga*` y `sala-liga*`. La dificultad, en `CPUS` con `Hard`, `Harder` y todos los `solo-*`, y en `CPUE` con `Hard`.
+Comprobado en `CPUS` y `CPUE` con `duo-battle --casos ganar,perder,uno,solo,subir,reparto-pareja,tope-pareja,se-va-a,se-va-b,sala` y `acompanante-jubileo` y `acompanante-segundo` (también con `-perder` y `-solo`), y con todos los casos `liga*` y `sala-liga*`. La dificultad, en `CPUS` con `Hard`, `Harder` y todos los `solo-*`, y en `CPUE` con `Hard`, siempre con Roco.
 
 **La memoria libre de Platino** (#217): unos 188 KiB hasta `0x023E0000` (HG/SS, 128), declarados en el mismo sitio que en HG/SS. Los bloques del motor ocupan los últimos `0x8000`, así que caben todos. Comprobado en `CPUS` y `CPUE` con `pnpm --filter @ss-link/tools free-memory -- <rom> <copia.sav>`, que la llena de marcas y pide una función al juego: pásala al añadir otro programa.
 

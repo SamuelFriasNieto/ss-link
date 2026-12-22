@@ -814,8 +814,8 @@ const told = (outcome: DuoOutcome | null) => (outcome?.exp ?? []).map((e) => e.e
 
 /**
  * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el entrenador pasa a ser un jefe
- * (en HG/SS, Pegaso; en Platino, Roco), que trae sus Pokémon
- * de más. solo-niveles: el entrenador, 5 niveles por encima del equipo. solo-normal: no se retiene nada.
+ * (en HG/SS, Pegaso; en Platino, Roco), que trae sus Pokémon de más. solo-niveles: el entrenador, 5 niveles por encima
+ * del equipo. solo-normal: no se retiene nada.
  * solo-app: como solo-niveles, pero por el panel de amigos, sin sala ni pareja: la ventana pide los ajustes propios
  * (`solo-settings`) y el panel los pasa al motor y suelta el combate (#121).
  */

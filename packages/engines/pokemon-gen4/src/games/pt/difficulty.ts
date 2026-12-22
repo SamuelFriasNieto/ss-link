@@ -1,6 +1,6 @@
 // De quién salen los Pokémon de más de cada jefe de Platino (ADR 0047). Números de entrenador de pret
 // (`generated/trainers.txt` de pokeplatinum), iguales en todos los idiomas. Contrastado con la tabla de LinkCable (#223):
-// en los líderes y Cyrus salen los mismos. La revancha del Alto Mando y de Cintia, y los otros equipos de Saturn, llevan
+// en los líderes y Cyrus salen los mismos. La revancha del Alto Mando y de Cintia, y los otros equipos de Saturno, llevan
 // las especies de siempre: con ellos no hay Pokémon de más, y solo cuenta el ajuste de niveles.
 //
 // No están el rival de la Ruta 201, que se pelea a solas (`alone.ts`), ni los equipos con los que lucha a tu lado.
