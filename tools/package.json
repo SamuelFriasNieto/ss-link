@@ -18,6 +18,7 @@
     "overworld": "tsx overworld/cli.ts",
     "coop": "tsx coop/cli.ts",
     "story": "tsx story/cli.ts",
+    "saves": "tsx story/saves.ts",
     "story-scenes": "tsx story/scenes.ts",
     "duo-battle": "tsx duo-battle/cli.ts"
   },

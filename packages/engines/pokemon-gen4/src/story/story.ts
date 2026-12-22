@@ -287,7 +287,7 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       if (isUnavailable(opened)) return opened;
       const sram = ctx.ports.get(EMULATOR)?.saveRam();
       if (!sram) return unavailable('No se puede leer la partida guardada');
-      const view = lastSaved(sram);
+      const view = lastSaved(sram, game);
       const save = view && new Save(view, 0);
       const run = save?.run();
       // Una partida nueva sin guardar: lo que hay en el cartucho es de otra.

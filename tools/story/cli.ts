@@ -1,7 +1,8 @@
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
-// jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí.
+// jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí. También guarda
+// desde el mismo estado sin dar nada y dándolos, y saca la lista de lo que cambia: solo puede cambiar lo que dan.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [--rom-b <rom>] [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
 // Sin jefes, da a Pegaso. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
@@ -16,6 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
+import { findSaveButton, saveAgain, saveGame } from './save-game';
 import { openBag, POCKET } from '@ss-link/engine-pokemon-gen4/testing';
 
 /** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
@@ -39,7 +41,7 @@ if (!savArg) {
   process.exit(1);
 }
 const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
-import { mapProgram, sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
+import { bossesNamed, compareSaves, dataForMatch, halfIsValid, isComplete, mapProgram, sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 
 const TO_THE_MAP: unknown = [
   { wait: 400 },
@@ -147,18 +149,48 @@ async function main(): Promise<void> {
     travel(emu, mapProgram(id.match!), outside);
     run(420);
   }
-  const { reset } = sceneChecks(emu, data);
+  const { reset, resetTrainer } = sceneChecks(emu, data);
+  const program = dataForMatch(id.match);
+  if (!isComplete(program)) throw new Error('Faltan datos del juego');
+  const { trainer } = required(data.roles.approaching);
   for (const boss of bosses) reset(boss);
+  resetTrainer(trainer);
   const originallySaved = inSave().bosses;
   const missing = bosses.filter((b) => !beaten().includes(b));
   check(missing.length > 0, `la partida aún no tiene a ${bosses.join(', ')} (si no, la prueba no prueba nada)`);
 
+  const button = findSaveButton(emu, data.saveTouch, () => {
+    const now = overworld.self();
+    return now !== 'away' && !isUnavailable(now);
+  });
+
   // Como la app: se pide en cada vuelta hasta que el motor encuentra el mapa y lo da.
   const gifts: StoryGift[] = [];
-  for (let frame = 0; frame < 600 && gifts.length < missing.length; frame++) {
-    gifts.push(...story.catchUp(bosses));
-    emu.runFrame();
-  }
+  const give = () => {
+    let frame = 0;
+    for (gifts.length = 0; frame < 600 && gifts.length < missing.length; frame++) {
+      gifts.push(...story.catchUp(bosses));
+      emu.runFrame();
+    }
+    return frame;
+  };
+
+  // Lo mismo, fotograma a fotograma, sin dar nada y dándolos: lo que cambie entre las dos partidas es por lo dado.
+  const start = emu.saveState()!;
+  const frames = give();
+  const savedGiven = saveGame(emu, button);
+  const given = emu.saveRam()!.slice();
+  emu.loadState(start);
+  run(frames);
+  const savedWithout = saveGame(emu, button);
+  const without = emu.saveRam()!.slice();
+  emu.loadState(start);
+  check(savedGiven && savedWithout, 'se guarda dos veces desde el mismo estado: sin dar nada y dando los jefes');
+  const changes = compareSaves(without, given, program, bossesNamed(missing));
+  console.log(`      cambia en la partida guardada:${changes.map((c) => `\n        ${c.expected ? ' ' : '!'} ${c.what}`).join('')}`);
+  check(changes.some((c) => c.expected) && changes.every((c) => c.expected), 'solo cambia lo que dan los jefes');
+
+  give();
   for (const g of gifts) console.log(`      ${g.boss.name}: ${g.got.join(', ')}`);
   check(
     missing.every((b) => beaten().includes(b)),
@@ -196,15 +228,22 @@ async function main(): Promise<void> {
   const after = overworld.self();
   check(!isUnavailable(after) && typeof after !== 'string', 'el juego sigue: anda y abre el menú');
 
-  const before = emu.saveRam()!.slice();
-  const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
-  let frames = tap(129, 76, 4);
-  for (; frames < 3000 && !saved(); frames += 4) press(['A'], 2, 2);
-  check(saved(), 'la partida se guarda');
-  run(900);
-  for (let i = 0; i < 4; i++) press(['B'], 4, 60);
+  check(saveGame(emu, button), 'la partida se guarda');
   shot('3-guardada');
   check(missing.every((b) => inSave().bosses.includes(b)), 'una vez guardada la partida, sí');
+
+  // Otra vez, con un entrenador más: el juego usa la otra mitad, y tiene que valer esa.
+  const beatenTrainer = () => {
+    const list = story.trainers();
+    return !isUnavailable(list) && list.includes(trainer);
+  };
+  for (let i = 0; i < 600 && !beatenTrainer(); i++) {
+    story.catchUp([], [trainer]);
+    emu.runFrame();
+  }
+  check(!inSave().trainers.includes(trainer), 'otro entrenador, sin guardar, no está en el cartucho');
+  check(saveGame(emu, saveAgain(button)) && inSave().trainers.includes(trainer) && missing.every((b) => inSave().bosses.includes(b)), 'guardada otra vez, se lee el último guardado');
+  check(program.halves.every((half) => halfIsValid(emu.saveRam()!, half, program)), 'las dos mitades del cartucho valen');
 
   const copy = join(work, 'guardada.sav');
   writeFileSync(copy, emu.saveRam()!);

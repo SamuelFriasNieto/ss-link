@@ -13,7 +13,7 @@ Con la historia en pareja (ADR 0030, 0031 y 0033), dos jugadores vencen a un ent
 
 **`Story` gana `saved()`:** los jefes y los entrenadores corrientes vencidos (`StoryProgress`) en lo último que se ha guardado dentro del juego. Está todo vacío si en el cartucho no hay nada o la partida es de otro entrenador, y no está disponible si no se puede saber.
 
-**El motor HG/SS lo lee de la memoria de guardado** (`story/cartridge.ts`), por `Emulator.saveRam()`. Solo lee. El cartucho tiene dos mitades (en 0 y en `0x40000`), cada una con 0xF628 bytes de datos y pie: las veces que se ha guardado, el tamaño y un CRC-16. Vale la más reciente cuyo CRC cuadra, así que una a medio escribir no cuenta. Los datos son los del bloque de la memoria sin su cabecera de 16 bytes, y se leen con el mismo código.
+**El motor HG/SS lo lee de la memoria de guardado** (`story/cartridge.ts`), por `Emulator.saveRam()`. Solo lee. El cartucho tiene dos mitades (en 0 y en `0x40000`), cada una con 0xF628 bytes de datos y pie: las veces que se ha guardado, el tamaño y un CRC-16. Vale la más reciente cuyo CRC cuadra, así que una a medio escribir no cuenta. Los datos son los del bloque de la memoria sin su cabecera de 16 bytes, y se leen con el mismo código. En Platino cambian los tamaños, que son datos del juego, y el pie lleva un segundo contador: el general solo sube cuando también se guardan las cajas, así que puede ser igual en las dos mitades y entonces decide el segundo, como hace el juego.
 
 **El `state` de la pareja gana `saved`,** con la misma forma: `{ beaten, trainers }`. Es opcional y `DUO_VERSION` sigue en 1. Si no va (una app anterior, o un motor que no lo sabe), cuenta como guardado todo lo vencido, como antes.
 
