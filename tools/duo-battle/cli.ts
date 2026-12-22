@@ -502,8 +502,10 @@ async function scenario(name: string): Promise<void> {
       const mine = new Set(before[1].mons.map((m) => m.pid));
       type GuestBattle = { foes?: unknown[]; player?: { mons: { pid: number }[] } } | null;
       let seen: GuestBattle = null;
-      for (let i = 0; i < 20 && !seen?.player; i++) {
-        await room.step(60);
+      // Deja que termine la entrada antes de buscar el combate. Si aún no existe,
+      // el motor espera varios segundos reales para repetir la búsqueda.
+      for (let i = 0; i < 11 && !seen?.player; i++) {
+        await room.step(i === 0 ? 600 : 60);
         seen = await b.ask<GuestBattle>({ op: 'battle' });
       }
       check(!!seen?.player?.mons.length && seen.player.mons.every((m) => mine.has(m.pid)) && !!seen.foes?.length, `B ve el combate con su equipo y el rival: ${JSON.stringify(seen?.player?.mons.map((m) => m.pid) ?? seen)}`);
