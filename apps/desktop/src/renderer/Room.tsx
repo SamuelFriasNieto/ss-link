@@ -56,6 +56,9 @@ export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; 
   useEffect(() => {
     if (!room) return;
     const subs = [room.onState(setState), room.onPeers(setPeers)];
+    // Lo que cambie entre el primer dibujo y la suscripción no llega por onState: se vuelve a leer.
+    setState(room.state);
+    setPeers(room.peers);
     return () => subs.forEach((s) => s.dispose());
   }, [room]);
 

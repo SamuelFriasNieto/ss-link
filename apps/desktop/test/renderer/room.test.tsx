@@ -147,4 +147,20 @@ describe('RoomPanel', () => {
     expect(container.querySelector('b')).toBeNull();
     expect(screen.getByText(/<b>Pablo<\/b>/)).toBeTruthy();
   });
+
+  // El panel se suscribe en un efecto, después de dibujarse: lo que cambie la sala en ese hueco (p. ej. pulsar
+  // «Salir» antes de que corra el efecto) no llega por onState, y el panel se quedaba con el estado viejo.
+  test('si la sala cambia entre el primer dibujo y la suscripción, enseña lo nuevo', () => {
+    const room = new FakeRoom();
+    room.state = { s: 'connecting', code: 'K7QX2M' };
+    const subscribe = room.onState.bind(room);
+    room.onState = (cb) => {
+      room.state = { s: 'in', code: 'K7QX2M', you: 'p0' };
+      room.peers = [{ id: 'p1', name: 'Pablo', appVersion: '0.2.0', game: null }];
+      return subscribe(cb);
+    };
+    render(<RoomPanel room={room} appVersion="0.2.0" store={memoryStore()} />);
+    expect(screen.getByText('K7QX2M')).toBeTruthy();
+    expect(screen.getByText(/Pablo/)).toBeTruthy();
+  });
 });
