@@ -233,7 +233,11 @@ async function main(): Promise<void> {
   check(missing.every((b) => inSave().bosses.includes(b)), 'una vez guardada la partida, sí');
 
   // Otra vez, con un entrenador más: el juego usa la otra mitad, y tiene que valer esa.
-  for (let i = 0; i < 600 && !(story.trainers() as number[]).includes(trainer); i++) {
+  const beatenTrainer = () => {
+    const list = story.trainers();
+    return !isUnavailable(list) && list.includes(trainer);
+  };
+  for (let i = 0; i < 600 && !beatenTrainer(); i++) {
     story.catchUp([], [trainer]);
     emu.runFrame();
   }
