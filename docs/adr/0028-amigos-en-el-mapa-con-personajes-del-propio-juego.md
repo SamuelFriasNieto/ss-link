@@ -22,7 +22,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 - `show(friends)` recibe en cada `frame` la lista completa de quién debe verse, y devuelve a quién se ve.
 - Quien pide decide **a quién** enseñar. El motor decide **cuándo y cómo** es seguro, porque de eso depende la partida.
 
-**El motor HG/SS la implementa así** (`packages/engines/pokemon-hgss/src/overworld/`):
+**El motor HG/SS la implementa así** (`packages/engines/pokemon-gen4/src/overworld/`):
 
 - **Encuentra las funciones por su huella** (`game-code.ts`): sus primeras instrucciones, sin los saltos, que son lo que cambia. Si alguna no aparece **exactamente una vez**, en esa versión no se escribe nada. Las huellas son del juego, no de una versión, como la forma del bloque de la partida (ADR 0018).
 - **Llama al juego con un trocito de código y un buzón** (`game-call.ts`). Van en los últimos 256 bytes de la memoria que el sistema del juego declara libre. El código se engancha a la tarea que mueve al protagonista, se ejecuta una vez dentro del bucle normal del juego y deja la tarea como estaba.

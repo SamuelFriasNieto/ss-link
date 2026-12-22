@@ -1,11 +1,11 @@
+import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
 // captura imprime lo que lee el motor (mapa, casilla, equipo y combate), para comprobar una versión sin abrir la app.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json>
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, MEMORY, PortRegistry, startSession, type Plugins, type VideoFrame } from '@ss-link/core';
-import { hgssEngine } from '@ss-link/engine-pokemon-hgss';
-import { BATTLE, PARTY, POSITION, pokemonFamily } from '@ss-link/family-pokemon';
+import { identifyRom, MEMORY, PortRegistry, startSession, type VideoFrame } from '@ss-link/core';
+import { BATTLE, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -31,7 +31,7 @@ const work = mkdtempSync(join(outDir, 'core-'));
 
 async function main() {
   const rom = new Uint8Array(readFileSync(romPath));
-  const plugins: Plugins = { systems: [ndsSystem], families: [pokemonFamily], engines: [hgssEngine], features: [] };
+  const plugins = { ...appPlugins, features: [] };
   const id = await identifyRom(rom, romPath, plugins);
   console.log(`ROM: ${id?.rom.header.gameCode ?? '?'} · ${id?.match ? `${id.match.label} (${id.match.level})` : 'sin motor'} · sha1 ${id?.rom.sha1 ?? '?'}`);
 

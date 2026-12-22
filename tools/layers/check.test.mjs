@@ -44,7 +44,7 @@ describe('kindOf', () => {
   });
 
   test('acepta rutas de Windows', () => {
-    expect(kindOf('packages\\engines\\pokemon-hgss')).toBe('engine');
+    expect(kindOf('packages\\engines\\pokemon-gen4')).toBe('engine');
   });
 });
 
@@ -174,4 +174,23 @@ describe('checkRepo', () => {
     });
     expect(rules(checkRepo(root))).toEqual(['platform', 'platform', 'platform']);
   });
+});
+
+test('solo las pruebas pueden importar /testing de motores y familias en los paquetes', () => {
+  const root = repo({
+    ...base,
+    'apps/demo/package.json': pkg('@ss-link/demo', { '@ss-link/engine-hgss': '*', '@ss-link/family-pokemon': '*' }),
+    'apps/demo/src/app.ts': "import '@ss-link/engine-hgss/testing'; export { x } from '@ss-link/family-pokemon/testing';",
+    'apps/demo/src/app.test.ts': "import '@ss-link/engine-hgss/testing';",
+  });
+  expect(rules(checkRepo(root))).toEqual(['testing', 'testing']);
+});
+
+test('el motor no puede incorporar su propia entrada de prueba por ruta relativa', () => {
+  const root = repo({
+    ...base,
+    'packages/engines/hgss/src/index.ts': "export * from './testing';",
+    'packages/engines/hgss/src/testing/index.ts': "export * from './commands';",
+  });
+  expect(rules(checkRepo(root))).toEqual(['testing']);
 });

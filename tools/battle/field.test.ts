@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { hit, misread, slotOffsets, turns, type Reading } from './field';
+import { replacement, battleButton, hit, misread, slotOffsets, turns, type Reading } from './field';
 
 /** Un contexto de mentira con el hueco de cada combatiente desde `at`, y basura que no sigue a nadie. */
 function context(at: number, slots: number[], noise = 0): Uint8Array {
@@ -62,4 +62,19 @@ describe('slotOffsets', () => {
     const t = turns([reading([9, 9], 0), { hp: [0, 9], active: [0], context: null }, reading([0, 0], 1)]);
     expect(slotOffsets(t, 1)).toEqual([]);
   });
+});
+
+test('rechaza el cambio aunque el motor ya anuncie al siguiente rival antes del diálogo', () => {
+  const button = battleButton();
+  expect(button([16, 16, 16])).toBe('A');
+  for (let i = 0; i < 60; i++) expect(button([0, 16, 16])).toBe('B');
+  expect(button([0, 16, 16])).toBe('A');
+  expect(button([0, 0, 16])).toBe('B');
+});
+
+test('si cae el primero se elige al compañero que puede luchar incluso sin hueco activo', () => {
+  expect(replacement([0, 40], [0])).toBe(1);
+  expect(replacement([0, 40], [])).toBe(1);
+  expect(replacement([0, 40], [1])).toBe(-1);
+  expect(replacement([0, 0], [1])).toBe(-1);
 });

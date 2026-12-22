@@ -41,3 +41,12 @@ export function allows(kind, rel) {
   if (kind === 'family') return { platform: false, dom: rel.startsWith('src/ui/') };
   return { platform: false, dom: false };
 }
+
+/** El código de prueba no forma parte del motor o la familia que usa la app. */
+export function testingOnly(kind, spec) {
+  return (kind === 'engine' || kind === 'family') && spec.split('/')[2] === 'testing';
+}
+
+export function testingSource(kind, path) {
+  return (kind === 'engine' || kind === 'family') && /^src\/(?:games\/[^/]+\/)?testing(?:[./]|$)/.test(path);
+}

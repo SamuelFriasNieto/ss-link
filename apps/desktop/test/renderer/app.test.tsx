@@ -111,7 +111,7 @@ test('la sala anuncia el juego del motor que arranca y lo retira si ese motor ca
   });
 
   const { engine } = engineArrives();
-  const hello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: 'soul-silver-es', label: 'SoulSilver', familyWire: 1, features: [] };
+  const hello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-gen4', versionId: 'soul-silver-es', label: 'SoulSilver', familyWire: 1, features: [] };
   engine(sessionOf({ hello }));
   expect(ws.sent.at(-1)).toEqual({ t: 'game', hello });
 

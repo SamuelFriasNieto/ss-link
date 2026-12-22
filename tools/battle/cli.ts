@@ -12,10 +12,11 @@
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
-import { BATTLE_CONTEXT } from '../../packages/engines/pokemon-hgss/src/battle';
+import { BATTLE_CONTEXT } from '@ss-link/engine-pokemon-gen4/testing';
+import { game, missingRole, required, UnavailableTest } from '../game';
 import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
-import { hit, misread, type Reading, slotOffsets, turns } from './field';
+import { replacement, battleButton, hit, misread, type Reading, slotOffsets, turns } from './field';
 import { Player } from '../duo-battle/remote';
 
 type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable;
@@ -50,8 +51,7 @@ const FOE = 1;
  * 30 PP. Al subir de nivel el juego recalcula sus estadísticas: tumba a unos cuantos, que bastan para encontrar el campo.
  */
 const STRONG = [[165, 999], [166, 999], [167, 999], [54, 332], [58, 30]] as const;
-/** Un entrenador de la Torre Bellsprout con tres Pokémon, y dónde ponerse para que rete. */
-const SAGE = { trainer: 51, map: 155, x: 20, y: 17 };
+
 let failed = 0;
 const check = (ok: boolean, what: string) => {
   console.log(`${ok ? 'bien' : 'MAL '}  ${what}`);
@@ -62,9 +62,14 @@ const check = (ok: boolean, what: string) => {
 const shown = (mons: PartyMon[]) => mons.map((m) => `${m.nickname} Nv. ${m.level} PS ${m.hp}/${m.maxHp} PP ${m.moves.map((x) => x.pp).join('/')}`).join(', ');
 
 async function main() {
+  const { roles } = await game(rom);
+  const reason = missingRole(difficulty ? [roles.approaching, roles.boss] : [roles.approaching]);
+  if (reason) return console.log('No disponible en este juego:', reason);
+  const SAGE = required(roles.approaching);
   const p = new Player('A', rom, sav);
   console.log(`juego: ${await p.label}${difficulty ? ` · dificultad ${difficulty}, a solas` : ''}`);
   await p.boot();
+  await p.ask({ op: 'prepare', evolution: false, solo: true });
   const battle = () => p.ask<Battle>({ op: 'battle' });
   const party = async () => {
     const own = await p.ask<Party>({ op: 'party' });
@@ -77,7 +82,7 @@ async function main() {
   if (exp !== null) await p.ask({ op: 'exp', exp: Number(exp) });
   // Con el mapa en marcha (`set` llama al juego) y antes de armar la dificultad, que parte del equipo de ese momento.
   if (search) for (const [what, value] of STRONG) await p.ask({ op: 'set', slot: 0, what, value });
-  if (difficulty) {
+  if (difficulty === 'Hard' || difficulty === 'Harder') {
     await p.ask({ op: 'code' });
     await p.ask({ op: 'expect', partner: false });
     await p.ask({ op: 'solo', settings: { difficulty, bosses: null, trainers: null } satisfies DuoSettings });
@@ -88,13 +93,14 @@ async function main() {
   let start: Battle = await battle();
   let held = false;
   for (let i = 0; i < 200 && isUnavailable(start); i++) {
-    await p.run(6, ['A']);
+    // B avanza el diálogo sin atacar mientras BATTLE busca el puntero del combate.
+    await p.run(6, ['B']);
     await p.run(16);
     // Con dificultad, el combate espera a que se suelte. Como en `solo-harder` de `tools/duo-battle`, el sabio pasa a ser
     // Pegaso, que trae Pokémon de más: el combate es más duro y tu bando recibe daño.
     if (p.challenge && !held) {
       held = true;
-      await p.ask({ op: 'foes', trainer: 20 });
+      await p.ask({ op: 'foes', trainer: required(roles.boss).trainer });
       await p.ask({ op: 'alone' });
     }
     start = await battle();
@@ -106,7 +112,7 @@ async function main() {
   check(start.foes.length === 1, 'con un solo bando rival');
   check(side?.trainer !== null && side?.trainer !== undefined, `con el nombre del entrenador (${side?.trainer})`);
   if (difficulty) check(held && (side?.mons.length ?? 0) > 3, `con dificultad, el combate ha esperado y el rival trae más (${side?.mons.length})`);
-  else check(side?.mons.length === 3, 'con su equipo entero (3)');
+  else check(side?.mons.length === SAGE.size, 'con su equipo entero');
   check(JSON.stringify(side?.active) === '[0]', 'con el primero en el campo');
   // Tu bando: los mismos que la partida, en su orden, con el primero que puede luchar en el campo.
   const mine = start.player;
@@ -164,29 +170,20 @@ async function main() {
   console.log(`en pleno combate, PARTY:     ${shown(during)}`);
   check(last !== undefined && shown(last.mons) !== shown(during), 'en pleno combate tu bando ya ha cambiado y PARTY aún no');
   if (shots) await p.ask({ op: 'shot', file: resolve(shots, `combate${difficulty ? `-${difficulty}` : ''}.png`) });
-  // Hasta el final, como `fight` de `tools/duo-battle`: tocar dos veces arriba a la izquierda (luchar y el primer
-  // movimiento), y B para los textos, para no cambiar el propio cuando lo pregunte el juego y para no aprender nada.
   const inMap = async () => (await p.ask({ op: 'where' })) !== null;
-  // Las B, primero: sacan del menú del equipo si se ha entrado en él (tocarlo elegiría otro Pokémon). Si cae el tuyo, el
-  // juego pide otro y la B no sale: si el combate no cambia en un rato, como `fight` de `tools/duo-battle`, se quita el
-  // aviso, se elige otro hueco del menú del equipo y se toca «Shift».
-  const many = difficulty !== null || search;
+  // Si cae el nuestro, el juego pide otro y B no sale del menú del equipo.
   const slots: [number, number][] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
   let seen = '';
   let still = 0;
-  let tries = 0;
+  const button = battleButton();
   for (let i = 0; i < 1500 && !(await inMap()); i++) {
-    // Contra un rival que saca muchos (con dificultad), A y B, como al medir #128. Los toques no: cuando el rival va a
-    // sacar otro, el juego pregunta si cambias el tuyo, y tocar arriba dice que sí y abre el menú del equipo una y otra vez.
-    if (many) await step(i % 12 < 7 ? 'A' : 'B');
-    else await step('B', i % 6 >= 4 ? [64, 45] : undefined);
+    const slot = last ? replacement(last.mons.map(m => m.hp), last.active) : -1;
+    await step(slot >= 0 || isUnavailable(now) ? 'B' : button(now.foes[0].mons.map(m => m.hp)));
     const state = JSON.stringify(now);
     still = state === seen ? still + 1 : 0;
     seen = state;
-    // Con ellos, solo si ha caído el tuyo: quieto también está mientras el juego pregunta si cambias el tuyo.
-    const down = last !== undefined && last.active.length > 0 && last.active.every((i) => last?.mons[i]?.hp === 0);
-    if (still >= 12 && (!many || down)) {
-      for (const t of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as [number, number][]) await step('B', t);
+    if (still >= 12 && slot >= 0) {
+      for (const t of [slots[slot], [128, 110]] as [number, number][]) await step('B', t);
       still = 0;
     }
   }
@@ -234,6 +231,10 @@ main()
     process.exit(failed ? 1 : 0);
   })
   .catch((e) => {
+    if (e instanceof UnavailableTest) {
+      console.log('No disponible en este juego:', e.message);
+      process.exit(0);
+    }
     console.error(e);
     process.exit(1);
   });

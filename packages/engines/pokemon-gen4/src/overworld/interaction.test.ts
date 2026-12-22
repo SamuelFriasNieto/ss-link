@@ -1,6 +1,6 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, PortRegistry, type CoreEvents } from '@ss-link/core';
 import { FRIEND_INTERACTION, OVERWORLD } from '@ss-link/family-pokemon';
-import { hgssEngine } from '../index';
+import { gen4Engine } from '../index';
 import { CodeFinder } from '@ss-link/system-nds';
 import { expect, test, vi } from 'vitest';
 import { FakeGame } from '../test/fake-game';
@@ -100,8 +100,8 @@ test('con huellas únicas registrar el motor y mostrar amigos no instala nada ha
   const capabilities = new CapabilityRegistry();
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
-  const match = { engineId: 'pokemon-hgss', gameId: 'soul-silver', level: 'prefix' as const, versionId: null, label: 'HGSS' };
-  const engine = hgssEngine.activate({
+  const match = { engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'prefix' as const, versionId: null, label: 'HGSS' };
+  const engine = gen4Engine.activate({
     ports, capabilities, match, events: new EventBus<CoreEvents>(),
     rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGX' }, systemId: 'nds' },
     memory: (region, part) => game.memory.read(region ?? 'main', part),

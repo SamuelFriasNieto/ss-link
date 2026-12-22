@@ -22,7 +22,7 @@ import { friendsOnMapLogic } from './index';
 const game: PeerHello = {
   systemId: 'nds',
   familyId: 'pokemon',
-  engineId: 'pokemon-hgss',
+  engineId: 'pokemon-gen4',
   versionId: null,
   label: 'Pokémon SoulSilver (IPGE)',
   familyWire: 1,

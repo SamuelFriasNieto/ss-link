@@ -23,7 +23,7 @@ export interface App {
 export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents> } & SessionContext, url: string, name: string, label: string, onMap = false): App {
   const client = new RoomClient({ serverUrl: url, appVersion: '0.0.0' });
   const sentAt: number[] = [];
-  const hello: PeerHello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: null, label, familyWire: 1, features: ['friend-panel', ...(onMap ? ['friends-on-map'] : [])] };
+  const hello: PeerHello = { systemId: 'nds', familyId: 'pokemon', engineId: ctx.match?.engineId ?? null, versionId: ctx.match?.versionId ?? null, label, familyWire: 1, features: ['friend-panel', ...(onMap ? ['friends-on-map'] : [])] };
   client.setGame(hello);
   ctx.ports.set(NETWORK, {
     peers: () => client.peers,

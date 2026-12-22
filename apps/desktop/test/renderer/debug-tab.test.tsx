@@ -18,7 +18,7 @@ const game = sessionOf({
     { id: 'friends-on-map', name: 'Amigos en el mapa', available: false, reason: 'No hay mapa' },
     { id: 'friend-panel', name: 'Amigos', available: false },
   ],
-  hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-hgss', versionId: 'soulsilver-es', label: 'SoulSilver', familyWire: 1, features: [] },
+  hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-gen4', versionId: 'soulsilver-es', label: 'SoulSilver', familyWire: 1, features: [] },
 });
 
 describe('debugInfo', () => {
@@ -39,7 +39,7 @@ describe('debugInfo', () => {
       ['Versión de la app', '0.3.0'],
       ['Juego', 'SoulSilver (IPGS)'],
       ['Reconocido', 'Por su código: versión sin comprobar'],
-      ['Motor', 'pokemon-hgss · soulsilver-es'],
+      ['Motor', 'pokemon-gen4 · soulsilver-es'],
       ['Velocidad', '4× (va a 3,2×)'],
       ['Tu equipo', 'Funciona'],
       ['Amigos en el mapa', 'No disponible: No hay mapa'],

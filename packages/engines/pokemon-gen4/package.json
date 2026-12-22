@@ -1,11 +1,12 @@
 {
-  "name": "@ss-link/engine-pokemon-hgss",
+  "name": "@ss-link/engine-pokemon-gen4",
   "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Motor Pokémon HeartGold/SoulSilver: el código una vez para todas sus versiones, que son datos en versions/*.json.",
+  "description": "Motor Pokémon (4.ª generación): el código una vez para todas sus versiones, que son datos en versions/*.json.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -17,6 +18,7 @@
     "@ss-link/system-nds": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

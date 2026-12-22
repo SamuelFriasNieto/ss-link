@@ -1,7 +1,7 @@
 import type { EngineMatch, RomInfo } from '@ss-link/core';
 import type { HgssVersion } from './versions';
 
-export const ENGINE_ID = 'pokemon-hgss';
+export const ENGINE_ID = 'pokemon-gen4';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
 export const games = [

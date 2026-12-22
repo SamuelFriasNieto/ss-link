@@ -7,7 +7,7 @@ describe('el título del PR, que al unir con squash es el commit en main y la l�
     'fix(desktop): la app publicada dice su versión',
     'feat(hgss)!: los combates en pareja cambian de formato',
     'chore(main): release 0.4.0',
-    'refactor(pokemon-hgss): separar la lectura del equipo',
+    'refactor(pokemon-gen4): separar la lectura del equipo',
     'docs(adr): 0017 con release-please',
     'perf(libretro): menos copias por fotograma',
     'revert: feat(desktop): selector de juegos',

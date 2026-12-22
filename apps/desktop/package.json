@@ -19,7 +19,7 @@
     "@ss-link/adapter-storage-fs": "workspace:*",
     "@ss-link/adapter-ui-bridge-electron": "workspace:*",
     "@ss-link/core": "workspace:*",
-    "@ss-link/engine-pokemon-hgss": "workspace:*",
+    "@ss-link/engine-pokemon-gen4": "workspace:*",
     "@ss-link/family-pokemon": "workspace:*",
     "@ss-link/feature-encounter-panel": "workspace:*",
     "@ss-link/feature-friend-panel": "workspace:*",
