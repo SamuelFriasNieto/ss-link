@@ -1,9 +1,10 @@
-import { isUnavailable } from '@ss-link/core';
+import { isUnavailable, MemoryView, type Memory } from '@ss-link/core';
 import type { WildItem } from '@ss-link/family-pokemon';
-import { describe, expect, test } from 'vitest';
+import { narcFile, ndsRom } from '@ss-link/system-nds/testing';
+import { describe, expect, test, vi } from 'vitest';
 import { ENCOUNTERS } from '../duo-battle/wild';
-import { game as program } from '../game';
-import { johtoTable, wildEncounters, type WildDeps } from './wild-encounters';
+import { dataFor, game as program } from '../game';
+import { johtoTable, wildEncounters, wildOf, type WildDeps } from './wild-encounters';
 
 const FIELD = 0x02280000;
 const EVENTS = 0x022a4000;
@@ -59,4 +60,43 @@ describe('wildEncounters', () => {
     expect(isUnavailable(at({ field: () => FIELD, read: game({ species: [900] }), items: () => null }).here())).toBe(true);
     expect(isUnavailable(at({ field: () => FIELD, read: () => null, items: () => null }).here())).toBe(true);
   });
+});
+
+test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera vez que se piden', async () => {
+  const platinum = dataFor('platinum');
+  const { wildSpecial, archives, field: layout } = platinum;
+  const [BASE, BLOCK, LOCATION] = [0x02200000, 0x0227e000, 0x0227d000];
+  const view = new MemoryView({ name: 'main', base: BASE, size: 0x100000 }, new Uint8Array(0x100000));
+  const put = (address: number, n: number) => new DataView(view.raw.buffer).setUint32(address - BASE, n, true);
+  put(FIELD + layout!.events, EVENTS);
+  put(FIELD + layout!.location, LOCATION);
+  put(LOCATION, wildSpecial!.marshMaps[0]);
+  const table = EVENTS + 0x920;
+  put(table, 30);
+  for (let i = 0; i < 12; i++) {
+    put(table + 4 + i * 8, 28);
+    put(table + 8 + i * 8, PIDGEY);
+  }
+  for (let at = 0x64; at < 0x8c; at += 4) put(table + at, PIDGEY);
+  put(BLOCK + 0x20024 + 25 * 16, 25);
+  put(BLOCK + 0x20024 + 25 * 16 + 8, 0x7f24);
+  const words = (n: number, species: number) => new Uint8Array(new Uint32Array(n).fill(species).buffer);
+  const personal = Array.from({ length: SENTRET + 1 }, () => new Uint8Array(44));
+  personal[SENTRET][14] = 155;
+  const rom = ndsRom({
+    [archives!.personal]: narcFile(personal),
+    [wildSpecial!.archive]: narcFile([...Array(8).fill(new Uint8Array(4)), words(16, 1), words(32, 1), words(32, SENTRET)]),
+  });
+  const wild = wildOf(platinum, {
+    memory: { read: () => view } as unknown as Memory,
+    region: 'main',
+    rom: { read: async (offset, length) => rom.slice(offset, offset + length) },
+    field: () => FIELD,
+    block: () => BLOCK,
+    hour: () => 12,
+  })!;
+  wild.here();
+  await vi.waitFor(() =>
+    expect(wild.here()).toMatchObject({ groups: [{ method: 'grass' }, { variant: 'daily', active: true, mons: [{ species: SENTRET, chance: 10, items: [{ item: 155, chance: 5 }] }] }] }),
+  );
 });
