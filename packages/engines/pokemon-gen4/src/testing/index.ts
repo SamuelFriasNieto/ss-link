@@ -2,7 +2,7 @@ export * from './commands';
 export * from './bag';
 export { arriveAt } from './arrive';
 export { freeProbe } from './free-memory';
-export { dataForMatch } from '../game';
+export { dataForMatch, isComplete } from '../game';
 export { watchField } from '../overworld/field-watch';
 export { installInteraction } from '../overworld/interaction';
 export { createOverworld } from '../overworld/overworld';
@@ -21,3 +21,4 @@ export function testData(match: EngineMatch) {
 }
 export * from './team';
 export type { TestData } from './data';
+export * from './save-diff';
