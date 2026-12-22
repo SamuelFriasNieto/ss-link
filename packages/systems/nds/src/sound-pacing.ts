@@ -49,8 +49,11 @@ const [MASTER_PAN, CHANNELS, CHANNEL_VOLUMES, CHANNEL_PANS] = [38, 39, 40, 41];
 
 /** El aviso del compás (`mandar un 1 al programa de sonido`): sus instrucciones, y detrás a quién llama y con qué cola. */
 const BEAT = [0xe59fc00c, 0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe12fff1c];
-/** Lo que hace quien pide el tono de un canal: con el canal en r5, si es de onda cuadrada quita dos bits al resultado. */
-const AFTER_TONE = [0xe5d51001, 0xe3510001, 0x059f10d8, 0x00000001];
+/** En qué registro lleva el canal quien pide su tono: depende de cómo se compiló el juego (r5 en HeartGold, r4 en Platino). */
+const CHANNEL_REGISTERS = [4, 5];
+/** Lo que hace luego: si el canal es de onda cuadrada, quita dos bits al resultado. */
+const afterTone = (channelIn: number) => [0xe5d01001 | (channelIn << 16), 0xe3510001, 0x059f10d8, 0x00000001].map((w) => w >>> 0);
+const AFTER_TONE_WORDS = 4;
 /** Lo que hace el programa justo antes de poner a sonar un canal de onda cuadrada con el tono que ha calculado. */
 const BEFORE_SQUARE = [0xe58d1004, 0xe5981044, 0xe1a03443];
 /** Con lo que empieza casi cualquier función: `push {…}`. */
@@ -65,11 +68,11 @@ const NOTHING = 0xe1a00000;
  * Lo que sustituye a `SND_CalcTimer`: hace lo mismo en menos sitio y multiplica por el ritmo. Detrás van el compás y la
  * onda cuadrada dibujada.
  */
-function timerCode(to: { pitchTable: number; beat: number; alarm: number; send: number }, at: number): number[] {
+function timerCode(to: { pitchTable: number; beat: number; alarm: number; send: number; channelIn: number }, at: number): number[] {
   return [
-    // r0 = temporizador de la muestra, r1 = tono (768 por octava), r5 = canal → r0 = temporizador del canal
+    // r0 = temporizador de la muestra, r1 = tono (768 por octava), r4 o r5 (`channelIn`) = canal → r0 = temporizador del canal
     0xe92d4070, // push {r4, r5, r6, lr}
-    0xe5d56001, // ldrb r6, [r5, #1]     qué tipo de canal es
+    (0xe5d06001 | (to.channelIn << 16)) >>> 0, // ldrb r6, [canal, #1]  de qué tipo es
     0xe1a05000, // mov r5, r0
     0xe2610000, // rsb r0, r1, #0
     0xe3a04000, // mov r4, #0            octavas que baja
@@ -263,18 +266,19 @@ export function soundPacing(rom: Uint8Array, known = NITRO): SoundPacing | null 
   const toneCall = single(callsTo(code, timer));
   const squareCall = single(callsTo(code, square).filter((i) => matches(code, i - BEFORE_SQUARE.length, BEFORE_SQUARE)));
   if (pitchTable === null || decay === null || toneCall === null || squareCall === null) return null;
-  if (!matches(code, toneCall + 1, AFTER_TONE)) return null;
+  const channelIn = CHANNEL_REGISTERS.find((r) => matches(code, toneCall + 1, afterTone(r)));
+  if (channelIn === undefined) return null;
   const channels = code[square + CHANNELS];
   if (code[square + CHANNEL_PANS] !== channels + 4 || code[square + CHANNEL_VOLUMES] !== channels + 0x14) return null;
 
   const put = (where: number, words: number[]): RomPatch => ({ offset: at + where * 4, bytes: bytesOf(words) });
   return {
     patches: [
-      put(timer, timerCode({ pitchTable: pitchTable * 4, beat: beat.at * 4, alarm: beat.alarm, send: code[beat.at + BEAT.length] }, timer * 4)),
+      put(timer, timerCode({ pitchTable: pitchTable * 4, beat: beat.at * 4, alarm: beat.alarm, send: code[beat.at + BEAT.length], channelIn }, timer * 4)),
       put(beat.at, [branch(JUMP, beat.at * 4, (timer + BEAT_CODE) * 4)]),
       put(square, squareCode({ decay: decay * 4, channels, masterPan: code[square + MASTER_PAN], waves: beat.loadedAt + (timer + WAVES) * 4 }, square * 4)),
       put(squareCall, [branch(CALL, squareCall * 4, (square + SQUARE_CODE) * 4)]),
-      put(toneCall + AFTER_TONE.length, [NOTHING]), // con 32 pasos por ciclo, esos dos bits ya se notarían
+      put(toneCall + AFTER_TONE_WORDS, [NOTHING]), // con 32 pasos por ciclo, esos dos bits ya se notarían
     ],
     pace: (slowdown) => ({ region: 'main', address: PACE_ADDRESS, bytes: bytesOf([Math.round(slowdown * PACE_ONE)]) }),
   };

@@ -35,8 +35,11 @@ const known: KnownDriver = {
 };
 const beatWords = [0xe59fc00c, 0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe12fff1c, SEND, QUEUE];
 const startWords = [LOADED_AT + BEAT_AT, 0xaa8, ALARM];
-/** Quien pide el tono de un canal (en r5) y le quita los dos últimos bits si es de onda cuadrada. */
-const toneCallWords = [call(TONE_CALL_AT, TIMER_AT), 0xe5d51001, 0xe3510001, 0x059f10d8, 0x00000001];
+/** En qué registro lleva el canal quien pide su tono: r5 en HeartGold y SoulSilver, r4 en Platino. */
+type ChannelRegister = 4 | 5;
+const LOAD_TYPE = { 4: 0xe5d41001, 5: 0xe5d51001 }; // ldrb r1, [r4 o r5, #1]
+/** Quien pide el tono de un canal y le quita los dos últimos bits si es de onda cuadrada. */
+const toneCallWords = (channelIn: ChannelRegister) => [call(TONE_CALL_AT, TIMER_AT), LOAD_TYPE[channelIn], 0xe3510001, 0x059f10d8, 0x00000001];
 /** Quien pone a sonar un canal de onda cuadrada, y quien lo hace porque el juego lo pide a mano. */
 const psgCallWords = [0xe58d1004, 0xe5981044, 0xe1a03443, call(PSG_CALL_AT + 12, PSG_AT), 0, call(PSG_CALL_AT + 20, PSG_AT)];
 
@@ -53,16 +56,17 @@ const DRIVER: [number, number[]][] = [
   [BEAT_AT, beatWords],
   [START_AT, startWords],
   [SEND_AT, [0xe92d41f0]], // push {…}: empieza una función
-  [TONE_CALL_AT, toneCallWords],
+  [TONE_CALL_AT, toneCallWords(5)],
   [PSG_AT, psgWords],
   [PSG_CALL_AT, psgCallWords],
 ];
+const driverWith = (channelIn: ChannelRegister): [number, number[]][] => [...DRIVER, [TONE_CALL_AT, toneCallWords(channelIn)]];
 /** El programa sin alguna de sus partes. */
 const without = (...at: number[]) => DRIVER.filter(([a]) => !at.includes(a));
 
 /** El programa ya parcheado, cargado donde lo pone el juego, con el ritmo `factor` escrito (o sin escribir). */
-function patched(factor: number | null) {
-  const rom = romWith(DRIVER);
+function patched(factor: number | null, channelIn: ChannelRegister = 5) {
+  const rom = romWith(driverWith(channelIn));
   const pacing = soundPacing(rom, known)!;
   for (const p of pacing.patches) rom.set(p.bytes, p.offset);
   const code = new DataView(rom.buffer, ARM7_AT);
@@ -96,17 +100,19 @@ const PCM = 0;
 const SQUARE = 1;
 const NOISE = 2;
 
-function calcTimer(timer: number, pitch: number, factor: number | null, type = PCM): number {
-  const { cpu, ram } = patched(factor);
+function calcTimer(timer: number, pitch: number, factor: number | null, type = PCM, channelIn: ChannelRegister = 5): number {
+  const { cpu, ram } = patched(factor, channelIn);
   const channel = 0x03807000;
   ram.set(channel, type << 8);
   cpu.calls.set(LOADED_AT + PITCH_TABLE_AT, (r) => (r[0] = pitchTable(r[0])));
   cpu.r[0] = timer;
   cpu.r[1] = pitch >>> 0;
   cpu.r[4] = 0x44;
-  cpu.r[5] = channel; // el canal está ahí cuando se pide su tono
+  cpu.r[5] = 0x55;
+  cpu.r[channelIn] = channel; // el canal está ahí cuando se pide su tono
+  const mine = [cpu.r[4], cpu.r[5], 0x0380ff00];
   runArm(cpu, LOADED_AT + TIMER_AT);
-  expect([cpu.r[4], cpu.r[5], cpu.r[13]]).toEqual([0x44, channel, 0x0380ff00]); // deja los registros como estaban
+  expect([cpu.r[4], cpu.r[5], cpu.r[13]]).toEqual(mine); // deja los registros como estaban
   return cpu.r[0];
 }
 
@@ -129,6 +135,16 @@ describe('soundPacing: el tono de cada nota', () => {
 
   test.each([[0.5], [1], [2.5], [4], [5]])('a %s×, el de una onda cuadrada es la cuarta parte: cada ciclo se dibuja con cuatro veces más pasos', (factor) => {
     for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(t, p, factor, SQUARE), `${t} ${p}`).toBe(expected(t, p, factor / 4));
+  });
+});
+
+describe('soundPacing: el canal en otro registro (Platino, #182)', () => {
+  test.each([[PCM, 1], [NOISE, 1], [SQUARE, 1 / 4]])('un canal de tipo %i, a su ritmo', (type, part) => {
+    for (const factor of [1, 2.5, 4]) for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(t, p, factor, type, 4), `${t} ${p}`).toBe(expected(t, p, factor * part));
+  });
+
+  test('en cualquier otro registro, no hace nada', () => {
+    expect(soundPacing(romWith([...DRIVER, [TONE_CALL_AT + 4, [0xe5d61001]]]), known)).toBeNull();
   });
 });
 

@@ -37,7 +37,7 @@ Si el juego no lo permite, o si el jugador prefiere oír la música acelerada, e
 ## Consecuencias
 
 - Comprobado con SoulSilver España (`tools/sound`): el parecido con el juego sin tocar es de 0,94 a 0,99 entre 0,5× y 5×; con la música acelerada, 0,16. A 1×, con la ROM preparada, la onda es idéntica a la original. Los gritos también salen con su tono.
-- El programa de sonido del SoulSilver inglés es el mismo. **Los juegos hechos con otra versión de las herramientas de Nintendo no se reconocerán** hasta añadir su huella en `systems/nds`; mientras, su música va acelerada.
+- El programa de sonido del SoulSilver inglés es el mismo. El de Platino también, salvo el registro en el que lleva el canal quien pide su tono: se admiten los dos. El de Diamante es otra versión y no se reconoce. **Los juegos hechos con otra versión de las herramientas de Nintendo no se reconocerán** hasta añadir su huella en `systems/nds`; mientras, su música va acelerada.
 - Cuando un juego espera a que acabe una melodía, esa espera dura lo mismo que a 1×.
 - `Memory.write` no sirve para cambiar código que el juego ya haya ejecutado: el JIT puede tener una copia.
 - Con el JIT, las mismas pulsaciones en los mismos fotogramas pueden no dar exactamente la misma pantalla que antes. Los planes de `tools/headless` ajustados al fotograma pueden necesitar retoques.
