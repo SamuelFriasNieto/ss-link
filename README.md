@@ -255,6 +255,14 @@ Usa copias de partidas pasadas la introducción. Las herramientas preparan en me
 
 En Platino, donde el motor aún solo lee, `battle` cambia su propia copia de la partida para continuar delante de un entrenador de la Ruta 203, y no admite `--dificultad`, `--buscar` ni `--exp`.
 
+## Comprobar la memoria libre
+
+El código de ss-link va en la memoria que el juego declara libre (ADR 0028). Antes de meter nada en otro juego de la 4.ª generación, `tools/free-memory` comprueba con el juego real que nadie más la usa: la llena de marcas y mira si siguen tras andar, abrir los menús, guardar, un combate y un cambio de mapa. También pide al juego una función que solo mira y comprueba lo que contesta. En Platino el cambio de mapa es el de perder el combate, así que usa una partida con poco equipo.
+
+```bash
+pnpm --filter @ss-link/tools free-memory -- "ruta/a/la.rom.nds" copia.sav [--casos menus,guardar,combate] [--capturas carpeta]
+```
+
 ## Comprobar los amigos en el mapa
 
 Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio.

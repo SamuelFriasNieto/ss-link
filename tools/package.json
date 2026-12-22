@@ -7,6 +7,7 @@
   "scripts": {
     "test": "vitest run",
     "battle": "tsx battle/cli.ts",
+    "free-memory": "tsx free-memory/cli.ts",
     "headless": "tsx headless/cli.ts",
     "scan": "tsx scan/cli.ts",
     "sprites": "tsx sprites/cli.ts",
