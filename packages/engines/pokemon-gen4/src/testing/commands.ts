@@ -2,10 +2,10 @@ import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, typ
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
-import type { ExpProgram, Game, MapProgram, StoryProgram } from '../game';
+import type { DuoProgram, Game, StoryProgram } from '../game';
 import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
-import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../duo-battle/program';
+import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM } from '../duo-battle/program';
 import { readField } from '../overworld/field';
 import { CALLER_SIZE, freeMemory, GameCaller } from '../overworld/game-call';
 import { findGameCode } from '../overworld/game-code';
@@ -45,8 +45,8 @@ export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { pr
   if (!memory.write('main', block + profile.at + badges[0], Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
 }
 
-/** Lo que hace falta de un programa. Lo de los combates en pareja (`opponents`, `foes`, `balls`…) sigue siendo solo de HG/SS. */
-export type CommandProgram = MapProgram & StoryProgram & ExpProgram & Pick<Game, 'battleLayout' | 'battleContext'>;
+/** Lo que hace falta de un programa. Lo de los salvajes en pareja (`balls`, `captured`, `clearRepel`…) sigue siendo solo de HG/SS. */
+export type CommandProgram = StoryProgram & DuoProgram & Pick<Game, 'battleContext'>;
 
 export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry, program: CommandProgram) {
   const at = { party: program.saveLayout.party, profile: program.profile.at, vars: program.varsFlags.at, flags: flagsAt(program) };
@@ -73,7 +73,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     if (manager && word(manager) === setup) {
       const state = word(manager - 4);
       states.add(state);
-      if (state === 13) marks |= word(setup + SETUP.levelUps);
+      if (state === 13) marks |= word(setup + program.setup.levelUps);
     }
   };
   const view = (): MemoryView => emu.read('main')!;
@@ -249,7 +249,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const box = ((freeMemory((a) => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
         const setup = view().u32(box + BOX.setup * 4)!;
         return [1, 3].flatMap(side => {
-          const party = view().u32(setup + SETUP.parties + side * 4)!;
+          const party = view().u32(setup + program.setup.parties + side * 4)!;
           // Hasta seis: a solas, un jefe en Harder los lleva todos en su lado.
           return Array.from({ length: Math.min(6, view().u32(party + TEAM.count)!) }, (_, i) => {
             const raw = emu.read('main', { address: party + TEAM.mons + i * TEAM.mon, length: TEAM.mon })!.raw.slice();
@@ -262,8 +262,8 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el del otro lado.
         const { fn } = battleCode();
         const setup = heldSetup();
-        emu.write('main', setup + 0x1c, new Uint8Array(Uint32Array.of(o.trainer).buffer));
-        if (o.second !== undefined) emu.write('main', setup + 0x24, new Uint8Array(Uint32Array.of(o.second).buffer));
+        emu.write('main', setup + program.setup.trainerIds + 4, new Uint8Array(Uint32Array.of(o.trainer).buffer));
+        if (o.second !== undefined) emu.write('main', setup + program.setup.trainerIds + 12, new Uint8Array(Uint32Array.of(o.second).buffer));
         return callHeld(fn.loadTrainers, [setup, view().u32(field()!.at + 12)!, 11]);
       }
       case 'tasks': {

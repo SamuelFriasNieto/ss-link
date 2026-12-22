@@ -350,9 +350,15 @@ describe('Platino (#212, #217)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE];
+    const rest = [PLAYER_BATTLE, PARTY_CARE];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
+  });
+
+  test('los combates en pareja, sí, pero todavía sin dificultad ni ajustes a solas', () => {
+    const duo = activate(prefixPt, platinum(0x021c0600), 'CPUS').get(DUO_BATTLE);
+    if (isUnavailable(duo)) throw new Error(duo.reason);
+    expect([duo.phase(), duo.fighterLevel, duo.soloSettings]).toEqual(['idle', undefined, undefined]);
   });
 
   test('la historia en pareja, sí, con la suya: no la de HeartGold/SoulSilver', () => {

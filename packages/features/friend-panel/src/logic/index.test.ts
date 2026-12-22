@@ -518,6 +518,7 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
     const log: string[] = [];
     let phase: ReturnType<DuoBattle['phase']> = 'idle';
     const duel: DuoBattle = {
+      wildReady: () => false,
       available: () => (why ? unavailable(why) : true),
       expect: () => {},
       phase: () => phase,
@@ -537,8 +538,9 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
     return { duel, log, challenged: () => (phase = 'challenged') };
   };
   /** Pablo ya es tu pareja y puede unirse. */
-  const paired = (why: string | null = null) => {
+  const paired = (why: string | null = null, change: (duel: DuoBattle) => void = () => undefined) => {
     const game = fakeDuel(why);
+    change(game.duel);
     const s = setup({ story: true, duel: game.duel });
     s.frames(30);
     s.setPeers([pablo]);
@@ -582,6 +584,12 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
     s.receiveDuo('p1', { v: 1, t: 'ask' });
     s.ui({ t: 'duo-answer', yes: true });
     expect(s.last().duo?.partner).toMatchObject({ noWild: true });
+  });
+
+  test('un juego con combates contra entrenadores pero sin salvajes en pareja tampoco ofrece unirse a ellos', () => {
+    const s = paired(null, (duel) => delete duel.wildReady);
+    expect(s.last().duo?.partner).toMatchObject({ noWild: true });
+    expect(s.last().duo?.partner).not.toHaveProperty('noBattles');
   });
 
   test('si esta versión no permite los combates, el panel lo dice junto a la pareja', () => {

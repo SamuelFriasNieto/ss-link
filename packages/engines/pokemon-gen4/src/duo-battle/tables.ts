@@ -1,0 +1,29 @@
+// Las tablas de los combates en pareja de cada programa.
+import type { Program } from '../game';
+import * as hgssBosses from '../games/hgss/difficulty';
+import hgssData from '../games/hgss/game.json';
+import { FIRST_RIVAL, LEAGUE } from '../games/pt/alone';
+import ptData from '../games/pt/game.json';
+import * as pt from '../games/pt/prize';
+import * as hgss from '../tables';
+import { bossSources, type Sources } from './difficulty';
+import type { League } from './league';
+import type { Prizes } from './prize';
+
+export interface DuoTables {
+  prizes: Prizes;
+  /** Los jefes de la dificultad (ADR 0047). Sin ellos no se ofrece ningún ajuste, tampoco a solas. */
+  sources?: Sources;
+  /** La Liga en pareja (ADR 0057). */
+  league?: League;
+  /** Entrenadores cuyo combate no se retiene. */
+  alone?: ReadonlySet<number>;
+}
+
+const tables = new Map<string, DuoTables>([
+  [hgssData.storyId, { prizes: hgss.PRIZES, sources: bossSources(hgssBosses), league: hgss.LEAGUE }],
+  [ptData.storyId, { prizes: pt.PRIZES, alone: new Set([...FIRST_RIVAL, ...LEAGUE]) }],
+]);
+
+/** Las de ese programa, o null si aún no se han hecho. */
+export const duoTables = ({ storyId }: Pick<Program, 'storyId'>): DuoTables | null => tables.get(storyId) ?? null;

@@ -3,7 +3,11 @@ import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { dataFor, game } from '../game';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
-import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, type ProgramData, SETUP, TASK, TYPE } from './program';
+import { BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, type ProgramData, TASK, TYPE } from './program';
+
+const SETUP = game.setup;
+const BATTLE_CTX = game.battleCtx;
+const GETTER = game.getter;
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;

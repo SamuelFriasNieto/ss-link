@@ -3,7 +3,7 @@
   "hiddenMaps": [],
   "wildTable": "johto",
   "maps": 540,
-  "archives": {"messages": "a/0/2/7", "icons": "a/0/2/0", "personal": "a/0/0/2", "growth": "a/0/0/3"},
+  "archives": {"messages": "a/0/2/7", "icons": "a/0/2/0", "personal": "a/0/0/2", "growth": "a/0/0/3", "evolutions": "a/0/3/4", "trainers": "a/0/5/5", "teams": "a/0/5/6"},
   "textFiles": {"move": 750, "ability": 720, "item": 222, "place": 279},
   "storyId": "hgss",
   "saveLayout": {"party": 160, "location": 4676},

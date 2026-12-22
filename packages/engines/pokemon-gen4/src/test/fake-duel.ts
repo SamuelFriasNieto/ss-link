@@ -1,4 +1,4 @@
-// Un HeartGold/SoulSilver de mentira para los tests de los combates en pareja: la memoria, con el código que buscan las
+// Un HeartGold/SoulSilver (o un Platino, con sus datos) de mentira para los tests de los combates en pareja: la memoria, con el código que buscan las
 // huellas, y las funciones del juego a las que llama nuestro código, hechas aquí en pequeño. Cada `frame` ejecuta lo que
 // el juego ejecutaría en un fotograma: nuestra tarea, con el intérprete de Thumb.
 import { type Memory, type MemoryPart, type MemoryPiece, MemoryView } from '@ss-link/core';
@@ -7,8 +7,10 @@ import { partyMon } from '@ss-link/family-pokemon/testing';
 import type { DuelDeps } from '../duo-battle/duel';
 import { type BattleFunction, WALK_READS_TASK, type WildFunction } from '../duo-battle/functions';
 import type { Yield } from '../duo-battle/gains';
-import { ENCOUNTER, PARTY, SETUP, TASK, TRAINER_SIZE } from '../duo-battle/program';
+import { ENCOUNTER, PARTY, TASK, TRAINER_SIZE } from '../duo-battle/program';
+import { duoTables } from '../duo-battle/tables';
 import type { TrainerTeam } from '../duo-battle/trainers';
+import { type DuoProgram, game as hgss } from '../game';
 import type { Field } from '../overworld/field';
 import type { GameCaller } from '../overworld/game-call';
 import { FAKE_POINTERS, fakeBagOverlay, fakeBattleOverlay, fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
@@ -69,8 +71,8 @@ export class FakeDuelGame {
   codeWrites = 0;
   private nextHeap = ADDR.heap;
 
-  constructor() {
-    writeFakeCode(this.fn, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v));
+  constructor(readonly program: DuoProgram = hgss) {
+    writeFakeCode(this.fn, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v), [], program === hgss ? 0 : 1);
     writeFakeWildCode(WILD_AT, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v));
     this.w(ADDR.field + 0x14, EVENTS);
     this.w(0x023ffda0, 0x023c00f8);
@@ -117,6 +119,8 @@ export class FakeDuelGame {
     teams[20] = { trainerClass: 1, mons: [{ species: 19, level: 12 }, { species: 16, level: 13 }] };
     teams[712] = { trainerClass: 1, mons: [{ species: 396, level: 50 }, { species: 163, level: 50 }] };
     return {
+      program: this.program,
+      tables: duoTables(this.program)!,
       memory: this.memory,
       region: 'main',
       watch: { read: () => (this.field ? (this.field as Field) : null), code: () => ({ create: 0, remove: 0, fieldPointer: ADDR.fieldPointer, follower: null }), unknown: () => false },
@@ -140,14 +144,14 @@ export class FakeDuelGame {
   /** Un entrenador reta al jugador: el juego prepara el combate y lo pasa por la tarea de los combates de la historia. */
   challenge(foes: Uint8Array[], trainerClass = 2, more?: (setup: number) => void): void {
     const s = ADDR.setup;
-    this.put(s, new Uint8Array(0x1d4));
-    this.w(s + SETUP.type, 1);
-    this.w(s + SETUP.parties, ...ADDR.parties);
-    this.w(s + SETUP.profiles, ...ADDR.profiles);
-    this.w(s + SETUP.trainerIds + 4, ROQUE);
-    this.w(s + 0x14c, 7, 2); // el escenario: el fondo y el suelo
-    this.put(s + SETUP.trainers + TRAINER_SIZE + 1, [trainerClass]);
-    this.put(s + SETUP.trainers + TRAINER_SIZE + 0x14, new Uint8Array(encodeText4('Roque').buffer));
+    this.put(s, new Uint8Array(this.program.setupSize));
+    this.w(s + this.program.setup.type, 1);
+    this.w(s + this.program.setup.parties, ...ADDR.parties);
+    this.w(s + this.program.setup.profiles, ...ADDR.profiles);
+    this.w(s + this.program.setup.trainerIds + 4, ROQUE);
+    this.w(s + this.program.setup.scene, 7, 2); // el escenario: el fondo y el suelo
+    this.put(s + this.program.setup.trainers + TRAINER_SIZE + 1, [trainerClass]);
+    this.put(s + this.program.setup.trainers + TRAINER_SIZE + 0x14, new Uint8Array(encodeText4('Roque').buffer));
     this.setParty(ADDR.parties[0], [1, 2, 3, 4, 5, 6].map((pid) => mon(pid)));
     this.setParty(ADDR.parties[1], foes);
     this.setParty(ADDR.parties[2], []);
@@ -170,11 +174,11 @@ export class FakeDuelGame {
    */
   wildEncounter(first: Uint8Array, type = 0): void {
     const s = ADDR.setup;
-    this.put(s, new Uint8Array(0x1d4));
-    this.w(s + SETUP.type, type);
-    this.w(s + SETUP.parties, ...ADDR.parties);
-    this.w(s + SETUP.profiles, ...ADDR.profiles);
-    this.w(s + 0x14c, 3, 1);
+    this.put(s, new Uint8Array(this.program.setupSize));
+    this.w(s + this.program.setup.type, type);
+    this.w(s + this.program.setup.parties, ...ADDR.parties);
+    this.w(s + this.program.setup.profiles, ...ADDR.profiles);
+    this.w(s + this.program.setup.scene, 3, 1);
     this.w(s + 0x114, STORAGE); // las cajas del PC de la partida
     this.setParty(ADDR.parties[0], [1, 2, 3, 4, 5, 6].map((pid) => mon(pid)));
     this.setParty(ADDR.parties[1], [first]);
@@ -269,22 +273,22 @@ export class FakeDuelGame {
       case 'syncInit':
         return 0;
       case 'newSetup': {
-        const s = alloc(0x1d4);
-        this.w(s + SETUP.type, a[1]);
-        this.w(s + SETUP.profiles, ...[0, 1, 2, 3].map(() => alloc(0x20)));
+        const s = alloc(this.program.setupSize);
+        this.w(s + this.program.setup.type, a[1]);
+        this.w(s + this.program.setup.profiles, ...[0, 1, 2, 3].map(() => alloc(0x20)));
         const parties = [0, 1, 2, 3].map(() => alloc(PARTY.mons + PARTY.max * PARTY.mon));
-        this.w(s + SETUP.parties, ...parties);
+        this.w(s + this.program.setup.parties, ...parties);
         return s;
       }
       case 'fillLinkSetup': {
         const slots = [...this.bytes(a[2], 6)].filter((x) => x > 0);
         if (!slots.length) for (let i = 1; i <= this.r(ADDR.party + PARTY.count); i++) slots.push(i);
-        this.setParty(this.r(a[0] + SETUP.parties), slots.map((x) => this.bytes(ADDR.party + PARTY.mons + (x - 1) * PARTY.mon, PARTY.mon)));
+        this.setParty(this.r(a[0] + this.program.setup.parties), slots.map((x) => this.bytes(ADDR.party + PARTY.mons + (x - 1) * PARTY.mon, PARTY.mon)));
         return 0;
       }
       case 'loadTrainers':
-        this.setParty(this.r(a[0] + SETUP.parties + 4), [mon(90, { species: 19, level: 4 })]);
-        this.setParty(this.r(a[0] + SETUP.parties + 12), [mon(91, { species: 16, level: 4 })]);
+        this.setParty(this.r(a[0] + this.program.setup.parties + 4), [mon(90, { species: 19, level: 4 })]);
+        this.setParty(this.r(a[0] + this.program.setup.parties + 12), [mon(91, { species: 16, level: 4 })]);
         return 0;
       case 'newEncounter':
       case 'createFieldTask':

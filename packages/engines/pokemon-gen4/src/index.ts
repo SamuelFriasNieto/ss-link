@@ -1,4 +1,4 @@
-import { type ExpProgram, dataForMatch, hasExp, hasMap, hasStory, isComplete } from './game';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasMap, hasStory, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
@@ -6,6 +6,7 @@ import { type BattleData, battleReader, type BattleLocator, battleVia, searchBat
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
 import { loadPrevious } from './duo-battle/difficulty';
+import { duoTables } from './duo-battle/tables';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
 import { GameLevelCap } from './exp-share/cap';
@@ -36,7 +37,7 @@ export { gameText } from './text/names';
 const versions = loadVersions();
 
 /** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
-const NEEDS_ALL: Key<unknown>[] = [DUO_BATTLE, PARTY_CARE, PLAYER_BATTLE];
+const NEEDS_ALL: Key<unknown>[] = [PARTY_CARE, PLAYER_BATTLE];
 const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
@@ -172,21 +173,23 @@ export const gen4Engine: EnginePlugin = {
       return { memory, region, watch, caller, save, cap, share };
     };
     const inBattle = hasExp(game) ? provideExp(game) : null;
-    if (!isComplete(game)) {
-      for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
-      return { dispose };
-    }
     // Los combates en pareja, igual (ADR 0038).
+    const tablesOfDuo = duoTables(game);
+    const whole = isComplete(game);
+    if (!whole) for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
     const provideBattles = () => {
       if (!inBattle) return;
+      if (!tablesOfDuo || !hasDuo(game)) return void provided.push(ctx.capabilities.provide(DUO_BATTLE, unavailable(NOT_YET), 'engine'));
       const { memory, region, watch, caller, save, cap, share } = inBattle;
+      const { archives } = game;
       // En qué mapa está: dice si va por la Liga y qué miembros le quedan (ADR 0057).
       const mapId = () => {
         const at = position.read();
         return isUnavailable(at) ? null : at.mapId;
       };
       const duel = new Duel({
-        ...(game.partnerFlag !== undefined ? { partnerFlag: game.partnerFlag } : {}),
+        program: game,
+        tables: tablesOfDuo,
         mapId,
         hour,
         memory,
@@ -194,13 +197,16 @@ export const gen4Engine: EnginePlugin = {
         watch,
         caller,
         save,
-        yields: async () => (romFile ? loadYields(romFile) : null),
-        previous: async () => (romFile ? loadPrevious(romFile) : null),
-        teams: async () => (romFile ? loadTeams(romFile) : null),
+        yields: async () => (romFile ? loadYields(romFile, archives.personal) : null),
+        previous: async () => (romFile ? loadPrevious(romFile, archives.evolutions) : null),
+        teams: async () => (romFile ? loadTeams(romFile, archives) : null),
         expRoom: (species, level, exp) => cap?.room(species, level, exp),
         percent: () => share?.percent ?? 0,
-        ...(romFile ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
+        // Las pantallas de los retos y lo de capturar: solo donde se ofrecen.
+        ...(romFile && whole ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
       });
+      provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
+      if (!whole) return;
       if (romFile) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
       // Curar el equipo (ADR 0063): lo hace el juego, por el mismo `caller` que el mapa. Los PP base se leen de la ROM una sola vez, al
       // mirarlos por primera vez; sin ellos, nunca se da el equipo por curado.
@@ -223,7 +229,6 @@ export const gen4Engine: EnginePlugin = {
           return basePp?.get(move) ?? null;
         },
       }), 'engine'));
-      provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     provideBattles();
     return { dispose };

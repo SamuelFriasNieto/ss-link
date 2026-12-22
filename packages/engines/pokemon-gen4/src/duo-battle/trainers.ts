@@ -1,11 +1,7 @@
 // Los equipos de los entrenadores, de la ROM del jugador: para que uno con un solo Pokémon saque otro parecido, porque en
-// un combate en pareja hacen falta dos. En los mismos archivos en todas las versiones.
-import { ROM_PATHS } from '../tables';
+// un combate en pareja hacen falta dos. El formato es el mismo en todas las versiones.
 import type { RomReader } from '@ss-link/core';
 import { openNarc, romFiles } from '@ss-link/system-nds';
-
-const TRAINERS = ROM_PATHS.trainers;
-const TEAMS = ROM_PATHS.teams;
 
 export interface TrainerTeam {
   trainerClass: number;
@@ -24,9 +20,9 @@ export function parseTeam(data: Uint8Array, team: Uint8Array): TrainerTeam | nul
 }
 
 /** Los de todos, por su número, o null si la ROM no los tiene donde debe. */
-export async function loadTeams(rom: RomReader): Promise<(TrainerTeam | null)[] | null> {
+export async function loadTeams(rom: RomReader, archives: { trainers: string; teams: string }): Promise<(TrainerTeam | null)[] | null> {
   const files = await romFiles(rom);
-  const [data, teams] = await Promise.all([TRAINERS, TEAMS].map(async (path) => {
+  const [data, teams] = await Promise.all([archives.trainers, archives.teams].map(async (path) => {
     const file = files.open(path);
     return file && openNarc(file);
   }));

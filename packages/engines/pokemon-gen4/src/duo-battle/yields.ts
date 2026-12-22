@@ -1,15 +1,12 @@
-// Lo que da cada especie al debilitarla, leído de la ROM del jugador: en el mismo archivo en todas las versiones.
-import { game } from '../game';
+// Lo que da cada especie al debilitarla, leído de la ROM del jugador (`archives.personal` de su programa).
 import type { RomReader } from '@ss-link/core';
 import { MAX_SPECIES } from '@ss-link/family-pokemon';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 import { parseYield, type Yield } from './gains';
 
-const PERSONAL = game.archives.personal;
-
 /** Null si la ROM no lo tiene donde debe, o si le falta alguna especie. */
-export async function loadYields(rom: RomReader): Promise<ReadonlyMap<number, Yield> | null> {
-  const file = (await romFiles(rom)).open(PERSONAL);
+export async function loadYields(rom: RomReader, path: string): Promise<ReadonlyMap<number, Yield> | null> {
+  const file = (await romFiles(rom)).open(path);
   const archive = file && (await openNarc(file));
   if (!archive) return null;
   const yields = new Map<number, Yield>();

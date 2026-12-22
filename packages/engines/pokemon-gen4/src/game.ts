@@ -46,7 +46,7 @@ const structures = {
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons', 'personal', 'growth'] as const;
+const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges'];
 
 function natural(value: unknown, key: string) {
@@ -83,6 +83,7 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
   hiddenMaps: number[];
   /** El pie de cada mitad del cartucho. `partCount`: el segundo contador, el de la parte, que solo lleva Platino. */
   footer: typeof raw.footer & { partCount?: number };
+  /** La marca de que alguien camina contigo (`FLAG_HAS_PARTNER` de Platino): con ella, los combates son los del juego. */
   partnerFlag?: number;
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
@@ -113,6 +114,16 @@ export const hasStory = (program: Program): program is StoryProgram => storyKeys
 const expKeys = ['battleOverlay', 'archives', 'badges', 'profile', 'freeFrom', 'freeTo', 'ram'] as const;
 export type ExpProgram = Program & Pick<Game, (typeof expKeys)[number]>;
 export const hasExp = (program: Program): program is ExpProgram => expKeys.every(key => program[key] !== undefined);
+
+/** Lo que hace falta para los combates en pareja contra entrenadores (ADR 0038). */
+const duoKeys = ['setup', 'setupSize', 'battleCtx', 'getter', 'battleLayout', 'varsFlags', 'eventsEncounters'] as const;
+export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
+export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every(key => program[key] !== undefined);
+
+/** Lo que hacen falta además los salvajes en pareja (ADR 0050). */
+const wildDuoKeys = ['setupBag', 'setupStorage', 'battleResult', 'repel', 'bag', 'ballSlots'] as const;
+export type WildDuoProgram = DuoProgram & Pick<Game, (typeof wildDuoKeys)[number]>;
+export const hasWildDuo = (program: DuoProgram): program is WildDuoProgram => wildDuoKeys.every(key => program[key] !== undefined);
 
 /** Los datos que trae se comprueban siempre, y los básicos no pueden faltar. */
 export function parseGame(value: unknown): Program {

@@ -1,6 +1,6 @@
 import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
-import { dataForMatch, hasExp, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
+import { dataForMatch, hasDuo, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
 import { GameCaller } from '../overworld/game-call';
 import type { CommandProgram } from './commands';
 import { watchField } from '../overworld/field-watch';
@@ -24,12 +24,12 @@ export function storyProgram(match: EngineMatch): MapProgram & StoryProgram {
   return program;
 }
 
-/** Los mismos, si además tiene los de los combates a solas. */
+/** Los mismos, si además tiene los de los combates. */
 export function commandProgram(match: EngineMatch): CommandProgram {
   const program = storyProgram(match);
-  const { battleLayout, battleContext } = program;
-  if (!hasExp(program) || !battleLayout || !battleContext) throw new Error('Faltan los datos de los combates de ' + match.label);
-  return { ...program, battleLayout, battleContext };
+  const { battleContext } = program;
+  if (!hasDuo(program) || !battleContext) throw new Error('Faltan los datos de los combates de ' + match.label);
+  return { ...program, battleContext };
 }
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {

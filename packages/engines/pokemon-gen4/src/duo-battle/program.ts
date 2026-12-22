@@ -4,7 +4,7 @@
 // - La espera: un combate de la historia no empieza hasta que se decide si es a solas o en pareja.
 // - El cierre: antes de que el juego copie nada a la partida, le pone delante lo que esa partida ya tenía, con los
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
-import { type Game, game } from '../game';
+import type { Game } from '../game';
 import type { MemoryPiece } from '@ss-link/core';
 import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, packWild, WILD_WORDS, type WildCode } from './functions';
 import { assemble } from '@ss-link/system-nds';
@@ -41,8 +41,6 @@ export const MAX_THROWS = 128;
 export const MAX_CATCHES = 2;
 export const CATCH = { size: 240, thrower: 0, ball: 1, mon: 4, sideShift: 16, returnedShift: 24 } as const;
 /** En el combate (`BattleContext`) y en la tarea que captura (`GetterWork`). */
-export const BATTLE_CTX = game.battleCtx;
-export const GETTER = game.getter;
 /** `BTLPOCKETLIST_BALLS`, y el alcance con el que el menú de blanco solo deja elegir a un rival (`RANGE_FRONT`). */
 const BALLS_PAGE = 2;
 const FOES_ONLY = 0x400;
@@ -111,11 +109,9 @@ export const PHASE = {
 } as const;
 
 /** Campos de las estructuras del juego. */
-export const SETUP = game.setup;
 export const TASK = { func: 4, state: 8, env: 12 } as const;
 export const ENCOUNTER = { setup: 0x10 } as const;
 export const PARTY = { capacity: 0, count: 4, mons: 8, mon: 236, max: 6 } as const;
-export const PROFILE_SIZE = game.profile.size;
 export const TRAINER_SIZE = 0x34;
 
 /** Tipos de combate (`BATTLE_TYPE_*`). */
