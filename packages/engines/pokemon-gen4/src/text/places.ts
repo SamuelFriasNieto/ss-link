@@ -3,10 +3,8 @@
 import { MemoryView, type RomReader } from '@ss-link/core';
 import { CodeFinder, fingerprint, openArm9 } from '@ss-link/system-nds';
 
-/** Los mapas del juego (`NUM_MAPS` de pret), todos con su cabecera en la tabla. */
-const MAPS = 540;
-/** Cada cabecera de mapa (`MapHeader` de pret): el sitio va en el byte bajo de `+0x12`. */
-const HEADER = { size: 24, section: 0x12 };
+import { HEADER, MAPS } from '../tables';
+
 /**
  * La función del juego que da el sitio de un mapa: comprueba el número, lee la cabecera de la tabla (`ldr r0, =tabla`,
  * en `+10`) y se queda con el byte bajo de `+0x12`. Igual en SoulSilver ES y EN; el salto a la comprobación cambia.

@@ -1,13 +1,13 @@
 // Los iconos del menú de equipo, sacados de la ROM (ADR 0035): el primero de sus dos fotogramas.
+import { ROM_PATHS, PALETTE_FILE } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import type { Sprite, SpriteReader } from '@ss-link/family-pokemon';
 import { type Narc, ncgr, nclr, openNarc, romFiles } from '@ss-link/system-nds';
 import { type Icon, iconOf } from './icon-of';
 
 /** El paquete de iconos (`poke_icon`), en el mismo sitio en todas las versiones. */
-const ARCHIVE = 'a/0/2/0';
+const ARCHIVE = ROM_PATHS.icons;
 /** El archivo del paquete con las paletas de todos los iconos, de 16 colores cada una. */
-const PALETTE_FILE = 0;
 const COLORS = 16;
 
 /** Un fotograma, en baldosas de 8×8. El segundo va detrás. */

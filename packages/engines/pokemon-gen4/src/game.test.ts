@@ -36,6 +36,7 @@ test.each(files.filter(f => f.startsWith('games/')))('%s solo declara datos', f 
 test.each(files.filter(f => !/^(games?\/|test\/|testing\/|versions\/|identify\.ts|game\.ts)/.test(f)))('%s no distingue juegos', f => {
   function check(n: ts.Node) {
     if (ts.isIdentifier(n) && ['gameId', 'programId', 'prefixes', 'gameCode'].includes(n.text)) throw Error(n.text);
+    if (ts.isStringLiteral(n)) expect(n.text).not.toMatch(/^a\/\d\//);
     if (ts.isStringLiteral(n)) expect(n.text).not.toMatch(/^(hgss|heart-gold|soul-silver|IPG|IPK|Pokémon HeartGold|Pokémon SoulSilver)$/);
     ts.forEachChild(n, check);
   }

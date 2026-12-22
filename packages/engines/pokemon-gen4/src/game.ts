@@ -30,7 +30,7 @@ const structures = {
   object: 'size flags id map sprite facing param x z position order step task',
   task: 'size data',
   flag: 'active stepping ordered orderDone paused hidden noCollision',
-  profile: 'at name nameChars id version johtoBadges kantoBadges size money language',
+  profile: 'at name nameChars id version size money language',
   varsFlags: 'at vars varBase flags',
   itemPocket: 'at slots',
   keyPocket: 'at slots',

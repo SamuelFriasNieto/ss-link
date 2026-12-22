@@ -1,6 +1,7 @@
 // La historia de una partida de HeartGold/SoulSilver (ADR 0030): qué jefes ha vencido y darle los que haya vencido otra.
 // Es lo único del motor que escribe en la partida a propósito, para que se quede al guardar. Por eso solo escribe con el
 // mapa en marcha y libre, que es cuando el juego no está en una escena ni guardando.
+import { BADGE_BYTES } from '../tables';
 import { game } from '../game';
 import { EMULATOR, isUnavailable, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
 import { decodeText4, sameRun, type Story, type StoryBoss, type StoryGift, type StoryRun } from '@ss-link/family-pokemon';
@@ -16,6 +17,9 @@ import { ORDINARY_TRAINERS } from './trainers';
  * (ADR 0018): son las partes `PlayerProfile`, `Bag` y `SaveVarsFlags` de pret, cada una seguida de 4 bytes de control.
  * Comprobado con una partida de SoulSilver España.
  */
+export const readBadges = (read: (offset: number) => number) =>
+  BADGE_BYTES.reduce((bits, offset, i) => bits | (read(offset) << (8 * i)), 0);
+
 export const PROFILE_AT = game.profile.at;
 export const PROFILE = game.profile;
 const VARS_FLAGS = game.varsFlags;
@@ -112,9 +116,11 @@ class Save {
 
   isHeartGold = () => this.u8(PROFILE.at + PROFILE.version) === VERSION.heartGold;
 
-  badges = () => this.u8(PROFILE.at + PROFILE.johtoBadges) | (this.u8(PROFILE.at + PROFILE.kantoBadges) << 8);
+  badges = () => readBadges(offset => this.u8(PROFILE.at + offset));
   giveBadge(bit: number): void {
-    const [offset, mask] = bit < 8 ? [PROFILE.johtoBadges, 1 << bit] : [PROFILE.kantoBadges, 1 << (bit - 8)];
+    const offset = BADGE_BYTES[bit >> 3];
+    if (offset === undefined) return;
+    const mask = 1 << (bit & 7);
     this.put8(PROFILE.at + offset, this.u8(PROFILE.at + offset) | mask);
   }
 

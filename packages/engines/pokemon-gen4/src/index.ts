@@ -22,7 +22,7 @@ import { HgssPartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
 import { blockAt, type LocateBlock, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
-import { createStory, PROFILE, PROFILE_AT } from './story/story';
+import { createStory, PROFILE, PROFILE_AT, readBadges } from './story/story';
 import { gameText } from './text/names';
 import { consoleHour } from './wild/console-hour';
 import { loadHeldItems } from './wild/items';
@@ -134,7 +134,7 @@ export const gen4Engine: EnginePlugin = {
       const badges = () => {
         const profile = save()?.profile;
         const data = profile && memory.read(region, { address: profile, length: PROFILE.size })?.raw;
-        return data ? data[PROFILE.johtoBadges] | (data[PROFILE.kantoBadges] << 8) : null;
+        return data ? readBadges(offset => data[offset]) : null;
       };
       const cap = romFile && new HgssLevelCap(memory, region, badges, romFile, overlay);
       if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));

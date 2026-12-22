@@ -16,7 +16,7 @@
   "playerId": 255,
   "followMonId": 253,
   "flag": {"active": 1, "stepping": 2, "ordered": 16, "orderDone": 32, "paused": 64, "hidden": 512, "noCollision": 262144},
-  "profile": {"at": 116, "name": 0, "nameChars": 8, "id": 16, "version": 28, "johtoBadges": 26, "kantoBadges": 31, "size": 32, "money": 20, "language": 25},
+  "profile": {"at": 116, "name": 0, "nameChars": 8, "id": 16, "version": 28, "size": 32, "money": 20, "language": 25},
   "varsFlags": {"at": 3572, "vars": 368, "varBase": 16384, "flags": 2912},
   "itemPocket": {"at": 1620, "slots": 165},
   "keyPocket": {"at": 2280, "slots": 50},

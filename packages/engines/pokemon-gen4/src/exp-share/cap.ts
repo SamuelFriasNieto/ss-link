@@ -1,3 +1,4 @@
+import { ROM_PATHS } from '../tables';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
 import { assemble, CodeFinder, fingerprint, inRam, openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
@@ -6,12 +7,7 @@ import { LOOK_SIZE } from '../overworld/follower-look';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
 
-// Máximos de los primeros combates (#60). En Kanto, por nivel, con Lance en la octava medalla.
-const LEADERS: readonly [string, number][] = [
-  ['Pegaso', 13], ['Antón', 17], ['Blanca', 19], ['Morti', 25], ['Aníbal', 31], ['Yasmina', 35],
-  ['Fredo', 34], ['Débora', 41], ['Lance', 50], ['Teniente Surge', 53], ['Brock', 54], ['Misty', 54],
-  ['Sabrina', 55], ['Erika', 56], ['Blaine', 59], ['Azul', 60], ['Rojo', 88],
-];
+import { LEADERS } from '../tables';
 
 export function capFor(badges: number, offset: number | null): LevelCapInfo {
   let count = 0;
@@ -24,8 +20,8 @@ export function capFor(badges: number, offset: number | null): LevelCapInfo {
 // a/0/0/2 indica la curva de la especie. a/0/0/3 da la experiencia acumulada de cada nivel.
 async function growth(rom: RomReader) {
   const files = await romFiles(rom);
-  const personal = files.open('a/0/0/2');
-  const growth = files.open('a/0/0/3');
+  const personal = files.open(ROM_PATHS.personal);
+  const growth = files.open(ROM_PATHS.growth);
   const mons = personal && await openNarc(personal);
   const tables = growth && await openNarc(growth);
   if (!mons || !tables) return null;

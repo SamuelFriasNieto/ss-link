@@ -1,10 +1,11 @@
 // Los equipos de los entrenadores, de la ROM del jugador: para que uno con un solo Pokémon saque otro parecido, porque en
 // un combate en pareja hacen falta dos. En los mismos archivos en todas las versiones.
+import { ROM_PATHS } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 
-const TRAINERS = 'a/0/5/5';
-const TEAMS = 'a/0/5/6';
+const TRAINERS = ROM_PATHS.trainers;
+const TEAMS = ROM_PATHS.teams;
 
 export interface TrainerTeam {
   trainerClass: number;
