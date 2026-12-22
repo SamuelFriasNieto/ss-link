@@ -2,8 +2,8 @@
 
 Motor Pokémon (4.ª generación) (capa `engine`: depende de `core`, `system-nds` y `family-pokemon`).
 
-- **Versiones como datos** (ADR 0008): `versions/*.json` (huella SHA-1, código, idioma, puntero al bloque de partida, desplazamientos, `battlePointer` opcional). Para añadir una versión: un JSON nuevo y una línea en `src/versions/index.ts`. **Nunca** código por versión.
-- `identifyHgss`: exacta (huella) → código completo (`code`, "no verificada") → prefijo `IPG`/`IPK` (`prefix`, sin datos).
+- **Versiones como datos** (ADR 0008): `versions/*.json` (huella SHA-1, código, idioma, juego, puntero al bloque de partida, `battlePointer` opcional). Para añadir una versión: un JSON nuevo y una línea en `src/versions/index.ts`. **Nunca** código por versión.
+- `identifyHgss`: exacta (huella) → código completo (`code`, "no verificada") → prefijo `IPG`/`IPK` (`prefix`, sin datos de versión).
 - `gen4Engine`: ofrece `PARTY` y `POSITION` leyendo `[saveBlockPointer] + saveBlock.party/location`. Cada lectura pasa una comprobación de cordura. Sin versión, encuentra solo el puntero y ofrece las dos igual; si no lo encuentra, el equipo se busca con `scanParty`, de la familia.
 - `save-block.ts` (ADR 0018): dónde está el bloque de la partida. Con datos, por su puntero; sin ellos, busca el equipo (también el vacío de una partida nueva) y el primer puntero que señala su bloque. El juego deja una copia atrasada del bloque a la que **no señala ningún puntero**: no te fíes de un equipo encontrado sin comprobarlo.
 - `gen4Engine` ofrece también `BATTLE` (`battle.ts`, ADR 0024): el combate por bandos.
@@ -79,6 +79,10 @@ Motor Pokémon (4.ª generación) (capa `engine`: depende de `core`, `system-nds
 - **Los salvajes del mapa** (`wild/`, `WILD_ENCOUNTERS`, ADR 0060). Solo lee. `wild-encounters.ts` saca la tabla que el juego tiene cargada (`field → events + 0x920`, como los salvajes en pareja) y `encounters.ts` la interpreta: hierba de la franja de la hora de la consola (`consoleHour`: la de `Emulator.clockHour`, ADR 0026, que también usan los salvajes en pareja; solo se dice la franja si las tres listas cambian), Surf, Golpe Roca y las tres cañas, con las probabilidades de cada hueco. Sin tasa de hierba no hay hierba; una especie o un nivel imposibles dejan la tabla sin enseñar. Los objetos llevados (`items.ts`) salen de `a/0/0/2` la primera vez que se piden, una sola vez. No están los enjambres, los sonidos de la radio, Golpe Cabeza ni el cambio nocturno de algunos huecos de pesca.
 - **Curar el equipo** (`party-care/`, `PARTY_CARE`, ADR 0063): `HealParty(party)` de pret, por su huella en el código fijo (`heal-code.ts`; 0x02090C1C en SoulSilver ES y HeartGold EU), pedida al juego con el `GameCaller` del mapa sobre la tarea del protagonista, solo con el mapa en marcha y libre y sin combate. Se pasa la estructura `Party` (la capacidad delante, `saveBlock.party`). Los PP base, de `a/0/1/1` (`base-pp.ts`, `+6` de cada movimiento), se leen una vez. Comprobado con el juego real: 1 PS, PP a 0 y envenenado pasan a todo al máximo.
 - **La Pokédex** (`pokedex.ts`, `POKEDEX`, ADR 0061). Solo lee. `struct Pokedex` de pret: `0xBEEFCAFE`, lo capturado en `+0x04` y lo visto en `+0x44` (un bit por especie, la n en el bit n−1). Se busca por el número mágico dentro del bloque de la partida (hasta `DEX_SEARCH`; en HeartGold EU está en `+0x12B8`, comprobado con una partida y su pantalla de continuar), nunca en toda la memoria, y se recuerda dónde estaba; si deja de estar, se vuelve a buscar. Si lo capturado no está dentro de lo visto, no disponible.
+
+## Datos por programa
+
+Busca cada número primero en el código encontrado por huella. Si no se puede leer allí, va en `games/<programa>/game.json`. Solo queda constante lo común a la generación o propio de ss-link. Las tablas grandes son módulos de datos junto al JSON. El único rasgo es `wildTable` (`johto` o `sinnoh`), la forma de la tabla de salvajes. El prefijo da los datos incluso sin versión. No decidas por nombre, prefijo ni identificador.
 
 ## Pruebas con el juego
 

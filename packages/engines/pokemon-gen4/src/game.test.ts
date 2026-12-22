@@ -1,0 +1,43 @@
+﻿import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { expect, test } from 'vitest';
+import { dataFor, parseGame } from './game';
+import raw from './games/hgss/game.json';
+import { loadVersions } from './versions';
+
+test('la versión y el prefijo remiten al mismo programa', () => {
+  for (const version of loadVersions()) {
+    expect(dataFor(version.gameId)).toBe(dataFor('heart-gold'));
+    expect(dataFor(version.gameId).saveLayout).toEqual(version.saveBlock);
+  }
+  expect(() => dataFor('otro')).toThrow();
+});
+
+test('valida los datos antes de usarlos', () => {
+  expect(() => parseGame({ ...raw, hiddenMaps: [-1] })).toThrow();
+  expect(() => parseGame({ ...raw, field: {} })).toThrow();
+  expect(() => parseGame({ ...raw, wildTable: 'otra' })).toThrow();
+});
+
+const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
+  .map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+const source = (f: string) => ts.createSourceFile(f, readFileSync(join(__dirname, f), 'utf8'), ts.ScriptTarget.Latest);
+
+test.each(files.filter(f => f.startsWith('games/')))('%s solo declara datos', f => {
+  function check(n: ts.Node) {
+    if (ts.isImportDeclaration(n)) expect(n.importClause?.isTypeOnly).toBe(true);
+    expect(ts.isFunctionLike(n) || ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isClassDeclaration(n)).toBe(false);
+    ts.forEachChild(n, check);
+  }
+  check(source(f));
+});
+
+test.each(files.filter(f => !/^(games?\/|test\/|testing\/|versions\/|identify\.ts|game\.ts)/.test(f)))('%s no distingue juegos', f => {
+  function check(n: ts.Node) {
+    if (ts.isIdentifier(n) && ['gameId', 'programId', 'prefixes', 'gameCode'].includes(n.text)) throw Error(n.text);
+    if (ts.isStringLiteral(n)) expect(n.text).not.toMatch(/^(hgss|heart-gold|soul-silver|IPG|IPK|Pokémon HeartGold|Pokémon SoulSilver)$/);
+    ts.forEachChild(n, check);
+  }
+  check(source(f));
+});

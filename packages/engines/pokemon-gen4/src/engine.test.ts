@@ -23,7 +23,7 @@ test('el catálogo identifica también por prefijo y respeta la huella exacta', 
 describe('versiones', () => {
   test('SoulSilver España está en los datos, con las direcciones como números', () => {
     expect(loadVersions()).toContainEqual({
-      id: 'soul-silver-es',
+      id: 'soul-silver-es', gameId: 'soul-silver',
       label: 'Pokémon Edición Plata SoulSilver (España)',
       sha1: SS_ES_SHA1,
       gameCode: 'IPGS',
@@ -36,7 +36,7 @@ describe('versiones', () => {
 
   test('HeartGold Europa (inglés) está en los datos, con el puntero al combate', () => {
     expect(loadVersions()).toContainEqual({
-      id: 'heart-gold-en',
+      id: 'heart-gold-en', gameId: 'heart-gold',
       label: 'Pokémon HeartGold (Europa, inglés)',
       sha1: 'eb47ab4ba0326ae842135f62c7ec68cf85c9785f',
       gameCode: 'IPKE',
@@ -53,15 +53,15 @@ describe('versiones', () => {
 });
 
 describe('parseVersions', () => {
-  const ok = { id: 'v', label: 'V', sha1: 'ABC', gameCode: 'IPGS', language: 'es', saveBlockPointer: '0x021118C0', saveBlock: { party: '0xA0', location: '0x1244' } };
+  const ok = { id: 'v', label: 'V', sha1: 'ABC', gameCode: 'IPGS', language: 'es', saveBlockPointer: '0x021118C0', gameId: 'soul-silver' };
 
   test('acepta hexadecimal y decimal, y normaliza la huella', () => {
     expect(parseVersions([ok])[0]).toMatchObject({ sha1: 'abc', saveBlockPointer: 0x021118c0, saveBlock: { party: 0xa0, location: 0x1244 } });
-    expect(parseVersions([{ ...ok, saveBlock: { party: '160', location: '4676' } }])[0].saveBlock).toEqual({ party: 160, location: 4676 });
+    expect(parseVersions([{ ...ok, saveBlockPointer: '160' }])[0].saveBlockPointer).toBe(160);
   });
 
   test.each(['', ' ', 'abc', '-1', '1.5', '1e3'])('rechaza direcciones mal escritas o vacías: %j', (bad) => {
-    expect(() => parseVersions([{ ...ok, saveBlock: { party: bad, location: '0x1244' } }])).toThrow(/v\.saveBlock\.party/);
+    expect(() => parseVersions([{ ...ok, saveBlockPointer: bad }])).toThrow(/v\.saveBlockPointer/);
   });
 
   test('rechaza un puntero al bloque de partida que sea 0 (sin rellenar)', () => {

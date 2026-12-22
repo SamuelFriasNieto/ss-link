@@ -18,7 +18,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 - **La espera:** todos los combates de la historia pasan por un sitio. Ahí se retienen los de entrenador hasta que se decide si son a solas.
 - **El cierre:** antes de que el juego copie el resultado a la partida, se le pone delante lo que esa partida ya tenía, con sus Pokémon que han luchado al día. No añade ni quita ninguno. Además se guarda una copia antes de empezar y, si la ficha o quiénes son los Pokémon no coinciden al volver, se restaura.
 
-**Ninguna dirección del juego está escrita.** Las 33 funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`packages/engines/pokemon-gen4/src/testing/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`, del sistema `nds`, que también guarda la búsqueda por huella: sirven a cualquier juego de DS).
+**Ninguna dirección del juego está escrita.** Las funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`packages/engines/pokemon-gen4/src/testing/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`, del sistema `nds`, que también guarda la búsqueda por huella: sirven a cualquier juego de DS).
 
 ## Alternativas consideradas
 
@@ -36,4 +36,4 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 - El tipo de combate que usamos es el de la Frontera Batalla, y el juego pintaba en la pantalla táctil el fondo de allí. En cada combate en pareja, al cargarse el código del combate, se cambia la comprobación `BattleSystem_IsInFrontier` (por su huella, con `writeCode`) para que conteste que no: solo decide el dibujo de esa pantalla. El escenario del combate (fondo y suelo) viaja en la invitación, y el compañero pelea en el mismo que el retado.
 - `DuoBattle.phase()` dice `busy` en otro combate, que es pasajero; `available()` solo da motivos que duran, y el panel los enseña junto a la pareja.
 - Un estado guardado puede llevar dentro nuestro código. Las direcciones encontradas van en el propio bloque, para reconocerlo al cargarlo en otra sesión.
-- Una función que el juego cambiara en una versión nueva deja esa versión sin combates hasta arreglar su huella, que vale para todas.
+- Cada función admite una lista de huellas alternativas sin nombre de juego. Cada alternativa lleva sus desplazamientos de lectura. Se usa la que aparece exactamente una vez en el trozo indicado por el programa (ADR 0008). Si ninguna sirve, se desactiva la capacidad que la necesita.

@@ -1,6 +1,7 @@
 // Un combate de la historia en pareja (ADR 0038): pone el código en el juego, retiene el combate, lo convierte en uno de
 // dos conectados contra dos entrenadores, y deja cada partida con lo suyo. Los pasos van en guiones (generadores) que
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
+import { game } from '../game';
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
 import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
@@ -230,7 +231,7 @@ export class Duel implements DuoBattle {
       const fighters = this.able().length;
       const free = this.screens && this.started && save && fighters && !this.script && this.phase() === 'idle'
         && this.deps.watch.read()?.busy === false && this.box('phase') === PHASE.idle;
-      return { rules: 'hgss', format: 'pk4', money: save ? this.u32(save.profile + PROFILE.money) : 0,
+      return { rules: game.rules, format: 'pk4', money: save ? this.u32(save.profile + PROFILE.money) : 0,
         fighters, busy: free ? null : 'No se puede combatir ahora' };
     },
     reserve: () => {

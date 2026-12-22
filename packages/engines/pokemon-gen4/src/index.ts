@@ -1,3 +1,4 @@
+import { dataForMatch } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, MEMORY, ROM } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
@@ -26,20 +27,13 @@ import { gameText } from './text/names';
 import { consoleHour } from './wild/console-hour';
 import { loadHeldItems } from './wild/items';
 import { wildEncounters } from './wild/wild-encounters';
-import { type HgssVersion, loadVersions, SAVE_LAYOUT, type SaveLayout } from './versions';
+import { type HgssVersion, loadVersions, type SaveLayout } from './versions';
 
 export { identifyHgss } from './identify';
 export { loadVersions, type HgssVersion } from './versions';
 export { gameText } from './text/names';
 
 const versions = loadVersions();
-
-/** El trozo de código que el juego carga con cada combate: el mismo número en todas las versiones. */
-const BATTLE_OVERLAY = 12;
-/** La mochila durante un combate (ADR 0050). */
-const BAG_OVERLAY = 8;
-/** El del mapa, cargado mientras hay uno en marcha. */
-const FIELD_OVERLAY = 1;
 
 const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
 
@@ -63,6 +57,7 @@ export const gen4Engine: EnginePlugin = {
   familyId: 'pokemon',
   identify: (rom) => identifyHgss(rom, versions),
   activate(ctx, match) {
+    const game = dataForMatch(match);
     const version = versions.find((v) => v.id === match.versionId);
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
     // comparten los amigos del mapa y la historia (ADR 0030).
@@ -77,7 +72,7 @@ export const gen4Engine: EnginePlugin = {
     // El variocolor y el tamaño de los Pokémon de los amigos (ADR 0049) y el Pokémon de Surf debajo de un amigo (#133):
     // solo si se puede leer la ROM. Los dos buscan en el mismo trozo del mapa, que se lee una vez.
     let fieldOverlay: ReturnType<typeof openOverlay> | null = null;
-    const fieldCode = romFile ? () => (fieldOverlay ??= openOverlay(romFile, FIELD_OVERLAY)) : null;
+    const fieldCode = romFile ? () => (fieldOverlay ??= openOverlay(romFile, game.fieldOverlay)) : null;
     const monLook = memory && region !== undefined && fieldCode ? new FollowerLook({ memory, region, fieldCode }) : undefined;
     const surf = memory && region !== undefined && fieldCode ? new SurfMount({ memory, region, fieldCode }) : undefined;
     // El panel y los amigos en el mapa comparten la misma interacción. Registrar la capacidad
@@ -135,7 +130,7 @@ export const gen4Engine: EnginePlugin = {
         return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
       };
       // La experiencia del resto del equipo (ADR 0044): en un combate corriente la reparte el juego; en pareja, nosotros.
-      const overlay = romFile ? openOverlay(romFile, BATTLE_OVERLAY) : Promise.resolve(null);
+      const overlay = romFile ? openOverlay(romFile, game.battleOverlay) : Promise.resolve(null);
       const badges = () => {
         const profile = save()?.profile;
         const data = profile && memory.read(region, { address: profile, length: PROFILE.size })?.raw;
@@ -164,7 +159,7 @@ export const gen4Engine: EnginePlugin = {
         teams: async () => (romFile ? loadTeams(romFile) : null),
         expRoom: (species, level, exp) => cap?.room(species, level, exp),
         percent: () => share?.percent ?? 0,
-        ...(romFile ? { battleCode: () => openOverlay(romFile, BATTLE_OVERLAY), bagCode: () => openOverlay(romFile, BAG_OVERLAY) } : {}),
+        ...(romFile ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
       });
       if (romFile) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
       // Curar el equipo (ADR 0063): lo hace el juego, por el mismo `caller` que el mapa. Los PP base se leen de la ROM una sola vez, al
@@ -218,13 +213,13 @@ export const gen4Engine: EnginePlugin = {
     } else {
       // Sin datos de esta versión (otro idioma o región): se busca el bloque de la partida (ADR 0018). Si no aparece, el
       // equipo se busca como en cualquier otro juego de la familia.
-      const locate = searchBlock(SAVE_LAYOUT);
-      provideBattles(locate, SAVE_LAYOUT);
-      provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, SAVE_LAYOUT, watch), 'engine'));
+      const locate = searchBlock(game.saveLayout);
+      provideBattles(locate, game.saveLayout);
+      provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, game.saveLayout, watch), 'engine'));
       providePokedex(locate);
-      const party = partyReader(ctx, locate, SAVE_LAYOUT, scanParty(ctx));
+      const party = partyReader(ctx, locate, game.saveLayout, scanParty(ctx));
       provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
-      provided.push(ctx.capabilities.provide(POSITION, positionReader(ctx, locate, SAVE_LAYOUT), 'engine'));
+      provided.push(ctx.capabilities.provide(POSITION, positionReader(ctx, locate, game.saveLayout), 'engine'));
       provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, [searchLocator()]), 'engine'));
     }
     return { dispose: () => provided.forEach((d) => d.dispose()) };

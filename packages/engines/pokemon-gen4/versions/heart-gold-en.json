@@ -5,9 +5,6 @@
   "gameCode": "IPKE",
   "language": "en",
   "saveBlockPointer": "0x02111880",
-  "saveBlock": {
-    "party": "0xA0",
-    "location": "0x1244"
-  },
-  "battlePointer": "0x021D1110"
+  "battlePointer": "0x021D1110",
+  "gameId": "heart-gold"
 }
