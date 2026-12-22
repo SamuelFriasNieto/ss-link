@@ -1,5 +1,5 @@
-/** Algo que la partida cumple: una medalla, una marca puesta o una variable que ha llegado a un valor. */
-export type Condition = { badge: number } | { flag: number } | { var: number; min: number };
+/** Algo que la partida cumple: una medalla, una marca puesta, una variable que ha llegado a un valor o un objeto clave. */
+export type Condition = { badge: number } | { flag: number } | { var: number; min: number } | { item: number };
 
 /** Lo que el juego cambia en la partida. */
 export interface Changes {
@@ -15,7 +15,7 @@ export interface Changes {
    * prepara la toma). Es lo único que puede bajar una variable.
    */
   then?: { if: [number, number]; set: [number, number] };
-  /** Objetos clave que da. Si ya los tiene, no se repiten. */
+  /** Objetos clave y MO que da, y que hacen falta para seguir. Si ya los tiene, no se repiten; si no caben, el jefe espera. */
   items?: { item: number; name: string }[];
 }
 
@@ -39,6 +39,8 @@ export interface Boss extends Changes {
   ready?: Condition[];
   /** La MT que da, con la marca de que ya la ha dado. */
   tm?: { item: number; flag: number; name: string };
+  /** Una Ball que da sin que haga falta para seguir: se suma a las que haya y, si no cabe, el jefe se da igual, como en el juego. */
+  bonus?: { item: number; name: string };
   /** Los entrenadores de su gimnasio: el juego los da por vencidos al ganarle a él. */
   gym?: number[];
   /**
@@ -49,9 +51,9 @@ export interface Boss extends Changes {
   /** Lo que solo pasa en HeartGold o en SoulSilver, según de cuál sea la partida que lo recibe. */
   editions?: Record<string, Changes>;
   /**
-   * Lo que prepara la escena que salta en la puerta al salir de su gimnasio. Se retiene hasta que el jugador entra en él:
+   * Lo que prepara la escena que salta en la puerta al salir de su gimnasio (o de las ruinas de Helio, en Platino). Se retiene hasta que el jugador entra en él:
    * dado antes, saltaría al llegar a la ciudad por cualquier otro sitio, con los personajes colocados para la puerta.
-   * Mientras tanto, la partida lleva puesta la marca de entrenador vencido del líder (`leader`), que el juego ni pone ni
+   * Mientras tanto, la partida lleva puesta la marca de entrenador vencido del jefe (`leader`), que el juego ni pone ni
    * mira. No se puede deducir de la medalla y las variables: alguna baja después (la del almacén de Rocavelo, en Platino).
    */
   exit?: Changes & { map: number; place: string; leader: number };

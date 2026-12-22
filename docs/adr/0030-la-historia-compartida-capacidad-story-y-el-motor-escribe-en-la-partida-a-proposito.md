@@ -32,7 +32,7 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 - **La MT se escribe en su bolsillo como lo deja el juego:** suma si ya la hay, si no ocupa un hueco, y el bolsillo queda ordenado por número. Su bandera de entregada solo se pone si cabe. No se ejecuta código del juego.
 - **Solo se escribe con el mapa en marcha, comprobado y sin ninguna tarea suya,** la condición de los amigos del mapa (ADR 0028). Así el juego no está en una escena ni guardando. El vigilante del mapa (`watchField`) es uno solo y lo comparten los dos.
 - **No se da mientras el jugador esté en un mapa cuya escena cambia** (`awayFrom`). Por ejemplo, el laboratorio de Elm con Pegaso.
-- **Se trabaja sobre una copia** y se escriben de vuelta, enteras, solo las partes que han cambiado: perfil, bolsillos de objetos corrientes, de objetos clave o de MT, o banderas y variables.
+- **Se trabaja sobre una copia** y se escriben de vuelta, enteras, solo las partes que han cambiado: perfil, bolsillos de objetos corrientes, de objetos clave, de MT o de Balls, o banderas y variables.
 
 ## Alternativas consideradas
 
@@ -44,7 +44,7 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 ## Consecuencias
 
 - **Es la primera parte de la app que cambia la partida a propósito, y no se puede deshacer.** Un dato mal puesto en la tabla podría dejar una historia incoherente. Cada jefe tiene que pasar `pnpm --filter @ss-link/tools story` con una copia de una partida real antes de darlo por bueno.
-- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0053). **Faltan HeartGold y los demás idiomas.** En Platino, España y Europa (inglés), los ocho líderes; los demás jefes aún no se comparten.
+- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0053). **Faltan HeartGold y los demás idiomas.** En Platino, España y Europa (inglés), todos los jefes de su tabla, con la MO03 y la Master Ball leídas por la mochila del juego.
 - **Corregido el 2026-12-13:** las versiones 0.3.14 a 0.3.17 escribían la mochila 32 bytes antes (`+0x634`): faltaban los efectos de los zumos de Bonguri, que van detrás del equipo. Las MT recibidas no se veían, y a quien ya tenía le desaparecían las ocho primeras. Nada se borró: al abrir la partida, el motor lo devuelve a su bolsillo (`repairBag`). No se vio antes porque las pruebas leían con la misma posición con la que se escribía. Desde entonces, `tools/story` abre la mochila en el juego y la lee por donde dice él: así se han repetido las siete MT de Pegaso a Fredo, y los objetos clave de la Torre Radio y de las chicas kimono.
 - **Una posición de la partida no se da por buena sumando tamaños:** hay que encontrar en ella algo conocido, o que la enseñe el propio juego. Si en los bolsillos no hay lo que debe, la mochila no se toca y el jefe espera.
 - Lo que se da está en la memoria hasta que el jugador guarde. Si no guarda, la pareja se lo vuelve a dar.

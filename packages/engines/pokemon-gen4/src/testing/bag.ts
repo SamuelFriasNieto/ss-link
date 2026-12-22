@@ -5,7 +5,8 @@ import type { MemoryView } from '@ss-link/core';
 
 /** Los bolsillos, en el orden en que los enseña el juego. */
 export const POCKET = { items: 0, medicine: 1, balls: 2, machines: 3, berries: 4, mail: 5, battle: 6, key: 7 } as const;
-const SLOTS = { [POCKET.key]: 50, [POCKET.items]: 165 };
+/** Los huecos que se miran: en HG/SS el de las Balls tiene más, pero se llenan por orden. */
+const SLOTS = { [POCKET.key]: 50, [POCKET.items]: 165, [POCKET.balls]: 15 };
 const POCKETS = 8;
 const ENTRY = 12;
 
@@ -13,7 +14,7 @@ const ENTRY = 12;
  * Los objetos de un bolsillo, por su número, con la mochila abierta en pantalla. Null si no está abierta. `machines`: cuántos
  * huecos tiene el de las MT, lo único que cambia de un programa a otro.
  */
-export function openBag(view: MemoryView, machines: number): ((pocket: 0 | 3 | 7) => number[]) | null {
+export function openBag(view: MemoryView, machines: number): ((pocket: 0 | 2 | 3 | 7) => number[]) | null {
   for (let a = 0x02200000; a < 0x023c0000; a += 4) {
     const slots = new Map<number, number>();
     for (let i = 0; i < POCKETS; i++) {

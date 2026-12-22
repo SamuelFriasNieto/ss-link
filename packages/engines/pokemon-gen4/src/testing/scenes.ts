@@ -47,7 +47,7 @@ export function sceneChecks(emu: Memory, program: MapProgram & StoryProgram, lay
     for (const condition of boss.ready ?? []) {
       if ('flag' in condition) setFlag(condition.flag);
       else if ('badge' in condition) badge(condition.badge, true);
-      else setVar(condition.var, condition.min);
+      else if ('var' in condition) setVar(condition.var, condition.min);
     }
   };
   const resetTrainer = (id: number) => setFlag(program.trainerFlagBase + id, false);

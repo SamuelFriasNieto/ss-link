@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { game } from '../game';
+import { dataFor, game, type StoryProgram } from '../game';
 import type { Boss } from '../story/bosses';
 import { crc16 } from '../story/cartridge';
 import { compareSaves } from './save-diff';
@@ -63,6 +63,30 @@ test('de un líder con escena pendiente se espera su marca, y no lo que se retie
   const given = saved((s, dv) => (gift(s, dv), flag(s, 1360 + 20)));
   expect(compareSaves(saved(), given, game, [waits]).filter((c) => !c.expected)).toEqual([]);
   expect(compareSaves(saved(), saved((s) => flag(s, 5)), game, [waits]).filter((c) => !c.expected).map((c) => c.what)).toEqual(['marca 5: 0 → 1']);
+});
+
+test('la MO que da un jefe se espera en el bolsillo de las MT, y la Ball, en el suyo', () => {
+  const program = dataFor('platinum') as StoryProgram;
+  const gives: Boss = { key: 'x', name: 'X', awayFrom: [], items: [{ item: 422, name: 'MO03' }], bonus: { item: 1, name: 'una Master Ball' } };
+  const { footer, cartridgeSize } = program;
+  const pt = (tm: number, balls: number) => {
+    const sram = new Uint8Array(0x80000);
+    const dv = new DataView(sram.buffer);
+    dv.setUint32(program.tmPocket.at - program.blockHeader, tm, true);
+    dv.setUint32(program.ballPocket!.at - program.blockHeader, balls, true);
+    const end = cartridgeSize - footer.size;
+    dv.setUint32(end + footer.count, 1, true);
+    dv.setUint32(end + footer.length, cartridgeSize, true);
+    dv.setUint16(end + footer.crc, crc16(sram.subarray(0, end)), true);
+    return sram;
+  };
+  const changes = (balls: number) => compareSaves(pt(0, 1 | (1 << 16)), pt(422 | (1 << 16), balls), program, [gives]);
+  expect(changes(1 | (2 << 16))).toEqual([
+    { what: 'objeto 422 (MT y MO): 0 → 1', expected: true },
+    { what: 'objeto 1 (Balls): 1 → 2', expected: true },
+    { what: 'suma de comprobación', expected: true },
+  ]);
+  expect(changes(1 | (3 << 16)).filter((c) => !c.expected)).toHaveLength(1);
 });
 
 test('un cambio al revés de lo que hace el jefe no se espera', () => {
