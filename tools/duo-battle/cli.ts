@@ -688,7 +688,7 @@ async function companionScenario(name: string): Promise<void> {
  */
 
 /**
- * `liga` (y `-perder`): los dos ante Mento, cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
+ * `liga` (y `-perder`): los dos ante Mento (aquí y en `sala-liga`, Alecrán en Platino), cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
  * retenido: al ganar, los dos guiones marcan a Mento; al perder, cada guion lleva a los suyos al Centro Pokémon. `-solo`: A
  * se va antes de empezar; `-corte`, a mitad. En los dos, B pelea a solas su combate contra Mento. `-veterano`: B ya ha ganado
  * la Liga y llega el primero, así que decide A. Para ganar seguro, los rivales de A se cambian por el Joven Chano; para
