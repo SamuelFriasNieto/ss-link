@@ -1,8 +1,13 @@
 import { expect, test, vi } from 'vitest';
-import { type CapabilityRegistry, type Emulator, type Memory } from '@ss-link/core';
+import { type CapabilityRegistry, type Emulator, type Memory, MemoryView, unavailable } from '@ss-link/core';
+import { DUO_BATTLE, PLAYER_BATTLE } from '@ss-link/family-pokemon';
+import { type CommandProgram } from './commands';
+import { dataFor, game } from '../game';
 import { hgss } from '../games/hgss/testing';
 import { testCommands, clearRepel, allowTestTeam } from './commands';
 import * as teams from './team';
+
+const platinum = dataFor('platinum') as CommandProgram;
 
 test('la Torre Quemada vuelve a mostrar al rival de una partida avanzada', () => {
   const hidden = new Set([454]);
@@ -27,7 +32,7 @@ test('reemplaza el equipo incluso si coinciden especies y niveles pero no puede 
   const emu = {} as Emulator & Memory;
   const write = vi.spyOn(teams, 'setTeam').mockImplementation(() => { throw new Error('equipo preparado'); });
   try {
-    expect(() => testCommands(emu, capabilities).obey({ op: 'prepare', evolution: false })).toThrow('equipo preparado');
+    expect(() => testCommands(emu, capabilities, game).obey({ op: 'prepare', evolution: false })).toThrow('equipo preparado');
     expect(write.mock.calls[0][1][0].moves[0].id).toBe(33);
   } finally {
     write.mockRestore();
@@ -36,6 +41,33 @@ test('reemplaza el equipo incluso si coinciden especies y niveles pero no puede 
 
 test('el equipo de reparto de nivel 40 obedece incluso al empezar la partida', () => {
   const write = vi.fn(() => true);
-  allowTestTeam({ write }, 100);
+  allowTestTeam({ write }, 100, game);
   expect(write).toHaveBeenCalledWith('main', 100 + 0x74 + 26, Uint8Array.of(255));
+  allowTestTeam({ write }, 100, platinum);
+  expect(write).toHaveBeenCalledWith('main', 100 + 0x7c + 26, Uint8Array.of(255));
+});
+
+test.each([
+  ['HG/SS', game, 0x02111880, 0xa0, 0xdf4 + 368 * 2],
+  ['Platino, sin combates en pareja', platinum, 0x021c0994, 0xac, 0xdc0 + 288 * 2],
+] as const)('las órdenes encuentran la partida y sus marcas donde las pone su programa: %s', (_name, program, pointer, partyAt, flagsAt) => {
+  const [block, trainer] = [0x02270000, 4];
+  const ram = new Uint8Array(0x400000);
+  const dv = new DataView(ram.buffer);
+  dv.setUint32(pointer - 0x02000000, block, true);
+  [6, 1, 0x12345678].forEach((n, i) => dv.setUint32(block - 0x02000000 + partyAt + i * 4, n, true));
+  const beaten = block - 0x02000000 + flagsAt + ((1360 + trainer) >> 3);
+  ram[beaten] = 0xff;
+  const emu = {
+    read: () => new MemoryView({ name: 'main', base: 0x02000000, size: ram.length }, ram),
+    write: (_region: string, at: number, bytes: Uint8Array) => (ram.set(bytes, at - 0x02000000), true),
+  } as unknown as Emulator & Memory;
+  const capabilities = {
+    get: (key: unknown) => (program === platinum && (key === DUO_BATTLE || key === PLAYER_BATTLE) ? unavailable('aún no') : { read: () => ({ mons: [{ pid: 0x12345678 }] }) }),
+  } as unknown as CapabilityRegistry;
+  const { obey } = testCommands(emu, capabilities, program);
+  expect(obey({ op: 'beaten', trainers: [trainer] })).toEqual([1]);
+  obey({ op: 'unbeat', trainers: [trainer] });
+  expect(obey({ op: 'beaten', trainers: [trainer] })).toEqual([0]);
+  expect(ram[beaten]).toBe(0xff & ~(1 << ((1360 + trainer) & 7)));
 });

@@ -2,7 +2,8 @@ import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, typ
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
-import { game } from '../game';
+import type { ExpProgram, Game, MapProgram, StoryProgram } from '../game';
+import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../duo-battle/program';
 import { readField } from '../overworld/field';
@@ -40,16 +41,20 @@ export function clearRepel(memory: Pick<Memory, 'write'>, block: number) {
 }
 
 // En reparto y en la prueba de BATTLE el equipo de prueba obedece con las ocho medallas.
-export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number) {
-  if (!memory.write('main', block + 0x74 + 26, Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
+export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { profile, badges }: Pick<StoryProgram, 'profile' | 'badges'>) {
+  if (!memory.write('main', block + profile.at + badges[0], Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
 }
 
-export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry) {
+/** Lo que hace falta de un programa. Lo de los combates en pareja (`opponents`, `foes`, `balls`…) sigue siendo solo de HG/SS. */
+export type CommandProgram = MapProgram & StoryProgram & ExpProgram & Pick<Game, 'battleLayout' | 'battleContext'>;
+
+export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry, program: CommandProgram) {
+  const at = { party: program.saveLayout.party, profile: program.profile.at, vars: program.varsFlags.at, flags: flagsAt(program) };
   const party = capabilities.get(PARTY);
   const story = capabilities.get(STORY);
   const player = capabilities.get(PLAYER_BATTLE);
   const duel = capabilities.get(DUO_BATTLE);
-  if (isUnavailable(party) || isUnavailable(story) || isUnavailable(duel)) throw new Error('Faltan capacidades para el combate');
+  if (isUnavailable(party) || isUnavailable(story)) throw new Error('Faltan el equipo o la historia');
   // OverlayManager de Battle_Run. Args apunta al setup, proc_state lo precede.
   let manager = 0;
   let stats = 0;
@@ -75,9 +80,10 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   /** Dónde guarda el juego el puntero al combate, si ya se ha encontrado (`context`). */
   let battlePointer: number | null = null;
   let fieldPointer = 0;
+  const beatenFlag = (trainer: number) => program.trainerFlagBase + trainer;
   const field = () => {
     fieldPointer ||= findGameCode(view())?.fieldPointer ?? 0;
-    const f = fieldPointer ? readField(emu, 'main', fieldPointer, game) : 'none';
+    const f = fieldPointer ? readField(emu, 'main', fieldPointer, program) : 'none';
     return typeof f === 'string' ? null : f;
   };
   let known: ReturnType<typeof findBattleCode> | null = null;
@@ -88,7 +94,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     if ('missing' in found) throw new Error(`Faltan funciones: ${found.missing.join(', ')}`);
     return (known = found);
   };
-  const caller = new GameCaller(emu, 'main', game);
+  const caller = new GameCaller(emu, 'main', program);
   /** Pide al juego que ejecute una función y espera. */
   const call = (func: number, args: number[]) => {
     const f = field();
@@ -98,7 +104,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
 
   /** Lo mismo con el mapa ocupado por un combate que espera: por el buzón del motor, que sigue vivo. */
   const callHeld = (func: number, args: number[]) => {
-    const box = ((freeMemory((a) => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+    const box = ((freeMemory((a) => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
     const put = (field: number, ...values: number[]) => emu.write('main', box + field * 4, new Uint8Array(Uint32Array.from(values).buffer));
     put(BOX.func, func | 1, ...Array.from({ length: 7 }, (_, i) => args[i] ?? 0));
     put(BOX.ifAddress, 0, 0);
@@ -106,9 +112,9 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     for (let i = 0; i < 60 && view().u32(box + BOX.call * 4) !== CALL.done; i++) emu.runFrame();
   };
 
-  const monAt = (slot: number) => saveBlock() + 0xa0 + 8 + slot * 236;
+  const monAt = (slot: number) => saveBlock() + at.party + 8 + slot * 236;
   const setMon = (slot: number, what: number, value: number) => {
-    const free = view().u32(0x023ffda0)!;
+    const free = view().u32(program.freeFrom)!;
     emu.write('main', free + 0x100, new Uint8Array(Uint32Array.of(value).buffer));
     call(battleCode().fn.setMon, [monAt(slot), what, free + 0x100]);
     emu.runFrame();
@@ -132,9 +138,9 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     const mons = party.read();
     if (isUnavailable(mons)) throw new Error(mons.reason);
     const v = view();
-    const found = pidAt(v, mons.mons[0].pid).find((a) => v.u32(a - 8) === 6 && v.u32(a - 4)! >= mons.mons.length && v.u32(a - 4)! <= 6 && isPointed(v, a - 8 - 0xa0));
+    const found = pidAt(v, mons.mons[0].pid).find((a) => v.u32(a - 8) === 6 && v.u32(a - 4)! >= mons.mons.length && v.u32(a - 4)! <= 6 && isPointed(v, a - 8 - at.party));
     if (found === undefined) throw new Error('No encuentro el bloque de la partida');
-    return found - 8 - 0xa0;
+    return found - 8 - at.party;
   };
   const pidAt = (v: MemoryView, pid: number) => {
     const words = new Uint32Array(v.raw.slice().buffer);
@@ -142,7 +148,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     for (let i = words.indexOf(pid); i >= 0; i = words.indexOf(pid, i + 1)) out.push(0x02000000 + i * 4);
     return out;
   };
-  const isPointed = (v: MemoryView, address: number) => new Uint32Array(v.raw.slice(0x110000, 0x120000).buffer).includes(address);
+  const isPointed = (v: MemoryView, address: number) => new Uint32Array(v.raw.slice(0x110000, 0x1e0000).buffer).includes(address);
   const heldSetup = () => {
     const v = view();
     const task = v.u32(field()!.at + 0x10)!;
@@ -153,10 +159,10 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     battleCode();
     if (isUnavailable(player)) throw new Error(player.reason);
     const status = player.status();
-    mailbox = ((freeMemory(a => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
+    mailbox = ((freeMemory(a => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
     return status;
   };
-  const duo = () => (freeMemory(a => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
+  const duo = () => (freeMemory(a => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
   const bytes = (address: number, length: number) => [...(emu.read('main', { address, length })?.raw ?? [])];
   const obey = (o: TestOrder): unknown => {
     switch (o.op) {
@@ -164,10 +170,10 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const team = o.sharing ? sharingTeam() : battleTeam(o.evolution, o.solo).map((mon, i) => ({
           ...mon, exp: i ? 1985 : o.evolution ? 3119 : 756,
         }));
-        setTeam(emu, team);
-        if (o.sharing || o.solo) allowTestTeam(emu, saveBlock());
+        setTeam(emu, team, program.saveLayout);
+        if (o.sharing || o.solo) allowTestTeam(emu, saveBlock(), program);
         if (o.wild) clearRepel(emu, saveBlock());
-        const owner = word(saveBlock() + 0x74 + 16);
+        const owner = word(saveBlock() + at.profile + 16);
         for (const slot of team.keys()) {
           setMon(slot, 7, owner);
           setMon(slot, 8, team[slot].exp);
@@ -217,30 +223,30 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const f = field();
         return f && { map: f.map, x: f.location.x, z: f.location.z, busy: f.busy };
       }
-      case 'travel': return travel(emu, game, o);
+      case 'travel': return travel(emu, program, o);
       case 'unbeat': {
         // La bandera de entrenador vencido (1360 + número), en la copia en memoria.
         const block = saveBlock();
         for (const t of o.trainers) {
-          const a = block + 0xdf4 + 368 * 2 + ((1360 + t) >> 3);
-          emu.write('main', a, Uint8Array.of(view().u8(a)! & ~(1 << ((1360 + t) & 7))));
+          const a = block + at.flags + (beatenFlag(t) >> 3);
+          emu.write('main', a, Uint8Array.of(view().u8(a)! & ~(1 << (beatenFlag(t) & 7))));
         }
         return null;
       }
       case 'beaten': {
         const block = saveBlock();
-        return o.trainers.map((t) => (view().u8(block + 0xdf4 + 368 * 2 + ((1360 + t) >> 3))! >> ((1360 + t) & 7)) & 1);
+        return o.trainers.map((t) => (view().u8(block + at.flags + (beatenFlag(t) >> 3))! >> (beatenFlag(t) & 7)) & 1);
       }
       case 'rename': {
         // Otra ficha, para que se note si las partidas se mezclan.
-        const at = saveBlock() + 0x74;
-        const name = view().u16(at)!;
-        emu.write('main', at, new Uint8Array(Uint16Array.of(name + 1).buffer));
-        emu.write('main', at + 16, new Uint8Array(Uint32Array.of(123456, o.money).buffer));
+        const profile = saveBlock() + at.profile;
+        const name = view().u16(profile)!;
+        emu.write('main', profile, new Uint8Array(Uint16Array.of(name + 1).buffer));
+        emu.write('main', profile + 16, new Uint8Array(Uint32Array.of(123456, o.money).buffer));
         return null;
       }
       case 'opponents': {
-        const box = ((freeMemory((a) => view().u32(a), game)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
+        const box = ((freeMemory((a) => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
         const setup = view().u32(box + BOX.setup * 4)!;
         return [1, 3].flatMap(side => {
           const party = view().u32(setup + SETUP.parties + side * 4)!;
@@ -267,7 +273,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const at = v.u32(fieldPointer)!;
         const chain: string[] = [];
         for (let t = v.u32(at + 0x10)!; t && chain.length < 8; t = v.u32(t)!) chain.push(`${v.u32(t + 4)!.toString(16)}:${v.u32(t + 8)}`);
-        return `${chain.join(' < ') || 'ninguna'}; mapa ${v.u32(at + 0x6c) ? 'en marcha' : 'parado'}; ${duel.phase()}`;
+        return `${chain.join(' < ') || 'ninguna'}; mapa ${v.u32(at + 0x6c) ? 'en marcha' : 'parado'}; ${isUnavailable(duel) ? duel.reason : duel.phase()}`;
       }
       case 'exp': {
         // Con las funciones del juego, como las llama el motor. El valor va en un sitio que nadie usa.
@@ -305,14 +311,14 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         }
         const run = story.run();
         const mons = party.read();
-        const at = saveBlock() + 0x74;
+        const profile = saveBlock() + at.profile;
         return {
           run: isUnavailable(run) ? run.reason : `${run.name} ${run.trainerId}`,
-          money: view().u32(at + 20),
+          money: view().u32(profile + 20),
           mons: isUnavailable(mons)
             ? []
             : mons.mons.map((m, i) => {
-                const origin = monOrigin(emu.read('main', { address: saveBlock() + 0xa0 + 8 + i * 236, length: 236 })!.raw.slice());
+                const origin = monOrigin(emu.read('main', { address: saveBlock() + at.party + 8 + i * 236, length: 236 })!.raw.slice());
                 return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/'), ot: origin?.trainerId };
               }),
         };
@@ -336,16 +342,16 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       }
       case 'catches': return bytes(duo() + 0x6be0, 40);
       case 'flag': {
-        const at = saveBlock() + 0xdf4 + 368 * 2 + (o.id >> 3);
+        const flag = saveBlock() + at.flags + (o.id >> 3);
         const mask = 1 << (o.id & 7);
-        const old = view().u8(at)!;
-        if (o.value !== undefined) emu.write('main', at, Uint8Array.of(o.value ? old | mask : old & ~mask));
+        const old = view().u8(flag)!;
+        if (o.value !== undefined) emu.write('main', flag, Uint8Array.of(o.value ? old | mask : old & ~mask));
         return (old & mask) ? 1 : 0;
       }
       case 'variable': {
-        const at = saveBlock() + 0xdf4 + (o.id - 0x4000) * 2;
-        if (o.value !== undefined) emu.write('main', at, new Uint8Array(Uint16Array.of(o.value).buffer));
-        return view().u16(at);
+        const variable = saveBlock() + at.vars + (o.id - 0x4000) * 2;
+        if (o.value !== undefined) emu.write('main', variable, new Uint8Array(Uint16Array.of(o.value).buffer));
+        return view().u16(variable);
       }
       case 'block': return bytes(saveBlock(), 0x1000);
       case 'pid': return pidAt(view(), o.pid);
@@ -358,8 +364,8 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const pids = new Set(own.mons.map((m) => m.pid));
         const rootOf = (at: number | null) => (at === null ? null : v.u32(at));
         let root = rootOf(battlePointer);
-        if (!root || !v.contains(root)) root = rootOf((battlePointer = findBattlePointer(game, v, pids)));
-        const ctx = root && v.contains(root) ? v.u32(root + game.battleLayout.context) : null;
+        if (!root || !v.contains(root)) root = rootOf((battlePointer = findBattlePointer(program, v, pids)));
+        const ctx = root && v.contains(root) ? v.u32(root + program.battleLayout.context) : null;
         return ctx && v.contains(ctx) ? [...(v.bytes(ctx, o.length) ?? [])] : null;
       }
     }

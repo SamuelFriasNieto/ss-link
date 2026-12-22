@@ -1,4 +1,4 @@
-// Comprueba con un HeartGold o SoulSilver real los combates en pareja (ADR 0038): dos juegos, cada uno en su proceso, con
+// Comprueba con el juego real los combates en pareja (ADR 0038): dos juegos, cada uno en su proceso, con
 // el motor de la app. A un jugador lo reta un entrenador de verdad, el otro se une desde donde esté, y se mira que los dos
 // acaben igual, que cada partida siga siendo la suya y que se pueda seguir jugando.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-battle -- <rom A> <copia A.sav> [<rom B> <copia B.sav>] [opciones]
@@ -18,6 +18,7 @@
 //       unirse desde fuera, sin que avance su Liga.
 //     sala-liga-lance: los dos ganan juntos a Lance, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
 //       guarda, los créditos y el reinicio. Mira la partida guardada (en otro proceso) y que la pareja siga tras el reinicio.
+//     reparto y tope son a solas y valen también en Platino, donde los combates en pareja aún no se ofrecen.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
 //     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Juego (#121).
@@ -27,11 +28,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
+import type { BattleSide, DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import { game, required, requireSameProgram, UnavailableTest } from '../game';
 import { type TestData } from '@ss-link/engine-pokemon-gen4/testing';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
+import { battleButton } from '../battle/field';
 import type { WirePacket } from './orders';
 import { Player, type Point, type Save } from './remote';
 
@@ -332,12 +334,7 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
 async function reopen(p: Player, rom: string, expected: Save) {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-cap-'));
   try {
-    await p.run(4, [], [129, 76]);
-    for (let i = 0; i < 250; i++) {
-      await p.run(2, ['A']);
-      await p.run(2);
-    }
-    await p.run(900);
+    check(await p.ask<boolean>({ op: 'save-game' }), `${p.name} guarda la partida en el juego`);
     const file = join(dir, 'guardada.sav');
     await p.ask({ op: 'sav', file });
     const next = new Player(p.name, rom, file);
@@ -795,6 +792,8 @@ async function leagueScenario(name: string): Promise<void> {
 const TOTODILE = { species: 158, almost: 3797, level: 18, evolved: 159 };
 const [ITEM, IS_EGG, HP] = [6, 76, 163];
 const EXP_SHARE_ITEM = 216;
+/** Cuántas pulsaciones seguidas sin que cambie nada del combate: más de un minuto de juego es que se ha quedado atascado. */
+const STUCK = 250;
 /** Lo que ha ganado cada uno. */
 const gained = (before: Save, after: Save) => after.mons.map((m, i) => m.exp - before.mons[i].exp);
 /** Lo que ha ganado cada uno, sin los que no han ganado nada y de menos a más; y lo que cuenta el aviso del combate. */
@@ -890,9 +889,11 @@ async function soloScenario(name: string): Promise<void> {
   }
 }
 
-/** A solas, con el reparto del propio juego: el sabio Nicolás, una y otra vez, con la opción de distintas maneras. */
+/** A solas, con el reparto del propio juego: el primer entrenador que te ve (en HG/SS, el sabio Nicolás), una y otra vez, con la opción de distintas maneras. */
 async function sharing(name: string): Promise<void> {
   const SAGE = required(data.roles.approaching);
+  const walk = SAGE.walk ?? 'UP';
+  const facing = ['UP', 'DOWN', 'LEFT', 'RIGHT'].indexOf(walk);
   console.log(`\n== ${name}`);
   const p = new Player('A', romA, savA, speed);
   try {
@@ -903,13 +904,13 @@ async function sharing(name: string): Promise<void> {
     await p.ask({ op: 'fill' });
     await p.run(60);
     // Geodude de intercambio obedece a nivel 9. Se preparan ataque y velocidad en la copia
-    // para no perder contra los Bellsprout antes de comprobar las entregas.
+    // para no perder contra los rivales antes de comprobar las entregas.
     if (name === 'tope') {
       await p.ask({ op: 'exp', exp: 419 });
       const [attack, speedStat, firstMove, firstPP] = [165, 167, 54, 58];
       await p.ask({ op: 'set', slot: 0, what: attack, value: 100 });
       await p.ask({ op: 'set', slot: 0, what: speedStat, value: 100 });
-      // Golpe Aéreo de primero para acabar antes de que los Bellsprout lo duerman.
+      // Golpe Aéreo de primero para acabar antes de que lo duerman.
       await p.ask({ op: 'set', slot: 0, what: firstMove, value: 332 });
       await p.ask({ op: 'set', slot: 0, what: firstPP, value: 20 });
     }
@@ -920,24 +921,33 @@ async function sharing(name: string): Promise<void> {
       const can = await p.ask({ op: 'share', percent });
       if (can !== true) check(false, `${title}: ${String(can)}`);
       await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
-      await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+      await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing });
       await p.run(420);
       const before = await p.ask<Save>({ op: 'save' });
       const inMap = async () => (await p.ask({ op: 'where' })) !== null;
       for (let i = 0; i < 60 && (await inMap()); i++) {
-        await p.run(i < 4 ? 16 : 6, [i < 4 ? 'UP' : 'A']);
+        await p.run(i < 4 ? 16 : 6, [i < 4 ? walk : 'A']);
         await p.run(20);
       }
       await p.run(60);
       await onStart?.();
-      // A confirma el primer ataque y B cancela la pregunta de cambio.
-      // Los toques a ciegas pueden abrir el equipo y quedarse sobre un huevo.
-      for (let i = 0; i < 1800 && !(await inMap()); i++) {
-        await p.run(5, [i % 12 < 7 ? 'A' : 'B']);
+      // A ataca y, tras cada baja, B cancela la pregunta de cambio: con A se entra en el equipo y no se sale.
+      // Con el reparto cobra todo el equipo, y cada uno tiene su mensaje.
+      const button = battleButton(130);
+      let seen = '';
+      let still = 0;
+      let read = false;
+      for (let i = 0; i < 1800 && still < STUCK && !(await inMap()); i++) {
+        const now = await p.ask<{ foes?: BattleSide[] }>({ op: 'battle' });
+        read ||= now.foes?.[0] !== undefined;
+        await p.run(5, [now.foes?.[0] ? button(now.foes[0].mons.map((m) => m.hp)) : 'B']);
         await p.run(12);
+        const state = JSON.stringify(now);
+        still = state === seen ? still + 1 : 0;
+        seen = state;
         if (shotsDir && i % 36 === 0) await p.ask({ op: 'shot', file: join(shotsDir, name + '-' + title.replace(/\W+/g, '-') + '-' + i + '.png') });
       }
-      if (!(await inMap())) throw new Error('El combate de reparto no terminó: ' + title);
+      if (!(await inMap())) throw new Error(`El combate de reparto no terminó: ${title}${read ? '' : ' (BATTLE no ha leído nunca al rival)'}`);
       for (let i = 0; i < 30; i++) {
         await p.run(6, ['B']);
         await p.run(30);

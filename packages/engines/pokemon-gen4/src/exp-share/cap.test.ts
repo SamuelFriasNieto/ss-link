@@ -6,16 +6,33 @@ import { LOOK_SIZE, MARK } from '../overworld/follower-look';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { BLOCK_SIZE as SHARE_SIZE } from './code';
 import { runThumb } from '../test/thumb';
-import { capFor, clipCode, findCap, HgssLevelCap } from './cap';
+import { dataFor, hasExp } from '../game';
+import { capFor, clipCode, findCap, GameLevelCap } from './cap';
+import { leadersOf } from './leaders';
+
+const [hgss, pt] = [dataFor('heart-gold'), dataFor('platinum')].map((program) => {
+  if (!hasExp(program)) throw new Error('Faltan datos de la experiencia');
+  return program;
+});
 
 test('cuenta las dos regiones, no baja con Fredo y respeta los extremos', () => {
-  expect(capFor(0, -10)).toEqual({ leader: 'Pegaso', level: 13, limit: 3 });
-  expect(capFor(1, 0).limit).toBe(17);
-  expect(capFor(63, 0)).toEqual({ leader: 'Fredo', level: 34, limit: 35 });
-  expect(capFor(255, null)).toEqual({ leader: 'Lance', level: 50, limit: null });
-  expect(capFor(511, 0).limit).toBe(53);
-  expect(capFor(65535, 50).limit).toBe(100);
-  expect(capFor(0, -50).limit).toBe(1);
+  const cap = (badges: number, offset: number | null) => capFor(leadersOf(hgss)!, badges, offset);
+  expect(cap(0, -10)).toEqual({ leader: 'Pegaso', level: 13, limit: 3 });
+  expect(cap(1, 0).limit).toBe(17);
+  expect(cap(63, 0)).toEqual({ leader: 'Fredo', level: 34, limit: 35 });
+  expect(cap(255, null)).toEqual({ leader: 'Lance', level: 50, limit: null });
+  expect(cap(511, 0).limit).toBe(53);
+  expect(cap(65535, 50).limit).toBe(100);
+  expect(cap(0, -50).limit).toBe(1);
+});
+
+test('en Sinnoh sigue el orden en que se vence a los líderes, y con las ocho medallas espera la campeona', () => {
+  const cap = (badges: number) => capFor(leadersOf(pt)!, badges, 0);
+  // El orden de los bits no es el de la historia: Fantina, la tercera, da el quinto.
+  const won = [0, 1, 4, 2, 3, 5, 6, 7].map((_, i, order) => order.slice(0, i + 1).reduce((bits, bit) => bits | (1 << bit), 0));
+  expect([0, ...won].map((badges) => cap(badges).limit)).toEqual([14, 22, 26, 32, 37, 41, 44, 50, 62]);
+  expect(cap(0b10011)).toEqual({ leader: 'Brega', level: 32, limit: 32 });
+  expect(cap(255).leader).toBe('Cintia');
 });
 
 function battle() {
@@ -52,7 +69,10 @@ test.each([[9, 81, 48], [9, 91, 48], [9, 20, 20], [60, 81, 0]])('suma a %i solo 
   expect(r[2]).toBe(exp + expected);
 });
 
-test('aplica la curva de la ROM, actualiza al ganar una medalla y restaura un estado al apagar', async () => {
+test.each([
+  ['HG/SS', hgss, { 'a/0/0/2': 'mons', 'a/0/0/3': 'curves' }, [3, 7]],
+  ['Platino', pt, { 'poketool/personal/pl_personal.narc': 'mons', 'poketool/personal/pl_growtbl.narc': 'curves' }, [4, 12]],
+] as const)('%s: aplica la curva de la ROM, actualiza al ganar una medalla y restaura un estado al apagar', async (_name, program, paths, [first, second]) => {
   const { base, code } = battle();
   const ram = new Uint8Array(0x400000);
   const start = 0x02000000;
@@ -73,26 +93,27 @@ test('aplica la curva de la ROM, actualiza al ganar una medalla y restaura un es
   const curves = Array.from({ length: 6 }, (_, group) => new Uint8Array(Uint32Array.from({ length: 101 }, (_, n) => n ** 3 + group).buffer));
   const mons = Array.from({ length: 494 }, () => new Uint8Array(20));
   mons[158][19] = 3;
-  const bytes = ndsRom({ 'a/0/0/2': narcFile(mons), 'a/0/0/3': narcFile(curves) });
+  const narcs = { mons: narcFile(mons), curves: narcFile(curves) };
+  const bytes = ndsRom(Object.fromEntries(Object.entries(paths).map(([path, what]) => [path, narcs[what as keyof typeof narcs]])));
   let badges = 0;
-  const rule = new HgssLevelCap(memory, 'main', () => badges, { read: async (a, n) => bytes.slice(a, a + n) }, Promise.resolve({ base, code }));
+  const rule = new GameLevelCap(program, memory, 'main', () => badges, { read: async (a, n) => bytes.slice(a, a + n) }, Promise.resolve({ base, code }));
   await new Promise((resolve) => setTimeout(resolve, 0));
   const gate = base - start + 10;
   rule.apply(-10);
-  expect([...ram.slice(gate, gate + 4)]).toEqual([3, 0x28, 0, 0xd3]);
-  expect(rule.room(158, 2, 9)).toBe(21);
-  expect(rule.room(158, 3, 9)).toBe(0);
+  expect([...ram.slice(gate, gate + 4)]).toEqual([first, 0x28, 0, 0xd3]);
+  expect(rule.room(158, 2, 9)).toBe(first ** 3 + 3 - 9);
+  expect(rule.room(158, first, 9)).toBe(0);
   const state = ram.slice();
   badges = 1;
   for (let i = 0; i < 30; i++) rule.apply(-10);
-  expect(ram[gate]).toBe(7);
-  expect(rule.room(158, 2, 9)).toBe(337);
+  expect(ram[gate]).toBe(second);
+  expect(rule.room(158, 2, 9)).toBe(second ** 3 + 3 - 9);
   // El estado guardado incluye el código y una partida anterior sin medallas.
   badges = 0;
   ram.set(state);
   rule.apply(-10);
-  expect(ram[gate]).toBe(3);
-  expect(rule.room(158, 2, 9)).toBe(21);
+  expect(ram[gate]).toBe(first);
+  expect(rule.room(158, 2, 9)).toBe(first ** 3 + 3 - 9);
   rule.apply(null);
   ram.set(state);
   rule.apply(null);

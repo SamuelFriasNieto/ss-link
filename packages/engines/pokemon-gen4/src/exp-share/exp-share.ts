@@ -4,7 +4,7 @@ import { type Memory, type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk4, type ExpShare } from '@ss-link/family-pokemon';
 import type { Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_BLOCK_SIZE, PARTY } from '../duo-battle/program';
-import { game } from '../game';
+import type { ExpProgram } from '../game';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE, buildHooks, DATA_AT, DATA_SIZE, findSites, type Hooks, MARK, shareFactor, type Site } from './code';
 
@@ -17,6 +17,8 @@ const NOT_HERE = 'Esta versión del juego no permite repartir la experiencia';
 const NO_ROOM = 'No queda sitio en la memoria del juego para repartir la experiencia';
 
 export interface ExpShareDeps {
+  /** Dónde está la memoria libre en su programa. */
+  program: Pick<ExpProgram, 'freeFrom' | 'freeTo' | 'ram'>;
   memory: Memory;
   region: string;
   /** El código de combate de esta ROM, o null si no lo tiene donde debe. */
@@ -33,7 +35,7 @@ type Code = 'none' | 'game' | 'ours' | 'old';
 
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-export class HgssExpShare implements ExpShare {
+export class GameExpShare implements ExpShare {
   /** La parte que se reparte de verdad: 0 si está apagado o si en este juego no se puede. */
   percent = 0;
   private sites: Site[] | 'reading' | null = 'reading';
@@ -131,7 +133,7 @@ export class HgssExpShare implements ExpShare {
     const free = freeMemory((address) => {
       const b = this.read(address, 4);
       return b && new DataView(b.buffer, b.byteOffset).getUint32(0, true);
-    }, game);
+    }, this.deps.program);
     const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_BLOCK_SIZE - BLOCK_SIZE) & ~0xf;
     return free && base >= free.from ? base : null;
   }

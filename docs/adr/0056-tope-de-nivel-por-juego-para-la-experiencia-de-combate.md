@@ -14,7 +14,9 @@ El motor recibe el desfase o null y devuelve el líder, su nivel y el tope efect
 La funcionalidad de experiencia recuerda la elección por ROM en el almacenamiento
 local. No cambia la red ni se escribe la preferencia en la partida.
 
-HG/SS lee las medallas y las curvas de la ROM. En `Task_GetExp` comprueba el nivel
+El motor de la 4.ª generación lee las medallas de la partida y las curvas de la ROM. El tope va por cuántas
+medallas hay, no por cuáles: cada programa trae su lista de líderes, en el orden en que se les vence. En Platino,
+con las ocho, espera Cintia (Nv. 62), sin parar en el Alto Mando, igual que Lance en HG/SS. En `Task_GetExp` comprueba el nivel
 antes de conceder EVs y recorta la cantidad final. En pareja `Gains` descuenta
 lo ya concedido en el combate. En ambos casos conserva el reparto original.
 

@@ -1,6 +1,6 @@
 import type { TestData } from '../../testing/data';
 
-const NO_BATTLE = { ausente: 'de los combates de Platino aún solo se lee' };
+const NO_BATTLE = { ausente: 'los combates en pareja de Platino aún no se ofrecen' };
 
 // Los números salen de los datos de github.com/pret/pokeplatinum.
 const calm = { before: false, after: false };
