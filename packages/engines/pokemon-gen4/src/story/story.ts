@@ -129,7 +129,7 @@ class Save {
   }
 
   /** La marca de entrenador vencido. */
-  beat = (trainer: number) => this.setFlag(this.trainerFlag(trainer));
+  beat = (trainer: number, on = true) => this.setFlag(this.trainerFlag(trainer), on);
   hasBeaten = (trainer: number) => this.flag(this.trainerFlag(trainer)) === 1;
   private trainerFlag = (trainer: number) => this.at.program.trainerFlagBase + trainer;
 
@@ -221,6 +221,17 @@ const readyIn = (save: Save, b: Boss, map: number | null) =>
   save.bagLooksRight() &&
   (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && newItems(save, b).length <= save.roomForKeyItems();
 
+function apply(save: Save, c: Changes): void {
+  for (const f of c.set ?? []) save.setFlag(f);
+  for (const f of c.clear ?? []) save.setFlag(f, false);
+  for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
+  for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
+  if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
+}
+
+/** Lo que falta por preparar de un jefe dado: la escena de la puerta de su gimnasio, si aún no se ha entrado en él. */
+const pendingIn = (save: Save, b: Boss) => (b.exit && beatenIn(save, b) && save.hasBeaten(b.exit.leader) ? b.exit : null);
+
 /** Le da a la partida lo que trae haber vencido al jefe, y dice qué. */
 function grant(save: Save, b: Boss): string[] {
   const got: string[] = [];
@@ -229,14 +240,9 @@ function grant(save: Save, b: Boss): string[] {
     got.push(`la ${b.badge.name}`);
   }
   for (const t of b.gym ?? []) save.beat(t);
+  if (b.exit) save.beat(b.exit.leader);
   const items = newItems(save, b);
-  for (const c of changesFor(save, b)) {
-    for (const f of c.set ?? []) save.setFlag(f);
-    for (const f of c.clear ?? []) save.setFlag(f, false);
-    for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
-    for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
-    if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
-  }
+  for (const c of changesFor(save, b)) apply(save, c);
   for (const { item, name } of items) {
     save.addKeyItem(item);
     got.push(name);
@@ -298,6 +304,14 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       if (!save || !run || !sameRun(run, opened.save.run()!)) return { beaten: [], trainers: [] };
       return { beaten: bossesIn(save), trainers: trainersIn(save) };
     },
+    pending() {
+      const opened = open();
+      if (isUnavailable(opened)) return opened;
+      return tables.bosses.flatMap((b) => {
+        const exit = pendingIn(opened.save, b);
+        return exit ? [{ boss: bossOf(b), place: exit.place }] : [];
+      });
+    },
     boss(key) {
       const b = tables.bosses.find((x) => x.key === key);
       return b ? bossOf(b) : null;
@@ -314,6 +328,12 @@ export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locat
       for (const b of tables.bosses) {
         if (!keys.includes(b.key) || beatenIn(save, b) || !readyIn(save, b, map)) continue;
         gifts.push({ boss: bossOf(b), got: grant(save, b) });
+      }
+      for (const b of tables.bosses) {
+        const exit = pendingIn(save, b);
+        if (!exit || exit.map !== map) continue;
+        apply(save, exit);
+        save.beat(exit.leader, false);
       }
       save.commit((address, bytes) => memory.write(region, address, bytes));
       return gifts;

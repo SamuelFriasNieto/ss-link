@@ -27,6 +27,11 @@ export interface DuoPanel {
    * podéis unir a los combates del otro, si es por algo que dura (ADR 0038).
    */
   partner: { name: string; here: boolean; news?: string; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean } | null;
+  /**
+   * Los sitios en los que hay que entrar y volver a salir para que siga la historia, si algo recibido espera allí
+   * (`Story.pending`). Puede haberlos sin pareja.
+   */
+  pending?: string[];
   /** Lo que hay que decidir de un combate en pareja (ADR 0038), o la espera. */
   battle?: DuoBattlePanel;
   /**
@@ -55,7 +60,7 @@ export interface FriendPanelMsg {
     | { peer: string; step: 'menu'; reason?: string }
     | { peer: string; step: 'options' }
     | { peer: string; step: 'incoming' | 'outgoing' | 'starting' | 'fighting'; options: BattleOptions; token: string };
-  /** Solo si hay algo que enseñar: una pregunta o una pareja. */
+  /** Solo si hay algo que enseñar: una pregunta, una pareja o un sitio al que ir. */
   duo?: DuoPanel;
   /**
    * Los ajustes propios de los combates a solas (ADR 0047): solo sin pareja, con una partida y con un motor que los

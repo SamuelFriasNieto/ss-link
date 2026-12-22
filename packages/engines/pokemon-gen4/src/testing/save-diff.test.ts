@@ -58,6 +58,13 @@ test('lo que no da el jefe no se espera', () => {
   expect(unexpected(saved(), saved((s) => s.fill(1, 0x3000, 0x3004)))).toEqual(['0x3010 a 0x3013 del bloque']);
 });
 
+test('de un líder con escena pendiente se espera su marca, y no lo que se retiene hasta entrar en su gimnasio', () => {
+  const waits: Boss = { ...boss, exit: { map: 1, place: 'el gimnasio', leader: 20, set: [5] } };
+  const given = saved((s, dv) => (gift(s, dv), flag(s, 1360 + 20)));
+  expect(compareSaves(saved(), given, game, [waits]).filter((c) => !c.expected)).toEqual([]);
+  expect(compareSaves(saved(), saved((s) => flag(s, 5)), game, [waits]).filter((c) => !c.expected).map((c) => c.what)).toEqual(['marca 5: 0 → 1']);
+});
+
 test('un cambio al revés de lo que hace el jefe no se espera', () => {
   const has = (s: Uint8Array) => flag(s, 402);
   expect(unexpected(saved(has), saved())).toEqual(['marca 402: 1 → 0']);

@@ -14,6 +14,9 @@ class FakeStory implements Story {
   /** Si es false, el juego no está libre: no se da nada. */
   free = true;
   asked: string[][] = [];
+  /** Los sitios a los que hay que ir para que siga la historia. */
+  places: string[] = [];
+  pending = () => (this.who ? this.places.map((place) => ({ boss: this.boss('gym-falkner')!, place })) : unavailable('Sin partida'));
   /** Lo que hay guardado en la partida; null, si el motor no lo sabe. */
   inSave: { keys: string[]; trainers: number[] } | null = { keys: [], trainers: [] };
   constructor(public who: StoryRun | null) {}
@@ -397,6 +400,34 @@ describe('compartir la historia', () => {
     b.story.beatenKeys = beaten;
     await r.tick(2);
     expect(a.duo.panel().partner?.news).toBe(news);
+  });
+
+  test('dice a dónde hay que ir mientras algo recibido espera, también sin pareja', async () => {
+    const { r, a } = await paired();
+    expect(a.duo.panel()).not.toHaveProperty('pending');
+    let changes = 0;
+    a.duo.onChange(() => void changes++);
+    a.story.places = ['el gimnasio de Ciudad Canal'];
+    await r.tick();
+    expect(a.duo.panel().pending).toEqual(['el gimnasio de Ciudad Canal']);
+    expect(changes).toBe(1);
+    await r.tick();
+    expect(changes).toBe(1);
+    a.duo.end();
+    await r.tick();
+    expect(a.duo.panel()).toEqual({ asked: null, partner: null, pending: ['el gimnasio de Ciudad Canal'] });
+    a.story.places = [];
+    await r.tick();
+    expect(a.duo.panel()).not.toHaveProperty('pending');
+  });
+
+  test('sin partida, ya no se dice', async () => {
+    const { r, a } = await paired();
+    a.story.places = ['el gimnasio de Ciudad Canal'];
+    await r.tick();
+    a.story.who = null;
+    await r.tick();
+    expect(a.duo.panel()).not.toHaveProperty('pending');
   });
 
   test('y al revés', async () => {

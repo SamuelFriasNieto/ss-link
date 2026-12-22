@@ -216,7 +216,7 @@ export const friendPanelLogic: FeaturePlugin = {
       const panel = { ...pair, ...(pair.partner && partnerNoBattles ? { partner: { ...pair.partner, noBattles: partnerNoBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
       const own = duo.paired === false && supportsSolo() ? solo.settings : null;
       const current = dialog();
-      const msg: FriendPanelMsg = { ...(current ? { dialog: current } : {}), friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
+      const msg: FriendPanelMsg = { ...(current ? { dialog: current } : {}), friends: net.peers().map(view), ...(panel.asked || panel.partner || panel.pending || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;

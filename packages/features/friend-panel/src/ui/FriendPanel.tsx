@@ -322,6 +322,9 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
   return (
     <>
       <h2>Amigos</h2>
+      {msg?.duo?.pending?.map((place) => (
+        <p key={place}>{`Para seguir la historia, entra en ${place} y vuelve a salir.`}</p>
+      ))}
       {partner && !partner.here && (
         <div className="friend">
           <p>

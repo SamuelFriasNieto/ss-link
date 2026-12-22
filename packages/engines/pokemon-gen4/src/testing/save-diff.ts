@@ -22,7 +22,7 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   const add = (what: string, expected: boolean) => changes.push({ what, expected });
 
   const parts = bosses.flatMap((x) => [x, ...(x.steps ?? []), ...Object.values(x.editions ?? {})]);
-  const set = new Set([...parts.flatMap((c) => c.set ?? []), ...bosses.flatMap((x) => [...(x.tm ? [x.tm.flag] : []), ...(x.gym ?? []).map((t) => data.trainerFlagBase + t)])]);
+  const set = new Set([...parts.flatMap((c) => c.set ?? []), ...bosses.flatMap((x) => [...(x.tm ? [x.tm.flag] : []), ...[...(x.gym ?? []), ...(x.exit ? [x.exit.leader] : [])].map((t) => data.trainerFlagBase + t)])]);
   const clear = new Set(parts.flatMap((c) => c.clear ?? []));
   const vars = new Set(parts.flatMap((c) => [...(c.vars ?? []).map(([id]) => id), ...(c.add ?? []), ...(c.then ? [c.then.set[0]] : [])]));
   const badges = new Set(bosses.flatMap((x) => (x.badge ? [x.badge.bit] : [])));

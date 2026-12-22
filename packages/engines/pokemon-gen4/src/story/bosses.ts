@@ -49,6 +49,13 @@ export interface Boss extends Changes {
   /** Lo que solo pasa en HeartGold o en SoulSilver, según de cuál sea la partida que lo recibe. */
   editions?: Record<string, Changes>;
   /**
+   * Lo que prepara la escena que salta en la puerta al salir de su gimnasio. Se retiene hasta que el jugador entra en él:
+   * dado antes, saltaría al llegar a la ciudad por cualquier otro sitio, con los personajes colocados para la puerta.
+   * Mientras tanto, la partida lleva puesta la marca de entrenador vencido del líder (`leader`), que el juego ni pone ni
+   * mira. No se puede deducir de la medalla y las variables: alguna baja después (la del almacén de Rocavelo, en Platino).
+   */
+  exit?: Changes & { map: number; place: string; leader: number };
+  /**
    * Mientras el jugador esté en uno de estos mapas no se da: donde está él, y donde salta una escena que deja lista. El mapa
    * solo crea a los personajes al cargarse, y una escena con alguien que falta puede colgar el juego.
    */
