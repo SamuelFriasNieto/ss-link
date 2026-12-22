@@ -2,6 +2,7 @@ import type { RomReader } from '@ss-link/core';
 import { encodeText4 } from '@ss-link/family-pokemon';
 import { ARM9_PREFIX, narcFile, ndsRom, withArm9 } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
+import { dataFor, game } from '../game';
 import { gameText } from './names';
 
 /** Un archivo de mensajes de la 4.ª generación con esos textos, cifrado como lo hace el juego. */
@@ -42,10 +43,10 @@ const TABLE_AT = 0x80;
 
 /**
  * El código principal de una ROM de mentira, con la función del juego que da el sitio de un mapa (`b508 … bd08`, con su
- * constante detrás) y su tabla de 540 mapas de 24 bytes: el sitio de cada uno en `+0x12`, y el byte de al lado lleno.
+ * constante detrás) y su tabla de mapas (540 en HG/SS) de 24 bytes: el sitio de cada uno en `+0x12`, y el byte de al lado lleno.
  */
-function codeWith(sections: Record<number, number>, { print = 0x8a40, twice = false } = {}): Uint8Array {
-  const body = new Uint8Array(TABLE_AT + MAPS * 24);
+function codeWith(sections: Record<number, number>, { print = 0x8a40, twice = false, maps = MAPS } = {}): Uint8Array {
+  const body = new Uint8Array(TABLE_AT + maps * 24);
   const dv = new DataView(body.buffer);
   const fn = (at: number) => {
     [0xb508, 0xf7ff, 0xff00, 0x2118, 0x4341, 0x4803, 0x1840, print, 0x0600, 0x0e00, 0xbd08, 0x46c0].forEach((h, i) => dv.setUint16(at + i * 2, h, true));
@@ -53,7 +54,7 @@ function codeWith(sections: Record<number, number>, { print = 0x8a40, twice = fa
   };
   fn(FN_AT);
   if (twice) fn(FN_AT - 0x20);
-  for (let m = 0; m < MAPS; m++) body[TABLE_AT + m * 24 + 0x13] = 0x55;
+  for (let m = 0; m < maps; m++) body[TABLE_AT + m * 24 + 0x13] = 0x55;
   for (const [map, section] of Object.entries(sections)) body[TABLE_AT + Number(map) * 24 + 0x12] = section;
   return body;
 }
@@ -75,19 +76,19 @@ function rom(files: Record<string, Uint8Array> | null = null, code: Uint8Array |
 
 describe('gameText', () => {
   test('los nombres de cada lista, de su archivo', async () => {
-    const text = gameText(rom().reader);
+    const text = gameText(rom().reader, game);
     expect(await text.names('move')).toEqual(MOVES);
     expect(await text.names('ability')).toEqual(ABILITIES);
     expect(await text.names('item')).toEqual(ITEMS);
   });
 
   test('el texto 0 se devuelve tal cual', async () => {
-    expect((await gameText(rom().reader).names('move'))?.[0]).toBe('-');
+    expect((await gameText(rom().reader, game).names('move'))?.[0]).toBe('-');
   });
 
   test('se lee una vez', async () => {
     const { reader, reads } = rom();
-    const text = gameText(reader);
+    const text = gameText(reader, game);
     await text.names('move');
     const before = reads.length;
     expect(await text.names('move')).toEqual(MOVES);
@@ -95,29 +96,29 @@ describe('gameText', () => {
   });
 
   test('sin el paquete, o con un archivo que no cuadra, null', async () => {
-    expect(await gameText(rom({ 'a/0/0/0': new Uint8Array(4) }).reader).names('move')).toBeNull();
-    expect(await gameText(rom({ 'a/0/2/7': narcFile([new Uint8Array(4)]) }).reader).names('move')).toBeNull();
+    expect(await gameText(rom({ 'a/0/0/0': new Uint8Array(4) }).reader, game).names('move')).toBeNull();
+    expect(await gameText(rom({ 'a/0/2/7': narcFile([new Uint8Array(4)]) }).reader, game).names('move')).toBeNull();
     const junk = Array.from({ length: 751 }, () => new Uint8Array([1, 2, 3]));
-    expect(await gameText(rom({ 'a/0/2/7': narcFile(junk) }).reader).names('item')).toBeNull();
+    expect(await gameText(rom({ 'a/0/2/7': narcFile(junk) }).reader, game).names('item')).toBeNull();
   });
 
   test('tras un fallo de lectura da null, y se vuelve a intentar', async () => {
     const good = rom().reader;
     let fail = true;
-    const text = gameText({ read: async (o, n) => (fail ? Promise.reject(new Error('disco')) : good.read(o, n)) });
+    const text = gameText({ read: async (o, n) => (fail ? Promise.reject(new Error('disco')) : good.read(o, n)) }, game);
     expect(await text.names('move')).toBeNull();
     fail = false;
     expect(await text.names('move')).toEqual(MOVES);
   });
 
   test('una ROM que no es de DS da null, sin rechazar', async () => {
-    const text = gameText({ read: async (_o, n) => new Uint8Array(n) });
+    const text = gameText({ read: async (_o, n) => new Uint8Array(n) }, game);
     expect(await text.names('move')).toBeNull();
   });
 
   test('dos llamadas a la vez comparten una sola lectura', async () => {
     const { reader, reads } = rom();
-    const text = gameText(reader);
+    const text = gameText(reader, game);
     const [a, b] = await Promise.all([text.names('move'), text.names('move')]);
     expect(a).toEqual(MOVES);
     expect(b).toBe(a);
@@ -126,32 +127,49 @@ describe('gameText', () => {
     expect(reads.length).toBe(once);
   });
 
+  test('en otro programa: su paquete, sus números de archivo y sus mapas', async () => {
+    const list = Array.from({ length: 648 }, () => encodeMessages([], 1));
+    list[647] = encodeMessages(MOVES, 0x1234);
+    list[610] = encodeMessages(ABILITIES, 0x2345);
+    list[392] = encodeMessages(ITEMS, 0x3456);
+    list[433] = encodeMessages(PLACES, 0x4567);
+    // La ROM de Platino trae también el paquete de Diamante y Perla, casi con el mismo nombre: no es el suyo.
+    const files = { 'msgdata/msg.narc': narcFile([encodeMessages(['otro'], 1)]), 'msgdata/pl_msg.narc': narcFile(list) };
+    const { textFiles, archives, maps } = dataFor('platinum');
+    const text = gameText(rom(files, codeWith({ 592: 2 }, { maps: 593 })).reader, { textFiles: textFiles!, archives: archives!, maps: maps! });
+    expect(await text.names('move')).toEqual(MOVES);
+    expect(await text.names('ability')).toEqual(ABILITIES);
+    expect(await text.names('item')).toEqual(ITEMS);
+    expect(await text.place!(592)).toBe('Ruta 31');
+    expect(await text.place!(593)).toBeNull();
+  });
+
   describe('el sitio de cada mapa (#135)', () => {
     test('su nombre, por la tabla de mapas del código principal y el archivo de sitios', async () => {
-      const text = gameText(rom().reader);
+      const text = gameText(rom().reader, game);
       expect(await text.place!(35)).toBe('Ruta 31');
       expect(await text.place!(60)).toBe('Pueblo Primavera');
       expect(await text.place!(0)).toBe('Lugar misterioso');
     });
 
     test('un mapa que no existe, un sitio sin nombre o sin nombre en la lista es null', async () => {
-      const text = gameText(rom(null, codeWith({ 35: 2, 36: 200 })).reader);
+      const text = gameText(rom(null, codeWith({ 35: 2, 36: 200 })).reader, game);
       expect(await text.place!(540)).toBeNull();
       expect(await text.place!(-1)).toBeNull();
       expect(await text.place!(1.5)).toBeNull();
       expect(await text.place!(36)).toBeNull();
-      expect(await gameText(rom().reader).place!(539)).toBeNull(); // el texto está vacío
+      expect(await gameText(rom().reader, game).place!(539)).toBeNull(); // el texto está vacío
     });
 
     test('sin la función del juego, o si sale dos veces, null: nunca una tabla adivinada', async () => {
-      expect(await gameText(rom(null, null).reader).place!(35)).toBeNull();
-      expect(await gameText(rom(null, codeWith({ 35: 2 }, { print: 0x8a41 })).reader).place!(35)).toBeNull();
-      expect(await gameText(rom(null, codeWith({ 35: 2 }, { twice: true })).reader).place!(35)).toBeNull();
+      expect(await gameText(rom(null, null).reader, game).place!(35)).toBeNull();
+      expect(await gameText(rom(null, codeWith({ 35: 2 }, { print: 0x8a41 })).reader, game).place!(35)).toBeNull();
+      expect(await gameText(rom(null, codeWith({ 35: 2 }, { twice: true })).reader, game).place!(35)).toBeNull();
     });
 
     test('el código principal se lee una vez', async () => {
       const { reader, reads } = rom();
-      const text = gameText(reader);
+      const text = gameText(reader, game);
       await text.place!(35);
       const before = reads.length;
       expect(await text.place!(60)).toBe('Pueblo Primavera');
@@ -161,7 +179,7 @@ describe('gameText', () => {
     test('tras un fallo de lectura da null, y se vuelve a intentar', async () => {
       const good = rom().reader;
       let fail = true;
-      const text = gameText({ read: async (o, n) => (fail ? Promise.reject(new Error('disco')) : good.read(o, n)) });
+      const text = gameText({ read: async (o, n) => (fail ? Promise.reject(new Error('disco')) : good.read(o, n)) }, game);
       expect(await text.place!(35)).toBeNull();
       fail = false;
       expect(await text.place!(35)).toBe('Ruta 31');

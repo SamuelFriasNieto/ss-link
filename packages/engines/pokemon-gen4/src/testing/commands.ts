@@ -1,7 +1,8 @@
 import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, type MemoryView } from '@ss-link/core';
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
-import { BATTLE_LAYOUT, findBattlePointer } from '../battle';
+import { findBattlePointer } from '../battle';
+import { game } from '../game';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM, SETUP } from '../duo-battle/program';
 import { readField } from '../overworld/field';
@@ -350,15 +351,15 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'pid': return pidAt(view(), o.pid);
       case 'context': {
         // El combate se busca por su forma, como sin datos de versión (`findBattlePointer`): solo se fía del motor para el
-        // equipo, y el contexto sale del puntero de `BATTLE_LAYOUT`. La búsqueda tarda: se recuerda el puntero.
+        // equipo, y el contexto sale del puntero de `battleLayout`. La búsqueda tarda: se recuerda el puntero.
         const own = isUnavailable(party) ? null : party.read();
         if (!own || isUnavailable(own)) return null;
         const v = view();
         const pids = new Set(own.mons.map((m) => m.pid));
         const rootOf = (at: number | null) => (at === null ? null : v.u32(at));
         let root = rootOf(battlePointer);
-        if (!root || !v.contains(root)) root = rootOf((battlePointer = findBattlePointer(v, pids)));
-        const ctx = root && v.contains(root) ? v.u32(root + BATTLE_LAYOUT.context) : null;
+        if (!root || !v.contains(root)) root = rootOf((battlePointer = findBattlePointer(game, v, pids)));
+        const ctx = root && v.contains(root) ? v.u32(root + game.battleLayout.context) : null;
         return ctx && v.contains(ctx) ? [...(v.bytes(ctx, o.length) ?? [])] : null;
       }
     }

@@ -9,12 +9,12 @@ La tarjeta de un Pokémon enseña sus movimientos (ADR 0041), su habilidad y su 
 ## Decisión
 
 - Capacidad nueva `GAME_TEXT` (`pokemon.game-text`) en la familia: `names(kind)` da los nombres de movimientos, habilidades u objetos tal como los escribe la ROM, o null. La ofrece cada motor.
-- La familia sabe leer los archivos de mensajes de la 4.ª generación (`gen4/msg.ts`); el motor de HG/SS sabe dónde están (`a/0/2/7`: 750, 720 y 222, iguales en HeartGold EU y SoulSilver ES).
+- La familia sabe leer los archivos de mensajes de la 4.ª generación (`gen4/msg.ts`); el motor de la 4.ª generación sabe dónde están, por programa (`textFiles` y `archives` en su `game.json`; iguales en todas las versiones comprobadas: HeartGold EU, SoulSilver ES y Platino ES y EN).
 - Los nombres llegan a la interfaz por el canal de cada funcionalidad, como los iconos (ADR 0035): la interfaz los pide una vez (`useGameNames`) y la lógica los contesta (`serveNames`).
 - Además de contestar la petición, la lógica de cada funcionalidad **manda los nombres al activarse**, para que un cambio de ROM los renueve. En la ventana hay **un almacén por ventana**, compartido por todos los paneles, que acepta respuestas no pedidas y se pide solo al montarse.
 - Respaldo: mientras no llegan, o si falta uno, las listas de la app; si tampoco, el número, salvo en los objetos: un objeto desconocido no se enseña.
 - Los equipos de los amigos se ven con los nombres de tu ROM: por la sala solo viajan números. El formato de red no cambia.
-- **Los sitios** (#135): `place(mapId)`, opcional en `GAME_TEXT`, da el nombre del sitio (ciudad, ruta o edificio) de un mapa de `POSITION`. En HG/SS el sitio de cada mapa está en la tabla de cabeceras de mapa del código principal (`openArm9`, de la familia de sistema), que se encuentra por la huella de la función del juego que la lee, y su nombre en el archivo 279 del mismo paquete de textos.
+- **Los sitios** (#135): `place(mapId)`, opcional en `GAME_TEXT`, da el nombre del sitio (ciudad, ruta o edificio) de un mapa de `POSITION`. En HG/SS y Platino el sitio de cada mapa está en la tabla de cabeceras de mapa del código principal (`openArm9`, de la familia de sistema), que se encuentra por la huella de la función del juego que la lee, y su nombre en el archivo 279 del mismo paquete de textos.
 - **El sitio de un amigo se ve en el idioma de su juego, no del tuyo.** Al revés que los equipos, cada app manda por la sala el nombre de su sitio ya escrito (`place`, opcional, en el estado del panel de amigos): «Route 31» si juega en inglés. Una app anterior no lo manda y no se ve; la que lo recibe sin conocerlo lo ignora.
 
 ## Alternativas consideradas

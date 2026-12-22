@@ -1,5 +1,6 @@
-// Comprueba con un HeartGold o SoulSilver real lo que lee `BATTLE` (ADR 0024) en un combate de entrenador: el sabio Nico
-// de la Torre Bellsprout, con tres Pokémon. Mira que sea de entrenador, con un bando, su nombre, su equipo entero y el
+// Comprueba con el juego real lo que lee `BATTLE` (ADR 0024) en un combate de entrenador: en HeartGold y SoulSilver, el
+// sabio Nico de la Torre Bellsprout, con tres Pokémon; en Platino, donde el motor aún solo lee, el joven Michael de la
+// Ruta 203, con dos (`reader.ts`), sin las opciones que cambian el juego (`--dificultad`, `--buscar` y `--exp`). Mira que sea de entrenador, con un bando, su nombre, su equipo entero y el
 // primero en el campo; y que, al caer ese, el campo pase a otro. En todo el combate, el que está en el campo según
 // `BATTLE` tiene que ser el que recibe los golpes (#128, `field.ts`): con `--dificultad Harder`, Pegaso saca fuera de
 // orden, que es lo que lo pone a prueba. Con `--buscar`, tu primer Pokémon tumba a cada rival de un golpe y, al acabar,
@@ -12,12 +13,12 @@
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
-import { BATTLE_CONTEXT } from '@ss-link/engine-pokemon-gen4/testing';
 import { game, missingRole, required, UnavailableTest } from '../game';
 import { Seen } from '../../packages/features/encounter-panel/src/logic/seen';
 import { describeBattle } from '../headless/report';
 import { replacement, battleButton, hit, misread, type Reading, slotOffsets, turns } from './field';
 import { Player } from '../duo-battle/remote';
+import { Reader } from './reader';
 
 type Battle = { kind: 'wild' | 'trainer'; foes: BattleSide[]; player?: BattleSide; source: 'engine' | 'scan' } | Unavailable;
 type Party = { mons: PartyMon[] } | Unavailable;
@@ -61,24 +62,34 @@ const check = (ok: boolean, what: string) => {
 /** Lo que enseña «Tu equipo» de cada Pokémon, y sus PP: lo que cambia en un combate. */
 const shown = (mons: PartyMon[]) => mons.map((m) => `${m.nickname} Nv. ${m.level} PS ${m.hp}/${m.maxHp} PP ${m.moves.map((x) => x.pp).join('/')}`).join(', ');
 
+/** Lo que usa la prueba de cualquiera de los dos: con el motor entero, o solo leyendo. */
+type Playing = Pick<Player, 'run' | 'ask' | 'boot' | 'challenge'>;
+
 async function main() {
-  const { roles } = await game(rom);
+  const { roles, continueFlag, battleContext } = await game(rom);
   const reason = missingRole(difficulty ? [roles.approaching, roles.boss] : [roles.approaching]);
   if (reason) return console.log('No disponible en este juego:', reason);
   const SAGE = required(roles.approaching);
-  const p = new Player('A', rom, sav);
-  console.log(`juego: ${await p.label}${difficulty ? ` · dificultad ${difficulty}, a solas` : ''}`);
+  const walk = SAGE.walk ?? 'UP';
+  const onlyReads = continueFlag !== undefined;
+  if (onlyReads && (search || exp !== null)) return console.log('No disponible en este juego: --buscar y --exp cambian el equipo con funciones del juego, y aquí el motor solo lee');
+  const facing = ['UP', 'DOWN', 'LEFT', 'RIGHT'].indexOf(walk);
+  const opened = onlyReads ? await Reader.open(rom, sav, { ...SAGE, facing, flag: continueFlag }) : new Player('A', rom, sav);
+  const p = opened as Playing;
+  console.log(`juego: ${await opened.label}${difficulty ? ` · dificultad ${difficulty}, a solas` : ''}`);
   await p.boot();
-  await p.ask({ op: 'prepare', evolution: false, solo: true });
+  if (!onlyReads) await p.ask({ op: 'prepare', evolution: false, solo: true });
   const battle = () => p.ask<Battle>({ op: 'battle' });
   const party = async () => {
     const own = await p.ask<Party>({ op: 'party' });
     return isUnavailable(own) ? [] : own.mons;
   };
   check(isUnavailable(await battle()), 'fuera de combate no hay combate');
-  await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
-  await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
-  await p.run(420);
+  if (!onlyReads) {
+    await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
+    await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing });
+    await p.run(420);
+  }
   if (exp !== null) await p.ask({ op: 'exp', exp: Number(exp) });
   // Con el mapa en marcha (`set` llama al juego) y antes de armar la dificultad, que parte del equipo de ese momento.
   if (search) for (const [what, value] of STRONG) await p.ask({ op: 'set', slot: 0, what, value });
@@ -89,7 +100,7 @@ async function main() {
     await p.run(90);
   }
   const saved = await party();
-  for (let i = 0; i < 4; i++) await p.run(16, ['UP']);
+  for (let i = 0; i < 4; i++) await p.run(16, [walk]);
   let start: Battle = await battle();
   let held = false;
   for (let i = 0; i < 200 && isUnavailable(start); i++) {
@@ -106,7 +117,7 @@ async function main() {
     start = await battle();
   }
   console.log(`al empezar: ${describeBattle(start)}`);
-  if (isUnavailable(start)) return check(false, 'empieza el combate contra el sabio');
+  if (isUnavailable(start)) return check(false, 'empieza el combate contra el entrenador');
   const side = start.foes[0];
   check(start.kind === 'trainer', 'es un combate de entrenador');
   check(start.foes.length === 1, 'con un solo bando rival');
@@ -190,7 +201,7 @@ async function main() {
   await p.run(120);
   if (shots && !(await inMap())) await p.ask({ op: 'shot', file: resolve(shots, 'atasco.png') });
   const after = await party();
-  reportField(readings, revealed);
+  reportField(readings, revealed, battleContext?.selected);
   console.log(`tu bando, en la última lectura: ${last ? shown(last.mons) : '?'}`);
   console.log(`PARTY, al acabar:               ${shown(after)}`);
   check(isUnavailable(await battle()), 'al acabar no hay combate');
@@ -208,7 +219,7 @@ async function main() {
  * Quién estuvo en el campo según los golpes, frente a lo que dijo `BATTLE` y a lo que desveló el panel (`revealed`); con
  * `--buscar`, qué bytes lo siguen.
  */
-function reportField(readings: Reading[], revealed: number[]) {
+function reportField(readings: Reading[], revealed: number[], selected = -1) {
   const list = turns(readings);
   const slots = list.map((t) => t.slot);
   check(slots.every((s) => revealed.includes(s)), `con «Ocultar», «Rival en combate» ha desvelado a todos los que han salido (${revealed.join(', ')})`);
@@ -222,7 +233,7 @@ function reportField(readings: Reading[], revealed: number[]) {
   const hex = (n: number) => `+0x${n.toString(16).toUpperCase()}`;
   console.log(`bytes del contexto que siguen al que está en el campo (empiezan en el combatiente 0): ${found.map(hex).join(', ') || 'ninguno'}`);
   if (!outOfOrder || list.length < 3) console.log('(con pocos cambios o en orden puede acertar un byte que no es: usa --dificultad Harder)');
-  check(found.includes(BATTLE_CONTEXT.selected), `el que lee el motor (${hex(BATTLE_CONTEXT.selected)}) está entre ellos`);
+  check(found.includes(selected), `el que lee el motor (${hex(selected)}) está entre ellos`);
 }
 
 main()

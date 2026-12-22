@@ -1,4 +1,4 @@
-// El combate de HG/SS (`BattleSystem` en pret): una estructura en memoria dinámica, con un puntero fijo en cada versión
+// El combate de HG/SS y Platino (`BattleSystem` en pret): una estructura en memoria dinámica, con un puntero fijo en cada versión
 // (`battlePointer`). Dentro, el tipo de combate (+0x2C), su contexto (+0x30), cuatro punteros a equipos de combate (+0x68
 // el jugador, +0x6C el rival, +0x70 y +0x74 los otros dos de un doble) y los cuatro entrenadores (+0xAC, 0x34 bytes cada
 // uno, con el nombre en +0x14). En el contexto, desde +0x219C, qué hueco de su equipo tiene en el campo cada combatiente
@@ -7,17 +7,16 @@
 // segundo y luego se queda quieto. Cada equipo de combate tiene la forma del equipo del jugador: se lee
 // con `readParty`. Al huir, el juego deja una copia suelta y vieja del salvaje: aquí nunca vale un PK4 suelto, solo la
 // estructura entera. Los Pokémon iguales de un entrenador comparten PID: quién está en el campo no se puede saber por él.
-import { game } from './game';
+import type { Game } from './game';
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
 
-export const BATTLE_LAYOUT = game.battleLayout;
 /**
- * Dentro del contexto del combate (`BATTLE_LAYOUT.context`): `selected`, el hueco del equipo de cada combatiente (jugador,
- * rival, jugador 2, rival 2), un byte cada uno. Otro juego de la 4.ª generación tiene el mismo campo en otro sitio:
- * `tools/battle --buscar` lo encuentra.
+ * Dónde está cada cosa, en los datos del programa. Dentro del contexto del combate (`battleLayout.context`): `selected`,
+ * el hueco del equipo de cada combatiente (jugador, rival, jugador 2, rival 2), un byte cada uno. Otro juego de la 4.ª
+ * generación tiene el mismo campo en otro sitio: `tools/battle --buscar` lo encuentra.
  */
-export const BATTLE_CONTEXT = game.battleContext;
+export type BattleData = Pick<Game, 'battleLayout' | 'battleContext'>;
 /** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
@@ -57,8 +56,8 @@ const fullParty = (view: MemoryView, addr: number | null, before: readonly Party
 };
 
 /** El nombre del entrenador del combatiente `battler`, o null si está vacío o no se lee. */
-function trainerName(view: MemoryView, root: number, battler: number): string | null {
-  const at = root + BATTLE_LAYOUT.trainers + battler * TRAINER.size + TRAINER.name;
+function trainerName({ battleLayout }: BattleData, view: MemoryView, root: number, battler: number): string | null {
+  const at = root + battleLayout.trainers + battler * TRAINER.size + TRAINER.name;
   const units = new Uint16Array(TRAINER.chars);
   for (let i = 0; i < TRAINER.chars; i++) {
     const u = view.u16(at + i * 2);
@@ -74,8 +73,9 @@ function trainerName(view: MemoryView, root: number, battler: number): string | 
  * resto (el hueco en el campo, el nombre) se deja sin saber, sin tirar el combate. `before`: tu bando en la lectura
  * anterior, para el Pokémon que el juego tenga a medio descifrar. Solo el tuyo: los iguales de un rival comparten PID.
  */
-export function readBattle(view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
-  const type = view.u32(root + BATTLE_LAYOUT.type) ?? 0;
+export function readBattle(data: BattleData, view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
+  const { battleLayout, battleContext } = data;
+  const type = view.u32(root + battleLayout.type) ?? 0;
   // Con `MULTI` cada combatiente tiene su equipo: el 0 y el 2 son tu lado (tú y tu pareja o un acompañante), y el 3, otro
   // rival (o el segundo salvaje de una pareja). Sin él, el 2 y el 3 usan el equipo del 0 y del 1.
   const multi = (type & TYPE.multi) !== 0;
@@ -85,27 +85,27 @@ export function readBattle(view: MemoryView, root: number, playerPids: ReadonlyS
   };
   // En un combate en pareja, el compañero (el que se une al combate del retado) no es el combatiente 0: su juego pone ahí
   // al retado, y a él en el 2 (+0x70), con un equipo de capacidad 3. Lo comprueba el caso `ganar` de `tools/duo-battle`.
-  const first = yours(BATTLE_LAYOUT.player);
+  const first = yours(battleLayout.player);
   const me = first ? PLAYER : PLAYER2;
-  const player = first ?? (multi ? yours(BATTLE_LAYOUT.ally) : null);
-  const opponent = fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.opponent));
+  const player = first ?? (multi ? yours(battleLayout.ally) : null);
+  const opponent = fullParty(view, pointerAt(view, root + battleLayout.opponent));
   if (!player || !opponent) return null;
   const kind = type & TYPE.trainer ? 'trainer' : 'wild';
-  const context = pointerAt(view, root + BATTLE_LAYOUT.context);
+  const context = pointerAt(view, root + battleLayout.context);
   /** El hueco en el campo del combatiente, si es uno de su equipo. */
   const slot = (battler: number, mons: PartyMon[]): number[] => {
-    const s = context === null ? null : view.u8(context + BATTLE_CONTEXT.selected + battler);
+    const s = context === null ? null : view.u8(context + battleContext.selected + battler);
     return s !== null && s < mons.length ? [s] : [];
   };
   const side = (battler: number, mons: PartyMon[], active: number[]): BattleSide => ({
-    trainer: kind === 'trainer' ? trainerName(view, root, battler) : null,
+    trainer: kind === 'trainer' ? trainerName(data, view, root, battler) : null,
     mons,
     active,
   });
   /** Los huecos en el campo de los combatientes `a` y `b`, que comparten el equipo `mons` en un doble. */
   const both = (a: number, b: number, mons: PartyMon[]) => (type & TYPE.doubles ? [...new Set([...slot(a, mons), ...slot(b, mons)])] : slot(a, mons));
   const you = side(me, player, multi ? slot(me, player) : both(PLAYER, PLAYER2, player));
-  const others = multi ? fullParty(view, pointerAt(view, root + BATTLE_LAYOUT.others)) : null;
+  const others = multi ? fullParty(view, pointerAt(view, root + battleLayout.others)) : null;
   if (others) return { player: you, kind, foes: [side(FOE, opponent, slot(FOE, opponent)), side(FOE2, others, slot(FOE2, others))] };
   return { player: you, kind, foes: [side(FOE, opponent, both(FOE, FOE2, opponent))] };
 }
@@ -115,17 +115,17 @@ export type LocateBattle = (view: MemoryView, playerPids: ReadonlySet<number>, b
 
 /** Versión con datos: el puntero fijo está en su JSON. */
 export const battleVia =
-  (pointer: number): LocateBattle =>
+  (data: BattleData, pointer: number): LocateBattle =>
   (view, pids, before) => {
     const root = pointerAt(view, pointer);
-    return root === null ? null : readBattle(view, root, pids, before);
+    return root === null ? null : readBattle(data, view, root, pids, before);
   };
 
 /**
  * Versión sin datos: busca la estructura por su forma (dos punteros seguidos a equipos de combate, con tu equipo en el
  * primero) y después el primer puntero que la señala: los fijos van en memoria antes que los que se crean jugando.
  */
-export function findBattlePointer(view: MemoryView, playerPids: ReadonlySet<number>): number | null {
+export function findBattlePointer(data: BattleData, view: MemoryView, playerPids: ReadonlySet<number>): number | null {
   const { raw, region } = view;
   const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const inRam = (p: number) => p >= region.base && p - region.base + 4 <= raw.byteLength;
@@ -139,8 +139,8 @@ export function findBattlePointer(view: MemoryView, playerPids: ReadonlySet<numb
   for (let off = 0; off + 8 <= raw.byteLength; off += 4) {
     // Filtro rápido: los dos punteros apuntan a algo que empieza como un equipo, antes de descifrar nada.
     if (!isPartyHeader(dv.getUint32(off, true)) || !isPartyHeader(dv.getUint32(off + 4, true))) continue;
-    const candidate = region.base + off - BATTLE_LAYOUT.player;
-    if (!readBattle(view, candidate, playerPids)) continue;
+    const candidate = region.base + off - data.battleLayout.player;
+    if (!readBattle(data, view, candidate, playerPids)) continue;
     const found = pointerTo(candidate);
     if (found !== null) return found;
   }
@@ -148,17 +148,17 @@ export function findBattlePointer(view: MemoryView, playerPids: ReadonlySet<numb
 }
 
 /** Busca el puntero una vez y lo sigue como si fuera conocido; sin combate, vuelve a buscar como mucho cada RETRY_MS. */
-export function searchBattle(): LocateBattle {
+export function searchBattle(data: BattleData): LocateBattle {
   let pointer: number | null = null;
   let lastSearch = -Infinity;
   return (view, pids, before) => {
-    const known = pointer === null ? null : battleVia(pointer)(view, pids, before);
+    const known = pointer === null ? null : battleVia(data, pointer)(view, pids, before);
     if (known) return known;
     const now = Date.now();
     if (now - lastSearch < RETRY_MS) return null;
     lastSearch = now;
-    pointer = findBattlePointer(view, pids) ?? pointer;
-    return pointer === null ? null : battleVia(pointer)(view, pids, before);
+    pointer = findBattlePointer(data, view, pids) ?? pointer;
+    return pointer === null ? null : battleVia(data, pointer)(view, pids, before);
   };
 }
 

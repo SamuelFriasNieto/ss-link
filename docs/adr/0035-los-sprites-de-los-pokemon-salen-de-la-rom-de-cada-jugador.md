@@ -16,7 +16,7 @@ El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por e
 
 **`systems/nds` lee los formatos de la consola**, que no son de ningún juego: el sistema de archivos de la ROM, NARC, NCGR y NCLR. También a trozos: del paquete de los iconos, de medio mega, se leen su tabla, las paletas y 1 KB por icono.
 
-**La familia Pokémon gana la capacidad `SPRITES`** (`SpriteReader`), sin respaldo de familia: `icon(look)` da una imagen RGBA, o null si no la hay. `MonLook` es lo que decide un icono: especie, forma y si es un huevo. El motor de HeartGold y SoulSilver la ofrece con cualquier versión: los archivos están en el mismo sitio en todas. Qué paleta lleva cada uno está en el código del juego, no en el paquete: es una tabla de números, copiada de pret.
+**La familia Pokémon gana la capacidad `SPRITES`** (`SpriteReader`), sin respaldo de familia: `icon(look)` da una imagen RGBA, o null si no la hay. `MonLook` es lo que decide un icono: especie, forma y si es un huevo. El motor de la 4.ª generación la ofrece con cualquier versión: los archivos están en el mismo sitio en todas las de un programa (`archives` en su `game.json`). Qué paleta lleva cada uno está en el código del juego, no en el paquete: es una tabla de números, copiada de pret.
 
 **Los pide la interfaz, no los manda la lógica.** La lista del equipo (`PartyList`) sabe cuáles le faltan y los pide por el canal de su funcionalidad (`SpriteRequest`); la lógica contesta cada uno una vez (`SpriteMsg`, con `serveSprites`). Así los píxeles no van con el equipo, que se manda diez veces por segundo, y una interfaz que se monta tarde no se queda sin ellos.
 
@@ -35,7 +35,7 @@ El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por e
 ## Consecuencias
 
 - En los tests y en el repositorio no entra nada sacado de una ROM: `@ss-link/system-nds/testing` construye ROMs de mentira.
-- `tools/sprites` lo comprueba con el juego real: saca todos los iconos y compara dieciocho, píxel a píxel, con el menú de equipo. Hay que pasarla al tocar `sprites/`. **Solo se ha pasado con SoulSilver España**; el sitio de los archivos en las demás versiones viene de `pret/pokeheartgold`.
+- `tools/sprites` lo comprueba con el juego real: saca todos los iconos y compara dieciocho, píxel a píxel, con el menú de equipo. Hay que pasarla al tocar `sprites/`. Se ha pasado con SoulSilver ES y con Platino ES y EN; el sitio de los archivos en HeartGold viene de `pret/pokeheartgold`. La ROM de Platino trae también los paquetes de Diamante y Perla, con casi el mismo nombre: los suyos empiezan por `pl_`.
 - Un variocolor sale con su icono normal, como en el menú del juego.
 - El icono va quieto: de sus dos fotogramas se usa el primero.
 - El huevo de un amigo con una versión anterior de la app sale como el Pokémon que lleva dentro, porque esa versión no dice que es un huevo (su especie ya viajaba).

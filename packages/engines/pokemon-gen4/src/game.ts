@@ -39,9 +39,12 @@ const structures = {
   keyPocket: 'at slots',
   tmPocket: 'at slots',
   bag: 'at size balls',
+  textFiles: 'move ability item place',
 };
 
-const numbers = 'outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ');
+const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ');
+/** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
+const archives = ['messages', 'icons'] as const;
 const lists = ['halves', 'saving', 'saves'];
 
 function natural(value: unknown, key: string) {
@@ -71,6 +74,9 @@ export function parseGame(value: unknown): Program {
   }
   if (data.followMon) natural(data.field?.followMon, 'field.followMon');
   for (const key of numbers) if (fields[key] !== undefined) natural(fields[key], key);
+  if (data.archives !== undefined) {
+    for (const key of archives) if (typeof data.archives[key] !== 'string' || !data.archives[key]) throw Error('Ruta de la ROM inválida: ' + key);
+  }
   if (data.version !== undefined) {
     const editions = Object.values(data.version);
     if (!editions.length || new Set(editions).size !== editions.length) throw Error('Versiones de perfil inválidas');
@@ -98,12 +104,12 @@ export function parseGame(value: unknown): Program {
 }
 
 /**
- * ¿Están todos los datos? Al que le falte alguno solo se le lee la partida: los demás módulos del motor usan los números
- * de `game` y en su memoria leerían, o escribirían, donde no es.
+ * ¿Están todos los datos? Al que le falte alguno solo se le ofrece lo que recibe los datos de su programa: los demás
+ * módulos del motor usan los números de `game` y en su memoria leerían, o escribirían, donde no es.
  */
 export function isComplete(program: Program): program is Game {
   const fields = program as unknown as Record<string, unknown>;
-  return [...Object.keys(structures), ...numbers, ...lists, 'version'].every(key => fields[key] !== undefined);
+  return [...Object.keys(structures), ...numbers, ...lists, 'archives', 'version'].every(key => fields[key] !== undefined);
 }
 
 function complete(program: Program): Game {

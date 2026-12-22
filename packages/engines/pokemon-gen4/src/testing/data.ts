@@ -37,13 +37,19 @@ interface Case {
 
 type Role<T> = T | { ausente: string };
 type Tile = { map: number; x: number; y: number };
-type Trainer = Tile & { trainer: number; size: number };
+/** `walk`: hacia dónde hay que andar para que te vea; hacia arriba si no se dice. */
+type Trainer = Tile & { trainer: number; size: number; walk?: Direction };
 type Companion = Tile & {
   walk: string; facing: number; variable: number; value: number; won: number;
   before: readonly (readonly number[])[]; flags: readonly number[]; trainers: readonly number[];
 };
 export interface TestData {
   program: string;
+  /**
+   * La bandera de `arriveAt`, en un juego al que aún no se le puede pedir que lleve al jugador (`travel`): las
+   * herramientas que solo leen lo llevan cambiando su copia de la partida.
+   */
+  continueFlag?: number;
   VARS: number;
   FLAGS: number;
   NOWHERE: number;

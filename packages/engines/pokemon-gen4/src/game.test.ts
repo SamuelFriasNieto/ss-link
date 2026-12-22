@@ -24,6 +24,10 @@ test('un programa puede no traer todos los datos, pero los que trae se validan',
   expect(() => parseGame({ ...pt, saveLayout: undefined })).toThrow();
   expect(() => parseGame({ ...pt, profile: { ...pt.profile, at: -1 } })).toThrow();
   expect(() => parseGame({ ...pt, commands: '840' })).toThrow();
+  expect(() => parseGame({ ...pt, archives: { ...pt.archives, icons: '' } })).toThrow();
+  expect(() => parseGame({ ...pt, archives: { icons: 'x' } })).toThrow();
+  expect(() => parseGame({ ...pt, textFiles: { ...pt.textFiles, item: undefined } })).toThrow();
+  expect(isComplete(parseGame({ ...raw, archives: undefined }))).toBe(false);
 });
 
 test('valida los datos antes de usarlos', () => {
