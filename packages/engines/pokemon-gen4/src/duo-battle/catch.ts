@@ -20,6 +20,7 @@ interface Site {
 interface Call {
   at: number;
   call: true;
+  follow?: Record<string, number>;
 }
 
 export const CATCH_FUNCTIONS = {
@@ -58,26 +59,18 @@ export const CATCH_FUNCTIONS = {
       deleteBall: { at: 0x4cc, call: true },
       // En el paso que guarda lo capturado: las funciones con las que cada juego lo mete en su partida.
       /** `ov12_022567D4`: la Ball, el lugar y los datos del entrenador del primer jugador. */
-      memoInBattle: { at: 0x906, call: true },
+      memoInBattle: { at: 0x906, call: true, follow: { memo: 0x50 } }, // sub_020720FC
       /** `Party_AddMon`. */
       partyAdd: { at: 0x970, call: true },
       /** `PCStorage_FindFirstBoxWithEmptySlot` y `PCStorage_PlaceMonInBoxFirstEmptySlot`. */
       findBox: { at: 0x9c6, call: true },
       placeInBox: { at: 0xa18, call: true },
       /** `BattleSystem_SetPokedexCaught`, que en el modo por conexión no apunta nada. */
-      dexCaughtInBattle: { at: 0x8fc, call: true },
+      // Pokedex_SetMonCaughtFlag y Pokedex_SetMonSeenFlag (desde BattleSystem_SetPokedexSeen).
+      dexCaughtInBattle: { at: 0x8fc, call: true, follow: { caughtFlag: 0x38, seenFlag: -0x26 } },
     },
   }],
 } as const satisfies Record<string, readonly { print: string; reads: Record<string, Site | Call> }[]>;
-
-/** Funciones del código fijo a las que llaman las de arriba: `[desde, a cuánto]`. */
-const FOLLOW = {
-  /** `sub_020720FC(pokémon, ficha, Ball, lugar, terreno, heap)`. */
-  memo: ['memoInBattle', 0x50],
-  /** `Pokedex_SetMonCaughtFlag(pokédex, pokémon)` y `Pokedex_SetMonSeenFlag`, justo antes, en `BattleSystem_SetPokedexSeen`. */
-  caughtFlag: ['dexCaughtInBattle', 0x38],
-  seenFlag: ['dexCaughtInBattle', -0x26],
-} as const;
 
 export interface CatchSites {
   bagBlock: number;
@@ -119,16 +112,16 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
         // De `aim` interesa el sitio (se cambia) y adónde va (se llama); de las demás, solo adónde va.
         out[name] = name === 'aim' ? at : to;
         if (name === 'aim') out.randomTarget = to;
+        for (const [key, offset] of Object.entries(site.follow ?? {})) {
+          const target = finder.callAt(to + offset);
+          if (target === null) return null;
+          out[key] = target;
+        }
       } else {
         if (!site.game.every((h, i) => half(at + i * 2) === h)) return null;
         out[name] = at;
       }
     }
-  }
-  for (const [name, [from, at]] of Object.entries(FOLLOW)) {
-    const to = finder.callAt(out[from] + at);
-    if (to === null) return null;
-    out[name] = to;
   }
   return out as unknown as CatchSites;
 }

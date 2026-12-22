@@ -72,6 +72,8 @@ test('la Pokédex de la partida se encuentra dentro de lo que prepara un combate
   const { view, layout } = game();
   expect(findPokedexGetter(view, layout.fillLinkSetup)).toBe(FAKE_POINTERS.pokedexGet);
   expect(findPokedexGetter(view, layout.newSetup)).toBeNull();
+  view.raw[layout.fillLinkSetup - PART.base] ^= 1;
+  expect(findPokedexGetter(view, layout.fillLinkSetup)).toBeNull();
 });
 
 describe('los salvajes en pareja', () => {

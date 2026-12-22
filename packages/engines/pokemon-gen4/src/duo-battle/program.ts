@@ -118,7 +118,7 @@ export const SETUP = game.setup;
 export const TASK = { func: 4, state: 8, env: 12 } as const;
 export const ENCOUNTER = { setup: 0x10 } as const;
 export const PARTY = { capacity: 0, count: 4, mons: 8, mon: 236, max: 6 } as const;
-export const PROFILE_SIZE = 0x20;
+export const PROFILE_SIZE = game.profile.size;
 export const TRAINER_SIZE = 0x34;
 
 /** Tipos de combate (`BATTLE_TYPE_*`). */

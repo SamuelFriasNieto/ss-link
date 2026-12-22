@@ -86,7 +86,7 @@ export const gen4Engine: EnginePlugin = {
         installed?.cancel();
       },
     };
-    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk, surf);
+    const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk, surf, game.hiddenMaps);
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
     const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
@@ -147,6 +147,7 @@ export const gen4Engine: EnginePlugin = {
         return isUnavailable(at) ? null : at.mapId;
       };
       const duel = new Duel({
+        ...(game.partnerFlag !== undefined ? { partnerFlag: game.partnerFlag } : {}),
         mapId,
         hour,
         memory,

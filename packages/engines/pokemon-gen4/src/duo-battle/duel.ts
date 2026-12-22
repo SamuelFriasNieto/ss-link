@@ -85,6 +85,7 @@ const JOIN_MS = 60_000;
 const CALL_MS = 10_000;
 
 export interface DuelDeps {
+  partnerFlag?: number;
   memory: Memory;
   region: string;
   watch: FieldWatch;
@@ -632,7 +633,7 @@ export class Duel implements DuoBattle {
     }
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
-    const armed = (game.partnerFlag === undefined || !this.flag(game.partnerFlag)) && (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
+    const armed = (this.deps.partnerFlag === undefined || !this.flag(this.deps.partnerFlag)) && (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
     this.box('armed', armed ? 1 : 0);
     if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
@@ -1078,7 +1079,8 @@ export class Duel implements DuoBattle {
   private become(setup: number, side: number): void {
     if (!this.contest) this.w32(setup + SETUP.type, this.current?.wild ? WILD_DUO_TYPE : DUO_TYPE);
     for (let i = 0; i < 4; i++) this.w32(setup + SETUP.positions + i * 4, i);
-    this.write(setup + SETUP.side, Uint8Array.of(side, 0, this.contest ? (this.contest.double ? 7 : 0) : FOUR_PLAYERS));
+    this.write(setup + SETUP.side, Uint8Array.of(side, 0));
+    this.write(setup + SETUP.mode, Uint8Array.of(this.contest ? (this.contest.double ? 7 : 0) : FOUR_PLAYERS));
     const save = this.deps.save();
     if (!save) throw new GaveUp();
     this.box('party', save.party);

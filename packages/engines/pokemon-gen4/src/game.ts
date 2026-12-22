@@ -42,7 +42,11 @@ function natural(value: unknown, key: string) {
 }
 
 export function parseGame(value: unknown) {
-  const data = value as Omit<typeof raw, 'hiddenMaps'> & { hiddenMaps: number[]; partnerFlag?: number };
+  const data = value as Omit<typeof raw, 'hiddenMaps' | 'setup'> & {
+    hiddenMaps: number[];
+    partnerFlag?: number;
+    setup: Omit<typeof raw.setup, 'outOfBall'> & { outOfBall?: number };
+  };
   if (!data || !['johto', 'sinnoh'].includes(data.wildTable) || typeof data.rules !== 'string' || !data.rules || !data.world || !data.storyId ||
       typeof data.world !== 'string' || typeof data.storyId !== 'string' || !Array.isArray(data.hiddenMaps)) throw Error('Datos de juego inválidos');
   data.hiddenMaps.forEach(map => natural(map, 'hiddenMaps'));

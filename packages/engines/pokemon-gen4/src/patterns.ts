@@ -16,7 +16,7 @@ export function findAlternative<T>(finder: CodeFinder, options: readonly Alterna
 }
 
 /** Al recuperar un estado ya se sabe dónde mirar. */
-export function alternativeAt<T>(view: MemoryView, at: number, options: readonly Alternative<T>[]) {
+export function alternativeAt<T extends Alternative<unknown>>(view: MemoryView, at: number, options: readonly T[]) {
   return options.find(({ print }) => {
     const words = fingerprint(print);
     return view.contains(at, words.length * 2) && words.every((word, i) => word === null || view.u16(at + i * 2) === word);

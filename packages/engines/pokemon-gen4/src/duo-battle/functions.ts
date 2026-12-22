@@ -47,7 +47,7 @@ export const PRINTS = {
   /** `BattleSetup_New(heap, tipo)`. */
   newSetup: [{ print: 'b5f8 b088 1c0d 2175 0089 1c06 .... .... 2275 2100', reads: 0 }],
   /** Pone en él la partida del jugador, con los Pokémon que lleva (`sub_020522F0(setup, mapa, huecos)`). */
-  fillLinkSetup: [{ print: 'b570 1c0c 1c05 68e0 1c16 .... .... 1c02 1c28 1c21', reads: 0 }],
+  fillLinkSetup: [{ print: 'b570 1c0c 1c05 68e0 1c16 .... .... 1c02 1c28 1c21', reads: 0x16, inner: { load: 0x22, getter: 0x24 } }],
   /** `EnemyTrainerSet_Init(setup, partida, heap)`: los equipos de los entrenadores. */
   loadTrainers: [{ print: 'b5f8 b092 9201 4a29 9000 1c0c 9b01 2001 .... .... .... 9004', reads: 0 }],
   /** `BattleSetup_SetAllySideBattlersToPlayer(setup)`: los dos de tu lado, con el aspecto del jugador. */
@@ -161,7 +161,7 @@ export function unpackCode(words: readonly number[], view: MemoryView, replaced:
     words = [...words.slice(0, -6), ...extra, ...words.slice(-6, -3)];
   }
   const fn = Object.fromEntries(FUNCTIONS.map((name, i) => [name, words[i]])) as Record<BattleFunction, number>;
-  const matches = (name: BattleFunction) => alternativeAt<number>(view, fn[name], PRINTS[name]) !== undefined;
+  const matches = (name: BattleFunction) => alternativeAt<(typeof PRINTS)[BattleFunction][number]>(view, fn[name], PRINTS[name]) !== undefined;
   if (!FUNCTIONS.every((name) => (replaced.has(name) ? view.contains(fn[name], 12) : matches(name)))) return null;
   const [encounterTaskAt, commandsPointer, syncPointer] = words.slice(FUNCTIONS.length);
   return { fn, encounterTaskAt, commandsPointer, syncPointer };
@@ -215,7 +215,7 @@ export function unpackWild(words: readonly number[], view: MemoryView): WildCode
   if (words.length !== WILD_WORDS) return null;
   const [wildTask, walkEncounter, createMon, roamers, wildTaskAt] = words;
   const fn: Record<WildFunction, number> = { wildTask, walkEncounter, createMon, roamers };
-  const matches = (name: WildFunction) => alternativeAt<number>(view, fn[name], WILD_PRINTS[name]) !== undefined;
+  const matches = (name: WildFunction) => alternativeAt<(typeof WILD_PRINTS)[WildFunction][number]>(view, fn[name], WILD_PRINTS[name]) !== undefined;
   const walk = alternativeAt(view, walkEncounter, WILD_PRINTS.walkEncounter);
   if (!walk || !(Object.keys(fn) as WildFunction[]).every(matches) || new CodeFinder(view).literalAt(walkEncounter + walk.reads) !== wildTaskAt) return null;
   return { fn, wildTaskAt };
@@ -228,7 +228,9 @@ export function unpackWild(words: readonly number[], view: MemoryView): WildCode
  */
 export function findPokedexGetter(view: MemoryView, fillLinkSetup: number): number | null {
   const code = new CodeFinder(view);
-  const inner = code.callAt(fillLinkSetup + 0x16);
-  if (inner === null || view.u16(inner + 0x22) !== 0x68c0) return null;
-  return code.callAt(inner + 0x24);
+  const option = alternativeAt(view, fillLinkSetup, PRINTS.fillLinkSetup);
+  if (!option) return null;
+  const inner = code.callAt(fillLinkSetup + option.reads);
+  if (inner === null || view.u16(inner + option.inner.load) !== 0x68c0) return null;
+  return code.callAt(inner + option.inner.getter);
 }
