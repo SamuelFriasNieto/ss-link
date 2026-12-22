@@ -1176,11 +1176,8 @@ describe('en Platino, con sus números (#223)', () => {
     expect([duel.available(), box('armed')]).toEqual([true, 1]);
   });
 
-  test.each([
-    ['el rival de la Ruta 201', [850, 851, 852]],
-    ['la Liga y sus revanchas', [261, 262, 263, 264, 267, 866, 867, 868, 869, 870]],
-  ])('%s se juega a solas', (_what, trainers) => {
-    for (const trainer of trainers) {
+  test('el rival de la Ruta 201 se juega a solas', () => {
+    for (const trainer of [850, 851, 852]) {
       againstTrainer(trainer);
       expect([duel.phase(), box('phase')], String(trainer)).toEqual(['idle', PHASE.alone]);
       g.runTask(0);
@@ -1188,6 +1185,31 @@ describe('en Platino, con sus números (#223)', () => {
       g.field = { ...g.field, busy: false };
       frames(1);
     }
+  });
+
+  test('la Liga: Alecrán espera a la pareja, y dice si la partida ya la ha ganado', () => {
+    againstTrainer(261);
+    expect(duel.challenge()).toMatchObject({ trainers: [261], seat: 'league-aaron' });
+    expect(duel.challenge()).not.toHaveProperty('cleared');
+    duel.fightAlone();
+    g.runTask(0);
+    flag(2404, true);
+    againstTrainer(866);
+    expect(duel.challenge()).toMatchObject({ trainers: [866], seat: 'league-aaron', cleared: true });
+  });
+
+  test('los dos ante Cintia: el compañero lucha desde su propio combate retenido', () => {
+    againstTrainer(267);
+    duel.fightBeside!({ trainers: [870], names: ['Cintia'], seat: 'league-cynthia' });
+    frames(30);
+    expect([duel.phase(), box('phase'), box('side'), box('scripted'), box('setup')]).toEqual(['fighting', PHASE.fight, 1, 1, ADDR.setup]);
+    expect(g.log).not.toContain('newSetup');
+  });
+
+  test('los miembros que le quedan salen de los mapas y las marcas de Platino', () => {
+    const inLeague = new Duel({ ...g.deps(() => now), mapId: () => 178 });
+    flag(176, true);
+    expect(inLeague.ahead()).toEqual(['league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
   });
 
   test('ni dificultad, ni salvajes, ni la Liga de HeartGold y SoulSilver', () => {

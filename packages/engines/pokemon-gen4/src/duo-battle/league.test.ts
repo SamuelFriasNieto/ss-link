@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { LEAGUE } from '../games/hgss/league';
+import { LEAGUE as PT_LEAGUE } from '../games/pt/league';
 import { aheadOf, seatOf } from './league';
 
 describe('los miembros de la Liga (ADR 0057)', () => {
@@ -45,5 +46,34 @@ describe('lo que le queda por delante a una partida en la Liga (ADR 0057)', () =
     expect(aheadOf(LEAGUE, 306, beaten())).toEqual([]);
     expect(aheadOf(LEAGUE, 299, beaten())).toEqual([]);
     expect(aheadOf(LEAGUE, null, beaten())).toEqual([]);
+  });
+});
+
+describe('la Liga de Platino (ADR 0057)', () => {
+  const beaten = (...flags: number[]) => (flag: number) => flags.includes(flag);
+  const ALL = ['league-aaron', 'league-bertha', 'league-flint', 'league-lucian', 'league-cynthia'];
+
+  test.each([
+    [261, 866, 'league-aaron'],
+    [262, 867, 'league-bertha'],
+    [263, 868, 'league-flint'],
+    [264, 869, 'league-lucian'],
+    [267, 870, 'league-cynthia'],
+  ])('los entrenadores %i y %i (revancha) son %s', (normal, rematch, seat) => {
+    expect([seatOf(PT_LEAGUE, [normal]), seatOf(PT_LEAGUE, [rematch])]).toEqual([seat, seat]);
+  });
+
+  test('desde el Centro de la entrada (175) hasta la sala de Cintia (185), con los ascensores, los que quedan por vencer', () => {
+    expect(aheadOf(PT_LEAGUE, 175, beaten())).toEqual(ALL);
+    expect(aheadOf(PT_LEAGUE, 178, beaten(176))).toEqual(ALL.slice(1));
+    expect(aheadOf(PT_LEAGUE, 185, beaten(176, 177, 178, 179))).toEqual(['league-cynthia']);
+  });
+
+  test('en otro intento, Cintia vuelve a estar por delante: nadie borra su marca (180)', () => {
+    expect(aheadOf(PT_LEAGUE, 175, beaten(180))).toEqual(ALL);
+  });
+
+  test('fuera de la Liga o camino del Salón de la Fama, ninguno', () => {
+    for (const map of [174, 186, 187, null]) expect(aheadOf(PT_LEAGUE, map, beaten())).toEqual([]);
   });
 });

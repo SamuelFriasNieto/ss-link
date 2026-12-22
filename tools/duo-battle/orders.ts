@@ -14,6 +14,8 @@ export type Order =
   /** `engine: false`: sin la app, como al abrir la partida. */
   | { op: 'run'; frames: number; keys?: string[]; touch?: [number, number]; packets?: WirePacket[]; engine?: boolean }
   | { op: 'expect'; partner: boolean; wild?: boolean }
+  /** Como `foes`, en cuanto el próximo combate espere: por la sala puede empezar antes de que dé tiempo a pedirlo. */
+  | { op: 'next-foes'; trainer: number; second?: number }
   | { op: 'alone' | 'gone' | 'available' }
   | { op: 'together'; settings?: DuoSettings; level?: number }
   /** Los ajustes de los combates que acaban a solas (#119). */

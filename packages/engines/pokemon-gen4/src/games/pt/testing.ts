@@ -1,6 +1,5 @@
 import type { TestData } from '../../testing/data';
 
-const NO_LEAGUE = { ausente: 'la Liga en pareja de Platino aún no se ofrece' };
 const NO_DIFFICULTY = { ausente: 'la dificultad de Platino aún no se ofrece' };
 
 // Los números salen de los datos de github.com/pret/pokeplatinum.
@@ -203,7 +202,9 @@ export const pt: TestData = {
     companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [378, 412, 413], trainers: [414, 415] },
     // Ciudad Rocavelo: los mismos, ante el almacén de los Galaxia. Al ganar, el guion te lleva dentro.
     secondCompanion: { map: 132, x: 695, y: 596, walk: 'RIGHT', facing: 3, variable: 16671, value: 0, won: 2, before: [[16666, 2]], flags: [650], clear: [424, 447], ends: 143, trainers: [848, 849] },
-    league: NO_LEAGUE,
-    champion: NO_LEAGUE,
+    // Alecrán: al entrar, la escena sube dos casillas, hasta él.
+    league: { map: 177, x: 8, y: 8, who: 'Alecrán', seat: 'league-aaron', flag: 176, door: 646 },
+    // Cintia reta sola al entrar en su sala (185): se llega desde el ascensor. Entre ella y el Salón hay un pasillo (186).
+    champion: { map: 184, x: 4, y: 4, who: 'Cintia', seat: 'league-cynthia', hall: 187 },
   },
 };

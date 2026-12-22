@@ -75,7 +75,9 @@ export interface TestData {
     boss: Role<{ trainer: number; hard: number[]; harder: number[] }>;
     companion: Role<Companion>;
     secondCompanion: Role<Companion>;
-    league: Role<Tile & { seat: string; flag: number; door: number }>;
-    champion: Role<Tile & { seat: string; hall: number }>;
+    /** Donde empieza la escena de la sala, que lleva al jugador hasta el miembro. `who`: su nombre en español. */
+    league: Role<Tile & { who: string; seat: string; flag: number; door: number }>;
+    /** Abajo del sitio en el que reta: se llega andando hacia arriba. */
+    champion: Role<Tile & { who: string; seat: string; hall: number }>;
   };
 }

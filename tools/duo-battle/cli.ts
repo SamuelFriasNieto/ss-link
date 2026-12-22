@@ -13,13 +13,14 @@
 //     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
 //       En Platino, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
-//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento, cada uno en su juego, y un solo combate (ADR 0057).
+//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino, Alecrán), cada uno en su juego, y un
+//       solo combate (ADR 0057).
 //     sala-liga y sala-liga-veterano: lo mismo por el panel y la sala, que deciden quién es el compañero retenido.
 //     sala-liga-espera, sala-liga-desde-aqui, sala-liga-fuera (y -fuera-perder): esperar a la pareja que viene por la Liga y
 //       unirse desde fuera, sin que avance su Liga.
-//     sala-liga-lance: los dos ganan juntos a Lance, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
+//     sala-liga-campeon: los dos ganan juntos a Lance o a Cintia, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
 //       guarda, los créditos y el reinicio. Mira la partida guardada (en otro proceso) y que la pareja siga tras el reinicio.
-//     En Platino no hay salvajes, Liga, dificultad ni solo-*: aún no se ofrecen.
+//     En Platino no hay salvajes, dificultad ni solo-*: aún no se ofrecen.
 //     reparto y tope son a solas.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
@@ -115,7 +116,7 @@ async function prepare(p: Player, name: string) {
   await p.ask({ op: 'prepare', wild: name.includes('salvaje'), sharing: name === 'reparto', evolution: name === 'subir' || name === 'salvaje' });
   if (name.includes('liga')) {
     const flags = [data.clear];
-    if (name !== 'sala-liga-lance') {
+    if (name !== 'sala-liga-campeon') {
       const room = required(data.roles.league);
       flags.push(room.flag, room.door);
     }
@@ -682,20 +683,19 @@ async function companionScenario(name: string): Promise<void> {
 }
 
 /**
- * Mento, en su sala de la Liga (mapa 301, de pret). Al entrar, la escena de la sala lleva al jugador 6 casillas al norte,
- * hasta él. Su marca de vencido es `FLAG_DEFEATED_WILL`; la puerta de la salida se esconde con `FLAG_HIDE_WILLS_ROOM_EXIT`, y
- * haber ganado la Liga es `FLAG_GAME_CLEAR`.
+ * El primero de la Liga, en su sala: Mento (mapa 301) o, en Platino, Alecrán (177). Al entrar, la escena de la sala lleva al
+ * jugador hasta él. Su marca de vencido, la de la puerta de la salida y la de haber ganado la Liga salen de los datos.
  */
 
 /**
- * `liga` (y `-perder`): los dos ante Mento, cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
+ * `liga` (y `-perder`): los dos ante Mento (aquí y en `sala-liga`, Alecrán en Platino), cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
  * retenido: al ganar, los dos guiones marcan a Mento; al perder, cada guion lleva a los suyos al Centro Pokémon. `-solo`: A
  * se va antes de empezar; `-corte`, a mitad. En los dos, B pelea a solas su combate contra Mento. `-veterano`: B ya ha ganado
  * la Liga y llega el primero, así que decide A. Para ganar seguro, los rivales de A se cambian por el Joven Chano; para
  * perder, por Rojo.
  */
 async function leagueScenario(name: string): Promise<void> {
-  const WILL = required(data.roles.league);
+  const FIRST = required(data.roles.league);
   console.log(`\n== ${name}`);
   const how = name.split('-')[1] ?? 'ganar';
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
@@ -710,17 +710,17 @@ async function leagueScenario(name: string): Promise<void> {
     if (how === 'veterano') {
       await b.ask({ op: 'flag', id: data.clear, value: true });
     }
-    for (const p of [a, b]) await p.ask({ op: 'travel', map: WILL.map, x: WILL.x, y: WILL.y, facing: 0 });
+    for (const p of [a, b]) await p.ask({ op: 'travel', map: FIRST.map, x: FIRST.x, y: FIRST.y, facing: 0 });
     const room = new Room(a, b);
     await room.step(420);
     await room.shot(`${name}-llega`);
     const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     await Promise.all([a.ask({ op: 'expect', partner: true }), b.ask({ op: 'expect', partner: true })]);
     await room.step(90);
-    check((await Promise.all([a, b].map((p) => p.ask<{ map: number } | null>({ op: 'where' })))).every((w) => w?.map === WILL.map), `los dos están en la sala de Mento (${WILL.map})`);
-    const closed = await Promise.all([a, b].map(async (p) => (await flag(p, WILL.flag)) === 0 && (await flag(p, WILL.door)) === 0));
-    check(closed.every(Boolean), 'Mento sin vencer y la puerta de la salida cerrada en los dos');
-    /** Habla con Mento hasta que su combate espera. */
+    check((await Promise.all([a, b].map((p) => p.ask<{ map: number } | null>({ op: 'where' })))).every((w) => w?.map === FIRST.map), `los dos están en la sala de ${FIRST.who} (${FIRST.map})`);
+    const closed = await Promise.all([a, b].map(async (p) => (await flag(p, FIRST.flag)) === 0 && (await flag(p, FIRST.door)) === 0));
+    check(closed.every(Boolean), `${FIRST.who} sin vencer y la puerta de la salida cerrada en los dos`);
+    /** Habla con el miembro hasta que su combate espera. */
     const meet = async (p: Player) => {
       const keys = (on: boolean) => ({ keys: on ? ['A'] : [] });
       for (let i = 0; i < 150 && !p.challenge; i++) {
@@ -730,7 +730,7 @@ async function leagueScenario(name: string): Promise<void> {
     };
     for (const p of how === 'veterano' ? [b, a] : [a, b]) await meet(p);
     await room.shot(`${name}-espera`);
-    check([a, b].every((p) => p.challenge?.seat === WILL.seat), `los dos esperan ante Mento: ${JSON.stringify(a.challenge)}, ${JSON.stringify(b.challenge)}`);
+    check([a, b].every((p) => p.challenge?.seat === FIRST.seat), `los dos esperan ante ${FIRST.who}: ${JSON.stringify(a.challenge)}, ${JSON.stringify(b.challenge)}`);
     if (how === 'veterano') check(b.challenge?.cleared === true && a.challenge?.cleared === undefined, 'el juego de B dice que ya ha ganado la Liga, y el de A no');
     if (!a.challenge || !b.challenge) return;
 
@@ -741,7 +741,7 @@ async function leagueScenario(name: string): Promise<void> {
       await room.drop(a);
       await room.step(900);
       await room.shot(`${name}-combate`);
-      check(b.phase === 'busy' && (await b.ask({ op: 'where' })) === null, 'A se va antes de empezar, y B pelea a solas su combate contra Mento');
+      check(b.phase === 'busy' && (await b.ask({ op: 'where' })) === null, `A se va antes de empezar, y B pelea a solas su combate contra ${FIRST.who}`);
       return;
     }
     // Como en la app: el que decide empieza cuando el compañero está listo (`here`).
@@ -758,7 +758,7 @@ async function leagueScenario(name: string): Promise<void> {
       check(b.outcome?.result === 'void', `A se va a mitad, y a B el combate juntos no le cuenta (${b.outcome?.result})`);
       await room.step(900);
       await room.shot(`${name}-a-solas`);
-      check(b.phase === 'busy' && (await b.ask({ op: 'where' })) === null, 'B vuelve a estar ante Mento y pelea a solas su combate');
+      check(b.phase === 'busy' && (await b.ask({ op: 'where' })) === null, `B vuelve a estar ante ${FIRST.who} y pelea a solas su combate`);
       return;
     }
     const done = await fight(room, name);
@@ -778,18 +778,18 @@ async function leagueScenario(name: string): Promise<void> {
     const same = (x: Save, y: Save) => x.run === y.run && x.mons.map((m) => m.pid).join() === y.mons.map((m) => m.pid).join();
     check(same(before[0], after[0]) && same(before[1], after[1]), 'cada partida sigue siendo la suya, con sus Pokémon');
     console.log(`      dinero: ${before[0].money} → ${after[0].money}, ${before[1].money} → ${after[1].money}`);
-    const marks = await Promise.all([a, b].map((p) => flag(p, WILL.flag)));
+    const marks = await Promise.all([a, b].map((p) => flag(p, FIRST.flag)));
     const now = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(now[0])}; B, en ${JSON.stringify(now[1])}`);
     if (won) {
-      check(marks.every((m) => m === 1), `los dos guiones marcan a Mento como vencido (${marks.join(', ')})`);
-      const doors = await Promise.all([a, b].map((p) => flag(p, WILL.door)));
+      check(marks.every((m) => m === 1), `los dos guiones marcan a ${FIRST.who} como vencido (${marks.join(', ')})`);
+      const doors = await Promise.all([a, b].map((p) => flag(p, FIRST.door)));
       check(doors.every((d) => d === 1), `y abren la puerta de la salida (${doors.join(', ')})`);
       check([0, 1].every((i) => after[i].money > before[i].money), 'los dos cobran');
-      check(now.every((w) => w?.map === WILL.map), 'los dos siguen en la sala de Mento, con la puerta abierta (en la captura)');
+      check(now.every((w) => w?.map === FIRST.map), `los dos siguen en la sala de ${FIRST.who}, con la puerta abierta (en la captura)`);
     } else {
-      check(marks.every((m) => m === 0), 'ninguno tiene a Mento como vencido');
-      check(now.every((w) => w !== null && w.map !== WILL.map), 'cada guion lleva a los suyos a un Centro Pokémon');
+      check(marks.every((m) => m === 0), `ninguno tiene a ${FIRST.who} como vencido`);
+      check(now.every((w) => w !== null && w.map !== FIRST.map), 'cada guion lleva a los suyos a un Centro Pokémon');
       check(after.every((s) => s.mons.every((m) => m.egg || m.hp === m.maxHp)), 'y los cura, una sola vez cada uno');
     }
     await room.step(40, { keys: ['DOWN'] });
@@ -1025,6 +1025,13 @@ async function sharing(name: string): Promise<void> {
   }
 }
 
+/** Los niveles originales, donde haya dificultad: con la igualación de fábrica, el contrario sube y el guion automático tarda. */
+async function originalLevels(b: Player, settingsOfA: () => Promise<DuoSettings | undefined>, until: (ok: () => Promise<boolean>) => Promise<boolean>): Promise<void> {
+  if ('ausente' in data.roles.boss) return;
+  await b.ask({ op: 'click', request: { t: 'duo-settings', settings: { difficulty: 'Normal', bosses: null, trainers: null } } });
+  check(await until(async () => (await settingsOfA())?.trainers === null), 'los dos juegan con los niveles originales');
+}
+
 /**
  * `sala-liga`: los dos ante Mento, por el panel y la sala de verdad (ADR 0057). A llega primero y decide. B, que aún tiene a
  * Mento por delante, no ve una pregunta sino el aviso «Ana te espera ante Mento», y al hablar con él entra solo, desde su
@@ -1035,7 +1042,7 @@ async function sharing(name: string): Promise<void> {
  * Rojo y cada uno vuelve a su Centro Pokémon. Para ganar seguro, los rivales del que decide se cambian por el Joven Chano.
  */
 async function leagueThroughTheRoom(name: string): Promise<void> {
-  const WILL = required(data.roles.league);
+  const FIRST = required(data.roles.league);
   console.log(`\n== ${name}`);
   const mode = name.slice('sala-liga-'.length);
   const veteran = mode === 'veterano';
@@ -1054,7 +1061,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     if (veteran) {
       await a.ask({ op: 'flag', id: data.clear, value: true });
     }
-    for (const p of outside ? [a] : [a, b]) await p.ask({ op: 'travel', map: WILL.map, x: WILL.x, y: WILL.y, facing: 0 });
+    for (const p of outside ? [a] : [a, b]) await p.ask({ op: 'travel', map: FIRST.map, x: FIRST.x, y: FIRST.y, facing: 0 });
     const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
     await Promise.all([a.ask({ op: 'app', url: server.url, name: 'Ana' }), b.ask({ op: 'app', url: server.url, name: 'Samuel' })]);
     await Promise.all([a.ask({ op: 'enter', code: 'PRUEBA' }), b.ask({ op: 'enter', code: 'PRUEBA' })]);
@@ -1075,15 +1082,12 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
-    // Con los niveles originales, como `sala`: con la igualación de fábrica, el Joven Chano sube y el guion automático tarda.
-    const options = async (p: Player) => (await panel(p)).panel?.duo?.partner?.settings;
-    await b.ask({ op: 'click', request: { t: 'duo-settings', settings: { difficulty: 'Normal', bosses: null, trainers: null } } });
-    check(await until(async () => (await options(a))?.trainers === null), 'los dos juegan con los niveles originales');
+    await originalLevels(b, async () => (await panel(a)).panel?.duo?.partner?.settings, until);
     await room.step(300);
     // Quién es el compañero retenido: su buzón lo dice (`BOX.scripted`).
 
-    check(await until(async () => a.challenge?.seat === WILL.seat, a), `A habla con Mento y su combate espera: ${JSON.stringify(a.challenge)}`);
-    const will = a.challenge?.names[0] ?? 'Mento'; // en inglés, Will
+    check(await until(async () => a.challenge?.seat === FIRST.seat, a), `A habla con ${FIRST.who} y su combate espera: ${JSON.stringify(a.challenge)}`);
+    const rival = a.challenge?.names[0] ?? FIRST.who; // en inglés tiene otro nombre
     if (lose) await a.ask({ op: 'foes', trainer: required(data.roles.defeat).trainer });
     else if (!veteran) await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer, second: required(data.roles.single).trainer });
     if (outside) {
@@ -1093,7 +1097,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     } else {
       // B aún tiene a Mento por delante: no se le pregunta (un diálogo le pararía las teclas), se le avisa en el panel.
       const awaits = async () => (await panel(b)).panel?.duo?.awaits;
-      check(await until(async () => (await awaits())?.names[0] === will), `a B le sale en el panel que A le espera ante ${will}: ${JSON.stringify(await awaits())}`);
+      check(await until(async () => (await awaits())?.names[0] === rival), `a B le sale en el panel que A le espera ante ${rival}: ${JSON.stringify(await awaits())}`);
       check((await panel(b)).panel?.duo?.battle?.state !== 'asked', 'sin el diálogo de siempre');
       const waiting = (await panel(a)).panel?.duo?.battle;
       if (!veteran) check(waiting?.state === 'waiting' && waiting.later === true, 'y A espera, sabiendo que B viene por la Liga');
@@ -1107,8 +1111,8 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
         check((await awaits())?.join === true, 'B puede unirse ya desde donde está');
         await b.ask({ op: 'click', request: { t: 'battle-join-now' } });
       } else {
-        check(await until(async () => b.challenge !== null || b.phase !== 'idle', b), `B habla con Mento: ${JSON.stringify(b.challenge)} (${b.phase})`);
-        if (veteran && b.phase === 'challenged') await b.ask({ op: 'foes', trainer: required(data.roles.single).trainer, second: required(data.roles.single).trainer });
+        if (veteran) await b.ask({ op: 'next-foes', trainer: required(data.roles.single).trainer, second: required(data.roles.single).trainer });
+        check(await until(async () => b.challenge !== null || b.phase !== 'idle', b), `B habla con ${FIRST.who}: ${JSON.stringify(b.challenge)} (${b.phase})`);
       }
     }
     check(await until(async () => a.phase === 'fighting' && b.phase === 'fighting'), 'el combate empieza en los dos');
@@ -1136,22 +1140,22 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     check([pa, pb].every(({ busiest }) => busiest <= 40), 'nadie pasa del límite del servidor');
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
     check([0, 1].every((i) => after[i].run === before[i].run && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya');
-    const marks = await Promise.all([a, b].map(async (p) => [await flag(p, WILL.flag), await flag(p, WILL.door)]));
+    const marks = await Promise.all([a, b].map(async (p) => [await flag(p, FIRST.flag), await flag(p, FIRST.door)]));
     const now = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(now[0])}; B, en ${JSON.stringify(now[1])} (empezó en ${JSON.stringify(startB)})`);
     if (lose) {
       check([pa, pb].every(({ news }) => news.some((n) => n.includes('Habéis perdido'))), 'los dos paneles cuentan la derrota');
-      check(now[0]?.map !== WILL.map && now[1] !== null && (now[1].map !== startB.map || now[1].x !== startB.x || now[1].z !== startB.z), 'cada uno vuelve a su Centro Pokémon: A, por su guion; B, desde donde estaba');
+      check(now[0]?.map !== FIRST.map && now[1] !== null && (now[1].map !== startB.map || now[1].x !== startB.x || now[1].z !== startB.z), 'cada uno vuelve a su Centro Pokémon: A, por su guion; B, desde donde estaba');
       check(after.every((s) => s.mons.every((m) => m.egg || m.hp === m.maxHp)), 'y los cura');
-      check(marks[0][0] === 0, 'A no tiene a Mento como vencido');
+      check(marks[0][0] === 0, `A no tiene a ${FIRST.who} como vencido`);
     } else {
-      check([pa, pb].every(({ news }) => news.some((n) => n.includes(`Habéis vencido a ${will}`))), 'los dos paneles cuentan la victoria');
+      check([pa, pb].every(({ news }) => news.some((n) => n.includes(`Habéis vencido a ${rival}`))), 'los dos paneles cuentan la victoria');
       check([0, 1].every((i) => after[i].money > before[i].money), 'los dos cobran');
       check(gained(before[1], after[1]).some((e) => e > 0), `B gana experiencia (${gained(before[1], after[1]).join(', ')})`);
-      check(marks[0][0] === 1 && marks[0][1] === 1, `el guion de A marca a Mento y abre la puerta (${JSON.stringify(marks[0])})`);
-      if (fromMap) check(marks[1][0] === 0 && marks[1][1] === 0, `la Liga de B no avanza: su Mento sigue sin vencer y la puerta cerrada (${JSON.stringify(marks[1])})`);
+      check(marks[0][0] === 1 && marks[0][1] === 1, `el guion de A marca a ${FIRST.who} y abre la puerta (${JSON.stringify(marks[0])})`);
+      if (fromMap) check(marks[1][0] === 0 && marks[1][1] === 0, `la Liga de B no avanza: su ${FIRST.who} sigue sin vencer y la puerta cerrada (${JSON.stringify(marks[1])})`);
       else check(marks[1][0] === 1 && marks[1][1] === 1, `el guion de B también (${JSON.stringify(marks[1])})`);
-      if (fromMap) check(now[1]?.map === (outside ? startB.map : WILL.map), 'B sigue donde estaba');
+      if (fromMap) check(now[1]?.map === (outside ? startB.map : FIRST.map), 'B sigue donde estaba');
     }
   } finally {
     a.kill();
@@ -1161,34 +1165,35 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
 }
 
 /**
- * Lance, en su sala de la Liga (mapa 305, de pret). Al entrar por abajo, la escena de la sala lleva al jugador 6 casillas al
- * norte, y al pisar la fila 10 (x de 5 a 7) Lance le reta. Al vencerle, su guion lleva al Salón de la Fama (306), y el del
+ * El último de la Liga. Cintia, en Platino, reta al entrar en su sala, a la que se llega desde el ascensor; tras vencerla, un
+ * pasillo lleva al Salón (187). Lance está en la suya (mapa 305, de pret): al entrar por abajo, la escena de la sala lleva al
+ * jugador 6 casillas al norte, y al pisar la fila 10 (x de 5 a 7) Lance le reta. Al vencerle, su guion lleva al Salón de la Fama (306), y el del
  * Salón acaba en `HOFCredits`: `Task_GameClear` pone `FLAG_GAME_CLEAR`, guarda la partida, pasa los créditos y reinicia la
  * consola. Tras el reinicio, «Continuar» lleva a la habitación del jugador (`Location_SetToPlayerRoom`).
  */
 
 /**
- * `sala-liga-lance` (#96): los dos ganan juntos a Lance por el panel y la sala, viéndose en el mapa como en la app, y cada
+ * `sala-liga-campeon` (#96): los dos ganan juntos al Campeón por el panel y la sala, viéndose en el mapa como en la app, y cada
  * juego sigue solo: el Salón de la Fama, el guardado, los créditos y el reinicio. Se comprueba que la partida que queda
  * guardada tiene la Liga ganada, su equipo y ningún personaje ajeno (abriéndola en otro proceso, sin la app), y que tras
  * el reinicio la pareja, la historia compartida y los amigos en el mapa siguen. Para ganar seguro, los rivales del que
  * decide se cambian por el Joven Chano.
  */
 async function championThroughTheRoom(name: string): Promise<void> {
-  const LANCE = required(data.roles.champion);
-  const HALL_OF_FAME = LANCE.hall;
+  const CHAMPION = required(data.roles.champion);
+  const HALL_OF_FAME = CHAMPION.hall;
   console.log(`\n== ${name}`);
   const server = await startLocalServer();
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
   const checkers: Player[] = [];
-  const work = mkdtempSync(join(tmpdir(), 'sslink-lance-'));
+  const work = mkdtempSync(join(tmpdir(), 'sslink-campeon-'));
   try {
     await Promise.all([a.label, b.label]);
     await Promise.all([a.boot(), b.boot()]);
     await Promise.all([a, b].map(p => prepare(p, name)));
     for (const p of [a, b]) await p.ask({ op: 'code' });
     await b.ask({ op: 'rename', money: 77777 });
-    for (const p of [a, b]) await p.ask({ op: 'travel', map: LANCE.map, x: LANCE.x, y: LANCE.y, facing: 0 });
+    for (const p of [a, b]) await p.ask({ op: 'travel', map: CHAMPION.map, x: CHAMPION.x, y: CHAMPION.y, facing: 0 });
     await Promise.all([a.ask({ op: 'app', url: server.url, name: 'Ana', onMap: true }), b.ask({ op: 'app', url: server.url, name: 'Samuel', onMap: true })]);
     await Promise.all([a.ask({ op: 'enter', code: 'PRUEBA' }), b.ask({ op: 'enter', code: 'PRUEBA' })]);
     const room = new Room(a, b);
@@ -1210,17 +1215,16 @@ async function championThroughTheRoom(name: string): Promise<void> {
     check(await until(async () => (await panel(b)).panel?.duo?.asked?.name === 'Ana'), 'a B le llega la petición');
     await b.ask({ op: 'click', request: { t: 'duo-answer', yes: true } });
     check(await until(async () => (await friend(a))?.duo?.state === 'partner' && (await friend(b))?.duo?.state === 'partner'), 'ya son pareja');
-    await b.ask({ op: 'click', request: { t: 'duo-settings', settings: { difficulty: 'Normal', bosses: null, trainers: null } } });
-    check(await until(async () => (await panel(a)).panel?.duo?.partner?.settings?.trainers === null), 'los dos juegan con los niveles originales');
+    await originalLevels(b, async () => (await panel(a)).panel?.duo?.partner?.settings, until);
     await room.step(300);
-    check(await until(async () => ((await friends(a))?.length ?? 0) > 0 && ((await friends(b))?.length ?? 0) > 0), 'cada uno ve al otro en la sala de Lance');
+    check(await until(async () => ((await friends(a))?.length ?? 0) > 0 && ((await friends(b))?.length ?? 0) > 0), `cada uno ve al otro en la sala de ${CHAMPION.who}`);
     await room.shot(`${name}-sala`);
 
-    // A sube hasta Lance y su combate espera; luego B, que entra a su lado desde su propio combate retenido.
-    check(await until(async () => a.challenge?.seat === LANCE.seat, [['UP', 'A'], []]), `A llega a Lance y su combate espera: ${JSON.stringify(a.challenge)}`);
-    const lance = a.challenge?.names[0] ?? 'Lance';
+    // A sube hasta el Campeón y su combate espera; luego B, que entra a su lado desde su propio combate retenido.
+    check(await until(async () => a.challenge?.seat === CHAMPION.seat, [['UP', 'A'], []]), `A llega a ${CHAMPION.who} y su combate espera: ${JSON.stringify(a.challenge)}`);
+    const rival = a.challenge?.names[0] ?? CHAMPION.who;
     await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer, second: required(data.roles.single).trainer });
-    check(await until(async () => b.challenge !== null || b.phase !== 'idle', [[], ['UP', 'A']]), `B llega a Lance: ${JSON.stringify(b.challenge)} (${b.phase})`);
+    check(await until(async () => b.challenge !== null || b.phase !== 'idle', [[], ['UP', 'A']]), `B llega a ${CHAMPION.who}: ${JSON.stringify(b.challenge)} (${b.phase})`);
     check(await until(async () => a.phase === 'fighting' && b.phase === 'fighting'), 'el combate empieza en los dos');
     const beside = await Promise.all([scripted(a), scripted(b)]);
     check(beside[0] === 0 && beside[1] === 1, `decide A, y B entra desde su propio combate (${beside.join(', ')})`);
@@ -1303,7 +1307,7 @@ async function championThroughTheRoom(name: string): Promise<void> {
     check(able.every((x) => x === true), `los combates en pareja siguen disponibles (${able.join(', ')})`);
     const [pa, pb] = await Promise.all([panel(a), panel(b)]);
     for (const [p, { news, busiest }] of [['A', pa], ['B', pb]] as const) console.log(`      ${p}: «${news.join('» «')}» · ${busiest} mensajes en el segundo de más`);
-    check([pa, pb].every(({ news }) => news.some((n) => n.includes(`Habéis vencido a ${lance}`))), 'los dos paneles cuentan la victoria');
+    check([pa, pb].every(({ news }) => news.some((n) => n.includes(`Habéis vencido a ${rival}`))), 'los dos paneles cuentan la victoria');
     check([pa, pb].every(({ busiest }) => busiest <= 40), 'nadie pasa del límite del servidor');
     await room.shot(`${name}-fin`);
   } finally {
@@ -1455,7 +1459,7 @@ async function main(): Promise<void> {
   const skipped: string[] = [];
   for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) {
     try {
-      await (name.startsWith('solo-') ? soloScenario(name) : name === 'sala-liga-lance' ? championThroughTheRoom(name) : name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
+      await (name.startsWith('solo-') ? soloScenario(name) : name === 'sala-liga-campeon' ? championThroughTheRoom(name) : name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
     } catch (error) {
       if (!(error instanceof UnavailableTest)) throw error;
       skipped.push(name + ': ' + error.message);
