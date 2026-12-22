@@ -39,6 +39,7 @@ import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/me
 import { battleButton } from '../battle/field';
 import type { WirePacket } from './orders';
 import { Player, type Point, type Save } from './remote';
+import { Stall } from './stall';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -101,6 +102,9 @@ class Room {
     if (shotsDir) await Promise.all([this.a, this.b].map((p) => p.ask({ op: 'shot', file: join(shotsDir, `${name}-${p.name}.png`) })));
   }
 }
+
+/** Cuántos fotogramas seguidos sin paquetes nuevos son un combate parado: más de minuto y medio de juego. */
+const NO_NEWS = 6000;
 
 let failures = 0;
 const check = (ok: boolean, what: string) => {
@@ -321,7 +325,7 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
   for (let i = 0; i < 400 && fighting(); i++) {
     if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
     const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
-    if (room.time - last > (room.left ? 40_000 : 6000)) return false;
+    if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
     if (room.time - last < 400 || (room.left && i % 6 < 5)) {
       for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) if (fighting()) await room.tap(p);
       // Sin el otro no se sabe si avanza: por si ha entrado en un menú, que puede tener otro encima.
@@ -1025,6 +1029,34 @@ async function sharing(name: string): Promise<void> {
   }
 }
 
+/**
+ * Juega el combate por los dos, por el panel y la sala. Aquí los paquetes no pasan por la herramienta: se prueba todo, y si
+ * ninguno de los dos paneles manda nada nuevo en `NO_NEWS` fotogramas, se deja, con una captura de dónde se ha parado.
+ */
+async function fightThroughTheRoom(room: Room, name: string, lose = false): Promise<boolean> {
+  // Al perder, cuando cae el primero, «Elige un Pokémon» espera a otro: como en `fight`, se quita el aviso, se prueba con un
+  // hueco y se toca «Cambiar».
+  const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
+  const players = [room.a, room.b];
+  const stall = new Stall(NO_NEWS);
+  let done = false;
+  for (let i = 0; i < 260 && !done; i++) {
+    for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
+    if (lose) for (const p of [[236, 180], [236, 180], slots[i % slots.length], [128, 110]] as Point[]) await room.tap(p, p, 40);
+    await room.press('B', 30);
+    done = players.every((p) => p.phase === 'idle');
+    if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
+    const sent = await Promise.all(players.map((p) => p.ask<{ packets: number }>({ op: 'panel' })));
+    if (!done && stall.stuck(sent.reduce((sum, { packets }) => sum + packets, 0), room.time)) {
+      await room.shot(`${name}-parado`);
+      check(false, `el combate no avanza: ${NO_NEWS} fotogramas sin que nadie mande nada nuevo (${players.map((p) => p.phase).join(', ')})`);
+      return false;
+    }
+  }
+  check(done, 'el combate acaba en los dos juegos');
+  return done;
+}
+
 /** Los niveles originales, donde haya dificultad: con la igualación de fábrica, el contrario sube y el guion automático tarda. */
 async function originalLevels(b: Player, settingsOfA: () => Promise<DuoSettings | undefined>, until: (ok: () => Promise<boolean>) => Promise<boolean>): Promise<void> {
   if ('ausente' in data.roles.boss) return;
@@ -1119,18 +1151,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
     const beside = await Promise.all([scripted(a), scripted(b)]);
     if (fromMap) check(beside[0] === 0 && beside[1] === 0, `decide A, y B se une desde el mapa, sin su guion (${beside.join(', ')})`);
     else check(veteran ? beside[0] === 1 && beside[1] === 0 : beside[0] === 0 && beside[1] === 1, `${veteran ? 'A, que ya ha ganado la Liga, entra a su lado y decide B' : 'decide A, y B entra desde su propio combate'} (${beside.join(', ')})`);
-    let done = false;
-    // Al perder, cuando cae el primero, «Elige un Pokémon» espera a otro: como en `fight`, se quita el aviso, se prueba con
-    // un hueco y se toca «Cambiar».
-    const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
-    for (let i = 0; i < 260 && !done; i++) {
-      for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
-      if (lose) for (const p of [[236, 180], [236, 180], slots[i % slots.length], [128, 110]] as Point[]) await room.tap(p, p, 40);
-      await room.press('B', 30);
-      done = a.phase === 'idle' && b.phase === 'idle';
-      if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
-    }
-    check(done, 'el combate acaba en los dos juegos');
+    if (!(await fightThroughTheRoom(room, name, lose))) return;
     for (let i = 0; i < 60; i++) await room.press(i % 3 ? 'A' : 'B');
     for (let i = 0; i < 20; i++) await room.press('B', 40);
     await room.step(600);
@@ -1228,14 +1249,7 @@ async function championThroughTheRoom(name: string): Promise<void> {
     check(await until(async () => a.phase === 'fighting' && b.phase === 'fighting'), 'el combate empieza en los dos');
     const beside = await Promise.all([scripted(a), scripted(b)]);
     check(beside[0] === 0 && beside[1] === 1, `decide A, y B entra desde su propio combate (${beside.join(', ')})`);
-    let done = false;
-    for (let i = 0; i < 260 && !done; i++) {
-      for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
-      await room.press('B', 30);
-      done = a.phase === 'idle' && b.phase === 'idle';
-      if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
-    }
-    check(done, 'el combate acaba en los dos juegos');
+    if (!(await fightThroughTheRoom(room, name))) return;
     const cleared = await Promise.all([a, b].map((p) => flag(p, data.clear)));
     check(cleared.every((c) => c === 0), 'ninguno había ganado la Liga');
 
@@ -1413,15 +1427,7 @@ async function throughTheRoom(name: string): Promise<void> {
       check(a.phase === 'fighting' && b.phase === 'fighting', `durante un corte de ${seconds} segundos los dos esperan`);
       await b.ask({ op: 'enter', code: 'PRUEBA' });
     }
-    // Aquí los paquetes no pasan por la herramienta: no se sabe si algo avanza, y se prueba todo.
-    let done = false;
-    for (let i = 0; i < 260 && !done; i++) {
-      for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
-      await room.press('B', 30);
-      done = a.phase === 'idle' && b.phase === 'idle';
-      if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
-    }
-    check(done, 'el combate acaba en los dos juegos');
+    if (!(await fightThroughTheRoom(room, name))) return;
     for (let i = 0; i < 40; i++) await room.press(i % 3 ? 'A' : 'B');
     for (let i = 0; i < 20; i++) await room.press('B', 40); // por si con A se ha puesto a hablar con alguien
     await room.step(600);

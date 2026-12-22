@@ -171,7 +171,7 @@ async function main(): Promise<void> {
       case 'click':
         return app!.click(o.request);
       case 'panel':
-        return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest() };
+        return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest(), packets: app!.packets() };
       case 'shot':
         if (image) png(o.file, image);
         return null;
