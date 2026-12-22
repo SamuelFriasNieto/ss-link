@@ -13,7 +13,7 @@ Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (A
 
 **`Story` gana `trainers()` y un segundo argumento en `catchUp`:** los entrenadores corrientes vencidos, por su número, con las mismas reglas que los jefes. Nunca se quita una marca, y solo se escribe con el mapa libre. No se cuentan uno a uno: no salen en lo que devuelve `catchUp`, ni el panel dice nada.
 
-**Cuáles son corrientes es dato del juego** (`story/trainers.ts`, 394 números sacados de pret):
+**Cuáles son corrientes es dato del juego** (`games/<programa>/trainers.ts`, sacado de pret: 394 números en HG/SS y 401 en Platino):
 
 - Los personajes de los mapas que retan al verte (`std_trainer`).
 - Los que tienen guion propio pero el juego marca igual: las cuatro disfrazadas del gimnasio de Ciudad Fucsia, una Bella del Centro Pokémon de Ciudad Olivo y una recluta de la Torre Radio.
