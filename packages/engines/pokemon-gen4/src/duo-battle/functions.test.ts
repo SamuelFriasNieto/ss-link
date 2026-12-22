@@ -1,7 +1,7 @@
 import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
-import { type BattleCode, type BattleFunction, findBattleCode, findPokedexGetter, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild, WALK_READS_TASK } from './functions';
+import { type BattleCode, type BattleFunction, findBattleCode, findPokedexGetter, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild } from './functions';
 import { REPLACED_FUNCTIONS } from './program';
 
 const PART = { name: 'main', base: 0x02000000, size: 0x110000 };
@@ -85,31 +85,42 @@ test('la Pokédex de la partida se encuentra dentro de lo que prepara un combate
 
 describe('los salvajes en pareja', () => {
   const AT = { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108, roamers: 0x0202d9c4 };
-  const wild = (pointsTo?: number, skip?: keyof typeof AT) => {
+  const HGSS_PART = 21;
+  const PT_PART = 25;
+  const find = (view: MemoryView, part = HGSS_PART) => findWildCode(view, part);
+  const wild = (pointsTo?: number, skip?: keyof typeof AT, form = 0) => {
     const { view } = game();
     const dv = new DataView(view.raw.buffer);
-    writeFakeWildCode(AT, (a, v) => dv.setUint16(a - PART.base, v, true), (a, v) => dv.setUint32(a - PART.base, v, true), pointsTo === undefined ? {} : { pointsTo });
+    writeFakeWildCode(AT, (a, v) => dv.setUint16(a - PART.base, v, true), (a, v) => dv.setUint32(a - PART.base, v, true), { ...(pointsTo === undefined ? {} : { pointsTo }), form, part: form ? PT_PART : HGSS_PART });
     if (skip) view.raw.fill(0, AT[skip] - PART.base, AT[skip] - PART.base + 0x40);
     return view;
   };
 
   test('encuentra la tarea del salvaje y dónde la elige el encuentro de andar', () => {
-    expect(findWildCode(wild())).toEqual({ fn: AT, wildTaskAt: ((AT.walkEncounter + WALK_READS_TASK + 4) & ~3) + 16 });
+    expect(find(wild())).toEqual({ fn: AT, wildTaskAt: AT.walkEncounter + 0x84 });
   });
 
   test.each(['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const)('sin %s no hay salvajes en pareja', (name) => {
-    expect(findWildCode(wild(undefined, name))).toBeNull();
+    expect(find(wild(undefined, name))).toBeNull();
+  });
+
+  test('en Platino, otras dos funciones y otra parte de la partida, también con nuestro código ya puesto (#226)', () => {
+    const found = find(wild(undefined, undefined, 1), PT_PART)!;
+    expect(found).toEqual({ fn: AT, wildTaskAt: AT.walkEncounter + 0x64 });
+    expect(unpackWild(packWild(found), wild(0x023d9001, undefined, 1), PT_PART)).toEqual(found);
+    // La función que da la parte 21 es allí otra cosa.
+    expect(find(wild(undefined, undefined, 1), HGSS_PART)).toBeNull();
   });
 
   test('si el encuentro de andar no elige esa tarea, no se toca', () => {
-    expect(findWildCode(wild(0x02012345))).toBeNull();
+    expect(find(wild(0x02012345))).toBeNull();
   });
 
   test('con nuestro código ya puesto, el literal señala al nuestro, pero se sabe dónde estaba todo', () => {
-    const found = findWildCode(wild())!;
+    const found = find(wild())!;
     const patched = wild(0x023d9001);
-    expect(unpackWild(packWild(found), patched)).toEqual(found);
-    expect(unpackWild(packWild(null), patched)).toBeNull();
-    expect(unpackWild(packWild({ ...found, fn: { ...found.fn, createMon: found.fn.wildTask } }), patched)).toBeNull();
+    expect(unpackWild(packWild(found), patched, HGSS_PART)).toEqual(found);
+    expect(unpackWild(packWild(null), patched, HGSS_PART)).toBeNull();
+    expect(unpackWild(packWild({ ...found, fn: { ...found.fn, createMon: found.fn.wildTask } }), patched, HGSS_PART)).toBeNull();
   });
 });

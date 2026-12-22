@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { dataFor, games, hasExp, hasMap, hasStory, isComplete, parseGame } from './game';
+import { dataFor, games, hasDuo, hasExp, hasMap, hasStory, hasWildDuo, isComplete, parseGame } from './game';
 import raw from './games/hgss/game.json';
 import pt from './games/pt/game.json';
 import { loadVersions } from './versions';
@@ -40,6 +40,17 @@ test('el reparto y el tope se ofrecen con sus datos, aunque falten los de los co
   expect(hasExp(dataFor('platinum'))).toBe(true);
   for (const key of ['battleOverlay', 'badges', 'profile', 'archives', 'freeFrom']) expect(hasExp(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
   expect(() => parseGame({ ...pt, archives: { ...pt.archives, growth: '' } })).toThrow(/growth/);
+});
+
+test('los salvajes en pareja de Platino: su Repelente, su mochila y el Pokéradar (#226)', () => {
+  const platinum = dataFor('platinum');
+  expect(hasDuo(platinum) && hasWildDuo(platinum)).toBe(true);
+  expect(platinum).toMatchObject({ repel: { part: 25, offset: 0x14f }, radar: { chain: 0x94, active: 0x10 }, ballSlots: 15 });
+  // La mochila son sus ocho bolsillos y el objeto registrado.
+  const { bag, itemPocket, ballPocket } = pt;
+  expect(bag).toEqual({ at: itemPocket.at, size: (165 + 50 + 100 + 12 + 40 + 64 + 15 + 30) * 4 + 4, balls: ballPocket.at });
+  expect(dataFor('heart-gold').radar).toBeUndefined();
+  expect(() => parseGame({ ...pt, radar: { chain: 148 } })).toThrow(/radar/);
 });
 
 test('valida los datos antes de usarlos', () => {

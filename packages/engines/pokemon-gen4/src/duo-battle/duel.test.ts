@@ -1,20 +1,22 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { DuoBattle, DuoSettings } from '@ss-link/family-pokemon';
+import type { DuoSettings } from '@ss-link/family-pokemon';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, INTRO, ROAMERS, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
-import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
-import { dataFor, type DuoProgram, game, hasDuo } from '../game';
+import { dataFor, type DuoProgram, game, hasDuo, type WildDuoProgram } from '../game';
 import { findBattleCode } from './functions';
 import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, FOUND, OV, PARTY, PHASE, TRAINER_SIZE, TYPE } from './program';
 import { fakeBagOverlay, fakeBattleOverlay, ROOM_AT } from '../test/fake-code';
 import { findCatchSites } from './catch';
-import { ENCOUNTERS } from './wild';
+import { ENCOUNTERS } from '../wild/encounters';
+import { SINNOH } from '../wild/sinnoh-table';
 import { PACKET } from './wire';
 
 const SETUP = game.setup;
+const BAG = game.bag;
+const BALL_SLOTS = game.ballSlots;
 const BLOCK_ADDR = (0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
 const BOX_ADDR = BLOCK_ADDR + BOX_AT;
 let now = 0;
@@ -623,7 +625,7 @@ describe('dos salvajes (ADR 0050)', () => {
     for (let i = 0; i < 12; i++) g.dv.setUint16(ENCOUNTER_TABLE + ENCOUNTERS.day + i * 2 - 0x02000000, i < 2 ? RATTATA : PIDGEY, true);
   };
   const near = () => {
-    duel = new Duel({ ...g.deps(() => now), hour: () => 12, random: () => 0.5 });
+    duel = new Duel({ ...g.deps(() => now), random: () => 0.5 });
     duel.expect(true, true);
     table();
   };
@@ -1123,6 +1125,102 @@ describe('en Platino, con sus números (#223)', () => {
     expect(g.r(box('setup') + program.poketch!.setup)).toBe(ADDR.profile - program.profile.at + program.poketch!.save);
   });
 
+  describe('los salvajes en pareja (#226)', () => {
+    const [STARLY, SHINX] = [396, 403];
+    const CHAIN = 0x022bb000;
+    const wildProgram = pt as WildDuoProgram;
+    beforeEach(async () => {
+      g.put(ENCOUNTER_TABLE, new Uint8Array(SINNOH.size));
+      g.w(ENCOUNTER_TABLE, 30);
+      for (let i = 0; i < 12; i++) g.w(ENCOUNTER_TABLE + 4 + i * 8, 4, i ? SHINX : STARLY);
+      // Lo que cambia a otras horas, igual que la lista.
+      for (const [at, species] of [[SINNOH.day, SHINX], [SINNOH.night, SHINX]]) g.w(ENCOUNTER_TABLE + at, species, species);
+      g.w(ADDR.field + 0x94, CHAIN);
+      g.field = { ...g.field, busy: false };
+      duel = new Duel({ ...g.deps(() => now), random: () => 0.5 });
+      duel.expect(true, true);
+      await new Promise((r) => setTimeout(r, 0));
+      frames(5);
+    });
+    const met = (type = 0) => {
+      g.wildEncounter(mon(80, { species: STARLY, level: 4 }), type);
+      frames(1);
+    };
+
+    test('el encuentro de andar espera, con el segundo de la tabla de Sinnoh, y son dos contra dos', () => {
+      expect(duel.wildReady()).toBe(true);
+      met();
+      expect(duel.challenge()?.wild?.species).toEqual([STARLY, SHINX]);
+      duel.fightTogether();
+      frames(30);
+      expect(box('phase')).toBe(PHASE.fight);
+      expect(g.log).toContain(`createMon ${SHINX} 4`);
+    });
+
+    test('con el Pokéradar en marcha no se retiene ninguno ni se une a los de la pareja', () => {
+      g.w(CHAIN + 0x10, 1);
+      frames(1);
+      expect([box('armedWild'), duel.wildReady()]).toEqual([0, false]);
+      met();
+      expect(duel.phase()).not.toBe('challenged');
+      g.w(CHAIN + 0x10, 0);
+    });
+
+    test('un salvaje fuera de las matas tampoco: el juego borra la cadena un fotograma antes de empezar el combate', () => {
+      g.w(CHAIN + 0x10, 1);
+      frames(1);
+      g.w(CHAIN + 0x10, 0);
+      // Crear el salvaje puede cruzar un fotograma: ya no hay cadena y aún no hay combate.
+      frames(1);
+      expect(box('armedWild')).toBe(0);
+      g.field = { ...g.field, busy: true };
+      frames(60);
+      expect(box('armedWild')).toBe(0);
+      g.field = { ...g.field, busy: false };
+      frames(30);
+      expect(box('armedWild')).toBe(1);
+    });
+
+    test('al acabar la cadena, vuelven a esperar', () => {
+      g.w(CHAIN + 0x10, 1);
+      frames(1);
+      g.w(CHAIN + 0x10, 0);
+      frames(30);
+      expect([box('armedWild'), duel.wildReady()]).toEqual([1, true]);
+    });
+
+    test.each([['un errante', 0x100], ['el Gran Pantano', 0x20], ['con acompañante', 0x4a]])('%s sigue a solas', (_what, type) => {
+      met(type);
+      expect(duel.phase()).not.toBe('challenged');
+    });
+
+    test('con un Repelente activo no se une: sus pasos van en otro sitio que en HG/SS', () => {
+      g.put(ROAMERS + 0x65, [100]);
+      expect(duel.wildReady()).toBe(true);
+      g.put(ROAMERS + 0x14f, [100]);
+      expect(duel.wildReady()).toBe(false);
+    });
+
+    test('las Balls del compañero vuelven al bolsillo de Platino, sin tocar el siguiente', () => {
+      const balls = ADDR.profile - program.profile.at + wildProgram.bag.balls;
+      const next = balls + wildProgram.ballSlots * 4;
+      g.put(balls, [4, 0, 5, 0]);
+      g.put(next, [57, 0, 3, 0]);
+      met();
+      duel.fightTogether();
+      frames(30);
+      g.w(BLOCK_ADDR + CATCH_DATA.throws, 1, 4 | (2 << CATCH.sideShift));
+      g.w(ADDR.setup + program.setup.result, 5);
+      frames(1);
+      g.runWild(3);
+      g.field = { ...g.field, busy: false };
+      g.w(ADDR.field + 0x10, 0);
+      frames(80);
+      expect([...g.bytes(balls, 4)]).toEqual([4, 0, 6, 0]);
+      expect([...g.bytes(next, 4)]).toEqual([57, 0, 3, 0]);
+    });
+  });
+
   test('la pantalla táctil es la de siempre: en Platino, cada sitio que mira la Frontera Batalla salta como si no lo fuera', () => {
     // Los siete, como están en el juego: la comprobación, y dónde está su salto.
     const checks: [number[], number][] = [
@@ -1212,9 +1310,8 @@ describe('en Platino, con sus números (#223)', () => {
     expect(inLeague.ahead()).toEqual(['league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
   });
 
-  test('ni salvajes, ni la Liga de HeartGold y SoulSilver', () => {
-    const offered: DuoBattle = duel;
-    expect([box('armedWild'), offered.wildReady, offered.ahead?.()]).toEqual([0, undefined, []]);
+  test('sin la Liga de HeartGold y SoulSilver', () => {
+    expect(duel.ahead()).toEqual([]);
     // El 245 es Mento en HG/SS, y un entrenador cualquiera en Platino.
     againstTrainer(245);
     expect(duel.challenge()).not.toHaveProperty('seat');

@@ -87,6 +87,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
   partnerFlag?: number;
   /** El Pokérreloj, solo de Platino: dónde apunta a él un combate (`FieldBattleDTO.poketch`) y dónde está en la partida. */
   poketch?: { setup: number; save: number };
+  /** El Pokéradar, solo de Platino: en el mapa en marcha, dónde señala su cadena (`RadarChain`), y en ella, si está en marcha. */
+  radar?: { chain: number; active: number };
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
   wildSpecial?: WildSpecial;
@@ -123,7 +125,7 @@ export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[n
 export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every(key => program[key] !== undefined);
 
 /** Lo que hacen falta además los salvajes en pareja (ADR 0050). */
-const wildDuoKeys = ['setupBag', 'setupStorage', 'battleResult', 'repel', 'bag', 'ballSlots'] as const;
+const wildDuoKeys = ['bagOverlay', 'setupBag', 'setupStorage', 'battleResult', 'repel', 'bag', 'ballSlots'] as const;
 export type WildDuoProgram = DuoProgram & Pick<Game, (typeof wildDuoKeys)[number]>;
 export const hasWildDuo = (program: DuoProgram): program is WildDuoProgram => wildDuoKeys.every(key => program[key] !== undefined);
 
@@ -151,6 +153,7 @@ export function parseGame(value: unknown): Program {
   if (data.footer?.partCount !== undefined) natural(data.footer.partCount, 'footer.partCount');
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
   if (data.poketch !== undefined) for (const key of ['setup', 'save'] as const) natural(data.poketch[key], 'poketch.' + key);
+  if (data.radar !== undefined) for (const key of ['chain', 'active'] as const) natural(data.radar[key], 'radar.' + key);
   if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);
   if (data.wildSpecial !== undefined) {
     const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;

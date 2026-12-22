@@ -1,10 +1,6 @@
-import { game } from '../game';
 // La mochila de la partida en los salvajes en pareja (ADR 0050): las Balls que el juego del retado ha gastado de la suya
 // pero eran del compañero, o que se han devuelto sin lanzarse, y las que el compañero ha lanzado y su juego no ha restado.
 
-/** En el bloque de la partida: la mochila entera (como la copia el juego al combate) y su bolsillo de Balls. */
-export const BAG = game.bag;
-export const BALL_SLOTS = game.ballSlots;
 const MAX_COUNT = 999;
 const SLOT = 4;
 
@@ -13,14 +9,15 @@ const SLOT = 4;
  * ninguno vacío entre medias. Lo que no cabe o no hay, no cambia nada.
  */
 export function addBalls(pocket: Uint8Array, item: number, delta: number): Uint8Array {
-  const slots = Array.from({ length: BALL_SLOTS }, (_, i) => {
+  const room = Math.floor(pocket.length / SLOT);
+  const slots = Array.from({ length: room }, (_, i) => {
     const dv = new DataView(pocket.buffer, pocket.byteOffset + i * SLOT, SLOT);
     return { item: dv.getUint16(0, true), count: dv.getUint16(2, true) };
   }).filter((s) => s.item !== 0 && s.count > 0);
   const slot = slots.find((s) => s.item === item);
   if (slot) slot.count = Math.max(0, Math.min(MAX_COUNT, slot.count + delta));
-  else if (delta > 0 && slots.length < BALL_SLOTS) slots.push({ item, count: Math.min(MAX_COUNT, delta) });
-  const out = new Uint8Array(BALL_SLOTS * SLOT);
+  else if (delta > 0 && slots.length < room) slots.push({ item, count: Math.min(MAX_COUNT, delta) });
+  const out = new Uint8Array(room * SLOT);
   const dv = new DataView(out.buffer);
   slots
     .filter((s) => s.count > 0)
@@ -38,7 +35,7 @@ export function addBalls(pocket: Uint8Array, item: number, delta: number): Uint8
  */
 export function refundsFor(start: Uint8Array, throws: readonly { item: number; thrower: number; back: boolean }[]): number[] {
   const has = new Map<number, number>();
-  for (let i = 0; i < BALL_SLOTS; i++) {
+  for (let i = 0; i < Math.floor(start.length / SLOT); i++) {
     const dv = new DataView(start.buffer, start.byteOffset + i * SLOT, SLOT);
     if (dv.getUint16(0, true)) has.set(dv.getUint16(0, true), dv.getUint16(2, true));
   }

@@ -188,6 +188,8 @@ export const pt: TestData = {
   // Pueblo Arena: delante de una criadora que no se mueve, y en medio del pueblo.
   dialogue: { map: 418, x: 183, y: 853 },
   outside: { map: 418, x: 189, y: 856 },
+  // Ruta 201.
+  grass: { map: 342, x: 146, y: 854 },
   roles: {
     // El joven Michael (Tonio en español), en la Ruta 203: Kricketot y Zubat.
     approaching: { trainer: 4, map: 344, x: 201, y: 750, size: 2, walk: 'RIGHT' },

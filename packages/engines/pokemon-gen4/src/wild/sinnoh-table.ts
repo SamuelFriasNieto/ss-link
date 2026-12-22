@@ -1,7 +1,8 @@
 // La tabla de salvajes de Platino (`WildEncounters` de github.com/pret/pokeplatinum), con otra forma que la de HG/SS:
 // una lista de hierba de la que cada cosa cambia unos huecos, y cada grupo de agua con su tasa.
 import type { WildGroup, WildHere, WildMethod, WildVariant } from '@ss-link/family-pokemon';
-import { group, LAND_RATES, periodOf, type Slot, SURF_RATES } from './encounters';
+import type { WildSlots } from '../duo-battle/wild';
+import { aroundNow, type DayPeriod, group, LAND_RATES, periodOf, type Slot, SURF_RATES } from './encounters';
 
 export const SINNOH = {
   size: 0x1a8, landRate: 0x00, land: 0x04, swarm: 0x64, day: 0x6c, night: 0x74, radar: 0x7c, surf: 0xcc, oldRod: 0x124, goodRod: 0x150, superRod: 0x17c,
@@ -33,11 +34,50 @@ export interface Special {
 }
 export const NOTHING_SPECIAL: Special = { swarm: false, daily: null };
 
+const u32 = (table: Uint8Array, at: number): number => new DataView(table.buffer, table.byteOffset, table.byteLength).getUint32(at, true);
+
+/** La lista de hierba, y los huecos que cambia cada cosa. */
+function grassOf(table: Uint8Array, special: Special) {
+  const base: Slot[] = LAND_RATES.map((chance, i) => {
+    const at = SINNOH.land + i * SLOT.size;
+    return { species: u32(table, at + SLOT.species), min: table[at], max: table[at], chance };
+  });
+  /** Los huecos que de verdad cambian de especie, con la nueva. */
+  const changed = (slots: number[], species: (number | null)[]) =>
+    new Map(slots.flatMap((slot, i) => (species[i] === null || species[i] === base[slot].species ? [] : [[slot, { ...base[slot], species: species[i] }] as const])));
+  const list = (at: number, slots: number[]) => slots.map((_, i) => u32(table, at + i * 4));
+
+  const day = changed(HOUR_SLOTS, list(SINNOH.day, HOUR_SLOTS));
+  const night = changed(HOUR_SLOTS, list(SINNOH.night, HOUR_SLOTS));
+  const swarm = changed(SWARM_SLOTS, list(SINNOH.swarm, SWARM_SLOTS));
+  const daily = special.daily && changed(DAILY_SLOTS, special.daily);
+  const radar = changed(RADAR_SLOTS, list(SINNOH.radar, RADAR_SLOTS));
+  /** Lo que sale al andar en esa franja. */
+  const at = (period: DayPeriod): Slot[] => {
+    const active = [period === 'day' ? day : period === 'night' ? night : null, special.swarm ? swarm : null, daily];
+    return base.map((slot, i) => active.find((c) => c?.has(i))?.get(i) ?? slot);
+  };
+  return { day, night, swarm, daily, radar, at };
+}
+
+const waterSlots = (table: Uint8Array, at: number, rates: number[]): Slot[] =>
+  rates.map((chance, i) => {
+    const slot = at + 4 + i * SLOT.size;
+    return { species: u32(table, slot + SLOT.species), min: table[slot + 1], max: table[slot], chance };
+  });
+
+/** Los huecos de andar y de Surf, para elegir el segundo salvaje en pareja (con el Pokéradar en marcha no los hay). */
+export function sinnohSlots(table: Uint8Array, hour: number, special: Special = NOTHING_SPECIAL): WildSlots | null {
+  if (table.length < SINNOH.size) return null;
+  return {
+    land: u32(table, SINNOH.landRate) ? aroundNow(hour).map(grassOf(table, special).at) : [],
+    surf: u32(table, SINNOH.surf) ? waterSlots(table, SINNOH.surf, SURF_RATES) : [],
+  };
+}
+
 /** Los salvajes de la tabla cargada a esa hora de la consola, o null si no cuadra. */
 export function readSinnohEncounters(table: Uint8Array, hour: number, special: Special = NOTHING_SPECIAL): WildHere | null {
   if (table.length < SINNOH.size) return null;
-  const dv = new DataView(table.buffer, table.byteOffset, table.byteLength);
-  const u32 = (at: number) => dv.getUint32(at, true);
   const groups: WildGroup[] = [];
   let period: WildHere['period'] = null;
   /** Añade el grupo si tiene algo; false si no cuadra. */
@@ -47,37 +87,17 @@ export function readSinnohEncounters(table: Uint8Array, hour: number, special: S
     return g !== null;
   };
 
-  if (u32(SINNOH.landRate)) {
-    const base: Slot[] = LAND_RATES.map((chance, i) => {
-      const at = SINNOH.land + i * SLOT.size;
-      return { species: u32(at + SLOT.species), min: table[at], max: table[at], chance };
-    });
-    /** Los huecos que de verdad cambian de especie, con la nueva. */
-    const changed = (slots: number[], species: (number | null)[]) =>
-      new Map(slots.flatMap((slot, i) => (species[i] === null || species[i] === base[slot].species ? [] : [[slot, { ...base[slot], species: species[i] }] as const])));
-    const list = (at: number, slots: number[]) => slots.map((_, i) => u32(at + i * 4));
-
+  if (u32(table, SINNOH.landRate)) {
+    const { day, night, swarm, daily, radar, at } = grassOf(table, special);
     const now = periodOf(hour);
-    const day = changed(HOUR_SLOTS, list(SINNOH.day, HOUR_SLOTS));
-    const night = changed(HOUR_SLOTS, list(SINNOH.night, HOUR_SLOTS));
     if (day.size || night.size) period = now;
-    const swarm = changed(SWARM_SLOTS, list(SINNOH.swarm, SWARM_SLOTS));
-    const daily = special.daily && changed(DAILY_SLOTS, special.daily);
-    const radar = changed(RADAR_SLOTS, list(SINNOH.radar, RADAR_SLOTS));
-
-    const active = [now === 'day' ? day : now === 'night' ? night : null, special.swarm ? swarm : null, daily];
-    if (!add('grass', base.map((slot, i) => active.find((c) => c?.has(i))?.get(i) ?? slot))) return null;
+    if (!add('grass', at(now))) return null;
     const variant = (name: WildVariant, slots: Map<number, Slot>, isActive?: boolean) =>
       add('grass', [...slots.values()], { variant: name, ...(isActive === undefined ? {} : { active: isActive }) });
     if (!variant('swarm', swarm, special.swarm) || (daily && !variant('daily', daily, true)) || !variant('poke-radar', radar)) return null;
   }
   for (const [method, at, rates] of WATER) {
-    if (!u32(at)) continue;
-    const slots = rates.map((chance, i) => {
-      const slot = at + 4 + i * SLOT.size;
-      return { species: u32(slot + SLOT.species), min: table[slot + 1], max: table[slot], chance };
-    });
-    if (!add(method, slots)) return null;
+    if (u32(table, at) && !add(method, waterSlots(table, at, rates))) return null;
   }
   return { period, groups };
 }

@@ -1,7 +1,7 @@
 // El código de un combate en pareja, de mentira, para los tests: cada función con su huella, puesta donde se diga y con
 // los saltos y las constantes que la distinguen de las que empiezan igual.
 import { CATCH_FUNCTIONS, ROOM } from '../duo-battle/catch';
-import { type BattleFunction, PRINTS, WALK_READS_TASK, WILD_PRINTS } from '../duo-battle/functions';
+import { type BattleFunction, PRINTS, type WildFunction, wildPrints } from '../duo-battle/functions';
 
 export const FAKE_POINTERS = { commands: 0x021d416c, sync: 0x021d418c, linkSetup: 0x0203f000, pokedexGet: 0x0203f100 };
 
@@ -54,17 +54,23 @@ export function writeFakeCode(
   }
 }
 
-/** Las dos funciones de los salvajes en pareja, de mentira: `Task_WildEncounter` y la que la crea al andar, con su literal. */
+/** La función de una lista de huellas en esa forma (0, HG/SS; 1, Platino); si solo tiene una, esa. */
+const inForm = <T>(options: readonly T[], form: number): T => options[form] ?? options[0];
+
+/** Dónde está escrito a qué tarea pasa el encuentro de andar que hay en `walkEncounter`. */
+export const wildTaskAt = (walkEncounter: number, form = 0): number => ((walkEncounter + inForm(wildPrints(0).walkEncounter, form).reads + 4) & ~3) + (form ? 3 : 4) * 4;
+
+/** Las funciones de los salvajes en pareja, de mentira: `Task_WildEncounter`, la que la crea al andar, con su literal, y las otras. */
 export function writeFakeWildCode(
-  at: Record<keyof typeof WILD_PRINTS, number>,
+  at: Record<WildFunction, number>,
   put16: (address: number, value: number) => void,
   put32: (address: number, value: number) => void,
-  { pointsTo = at.wildTask | 1 } = {},
+  { pointsTo = at.wildTask | 1, form = 0, part = 21 } = {},
 ): void {
-  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const) WILD_PRINTS[name][0].print.split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
-  const reads = at.walkEncounter + WALK_READS_TASK;
-  put16(reads, 0x4904);
-  put32(((reads + 4) & ~3) + 4 * 4, pointsTo);
+  const prints = wildPrints(part);
+  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const) inForm<{ print: string }>(prints[name], form).print.split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
+  put16(at.walkEncounter + inForm(prints.walkEncounter, form).reads, form ? 0x4903 : 0x4904);
+  put32(wildTaskAt(at.walkEncounter, form), pointsTo);
 }
 
 /** El trozo 12 de mentira para capturar: dónde lo carga el juego y lo que ocupa. */
@@ -75,7 +81,7 @@ const SIZE = 0x40000;
 export const CATCH_AT = { selection: 0x02248888, itemInput: 0x0224ab30, getPokemon: 0x022465e8 };
 
 /** El trozo 12 de mentira: cada función con su huella y, en cada sitio, lo que tiene el juego. */
-export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null, wrong = false } = {}) {
+export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null, wrong = false, form = 0 } = {}) {
   const code = new Uint8Array(SIZE);
   const dv = new DataView(code.buffer);
   const put = (address: number, halves: number[]) => halves.forEach((h, i) => dv.setUint16(address - BASE + i * 2, h, true));
@@ -83,24 +89,26 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
     const off = (to - (at + 4)) >> 1;
     put(at, [0xf000 | ((off >> 11) & 0x7ff), 0xf800 | (off & 0x7ff)]);
   };
-  for (const [name, fn] of Object.entries(CATCH_FUNCTIONS) as [keyof typeof CATCH_AT, (typeof CATCH_FUNCTIONS)[keyof typeof CATCH_AT]][]) {
+  const { selection, itemInput, getPokemon } = CATCH_FUNCTIONS;
+  const fns = { selection: inForm(selection, form), itemInput: inForm(itemInput, form), getPokemon: inForm(getPokemon, form) };
+  for (const [name, fn] of Object.entries(fns) as [keyof typeof fns, (typeof fns)[keyof typeof fns]][]) {
     if (name === skip) continue;
     put(
       CATCH_AT[name],
-      fn[0].print.split(' ').map((h) => (h === '....' ? 0 : parseInt(h, 16))),
+      fn.print.split(' ').map((h) => (h === '....' ? 0 : parseInt(h, 16))),
     );
-    for (const site of Object.values(fn[0].reads)) if ('game' in site) put(CATCH_AT[name] + site.at, site.game);
+    for (const site of Object.values(fn.reads)) if ('game' in site) put(CATCH_AT[name] + site.at, site.game);
   }
-  call(CATCH_AT.selection + CATCH_FUNCTIONS.selection[0].reads.targetMenu.at, 0x0226303c);
-  call(CATCH_AT.itemInput + CATCH_FUNCTIONS.itemInput[0].reads.aim.at, 0x02253de0);
-  call(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon[0].reads.deleteBall.at, 0x02233f0c);
-  const sites = CATCH_FUNCTIONS.getPokemon[0].reads;
+  call(CATCH_AT.selection + fns.selection.reads.targetMenu.at, 0x0226303c);
+  call(CATCH_AT.itemInput + fns.itemInput.reads.aim.at, 0x02253de0);
+  call(CATCH_AT.getPokemon + fns.getPokemon.reads.deleteBall.at, 0x02233f0c);
+  const sites = fns.getPokemon.reads;
   for (const [name, to] of [['memoInBattle', 0x02256814], ['partyAdd', 0x02074524], ['findBox', 0x02073d54], ['placeInBox', 0x02073bfc], ['dexCaughtInBattle', 0x0223c330]] as const) call(CATCH_AT.getPokemon + sites[name].at, to);
   // Las que se llaman desde esas: los datos de entrenador y las marcas de la Pokédex.
-  call(0x02256814 + 0x50, 0x020720fc);
+  call(0x02256814 + sites.memoInBattle.follow.memo, 0x020720fc);
   call(0x0223c330 + 0x38, 0x0202a434);
   call(0x0223c330 - 0x26, 0x0202a36c);
-  if (wrong) put(CATCH_AT.getPokemon + CATCH_FUNCTIONS.getPokemon[0].reads.caught.at, [0x4770]);
+  if (wrong) put(CATCH_AT.getPokemon + fns.getPokemon.reads.caught.at, [0x4770]);
   return { base: BASE, code };
 }
 

@@ -1,4 +1,4 @@
-// Capturar en los salvajes en pareja (ADR 0050): los sitios del código de combate (el trozo 12 de la ROM) que se cambian
+// Capturar en los salvajes en pareja (ADR 0050): los sitios del código de combate (el trozo 12 de HG/SS, el 16 de Platino) que se cambian
 // cuando se carga un combate de salvajes en pareja, y solo entonces. Ese código se carga con cada combate: los demás no
 // se tocan. Los nombres son los de github.com/pret/pokeheartgold:
 // - `BattleControllerPlayer_SelectionScreenInput`: no deja abrir la mochila en el modo por conexión (`bagBlock`), y lo que
@@ -33,6 +33,14 @@ export const CATCH_FUNCTIONS = {
       bagResult: { at: 0x5e2, game: [0x200d, 0x7028] },
       /** `BattleCommand_EmitShowTargetSelectMenu`, el menú de elegir blanco de los movimientos. */
       targetMenu: { at: 0x55c, call: true },
+    },
+  }, {
+    // Platino empieza igual: se distingue por lo que hay en cada sitio.
+    print: 'b5f8 b0a8 1c07 9107 .... .... 9019 1c38',
+    reads: {
+      bagBlock: { at: 0x378, game: [0xd01d] },
+      bagResult: { at: 0x5c0, game: [0x200d, 0x7028] },
+      targetMenu: { at: 0x53c, call: true },
     },
   }],
   itemInput: [{
@@ -69,6 +77,22 @@ export const CATCH_FUNCTIONS = {
       // Pokedex_SetMonCaughtFlag y Pokedex_SetMonSeenFlag (desde BattleSystem_SetPokedexSeen).
       dexCaughtInBattle: { at: 0x8fc, call: true, follow: { caughtFlag: 0x38, seenFlag: -0x26 } },
     },
+  }, {
+    // Platino: sin el paso que guarda lo capturado en el Concurso de Bichos. La Ball de la ficha sale de un dato, no de una llamada.
+    print: 'b5f8 b0d6 1c0c 9004 6820 .... .... 9008 6820 .... .... 1c05 6820 .... .... 2701 9009 1c38 6866 .... .... 49ca 5c71 4208 d000 2703 6aa0 2820 d901',
+    reads: {
+      battler: { at: 0x2e, game: [0x4208, 0xd000, 0x2703] },
+      start: { at: 0x8c, game: [0x6a60, 0x2800] },
+      caught: { at: 0x30e, game: [0x1c06, 0x6820] },
+      freeTail: { at: 0xb3a, game: [0x205e, 0x6861, 0x2200] },
+      exit: { at: 0xb96, game: [0xb056, 0xbdf8] },
+      deleteBall: { at: 0x47c, call: true },
+      memoInBattle: { at: 0x868, call: true, follow: { memo: 0x4e } },
+      partyAdd: { at: 0x88c, call: true },
+      findBox: { at: 0x8e2, call: true },
+      placeInBox: { at: 0x934, call: true },
+      dexCaughtInBattle: { at: 0x85e, call: true, follow: { caughtFlag: 0x38, seenFlag: -0x26 } },
+    },
   }],
 } as const satisfies Record<string, readonly { print: string; reads: Record<string, Site | Call> }[]>;
 
@@ -102,7 +126,8 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
   const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
   const out: Record<string, number> = {};
   for (const fn of Object.values(CATCH_FUNCTIONS)) {
-    const start = findAlternative<Record<string, Site | Call>>(finder, fn);
+    const there = (at: number, reads: Record<string, Site | Call>) => Object.values(reads).every((site) => !('game' in site) || site.game.every((h, i) => half(at + site.at + i * 2) === h));
+    const start = findAlternative<Record<string, Site | Call>>(finder, fn, there);
     if (start === null) return null;
     for (const [name, site] of Object.entries(start.reads)) {
       const at = start.at + site.at;
@@ -117,10 +142,7 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
           if (target === null) return null;
           out[key] = target;
         }
-      } else {
-        if (!site.game.every((h, i) => half(at + i * 2) === h)) return null;
-        out[name] = at;
-      }
+      } else out[name] = at;
     }
   }
   return out as unknown as CatchSites;
@@ -156,7 +178,7 @@ export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiec
 }
 
 /**
- * «Sin sitio, no se lanza» (`ov08_02222B8C`, en la mochila: el trozo 8). La mochila cuenta el equipo del combate, que en
+ * «Sin sitio, no se lanza» (`ov08_02222B8C`, en la mochila: el trozo 8, y el 13 en Platino). La mochila cuenta el equipo del combate, que en
  * pareja tiene 3 y nunca está lleno: la llamada a `Party_GetCount` pasa a contar el de la partida. La mochila se carga cada
  * vez que se abre, en el juego de cada uno: se mira en cada fotograma.
  */
