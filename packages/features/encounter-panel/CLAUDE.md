@@ -2,7 +2,7 @@
 
 Funcionalidad "Rival en combate" (capa `feature`: depende de `core` y `family-pokemon`).
 
-- `src/logic` (`./logic`, corre en el motor): `encounterPanelLogic`. Cada 6 fotogramas lee `BATTLE` (ADR 0024) y envía los bandos rivales, o el motivo. Sin `BATTLE` manda el motivo, no se desactiva. Nunca DOM ni React.
+- `src/logic` (`./logic`, corre en el motor): `encounterPanelLogic`. Cada 6 fotogramas lee `BATTLE` (ADR 0024) y envía los bandos rivales, o el motivo. Exige `BATTLE`: sin ella no se activa y la columna de la app dice el motivo. Nunca DOM ni React.
   - **Lo desvelado** (`seen.ts`, `Seen`): a cada bando le añade `seen`, los huecos de su equipo que han estado en el campo en este combate. En un salvaje, todos.
   - **Cuándo empieza de cero:** con otros rivales (otros PID o especies), o tras tres lecturas seguidas sin combate. Una lectura suelta sin combate puede ser una lectura a medias, y no lo borra.
 - `src/ui` (`./ui`, corre en la ventana): `EncounterPanel` y `EncounterSettingsTab`.

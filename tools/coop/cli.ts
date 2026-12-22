@@ -1,5 +1,5 @@
 // Abre dos copias de la app en este PC, ya juntas en una sala local, para probar lo que se hace con amigos.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools coop [--rom=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--reset]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools coop [--rom=<rom>] [--rom-b=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--reset]
 // Cada copia juega con su propia partida, en .pruebas/a y .pruebas/b: la tuya solo se lee, para copiarla.
 import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -8,9 +8,9 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
-import { instanceArgs, lastRom, parseArgs, preparePlayer, saveFile, type CoopOptions } from './setup';
+import { instanceArgs, lastRom, parseArgs, preparePlayer, romOf, saveFile, type CoopOptions } from './setup';
 
-const USAGE = 'Uso: pnpm --filter @ss-link/tools coop [--rom=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--reset]';
+const USAGE = 'Uso: pnpm --filter @ss-link/tools coop [--rom=<rom>] [--rom-b=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--reset]';
 const root = resolve(__dirname, '..', '..');
 const desktop = join(root, 'apps', 'desktop');
 /** La carpeta de datos de la app de verdad. De aquí solo se lee. */
@@ -43,18 +43,20 @@ function openApp(player: 'A' | 'B', args: string[]): { child: ChildProcess; clos
 }
 
 async function main(options: CoopOptions): Promise<void> {
-  const rom = options.rom ?? lastRom(appData);
-  if (!rom) throw new Error(`No sé qué juego abrir: pasa --rom, o abre uno antes en la app.\n${USAGE}`);
-  for (const file of [rom, options.savA, options.savB]) if (file && !existsSync(file)) throw new Error(`No existe ${file}`);
+  const last = lastRom(appData);
+  const [romA, romB] = [romOf('A', options, last), romOf('B', options, last)];
+  if (!romA || !romB) throw new Error(`No sé qué juego abrir: pasa --rom, o abre uno antes en la app.\n${USAGE}`);
+  for (const file of [romA, romB, options.savA, options.savB]) if (file && !existsSync(file)) throw new Error(`No existe ${file}`);
 
   const players = (['A', 'B'] as const).map((player) => {
     const given = player === 'A' ? options.savA : options.savB;
+    const rom = player === 'A' ? romA : romB;
     const source = given ?? saveFile(appData, rom);
     const dataDir = join(root, '.pruebas', player.toLowerCase());
     const result = preparePlayer({ dataDir, rom, source, reset: options.reset });
     const ignored = given ? `; ${given} no se ha usado: añade --reset para empezar desde ella` : ' (--reset para volver a copiar la tuya)';
     console.log(`[${player}] ${{ copied: `Partida copiada de ${source}`, kept: `Sigue con su partida de pruebas${ignored}`, new: 'Sin partida: empieza de cero' }[result]}`);
-    return { player, dataDir };
+    return { player, dataDir, rom };
   });
 
   console.log('Compilando la app…');
@@ -63,7 +65,7 @@ async function main(options: CoopOptions): Promise<void> {
 
   const server = await startLocalServer();
   console.log(`[salas] Servidor local en ${server.url}. Cierra las dos ventanas o pulsa Ctrl+C para acabar.`);
-  const apps = players.map(({ player, dataDir }) => openApp(player, instanceArgs(player, { rom, roomsUrl: server.url, dataDir })));
+  const apps = players.map(({ player, dataDir, rom }) => openApp(player, instanceArgs(player, { rom, roomsUrl: server.url, dataDir })));
   // Con Ctrl+C no se sale aquí: se pide cerrar y se espera a que las dos guarden.
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => apps.forEach((a) => askToClose(a.child)));
   await Promise.all(apps.map((a) => a.closed));

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { instanceArgs, lastRom, parseArgs, preparePlayer } from './setup';
+import { instanceArgs, lastRom, parseArgs, preparePlayer, romOf } from './setup';
 
 let dir: string;
 beforeEach(() => void (dir = mkdtempSync(join(tmpdir(), 'ss-link-coop-'))));
@@ -27,6 +27,15 @@ describe('parseArgs', () => {
       savB: join(dir, 'b.sav'),
       reset: true,
     });
+  });
+
+  test('la segunda copia puede jugar a otro juego', () => {
+    expect(parseArgs(['--rom=a.nds', '--rom-b=b.nds'], dir)).toEqual({ rom: join(dir, 'a.nds'), romB: join(dir, 'b.nds'), reset: false });
+    expect(romOf('A', { rom: 'a.nds', romB: 'b.nds', reset: false }, null)).toBe('a.nds');
+    expect(romOf('B', { rom: 'a.nds', romB: 'b.nds', reset: false }, null)).toBe('b.nds');
+    expect(romOf('B', { rom: 'a.nds', reset: false }, 'ultima.nds')).toBe('a.nds');
+    expect(romOf('A', { romB: 'b.nds', reset: false }, 'ultima.nds')).toBe('ultima.nds');
+    expect(romOf('A', { reset: false }, null)).toBeNull();
   });
 
   test('una opción desconocida o sin valor se rechaza: callarla haría creer que se aplicó', () => {

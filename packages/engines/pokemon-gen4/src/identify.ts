@@ -1,5 +1,5 @@
 import type { EngineMatch, RomInfo } from '@ss-link/core';
-import type { HgssVersion } from './versions';
+import type { GameVersion } from './versions';
 
 export const ENGINE_ID = 'pokemon-gen4';
 
@@ -10,7 +10,7 @@ export { games };
  * Identificación en tres niveles (ADR 0008): huella exacta; mismo código completo (no verificada);
  * mismo prefijo (otra región o idioma, sin datos).
  */
-export function identifyHgss(rom: RomInfo, versions: HgssVersion[]): EngineMatch | null {
+export function identifyGen4(rom: RomInfo, versions: GameVersion[]): EngineMatch | null {
   const sha1 = rom.sha1.toLowerCase();
   const exact = versions.find((v) => v.sha1 === sha1);
   const code = exact?.gameCode ?? rom.header.gameCode;

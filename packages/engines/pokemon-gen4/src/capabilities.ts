@@ -6,13 +6,13 @@ import type { SaveLayout } from './versions';
 
 // Posición actual dentro del bloque de partida: mapa, punto de entrada, x, y (s32 cada uno).
 const LOCATION = { mapId: 0, x: 8, y: 12 };
-// Valores plausibles: HG/SS tiene unos 540 mapas; las coordenadas son casillas.
+// Valores plausibles: HG/SS tiene 540 mapas y Platino, 593; las coordenadas son casillas.
 const MAX_MAP_ID = 1000;
 const MAX_COORD = 0xffff;
 /** No es un sitio del juego: es lo que hay en una partida nueva hasta que aparece el protagonista. */
 const NO_MAP = 0;
 /**
- * Mundo de la posición (ADR 0015). Todos los mapas de HG/SS, también Kanto, comparten numeración: dos jugadores de
+ * Mundo de la posición (ADR 0015) en HeartGold y SoulSilver. Todos los mapas de HG/SS, también Kanto, comparten numeración: dos jugadores de
  * HeartGold o SoulSilver, de cualquier versión, se ven en el mapa. Como en LinkCable, se llama como la región del juego.
  */
 export const WORLD = game.world;
@@ -42,7 +42,7 @@ export function partyReader(ctx: SessionContext, locate: LocateBlock, layout: Sa
 }
 
 /** Cada lectura pasa una comprobación de cordura: nunca se muestran datos basura con apariencia de buenos. */
-export function positionReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout): PositionReader {
+export function positionReader(ctx: SessionContext, locate: LocateBlock, layout: SaveLayout, world: string): PositionReader {
   return {
     read() {
       const view = ctx.memory();
@@ -56,7 +56,7 @@ export function positionReader(ctx: SessionContext, locate: LocateBlock, layout:
       if (mapId === null || x === null || y === null) return unavailable(NO_BLOCK);
       if (mapId === NO_MAP) return unavailable('La partida aún no ha empezado');
       const plausible = mapId > 0 && mapId < MAX_MAP_ID && x >= 0 && x <= MAX_COORD && y >= 0 && y <= MAX_COORD;
-      return plausible ? { world: WORLD, mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
+      return plausible ? { world, mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
     },
   };
 }

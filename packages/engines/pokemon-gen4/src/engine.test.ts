@@ -1,10 +1,10 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { gen4Engine } from './index';
-import { identifyHgss } from './identify';
+import { identifyGen4 } from './identify';
 import { BATTLE_BASE, fakeBattle } from './test/fake-battle';
 import { FakeGame } from './test/fake-game';
 import { loadVersions, parseVersions, SAVE_LAYOUT } from './versions';
@@ -14,7 +14,7 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = (sha1: string, gameCode: string): RomInfo => ({ sha1, header: { title: 'POKEMON SS', gameCode }, systemId: 'nds' });
 
 test('el catálogo identifica también por prefijo y respeta la huella exacta', () => {
-  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold']);
+  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum']);
   expect(gen4Engine.identify(rom(SS_ES_SHA1, 'IPKE'))?.gameId).toBe('soul-silver');
   expect(gen4Engine.identify(rom('', 'IPKJ'))?.gameId).toBe('heart-gold');
   expect(gen4Engine.identify(rom('', 'IPGS'))?.gameId).toBe('soul-silver');
@@ -47,8 +47,15 @@ describe('versiones', () => {
     });
   });
 
-  test('todas comparten la forma del bloque de partida, que es la que se usa con las versiones sin datos', () => {
-    for (const v of loadVersions()) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
+  test('HeartGold y SoulSilver comparten la forma del bloque de partida', () => {
+    for (const v of loadVersions().filter((v) => v.gameId !== 'platinum')) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
+  });
+
+  test.each([
+    ['platinum-es', 'CPUS', '12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6'],
+    ['platinum-en', 'CPUE', '6b1bd310a0f7293b0d6b260cc6684183146270cc'],
+  ])('Platino está en los datos: %s', (id, gameCode, sha1) => {
+    expect(loadVersions().find((v) => v.id === id)).toMatchObject({ gameId: 'platinum', gameCode, sha1, saveBlock: { party: 0xac, location: 0x1294 }, battlePointer: null });
   });
 });
 
@@ -76,30 +83,36 @@ describe('parseVersions', () => {
   });
 });
 
-describe('identifyHgss', () => {
+describe('identifyGen4', () => {
   const v = loadVersions();
 
   test('exacta por la huella', () => {
-    expect(identifyHgss(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({ engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'exact', versionId: 'soul-silver-es' });
+    expect(identifyGen4(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({ engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'exact', versionId: 'soul-silver-es' });
   });
 
   test('HeartGold Europa, exacta por la huella', () => {
-    expect(identifyHgss(rom('eb47ab4ba0326ae842135f62c7ec68cf85c9785f', 'IPKE'), v)).toMatchObject({ level: 'exact', versionId: 'heart-gold-en' });
+    expect(identifyGen4(rom('eb47ab4ba0326ae842135f62c7ec68cf85c9785f', 'IPKE'), v)).toMatchObject({ level: 'exact', versionId: 'heart-gold-en' });
   });
 
   test('por código completo con otra huella: misma versión, no verificada', () => {
-    const m = identifyHgss(rom('otra', 'IPGS'), v);
+    const m = identifyGen4(rom('otra', 'IPGS'), v);
     expect(m).toMatchObject({ level: 'code', versionId: 'soul-silver-es' });
     expect(m?.label).toMatch(/no verificada/);
   });
 
   test('por prefijo: SoulSilver o HeartGold de otra región, sin datos', () => {
-    expect(identifyHgss(rom('otra', 'IPGE'), v)).toMatchObject({ level: 'prefix', versionId: null });
-    expect(identifyHgss(rom('otra', 'IPKJ'), v)).toMatchObject({ level: 'prefix', versionId: null });
+    expect(identifyGen4(rom('otra', 'IPGE'), v)).toMatchObject({ level: 'prefix', versionId: null });
+    expect(identifyGen4(rom('otra', 'IPKJ'), v)).toMatchObject({ level: 'prefix', versionId: null });
   });
 
   test('otro juego: no es de este motor', () => {
-    expect(identifyHgss(rom('otra', 'CPUS'), v)).toBeNull();
+    expect(identifyGen4(rom('otra', 'ADAS'), v)).toBeNull();
+  });
+
+  test('Platino, también de otra región', () => {
+    expect(identifyGen4(rom('12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6', 'CPUS'), v)).toMatchObject({ gameId: 'platinum', level: 'exact', versionId: 'platinum-es' });
+    expect(identifyGen4(rom('otra', 'CPUE'), v)).toMatchObject({ gameId: 'platinum', level: 'code', versionId: 'platinum-en' });
+    expect(identifyGen4(rom('otra', 'CPUJ'), v)).toMatchObject({ gameId: 'platinum', level: 'prefix', versionId: null, label: 'Pokémon Platino (CPUJ)' });
   });
 });
 
@@ -296,6 +309,49 @@ describe('la Pokédex de la partida (ADR 0061)', () => {
 
   test('sin bloque de partida, no disponible', () => {
     expect(read(withDex(realLikeRam({ pointer: false })))).toBeNull();
+  });
+});
+
+describe('Platino, solo leyendo (#212)', () => {
+  const BLOCK = 0x0227e1a0;
+  const at = (addr: number) => addr - MAIN.base;
+  const exactPt: EngineMatch = { engineId: 'pokemon-gen4', gameId: 'platinum', level: 'exact', versionId: 'platinum-es', label: 'Platino ES' };
+  const prefixPt: EngineMatch = { ...exactPt, level: 'prefix', versionId: null };
+
+  /** El bloque de Platino, con el equipo, la posición y la Pokédex donde los pone su programa. */
+  function platinum(pointer: number) {
+    const buf = new Uint8Array(MAIN.size);
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(at(pointer), BLOCK, true);
+    [411, -1, 120, 850].forEach((n, i) => dv.setInt32(at(BLOCK + 0x1294) + i * 4, n, true));
+    dv.setUint32(at(BLOCK + 0xac), 6, true);
+    dv.setUint32(at(BLOCK + 0xac) + 4, 1, true);
+    buf.set(encodePartyPk4(partyMon({ pid: 1, species: 387, nickname: 'TURTWIG', level: 6, hp: 21, maxHp: 21 })), at(BLOCK + 0xac) + 8);
+    const dex = at(BLOCK + 0x133c);
+    dv.setUint32(dex, 0xbeefcafe, true);
+    for (const from of [0x04, 0x44]) buf[dex + from + (386 >> 3)] |= 1 << (386 & 7);
+    return new MemoryView(MAIN, buf);
+  }
+
+  test.each([
+    ['con la versión exacta', exactPt, loadVersions().find((v) => v.id === 'platinum-es')?.saveBlockPointer ?? 0x02000100],
+    ['de otra región, encontrando sola la partida', prefixPt, 0x021c0600],
+  ])('lee el equipo, la posición en Sinnoh y la Pokédex %s', (_name, match, pointer) => {
+    const caps = activate(match, platinum(pointer), 'CPUS');
+    const [party, position, dex] = [caps.get(PARTY), caps.get(POSITION), caps.get(POKEDEX)];
+    if (isUnavailable(party) || isUnavailable(position) || isUnavailable(dex)) throw new Error('faltan capacidades');
+    expect(party.read()).toMatchObject({ source: 'engine', mons: [{ species: 387, level: 6 }] });
+    expect(position.read()).toEqual({ world: 'sinnoh', mapId: 411, x: 120, y: 850 });
+    expect(dex.caught()).toEqual(new Set([387]));
+  });
+
+  test('lo demás no se ofrece, con un motivo que se entiende, y nada escribe en la memoria', () => {
+    const view = platinum(0x021c0600);
+    const before = view.raw.slice();
+    const caps = activate(prefixPt, view, 'CPUS');
+    const rest = [BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, SPRITES, STORY, WILD_ENCOUNTERS];
+    for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 });
 

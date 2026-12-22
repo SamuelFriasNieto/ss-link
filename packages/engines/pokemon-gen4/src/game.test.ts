@@ -2,16 +2,28 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { dataFor, games, parseGame } from './game';
+import { dataFor, games, isComplete, parseGame } from './game';
 import raw from './games/hgss/game.json';
+import pt from './games/pt/game.json';
 import { loadVersions } from './versions';
 
 test('la versión y el prefijo remiten al mismo programa', () => {
   for (const version of loadVersions()) {
-    expect(dataFor(version.gameId)).toBe(dataFor('heart-gold'));
     expect(dataFor(version.gameId).saveLayout).toEqual(version.saveBlock);
   }
+  expect(dataFor('soul-silver')).toBe(dataFor('heart-gold'));
+  expect(dataFor('platinum').world).toBe('sinnoh');
   expect(() => dataFor('otro')).toThrow();
+});
+
+test('un programa puede no traer todos los datos, pero los que trae se validan', () => {
+  expect(isComplete(dataFor('heart-gold'))).toBe(true);
+  expect(isComplete(dataFor('platinum'))).toBe(false);
+  expect(isComplete(parseGame({ ...raw, freeFrom: undefined }))).toBe(false);
+  expect(isComplete(parseGame({ ...raw, setup: undefined }))).toBe(false);
+  expect(() => parseGame({ ...pt, saveLayout: undefined })).toThrow();
+  expect(() => parseGame({ ...pt, profile: { ...pt.profile, at: -1 } })).toThrow();
+  expect(() => parseGame({ ...pt, commands: '840' })).toThrow();
 });
 
 test('valida los datos antes de usarlos', () => {
@@ -56,7 +68,7 @@ test.each(files.filter(f => !/^(games\/|test\/|testing\/|versions\/|identify\.ts
 
 test('el hueco del acompañante es opcional y debe caber en el combate', () => {
   const setup = { ...raw.setup, outOfBall: undefined };
-  expect(parseGame({ ...raw, setup }).setup.outOfBall).toBeUndefined();
+  expect(parseGame({ ...raw, setup }).setup?.outOfBall).toBeUndefined();
   expect(() => parseGame({ ...raw, setup: { ...setup, outOfBall: raw.setupSize } })).toThrow();
   expect(() => parseGame({ ...raw, repel: { part: 256, offset: 0 } })).toThrow();
   expect(() => parseGame({ ...raw, partnerFlag: -1 })).toThrow();

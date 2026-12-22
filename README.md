@@ -39,7 +39,7 @@ packages/
   core/                      núcleo: puertos, capacidades, eventos, sesión (no sabe nada de juegos)
   systems/nds/               Nintendo DS: mapa de memoria, cabecera de ROM y sus archivos
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
-  engines/pokemon-gen4/      HeartGold/SoulSilver: código + versions/*.json (datos de cada versión)
+  engines/pokemon-gen4/      HeartGold/SoulSilver y Platino: código + versions/*.json (datos de cada versión)
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
@@ -137,6 +137,8 @@ Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la exp
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
+**Pokémon Platino.** De momento se juega con «Tu equipo», la sala, el chat y el equipo de tus amigos, también si ellos juegan a HeartGold o SoulSilver. El mapa, la historia y los combates en pareja aún no están, ni tampoco los paneles del rival y de los salvajes.
+
 **Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
@@ -173,7 +175,7 @@ pnpm --filter @ss-link/tools coop
 Compila la app, arranca un servidor de salas y abre dos ventanas, una en cada mitad de la pantalla, con el último juego que abriste y ya en la misma sala. La de la derecha va sin sonido. Al cerrar las dos, o con Ctrl+C, se guardan las partidas y se para todo.
 
 - Cada una tiene su partida, en `.pruebas/a` y `.pruebas/b`. La primera vez es una copia de la tuya, y después sigue donde la dejaste. `--reset` vuelve a copiarla y olvida la pareja.
-- `--rom=<rom>` abre otro juego. `--sav-a=<sav>` y `--sav-b=<sav>` dicen de qué partida parte cada una. Para probar la pareja, mejor dos distintas: si no, los dos jugadores son el mismo entrenador.
+- `--rom=<rom>` abre otro juego, y `--rom-b=<rom>` uno distinto en la segunda copia, para probar una sala mixta. `--sav-a=<sav>` y `--sav-b=<sav>` dicen de qué partida parte cada una. Para probar la pareja, mejor dos distintas: si no, los dos jugadores son el mismo entrenador.
 - El teclado solo llega a la ventana activa.
 
 Lo mismo, a mano:

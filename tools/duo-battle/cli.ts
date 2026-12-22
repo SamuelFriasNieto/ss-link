@@ -118,7 +118,7 @@ async function prepare(p: Player, name: string) {
     for (const id of flags) await p.ask({ op: 'flag', id, value: false });
   }
   if (name.includes('salvaje')) {
-    await p.ask({ op: 'travel', ...data.outside, facing: 0 });
+    await p.ask({ op: 'travel', ...required(data.outside), facing: 0 });
     await p.ask({ op: 'run', frames: 420, engine: false });
   }
 }

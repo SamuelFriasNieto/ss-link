@@ -47,12 +47,12 @@ export interface TestData {
   VARS: number;
   FLAGS: number;
   NOWHERE: number;
-  scenes: Case[];
-  dialogue: Tile;
-  outside: Tile;
+  scenes: Role<Case[]>;
+  dialogue: Role<Tile>;
+  outside: Role<Tile>;
   maps: number;
   samples: number[];
-  storyBoss: string;
+  storyBoss: Role<{ key: string }>;
   clear: number;
   roles: {
     approaching: Role<Trainer>;

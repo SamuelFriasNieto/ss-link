@@ -1,5 +1,6 @@
 import type { EngineMatch } from '@ss-link/core';
 import raw from './games/hgss/game.json';
+import pt from './games/pt/game.json';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
 export const games = [
@@ -7,9 +8,12 @@ export const games = [
     coverUrl: covers + 'd/d0/latest/20241023140611/Pokémon_Edición_Plata_SoulSilver_carátula_ES.png' },
   { id: 'heart-gold', name: 'Pokémon HeartGold', prefixes: ['IPK'],
     coverUrl: covers + '1/17/latest/20241023140413/Pokémon_Edición_Oro_HeartGold_carátula_ES.png' },
+  // Reducida: la original pasa del tamaño que admite la app.
+  { id: 'platinum', name: 'Pokémon Platino', prefixes: ['CPU'],
+    coverUrl: covers + 'thumb/f/f4/latest/20211108120853/Carátula_Pokémon_Platino_(ESP).png/800px-Carátula_Pokémon_Platino_(ESP).png' },
 ];
 
-// El esquema es independiente de los valores del fichero, incluidos los campos obligatorios.
+// El esquema es independiente de los valores del fichero.
 const structures = {
   battleLayout: 'type context player opponent ally others trainers',
   battleContext: 'selected',
@@ -21,7 +25,7 @@ const structures = {
   footer: 'size count length crc',
   repel: 'part offset',
   saveLayout: 'party location',
-  field: 'size taskman location camera matrix objects running followMon events save',
+  field: 'size taskman location camera matrix objects running events save',
   camera: 'size fovySin fovyCos aspect near position target up',
   followMon: 'object species gender active shiny form',
   location: 'size map x z',
@@ -37,39 +41,53 @@ const structures = {
   bag: 'at size balls',
 };
 
+const numbers = 'outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ');
+const lists = ['halves', 'saving', 'saves'];
+
 function natural(value: unknown, key: string) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 0xffffffff) throw Error('Dato de juego inválido en ' + key);
 }
 
-export function parseGame(value: unknown) {
-  const data = value as Omit<typeof raw, 'hiddenMaps' | 'setup'> & {
-    hiddenMaps: number[];
-    partnerFlag?: number;
-    setup: Omit<typeof raw.setup, 'outOfBall'> & { outOfBall?: number };
-  };
+/** Todos los datos de un programa: con ellos el motor lo ofrece todo. */
+export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup'> & {
+  hiddenMaps: number[];
+  partnerFlag?: number;
+  setup: Omit<typeof raw.setup, 'outOfBall'> & { outOfBall?: number };
+};
+type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules' | 'saveLayout'>;
+/** Lo que se sabe de un programa: lo básico siempre, y lo demás solo si ya se ha averiguado (ADR 0008). */
+export type Program = Base & Partial<Omit<Game, keyof Base>>;
+
+/** Los datos que trae se comprueban siempre, y los básicos no pueden faltar. */
+export function parseGame(value: unknown): Program {
+  const data = value as Program;
   if (!data || !['johto', 'sinnoh'].includes(data.wildTable) || typeof data.rules !== 'string' || !data.rules || !data.world || !data.storyId ||
       typeof data.world !== 'string' || typeof data.storyId !== 'string' || !Array.isArray(data.hiddenMaps)) throw Error('Datos de juego inválidos');
   data.hiddenMaps.forEach(map => natural(map, 'hiddenMaps'));
-  const fields = data as unknown as Record<string, Record<string, unknown>>;
+  const fields = data as unknown as Record<string, Record<string, unknown> | undefined>;
   for (const [section, keys] of Object.entries(structures)) {
+    if (fields[section] === undefined && section !== 'saveLayout') continue;
     for (const key of keys.split(' ')) natural(fields[section]?.[key], section + '.' + key);
   }
-  for (const key of 'outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ')) natural(fields[key], key);
-  const editions = Object.values(data.version);
-  if (!editions.length || new Set(editions).size !== editions.length) throw Error('Versiones de perfil inválidas');
-  editions.forEach(n => natural(n, 'version'));
+  if (data.followMon) natural(data.field?.followMon, 'field.followMon');
+  for (const key of numbers) if (fields[key] !== undefined) natural(fields[key], key);
+  if (data.version !== undefined) {
+    const editions = Object.values(data.version);
+    if (!editions.length || new Set(editions).size !== editions.length) throw Error('Versiones de perfil inválidas');
+    editions.forEach(n => natural(n, 'version'));
+  }
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
-  if (data.setup.outOfBall !== undefined) {
+  if (data.setup?.outOfBall !== undefined) {
     natural(data.setup.outOfBall, 'outOfBall');
-    if (data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');
+    if (data.setupSize === undefined || data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');
   }
-  if (data.repel.part > 255) throw Error('Parte del Repelente inválida');
+  if (data.repel && data.repel.part > 255) throw Error('Parte del Repelente inválida');
   for (const list of [data.halves, data.saving, data.saves]) {
-    if (!Array.isArray(list) || !list.length) throw Error('Lista de juego inválida');
+    if (list !== undefined && (!Array.isArray(list) || !list.length)) throw Error('Lista de juego inválida');
   }
-  data.halves.forEach(n => natural(n, 'halves'));
-  data.saving.forEach(n => natural(n, 'saving'));
-  for (const bytes of data.saves) {
+  data.halves?.forEach(n => natural(n, 'halves'));
+  data.saving?.forEach(n => natural(n, 'saving'));
+  for (const bytes of data.saves ?? []) {
     if (!Array.isArray(bytes) || !bytes.length) throw Error('Orden de guardado inválida');
     for (const byte of bytes) {
       natural(byte, 'saves');
@@ -79,11 +97,29 @@ export function parseGame(value: unknown) {
   return data;
 }
 
-// Los dos juegos registrados comparten programa. Los datos no cambian al activar otra sesión.
-export const game = parseGame(raw);
-export function dataFor(id: string) {
-  if (!games.some(g => g.id === id)) throw Error('Juego desconocido: ' + id);
-  return game;
+/**
+ * ¿Están todos los datos? Al que le falte alguno solo se le lee la partida: los demás módulos del motor usan los números
+ * de `game` y en su memoria leerían, o escribirían, donde no es.
+ */
+export function isComplete(program: Program): program is Game {
+  const fields = program as unknown as Record<string, unknown>;
+  return [...Object.keys(structures), ...numbers, ...lists, 'version'].every(key => fields[key] !== undefined);
+}
+
+function complete(program: Program): Game {
+  if (!isComplete(program)) throw Error('Faltan datos del juego');
+  return program;
+}
+
+/** HeartGold y SoulSilver, que comparten programa. Los datos no cambian al activar otra sesión. */
+export const game = complete(parseGame(raw));
+const platinum = parseGame(pt);
+const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum]]);
+
+export function dataFor(id: string): Program {
+  const program = programs.get(id);
+  if (!program) throw Error('Juego desconocido: ' + id);
+  return program;
 }
 
 export const dataForMatch = (match: EngineMatch) => dataFor(match.gameId);
