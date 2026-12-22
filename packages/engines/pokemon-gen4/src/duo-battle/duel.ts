@@ -3,6 +3,7 @@
 // avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { patches } from '../patterns';
 import { game } from '../game';
+import { PRIZES } from '../tables';
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
 import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
@@ -755,7 +756,7 @@ export class Duel implements DuoBattle {
     const now = this.read(base, BLOCK_SIZE);
     if (!now) return null;
     if (!isOurs(this.u32(base)) && now.some((b) => b !== 0)) return null;
-    const program = buildProgram(code, base, this.wildCode);
+    const program = buildProgram(code, base, game, this.wildCode);
     const there = program.pieces.every(({ address, bytes }) => this.read(address, bytes.length)?.every((b, i) => b === bytes[i]));
     // Lo de después del código, siempre a cero: puede venir de un estado guardado en mitad de un combate.
     const rest = program.box;
@@ -1151,7 +1152,7 @@ export class Duel implements DuoBattle {
     for (const i of this.current!.trainers.length > 1 ? [1, 3] : [1]) {
       const trainer = setup + SETUP.trainers + i * TRAINER_SIZE;
       const last = this.monsAt(this.u32(setup + SETUP.parties + i * 4)).at(-1);
-      if (last) prize += prizeFor(this.read(trainer + TRAINER.class, 1)![0], last.level, this.u32(trainer + TRAINER.pair) !== 0);
+      if (last) prize += prizeFor(PRIZES, this.read(trainer + TRAINER.class, 1)![0], last.level, this.u32(trainer + TRAINER.pair) !== 0);
     }
     return prize;
   }

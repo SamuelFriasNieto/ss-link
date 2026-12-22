@@ -37,7 +37,7 @@
   "battleContext": {"selected": 8604},
   "setup": {"scene": 332, "type": 0, "parties": 4, "result": 20, "trainerIds": 24, "trainers": 40, "profiles": 248, "positions": 416, "side": 432, "mode": 434, "levelUps": 376, "outOfBall": 460},
   "battleCtx": {"attacker": 100, "target": 108, "actions": 8616, "hp": 11660, "battleMon": 192},
-  "getter": {"ctx": 4, "ballData": 8, "captureType": 36, "state": 40, "ballId": 44, "counter": 52},
+  "getter": {"ctx": 4, "ballData": 8, "captureType": 36, "state": 40, "ballId": 44, "counter": 52, "goesOn": 32, "caught": 33},
   "setupSize": 468,
   "setupBag": 264,
   "setupStorage": 276,

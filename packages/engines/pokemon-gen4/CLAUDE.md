@@ -92,6 +92,13 @@ Busca cada número primero en el código encontrado por huella. Si no se puede l
 
 **La historia de Platino** (#220): los ocho líderes, el rival, los jefes del Team Galaxia, Lectro y Fausto en la Zona de Combate, y los 401 entrenadores corrientes (los reclutas Galaxia van entre ellos). Qué no se comparte y por qué, en el ADR 0053. Su bloque de marcas es otro (288 variables, en `+0xDC0`) y las medallas ocupan un byte. Lo que cambia al probarla: «Bolsa» y «Guardar» están en el menú X (`showBag` y `findSaveButton` en `tools/story/save-game.ts`), y en `story-scenes` una visita puede entrar antes en un sitio y salir por su puerta (`enter`). El bolsillo de Balls (`ballPocket`) solo está en sus datos: ningún jefe de HG/SS da una. Comprobados todos en `CPUS` y `CPUE` con `story` y `story-scenes`.
 
+**Los combates en pareja de Platino** (#223) aún no se ofrecen. Ya está lo que no depende de cómo se juegan:
+
+- `findBattleCode` encuentra todas sus funciones en `CPUS` y `CPUE`: donde su código es otro, la segunda huella de `PRINTS` es la suya. Faltan `FRONTIER_CHECK` y las de los salvajes (`WILD_PRINTS`; `roamers` encuentra allí otra cosa).
+- `buildProgram` recibe los números del programa (`ProgramData`). `duel.ts` sigue usando los de HG/SS (`game`, `SETUP`): pásale los suyos antes de ofrecerlos.
+- El premio (`games/pt/prize.ts`) va por número de clase, y `prizeFor` recibe la tabla.
+- En el «esperar a todos», el juego de Platino manda el 17 una sola vez, sin reintentarlo como HG/SS. Con nuestra cola llega siempre, porque `send` solo dice que no si la cola está llena: comprobado con dos juegos reales, con retrasos y con la app a 4×.
+
 **La memoria libre de Platino** (#217): unos 188 KiB hasta `0x023E0000` (HG/SS, 128), declarados en el mismo sitio que en HG/SS. Los bloques del motor ocupan los últimos `0x8000`, así que caben todos. Comprobado en `CPUS` y `CPUE` con `pnpm --filter @ss-link/tools free-memory -- <rom> <copia.sav>`, que la llena de marcas y pide una función al juego: pásala al añadir otro programa.
 
 **Los amigos en el mapa de Platino** (#217): los ofrece cada programa cuyos datos los tengan (`hasMap` en `game.ts`): `common`, `saving`, `saves` y `scriptContexts` (en Platino son 2 los guiones que puede haber en marcha a la vez, y en HG/SS 3) para saber qué guiones no guardan, y las huellas de `game-code.ts`. Lo que cambia respecto a HG/SS:

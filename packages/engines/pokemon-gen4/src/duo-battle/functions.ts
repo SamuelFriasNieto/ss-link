@@ -1,6 +1,7 @@
-// Las funciones de HeartGold/SoulSilver que hacen falta para un combate en pareja (ADR 0038), por su huella. En cada una,
-// entre paréntesis, su nombre en github.com/pret/pokeheartgold. Si falta una sola, en esa versión no hay combates en
-// pareja y no se toca nada.
+// Las funciones del juego que hacen falta para un combate en pareja (ADR 0038), por su huella. En cada una, entre
+// paréntesis, su nombre en github.com/pret/pokeheartgold. Donde hay dos huellas, la segunda es la de Platino, que ahí es otro
+// código: medidas en `CPUS` y `CPUE`, y ninguna aparece en los juegos de la otra. Si falta una sola, en esa versión no hay
+// combates en pareja y no se toca nada.
 import { alternativeAt, findAlternative } from '../patterns';
 import { game } from '../game';
 import type { MemoryView } from '@ss-link/core';
@@ -8,13 +9,29 @@ import { CodeFinder } from '@ss-link/system-nds';
 
 export const PRINTS = {
   // La conexión entre consolas. Las ocho primeras se sustituyen; el resto se llama.
+  // Las de Platino llevan una comprobación de más (si se está a solas), que se va con lo sustituido.
   /** Manda un paquete (`sub_02037030`), y las otras tres formas de mandarlo: más grande, como anfitrión, y las dos cosas. */
-  sendData: [{ print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d102 b002 2000 bd70 2001 9000 9001', reads: 0 }],
-  sendHuge: [{ print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d102 b002 2000 bd70 2001 9000 2000', reads: 0 }],
-  sendDataServer: [{ print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001', reads: 0 }],
-  sendHugeServer: [{ print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000', reads: 0 }],
+  sendData: [
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d102 b002 2000 bd70 2001 9000 9001', reads: 0 },
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 2001 9000 9001', reads: 0 },
+  ],
+  sendHuge: [
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d102 b002 2000 bd70 2001 9000 2000', reads: 0 },
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 2001 9000 2000', reads: 0 },
+  ],
+  sendDataServer: [
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001', reads: 0 },
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001', reads: 0 },
+  ],
+  sendHugeServer: [
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000', reads: 0 },
+    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000', reads: 0 },
+  ],
   /** Qué número de jugador soy (`sub_0203769C`). */
-  netId: [{ print: 'b508 480c 6880 2800 d011 .... .... .... .... 2800', reads: 0 }],
+  netId: [
+    { print: 'b508 480c 6880 2800 d011 .... .... .... .... 2800', reads: 0 },
+    { print: 'b508 480f 6880 2800 d017 .... .... .... .... 2800', reads: 0 },
+  ],
   /** Cuántos hay conectados (`sub_02037454`). */
   connectedCount: [{ print: 'b538 2400 1c25 0428 0c00 .... .... 2800 d000 1c64 1c6d 2d08 dbf5 1c20 bd38', reads: 10 }],
   /** Si un jugador está conectado (`sub_020373B4`). */
@@ -32,9 +49,15 @@ export const PRINTS = {
   /** Suelta la tabla de paquetes del combate (`sub_02034154`). */
   freeCommands: [{ print: 'b508 4805 6800 2800 d004 .... .... 4802 2100 6001 bd08', reads: 2 }],
   /** El «esperar a que todos lleguen aquí»: crearlo, soltarlo y hacerlo avanzar (`sub_020379A0`, `F8` y `37ADC`). */
-  syncInit: [{ print: 'b510 4913 6809 2900 d10a 2199 0089 .... .... 490f', reads: 2 }],
+  syncInit: [
+    { print: 'b510 4913 6809 2900 d10a 2199 0089 .... .... 490f', reads: 2 },
+    { print: 'b510 4911 6809 2900 d108 4910 .... .... 490d', reads: 2 },
+  ],
   syncFree: [{ print: 'b508 4804 6800 .... .... 4802 2100 6001 bd08', reads: 2 }],
-  syncUpdate: [{ print: 'b508 4814 6802 2a00 d022 4913 5c50 2800 d00b 1e49', reads: 0 }],
+  syncUpdate: [
+    { print: 'b508 4814 6802 2a00 d022 4913 5c50 2800 d00b 1e49', reads: 0 },
+    { print: 'b508 480a 6802 2a00 d00f 4909 5c50 2800 d00b 1e49', reads: 0 },
+  ],
 
   // El sistema.
   /** `SysTask_CreateOnMainQueue(función, datos, prioridad)`: algo que hacer en cada fotograma. */
@@ -45,21 +68,36 @@ export const PRINTS = {
 
   // El combate.
   /** `BattleSetup_New(heap, tipo)`. */
-  newSetup: [{ print: 'b5f8 b088 1c0d 2175 0089 1c06 .... .... 2275 2100', reads: 0 }],
+  newSetup: [
+    { print: 'b5f8 b088 1c0d 2175 0089 1c06 .... .... 2275 2100', reads: 0 },
+    { print: 'b5f8 b088 1c0c 2172 0089 1c05 .... .... 2272 2100', reads: 0 },
+  ],
   /** Pone en él la partida del jugador, con los Pokémon que lleva (`sub_020522F0(setup, mapa, huecos)`). */
   fillLinkSetup: [{ print: 'b570 1c0c 1c05 68e0 1c16 .... .... 1c02 1c28 1c21', reads: 0x16, inner: { load: 0x22, getter: 0x24 } }],
   /** `EnemyTrainerSet_Init(setup, partida, heap)`: los equipos de los entrenadores. */
-  loadTrainers: [{ print: 'b5f8 b092 9201 4a29 9000 1c0c 9b01 2001 .... .... .... 9004', reads: 0 }],
+  loadTrainers: [
+    { print: 'b5f8 b092 9201 4a29 9000 1c0c 9b01 2001 .... .... .... 9004', reads: 0 },
+    { print: 'b5f8 b092 9201 4a29 9000 1c0c 9b01 2001 211a .... .... 9004', reads: 0 },
+  ],
   /** `BattleSetup_SetAllySideBattlersToPlayer(setup)`: los dos de tu lado, con el aspecto del jugador. */
   allySide: [{ print: 'b510 1c04 30f8 6800 .... .... 1c21 3129 7008 1c20', reads: 0 }],
-  /** La entrada al combate y su música (`BattleSetup_GetWildTransitionEffect` y `…Music`). */
-  transition: [{ print: 'b510 1c04 .... .... 1c21 .... .... bd10 2001 4770', reads: 0 }],
-  music: [{ print: 'b570 1c05 .... .... 1c29 1c06 .... .... 1c04 2007', reads: 0 }],
+  /** La entrada al combate y su música (`BattleSetup_GetWildTransitionEffect` y `…Music`). En Platino empiezan igual y van seguidas: se distinguen por lo que hay detrás. */
+  transition: [
+    { print: 'b510 1c04 .... .... 1c21 .... .... bd10 2001 4770', reads: 0 },
+    { print: 'b510 1c04 .... .... 1c21 .... .... bd10 b510 1c04', reads: 0 },
+  ],
+  music: [
+    { print: 'b570 1c05 .... .... 1c29 1c06 .... .... 1c04 2007', reads: 0 },
+    { print: 'b510 1c04 .... .... 1c21 .... .... bd10 383e 2121', reads: 0 },
+  ],
   /** `Encounter_New(setup, entrada, música, resultado)` y `Encounter_Delete(encuentro)`. */
   newEncounter: [{ print: 'b5f8 1c05 1c0e 200b 2114 1c17 1c1c .... .... 6004', reads: 0 }],
   freeEncounter: [{ print: 'b510 1c04 6920 .... .... 1c20 .... .... bd10', reads: 0 }],
   /** `Task_StartEncounter`: la tarea de un combate de la historia; y `CallTask_StartEncounter`, por donde pasan todos. */
-  encounterTask: [{ print: 'b5f8 1c07 .... .... 1c05 1c38 .... .... 1c06 1c38 .... .... 1c04 6820', reads: 0x124 }],
+  encounterTask: [
+    { print: 'b5f8 1c07 .... .... 1c05 1c38 .... .... 1c06 1c38 .... .... 1c04 6820', reads: 0x124 },
+    { print: 'b5f8 1c07 .... .... 1c06 1c38 .... .... 1c05 1c38 .... .... 1c04 6820 2805 d87a', reads: 0x11c },
+  ],
   callEncounter: [{ print: 'b510 1c04 1c08 1c11 1c1a 9b02 .... .... 1c02 4902 1c20 .... .... bd10', reads: 18 }],
   /** `Task_StartBattle`: la tarea que está en marcha durante cualquier combate. */
   battleTask: [{ print: 'b570 1c04 .... .... 1c05 1c20 .... .... 1c06 1c20', reads: 0 }],
@@ -81,7 +119,10 @@ export const PRINTS = {
   /** `MonSetMoveInSlot_ResetPpUp(pokémon, movimiento, hueco)`. */
   setMove: [{ print: 'b570 b082 1c14 1c05 1c0e .... .... 2000 1c21 9000', reads: 0 }],
   /** `Party_Copy(de, a)`. */
-  copyParty: [{ print: 'b418 1c04 1c0b 22b6 cc03 c303 1e52 d1fb bc18 4770', reads: 0 }],
+  copyParty: [
+    { print: 'b418 1c04 1c0b 22b6 cc03 c303 1e52 d1fb bc18 4770', reads: 0 },
+    { print: 'b418 1c04 1c0b 22b2 cc03 c303 1e52 d1fb bc18 4770', reads: 0 },
+  ],
   createTrainerMon: [{ print: 'b40f b510 b084 2301 9300 9b0a 1c04 9301 2300 9302 9303 .... .... 1c20 21af aa09', reads: 0 }],
   initMoves: [{ print: 'b5f8 b082 1c05 2000 212c .... .... 9000 1c28 .... .... 9001 1c28 2105', reads: 0 }],
   levelExp: [{ print: 'b510 1c0c 2115 .... .... 1c21 .... .... bd10', reads: 0 }],

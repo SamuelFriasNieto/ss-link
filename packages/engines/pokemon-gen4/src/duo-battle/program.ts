@@ -4,7 +4,7 @@
 // - La espera: un combate de la historia no empieza hasta que se decide si es a solas o en pareja.
 // - El cierre: antes de que el juego copie nada a la partida, le pone delante lo que esa partida ya tenía, con los
 //   Pokémon que han luchado al día. Así una partida no puede acabar con datos de la otra.
-import { game } from '../game';
+import { type Game, game } from '../game';
 import type { MemoryPiece } from '@ss-link/core';
 import { type BattleCode, type BattleFunction, PACKED_WORDS, packCode, packWild, WILD_WORDS, type WildCode } from './functions';
 import { assemble } from '@ss-link/system-nds';
@@ -46,9 +46,6 @@ export const GETTER = game.getter;
 /** `BTLPOCKETLIST_BALLS`, y el alcance con el que el menú de blanco solo deja elegir a un rival (`RANGE_FRONT`). */
 const BALLS_PAGE = 2;
 const FOES_ONLY = 0x400;
-/** Los pasos de `Task_GetPokemon` que acaban: sin acabar el combate, y con el Pokémon capturado. */
-const GETTER_GOES_ON = 32;
-const GETTER_CAUGHT = 33;
 /** Lo que pasa a hacer el que elige: actuar, o elegir el blanco (`SSI_STATE_13` y `SSI_STATE_6`). */
 const SELECT_ACT = 13;
 const SELECT_TARGET = 6;
@@ -152,9 +149,12 @@ const ALL_FREE = 264;
 /** Por detrás de las tareas del propio juego. */
 export const TICK_PRIORITY = 1000;
 
+/** Los números del juego que van escritos en el código: los de su programa. */
+export type ProgramData = Pick<Game, 'setup' | 'battleCtx' | 'getter' | 'profile'>;
+
 const word = (field: number) => `#${field * 4}`;
 
-const SOURCE = `
+const source = ({ setup, battleCtx, getter, profile }: ProgramData) => `
 ; ---- Mandar un paquete (tipo, datos, tamaño): a la cola. Devuelve 1, o 0 si no cabe o no hay combate.
 send:
   push {r4, r5, r6, r7, lr}
@@ -310,7 +310,7 @@ tick_delivered:
   cmp r0, #${PHASE.fight}
   bne tick_call
   ldr r0, [r5, ${word(BOX.setup)}]
-  ldr r0, [r0, #${SETUP.result}]
+  ldr r0, [r0, #${setup.result}]
   cmp r0, #0
   beq tick_call
   ldr r3, =settle
@@ -378,7 +378,7 @@ settle:
   b settle_joined
 settle_contest:
 ; El reto reparte sobre el equipo intacto, antes del estado 13.
-  ldr r6, [r1, #${SETUP.parties}]
+  ldr r6, [r1, #${setup.parties}]
   movs r1, r6
   ldr r0, [r5, ${word(BOX.party)}]
   ldr r3, =copyParty
@@ -388,10 +388,10 @@ settle_duo:
   ldr r0, [r5, ${word(BOX.side)}]
   lsls r0, r0, #3
   adds r0, r0, r1
-  ldr r6, [r0, #${SETUP.parties}]
-  ldr r2, [r1, #${SETUP.parties}]
-  str r2, [r0, #${SETUP.parties}]
-  str r6, [r1, #${SETUP.parties}]
+  ldr r6, [r0, #${setup.parties}]
+  ldr r2, [r1, #${setup.parties}]
+  str r2, [r0, #${setup.parties}]
+  str r6, [r1, #${setup.parties}]
   ldr r4, =joins
 settle_join:
   ldrb r7, [r4]
@@ -519,12 +519,12 @@ settle_next:
   bne settle_marks
   cmp r1, #0
   beq settle_done
-  ldr r2, [r1, #${SETUP.result}]
+  ldr r2, [r1, #${setup.result}]
   cmp r2, #1
   beq settle_marks
   movs r0, #0
 settle_marks:
-  ldr r2, =${SETUP.levelUps}
+  ldr r2, =${setup.levelUps}
   str r0, [r1, r2]
 settle_done:
   add sp, #20
@@ -571,7 +571,7 @@ encounter:
   ldr r0, [r5, ${word(BOX.scripted)}]
   cmp r0, #0
   bne enc_game
-  ldr r0, [r7, #${SETUP.result}]
+  ldr r0, [r7, #${setup.result}]
   cmp r0, #${LOST}
   beq enc_lost
   cmp r0, #${DRAW}
@@ -636,17 +636,17 @@ close:
   ldr r5, =box
 ; Contra salvajes, el modo por conexión da por perdido abandonar. Pero con MULTI solo se pierde si no queda nadie en pie
 ; en nuestro lado: si queda alguien, alguien ha huido.
-  ldr r0, [r7, #${SETUP.result}]
+  ldr r0, [r7, #${setup.result}]
   cmp r0, #${LOST}
   bne close_result
-  ldr r0, [r7, #${SETUP.type}]
+  ldr r0, [r7, #${setup.type}]
   movs r1, #${TYPE.trainer}
   tst r0, r1
   bne close_result
   movs r6, #0
 close_side:
   adds r0, r7, r6
-  ldr r4, [r0, #${SETUP.parties}]
+  ldr r4, [r0, #${setup.parties}]
   ldr r0, [r4, #${PARTY.count}]
   cmp r0, #${PARTY.max}
   bhi close_next_side
@@ -667,7 +667,7 @@ close_mon:
   cmp r0, #0
   beq close_mon
   movs r0, #${FLED}
-  str r0, [r7, #${SETUP.result}]
+  str r0, [r7, #${setup.result}]
   b close_result
 close_next_side:
   adds r6, #8
@@ -679,11 +679,11 @@ close_result:
   ldr r0, [r5, ${word(BOX.side)}]
   cmp r0, #0
   bne close_kept
-  ldr r0, [r7, #${SETUP.type}]
+  ldr r0, [r7, #${setup.type}]
   movs r1, #${TYPE.trainer}
   tst r0, r1
   bne close_kept
-  ldr r4, [r7, #${SETUP.parties}]
+  ldr r4, [r7, #${setup.parties}]
   ldr r6, [r4, #${PARTY.count}]
   cmp r6, #${PARTY.max}
   bhi close_kept
@@ -735,7 +735,7 @@ close_add_copy:
   bne close_add_copy
   b close_new
 close_kept:
-  ldr r0, [r7, #${SETUP.result}]
+  ldr r0, [r7, #${setup.result}]
   str r0, [r5, ${word(BOX.result)}]
 ; En un reto se devuelve el equipo anterior sin mezclar PS, PP ni objetos del combate.
   ldr r0, [r5, ${word(BOX.scripted)}]
@@ -744,11 +744,11 @@ close_kept:
 ; El récord y el resultado ya están guardados. La tarea de historia solo
 ; vuelve al mapa por sí sola si IsBattleResultWin da verdadero.
   movs r0, #1
-  str r0, [r7, #${SETUP.result}]
+  str r0, [r7, #${setup.result}]
   ldr r0, [r5, ${word(BOX.settled)}]
   cmp r0, #1
   bne close_restore
-  ldr r0, [r7, #${SETUP.parties}]
+  ldr r0, [r7, #${setup.parties}]
   ldr r1, [r5, ${word(BOX.party)}]
   ldr r3, =copyParty
   blx r3
@@ -764,21 +764,21 @@ close_first:
   movs r0, #0
 close_merge:
   adds r0, r0, r7
-  ldr r0, [r0, #${SETUP.parties}]
+  ldr r0, [r0, #${setup.parties}]
   ldr r1, [r5, ${word(BOX.party)}]
   ldr r3, =merge
   adds r3, #1
   blx r3
 close_restore:
   ldr r0, [r5, ${word(BOX.party)}]
-  ldr r1, [r7, #${SETUP.parties}]
+  ldr r1, [r7, #${setup.parties}]
   ldr r3, =copyParty
   blx r3
   movs r0, r7
-  adds r0, #${SETUP.profiles}
+  adds r0, #${setup.profiles}
   ldr r1, [r0]
   ldr r0, [r5, ${word(BOX.profile)}]
-  movs r2, #${PROFILE_SIZE / 4}
+  movs r2, #${profile.size / 4}
 close_profile:
   ldr r3, [r0]
   str r3, [r1]
@@ -971,7 +971,7 @@ catch_aim_game:
 
 ; El primer paso de la captura (r4: la tarea; r6: ctx; r7: el blanco). Si ya no está, la Ball se devuelve sin lanzarla.
 catch_start:
-  movs r0, #${BATTLE_CTX.battleMon}
+  movs r0, #${battleCtx.battleMon}
   muls r0, r7
   adds r0, r0, r6
   ldr r1, =hp
@@ -995,7 +995,7 @@ catch_start_free:
   ldr r3, [r3, #${OV.freeTail * 4}]
   bx r3
 catch_start_game:
-  ldr r0, [r4, #${GETTER.captureType}]
+  ldr r0, [r4, #${getter.captureType}]
   cmp r0, #0
   bx lr
 
@@ -1003,15 +1003,15 @@ catch_start_game:
 ; aquí, deja el campo y el combate sigue o acaba; si no, como el juego, con su ficha de la Pokédex y su mote.
 catch_caught:
   movs r6, r0
-  ldr r1, [r4, #${GETTER.ctx}]
+  ldr r1, [r4, #${getter.ctx}]
   movs r2, #4
   subs r2, r2, r7
-  movs r3, #${BATTLE_CTX.battleMon}
+  movs r3, #${battleCtx.battleMon}
   muls r2, r3
   adds r2, r2, r1
   ldr r3, =hp
   ldr r2, [r2, r3]
-  ldr r3, [r1, #${BATTLE_CTX.attacker}]
+  ldr r3, [r1, #${battleCtx.attacker}]
   cmp r2, #0
   bne catch_caught_keep
   cmp r3, #0
@@ -1023,7 +1023,7 @@ catch_caught_keep:
   str r2, [sp]
   str r3, [sp, #8]
   ldr r0, [r4]
-  ldr r1, [r4, #${GETTER.ctx}]
+  ldr r1, [r4, #${getter.ctx}]
   movs r2, r6
   ldr r3, =ov
   ldr r3, [r3, #${OV.memoInBattle * 4}]
@@ -1040,7 +1040,7 @@ catch_caught_keep:
   adds r0, r0, r1
   adds r0, #4
   strb r3, [r0, #${CATCH.thrower}]
-  ldr r2, [r4, #${GETTER.ballId}]
+  ldr r2, [r4, #${getter.ballId}]
   strb r2, [r0, #${CATCH.ball}]
   adds r0, #${CATCH.mon}
   movs r1, r6
@@ -1053,8 +1053,8 @@ catch_caught_copy:
   subs r2, #1
   bne catch_caught_copy
 catch_caught_stored:
-  ldr r1, [r4, #${GETTER.ctx}]
-  movs r2, #${BATTLE_CTX.battleMon}
+  ldr r1, [r4, #${getter.ctx}]
+  movs r2, #${battleCtx.battleMon}
   movs r0, r7
   muls r0, r2
   adds r0, r0, r1
@@ -1068,7 +1068,7 @@ catch_caught_stored:
   add r2, sp, #4
   ldr r3, =setMon
   blx r3
-  ldr r0, [r4, #${GETTER.ballData}]
+  ldr r0, [r4, #${getter.ballData}]
   ldr r3, =ov
   ldr r3, [r3, #${OV.deleteBall * 4}]
   blx r3
@@ -1076,14 +1076,14 @@ catch_caught_stored:
   add sp, #16
   cmp r2, #0
   beq catch_caught_last
-  movs r0, #${GETTER_GOES_ON}
-  str r0, [r4, #${GETTER.state}]
+  movs r0, #${getter.goesOn}
+  str r0, [r4, #${getter.state}]
   movs r0, #1
-  str r0, [r4, #${GETTER.counter}]
+  str r0, [r4, #${getter.counter}]
   b catch_caught_out
 catch_caught_last:
-  movs r0, #${GETTER_CAUGHT}
-  str r0, [r4, #${GETTER.state}]
+  movs r0, #${getter.caught}
+  str r0, [r4, #${getter.state}]
 catch_caught_out:
   ldr r3, =ov
   ldr r3, [r3, #${OV.exit * 4}]
@@ -1198,10 +1198,11 @@ const jump = (address: number, to: number): MemoryPiece => ({
   bytes: address % 4 === 0 ? bytesOf(0x4b00, 0x4718, to & 0xffff, to >>> 16) : bytesOf(0x4b01, 0x4718, 0x46c0, to & 0xffff, to >>> 16),
 });
 
-/** El código para esta versión del juego, colocado en `base` (múltiplo de 4). */
-export function buildProgram(code: BattleCode, base: number, wild: WildCode | null = null): Program {
+/** El código para esta versión del juego, con los números de su programa (`data`), colocado en `base` (múltiplo de 4). */
+export function buildProgram(code: BattleCode, base: number, data: ProgramData, wild: WildCode | null = null): Program {
+  const { battleCtx } = data;
   const thumb = Object.fromEntries(CALLED.map((name) => [name, code.fn[name] | 1]));
-  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, {
+  const { bytes, labels } = assemble(source(data), base + CODE_AT, {
     ...thumb,
     box: base + BOX_AT,
     out: base + OUT_AT,
@@ -1216,11 +1217,11 @@ export function buildProgram(code: BattleCode, base: number, wild: WildCode | nu
     ov: base + OV_AT,
     throws: base + THROWS_AT,
     catches: base + CATCHES_AT,
-    hp: BATTLE_CTX.hp,
-    hpOne: BATTLE_CTX.hp + BATTLE_CTX.battleMon,
-    hpThree: BATTLE_CTX.hp + 3 * BATTLE_CTX.battleMon,
-    actionTarget: BATTLE_CTX.actions + 4,
-    actionItem: BATTLE_CTX.actions + 8,
+    hp: battleCtx.hp,
+    hpOne: battleCtx.hp + battleCtx.battleMon,
+    hpThree: battleCtx.hp + 3 * battleCtx.battleMon,
+    actionTarget: battleCtx.actions + 4,
+    actionItem: battleCtx.actions + 8,
     foesOnly: FOES_ONLY,
   });
   if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + (PACKED_WORDS + WILD_WORDS) * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);

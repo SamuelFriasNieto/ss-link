@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
+import { dataFor, game } from '../game';
 import { runThumb } from '../test/thumb';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
-import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, SETUP, TASK, TYPE } from './program';
+import { BATTLE_CTX, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, GETTER, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, type ProgramData, SETUP, TASK, TYPE } from './program';
 
 const BASE = 0x023d8000;
 const RAM = 0x02000000;
@@ -18,12 +19,26 @@ const code: BattleCode = { fn, encounterTaskAt: fn.callEncounter + 28, commandsP
 const FAKE_OV = { targetMenu: 0x02263000, randomTarget: 0x02253000, freeTail: 0x02247200, exit: 0x02247250, deleteBall: 0x02233f00, memoInBattle: 0x02256800 };
 const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, createMon: 0x0206e108, roamers: 0x0202d9c4 }, wildTaskAt: 0x02050b8c };
 
+describe('el código de cada programa', () => {
+  test('el de HG/SS no cambia: el que lleva un estado guardado se reconoce por su huella', () => {
+    // Si cambias el código a propósito, pon aquí las nuevas.
+    expect([buildProgram(code, BASE, game, WILD).stamp, buildProgram(code, BASE, game).stamp]).toEqual([1557132238, 2798679238]);
+  });
+
+  test('en Platino, cada campo va donde lo tiene su combate', () => {
+    const pt = dataFor('platinum') as ProgramData;
+    expect(buildProgram(code, BASE, pt).stamp).not.toBe(buildProgram(code, BASE, game).stamp); // los pasos con los que acaba de capturar
+    const moved = (setup: Partial<ProgramData['setup']>) => buildProgram(code, BASE, { ...pt, setup: { ...pt.setup, ...setup } }).stamp;
+    for (const field of ['result', 'parties', 'profiles', 'levelUps'] as const) expect(moved({ [field]: pt.setup[field] + 4 }), field).not.toBe(moved({}));
+  });
+});
+
 /** El juego, solo con lo que toca este código: la memoria y las funciones a las que llama, apuntadas en `log`. */
 class Machine {
   readonly ram = new Uint8Array(0x400000);
   readonly dv = new DataView(this.ram.buffer);
   readonly log: string[] = [];
-  readonly program: Program = buildProgram(code, BASE, WILD);
+  readonly program: Program = buildProgram(code, BASE, game, WILD);
   /** El tamaño de cada tipo de paquete; los demás, variable. */
   sizes = new Map([[17, 1]]);
   /** Los tipos con un sitio propio. */
@@ -470,7 +485,7 @@ describe('los salvajes en pareja', () => {
   });
 
   test('sin las funciones de los salvajes, el encuentro de andar no se toca', () => {
-    const without = buildProgram(code, BASE, null);
+    const without = buildProgram(code, BASE, game, null);
     expect(without.wild).toBeNull();
     expect(without.pieces.some((p) => p.address === WILD.wildTaskAt)).toBe(false);
   });
@@ -761,7 +776,7 @@ test('la tarea de cada fotograma no cambia de sitio', () => {
 });
 
 test('una función que no empieza en un múltiplo de 4 también se sustituye', () => {
-  const odd = buildProgram({ ...code, fn: { ...fn, netId: fn.netId + 2 } }, BASE);
+  const odd = buildProgram({ ...code, fn: { ...fn, netId: fn.netId + 2 } }, BASE, game);
   for (const { address, bytes } of odd.pieces) m.put(address, bytes);
   m.box(BOX.side, 1);
   expect(m.call((fn.netId + 2) | 1)).toBe(1);

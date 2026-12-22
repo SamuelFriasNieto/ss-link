@@ -6,6 +6,7 @@ import { CATCH } from './program';
 import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
+import { game } from '../game';
 import { findBattleCode } from './functions';
 import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, FOUND, OV, PARTY, PHASE, SETUP, TRAINER_SIZE, TYPE } from './program';
 import { fakeBagOverlay, fakeBattleOverlay, ROOM_AT } from '../test/fake-code';
@@ -261,7 +262,7 @@ describe('con una parte de la experiencia para el resto del equipo (ADR 0044)', 
     g.w(0x022e1000 + 0x68, ...ADDR.parties);
     room = newRoom;
     duel.exchange([order(1, 4), order(0, 4), order(1, 26)]);
-    const { gains, joins } = buildProgram(unpack(), BLOCK_ADDR);
+    const { gains, joins } = buildProgram(unpack(), BLOCK_ADDR, game);
     return { exp: [0, 1, 2, 3, 4, 5].map((i) => g.r(gains + i * 12)), joins: [...g.bytes(joins, 4)] };
   };
   const unpack = () => {
@@ -938,7 +939,7 @@ describe('dos salvajes (ADR 0050)', () => {
       frames(2);
       const [high, low] = [half(ROOM_AT), half(ROOM_AT + 2)];
       const offset = ((high & 0x7ff) << 12) | ((low & 0x7ff) << 1);
-      expect(ROOM_AT + 4 + (offset & 0x400000 ? offset - 0x800000 : offset)).toBe(buildProgram(findBattleCode(new FakeDuelGame().memory.read('main')!) as never, BLOCK_ADDR).catchCount & ~1);
+      expect(ROOM_AT + 4 + (offset & 0x400000 ? offset - 0x800000 : offset)).toBe(buildProgram(findBattleCode(new FakeDuelGame().memory.read('main')!) as never, BLOCK_ADDR, game).catchCount & ~1);
     });
 
     test('contra entrenadores no se toca', () => {

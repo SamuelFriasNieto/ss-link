@@ -19,7 +19,8 @@ const structures = {
   battleContext: 'selected',
   setup: 'scene type parties result trainerIds trainers profiles positions side mode levelUps',
   battleCtx: 'attacker target actions hp battleMon',
-  getter: 'ctx ballData captureType state ballId counter',
+  /** `goesOn` y `caught`: los pasos con los que acaba la tarea que captura, sin acabar el combate y con el Pokémon capturado. */
+  getter: 'ctx ballData captureType state ballId counter goesOn caught',
   ram: 'from to',
   common: 'from to',
   footer: 'size count length crc',
