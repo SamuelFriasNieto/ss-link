@@ -109,6 +109,7 @@ export class GameCaller {
   /**
    * Lo que ha contestado la función de la última llamada, o null si sigue pendiente o no se ha pedido ninguna. También es
    * 0 si no llegó a llamarse: su condición no se cumplía o el juego deshizo la tarea.
+   * Míralo en cuanto deje de estar pendiente: el buzón es de todos los `GameCaller`, y otra llamada o un estado lo cambian.
    */
   result(): number | null {
     return this.task === 0 || this.base === null || this.running() ? null : this.u32(this.base + BOX_AT + BOX.result * 4);

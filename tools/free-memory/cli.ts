@@ -147,7 +147,8 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
       for (let i = 0; i < 400 && !probe.where()?.free; i++) press(i % 4 === 3 ? 'B' : 'A', 6, 40); // la B sale de cambiar de Pokémon
       const end = probe.where();
       check(end !== null, 'acaba el combate');
-      check(new Set([start.map, there?.map, end?.map]).size > 1, `hay un cambio de mapa (${start.map}, ${there?.map}, ${end?.map})`);
+      // Con `travel` el cambio ya ha sido al llegar; si no, solo lo hay al perder.
+      if (arrives) check(end?.map !== there?.map, `hay un cambio de mapa (${there?.map} a ${end?.map})`);
       intact('tras el combate');
     }
     ask('al acabar');
