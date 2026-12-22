@@ -1,6 +1,6 @@
 import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
-import { dataForMatch, hasMap, type MapProgram } from '../game';
+import { dataForMatch, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
 import { GameCaller } from '../overworld/game-call';
 import { watchField } from '../overworld/field-watch';
 
@@ -13,6 +13,13 @@ const TRAVEL_TASK = { readAt: 26 * 2, after: 0x91 };
 export function mapProgram(match: EngineMatch): MapProgram {
   const program = dataForMatch(match);
   if (!hasMap(program)) throw new Error('Faltan los datos del mapa de ' + match.label);
+  return program;
+}
+
+/** Los mismos, si además tiene los de la historia. */
+export function storyProgram(match: EngineMatch): MapProgram & StoryProgram {
+  const program = mapProgram(match);
+  if (!hasStory(program)) throw new Error('Faltan los datos de la historia de ' + match.label);
   return program;
 }
 

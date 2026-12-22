@@ -7,7 +7,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Basta una copia pasada la introducción. Nunca se escribe en el .sav.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
-import { mapProgram, sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
+import { sceneChecks, storyProgram, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 import { POSITION, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -78,10 +78,11 @@ async function main(): Promise<number> {
   const here = where();
   if (!here) throw new Error('El juego no ha llegado al mapa');
 
-  const { reset, resetTrainer, busy, people, setVar, setFlag, variable, edition, away } = sceneChecks(emu, testData(id.match));
+  const program = storyProgram(id.match);
+  const { reset, resetTrainer, busy, people, setVar, setFlag, variable, edition, away } = sceneChecks(emu, program, testData(id.match));
   const start = emu.saveState()!;
   const goTo = (map: number, x: number, y: number): boolean => {
-    travel(emu, mapProgram(id.match!), { map, x, y });
+    travel(emu, program, { map, x, y });
     run(330);
     return where()?.mapId === map;
   };

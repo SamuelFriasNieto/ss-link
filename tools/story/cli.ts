@@ -41,7 +41,7 @@ if (!savArg) {
   process.exit(1);
 }
 const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
-import { bossesNamed, compareSaves, dataForMatch, halfIsValid, isComplete, mapProgram, sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
+import { bossesNamed, compareSaves, halfIsValid, sceneChecks, storyProgram, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 
 const TO_THE_MAP: unknown = [
   { wait: 400 },
@@ -144,14 +144,13 @@ async function main(): Promise<void> {
     `recién abierta, lo vencido es lo que hay guardado (${inSave().bosses.length} jefes y ${inSave().trainers.length} entrenadores)`,
   );
   const bosses = bossArgs.length ? bossArgs : [storyBoss.key];
+  const program = storyProgram(id.match);
   const outside = required(data.outside);
   if (me.mapId !== outside.map) {
-    travel(emu, mapProgram(id.match!), outside);
+    travel(emu, program, outside);
     run(420);
   }
-  const { reset, resetTrainer } = sceneChecks(emu, data);
-  const program = dataForMatch(id.match);
-  if (!isComplete(program)) throw new Error('Faltan datos del juego');
+  const { reset, resetTrainer } = sceneChecks(emu, program, data);
   const { trainer } = required(data.roles.approaching);
   for (const boss of bosses) reset(boss);
   resetTrainer(trainer);
@@ -186,7 +185,7 @@ async function main(): Promise<void> {
   const without = emu.saveRam()!.slice();
   emu.loadState(start);
   check(savedGiven && savedWithout, 'se guarda dos veces desde el mismo estado: sin dar nada y dando los jefes');
-  const changes = compareSaves(without, given, program, bossesNamed(missing));
+  const changes = compareSaves(without, given, program, bossesNamed(program, missing));
   console.log(`      cambia en la partida guardada:${changes.map((c) => `\n        ${c.expected ? ' ' : '!'} ${c.what}`).join('')}`);
   check(changes.some((c) => c.expected) && changes.every((c) => c.expected), 'solo cambia lo que dan los jefes');
 

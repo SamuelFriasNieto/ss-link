@@ -1,4 +1,4 @@
-import { dataForMatch, hasMap, isComplete } from './game';
+import { dataForMatch, hasMap, hasStory, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
@@ -22,7 +22,8 @@ import { HgssPartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
 import { blockAt, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
-import { createStory, PROFILE, PROFILE_AT, readBadges } from './story/story';
+import { createStory, readBadges } from './story/story';
+import { storyTables } from './story/tables';
 import { gameText } from './text/names';
 import { consoleHour } from './wild/console-hour';
 import { wildOf } from './wild/wild-encounters';
@@ -35,7 +36,7 @@ export { gameText } from './text/names';
 const versions = loadVersions();
 
 /** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
-const NEEDS_ALL: Key<unknown>[] = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE, STORY];
+const NEEDS_ALL: Key<unknown>[] = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE];
 const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
@@ -146,6 +147,9 @@ export const gen4Engine: EnginePlugin = {
       }, 'engine'));
       provided.push({ dispose: () => talk.cancel() });
     }
+    // La historia en pareja (ADR 0030): con los datos de la partida y las tablas de su programa, aunque le falte lo demás.
+    const tables = storyTables(game);
+    provided.push(ctx.capabilities.provide(STORY, tables && hasStory(game) ? createStory(ctx, locate, game, tables, watch) : unavailable(NOT_YET), 'engine'));
     if (!isComplete(game)) {
       for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
       return { dispose };
@@ -156,14 +160,14 @@ export const gen4Engine: EnginePlugin = {
       const save = () => {
         const view = ctx.memory();
         const block = view && locate(view);
-        return typeof block === 'number' ? { party: block + game.saveLayout.party, profile: block + PROFILE_AT } : null;
+        return typeof block === 'number' ? { party: block + game.saveLayout.party, profile: block + game.profile.at } : null;
       };
       // La experiencia del resto del equipo (ADR 0044): en un combate corriente la reparte el juego; en pareja, nosotros.
       const overlay = romFile ? openOverlay(romFile, game.battleOverlay) : Promise.resolve(null);
       const badges = () => {
         const profile = save()?.profile;
-        const data = profile && memory.read(region, { address: profile, length: PROFILE.size })?.raw;
-        return data ? readBadges(offset => data[offset]) : null;
+        const data = profile && memory.read(region, { address: profile, length: game.profile.size })?.raw;
+        return data ? readBadges(game, offset => data[offset]) : null;
       };
       const cap = romFile && new HgssLevelCap(memory, region, badges, romFile, overlay);
       if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));
@@ -215,7 +219,6 @@ export const gen4Engine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
     };
     provideBattles();
-    provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, game.saveLayout, watch), 'engine'));
     return { dispose };
   },
 };

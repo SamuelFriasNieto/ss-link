@@ -54,5 +54,3 @@ export interface Boss extends Changes {
    */
   awayFrom: number[];
 }
-
-export { BOSSES } from '../tables';

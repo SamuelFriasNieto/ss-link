@@ -1,9 +1,9 @@
 // Qué cambia en la partida guardada al dar un jefe, comparada con la misma guardada sin dar nada: para comprobar que solo
 // se escribe lo que se debe.
-import type { Game } from '../game';
-import { type Boss, BOSSES } from '../story/bosses';
+import type { Program, StoryProgram } from '../game';
+import type { Boss } from '../story/bosses';
 import { lastHalf } from '../story/cartridge';
-import { BADGE_BYTES } from '../tables';
+import { storyTables } from '../story/tables';
 
 export { halfIsValid, lastHalf, lastSaved } from '../story/cartridge';
 export interface SaveChange {
@@ -11,10 +11,9 @@ export interface SaveChange {
   /** Lo da el jefe, o es lo que cambia siempre al guardar. */
   expected: boolean;
 }
-type SaveData = Pick<Game, 'halves' | 'cartridgeSize' | 'footer' | 'blockHeader' | 'profile' | 'varsFlags' | 'itemPocket' | 'keyPocket' | 'tmPocket' | 'trainerFlagBase'>;
 
 /** `without` y `given`: el cartucho entero, guardado desde el mismo estado sin dar nada y dando `bosses`. */
-export function compareSaves(without: Uint8Array, given: Uint8Array, data: SaveData, bosses: readonly Boss[]): SaveChange[] {
+export function compareSaves(without: Uint8Array, given: Uint8Array, data: StoryProgram, bosses: readonly Boss[]): SaveChange[] {
   const { cartridgeSize, footer, blockHeader, profile, varsFlags } = data;
   const half = lastHalf(without, data);
   if (half === null || lastHalf(given, data) !== half) throw new Error('No hay un guardado que cuadre en la misma mitad de las dos partidas');
@@ -44,7 +43,7 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: SaveD
     claim(from, count / 8);
   };
 
-  BADGE_BYTES.forEach((offset, i) =>
+  data.badges.forEach((offset, i) =>
     bits(at(profile.at + offset), 8, (bit, was, is) => add(`medalla ${8 * i + bit}: ${was} → ${is}`, is === 1 && badges.has(8 * i + bit))));
   bits(at(varsFlags.at + varsFlags.vars * 2), varsFlags.flags, (id, was, is) => add(`marca ${id}: ${was} → ${is}`, (is ? set : clear).has(id)));
   for (let i = 0; i < varsFlags.vars; i++) {
@@ -92,4 +91,4 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: SaveD
 
 const sameBytes = (a: Uint8Array, b: Uint8Array, from: number, size: number) => a.subarray(from, from + size).every((x, i) => x === b[from + i]);
 
-export const bossesNamed = (names: readonly string[]) => BOSSES.filter((b) => names.includes(b.key));
+export const bossesNamed = (program: Program, names: readonly string[]) => (storyTables(program)?.bosses ?? []).filter((b) => names.includes(b.key));

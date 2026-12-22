@@ -21,7 +21,7 @@ import { extras, sources } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
 import { ENCOUNTERS, secondWild, type Wild } from './wild';
 import { aheadOf, GAME_CLEAR, seatOf } from './league';
-import { FLAGS_AT } from '../story/story';
+import { flagsAt } from '../story/story';
 import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
@@ -41,6 +41,7 @@ const SETUP_BAG = game.setupBag;
 const SETUP_STORAGE = game.setupStorage;
 /** La ficha está a esta distancia del principio del bloque de la partida, que es donde va la mochila. */
 const PROFILE_IN_BLOCK = game.profile.at;
+const FLAGS_IN_BLOCK = flagsAt(game);
 /** En los errantes de la partida (`RoamerSaveData`), los pasos que le quedan al Repelente. */
 const REPEL_STEPS = game.repel.offset;
 /** Cuántas cajas tiene el PC: `PCStorage_FindFirstBoxWithEmptySlot` da este número si no hay sitio. */
@@ -829,7 +830,7 @@ export class Duel implements DuoBattle {
   /** Una marca del bloque de la partida (sin partida, ninguna). */
   private flag(flag: number): boolean {
     const save = this.deps.save();
-    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_AT + (flag >> 3), 1);
+    const byte = save && this.read(save.profile - PROFILE_IN_BLOCK + FLAGS_IN_BLOCK + (flag >> 3), 1);
     return (((byte?.[0] ?? 0) >> (flag & 7)) & 1) === 1;
   }
 
