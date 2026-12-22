@@ -6,7 +6,7 @@ export interface ScreenPatch extends MemoryPiece {
   original: Uint8Array;
 }
 
-// Overlay 12, estados 3, 5 y 10 de Battle_Run (#99). Los dos primeros salen por
+// Overlay 12 en HG/SS y 16 en Platino: estados 3, 5 y 10 de Battle_Run (#99). Los dos primeros salen por
 // el epílogo de FRONTIER. En el último se conserva el bloque que suma el récord.
 export function playerScreens({ base, code }: Overlay): ScreenPatch[] | null {
   const finder = new CodeFinder(new MemoryView({ name: 'main', base, size: code.length }, code));
