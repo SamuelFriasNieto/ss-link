@@ -73,6 +73,7 @@ export const friendPanelLogic: FeaturePlugin = {
       storage: ctx.ports.get(STORAGE) ?? null,
     });
     const battleChannel = net.channel(BATTLE_CHANNEL);
+    const hasDuel = () => !isUnavailable(ctx.capabilities.get(DUO_BATTLE));
     const supportsSettings = () => {
       const duel = ctx.capabilities.get(DUO_BATTLE);
       return !isUnavailable(duel) && !!duel.fighterLevel;
@@ -212,6 +213,7 @@ export const friendPanelLogic: FeaturePlugin = {
       const awaits = battles.awaits();
       const pair = duo.panel();
       if (pair.partner && supportsSettings()) pair.partner.settings = duo.settings;
+      if (pair.partner && !hasDuel()) pair.partner.noWild = true;
       const partnerNoBattles = pair.partner?.here ? battles.reason() : null;
       const panel = { ...pair, ...(pair.partner && partnerNoBattles ? { partner: { ...pair.partner, noBattles: partnerNoBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
       const own = duo.paired === false && supportsSolo() ? solo.settings : null;

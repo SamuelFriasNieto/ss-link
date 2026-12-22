@@ -24,9 +24,10 @@ export interface DuoPanel {
   asked: { id: string; name: string } | null;
   /**
    * Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. `noBattles`: por qué no os
-   * podéis unir a los combates del otro, si es por algo que dura (ADR 0038).
+   * podéis unir a los combates del otro, si es por algo que dura (ADR 0038). `noWild`: el motor aún no hace combates en
+   * pareja con tu juego, así que no se ofrece unirse a los salvajes.
    */
-  partner: { name: string; here: boolean; news?: string; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean } | null;
+  partner: { name: string; here: boolean; news?: string; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean; noWild?: true } | null;
   /**
    * Los sitios en los que hay que entrar y volver a salir para que siga la historia, si algo recibido espera allí
    * (`Story.pending`). Puede haberlos sin pareja.

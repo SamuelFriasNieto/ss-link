@@ -481,7 +481,7 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     s.ui({ t: 'duo-answer', yes: true });
     expect(s.duoSent.at(-1)).toEqual({ to: 'p1', msg: { v: 1, t: 'answer', yes: true, taken: false } });
     expect(s.last().friends[0].duo).toEqual({ state: 'partner' });
-    expect(s.last().duo).toEqual({ asked: null, partner: { name: 'Pablo', here: true } });
+    expect(s.last().duo).toEqual({ asked: null, partner: { name: 'Pablo', here: true, noWild: true } });
   });
 
   test('si vuelves a la pantalla de título con la pregunta abierta, el diálogo se cierra y el otro lo sabe', () => {
@@ -571,6 +571,17 @@ describe('friendPanelLogic: los combates en pareja (ADR 0038 y 0057)', () => {
     expect(s.last().duo?.partner).toMatchObject({ always: true });
     s.ui({ t: 'battle-ask-first' });
     expect(s.last().duo?.partner).not.toHaveProperty('always');
+  });
+
+  test('en un juego sin combates en pareja, la ventana sabe que tampoco hay salvajes en pareja', () => {
+    expect(paired().last().duo?.partner).not.toHaveProperty('noWild');
+    const s = setup({ story: true });
+    s.frames(30);
+    s.setPeers([pablo]);
+    s.receiveDuo('p1', { v: 1, t: 'state', run: eco, partner: null, beaten: [], trainers: [] });
+    s.receiveDuo('p1', { v: 1, t: 'ask' });
+    s.ui({ t: 'duo-answer', yes: true });
+    expect(s.last().duo?.partner).toMatchObject({ noWild: true });
   });
 
   test('si esta versión no permite los combates, el panel lo dice junto a la pareja', () => {

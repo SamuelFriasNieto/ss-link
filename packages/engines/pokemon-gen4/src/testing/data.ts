@@ -5,6 +5,8 @@ interface Visit {
   map: number;
   x: number;
   y: number;
+  /** Antes entra en este sitio y sale por su puerta, hacia abajo: aparece en el mapa de la visita, y ya no se le lleva. */
+  enter?: { map: number; x: number; y: number };
   /** Hacia dónde anda y cuántas casillas. */
   walk?: [Direction, number];
   /** Habla con quien tenga encima. */

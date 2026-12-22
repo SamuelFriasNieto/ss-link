@@ -1,10 +1,10 @@
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
-// Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
+// Comprueba con el juego real (HeartGold, SoulSilver o Platino) la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí. También guarda
 // desde el mismo estado sin dar nada y dándolos, y saca la lista de lo que cambia: solo puede cambiar lo que dan.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [--rom-b <rom>] [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
-// Sin jefes, da a Pegaso. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
+// Sin jefes, da al primer líder. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
 // igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
-import { findSaveButton, saveAgain, saveGame } from './save-game';
+import { findSaveButton, saveAgain, saveGame, showBag } from './save-game';
 import { openBag, POCKET } from '@ss-link/engine-pokemon-gen4/testing';
 
 /** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
@@ -100,15 +100,6 @@ async function main(): Promise<void> {
     emu.setInput({ buttons: 0, pointer: still });
     run(after);
   };
-  /** Toca la pantalla de abajo. Devuelve los fotogramas que han pasado. */
-  const tap = (x: number, y: number, frames: number): number => {
-    const at = { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff) };
-    emu.setInput({ buttons: 0, pointer: { ...at, pressed: true } });
-    run(frames);
-    emu.setInput({ buttons: 0, pointer: { ...at, pressed: false } });
-    run(2);
-    return frames + 2;
-  };
   const shot = (name: string) => {
     if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
   };
@@ -158,7 +149,7 @@ async function main(): Promise<void> {
   const missing = bosses.filter((b) => !beaten().includes(b));
   check(missing.length > 0, `la partida aún no tiene a ${bosses.join(', ')} (si no, la prueba no prueba nada)`);
 
-  const button = findSaveButton(emu, data.saveTouch, () => {
+  let button = findSaveButton(emu, data.saveTouch, () => {
     const now = overworld.self();
     return now !== 'away' && !isUnavailable(now);
   });
@@ -200,12 +191,9 @@ async function main(): Promise<void> {
   shot('1-dado');
 
   // La mochila, abierta en el juego y leída por donde dice él.
-  tap(45, 106, 6);
-  run(200);
-  tap(112, 16, 6);
-  run(120);
+  button = showBag(emu, button);
   shot('1-mochila');
-  const bag = openBag(emu.read('main')!);
+  const bag = openBag(emu.read('main')!, program.tmPocket.slots);
   check(bag !== null, 'la mochila se abre');
   if (bag) {
     const machines = bag(POCKET.machines);

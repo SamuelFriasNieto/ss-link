@@ -42,4 +42,4 @@ Para la historia en pareja (ADR 0030) dos jugadores tienen que poder emparejarse
 - La pareja vive en el PC: en otro PC no se recuerda.
 - **Nadie se empareja sin pedirlo o aceptarlo.** Un «sí» solo empareja si contesta a una petición que no se ha cancelado, y como mucho 10 s después de que caduque. Cambiar de partida o emparejarse con otro retira la petición. Cualquier otro «sí» se contesta con `end`.
 - Cualquiera puede decir que juega una partida con un nombre y un ID. Quien se hiciera pasar por la partida de tu pareja, con su nombre y su ID, podría darte sus jefes. Entre amigos basta.
-- Un juego con otra historia (Platino) necesitará su propio valor de `story`: dos partidas solo se emparejan si coincide.
+- Un juego con otra historia lleva su propio valor de `story` (Platino, `pt`): dos partidas solo se emparejan si coincide.

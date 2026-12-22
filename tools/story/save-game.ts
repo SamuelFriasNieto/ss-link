@@ -34,6 +34,26 @@ function choose(emu: LibretroEmulator, button: SaveButton) {
   for (let i = 0; i < 2; i++) emu.runFrame();
 }
 
+/** Cuántas opciones hay entre la mochila y «Guardar» en ese menú: en medio está la tarjeta de entrenador. */
+const FROM_BAG_TO_SAVE = 2;
+
+/**
+ * Abre la mochila por el bolsillo de las MT. Devuelve dónde queda «Guardar» después, porque el menú se abrirá en la mochila.
+ */
+export function showBag(emu: LibretroEmulator, save: SaveButton): SaveButton {
+  if ('option' in save) {
+    choose(emu, { option: save.option - FROM_BAG_TO_SAVE });
+    press(emu, 'A', 4, 200);
+    for (let i = 0; i < 3; i++) press(emu, 'RIGHT', 4, 60);
+    return { option: FROM_BAG_TO_SAVE };
+  }
+  for (const [at, after] of [[{ x: 45, y: 106 }, 200], [{ x: 112, y: 16 }, 120]] as const) {
+    choose(emu, at);
+    for (let i = 0; i < after; i++) emu.runFrame();
+  }
+  return save;
+}
+
 /** Guarda y deja el juego otra vez en el mapa. False si no se ha escrito nada. */
 export function saveGame(emu: LibretroEmulator, button: SaveButton): boolean {
   const before = emu.saveRam()!.slice();

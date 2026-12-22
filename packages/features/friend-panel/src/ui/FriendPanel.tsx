@@ -348,7 +348,7 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
             f={f}
             news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined}
             always={f.duo?.state === 'partner' && partner?.always}
-            joinWild={f.duo?.state === 'partner' ? partner?.joinWild !== false : undefined}
+            joinWild={f.duo?.state === 'partner' && !partner?.noWild ? partner?.joinWild !== false : undefined}
             noBattles={f.duo?.state === 'partner' ? partner?.noBattles : undefined}
             awaits={f.duo?.state === 'partner' && partner?.here ? msg.duo?.awaits : undefined}
             send={send}

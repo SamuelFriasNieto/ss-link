@@ -135,16 +135,32 @@ async function main(): Promise<number> {
             run(6);
             emu.setInput({ buttons: 0, pointer: still });
             run(260);
-            const key = openBag(view())?.(POCKET.key) ?? [];
+            const key = openBag(view(), program.tmPocket.slots)?.(POCKET.key) ?? [];
             const game = edition();
             check(c.items.every((item) => key.includes(item[game])), `${c.boss}: el juego enseña sus objetos clave en la mochila (${key.join(', ')})`);
             for (let i = 0; i < 4; i++) press('B', 6, 90);
           }
         }
-        if (!goTo(v.map, v.x, v.y)) {
+        /** Como la app, que no deja de pedirlo: lo que espere en este mapa se pone, y lo de otro, no. */
+        const keepAsking = () => {
+          for (let i = 0; given && i < 60; i++) {
+            story.catchUp(c.trainers ? [] : [c.boss]);
+            emu.runFrame();
+          }
+        };
+        if (v.enter) {
+          const inside = goTo(v.enter.map, v.enter.x, v.enter.y);
+          keepAsking();
+          for (let i = 0; i < 8 && inside && where()?.mapId === v.enter.map; i++) press('DOWN', 16, 40);
+          run(60);
+        } else {
+          goTo(v.map, v.x, v.y);
+        }
+        if (where()?.mapId !== v.map) {
           check(false, `${name}: no llega (${JSON.stringify(where())})`);
           continue;
         }
+        if (!v.enter) keepAsking();
         let scene = inScene();
         present.push(people());
         if (!given && !scene && !v.open && !c.trainers) {
