@@ -48,6 +48,7 @@ async function main(): Promise<void> {
   const cap = capabilities.get(LEVEL_CAP);
   let offset: number | null | undefined;
   let percent: number | null = null;
+  let nextFoes: { trainer: number; second?: number } | null = null;
   let state: Uint8Array | null = null;
   if (isUnavailable(party) || isUnavailable(story)) throw new UnavailableTest('Falta el equipo o la historia');
   /** Los casos a solas (`reparto`, `tope`) no lo usan: valen también donde aún no se ofrece. */
@@ -91,9 +92,16 @@ async function main(): Promise<void> {
           else if (!app && heard && o.engine !== false && !isUnavailable(duel)) for (const p of (contest ? opponent() : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           if (contest) commands.trace(ticks);
           emu.runFrame(i === o.frames - 1);
+          if (nextFoes && !isUnavailable(duel) && duel.phase() === 'challenged') {
+            commands.obey({ op: 'foes', ...nextFoes });
+            nextFoes = null;
+          }
         }
         return isUnavailable(duel) ? { out, phase: 'idle', challenge: null, outcome: null } : { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
       }
+      case 'next-foes':
+        nextFoes = { trainer: o.trainer, second: o.second };
+        return null;
       case 'expect':
         return pair().expect(o.partner, o.wild);
       case 'alone':

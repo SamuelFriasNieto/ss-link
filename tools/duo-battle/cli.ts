@@ -1111,8 +1111,8 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
         check((await awaits())?.join === true, 'B puede unirse ya desde donde está');
         await b.ask({ op: 'click', request: { t: 'battle-join-now' } });
       } else {
+        if (veteran) await b.ask({ op: 'next-foes', trainer: required(data.roles.single).trainer, second: required(data.roles.single).trainer });
         check(await until(async () => b.challenge !== null || b.phase !== 'idle', b), `B habla con ${FIRST.who}: ${JSON.stringify(b.challenge)} (${b.phase})`);
-        if (veteran && b.phase === 'challenged') await b.ask({ op: 'foes', trainer: required(data.roles.single).trainer, second: required(data.roles.single).trainer });
       }
     }
     check(await until(async () => a.phase === 'fighting' && b.phase === 'fighting'), 'el combate empieza en los dos');
