@@ -298,6 +298,8 @@ Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejec
 node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar
 ```
 
+**Cuánto se prueba.** Los casos que toque el cambio, todos en un idioma. En los demás idiomas del mismo juego, dos: uno directo y otro por la sala (por ejemplo, `liga` y `sala-liga`). Si cambian las direcciones o las huellas de una versión, todos también en ella. Cada caso tarda de 1 a 4 minutos, y `sala-liga-campeon`, unos 8: lanza varios a la vez, los largos primero. Un combate que deja de avanzar se corta solo, con una captura `-parado`.
+
 ## Comprobar los iconos de los Pokémon
 
 Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara dieciocho, píxel a píxel, con el menú de equipo del juego, con formas y huevos. Las hojas llevan dibujos del juego: no las subas al repositorio.

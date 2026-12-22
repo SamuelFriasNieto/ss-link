@@ -4,6 +4,7 @@ import { type CoreEvents, type Disposable, EventBus, NETWORK, type PeerHello, Po
 import { RoomClient } from '../../packages/adapters/network-websocket/src/client';
 import { FRIEND_PANEL_ID, friendPanelLogic } from '../../packages/features/friend-panel/src/logic/index';
 import { friendsOnMapLogic } from '../../packages/features/friends-on-map/src/logic/index';
+import { packetsSent } from './stall';
 import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 
 export interface App {
@@ -17,19 +18,26 @@ export interface App {
   leave(): void;
   /** Cuántos mensajes ha mandado en el segundo en que más. */
   busiest(): number;
+  /** Cuántos paquetes del combate ha mandado: si no sube, el combate no avanza. */
+  packets(): number;
 }
 
 /** `onMap`: también los amigos en el mapa, como en la app (cada uno ve al otro como un personaje de su juego). */
 export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents> } & SessionContext, url: string, name: string, label: string, onMap = false): App {
   const client = new RoomClient({ serverUrl: url, appVersion: '0.0.0' });
   const sentAt: number[] = [];
+  let packets = 0;
   const hello: PeerHello = { systemId: 'nds', familyId: 'pokemon', engineId: ctx.match?.engineId ?? null, versionId: ctx.match?.versionId ?? null, label, familyWire: 1, features: ['friend-panel', ...(onMap ? ['friends-on-map'] : [])] };
   client.setGame(hello);
   ctx.ports.set(NETWORK, {
     peers: () => client.peers,
     onPeers: (cb) => client.onPeers(cb),
     channel: (id) => ({
-      send: (to, msg) => void (client.send(to, id, msg) && sentAt.push(Date.now())),
+      send: (to, msg) => {
+        if (!client.send(to, id, msg)) return;
+        sentAt.push(Date.now());
+        packets = packetsSent(packets, id, msg);
+      },
       on: (cb): Disposable => client.onMessage((from, ch, msg) => ch === id && cb(from, msg)),
     }),
   });
@@ -62,6 +70,7 @@ export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents>
     frame: () => ctx.events.emit('frame', ++frames),
     join: (code) => client.join(code, name),
     leave: () => client.leave(),
+    packets: () => packets,
     busiest: () => Math.max(0, ...sentAt.map((t, i) => sentAt.slice(i).filter((u) => u < t + 1000).length)),
   };
 }
