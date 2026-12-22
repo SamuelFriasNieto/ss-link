@@ -1,6 +1,7 @@
 import { isUnavailable, MEMORY, PortRegistry } from '@ss-link/core';
 import type { Actor, Follower } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { dataFor, game as hgss, hasMap, type MapProgram } from '../game';
 import { FakeGame } from '../test/fake-game';
 import { FollowerLook } from './follower-look';
 import { createOverworld } from './overworld';
@@ -13,14 +14,14 @@ const PAUSED = 1 << 6;
 
 const ana: Actor = { world: 'johto', mapId: 33, x: 652, y: 407, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
 
-const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[1], hiddenMaps: number[] = []) => {
-  const game = new FakeGame(slots, options);
+const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[1], program: MapProgram = hgss) => {
+  const game = new FakeGame(slots, { program, ...options });
   game.enterMap(33, 654, 408);
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   const monLook = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
   const surf = new SurfMount({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
-  const overworld = createOverworld({ ports }, undefined, undefined, monLook, undefined, surf, hiddenMaps);
+  const overworld = createOverworld({ ports }, program, { monLook, surf });
   /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
   const play = (frames: number, friends: Record<string, Actor> = {}) => {
     let seen: string[] = [];
@@ -44,7 +45,7 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
 test('un mapa oculto no anuncia al jugador ni muestra amigos de ese mapa o de un exterior contiguo', () => {
-  const { game, overworld, play } = start(undefined, undefined, [34]);
+  const { game, overworld, play } = start(undefined, undefined, { ...hgss, hiddenMaps: [34] });
   expect(overworld.self()).toMatchObject({ mapId: 33 });
   expect(play(15, { ana })).toEqual(['ana']);
   expect(play(15, { ana: { ...ana, mapId: 34 } })).toEqual([]);
@@ -500,7 +501,7 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
     const look = { keep: vi.fn(() => null) };
-    const overworld = createOverworld({ ports }, undefined, undefined, look);
+    const overworld = createOverworld({ ports }, hgss, { monLook: look });
     overworld.show(new Map([['ana', ana]]));
     expect(look.keep).not.toHaveBeenCalled();
     overworld.show(new Map([['ana', withMon]]));
@@ -831,7 +832,7 @@ describe('si algo no cuadra, no se escribe nada', () => {
   });
 
   test('sin memoria no está disponible', () => {
-    const overworld = createOverworld({ ports: new PortRegistry() });
+    const overworld = createOverworld({ ports: new PortRegistry() }, hgss);
     expect(isUnavailable(overworld.self())).toBe(true);
     expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
   });
@@ -844,7 +845,7 @@ test('al hablar se queda mirando al jugador aunque se mueva en remoto y al irse 
   ports.set(MEMORY, game.memory);
   let active = false;
   const talk = { current: () => active ? game.friends[0]?.id ?? null : null, cancel: vi.fn(() => { active = false; }), peer: null as string | null };
-  const map = createOverworld({ ports }, undefined, undefined, undefined, talk);
+  const map = createOverworld({ ports }, hgss, { talk });
   const play = (name: string, actor: Actor) => {
     for (let i = 0; i < 20; i++) {
       map.show(new Map([[name, actor]]));
@@ -860,4 +861,102 @@ test('al hablar se queda mirando al jugador aunque se mueva en remoto y al irse 
   play('luis', ana);
   expect(talk.cancel).toHaveBeenCalled();
   expect(talk.peer).toBeNull();
+});
+describe('Platino: el mismo mapa con otros números, y sin Pokémon que sigue (#217)', () => {
+  const found = dataFor('platinum');
+  if (!hasMap(found)) throw new Error('A Platino le faltan los datos del mapa');
+  const pt = found;
+  const lucas: Actor = { ...ana, world: 'sinnoh' };
+
+  test('dice cómo te ven, en Sinnoh y sin Pokémon que sigue', () => {
+    const { overworld } = start(undefined, undefined, pt);
+    expect(overworld.self()).toEqual({ world: 'sinnoh', mapId: 33, x: 654, y: 408, outdoors: true, facing: 'down', look: 'boy', pace: 'walk' });
+  });
+
+  test('un amigo aparece, anda y se quita; el de otro mundo no se ve', () => {
+    const { play, game } = start(undefined, undefined, pt);
+    expect(play(15, { lucas, ana })).toEqual(['lucas']);
+    expect(game.friends).toMatchObject([{ x: 652, z: 407, sprite: 97 }]);
+    play(60, { lucas: { ...lucas, x: 650 } });
+    expect(game.friends).toMatchObject([{ x: 650, z: 407 }]);
+    play(5);
+    expect(game.friends).toEqual([]);
+  });
+
+  test('dice dónde sale en la pantalla', () => {
+    const { overworld, play } = start(undefined, undefined, pt);
+    play(15, { lucas });
+    const { self, friends } = overworld.where();
+    expect(self?.x).toBeCloseTo(128, 0);
+    expect(friends.has('lucas')).toBe(true);
+  });
+
+  test('haciendo Surf, con su Pokémon debajo', async () => {
+    const { play, game } = await startReady(undefined, undefined, pt);
+    expect(play(15, { lucas: { ...lucas, pace: 'surf' } })).toEqual(['lucas']);
+    expect(game.surfMounts).toHaveLength(1);
+  });
+
+  test.each([
+    [210, 'boy'],
+    [211, 'girl'],
+  ] as const)('en el gimnasio de Ciudad Corazón el protagonista lleva otro dibujo (%i): va a pie (%s)', (sprite, look) => {
+    const { game, overworld } = start(undefined, undefined, pt);
+    game.w(game.player.at + 16, sprite);
+    expect(overworld.self()).toMatchObject({ look, pace: 'walk' });
+  });
+
+  test('en HeartGold/SoulSilver ese dibujo no es del protagonista', () => {
+    const { game, overworld } = start();
+    game.w(game.player.at + 16, 210);
+    expect(overworld.self()).toBe('hidden');
+  });
+
+  test('en el Mundo Distorsión no se ve a nadie', () => {
+    const { game, overworld, play } = start(undefined, undefined, pt);
+    game.enterMap(573, 654, 408);
+    expect(overworld.self()).toBe('hidden');
+    expect(play(15, { lucas: { ...lucas, mapId: 573 } })).toEqual([]);
+  });
+
+  test('en el Subsuelo el mapa está en la pantalla de abajo', () => {
+    const { game, overworld, play } = start(undefined, undefined, pt);
+    game.enterMap(2, 104, 424, 5);
+    const roark = { ...lucas, mapId: 2, x: 103, y: 424, outdoors: false };
+    expect(play(15, { roark })).toEqual(['roark']);
+    const { self, friends } = overworld.where();
+    expect([self?.screen, friends.get('roark')?.screen]).toEqual([1, 1]);
+    game.enterMap(33, 654, 408);
+    expect(overworld.where().self?.screen).toBe(0);
+  });
+
+  test('en el Subsuelo no se dibuja a quien diga que hace Surf: el juego no carga allí ese Pokémon', async () => {
+    const { game, play } = await startReady(undefined, undefined, pt);
+    game.enterMap(2, 104, 424, 5);
+    expect(play(15, { lucas: { ...lucas, mapId: 2, x: 103, y: 424, outdoors: false, pace: 'surf' } })).toEqual([]);
+    expect(game.surfMounts).toEqual([]);
+  });
+
+  const CHAT = '16 00 2c 00 05 00 31 00 02 00';
+  test.each([
+    ['uno corriente', 2, CHAT, 1],
+    ['el de guardar', 2005, CHAT, 0],
+    ['uno del mapa que guarda', 2, `${CHAT} 2d 01 0c 80`, 0],
+    ['uno que copia los personajes', 2, `${CHAT} b2 02`, 0],
+    ['la enfermera, en el mismo archivo que el de guardar', 2002, `${CHAT} 2d 01 0c 80`, 1],
+  ])('al hablar, con %s', (_what, number, file, left) => {
+    const { play, game } = start(undefined, undefined, pt);
+    play(15, { lucas });
+    game.talk({ number, files: [file] });
+    play(10, { lucas });
+    expect(game.friends).toHaveLength(left);
+  });
+
+  test('detrás de los dos contextos de un guion hay otra cosa, que no se toma por otro guion', () => {
+    const { play, game } = start(undefined, undefined, pt);
+    play(15, { lucas });
+    game.talk({ number: 2, files: [CHAT] });
+    game.spoilScript('third', 0x02345678);
+    expect(play(10, { lucas })).toEqual(['lucas']);
+  });
 });

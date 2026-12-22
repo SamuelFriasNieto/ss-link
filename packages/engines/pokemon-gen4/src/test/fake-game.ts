@@ -1,6 +1,7 @@
-// Un HeartGold/SoulSilver de mentira para los tests: la memoria, con su código reconocible, el mapa, los personajes y sus
+// Un juego de la 4.ª generación de mentira para los tests (HeartGold/SoulSilver, o el del programa que se le diga): la memoria, con su código reconocible, el mapa, los personajes y sus
 // tareas. Cada `tick` es un fotograma: hace lo que haría el juego con cada personaje, y ejecuta el código que se le meta.
 import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
+import { game as hgss, type Program } from '../game';
 import { fakeFieldOverlay, SURF_MOUNT } from './fake-field-overlay';
 import { FOLLOWER_AT, type FollowerPart, writeFakeFollowerCode } from './fake-follower';
 import { runThumb } from './thumb';
@@ -23,9 +24,11 @@ const TASK = 0x022a0b00;
 const CAMERA = 0x022a0c00;
 /** La cámara de SoulSilver España en la Ruta 29: desde dónde mira, respecto a lo que mira (el protagonista). */
 const CAMERA_FROM: [number, number, number] = [0, 0x1f45ac, 0x1b845d];
-const FOLLOW_MON = 0xe4;
 const SCRIPT = { env: 0x022b0000, contexts: 0x022b0200, files: 0x022b1000, fileRoom: 0x1000 };
-const SLOT = 300;
+/** Las primeras instrucciones de la función que crea personajes: en Platino es otra (`MapObjectMan_AddMapObject`). */
+const CREATE_CODE = 'b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 f000 f803 b006 bd10';
+export const CREATE_CODE_PT =
+  'b5f8 b088 1c05 1c0c a800 2100 1c16 1c1f f001 fb80 990e a800 f001 fb80 990f a800 f001 fb80 a800 2100 f001 fb80 a800 2100 f001 fb80 a800 2100 f001 fb80 a800 1c39 f001 fb80 2100 a800 1c0a f001 fb81';
 const PAUSED = 1 << 6;
 export const FREE = { from: 0x023c00f8, to: 0x023e0000 };
 
@@ -58,22 +61,33 @@ export class FakeGame {
   private readonly moving = new Map<number, number>();
   /** Con false, el juego no tiene sitio para otro personaje. */
   roomForMore = true;
+  /** Se acaba el fotograma con el juego aún creando un personaje: crear uno en un mapa con muchos tarda. */
+  whileCreating: () => void = () => undefined;
+  /** Lo que cambia de un programa a otro: dónde está cada cosa del mapa, cuánto ocupa un personaje y cuántas órdenes hay. */
+  private readonly off: NonNullable<Program['field']>;
+  private readonly slot: number;
+  private readonly commands: number;
+  private readonly followMon: number | null;
   ticks = 0;
 
   /** `withoutFollower`: una versión en la que no aparece el código del Pokémon que sigue. `overlay`: cómo es su trozo del mapa. */
   constructor(
     readonly slots = 12,
-    { withoutFollower, overlay }: { withoutFollower?: FollowerPart; overlay?: Parameters<typeof fakeFieldOverlay>[0] } = {},
+    { withoutFollower, overlay, program = hgss, createCode }: { withoutFollower?: FollowerPart; overlay?: Parameters<typeof fakeFieldOverlay>[0]; program?: Program; createCode?: string } = {},
   ) {
+    this.off = program.field!;
+    this.slot = program.object!.size;
+    this.commands = program.commands!;
+    this.followMon = program.followMon ? this.off.followMon : null;
     this.fieldOverlay = fakeFieldOverlay(overlay);
     const code = (at: number, text: string) => text.split(' ').forEach((h, i) => this.dv.setUint16(at - MAIN.base + i * 2, parseInt(h, 16), true));
     code(FIELD_CODE, '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0');
     this.w(FIELD_CODE + 20, FIELD_POINTER);
-    code(CREATE, 'b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 f000 f803 b006 bd10');
+    code(CREATE, createCode ?? (program.followMon ? CREATE_CODE : CREATE_CODE_PT));
     code(REMOVE, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
     this.w(0x023ffda0, FREE.from);
     this.w(0x023ffdc4, FREE.to);
-    writeFakeFollowerCode((at, v) => this.dv.setUint16(at - MAIN.base, v, true), this.w, { without: withoutFollower });
+    if (program.followMon) writeFakeFollowerCode((at, v) => this.dv.setUint16(at - MAIN.base, v, true), this.w, { without: withoutFollower });
   }
 
   /** Como `FollowMon_SetObjectParams`: la especie, unos datos de tamaño (de mentira) y el variocolor en el bit 0. */
@@ -126,22 +140,22 @@ export class FakeGame {
 
   enterMap(map: number, x: number, z: number, matrix = 0): void {
     this.ram.set(this.fieldOverlay.code, this.fieldOverlay.base - MAIN.base);
-    this.ram.fill(0, OBJECTS - MAIN.base, OBJECTS - MAIN.base + this.slots * SLOT);
+    this.ram.fill(0, OBJECTS - MAIN.base, OBJECTS - MAIN.base + this.slots * this.slot);
     this.ram.fill(0, TASKS - MAIN.base, TASKS - MAIN.base + this.slots * 28);
     this.moving.clear();
     this.w(FIELD_POINTER, FIELD);
     this.w(FIELD, PROCESS);
     this.w(PROCESS + 8, 0);
-    this.w(FIELD + 16, 0);
-    this.w(FIELD + 32, LOCATION);
-    this.w(FIELD + 0x30, MATRIX);
+    this.w(FIELD + this.off.taskman, 0);
+    this.w(FIELD + this.off.location, LOCATION);
+    this.w(FIELD + this.off.matrix, MATRIX);
     this.ram[MATRIX + 2 - MAIN.base] = matrix;
-    this.w(FIELD + 60, MANAGER);
-    this.w(FIELD + 108, 1);
-    this.w(FIELD + 0x24, CAMERA);
+    this.w(FIELD + this.off.objects, MANAGER);
+    this.w(FIELD + this.off.running, 1);
+    this.w(FIELD + this.off.camera, CAMERA);
     [0x240, 0xfd7, 0x1555, 0x96000, 0x4b0000].forEach((v, i) => this.w(CAMERA + i * 4, v));
     this.w(CAMERA + 0x30, 0x1000);
-    this.ram.fill(0, FIELD + FOLLOW_MON - MAIN.base, FIELD + FOLLOW_MON + 0x20 - MAIN.base);
+    if (this.followMon !== null) this.ram.fill(0, FIELD + this.followMon - MAIN.base, FIELD + this.followMon + 0x20 - MAIN.base);
     this.w(MANAGER + 4, this.slots);
     this.w(MANAGER + 292, OBJECTS);
     [map, 0xffffffff, x, z, 1].forEach((v, i) => this.w(LOCATION + i * 4, v));
@@ -174,7 +188,7 @@ export class FakeGame {
   /** Tu Pokémon que sigue: detrás del protagonista. `gender` 1 es hembra, como en el juego. */
   follow(species: number, { gender = 0, shiny = false, form = 0, x = this.player.x, z = this.player.z + 1 } = {}): FakeObject {
     const at = this.put(253, this.r(LOCATION), 503, x, z, 1)!;
-    const f = FIELD + FOLLOW_MON;
+    const f = FIELD + this.followMon!;
     this.w(f, at);
     this.w(f + 0x10, species);
     [gender, 0, 1, shiny ? 1 : 0].forEach((v, i) => (this.ram[f + 0x14 + i - MAIN.base] = v));
@@ -184,7 +198,7 @@ export class FakeGame {
 
   /** Lo que el juego dice de tu Pokémon que sigue: si está activo. */
   set followActive(on: boolean) {
-    this.ram[FIELD + FOLLOW_MON + 0x16 - MAIN.base] = on ? 1 : 0;
+    this.ram[FIELD + this.followMon! + 0x16 - MAIN.base] = on ? 1 : 0;
   }
 
   leaveMap(): void {
@@ -223,7 +237,7 @@ export class FakeGame {
       const [context, at] = [SCRIPT.contexts + i * 0x100, SCRIPT.files + 0x20 + i * SCRIPT.fileRoom];
       const bytes = file.split(' ').map((h) => parseInt(h, 16));
       this.w(SCRIPT.env + 0x38 + i * 4, context);
-      this.w(context + 0x60, 853);
+      this.w(context + 0x60, this.commands);
       this.w(context + 0x7c, at);
       this.w(at - 0x20, 0x5544); // el bloque de memoria donde lo carga el juego
       this.w(at - 0x1c, bytes.length + 16);
@@ -233,17 +247,17 @@ export class FakeGame {
   }
 
   /** Cambia una palabra del guion en marcha, para ver qué pasa si no tiene la forma esperada. */
-  spoilScript(what: 'caller' | 'field' | 'check' | 'commands' | 'block' | 'size' | 'file', value: number): void {
-    const at = { caller: TASK, field: TASK + 24, check: SCRIPT.env, commands: SCRIPT.contexts + 0x60, file: SCRIPT.contexts + 0x7c, block: SCRIPT.files, size: SCRIPT.files + 4 };
+  spoilScript(what: 'caller' | 'field' | 'check' | 'commands' | 'block' | 'size' | 'file' | 'third', value: number): void {
+    const at = { third: SCRIPT.env + 0x38 + 8, caller: TASK, field: TASK + 24, check: SCRIPT.env, commands: SCRIPT.contexts + 0x60, file: SCRIPT.contexts + 0x7c, block: SCRIPT.files, size: SCRIPT.files + 4 };
     this.w(at[what], value);
   }
 
   put(id: number, map: number, sprite: number, x: number, z: number, facing: number): number | null {
-    const i = Array.from({ length: this.slots }, (_, n) => n).find((n) => !(this.r(OBJECTS + n * SLOT) & 1));
+    const i = Array.from({ length: this.slots }, (_, n) => n).find((n) => !(this.r(OBJECTS + n * this.slot) & 1));
     if (i === undefined || !this.roomForMore) return null;
-    const at = OBJECTS + i * SLOT;
+    const at = OBJECTS + i * this.slot;
     const task = TASKS + i * 28;
-    this.ram.fill(0, at - MAIN.base, at - MAIN.base + SLOT);
+    this.ram.fill(0, at - MAIN.base, at - MAIN.base + this.slot);
     for (const [off, v] of [[0, 0x4021], [8, id], [12, map], [16, sprite], [40, facing], [100, x], [108, z], [0xa4, 255], [0xb0, task], [0xb4, MANAGER]]) this.w(at + off, v);
     this.w(task + 16, at);
     this.w(task + 20, UPDATE | 1);
@@ -254,13 +268,13 @@ export class FakeGame {
 
   private free(at: number): void {
     const task = this.r(at + 0xb0);
-    this.ram.fill(0, at - MAIN.base, at - MAIN.base + SLOT);
+    this.ram.fill(0, at - MAIN.base, at - MAIN.base + this.slot);
     this.ram.fill(0, task - MAIN.base, task - MAIN.base + 28);
     this.moving.delete(at);
   }
 
   objects(): FakeObject[] {
-    return Array.from({ length: this.slots }, (_, i) => OBJECTS + i * SLOT)
+    return Array.from({ length: this.slots }, (_, i) => OBJECTS + i * this.slot)
       .filter((at) => this.r(at) & 1)
       .map((at) => ({ at, id: this.r(at + 8), map: this.r(at + 12), sprite: this.r(at + 16), x: this.r(at + 100), z: this.r(at + 108), facing: this.r(at + 40), flags: this.r(at) }));
   }
@@ -329,7 +343,7 @@ export class FakeGame {
         load32,
         store32: (a, v) => void (inStack(a) ? this.stack.set(a, v) : this.w(a, v)),
         calls: new Map<number, (r: Uint32Array) => number | void>([
-          [CREATE, (a) => (a[0] === MANAGER ? (this.put(0, load32(a[13] + 8), load32(a[13]), a[1], a[2], a[3]) ?? 0) : 0)],
+          [CREATE, (a) => (this.whileCreating(), a[0] === MANAGER ? (this.put(0, load32(a[13] + 8), load32(a[13]), a[1], a[2], a[3]) ?? 0) : 0)],
           [REMOVE, (a) => void (this.r(a[0]) & 1 && this.free(a[0]))],
           [UPDATE, (a) => this.update(a[1])],
           [SURF_MOUNT, (a) => void this.surfMounts.push({ at: a[0], x: a[1], z: a[2], facing: a[3], follow: load32(a[13]) })],

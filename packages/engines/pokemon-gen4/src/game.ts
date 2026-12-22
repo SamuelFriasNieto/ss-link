@@ -42,7 +42,7 @@ const structures = {
   textFiles: 'move ability item place',
 };
 
-const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ');
+const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
 const archives = ['messages', 'icons', 'personal'] as const;
 const lists = ['halves', 'saving', 'saves'];
@@ -81,11 +81,21 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup'> & {
   hiddenMaps: number[];
   partnerFlag?: number;
   wildSpecial?: WildSpecial;
+  /** Otros dibujos con los que el protagonista va a pie, en algún mapa que lo pinta de otra manera. */
+  playerSprites?: { boy: number[]; girl: number[] };
+  /** El Subsuelo: el juego dibuja ese mapa en la pantalla de abajo, y sin lo que hace falta para el Pokémon de Surf. */
+  undergroundMaps?: number[];
   setup: Omit<typeof raw.setup, 'outOfBall'> & { outOfBall?: number };
 };
 type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules' | 'saveLayout'>;
 /** Lo que se sabe de un programa: lo básico siempre, y lo demás solo si ya se ha averiguado (ADR 0008). */
 export type Program = Base & Partial<Omit<Game, keyof Base>>;
+
+/** Lo que hace falta para poner personajes en el mapa (ADR 0028). `followMon` solo lo tienen los juegos en los que te sigue un Pokémon. */
+const mapKeys = ['field', 'camera', 'location', 'manager', 'object', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'fieldOverlay',
+  'commands', 'common', 'saving', 'saves', 'scriptContexts', 'freeFrom', 'freeTo', 'ram'] as const;
+export type MapProgram = Program & Pick<Game, (typeof mapKeys)[number]>;
+export const hasMap = (program: Program): program is MapProgram => mapKeys.every(key => program[key] !== undefined);
 
 /** Los datos que trae se comprueban siempre, y los básicos no pueden faltar. */
 export function parseGame(value: unknown): Program {
@@ -117,6 +127,16 @@ export function parseGame(value: unknown): Program {
     for (const maps of [data.wildSpecial.swarmMaps, data.wildSpecial.marshMaps]) {
       if (!Array.isArray(maps) || !maps.length) throw Error('Lista de mapas inválida');
       maps.forEach(map => natural(map, 'wildSpecial'));
+    }
+  }
+  if (data.undergroundMaps !== undefined) {
+    if (!Array.isArray(data.undergroundMaps)) throw Error('Mapas del Subsuelo inválidos');
+    data.undergroundMaps.forEach(map => natural(map, 'undergroundMaps'));
+  }
+  if (data.playerSprites !== undefined) {
+    for (const look of ['boy', 'girl'] as const) {
+      if (!Array.isArray(data.playerSprites[look])) throw Error('Dibujos del protagonista inválidos');
+      data.playerSprites[look].forEach(sprite => natural(sprite, 'playerSprites'));
     }
   }
   if (data.setup?.outOfBall !== undefined) {

@@ -39,7 +39,7 @@ if (!savArg) {
   process.exit(1);
 }
 const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
-import { sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
+import { mapProgram, sceneChecks, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 
 const TO_THE_MAP: unknown = [
   { wait: 400 },
@@ -144,7 +144,7 @@ async function main(): Promise<void> {
   const bosses = bossArgs.length ? bossArgs : [storyBoss.key];
   const outside = required(data.outside);
   if (me.mapId !== outside.map) {
-    travel(emu, outside);
+    travel(emu, mapProgram(id.match!), outside);
     run(420);
   }
   const { reset } = sceneChecks(emu, data);

@@ -130,5 +130,6 @@ export const hgss = {
   program: 'hgss', VARS, FLAGS, NOWHERE, scenes: CASES,
   dialogue: { map: 35, x: 540, y: 272 },
   outside: { map: 35, x: 524, y: 273 },
+  saveTouch: { x: 129, y: 76 },
   maps: 540, samples: [35, 60, 156, 300],
 } satisfies TestData;

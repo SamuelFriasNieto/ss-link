@@ -57,6 +57,11 @@ describe('planOverlay: qué se dibuja encima del juego', () => {
     ]);
   });
 
+  test('sin saber dónde sale, la flecha va en la pantalla en la que sales tú', () => {
+    const plan = planOverlay(msg({ spots: { self: { screen: 1, x: 128, y: 80 }, friends: {} } }), ['p1'], TOP);
+    expect(plan.arrows).toMatchObject([{ screen: 1, edge: true }]);
+  });
+
   test('a la vista, la flecha va sobre su cabeza (encima de un emote, si lo tiene)', () => {
     const plan = planOverlay(msg(), ['p1'], TOP);
     expect(plan.arrows).toEqual([{ screen: 0, x: 64, y: 40, edge: false, angle: Math.PI / 2, color: COLORS[0] }]);

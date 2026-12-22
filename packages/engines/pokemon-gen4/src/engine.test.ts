@@ -3,6 +3,7 @@ import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeTex
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { narcFile, ncgrFile, nclrFile, ndsRom, overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { CREATE_CODE_PT } from './test/fake-game';
 import { gen4Engine } from './index';
 import { identifyGen4 } from './identify';
 import { BATTLE_BASE, fakeBattle } from './test/fake-battle';
@@ -312,7 +313,7 @@ describe('la Pokédex de la partida (ADR 0061)', () => {
   });
 });
 
-describe('Platino, solo leyendo (#212)', () => {
+describe('Platino (#212, #217)', () => {
   const BLOCK = 0x0227e1a0;
   const at = (addr: number) => addr - MAIN.base;
   const exactPt: EngineMatch = { engineId: 'pokemon-gen4', gameId: 'platinum', level: 'exact', versionId: 'platinum-es', label: 'Platino ES' };
@@ -349,12 +350,22 @@ describe('Platino, solo leyendo (#212)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, STORY];
+    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE, STORY];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 
-  /** Un mapa en marcha con su tabla de salvajes. De las funciones del juego solo está la que lee el puntero del mapa. */
+  test('los amigos en el mapa y dónde salen en la pantalla, sí; con el mapa en marcha dice cómo te ven', () => {
+    const view = platinum(0x021c0600);
+    onRoute(view, 344);
+    const caps = activate(prefixPt, view, 'CPUS');
+    const [overworld, onScreen] = [caps.get(OVERWORLD), caps.get(ON_SCREEN)];
+    if (isUnavailable(overworld)) throw new Error(overworld.reason);
+    expect(overworld.self()).toEqual({ world: 'sinnoh', mapId: 344, x: 201, y: 750, outdoors: true, facing: 'down', look: 'boy', pace: 'walk' });
+    expect(isUnavailable(onScreen)).toBe(false);
+  });
+
+  /** Un mapa en marcha con el protagonista y su tabla de salvajes, y las funciones del juego que lo reconocen. */
   function onRoute(view: MemoryView, map: number) {
     const dv = new DataView(view.raw.buffer);
     const [code, pointer, field, location, events] = [0x0203d1fc, 0x021c09dc, 0x0229fc8c, 0x0227f424, 0x022a4000];
@@ -363,6 +374,18 @@ describe('Platino, solo leyendo (#212)', () => {
     dv.setUint32(at(pointer), field, true);
     dv.setUint32(at(field) + 28, location, true);
     dv.setUint32(at(location), map, true);
+    dv.setUint32(at(location) + 8, 201, true);
+    dv.setUint32(at(location) + 12, 750, true);
+    const text = (address: number, hex: string) => hex.split(' ').forEach((h, i) => dv.setUint16(at(address) + i * 2, parseInt(h, 16), true));
+    text(0x02061a80, CREATE_CODE_PT);
+    text(0x02061bcc, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
+    const [matrix, manager, player, task] = [0x022a5000, 0x022a5100, 0x022a5400, 0x022a5600];
+    dv.setUint32(at(field) + 44, matrix, true);
+    dv.setUint32(at(field) + 56, manager, true);
+    dv.setUint32(at(manager) + 4, 1, true);
+    dv.setUint32(at(manager) + 292, player, true);
+    for (const [off, n] of [[0, 1], [8, 255], [12, map], [40, 1], [100, 201], [108, 750], [164, 255], [176, task]]) dv.setUint32(at(player) + off, n, true);
+    dv.setUint32(at(task) + 16, player, true);
     dv.setUint32(at(field) + 20, events, true);
     dv.setUint32(at(field) + 104, 1, true);
     const table = at(events) + 0x920;

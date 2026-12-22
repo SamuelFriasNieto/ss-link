@@ -1,8 +1,9 @@
 // El Pokémon sobre el que va un amigo que hace Surf (#133). El amigo sentado es solo su dibujo (178 o 179); lo de debajo
-// es un efecto del mapa aparte, que crea `ov01_021FE7DC(personaje, x, z, dirección, sigue)` en el trozo 1 de la ROM (el
-// del mapa). Recibe cualquier personaje y, con `sigue` a 1, va con él: le sigue, sube y baja, y gira con él. Se borra
-// solo en cuanto el personaje deja de existir. Nombres y direcciones de github.com/pret/pokeheartgold
-// (`asm/overlay_01_021FE780.s`); la huella aparece una sola vez en SoulSilver ES y EN.
+// es un efecto del mapa aparte, que crea `ov01_021FE7DC(personaje, x, z, dirección, sigue)` en el trozo del mapa de
+// la ROM (`fieldOverlay` de su programa). Recibe cualquier personaje y, con `sigue` a 1, va con él: le sigue, sube y baja,
+// y gira con él. Se borra solo en cuanto el personaje deja de existir. Nombres y direcciones de
+// github.com/pret/pokeheartgold (`asm/overlay_01_021FE780.s`); en Platino es `SurfMountRenderer_HandleSurfBegin`. La huella
+// aparece una sola vez en SoulSilver ES y EN y en Platino ES y EN.
 import { findAlternative } from '../patterns';
 import { type Memory, MemoryView } from '@ss-link/core';
 import { CodeFinder, type Overlay } from '@ss-link/system-nds';

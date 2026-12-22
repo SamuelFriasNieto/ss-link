@@ -1,6 +1,7 @@
 // Encuentra y vigila el mapa en marcha (ADR 0028). Lo usan los amigos del mapa y la historia compartida (ADR 0030): los
 // dos solo tocan el juego con el mapa en marcha, comprobado y sin ninguna tarea suya (un menú, un diálogo, una puerta…).
 import type { Memory } from '@ss-link/core';
+import type { MapProgram } from '../game';
 import { type Field, readField } from './field';
 import { CODE_PART, findGameCode, type GameCode } from './game-code';
 
@@ -19,7 +20,7 @@ export interface FieldWatch {
   unknown(): boolean;
 }
 
-export function watchField(memory: Memory, region: string): FieldWatch {
+export function watchField(memory: Memory, region: string, data: MapProgram): FieldWatch {
   let code: GameCode | null = null;
   let searches = 0;
   let lastSearch = -Infinity;
@@ -39,7 +40,7 @@ export function watchField(memory: Memory, region: string): FieldWatch {
         code = view && findGameCode(view);
         if (!code) return null;
       }
-      const read = readField(memory, region, code.fieldPointer);
+      const read = readField(memory, region, code.fieldPointer, data);
       const found = typeof read === 'string' ? null : read;
       // Antes de fiarse: el protagonista tiene que estar donde dice el mapa (a media casilla, uno va un paso por detrás).
       if (found && !trusted) trusted = Math.abs(found.player.x - found.location.x) + Math.abs(found.player.z - found.location.z) <= 1;

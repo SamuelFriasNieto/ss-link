@@ -1,11 +1,12 @@
 import type { Memory } from '@ss-link/core';
+import { game } from '../game';
 import { watchField } from '../overworld/field-watch';
 import { BOSSES } from '../story/bosses';
 
 export function sceneChecks(emu: Memory, layout: { VARS: number; FLAGS: number; NOWHERE: number }) {
   const { VARS, FLAGS, NOWHERE } = layout;
   const view = () => emu.read('main')!;
-  const field = watchField(emu, 'main').read()?.at;
+  const field = watchField(emu, 'main', game).read()?.at;
   if (!field) throw new Error('No encuentro el mapa en marcha');
   const locationAt = () => view().u32(field + 0x20)!;
   const block = () => locationAt() - 0x1244;

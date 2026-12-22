@@ -2,11 +2,11 @@
 // libre, donde va nuestro código (ADR 0028). Llena esa memoria con marcas y mira si siguen tras andar, abrir los menús,
 // guardar, un combate y un cambio de mapa. Sirve aunque el motor aún no ofrezca nada que escriba en ese juego.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools free-memory -- <rom> <copia.sav> [--casos menus,guardar,combate] [--capturas <carpeta>]
-// El combate es contra el primer entrenador de los datos de prueba. Donde aún no se puede llevar al jugador a otro mapa, el
-// cambio de mapa es el de perder: usa una partida con poco equipo. Usa siempre una copia de la partida.
+// El combate es contra el primer entrenador de los datos de prueba; el cambio de mapa, el de llegar hasta él. Usa siempre una
+// copia de la partida.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, type VideoFrame } from '@ss-link/core';
-import { arriveAt, dataForMatch, freeProbe, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
+import { freeProbe, mapProgram, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,7 +45,7 @@ const hex = (n: number) => `0x${n.toString(16)}`;
 async function run(name: Case, rom: Uint8Array): Promise<void> {
   const id = await identifyRom(rom, romPath, { ...appPlugins, features: [] });
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const [program, data] = [dataForMatch(id.match), testData(id.match)];
+  const [program, data] = [mapProgram(id.match), testData(id.match)];
   console.log(`\n== ${name} · ${id.match.label}`);
   const work = mkdtempSync(join(tmpdir(), 'sslink-libre-'));
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -67,12 +67,8 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
     const trainer = required(data.roles.approaching);
     const walk = trainer.walk ?? 'UP';
     const FACING: Record<string, number> = { UP: 0, DOWN: 1, LEFT: 2, RIGHT: 3 };
-    let sav: Uint8Array = new Uint8Array(readFileSync(savPath));
-    // Sin `travel` en ese juego, la copia ya continúa delante del entrenador.
-    const arrives = name === 'combate' && data.continueFlag !== undefined;
-    if (arrives) sav = arriveAt(sav, program, { ...trainer, facing: FACING[walk], flag: data.continueFlag! });
     emu.load(rom, romPath);
-    emu.writeSaveRam(sav);
+    emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
     const probe = freeProbe(emu, 'main', program, () => emu.runFrame());
 
     frames(500);
@@ -132,11 +128,9 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
       check(saved(), 'el juego ha guardado');
       intact('tras guardar');
     } else {
-      if (!arrives) {
-        probe.unbeat(trainer.trainer);
-        travel(emu, { ...trainer, facing: FACING[walk] });
-        frames(300);
-      }
+      probe.unbeat(trainer.trainer);
+      travel(emu, program, { ...trainer, facing: FACING[walk] });
+      frames(300);
       const there = probe.where();
       check(there?.map === trainer.map, 'delante del entrenador');
       for (let i = 0; i < 4; i++) press(walk, 16, 16);
@@ -145,10 +139,7 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
       frames(600);
       intact('en el combate');
       for (let i = 0; i < 400 && !probe.where()?.free; i++) press(i % 4 === 3 ? 'B' : 'A', 6, 40); // la B sale de cambiar de Pokémon
-      const end = probe.where();
-      check(end !== null, 'acaba el combate');
-      // Con `travel` el cambio ya ha sido al llegar; si no, solo lo hay al perder.
-      if (arrives) check(end?.map !== there?.map, `hay un cambio de mapa (${there?.map} a ${end?.map})`);
+      check(probe.where() !== null, 'acaba el combate');
       intact('tras el combate');
     }
     ask('al acabar');
