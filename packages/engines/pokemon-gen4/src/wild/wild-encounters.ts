@@ -1,11 +1,12 @@
-// WILD_ENCOUNTERS (ADR 0060): los salvajes del mapa actual, de la tabla que el juego tiene cargada. Solo lee.
+// WILD_ENCOUNTERS (ADR 0060): los salvajes del mapa actual, de la tabla que el juego tiene cargada. Solo lee. De la misma
+// tabla salen los huecos para el segundo salvaje en pareja (ADR 0050).
 import { type Memory, type RomReader, unavailable } from '@ss-link/core';
 import type { WildEncounters, WildHere, WildItem } from '@ss-link/family-pokemon';
-import { ENCOUNTERS } from '../duo-battle/wild';
+import type { WildSlots } from '../duo-battle/wild';
 import type { Program } from '../game';
-import { readEncounters } from './encounters';
+import { ENCOUNTERS, johtoSlots, readEncounters } from './encounters';
 import { loadHeldItems } from './items';
-import { readSinnohEncounters, SINNOH } from './sinnoh-table';
+import { readSinnohEncounters, SINNOH, sinnohSlots } from './sinnoh-table';
 import { type DailyLists, loadDailyLists, readSpecial } from './special';
 
 export interface WildDeps {
@@ -16,7 +17,7 @@ export interface WildDeps {
   encounters: number;
   read(address: number, length: number): Uint8Array | null;
   /** La forma de la tabla del juego: cuánto mide y qué dice en ese mapa en marcha, o null si no cuadra. */
-  table: { size: number; read(table: Uint8Array, field: number): WildHere | null };
+  table: { size: number; read(table: Uint8Array, field: number): WildHere | null; slots(table: Uint8Array, field: number): WildSlots | null };
   /** Los objetos que puede llevar cada especie, o null si aún no se saben. */
   items(): ReadonlyMap<number, WildItem[]> | null;
 }
@@ -26,8 +27,7 @@ export function wildEncounters(deps: WildDeps): WildEncounters {
     here() {
       const field = deps.field();
       if (!field) return unavailable('No hay mapa en marcha');
-      const events = u32(deps.read, field + deps.events);
-      const table = events ? deps.read(events + deps.encounters, deps.table.size) : null;
+      const table = loadedTable(deps, field);
       const here = table && deps.table.read(table, field);
       if (!here) return unavailable('No se puede leer la tabla de encuentros del mapa');
       const items = deps.items();
@@ -37,13 +37,23 @@ export function wildEncounters(deps: WildDeps): WildEncounters {
   };
 }
 
+/** La tabla de encuentros que ese mapa en marcha tiene cargada. */
+function loadedTable(deps: Pick<WildDeps, 'events' | 'encounters' | 'read' | 'table'>, field: number): Uint8Array | null {
+  const events = u32(deps.read, field + deps.events);
+  return events ? deps.read(events + deps.encounters, deps.table.size) : null;
+}
+
 function u32(read: WildDeps['read'], address: number): number | null {
   const bytes = read(address, 4);
   return bytes?.length === 4 ? new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true) : null;
 }
 
 /** La de HG/SS: tres listas de hierba enteras, una por franja. */
-export const johtoTable = (hour: () => number): WildDeps['table'] => ({ size: ENCOUNTERS.size, read: (table) => readEncounters(table, hour()) });
+export const johtoTable = (hour: () => number): WildDeps['table'] => ({
+  size: ENCOUNTERS.size,
+  read: (table) => readEncounters(table, hour()),
+  slots: (table) => johtoSlots(table, hour()),
+});
 
 /** Lo que se lee de la ROM una sola vez, al pedirlo: una ROM sin esos datos no los tendrá después. */
 function once<T>(load: (() => Promise<T | null>) | null): () => T | null {
@@ -69,27 +79,41 @@ export interface WildSources {
   hour(): number;
 }
 
-/** La capacidad con los datos de un programa, o null si le faltan. */
-export function wildOf(game: Program, { memory, region, rom, field, block, hour }: WildSources): WildEncounters | null {
+export interface WildTable {
+  encounters: WildEncounters;
+  /** Los huecos de los que salen los salvajes al andar en ese mapa en marcha, o null si no se pueden leer. */
+  slots(field: number): WildSlots | null;
+}
+
+/** La capacidad y los huecos, con los datos de un programa, o null si le faltan. */
+export function wildOf(game: Program, { memory, region, rom, field, block, hour }: WildSources): WildTable | null {
   const { field: layout, eventsEncounters, archives, wildSpecial } = game;
   if (!layout || eventsEncounters === undefined) return null;
   const read: WildDeps['read'] = (address, length) => memory.read(region, { address, length })?.bytes(address, length) ?? null;
   const lists = once<DailyLists>(rom && wildSpecial ? () => loadDailyLists(rom, wildSpecial) : null);
+  const special = (at: number) => {
+    const location = u32(read, at + layout.location);
+    const map = location ? u32(read, location) : null;
+    return wildSpecial && map !== null ? readSpecial(wildSpecial, { block: block(), map, read, lists: lists() }) : undefined;
+  };
   const sinnohTable: WildDeps['table'] = {
     size: SINNOH.size,
-    read(table, at) {
-      const location = u32(read, at + layout.location);
-      const map = location ? u32(read, location) : null;
-      const special = wildSpecial && map !== null ? readSpecial(wildSpecial, { block: block(), map, read, lists: lists() }) : undefined;
-      return readSinnohEncounters(table, hour(), special);
-    },
+    read: (table, at) => readSinnohEncounters(table, hour(), special(at)),
+    slots: (table, at) => sinnohSlots(table, hour(), special(at)),
   };
-  return wildEncounters({
+  const deps: WildDeps = {
     field,
     events: layout.events,
     encounters: eventsEncounters,
     read,
     table: game.wildTable === 'sinnoh' ? sinnohTable : johtoTable(hour),
     items: once(rom && archives ? () => loadHeldItems(rom, archives.personal) : null),
-  });
+  };
+  return {
+    encounters: wildEncounters(deps),
+    slots(at) {
+      const table = loadedTable(deps, at);
+      return table && deps.table.slots(table, at);
+    },
+  };
 }

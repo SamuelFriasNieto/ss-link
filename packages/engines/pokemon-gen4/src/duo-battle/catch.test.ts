@@ -27,6 +27,22 @@ describe('los sitios del código de combate para capturar', () => {
     });
   });
 
+  test('los de Platino: los mismos bytes en otros sitios, y la Ball leída de un dato (#226)', () => {
+    const [hgss, pt] = [findCatchSites(overlay())!, findCatchSites(overlay({ form: 1 }))!];
+    expect(pt).toMatchObject({
+      bagBlock: AT.selection + 0x378,
+      bagResult: AT.selection + 0x5c0,
+      aim: AT.itemInput + 0x14,
+      battler: AT.getPokemon + 0x2e,
+      start: AT.getPokemon + 0x8c,
+      caught: AT.getPokemon + 0x30e,
+      freeTail: AT.getPokemon + 0xb3a,
+      exit: AT.getPokemon + 0xb96,
+    });
+    for (const name of ['targetMenu', 'deleteBall', 'memoInBattle', 'partyAdd', 'findBox', 'placeInBox', 'dexCaughtInBattle', 'memo', 'caughtFlag', 'seenFlag'] as const) expect(pt[name], name).toBe(hgss[name]);
+    expect(findCatchSites(overlay({ form: 1, wrong: true }))).toBeNull();
+  });
+
   test.each(Object.keys(AT) as (keyof typeof AT)[])('sin %s no se puede capturar', (skip) => {
     expect(findCatchSites(overlay({ skip }))).toBeNull();
   });

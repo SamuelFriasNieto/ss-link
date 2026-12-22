@@ -11,6 +11,8 @@
 //       de B («x,y x,y…»); para que cada uno capture a uno: TAPS="40,175 190,45 64,45 100,170 64,45" y el de B con 190,45 al
 //       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
 //     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
+//     sala-salvaje-repelente y sala-salvaje-radar: con la pareja al lado, pero con un Repelente puesto (B) o el Pokéradar en
+//       marcha (A, solo en Platino): cada encuentro es el de siempre, a solas.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
 //       En Platino, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
 //     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino, Alecrán), cada uno en su juego, y un
@@ -20,7 +22,6 @@
 //       unirse desde fuera, sin que avance su Liga.
 //     sala-liga-campeon: los dos ganan juntos a Lance o a Cintia, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
 //       guarda, los créditos y el reinicio. Mira la partida guardada (en otro proceso) y que la pareja siga tras el reinicio.
-//     En Platino no hay salvajes: aún no se ofrecen.
 //     reparto y tope son a solas.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
@@ -127,7 +128,7 @@ async function prepare(p: Player, name: string) {
     for (const id of flags) await p.ask({ op: 'flag', id, value: false });
   }
   if (name.includes('salvaje')) {
-    await p.ask({ op: 'travel', ...required(data.outside), facing: 0 });
+    await p.ask({ op: 'travel', ...required(data.grass), facing: 0 });
     await p.ask({ op: 'run', frames: 420, engine: false });
   }
 }
@@ -192,6 +193,8 @@ async function wildScenario(name: string): Promise<void> {
     check(a.challenge?.wild !== undefined, `sale un salvaje y espera a la pareja: ${JSON.stringify(a.challenge)}`);
     await room.shot(`${name}-espera`);
     if (!a.challenge) return;
+    const parts = () => Promise.all([a, b].map((p) => p.ask<number[][] | null>({ op: 'parts' })));
+    const partsBefore = name.startsWith('salvaje-capturar') ? await parts() : [];
     await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
     await room.step(60);
     check(a.phase === 'fighting' && b.phase === 'fighting', `el combate empieza en los dos (${a.phase}, ${b.phase})`);
@@ -209,12 +212,17 @@ async function wildScenario(name: string): Promise<void> {
         await room.tap(p, tapsB[Math.min(i, tapsB.length - 1)], 60);
         await room.shot(`${name}-a-${i}`);
       }
-      for (let i = 0; i < 60 && [a, b].some((p) => p.phase === 'fighting'); i++) {
+      for (let i = 0; i < 120 && [a, b].some((p) => p.phase === 'fighting'); i++) {
         await room.step(60);
         await room.shot(`${name}-b-${String(i).padStart(2, '0')}`);
         // Otra Ball cuando A vuelve a elegir: al que quede.
         if (i === 25) for (const p of taps.slice(0, 4)) await room.tap(p, [64, 45], 60);
-        else if (i > 12) await room.press('A', 10);
+        else if (i > 12) {
+          // A, con la A: la última Ball, y al que quede. B, por turnos: el primer movimiento y uno de los dos salvajes, porque
+          // el otro puede no estar ya. El tercer toque es él mismo, por si le ha tocado un movimiento que lo pide.
+          await room.step(6, { keys: ['A'] }, { touch: ([[64, 45], [190, 45], [190, 110]] as Point[])[i % 3] });
+          await room.step(10);
+        }
         pidB = (await a.ask<number | null>({ op: 'captured' })) ?? pidB;
       }
       const catches = await a.ask<number[]>({ op: 'catches' });
@@ -225,6 +233,19 @@ async function wildScenario(name: string): Promise<void> {
       await room.shot(`${name}-fin`);
       const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
       for (const [i, s] of after.entries()) console.log(`      ${'AB'[i]} (${s.run}): ${s.mons.map((m) => `${m.species}/nv${m.level}/OT ${m.ot}`).join(', ')}`);
+      check([a, b].every((p) => p.outcome?.result === 'won'), `los dos lo acaban igual: ${JSON.stringify(a.outcome)}, ${JSON.stringify(b.outcome)}`);
+      for (const [i, p] of [a, b].entries()) {
+        const [was, is, caught] = [before[i].mons, after[i].mons, p.outcome?.caught?.length ?? 0];
+        const kept = was.every((m, n) => m.pid === is[n]?.pid);
+        // Con el equipo lleno, lo capturado va a la caja.
+        check(kept && is.length === Math.min(6, was.length + caught) && after[i].run === before[i].run, `${p.name} conserva lo suyo y se queda lo que ha capturado (${caught})`);
+      }
+      check([a, b].some((p) => (p.outcome?.caught?.length ?? 0) > 0), 'alguien ha capturado');
+      const partsAfter = await parts();
+      for (const [i, was] of partsBefore.entries()) {
+        const is = partsAfter[i];
+        if (was && is) console.log(`      ${'AB'[i]}, partes de la partida que cambian: ${was.flatMap((x, n) => { const d = x.flatMap((v, k) => (v === is[n][k] ? [] : [k])); return d.length ? [`${n} (${d.length} bytes, ${d[0]}–${d.at(-1)})`] : []; }).join(', ')}`);
+      }
       if (pidB !== null) {
         const pid = pidB;
         const where = await b.ask<number[]>({ op: 'pid', pid });
@@ -285,10 +306,9 @@ async function wildScenario(name: string): Promise<void> {
 /** Guardar en el juego (menú, «Guardar», sí) y volver a abrir cada partida en otro proceso: el equipo tiene que ser el mismo. */
 async function saveAndReopen(room: Room, a: Player, b: Player, after: Save[]): Promise<void> {
   if (!shotsDir) return;
-  await room.press('X', 60);
-  await room.tap([129, 76], [129, 76], 60);
-  for (let i = 0; i < 40; i++) await room.press('A', 30);
-  await room.step(300);
+  for (const p of [a, b]) check(await p.ask<boolean>({ op: 'save-game' }), `${p.name} guarda la partida en el juego`);
+  // «Guardando muchos datos» tarda más de los 900 fotogramas que espera `save-game` desde la primera escritura.
+  await room.step(1200);
   await room.shot('guardando');
   for (let i = 0; i < 4; i++) await room.press('B', 40);
   for (const p of [a, b]) {
@@ -1377,11 +1397,16 @@ async function throughTheRoom(name: string): Promise<void> {
       check(await until(async () => (await options(a))?.trainers === null), 'A recibe los niveles originales elegidos por B');
     }
     await room.step(300);
-    if (name === 'sala-salvaje-lejos') {
-      // B en otro mapa: el encuentro de A es el de siempre, a solas.
+    if (['sala-salvaje-lejos', 'sala-salvaje-repelente', 'sala-salvaje-radar'].includes(name)) {
+      // B en otro mapa, B con un Repelente o A con el Pokéradar en marcha: el encuentro de A es el de siempre, a solas.
+      if (name === 'sala-salvaje-repelente') await b.ask({ op: 'repel', steps: 250 });
+      if (name === 'sala-salvaje-radar') await a.ask({ op: 'radar', on: true });
+      await room.step(60);
       for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
       for (let i = 0; i < 400 && a.phase !== 'busy'; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
-      check(a.phase === 'busy' && b.phase === 'idle', `con B lejos, A tiene su combate a solas (${a.phase}, ${b.phase})`);
+      check(a.phase === 'busy' && b.phase === 'idle', `A tiene su combate a solas (${a.phase}, ${b.phase})`);
+      await room.step(900);
+      await room.shot(name);
       return;
     }
     if (name === 'sala-salvaje') {

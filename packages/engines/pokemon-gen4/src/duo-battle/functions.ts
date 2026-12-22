@@ -3,7 +3,6 @@
 // código: medidas en `CPUS` y `CPUE`, y ninguna aparece en los juegos de la otra. Si falta una sola, en esa versión no hay
 // combates en pareja y no se toca nada.
 import { alternativeAt, findAlternative, type Patch } from '../patterns';
-import { game } from '../game';
 import type { MemoryView } from '@ss-link/core';
 import { CodeFinder } from '@ss-link/system-nds';
 
@@ -223,23 +222,32 @@ export function unpackCode(words: readonly number[], view: MemoryView, replaced:
 
 // ---- Los salvajes en pareja (ADR 0050). Son aparte: si faltan, los combates contra entrenadores siguen igual.
 
-export const WILD_PRINTS = {
+const WILD_PRINTS = {
   /** `Task_WildEncounter`: la tarea de un encuentro con un salvaje, que guarda su paso en su entorno (`WildEncounter`). */
-  wildTask: [{ print: 'b570 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2805 d870 1800 4478 88c0 0400 1400 4487', reads: 0 }],
+  wildTask: [
+    { print: 'b570 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2805 d870 1800 4478 88c0 0400 1400 4487', reads: 0 },
+    // Platino: `FieldTask_WildEncounter`, con un paso más por el Pokéradar.
+    { print: 'b570 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2806 d900 e0b7 1800 4478 88c0 0400 1400 4487', reads: 0 },
+  ],
   /**
    * `sub_02050B08(mapa, combate)`: empieza un encuentro de andar (hierba, cuevas, Surf). Los de pescar, Golpe Cabeza, Golpe
-   * Roca y Dulce Aroma pasan por otra (`FieldSystem_StartForcedWildBattle`), que no se toca: se juegan a solas.
+   * Roca y Dulce Aroma pasan por otra (`FieldSystem_StartForcedWildBattle`), que no se toca: se juegan a solas. `reads`:
+   * la instrucción que lee la tarea de un salvaje corriente (ni Safari ni Concurso de Bichos).
    */
-  walkEncounter: [{ print: 'b5f8 1c05 68e8 1c0c .... .... 9000 1c20 .... .... 1c06 1c20 .... .... 1c07 9800', reads: 0x70 }],
+  walkEncounter: [
+    { print: 'b5f8 1c05 68e8 1c0c .... .... 9000 1c20 .... .... 1c06 1c20 .... .... 1c07 9800', reads: 0x70 },
+    // Platino: `Encounter_NewVsWild`. Allí, pescar, Dulce Aroma y los del Gran Pantano pasan por otras.
+    { print: 'b570 1c05 68e8 1c0c .... .... .... .... 2800 d012 1c20 .... .... 1c06 1c20 .... .... 1c02 1c20 1c31 2300 .... .... 1c02 490b', reads: 0x56 },
+  ],
   /** `CreateMonWithNature(pokémon, especie, nivel, IV, naturaleza)`: como crea el juego un salvaje (IV 0x20, al azar). */
   createMon: [{ print: 'b5f8 b086 9204 9305 9c0c 1c06 1c0f .... .... 1c05 .... .... 0400 4305 1c28 .... .... 4284 d1f3', reads: 0 }],
-  /** `Save_Roamers_Get(partida)`: los errantes, y con ellos los pasos que le quedan al Repelente (`repelSteps`, `+0x65`). */
-  roamers: [{ print: `4b01 21${game.repel.part.toString(16).padStart(2, '0')} 4718 46c0`, reads: 0 }],
 } as const;
-export type WildFunction = keyof typeof WILD_PRINTS;
-
-/** En `walkEncounter`, la instrucción que lee la tarea de un salvaje corriente (ni Safari ni Concurso de Bichos). */
-export const WALK_READS_TASK = WILD_PRINTS.walkEncounter[0].reads;
+/**
+ * Con `Save_Roamers_Get(partida)`: los errantes, y con ellos los pasos que le quedan al Repelente. Solo se distingue de las
+ * que dan otras partes de la partida por su número (`part`), que es de cada programa: la 21 de HG/SS es otra cosa en Platino.
+ */
+export const wildPrints = (part: number) => ({ ...WILD_PRINTS, roamers: [{ print: `4b01 21${part.toString(16).padStart(2, '0')} 4718 46c0`, reads: 0 }] });
+export type WildFunction = keyof ReturnType<typeof wildPrints>;
 
 export interface WildCode {
   fn: Record<WildFunction, number>;
@@ -247,11 +255,12 @@ export interface WildCode {
   wildTaskAt: number;
 }
 
-/** Las funciones de los salvajes en pareja, o null si en esta versión no están todas. */
-export function findWildCode(view: MemoryView): WildCode | null {
+/** Las funciones de los salvajes en pareja, o null si en esta versión no están todas. `part`: la parte de la partida con el Repelente. */
+export function findWildCode(view: MemoryView, part: number): WildCode | null {
   const code = new CodeFinder(view);
+  const prints = wildPrints(part);
   const [wildTask, walk, createMon, roamers] = (['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const)
-    .map(name => findAlternative<number>(code, WILD_PRINTS[name]));
+    .map(name => findAlternative<number>(code, prints[name]));
   if (!wildTask || !walk || !createMon || !roamers || code.pointerAt(walk.at + walk.reads) !== (wildTask.at | 1)) return null;
   const fn = { wildTask: wildTask.at, walkEncounter: walk.at, createMon: createMon.at, roamers: roamers.at };
   return { fn, wildTaskAt: code.literalAt(walk.at + walk.reads)! };
@@ -265,12 +274,13 @@ export const WILD_WORDS = 5;
  * Con nuestro código ya puesto (un estado guardado), el encuentro de andar ya no elige la tarea del salvaje, sino la
  * nuestra: valen las direcciones que se dejaron si las funciones siguen teniendo su huella y el literal está donde se dijo.
  */
-export function unpackWild(words: readonly number[], view: MemoryView): WildCode | null {
+export function unpackWild(words: readonly number[], view: MemoryView, part: number): WildCode | null {
   if (words.length !== WILD_WORDS) return null;
   const [wildTask, walkEncounter, createMon, roamers, wildTaskAt] = words;
   const fn: Record<WildFunction, number> = { wildTask, walkEncounter, createMon, roamers };
-  const matches = (name: WildFunction) => alternativeAt<(typeof WILD_PRINTS)[WildFunction][number]>(view, fn[name], WILD_PRINTS[name]) !== undefined;
-  const walk = alternativeAt(view, walkEncounter, WILD_PRINTS.walkEncounter);
+  const prints = wildPrints(part);
+  const matches = (name: WildFunction) => alternativeAt<{ print: string; reads: number }>(view, fn[name], prints[name]) !== undefined;
+  const walk = alternativeAt(view, walkEncounter, prints.walkEncounter);
   if (!walk || !(Object.keys(fn) as WildFunction[]).every(matches) || new CodeFinder(view).literalAt(walkEncounter + walk.reads) !== wildTaskAt) return null;
   return { fn, wildTaskAt };
 }

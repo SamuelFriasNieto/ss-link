@@ -1,4 +1,4 @@
-import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasMap, hasStory, isComplete } from './game';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasMap, hasStory, hasWildDuo, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
@@ -106,10 +106,8 @@ export const gen4Engine: EnginePlugin = {
     // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
     const hour = consoleHour(ctx.ports.get(EMULATOR));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
-    if (memory && region !== undefined && watch) {
-      const wild = wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour });
-      if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild, 'engine'));
-    }
+    const wild = memory && region !== undefined && watch ? wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour }) : null;
+    if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild.encounters, 'engine'));
     const dispose = () => provided.forEach((d) => d.dispose());
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined && map ? new GameCaller(memory, region, map) : undefined;
@@ -191,7 +189,7 @@ export const gen4Engine: EnginePlugin = {
         program: game,
         tables: tablesOfDuo,
         mapId,
-        hour,
+        slots: wild?.slots,
         memory,
         region,
         watch,
@@ -202,8 +200,8 @@ export const gen4Engine: EnginePlugin = {
         teams: async () => (romFile ? loadTeams(romFile, archives) : null),
         expRoom: (species, level, exp) => cap?.room(species, level, exp),
         percent: () => share?.percent ?? 0,
-        // Las pantallas de los retos y lo de capturar: solo donde se ofrecen.
-        ...(romFile && whole ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
+        // Las pantallas de los retos y lo de capturar: solo donde se ofrece alguno.
+        ...(romFile && hasWildDuo(game) ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
       if (!whole) return;

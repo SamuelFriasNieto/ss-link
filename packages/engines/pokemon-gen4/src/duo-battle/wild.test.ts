@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { ENCOUNTERS, secondWild } from './wild';
+import { ENCOUNTERS, johtoSlots } from '../wild/encounters';
+import { secondWild as second, type Wild } from './wild';
 
 /** Una tabla de encuentros del mapa como la carga el juego (`EncounterData`): andar (mañana, día, noche) y Surf. */
 function table({ levels = [3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8], morning = [] as number[], day = [] as number[], night = [] as number[], surf = [] as [number, number, number][] } = {}): Uint8Array {
@@ -14,6 +15,7 @@ function table({ levels = [3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8], morning = [] as 
   });
   return out;
 }
+const secondWild = (t: Uint8Array, first: Wild, hour: number, random: () => number) => second(johtoSlots(t, hour)!, first, random);
 const RATTATA = 19;
 const PIDGEY = 16;
 const SENTRET = 161;

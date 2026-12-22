@@ -2,8 +2,8 @@ import { isUnavailable, MemoryView, type Memory } from '@ss-link/core';
 import type { WildItem } from '@ss-link/family-pokemon';
 import { narcFile, ndsRom } from '@ss-link/system-nds/testing';
 import { describe, expect, test, vi } from 'vitest';
-import { ENCOUNTERS } from '../duo-battle/wild';
 import { dataFor, game as program } from '../game';
+import { ENCOUNTERS } from './encounters';
 import { johtoTable, wildEncounters, wildOf, type WildDeps } from './wild-encounters';
 
 const FIELD = 0x02280000;
@@ -87,7 +87,7 @@ test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera
     [archives!.personal]: narcFile(personal),
     [wildSpecial!.archive]: narcFile([...Array(8).fill(new Uint8Array(4)), words(16, 1), words(32, 1), words(32, SENTRET)]),
   });
-  const wild = wildOf(platinum, {
+  const { encounters: wild, slots } = wildOf(platinum, {
     memory: { read: () => view } as unknown as Memory,
     region: 'main',
     rom: { read: async (offset, length) => rom.slice(offset, offset + length) },
@@ -99,4 +99,6 @@ test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera
   await vi.waitFor(() =>
     expect(wild.here()).toMatchObject({ groups: [{ method: 'grass' }, { variant: 'daily', active: true, mons: [{ species: SENTRET, chance: 10, items: [{ item: 155, chance: 5 }] }] }] }),
   );
+  // Los salvajes en pareja eligen el segundo con lo mismo: los del día, en los huecos 6 y 7 (#226).
+  expect(slots(FIELD)?.land[0].map((s) => s.species)).toEqual([...Array(6).fill(PIDGEY), SENTRET, SENTRET, ...Array(4).fill(PIDGEY)]);
 });

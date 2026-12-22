@@ -11,7 +11,7 @@ import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call
 import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
 import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECKS, unpackCode, unpackWild, type WildCode } from './functions';
-import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
+import { addBalls, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
@@ -19,7 +19,7 @@ import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, F
 import { StandIn } from './stand-in';
 import { extras } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
-import { ENCOUNTERS, secondWild, type Wild } from './wild';
+import { secondWild, type Wild, type WildSlots } from './wild';
 import { aheadOf, seatOf } from './league';
 import type { DuoTables } from './tables';
 import { flagsAt } from '../story/story';
@@ -59,6 +59,11 @@ const TRAINER = { class: 1, pair: 0x10, name: 0x14, nameChars: 8 };
 const PAUSE_BEATS = 2;
 /** Si el código no da señales en este tiempo con el mapa en marcha, es que ya no está. */
 const SILENCE_MS = 3000;
+/**
+ * Al salir un salvaje fuera de las matas del Pokéradar, el juego borra la cadena y después lo crea, que puede llevarle más de un
+ * fotograma, y empieza la tarea que se retiene: hasta entonces parece que no había cadena.
+ */
+const CHAIN_GRACE = 30;
 /** Cada cuánto se mira si queda alguien que pueda luchar. */
 const CHECK_MS = 1000;
 /** Cuánto espera el compañero a que su mapa quede libre. */
@@ -86,12 +91,12 @@ export interface DuelDeps {
   /** Qué parte de la experiencia ganan los que no se enfrentan a un rival (ADR 0044). */
   percent?: () => number;
   expRoom?: (species: number, level: number, exp: number) => number | undefined;
-  /** La hora de la consola, que dice qué salvajes salen (ADR 0026: sigue al PC). */
-  hour?: () => number;
+  /** De qué huecos salen los salvajes al andar en ese mapa en marcha: de ahí sale el segundo (`wild/wild-encounters.ts`). */
+  slots?: (field: number) => WildSlots | null;
   random?: () => number;
-  /** El código de combate de la ROM (el trozo 12), para poder capturar en los salvajes en pareja (ADR 0050). */
+  /** El código de combate de la ROM (`battleOverlay`), para poder capturar en los salvajes en pareja (ADR 0050). */
   battleCode?: () => Promise<Overlay | null>;
-  /** El de la mochila (el trozo 8), para que «sin sitio, no se lanza» mire la partida. */
+  /** El de la mochila (`bagOverlay`), para que «sin sitio, no se lanza» mire la partida. */
   bagCode?: () => Promise<Overlay | null>;
   /** El mapa en el que está el jugador, o null si no se sabe: dice si va por la Liga (ADR 0057). */
   mapId?: () => number | null;
@@ -427,6 +432,28 @@ export class Duel implements DuoBattle {
     return partnerFlag !== undefined && this.flag(partnerFlag);
   }
 
+  /**
+   * Fotogramas con el mapa libre que la cadena del Pokéradar sigue contando tras apagarse (`CHAIN_GRACE`), por si se ha
+   * apagado porque sale un salvaje.
+   */
+  private chained = 0;
+
+  /**
+   * El Pokéradar en marcha: sus encuentros son del juego, a solas. Retenerlos o soltarlos se saltaría los pasos de la tarea
+   * del salvaje que cuidan su cadena.
+   */
+  private chaining(): boolean {
+    const { radar } = this.deps.program;
+    const field = radar && this.deps.watch.read();
+    const chain = field ? this.u32(field.at + radar.chain) : 0;
+    return inRam(chain) && this.u32(chain + radar!.active) !== 0;
+  }
+
+  private slotsHere(): WildSlots | null {
+    const field = this.deps.watch.read();
+    return (field && this.deps.slots?.(field.at)) ?? null;
+  }
+
   /** Hay un combate en marcha que no es en pareja: con un salvaje, con un entrenador a solas… */
   private inBattle(): boolean {
     const pointer = this.deps.watch.code()?.fieldPointer;
@@ -437,7 +464,9 @@ export class Duel implements DuoBattle {
 
   expect(partner: boolean, wild = false): void {
     this.partner = partner;
-    this.nearWild = partner && wild;
+    const near = partner && wild;
+    if (near && !this.nearWild) this.slotsHere(); // la primera vez pide a la ROM los Pokémon del día: que estén al salir el primero
+    this.nearWild = near;
     if (partner) this.load();
   }
 
@@ -485,6 +514,7 @@ export class Duel implements DuoBattle {
   /** Si puede unirse ya a dos salvajes de la pareja: no hay espera, así que el mapa tiene que estar libre ahora. */
   wildReady(): boolean {
     if (!this.canCatch() || this.program?.wild == null || !this.started || this.available() !== true || this.phase() !== 'idle' || this.deps.watch.read()?.busy !== false) return false;
+    if (this.chaining()) return false;
     // Con un Repelente activo, a solas (decisión de #53). Sin saberlo aún, tampoco.
     return this.roamers !== null && this.read(this.roamers + this.wildData!.repel.offset, 1)?.[0] === 0;
   }
@@ -632,9 +662,11 @@ export class Duel implements DuoBattle {
     }
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true && this.phase() === 'idle' };
+    if (this.chaining()) this.chained = CHAIN_GRACE;
+    else if (this.chained > 0 && this.deps.watch.read()?.busy === false) this.chained--;
     const armed = !this.accompanied() && (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able && this.yields instanceof Map;
     this.box('armed', armed ? 1 : 0);
-    if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() ? 1 : 0);
+    if (this.program.wild) this.box('armedWild', armed && this.nearWild && this.canCatch() && this.chained === 0 ? 1 : 0);
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
     if (this.roamers === null && this.wildCode && !this.script && this.chores.length === 0 && this.partner) this.chores.push(() => this.findRoamers());
     if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.watch.read()?.busy === false) this.script = this.chores.shift()!();
@@ -710,7 +742,7 @@ export class Duel implements DuoBattle {
         return;
       }
       this.code = found;
-      this.wildCode = this.wildData && (this.wildThere(view) ?? findWildCode(view));
+      this.wildCode = this.wildData && (this.wildThere(view) ?? findWildCode(view, this.wildData.repel.part));
       this.pokedexGet = findPokedexGetter(view, found.fn.fillLinkSetup);
     }
     this.program = this.install(this.code);
@@ -744,7 +776,7 @@ export class Duel implements DuoBattle {
   }
 
   private savedWild(view: MemoryView, base: number, offset: number): WildCode | null {
-    return unpackWild(Array.from({ length: FOUND.wildWords }, (_, i) => this.u32(base + offset + i * 4)), view);
+    return this.wildData && unpackWild(Array.from({ length: FOUND.wildWords }, (_, i) => this.u32(base + offset + i * 4)), view, this.wildData.repel.part);
   }
 
   private install(code: BattleCode): Program | null {
@@ -832,10 +864,8 @@ export class Duel implements DuoBattle {
   /** Ha salido un salvaje con la pareja cerca: se elige el segundo y se ofrece. Si no hay segundo, sigue a solas. */
   private holdWild(setup: number): void {
     const [first] = this.monsAt(this.u32(setup + this.deps.program.setup.parties + 4));
-    const field = this.deps.watch.read();
-    const events = field ? this.u32(field.at + this.deps.program.field.events) : 0;
-    const table = events ? this.read(events + this.deps.program.eventsEncounters, ENCOUNTERS.size) : null;
-    const second = first && table && secondWild(table, first, this.deps.hour?.() ?? new Date().getHours(), this.deps.random ?? Math.random);
+    const slots = this.slotsHere();
+    const second = first && slots && secondWild(slots, first, this.deps.random ?? Math.random);
     if (!second) {
       this.box('phase', PHASE.alone);
       return;
@@ -905,7 +935,7 @@ export class Duel implements DuoBattle {
       this.write(this.program!.catches, new Uint8Array(4 + MAX_CATCHES * CATCH.size));
       this.box('lastThrow', 0);
       const save = this.deps.save();
-      this.ballsAtStart = save && this.read(save.profile - this.deps.program.profile.at + BAG.balls, BALL_SLOTS * 4);
+      this.ballsAtStart = save && this.read(save.profile - this.deps.program.profile.at + this.wildData!.bag.balls, this.wildData!.ballSlots * 4);
       yield* this.addWild(others);
     }
     else {
@@ -1184,7 +1214,7 @@ export class Duel implements DuoBattle {
       const [seen, partner] = [this.foes, this.side === 1];
       // El retado recupera las Balls que no eran suyas o no se lanzaron; el compañero, su mochila del combate, menos las suyas.
       const refunds = partner || !this.ballsAtStart ? [] : refundsFor(this.ballsAtStart, this.listedThrows());
-      const bag = partner ? this.read(this.u32(this.box('setup') + this.wildData!.setupBag), BAG.size) : null;
+      const bag = partner ? this.read(this.u32(this.box('setup') + this.wildData!.setupBag), this.wildData!.bag.size) : null;
       const owed = this.owedBalls.splice(0);
       this.chores.push(() => this.keepCaught(mine, seen, partner));
       this.chores.push(() => this.settleBag(bag, refunds, owed));
@@ -1236,14 +1266,15 @@ export class Duel implements DuoBattle {
   /** La mochila de la partida al acabar, con el mapa libre (las cuentas, en `bag.ts`). */
   private *settleBag(bag: Uint8Array | null, refunds: readonly number[], owed: readonly number[]): Script {
     const save = this.deps.save();
-    if (!save) return;
+    if (!save || !this.wildData) return;
+    const { bag: at, ballSlots } = this.wildData;
     const block = save.profile - this.deps.program.profile.at;
-    if (bag) this.write(block + BAG.at, bag);
-    let pocket = this.read(block + BAG.balls, BALL_SLOTS * 4);
+    if (bag) this.write(block + at.at, bag);
+    let pocket = this.read(block + at.balls, ballSlots * 4);
     if (!pocket) return;
     for (const item of refunds) pocket = addBalls(pocket, item, 1);
     for (const item of owed) pocket = addBalls(pocket, item, -1);
-    this.write(block + BAG.balls, pocket);
+    this.write(block + at.balls, pocket);
     yield;
   }
 

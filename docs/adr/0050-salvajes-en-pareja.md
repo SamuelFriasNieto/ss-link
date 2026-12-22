@@ -52,10 +52,11 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
 - Una app anterior sigue haciendo combates en pareja contra entrenadores con una nueva. Los salvajes en pareja solo salen si los dos tienen esta versión.
 - Los tipos `0xF0` a `0xFF` dentro de `data` quedan reservados para ss-link en todos los juegos que usen este canal.
 - El motor que los ofrezca tiene que cerrar cada lado con lo capturado y la Pokédex. Ninguna partida puede acabar con un Pokémon o una Ball de la otra.
-- En HG/SS, el cierre del juego no lo hace:
+- En HG/SS y en Platino, el cierre del juego no lo hace:
   - Lo capturado entra después, con el mapa libre: en el equipo, o en la caja si está lleno.
   - Lo del compañero lleva antes sus propios datos de entrenador.
   - Las Balls se cuadran en la mochila de cada uno.
   - La red de seguridad del cierre no cambia: se comprueba antes de añadir nada.
-- Para capturar, el código de combate (trozo 12) y la mochila (trozo 8) se cambian solo mientras dura un combate de salvajes en pareja, como `FRONTIER_CHECKS` (ADR 0038). Los demás combates no se tocan.
-- `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje` y `sala-salvaje-lejos`.
+- Para capturar, el código de combate (trozo 12; en Platino, el 16) y la mochila (trozo 8; en Platino, el 13) se cambian solo mientras dura un combate de salvajes en pareja, como `FRONTIER_CHECKS` (ADR 0038). Los demás combates no se tocan.
+- En Platino, con el Pokéradar en marcha los salvajes son a solas: la tarea del juego cuida su cadena en pasos que retener o soltar el encuentro se saltaría.
+- `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje`, `sala-salvaje-lejos`, `sala-salvaje-repelente` y `sala-salvaje-radar` (solo en Platino).

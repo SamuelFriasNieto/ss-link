@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { NOTHING_SPECIAL, readSinnohEncounters, SINNOH } from './sinnoh-table';
+import { secondWild } from '../duo-battle/wild';
+import { NOTHING_SPECIAL, readSinnohEncounters, SINNOH, sinnohSlots } from './sinnoh-table';
 
 type Water = [max: number, min: number, species: number];
 const STARLY = 396;
@@ -135,5 +136,37 @@ describe('readSinnohEncounters', () => {
     expect(read(table({ levels: Array(12).fill(0) }))).toBeNull();
     expect(read(table({ swarm: [70000, 70000] }))).toBeNull();
     expect(read(table({ surf: [[20, 30, PSYDUCK]] }))).toBeNull();
+  });
+});
+
+describe('los huecos para el segundo salvaje en pareja (#226)', () => {
+  const species = (t: Uint8Array, hour: number, special = NOTHING_SPECIAL) => sinnohSlots(t, hour, special)!.land[0].map((s) => s.species);
+
+  test('de día y de noche cambian los huecos 2 y 3; el enjambre, el 0 y el 1; los del día, el 6 y el 7; el Pokéradar, ninguno', () => {
+    const base = [STARLY, SHINX, STARLY, KRICKETOT, BIDOOF, ABRA, ABRA, SHINX, STARLY, BIDOOF, STARLY, BIDOOF];
+    expect(species(table(), MORNING)).toEqual(base);
+    expect(species(table(), NOON)).toEqual(base.with(3, BIDOOF));
+    expect(species(table(), NIGHT)).toEqual(base.with(2, KRICKETOT).with(3, ZUBAT));
+    expect(species(table(), MORNING, { swarm: true, daily: [null, PSYDUCK] })).toEqual(base.with(0, CUBONE).with(1, CUBONE).with(7, PSYDUCK));
+  });
+
+  test('el segundo sale con las probabilidades y el nivel de su hueco', () => {
+    const first = { species: STARLY, level: 4 };
+    expect(secondWild(sinnohSlots(table(), NIGHT)!, first, () => 0.55)).toEqual({ species: ZUBAT, level: 4 });
+    expect(secondWild(sinnohSlots(table(), MORNING)!, first, () => 0.999)).toEqual({ species: BIDOOF, level: 7 });
+  });
+
+  test('si la hora acaba de cambiar, el primero puede ser de la franja anterior', () => {
+    expect(secondWild(sinnohSlots(table(), MORNING)!, { species: ZUBAT, level: 4 }, () => 0.55)).toEqual({ species: ZUBAT, level: 4 });
+  });
+
+  test('haciendo Surf, de su lista, con un nivel de su intervalo', () => {
+    const t = table({ surf: [[30, 20, PSYDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK]] });
+    expect(secondWild(sinnohSlots(t, NOON)!, { species: GOLDUCK, level: 25 }, () => 0)).toEqual({ species: PSYDUCK, level: 20 });
+  });
+
+  test('sin hierba ni agua, o con una tabla corta, no hay segundo', () => {
+    expect(secondWild(sinnohSlots(table({ rate: 0 }), NOON)!, { species: STARLY, level: 4 }, () => 0)).toBeNull();
+    expect(sinnohSlots(new Uint8Array(4), NOON)).toBeNull();
   });
 });

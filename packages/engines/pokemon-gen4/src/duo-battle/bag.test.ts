@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest';
 import { describe } from 'vitest';
-import { BALL_SLOTS, addBalls, refundsFor } from './bag';
+import { game } from '../game';
+import { addBalls, refundsFor } from './bag';
+
+const BALL_SLOTS = game.ballSlots;
 
 /** Un bolsillo de Balls: cada hueco, el objeto y cuántos. */
 const pocket = (...slots: [number, number][]) => {
@@ -33,6 +36,12 @@ test('nunca menos de cero, ni más de 999', () => {
   expect(addBalls(pocket([POKE, 1]), POKE, -3)).toEqual(pocket());
   expect(addBalls(pocket([GREAT, 2]), POKE, -1)).toEqual(pocket([GREAT, 2]));
   expect(addBalls(pocket([POKE, 998]), POKE, 5)).toEqual(pocket([POKE, 999]));
+});
+
+test('el bolsillo de Platino, de 15 huecos, sigue midiendo lo mismo', () => {
+  const short = pocket([POKE, 5]).slice(0, 15 * 4);
+  expect(addBalls(short, POKE, 1)).toEqual(pocket([POKE, 6]).slice(0, 15 * 4));
+  expect(refundsFor(short, [{ item: POKE, thrower: 2, back: false }])).toEqual([POKE]);
 });
 
 test('sin hueco libre no se pierde lo que había', () => {

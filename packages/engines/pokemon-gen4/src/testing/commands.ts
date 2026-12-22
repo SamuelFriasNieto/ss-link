@@ -2,7 +2,7 @@ import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, typ
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
-import type { DuoProgram, Game, StoryProgram } from '../game';
+import type { Game, StoryProgram, WildDuoProgram } from '../game';
 import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM } from '../duo-battle/program';
@@ -24,20 +24,31 @@ export type TestOrder =
   | { op: 'foes'; trainer: number; second?: number }
   | { op: 'intro' | 'captured' | 'catches' | 'scripted' }
   | { op: 'balls'; give?: number }
+  /** Cuántos pasos le quedan al Repelente. */
+  | { op: 'repel'; steps: number }
+  /** Pone en marcha o para la cadena del Pokéradar, con una mata donde está el jugador. */
+  | { op: 'radar'; on: boolean }
   | { op: 'flag'; id: number; value?: boolean }
   | { op: 'variable'; id: number; value?: number }
   | { op: 'context'; length: number }
   | { op: 'block' }
+  /** Lo que hay en cada parte de la partida, en su orden (solo Platino, que tiene índice). Null si no lo tiene. */
+  | { op: 'parts' }
   | { op: 'pid'; pid: number }
   | { op: 'friends' };
 
 import { battleTeam, setTeam, sharingTeam } from './team';
 import { travel } from './map';
 
-// Save_Roamers_Get usa la entrada 21 de SaveData. En HG/SS empieza tras la
-// cabecera de 16 bytes y el desplazamiento 0x68a4 de la tabla de guardado.
-export function clearRepel(memory: Pick<Memory, 'write'>, block: number) {
-  if (!memory.write('main', block + 0x68b4 + 0x65, Uint8Array.of(0))) throw new Error('No se pudo quitar el Repelente');
+/** En HG/SS, la parte de la partida con el Repelente (la 21) empieza tras la cabecera de 16 bytes y el desplazamiento 0x68a4 de la tabla de guardado. */
+const HGSS_REPEL_PART = 0x68b4;
+
+/** Los pasos que le quedan al Repelente; 0 lo quita. En Platino, su parte de la partida se busca en el índice. */
+export function setRepel(memory: Pick<Memory, 'read' | 'write'>, block: number, { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>, steps: number) {
+  const pages = wildSpecial?.pages;
+  const entry = pages && block + pages.at + repel.part * pages.size + pages.location;
+  const part = pages && entry ? pages.data + (memory.read('main', { address: entry, length: 4 })?.u32(entry) ?? NaN) : HGSS_REPEL_PART;
+  if (Number.isNaN(part) || !memory.write('main', block + part + repel.offset, Uint8Array.of(steps))) throw new Error('No se pudo cambiar el Repelente');
 }
 
 // En reparto y en la prueba de BATTLE el equipo de prueba obedece con las ocho medallas.
@@ -45,8 +56,8 @@ export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { pr
   if (!memory.write('main', block + profile.at + badges[0], Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
 }
 
-/** Lo que hace falta de un programa. Lo de los salvajes en pareja (`balls`, `captured`, `clearRepel`…) sigue siendo solo de HG/SS. */
-export type CommandProgram = StoryProgram & DuoProgram & Pick<Game, 'battleContext'>;
+/** Lo que hace falta de un programa. */
+export type CommandProgram = StoryProgram & WildDuoProgram & Pick<Game, 'battleContext'>;
 
 export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry, program: CommandProgram) {
   const at = { party: program.saveLayout.party, profile: program.profile.at, vars: program.varsFlags.at, flags: flagsAt(program) };
@@ -172,7 +183,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         }));
         setTeam(emu, team, program.saveLayout);
         if (o.sharing || o.solo) allowTestTeam(emu, saveBlock(), program);
-        if (o.wild) clearRepel(emu, saveBlock());
+        if (o.wild) setRepel(emu, saveBlock(), program, 0);
         const owner = word(saveBlock() + at.profile + 16);
         for (const slot of team.keys()) {
           setMon(slot, 7, owner);
@@ -330,8 +341,21 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return word(env + 4) + '/' + word(env + 8);
       }
       case 'scripted': return word(duo() + BOX_AT + BOX.scripted * 4) & 255;
+      case 'repel': return setRepel(emu, saveBlock(), program, o.steps);
+      case 'radar': {
+        const { radar } = program;
+        if (!radar) throw new Error('Este juego no tiene Pokéradar');
+        const { at, location } = field()!;
+        const chain = word(at + radar.chain);
+        // El juego borra una cadena sin ninguna mata a la vista (`PokeRadar_ClearIfAllOutOfView`). En la primera (0x1c):
+        // `active` en 0xc y la posición, en coma fija y con 16 unidades por casilla, en 0x1c.
+        const fixed = (tile: number) => (tile * 16 + 8) << 12;
+        emu.write('main', chain + 0x28, new Uint8Array(Uint32Array.of(o.on ? 1 : 0).buffer));
+        emu.write('main', chain + 0x38, new Uint8Array(Int32Array.of(fixed(location.x), 0, fixed(location.z)).buffer));
+        return emu.write('main', chain + radar.active, Uint8Array.of(o.on ? 1 : 0));
+      }
       case 'balls': {
-        const at = saveBlock() + 0xd14;
+        const at = saveBlock() + program.bag.balls;
         if (o.give !== undefined) emu.write('main', at, new Uint8Array(Uint16Array.of(o.give, 5).buffer));
         return bytes(at, 16);
       }
@@ -354,6 +378,16 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return view().u16(variable);
       }
       case 'block': return bytes(saveBlock(), 0x1000);
+      case 'parts': {
+        const pages = program.wildSpecial?.pages;
+        if (!pages) return null;
+        const out: number[][] = [];
+        // Cada entrada: su número, lo que mide y dónde está. Detrás de la última, los números dejan de seguir.
+        for (let at = saveBlock() + pages.at; word(at) === out.length && word(at + 4) > 0; at += pages.size) {
+          out.push(bytes(saveBlock() + pages.data + word(at + pages.location), word(at + 4)));
+        }
+        return out;
+      }
       case 'pid': return pidAt(view(), o.pid);
       case 'context': {
         // El combate se busca por su forma, como sin datos de versión (`findBattlePointer`): solo se fía del motor para el

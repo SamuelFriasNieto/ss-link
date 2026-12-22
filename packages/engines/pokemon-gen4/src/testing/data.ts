@@ -62,6 +62,8 @@ export interface TestData {
   scenes: Role<Case[]>;
   dialogue: Role<Tile>;
   outside: Role<Tile>;
+  /** Una casilla con hierba alta tres más abajo, y cuatro a su izquierda: donde salen los salvajes en pareja. */
+  grass: Role<Tile>;
   /** Dónde se toca «Guardar» en la pantalla de abajo; sin ello, está en un menú que se abre con X. */
   saveTouch?: { x: number; y: number };
   maps: number;

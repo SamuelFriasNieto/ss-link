@@ -5,7 +5,7 @@ import { type Memory, type MemoryPart, type MemoryPiece, MemoryView } from '@ss-
 import { encodePartyPk4, encodeText4, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import type { DuelDeps } from '../duo-battle/duel';
-import { type BattleFunction, WALK_READS_TASK, type WildFunction } from '../duo-battle/functions';
+import { type BattleFunction, type WildFunction } from '../duo-battle/functions';
 import type { Yield } from '../duo-battle/gains';
 import { ENCOUNTER, PARTY, TASK, TRAINER_SIZE } from '../duo-battle/program';
 import { duoTables } from '../duo-battle/tables';
@@ -13,7 +13,8 @@ import type { TrainerTeam } from '../duo-battle/trainers';
 import { type DuoProgram, game as hgss } from '../game';
 import type { Field } from '../overworld/field';
 import type { GameCaller } from '../overworld/game-call';
-import { FAKE_POINTERS, fakeBagOverlay, fakeBattleOverlay, fakeLayout, writeFakeCode, writeFakeWildCode } from './fake-code';
+import { FAKE_POINTERS, fakeBagOverlay, fakeBattleOverlay, fakeLayout, writeFakeCode, wildTaskAt, writeFakeWildCode } from './fake-code';
+import { wildOf } from '../wild/wild-encounters';
 import { runThumb } from './thumb';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -38,10 +39,8 @@ export const ROQUE = 51;
 export const INTRO = { transition: 9, music: 0x45c };
 /** Las funciones de los salvajes en pareja, detrás de las otras. */
 export const WILD_AT: Record<WildFunction, number> = { wildTask: 0x02060000, walkEncounter: 0x02060400, createMon: 0x02060800, roamers: 0x02060c00 };
-/** Los datos de los errantes de la partida, donde van los pasos que le quedan al Repelente (`+0x65`). */
+/** Los datos de los errantes de la partida, donde van los pasos que le quedan al Repelente (`+0x65`; en Platino, `+0x14F`). */
 export const ROAMERS = 0x022ba000;
-/** Dónde está escrito a qué tarea pasa un encuentro de andar. */
-export const WILD_TASK_AT = ((WILD_AT.walkEncounter + WALK_READS_TASK + 4) & ~3) + 16;
 /** Los datos del mapa en marcha (`MapEvents`), con su tabla de encuentros. */
 export const EVENTS = 0x022a4000;
 export const ENCOUNTER_TABLE = EVENTS + 0x920;
@@ -71,9 +70,13 @@ export class FakeDuelGame {
   codeWrites = 0;
   private nextHeap = ADDR.heap;
 
+  /** Qué forma tiene su código: 0, la de HG/SS; 1, la de Platino. */
+  private readonly form: number;
+
   constructor(readonly program: DuoProgram = hgss) {
-    writeFakeCode(this.fn, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v), [], program === hgss ? 0 : 1);
-    writeFakeWildCode(WILD_AT, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v));
+    this.form = program === hgss ? 0 : 1;
+    writeFakeCode(this.fn, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v), [], this.form);
+    writeFakeWildCode(WILD_AT, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v), { form: this.form, part: program.repel?.part });
     this.w(ADDR.field + 0x14, EVENTS);
     this.w(0x023ffda0, 0x023c00f8);
     this.w(0x023ffdc4, 0x023e0000);
@@ -135,8 +138,9 @@ export class FakeDuelGame {
       yields: async () => yields,
       previous: async () => new Map(),
       teams: async () => teams,
-      battleCode: async () => fakeBattleOverlay(),
+      battleCode: async () => fakeBattleOverlay({ form: this.form }),
       bagCode: async () => fakeBagOverlay(),
+      slots: wildOf(this.program, { memory: this.memory, region: 'main', rom: undefined, field: () => null, block: () => null, hour: () => 12 })?.slots,
       now,
     };
   }
@@ -185,7 +189,7 @@ export class FakeDuelGame {
     this.setParty(ADDR.parties[2], []);
     this.setParty(ADDR.parties[3], []);
     this.w(ADDR.encounter, 0, 5, 6, 0, s);
-    this.w(ADDR.task + TASK.func, this.r(WILD_TASK_AT), 0, ADDR.encounter);
+    this.w(ADDR.task + TASK.func, this.r(wildTaskAt(WILD_AT.walkEncounter, this.form)), 0, ADDR.encounter);
     this.w(ADDR.field + 0x10, ADDR.task);
     this.field = { ...this.field, busy: true };
     this.runWild(0);

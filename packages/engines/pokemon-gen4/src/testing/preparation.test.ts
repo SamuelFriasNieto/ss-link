@@ -4,10 +4,16 @@ import { DUO_BATTLE, PLAYER_BATTLE } from '@ss-link/family-pokemon';
 import { type CommandProgram } from './commands';
 import { dataFor, game } from '../game';
 import { hgss } from '../games/hgss/testing';
-import { testCommands, clearRepel, allowTestTeam } from './commands';
+import { testCommands, setRepel, allowTestTeam } from './commands';
 import * as teams from './team';
 
 const platinum = dataFor('platinum') as CommandProgram;
+
+/** Una memoria que es solo esos bytes. */
+const flat = (bytes: Uint8Array): Pick<Memory, 'read' | 'write'> => ({
+  read: (_region, part) => new MemoryView({ name: 'main', base: part!.address, size: part!.length }, bytes.slice(part!.address, part!.address + part!.length)),
+  write: (_region, at, value) => { bytes.set(value, at); return true; },
+});
 
 test('la Torre Quemada vuelve a mostrar al rival de una partida avanzada', () => {
   const hidden = new Set([454]);
@@ -16,14 +22,22 @@ test('la Torre Quemada vuelve a mostrar al rival de una partida avanzada', () =>
   expect(hidden.has(454)).toBe(false);
 });
 
-test('quita el Repelente activo en las dos copias y conserva los bytes vecinos', () => {
+test('en HG/SS, quita el Repelente activo en las dos copias y conserva los bytes vecinos', () => {
   for (const steps of [40, 250]) {
     const bytes = new Uint8Array(0x7000);
     const offset = 0x68b4 + 0x65;
     bytes.set([21, steps, 99], offset - 1);
-    clearRepel({ write: (_region, at, value) => { bytes.set(value, at); return true; } }, 0);
+    setRepel(flat(bytes), 0, game as CommandProgram, 0);
     expect([...bytes.slice(offset - 1, offset + 2)]).toEqual([21, 0, 99]);
   }
+});
+
+test('en Platino, el Repelente se busca por el índice de las partes de la partida (#226)', () => {
+  const bytes = new Uint8Array(0x30000);
+  const { pages } = platinum.wildSpecial!;
+  new DataView(bytes.buffer).setUint32(pages.at + 25 * pages.size + pages.location, 0x7f24, true);
+  setRepel(flat(bytes), 0, platinum, 100);
+  expect([...bytes.slice(pages.data + 0x7f24 + 0x14e, pages.data + 0x7f24 + 0x151)]).toEqual([0, 100, 0]);
 });
 
 test('reemplaza el equipo incluso si coinciden especies y niveles pero no puede atacar', () => {

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ENCOUNTERS } from '../duo-battle/wild';
-import { readEncounters, TABLE } from './encounters';
+import { ENCOUNTERS, readEncounters, TABLE } from './encounters';
 
 type Slot = [min: number, max: number, species: number];
 /** Una tabla de encuentros del mapa como la carga el juego (`EncounterData` de pret). */
