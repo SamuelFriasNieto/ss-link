@@ -11,7 +11,7 @@ const gone = { before: true, after: false };
 const appears = { before: false, after: true };
 
 // Los sitios y los números salen de los datos de los mapas de github.com/pret/pokeheartgold.
-const CASES: TestData['scenes'] = [
+const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   {
     boss: 'entrenadores',
     trainers: [51, 52],
@@ -115,8 +115,8 @@ const COMPANIONS = {
   dragon: { map: 253, x: 24, y: 42, walk: 'DOWN', facing: 1, variable: 0x40fc, value: 1, won: 2, before: [], flags: [], trainers: [733, 734] },
 } as const;
 
-export const hgss: TestData = {
-  storyBoss: 'gym-falkner', clear: GAME_CLEAR,
+export const hgss = {
+  storyBoss: { key: 'gym-falkner' }, clear: GAME_CLEAR,
   roles: {
     approaching: { trainer: 51, map: 155, x: 20, y: 17, size: 3 },
     single: { trainer: 8 },
@@ -131,4 +131,4 @@ export const hgss: TestData = {
   dialogue: { map: 35, x: 540, y: 272 },
   outside: { map: 35, x: 524, y: 273 },
   maps: 540, samples: [35, 60, 156, 300],
-};
+} satisfies TestData;

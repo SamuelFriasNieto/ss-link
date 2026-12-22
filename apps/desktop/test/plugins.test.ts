@@ -1,7 +1,8 @@
-import { isRoomId, ROOM_LIMITS } from '@ss-link/core';
+import { isRoomId, MEMORY, NETWORK, PortRegistry, ROOM_LIMITS, startSession, UI_BRIDGE } from '@ss-link/core';
 import { loadVersions } from '@ss-link/engine-pokemon-gen4';
 import { expect, test } from 'vitest';
 import { plugins } from '../src/plugins';
+import { gameWarnings } from '../src/renderer/game-warning';
 import { isAppChannel } from '../src/renderer/room-link';
 
 // Los ids van en el anuncio de juego (ADR 0013): si alguno no cupiera, ese jugador desaparecería de la sala sin aviso.
@@ -25,4 +26,19 @@ test('ninguna funcionalidad usa un id de canal reservado a la app', () => {
 // El explorador de memoria era una herramienta de desarrollo: para buscar direcciones están las de `tools/`.
 test('la app no lleva el explorador de memoria', () => {
   expect(plugins.features.map((f) => f.id)).not.toContain('memory-explorer');
+});
+
+test('con un juego a medio hacer, la columna dice qué falta y lo demás funciona', () => {
+  const match = plugins.engines.map((e) => e.identify({ sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' })).find((m) => m);
+  const ports = new PortRegistry();
+  ports.set(UI_BRIDGE, { channel: () => ({ post: () => {}, on: () => ({ dispose() {} }) }) });
+  ports.set(MEMORY, { regions: () => [{ name: 'main', base: 0x02000000, size: 0x400000 }], read: () => null, write: () => false, writeCode: () => false, checkpoint: () => null });
+  ports.set(NETWORK, { channel: () => ({ send: () => {}, on: () => ({ dispose() {} }) }), peers: () => [], onPeers: () => ({ dispose() {} }) } as never);
+  const session = startSession({ rom: { sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' }, match: match! }, plugins, ports);
+  expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([
+    'Amigos en el mapa: Todavía no está hecho para este juego.',
+    'Rival en combate: Todavía no está hecho para este juego.',
+    'Salvajes: Todavía no está hecho para este juego.',
+  ]);
+  session.dispose();
 });

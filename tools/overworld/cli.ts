@@ -1,4 +1,4 @@
-import { game, partnerPath, requireSameProgram } from '../game';
+import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
 // bici, con su Pokémon detrás y su variocolor (ADR 0049), que hace Surf con el Pokémon de Surf debajo (#133), que se limpia al cargar un estado y, sobre todo, que no se queda
@@ -64,6 +64,7 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
+  const outside = required(testData(id.match).outside);
   if (partner) requireSameProgram(testData(id.match).program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
@@ -146,7 +147,6 @@ async function main(): Promise<void> {
   follow(plan);
 
   if (!countOnly && !planPath) {
-    const outside = testData(id.match).outside;
     const here = overworld.self();
     if (typeof here !== 'string' && !isUnavailable(here) && (here.mapId !== outside.map || here.x !== outside.x || here.y !== outside.y)) {
       travel(emu, outside);
@@ -307,7 +307,7 @@ async function main(): Promise<void> {
     speed = 1;
     friends = new Map();
     run(60);
-    travel(emu, testData(id.match).dialogue);
+    travel(emu, required(testData(id.match).dialogue));
     run(420);
     if (talk) {
       const f = watch.read()!;
@@ -372,6 +372,10 @@ async function main(): Promise<void> {
 void main().then(
   () => process.exit(failed ? 1 : 0),
   (err) => {
+    if (err instanceof UnavailableTest) {
+      console.log('No disponible en este juego:', err.message);
+      process.exit(0);
+    }
     console.error(err);
     process.exit(1);
   },

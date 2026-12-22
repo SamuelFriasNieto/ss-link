@@ -14,7 +14,7 @@ export const wildPanelLogic: FeaturePlugin = {
   kind: 'feature',
   id: WILD_PANEL_ID,
   name: 'Salvajes',
-  requires: [], // sin WILD_ENCOUNTERS manda el motivo en vez de desactivarse
+  requires: [WILD_ENCOUNTERS], // sin ella, la columna dice por qué no está
   requiresPorts: [UI_BRIDGE],
   activate(ctx) {
     const channel = ctx.ports.get(UI_BRIDGE)!.channel<WildPanelMessage>(WILD_PANEL_ID);

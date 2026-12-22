@@ -1,0 +1,9 @@
+{
+  "id": "platinum-es",
+  "label": "Pokémon Edición Platino (España)",
+  "sha1": "12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6",
+  "gameCode": "CPUS",
+  "language": "es",
+  "saveBlockPointer": "0x021C0994",
+  "gameId": "platinum"
+}

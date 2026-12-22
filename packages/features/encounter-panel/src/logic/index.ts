@@ -14,7 +14,7 @@ export const encounterPanelLogic: FeaturePlugin = {
   kind: 'feature',
   id: ENCOUNTER_PANEL_ID,
   name: 'Rival en combate',
-  requires: [], // sin BATTLE manda el motivo en vez de desactivarse
+  requires: [BATTLE], // sin ella, la columna dice por qué no está
   requiresPorts: [UI_BRIDGE],
   activate(ctx) {
     const channel = ctx.ports.get(UI_BRIDGE)!.channel<EncounterPanelMessage>(ENCOUNTER_PANEL_ID);

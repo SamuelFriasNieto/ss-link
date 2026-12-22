@@ -1,5 +1,5 @@
-import { dataForMatch } from './game';
-import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, MEMORY, ROM } from '@ss-link/core';
+import { dataForMatch, isComplete } from './game';
+import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS, type WildItem } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
@@ -10,7 +10,7 @@ import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
 import { HgssLevelCap } from './exp-share/cap';
 import { HgssExpShare } from './exp-share/exp-share';
-import { ENGINE_ID, games, identifyHgss } from './identify';
+import { ENGINE_ID, games, identifyGen4 } from './identify';
 import { watchField } from './overworld/field-watch';
 import { FollowerLook } from './overworld/follower-look';
 import { SurfMount } from './overworld/surf-mount';
@@ -20,20 +20,26 @@ import { createOverworld } from './overworld/overworld';
 import { loadBasePp } from './party-care/base-pp';
 import { HgssPartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
-import { blockAt, type LocateBlock, searchBlock } from './save-block';
+import { blockAt, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, PROFILE, PROFILE_AT, readBadges } from './story/story';
 import { gameText } from './text/names';
 import { consoleHour } from './wild/console-hour';
 import { loadHeldItems } from './wild/items';
 import { wildEncounters } from './wild/wild-encounters';
-import { type HgssVersion, loadVersions, type SaveLayout } from './versions';
+import { type GameVersion, loadVersions } from './versions';
 
-export { identifyHgss } from './identify';
-export { loadVersions, type HgssVersion } from './versions';
+export { identifyGen4 } from './identify';
+export { loadVersions, type GameVersion } from './versions';
 export { gameText } from './text/names';
 
 const versions = loadVersions();
+
+/** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
+const NEEDS_ALL: Key<unknown>[] = [
+  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, PLAYER_BATTLE, SPRITES, STORY, WILD_ENCOUNTERS,
+];
+const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 'scan' });
 
@@ -41,7 +47,7 @@ const searchLocator = (): BattleLocator => ({ locate: searchBattle(), source: 's
  * El combate (ADR 0024): por el puntero de la versión si lo trae. Si la ROM solo coincide por código (no verificada) sus
  * punteros pueden no ser los suyos: se prueba el puntero y, si no vale, se busca la estructura.
  */
-function battleLocators(version: HgssVersion, level: EngineMatch['level']): BattleLocator[] {
+function battleLocators(version: GameVersion, level: EngineMatch['level']): BattleLocator[] {
   if (version.battlePointer === null) return [searchLocator()];
   const byPointer: BattleLocator = { locate: battleVia(version.battlePointer), source: 'engine' };
   return level === 'exact' ? [byPointer] : [byPointer, searchLocator()];
@@ -55,10 +61,34 @@ export const gen4Engine: EnginePlugin = {
   name: 'Pokémon (4.ª generación)',
   systemId: 'nds',
   familyId: 'pokemon',
-  identify: (rom) => identifyHgss(rom, versions),
+  identify: (rom) => identifyGen4(rom, versions),
   activate(ctx, match) {
     const game = dataForMatch(match);
     const version = versions.find((v) => v.id === match.versionId);
+    // Sin datos de esta versión (otro idioma o región) se busca el bloque de la partida (ADR 0018). Si no aparece, el
+    // equipo se busca como en cualquier otro juego de la familia.
+    const locate = version ? blockAt(version.saveBlockPointer) : searchBlock(game.saveLayout);
+    const party = partyReader(ctx, locate, game.saveLayout, version ? undefined : scanParty(ctx));
+    const position = positionReader(ctx, locate, game.saveLayout, game.world);
+    // La Pokédex de la partida (ADR 0061): solo lee, dentro del bloque de la partida, con o sin datos de la versión.
+    const pokedex = pokedexReader({
+      block() {
+        const view = ctx.memory();
+        const at = view && locate(view);
+        return typeof at === 'number' ? at : null;
+      },
+      read: (address, length) => ctx.memory()?.bytes(address, length) ?? null,
+    });
+    const provided: Disposable[] = [
+      ctx.capabilities.provide(PARTY, party, 'engine'),
+      ctx.capabilities.provide(POSITION, position, 'engine'),
+      ctx.capabilities.provide(POKEDEX, pokedex, 'engine'),
+    ];
+    const dispose = () => provided.forEach((d) => d.dispose());
+    if (!isComplete(game)) {
+      for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
+      return { dispose };
+    }
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
     // comparten los amigos del mapa y la historia (ADR 0030).
     const memory = ctx.ports.get(MEMORY);
@@ -88,7 +118,7 @@ export const gen4Engine: EnginePlugin = {
     };
     const overworld = createOverworld(ctx, watch ?? undefined, caller, monLook, talk, surf, game.hiddenMaps);
     // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
-    const provided: Disposable[] = [ctx.capabilities.provide(OVERWORLD, overworld, 'engine')];
+    provided.push(ctx.capabilities.provide(OVERWORLD, overworld, 'engine'));
     if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Los objetos que
     // pueden llevar salen de la ROM la primera vez que se piden.
@@ -122,12 +152,12 @@ export const gen4Engine: EnginePlugin = {
       provided.push({ dispose: () => talk.cancel() });
     }
     // Los combates tampoco dependen de la versión: solo de dónde está la partida (ADR 0038 y 0044).
-    const provideBattles = (locate: LocateBlock, layout: SaveLayout) => {
+    const provideBattles = () => {
       if (!memory || region === undefined || !watch || !caller) return;
       const save = () => {
         const view = ctx.memory();
         const block = view && locate(view);
-        return typeof block === 'number' ? { party: block + layout.party, profile: block + PROFILE_AT } : null;
+        return typeof block === 'number' ? { party: block + game.saveLayout.party, profile: block + PROFILE_AT } : null;
       };
       // La experiencia del resto del equipo (ADR 0044): en un combate corriente la reparte el juego; en pareja, nosotros.
       const overlay = romFile ? openOverlay(romFile, game.battleOverlay) : Promise.resolve(null);
@@ -141,7 +171,6 @@ export const gen4Engine: EnginePlugin = {
       const share = romFile && new HgssExpShare({ memory, region, battleCode: () => overlay, party: () => save()?.party ?? null });
       if (share) provided.push(ctx.capabilities.provide(EXP_SHARE, share, 'engine'));
       // En qué mapa está: dice si va por la Liga y qué miembros le quedan (ADR 0057).
-      const position = positionReader(ctx, locate, layout);
       const mapId = () => {
         const at = position.read();
         return isUnavailable(at) ? null : at.mapId;
@@ -192,37 +221,9 @@ export const gen4Engine: EnginePlugin = {
       // Los nombres, del texto de la ROM: tampoco dependen de la versión (ADR 0042).
       provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile), 'engine'));
     }
-    // La Pokédex de la partida (ADR 0061): solo lee, dentro del bloque de la partida, con o sin datos de la versión.
-    const providePokedex = (locate: LocateBlock) => {
-      const block = () => {
-        const view = ctx.memory();
-        const at = view && locate(view);
-        return typeof at === 'number' ? at : null;
-      };
-      const read = (address: number, length: number) => ctx.memory()?.bytes(address, length) ?? null;
-      provided.push(ctx.capabilities.provide(POKEDEX, pokedexReader({ block, read }), 'engine'));
-    };
-    if (version) {
-      const locate = blockAt(version.saveBlockPointer);
-      provideBattles(locate, version.saveBlock);
-      provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, version.saveBlock, watch), 'engine'));
-      providePokedex(locate);
-      const party = partyReader(ctx, locate, version.saveBlock);
-      provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
-      provided.push(ctx.capabilities.provide(POSITION, positionReader(ctx, locate, version.saveBlock), 'engine'));
-      provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, battleLocators(version, match.level)), 'engine'));
-    } else {
-      // Sin datos de esta versión (otro idioma o región): se busca el bloque de la partida (ADR 0018). Si no aparece, el
-      // equipo se busca como en cualquier otro juego de la familia.
-      const locate = searchBlock(game.saveLayout);
-      provideBattles(locate, game.saveLayout);
-      provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, game.saveLayout, watch), 'engine'));
-      providePokedex(locate);
-      const party = partyReader(ctx, locate, game.saveLayout, scanParty(ctx));
-      provided.push(ctx.capabilities.provide(PARTY, party, 'engine'));
-      provided.push(ctx.capabilities.provide(POSITION, positionReader(ctx, locate, game.saveLayout), 'engine'));
-      provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, [searchLocator()]), 'engine'));
-    }
-    return { dispose: () => provided.forEach((d) => d.dispose()) };
+    provideBattles();
+    provided.push(ctx.capabilities.provide(STORY, createStory(ctx, locate, game.saveLayout, watch), 'engine'));
+    provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, version ? battleLocators(version, match.level) : [searchLocator()]), 'engine'));
+    return { dispose };
   },
 };

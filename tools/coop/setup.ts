@@ -7,12 +7,14 @@ const ROOM = 'PRUEBA';
 
 export interface CoopOptions {
   rom?: string;
+  /** La de la segunda copia, si juega a otro juego (salas mixtas). */
+  romB?: string;
   savA?: string;
   savB?: string;
   reset: boolean;
 }
 
-const PATHS = { '--rom': 'rom', '--sav-a': 'savA', '--sav-b': 'savB' } as const;
+const PATHS = { '--rom': 'rom', '--rom-b': 'romB', '--sav-a': 'savA', '--sav-b': 'savB' } as const;
 
 /** `from`: la carpeta desde la que se lanzó el comando, para las rutas relativas. */
 export function parseArgs(argv: readonly string[], from: string): CoopOptions {
@@ -38,6 +40,11 @@ export function lastRom(appData: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A qué juega cada copia: la segunda, a lo mismo que la primera si no se dice otra cosa. */
+export function romOf(player: 'A' | 'B', options: CoopOptions, last: string | null): string | null {
+  return (player === 'B' ? options.romB : undefined) ?? options.rom ?? last;
 }
 
 /** Dónde guarda la app la partida de una ROM. */

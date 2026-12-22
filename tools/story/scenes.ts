@@ -1,3 +1,4 @@
+import { required, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba dentro del juego que un jefe con escena, una vez dado (ADR 0053), ya no te enfrenta y la historia sigue.
 // No hacen falta partidas de cada momento: pone a la copia en el punto de la historia en el que toca y la lleva al sitio.
@@ -33,7 +34,7 @@ async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const { scenes: CASES } = testData(id.match);
+  const CASES = required(testData(id.match).scenes);
   const unknown = only.filter((b) => !CASES.some((c) => c.boss === b));
   if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${CASES.map((c) => c.boss).join(', ')}`);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -187,6 +188,10 @@ async function main(): Promise<number> {
 void main().then(
   (failures) => process.exit(failures ? 1 : 0),
   (err) => {
+    if (err instanceof UnavailableTest) {
+      console.log('No disponible en este juego:', err.message);
+      process.exit(0);
+    }
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);
   },

@@ -1,0 +1,9 @@
+{
+  "id": "platinum-en",
+  "label": "Pokémon Platinum (Europa, inglés)",
+  "sha1": "6b1bd310a0f7293b0d6b260cc6684183146270cc",
+  "gameCode": "CPUE",
+  "language": "en",
+  "saveBlockPointer": "0x021C0794",
+  "gameId": "platinum"
+}

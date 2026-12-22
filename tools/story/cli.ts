@@ -1,4 +1,4 @@
-import { game, partnerPath, requireSameProgram } from '../game';
+import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un HeartGold o SoulSilver real la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí.
@@ -67,7 +67,9 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
-  if (partner) requireSameProgram(testData(id.match).program, (await game(resolve(from, partner))).program);
+  const data = testData(id.match);
+  const storyBoss = required(data.storyBoss);
+  if (partner) requireSameProgram(data.program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -139,10 +141,10 @@ async function main(): Promise<void> {
     !isUnavailable(trainers) && trainers.join() === inSave().trainers.join() && beaten().join() === inSave().bosses.join(),
     `recién abierta, lo vencido es lo que hay guardado (${inSave().bosses.length} jefes y ${inSave().trainers.length} entrenadores)`,
   );
-  const data = testData(id.match);
-  const bosses = bossArgs.length ? bossArgs : [data.storyBoss];
-  if (me.mapId !== data.outside.map) {
-    travel(emu, data.outside);
+  const bosses = bossArgs.length ? bossArgs : [storyBoss.key];
+  const outside = required(data.outside);
+  if (me.mapId !== outside.map) {
+    travel(emu, outside);
     run(420);
   }
   const { reset } = sceneChecks(emu, data);
@@ -221,6 +223,10 @@ async function main(): Promise<void> {
 void main().then(
   () => process.exit(failed ? 1 : 0),
   (err) => {
+    if (err instanceof UnavailableTest) {
+      console.log('No disponible en este juego:', err.message);
+      process.exit(0);
+    }
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);
   },
