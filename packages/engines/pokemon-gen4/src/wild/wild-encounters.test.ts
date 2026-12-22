@@ -2,7 +2,8 @@ import { isUnavailable } from '@ss-link/core';
 import type { WildItem } from '@ss-link/family-pokemon';
 import { describe, expect, test } from 'vitest';
 import { ENCOUNTERS } from '../duo-battle/wild';
-import { wildEncounters } from './wild-encounters';
+import { game as program } from '../game';
+import { johtoTable, wildEncounters, type WildDeps } from './wild-encounters';
 
 const FIELD = 0x02280000;
 const EVENTS = 0x022a4000;
@@ -26,10 +27,13 @@ function game({ events = EVENTS, species = [PIDGEY, SENTRET] } = {}) {
   return (address: number, length: number) => mem.get(address)?.subarray(0, length) ?? null;
 }
 
+const at = (deps: Pick<WildDeps, 'field' | 'read' | 'items'>) =>
+  wildEncounters({ ...deps, events: program.field.events, encounters: program.eventsEncounters, table: johtoTable(() => 12) });
+
 describe('wildEncounters', () => {
   test('los salvajes de la tabla que el juego tiene cargada, con los objetos que pueden llevar', () => {
     const items = new Map<number, WildItem[]>([[SENTRET, [{ item: 155, chance: 5 }]]]);
-    const here = wildEncounters({ field: () => FIELD, read: game(), hour: () => 12, items: () => items }).here();
+    const here = at({ field: () => FIELD, read: game(), items: () => items }).here();
     expect(here).toEqual({
       period: null,
       groups: [
@@ -45,14 +49,14 @@ describe('wildEncounters', () => {
   });
 
   test('sin los objetos (aún no se han leído de la ROM), sin objetos', () => {
-    const here = wildEncounters({ field: () => FIELD, read: game(), hour: () => 12, items: () => null }).here();
+    const here = at({ field: () => FIELD, read: game(), items: () => null }).here();
     expect(isUnavailable(here) ? here : here.groups[0].mons.every((m) => m.items.length === 0)).toBe(true);
   });
 
   test('no disponible sin mapa en marcha, sin eventos o con una tabla que no cuadra', () => {
-    expect(isUnavailable(wildEncounters({ field: () => null, read: game(), hour: () => 12, items: () => null }).here())).toBe(true);
-    expect(isUnavailable(wildEncounters({ field: () => FIELD, read: game({ events: 0 }), hour: () => 12, items: () => null }).here())).toBe(true);
-    expect(isUnavailable(wildEncounters({ field: () => FIELD, read: game({ species: [900] }), hour: () => 12, items: () => null }).here())).toBe(true);
-    expect(isUnavailable(wildEncounters({ field: () => FIELD, read: () => null, hour: () => 12, items: () => null }).here())).toBe(true);
+    expect(isUnavailable(at({ field: () => null, read: game(), items: () => null }).here())).toBe(true);
+    expect(isUnavailable(at({ field: () => FIELD, read: game({ events: 0 }), items: () => null }).here())).toBe(true);
+    expect(isUnavailable(at({ field: () => FIELD, read: game({ species: [900] }), items: () => null }).here())).toBe(true);
+    expect(isUnavailable(at({ field: () => FIELD, read: () => null, items: () => null }).here())).toBe(true);
   });
 });

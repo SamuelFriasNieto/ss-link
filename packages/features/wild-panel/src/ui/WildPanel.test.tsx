@@ -45,6 +45,27 @@ test('el sitio y la franja, y un grupo por método con cada especie, niveles, pr
   expect(screen.getByRole('list', { name: 'Caña Vieja' })).toBeTruthy();
 });
 
+test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si es hoy', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} />);
+  const mons = [{ species: 104, min: 4, max: 4, chance: 40, items: [] }];
+  send({
+    ...ROUTE,
+    groups: [
+      ...ROUTE.groups,
+      { method: 'grass', variant: 'swarm', active: true, mons },
+      { method: 'grass', variant: 'swarm', active: false, mons },
+      { method: 'grass', variant: 'poke-radar', mons },
+      { method: 'grass', variant: 'daily', active: true, mons },
+      { method: 'grass', variant: 'del-futuro' as 'swarm', mons },
+    ],
+  });
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'Hierba', 'Caña Vieja', 'Hierba · Enjambre (hoy)', 'Hierba · Enjambre (hoy no)', 'Hierba · Pokéradar', 'Hierba · Pokémon del día (hoy)', 'Hierba · Otros',
+  ]);
+  expect(within(screen.getByRole('list', { name: 'Hierba · Pokéradar' })).getAllByRole('listitem')).toHaveLength(1);
+});
+
 test('la Pokédex junto a cada especie: llena si está capturada, hueca si solo vista, nada si ni vista', () => {
   const { ch, send } = channel();
   render(<WildPanel channel={ch} />);

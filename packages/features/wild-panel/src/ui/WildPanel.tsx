@@ -1,5 +1,5 @@
 import type { UiChannel } from '@ss-link/core';
-import { evYield, evYieldText, type MonLook, speciesName, type WildMethod, type WildMon, type WildPeriod } from '@ss-link/family-pokemon';
+import { evYield, evYieldText, type MonLook, speciesName, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
 import { type DexState, MonSprite, PokeBallMark, useEvYields, useGameNames, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { WildMsg, WildPanelMessage } from '../messages';
@@ -21,8 +21,17 @@ const PERIODS: Record<WildPeriod, string> = {
   autumn: 'Otoño',
   winter: 'Invierno',
 };
-/** Un método o un momento de un juego que esta versión de la app aún no conoce (ADR 0060). */
+const VARIANTS: Record<WildVariant, string> = {
+  swarm: 'Enjambre',
+  'poke-radar': 'Pokéradar',
+  daily: 'Pokémon del día',
+};
+/** Un método, una variante o un momento de un juego que esta versión de la app aún no conoce (ADR 0060). */
 const methodName = (m: WildMethod): string => (Object.hasOwn(METHODS, m) ? METHODS[m] : 'Otros');
+const variantName = (v: WildVariant): string => (Object.hasOwn(VARIANTS, v) ? VARIANTS[v] : 'Otros');
+/** El método y, si solo es lo que cambia algo del juego, qué lo cambia y si es hoy. */
+const groupName = ({ method, variant, active }: WildGroup): string =>
+  variant ? `${methodName(method)} · ${variantName(variant)}${active === undefined ? '' : active ? ' (hoy)' : ' (hoy no)'}` : methodName(method);
 const periodName = (p: WildPeriod): string | null => (Object.hasOwn(PERIODS, p) ? PERIODS[p] : null);
 
 const lookOf = (species: number): MonLook => ({ species, form: 0, egg: false });
@@ -30,7 +39,7 @@ const levels = (m: WildMon) => (m.min === m.max ? `Nv. ${m.min}` : `Nv. ${m.min}
 
 /**
  * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio y la franja en el título, y un grupo por método
- * con cada especie, sus niveles, su probabilidad, los objetos que puede llevar y, si se quiere (`useEvYields`), los
+ * (y, aparte, lo que cambian un enjambre, el Pokéradar o los Pokémon del día) con cada especie, sus niveles, su probabilidad, los objetos que puede llevar y, si se quiere (`useEvYields`), los
  * puntos de esfuerzo que da al derrotarlo. Sin nada que enseñar, no pinta nada.
  */
 export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> }) {
@@ -60,8 +69,8 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
       {groups.length === 0 && <p className="muted">Aquí no salen Pokémon salvajes.</p>}
       {groups.map((g, i) => (
         <section key={`${g.method}-${i}`} className="wild-group">
-          <h3>{methodName(g.method)}</h3>
-          <ul className="party" aria-label={methodName(g.method)}>
+          <h3>{groupName(g)}</h3>
+          <ul className="party" aria-label={groupName(g)}>
             {g.mons.map((m) => {
               const mark = dexOf(m.species);
               const evs = evYields ? evYield(m.species) : null;

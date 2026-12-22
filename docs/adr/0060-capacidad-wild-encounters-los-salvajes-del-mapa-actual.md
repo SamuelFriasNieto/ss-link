@@ -11,17 +11,21 @@ El panel de salvajes (#169, como el «Wild Pokémon» de LinkCable) enseña qué
 La familia Pokémon define **`WILD_ENCOUNTERS`**, sin respaldo de familia (ADR 0009): cada motor la ofrece si sabe.
 
 - `here()` da los salvajes del mapa actual, o no disponible sin mapa en marcha. `period` (`WildPeriod`) es el momento cuya tabla se enseña, solo si la del mapa cambia con él; `groups`, un grupo por método (`WildMethod`) con cada especie una vez: niveles, probabilidad sumada de sus huecos y objetos que puede llevar (por número).
-- `WildPeriod` y `WildMethod` son listas cerradas que crecen con cada juego. Quien las enseñe tiene un nombre genérico para lo que no conozca.
+- Un grupo puede llevar `variant` (`WildVariant`): algo del juego que cambia unos cuantos huecos de un método, como un enjambre (`swarm`), el Pokéradar (`poke-radar`) o los Pokémon del día (`daily`). Trae solo los Pokémon de esos huecos, con su probabilidad dentro del método, y `active` si se sabe si está pasando ahora. El grupo del método sin variante es siempre lo que sale ahora mismo, también lo de las variantes activas. Una variante que no cambia nada en ese mapa no se da.
+- `WildPeriod`, `WildMethod` y `WildVariant` son listas cerradas que crecen con cada juego. Quien las enseñe tiene un nombre genérico para lo que no conozca.
 - El nombre del sitio no va aquí: ya lo da `GAME_TEXT.place` con el mapa de `POSITION`.
 - **HG/SS** la saca de la tabla que el juego tiene cargada del mapa actual (`EncounterData` en `field → events + 0x920`, la misma de los salvajes en pareja, ADR 0050), con el código del mapa encontrado por su huella: sin datos por versión. La franja sigue la regla del juego (`GF_RTC_GetTimeOfDay`) con la hora de la consola, la de `Emulator.clockHour` (ADR 0026), que puede ser la elegida en la app. Los objetos salen de los datos de especie de la ROM.
+- **Platino** la saca del mismo sitio, con otra forma de tabla (`wildTable: 'sinnoh'`): una lista de hierba en la que la hora cambia dos huecos, el enjambre otros dos y el Pokéradar cuatro, y cada caña con sus probabilidades. Qué enjambre hay hoy y los Pokémon del día (Jardín Trofeo y Gran Pantano) se leen de la partida y de unas listas de la ROM (`wildSpecial` en los datos de su programa). Si eso no se puede leer, se da la tabla sin ellos.
 - Solo lectura: no escribe en la memoria ni llama al juego, así que no toca la partida.
 
 ## Alternativas consideradas
 
 - **Leer la tabla de la ROM con la cabecera del mapa, como LinkCable**: sirve para cualquier mapa, pero pide la tabla de cabeceras y el archivo de cada juego. Para el mapa actual la tabla cargada basta y ya está probada; la ROM se deja para el buscador de todos los mapas (#171), que añadirá otro método a la capacidad.
 - **Que la capacidad dé la hora y el panel elija la lista**: obligaría al panel a saber cómo divide el día cada juego.
+- **Que el enjambre o el Pokéradar sean métodos nuevos**: todos son de hierba, y no se vería a qué método cambian ni qué huecos.
+- **Los Pokémon de los cartuchos de GBA de Platino**: la tabla los trae, pero la app no permite poner un cartucho, así que nunca saldrían, y serían hasta cinco grupos más por mapa.
 - **Meter el nombre del sitio en `WildHere`**: duplicaría `GAME_TEXT.place`.
 
 ## Consecuencias
 
-El panel sirve para cualquier motor que ofrezca la capacidad. Un juego con métodos o momentos nuevos amplía las listas (y el panel sus nombres), sin cambiar el resto. En HG/SS, los enjambres, los sonidos de la radio y los Pokémon de Golpe Cabeza no salen, porque la tabla cargada no los trae o el juego los decide aparte.
+El panel sirve para cualquier motor que ofrezca la capacidad. Un juego con métodos o momentos nuevos amplía las listas (y el panel sus nombres), sin cambiar el resto. En Platino no salen Feebas ni los árboles con miel, que no están en la tabla. En HG/SS, los enjambres, los sonidos de la radio y los Pokémon de Golpe Cabeza no salen, porque la tabla cargada no los trae o el juego los decide aparte.

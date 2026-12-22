@@ -25,6 +25,13 @@ const REMOVE = [{ print: 'b538 1c04 .... .... 1c05 1c20 .... .... 0429 0c09 ....
 /** `sub_0203E324`: una función corta que lee el puntero del mapa. Su dirección es la constante que usa. */
 const FIELD = [{ print: '4804 6800 6840 2800 d101 2000 4770 6940 4770 46c0', reads: 0 }];
 
+/** Dónde está el puntero al mapa en marcha, para quien solo lee: no hacen falta las demás funciones. */
+export function findFieldPointer(view: MemoryView): number | null {
+  const code = new CodeFinder(view);
+  const field = findAlternative(code, FIELD);
+  return field && code.pointerAt(field.at + field.reads);
+}
+
 /** Null si alguna no aparece exactamente una vez: en esa versión no se toca nada. */
 export function findGameCode(view: MemoryView): GameCode | null {
   const code = new CodeFinder(view);

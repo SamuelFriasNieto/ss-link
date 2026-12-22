@@ -37,7 +37,6 @@ test('con un juego a medio hacer, la columna dice qué falta y lo demás funcion
   const session = startSession({ rom: { sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' }, match: match! }, plugins, ports);
   expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([
     'Amigos en el mapa: Todavía no está hecho para este juego.',
-    'Salvajes: Todavía no está hecho para este juego.',
   ]);
   session.dispose();
 });

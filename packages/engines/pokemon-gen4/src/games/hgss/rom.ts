@@ -1,6 +1,5 @@
-// Archivos NARC de pret/pokeheartgold (personal, growtbl, waza_tbl, evo, trdata y trpoke). Los de textos e iconos están en game.json.
+// Archivos NARC de pret/pokeheartgold (growtbl, waza_tbl, evo, trdata y trpoke). Los de textos, iconos y datos de especie (personal) están en game.json.
 export const ROM_PATHS = {
-  personal: 'a/0/0/2',
   growth: 'a/0/0/3',
   moves: 'a/0/1/1',
   evolutions: 'a/0/3/4',

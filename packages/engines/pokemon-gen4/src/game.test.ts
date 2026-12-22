@@ -28,6 +28,10 @@ test('un programa puede no traer todos los datos, pero los que trae se validan',
   expect(() => parseGame({ ...pt, archives: { icons: 'x' } })).toThrow();
   expect(() => parseGame({ ...pt, textFiles: { ...pt.textFiles, item: undefined } })).toThrow();
   expect(isComplete(parseGame({ ...raw, archives: undefined }))).toBe(false);
+  expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, swarmMaps: [] } })).toThrow();
+  expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, marshMaps: [1.5] } })).toThrow();
+  expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, encounters: {} } })).toThrow();
+  expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, archive: '' } })).toThrow();
 });
 
 test('valida los datos antes de usarlos', () => {
