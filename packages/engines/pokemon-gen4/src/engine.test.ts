@@ -350,7 +350,7 @@ describe('Platino (#212, #217)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE];
+    const rest = [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
@@ -748,19 +748,25 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
 });
 
 describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => {
-  const activate = (ports: PortRegistry, versionId: string | null) => {
+  const activateAll = (ports: PortRegistry, versionId: string | null, gameId = 'soul-silver') => {
     const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
-    gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId: 'soul-silver', level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
-    return ctx.capabilities.get(EXP_SHARE);
+    gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId, level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    return ctx.capabilities;
   };
+  const activate = (ports: PortRegistry, versionId: string | null, gameId?: string) => activateAll(ports, versionId, gameId).get(EXP_SHARE);
 
-  test.each(['soul-silver-es', null])('cambia el código del combate que hay en la ROM, con cualquier versión: %s', async (versionId) => {
+  test.each([
+    ['soul-silver', 'soul-silver-es', 12],
+    ['soul-silver', null, 12],
+    ['platinum', 'platinum-es', 16],
+    ['platinum', null, 16],
+  ])('cambia el código del combate que hay en la ROM, con cualquier versión: %s, %s', async (gameId, versionId, id) => {
     const game = new FakeGame();
-    const file = overlayRom([{ id: 12, base: BATTLE_BASE, file: fakeBattle.bytes }]);
+    const file = overlayRom([{ id, base: BATTLE_BASE, file: fakeBattle.bytes }]);
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
     ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
-    const share = activate(ports, versionId);
+    const share = activate(ports, versionId, gameId);
     if (isUnavailable(share)) throw new Error(share.reason);
     await new Promise((r) => setTimeout(r, 0));
     const at = () => game.ram.slice(BATTLE_BASE - MAIN.base, BATTLE_BASE - MAIN.base + fakeBattle.bytes.length);
@@ -768,6 +774,13 @@ describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => 
     game.ram.set(fakeBattle.bytes, BATTLE_BASE - MAIN.base);
     expect(share.share(50)).toBe(true);
     expect(at()).not.toEqual(fakeBattle.bytes);
+  });
+
+  test.each(['soul-silver', 'platinum'])('el tope de nivel (ADR 0056) se ofrece con ella: %s', (gameId) => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeGame().memory);
+    ports.set(ROM, { read: async () => new Uint8Array(0) });
+    expect(isUnavailable(activateAll(ports, null, gameId).get(LEVEL_CAP))).toBe(false);
   });
 
   test('donde no se puede leer la ROM o la memoria, no la ofrece', () => {

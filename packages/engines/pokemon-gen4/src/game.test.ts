@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { dataFor, games, hasMap, hasStory, isComplete, parseGame } from './game';
+import { dataFor, games, hasExp, hasMap, hasStory, isComplete, parseGame } from './game';
 import raw from './games/hgss/game.json';
 import pt from './games/pt/game.json';
 import { loadVersions } from './versions';
@@ -34,6 +34,12 @@ test('un programa puede no traer todos los datos, pero los que trae se validan',
   expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, marshMaps: [1.5] } })).toThrow();
   expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, encounters: {} } })).toThrow();
   expect(() => parseGame({ ...pt, wildSpecial: { ...pt.wildSpecial, archive: '' } })).toThrow();
+});
+
+test('el reparto y el tope se ofrecen con sus datos, aunque falten los de los combates en pareja', () => {
+  expect(hasExp(dataFor('platinum'))).toBe(true);
+  for (const key of ['battleOverlay', 'badges', 'profile', 'archives', 'freeFrom']) expect(hasExp(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
+  expect(() => parseGame({ ...pt, archives: { ...pt.archives, growth: '' } })).toThrow(/growth/);
 });
 
 test('valida los datos antes de usarlos', () => {

@@ -46,7 +46,7 @@ const structures = {
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons', 'personal'] as const;
+const archives = ['messages', 'icons', 'personal', 'growth'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges'];
 
 function natural(value: unknown, key: string) {
@@ -108,6 +108,11 @@ const storyKeys = ['profile', 'badges', 'varsFlags', 'itemPocket', 'keyPocket', 
   'footer', 'blockHeader'] as const;
 export type StoryProgram = Program & Pick<Game, (typeof storyKeys)[number]>;
 export const hasStory = (program: Program): program is StoryProgram => storyKeys.every(key => program[key] !== undefined);
+
+/** Lo que hace falta para repartir la experiencia (ADR 0044) y ponerle un tope (ADR 0056) en los combates a solas. */
+const expKeys = ['battleOverlay', 'archives', 'badges', 'profile', 'freeFrom', 'freeTo', 'ram'] as const;
+export type ExpProgram = Program & Pick<Game, (typeof expKeys)[number]>;
+export const hasExp = (program: Program): program is ExpProgram => expKeys.every(key => program[key] !== undefined);
 
 /** Los datos que trae se comprueban siempre, y los básicos no pueden faltar. */
 export function parseGame(value: unknown): Program {

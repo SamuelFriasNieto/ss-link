@@ -1,6 +1,5 @@
 import { findAlternative } from '../patterns';
-import { game } from '../game';
-import { ROM_PATHS } from '../tables';
+import type { ExpProgram } from '../game';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
 import { assemble, CodeFinder, inRam, openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
@@ -8,22 +7,21 @@ import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE } from '../overworld/follower-look';
 import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
+import { type Leaders, leadersOf } from './leaders';
 
-import { LEADERS } from '../tables';
-
-export function capFor(badges: number, offset: number | null): LevelCapInfo {
+export function capFor(leaders: Leaders, badges: number, offset: number | null): LevelCapInfo {
   let count = 0;
   for (let bits = badges & 0xffff; bits; bits &= bits - 1) count++;
-  const [leader, level] = LEADERS[count];
-  const highest = Math.max(...LEADERS.slice(0, count + 1).map(([, n]) => n));
+  const [leader, level] = leaders[count];
+  const highest = Math.max(...leaders.slice(0, count + 1).map(([, n]) => n));
   return { leader, level, limit: offset === null ? null : Math.max(1, Math.min(100, highest + offset)) };
 }
 
-// a/0/0/2 indica la curva de la especie. a/0/0/3 da la experiencia acumulada de cada nivel.
-async function growth(rom: RomReader) {
+// `personal` indica la curva de la especie. `growth` da la experiencia acumulada de cada nivel.
+async function growth(rom: RomReader, archives: ExpProgram['archives']) {
   const files = await romFiles(rom);
-  const personal = files.open(game.archives.personal);
-  const growth = files.open(ROM_PATHS.growth);
+  const personal = files.open(archives.personal);
+  const growth = files.open(archives.growth);
   const mons = personal && await openNarc(personal);
   const tables = growth && await openNarc(growth);
   if (!mons || !tables) return null;
@@ -113,7 +111,7 @@ const originalGate = Uint8Array.of(100, 0x28, 0, 0xd1);
 const originalSum = Uint8Array.of(0x0a, 0x18, 0x13, 0x92);
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-export class HgssLevelCap implements LevelCap {
+export class GameLevelCap implements LevelCap {
   private cached: { base: number; level: number; bytes: Uint8Array } | null = null;
   private refresh = 0;
   private mask: number | null = null;
@@ -121,8 +119,11 @@ export class HgssLevelCap implements LevelCap {
   private thresholds: Awaited<ReturnType<typeof growth>> = null;
   private current: { level: number; values: Uint32Array } | null = null;
 
-  constructor(private memory: Memory, private region: string, private badges: () => number | null, rom: RomReader, overlay: Promise<Overlay | null>) {
-    Promise.all([overlay, growth(rom)]).then(([code, thresholds]) => {
+  private leaders: Leaders | null;
+
+  constructor(private program: ExpProgram, private memory: Memory, private region: string, private badges: () => number | null, rom: RomReader, overlay: Promise<Overlay | null>) {
+    this.leaders = leadersOf(program);
+    Promise.all([overlay, growth(rom, program.archives)]).then(([code, thresholds]) => {
       this.sites = code && findCap(code);
       this.thresholds = thresholds;
     }, () => {});
@@ -134,12 +135,12 @@ export class HgssLevelCap implements LevelCap {
   }
 
   apply(offset: number | null) {
-    const { sites, thresholds } = this;
-    if (!sites || !thresholds) return unavailable('No hay datos para el tope de nivel');
+    const { leaders, sites, thresholds } = this;
+    if (!leaders || !sites || !thresholds) return unavailable('No hay datos para el tope de nivel');
     // Un estado puede cambiar las medallas justo antes de una entrega. Solo se permite
     // espaciar la lectura cuando el dato se usa exclusivamente para mostrar el líder.
     if (offset !== null || this.refresh++ % 30 === 0) this.mask = this.badges();
-    const info = capFor(this.mask ?? 0, this.mask === null ? null : offset);
+    const info = capFor(leaders, this.mask ?? 0, this.mask === null ? null : offset);
     const { limit } = info;
     if (limit === null) this.current = null;
     else if (limit !== this.current?.level) this.current = { level: limit, values: thresholds(limit) };
@@ -154,7 +155,7 @@ export class HgssLevelCap implements LevelCap {
       return now && same(now, expected);
     };
     if (!check(sites.gate - 10, sites.before) || !check(sites.gate + 4, sites.after) || !check(sites.sum - 10, sites.adding)) return info;
-    const free = freeMemory((address) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? null, game);
+    const free = freeMemory((address) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? null, this.program);
     const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - LOOK_SIZE - SIZE) & ~15;
     if (!free || base < free.from) return unavailable('Sin espacio para el tope');
     const jump = callTo(sites.sum, base + 4);

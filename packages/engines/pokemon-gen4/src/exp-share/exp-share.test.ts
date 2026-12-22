@@ -3,8 +3,9 @@ import { encodePartyPk4 } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { BATTLE_BASE, fakeBattle } from '../test/fake-battle';
+import { game } from '../game';
 import { BLOCK_SIZE, buildHooks, DATA_AT, findSites, shareFactor } from './code';
-import { HgssExpShare } from './exp-share';
+import { GameExpShare } from './exp-share';
 
 const RAM = { name: 'main', base: 0x02000000, size: 0x400000 };
 const PARTY = 0x022b00a0;
@@ -40,14 +41,14 @@ const pristine = () => sites.every((s) => bytes(s.at, 4).join() === s.game.join(
 const block = () => 0x023e0000 - 0x100 - 0x7000 - BLOCK_SIZE;
 const data = () => [u32(block() + DATA_AT), u32(block() + DATA_AT + 4)];
 
-const open = async (over: Partial<ConstructorParameters<typeof HgssExpShare>[0]> = {}) => {
-  const share = new HgssExpShare({ memory, region: 'main', battleCode: async () => overlay, party: () => PARTY, ...over });
+const open = async (over: Partial<ConstructorParameters<typeof GameExpShare>[0]> = {}) => {
+  const share = new GameExpShare({ program: game, memory, region: 'main', battleCode: async () => overlay, party: () => PARTY, ...over });
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
   return share;
 };
-const frames = (share: HgssExpShare, percent: number, n = 1) => {
+const frames = (share: GameExpShare, percent: number, n = 1) => {
   let last;
   for (let i = 0; i < n; i++) last = share.share(percent);
   return last!;
