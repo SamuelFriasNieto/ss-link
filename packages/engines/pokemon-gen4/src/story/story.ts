@@ -39,10 +39,9 @@ const isMachine = (item: number) => item >= 328 && item <= 427;
 /** Los objetos clave de HG/SS van después de las MO. */
 const isKeyItem = (item: number) => item >= 428 && item <= 536;
 /** Los objetos clave que puede dar un jefe. */
-const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, b.hg ?? {}, b.ss ?? {}]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
+const OUR_KEY_ITEMS = new Set(BOSSES.flatMap((b) => [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)));
 /** La partida de cada juego lleva su número. Otro valor: no es una partida de HG/SS. */
-const VERSION = game.version;
-const VERSIONS = Object.values(VERSION);
+const EDITIONS = new Map(Object.entries(game.version).map(([key, value]) => [value, key]));
 const TRAINER_FLAG_BASE = game.trainerFlagBase;
 const QUANTITY_MAX = 99;
 const EOS = 0xffff;
@@ -102,7 +101,7 @@ class Save {
   }
 
   run(): StoryRun | null {
-    if (!VERSIONS.includes(this.u8(PROFILE.at + PROFILE.version))) return null;
+    if (!this.edition()) return null;
     const units: number[] = [];
     for (let i = 0; i < PROFILE.nameChars; i++) {
       const unit = this.u16(PROFILE.at + PROFILE.name + i * 2);
@@ -114,7 +113,7 @@ class Save {
     return { story: STORY_ID, name, trainerId: this.dv.getUint32(PROFILE.at + PROFILE.id, true) };
   }
 
-  isHeartGold = () => this.u8(PROFILE.at + PROFILE.version) === VERSION.heartGold;
+  edition = () => EDITIONS.get(this.u8(PROFILE.at + PROFILE.version));
 
   badges = () => readBadges(offset => this.u8(PROFILE.at + offset));
   giveBadge(bit: number): void {
@@ -212,7 +211,7 @@ const bossesIn = (save: Save) => BOSSES.filter((b) => beatenIn(save, b)).map(bos
 
 /** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
 const changesFor = (save: Save, b: Boss): Changes[] =>
-  [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, (save.isHeartGold() ? b.hg : b.ss) ?? {}];
+  [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, b.editions?.[save.edition()!] ?? {}];
 const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasKeyItem(item));
 
 /** ¿Se le puede dar ya? Los objetos clave tienen que caber: sin ellos, la historia se atascaría. */

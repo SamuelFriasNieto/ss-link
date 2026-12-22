@@ -47,8 +47,7 @@ export interface Boss extends Changes {
    */
   steps?: (Changes & { unless: Condition; when?: Condition })[];
   /** Lo que solo pasa en HeartGold o en SoulSilver, según de cuál sea la partida que lo recibe. */
-  hg?: Changes;
-  ss?: Changes;
+  editions?: Record<string, Changes>;
   /**
    * Mientras el jugador esté en uno de estos mapas no se da: donde está él, y donde salta una escena que deja lista. El mapa
    * solo crea a los personajes al cargarse, y una escena con alguien que falta puede colgar el juego.

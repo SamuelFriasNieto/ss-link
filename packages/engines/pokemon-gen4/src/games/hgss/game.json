@@ -48,7 +48,7 @@
   "halves": [0, 262144],
   "footer": {"size": 16, "count": 0, "length": 4, "crc": 14},
   "blockHeader": 16,
-  "version": {"heartGold": 7, "soulSilver": 8},
+  "version": {"hg": 7, "ss": 8},
   "repel": {"part": 21, "offset": 101},
   "cartridgeSize": 63016
 }

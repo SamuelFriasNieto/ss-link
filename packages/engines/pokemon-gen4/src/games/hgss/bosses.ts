@@ -141,13 +141,15 @@ export const BOSSES: readonly Boss[] = [
     clear: [2459 /* ROCKET_TAKEOVER_ACTIVE */, 710 /* HIDE_RADIO_TOWER_5F_OFFICE_DIRECTOR */, 487 /* HIDE_MAHOGANY_SHOP_SALESWOMAN */, 513 /* HIDE_BLACKTHORN_GYM_GUARD_ASIDE */],
     vars: [[16503 /* SCENE_ROCKET_TAKEOVER */, 5], [16506 /* UNK_407A */, 1]],
     then: { if: [16632 /* UNK_40F8 */, 2], set: [16632 /* UNK_40F8 */, 0] },
-    hg: {
-      set: [147 /* UNK_093 */],
-      items: [{ item: 483 /* RAINBOW_WING */, name: 'el Ala Arcoíris' }],
-    },
-    ss: {
-      set: [148 /* UNK_094 */],
-      items: [{ item: 482 /* SILVER_WING */, name: 'el Ala Plateada' }],
+    editions: {
+      hg: {
+        set: [147 /* UNK_093 */],
+        items: [{ item: 483 /* RAINBOW_WING */, name: 'el Ala Arcoíris' }],
+      },
+      ss: {
+        set: [148 /* UNK_094 */],
+        items: [{ item: 482 /* SILVER_WING */, name: 'el Ala Plateada' }],
+      },
     },
     awayFrom: [112 /* GOLDENROD_RADIO_TOWER_1F */, 186 /* GOLDENROD_RADIO_TOWER_2F */, 187 /* GOLDENROD_RADIO_TOWER_3F */, 188 /* GOLDENROD_RADIO_TOWER_4F */, 189 /* GOLDENROD_RADIO_TOWER_5F */, 190 /* GOLDENROD_RADIO_TOWER_OBSERVATION_DECK */, 447 /* GOLDENROD_RADIO_TOWER_ELEVATOR */, 118 /* GOLDENROD_TUNNEL_1F */, 199 /* GOLDENROD_TUNNEL_B1F */],
   },
@@ -170,15 +172,17 @@ export const BOSSES: readonly Boss[] = [
     ready: [{ var: 16652 /* UNK_410C */, min: 4 }],
     set: [572 /* HIDE_DANCE_STUDIO_KIMONO_GIRLS */, 576 /* HIDE_DANCE_STUDIO_LITTLE_GIRL */],
     vars: [[16652 /* UNK_410C */, 6], [16634 /* UNK_40FA */, 1]],
-    hg: {
-      set: [259 /* UNK_103 */],
-      clear: [580 /* HIDE_BELL_TOWER_SUMMIT_KIMONO_GIRLS */],
-      items: [{ item: 474 /* CLEAR_BELL */, name: 'la Campana Clara' }],
-    },
-    ss: {
-      set: [260 /* UNK_104 */],
-      clear: [581 /* HIDE_WHIRL_ISLANDS_BOTTOM_KIMONO_GIRLS */],
-      items: [{ item: 503 /* TIDAL_BELL */, name: 'la Campana Oleaje' }],
+    editions: {
+      hg: {
+        set: [259 /* UNK_103 */],
+        clear: [580 /* HIDE_BELL_TOWER_SUMMIT_KIMONO_GIRLS */],
+        items: [{ item: 474 /* CLEAR_BELL */, name: 'la Campana Clara' }],
+      },
+      ss: {
+        set: [260 /* UNK_104 */],
+        clear: [581 /* HIDE_WHIRL_ISLANDS_BOTTOM_KIMONO_GIRLS */],
+        items: [{ item: 503 /* TIDAL_BELL */, name: 'la Campana Oleaje' }],
+      },
     },
     awayFrom: [86 /* ECRUTEAK_DANCE_THEATER */, 244 /* WHIRL_ISLANDS_B3F_LUGIA_CAVE */, 340 /* BELL_TOWER_ROOF */],
   },

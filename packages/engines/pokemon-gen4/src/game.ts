@@ -19,7 +19,6 @@ const structures = {
   ram: 'from to',
   common: 'from to',
   footer: 'size count length crc',
-  version: 'heartGold soulSilver',
   repel: 'part offset',
   saveLayout: 'party location',
   field: 'size taskman location camera matrix objects running followMon events save',
@@ -52,6 +51,9 @@ export function parseGame(value: unknown) {
     for (const key of keys.split(' ')) natural(fields[section]?.[key], section + '.' + key);
   }
   for (const key of 'outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ')) natural(fields[key], key);
+  const editions = Object.values(data.version);
+  if (!editions.length || new Set(editions).size !== editions.length) throw Error('Versiones de perfil inválidas');
+  editions.forEach(n => natural(n, 'version'));
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
   if (data.setup.outOfBall !== undefined) {
     natural(data.setup.outOfBall, 'outOfBall');

@@ -586,7 +586,7 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
   });
 
   test('ningún dato se sale de la partida ni se repite', () => {
-    const all = BOSSES.flatMap((b) => [b, ...(b.steps ?? []), ...(b.hg ? [b.hg] : []), ...(b.ss ? [b.ss] : [])]);
+    const all = BOSSES.flatMap((b) => [b, ...(b.steps ?? []), ...Object.values(b.editions ?? {})]);
     for (const c of all) {
       for (const f of [...(c.set ?? []), ...(c.clear ?? [])]) expect(f > 0 && f < 2912).toBe(true);
       for (const [id] of c.vars ?? []) expect(id >= 0x4000 && id < 0x4170).toBe(true);
@@ -664,7 +664,7 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
       [89, 0x407b, 1], // BLACKTHORN
     ];
     for (const b of BOSSES)
-      for (const c of [...(b.steps ?? []), b, b.hg ?? {}, b.ss ?? {}] as Changes[])
+      for (const c of [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})] as Changes[])
         for (const [id, value] of [...(c.vars ?? []), ...(c.then ? [c.then.set] : [])])
           for (const [map] of SCENES.filter(([, v, x]) => v === id && x === value)) expect(b.awayFrom, `${b.key} en el mapa ${map}`).toContain(map);
   });
