@@ -44,17 +44,43 @@ const structures = {
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons'] as const;
+const archives = ['messages', 'icons', 'personal'] as const;
 const lists = ['halves', 'saving', 'saves'];
 
 function natural(value: unknown, key: string) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 0xffffffff) throw Error('Dato de juego inválido en ' + key);
 }
 
+/**
+ * Lo que cambia los salvajes de un mapa y no está en su tabla (Platino): los encuentros especiales de la partida
+ * (`SpecialEncounter`), la Pokédex Nacional, y qué mapas y listas de la ROM usa cada cosa.
+ */
+export interface WildSpecial {
+  /** El índice de las partes de la partida (`SavePageInfo`), y dónde empiezan los datos (`body`). */
+  pages: { at: number; size: number; location: number; data: number };
+  encounters: { part: number; marsh: number; swarm: number; garden: number; swarmEnabled: number };
+  national: { part: number; at: number };
+  /** El paquete de la ROM con las listas de los Pokémon del día, y el número de cada una. */
+  archive: string;
+  lists: { garden: number; marshNational: number; marshLocal: number };
+  /** El mapa de cada enjambre, en su orden. */
+  swarmMaps: number[];
+  gardenMap: number;
+  /** Las zonas del Gran Pantano, en su orden. */
+  marshMaps: number[];
+}
+const wildSpecial = {
+  pages: 'at size location data',
+  encounters: 'part marsh swarm garden swarmEnabled',
+  national: 'part at',
+  lists: 'garden marshNational marshLocal',
+};
+
 /** Todos los datos de un programa: con ellos el motor lo ofrece todo. */
 export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup'> & {
   hiddenMaps: number[];
   partnerFlag?: number;
+  wildSpecial?: WildSpecial;
   setup: Omit<typeof raw.setup, 'outOfBall'> & { outOfBall?: number };
 };
 type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules' | 'saveLayout'>;
@@ -83,6 +109,16 @@ export function parseGame(value: unknown): Program {
     editions.forEach(n => natural(n, 'version'));
   }
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
+  if (data.wildSpecial !== undefined) {
+    const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;
+    for (const [section, keys] of Object.entries(wildSpecial)) for (const key of keys.split(' ')) natural(special[section]?.[key], 'wildSpecial.' + section + '.' + key);
+    natural(data.wildSpecial.gardenMap, 'wildSpecial.gardenMap');
+    if (typeof data.wildSpecial.archive !== 'string' || !data.wildSpecial.archive) throw Error('Ruta de la ROM inválida: wildSpecial');
+    for (const maps of [data.wildSpecial.swarmMaps, data.wildSpecial.marshMaps]) {
+      if (!Array.isArray(maps) || !maps.length) throw Error('Lista de mapas inválida');
+      maps.forEach(map => natural(map, 'wildSpecial'));
+    }
+  }
   if (data.setup?.outOfBall !== undefined) {
     natural(data.setup.outOfBall, 'outOfBall');
     if (data.setupSize === undefined || data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');

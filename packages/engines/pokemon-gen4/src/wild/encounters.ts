@@ -8,8 +8,8 @@ import { ENCOUNTERS } from '../duo-battle/wild';
 export const TABLE = { landRate: 0x00, surf: 0x64, rockSmash: 0x78, oldRod: 0x80, goodRod: 0x94, superRod: 0xa8 } as const;
 
 /** Lo que sale cada hueco, en tanto por ciento (`EncounterSlot_WildMonSlotRoll_*`). */
-const LAND_RATES = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
-const SURF_RATES = [60, 30, 5, 4, 1];
+export const LAND_RATES = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];
+export const SURF_RATES = [60, 30, 5, 4, 1];
 const ROCK_SMASH_RATES = [80, 20];
 const ROD_RATES = [40, 30, 15, 10, 5];
 const SLOTS: [WildMethod, number, number[]][] = [
@@ -25,10 +25,10 @@ export type DayPeriod = 'morning' | 'day' | 'night';
 export const periodOf = (hour: number): DayPeriod => (hour >= 4 && hour < 10 ? 'morning' : hour >= 10 && hour < 20 ? 'day' : 'night');
 const LAND_LIST: Record<DayPeriod, number> = { morning: ENCOUNTERS.morning, day: ENCOUNTERS.day, night: ENCOUNTERS.night };
 
-type Slot = { species: number; min: number; max: number; chance: number };
+export type Slot = { species: number; min: number; max: number; chance: number };
 
 /** Junta los huecos de cada especie; null si alguno no cuadra. Los vacíos (especie 0) no cuentan. */
-function group(method: WildMethod, slots: Slot[]): WildGroup | null | undefined {
+export function group(method: WildMethod, slots: Slot[]): WildGroup | null | undefined {
   const mons = new Map<number, WildMon>();
   for (const s of slots) {
     if (s.species === 0) continue;

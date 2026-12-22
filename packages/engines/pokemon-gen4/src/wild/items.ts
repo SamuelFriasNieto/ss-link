@@ -1,11 +1,9 @@
-// Los objetos que puede llevar un salvaje, de los datos de cada especie en la ROM (`a/0/0/2`, `BASE_STATS` de pret), como los
+// Los objetos que puede llevar un salvaje, de los datos de cada especie en la ROM (`archives.personal` de su programa, `BASE_STATS` de pret), como los
 // lee el juego al crearlo: el de `item1` con un 50 %, el de `item2` con un 5 % y, si son el mismo, siempre.
-import { ROM_PATHS } from '../tables';
 import type { RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type WildItem } from '@ss-link/family-pokemon';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 
-const PERSONAL = ROM_PATHS.personal;
 const ITEM_COMMON = 12;
 const ITEM_RARE = 14;
 
@@ -21,15 +19,15 @@ export function parseHeldItems(personal: Uint8Array): WildItem[] {
   ];
 }
 
-/** Los de todas las especies que llevan alguno; null si la ROM no tiene los datos donde debe. */
-export async function loadHeldItems(rom: RomReader): Promise<ReadonlyMap<number, WildItem[]> | null> {
-  const file = (await romFiles(rom)).open(PERSONAL);
+/** Los de todas las especies que llevan alguno, del paquete `personal`; null si la ROM no tiene los datos donde debe. */
+export async function loadHeldItems(rom: RomReader, personal: string): Promise<ReadonlyMap<number, WildItem[]> | null> {
+  const file = (await romFiles(rom)).open(personal);
   const archive = file && (await openNarc(file));
   if (!archive) return null;
   const items = new Map<number, WildItem[]>();
   for (let species = 1; species <= MAX_SPECIES; species++) {
-    const personal = await archive.file(species);
-    const held = personal ? parseHeldItems(personal) : [];
+    const data = await archive.file(species);
+    const held = data ? parseHeldItems(data) : [];
     if (held.length) items.set(species, held);
   }
   return items;

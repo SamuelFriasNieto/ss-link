@@ -424,8 +424,21 @@ export interface WildMon {
   items: WildItem[];
 }
 
+/**
+ * Algo del juego que cambia unos cuantos huecos de un método (ADR 0060): un enjambre, el Pokéradar o los Pokémon del día.
+ * Crece con cada juego, como los métodos: hace falta un nombre genérico para lo que no se conozca.
+ */
+export type WildVariant = 'swarm' | 'poke-radar' | 'daily';
+
 export interface WildGroup {
   method: WildMethod;
+  /**
+   * Sin ella, lo que sale ahora mismo con ese método, también lo de una variante activa. Con ella, solo los Pokémon de
+   * los huecos que cambia, con su probabilidad dentro del método.
+   */
+  variant?: WildVariant;
+  /** Solo con `variant`, si se sabe: está pasando ahora en la partida. */
+  active?: boolean;
   /** De más a menos probable. */
   mons: WildMon[];
 }

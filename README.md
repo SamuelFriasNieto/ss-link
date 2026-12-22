@@ -137,7 +137,7 @@ Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la exp
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
-**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. Los amigos en el mapa, la historia y los combates en pareja aún no están, ni tampoco el panel de los salvajes.
+**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. Los amigos en el mapa, la historia y los combates en pareja aún no están.
 
 **Amigos en el mapa.** Con HeartGold o SoulSilver, en cualquier idioma que la app reconozca, los demás jugadores de la sala andan por tu juego como un personaje más, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 

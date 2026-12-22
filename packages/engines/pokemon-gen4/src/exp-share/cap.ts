@@ -1,4 +1,5 @@
 import { findAlternative } from '../patterns';
+import { game } from '../game';
 import { ROM_PATHS } from '../tables';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
@@ -21,7 +22,7 @@ export function capFor(badges: number, offset: number | null): LevelCapInfo {
 // a/0/0/2 indica la curva de la especie. a/0/0/3 da la experiencia acumulada de cada nivel.
 async function growth(rom: RomReader) {
   const files = await romFiles(rom);
-  const personal = files.open(ROM_PATHS.personal);
+  const personal = files.open(game.archives.personal);
   const growth = files.open(ROM_PATHS.growth);
   const mons = personal && await openNarc(personal);
   const tables = growth && await openNarc(growth);

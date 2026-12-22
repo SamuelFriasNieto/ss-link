@@ -349,9 +349,55 @@ describe('Platino, solo leyendo (#212)', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, STORY, WILD_ENCOUNTERS];
+    const rest = [DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE, STORY];
     for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
+  });
+
+  /** Un mapa en marcha con su tabla de salvajes. De las funciones del juego solo está la que lee el puntero del mapa. */
+  function onRoute(view: MemoryView, map: number) {
+    const dv = new DataView(view.raw.buffer);
+    const [code, pointer, field, location, events] = [0x0203d1fc, 0x021c09dc, 0x0229fc8c, 0x0227f424, 0x022a4000];
+    [0x4804, 0x6800, 0x6840, 0x2800, 0xd101, 0x2000, 0x4770, 0x6940, 0x4770, 0x46c0].forEach((op, i) => dv.setUint16(at(code) + i * 2, op, true));
+    dv.setUint32(at(code) + 20, pointer, true);
+    dv.setUint32(at(pointer), field, true);
+    dv.setUint32(at(field) + 28, location, true);
+    dv.setUint32(at(location), map, true);
+    dv.setUint32(at(field) + 20, events, true);
+    dv.setUint32(at(field) + 104, 1, true);
+    const table = at(events) + 0x920;
+    dv.setUint32(table, 30, true);
+    for (let i = 0; i < 12; i++) {
+      view.raw[table + 4 + i * 8] = 4;
+      dv.setUint32(table + 8 + i * 8, 396, true);
+    }
+    for (const [from, count, species] of [[0x64, 2, 104], [0x6c, 2, 396], [0x74, 2, 396], [0x7c, 4, 396]]) for (let i = 0; i < count; i++) dv.setUint32(table + from + i * 4, species, true);
+    // El enjambre de hoy, en la Ruta 203 (la tercera de su lista).
+    const page = at(BLOCK) + 0x20024 + 25 * 16;
+    dv.setUint32(page, 25, true);
+    dv.setUint32(page + 8, 0x7f24, true);
+    dv.setUint32(at(BLOCK) + 0x14 + 0x7f24 + 4, 2, true);
+    view.raw[at(BLOCK) + 0x14 + 0x7f24 + 0x14e] = 1;
+    return { running: (on: boolean) => dv.setUint32(at(field) + 104, on ? 1 : 0, true) };
+  }
+
+  test.each([
+    ['con la versión exacta', exactPt, loadVersions().find((v) => v.id === 'platinum-es')!.saveBlockPointer],
+    ['de otra región', prefixPt, 0x021c0600],
+  ])('los salvajes del mapa, con el enjambre de hoy, %s', (_name, match, pointer) => {
+    const view = platinum(pointer);
+    const { running } = onRoute(view, 344);
+    const wild = activate(match, view, 'CPUS').get(WILD_ENCOUNTERS);
+    if (isUnavailable(wild)) throw new Error(wild.reason);
+    expect(wild.here()).toEqual({
+      period: null,
+      groups: [
+        { method: 'grass', mons: [{ species: 396, min: 4, max: 4, chance: 60, items: [] }, { species: 104, min: 4, max: 4, chance: 40, items: [] }] },
+        { method: 'grass', variant: 'swarm', active: true, mons: [{ species: 104, min: 4, max: 4, chance: 40, items: [] }] },
+      ],
+    });
+    running(false);
+    expect(isUnavailable(wild.here())).toBe(true);
   });
 
   test.each([
