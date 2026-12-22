@@ -1116,6 +1116,36 @@ describe('en Platino, con sus números (#223)', () => {
     expect(g.r(ADDR.profile + program.profile.money)).toBe(1000 + 13 * 4 * 30);
   });
 
+  test('el combate del compañero lleva su Pokérreloj: sin él, el juego se cuelga al apuntar una evolución', () => {
+    duel.join({ trainers: [20], names: ['Roque'] });
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+    expect(g.r(box('setup') + program.poketch!.setup)).toBe(ADDR.profile - program.profile.at + program.poketch!.save);
+  });
+
+  test('la pantalla táctil es la de siempre: en Platino, cada sitio que mira la Frontera Batalla salta como si no lo fuera', () => {
+    // Los siete, como están en el juego: la comprobación, y dónde está su salto.
+    const checks: [number[], number][] = [
+      [[0x2180, 0x4208, 0xd005, 0x0060, 0x5a38, 0x2831, 0xd101, 0x21aa, 0xe001], 2],
+      [[0x2480, 0x4220, 0xd001, 0x34d4, 0xe000, 0x24f2, 0x2102, 0x2005, 0x0209], 2],
+      [[0x2280, 0x4210, 0xd002, 0x1c11, 0x31d5, 0xe009, 0x9805, 0x0081], 2],
+      [[0x2180, 0x4208, 0x6e71, 0xd005, 0x9807, 0x2240, 0x68c0], 3],
+      [[0x2180, 0x4208, 0xd001, 0x21a9, 0xe000, 0x211c, 0x2000], 2],
+      [[0x2180, 0x4208, 0x6e68, 0xd00b, 0x1c21, 0x2220], 3],
+      [[0x2180, 0x4208, 0x6e28, 0xd00b, 0x1c21, 0x2220], 3],
+    ];
+    const at = 0x0226ae04 - 0x02000000;
+    const read = (n: number) => checks[n][0].map((_, i) => g.dv.getUint16(at + n * 64 + i * 2, true));
+    checks.forEach(([code], n) => code.forEach((h, i) => g.dv.setUint16(at + n * 64 + i * 2, h, true)));
+    againstTrainer(20);
+    duel.fightTogether();
+    frames(30);
+    g.w(FAKE_POINTERS.commands, 0x022e0000);
+    frames(2);
+    // Solo cambia el salto: el mismo destino, sin condición.
+    checks.forEach(([code, jump], n) => expect(read(n), String(n)).toEqual(code.map((h, i) => (i === jump ? 0xe000 | (h & 0xff) : h))));
+  });
+
   test('un acompañante de un solo combate deja su sitio al compañero, sin escribir lo que Platino no tiene', () => {
     g.challenge([FOES[0]], 2, (s) => {
       g.w(s + program.setup.type, COMPANION_TYPE);

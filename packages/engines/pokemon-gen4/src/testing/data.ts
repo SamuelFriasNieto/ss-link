@@ -44,6 +44,10 @@ type Trainer = Tile & { trainer: number; size: number; walk?: Direction };
 type Companion = Tile & {
   walk: string; facing: number; variable: number; value: number; won: number;
   before: readonly (readonly number[])[]; flags: readonly number[]; trainers: readonly number[];
+  /** Las marcas que hay que quitar para que la escena salte. */
+  clear?: readonly number[];
+  /** En qué mapa acaba el guion al ganar, si no es el mismo. */
+  ends?: number;
 };
 export interface TestData {
   program: string;

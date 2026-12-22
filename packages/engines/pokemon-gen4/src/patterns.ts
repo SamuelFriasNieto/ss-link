@@ -23,13 +23,20 @@ export function alternativeAt<T extends Alternative<unknown>>(view: MemoryView, 
   });
 }
 
+/** Qué se escribe donde aparece la huella, o `at` bytes más allá. */
+export interface Patch {
+  print: string;
+  bytes: Uint8Array;
+  at?: number;
+}
+
 /** Resolver todos los sitios antes de entregar una sola escritura al emulador. */
-export function patches(finder: CodeFinder, changes: readonly { print: string; bytes: Uint8Array }[]): MemoryPiece[] | null {
+export function patches(finder: CodeFinder, changes: readonly Patch[]): MemoryPiece[] | null {
   const result: MemoryPiece[] = [];
-  for (const { print, bytes } of changes) {
+  for (const { print, bytes, at = 0 } of changes) {
     const address = finder.only(fingerprint(print));
     if (address === null) return null;
-    result.push({ address, bytes });
+    result.push({ address: address + at, bytes });
   }
   return result;
 }

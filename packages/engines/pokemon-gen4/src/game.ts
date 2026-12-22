@@ -85,6 +85,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
   footer: typeof raw.footer & { partCount?: number };
   /** La marca de que alguien camina contigo (`FLAG_HAS_PARTNER` de Platino): con ella, los combates son los del juego. */
   partnerFlag?: number;
+  /** El Pokérreloj, solo de Platino: dónde apunta a él un combate (`FieldBattleDTO.poketch`) y dónde está en la partida. */
+  poketch?: { setup: number; save: number };
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
   wildSpecial?: WildSpecial;
@@ -148,6 +150,7 @@ export function parseGame(value: unknown): Program {
   }
   if (data.footer?.partCount !== undefined) natural(data.footer.partCount, 'footer.partCount');
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
+  if (data.poketch !== undefined) for (const key of ['setup', 'save'] as const) natural(data.poketch[key], 'poketch.' + key);
   if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);
   if (data.wildSpecial !== undefined) {
     const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;

@@ -10,7 +10,7 @@ import { CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { CALLER_SIZE, freeMemory, type GameCaller } from '../overworld/game-call';
 import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
-import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECK, unpackCode, unpackWild, type WildCode } from './functions';
+import { type BattleCode, findBattleCode, findPokedexGetter, findWildCode, FRONTIER_CHECKS, unpackCode, unpackWild, type WildCode } from './functions';
 import { addBalls, BAG, BALL_SLOTS, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
@@ -1030,6 +1030,11 @@ export class Duel implements DuoBattle {
     const setup = yield* this.need(fn.newSetup, [FIELD_HEAP, type]);
     this.write(this.program!.slots, this.contest ? new Uint8Array(PARTY.max) : Uint8Array.from({ length: PARTY.max }, (_, i) => (this.fought[i] ?? -1) + 1));
     yield* this.call(fn.fillLinkSetup, [setup, field.at, this.program!.slots]);
+    // El juego no le pone el Pokérreloj a un combate por conexión, donde nadie evoluciona, y al evolucionar apunta en él:
+    // sin esto escribiría a partir de un puntero nulo y se colgaría.
+    const { poketch, profile } = this.deps.program;
+    const save = this.deps.save();
+    if (poketch && save) this.w32(setup + poketch.setup, save.profile - profile.at + poketch.save);
     const scene = this.current?.scene;
     if (scene !== undefined) {
       this.w32(setup + this.deps.program.setup.scene, scene & 0xff);
@@ -1564,8 +1569,12 @@ export class Duel implements DuoBattle {
     if (this.touchScreen || !this.u32(this.code!.commandsPointer)) return;
     this.touchScreen = true;
     const view = this.deps.memory.read(this.deps.region);
-    const changes = view && patches(new CodeFinder(view), FRONTIER_CHECK);
-    if (changes) this.deps.memory.writeCode(this.deps.region, changes);
+    if (!view) return;
+    const finder = new CodeFinder(view);
+    for (const option of FRONTIER_CHECKS) {
+      const changes = patches(finder, option);
+      if (changes) return void this.deps.memory.writeCode(this.deps.region, changes);
+    }
   }
 
   /**
