@@ -35,7 +35,7 @@ export { gameText } from './text/names';
 const versions = loadVersions();
 
 /** Lo que solo se ofrece con todos los datos del programa (ADR 0008). */
-const NEEDS_ALL: Key<unknown>[] = [DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE, STORY];
+const NEEDS_ALL: Key<unknown>[] = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE, STORY];
 const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
@@ -134,21 +134,21 @@ export const gen4Engine: EnginePlugin = {
       // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
       if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
     }
-    if (!isComplete(game)) {
-      for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
-      return { dispose };
-    }
-    if (watch && memory && region !== undefined) {
+    if (map && watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {
           if (!watch.read()) return false;
-          installed = installInteraction(memory, region);
+          installed = installInteraction(memory, region, map);
           return installed !== null;
         },
         get peer() { return talk.peer; },
         cancel: () => talk.cancel(),
       }, 'engine'));
       provided.push({ dispose: () => talk.cancel() });
+    }
+    if (!isComplete(game)) {
+      for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
+      return { dispose };
     }
     // Los combates tampoco dependen de la versión: solo de dónde está la partida (ADR 0038 y 0044).
     const provideBattles = () => {

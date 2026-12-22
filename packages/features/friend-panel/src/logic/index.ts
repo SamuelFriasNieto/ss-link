@@ -119,7 +119,9 @@ export const friendPanelLogic: FeaturePlugin = {
       });
     }
     const interaction = ctx.capabilities.get(FRIEND_INTERACTION);
-    const talk = isUnavailable(interaction) || !challenges ? null : interaction;
+    // También en un juego sin combates entre jugadores: el menú dice por qué.
+    const talk = isUnavailable(interaction) ? null : interaction;
+    const noBattles = isUnavailable(player) ? player.reason : null;
     let listening = false;
     let editing: string | null = null;
     const dialog = (): FriendPanelMsg['dialog'] => {
@@ -129,7 +131,7 @@ export const friendPanelLogic: FeaturePlugin = {
         return { peer, options, token: challenges!.token()!,
           step: step === 'incoming' || step === 'outgoing' || step === 'fighting' ? step : 'starting' };
       }
-      if (talk?.peer) return { peer: talk.peer, step: 'menu' };
+      if (talk?.peer) return { peer: talk.peer, step: 'menu', ...(noBattles === null ? {} : { reason: noBattles }) };
       if (editing) return { peer: editing, step: 'options' };
       return undefined;
     };
@@ -210,8 +212,8 @@ export const friendPanelLogic: FeaturePlugin = {
       const awaits = battles.awaits();
       const pair = duo.panel();
       if (pair.partner && supportsSettings()) pair.partner.settings = duo.settings;
-      const noBattles = pair.partner?.here ? battles.reason() : null;
-      const panel = { ...pair, ...(pair.partner && noBattles ? { partner: { ...pair.partner, noBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
+      const partnerNoBattles = pair.partner?.here ? battles.reason() : null;
+      const panel = { ...pair, ...(pair.partner && partnerNoBattles ? { partner: { ...pair.partner, noBattles: partnerNoBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
       const own = duo.paired === false && supportsSolo() ? solo.settings : null;
       const current = dialog();
       const msg: FriendPanelMsg = { ...(current ? { dialog: current } : {}), friends: net.peers().map(view), ...(panel.asked || panel.partner || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
@@ -246,20 +248,20 @@ export const friendPanelLogic: FeaturePlugin = {
       ui.on((m) => {
         if (typeof m !== 'object' || m === null || !('t' in m)) return;
         const r = m as Record<string, unknown>;
-        if (challenges && typeof r.t === 'string' && r.t.startsWith('challenge-')) {
+        if (typeof r.t === 'string' && r.t.startsWith('challenge-')) {
           const d = dialog();
-          if (r.t === 'challenge-open' && typeof r.id === 'string' && net.peers().some(p => p.id === r.id)
+          if (r.t === 'challenge-open' && challenges && typeof r.id === 'string' && net.peers().some(p => p.id === r.id)
               && (!d || (d.step === 'menu' && d.peer === r.id))) {
             if (talk?.peer) talk.cancel();
             editing = r.id;
           } else if (r.t === 'challenge-close' && d?.peer === r.id && d) {
             if (d.step === 'menu') talk?.cancel();
             if (d.step === 'options') editing = null;
-            if (d.step === 'outgoing' && d.token === r.token) challenges.cancel();
+            if (d.step === 'outgoing' && d.token === r.token) challenges?.cancel();
           } else if (r.t === 'challenge-send' && editing && editing === r.id && d?.step === 'options') {
-            if (challenges.offer(editing, r.options as BattleOptions)) editing = null;
+            if (challenges?.offer(editing, r.options as BattleOptions)) editing = null;
           } else if (r.t === 'challenge-answer' && d?.step === 'incoming' && d.token === r.token && typeof r.yes === 'boolean') {
-            challenges.answer(r.yes);
+            challenges?.answer(r.yes);
           }
           publish();
         } else if (r.t === 'ready') {
@@ -304,9 +306,9 @@ export const friendPanelLogic: FeaturePlugin = {
           solo.follow(duo.run);
         }
         if (n % READ_EVERY_FRAMES !== 0) return;
-        if (challenges && net.peers().length) {
+        if ((challenges || talk) && net.peers().length) {
           if (talk && !listening) listening = talk.listen();
-          if (talk?.peer && (challenges.pending() || !net.peers().some(p => p.id === talk.peer))) talk.cancel();
+          if (talk?.peer && (challenges?.pending() || !net.peers().some(p => p.id === talk.peer))) talk.cancel();
           publish();
         }
         const next = readMine();

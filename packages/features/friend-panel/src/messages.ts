@@ -51,7 +51,9 @@ export type DuoBattlePanel =
 export interface FriendPanelMsg {
   friends: FriendView[];
   dialog?:
-    | { peer: string; step: 'menu' | 'options' }
+    /** `reason`: por qué tu juego no ofrece combates entre jugadores, si no los ofrece. */
+    | { peer: string; step: 'menu'; reason?: string }
+    | { peer: string; step: 'options' }
     | { peer: string; step: 'incoming' | 'outgoing' | 'starting' | 'fighting'; options: BattleOptions; token: string };
   /** Solo si hay algo que enseñar: una pregunta o una pareja. */
   duo?: DuoPanel;

@@ -95,7 +95,7 @@ const fakeStory = (game: { started: boolean }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ talk = null as FriendInteraction | null, player = null as PlayerBattle | null, story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
+function setup({ talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -128,6 +128,7 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
   if (names || places) ctx.capabilities.provide(GAME_TEXT, text, 'engine');
   if (talk) ctx.capabilities.provide(FRIEND_INTERACTION, talk, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
+  if (noPlayer) ctx.capabilities.provide(PLAYER_BATTLE, unavailable(noPlayer), 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
@@ -729,6 +730,28 @@ test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto'
   expect(s.last().dialog).toEqual(d);
   s.ui({ t: 'challenge-close', id: 'p1', token: d.token });
   expect(s.last().dialog).toBeUndefined();
+});
+
+test('sin combates entre jugadores, A abre el menú con el motivo y solo se puede cerrar', () => {
+  const talk = { peer: null as string | null, listened: 0, listen() { return ++this.listened > 0; }, cancel() { this.peer = null; } };
+  const s = setup({ talk, noPlayer: 'Todavía no está hecho para este juego' });
+  s.frames(10);
+  expect(talk.listened).toBe(0); // sin nadie en la sala, la A es la de siempre
+  s.setPeers([pablo]);
+  s.frames(20);
+  expect(talk.listened).toBe(1);
+  expect(s.last().dialog).toBeUndefined();
+  talk.peer = 'p1';
+  s.frames(10);
+  const menu = { peer: 'p1', step: 'menu', reason: 'Todavía no está hecho para este juego' };
+  expect(s.last().dialog).toEqual(menu);
+  s.ui({ t: 'challenge-open', id: 'p1' });
+  expect(s.last().dialog).toEqual(menu);
+  expect(talk.peer).toBe('p1');
+  s.ui({ t: 'challenge-close', id: 'p1' });
+  expect(talk.peer).toBeNull();
+  expect(s.last().dialog).toBeUndefined();
+  expect(s.challengeSent).toEqual([]);
 });
 
 test('una respuesta tardía no acepta el reto de otro jugador con el mismo identificador remoto', () => {
