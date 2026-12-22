@@ -126,7 +126,7 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 
 ### Experiencia para el resto del equipo
 
-Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
+Con HeartGold, SoulSilver o Platino, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
 
 - El juego hace el resto: el mensaje de cada uno, los niveles, los movimientos y las evoluciones.
 - Los puntos de esfuerzo van enteros. Los huevos, los debilitados y los de nivel 100 no ganan nada.
@@ -137,7 +137,7 @@ Con HeartGold o SoulSilver, en **Ajustes → Juego** eliges qué parte de la exp
 
 En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código.
 
-**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. A quien juega a Platino como tú lo ves además en el mapa y le puedes hablar con la A, aunque los combates entre jugadores aún no están y el menú te lo dice. Con otro jugador de Platino puedes hacer la historia en pareja: los líderes, el rival, los jefes del Team Galaxia y los entrenadores corrientes. Los combates en pareja aún no están.
+**Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la experiencia para el resto del equipo y el tope de nivel (en tus combates a solas), la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. A quien juega a Platino como tú lo ves además en el mapa y le puedes hablar con la A, aunque los combates entre jugadores aún no están y el menú te lo dice. Con otro jugador de Platino puedes hacer la historia en pareja: los líderes, el rival, los jefes del Team Galaxia y los entrenadores corrientes. Los combates en pareja aún no están.
 
 **Amigos en el mapa.** Con HeartGold, SoulSilver o Platino, en cualquier idioma que la app reconozca, los demás jugadores de la sala que estén en tu región andan por tu juego como un personaje más. En HeartGold y SoulSilver, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 

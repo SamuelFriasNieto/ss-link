@@ -936,8 +936,10 @@ async function sharing(name: string): Promise<void> {
       const button = battleButton(130);
       let seen = '';
       let still = 0;
+      let read = false;
       for (let i = 0; i < 1800 && still < STUCK && !(await inMap()); i++) {
         const now = await p.ask<{ foes?: BattleSide[] }>({ op: 'battle' });
+        read ||= now.foes?.[0] !== undefined;
         await p.run(5, [now.foes?.[0] ? button(now.foes[0].mons.map((m) => m.hp)) : 'B']);
         await p.run(12);
         const state = JSON.stringify(now);
@@ -945,7 +947,7 @@ async function sharing(name: string): Promise<void> {
         seen = state;
         if (shotsDir && i % 36 === 0) await p.ask({ op: 'shot', file: join(shotsDir, name + '-' + title.replace(/\W+/g, '-') + '-' + i + '.png') });
       }
-      if (!(await inMap())) throw new Error('El combate de reparto no terminó: ' + title);
+      if (!(await inMap())) throw new Error(`El combate de reparto no terminó: ${title}${read ? '' : ' (BATTLE no ha leído nunca al rival)'}`);
       for (let i = 0; i < 30; i++) {
         await p.run(6, ['B']);
         await p.run(30);
