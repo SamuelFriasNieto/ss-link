@@ -12,13 +12,15 @@
 //       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
 //     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
+//       En Platino, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
 //     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento, cada uno en su juego, y un solo combate (ADR 0057).
 //     sala-liga y sala-liga-veterano: lo mismo por el panel y la sala, que deciden quién es el compañero retenido.
 //     sala-liga-espera, sala-liga-desde-aqui, sala-liga-fuera (y -fuera-perder): esperar a la pareja que viene por la Liga y
 //       unirse desde fuera, sin que avance su Liga.
 //     sala-liga-lance: los dos ganan juntos a Lance, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
 //       guarda, los créditos y el reinicio. Mira la partida guardada (en otro proceso) y que la pareja siga tras el reinicio.
-//     reparto y tope son a solas y valen también en Platino, donde los combates en pareja aún no se ofrecen.
+//     En Platino no hay salvajes, Liga, dificultad ni solo-*: aún no se ofrecen.
+//     reparto y tope son a solas.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
 //     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Juego (#121).
@@ -321,8 +323,11 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
     if (room.time - last > (room.left ? 40_000 : 6000)) return false;
     if (room.time - last < 400 || (room.left && i % 6 < 5)) {
       for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) if (fighting()) await room.tap(p);
-      if (room.left) await room.press('B', 40); // sin el otro no se sabe si avanza: por si ha entrado en un menú
+      // Sin el otro no se sabe si avanza: por si ha entrado en un menú, que puede tener otro encima.
+      for (let n = 0; room.left && n < 3; n++) await room.press('B', 40);
     } else {
+      // En Platino, la evolución espera a que se pulse A: tocar no pasa el mensaje.
+      if (fighting()) await room.press('A', 40);
       // El menú del equipo: quitar el aviso, volver a la lista y probar con otro.
       for (const p of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as Point[]) if (fighting()) await room.tap(p, p, 40);
     }
@@ -387,8 +392,12 @@ async function checkSaves(players: Player[], after: Save[]): Promise<void> {
   }
 }
 
+/** Hacia dónde se mira al andar con esa tecla, como lo numera el juego. */
+const facingOf = (key: string): number => ['UP', 'DOWN', 'LEFT', 'RIGHT'].indexOf(key);
+
 async function scenario(name: string): Promise<void> {
   const SAGE = required(data.roles.approaching);
+  const walk = SAGE.walk ?? 'UP';
   console.log(`\n== ${name}`);
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
   try {
@@ -424,7 +433,7 @@ async function scenario(name: string): Promise<void> {
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
     // Con la misma partida en los dos, el equipo de A también tiene los PID de B: `BATTLE` de B lo daría por suyo.
     if (name === 'ganar') await b.ask({ op: 'repid' });
-    await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: facingOf(walk) });
     const room = new Room(a, b);
     await room.step(420);
     const before = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
@@ -434,7 +443,7 @@ async function scenario(name: string): Promise<void> {
     const able = await Promise.all([a.ask({ op: 'available' }), b.ask({ op: 'available' })]);
     check(able.every((x) => x === true), `se puede en los dos juegos (${able.join(', ')})`);
 
-    for (let i = 0; i < 4 && !a.challenge; i++) await room.step(16, { keys: ['UP'] }, {});
+    for (let i = 0; i < 4 && !a.challenge; i++) await room.step(16, { keys: [walk] }, {});
     for (let i = 0; i < 60 && !a.challenge; i++) {
       await room.step(6, { keys: ['A'] }, {});
       await room.step(16);
@@ -583,13 +592,13 @@ async function scenario(name: string): Promise<void> {
 }
 
 /**
- * `acompanante-guarida` y `acompanante-dragon` (y `-perder`, `-solo`): A pisa la casilla de la escena, el combate espera
+ * `acompanante-guarida` y `acompanante-dragon` (en Platino, `acompanante-jubileo` y `acompanante-segundo`; y `-perder`, `-solo`): A pisa la casilla de la escena, el combate espera
  * y B ocupa el sitio del acompañante desde donde esté. A solas, el acompañante sigue a tu lado. Para ganar seguro, los
  * rivales se cambian por el Joven Chano; para perder, por Rojo.
  */
 async function companionScenario(name: string): Promise<void> {
   console.log(`\n== ${name}`);
-  const where = required(name.split('-')[1] === 'dragon' ? data.roles.secondCompanion : data.roles.companion);
+  const where = required(['dragon', 'segundo'].includes(name.split('-')[1]) ? data.roles.secondCompanion : data.roles.companion);
   const how = name.split('-')[2] ?? 'ganar';
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
   try {
@@ -603,6 +612,7 @@ async function companionScenario(name: string): Promise<void> {
     const variable = () => a.ask<number>({ op: 'variable', id: where.variable });
     for (const [id, value] of [[where.variable, where.value], ...where.before]) await a.ask({ op: 'variable', id, value });
     for (const id of where.flags) await a.ask({ op: 'flag', id, value: true });
+    for (const id of where.clear ?? []) await a.ask({ op: 'flag', id, value: false });
     await a.ask({ op: 'travel', map: where.map, x: where.x, y: where.y, facing: where.facing });
     const room = new Room(a, b);
     await room.step(420);
@@ -614,7 +624,7 @@ async function companionScenario(name: string): Promise<void> {
     check((await a.ask<{ map: number } | null>({ op: 'where' }))?.map === where.map, `A está en el mapa ${where.map}`);
 
     for (let i = 0; i < 2 && !a.challenge; i++) await room.step(16, { keys: [where.walk] }, {});
-    for (let i = 0; i < 150 && !a.challenge; i++) {
+    for (let i = 0; i < 400 && !a.challenge; i++) {
       await room.step(6, { keys: ['A'] }, {});
       await room.step(16);
       if (i % 20 === 0) await room.shot(`${name}-escena-${String(i).padStart(3, '0')}`);
@@ -643,7 +653,10 @@ async function companionScenario(name: string): Promise<void> {
       await room.press(i % 3 ? 'A' : 'B');
       if (i % 30 === 0) await room.shot(`${name}-despues-${String(i).padStart(3, '0')}`);
     }
-    for (let i = 0; i < 20; i++) await room.press('B', 40);
+    // Hay escenas que hablan más: B pasa el diálogo y no lo vuelve a empezar.
+    // Entre un diálogo y otro el mapa puede estar libre un momento: ha acabado cuando la escena deja su marca.
+    const talking = async () => (await a.ask<{ busy: boolean } | null>({ op: 'where' }))?.busy !== false || (won && (await variable()) !== where.won);
+    for (let i = 0; i < 20 || (i < 300 && (await talking())); i++) await room.press('B', 40);
     await room.step(300);
     await room.shot(`${name}-fin`);
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
@@ -655,12 +668,13 @@ async function companionScenario(name: string): Promise<void> {
     check(value === (won ? where.won : where.value), won ? `el guion de A sigue como en el juego (variable a ${value})` : `la escena se puede repetir (variable a ${value})`);
     const now = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(now[0])}; B, en ${JSON.stringify(now[1])}`);
-    if (won) check(now[0]?.map === where.map && now[1]?.map === startB.map && now[1].x === startB.x && now[1].z === startB.z, 'A sigue en la escena y B donde estaba');
+    if (won) check(now[0]?.map === (where.ends ?? where.map) && now[1]?.map === startB.map && now[1].x === startB.x && now[1].z === startB.z, 'A está donde acaba la escena y B donde estaba');
     else check(now.every((w, i) => w !== null && w.map !== [where.map, startB.map][i]), 'los dos están en un Centro Pokémon');
+    // Si acaba en la puerta, al andar sale del edificio: se espera a que cargue el otro mapa.
     await room.step(40, { keys: ['DOWN'] });
-    await room.step(40);
-    const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
-    check(moved.every((m, i) => m !== null && (m.x !== now[i]?.x || m.z !== now[i]?.z)), 'los dos pueden andar');
+    await room.step(240);
+    const moved = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
+    check(moved.every((m, i) => m !== null && (m.map !== now[i]?.map || m.x !== now[i]?.x || m.z !== now[i]?.z)), 'los dos pueden andar');
   } finally {
     a.kill();
     b.kill();
@@ -1304,6 +1318,7 @@ async function championThroughTheRoom(name: string): Promise<void> {
 /** La cadena entera, como en la app: la pareja, la pregunta, el combate por la sala y lo que cuenta el panel al acabar. */
 async function throughTheRoom(name: string): Promise<void> {
   const SAGE = required(data.roles.approaching);
+  const walk = SAGE.walk ?? 'UP';
   console.log(`\n== ${name}`);
   const server = await startLocalServer();
   const [a, b] = [new Player('A', romA, savA, speed), new Player('B', romB, savB, speed)];
@@ -1314,7 +1329,7 @@ async function throughTheRoom(name: string): Promise<void> {
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
     // B lucha con su primer movimiento: con PP (58), que en la copia puede estar gastado.
     if (name.startsWith('sala-salvaje')) await b.ask({ op: 'set', slot: 0, what: 58, value: 20 });
-    if (!name.startsWith('sala-salvaje')) await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
+    if (!name.startsWith('sala-salvaje')) await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: facingOf(walk) });
     if (name === 'sala-salvaje-lejos') await b.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: 0 });
     await Promise.all([a.ask({ op: 'app', url: server.url, name: 'Ana' }), b.ask({ op: 'app', url: server.url, name: 'Samuel' })]);
     await Promise.all([a.ask({ op: 'enter', code: 'PRUEBA' }), b.ask({ op: 'enter', code: 'PRUEBA' })]);
@@ -1339,10 +1354,14 @@ async function throughTheRoom(name: string): Promise<void> {
     // Esta prueba de victoria usa los niveles originales. Con la igualación de fábrica,
     // los Bellsprout suben hasta poder derrotar al equipo del guion automático.
     const options = async (p: Player) => (await panel(p)).panel?.duo?.partner?.settings;
-    check((await options(a))?.trainers === -2, 'el desfase inicial es −2');
-    const settings = { difficulty: 'Normal', bosses: null, trainers: null } as const;
-    await b.ask({ op: 'click', request: { t: 'duo-settings', settings } });
-    check(await until(async () => (await options(a))?.trainers === null), 'A recibe los niveles originales elegidos por B');
+    if ('ausente' in data.roles.boss) {
+      check((await options(a)) === undefined && (await options(b)) === undefined, 'el panel no enseña la dificultad, que en este juego no se ofrece');
+    } else {
+      check((await options(a))?.trainers === -2, 'el desfase inicial es −2');
+      const settings = { difficulty: 'Normal', bosses: null, trainers: null } as const;
+      await b.ask({ op: 'click', request: { t: 'duo-settings', settings } });
+      check(await until(async () => (await options(a))?.trainers === null), 'A recibe los niveles originales elegidos por B');
+    }
     await room.step(300);
     if (name === 'sala-salvaje-lejos') {
       // B en otro mapa: el encuentro de A es el de siempre, a solas.
@@ -1376,7 +1395,7 @@ async function throughTheRoom(name: string): Promise<void> {
       check(moved.every((m, i) => m !== null && (m.x !== where[i]?.x || m.z !== where[i]?.z)), 'los dos pueden andar');
       return;
     }
-    for (let i = 0; i < 4; i++) await room.step(16, { keys: ['UP'] }, {});
+    for (let i = 0; i < 4; i++) await room.step(16, { keys: [walk] }, {});
     check(await until(async () => (await panel(a)).panel?.duo?.battle?.state === 'waiting', ['A']), 'a A la reta un entrenador, y su panel espera a B');
     check(await until(async () => (await panel(b)).panel?.duo?.battle?.state === 'asked'), `a B se le pregunta: ${JSON.stringify((await panel(b)).panel?.duo?.battle)}`);
     await b.ask({ op: 'click', request: { t: 'battle-answer', yes: true, always: false } });

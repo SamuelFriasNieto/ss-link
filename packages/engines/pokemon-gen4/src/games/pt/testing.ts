@@ -1,6 +1,7 @@
 import type { TestData } from '../../testing/data';
 
-const NO_BATTLE = { ausente: 'los combates en pareja de Platino aún no se ofrecen' };
+const NO_LEAGUE = { ausente: 'la Liga en pareja de Platino aún no se ofrece' };
+const NO_DIFFICULTY = { ausente: 'la dificultad de Platino aún no se ofrece' };
 
 // Los números salen de los datos de github.com/pret/pokeplatinum.
 const calm = { before: false, after: false };
@@ -193,12 +194,16 @@ export const pt: TestData = {
   roles: {
     // El joven Michael (Tonio en español), en la Ruta 203: Kricketot y Zubat.
     approaching: { trainer: 4, map: 344, x: 201, y: 750, size: 2, walk: 'RIGHT' },
-    single: NO_BATTLE,
-    defeat: NO_BATTLE,
-    boss: NO_BATTLE,
-    companion: NO_BATTLE,
-    secondCompanion: NO_BATTLE,
-    league: NO_BATTLE,
-    champion: NO_BATTLE,
+    // El joven Tristan, con un Starly.
+    single: { trainer: 1 },
+    // Cintia, en la Liga.
+    defeat: { trainer: 267 },
+    boss: NO_DIFFICULTY,
+    // Ciudad Jubileo: Maya o León, a tu lado, contra los dos reclutas que molestan a Serbal.
+    companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [378, 412, 413], trainers: [414, 415] },
+    // Ciudad Rocavelo: los mismos, ante el almacén de los Galaxia. Al ganar, el guion te lleva dentro.
+    secondCompanion: { map: 132, x: 695, y: 596, walk: 'RIGHT', facing: 3, variable: 16671, value: 0, won: 2, before: [[16666, 2]], flags: [650], clear: [424, 447], ends: 143, trainers: [848, 849] },
+    league: NO_LEAGUE,
+    champion: NO_LEAGUE,
   },
 };

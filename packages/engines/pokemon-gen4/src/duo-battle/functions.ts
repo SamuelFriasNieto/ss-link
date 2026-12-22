@@ -2,7 +2,7 @@
 // paréntesis, su nombre en github.com/pret/pokeheartgold. Donde hay dos huellas, la segunda es la de Platino, que ahí es otro
 // código: medidas en `CPUS` y `CPUE`, y ninguna aparece en los juegos de la otra. Si falta una sola, en esa versión no hay
 // combates en pareja y no se toca nada.
-import { alternativeAt, findAlternative } from '../patterns';
+import { alternativeAt, findAlternative, type Patch } from '../patterns';
 import { game } from '../game';
 import type { MemoryView } from '@ss-link/core';
 import { CodeFinder } from '@ss-link/system-nds';
@@ -128,15 +128,28 @@ export const PRINTS = {
   levelExp: [{ print: 'b510 1c0c 2115 .... .... 1c21 .... .... bd10', reads: 0 }],
 } as const;
 
+/** `beq` pasa a ser `b`, al mismo sitio: la comprobación sale siempre que no. */
+const jump = (print: string, at: number, distance: number): Patch => ({ print, at, bytes: Uint8Array.of(distance, 0xe0) });
+
 /**
  * `BattleSystem_IsInFrontier`: con el tipo de combate que usamos, el juego cree estar en la Frontera Batalla, y la
  * pantalla táctil sale con el fondo de allí. Solo decide eso: el fondo, sus baldosas y sus colores. Va en el código del
  * combate, que se carga con cada uno: se busca entonces, y no hace falta para jugar.
+ * Donde no hay una función, son los siete sitios que miran el tipo del combate para dibujar esa pantalla. Se usa la primera
+ * alternativa que aparece entera.
  */
-export const FRONTIER_CHECK = [{
+export const FRONTIER_CHECKS: readonly (readonly Patch[])[] = [[{
   print: 'b508 .... .... 2180 1c02 420a d004 0189 4208 d101 2001 bd08 2000 bd08',
   bytes: Uint8Array.of(0x00, 0x20, 0x70, 0x47), // movs r0, #0; bx lr
-}];
+}], [
+  jump('2180 4208 d005 0060 5a38 2831 d101 21aa e001', 4, 5), // el fondo
+  jump('2480 4220 d001 34d4 e000 24f2 2102 2005 0209', 4, 1), // sus colores
+  jump('2280 4210 d002 1c11 31d5 e009 9805 0081', 4, 2), // los de los movimientos al acelerar
+  jump('2180 4208 6e71 d005 9807 2240 68c0', 6, 5), // cuántos
+  jump('2180 4208 d001 21a9 e000 211c 2000', 4, 1), // sus baldosas
+  jump('2180 4208 6e68 d00b 1c21 2220', 6, 11), // y al pasar de unos colores a otros, y volver
+  jump('2180 4208 6e28 d00b 1c21 2220', 6, 11),
+]];
 
 export type BattleFunction = keyof typeof PRINTS;
 export const FUNCTIONS = Object.keys(PRINTS) as BattleFunction[];

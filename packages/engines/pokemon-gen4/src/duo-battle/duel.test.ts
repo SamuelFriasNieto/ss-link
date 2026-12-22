@@ -1,19 +1,20 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { DuoSettings } from '@ss-link/family-pokemon';
+import type { DuoBattle, DuoSettings } from '@ss-link/family-pokemon';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, INTRO, ROAMERS, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
 import { BAG, BALL_SLOTS } from './bag';
 import { CALLER_SIZE } from '../overworld/game-call';
 import { Duel } from './duel';
-import { game } from '../game';
+import { dataFor, type DuoProgram, game, hasDuo } from '../game';
 import { findBattleCode } from './functions';
-import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, FOUND, OV, PARTY, PHASE, SETUP, TRAINER_SIZE, TYPE } from './program';
+import { BLOCK_SIZE, BOX, BOX_AT, buildProgram, CATCH_DATA, COMPANION_TYPE, DUO_TYPE, FOUND, OV, PARTY, PHASE, TRAINER_SIZE, TYPE } from './program';
 import { fakeBagOverlay, fakeBattleOverlay, ROOM_AT } from '../test/fake-code';
 import { findCatchSites } from './catch';
 import { ENCOUNTERS } from './wild';
 import { PACKET } from './wire';
 
+const SETUP = game.setup;
 const BLOCK_ADDR = (0x023e0000 - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
 const BOX_ADDR = BLOCK_ADDR + BOX_AT;
 let now = 0;
@@ -645,7 +646,7 @@ describe('dos salvajes (ADR 0050)', () => {
 
   test('la marca de acompañante desarma ambos encuentros solo mientras esté puesta', async () => {
     const partnerFlag = 19;
-    duel = new Duel({ ...g.deps(() => now), partnerFlag });
+    duel = new Duel({ ...g.deps(() => now), program: { ...game, partnerFlag } });
     duel.expect(true, true);
     await new Promise(r => setTimeout(r, 0));
     const at = ADDR.save + 0xdf4 + 368 * 2 + (partnerFlag >> 3);
@@ -1071,5 +1072,130 @@ describe('a solas, con la dificultad (#119)', () => {
     frames(30);
     expect([g.pids(ADDR.parties[1]), g.log.filter((x) => x === 'calcStats')]).toEqual([[90], []]);
     expect(box('phase')).toBe(PHASE.alone);
+  });
+});
+
+describe('en Platino, con sus números (#223)', () => {
+  const pt = dataFor('platinum');
+  if (!hasDuo(pt)) throw new Error('faltan datos');
+  const program: DuoProgram = pt;
+  const PARTNER = 2401;
+  /** La marca, en el bloque de la partida de Platino. */
+  const flag = (id: number, on: boolean) => {
+    const at = ADDR.profile - program.profile.at + program.varsFlags.at + program.varsFlags.vars * 2 + (id >> 3);
+    g.put(at, [on ? 1 << (id & 7) : 0]);
+  };
+  beforeEach(async () => {
+    g = new FakeDuelGame(program);
+    duel = new Duel(g.deps(() => now));
+    duel.expect(true, true);
+    await new Promise((r) => setTimeout(r, 0));
+    frames(3);
+  });
+  const againstTrainer = (trainer: number, trainerClass = 2) => {
+    g.challenge(FOES, trainerClass, (s) => g.w(s + program.setup.trainerIds + 4, trainer));
+    frames(1);
+  };
+
+  test('el retado: escenario, tipo y premio de Platino, y nada escrito fuera del combate', () => {
+    // La clase 31 vale 30 en Platino y 8 en HG/SS.
+    againstTrainer(20, 31);
+    expect(duel.challenge()).toMatchObject({ trainers: [20], names: ['Roque'], scene: 7 | (2 << 8) });
+    const after = ADDR.setup + program.setupSize;
+    g.put(after, Array.from({ length: 16 }, () => 0xa5));
+    duel.fightTogether();
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+    expect(g.r(ADDR.setup + program.setup.type)).toBe(DUO_TYPE);
+    expect([...g.bytes(after, 16)]).toEqual(Array.from({ length: 16 }, () => 0xa5));
+    g.w(ADDR.setup + program.setup.result, 1);
+    frames(1);
+    g.runTask(3);
+    frames(10);
+    expect(duel.outcome()).toMatchObject({ result: 'won', prize: 13 * 4 * 30 });
+    expect(g.r(ADDR.profile + program.profile.money)).toBe(1000 + 13 * 4 * 30);
+  });
+
+  test('el combate del compañero lleva su Pokérreloj: sin él, el juego se cuelga al apuntar una evolución', () => {
+    duel.join({ trainers: [20], names: ['Roque'] });
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+    expect(g.r(box('setup') + program.poketch!.setup)).toBe(ADDR.profile - program.profile.at + program.poketch!.save);
+  });
+
+  test('la pantalla táctil es la de siempre: en Platino, cada sitio que mira la Frontera Batalla salta como si no lo fuera', () => {
+    // Los siete, como están en el juego: la comprobación, y dónde está su salto.
+    const checks: [number[], number][] = [
+      [[0x2180, 0x4208, 0xd005, 0x0060, 0x5a38, 0x2831, 0xd101, 0x21aa, 0xe001], 2],
+      [[0x2480, 0x4220, 0xd001, 0x34d4, 0xe000, 0x24f2, 0x2102, 0x2005, 0x0209], 2],
+      [[0x2280, 0x4210, 0xd002, 0x1c11, 0x31d5, 0xe009, 0x9805, 0x0081], 2],
+      [[0x2180, 0x4208, 0x6e71, 0xd005, 0x9807, 0x2240, 0x68c0], 3],
+      [[0x2180, 0x4208, 0xd001, 0x21a9, 0xe000, 0x211c, 0x2000], 2],
+      [[0x2180, 0x4208, 0x6e68, 0xd00b, 0x1c21, 0x2220], 3],
+      [[0x2180, 0x4208, 0x6e28, 0xd00b, 0x1c21, 0x2220], 3],
+    ];
+    const at = 0x0226ae04 - 0x02000000;
+    const read = (n: number) => checks[n][0].map((_, i) => g.dv.getUint16(at + n * 64 + i * 2, true));
+    checks.forEach(([code], n) => code.forEach((h, i) => g.dv.setUint16(at + n * 64 + i * 2, h, true)));
+    againstTrainer(20);
+    duel.fightTogether();
+    frames(30);
+    g.w(FAKE_POINTERS.commands, 0x022e0000);
+    frames(2);
+    // Solo cambia el salto: el mismo destino, sin condición.
+    checks.forEach(([code, jump], n) => expect(read(n), String(n)).toEqual(code.map((h, i) => (i === jump ? 0xe000 | (h & 0xff) : h))));
+  });
+
+  test('un acompañante de un solo combate deja su sitio al compañero, sin escribir lo que Platino no tiene', () => {
+    g.challenge([FOES[0]], 2, (s) => {
+      g.w(s + program.setup.type, COMPANION_TYPE);
+      g.w(s + program.setup.trainerIds + 8, 608, 21);
+      g.setParty(ADDR.parties[2], [mon(80)]);
+      g.setParty(ADDR.parties[3], [FOES[1]]);
+    });
+    frames(1);
+    const after = ADDR.setup + program.setupSize;
+    duel.fightTogether();
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+    expect(g.r(ADDR.setup + program.setup.trainerIds + 8)).toBe(0);
+    expect([...g.bytes(after, 16)]).toEqual(Array.from({ length: 16 }, () => 0));
+  });
+
+  test('con alguien que camina contigo no se retiene nada ni te unes al de tu pareja, y se dice por qué', () => {
+    flag(PARTNER, true);
+    now += 1000;
+    frames(2);
+    expect(box('armed')).toBe(0);
+    expect(duel.available()).toEqual({ unavailable: true, reason: 'No se puede combatir en pareja mientras alguien te acompaña' });
+    duel.join({ trainers: [20], names: ['Roque'] });
+    expect(duel.phase()).toBe('idle');
+    flag(PARTNER, false);
+    now += 1000;
+    frames(2);
+    expect([duel.available(), box('armed')]).toEqual([true, 1]);
+  });
+
+  test.each([
+    ['el rival de la Ruta 201', [850, 851, 852]],
+    ['la Liga y sus revanchas', [261, 262, 263, 264, 267, 866, 867, 868, 869, 870]],
+  ])('%s se juega a solas', (_what, trainers) => {
+    for (const trainer of trainers) {
+      againstTrainer(trainer);
+      expect([duel.phase(), box('phase')], String(trainer)).toEqual(['idle', PHASE.alone]);
+      g.runTask(0);
+      expect(g.log.at(-1)).toBe('encounterTask');
+      g.field = { ...g.field, busy: false };
+      frames(1);
+    }
+  });
+
+  test('ni dificultad, ni salvajes, ni la Liga de HeartGold y SoulSilver', () => {
+    const offered: DuoBattle = duel;
+    expect([offered.fighterLevel, offered.soloSettings]).toEqual([undefined, undefined]);
+    expect([box('armedWild'), offered.wildReady, offered.ahead?.()]).toEqual([0, undefined, []]);
+    // El 245 es Mento en HG/SS, y un entrenador cualquiera en Platino.
+    againstTrainer(245);
+    expect(duel.challenge()).not.toHaveProperty('seat');
   });
 });

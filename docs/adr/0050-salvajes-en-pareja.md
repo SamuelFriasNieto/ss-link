@@ -57,5 +57,5 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
   - Lo del compañero lleva antes sus propios datos de entrenador.
   - Las Balls se cuadran en la mochila de cada uno.
   - La red de seguridad del cierre no cambia: se comprueba antes de añadir nada.
-- Para capturar, el código de combate (trozo 12) y la mochila (trozo 8) se cambian solo mientras dura un combate de salvajes en pareja, como `FRONTIER_CHECK` (ADR 0038). Los demás combates no se tocan.
+- Para capturar, el código de combate (trozo 12) y la mochila (trozo 8) se cambian solo mientras dura un combate de salvajes en pareja, como `FRONTIER_CHECKS` (ADR 0038). Los demás combates no se tocan.
 - `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje` y `sala-salvaje-lejos`.

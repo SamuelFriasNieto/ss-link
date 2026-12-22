@@ -88,6 +88,7 @@ test('el hueco del acompañante es opcional y debe caber en el combate', () => {
   expect(() => parseGame({ ...raw, setup: { ...setup, outOfBall: raw.setupSize } })).toThrow();
   expect(() => parseGame({ ...raw, repel: { part: 256, offset: 0 } })).toThrow();
   expect(() => parseGame({ ...raw, partnerFlag: -1 })).toThrow();
+  expect(() => parseGame({ ...raw, poketch: { setup: 296 } })).toThrow();
 });
 
 test('el combate de Platino es más corto que el de HG/SS, y su fondo va cuatro bytes después', () => {
