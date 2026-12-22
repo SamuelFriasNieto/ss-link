@@ -13,10 +13,11 @@ test.each(games.map((g) => g.id))('%s tiene datos de prueba, con las variables d
   for (const map of data.samples) expect(map).toBeLessThan(data.maps);
 });
 
-test('lo que aún no se prueba en Platino dice por qué, para que las herramientas lo salten', () => {
-  const { roles: { boss, ...roles }, program } = dataOf('platinum');
+test('Platino tiene todos los papeles de los combates, con su jefe', () => {
+  const { roles, program } = dataOf('platinum');
   expect(program).not.toBe(dataOf('heart-gold').program);
-  expect(boss).toEqual({ ausente: expect.stringMatching(/\S/) });
   for (const role of Object.values(roles)) expect(role).not.toHaveProperty('ausente');
   expect(roles.approaching).toMatchObject({ trainer: 4, size: 2 });
+  // Roco: los tres suyos y los de más, los mismos que da `difficulty.test.ts`.
+  expect(roles.boss).toEqual({ trainer: 246, hard: [74, 95, 408, 142, 299], harder: [74, 95, 408, 142, 299, 246] });
 });

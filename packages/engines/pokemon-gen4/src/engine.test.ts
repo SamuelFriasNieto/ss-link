@@ -355,10 +355,10 @@ describe('Platino (#212, #217)', () => {
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 
-  test('los combates en pareja, sí, pero todavía sin dificultad ni ajustes a solas', () => {
+  test('los combates en pareja, sí, con dificultad y ajustes a solas, pero todavía sin salvajes', () => {
     const duo = activate(prefixPt, platinum(0x021c0600), 'CPUS').get(DUO_BATTLE);
     if (isUnavailable(duo)) throw new Error(duo.reason);
-    expect([duo.phase(), duo.fighterLevel, duo.soloSettings]).toEqual(['idle', undefined, undefined]);
+    expect([duo.phase(), typeof duo.fighterLevel, typeof duo.soloSettings, duo.wildReady]).toEqual(['idle', 'function', 'function', undefined]);
   });
 
   test('la historia en pareja, sí, con la suya: no la de HeartGold/SoulSilver', () => {

@@ -1,7 +1,5 @@
 import type { TestData } from '../../testing/data';
 
-const NO_DIFFICULTY = { ausente: 'la dificultad de Platino aún no se ofrece' };
-
 // Los números salen de los datos de github.com/pret/pokeplatinum.
 const calm = { before: false, after: false };
 const appears = { before: false, after: true };
@@ -197,7 +195,8 @@ export const pt: TestData = {
     single: { trainer: 1 },
     // Cintia, en la Liga.
     defeat: { trainer: 267 },
-    boss: NO_DIFFICULTY,
+    // Roco: Geodude, Onix y Cranidos, y de más, Aerodactyl, Nosepass y Larvitar.
+    boss: { trainer: 246, hard: [74, 95, 408, 142, 299], harder: [74, 95, 408, 142, 299, 246] },
     // Ciudad Jubileo: Maya o León, a tu lado, contra los dos reclutas que molestan a Serbal.
     companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [378, 412, 413], trainers: [414, 415] },
     // Ciudad Rocavelo: los mismos, ante el almacén de los Galaxia. Al ganar, el guion te lleva dentro.

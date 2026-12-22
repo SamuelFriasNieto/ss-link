@@ -1,5 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import * as hgss from '../games/hgss/difficulty';
+import * as pt from '../games/pt/difficulty';
 import { bossSources, extras } from './difficulty';
 import type { TrainerTeam } from './trainers';
 
@@ -37,4 +38,35 @@ it('incluye al rival desde el primer combate y en la Guarida del Dragón', () =>
 it('incluye a Lance y Débora de la Guarida del Dragón', () => {
   expect(sources.has(733)).toBe(true);
   expect(sources.has(734)).toBe(true);
+});
+
+describe('los jefes de Platino', () => {
+  const platinum = bossSources(pt);
+
+  it('un líder saca los de su revancha, y Lectro y Fausto pasan antes por la Zona de Combate', () => {
+    expect(platinum.get(246)).toEqual([858]);
+    expect(platinum.get(858)).toEqual([]);
+    expect(platinum.get(320)).toEqual([921, 855]);
+    expect(platinum.get(263)).toEqual([922, 868]);
+  });
+
+  it('el rival y los jefes del Team Galaxia, los de sus combates siguientes', () => {
+    expect(platinum.get(247)).toEqual([470, 473, 476, 479, 837, 871]);
+    expect(platinum.get(295)).toEqual([405, 528, 926]);
+    expect(platinum.get(913)).toEqual([403, 404]);
+  });
+
+  it('están el Alto Mando, Cintia y sus revanchas, y ningún entrenador corriente ni jefe de HG/SS', () => {
+    for (const id of [261, 262, 264, 267, 866, 867, 868, 869, 870]) expect(platinum.has(id), String(id)).toBe(true);
+    for (const id of [4, 414, 20, 245]) expect(platinum.has(id), String(id)).toBe(false);
+  });
+
+  it('Roco baja los suyos hasta la forma que toca a su nivel', () => {
+    const teams: TrainerTeam[] = [];
+    teams[246] = { trainerClass: 62, mons: [[74, 12], [95, 12], [408, 14]].map(([species, level]) => ({ species, level })) };
+    teams[858] = { trainerClass: 62, mons: [142, 476, 76, 409, 248].map((species) => ({ species, level: 62 })) };
+    const previous = new Map([[476, { species: 299, level: 30 }], [76, { species: 75, level: 30 }], [75, { species: 74, level: 25 }], [409, { species: 408, level: 30 }], [248, { species: 247, level: 55 }], [247, { species: 246, level: 30 }]]);
+    expect(extras(platinum, teams, previous, 246, 'Harder', 6).map((m) => m.species)).toEqual([142, 299, 246]);
+    expect(extras(platinum, teams, previous, 246, 'Hard', 6).map((m) => m.species)).toEqual([142, 299]);
+  });
 });
