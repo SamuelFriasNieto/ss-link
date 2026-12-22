@@ -51,7 +51,7 @@ Motor Pokémon (4.ª generación) (capa `engine`: depende de `core`, `system-nds
   - En pareja lo reparte `gains.ts`, con la misma cuenta (`benchExp`). Los que se quedan fuera y cobran se ponen detrás de los que lucharon al acabar, para que el juego también mire si evolucionan.
   - Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> --casos reparto,reparto-pareja`.
 - Versiones: `heart-gold-en.json` (con `battlePointer`). SoulSilver ES sin `battlePointer` (por confirmar: probablemente `0x021D1150`).
-- Posición dentro del bloque: mapa, entrada, x, y (s32). El mundo es el de su programa (`world`, ADR 0015): `sinnoh` en Platino y `johto` en HG/SS: todos los mapas de HG/SS, también Kanto, comparten numeración.
+- Posición dentro del bloque: mapa, entrada, x, y (s32). El mundo es el de su programa (`world`, ADR 0015): `sinnoh` en Platino y `johto` en HG/SS, donde todos los mapas, también Kanto, comparten numeración.
 - **El mapa** (`overworld/`, ADR 0028): `OVERWORLD`, los amigos de la sala como personajes del juego. Es la única parte que **ejecuta código en el juego**:
   - `game-code.ts`: las funciones del juego, por su huella. Si una no aparece exactamente una vez, en esa versión no se toca nada. `CODE_PART` es el trozo de memoria con el código fijo de HG/SS, donde se buscan todas las huellas del motor (también las de los combates en pareja).
   - `game-call.ts`: pide al juego que ejecute una función. El código va en Thumb a mano; `src/test/thumb.ts` lo ejecuta en los tests. Nunca se engancha dos veces: se llamaría a sí mismo.
@@ -86,7 +86,7 @@ Busca cada número primero en el código encontrado por huella. Si no se puede l
 
 **Un programa incompleto** (Platino, `games/pt/`, #212) solo ofrece `PARTY`, `POSITION` y `POKEDEX`; lo demás se ofrece como no disponible, con motivo (`NEEDS_ALL` en `index.ts`). `game` y `tables.ts` son siempre los de HG/SS: antes de ofrecer otra capacidad en Platino, haz que su módulo reciba los datos de su programa, quítala de `NEEDS_ALL` y añade sus tablas. No rellenes un número que no se haya averiguado. Punteros: `sSaveDataPtr`, `0x021C0794` en `CPUE` (el de EE. UU.) y `0x021C0994` en `CPUS`, comprobados con una partida real.
 
- No decidas por nombre, prefijo ni identificador.
+No decidas por nombre, prefijo ni identificador.
 
 ## Pruebas con el juego
 
