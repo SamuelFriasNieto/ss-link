@@ -44,13 +44,13 @@ import { travel } from './map';
 /** En HG/SS, la parte de la partida con el Repelente (la 21) empieza tras la cabecera de 16 bytes y el desplazamiento 0x68a4 de la tabla de guardado. */
 const HGSS_REPEL_PART = 0x68b4;
 
-/** Los pasos que le quedan al Repelente; 0 lo quita. En Platino, su parte de la partida se busca en el índice. */
 /** `GameStats_GetCapped(récords, cuál)`. En Diamante los récords no van cifrados, y es más corta. */
 const STAT_CAPPED = [
   { print: 'b5f8 1c0f 1c05 1c38 .... .... 1c04 1c28 1c39 .... .... 1c28 1c39 .... .... 1c06', reads: null },
   { print: 'b570 1c0e 1c05 1c30 .... .... 1c04 1c28 1c31 .... .... 42a0 d800', reads: null },
 ];
 
+/** Los pasos que le quedan al Repelente; 0 lo quita. En Platino y Diamante, su parte de la partida se busca en el índice. */
 export function setRepel(memory: Pick<Memory, 'read' | 'write'>, block: number, { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>, steps: number) {
   if (!repel) throw new Error('No se sabe dónde lleva este juego el Repelente');
   const pages = wildSpecial?.pages;
