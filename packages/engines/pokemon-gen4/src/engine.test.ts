@@ -484,8 +484,8 @@ describe('Platino (#212, #217)', () => {
     expect(wild.here()).toMatchObject({ groups: [{ method: 'grass', mons: [{ species: 396, chance: 60 }, { species: 104, chance: 40 }] }, { method: 'grass', variant: 'swarm', active: true }] });
     for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
     for (const key of [STORY, DUO_BATTLE, PLAYER_BATTLE, LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
-    // El motivo lo lee el jugador, en el aviso de la app.
-    expect(caps.get(STORY)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    // El motivo lo lee el jugador, en el aviso de la app y en el panel que se abre al hablar con un amigo.
+    for (const key of [STORY, DUO_BATTLE, PLAYER_BATTLE]) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 

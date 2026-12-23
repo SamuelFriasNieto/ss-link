@@ -37,6 +37,7 @@ La historia compartida (ADR 0030) no cambia: sigue esperando a que no haya ningu
 - Si un diálogo abre otra cosa (un combate, ponerle nombre a un Pokémon, cambiar de mapa), se van mientras dura.
 - Los números de las órdenes son los de SoulSilver España y los de pret. Falta comprobarlos con HeartGold y otros idiomas.
 - Platino tiene otras órdenes, otros guiones comunes y dos guiones a la vez en lugar de tres: son datos de cada programa (`game.json`). Comprobado con España y Europa (inglés): se van en 36 fotogramas y la partida empieza a escribirse a los 296.
+- Diamante guarda con las mismas órdenes y los mismos dos guiones comunes que Platino, y son los únicos caminos de sus guiones a la función que copia los personajes. Comprobado con España: 36 a 40 fotogramas y 272.
 - **El Salón de la Fama** (mapa 306) también guarda, con `HOFCredits` (`0xA3`, en `Task_GameClear`), que no copia los personajes y no está en la lista: no hace falta (#96).
   - Hoy los amigos no se ven en el Salón por casualidad: su archivo de guiones (el 825) tiene en mitad de sus datos los bytes de `ScrCmd_579`, igual en SoulSilver España y Europa.
   - Sin esa casualidad se ven, y la partida que queda guardada sale limpia igualmente: tras los créditos, «Continuar» lleva a la habitación del jugador (`Location_SetToPlayerRoom`), que se carga desde los datos del mapa.

@@ -176,7 +176,10 @@ export const gen4Engine: EnginePlugin = {
     const whole = isComplete(game);
     if (!whole) for (const key of NEEDS_ALL) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
     const provideBattles = () => {
-      if (!inBattle) return;
+      if (!inBattle) {
+        for (const key of [DUO_BATTLE, PLAYER_BATTLE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
+        return;
+      }
       if (!tablesOfDuo || !hasDuo(game)) return void provided.push(ctx.capabilities.provide(DUO_BATTLE, unavailable(NOT_YET), 'engine'));
       const { memory, region, watch, caller, save, cap, share } = inBattle;
       const { archives } = game;
