@@ -326,14 +326,16 @@ export class Duel implements DuoBattle {
     if (this.gains && this.box('settled') === 1) return;
     const commands = this.u32(this.code!.commandsPointer);
     const battle = commands && this.u32(commands + COMMANDS_OWNER);
-    if (!this.box('active') || !inRam(battle) || !inRam(battle + 0x2423) ||
-        !this.hasBattlers(commands) || (this.u32(battle + 0x23fc) & 255) !== 1 - this.side) {
+    const { battleResult, battleServer } = this.deps.program;
+    // `battleServer` es un byte: 1 en la consola que decide el combate.
+    if (!this.box('active') || !inRam(battle) || !inRam(battle + battleResult + 3) ||
+        !this.hasBattlers(commands) || (this.u32(battle + battleServer) & 255) !== 1 - this.side) {
       return this.rollbackContest(result);
     }
     // El servidor ejecuta el turno. TRY_FLEE evita los guiones y hace que emita el 22.
     // Al cliente hay que entregárselo como si lo hubiera mandado el servidor.
     match.forced = { result, frames: 0, at: this.now() };
-    this.w32(battle + this.deps.program.battleResult, 0x80 | (result === 'won' ? 1 : LOST));
+    this.w32(battle + battleResult, 0x80 | (result === 'won' ? 1 : LOST));
     this.inbox = [];
     if (this.side === 1) this.inbox.push({ from: 0, type: PACKET.close, data: new Uint8Array() });
   }
@@ -1631,11 +1633,13 @@ export class Duel implements DuoBattle {
     const sites = this.catchSites;
     if (this.catching || this.side !== 0 || !this.current?.wild || !sites || !this.u32(this.code!.commandsPointer)) return;
     const there = this.read(sites.bagBlock, 2);
-    if (!there || (there[0] | (there[1] << 8)) !== 0xd01d) return; // aún no está cargado
+    if (!there || (there[0] | (there[1] << 8)) !== sites.bagShut) return; // aún no está cargado
     this.catching = true;
     const program = this.program!;
     const words = [sites.targetMenu, sites.randomTarget, sites.freeTail, sites.exit, sites.deleteBall, sites.memoInBattle];
     [OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall, OV.memoInBattle].forEach((i, k) => this.w32(program.ov + i * 4, words[k] | 1));
+    this.w32(program.ov + OV.act * 4, sites.act);
+    this.w32(program.ov + OV.pickTarget * 4, sites.pickTarget);
     this.write(program.throws, new Uint8Array(4 + MAX_THROWS * 4));
     this.write(program.catches, new Uint8Array(4 + MAX_CATCHES * CATCH.size));
     this.deps.memory.writeCode(this.deps.region, catchPatches(sites, { target: program.catchTarget, aim: program.catchAim, start: program.catchStart, caught: program.catchCaught }));

@@ -483,10 +483,15 @@ describe('Platino (#212, #217)', () => {
     if (isUnavailable(wild)) throw new Error(wild.reason);
     expect(wild.here()).toMatchObject({ groups: [{ method: 'grass', mons: [{ species: 396, chance: 60 }, { species: 104, chance: 40 }] }, { method: 'grass', variant: 'swarm', active: true }] });
     for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
-    for (const key of [PLAYER_BATTLE, LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
-    // El motivo lo lee el jugador, en el aviso de la app y en el panel que se abre al hablar con un amigo.
-    expect(caps.get(PLAYER_BATTLE)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    for (const key of [LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
+    // El motivo lo lee el jugador, en el aviso de la app.
+    expect(caps.get(PARTY_CARE)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    const duo = caps.get(DUO_BATTLE);
+    expect(!isUnavailable(duo) && typeof duo.wildReady).toBe('function');
     expect(Buffer.compare(view.raw, before)).toBe(0);
+    // Los combates entre jugadores, con la ROM: solo contra otro Diamante o Perla (#275).
+    const player = activate(match, view, 'ADAS', true, { read: async () => new Uint8Array() }).get(PLAYER_BATTLE);
+    expect(!isUnavailable(player) && player.status()).toMatchObject({ rules: 'dp', format: 'pk4' });
   });
 
   test.each([

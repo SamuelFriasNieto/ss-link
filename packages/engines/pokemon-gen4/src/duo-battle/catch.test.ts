@@ -24,6 +24,9 @@ describe('los sitios del código de combate para capturar', () => {
       memo: 0x020720fc,
       caughtFlag: 0x0202a434,
       seenFlag: 0x0202a36c,
+      bagShut: 0xd01d,
+      act: 13,
+      pickTarget: 6,
     });
   });
 
@@ -41,6 +44,25 @@ describe('los sitios del código de combate para capturar', () => {
     });
     for (const name of ['targetMenu', 'deleteBall', 'memoInBattle', 'partyAdd', 'findBox', 'placeInBox', 'dexCaughtInBattle', 'memo', 'caughtFlag', 'seenFlag'] as const) expect(pt[name], name).toBe(hgss[name]);
     expect(findCatchSites(overlay({ form: 1, wrong: true }))).toBeNull();
+  });
+
+  test('los de Diamante: otra función para elegir, con sus pasos uno antes (#275)', () => {
+    const [hgss, dp] = [findCatchSites(overlay())!, findCatchSites(overlay({ form: 2 }))!];
+    expect(dp).toMatchObject({
+      bagBlock: AT.selection + 0x28e,
+      bagResult: AT.selection + 0x4c6,
+      bagShut: 0xd020,
+      act: 12,
+      pickTarget: 5,
+      aim: AT.itemInput + 0x14,
+      battler: AT.getPokemon + 0x2e,
+      start: AT.getPokemon + 0x8c,
+      caught: AT.getPokemon + 0x30e,
+      freeTail: AT.getPokemon + 0xad8,
+      exit: AT.getPokemon + 0xb34,
+    });
+    for (const name of ['targetMenu', 'deleteBall', 'memoInBattle', 'partyAdd', 'findBox', 'placeInBox', 'dexCaughtInBattle', 'memo', 'caughtFlag', 'seenFlag'] as const) expect(dp[name], name).toBe(hgss[name]);
+    expect(findCatchSites(overlay({ form: 2, wrong: true }))).toBeNull();
   });
 
   test.each(Object.keys(AT) as (keyof typeof AT)[])('sin %s no se puede capturar', (skip) => {
@@ -88,5 +110,10 @@ describe('lo que se escribe en el código de combate', () => {
     expect(pieces.get(sites.caught)).toEqual(bl(sites.caught, labels.caught));
     // El blanco de la Ball es el elegido (`ctx->battlerIdTarget`), no el primero que quede.
     expect(pieces.get(sites.battler)).toEqual([0x6ef7, 0x46c0, 0x46c0]);
+  });
+
+  test('el salto que abre la mochila va adonde iba el del juego', () => {
+    const dp = findCatchSites(overlay({ form: 2 }))!;
+    expect(catchPatches(dp, labels).filter((p) => p.address === dp.bagBlock).map((p) => halves(p.bytes))).toEqual([[0xe020]]);
   });
 });

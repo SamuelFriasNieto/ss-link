@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { playerScreens } from './player-screens';
 
-import { screens } from '../test/player-overlay';
+import { diamondScreens, screens } from '../test/player-overlay';
 
 it('salta las dos pantallas conservando el bloque del récord', () => {
   const overlay = screens();
@@ -19,4 +19,17 @@ it('exige las cinco huellas únicas, los epílogos y las llamadas completas', ()
   const overlay = screens();
   overlay.code.copyWithin(0x200, 16, 48);
   expect(playerScreens(overlay)).toBeNull();
+});
+it('en Diamante, donde los estados salen sin cerrar nada (#275)', () => {
+  const overlay = diamondScreens();
+  const half = (words: Uint8Array) => [...new Uint16Array(words.slice().buffer)];
+  // El último salta de cargar el otro trozo al récord (0x138) y, tras él, a la salida (0x10e).
+  expect(playerScreens(overlay)!.map(p => [p.address - overlay.base, ...half(p.bytes)])).toEqual([
+    [0x1c, 0x46c0], [0x8c, 0x46c0], [0x114, 0xe010, 0x46c0], [0x1c0, 0xe7a5],
+  ]);
+  for (const at of [0x10, 0x20, 0x80, 0x90, 0x100, 0x114, 0x138, 0x1c0]) {
+    const broken = diamondScreens();
+    broken.code[at] ^= 0xff;
+    expect(playerScreens(broken), at.toString(16)).toBeNull();
+  }
 });

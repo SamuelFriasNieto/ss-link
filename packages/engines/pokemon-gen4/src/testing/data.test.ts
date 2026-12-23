@@ -13,13 +13,14 @@ test.each(games.map((g) => g.id))('%s tiene datos de prueba, con las variables d
   for (const map of data.samples) expect(map).toBeLessThan(data.maps);
 });
 
-test('Diamante declara ausente lo que aún no se usa, con su motivo', () => {
-  const { roles, program, linkRecord, scenes, storyBoss } = dataOf('diamond');
+test('Diamante tiene todos los papeles', () => {
+  const { roles, program, linkRecord, grass, scenes, storyBoss } = dataOf('diamond');
   expect(program).toBe('dp');
   expect(storyBoss).toEqual({ key: 'gym-roark' });
   expect(scenes).not.toHaveProperty('ausente');
   expect(roles.approaching).toMatchObject({ trainer: 4, size: 2 });
-  expect(linkRecord).toEqual({ ausente: expect.stringMatching(/#27\d/) });
+  expect(linkRecord).toEqual({ first: 20 });
+  expect(grass).toMatchObject({ map: 342 });
   for (const role of Object.values(roles)) expect(role).not.toHaveProperty('ausente');
 });
 
