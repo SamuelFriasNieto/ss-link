@@ -23,7 +23,7 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
 - **Cuántos bandos:** uno en los combates individuales y en los dobles de un entrenador (con dos huecos en `active`). Dos cuando hay dos entrenadores o unos salvajes en pareja (ADR 0050).
 - **Tu bando (`player`, opcional, #127):** el equipo con el que lucha el combate, en su orden, con tus huecos en el campo (no los de un compañero que luche a tu lado, que tiene su propio equipo). Es opcional para que un motor que no sepa leerlo no tenga que cambiar. Quien enseña tu equipo durante un combate lo toma de aquí y, al acabar, vuelve a `PARTY`, que ya tiene lo que ha volcado el juego. El equipo de combate **no viaja por la sala**: los amigos siguen viendo el de `PARTY`, y el formato de red no cambia.
 - **Sin respaldo de familia** (ADR 0009): dónde está el combate depende de cada juego, así que solo lo ofrece cada motor. El motor da hechos. Qué se enseña, y qué se ha desvelado ya, lo decide cada funcionalidad.
-- **En HG/SS y Platino** (`BattleSystem` de pret):
+- **En HG/SS, Platino y Diamante** (`BattleSystem` de pret):
   - el tipo de combate está en `+0x2C` (`kind` sale del bit `TRAINER`);
   - los equipos, en `+0x68`;
   - los entrenadores, en `+0xAC`, con el nombre en `+0x14`;
@@ -46,4 +46,4 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
 - Otros juegos solo necesitan un motor que ofrezca `BATTLE`; las funcionalidades lo consumen sin saber de qué juego viene.
 - Quien construya un `PartyMon` a mano (tests, `testing`) debe dar la habilidad.
 - La habilidad solo se ve en la tarjeta propia y en la del rival en combate; en la tarjeta de otro jugador no, hasta que se decida ampliar el formato de red con otro ADR.
-- Las posiciones dentro de la estructura son del programa (`game.json`, ADR 0008). Están comprobadas en HeartGold EU, SoulSilver ES y Platino ES y EN: son las mismas.
+- Las posiciones dentro de la estructura son del programa (`game.json`, ADR 0008). Están comprobadas en HeartGold EU, SoulSilver ES, Platino ES y EN y Diamante ES: son las mismas.

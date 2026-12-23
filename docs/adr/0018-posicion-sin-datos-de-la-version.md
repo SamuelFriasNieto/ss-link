@@ -33,4 +33,4 @@ Precisa el ADR 0008: por prefijo ya no funciona solo lo genérico. Los datos de 
 - Cualquier HeartGold o SoulSilver muestra mapa y coordenadas sin añadir datos. Añadir un JSON pasa a ser opcional.
 - Funciona desde el principio de una partida nueva, sin ningún Pokémon: los amigos se ven en el mapa desde la primera habitación. En la pantalla de título el mapa es el 0, que no es un sitio del juego, y no se da posición (tampoco en las versiones conocidas).
 - Comprobado con SoulSilver España, en siete momentos de dos sesiones (encuentra el mismo puntero que está en sus datos) y con una copia de esa ROM con el código de otro idioma. También con una partida nueva de esa copia, en una sala con otra app: el otro jugador la ve en el mapa y la ve andar antes de tener Pokémon. **Falta probarlo con una ROM real de otro idioma.**
-- Vale para HeartGold y SoulSilver. Diamante, Perla y Platino tienen otra forma de bloque y necesitan su propio motor.
+- Vale para HeartGold y SoulSilver. Platino y Diamante tienen su equipo y su posición en otro sitio del bloque, que es dato de su programa (`saveLayout`, ADR 0008): con él vale lo mismo.

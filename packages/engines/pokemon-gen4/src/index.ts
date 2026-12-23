@@ -133,7 +133,7 @@ export const gen4Engine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(OVERWORLD, overworld, 'engine'));
       // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
       if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
-    }
+    } else provided.push(ctx.capabilities.provide(OVERWORLD, unavailable(NOT_YET), 'engine'));
     if (map && watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {

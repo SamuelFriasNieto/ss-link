@@ -1,5 +1,5 @@
 // Comprueba con el juego real lo que lee `BATTLE` (ADR 0024) en un combate de entrenador: en HeartGold y SoulSilver, el
-// sabio Nico de la Torre Bellsprout, con tres Pokémon; en Platino, donde el motor aún solo lee, el joven Michael de la
+// sabio Nico de la Torre Bellsprout, con tres Pokémon; en Platino y en Diamante, un joven de la
 // Ruta 203, con dos (`reader.ts`), sin las opciones que cambian el juego (`--dificultad`, `--buscar` y `--exp`). Mira que sea de entrenador, con un bando, su nombre, su equipo entero y el
 // primero en el campo; y que, al caer ese, el campo pase a otro. En todo el combate, el que está en el campo según
 // `BATTLE` tiene que ser el que recibe los golpes (#128, `field.ts`): con `--dificultad Harder`, Pegaso saca fuera de

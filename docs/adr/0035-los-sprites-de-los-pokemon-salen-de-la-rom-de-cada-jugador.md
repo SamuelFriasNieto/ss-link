@@ -35,7 +35,8 @@ El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por e
 ## Consecuencias
 
 - En los tests y en el repositorio no entra nada sacado de una ROM: `@ss-link/system-nds/testing` construye ROMs de mentira.
-- `tools/sprites` lo comprueba con el juego real: saca todos los iconos y compara dieciocho, píxel a píxel, con el menú de equipo. Hay que pasarla al tocar `sprites/`. Se ha pasado con SoulSilver ES y con Platino ES y EN; el sitio de los archivos en HeartGold viene de `pret/pokeheartgold`. La ROM de Platino trae también los paquetes de Diamante y Perla, con casi el mismo nombre: los suyos empiezan por `pl_`.
+- `tools/sprites` lo comprueba con el juego real: saca todos los iconos y compara dieciocho, píxel a píxel, con el menú de equipo. Hay que pasarla al tocar `sprites/`. Se ha pasado con SoulSilver ES, con Platino ES y EN y con Diamante ES; el sitio de los archivos en HeartGold viene de `pret/pokeheartgold`. La ROM de Platino trae también los paquetes de Diamante y Perla, con casi el mismo nombre: los suyos empiezan por `pl_`.
+- Una forma que la ROM no trae (Diamante no tiene las que añadió Platino, como Giratina Origen) sale con el icono normal de su especie.
 - Un variocolor sale con su icono normal, como en el menú del juego.
 - El icono va quieto: de sus dos fotogramas se usa el primero.
 - El huevo de un amigo con una versión anterior de la app sale como el Pokémon que lleva dentro, porque esa versión no dice que es un huevo (su especie ya viajaba).
