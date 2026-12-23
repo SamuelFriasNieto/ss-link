@@ -24,24 +24,63 @@ const CHANNELS = 0x03806eac;
 
 const branch = (op: number, from: number, to: number) => (op | (((to - from - 8) >> 2) & 0xffffff)) >>> 0;
 const call = (from: number, to: number) => branch(0xeb000000, from, to);
-const timerWords = Array.from({ length: 71 }, (_, i) => (0xe0800000 + i * 0x1003) >>> 0);
-timerWords[14] = call(TIMER_AT + 14 * 4, PITCH_TABLE_AT);
-const psgWords = Array.from({ length: 43 }, (_, i) => (0xe0400000 + i * 0x2005) >>> 0);
-psgWords[23] = call(PSG_AT + 23 * 4, DECAY_AT);
-psgWords.splice(38, 5, MASTER_PAN, CHANNELS, CHANNELS + 0x14, CHANNELS + 4, 0xfff5);
-const known: KnownDriver = {
-  timer: { head: timerWords.slice(0, 4), words: 71, varies: [14], hash: fingerprint(timerWords, [14]) },
-  square: { head: psgWords.slice(0, 4), words: 43, varies: [23, 38, 39, 40, 41], hash: fingerprint(psgWords, [23, 38, 39, 40, 41]) },
-};
-const beatWords = [0xe59fc00c, 0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe12fff1c, SEND, QUEUE];
-const startWords = [LOADED_AT + BEAT_AT, 0xaa8, ALARM];
-/** En qué registro lleva el canal quien pide su tono: r5 en HeartGold y SoulSilver, r4 en Platino. */
-type ChannelRegister = 4 | 5;
 const LOAD_TYPE = { 4: 0xe5d41001, 5: 0xe5d51001 }; // ldrb r1, [r4 o r5, #1]
-/** Quien pide el tono de un canal y le quita los dos últimos bits si es de onda cuadrada. */
-const toneCallWords = (channelIn: ChannelRegister) => [call(TONE_CALL_AT, TIMER_AT), LOAD_TYPE[channelIn], 0xe3510001, 0x059f10d8, 0x00000001];
-/** Quien pone a sonar un canal de onda cuadrada, y quien lo hace porque el juego lo pide a mano. */
-const psgCallWords = [0xe58d1004, 0xe5981044, 0xe1a03443, call(PSG_CALL_AT + 12, PSG_AT), 0, call(PSG_CALL_AT + 20, PSG_AT)];
+/** En qué registro lleva el canal quien pide su tono: r5 en HeartGold, SoulSilver y Diamante, r4 en Platino. */
+type ChannelRegister = 4 | 5;
+
+/** Una versión del programa de sonido: lo mismo, compilado de otra manera (cuánto ocupa cada función, y dónde está cada dato). */
+function form(
+  timer: { words: number; pitchTable: number },
+  square: { words: number; decay: number; masterPan: number; channels: number; volumes: number; pans: number },
+  { beat, bits, beforeSquare }: { beat: number[]; bits: number; beforeSquare: number[] },
+) {
+  const timerWords = Array.from({ length: timer.words }, (_, i) => (0xe0800000 + i * 0x1003) >>> 0);
+  timerWords[timer.pitchTable] = call(TIMER_AT + timer.pitchTable * 4, PITCH_TABLE_AT);
+  const psgWords = Array.from({ length: square.words }, (_, i) => (0xe0400000 + i * 0x2005) >>> 0);
+  psgWords[square.decay] = call(PSG_AT + square.decay * 4, DECAY_AT);
+  psgWords[square.masterPan] = MASTER_PAN;
+  psgWords[square.channels] = CHANNELS;
+  psgWords[square.volumes] = CHANNELS + 0x14;
+  psgWords[square.pans] = CHANNELS + 4;
+  const { decay, masterPan, channels, volumes, pans } = square;
+  const known: KnownDriver = {
+    timer: { head: timerWords.slice(0, 4), hash: fingerprint(timerWords, [timer.pitchTable]), ...timer },
+    square: { head: psgWords.slice(0, 4), hash: fingerprint(psgWords, [decay, masterPan, channels, volumes, pans]), ...square },
+    beat: { code: beat.slice(0, 5), send: beat.indexOf(SEND) },
+    bits,
+    beforeSquare,
+  };
+  /** Quien pide el tono de un canal y le quita los dos últimos bits si es de onda cuadrada. */
+  const toneCallWords = (channelIn: ChannelRegister) => [call(TONE_CALL_AT, TIMER_AT), LOAD_TYPE[channelIn], 0xe3510001, bits, 0x00000001];
+  const driver: [number, number[]][] = [
+    [TIMER_AT, timerWords],
+    [BEAT_AT, beat],
+    [START_AT, startWords],
+    [SEND_AT, [0xe92d41f0]], // push {…}: empieza una función
+    [TONE_CALL_AT, toneCallWords(5)],
+    [PSG_AT, psgWords],
+    // Quien pone a sonar un canal de onda cuadrada, y quien lo hace porque el juego lo pide a mano.
+    [PSG_CALL_AT, [...beforeSquare, call(PSG_CALL_AT + 12, PSG_AT), 0, call(PSG_CALL_AT + 20, PSG_AT)]],
+  ];
+  return { known, driver, timerWords, beatWords: beat, toneCallWords, timerSize: timer.words, squareSize: square.words };
+}
+type Form = ReturnType<typeof form>;
+const startWords = [LOADED_AT + BEAT_AT, 0xaa8, ALARM];
+
+/** La de HeartGold, SoulSilver y Platino. */
+const LATER = form(
+  { words: 71, pitchTable: 14 },
+  { words: 43, decay: 23, masterPan: 38, channels: 39, volumes: 40, pans: 41 },
+  { beat: [0xe59fc00c, 0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe12fff1c, SEND, QUEUE], bits: 0x059f10d8, beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443] },
+);
+/** La de Diamante: el aviso del compás carga antes la cola que a quién llama. */
+const EARLIER = form(
+  { words: 73, pitchTable: 15 },
+  { words: 46, decay: 25, masterPan: 42, channels: 44, volumes: 43, pans: 41 },
+  { beat: [0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe59fc004, 0xe12fff1c, QUEUE, SEND], bits: 0x059f10dc, beforeSquare: [0xe5991044, 0xe20320ff, 0xe1a03443] },
+);
+const FORMS: [string, Form][] = [['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER]];
+const { known, driver: DRIVER, timerWords, beatWords } = LATER;
 
 function romWith(blocks: [number, number[]][]): Uint8Array {
   const rom = new Uint8Array(0x2000);
@@ -51,23 +90,14 @@ function romWith(blocks: [number, number[]][]): Uint8Array {
   for (const [at, words] of blocks) words.forEach((w, i) => view.setUint32(ARM7_AT + at + i * 4, w, true));
   return rom;
 }
-const DRIVER: [number, number[]][] = [
-  [TIMER_AT, timerWords],
-  [BEAT_AT, beatWords],
-  [START_AT, startWords],
-  [SEND_AT, [0xe92d41f0]], // push {…}: empieza una función
-  [TONE_CALL_AT, toneCallWords(5)],
-  [PSG_AT, psgWords],
-  [PSG_CALL_AT, psgCallWords],
-];
-const driverWith = (channelIn: ChannelRegister): [number, number[]][] => [...DRIVER, [TONE_CALL_AT, toneCallWords(channelIn)]];
+const driverWith = (f: Form, channelIn: ChannelRegister): [number, number[]][] => [...f.driver, [TONE_CALL_AT, f.toneCallWords(channelIn)]];
 /** El programa sin alguna de sus partes. */
 const without = (...at: number[]) => DRIVER.filter(([a]) => !at.includes(a));
 
 /** El programa ya parcheado, cargado donde lo pone el juego, con el ritmo `factor` escrito (o sin escribir). */
-function patched(factor: number | null, channelIn: ChannelRegister = 5) {
-  const rom = romWith(driverWith(channelIn));
-  const pacing = soundPacing(rom, known)!;
+function patched(f: Form, factor: number | null, channelIn: ChannelRegister = 5) {
+  const rom = romWith(driverWith(f, channelIn));
+  const pacing = soundPacing(rom, [f.known])!;
   for (const p of pacing.patches) rom.set(p.bytes, p.offset);
   const code = new DataView(rom.buffer, ARM7_AT);
   const ram = new Map<number, number>();
@@ -100,8 +130,8 @@ const PCM = 0;
 const SQUARE = 1;
 const NOISE = 2;
 
-function calcTimer(timer: number, pitch: number, factor: number | null, type = PCM, channelIn: ChannelRegister = 5): number {
-  const { cpu, ram } = patched(factor, channelIn);
+function calcTimer(f: Form, timer: number, pitch: number, factor: number | null, type = PCM, channelIn: ChannelRegister = 5): number {
+  const { cpu, ram } = patched(f, factor, channelIn);
   const channel = 0x03807000;
   ram.set(channel, type << 8);
   cpu.calls.set(LOADED_AT + PITCH_TABLE_AT, (r) => (r[0] = pitchTable(r[0])));
@@ -119,40 +149,40 @@ function calcTimer(timer: number, pitch: number, factor: number | null, type = P
 const TIMERS = [0, 1, 16, 379, 512, 1024, 2048, 8006, 30000, 0xffff];
 const PITCHES = [0, 1, -1, 64, -64, 767, 768, 769, -767, -768, -769, 1536, -1536, 5000, -5000, 9000, -9000, 30000, -30000];
 
-describe('soundPacing: el tono de cada nota', () => {
+describe.each(FORMS)('soundPacing: el tono de cada nota (%s)', (_form, f) => {
   test('sin ritmo escrito, o a 1×, da lo mismo que el programa original', () => {
     for (const t of TIMERS) {
       for (const p of PITCHES) {
-        expect(calcTimer(t, p, null), `${t} ${p}`).toBe(expected(t, p));
-        expect(calcTimer(t, p, 1), `${t} ${p}`).toBe(expected(t, p));
+        expect(calcTimer(f, t, p, null), `${t} ${p}`).toBe(expected(t, p));
+        expect(calcTimer(f, t, p, 1), `${t} ${p}`).toBe(expected(t, p));
       }
     }
   });
 
   test.each([[0.5], [1.5], [2.5], [4], [5]])('a %s×, cada nota dura eso de más', (factor) => {
-    for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(t, p, factor, NOISE), `${t} ${p}`).toBe(expected(t, p, factor));
+    for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(f, t, p, factor, NOISE), `${t} ${p}`).toBe(expected(t, p, factor));
   });
 
   test.each([[0.5], [1], [2.5], [4], [5]])('a %s×, el de una onda cuadrada es la cuarta parte: cada ciclo se dibuja con cuatro veces más pasos', (factor) => {
-    for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(t, p, factor, SQUARE), `${t} ${p}`).toBe(expected(t, p, factor / 4));
+    for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(f, t, p, factor, SQUARE), `${t} ${p}`).toBe(expected(t, p, factor / 4));
   });
 });
 
 describe('soundPacing: el canal en otro registro (Platino, #182)', () => {
   test.each([[PCM, 1], [NOISE, 1], [SQUARE, 1 / 4]])('un canal de tipo %i, a su ritmo', (type, part) => {
-    for (const factor of [1, 2.5, 4]) for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(t, p, factor, type, 4), `${t} ${p}`).toBe(expected(t, p, factor * part));
+    for (const factor of [1, 2.5, 4]) for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(LATER, t, p, factor, type, 4), `${t} ${p}`).toBe(expected(t, p, factor * part));
   });
 
   test('en cualquier otro registro, no hace nada', () => {
-    expect(soundPacing(romWith([...DRIVER, [TONE_CALL_AT + 4, [0xe5d61001]]]), known)).toBeNull();
+    expect(soundPacing(romWith([...DRIVER, [TONE_CALL_AT + 4, [0xe5d61001]]]), [known])).toBeNull();
   });
 });
 
-describe('soundPacing: las ondas cuadradas', () => {
+describe.each(FORMS)('soundPacing: las ondas cuadradas (%s)', (_form, f) => {
   const CLOCK = 16756991;
   /** Pone a sonar el canal 9 y devuelve lo que se ha escrito en el chip de sonido. */
   function setup({ duty = 3, timer = 1000, volume = 100, divisor = 2, pan = 64, masterPan = -1, decay = 0, direct = false } = {}) {
-    const { cpu, ram } = patched(4);
+    const { cpu, ram } = patched(f, 4);
     const stack = 0x0380fe00;
     ram.set(stack, timer);
     ram.set(stack + 4, pan);
@@ -199,19 +229,19 @@ describe('soundPacing: las ondas cuadradas', () => {
 
   // El choque contra una pared de HeartGold y SoulSilver: con 8 pasos, su temporizador no cabe en 16 bits desde 2,5×.
   test.each([[1], [2], [3], [4], [5]])('a %s×, un golpe grave de 80 Hz sigue siendo de 80 Hz', (factor) => {
-    const timer = calcTimer(26183, 0, factor, SQUARE);
+    const timer = calcTimer(f, 26183, 0, factor, SQUARE);
     expect((CLOCK / (timer * 32)) * factor).toBeCloseTo(80, 0);
   });
 
   test('no se le quitan bits al temporizador: con 32 pasos se notaría en los agudos', () => {
-    const { cpu } = patched(1);
+    const { cpu } = patched(f, 1);
     expect(cpu.load(LOADED_AT + TONE_CALL_AT + 16)).toBe(0xe1a00000); // no hace nada
   });
 });
 
-describe('soundPacing: el compás', () => {
+describe.each(FORMS)('soundPacing: el compás (%s)', (_form, f) => {
   const beat = (factor: number | null) => {
-    const { cpu, ram } = patched(factor);
+    const { cpu, ram } = patched(f, factor);
     let sent: number[] = [];
     cpu.calls.set(SEND, (r) => (sent = [r[0], r[1], r[2]]));
     runArm(cpu, LOADED_AT + BEAT_AT);
@@ -234,17 +264,17 @@ describe('soundPacing: el compás', () => {
 });
 
 describe('soundPacing: solo toca lo que reconoce', () => {
-  test('los cambios caen dentro de las funciones reconocidas y no pisan nada más', () => {
-    const before = romWith(DRIVER);
-    const after = romWith(DRIVER);
-    for (const p of soundPacing(before, known)!.patches) after.set(p.bytes, p.offset);
+  test.each(FORMS)('los cambios caen dentro de las funciones reconocidas y no pisan nada más (%s)', (_form, f) => {
+    const before = romWith(f.driver);
+    const after = romWith(f.driver);
+    for (const p of soundPacing(before, [f.known])!.patches) after.set(p.bytes, p.offset);
     const changed = [...after.keys()].filter((i) => after[i] !== before[i]).map((i) => i - ARM7_AT);
     expect(changed.length).toBeGreaterThan(0);
     const places = [
-      [TIMER_AT, 71],
+      [TIMER_AT, f.timerSize],
       [BEAT_AT, 1],
       [TONE_CALL_AT + 16, 1],
-      [PSG_AT, 43],
+      [PSG_AT, f.squareSize],
       [PSG_CALL_AT + 12, 1],
     ];
     for (const i of changed) expect(places.some(([at, words]) => i >= at && i < at + words * 4), i.toString(16)).toBe(true);
@@ -252,8 +282,14 @@ describe('soundPacing: solo toca lo que reconoce', () => {
 
   test('no cambia la ROM que se le pasa', () => {
     const rom = romWith(DRIVER);
-    soundPacing(rom, known);
+    soundPacing(rom, [known]);
     expect(rom).toEqual(romWith(DRIVER));
+  });
+
+  test('de las formas conocidas, usa la del juego; con las piezas de dos mezcladas, ninguna', () => {
+    const both = [LATER.known, EARLIER.known];
+    for (const [, f] of FORMS) expect(soundPacing(romWith(f.driver), both)!.patches).toEqual(soundPacing(romWith(f.driver), [f.known])!.patches);
+    expect(soundPacing(romWith([...EARLIER.driver, [BEAT_AT, LATER.beatWords]]), both)).toBeNull();
   });
 
   const other = (i: number) => timerWords.map((w, k) => (k === i ? (w ^ 1) >>> 0 : w));
@@ -275,13 +311,13 @@ describe('soundPacing: solo toca lo que reconoce', () => {
     ['con dos compases posibles', [...DRIVER, [0x540, beatWords], [0x580, [LOADED_AT + 0x540, 0xaa8, ALARM]]]],
     ['con una alarma fuera de la memoria del sonido', [...DRIVER, [START_AT, [LOADED_AT + BEAT_AT, 0xaa8, 0x1234]]]],
   ])('%s, no hace nada', (_name, blocks) => {
-    expect(soundPacing(romWith(blocks), known)).toBeNull();
+    expect(soundPacing(romWith(blocks), [known])).toBeNull();
   });
 
   test('una cabecera que apunta fuera de la ROM tampoco', () => {
     const rom = romWith(DRIVER);
     new DataView(rom.buffer).setUint32(0x3c, 0x7fffffff, true);
-    expect(soundPacing(rom, known)).toBeNull();
-    expect(soundPacing(new Uint8Array(16), known)).toBeNull();
+    expect(soundPacing(rom, [known])).toBeNull();
+    expect(soundPacing(new Uint8Array(16), [known])).toBeNull();
   });
 });
