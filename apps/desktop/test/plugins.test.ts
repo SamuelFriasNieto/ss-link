@@ -46,7 +46,7 @@ test('con Platino, todas las funcionalidades están disponibles y la columna no 
   session.dispose();
 });
 
-// A Diamante aún le faltan la historia y los combates en pareja, y tampoco depende de eso ninguna funcionalidad entera.
+// A Diamante aún le faltan los combates en pareja, y tampoco depende de eso ninguna funcionalidad entera.
 test('con Diamante, todas las funcionalidades están disponibles y la columna no avisa de nada', () => {
   const session = sessionOf('ADAS');
   expect(session.features.map((f) => f.id)).toContain('friends-on-map');
