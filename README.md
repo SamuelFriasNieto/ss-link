@@ -126,7 +126,7 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 
 ### Experiencia para el resto del equipo
 
-Con HeartGold, SoulSilver o Platino, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
+Con HeartGold, SoulSilver, Platino o Diamante, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
 
 - El juego hace el resto: el mensaje de cada uno, los niveles, los movimientos y las evoluciones.
 - Los puntos de esfuerzo van enteros. Los huevos, los debilitados y los de nivel 100 no ganan nada.
@@ -139,7 +139,7 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 
 **Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la experiencia para el resto del equipo y el tope de nivel, la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. A quien juega a Platino como tú lo ves además en el mapa y le puedes hablar con la A y retarlo a un combate, aunque su juego esté en otro idioma (en el Subsuelo no). Con otro jugador de Platino puedes hacer la historia en pareja: los líderes, el rival, los jefes del Team Galaxia y los entrenadores corrientes. También los combates en pareja contra entrenadores, y la Liga: si los dos habláis con el mismo miembro, lucháis juntos y cuenta en las dos partidas. Se puede elegir la dificultad y el nivel de los contrarios, en pareja y a solas. Y los salvajes en pareja: si tu pareja está cerca cuando te sale uno en la hierba o en el agua, entra sola y lucháis contra dos, que podéis capturar. Con el Pokéradar en marcha, un Repelente puesto o en el Gran Pantano, cada uno sigue a solas.
 
-**Pokémon Diamante.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), el sonido a su ritmo, la sala, el chat, y el equipo y el sitio de tus amigos, jueguen a lo que jueguen. A quien juega a Diamante o a Platino lo ves además en el mapa y le puedes hablar con la A. Con quien juega a Diamante puedes compartir la historia; con quien juega a Platino, no. Aún no hay combates en pareja ni retos.
+**Pokémon Diamante.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), el sonido a su ritmo, la experiencia para el resto del equipo y el tope de nivel, la sala, el chat, y el equipo y el sitio de tus amigos, jueguen a lo que jueguen. A quien juega a Diamante o a Platino lo ves además en el mapa y le puedes hablar con la A. Con quien juega a Diamante puedes hacer la historia en pareja, con los combates contra entrenadores y la Liga; con quien juega a Platino, no. Se puede elegir la dificultad y el nivel de los contrarios, en pareja y a solas. Los líderes, el Alto Mando y Cintia no llevan Pokémon de más con ninguna dificultad, porque en Diamante solo tienen un equipo; sus niveles sí se ajustan. Aún no hay salvajes en pareja ni retos entre jugadores.
 
 **Amigos en el mapa.** Con HeartGold, SoulSilver, Platino o Diamante, en cualquier idioma que la app reconozca, los demás jugadores de la sala que estén en tu región andan por tu juego como un personaje más. En HeartGold y SoulSilver, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
@@ -167,7 +167,7 @@ En Platino, al recibir a Brega, a Mananti o a Acerón, la historia sigue en la p
 - **Unirme siempre sin preguntar** se recuerda con la pareja. Se quita con **Preguntarme antes**, debajo de ella.
 - Si se corta la conexión menos de 20 segundos, solo hay que esperar. Si se va el compañero, el juego elige por sus Pokémon hasta el final. Si se va el que fue retado, el compañero vuelve a su mapa como estaba.
 - No se unen el primer combate contra el rival, los que el juego deja perder ni los que ya llevan a alguien de la historia a tu lado, como Lance.
-- En Platino, mientras alguien de la historia camina contigo (como en el Bosque Vetusto) tus combates son los del juego, y tampoco te puedes unir a los de tu pareja: el panel te lo dice.
+- En Platino y Diamante, mientras alguien de la historia camina contigo (como en el Bosque Vetusto) tus combates son los del juego, y tampoco te puedes unir a los de tu pareja: el panel te lo dice.
 
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 

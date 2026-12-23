@@ -27,7 +27,7 @@ en `here.level` (0039 no cambia, 0057 admite este entero opcional de 1 a 100).
 El retado toma una copia en `fightTogether(settings, partnerLevel)`.
 El nivel de la pareja es el menor de ambos máximos.
 
-En HG/SS y en Platino, el retado amplía los equipos en la copia reversible del combate antes
+En HG/SS, Platino y Diamante, el retado amplía los equipos en la copia reversible del combate antes
 de repartirlos. Los añadidos se crean sin objeto, con IV medios y personalidad
 estable por entrenador y hueco. Tras el reparto o el préstamo sube los niveles
 hasta el objetivo, como máximo 100, sin cambiar especie. Conserva los movimientos
@@ -35,7 +35,8 @@ propios de los originales y recalcula los demás. El premio se calcula antes.
 El cartucho queda en manos del juego.
 
 Los añadidos salen de los equipos posteriores del mismo personaje. Un jefe cuyos otros equipos llevan las mismas
-especies (en Platino, el Alto Mando, Cintia y Saturno) no gana ninguno.
+especies (en Platino, el Alto Mando, Cintia y Saturno), o que no tiene otros (en Diamante, los líderes, el Alto Mando y
+Cintia), no gana ninguno: solo se ajustan sus niveles.
 
 ### A solas (#119)
 
@@ -46,7 +47,7 @@ sea null), el motor retiene los combates de entrenador también sin pareja, y `f
 aplica antes de soltarlo. Así, todo camino que acaba a solas (la pareja dice que no, no contesta, está ocupada o no hay
 pareja) recibe la dificultad sin tocarlo.
 
-En HG/SS y en Platino, `asAlone` amplía en la copia reversible del combate (hasta 6 con un entrenador, 3 por equipo con dos) y sube
+En HG/SS, Platino y Diamante, `asAlone` amplía en la copia reversible del combate (hasta 6 con un entrenador, 3 por equipo con dos) y sube
 los niveles al más alto del equipo, sin huevos, más el desfase. No reparte ni conecta. Ante un fallo, el combate vuelve a
 como estaba y se pelea como en el juego. Los combates con acompañante, los salvajes y la Torre Batalla quedan como en el
 juego. El premio lo calcula el juego con el nivel del último Pokémon del entrenador, así que a solas se gana más: se

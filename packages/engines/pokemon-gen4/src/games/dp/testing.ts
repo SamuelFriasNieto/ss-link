@@ -191,7 +191,8 @@ export const dp: TestData = {
     // El rival de la Ruta 203, con Turtwig: Starly y Turtwig, y de más, Buizel, Ponyta, Heracross y Munchlax.
     boss: { trainer: 247, hard: [396, 387, 418, 77], harder: [396, 387, 418, 77, 214, 446] },
     // Ciudad Jubileo: Maya o León, a tu lado, contra los dos reclutas que molestan a Serbal.
-    companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [408, 442, 443], trainers: [414, 415] },
+    // La 531 enseña a los payasos: el guion los quita, y sin ellos se queda parado (en el juego salen tras la Escuela de Entrenadores).
+    companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [408, 442, 443, 531], trainers: [414, 415] },
     // Ciudad Rocavelo: los mismos, que esperan a que les hables ante el almacén de los Galaxia. Aquí no hay variable: el guion pone una marca.
     secondCompanion: { map: 132, x: 695, y: 596, walk: 'RIGHT', facing: 3, flag: 257, value: 0, won: 1, before: [[16666, 2]], flags: [], clear: [454, 477], trainers: [848, 849] },
     // Alecrán: al entrar, la escena sube dos casillas, hasta él.
