@@ -180,7 +180,7 @@ export const pt: TestData = {
   VARS: 0xdc0,
   FLAGS: 0xdc0 + 288 * 2,
   NOWHERE: 0,
-  linkRecord: 20,
+  linkRecord: { first: 20 },
   clear: 0x964,
   maps: 593,
   samples: [3, 411],

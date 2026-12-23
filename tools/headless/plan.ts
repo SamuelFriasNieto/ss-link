@@ -6,13 +6,18 @@ export type Button = (typeof BUTTONS)[number];
 export type PlanStep =
   | { wait: number }
   | { press: Button[]; frames: number; after: number }
+  /** Toca la pantalla de abajo, en sus píxeles: x de 0 a 255, y de 0 a 191. */
+  | { touch: [number, number]; frames: number; after: number }
   | { shot: string }
-  | { dump: string };
+  | { dump: string }
+  /** Copia lo que hay guardado en el cartucho a un `.sav`. */
+  | { save: string };
 
-const ACTIONS = ['wait', 'press', 'shot', 'dump'] as const;
+const ACTIONS = ['wait', 'press', 'touch', 'shot', 'dump', 'save'] as const;
 /** Claves permitidas en cada tipo de paso, además de la propia acción. */
-const MODIFIERS: Record<(typeof ACTIONS)[number], string[]> = { wait: [], press: ['frames', 'after'], shot: [], dump: [] };
+const MODIFIERS: Record<(typeof ACTIONS)[number], string[]> = { wait: [], press: ['frames', 'after'], touch: ['frames', 'after'], shot: [], dump: [], save: [] };
 const SAFE_NAME = /^[\w.-]+$/;
+const SCREEN = [256, 192];
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
 
 /**
@@ -35,18 +40,24 @@ export function parsePlan(json: unknown): PlanStep[] {
       if (!isCount(step.wait)) throw new Error(`${where}: wait debe ser un entero >= 0`);
       return { wait: step.wait as number };
     }
-    if (action === 'press') {
+    if (action === 'press' || action === 'touch') {
+      const frames = step.frames ?? 6;
+      const after = step.after ?? 0;
+      if (!isCount(frames) || !isCount(after)) throw new Error(`${where}: frames y after deben ser enteros >= 0`);
+      const times = { frames: frames as number, after: after as number };
+      if (action === 'touch') {
+        const at = step.touch;
+        if (!Array.isArray(at) || at.length !== 2 || !at.every((v, i) => isCount(v) && v < SCREEN[i])) throw new Error(`${where}: touch debe ser [x, y] en la pantalla de abajo (256 × 192)`);
+        return { touch: [at[0], at[1]], ...times };
+      }
       if (typeof step.press !== 'string') throw new Error(`${where}: press debe ser texto, p. ej. "A" o "A+B"`);
       const buttons = step.press.split('+');
       const bad = buttons.find((b) => !BUTTONS.includes(b as Button));
       if (bad !== undefined) throw new Error(`${where}: el botón "${bad}" no existe (válidos: ${BUTTONS.join(', ')})`);
-      const frames = step.frames ?? 6;
-      const after = step.after ?? 0;
-      if (!isCount(frames) || !isCount(after)) throw new Error(`${where}: frames y after deben ser enteros >= 0`);
-      return { press: buttons as Button[], frames: frames as number, after: after as number };
+      return { press: buttons as Button[], ...times };
     }
     const name = step[action];
     if (typeof name !== 'string' || !SAFE_NAME.test(name)) throw new Error(`${where}: ${action} debe ser un nombre de archivo sin rutas`);
-    return action === 'shot' ? { shot: name } : { dump: name };
+    return action === 'shot' ? { shot: name } : action === 'dump' ? { dump: name } : { save: name };
   });
 }

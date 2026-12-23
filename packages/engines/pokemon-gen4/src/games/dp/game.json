@@ -1,0 +1,32 @@
+{
+  "world": "sinnoh",
+  "hiddenMaps": [],
+  "wildTable": "sinnoh",
+  "maps": 559,
+  "archives": {"messages": "msgdata/msg.narc", "icons": "poketool/icongra/poke_icon.narc", "personal": "poketool/personal/personal.narc", "growth": "poketool/personal/growtbl.narc", "evolutions": "poketool/personal/evo.narc", "trainers": "poketool/trainer/trdata.narc", "teams": "poketool/trainer/trpoke.narc"},
+  "textFiles": {"move": 588, "ability": 552, "item": 344, "place": 382},
+  "field": {"size": 184, "taskman": 16, "location": 28, "camera": 32, "matrix": 40, "objects": 52, "running": 100, "events": 20, "save": 12},
+  "object": {"size": 296, "flags": 0, "id": 8, "map": 12, "sprite": 16, "facing": 40, "param": 56, "x": 100, "z": 108, "position": 112, "order": 164, "step": 168, "task": 176},
+  "eventsEncounters": 2336,
+  "wildSpecial": {
+    "pages": {"at": 131620, "size": 16, "location": 8, "data": 532},
+    "encounters": {"part": 25, "marsh": 0, "swarm": 4, "garden": 12, "swarmEnabled": 271},
+    "national": {"part": 7, "at": 313},
+    "archive": "arc/encdata_ex.narc",
+    "lists": {"garden": 8, "marshNational": 9, "marshLocal": 10},
+    "swarmMaps": [342, 343, 344, 350, 353, 354, 356, 373, 380, 382, 383, 385, 388, 392, 395, 399, 400, 469, 403, 406, 407, 471, 312, 315, 318, 200, 203, 204],
+    "gardenMap": 287,
+    "marshMaps": [504, 505, 506, 507, 508, 509]
+  },
+  "storyId": "dp",
+  "rules": "dp",
+  "saveLayout": {"party": 676, "location": 5196},
+  "varsFlags": {"at": 4016, "vars": 288, "varBase": 16384, "flags": 2912},
+  "trainerFlagBase": 1360,
+  "battleLayout": {"type": 44, "context": 48, "player": 104, "opponent": 108, "ally": 112, "others": 116, "trainers": 172},
+  "battleContext": {"selected": 8604},
+  "halves": [0, 262144],
+  "footer": {"size": 20, "count": 0, "partCount": 4, "length": 8, "crc": 18},
+  "blockHeader": 532,
+  "cartridgeSize": 49408
+}

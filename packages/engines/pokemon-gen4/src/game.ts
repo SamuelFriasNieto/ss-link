@@ -1,5 +1,6 @@
 import type { EngineMatch } from '@ss-link/core';
 import raw from './games/hgss/game.json';
+import dp from './games/dp/game.json';
 import pt from './games/pt/game.json';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
@@ -11,6 +12,9 @@ export const games = [
   // Reducida: la original pasa del tamaño que admite la app.
   { id: 'platinum', name: 'Pokémon Platino', prefixes: ['CPU'],
     coverUrl: covers + 'thumb/f/f4/latest/20211108120853/Carátula_Pokémon_Platino_(ESP).png/800px-Carátula_Pokémon_Platino_(ESP).png' },
+  // Perla comparte programa con Diamante (`games/dp/`), pero no se anuncia hasta probarla con su ROM.
+  { id: 'diamond', name: 'Pokémon Diamante', prefixes: ['ADA'],
+    coverUrl: covers + '9/94/latest/20211108123315/Pokémon_Diamante.png' },
 ];
 
 // El esquema es independiente de los valores del fichero.
@@ -54,7 +58,7 @@ function natural(value: unknown, key: string) {
 }
 
 /**
- * Lo que cambia los salvajes de un mapa y no está en su tabla (Platino): los encuentros especiales de la partida
+ * Lo que cambia los salvajes de un mapa y no está en su tabla (Sinnoh): los encuentros especiales de la partida
  * (`SpecialEncounter`), la Pokédex Nacional, y qué mapas y listas de la ROM usa cada cosa.
  */
 export interface WildSpecial {
@@ -101,6 +105,11 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
 type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules' | 'saveLayout'>;
 /** Lo que se sabe de un programa: lo básico siempre, y lo demás solo si ya se ha averiguado (ADR 0008). */
 export type Program = Base & Partial<Omit<Game, keyof Base>>;
+
+/** Lo que hace falta para leer el mapa en marcha, sin tocarlo: con eso se sabe qué salvajes salen (ADR 0060). */
+const fieldKeys = ['field', 'object'] as const;
+export type FieldProgram = Program & Pick<Game, (typeof fieldKeys)[number]>;
+export const hasField = (program: Program): program is FieldProgram => fieldKeys.every(key => program[key] !== undefined);
 
 /** Lo que hace falta para poner personajes en el mapa (ADR 0028). `followMon` solo lo tienen los juegos en los que te sigue un Pokémon. */
 const mapKeys = ['field', 'camera', 'location', 'manager', 'object', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'fieldOverlay',
@@ -213,7 +222,7 @@ function complete(program: Program): Game {
 /** HeartGold y SoulSilver, que comparten programa. Los datos no cambian al activar otra sesión. */
 export const game = complete(parseGame(raw));
 const platinum = parseGame(pt);
-const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum]]);
+const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum], ['diamond', parseGame(dp)]]);
 
 export function dataFor(id: string): Program {
   const program = programs.get(id);

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
-import { dataFor, games, hasDuo, hasExp, hasMap, hasStory, hasWildDuo, isComplete, parseGame } from './game';
+import { dataFor, games, hasDuo, hasExp, hasMap, hasStory, hasWildDuo, hasField, isComplete, parseGame } from './game';
 import raw from './games/hgss/game.json';
 import pt from './games/pt/game.json';
 import { loadVersions } from './versions';
@@ -14,6 +14,20 @@ test('la versión y el prefijo remiten al mismo programa', () => {
   expect(dataFor('soul-silver')).toBe(dataFor('heart-gold'));
   expect(dataFor('platinum').world).toBe('sinnoh');
   expect(() => dataFor('otro')).toThrow();
+});
+
+test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emparejan ni se retan', () => {
+  const [diamond, platinum] = [dataFor('diamond'), dataFor('platinum')];
+  expect(diamond).toMatchObject({ world: 'sinnoh', storyId: 'dp', rules: 'dp', saveLayout: { party: 0x2a4, location: 0x144c } });
+  expect(diamond.world).toBe(platinum.world);
+  expect(diamond.storyId).not.toBe(platinum.storyId);
+  expect(diamond.rules).not.toBe(platinum.rules);
+});
+
+test('en Diamante no se ofrece nada que escriba en el juego', () => {
+  const diamond = dataFor('diamond');
+  for (const has of [hasMap, hasStory, hasExp, hasDuo, isComplete]) expect(has(diamond), has.name).toBe(false);
+  expect(hasField(diamond)).toBe(true); // el mapa en marcha se lee, para los salvajes, pero no se toca
 });
 
 test('un programa puede no traer todos los datos, pero los que trae se validan', () => {
@@ -128,7 +142,13 @@ test('para poner personajes en el mapa hacen falta sus datos, pero no todos los 
   expect(() => parseGame({ ...pt, undergroundMaps: [-1] })).toThrow();
 });
 
+test('para leer el mapa en marcha basta con su forma y la de sus personajes', () => {
+  for (const id of ['heart-gold', 'platinum', 'diamond']) expect(hasField(dataFor(id)), id).toBe(true);
+  for (const key of ['field', 'object']) expect(hasField(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
+});
+
 test('lo que el mapa da por común a la generación es igual en los dos programas', () => {
   for (const key of ['camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag'] as const) expect(pt[key], key).toEqual(raw[key]);
   expect({ ...pt.object, size: 0 }).toEqual({ ...raw.object, size: 0 });
+  expect(dataFor('diamond').object).toEqual(pt.object);
 });

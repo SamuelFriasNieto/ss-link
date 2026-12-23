@@ -1,7 +1,7 @@
 // Encuentra y vigila el mapa en marcha (ADR 0028). Lo usan los amigos del mapa y la historia compartida (ADR 0030): los
 // dos solo tocan el juego con el mapa en marcha, comprobado y sin ninguna tarea suya (un menú, un diálogo, una puerta…).
 import type { Memory } from '@ss-link/core';
-import type { MapProgram } from '../game';
+import type { FieldProgram } from '../game';
 import { type Field, readField } from './field';
 import { CODE_PART, findGameCode, type GameCode } from './game-code';
 
@@ -20,7 +20,7 @@ export interface FieldWatch {
   unknown(): boolean;
 }
 
-export function watchField(memory: Memory, region: string, data: MapProgram): FieldWatch {
+export function watchField(memory: Memory, region: string, data: FieldProgram): FieldWatch {
   let code: GameCode | null = null;
   let searches = 0;
   let lastSearch = -Infinity;

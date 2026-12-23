@@ -15,7 +15,7 @@ La familia Pokémon define **`WILD_ENCOUNTERS`**, sin respaldo de familia (ADR 0
 - `WildPeriod`, `WildMethod` y `WildVariant` son listas cerradas que crecen con cada juego. Quien las enseñe tiene un nombre genérico para lo que no conozca.
 - El nombre del sitio no va aquí: ya lo da `GAME_TEXT.place` con el mapa de `POSITION`.
 - **HG/SS** la saca de la tabla que el juego tiene cargada del mapa actual (`EncounterData` en `field → events + 0x920`, la misma de los salvajes en pareja, ADR 0050), con el código del mapa encontrado por su huella: sin datos por versión. La franja sigue la regla del juego (`GF_RTC_GetTimeOfDay`) con la hora de la consola, la de `Emulator.clockHour` (ADR 0026), que puede ser la elegida en la app. Los objetos salen de los datos de especie de la ROM.
-- **Platino** la saca del mismo sitio, con otra forma de tabla (`wildTable: 'sinnoh'`): una lista de hierba en la que la hora cambia dos huecos, el enjambre otros dos y el Pokéradar cuatro, y cada caña con sus probabilidades. Qué enjambre hay hoy y los Pokémon del día (Jardín Trofeo y Gran Pantano) se leen de la partida y de unas listas de la ROM (`wildSpecial` en los datos de su programa). Si eso no se puede leer, se da la tabla sin ellos.
+- **Platino y Diamante** la sacan del mismo sitio, con otra forma de tabla (`wildTable: 'sinnoh'`): una lista de hierba en la que la hora cambia dos huecos, el enjambre otros dos y el Pokéradar cuatro, y cada caña con sus probabilidades. Qué enjambre hay hoy y los Pokémon del día (Jardín Trofeo y Gran Pantano) se leen de la partida y de unas listas de la ROM (`wildSpecial` en los datos de su programa). Si eso no se puede leer, se da la tabla sin ellos.
 - Solo lectura: no escribe en la memoria ni llama al juego, así que no toca la partida.
 
 ## Alternativas consideradas
@@ -28,4 +28,4 @@ La familia Pokémon define **`WILD_ENCOUNTERS`**, sin respaldo de familia (ADR 0
 
 ## Consecuencias
 
-El panel sirve para cualquier motor que ofrezca la capacidad. Un juego con métodos o momentos nuevos amplía las listas (y el panel sus nombres), sin cambiar el resto. En Platino no salen Feebas ni los árboles con miel, que no están en la tabla. En HG/SS, los enjambres, los sonidos de la radio y los Pokémon de Golpe Cabeza no salen, porque la tabla cargada no los trae o el juego los decide aparte.
+El panel sirve para cualquier motor que ofrezca la capacidad. Un juego con métodos o momentos nuevos amplía las listas (y el panel sus nombres), sin cambiar el resto. En Sinnoh no salen Feebas ni los árboles con miel, que no están en la tabla. En HG/SS, los enjambres, los sonidos de la radio y los Pokémon de Golpe Cabeza no salen, porque la tabla cargada no los trae o el juego los decide aparte.

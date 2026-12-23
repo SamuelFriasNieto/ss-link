@@ -28,15 +28,27 @@ test('la app no lleva el explorador de memoria', () => {
   expect(plugins.features.map((f) => f.id)).not.toContain('memory-explorer');
 });
 
-// Platino aún no ofrece la historia ni los combates en pareja, pero ninguna funcionalidad entera depende de eso.
-test('con Platino, todas las funcionalidades están disponibles y la columna no avisa de nada', () => {
-  const match = plugins.engines.map((e) => e.identify({ sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' })).find((m) => m);
+/** Una sesión con la ROM de ese código, con los puertos justos. */
+function sessionOf(gameCode: string) {
+  const match = plugins.engines.map((e) => e.identify({ sha1: '', header: { title: '', gameCode }, systemId: 'nds' })).find((m) => m);
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, { channel: () => ({ post: () => {}, on: () => ({ dispose() {} }) }) });
   ports.set(MEMORY, { regions: () => [{ name: 'main', base: 0x02000000, size: 0x400000 }], read: () => null, write: () => false, writeCode: () => false, checkpoint: () => null });
   ports.set(NETWORK, { channel: () => ({ send: () => {}, on: () => ({ dispose() {} }) }), peers: () => [], onPeers: () => ({ dispose() {} }) } as never);
-  const session = startSession({ rom: { sha1: '', header: { title: '', gameCode: 'CPUS' }, systemId: 'nds' }, match: match! }, plugins, ports);
+  return startSession({ rom: { sha1: '', header: { title: '', gameCode }, systemId: 'nds' }, match: match! }, plugins, ports);
+}
+
+// Platino aún no ofrece la historia ni los combates en pareja, pero ninguna funcionalidad entera depende de eso.
+test('con Platino, todas las funcionalidades están disponibles y la columna no avisa de nada', () => {
+  const session = sessionOf('CPUS');
   expect(session.features.map((f) => f.id)).toContain('friends-on-map');
   expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([]);
+  session.dispose();
+});
+
+// Diamante comparte mundo con Platino: si anunciara «Amigos en el mapa», Platino pondría en su mapa a quien juega a Diamante.
+test('con Diamante no se activan los amigos en el mapa', () => {
+  const session = sessionOf('ADAS');
+  expect(session.features.filter((f) => !f.available).map((f) => f.id)).toEqual(['friends-on-map']);
   session.dispose();
 });

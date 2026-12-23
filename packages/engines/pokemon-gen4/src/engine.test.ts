@@ -15,7 +15,7 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = (sha1: string, gameCode: string): RomInfo => ({ sha1, header: { title: 'POKEMON SS', gameCode }, systemId: 'nds' });
 
 test('el catálogo identifica también por prefijo y respeta la huella exacta', () => {
-  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum']);
+  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum', 'diamond']);
   expect(gen4Engine.identify(rom(SS_ES_SHA1, 'IPKE'))?.gameId).toBe('soul-silver');
   expect(gen4Engine.identify(rom('', 'IPKJ'))?.gameId).toBe('heart-gold');
   expect(gen4Engine.identify(rom('', 'IPGS'))?.gameId).toBe('soul-silver');
@@ -49,7 +49,7 @@ describe('versiones', () => {
   });
 
   test('HeartGold y SoulSilver comparten la forma del bloque de partida', () => {
-    for (const v of loadVersions().filter((v) => v.gameId !== 'platinum')) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
+    for (const v of loadVersions().filter((v) => ['heart-gold', 'soul-silver'].includes(v.gameId))) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
   });
 
   test.each([
@@ -57,6 +57,12 @@ describe('versiones', () => {
     ['platinum-en', 'CPUE', '6b1bd310a0f7293b0d6b260cc6684183146270cc', 0x021bf680],
   ])('Platino está en los datos: %s', (id, gameCode, sha1, battlePointer) => {
     expect(loadVersions().find((v) => v.id === id)).toMatchObject({ gameId: 'platinum', gameCode, sha1, saveBlock: { party: 0xac, location: 0x1294 }, battlePointer });
+  });
+});
+
+test('Diamante España está en los datos', () => {
+  expect(loadVersions().find((v) => v.id === 'diamond-es')).toMatchObject({
+    gameId: 'diamond', gameCode: 'ADAS', language: 'es', sha1: 'ce2595eba1e23eacb37056598319619f81aefc29', saveBlockPointer: 0x02107160, saveBlock: { party: 0x2a4, location: 0x144c }, battlePointer: 0x021c4a5c,
   });
 });
 
@@ -107,13 +113,26 @@ describe('identifyGen4', () => {
   });
 
   test('otro juego: no es de este motor', () => {
-    expect(identifyGen4(rom('otra', 'ADAS'), v)).toBeNull();
+    expect(identifyGen4(rom('otra', 'IRBS'), v)).toBeNull();
   });
 
   test('Platino, también de otra región', () => {
     expect(identifyGen4(rom('12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6', 'CPUS'), v)).toMatchObject({ gameId: 'platinum', level: 'exact', versionId: 'platinum-es' });
     expect(identifyGen4(rom('otra', 'CPUE'), v)).toMatchObject({ gameId: 'platinum', level: 'code', versionId: 'platinum-en' });
     expect(identifyGen4(rom('otra', 'CPUJ'), v)).toMatchObject({ gameId: 'platinum', level: 'prefix', versionId: null, label: 'Pokémon Platino (CPUJ)' });
+  });
+});
+
+describe('Diamante', () => {
+  const v = loadVersions();
+
+  test('se reconoce, también de otra región', () => {
+    expect(identifyGen4(rom('ce2595eba1e23eacb37056598319619f81aefc29', 'ADAS'), v)).toMatchObject({ gameId: 'diamond', level: 'exact', versionId: 'diamond-es' });
+    expect(identifyGen4(rom('otra', 'ADAE'), v)).toMatchObject({ gameId: 'diamond', level: 'prefix', versionId: null, label: 'Pokémon Diamante (ADAE)' });
+  });
+
+  test('Perla no se anuncia hasta probarla con su ROM (#276)', () => {
+    expect(identifyGen4(rom('otra', 'APAS'), v)).toBeNull();
   });
 });
 
@@ -394,7 +413,7 @@ describe('Platino (#212, #217)', () => {
   });
 
   /** Un mapa en marcha con el protagonista y su tabla de salvajes, y las funciones del juego que lo reconocen. */
-  function onRoute(view: MemoryView, map: number) {
+  function onRoute(view: MemoryView, map: number, layout = { matrix: 44, objects: 56, running: 104, pages: 0x20024, data: 0x14, enabled: 0x14e }, swarm = 2) {
     const dv = new DataView(view.raw.buffer);
     const [code, pointer, field, location, events] = [0x0203d1fc, 0x021c09dc, 0x0229fc8c, 0x0227f424, 0x022a4000];
     [0x4804, 0x6800, 0x6840, 0x2800, 0xd101, 0x2000, 0x4770, 0x6940, 0x4770, 0x46c0].forEach((op, i) => dv.setUint16(at(code) + i * 2, op, true));
@@ -408,14 +427,14 @@ describe('Platino (#212, #217)', () => {
     text(0x02061a80, CREATE_CODE_PT);
     text(0x02061bcc, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
     const [matrix, manager, player, task] = [0x022a5000, 0x022a5100, 0x022a5400, 0x022a5600];
-    dv.setUint32(at(field) + 44, matrix, true);
-    dv.setUint32(at(field) + 56, manager, true);
+    dv.setUint32(at(field) + layout.matrix, matrix, true);
+    dv.setUint32(at(field) + layout.objects, manager, true);
     dv.setUint32(at(manager) + 4, 1, true);
     dv.setUint32(at(manager) + 292, player, true);
     for (const [off, n] of [[0, 1], [8, 255], [12, map], [40, 1], [100, 201], [108, 750], [164, 255], [176, task]]) dv.setUint32(at(player) + off, n, true);
     dv.setUint32(at(task) + 16, player, true);
     dv.setUint32(at(field) + 20, events, true);
-    dv.setUint32(at(field) + 104, 1, true);
+    dv.setUint32(at(field) + layout.running, 1, true);
     const table = at(events) + 0x920;
     dv.setUint32(table, 30, true);
     for (let i = 0; i < 12; i++) {
@@ -423,13 +442,13 @@ describe('Platino (#212, #217)', () => {
       dv.setUint32(table + 8 + i * 8, 396, true);
     }
     for (const [from, count, species] of [[0x64, 2, 104], [0x6c, 2, 396], [0x74, 2, 396], [0x7c, 4, 396]]) for (let i = 0; i < count; i++) dv.setUint32(table + from + i * 4, species, true);
-    // El enjambre de hoy, en la Ruta 203 (la tercera de su lista).
-    const page = at(BLOCK) + 0x20024 + 25 * 16;
+    // El enjambre de hoy: sin decir otra cosa, el de la Ruta 203 en Platino (la tercera de su lista).
+    const page = at(BLOCK) + layout.pages + 25 * 16;
     dv.setUint32(page, 25, true);
     dv.setUint32(page + 8, 0x7f24, true);
-    dv.setUint32(at(BLOCK) + 0x14 + 0x7f24 + 4, 2, true);
-    view.raw[at(BLOCK) + 0x14 + 0x7f24 + 0x14e] = 1;
-    return { running: (on: boolean) => dv.setUint32(at(field) + 104, on ? 1 : 0, true) };
+    dv.setUint32(at(BLOCK) + layout.data + 0x7f24 + 4, swarm, true);
+    view.raw[at(BLOCK) + layout.data + 0x7f24 + layout.enabled] = 1;
+    return { running: (on: boolean) => dv.setUint32(at(field) + layout.running, on ? 1 : 0, true) };
   }
 
   test.each([
@@ -449,6 +468,24 @@ describe('Platino (#212, #217)', () => {
     });
     running(false);
     expect(isUnavailable(wild.here())).toBe(true);
+  });
+
+  test('en Diamante, los salvajes con su mapa en marcha y su partida; nada que ponga personajes ni escriba', () => {
+    const buf = new Uint8Array(MAIN.size);
+    new DataView(buf.buffer).setUint32(at(0x02107160), BLOCK, true);
+    const view = new MemoryView(MAIN, buf);
+    // Su lista de enjambres es otra, más larga: el mapa 203 es el 26, y el último es el 27.
+    onRoute(view, 203, { matrix: 40, objects: 52, running: 100, pages: 0x20224, data: 0x214, enabled: 0x10f }, 26);
+    const match = gen4Engine.identify(rom('ce2595eba1e23eacb37056598319619f81aefc29', 'ADAS'))!;
+    const before = view.raw.slice();
+    const caps = activate(match, view, 'ADAS');
+    const wild = caps.get(WILD_ENCOUNTERS);
+    if (isUnavailable(wild)) throw new Error(wild.reason);
+    expect(wild.here()).toMatchObject({ groups: [{ method: 'grass', mons: [{ species: 396, chance: 60 }, { species: 104, chance: 40 }] }, { method: 'grass', variant: 'swarm', active: true }] });
+    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE, PLAYER_BATTLE, LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
+    // El motivo lo lee el jugador, en el aviso de la app.
+    expect(caps.get(OVERWORLD)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 
   test.each([

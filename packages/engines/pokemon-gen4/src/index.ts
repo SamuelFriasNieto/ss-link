@@ -1,4 +1,4 @@
-import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasMap, hasStory, hasWildDuo, isComplete } from './game';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasStory, hasWildDuo, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
@@ -100,9 +100,9 @@ export const gen4Engine: EnginePlugin = {
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
-    // comparten los amigos del mapa, la historia (ADR 0030) y los salvajes.
+    // comparten los amigos del mapa, la historia (ADR 0030) y los salvajes. Leerlo pide menos datos que poner personajes.
     const map = hasMap(game) ? game : null;
-    const watch = map && memory && region !== undefined ? watchField(memory, region, map) : null;
+    const watch = hasField(game) && memory && region !== undefined ? watchField(memory, region, game) : null;
     // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
     const hour = consoleHour(ctx.ports.get(EMULATOR));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
@@ -133,7 +133,7 @@ export const gen4Engine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(OVERWORLD, overworld, 'engine'));
       // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
       if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
-    }
+    } else provided.push(ctx.capabilities.provide(OVERWORLD, unavailable(NOT_YET), 'engine'));
     if (map && watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {

@@ -59,6 +59,25 @@ function codeWith(sections: Record<number, number>, { print = 0x8a40, twice = fa
   return body;
 }
 
+/**
+ * Lo mismo como en Diamante: dos funciones seguidas que solo cambian en la columna que leen. La primera, la del sitio, lee
+ * los 16 bits, y su constante ya apunta a la columna `+0x12`; la otra, un byte.
+ */
+function dpCodeWith(sections: Record<number, number>, { read = 0x5a40, twice = false } = {}): Uint8Array {
+  const maps = 559;
+  const body = new Uint8Array(TABLE_AT + 0x40 + maps * 24);
+  const dv = new DataView(body.buffer);
+  const pair = (at: number) =>
+    [[read, 0x12], [0x5c40, 0x16]].forEach(([load, column], n) => {
+      [0xb508, 0xf7ff, 0xff00, 0x2118, 0x4341, 0x4801, load, 0xbd08].forEach((h, i) => dv.setUint16(at + n * 20 + i * 2, h, true));
+      dv.setUint32(at + n * 20 + 16, LOAD + ARM9_PREFIX + TABLE_AT + 0x40 + column, true);
+    });
+  pair(FN_AT);
+  if (twice) pair(FN_AT + 0x30);
+  for (const [map, section] of Object.entries(sections)) dv.setUint16(TABLE_AT + 0x40 + Number(map) * 24 + 0x12, section, true);
+  return body;
+}
+
 /** Una ROM con el paquete de textos: 751 archivos, casi todos vacíos, y los de movimientos, habilidades, objetos y sitios. */
 function rom(files: Record<string, Uint8Array> | null = null, code: Uint8Array | null = codeWith({ 35: 2, 60: 1, 539: 3 })) {
   const empty = encodeMessages([], 1);
@@ -142,6 +161,27 @@ describe('gameText', () => {
     expect(await text.names('item')).toEqual(ITEMS);
     expect(await text.place!(592)).toBe('Ruta 31');
     expect(await text.place!(593)).toBeNull();
+  });
+
+  test('en Diamante: sus números de archivo, y el sitio de la función que lo lee entero', async () => {
+    const { textFiles, archives, maps } = dataFor('diamond');
+    const data = { textFiles: textFiles!, archives: archives!, maps: maps! };
+    const list = Array.from({ length: 624 }, () => encodeMessages([], 1));
+    list[588] = encodeMessages(MOVES, 0x1234);
+    list[552] = encodeMessages(ABILITIES, 0x2345);
+    list[344] = encodeMessages(ITEMS, 0x3456);
+    list[382] = encodeMessages(PLACES, 0x4567);
+    const files = { 'msgdata/msg.narc': narcFile(list) };
+    const text = gameText(rom(files, dpCodeWith({ 344: 2, 558: 1, 7: 0x0102 })).reader, data);
+    expect(await text.names('move')).toEqual(MOVES);
+    expect(await text.names('ability')).toEqual(ABILITIES);
+    expect(await text.names('item')).toEqual(ITEMS);
+    expect(await text.place!(344)).toBe('Ruta 31');
+    expect(await text.place!(558)).toBe('Pueblo Primavera');
+    expect(await text.place!(7)).toBeNull(); // el sitio 0x0102, no el 2
+    expect(await text.place!(559)).toBeNull();
+    for (const code of [dpCodeWith({ 344: 2 }, { read: 0x5c40 }), dpCodeWith({ 344: 2 }, { twice: true })])
+      expect(await gameText(rom(files, code).reader, data).place!(344)).toBeNull();
   });
 
   describe('el sitio de cada mapa (#135)', () => {
