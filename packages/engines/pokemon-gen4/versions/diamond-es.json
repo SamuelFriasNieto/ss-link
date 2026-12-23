@@ -1,0 +1,10 @@
+{
+  "id": "diamond-es",
+  "label": "Pokémon Edición Diamante (España)",
+  "sha1": "ce2595eba1e23eacb37056598319619f81aefc29",
+  "gameCode": "ADAS",
+  "language": "es",
+  "saveBlockPointer": "0x02107160",
+  "battlePointer": "0x021C4A5C",
+  "gameId": "diamond"
+}

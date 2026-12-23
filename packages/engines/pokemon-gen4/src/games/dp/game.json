@@ -1,0 +1,18 @@
+{
+  "world": "sinnoh",
+  "hiddenMaps": [],
+  "wildTable": "sinnoh",
+  "maps": 559,
+  "archives": {"messages": "msgdata/msg.narc", "icons": "poketool/icongra/poke_icon.narc", "personal": "poketool/personal/personal.narc", "growth": "poketool/personal/growtbl.narc", "evolutions": "poketool/personal/evo.narc", "trainers": "poketool/trainer/trdata.narc", "teams": "poketool/trainer/trpoke.narc"},
+  "storyId": "dp",
+  "rules": "dp",
+  "saveLayout": {"party": 676, "location": 5196},
+  "varsFlags": {"at": 4016, "vars": 288, "varBase": 16384, "flags": 2912},
+  "trainerFlagBase": 1360,
+  "battleLayout": {"type": 44, "context": 48, "player": 104, "opponent": 108, "ally": 112, "others": 116, "trainers": 172},
+  "battleContext": {"selected": 8604},
+  "halves": [0, 262144],
+  "footer": {"size": 20, "count": 0, "partCount": 4, "length": 8, "crc": 18},
+  "blockHeader": 532,
+  "cartridgeSize": 49408
+}

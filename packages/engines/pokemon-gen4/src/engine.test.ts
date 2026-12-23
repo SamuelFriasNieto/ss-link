@@ -15,7 +15,7 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = (sha1: string, gameCode: string): RomInfo => ({ sha1, header: { title: 'POKEMON SS', gameCode }, systemId: 'nds' });
 
 test('el catálogo identifica también por prefijo y respeta la huella exacta', () => {
-  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum']);
+  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum', 'diamond']);
   expect(gen4Engine.identify(rom(SS_ES_SHA1, 'IPKE'))?.gameId).toBe('soul-silver');
   expect(gen4Engine.identify(rom('', 'IPKJ'))?.gameId).toBe('heart-gold');
   expect(gen4Engine.identify(rom('', 'IPGS'))?.gameId).toBe('soul-silver');
@@ -49,7 +49,7 @@ describe('versiones', () => {
   });
 
   test('HeartGold y SoulSilver comparten la forma del bloque de partida', () => {
-    for (const v of loadVersions().filter((v) => v.gameId !== 'platinum')) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
+    for (const v of loadVersions().filter((v) => v.saveBlock.party === 0xa0)) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
   });
 
   test.each([
@@ -57,6 +57,12 @@ describe('versiones', () => {
     ['platinum-en', 'CPUE', '6b1bd310a0f7293b0d6b260cc6684183146270cc', 0x021bf680],
   ])('Platino está en los datos: %s', (id, gameCode, sha1, battlePointer) => {
     expect(loadVersions().find((v) => v.id === id)).toMatchObject({ gameId: 'platinum', gameCode, sha1, saveBlock: { party: 0xac, location: 0x1294 }, battlePointer });
+  });
+});
+
+test('Diamante España está en los datos', () => {
+  expect(loadVersions().find((v) => v.id === 'diamond-es')).toMatchObject({
+    gameId: 'diamond', gameCode: 'ADAS', language: 'es', sha1: 'ce2595eba1e23eacb37056598319619f81aefc29', saveBlockPointer: 0x02107160, saveBlock: { party: 0x2a4, location: 0x144c }, battlePointer: 0x021c4a5c,
   });
 });
 
@@ -107,13 +113,26 @@ describe('identifyGen4', () => {
   });
 
   test('otro juego: no es de este motor', () => {
-    expect(identifyGen4(rom('otra', 'ADAS'), v)).toBeNull();
+    expect(identifyGen4(rom('otra', 'IRBS'), v)).toBeNull();
   });
 
   test('Platino, también de otra región', () => {
     expect(identifyGen4(rom('12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6', 'CPUS'), v)).toMatchObject({ gameId: 'platinum', level: 'exact', versionId: 'platinum-es' });
     expect(identifyGen4(rom('otra', 'CPUE'), v)).toMatchObject({ gameId: 'platinum', level: 'code', versionId: 'platinum-en' });
     expect(identifyGen4(rom('otra', 'CPUJ'), v)).toMatchObject({ gameId: 'platinum', level: 'prefix', versionId: null, label: 'Pokémon Platino (CPUJ)' });
+  });
+});
+
+describe('Diamante', () => {
+  const v = loadVersions();
+
+  test('se reconoce, también de otra región', () => {
+    expect(identifyGen4(rom('ce2595eba1e23eacb37056598319619f81aefc29', 'ADAS'), v)).toMatchObject({ gameId: 'diamond', level: 'exact', versionId: 'diamond-es' });
+    expect(identifyGen4(rom('otra', 'ADAE'), v)).toMatchObject({ gameId: 'diamond', level: 'prefix', versionId: null, label: 'Pokémon Diamante (ADAE)' });
+  });
+
+  test('Perla no se anuncia hasta probarla con su ROM (#276)', () => {
+    expect(identifyGen4(rom('otra', 'APAS'), v)).toBeNull();
   });
 });
 

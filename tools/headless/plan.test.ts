@@ -32,6 +32,17 @@ describe('parsePlan', () => {
     expect(() => parsePlan([{ wait: 5, after: 3 }])).toThrow(/paso 1.*after/);
   });
 
+  test('toca un punto de la pantalla de abajo y guarda la partida en un archivo', () => {
+    expect(parsePlan([{ touch: [128, 96] }, { touch: [0, 191], frames: 20, after: 60 }, { save: 'inicial' }])).toEqual([
+      { touch: [128, 96], frames: 6, after: 0 },
+      { touch: [0, 191], frames: 20, after: 60 },
+      { save: 'inicial' },
+    ]);
+    for (const touch of [[256, 0], [0, 192], [-1, 5], [1.5, 2], [1], [1, 2, 3], 'A', null]) expect(() => parsePlan([{ touch }]), JSON.stringify(touch)).toThrow(/paso 1.*touch/);
+    expect(() => parsePlan([{ touch: [1, 1], press: 'A' }])).toThrow(/una sola acción/);
+    expect(() => parsePlan([{ save: '../fuera' }])).toThrow(/paso 1.*save/);
+  });
+
   test('un paso que no es un objeto dice qué paso es', () => {
     expect(() => parsePlan([{ wait: 1 }, null])).toThrow(/paso 2/);
     expect(() => parsePlan([5])).toThrow(/paso 1/);

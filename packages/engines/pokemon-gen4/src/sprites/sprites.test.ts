@@ -80,6 +80,17 @@ describe('spriteReader', () => {
     expect(await spriteReader(rom(undefined, 'poketool/icongra/poke_icon.narc').reader, path).icon(look(1))).toBeNull(); // el de Diamante y Perla
   });
 
+  // Diamante no tiene iconos para el Rotom con forma, por ejemplo: el amigo que lo lleva puede jugar a Platino.
+  test('una forma que esta ROM no trae lleva el icono normal', async () => {
+    const colors = new Array(48).fill(0x7fff);
+    const files = [nclrFile(colors), ...new Array(7 + 478).fill(none), frames(2, 1, 1)]; // hasta Rotom (479), sin sus formas
+    const bytes = ndsRom({ [ICONS]: narcFile(files) });
+    const sprites = spriteReader({ read: async (o, n) => bytes.slice(o, o + n) }, ICONS);
+    const normal = await sprites.icon(look(479));
+    expect(normal).not.toBeNull();
+    expect(await sprites.icon(look(479, { form: 5 }))).toEqual(normal);
+  });
+
   test('lo ya leído no se vuelve a leer, y dos que se ven igual son el mismo', async () => {
     const { reader, reads } = rom();
     const sprites = spriteReader(reader, ICONS);

@@ -30,7 +30,9 @@ export function commandProgram(match: EngineMatch): CommandProgram {
   const program = storyProgram(match);
   const { battleContext } = program;
   if (!hasDuo(program) || !hasWildDuo(program) || !battleContext) throw new Error('Faltan los datos de los combates de ' + match.label);
-  return { ...program, battleContext, linkRecord: testData(match).linkRecord };
+  const { linkRecord } = testData(match);
+  if ('ausente' in linkRecord) throw new Error(linkRecord.ausente);
+  return { ...program, battleContext, linkRecord: linkRecord.first };
 }
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {

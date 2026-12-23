@@ -16,6 +16,19 @@ test('la versión y el prefijo remiten al mismo programa', () => {
   expect(() => dataFor('otro')).toThrow();
 });
 
+test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emparejan ni se retan', () => {
+  const [diamond, platinum] = [dataFor('diamond'), dataFor('platinum')];
+  expect(diamond).toMatchObject({ world: 'sinnoh', storyId: 'dp', rules: 'dp', saveLayout: { party: 0x2a4, location: 0x144c } });
+  expect(diamond.world).toBe(platinum.world);
+  expect(diamond.storyId).not.toBe(platinum.storyId);
+  expect(diamond.rules).not.toBe(platinum.rules);
+});
+
+test('en Diamante no se ofrece nada que escriba en el juego', () => {
+  const diamond = dataFor('diamond');
+  for (const has of [hasMap, hasStory, hasExp, hasDuo, isComplete]) expect(has(diamond), has.name).toBe(false);
+});
+
 test('un programa puede no traer todos los datos, pero los que trae se validan', () => {
   expect(isComplete(dataFor('heart-gold'))).toBe(true);
   expect(isComplete(dataFor('platinum'))).toBe(false);

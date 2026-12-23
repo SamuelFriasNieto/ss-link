@@ -1,5 +1,6 @@
 import type { EngineMatch } from '@ss-link/core';
 import raw from './games/hgss/game.json';
+import dp from './games/dp/game.json';
 import pt from './games/pt/game.json';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
@@ -11,6 +12,9 @@ export const games = [
   // Reducida: la original pasa del tamaño que admite la app.
   { id: 'platinum', name: 'Pokémon Platino', prefixes: ['CPU'],
     coverUrl: covers + 'thumb/f/f4/latest/20211108120853/Carátula_Pokémon_Platino_(ESP).png/800px-Carátula_Pokémon_Platino_(ESP).png' },
+  // Perla comparte programa con Diamante (`games/dp/`), pero no se anuncia hasta probarla con su ROM.
+  { id: 'diamond', name: 'Pokémon Diamante', prefixes: ['ADA'],
+    coverUrl: covers + '9/94/latest/20211108123315/Pokémon_Diamante.png' },
 ];
 
 // El esquema es independiente de los valores del fichero.
@@ -213,7 +217,7 @@ function complete(program: Program): Game {
 /** HeartGold y SoulSilver, que comparten programa. Los datos no cambian al activar otra sesión. */
 export const game = complete(parseGame(raw));
 const platinum = parseGame(pt);
-const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum]]);
+const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum], ['diamond', parseGame(dp)]]);
 
 export function dataFor(id: string): Program {
   const program = programs.get(id);

@@ -1,5 +1,6 @@
 // Versiones de los juegos de la 4.ª generación como datos (ADR 0008). Para añadir una: un JSON en versions/ y una línea aquí.
 import { dataFor, game, games } from '../game';
+import diamondEs from '../../versions/diamond-es.json';
 import heartGoldEn from '../../versions/heart-gold-en.json';
 import platinumEn from '../../versions/platinum-en.json';
 import platinumEs from '../../versions/platinum-es.json';
@@ -40,7 +41,7 @@ export interface VersionJson {
   battlePointer?: string;
 }
 
-const RAW: VersionJson[] = [soulSilverEs, heartGoldEn, platinumEs, platinumEn];
+const RAW: VersionJson[] = [soulSilverEs, heartGoldEn, platinumEs, platinumEn, diamondEs];
 
 /** Solo hexadecimal (`0x…`) o decimal sin signo; nada de vacíos, negativos, decimales ni notación científica. */
 const NUMBER = /^(0x[0-9a-f]+|\d+)$/i;

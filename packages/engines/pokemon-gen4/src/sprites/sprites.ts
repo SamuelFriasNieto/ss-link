@@ -57,8 +57,9 @@ export function spriteReader(rom: RomReader, path: string): SpriteReader {
   return {
     icon(look) {
       // Por su archivo y no por cómo es: los que se ven igual comparten icono, y no puede haber más que en la ROM.
-      const which = iconOf(look);
-      return remember(sprites, String(which.image), () => read(which)).catch(() => null);
+      const icon = (which: Icon) => remember(sprites, String(which.image), () => read(which));
+      // Diamante no trae las formas que llegaron con Platino, y las puede llevar un amigo: ahí vale el icono normal.
+      return icon(iconOf(look)).then((own) => own ?? (look.form > 0 ? icon(iconOf({ ...look, form: 0 })) : null)).catch(() => null);
     },
   };
 }

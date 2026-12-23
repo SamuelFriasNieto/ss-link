@@ -64,6 +64,16 @@ async function main() {
       run(step.frames);
       emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
       run(step.after);
+    } else if ('touch' in step) {
+      const [x, y] = step.touch;
+      // El puntero de libretro recorre las dos pantallas juntas, una encima de otra.
+      emu.setInput({ buttons: 0, pointer: { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true } });
+      run(step.frames);
+      emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+      run(step.after);
+    } else if ('save' in step) {
+      const saved = emu.saveRam();
+      if (saved) writeFileSync(join(outDir, `${step.save}.sav`), saved);
     } else if ('shot' in step) {
       if (frame) png(join(outDir, `${step.shot}.png`), frame);
       console.log(`${step.shot}: ${game()}`);
