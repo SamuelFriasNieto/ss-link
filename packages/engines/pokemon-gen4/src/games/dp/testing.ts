@@ -3,7 +3,6 @@ import type { TestData } from '../../testing/data';
 // Los números salen de la propia ROM (`zone_event_release.narc` y `trdata.narc`), con el juego en marcha para comprobarlos.
 const story = { ausente: 'la historia compartida de Diamante aún no está hecha (#273)' };
 const duo = { ausente: 'los combates en pareja de Diamante aún no están hechos (#274)' };
-const onMap = { ausente: 'los amigos en el mapa de Diamante aún no están hechos (#272)' };
 
 export const dp: TestData = {
   program: 'dp',
@@ -17,8 +16,9 @@ export const dp: TestData = {
   samples: [3, 342, 411],
   storyBoss: story,
   scenes: story,
-  dialogue: onMap,
-  outside: onMap,
+  // Pueblo Arena: delante de una criadora que no se mueve, y en medio del pueblo.
+  dialogue: { map: 418, x: 183, y: 853 },
+  outside: { map: 418, x: 189, y: 856 },
   grass: { ausente: 'los salvajes en pareja de Diamante aún no están hechos (#275)' },
   roles: {
     // El joven Tonio, en la Ruta 203: Bidoof y Zubat.

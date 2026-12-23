@@ -960,3 +960,38 @@ describe('Platino: el mismo mapa con otros números, y sin Pokémon que sigue (#
     expect(play(10, { lucas })).toEqual(['lucas']);
   });
 });
+
+describe('Diamante: como Platino, con sus números (#272)', () => {
+  const found = dataFor('diamond');
+  if (!hasMap(found)) throw new Error('A Diamante le faltan los datos del mapa');
+  const dp = found;
+  const lucas: Actor = { ...ana, world: 'sinnoh' };
+
+  test('un amigo aparece, anda y se quita, y sale en la pantalla', () => {
+    const { game, overworld, play } = start(undefined, undefined, dp);
+    expect(overworld.self()).toEqual({ world: 'sinnoh', mapId: 33, x: 654, y: 408, outdoors: true, facing: 'down', look: 'boy', pace: 'walk' });
+    expect(play(15, { lucas })).toEqual(['lucas']);
+    expect(overworld.where().friends.has('lucas')).toBe(true);
+    play(60, { lucas: { ...lucas, x: 650 } });
+    expect(game.friends).toMatchObject([{ x: 650, z: 407 }]);
+    play(5);
+    expect(game.friends).toEqual([]);
+  });
+
+  test.each([454, 464])('en el mapa %i, que en Platino es otro sitio, no se ve a nadie', (map) => {
+    const { game, overworld, play } = start(undefined, undefined, dp);
+    game.enterMap(map, 654, 408);
+    expect(overworld.self()).toBe('hidden');
+    expect(play(15, { lucas: { ...lucas, mapId: map } })).toEqual([]);
+  });
+
+  test('al hablar siguen, salvo con un guion que guarda', () => {
+    for (const [number, left] of [[2, 1], [2006, 0]] as const) {
+      const { play, game } = start(undefined, undefined, dp);
+      play(15, { lucas });
+      game.talk({ number, files: ['16 00 2c 00 05 00 31 00 02 00'] });
+      play(10, { lucas });
+      expect(game.friends).toHaveLength(left);
+    }
+  });
+});

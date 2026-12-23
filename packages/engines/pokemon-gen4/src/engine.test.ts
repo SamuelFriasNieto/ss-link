@@ -470,7 +470,7 @@ describe('Platino (#212, #217)', () => {
     expect(isUnavailable(wild.here())).toBe(true);
   });
 
-  test('en Diamante, los salvajes con su mapa en marcha y su partida; nada que ponga personajes ni escriba', () => {
+  test('en Diamante, los salvajes con su mapa en marcha y su partida; ofrecer los amigos en el mapa no escribe nada', () => {
     const buf = new Uint8Array(MAIN.size);
     new DataView(buf.buffer).setUint32(at(0x02107160), BLOCK, true);
     const view = new MemoryView(MAIN, buf);
@@ -482,9 +482,10 @@ describe('Platino (#212, #217)', () => {
     const wild = caps.get(WILD_ENCOUNTERS);
     if (isUnavailable(wild)) throw new Error(wild.reason);
     expect(wild.here()).toMatchObject({ groups: [{ method: 'grass', mons: [{ species: 396, chance: 60 }, { species: 104, chance: 40 }] }, { method: 'grass', variant: 'swarm', active: true }] });
-    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE, PLAYER_BATTLE, LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
-    // El motivo lo lee el jugador, en el aviso de la app.
-    expect(caps.get(OVERWORLD)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
+    for (const key of [STORY, DUO_BATTLE, PLAYER_BATTLE, LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
+    // El motivo lo lee el jugador, en el aviso de la app y en el panel que se abre al hablar con un amigo.
+    for (const key of [STORY, DUO_BATTLE, PLAYER_BATTLE]) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 

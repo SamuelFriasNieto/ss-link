@@ -24,10 +24,11 @@ test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emp
   expect(diamond.rules).not.toBe(platinum.rules);
 });
 
-test('en Diamante no se ofrece nada que escriba en el juego', () => {
+test('en Diamante se ofrece el mapa, y nada de lo que escribe en la partida o en los combates', () => {
   const diamond = dataFor('diamond');
-  for (const has of [hasMap, hasStory, hasExp, hasDuo, isComplete]) expect(has(diamond), has.name).toBe(false);
-  expect(hasField(diamond)).toBe(true); // el mapa en marcha se lee, para los salvajes, pero no se toca
+  for (const has of [hasStory, hasExp, hasDuo, isComplete]) expect(has(diamond), has.name).toBe(false);
+  expect(hasField(diamond)).toBe(true);
+  expect(hasMap(diamond)).toBe(true);
 });
 
 test('un programa puede no traer todos los datos, pero los que trae se validan', () => {
@@ -150,5 +151,5 @@ test('para leer el mapa en marcha basta con su forma y la de sus personajes', ()
 test('lo que el mapa da por común a la generación es igual en los dos programas', () => {
   for (const key of ['camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag'] as const) expect(pt[key], key).toEqual(raw[key]);
   expect({ ...pt.object, size: 0 }).toEqual({ ...raw.object, size: 0 });
-  expect(dataFor('diamond').object).toEqual(pt.object);
+  for (const key of ['object', 'camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'freeFrom', 'freeTo', 'ram', 'saving', 'saves', 'common', 'scriptContexts', 'undergroundMaps'] as const) expect(dataFor('diamond')[key], key).toEqual(pt[key]);
 });
