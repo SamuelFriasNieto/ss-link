@@ -24,10 +24,10 @@ test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emp
   expect(diamond.rules).not.toBe(platinum.rules);
 });
 
-test('en Diamante se ofrecen el mapa, la historia y los combates contra entrenadores, pero no los salvajes en pareja', () => {
+test('en Diamante se ofrecen el mapa, la historia y los combates en pareja, contra entrenadores y contra salvajes', () => {
   const diamond = dataFor('diamond');
   for (const has of [hasStory, hasField, hasMap, hasExp, hasDuo]) expect(has(diamond), has.name).toBe(true);
-  expect(hasDuo(diamond) && hasWildDuo(diamond)).toBe(false);
+  expect(hasDuo(diamond) && hasWildDuo(diamond)).toBe(true);
   expect(isComplete(diamond)).toBe(false);
 });
 

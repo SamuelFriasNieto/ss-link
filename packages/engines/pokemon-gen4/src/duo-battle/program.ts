@@ -34,7 +34,7 @@ export const MAX_MISSED = 12;
 const OV_AT = 0x6bc0;
 const CATCHES_AT = 0x6c00;
 const THROWS_AT = 0x6df0;
-export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4, memoInBattle: 5 } as const;
+export const OV = { targetMenu: 0, randomTarget: 1, freeTail: 2, exit: 3, deleteBall: 4, memoInBattle: 5, act: 6, pickTarget: 7 } as const;
 export const CATCH_DATA = { ov: OV_AT, throws: THROWS_AT, catches: CATCHES_AT } as const;
 /** Cada Ball lanzada: el objeto, quién (arriba) y, en el bit más alto, si se ha devuelto. Cada capturado: quién, la Ball y él. */
 export const MAX_THROWS = 128;
@@ -44,9 +44,6 @@ export const CATCH = { size: 240, thrower: 0, ball: 1, mon: 4, sideShift: 16, re
 /** `BTLPOCKETLIST_BALLS`, y el alcance con el que el menú de blanco solo deja elegir a un rival (`RANGE_FRONT`). */
 const BALLS_PAGE = 2;
 const FOES_ONLY = 0x400;
-/** Lo que pasa a hacer el que elige: actuar, o elegir el blanco (`SSI_STATE_13` y `SSI_STATE_6`). */
-const SELECT_ACT = 13;
-const SELECT_TARGET = 6;
 /** Lo que cabe en cada cola, detrás de la palabra que dice cuánto hay. */
 export const OUT_ROOM = 0x1ff0;
 export const IN_ROOM = 0x3ff0;
@@ -870,10 +867,10 @@ wild_out:
 
 .pool
 ; ---- Capturar (ADR 0050). Se llega con bl desde el código de combate, sin sitio propio en la pila.
-; Lo elegido en la mochila (r2), de quién (r4), su paso (r5), el combate (r7); ctx en la pila del juego.
+; Lo elegido en la mochila (r2), de quién (r4), su paso (r5, que es ctx + quién), el combate (r7).
 catch_target:
   push {r4, r6, r7, lr}
-  ldr r6, [sp, #0x2c]
+  subs r6, r5, r4
   lsrs r0, r2, #16
   lsls r0, r0, #24
   lsrs r0, r0, #24
@@ -898,7 +895,8 @@ catch_target:
   ldr r6, =ov
   ldr r6, [r6, #${OV.targetMenu * 4}]
   blx r6
-  movs r0, #${SELECT_TARGET}
+  ldr r0, =ov
+  ldr r0, [r0, #${OV.pickTarget * 4}]
   strb r0, [r5]
   b catch_target_out
 catch_target_one:
@@ -909,7 +907,8 @@ catch_target_three:
   movs r0, #3
   str r0, [r2]
 catch_target_act:
-  movs r0, #${SELECT_ACT}
+  ldr r0, =ov
+  ldr r0, [r0, #${OV.act * 4}]
   strb r0, [r5]
 catch_target_out:
   pop {r4, r6, r7, pc}

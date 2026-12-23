@@ -767,6 +767,7 @@ describe('dos salvajes (ADR 0050)', () => {
       expect(half(SITES.caught) >> 11).toBe(0b11110);
       const ov = BLOCK_ADDR + CATCH_DATA.ov;
       expect([OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall, OV.memoInBattle].map((i) => g.r(ov + i * 4))).toEqual([SITES.targetMenu | 1, SITES.randomTarget | 1, SITES.freeTail | 1, SITES.exit | 1, SITES.deleteBall | 1, SITES.memoInBattle | 1]);
+      expect([OV.act, OV.pickTarget].map((i) => g.r(ov + i * 4))).toEqual([13, 6]);
       expect(g.r(BLOCK_ADDR + CATCH_DATA.throws)).toBe(0);
     });
 

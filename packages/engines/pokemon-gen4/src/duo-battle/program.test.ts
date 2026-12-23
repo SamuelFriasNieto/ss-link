@@ -26,7 +26,7 @@ const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, 
 describe('el código de cada programa', () => {
   test('el de HG/SS no cambia: el que lleva un estado guardado se reconoce por su huella', () => {
     // Si cambias el código a propósito, pon aquí las nuevas.
-    expect([buildProgram(code, BASE, game, WILD).stamp, buildProgram(code, BASE, game).stamp]).toEqual([1557132238, 2798679238]);
+    expect([buildProgram(code, BASE, game, WILD).stamp, buildProgram(code, BASE, game).stamp]).toEqual([1684945714, 672016170]);
   });
 
   test('en Platino, cada campo va donde lo tiene su combate', () => {
@@ -632,10 +632,10 @@ describe('capturar en los salvajes en pareja', () => {
   const MON_AT = 0x02230000;
   const hp = (battler: number, value: number) => m.w(CTX + BATTLE_CTX.hp + battler * BATTLE_CTX.battleMon, value);
   const action = (battler: number, item: number, page: number, target = 0) => m.w(CTX + BATTLE_CTX.actions + battler * 16 + 4, target, item | (page << 16));
-  /** Lo que hay en la pila de la función del juego que nos llama: `ctx` en `[sp, #0x1c]`. */
-  const STACK_TOP = 0x023ff000;
   beforeEach(() => {
-    Object.values(OV).forEach((i) => m.w(m.program.ov + i * 4, Object.values(FAKE_OV)[i] | 1));
+    for (const [name, at] of Object.entries(FAKE_OV)) m.w(m.program.ov + OV[name as keyof typeof FAKE_OV] * 4, at | 1);
+    m.w(m.program.ov + OV.act * 4, 13);
+    m.w(m.program.ov + OV.pickTarget * 4, 6);
     hp(1, 20);
     hp(3, 15);
   });
@@ -647,17 +647,13 @@ describe('capturar en los salvajes en pareja', () => {
   });
 
   describe('lo elegido en la mochila', () => {
-    const STATE = 0x02240000;
     const chosen = (battler: number, item: number, page: number) => {
       action(battler, item, page);
-      m.w(STACK_TOP + 0x1c, CTX);
+      // r4: quién elige; r5: su paso, al principio de `ctx`; r7: el combate.
+      m.regs = { 4: battler, 5: CTX + battler, 7: BS };
       m.call(m.program.catchTarget, 0, 0, item | (page << 16), 0);
-      return m.bytes(STATE, 1)[0];
+      return m.bytes(CTX + battler, 1)[0];
     };
-    beforeEach(() => {
-      // r4: quién elige; r5: su paso; r7: el combate.
-      m.regs = { 4: 2, 5: STATE, 7: BS };
-    });
 
     test('una Ball con dos salvajes: el menú de elegir blanco, solo entre ellos', () => {
       expect(chosen(2, 4, 2)).toBe(6);
@@ -669,6 +665,13 @@ describe('capturar en los salvajes en pareja', () => {
       expect(chosen(2, 4, 2)).toBe(13);
       expect(m.r(CTX + BATTLE_CTX.actions + 2 * 16 + 4)).toBe(3);
       expect(m.log).toEqual([]);
+    });
+
+    test('los pasos son los que tiene cada juego (en Diamante, 5 y 12)', () => {
+      m.w(m.program.ov + OV.act * 4, 12);
+      m.w(m.program.ov + OV.pickTarget * 4, 5);
+      expect(chosen(2, 4, 2)).toBe(5);
+      expect(chosen(0, 17, 0)).toBe(12);
     });
 
     test('otro objeto, como siempre', () => {

@@ -1,4 +1,6 @@
-// pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <salida temporal> <individual|doble|huir|empate|corte0|corte1|entrada|sala> <rom A> <rom B> <copia.sav> [copia B.sav] [--exp]
+// pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <salida temporal> <individual|doble|huir|empate|corte0|corte1|entrada|sala> <rom A> <rom B> <copia.sav> [copia B.sav] [--exp] [--corte=<n>]
+// `--corte`: en qué momento se va el otro (de 10 en 10; por defecto, 50). Tiene que caer con el combate en reposo: si cae en una
+// animación, el juego se atasca, vuelve al punto de retorno y no suma el récord. En Diamante, 60.
 // `sala`: con el panel y el servidor de salas. Entre dos juegos iguales se combate, y entre dos distintos no se puede retar.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -12,6 +14,8 @@ assert(copy && ['individual', 'doble', 'huir', 'empate', 'corte0', 'corte1', 'en
 const exp = process.argv.includes('--exp');
 if (exp) assert(['individual', 'doble', 'corte1'].includes(mode));
 const early = mode === 'entrada';
+const cutAt = early ? 40 : Number(process.argv.find(x => x.startsWith('--corte='))?.slice(8) ?? 50);
+assert(cutAt >= 40 && cutAt % 10 === 0);
 const cut = early ? 1 : ['corte0', 'corte1'].indexOf(mode);
 const lead = exp && cut === 1 ? 1 : 0;
 const loser = cut === 0 ? 0 : 1;
@@ -171,7 +175,7 @@ async function main() {
       assert.deepEqual(info.map(x => x.server), [1, 0]);
       for (const x of info) assert.deepEqual(x.parties.slice(0, 2), teams.map(t => t.length));
     }
-    if (!disconnected && cut >= 0 && (exp ? fainted >= 0 && n >= fainted + 10 : n === (early ? 40 : 50))) {
+    if (!disconnected && cut >= 0 && (exp ? fainted >= 0 && n >= fainted + 10 : n === cutAt)) {
       disconnected = closed = true;
       await both((p, i) => p.ask({ op: i === cut ? 'leave' : 'left' }));
     }
@@ -186,7 +190,8 @@ async function main() {
     }
     await both(async p => {
       await p.run(120);
-      for (let j = 0; j < 6; j++) { await p.run(5, ['B']); await p.run(45); }
+      // Con las pulsaciones del combate puede haberse abierto un diálogo: el de mamá, en Diamante, es largo.
+      for (let j = 0; j < 6 || (j < 40 && (await p.ask<{ busy: boolean } | null>({ op: 'where' }))?.busy !== false); j++) { await p.run(5, ['B']); await p.run(45); }
     });
     await shot(999);
     const after = await both(p => p.ask({ op: 'where' }));

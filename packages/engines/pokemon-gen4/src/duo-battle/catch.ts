@@ -1,4 +1,4 @@
-// Capturar en los salvajes en pareja (ADR 0050): los sitios del código de combate (el trozo 12 de HG/SS, el 16 de Platino) que se cambian
+// Capturar en los salvajes en pareja (ADR 0050): los sitios del código de combate (el trozo 12 de HG/SS, el 16 de Platino, el 11 de Diamante) que se cambian
 // cuando se carga un combate de salvajes en pareja, y solo entonces. Ese código se carga con cada combate: los demás no
 // se tocan. Los nombres son los de github.com/pret/pokeheartgold:
 // - `BattleControllerPlayer_SelectionScreenInput`: no deja abrir la mochila en el modo por conexión (`bagBlock`), y lo que
@@ -41,6 +41,14 @@ export const CATCH_FUNCTIONS = {
       bagBlock: { at: 0x378, game: [0xd01d] },
       bagResult: { at: 0x5c0, game: [0x200d, 0x7028] },
       targetMenu: { at: 0x53c, call: true },
+    },
+  }, {
+    // Diamante: tiene un paso menos, y los demás van uno antes.
+    print: 'b5f8 b0ae 1c07 1c0e .... .... 9019 1c38 .... .... 9009 2400',
+    reads: {
+      bagBlock: { at: 0x28e, game: [0xd020] },
+      bagResult: { at: 0x4c6, game: [0x200c, 0x7028] },
+      targetMenu: { at: 0x44c, call: true },
     },
   }],
   itemInput: [{
@@ -93,6 +101,22 @@ export const CATCH_FUNCTIONS = {
       placeInBox: { at: 0x934, call: true },
       dexCaughtInBattle: { at: 0x85e, call: true, follow: { caughtFlag: 0x38, seenFlag: -0x26 } },
     },
+  }, {
+    // Diamante empieza igual que Platino: se distingue por lo que hay en cada sitio.
+    print: 'b5f8 b0d6 1c0c 9004 6820 .... .... 9008 6820 .... .... 1c05 6820 .... .... 2701 9009 1c38 6866 .... .... 49ca 5c71 4208 d000 2703 6aa0 2820 d901',
+    reads: {
+      battler: { at: 0x2e, game: [0x4208, 0xd000, 0x2703] },
+      start: { at: 0x8c, game: [0x6a60, 0x2800] },
+      caught: { at: 0x30e, game: [0x1c06, 0x6820] },
+      freeTail: { at: 0xad8, game: [0x205e, 0x6861, 0x2200] },
+      exit: { at: 0xb34, game: [0xb056, 0xbdf8] },
+      deleteBall: { at: 0x47c, call: true },
+      memoInBattle: { at: 0x818, call: true, follow: { memo: 0x4e } },
+      partyAdd: { at: 0x83c, call: true },
+      findBox: { at: 0x892, call: true },
+      placeInBox: { at: 0x8ce, call: true },
+      dexCaughtInBattle: { at: 0x80e, call: true, follow: { caughtFlag: 0x38, seenFlag: -0x26 } },
+    },
   }],
 } as const satisfies Record<string, readonly { print: string; reads: Record<string, Site | Call> }[]>;
 
@@ -117,7 +141,15 @@ export interface CatchSites {
   memo: number;
   caughtFlag: number;
   seenFlag: number;
+  /** El `beq` que hay en `bagBlock`. */
+  bagShut: number;
+  /** Los pasos de quien elige, que en cada juego llevan su número: a actuar, y esperar a que elija blanco. */
+  act: number;
+  pickTarget: number;
 }
+
+/** El número de un `movs r0, #n`, o null si la instrucción es otra. */
+const r0From = (h: number) => (h >> 8 === 0x20 ? h & 0xff : null);
 
 /** Los sitios en el código de combate de esta versión, o null si falta algo o no está como se espera. */
 export function findCatchSites({ base, code }: Overlay): CatchSites | null {
@@ -143,8 +175,16 @@ export function findCatchSites({ base, code }: Overlay): CatchSites | null {
           out[key] = target;
         }
       } else out[name] = at;
+      // Tras pedir el menú de blanco (4 bytes de llamada), el juego apunta el paso que espera la respuesta.
+      if (name === 'targetMenu') {
+        const step = r0From(half(at + 4));
+        if (step === null) return null;
+        out.pickTarget = step;
+      }
     }
   }
+  out.bagShut = half(out.bagBlock);
+  out.act = half(out.bagResult) & 0xff;
   return out as unknown as CatchSites;
 }
 
@@ -167,7 +207,7 @@ export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiec
   const halves = (...h: number[]) => new Uint8Array(Uint16Array.from(h).buffer);
   return [
     // El mismo salto, sin condición: la mochila se abre.
-    { address: sites.bagBlock, bytes: halves(0xe01d) },
+    { address: sites.bagBlock, bytes: halves(0xe000 | (sites.bagShut & 0xff)) },
     { address: sites.bagResult, bytes: callTo(sites.bagResult, labels.target) },
     { address: sites.aim, bytes: callTo(sites.aim, labels.aim) },
     // `ldr r7, [r6, #0x6c]` (r6: `ctx`): el blanco que ha puesto `aim`.
@@ -178,7 +218,7 @@ export function catchPatches(sites: CatchSites, labels: CatchLabels): MemoryPiec
 }
 
 /**
- * «Sin sitio, no se lanza» (`ov08_02222B8C`, en la mochila: el trozo 8, y el 13 en Platino). La mochila cuenta el equipo del combate, que en
+ * «Sin sitio, no se lanza» (`ov08_02222B8C`, en la mochila: el trozo 8; el 13 en Platino y el 9 en Diamante). La mochila cuenta el equipo del combate, que en
  * pareja tiene 3 y nunca está lleno: la llamada a `Party_GetCount` pasa a contar el de la partida. La mochila se carga cada
  * vez que se abre, en el juego de cada uno: se mira en cada fotograma.
  */

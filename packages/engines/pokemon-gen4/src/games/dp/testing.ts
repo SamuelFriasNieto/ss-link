@@ -171,7 +171,7 @@ export const dp: TestData = {
   VARS: 0xfb0,
   FLAGS: 0xfb0 + 288 * 2,
   NOWHERE: 0,
-  linkRecord: { ausente: 'los combates entre jugadores de Diamante aún no están hechos (#275)' },
+  linkRecord: { first: 20 },
   clear: 0x964,
   maps: 559,
   samples: [3, 342, 411],
@@ -180,7 +180,7 @@ export const dp: TestData = {
   // Pueblo Arena: delante de una criadora que no se mueve, y en medio del pueblo.
   dialogue: { map: 418, x: 183, y: 853 },
   outside: { map: 418, x: 189, y: 856 },
-  grass: { ausente: 'los salvajes en pareja de Diamante aún no están hechos (#275)' },
+  grass: { map: 342, x: 146, y: 854 },
   roles: {
     // El joven Tonio, en la Ruta 203: Bidoof y Zubat.
     approaching: { trainer: 4, map: 344, x: 201, y: 750, size: 2, walk: 'RIGHT' },

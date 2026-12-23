@@ -117,8 +117,13 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
   },
 );
 
-it.each([0, 1] as const)('lado %i: si se atasca la salida vuelve al mapa y respeta el primer resultado', async side => {
-  const { player, g, frames, box } = await game();
+it.each([
+  [0, 'HG/SS y Platino', { battleServer: 0x23fc, battleResult: 0x2420 }],
+  [1, 'HG/SS y Platino', { battleServer: 0x23fc, battleResult: 0x2420 }],
+  [0, 'Diamante', { battleServer: 0x23f8, battleResult: 0x241c }],
+  [1, 'Diamante', { battleServer: 0x23f8, battleResult: 0x241c }],
+] as const)('lado %i, en %s: si se atasca la salida vuelve al mapa y respeta el primer resultado', async (side, _, at) => {
+  const { player, g, frames, box } = await game(at);
   const team = player.reserve()!;
   expect(player.prepare(side, { double: false, wager: 100, exp: false }, team)).toBe(true);
   player.start();
@@ -128,10 +133,10 @@ it.each([0, 1] as const)('lado %i: si se atasca la salida vuelve al mapa y respe
   g.w(FAKE_POINTERS.commands, commands);
   g.w(commands + 8, battle);
   g.w(battle + 0x34, battle + 100, battle + 200);
-  g.w(battle + 0x23fc, 1 - side);
+  g.w(battle + at.battleServer, 1 - side);
   player.opponentLeft();
   player.surrender();
-  expect(g.r(battle + 0x2420)).toBe(0x81);
+  expect(g.r(battle + at.battleResult)).toBe(0x81);
   frames(300);
   expect(box('active')).toBe(0);
   expect(player.outcome()).toBe('won');

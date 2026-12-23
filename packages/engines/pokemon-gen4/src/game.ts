@@ -50,7 +50,7 @@ const structures = {
   textFiles: 'move ability item place',
 };
 
-const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
+const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
 const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges'];
@@ -93,7 +93,7 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'foot
   partnerFlag?: number;
   /** El Pokérreloj, solo de Platino: dónde apunta a él un combate (`FieldBattleDTO.poketch`) y dónde está en la partida. */
   poketch?: { setup: number; save: number };
-  /** El Pokéradar, solo de Platino: en el mapa en marcha, dónde señala su cadena (`RadarChain`), y en ella, si está en marcha. */
+  /** El Pokéradar, de los juegos de Sinnoh: en el mapa en marcha, dónde señala su cadena (`RadarChain`), y en ella, si está en marcha. */
   radar?: { chain: number; active: number };
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
@@ -133,7 +133,7 @@ export type ExpProgram = Program & Pick<Game, (typeof expKeys)[number]>;
 export const hasExp = (program: Program): program is ExpProgram => expKeys.every(key => program[key] !== undefined);
 
 /** Lo que hace falta para los combates en pareja contra entrenadores (ADR 0038). */
-const duoKeys = ['setup', 'setupSize', 'monData', 'trainerMon', 'battleCtx', 'getter', 'battleLayout', 'battleResult', 'varsFlags', 'eventsEncounters'] as const;
+const duoKeys = ['setup', 'setupSize', 'monData', 'trainerMon', 'battleCtx', 'getter', 'battleLayout', 'battleResult', 'battleServer', 'varsFlags', 'eventsEncounters'] as const;
 export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
 export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every(key => program[key] !== undefined);
 

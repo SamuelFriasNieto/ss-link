@@ -12,7 +12,7 @@
 //       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
 //     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
 //     sala-salvaje-repelente y sala-salvaje-radar: con la pareja al lado, pero con un Repelente puesto (B) o el Pokéradar en
-//       marcha (A, solo en Platino): cada encuentro es el de siempre, a solas.
+//       marcha (A, solo en los juegos de Sinnoh): cada encuentro es el de siempre, a solas.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
 //       En Platino y Diamante, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
 //     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino y Diamante, Alecrán), cada uno en su juego, y un
@@ -276,6 +276,9 @@ async function wildScenario(name: string): Promise<void> {
     check([a, b].every((p) => p.outcome?.result === (name === 'salvaje-perder' ? 'lost' : 'won')), `los dos lo acaban igual: ${JSON.stringify(a.outcome)}, ${JSON.stringify(b.outcome)}`);
     for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'A' : 'B');
     for (let i = 0; i < 10; i++) await room.press('B', 40);
+    // Quien vuelve a casa tras perder escucha a mamá, que en Diamante habla más.
+    const busy = () => Promise.all([a, b].map((p) => p.ask<{ busy: boolean } | null>({ op: 'where' }))).then((all) => all.some((at) => at?.busy !== false));
+    for (let i = 0; i < 40 && (await busy()); i++) await room.press('B', 40);
     await room.step(300);
     await room.shot(`${name}-fin`);
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);

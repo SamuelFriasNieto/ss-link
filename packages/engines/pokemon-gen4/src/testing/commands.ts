@@ -1,7 +1,8 @@
 import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, type MemoryView } from '@ss-link/core';
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
-import { CodeFinder, fingerprint } from '@ss-link/system-nds';
+import { CodeFinder } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
+import { findAlternative } from '../patterns';
 import type { Game, StoryProgram, DuoProgram } from '../game';
 import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
@@ -44,6 +45,12 @@ import { travel } from './map';
 const HGSS_REPEL_PART = 0x68b4;
 
 /** Los pasos que le quedan al Repelente; 0 lo quita. En Platino, su parte de la partida se busca en el índice. */
+/** `GameStats_GetCapped(récords, cuál)`. En Diamante los récords no van cifrados, y es más corta. */
+const STAT_CAPPED = [
+  { print: 'b5f8 1c0f 1c05 1c38 .... .... 1c04 1c28 1c39 .... .... 1c28 1c39 .... .... 1c06', reads: null },
+  { print: 'b570 1c0e 1c05 1c30 .... .... 1c04 1c28 1c31 .... .... 42a0 d800', reads: null },
+];
+
 export function setRepel(memory: Pick<Memory, 'read' | 'write'>, block: number, { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>, steps: number) {
   if (!repel) throw new Error('No se sabe dónde lleva este juego el Repelente');
   const pages = wildSpecial?.pages;
@@ -208,7 +215,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return;
       }
       case 'record': {
-        const get = new CodeFinder(view()).only(fingerprint('b5f8 1c0f 1c05 1c38 .... .... 1c04 1c28 1c39 .... .... 1c28 1c39 .... .... 1c06'));
+        const get = findAlternative(new CodeFinder(view()), STAT_CAPPED)?.at;
         if (!get) throw new Error('No se encuentra GameStats_GetCapped');
         const base = saveBlock();
         const address = o.offset === undefined ? stats : base + o.offset;
@@ -240,7 +247,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'info': {
         const battle = word(word(battleCode().commandsPointer) + 8);
         const parties = [0, 1, 2, 3].map(i => word(word(battle + 0x68 + 4 * i) + TEAM.count));
-        return { states: [...states], result: isUnavailable(player) ? null : player.outcome(), server: word(battle + 0x23fc) & 255,
+        return { states: [...states], result: isUnavailable(player) ? null : player.outcome(), server: word(battle + program.battleServer) & 255,
           parties, marks, levels: word(mailbox + BOX.levelUps * 4) };
       }
       case 'friends': {

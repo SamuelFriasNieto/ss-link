@@ -41,6 +41,7 @@
   "setupBag": 264,
   "setupStorage": 276,
   "battleResult": 9248,
+  "battleServer": 9212,
   "bag": {"at": 1604, "size": 1908, "balls": 3328},
   "ballSlots": 15,
   "repel": {"part": 25, "offset": 335},

@@ -110,6 +110,7 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
     for (const site of Object.values(fn.reads)) if ('game' in site) put(CATCH_AT[name] + site.at, site.game);
   }
   call(CATCH_AT.selection + fns.selection.reads.targetMenu.at, 0x0226303c);
+  put(CATCH_AT.selection + fns.selection.reads.targetMenu.at + 4, [form === 2 ? 0x2005 : 0x2006]);
   call(CATCH_AT.itemInput + fns.itemInput.reads.aim.at, 0x02253de0);
   call(CATCH_AT.getPokemon + fns.getPokemon.reads.deleteBall.at, 0x02233f0c);
   const sites = fns.getPokemon.reads;
