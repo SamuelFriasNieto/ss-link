@@ -1,6 +1,8 @@
 // Las tablas de los combates en pareja de cada programa.
 import type { Program } from '../game';
+import * as dpBosses from '../games/dp/difficulty';
 import dpData from '../games/dp/game.json';
+import { LEAGUE as dpLeague } from '../games/dp/league';
 import * as dp from '../games/dp/prize';
 import * as hgssBosses from '../games/hgss/difficulty';
 import hgssData from '../games/hgss/game.json';
@@ -27,7 +29,7 @@ export interface DuoTables {
 const tables = new Map<string, DuoTables>([
   [hgssData.storyId, { prizes: hgss.PRIZES, sources: bossSources(hgssBosses), league: hgss.LEAGUE }],
   [ptData.storyId, { prizes: pt.PRIZES, sources: bossSources(ptBosses), league: ptLeague, alone: new Set(FIRST_RIVAL) }],
-  [dpData.storyId, { prizes: dp.PRIZES }],
+  [dpData.storyId, { prizes: dp.PRIZES, sources: bossSources(dpBosses), league: dpLeague }],
 ]);
 
 /** Las de ese programa, o null si aún no se han hecho. */

@@ -625,8 +625,12 @@ async function companionScenario(name: string): Promise<void> {
     await a.ask({ op: 'code' });
     await b.ask({ op: 'rename', money: 77777 });
     // Las variables y las marcas de la historia, en la copia en memoria (como en `story-scenes`).
-    const variable = () => a.ask<number>({ op: 'variable', id: where.variable });
-    for (const [id, value] of [[where.variable, where.value], ...where.before]) await a.ask({ op: 'variable', id, value });
+    const mark = (value?: number) =>
+      where.flag !== undefined
+        ? a.ask<number>({ op: 'flag', id: where.flag, ...(value === undefined ? {} : { value: value === 1 }) })
+        : a.ask<number>({ op: 'variable', id: where.variable!, ...(value === undefined ? {} : { value }) });
+    await mark(where.value);
+    for (const [id, value] of where.before) await a.ask({ op: 'variable', id, value });
     for (const id of where.flags) await a.ask({ op: 'flag', id, value: true });
     for (const id of where.clear ?? []) await a.ask({ op: 'flag', id, value: false });
     await a.ask({ op: 'travel', map: where.map, x: where.x, y: where.y, facing: where.facing });
@@ -671,7 +675,7 @@ async function companionScenario(name: string): Promise<void> {
     }
     // Hay escenas que hablan más: B pasa el diálogo y no lo vuelve a empezar.
     // Entre un diálogo y otro el mapa puede estar libre un momento: ha acabado cuando la escena deja su marca.
-    const talking = async () => (await a.ask<{ busy: boolean } | null>({ op: 'where' }))?.busy !== false || (won && (await variable()) !== where.won);
+    const talking = async () => (await a.ask<{ busy: boolean } | null>({ op: 'where' }))?.busy !== false || (won && (await mark()) !== where.won);
     for (let i = 0; i < 20 || (i < 300 && (await talking())); i++) await room.press('B', 40);
     await room.step(300);
     await room.shot(`${name}-fin`);
@@ -680,8 +684,8 @@ async function companionScenario(name: string): Promise<void> {
     check(same(before[0], after[0]) && same(before[1], after[1]), 'cada partida sigue siendo la suya, con sus Pokémon');
     console.log(`      dinero: ${before[0].money} → ${after[0].money}, ${before[1].money} → ${after[1].money}`);
     if (won) check([0, 1].every((i) => after[i].money > before[i].money), 'los dos cobran');
-    const value = await variable();
-    check(value === (won ? where.won : where.value), won ? `el guion de A sigue como en el juego (variable a ${value})` : `la escena se puede repetir (variable a ${value})`);
+    const value = await mark();
+    check(value === (won ? where.won : where.value), won ? `el guion de A sigue como en el juego (${where.flag === undefined ? 'variable' : 'marca'} a ${value})` : `la escena se puede repetir (${where.flag === undefined ? 'variable' : 'marca'} a ${value})`);
     const now = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(now[0])}; B, en ${JSON.stringify(now[1])}`);
     if (won) check(now[0]?.map === (where.ends ?? where.map) && now[1]?.map === startB.map && now[1].x === startB.x && now[1].z === startB.z, 'A está donde acaba la escena y B donde estaba');

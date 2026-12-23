@@ -44,6 +44,8 @@
   "battleLayout": {"type": 44, "context": 48, "player": 104, "opponent": 108, "ally": 112, "others": 116, "trainers": 172},
   "battleContext": {"selected": 8604},
   "battleResult": 9244,
+  "partnerFlag": 2401,
+  "poketch": {"setup": 296, "save": 4960},
   "setup": {"scene": 336, "type": 0, "parties": 4, "result": 20, "trainerIds": 24, "trainers": 40, "profiles": 248, "levelUps": 376},
   "setupSize": 412,
   "monData": {"hp": 162, "metLocation": 152, "ball": 154, "metTerrain": 157},

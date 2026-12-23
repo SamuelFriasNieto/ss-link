@@ -1130,6 +1130,13 @@ describe('en Diamante, con sus números (#274)', () => {
     expect(duel.outcome()).toMatchObject({ result: 'won', prize: 13 * 4 * 30 });
   });
 
+  test('el combate del compañero lleva su Pokérreloj, como en Platino', () => {
+    duel.join({ trainers: [20], names: ['Roque'] });
+    frames(30);
+    // El sitio, en el bloque 5 de su partida: 4960.
+    expect(g.r(box('setup') + 296)).toBe(ADDR.profile - program.profile.at + 4960);
+  });
+
   test('el compañero entra en el suyo, con el escenario del retado', () => {
     duel.join({ trainers: [20], names: ['Roque'], scene: 7 | (2 << 8) });
     frames(30);

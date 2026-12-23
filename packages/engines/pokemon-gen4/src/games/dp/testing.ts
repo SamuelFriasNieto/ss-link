@@ -5,7 +5,6 @@ const calm = { before: false, after: false };
 const appears = { before: false, after: true };
 const gone = { before: true, after: false };
 const both = { before: true, after: true };
-const duo = { ausente: 'los combates en pareja de Diamante aún no están hechos (#274)' };
 
 const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   { boss: 'entrenadores', trainers: [4], visits: [{ what: 'el joven Tonio, en la Ruta 203', map: 344, x: 201, y: 750, walk: ['RIGHT', 2], scene: gone }] },
@@ -189,10 +188,15 @@ export const dp: TestData = {
     single: { trainer: 1 },
     // Cintia, en la Liga.
     defeat: { trainer: 267 },
-    boss: duo,
-    companion: duo,
-    secondCompanion: duo,
-    league: duo,
-    champion: duo,
+    // El rival de la Ruta 203, con Turtwig: Starly y Turtwig, y de más, Buizel, Ponyta, Heracross y Munchlax.
+    boss: { trainer: 247, hard: [396, 387, 418, 77], harder: [396, 387, 418, 77, 214, 446] },
+    // Ciudad Jubileo: Maya o León, a tu lado, contra los dos reclutas que molestan a Serbal.
+    companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [408, 442, 443], trainers: [414, 415] },
+    // Ciudad Rocavelo: los mismos, que esperan a que les hables ante el almacén de los Galaxia. Aquí no hay variable: el guion pone una marca.
+    secondCompanion: { map: 132, x: 695, y: 596, walk: 'RIGHT', facing: 3, flag: 257, value: 0, won: 1, before: [[16666, 2]], flags: [], clear: [454, 477], trainers: [848, 849] },
+    // Alecrán: al entrar, la escena sube dos casillas, hasta él.
+    league: { map: 177, x: 8, y: 8, who: 'Alecrán', seat: 'league-aaron', flag: 176, door: 676 },
+    // Cintia reta sola al entrar en su sala (185): se llega desde el ascensor. Entre ella y el Salón hay un pasillo (186).
+    champion: { map: 184, x: 4, y: 4, who: 'Cintia', seat: 'league-cynthia', hall: 187 },
   },
 };

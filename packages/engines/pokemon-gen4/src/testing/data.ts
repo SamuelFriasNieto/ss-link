@@ -42,7 +42,9 @@ type Tile = { map: number; x: number; y: number };
 /** `walk`: hacia dónde hay que andar para que te vea; hacia arriba si no se dice. */
 type Trainer = Tile & { trainer: number; size: number; walk?: Direction };
 type Companion = Tile & {
-  walk: string; facing: number; variable: number; value: number; won: number;
+  walk: string; facing: number;
+  /** Lo que cambia el guion al ganar, de `value` a `won`: una variable o, si no la hay, una marca. */
+  variable?: number; flag?: number; value: number; won: number;
   before: readonly (readonly number[])[]; flags: readonly number[]; trainers: readonly number[];
   /** Las marcas que hay que quitar para que la escena salte. */
   clear?: readonly number[];

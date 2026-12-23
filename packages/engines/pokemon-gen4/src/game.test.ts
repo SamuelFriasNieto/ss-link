@@ -35,6 +35,7 @@ test('los números de los combates de Diamante (#274): el combate es más corto,
   const [diamond, platinum] = [dataFor('diamond'), dataFor('platinum')];
   expect(diamond).toMatchObject({ battleOverlay: 11, setupSize: 412, trainerMon: 6, monData: { hp: 162, metLocation: 152, ball: 154, metTerrain: 157 } });
   expect(platinum).toMatchObject({ battleOverlay: 16, setupSize: 456, trainerMon: 8, monData: { hp: 163, metLocation: 153, ball: 155, metTerrain: 158 } });
+  expect(diamond.partnerFlag).toBe(platinum.partnerFlag);
   // Dónde va cada jugador: Diamante se lo pregunta a la conexión, y no tiene sitio para ello.
   expect(diamond.setupLink).toBeUndefined();
   expect(platinum.setupLink).toEqual({ positions: 416, side: 432, mode: 434 });
