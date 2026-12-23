@@ -130,8 +130,8 @@ const NOT_OURS = ~(TYPE.trainer | TYPE.doubles | TYPE.tag) >>> 0;
 /** Los que luchan de cada equipo. */
 export const TEAM = 3;
 export const GAIN = { size: 12, exp: 0, evs: 4 } as const;
-/** Los datos de un Pokémon (`MON_DATA_*`). */
-export const MON = { exp: 8, firstEv: 13, hp: 163 } as const;
+/** Los datos de un Pokémon (`MON_DATA_*`) que son iguales en todos los juegos. Los demás, en los datos de cada programa (`monData`). */
+export const MON = { exp: 8, firstEv: 13, firstPpUp: 62 } as const;
 const NO_ROOM = 0xffff;
 
 /** Lo que el juego no cuenta como ganar (`IsBattleResultWin`): capturar y huir sí lo son. */
@@ -146,11 +146,11 @@ const ALL_FREE = 264;
 export const TICK_PRIORITY = 1000;
 
 /** Los números del juego que van escritos en el código: los de su programa. */
-export type ProgramData = Pick<Game, 'setup' | 'battleCtx' | 'getter' | 'profile'>;
+export type ProgramData = Pick<Game, 'setup' | 'battleCtx' | 'getter' | 'profile' | 'monData'>;
 
 const word = (field: number) => `#${field * 4}`;
 
-const source = ({ setup, battleCtx, getter, profile }: ProgramData) => `
+const source = ({ setup, battleCtx, getter, profile, monData }: ProgramData) => `
 ; ---- Mandar un paquete (tipo, datos, tamaño): a la cola. Devuelve 1, o 0 si no cabe o no hay combate.
 send:
   push {r4, r5, r6, r7, lr}
@@ -655,7 +655,7 @@ close_mon:
   subs r0, #1
   str r0, [sp]
   movs r0, r4
-  movs r1, #${MON.hp}
+  movs r1, #${monData.hp}
   movs r2, #0
   ldr r3, =getMon
   blx r3
@@ -1060,7 +1060,7 @@ catch_caught_stored:
   str r2, [r0]
   str r2, [sp, #4]
   movs r0, r6
-  movs r1, #${MON.hp}
+  movs r1, #${monData.hp}
   add r2, sp, #4
   ldr r3, =setMon
   blx r3

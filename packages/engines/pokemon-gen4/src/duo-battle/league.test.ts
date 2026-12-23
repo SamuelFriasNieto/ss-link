@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { LEAGUE as DP_LEAGUE } from '../games/dp/league';
 import { LEAGUE } from '../games/hgss/league';
 import { LEAGUE as PT_LEAGUE } from '../games/pt/league';
 import { aheadOf, seatOf } from './league';
@@ -75,5 +76,14 @@ describe('la Liga de Platino (ADR 0057)', () => {
 
   test('fuera de la Liga o camino del Salón de la Fama, ninguno', () => {
     for (const map of [174, 186, 187, null]) expect(aheadOf(PT_LEAGUE, map, beaten())).toEqual([]);
+  });
+});
+
+describe('la Liga de Diamante (#274)', () => {
+  test('las salas y las marcas de Platino, sin revanchas: sus números no existen aquí', () => {
+    expect([261, 262, 263, 264, 267].map((trainer) => seatOf(DP_LEAGUE, [trainer]))).toEqual(['league-aaron', 'league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
+    expect(seatOf(DP_LEAGUE, [866])).toBeUndefined();
+    expect(aheadOf(DP_LEAGUE, 179, (flag) => flag === 176)).toEqual(['league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
+    for (const map of [174, 186]) expect(aheadOf(DP_LEAGUE, map, () => false)).toEqual([]);
   });
 });

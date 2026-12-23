@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as dp from '../games/dp/difficulty';
 import * as hgss from '../games/hgss/difficulty';
 import * as pt from '../games/pt/difficulty';
 import { bossSources, extras } from './difficulty';
@@ -68,5 +69,40 @@ describe('los jefes de Platino', () => {
     const previous = new Map([[476, { species: 299, level: 30 }], [76, { species: 75, level: 30 }], [75, { species: 74, level: 25 }], [409, { species: 408, level: 30 }], [248, { species: 247, level: 55 }], [247, { species: 246, level: 30 }]]);
     expect(extras(platinum, teams, previous, 246, 'Harder', 6).map((m) => m.species)).toEqual([142, 299, 246]);
     expect(extras(platinum, teams, previous, 246, 'Hard', 6).map((m) => m.species)).toEqual([142, 299]);
+  });
+});
+
+describe('los jefes de Diamante (#274)', () => {
+  const diamond = bossSources(dp);
+
+  it('los líderes, el Alto Mando y Cintia solo tienen un equipo: están, sin fuentes', () => {
+    for (const id of [246, 315, 317, 316, 318, 250, 319, 320, 261, 262, 263, 264, 267]) expect(diamond.get(id), String(id)).toEqual([]);
+  });
+
+  it('el rival, los comandantes y Helio, los de sus combates siguientes', () => {
+    expect(diamond.get(247)).toEqual([470, 473, 476, 479]);
+    expect(diamond.get(249)).toEqual([472, 475, 478, 481]);
+    expect(diamond.get(295)).toEqual([405, 528]);
+    expect(diamond.get(406)).toEqual([407]);
+    expect(diamond.get(403)).toEqual([404]);
+  });
+
+  it('no están las revanchas de Platino, que aquí no existen', () => {
+    // Diamante tiene 850 equipos, del 0 al 849.
+    for (const [id, next] of diamond) for (const trainer of [id, ...next]) expect(trainer).toBeLessThan(850);
+    for (const id of [4, 414, 837]) expect(diamond.has(id), String(id)).toBe(false);
+  });
+
+  it('el rival baja los suyos hasta la forma que toca a su nivel', () => {
+    const teams: TrainerTeam[] = [];
+    const team = (id: number, ...species: number[]) => (teams[id] = { trainerClass: 63, mons: species.map((s, i) => ({ species: s, level: 9 - (i ? 0 : 2) })) });
+    team(247, 396, 387);
+    team(470, 396, 418, 77, 388);
+    team(473, 396, 418, 77, 388);
+    team(476, 397, 418, 214, 77, 388);
+    team(479, 398, 419, 214, 78, 143, 389);
+    const previous = new Map([[388, { species: 387, level: 18 }], [397, { species: 396, level: 14 }], [398, { species: 397, level: 34 }], [419, { species: 418, level: 26 }], [78, { species: 77, level: 40 }], [143, { species: 446, level: 30 }], [389, { species: 388, level: 32 }]]);
+    expect(extras(diamond, teams, previous, 247, 'Harder', 6).map((m) => m.species)).toEqual([418, 77, 214, 446]);
+    expect(extras(diamond, teams, previous, 247, 'Hard', 6).map((m) => m.species)).toEqual([418, 77]);
   });
 });

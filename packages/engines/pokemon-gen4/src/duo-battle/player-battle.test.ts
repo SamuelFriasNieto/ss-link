@@ -84,7 +84,7 @@ it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as c
     frames(25);
     const setup = box('setup');
     expect(g.r(setup)).toBe(double ? 7 : 5);
-    expect([...g.bytes(setup + SETUP.side, 3)]).toEqual([side, 0, double ? 7 : 0]);
+    expect([...g.bytes(setup + hgss.setupLink!.side, 3)]).toEqual([side, 0, double ? 7 : 0]);
     expect(g.r(g.r(setup + SETUP.parties) + PARTY.count)).toBe(6);
     expect(g.log).not.toContain('loadTrainers');
     g.put(overlay.base, overlay.code);

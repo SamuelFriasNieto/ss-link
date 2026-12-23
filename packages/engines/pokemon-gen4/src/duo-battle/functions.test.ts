@@ -1,6 +1,6 @@
 import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
-import { FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
+import { DIAMOND_PRINTS, FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
 import { type BattleCode, type BattleFunction, findBattleCode, findPokedexGetter, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild } from './functions';
 import { REPLACED_FUNCTIONS } from './program';
 
@@ -24,11 +24,11 @@ function game({ from = 0x02030000, skip = [] as BattleFunction[], twice = null a
 /** Las que en Platino son otro código, medido en `CPUS` y `CPUE` (#223). */
 const PLATINUM: BattleFunction[] = ['sendData', 'sendHuge', 'sendDataServer', 'sendHugeServer', 'netId', 'syncInit', 'syncUpdate', 'newSetup', 'loadTrainers', 'transition', 'music', 'encounterTask', 'copyParty'];
 
-test('solo tienen segunda forma las que en Platino son otro código', () => {
-  expect(NAMES.filter((name) => PRINTS[name].length > 1)).toEqual(NAMES.filter((name) => PLATINUM.includes(name)));
+test('solo tienen otra forma las que en Platino o en Diamante son otro código', () => {
+  expect(NAMES.filter((name) => PRINTS[name].length > 1)).toEqual(NAMES.filter((name) => PLATINUM.includes(name) || DIAMOND_PRINTS.includes(name)));
 });
 
-test.each([[0x02030000, 0], [0x02041234 & ~3, 0], [0x02030000, 1], [0x02041234 & ~3, 1]])('encuentra todas las funciones y los punteros estén donde estén (0x%s, forma %i)', (from, form) => {
+test.each([0, 1, 2].flatMap((form) => [[0x02030000, form], [0x02041234 & ~3, form]]))('encuentra todas las funciones y los punteros estén donde estén (0x%s, forma %i)', (from, form) => {
   const { view, layout } = game({ from, form });
   expect(findBattleCode(view)).toEqual({
     fn: layout,
@@ -39,7 +39,7 @@ test.each([[0x02030000, 0], [0x02041234 & ~3, 0], [0x02030000, 1], [0x02041234 &
 });
 
 test.each(NAMES)('sin %s no hay combates en pareja en esa versión, y dice que falta', (name) => {
-  for (const form of [0, 1]) expect(findBattleCode(game({ skip: [name], form }).view)).toMatchObject({ missing: expect.arrayContaining([name]) as string[] });
+  for (const form of [0, 1, 2]) expect(findBattleCode(game({ skip: [name], form }).view)).toMatchObject({ missing: expect.arrayContaining([name]) as string[] });
 });
 
 test('si una función aparece dos veces, no se sabe cuál es y no se usa ninguna', () => {
@@ -54,7 +54,7 @@ describe('con nuestro código ya puesto, dentro de un estado guardado', () => {
     return { view, code };
   };
 
-  test.each([0, 1])('las cambiadas ya no tienen su huella, pero se sabe dónde estaban (forma %i)', (form) => {
+  test.each([0, 1, 2])('las cambiadas ya no tienen su huella, pero se sabe dónde estaban (forma %i)', (form) => {
     const { view, code } = patched(form);
     expect(findBattleCode(view)).toHaveProperty('missing');
     expect(unpackCode(packCode(code), view, REPLACED_FUNCTIONS)).toEqual(code);

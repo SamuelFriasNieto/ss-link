@@ -200,7 +200,7 @@ export const gen4Engine: EnginePlugin = {
         save,
         yields: async () => (romFile ? loadYields(romFile, archives.personal) : null),
         previous: async () => (romFile ? loadPrevious(romFile, archives.evolutions) : null),
-        teams: async () => (romFile ? loadTeams(romFile, archives) : null),
+        teams: async () => (romFile ? loadTeams(romFile, archives, game.trainerMon) : null),
         expRoom: (species, level, exp) => cap?.room(species, level, exp),
         percent: () => share?.percent ?? 0,
         // Las pantallas de los retos y lo de capturar: solo donde se ofrece alguno.
@@ -208,7 +208,8 @@ export const gen4Engine: EnginePlugin = {
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
       // Los retos cambian el código de combate de la ROM (ADR 0058).
-      if (romFile && hasWildDuo(game)) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
+      if (!hasWildDuo(game)) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, unavailable(NOT_YET), 'engine'));
+      else if (romFile) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
       if (!whole) return;
       // Curar el equipo (ADR 0063): lo hace el juego, por el mismo `caller` que el mapa. Los PP base se leen de la ROM una sola vez, al
       // mirarlos por primera vez; sin ellos, nunca se da el equipo por curado.

@@ -19,7 +19,8 @@ test('Diamante declara ausente lo que aún no se usa, con su motivo', () => {
   expect(storyBoss).toEqual({ key: 'gym-roark' });
   expect(scenes).not.toHaveProperty('ausente');
   expect(roles.approaching).toMatchObject({ trainer: 4, size: 2 });
-  for (const missing of [linkRecord, roles.boss, roles.league]) expect(missing).toEqual({ ausente: expect.stringMatching(/#27\d/) });
+  expect(linkRecord).toEqual({ ausente: expect.stringMatching(/#27\d/) });
+  for (const role of Object.values(roles)) expect(role).not.toHaveProperty('ausente');
 });
 
 test('Platino tiene todos los papeles de los combates, con su jefe', () => {

@@ -21,7 +21,9 @@ export const games = [
 const structures = {
   battleLayout: 'type context player opponent ally others trainers',
   battleContext: 'selected',
-  setup: 'scene type parties result trainerIds trainers profiles positions side mode levelUps',
+  setup: 'scene type parties result trainerIds trainers profiles levelUps',
+  /** Los números de unos datos de un Pokémon (`MON_DATA_*`): del 116 en adelante no son los mismos en todos los programas. */
+  monData: 'hp metLocation ball metTerrain',
   battleCtx: 'attacker target actions hp battleMon',
   /** `goesOn` y `caught`: los pasos con los que acaba la tarea que captura, sin acabar el combate y con el Pokémon capturado. */
   getter: 'ctx ballData captureType state ballId counter goesOn caught',
@@ -48,7 +50,7 @@ const structures = {
   textFiles: 'move ability item place',
 };
 
-const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
+const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
 const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges'];
@@ -83,7 +85,7 @@ const wildSpecial = {
 };
 
 /** Todos los datos de un programa: con ellos el motor lo ofrece todo. */
-export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
+export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'footer'> & {
   hiddenMaps: number[];
   /** El pie de cada mitad del cartucho. `partCount`: el segundo contador, el de la parte, que solo lleva Platino. */
   footer: typeof raw.footer & { partCount?: number };
@@ -101,6 +103,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
   /** El Subsuelo: el juego dibuja ese mapa en la pantalla de abajo, y sin lo que hace falta para el Pokémon de Surf. */
   undergroundMaps?: number[];
   setup: Omit<typeof raw.setup, 'outOfBall'> & { outOfBall?: number };
+  /** En el combate, dónde va cada jugador, de qué lado está este y cuántos son. Diamante no lo tiene: se lo pregunta a la conexión. */
+  setupLink?: typeof raw.setupLink;
 };
 type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules' | 'saveLayout'>;
 /** Lo que se sabe de un programa: lo básico siempre, y lo demás solo si ya se ha averiguado (ADR 0008). */
@@ -129,12 +133,12 @@ export type ExpProgram = Program & Pick<Game, (typeof expKeys)[number]>;
 export const hasExp = (program: Program): program is ExpProgram => expKeys.every(key => program[key] !== undefined);
 
 /** Lo que hace falta para los combates en pareja contra entrenadores (ADR 0038). */
-const duoKeys = ['setup', 'setupSize', 'battleCtx', 'getter', 'battleLayout', 'varsFlags', 'eventsEncounters'] as const;
+const duoKeys = ['setup', 'setupSize', 'monData', 'trainerMon', 'battleCtx', 'getter', 'battleLayout', 'battleResult', 'varsFlags', 'eventsEncounters'] as const;
 export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
 export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every(key => program[key] !== undefined);
 
 /** Lo que hacen falta además los salvajes en pareja (ADR 0050). */
-const wildDuoKeys = ['bagOverlay', 'setupBag', 'setupStorage', 'battleResult', 'repel', 'bag', 'ballSlots'] as const;
+const wildDuoKeys = ['bagOverlay', 'setupBag', 'setupStorage', 'repel', 'bag', 'ballSlots'] as const;
 export type WildDuoProgram = DuoProgram & Pick<Game, (typeof wildDuoKeys)[number]>;
 export const hasWildDuo = (program: DuoProgram): program is WildDuoProgram => wildDuoKeys.every(key => program[key] !== undefined);
 
@@ -161,6 +165,12 @@ export function parseGame(value: unknown): Program {
   }
   if (data.footer?.partCount !== undefined) natural(data.footer.partCount, 'footer.partCount');
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
+  if (data.setupLink !== undefined) {
+    for (const key of ['positions', 'side', 'mode'] as const) {
+      natural(data.setupLink[key], 'setupLink.' + key);
+      if (data.setupSize === undefined || data.setupLink[key] >= data.setupSize) throw Error('setupLink fuera del combate');
+    }
+  }
   if (data.poketch !== undefined) for (const key of ['setup', 'save'] as const) natural(data.poketch[key], 'poketch.' + key);
   if (data.radar !== undefined) for (const key of ['chain', 'active'] as const) natural(data.radar[key], 'radar.' + key);
   if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);

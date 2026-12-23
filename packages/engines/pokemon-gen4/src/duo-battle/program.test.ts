@@ -34,6 +34,8 @@ describe('el código de cada programa', () => {
     expect(buildProgram(code, BASE, pt).stamp).not.toBe(buildProgram(code, BASE, game).stamp); // los pasos con los que acaba de capturar
     const moved = (setup: Partial<ProgramData['setup']>) => buildProgram(code, BASE, { ...pt, setup: { ...pt.setup, ...setup } }).stamp;
     for (const field of ['result', 'parties', 'profiles', 'levelUps'] as const) expect(moved({ [field]: pt.setup[field] + 4 }), field).not.toBe(moved({}));
+    // Los PS de un Pokémon no tienen el mismo número en todos.
+    expect(buildProgram(code, BASE, { ...pt, monData: { ...pt.monData, hp: pt.monData.hp - 1 } }).stamp).not.toBe(moved({}));
   });
 });
 
@@ -562,7 +564,7 @@ describe('los salvajes en pareja', () => {
       m.party(SAVE_PARTY, [[1, 10], [2, 10]]);
       m.party(PARTIES[0], [[1, 77]]);
       m.party(PARTIES[2], [[91, 50]]);
-      [PARTIES[0], PARTIES[2]].forEach((at, i) => m.stats.set(at + PARTY.mons, new Map([[MON.hp, hp[i]]])));
+      [PARTIES[0], PARTIES[2]].forEach((at, i) => m.stats.set(at + PARTY.mons, new Map([[game.monData.hp, hp[i]]])));
       return m.encounter();
     };
 
@@ -582,7 +584,7 @@ describe('los salvajes en pareja', () => {
       m.battle(DUO_TYPE, 3, 2);
       for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
       m.party(PARTIES[0], [[1, 77]]);
-      m.stats.set(PARTIES[0] + PARTY.mons, new Map([[MON.hp, 9]]));
+      m.stats.set(PARTIES[0] + PARTY.mons, new Map([[game.monData.hp, 9]]));
       m.encounter();
       expect(m.box(BOX.result)).toBe(2);
     });
@@ -748,7 +750,7 @@ describe('capturar en los salvajes en pareja', () => {
       expect(m.bytes(entry(0), 2)).toEqual([0, 5]);
       expect(m.bytes(entry(0) + CATCH.mon, PARTY.mon)).toEqual(new Array(PARTY.mon).fill(0x5a));
       expect(m.r(CTX + BATTLE_CTX.hp + BATTLE_CTX.battleMon)).toBe(0);
-      expect(m.stats.get(MON_AT)?.get(MON.hp)).toBe(0);
+      expect(m.stats.get(MON_AT)?.get(game.monData.hp)).toBe(0);
       // Antes de guardarlo, el juego le pone la Ball, el lugar y los datos del retado, como al capturar a solas.
       expect(m.log[0]).toMatch(new RegExp(`^memoInBattle ${BS.toString(16)} ${CTX.toString(16)} ${MON_AT.toString(16)} `));
       expect(m.log[1]).toMatch(/^deleteBall 2250000/);

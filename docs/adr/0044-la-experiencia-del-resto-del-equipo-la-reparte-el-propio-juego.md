@@ -10,7 +10,7 @@ Se quiere que los Pokémon que no combaten ganen una parte de la experiencia (is
 
 **Capacidad nueva de la familia, `EXP_SHARE`** (`pokemon.exp-share`): `share(percent)`, que se llama en cada `frame` con la parte elegida (0, apagado) y dice si en este juego se puede. La ofrece cada motor, sin respaldo de familia. Cuándo y cómo se toca el juego lo decide el motor.
 
-**En HeartGold, SoulSilver y Platino se cambian tres puntos del código del combate**, que saltan a un bloque nuestro en la memoria libre. Se localizan por su huella en el trozo de la ROM que los lleva, sin datos de la versión: qué trozo es lo dicen los datos del programa, y el código es el mismo en los tres juegos. Para leerlo, `system-nds` gana `openOverlay`.
+**En HeartGold, SoulSilver, Platino y Diamante se cambian tres puntos del código del combate**, que saltan a un bloque nuestro en la memoria libre. Se localizan por su huella en el trozo de la ROM que los lleva, sin datos de la versión: qué trozo es lo dicen los datos del programa, y el código es el mismo en todos. Dónde guarda el juego cada cosa en su pila va con la huella que se encuentra. Para leerlo, `system-nds` gana `openOverlay`.
 
 **Apagar no quita el código: pone a cero los datos que lee.** Con ellos a cero hace lo mismo que el original.
 

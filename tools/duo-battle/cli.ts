@@ -14,8 +14,8 @@
 //     sala-salvaje-repelente y sala-salvaje-radar: con la pareja al lado, pero con un Repelente puesto (B) o el Pokéradar en
 //       marcha (A, solo en Platino): cada encuentro es el de siempre, a solas.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
-//       En Platino, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
-//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino, Alecrán), cada uno en su juego, y un
+//       En Platino y Diamante, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
+//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino y Diamante, Alecrán), cada uno en su juego, y un
 //       solo combate (ADR 0057).
 //     sala-liga y sala-liga-veterano: lo mismo por el panel y la sala, que deciden quién es el compañero retenido.
 //     sala-liga-espera, sala-liga-desde-aqui, sala-liga-fuera (y -fuera-perder): esperar a la pareja que viene por la Liga y
@@ -512,13 +512,9 @@ async function scenario(name: string): Promise<void> {
       const [old, now] = [before[stays === a ? 0 : 1], await stays.ask<Save>({ op: 'save' })];
       check(now.run === old.run && now.mons.map((m) => m.pid).join() === old.mons.map((m) => m.pid).join(), `${stays.name} sigue siendo ${old.run}`);
       if (stays === b) check(now.mons.map((m) => m.hp).join() === old.mons.map((m) => m.hp).join(), 'con sus Pokémon como estaban');
-      const was = await stays.ask<{ x: number; z: number } | null>({ op: 'where' });
-      await room.step(40, { keys: ['DOWN'] });
-      await room.step(40);
-      const is = await stays.ask<{ x: number; z: number } | null>({ op: 'where' });
-      if (!is) console.log(`      ${stays.name} está en: ${await stays.ask<string>({ op: 'tasks' })}`);
-      if (!is || !was || (was.x === is.x && was.z === is.z)) console.log(`      ${stays.name}: ${JSON.stringify([was, is])} · ${await stays.ask<string>({ op: 'tasks' })}`);
-      check(was !== null && is !== null && (was.x !== is.x || was.z !== is.z), `${stays.name} puede andar`);
+      const walks = await canWalk(stays);
+      if (!walks) console.log(`      ${stays.name} está en: ${await stays.ask<string>({ op: 'tasks' })}`);
+      check(walks, `${stays.name} puede andar`);
       return;
     }
     if (name === 'ganar') {
@@ -585,7 +581,7 @@ async function scenario(name: string): Promise<void> {
     const where = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number; busy: boolean } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(where[0])}; B, en ${JSON.stringify(where[1])}`);
     if (won) check(where[1]?.map === startB.map && where[1].x === startB.x && where[1].z === startB.z, 'B sigue donde estaba');
-    else check(where.every((w, i) => w !== null && w.map !== [SAGE.map, startB.map][i]), 'los dos están en un Centro Pokémon');
+    else check(sentBack(where[0], SAGE) && sentBack(where[1], startB), 'los dos están donde se curaron por última vez');
     if (name === 'tope-pareja') {
       for (const [i, p] of [a, b].entries()) {
         const [first, second] = after[i].mons;
@@ -598,10 +594,7 @@ async function scenario(name: string): Promise<void> {
         }
       }
     }
-    await room.step(40, { keys: ['DOWN'] });
-    await room.step(40);
-    const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
-    check(moved.every((m, i) => m !== null && (m.x !== where[i]?.x || m.z !== where[i]?.z)), 'los dos pueden andar');
+    check((await Promise.all([a, b].map(canWalk))).every(Boolean), 'los dos pueden andar');
     const peak = [a, b].map((p) => Math.max(...p.sent.map((t, i) => p.sent.slice(i).filter((u) => u < t + 60).length)));
     console.log(`      fotogramas con envíos: ${a.sent.length} y ${b.sent.length}; pico por segundo de juego: ${peak.join(' y ')}`);
   } finally {
@@ -611,7 +604,7 @@ async function scenario(name: string): Promise<void> {
 }
 
 /**
- * `acompanante-guarida` y `acompanante-dragon` (en Platino, `acompanante-jubileo` y `acompanante-segundo`; y `-perder`, `-solo`): A pisa la casilla de la escena, el combate espera
+ * `acompanante-guarida` y `acompanante-dragon` (en Platino y Diamante, `acompanante-jubileo` y `acompanante-segundo`; y `-perder`, `-solo`): A pisa la casilla de la escena, el combate espera
  * y B ocupa el sitio del acompañante desde donde esté. A solas, el acompañante sigue a tu lado. Para ganar seguro, los
  * rivales se cambian por el Joven Chano; para perder, por Rojo.
  */
@@ -628,8 +621,12 @@ async function companionScenario(name: string): Promise<void> {
     await a.ask({ op: 'code' });
     await b.ask({ op: 'rename', money: 77777 });
     // Las variables y las marcas de la historia, en la copia en memoria (como en `story-scenes`).
-    const variable = () => a.ask<number>({ op: 'variable', id: where.variable });
-    for (const [id, value] of [[where.variable, where.value], ...where.before]) await a.ask({ op: 'variable', id, value });
+    const mark = (value?: number) =>
+      where.flag !== undefined
+        ? a.ask<number>({ op: 'flag', id: where.flag, ...(value === undefined ? {} : { value: value === 1 }) })
+        : a.ask<number>({ op: 'variable', id: where.variable!, ...(value === undefined ? {} : { value }) });
+    await mark(where.value);
+    for (const [id, value] of where.before) await a.ask({ op: 'variable', id, value });
     for (const id of where.flags) await a.ask({ op: 'flag', id, value: true });
     for (const id of where.clear ?? []) await a.ask({ op: 'flag', id, value: false });
     await a.ask({ op: 'travel', map: where.map, x: where.x, y: where.y, facing: where.facing });
@@ -673,9 +670,13 @@ async function companionScenario(name: string): Promise<void> {
       if (i % 30 === 0) await room.shot(`${name}-despues-${String(i).padStart(3, '0')}`);
     }
     // Hay escenas que hablan más: B pasa el diálogo y no lo vuelve a empezar.
-    // Entre un diálogo y otro el mapa puede estar libre un momento: ha acabado cuando la escena deja su marca.
-    const talking = async () => (await a.ask<{ busy: boolean } | null>({ op: 'where' }))?.busy !== false || (won && (await variable()) !== where.won);
-    for (let i = 0; i < 20 || (i < 300 && (await talking())); i++) await room.press('B', 40);
+    // Entre un diálogo y otro el mapa puede estar libre un momento, también con la marca ya puesta (en Diamante, tras irse
+    // el profesor Serbal viene alguien más): ha acabado cuando está puesta y el mapa sigue libre un rato.
+    const talking = async () => (await a.ask<{ busy: boolean } | null>({ op: 'where' }))?.busy !== false || (won && (await mark()) !== where.won);
+    for (let i = 0, quiet = 0; i < 20 || (i < 300 && quiet < 10); i++) {
+      await room.press('B', 40);
+      quiet = (await talking()) ? 0 : quiet + 1;
+    }
     await room.step(300);
     await room.shot(`${name}-fin`);
     const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
@@ -683,17 +684,13 @@ async function companionScenario(name: string): Promise<void> {
     check(same(before[0], after[0]) && same(before[1], after[1]), 'cada partida sigue siendo la suya, con sus Pokémon');
     console.log(`      dinero: ${before[0].money} → ${after[0].money}, ${before[1].money} → ${after[1].money}`);
     if (won) check([0, 1].every((i) => after[i].money > before[i].money), 'los dos cobran');
-    const value = await variable();
-    check(value === (won ? where.won : where.value), won ? `el guion de A sigue como en el juego (variable a ${value})` : `la escena se puede repetir (variable a ${value})`);
+    const value = await mark();
+    check(value === (won ? where.won : where.value), won ? `el guion de A sigue como en el juego (${where.flag === undefined ? 'variable' : 'marca'} a ${value})` : `la escena se puede repetir (${where.flag === undefined ? 'variable' : 'marca'} a ${value})`);
     const now = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
     console.log(`      A está en ${JSON.stringify(now[0])}; B, en ${JSON.stringify(now[1])}`);
     if (won) check(now[0]?.map === (where.ends ?? where.map) && now[1]?.map === startB.map && now[1].x === startB.x && now[1].z === startB.z, 'A está donde acaba la escena y B donde estaba');
-    else check(now.every((w, i) => w !== null && w.map !== [where.map, startB.map][i]), 'los dos están en un Centro Pokémon');
-    // Si acaba en la puerta, al andar sale del edificio: se espera a que cargue el otro mapa.
-    await room.step(40, { keys: ['DOWN'] });
-    await room.step(240);
-    const moved = await Promise.all([a, b].map((p) => p.ask<{ map: number; x: number; z: number } | null>({ op: 'where' })));
-    check(moved.every((m, i) => m !== null && (m.map !== now[i]?.map || m.x !== now[i]?.x || m.z !== now[i]?.z)), 'los dos pueden andar');
+    else check(sentBack(now[0], where) && sentBack(now[1], startB), 'los dos están donde se curaron por última vez');
+    check((await Promise.all([a, b].map(canWalk))).every(Boolean), 'los dos pueden andar');
   } finally {
     a.kill();
     b.kill();
@@ -701,12 +698,12 @@ async function companionScenario(name: string): Promise<void> {
 }
 
 /**
- * El primero de la Liga, en su sala: Mento (mapa 301) o, en Platino, Alecrán (177). Al entrar, la escena de la sala lleva al
+ * El primero de la Liga, en su sala: Mento (mapa 301) o, en Platino y Diamante, Alecrán (177). Al entrar, la escena de la sala lleva al
  * jugador hasta él. Su marca de vencido, la de la puerta de la salida y la de haber ganado la Liga salen de los datos.
  */
 
 /**
- * `liga` (y `-perder`): los dos ante Mento (aquí y en `sala-liga`, Alecrán en Platino), cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
+ * `liga` (y `-perder`): los dos ante Mento (aquí y en `sala-liga`, Alecrán en Platino y Diamante), cada uno en su juego (ADR 0057). Decide A, y B entra desde su propio combate
  * retenido: al ganar, los dos guiones marcan a Mento; al perder, cada guion lleva a los suyos al Centro Pokémon. `-solo`: A
  * se va antes de empezar; `-corte`, a mitad. En los dos, B pelea a solas su combate contra Mento. `-veterano`: B ya ha ganado
  * la Liga y llega el primero, así que decide A. Para ganar seguro, los rivales de A se cambian por el Joven Chano; para
@@ -834,7 +831,7 @@ const told = (outcome: DuoOutcome | null) => (outcome?.exp ?? []).map((e) => e.e
 
 /**
  * A solas, con la dificultad (#119): un solo juego, sin pareja. solo-hard y solo-harder: el entrenador pasa a ser un jefe
- * (en HG/SS, Pegaso; en Platino, Roco), que trae sus Pokémon de más. solo-niveles: el entrenador, 5 niveles por encima
+ * (en HG/SS, Pegaso; en Platino, Roco; en Diamante, el rival), que trae sus Pokémon de más. solo-niveles: el entrenador, 5 niveles por encima
  * del equipo. solo-normal: no se retiene nada.
  * solo-app: como solo-niveles, pero por el panel de amigos, sin sala ni pareja: la ventana pide los ajustes propios
  * (`solo-settings`) y el panel los pasa al motor y suelta el combate (#121).
@@ -921,6 +918,24 @@ async function soloScenario(name: string): Promise<void> {
     p.kill();
     await server?.close();
   }
+}
+
+type Place = { map: number; x: number } & ({ z: number } | { y: number });
+/** Si el juego se lo ha llevado de ahí al perder: casi siempre a un Centro Pokémon, pero puede ser su casa, y que ya estuviera en ella. */
+function sentBack(now: { map: number; x: number; z: number } | null, from: Place): boolean {
+  return now !== null && (now.map !== from.map || now.x !== from.x || now.z !== ('z' in from ? from.z : from.y));
+}
+
+/** Si se mueve hacia algún lado: según dónde esté la partida, hacia abajo puede haber una pared. */
+async function canWalk(p: Player): Promise<boolean> {
+  const was = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
+  for (const key of ['DOWN', 'UP', 'LEFT', 'RIGHT'] as const) {
+    await p.run(40, [key]);
+    await p.run(40);
+    const is = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
+    if (is && was && (is.x !== was.x || is.z !== was.z)) return true;
+  }
+  return false;
 }
 
 /** A solas, con el reparto del propio juego: el primer entrenador que te ve (en HG/SS, el sabio Nicolás), una y otra vez, con la opción de distintas maneras. */
@@ -1035,11 +1050,7 @@ async function sharing(name: string): Promise<void> {
       0,
       'el estado obedece a la opción de ahora',
     );
-    const was = await p.ask<{ x: number; z: number }>({ op: 'where' });
-    await p.run(40, ['DOWN']);
-    await p.run(40);
-    const is = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
-    check(is !== null && (is.x !== was.x || is.z !== was.z), 'se puede seguir andando');
+    check(await canWalk(p), 'se puede seguir andando');
   } finally {
     p.kill();
   }
@@ -1202,7 +1213,7 @@ async function leagueThroughTheRoom(name: string): Promise<void> {
 }
 
 /**
- * El último de la Liga. Cintia, en Platino, reta al entrar en su sala, a la que se llega desde el ascensor; tras vencerla, un
+ * El último de la Liga. Cintia, en Platino y Diamante, reta al entrar en su sala, a la que se llega desde el ascensor; tras vencerla, un
  * pasillo lleva al Salón (187). Lance está en la suya (mapa 305, de pret): al entrar por abajo, la escena de la sala lleva al
  * jugador 6 casillas al norte, y al pisar la fila 10 (x de 5 a 7) Lance le reta. Al vencerle, su guion lleva al Salón de la Fama (306), y el del
  * Salón acaba en `HOFCredits`: `Task_GameClear` pone `FLAG_GAME_CLEAR`, guarda la partida, pasa los créditos y reinicia la

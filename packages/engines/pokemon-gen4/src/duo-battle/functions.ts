@@ -1,7 +1,7 @@
 // Las funciones del juego que hacen falta para un combate en pareja (ADR 0038), por su huella. En cada una, entre
-// paréntesis, su nombre en github.com/pret/pokeheartgold. Donde hay dos huellas, la segunda es la de Platino, que ahí es otro
-// código: medidas en `CPUS` y `CPUE`, y ninguna aparece en los juegos de la otra. Si falta una sola, en esa versión no hay
-// combates en pareja y no se toca nada.
+// paréntesis, su nombre en github.com/pret/pokeheartgold. Donde hay varias huellas, las de detrás son las de Platino y Diamante,
+// que ahí son otro código: medidas en `CPUS`, `CPUE` y `ADAS`, y ninguna aparece en los juegos de la otra. Si falta una sola,
+// en esa versión no hay combates en pareja y no se toca nada.
 import { alternativeAt, findAlternative, type Patch } from '../patterns';
 import type { MemoryView } from '@ss-link/core';
 import { CodeFinder } from '@ss-link/system-nds';
@@ -30,16 +30,26 @@ export const PRINTS = {
   netId: [
     { print: 'b508 480c 6880 2800 d011 .... .... .... .... 2800', reads: 0 },
     { print: 'b508 480f 6880 2800 d017 .... .... .... .... 2800', reads: 0 },
+    { print: 'b508 480e 6840 2800 d015 .... .... 2813 db08', reads: 0 },
   ],
   /** Cuántos hay conectados (`sub_02037454`). */
   connectedCount: [{ print: 'b538 2400 1c25 0428 0c00 .... .... 2800 d000 1c64 1c6d 2d08 dbf5 1c20 bd38', reads: 10 }],
   /** Si un jugador está conectado (`sub_020373B4`). */
-  isConnected: [{ print: 'b510 1c04 4823 6880 2800 d101 2000 bd10 .... .... .... .... 2800', reads: 0 }],
-  /** Cuánto sitio queda para mandar (`sub_02037190`). El juego espera a que esté todo libre. */
-  sendRoom: [{ print: '4802 4b03 6881 4803 1808 4718', reads: 0 }],
+  isConnected: [
+    { print: 'b510 1c04 4823 6880 2800 d101 2000 bd10 .... .... .... .... 2800', reads: 0 },
+    { print: 'b510 1c04 4824 6840 2800 d101 2000 bd10 .... .... 2813 db15', reads: 0 },
+  ],
+  /** Cuánto sitio queda para mandar (`sub_02037190`). El juego espera a que esté todo libre. En Diamante hay otras dos iguales, para otras colas: se distingue por la que va detrás. */
+  sendRoom: [
+    { print: '4802 4b03 6881 4803 1808 4718', reads: 0 },
+    { print: '4802 4b03 6841 4803 1808 4718 .... .... .... .... .... .... b510 9c02', reads: 0 },
+  ],
 
   /** El tamaño de un tipo de paquete, o 0xFFFF si cambia (`sub_020341DC`). */
-  packetSize: [{ print: 'b538 1c05 2400 2d16 da05 200c 1c29 4341 4813 5840', reads: 0 }],
+  packetSize: [
+    { print: 'b538 1c05 2400 2d16 da05 200c 1c29 4341 4813 5840', reads: 0 },
+    { print: 'b538 1c05 2400 2d16 da05 200c 1c29 4341 4812 5840', reads: 0 },
+  ],
   /** Si un tipo de paquete tiene un sitio propio donde dejarlo (`sub_02034244`), y cuál es (`sub_02034280`). */
   hasBuffer: [{ print: '2816 da09 210c 4341 480a 5840 2800 d001 2001 4770', reads: 0 }],
   buffer: [{ print: 'b538 1c03 2b16 da07 240c 435c 4b08 1c08 591b 2100', reads: 0 }],
@@ -70,6 +80,7 @@ export const PRINTS = {
   newSetup: [
     { print: 'b5f8 b088 1c0d 2175 0089 1c06 .... .... 2275 2100', reads: 0 },
     { print: 'b5f8 b088 1c0c 2172 0089 1c05 .... .... 2272 2100', reads: 0 },
+    { print: 'b5f8 1c0c 2167 0089 1c05 .... .... 2267 2100', reads: 0 },
   ],
   /** Pone en él la partida del jugador, con los Pokémon que lleva (`sub_020522F0(setup, mapa, huecos)`). */
   fillLinkSetup: [{ print: 'b570 1c0c 1c05 68e0 1c16 .... .... 1c02 1c28 1c21', reads: 0x16, inner: { load: 0x22, getter: 0x24 } }],
@@ -88,6 +99,7 @@ export const PRINTS = {
   music: [
     { print: 'b570 1c05 .... .... 1c29 1c06 .... .... 1c04 2007', reads: 0 },
     { print: 'b510 1c04 .... .... 1c21 .... .... bd10 383e 2121', reads: 0 },
+    { print: 'b510 1c04 .... .... 1c21 .... .... bd10 383e 211d', reads: 0 },
   ],
   /** `Encounter_New(setup, entrada, música, resultado)` y `Encounter_Delete(encuentro)`. */
   newEncounter: [{ print: 'b5f8 1c05 1c0e 200b 2114 1c17 1c1c .... .... 6004', reads: 0 }],
@@ -96,6 +108,7 @@ export const PRINTS = {
   encounterTask: [
     { print: 'b5f8 1c07 .... .... 1c05 1c38 .... .... 1c06 1c38 .... .... 1c04 6820', reads: 0x124 },
     { print: 'b5f8 1c07 .... .... 1c06 1c38 .... .... 1c05 1c38 .... .... 1c04 6820 2805 d87a', reads: 0x11c },
+    { print: 'b5f8 1c07 .... .... 1c06 1c38 .... .... 1c05 1c38 .... .... 1c04 6820 2805 d86f', reads: 0x104 },
   ],
   callEncounter: [{ print: 'b510 1c04 1c08 1c11 1c1a 9b02 .... .... 1c02 4902 1c20 .... .... bd10', reads: 18 }],
   /** `Task_StartBattle`: la tarea que está en marcha durante cualquier combate. */
@@ -104,7 +117,10 @@ export const PRINTS = {
   createFieldTask: [{ print: 'b570 1c05 6928 1c0c 1c16 2800 d001 .... .... 1c28', reads: 0 }],
   jumpTask: [{ print: 'b510 1c04 6061 2000 60a0 60e2 6960 2800 d100 d004', reads: 0 }],
   /** `Task_Blackout`: perder, y aparecer en el Centro Pokémon. */
-  blackout: [{ print: 'b5f8 b086 1c06 .... .... 1c05 1c30 .... .... 1c04', reads: 0 }],
+  blackout: [
+    { print: 'b5f8 b086 1c06 .... .... 1c05 1c30 .... .... 1c04', reads: 0 },
+    { print: 'b5f8 b086 1c05 .... .... 1c06 1c28 .... .... 1c04 6820 2806 d878', reads: 0 },
+  ],
   // Subir de nivel.
   /** `GetMonData(pokémon, qué, 0)` y `SetMonData(pokémon, qué, dónde está el valor)`. */
   getMon: [{ print: 'b570 1c05 88a8 1c0c 1c16 07c0 0fc0 d11b 1c28 682a', reads: 0 }],
@@ -115,14 +131,23 @@ export const PRINTS = {
   calcStats: [{ print: 'b538 1c05 .... .... 1c04 1c28 .... .... 9000 1c28', reads: 0 }],
   /** `MonTryLearnMoveOnLevelUp(pokémon, por dónde va, movimiento)`: 0, ninguno más; 0xFFFF, no hay hueco. */
   learnMove: [{ print: 'b5f8 b084 1c07 1c0d 2000 212c 9200 9002 .... .... 1c04', reads: 0 }],
-  /** `MonSetMoveInSlot_ResetPpUp(pokémon, movimiento, hueco)`. */
-  setMove: [{ print: 'b570 b082 1c14 1c05 1c0e .... .... 2000 1c21 9000', reads: 0 }],
+  /**
+   * `MonSetMoveInSlot_ResetPpUp(pokémon, movimiento, hueco)`. Diamante no la tiene: es `BoxMonSetMoveInSlot`, que deja los PP
+   * extra del movimiento de antes. Quien la llame los pone antes a cero.
+   */
+  setMove: [
+    { print: 'b570 b082 1c14 1c05 1c0e .... .... 2000 1c21 9000', reads: 0 },
+    { print: 'b40f b538 1c14 1c21 3136 aa05 1c05', reads: 0 },
+  ],
   /** `Party_Copy(de, a)`. */
   copyParty: [
     { print: 'b418 1c04 1c0b 22b6 cc03 c303 1e52 d1fb bc18 4770', reads: 0 },
     { print: 'b418 1c04 1c0b 22b2 cc03 c303 1e52 d1fb bc18 4770', reads: 0 },
   ],
-  createTrainerMon: [{ print: 'b40f b510 b084 2301 9300 9b0a 1c04 9301 2300 9302 9303 .... .... 1c20 21af aa09', reads: 0 }],
+  createTrainerMon: [
+    { print: 'b40f b510 b084 2301 9300 9b0a 1c04 9301 2300 9302 9303 .... .... 1c20 21af aa09', reads: 0 },
+    { print: 'b40f b510 b084 2301 9300 9b0a 1c04 9301 2300 9302 9303 .... .... 1c20 21ae aa09', reads: 0 },
+  ],
   initMoves: [{ print: 'b5f8 b082 1c05 2000 212c .... .... 9000 1c28 .... .... 9001 1c28 2105', reads: 0 }],
   levelExp: [{ print: 'b510 1c0c 2115 .... .... 1c21 .... .... bd10', reads: 0 }],
 } as const;
