@@ -1,6 +1,6 @@
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
-// Comprueba con el juego real (HeartGold, SoulSilver o Platino) la historia compartida (ADR 0030): que a una partida se le pueden dar
+// Comprueba con el juego real (HeartGold, SoulSilver, Platino o Diamante) la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí. También guarda
 // desde el mismo estado sin dar nada y dándolos, y saca la lista de lo que cambia: solo puede cambiar lo que dan.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [--rom-b <rom>] [jefe…] [--capturas <carpeta>] [--plan <plan.json>]

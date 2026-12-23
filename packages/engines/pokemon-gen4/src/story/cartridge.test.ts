@@ -17,7 +17,7 @@ function save(sram: Uint8Array, { cartridgeSize, footer }: Game, at: number, mar
 }
 const cartridge = () => new Uint8Array(0x80000);
 
-describe.each([['HeartGold/SoulSilver', hgss], ['Platino', platinum]])('el último guardado de %s', (_, game) => {
+describe.each([['HeartGold/SoulSilver', hgss], ['Platino', platinum], ['Diamante', dataFor('diamond') as Game]])('el último guardado de %s', (_, game) => {
   test('es el de la mitad que más veces se ha guardado, y se lee detrás de la cabecera del bloque', () => {
     const sram = cartridge();
     save(sram, game, 0, 7, 5);

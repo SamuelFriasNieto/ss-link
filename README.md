@@ -139,7 +139,7 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 
 **Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la experiencia para el resto del equipo y el tope de nivel, la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. A quien juega a Platino como tú lo ves además en el mapa y le puedes hablar con la A y retarlo a un combate, aunque su juego esté en otro idioma (en el Subsuelo no). Con otro jugador de Platino puedes hacer la historia en pareja: los líderes, el rival, los jefes del Team Galaxia y los entrenadores corrientes. También los combates en pareja contra entrenadores, y la Liga: si los dos habláis con el mismo miembro, lucháis juntos y cuenta en las dos partidas. Se puede elegir la dificultad y el nivel de los contrarios, en pareja y a solas. Y los salvajes en pareja: si tu pareja está cerca cuando te sale uno en la hierba o en el agua, entra sola y lucháis contra dos, que podéis capturar. Con el Pokéradar en marcha, un Repelente puesto o en el Gran Pantano, cada uno sigue a solas.
 
-**Pokémon Diamante.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), el sonido a su ritmo, la sala, el chat, y el equipo y el sitio de tus amigos, jueguen a lo que jueguen. A quien juega a Diamante o a Platino lo ves además en el mapa y le puedes hablar con la A. Aún no hay historia ni combates en pareja, ni retos, tampoco con quien juega a Platino.
+**Pokémon Diamante.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), el sonido a su ritmo, la sala, el chat, y el equipo y el sitio de tus amigos, jueguen a lo que jueguen. A quien juega a Diamante o a Platino lo ves además en el mapa y le puedes hablar con la A. Con quien juega a Diamante puedes compartir la historia; con quien juega a Platino, no. Aún no hay combates en pareja ni retos.
 
 **Amigos en el mapa.** Con HeartGold, SoulSilver, Platino o Diamante, en cualquier idioma que la app reconozca, los demás jugadores de la sala que estén en tu región andan por tu juego como un personaje más. En HeartGold y SoulSilver, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
@@ -148,16 +148,16 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 - **Emotes:** las teclas 1 a 8 o el stick derecho del mando. Sale un bocadillo sobre tu personaje durante 2 segundos, y los demás lo ven si te tienen a la vista.
 - **Seguir:** en el panel **Sala**, junto a cada amigo. Sale arriba del juego una etiqueta con dónde está («Ana · 11 casillas», «en otro mapa», «juega a…») y una flecha de su color: sobre su cabeza si le ves, o en el borde de la pantalla, hacia donde está. Puedes seguir a varios a la vez.
 
-**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver, o a Platino si tú juegas a Platino. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo (en Platino, el rival, el Team Galaxia, y Lectro y Fausto en la Zona de Combate): lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
+**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver, a Platino si tú juegas a Platino, o a Diamante si tú juegas a Diamante. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo (en Platino y Diamante, el rival y el Team Galaxia; y en Platino, Lectro y Fausto en la Zona de Combate): lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
 
 - Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo.** Si sales sin guardar, solo te vuelve a llegar lo que tu pareja sí haya guardado: si no guarda ninguno, los dos volvéis a ese momento.
 - Nunca te quita nada de lo que ya tienes, pero una vez guardado no se puede deshacer.
 - La pareja se recuerda en este PC, para esa partida. **Deshacer pareja** deja de compartir; lo que ya tienes se queda.
 - Si vas por detrás, algunos te esperan hasta que llegas a ese punto de la historia, para que no te saltes nada que haga falta, como Surf.
-- El Alto Mando y el Campeón no se comparten: cada uno gana su Liga. En Platino, tampoco lo que pasa en la cima del Monte Corona y en el Mundo Distorsión.
+- El Alto Mando y el Campeón no se comparten: cada uno gana su Liga. En Platino, tampoco lo que pasa en la cima del Monte Corona y en el Mundo Distorsión. En Diamante, en la cima sí se comparte la victoria contra Helio, pero a Dialga se enfrenta cada uno en su partida.
 - Los entrenadores que vence uno por las rutas y los gimnasios dejan de retar al otro.
 
-En Platino, al recibir a Brega, a Mananti o a Acerón, la historia sigue en la puerta de su gimnasio: el panel te dice en cuál tienes que entrar y volver a salir. Con Helio en Pueblo Caelestis pasa lo mismo en las ruinas; Surf (MO03) lo recibes en el momento.
+En Platino, al recibir a Brega, a Mananti o a Acerón, la historia sigue en la puerta de su gimnasio: el panel te dice en cuál tienes que entrar y volver a salir. Con Helio en Pueblo Caelestis pasa lo mismo en las ruinas; Surf (MO03) lo recibes en el momento. En Diamante pasa con Brega, Fantina y Acerón.
 
 **Combates en pareja.** Con tu pareja en la sala, cuando a uno de los dos lo reta un entrenador, al otro le sale **¿Te unes?**, esté donde esté. Si acepta, pelead juntos un combate doble: cada uno con sus tres primeros Pokémon que puedan luchar, y manejando solo los suyos. El que fue retado espera en su mapa como mucho un minuto, y puede pulsar **Pelear a solas**.
 
@@ -262,7 +262,7 @@ En Platino y Diamante, `battle` cambia su propia copia de la partida para contin
 
 ## Comprobar la partida guardada
 
-`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS y para Platino. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.
+`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS, Platino y Diamante. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.
 
 ```bash
 pnpm --filter @ss-link/tools saves -- "ruta/a/la.rom.nds" copia.sav [--capturas carpeta]
