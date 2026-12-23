@@ -49,7 +49,7 @@ describe('versiones', () => {
   });
 
   test('HeartGold y SoulSilver comparten la forma del bloque de partida', () => {
-    for (const v of loadVersions().filter((v) => v.saveBlock.party === 0xa0)) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
+    for (const v of loadVersions().filter((v) => ['heart-gold', 'soul-silver'].includes(v.gameId))) expect(v.saveBlock, v.id).toEqual(SAVE_LAYOUT);
   });
 
   test.each([
