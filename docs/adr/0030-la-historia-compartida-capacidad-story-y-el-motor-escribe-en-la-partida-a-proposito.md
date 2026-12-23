@@ -24,7 +24,7 @@ El usuario quiere hacerse la historia con su compañero, como en el modo Co-op d
 - `pending()`, opcional: los jefes recibidos cuya escena espera a que el jugador vaya a un sitio, con su nombre para decírselo (ADR 0053).
 - Quien pide decide **qué** jefes (la pareja). El motor decide **cuándo y cómo**, porque de eso depende la partida.
 
-**El motor de la 4.ª generación la implementa en `story/`,** con los datos de cada programa (`game.json`) y sus tablas de jefes y entrenadores (`story/tables.ts`). HG/SS es la historia `hgss` y Platino, `pt`: no se pueden emparejar. Las posiciones de abajo son las de HG/SS:
+**El motor de la 4.ª generación la implementa en `story/`,** con los datos de cada programa (`game.json`) y sus tablas de jefes y entrenadores (`story/tables.ts`). HG/SS es la historia `hgss`; Platino, `pt`; y Diamante y Perla, `dp`: solo se emparejan las de la misma. Las posiciones de abajo son las de HG/SS:
 
 - **Lee y escribe en el bloque de la partida** (ADR 0018): el perfil (`PlayerProfile`, en `+0x74`), la mochila (`+0x654`) y las banderas y variables (`SaveVarsFlags`, en `+0xDF4`). Cada parte va seguida de 4 bytes de control. Como el resto del bloque, es del juego y no de cada versión. Comprobado con SoulSilver España.
 - **La tabla de jefes es dato del juego** (`bosses.ts`), sacada de los guiones de pret y contrastada con la de LinkCable: números de entrenador, medalla, MT con su bandera de entregada, entrenadores del gimnasio, banderas que pone y quita, variables que alcanzan, contadores de medallas y los mapas en los que no se da. Empezó con los 16 líderes; el resto llegó con el ADR 0053.

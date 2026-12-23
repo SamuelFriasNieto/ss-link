@@ -99,6 +99,111 @@ describe('los líderes', () => {
   });
 });
 
+describe('los demás jefes', () => {
+  const others = tables.bosses.filter((b) => !b.badge);
+
+  test('el rival, los comandantes y Helio, en el orden de la historia', () => {
+    expect(tables.bosses.map((b) => b.key)).toEqual([
+      'rival-route-203', 'gym-roark', 'mars-windworks', 'gym-gardenia', 'jupiter-eterna', 'rival-hearthome', 'gym-maylene', 'gym-wake',
+      'rival-pastoria', 'gym-fantina', 'rival-canalave', 'gym-byron', 'saturn-valor', 'mars-verity', 'gym-candice',
+      'cyrus-hq', 'saturn-hq', 'cyrus-spear-pillar', 'gym-volkner', 'rival-league',
+    ]);
+  });
+
+  test('cada uno, al darse, queda vencido y no se da dos veces', () => {
+    for (const b of others) {
+      const s = start();
+      s.readyFor(b.key);
+      expect(s.beaten(), b.key).not.toContain(b.key);
+      expect(s.story.catchUp([b.key]).map((g) => g.boss.key), b.key).toEqual([b.key]);
+      expect(s.beaten(), b.key).toContain(b.key);
+      expect(s.story.catchUp([b.key]), b.key).toEqual([]);
+    }
+  });
+
+  test.each([
+    ['mars-windworks', 16521, 1], // la niña de la Ruta 205
+    ['jupiter-eterna', 16506, 1], // Corte
+    ['rival-hearthome', 16507, 1], // la sala de concursos
+    ['saturn-valor', 16504, 5], // la explosión
+    ['cyrus-hq', 16595, 2], // el Lago Agudeza
+    ['saturn-hq', 16595, 2],
+    ['cyrus-spear-pillar', 16536, 1], // los dos reclutas de la entrada
+  ])('%s espera a que la variable %i llegue a %i', (key, id, value) => {
+    const s = start();
+    s.setVar(id, value - 1);
+    expect(s.story.catchUp([key])).toEqual([]);
+    s.setVar(id, value);
+    expect(s.story.catchUp([key])).toHaveLength(1);
+  });
+
+  test.each([
+    ['rival-pastoria', 258], // el recluta ya ha huido hacia el este
+    ['mars-verity', 318], // Saturno, en el Lago Valor
+  ])('%s espera a la marca %i', (key, flag) => {
+    const s = start();
+    expect(s.story.catchUp([key])).toEqual([]);
+    s.setFlag(flag);
+    expect(s.story.catchUp([key])).toHaveLength(1);
+  });
+
+  test('Venus en el Valle Eólico: su guardia de la puerta ya no está', () => {
+    const s = start();
+    s.readyFor('mars-windworks');
+    s.setFlag(535);
+    s.story.catchUp(['mars-windworks']);
+    expect([16521, 16591].map(s.variable)).toEqual([2, 2]);
+    expect([428, 450, 448, 451, 452, 534].map(s.flag)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(s.flag(535)).toBe(0);
+  });
+
+  test('Ceres en Vetusta no toca la variable de Cintia, que da Corte', () => {
+    const s = start();
+    s.readyFor('jupiter-eterna');
+    s.story.catchUp(['jupiter-eterna']);
+    expect(s.variable(16506)).toBe(1);
+  });
+
+  test('Venus en el Lago Veraz: Serbal ya no pide ayuda, y Ceres espera en el Lago Agudeza', () => {
+    const s = start();
+    s.readyFor('mars-verity');
+    [472, 594].forEach(s.setFlag);
+    s.story.catchUp(['mars-verity']);
+    expect([16535, 16595].map(s.variable)).toEqual([1, 1]);
+    expect([186, 478, 472, 594].map(s.flag)).toEqual([1, 1, 0, 0]);
+  });
+
+  test('Helio en la Base Galaxia da la Master Ball, y Saturno cuenta con el botón pulsado', () => {
+    const s = start();
+    s.readyFor('cyrus-hq');
+    s.fill(BLOCK + LAYOUT.balls, [[4, 20]]);
+    s.setFlag(691);
+    expect(s.story.catchUp(['cyrus-hq', 'saturn-hq']).map((g) => g.got)).toEqual([['una Master Ball'], []]);
+    expect(s.balls()).toEqual([[4, 20], [1, 1]]);
+    expect([173, 2429, 595, 596, 597, 691].map(s.flag)).toEqual([1, 1, 1, 1, 1, 0]);
+    // A 1 no deja salir de la sala.
+    expect(s.variable(16653)).toBe(0);
+  });
+
+  test('Helio en la Columna Lanza deja a Dialga esperando: cada uno lo pelea en su partida', () => {
+    const s = start();
+    s.readyFor('cyrus-spear-pillar');
+    s.setFlag(190);
+    s.story.catchUp(['cyrus-spear-pillar']);
+    // 3 es a lo que vuelve el juego si pierdes contra Dialga; vencerlo o capturarlo la deja en 4.
+    expect(s.variable(16536)).toBe(3);
+    expect([486, 487, 488, 483, 190].map(s.flag)).toEqual([1, 1, 1, 1, 0]);
+  });
+
+  test('a quien ya ha pasado de Dialga no se le toca nada', () => {
+    const s = start();
+    s.setVar(16536, 4);
+    expect(s.beaten()).toEqual(['cyrus-spear-pillar']);
+    expect(s.story.catchUp(['cyrus-spear-pillar'])).toEqual([]);
+    expect(s.variable(16536)).toBe(4);
+  });
+});
+
 describe('la escena de la puerta del gimnasio', () => {
   const EXITS = [
     ['gym-maylene', VEILSTONE_GYM, 132, MAYLENE, 16666, 1, [454], 'el gimnasio de Ciudad Rocavelo'],

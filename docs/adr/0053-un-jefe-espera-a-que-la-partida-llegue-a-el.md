@@ -40,6 +40,13 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - **La Master Ball de Helio es un extra (`bonus`):** no hace falta para seguir, así que si no cabe el jefe se da igual, como hace el juego.
 - **No se comparten** la Columna Lanza y el Mundo Distorsión (el guion va de Venus y Ceres a la escena de Helio y a otro mapa sin un punto intermedio, y una sola variable lleva todo el avance por el Mundo Distorsión, con sus puzles), la Liga ni las revanchas. Tampoco el rival de la Ruta 201: se saltaría la elección del inicial, que mueve la misma variable.
 
+**En Diamante** (#273), con las mismas reglas. Los guiones no son los de Platino, aunque se parezcan:
+
+- **Fantina es la quinta** y espera a tener la MO03 de Pueblo Caelestis, que es cuando abre su gimnasio. Ella deja la escena de la puerta (Cintia, al salir), y Mananti no.
+- **Sí se comparte la Columna Lanza**, hasta Helio. En Platino el guion sigue hasta el Mundo Distorsión. Aquí, vencido Helio, la partida queda en un estado al que el propio juego vuelve si pierdes contra Dialga. Quien lo recibe se encuentra a Dialga esperando y lo pelea en su partida: es un Pokémon que cada uno puede capturar. Espera a los dos reclutas de la entrada.
+- **No se comparten** la Liga ni las revanchas, ni los reclutas con guion propio. No existen los combates de Platino con Helio en Caelestis, con Lectro y Fausto en la Zona de Combate ni con Venus y Ceres en la Montaña Dura.
+- **Diamante y Platino no se emparejan:** su `storyId` es distinto.
+
 ## Alternativas consideradas
 
 - **Dar siempre y saltar hacia delante, como LinkCable:** allí los dos han luchado juntos, y aun así puede dejar a alguien sin Surf.
@@ -55,5 +62,5 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - Un jefe nuevo pide decidir su `ready`, su `done` y sus `steps` leyendo su guion entero, con sus llamadas con condición, **lo que pasa entre llegar a él y pelear, y lo que viene después**, y pasar `scenes.ts`.
 - Con el jefe delante no se da: quien va directo a Protón o a Atlas lo combate, aunque su pareja ya lo haya vencido.
 - Los números de los mapas y las casillas de `scenes.ts` salen de pret. La herramienta cambia el destino de una puerta mientras el juego funde a negro: si una versión del núcleo lo impidiera, fallaría al llegar, no en silencio.
-- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los jefes de Platino, con España y Europa (inglés).
+- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los jefes de Platino, con España y Europa (inglés). Los de Diamante, con España: también perder contra Dialga tras recibir a Helio. Vencerlo o capturarlo así no se ha probado.
 - Sin comprobar: vencer a los Electrode de la guarida y recibir la MO05 de Lance tras haber recibido a Atenea. Lance está y habla, y es el mismo estado en que queda el juego si sales y vuelves a entrar.
