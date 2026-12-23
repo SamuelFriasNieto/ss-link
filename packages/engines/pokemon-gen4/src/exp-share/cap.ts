@@ -44,8 +44,20 @@ async function growth(rom: RomReader, archives: ExpProgram['archives']) {
   return (level: number) => Uint32Array.from({ length: MAX_SPECIES + 1 }, (_, i) => species[i]?.getUint32(level * 4, true) ?? 0);
 }
 
-const GATE = [{ print: '1c30 21a1 2200 .... .... 2864 d100 e085 6860 9009 1c28', reads: { getMon: 6, patch: 10, distance: 0xc2 } }];
-const SUM = [{ print: '9913 1a08 63e0 9913 980e 180a 9213 6863', reads: 10 }];
+// La primera, la de HG/SS y Platino; la segunda, la de Diamante.
+const GATE = [
+  { print: '1c30 21a1 2200 .... .... 2864 d100 e085 6860 9009 1c28', reads: { getMon: 6, patch: 10, distance: 0xc2 } },
+  { print: '1c30 21a0 2200 .... .... 2864 d07e 6860 9008 1c28', reads: { getMon: 6, patch: 10, distance: 0xc0 } },
+];
+/** En la pila de `Task_GetExp`: lo que se le da ahora (también se imprime y se anima) y la experiencia con la que se queda. */
+interface Stack {
+  amount: number;
+  total: number;
+}
+const SUM = [
+  { print: '9913 1a08 63e0 9913 980e 180a 9213 6863', reads: { patch: 10, stack: { amount: 0x38, total: 0x4c } } },
+  { print: '9912 1a08 63e0 9912 980d 180a 9212 6863', reads: { patch: 10, stack: { amount: 0x34, total: 0x48 } } },
+];
 
 export function findCap({ base, code }: Overlay) {
   const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
@@ -55,17 +67,21 @@ export function findCap({ base, code }: Overlay) {
   const check = gate.at;
   const add = sum.at;
   const getMon = finder.callAt(check + gate.reads.getMon);
+  const bytes = (at: number) => code.slice(at - base, at - base + 4);
   return getMon && inRam(getMon) ? {
-    gate: check + gate.reads.patch, sum: add + sum.reads, getMon,
+    gate: check + gate.reads.patch, sum: add + sum.reads.patch, getMon, stack: sum.reads.stack,
+    originalGate: bytes(check + gate.reads.patch),
+    originalSum: bytes(add + sum.reads.patch),
     before: code.slice(check - base, check - base + gate.reads.patch),
     after: code.slice(check - base + gate.reads.patch + 4, check - base + gate.reads.patch + 12),
-    adding: code.slice(add - base, add - base + sum.reads),
+    adding: code.slice(add - base, add - base + sum.reads.patch),
   } : null;
 }
 
 // Task_GetExp, después de todos los multiplicadores. r6 es el Pokémon. Se actualiza también
-// el importe que se imprime y anima (sp+0x38). El juego espera el total en r2 y en sp+0x4c.
-export function clipCode(base: number, table: number, getMon: number) {
+// el importe que se imprime y anima. El juego espera el total en r2 y en la pila. `PUSHED` es lo que ocupa aquí la nuestra.
+const PUSHED = 0x18;
+export function clipCode(base: number, table: number, getMon: number, stack: Stack) {
   return assemble(`
     push {r4, r5, r6, r7, lr}
     sub sp, #4
@@ -96,9 +112,9 @@ export function clipCode(base: number, table: number, getMon: number) {
     movs r0, #0
   done:
     movs r1, r5
-    str r0, [sp, #0x50]
+    str r0, [sp, #${stack.amount + PUSHED}]
     adds r2, r1, r0
-    str r2, [sp, #0x64]
+    str r2, [sp, #${stack.total + PUSHED}]
     add sp, #4
     pop {r4, r5, r6, r7, pc}
   `, base, { table, getMon: getMon | 1, maxSpecies: MAX_SPECIES }).bytes;
@@ -107,8 +123,11 @@ export function clipCode(base: number, table: number, getMon: number) {
 const MARK = 0x5041434c;
 const TABLE = 0x60;
 const SIZE = 0x820;
-const originalGate = Uint8Array.of(100, 0x28, 0, 0xd1);
-const originalSum = Uint8Array.of(0x0a, 0x18, 0x13, 0x92);
+/**
+ * `cmp r0, #100` y su salto, con otro nivel y contando también a quien lo pasa: `bne` pasa a `blo`, y `beq`, a `bhs`. En los
+ * dos casos es la condición dos números más allá, con el mismo destino.
+ */
+const gateAt = (level: number, [, compare, to, jump]: Uint8Array) => Uint8Array.of(level, compare, to, jump + 2);
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 export class GameLevelCap implements LevelCap {
@@ -146,8 +165,9 @@ export class GameLevelCap implements LevelCap {
     else if (limit !== this.current?.level) this.current = { level: limit, values: thresholds(limit) };
 
     const read = (address: number, length = 4) => this.memory.read(this.region, { address, length })?.raw;
+    const { originalGate, originalSum } = sites;
     const gate = read(sites.gate);
-    if (!gate || (!same(gate, originalGate) && !(gate[1] === 0x28 && gate[2] === 0 && gate[3] === 0xd3))) return info;
+    if (!gate || (!same(gate, originalGate) && !same(gate, gateAt(gate[0], originalGate)))) return info;
     if (!this.current && same(gate, originalGate)) return info;
     // No basta con que coincidan los dos pares de instrucciones. Puede haber otro trozo cargado.
     const check = (at: number, expected: Uint8Array) => {
@@ -169,7 +189,7 @@ export class GameLevelCap implements LevelCap {
       if (this.cached?.base !== base || this.cached.level !== limit) {
         const bytes = new Uint8Array(SIZE);
         new DataView(bytes.buffer).setUint32(0, MARK, true);
-        bytes.set(clipCode(base + 4, base + TABLE, sites.getMon), 4);
+        bytes.set(clipCode(base + 4, base + TABLE, sites.getMon, sites.stack), 4);
         bytes.set(new Uint8Array(this.current.values.buffer), TABLE);
         this.cached = { base, level: this.current.level, bytes };
       }
@@ -177,7 +197,7 @@ export class GameLevelCap implements LevelCap {
       pieces.push({ address: base, bytes: this.cached.bytes });
     }
     pieces.push({ address: sites.sum, bytes: limit === null ? originalSum : jump },
-      { address: sites.gate, bytes: limit === null ? originalGate : Uint8Array.of(limit, 0x28, 0, 0xd3) });
+      { address: sites.gate, bytes: limit === null ? originalGate : gateAt(limit, originalGate) });
     return this.memory.writeCode(this.region, pieces) ? info : unavailable('No se pudo aplicar el tope');
   }
 }

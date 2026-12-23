@@ -10,7 +10,17 @@ export function fakeLayout(from = 0x02030000): Record<BattleFunction, number> {
   return Object.fromEntries((Object.keys(PRINTS) as BattleFunction[]).map((name, i) => [name, from + i * 0x200])) as Record<BattleFunction, number>;
 }
 
-/** Escribe ese código con `put16` y `put32`. `skip`: las que faltan en esta versión. `form`: cuál de sus huellas lleva cada función que tiene varias (0, HG/SS; 1, Platino). */
+/** Las que en Diamante son otro código que en HG/SS y que en Platino, medidas en `ADAS` (#274): su huella es la última de la lista. */
+export const DIAMOND_PRINTS: readonly BattleFunction[] = ['netId', 'isConnected', 'sendRoom', 'packetSize', 'newSetup', 'music', 'encounterTask', 'blackout', 'setMove', 'createTrainerMon'];
+
+/** La huella de una función en esa forma. En Diamante, las que no son suyas son las de Platino. */
+function printOf(name: BattleFunction, form: number) {
+  const options: readonly (typeof PRINTS)[BattleFunction][number][] = PRINTS[name];
+  const others = DIAMOND_PRINTS.includes(name) ? options.length - 1 : options.length;
+  return form === 2 ? options[options.length - 1] : options[Math.min(form, others - 1)];
+}
+
+/** Escribe ese código con `put16` y `put32`. `skip`: las que faltan en esta versión. `form`: cuál de sus huellas lleva cada función que tiene varias (0, HG/SS; 1, Platino; 2, Diamante). */
 export function writeFakeCode(
   layout: Record<BattleFunction, number>,
   put16: (address: number, value: number) => void,
@@ -25,7 +35,7 @@ export function writeFakeCode(
   };
   /** La constante del `ldr rX, [pc, …]` que hay en `at`. */
   const literal = (at: number, half: number, value: number) => put32(((at + 4) & ~3) + (half & 0xff) * 4, value);
-  const prints = Object.fromEntries(Object.entries(PRINTS).map(([n, p]) => [n, (p[form as 0] ?? p[0]).print.split(' ')])) as Record<BattleFunction, string[]>;
+  const prints = Object.fromEntries((Object.keys(PRINTS) as BattleFunction[]).map((n) => [n, printOf(n, form).print.split(' ')])) as Record<BattleFunction, string[]>;
   for (const name of Object.keys(PRINTS) as BattleFunction[]) {
     if (skip.includes(name)) continue;
     prints[name].forEach((h, i) => {
@@ -54,8 +64,8 @@ export function writeFakeCode(
   }
 }
 
-/** La función de una lista de huellas en esa forma (0, HG/SS; 1, Platino); si solo tiene una, esa. */
-const inForm = <T>(options: readonly T[], form: number): T => options[form] ?? options[0];
+/** La función de una lista de huellas en esa forma (0, HG/SS; 1, Platino; 2, Diamante); si no hay tantas, la última. */
+const inForm = <T>(options: readonly T[], form: number): T => options[form] ?? options[options.length - 1];
 
 /** Dónde está escrito a qué tarea pasa el encuentro de andar que hay en `walkEncounter`. */
 export const wildTaskAt = (walkEncounter: number, form = 0): number => ((walkEncounter + inForm(wildPrints(0).walkEncounter, form).reads + 4) & ~3) + (form ? 3 : 4) * 4;

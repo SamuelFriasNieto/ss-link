@@ -4,7 +4,7 @@ import { DUO_BATTLE, PLAYER_BATTLE } from '@ss-link/family-pokemon';
 import { type CommandProgram } from './commands';
 import { dataFor, game } from '../game';
 import { hgss } from '../games/hgss/testing';
-import { testCommands, setRepel, allowTestTeam } from './commands';
+import { monField, testCommands, setRepel, allowTestTeam } from './commands';
 import * as teams from './team';
 
 const platinum = { ...dataFor('platinum'), linkRecord: 20 } as CommandProgram;
@@ -85,4 +85,10 @@ test.each([
   obey({ op: 'unbeat', trainers: [trainer] });
   expect(obey({ op: 'beaten', trainers: [trainer] })).toEqual([0]);
   expect(ram[beaten]).toBe(0xff & ~(1 << ((1360 + trainer) & 7)));
+});
+
+test('los datos de un Pokémon van con el número de cada programa', () => {
+  const diamond = { monData: { hp: 162 } };
+  expect([6, 58, 76, 163, 165].map((what) => monField(diamond, what))).toEqual([6, 58, 76, 162, 164]);
+  expect([6, 163].map((what) => monField(hgssProgram, what))).toEqual([6, 163]);
 });

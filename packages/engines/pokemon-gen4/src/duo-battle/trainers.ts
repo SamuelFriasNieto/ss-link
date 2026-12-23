@@ -1,5 +1,5 @@
 // Los equipos de los entrenadores, de la ROM del jugador: para que uno con un solo Pokémon saque otro parecido, porque en
-// un combate en pareja hacen falta dos. El formato es el mismo en todas las versiones.
+// un combate en pareja hacen falta dos. El formato es el mismo en todas las versiones, salvo lo que ocupa cada Pokémon.
 import type { RomReader } from '@ss-link/core';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 
@@ -8,10 +8,10 @@ export interface TrainerTeam {
   mons: { species: number; level: number }[];
 }
 
-/** `data`: tipo (bit 0, con movimientos; bit 1, con objeto), clase, y en el cuarto byte, cuántos. */
-export function parseTeam(data: Uint8Array, team: Uint8Array): TrainerTeam | null {
+/** `data`: tipo (bit 0, con movimientos; bit 1, con objeto), clase, y en el cuarto byte, cuántos. `base`: lo que ocupa un Pokémon sin nada de eso (`trainerMon`; en Diamante no llevan el sello). */
+export function parseTeam(data: Uint8Array, team: Uint8Array, base: number): TrainerTeam | null {
   if (data.length < 4) return null;
-  const size = 8 + (data[0] & 1 ? 8 : 0) + (data[0] & 2 ? 2 : 0);
+  const size = base + (data[0] & 1 ? 8 : 0) + (data[0] & 2 ? 2 : 0);
   const dv = new DataView(team.buffer, team.byteOffset, team.byteLength);
   if (data[3] * size > team.length) return null;
   // La especie lleva la forma en los bits de arriba.
@@ -20,7 +20,7 @@ export function parseTeam(data: Uint8Array, team: Uint8Array): TrainerTeam | nul
 }
 
 /** Los de todos, por su número, o null si la ROM no los tiene donde debe. */
-export async function loadTeams(rom: RomReader, archives: { trainers: string; teams: string }): Promise<(TrainerTeam | null)[] | null> {
+export async function loadTeams(rom: RomReader, archives: { trainers: string; teams: string }, trainerMon: number): Promise<(TrainerTeam | null)[] | null> {
   const files = await romFiles(rom);
   const [data, teams] = await Promise.all([archives.trainers, archives.teams].map(async (path) => {
     const file = files.open(path);
@@ -30,7 +30,7 @@ export async function loadTeams(rom: RomReader, archives: { trainers: string; te
   return Promise.all(
     Array.from({ length: data.count }, async (_, i) => {
       const [one, team] = await Promise.all([data.file(i), teams.file(i)]);
-      return one && team && parseTeam(one, team);
+      return one && team && parseTeam(one, team, trainerMon);
     }),
   );
 }

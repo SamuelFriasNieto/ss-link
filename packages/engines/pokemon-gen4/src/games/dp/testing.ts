@@ -185,8 +185,10 @@ export const dp: TestData = {
   roles: {
     // El joven Tonio, en la Ruta 203: Bidoof y Zubat.
     approaching: { trainer: 4, map: 344, x: 201, y: 750, size: 2, walk: 'RIGHT' },
-    single: duo,
-    defeat: duo,
+    // El joven Teo, con un Starly.
+    single: { trainer: 1 },
+    // Cintia, en la Liga.
+    defeat: { trainer: 267 },
     boss: duo,
     companion: duo,
     secondCompanion: duo,

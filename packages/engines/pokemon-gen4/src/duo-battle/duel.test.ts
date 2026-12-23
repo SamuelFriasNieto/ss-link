@@ -111,6 +111,22 @@ describe('el retado', () => {
     expect(g.log).toEqual(expect.arrayContaining(['syncFree', 'destroyHeap']));
   });
 
+  test('un movimiento nuevo empieza sin los PP extra del que olvida, también donde el juego no los quita', () => {
+    fight();
+    g.w(BLOCK_ADDR + 0x6b80, 1, 45); // el primero no tenía hueco para Gruñido
+    end(1);
+    expect(duel.outcome()?.result).toBe('won');
+    expect(duel.moves()).toMatchObject([{ pid: 1, move: 45 }]);
+    frames(10);
+    g.field = { ...g.field, busy: false };
+    const done: number[][] = [];
+    g.hooks.set('setMon', (a) => done.push([a[0], a[1], g.r(a[2])]));
+    g.hooks.set('setMove', (a) => done.push([a[0], a[1], a[2]]));
+    duel.learn(1, 45, 2);
+    frames(10);
+    expect(done).toEqual([[ADDR.party + 8, 62 + 2, 0], [ADDR.party + 8, 45, 2]]);
+  });
+
   test('si al volver la ficha no es la suya, vuelve a como estaba y no cobra', () => {
     fight();
     g.hooks.set('copyParty', () => g.put(ADDR.profile, [0x2b, 0x01, 0x2c, 0x01])); // otro nombre
@@ -462,7 +478,7 @@ describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0057)', (
     beside();
     expect([duel.phase(), box('phase'), box('side'), box('scripted'), box('task'), box('setup')]).toEqual(['fighting', PHASE.fight, 1, 1, ADDR.task, ADDR.setup]);
     expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3], [90], [91]]);
-    expect([g.r(ADDR.setup + SETUP.type), g.bytes(ADDR.setup + SETUP.side, 1)[0]]).toEqual([DUO_TYPE, 1]);
+    expect([g.r(ADDR.setup + SETUP.type), g.bytes(ADDR.setup + game.setupLink!.side, 1)[0]]).toEqual([DUO_TYPE, 1]);
     expect(g.log).toEqual(expect.arrayContaining(['allySide', 'createHeap', 'syncInit']));
     expect(g.log).not.toContain('newSetup');
     expect(g.log).not.toContain('newEncounter');
@@ -1074,6 +1090,62 @@ describe('a solas, con la dificultad (#119)', () => {
     frames(30);
     expect([g.pids(ADDR.parties[1]), g.log.filter((x) => x === 'calcStats')]).toEqual([[90], []]);
     expect(box('phase')).toBe(PHASE.alone);
+  });
+});
+
+describe('en Diamante, con sus números (#274)', () => {
+  const dp = dataFor('diamond');
+  if (!hasDuo(dp)) throw new Error('faltan datos');
+  const program: DuoProgram = dp;
+  const TAIL = Array.from({ length: 64 }, () => 0xa5);
+  beforeEach(async () => {
+    g = new FakeDuelGame(program);
+    duel = new Duel(g.deps(() => now));
+    duel.expect(true);
+    await new Promise((r) => setTimeout(r, 0));
+    frames(3);
+  });
+
+  test('encuentra sus funciones y retiene el combate', () => {
+    expect(duel.available()).toBe(true);
+    g.challenge(FOES);
+    frames(1);
+    expect(duel.challenge()).toMatchObject({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8) });
+  });
+
+  test('el combate es más corto que en Platino: no se escribe en qué hueco va cada uno, que caería fuera', () => {
+    // La clase 31 vale 30, como en Platino.
+    g.challenge(FOES, 31);
+    g.put(ADDR.setup + program.setupSize, TAIL);
+    frames(1);
+    duel.fightTogether();
+    frames(30);
+    expect(box('phase')).toBe(PHASE.fight);
+    expect(g.r(ADDR.setup + program.setup.type)).toBe(DUO_TYPE);
+    expect([...g.bytes(ADDR.setup + program.setupSize, TAIL.length)]).toEqual(TAIL);
+    g.w(ADDR.setup + program.setup.result, 1);
+    frames(1);
+    g.runTask(3);
+    frames(10);
+    expect(duel.outcome()).toMatchObject({ result: 'won', prize: 13 * 4 * 30 });
+  });
+
+  test('el compañero entra en el suyo, con el escenario del retado', () => {
+    duel.join({ trainers: [20], names: ['Roque'], scene: 7 | (2 << 8) });
+    frames(30);
+    expect([box('phase'), box('side')]).toEqual([PHASE.fight, 1]);
+    expect([g.r(box('setup') + program.setup.scene), g.r(box('setup') + program.setup.scene + 4)]).toEqual([7, 2]);
+  });
+
+  test.each([[0, 1], [2, 2]])('su guion de victoria no le dice nada al compañero: con un %i al cerrar, el resultado es %i', (told, expected) => {
+    duel.join({ trainers: [20], names: ['Roque'], scene: 7 | (2 << 8) });
+    frames(30);
+    g.w(FAKE_POINTERS.commands, 0x022e0000);
+    g.w(0x022e0000 + 8, 0x022e1000);
+    const result = 0x022e1000 + 0x241c;
+    g.w(result, 0x100 | told); // es un byte: el siguiente es de otra cosa
+    duel.exchange([{ from: 0, type: PACKET.close, data: new Uint8Array() }]);
+    expect(g.r(result)).toBe(0x100 | expected);
   });
 });
 

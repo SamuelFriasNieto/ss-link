@@ -2,7 +2,7 @@ import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, typ
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
-import type { Game, StoryProgram, WildDuoProgram } from '../game';
+import type { Game, StoryProgram, DuoProgram } from '../game';
 import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM } from '../duo-battle/program';
@@ -45,6 +45,7 @@ const HGSS_REPEL_PART = 0x68b4;
 
 /** Los pasos que le quedan al Repelente; 0 lo quita. En Platino, su parte de la partida se busca en el índice. */
 export function setRepel(memory: Pick<Memory, 'read' | 'write'>, block: number, { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>, steps: number) {
+  if (!repel) throw new Error('No se sabe dónde lleva este juego el Repelente');
   const pages = wildSpecial?.pages;
   const entry = pages && block + pages.at + repel.part * pages.size + pages.location;
   const part = pages && entry ? pages.data + (memory.read('main', { address: entry, length: 4 })?.u32(entry) ?? NaN) : HGSS_REPEL_PART;
@@ -56,11 +57,20 @@ export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { pr
   if (!memory.write('main', block + profile.at + badges[0], Uint8Array.of(255))) throw new Error('No se pudieron preparar las medallas');
 }
 
-/** Lo que hace falta de un programa. */
-export type CommandProgram = StoryProgram & WildDuoProgram & Pick<Game, 'battleContext'> & {
+/** Lo que hace falta de un programa. Lo de los salvajes en pareja y los retos puede faltar: sus órdenes fallan. */
+export type CommandProgram = StoryProgram & DuoProgram & Pick<Game, 'battleContext'> & {
   /** El primero de los récords de combates por conexión: los hechos, y detrás los ganados, los perdidos y los empates. */
-  linkRecord: number;
+  linkRecord?: number;
 };
+
+/**
+ * Un dato de un Pokémon (`MON_DATA_*` de HG/SS y Platino) con el número de su programa: en Diamante falta uno por la mitad, y
+ * los de detrás, como los PS o el ataque, van corridos.
+ */
+export function monField({ monData }: { monData: { hp: number } }, what: number): number {
+  const [AFTER, HP] = [116, 163];
+  return what < AFTER ? what : what + monData.hp - HP;
+}
 
 export function testCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry, program: CommandProgram) {
   const at = { party: program.saveLayout.party, profile: program.profile.at, vars: program.varsFlags.at, flags: flagsAt(program) };
@@ -203,7 +213,9 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const base = saveBlock();
         const address = o.offset === undefined ? stats : base + o.offset;
         if (!mailbox || address <= base || address >= base + 0x10000) throw new Error('No se encuentra el récord');
-        const values = Array.from({ length: 4 }, (_, i) => program.linkRecord + i).map(index => {
+        const { linkRecord } = program;
+        if (linkRecord === undefined) throw new Error('No se sabe dónde lleva este juego los combates entre jugadores');
+        const values = Array.from({ length: 4 }, (_, i) => linkRecord + i).map(index => {
           callHeld(get, [address, index]);
           return word(mailbox + BOX.returned * 4);
         });
@@ -218,7 +230,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const flags = [...view().bytes(dex + 4, 128)!];
         const mons = [0, 1].map(i => {
           const at = monAt(i);
-          callHeld(battleCode().fn.getMon, [at, 160, 0]);
+          callHeld(battleCode().fn.getMon, [at, monField(program, 160), 0]);
           const status = word(mailbox + BOX.returned * 4);
           const mon = decodePartyPk4(view().bytes(at, TEAM.mon)!)!;
           return { status, item: mon.item, moves: mon.moves };
@@ -297,7 +309,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return call(battleCode().fn.calcStats, [monAt(o.slot ?? 0)]);
       }
       case 'set':
-        return setMon(o.slot, o.what, o.value);
+        return setMon(o.slot, monField(program, o.what), o.value);
       case 'repid': {
         // Otros PID para todo el equipo, para que las dos partidas no compartan ninguno. Con todos legibles: uno que el juego
         // tenga a medio descifrar se estropearía.
@@ -360,6 +372,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return emu.write('main', chain + radar.active, Uint8Array.of(o.on ? 1 : 0));
       }
       case 'balls': {
+        if (!program.bag) throw new Error('No se sabe dónde lleva este juego las Balls');
         const at = saveBlock() + program.bag.balls;
         if (o.give !== undefined) emu.write('main', at, new Uint8Array(Uint16Array.of(o.give, 5).buffer));
         return bytes(at, 16);

@@ -61,7 +61,7 @@ export class FakeDuelGame {
   /** Lo que devuelven, si no es lo de siempre (0 es que fallan). */
   readonly returns = new Map<BattleFunction, number>();
   /** Algo que pasa cuando se llama a una. */
-  readonly hooks = new Map<BattleFunction, () => void>();
+  readonly hooks = new Map<BattleFunction, (args: Uint32Array) => void>();
   field: Partial<Field> | null = { at: ADDR.field, busy: false, playerTask: ADDR.playerTask };
   tick: number | null = null;
   saveGone = false;
@@ -70,11 +70,11 @@ export class FakeDuelGame {
   codeWrites = 0;
   private nextHeap = ADDR.heap;
 
-  /** Qué forma tiene su código: 0, la de HG/SS; 1, la de Platino. */
+  /** Qué forma tiene su código: 0, la de HG/SS; 1, la de Platino; 2, la de Diamante. */
   private readonly form: number;
 
   constructor(readonly program: DuoProgram = hgss) {
-    this.form = program === hgss ? 0 : 1;
+    this.form = program === hgss ? 0 : program.setupLink ? 1 : 2;
     writeFakeCode(this.fn, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v), [], this.form);
     writeFakeWildCode(WILD_AT, (a, v) => this.dv.setUint16(a - MAIN.base, v, true), (a, v) => this.w(a, v), { form: this.form, part: program.repel?.part });
     this.w(ADDR.field + 0x14, EVENTS);
@@ -258,7 +258,7 @@ export class FakeDuelGame {
     if (name === 'newEncounter') this.log.push(`newEncounter ${a[1]} ${a[2]}`);
     if (name === 'wildTask' || name === 'walkEncounter') return 0;
     if (name === 'roamers') return ROAMERS;
-    this.hooks.get(name)?.();
+    this.hooks.get(name)?.(a);
     if (this.returns.has(name)) return this.returns.get(name)!;
     const alloc = (size: number) => ((this.nextHeap += size + 0x100), this.nextHeap - size - 0x100);
     switch (name) {

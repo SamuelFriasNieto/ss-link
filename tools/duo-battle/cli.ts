@@ -598,10 +598,7 @@ async function scenario(name: string): Promise<void> {
         }
       }
     }
-    await room.step(40, { keys: ['DOWN'] });
-    await room.step(40);
-    const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
-    check(moved.every((m, i) => m !== null && (m.x !== where[i]?.x || m.z !== where[i]?.z)), 'los dos pueden andar');
+    check((await Promise.all([a, b].map(canWalk))).every(Boolean), 'los dos pueden andar');
     const peak = [a, b].map((p) => Math.max(...p.sent.map((t, i) => p.sent.slice(i).filter((u) => u < t + 60).length)));
     console.log(`      fotogramas con envíos: ${a.sent.length} y ${b.sent.length}; pico por segundo de juego: ${peak.join(' y ')}`);
   } finally {
@@ -923,6 +920,18 @@ async function soloScenario(name: string): Promise<void> {
   }
 }
 
+/** Si se mueve hacia algún lado: según dónde esté la partida, hacia abajo puede haber una pared. */
+async function canWalk(p: Player): Promise<boolean> {
+  const was = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
+  for (const key of ['DOWN', 'UP', 'LEFT', 'RIGHT'] as const) {
+    await p.run(40, [key]);
+    await p.run(40);
+    const is = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
+    if (is && was && (is.x !== was.x || is.z !== was.z)) return true;
+  }
+  return false;
+}
+
 /** A solas, con el reparto del propio juego: el primer entrenador que te ve (en HG/SS, el sabio Nicolás), una y otra vez, con la opción de distintas maneras. */
 async function sharing(name: string): Promise<void> {
   const SAGE = required(data.roles.approaching);
@@ -1035,11 +1044,7 @@ async function sharing(name: string): Promise<void> {
       0,
       'el estado obedece a la opción de ahora',
     );
-    const was = await p.ask<{ x: number; z: number }>({ op: 'where' });
-    await p.run(40, ['DOWN']);
-    await p.run(40);
-    const is = await p.ask<{ x: number; z: number } | null>({ op: 'where' });
-    check(is !== null && (is.x !== was.x || is.z !== was.z), 'se puede seguir andando');
+    check(await canWalk(p), 'se puede seguir andando');
   } finally {
     p.kill();
   }

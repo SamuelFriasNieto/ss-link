@@ -24,12 +24,22 @@ test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emp
   expect(diamond.rules).not.toBe(platinum.rules);
 });
 
-test('en Diamante se ofrecen el mapa y la historia, y nada de los combates', () => {
+test('en Diamante se ofrecen el mapa, la historia y los combates contra entrenadores, pero no los salvajes en pareja', () => {
   const diamond = dataFor('diamond');
-  expect(hasStory(diamond)).toBe(true);
-  for (const has of [hasExp, hasDuo, isComplete]) expect(has(diamond), has.name).toBe(false);
-  expect(hasField(diamond)).toBe(true);
-  expect(hasMap(diamond)).toBe(true);
+  for (const has of [hasStory, hasField, hasMap, hasExp, hasDuo]) expect(has(diamond), has.name).toBe(true);
+  expect(hasDuo(diamond) && hasWildDuo(diamond)).toBe(false);
+  expect(isComplete(diamond)).toBe(false);
+});
+
+test('los números de los combates de Diamante (#274): el combate es más corto, y los datos de un Pokémon van uno antes', () => {
+  const [diamond, platinum] = [dataFor('diamond'), dataFor('platinum')];
+  expect(diamond).toMatchObject({ battleOverlay: 11, setupSize: 412, trainerMon: 6, monData: { hp: 162, metLocation: 152, ball: 154, metTerrain: 157 } });
+  expect(platinum).toMatchObject({ battleOverlay: 16, setupSize: 456, trainerMon: 8, monData: { hp: 163, metLocation: 153, ball: 155, metTerrain: 158 } });
+  // Dónde va cada jugador: Diamante se lo pregunta a la conexión, y no tiene sitio para ello.
+  expect(diamond.setupLink).toBeUndefined();
+  expect(platinum.setupLink).toEqual({ positions: 416, side: 432, mode: 434 });
+  expect(() => parseGame({ ...pt, setupLink: { positions: 416 } })).toThrow(/setupLink/);
+  expect(() => parseGame({ ...pt, setupLink: { positions: 416, side: 432, mode: 456 } })).toThrow(/setupLink/);
 });
 
 test('un programa puede no traer todos los datos, pero los que trae se validan', () => {
