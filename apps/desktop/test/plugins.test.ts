@@ -46,9 +46,10 @@ test('con Platino, todas las funcionalidades están disponibles y la columna no 
   session.dispose();
 });
 
-// Diamante comparte mundo con Platino: si anunciara «Amigos en el mapa», Platino pondría en su mapa a quien juega a Diamante.
-test('con Diamante no se activan los amigos en el mapa', () => {
+// A Diamante aún le faltan la historia y los combates en pareja, y tampoco depende de eso ninguna funcionalidad entera.
+test('con Diamante, también', () => {
   const session = sessionOf('ADAS');
-  expect(session.features.filter((f) => !f.available).map((f) => f.id)).toEqual(['friends-on-map']);
+  expect(session.features.map((f) => f.id)).toContain('friends-on-map');
+  expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([]);
   session.dispose();
 });
