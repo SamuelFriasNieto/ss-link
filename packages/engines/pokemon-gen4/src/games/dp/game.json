@@ -4,6 +4,7 @@
   "wildTable": "sinnoh",
   "maps": 559,
   "archives": {"messages": "msgdata/msg.narc", "icons": "poketool/icongra/poke_icon.narc", "personal": "poketool/personal/personal.narc", "growth": "poketool/personal/growtbl.narc", "evolutions": "poketool/personal/evo.narc", "trainers": "poketool/trainer/trdata.narc", "teams": "poketool/trainer/trpoke.narc"},
+  "textFiles": {"move": 588, "ability": 552, "item": 344, "place": 382},
   "storyId": "dp",
   "rules": "dp",
   "saveLayout": {"party": 676, "location": 5196},

@@ -1,6 +1,6 @@
 // Saca de una ROM los nombres de movimientos, habilidades y objetos (ADR 0042) y los compara con las listas de la app:
 // cuántos hay, cuántos difieren (y los diez primeros) y cuántos huecos la app no nombra. Y el sitio de cada mapa (#135):
-// cuántos de los 540 tienen nombre, y el de unos cuantos.
+// cuántos mapas tienen nombre, y el de unos cuantos.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
 import { identifyRom, isUnavailable, PortRegistry, ROM, startSession } from '@ss-link/core';
 import { testData } from '@ss-link/engine-pokemon-gen4/testing';
