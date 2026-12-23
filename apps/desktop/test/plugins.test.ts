@@ -49,6 +49,6 @@ test('con Platino, todas las funcionalidades están disponibles y la columna no 
 // Diamante comparte mundo con Platino: si anunciara «Amigos en el mapa», Platino pondría en su mapa a quien juega a Diamante.
 test('con Diamante no se activan los amigos en el mapa', () => {
   const session = sessionOf('ADAS');
-  expect(session.features.filter((f) => !f.available).map((f) => f.id)).toEqual(['friends-on-map', 'wild-panel']);
+  expect(session.features.filter((f) => !f.available).map((f) => f.id)).toEqual(['friends-on-map']);
   session.dispose();
 });

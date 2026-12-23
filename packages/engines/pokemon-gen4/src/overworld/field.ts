@@ -1,7 +1,7 @@
 // El mapa en marcha y sus personajes, tal como los guarda el juego. Los nombres y la forma son los de
 // github.com/pret/pokeheartgold (`FieldSystem`, `MapObjectManager`, `LocalMapObject`), iguales en todas las versiones. De un
 // programa a otro solo cambian dónde está cada cosa en `FieldSystem`, cuánto ocupa un personaje y si te sigue un Pokémon.
-import { game, type MapProgram } from '../game';
+import { game, type FieldProgram } from '../game';
 import type { Memory, MemoryView } from '@ss-link/core';
 import type { Camera, Vec } from './screen';
 
@@ -75,7 +75,7 @@ export interface Field {
 }
 
 /** `none`: no hay ningún mapa en marcha. `odd`: lo hay, pero no tiene la forma que debe. */
-export function readField(memory: Memory, region: string, fieldPointer: number, data: Pick<MapProgram, 'field' | 'object' | 'followMon'>): Field | 'none' | 'odd' {
+export function readField(memory: Memory, region: string, fieldPointer: number, data: Pick<FieldProgram, 'field' | 'object' | 'followMon'>): Field | 'none' | 'odd' {
   const { field: FIELD, followMon: FOLLOW_MON } = data;
   const slot = data.object.size;
   const part = (address: number | null | undefined, length: number): MemoryView | null =>
@@ -142,7 +142,7 @@ export function readField(memory: Memory, region: string, fieldPointer: number, 
   };
 }
 
-function readFollowMon(field: MemoryView, mon: number, FOLLOW_MON: NonNullable<MapProgram['followMon']>): FollowMon {
+function readFollowMon(field: MemoryView, mon: number, FOLLOW_MON: NonNullable<FieldProgram['followMon']>): FollowMon {
   return {
     object: field.u32(mon + FOLLOW_MON.object)!,
     species: field.u32(mon + FOLLOW_MON.species)!,

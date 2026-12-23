@@ -58,7 +58,7 @@ function natural(value: unknown, key: string) {
 }
 
 /**
- * Lo que cambia los salvajes de un mapa y no está en su tabla (Platino): los encuentros especiales de la partida
+ * Lo que cambia los salvajes de un mapa y no está en su tabla (Sinnoh): los encuentros especiales de la partida
  * (`SpecialEncounter`), la Pokédex Nacional, y qué mapas y listas de la ROM usa cada cosa.
  */
 export interface WildSpecial {
@@ -105,6 +105,11 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'footer'> & {
 type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules' | 'saveLayout'>;
 /** Lo que se sabe de un programa: lo básico siempre, y lo demás solo si ya se ha averiguado (ADR 0008). */
 export type Program = Base & Partial<Omit<Game, keyof Base>>;
+
+/** Lo que hace falta para leer el mapa en marcha, sin tocarlo: con eso se sabe qué salvajes salen (ADR 0060). */
+const fieldKeys = ['field', 'object'] as const;
+export type FieldProgram = Program & Pick<Game, (typeof fieldKeys)[number]>;
+export const hasField = (program: Program): program is FieldProgram => fieldKeys.every(key => program[key] !== undefined);
 
 /** Lo que hace falta para poner personajes en el mapa (ADR 0028). `followMon` solo lo tienen los juegos en los que te sigue un Pokémon. */
 const mapKeys = ['field', 'camera', 'location', 'manager', 'object', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'fieldOverlay',
