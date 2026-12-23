@@ -1,6 +1,6 @@
 {
   "name": "ss-link",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "App propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable",
   "license": "GPL-3.0-or-later",
