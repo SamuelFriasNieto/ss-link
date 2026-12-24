@@ -32,7 +32,8 @@ function Line({ line }: { line: ChatLine }) {
   );
 }
 
-export function ChatPanel({ chat, className }: { chat: ChatView; className?: string }) {
+/** El chat, en la tarjeta de la sala: los mensajes se quedan con el sitio que sobre y el campo está siempre a la vista. */
+export function ChatPanel({ chat }: { chat: ChatView }) {
   const [, setTick] = useState(0);
   const [draft, setDraft] = useState('');
   const [picking, setPicking] = useState(false);
@@ -82,8 +83,7 @@ export function ChatPanel({ chat, className }: { chat: ChatView; className?: str
   };
 
   return (
-    <section className={className ? `chat ${className}` : 'chat'}>
-      <h2>Chat</h2>
+    <div className="chat" role="region" aria-label="Chat">
       <ol
         className="chat-lines"
         ref={list}
@@ -128,6 +128,6 @@ export function ChatPanel({ chat, className }: { chat: ChatView; className?: str
           ))}
         </div>
       )}
-    </section>
+    </div>
   );
 }

@@ -2,7 +2,9 @@
 // Todo el texto que viene de otros jugadores (nombres, juegos) va como texto, nunca como HTML.
 import { newRoomCode, normalizeRoomCode, type RoomClient, type RoomState } from '@ss-link/adapter-network-websocket';
 import type { RoomPeer } from '@ss-link/core';
-import { useEffect, useState } from 'react';
+import type { RoomPerson } from '@ss-link/feature-friend-panel/ui';
+import { Person } from '@ss-link/family-pokemon/ui';
+import { type ReactNode, useEffect, useState } from 'react';
 
 export type RoomView = Pick<RoomClient, 'state' | 'peers' | 'onState' | 'onPeers' | 'join' | 'leave'>;
 type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -40,13 +42,41 @@ function status(s: RoomState): string {
   }
 }
 
-function PeerItem({ peer, appVersion }: { peer: RoomPeer; appVersion: string }) {
-  const game = peer.game ? peer.game.label : 'sin juego';
-  const other = peer.appVersion !== appVersion ? ` · otra versión de la app (${peer.appVersion})` : '';
-  return <li>{`${peer.name} — ${game}${other}`}</li>;
+/** El código, que se copia al pulsarlo. */
+function Code({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const copy = () => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {});
+  return (
+    <button type="button" className="room-code" aria-label={copied ? 'Copiado' : `Copiar el código ${code}`} title="Copiar el código" onClick={copy}>
+      {copied ? 'Copiado' : <>Código <span>{code}</span></>}
+    </button>
+  );
 }
 
-export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; appVersion: string; store: Store }) {
+/** Con más personas que estas, contándote, cada una va en una línea: así caben las 8. */
+const ROOMY = 4;
+
+export interface RoomPanelProps {
+  room: RoomView | null;
+  appVersion: string;
+  store: Store;
+  /** A qué juegas, para tu fila si no la pinta `you`. */
+  game?: string | null;
+  /** Tú, con tu equipo. Sin esto, dentro de la sala sale solo «Tú». */
+  you?(compact: boolean): ReactNode;
+  /** Los demás, con lo que sabe tu juego de ellos. Se monta también fuera de la sala: sus diálogos tienen que salir. */
+  friends?(people: RoomPerson[], compact: boolean): ReactNode;
+  /** El chat, abajo. */
+  chat?: ReactNode;
+}
+
+/** La tarjeta de la sala: cada persona una vez, tú la primera, y el chat (ADR 0022). Quién hay lo dice la sala. */
+export function RoomPanel({ room, appVersion, store, game, you, friends, chat }: RoomPanelProps) {
   const [state, setState] = useState<RoomState>(room?.state ?? { s: 'out' });
   const [peers, setPeers] = useState<RoomPeer[]>(room?.peers ?? []);
   const [name, setName] = useState(() => store.getItem(NAME_KEY) ?? '');
@@ -62,16 +92,8 @@ export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; 
     return () => subs.forEach((s) => s.dispose());
   }, [room]);
 
-  if (!room) {
-    return (
-      <>
-        <h2>Sala</h2>
-        <p className="muted">Servidor de salas sin configurar: la app funciona igual, pero sin jugar con amigos.</p>
-      </>
-    );
-  }
-
   const enter = (target: string) => {
+    if (!room) return;
     setError(null);
     try {
       enterRoom(room, store, target, name);
@@ -82,10 +104,27 @@ export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; 
   };
 
   const outside = state.s === 'out' || state.s === 'refused';
+  const inside = state.s === 'in';
+  const people = (inside ? peers : []).map((p): RoomPerson => ({
+    id: p.id,
+    name: p.name,
+    game: p.game?.label ?? null,
+    ...(p.appVersion !== appVersion && { note: `Otra versión de la app (${p.appVersion})` }),
+  }));
+  const compact = people.length + 1 > ROOMY;
   return (
     <>
-      <h2>Sala</h2>
-      {outside ? (
+      <header className="room-head">
+        <h2>Sala</h2>
+        {inside && <Code code={state.code} />}
+        {room && !outside && <button onClick={() => room.leave()}>Salir</button>}
+      </header>
+      <div className="people">
+        {you ? you(compact) : inside && <Person name="Tú" where={game ?? 'Sin juego'} compact={compact} />}
+        {friends ? friends(people, compact) : people.map((p) => <Person key={p.id} name={p.name} where={p.game ?? 'Sin juego'} note={p.note} compact={compact} />)}
+      </div>
+      {!room && <p className="muted">Servidor de salas sin configurar: la app funciona igual, pero sin jugar con amigos.</p>}
+      {room && outside && (
         <div className="room-form">
           <label>
             Tu nombre
@@ -98,29 +137,11 @@ export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; 
           </label>
           <button onClick={() => enter(code)}>Unirse</button>
         </div>
-      ) : (
-        <p>
-          {state.s === 'in' ? (
-            <>
-              En la sala <code className="room-code">{state.code}</code>{' '}
-              <button onClick={() => void navigator.clipboard?.writeText(state.code).catch(() => {})}>Copiar código</button>
-            </>
-          ) : null}{' '}
-          <button onClick={() => room.leave()}>Salir</button>
-        </p>
       )}
       {status(state) && <p className={state.s === 'refused' ? 'error' : 'muted'}>{status(state)}</p>}
       {error && <p className="error">{error}</p>}
-      {state.s === 'in' &&
-        (peers.length ? (
-          <ul>
-            {peers.map((p) => (
-              <PeerItem key={p.id} peer={p} appVersion={appVersion} />
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">Aún no hay nadie más. Pásale el código a tu amigo.</p>
-        ))}
+      {inside && !peers.length && <p className="muted">Aún no hay nadie más. Pásale el código a tu amigo.</p>}
+      {chat}
     </>
   );
 }

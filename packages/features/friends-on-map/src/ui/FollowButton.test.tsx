@@ -4,7 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, test } from 'vitest';
 import type { FriendsOnMapMsg, FriendsOnMapRequest } from '../messages';
 import { followed, resetFollowed } from './follow';
-import { FriendsOnMap } from './FriendsOnMap';
+import { FollowButton } from './FollowButton';
+import { FriendsOnMapOverlay } from './Overlay';
 import { COLORS } from './plan';
 
 afterEach(() => {
@@ -16,26 +17,27 @@ const msg = (friends: FriendsOnMapMsg['friends']): FriendsOnMapMsg => ({ friends
 const ana = { id: 'p1', name: 'Ana', where: { kind: 'near', tiles: 3, dx: 3, dy: 0 } } as const;
 const leo = { id: 'p2', name: 'Leo', where: { kind: 'map' } } as const;
 
+/** Los botones de Ana y Leo, cada uno en su fila, y lo que va encima del juego, por el mismo canal. */
 function setup() {
-  let cb: (m: FriendsOnMapMsg | FriendsOnMapRequest) => void = () => {};
+  const listeners = new Set<(m: FriendsOnMapMsg | FriendsOnMapRequest) => void>();
   const asked: unknown[] = [];
-  const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: (m) => void asked.push(m), on: (c) => ((cb = c), { dispose() {} }) };
-  const view = render(<FriendsOnMap channel={channel} />);
-  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: new RegExp(`${name}$`) });
-  return { asked, view, button, send: (m: FriendsOnMapMsg) => act(() => cb(m)) };
+  const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: (m) => void asked.push(m), on: (c) => (listeners.add(c), { dispose: () => void listeners.delete(c) }) };
+  const view = render(
+    <>
+      <FollowButton channel={channel} id="p1" />
+      <FollowButton channel={channel} id="p2" />
+      <FriendsOnMapOverlay channel={channel} screens={[]} width={0} height={0} />
+    </>,
+  );
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: `Seguir a ${name}` });
+  return { asked, view, button, send: (m: FriendsOnMapMsg) => act(() => listeners.forEach((cb) => cb(m))) };
 }
 
-describe('FriendsOnMap: seguir a un amigo (ADR 0048)', () => {
-  // Va dentro de la sección de la sala: sin título propio.
-  test('no tiene título propio, y al montarse pide el estado', () => {
-    const { asked } = setup();
-    expect(screen.queryByRole('heading')).toBeNull();
-    expect(asked).toEqual([{ ready: true }]);
-  });
-
-  test('ya no hay interruptor para ver a los amigos', () => {
-    setup();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+describe('FollowButton: seguir a un amigo (ADR 0048)', () => {
+  test('al montarse pide el estado, y hasta que se sabe que está en el mapa no sale', () => {
+    const { asked, view } = setup();
+    expect(asked).toContainEqual({ ready: true });
+    expect(view.container.textContent).toBe('');
   });
 
   test('un botón «Seguir» por amigo; de fábrica no se sigue a nadie', () => {
@@ -60,35 +62,11 @@ describe('FriendsOnMap: seguir a un amigo (ADR 0048)', () => {
     expect(followed()).toEqual(['p1']);
   });
 
-  test('quien se va de la sala deja de seguirse', () => {
+  test('quien se va de la sala deja de seguirse, aunque no se vea su botón', () => {
     const { send, button } = setup();
     send(msg([ana, leo]));
     fireEvent.click(button('Ana'));
     send(msg([leo]));
     expect(followed()).toEqual([]);
-  });
-
-  test('los nombres son texto, nunca HTML', () => {
-    const { send, view } = setup();
-    send(msg([{ ...ana, name: '<b>Ana</b>' }]));
-    expect(screen.getByText('<b>Ana</b>')).toBeTruthy();
-    expect(view.container.querySelector('b')).toBeNull();
-  });
-
-  test('sin nadie en la sala, nada', () => {
-    const { send, view } = setup();
-    send(msg([]));
-    expect(view.container.textContent).toBe('');
-  });
-
-  test('tras usarlo con el ratón, el teclado vuelve al juego; con el teclado, se queda', () => {
-    const { send, button } = setup();
-    send(msg([ana]));
-    button('Ana').focus();
-    fireEvent.click(button('Ana')); // con la barra espaciadora
-    expect(document.activeElement).toBe(button('Ana'));
-    fireEvent.pointerDown(button('Ana'));
-    fireEvent.click(button('Ana'));
-    expect(document.activeElement).not.toBe(button('Ana'));
   });
 });

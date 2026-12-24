@@ -108,6 +108,27 @@ describe('un equipo', () => {
     expect(card().getByText('Naturaleza Firme')).toBeTruthy();
   });
 
+  // Al abrir a alguien en la sala, la lista aparece debajo del ratón: el navegador avisa, pero nadie lo ha movido.
+  test('si es la lista la que se pone bajo el ratón, la tarjeta espera a que se mueva', () => {
+    render(<PartyList mons={[gator]} channel={quiet} />);
+    const item = screen.getByRole('listitem');
+    fireEvent.mouseMove(document.body, { clientX: 5, clientY: 5 });
+    fireEvent.mouseEnter(item, { clientX: 5, clientY: 5 });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    fireEvent.mouseMove(item, { clientX: 6, clientY: 5 });
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+  });
+
+  test('al cerrar la tarjeta fija, mover el ratón dentro de la fila no saca la otra', () => {
+    render(<PartyList mons={[gator]} channel={quiet} learnsets={quiet as never} />);
+    const item = screen.getByRole('listitem');
+    fireEvent.mouseEnter(item, { clientX: 50, clientY: 50 });
+    fireEvent.click(item);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    fireEvent.mouseMove(item, { clientX: 51, clientY: 50 });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   test('un huevo pone «Huevo», sin nivel, sin objeto, sin PS y sin tarjeta', () => {
     render(<PartyList mons={[{ ...egg, item: 249 }]} channel={quiet} />);
     hover('Huevo');

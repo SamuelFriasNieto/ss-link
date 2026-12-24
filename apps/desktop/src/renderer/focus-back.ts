@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'react';
  *
  * Hay que devolverlo dos veces: al soltar (tras arrastrar un deslizador puede no haber clic) y tras el clic. Si se ha
  * pulsado el icono o el texto de un control, es después de soltar cuando el navegador le da el foco y otro clic.
- * En un campo de texto no vuelve: se está escribiendo.
+ * En un campo de texto no vuelve: se está escribiendo. Tampoco con un diálogo abierto, que es quien recibe las teclas.
  */
 export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
   const bar = useRef<E>(null);
@@ -15,7 +15,7 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
   focus.current = focusGame;
   /** Un desplegable abierto espera a que se elija algo. */
   const back = () => {
-    if (byMouse.current && !openSelect(document.activeElement) && !isTextField(document.activeElement)) focus.current();
+    if (byMouse.current && !openSelect(document.activeElement) && !keepsFocus(document.activeElement)) focus.current();
   };
   useEffect(() => {
     const inside = (e: Element) => !!bar.current?.contains(e);
@@ -37,7 +37,7 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
     const key = (event: Event) => {
       const e = event as globalThis.KeyboardEvent;
       const target = e.target as Element;
-      if (!byMouse.current || openSelect(target) || isTextField(target)) return;
+      if (!byMouse.current || openSelect(target) || keepsFocus(target)) return;
       const held = pressed || e.repeat;
       if (e.code !== 'Tab' && (held || isSelect(target)) && inside(target)) {
         e.preventDefault();
@@ -65,13 +65,14 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
       <E,>(run: (e: E) => void) =>
       (e: E) => {
         run(e);
-        if (byMouse.current && !isTextField(document.activeElement)) focus.current();
+        if (byMouse.current && !keepsFocus(document.activeElement)) focus.current();
       },
   };
 }
 
 /** Donde se escribe: no las casillas ni los deslizadores. */
 const isTextField = (e: Element | null) => e?.tagName === 'INPUT' && ['search', 'text'].includes((e as HTMLInputElement).type);
+const keepsFocus = (e: Element | null) => isTextField(e) || !!e?.closest('[aria-modal=true]');
 const isSelect = (e: Element | null) => e?.tagName === 'SELECT';
 
 /** ¿Es un desplegable con la lista abierta? Entonces el teclado es para elegir en ella. */

@@ -54,8 +54,8 @@ function files(id, { desktop }) {
   };
 }
 
-/** La lista de la columna en `features.ts`, hasta el chat, que va el último. */
-const COLUMN_LIST = /(export const COLUMN: readonly string\[\] = \[[^\]]*?)('chat'\])/;
+/** La lista de la columna en `features.ts`, hasta la sala, que va la última. */
+const COLUMN_LIST = /(export const COLUMN: readonly string\[\] = \[[^\]]*?)('room'\])/;
 
 function register(root, id) {
   const Name = pascal(id);
@@ -70,7 +70,7 @@ function register(root, id) {
   let features = readFileSync(featuresPath, 'utf8');
   features = features.replace(/((?:^import .*\n)+)/m, `$1import { ${Name} } from '@ss-link/feature-${id}/ui';\n`);
   features = features.replace(/(export const features: Record<string, FeatureUi> = \{[\s\S]*?)(\n\};)/, `$1\n  '${id}': ${Name} as FeatureUi,$2`);
-  // Sin sitio en la columna, la app no la pinta: va justo antes del chat, y se mueve cambiando COLUMN o IN_ROOM.
+  // Sin sitio en la columna, la app no la pinta: va justo antes de la sala, y se mueve cambiando COLUMN, IN_HERE o IN_ROOM.
   features = features.replace(COLUMN_LIST, `$1'${id}', $2`);
   writeFileSync(featuresPath, features);
 
@@ -87,7 +87,7 @@ export function scaffoldFeature(root, id, { desktop }) {
   if (existsSync(dir)) throw new Error(`Ya existe packages/features/${id}`);
   // Antes de crear nada: sin sitio en la columna, la interfaz nueva no saldría nunca en la app.
   if (!COLUMN_LIST.test(readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8')))
-    throw new Error("No encuentro la lista COLUMN (terminada en 'chat') en apps/desktop/src/renderer/features.ts: pon al día tools/scaffold/feature.mjs");
+    throw new Error("No encuentro la lista COLUMN (terminada en 'room') en apps/desktop/src/renderer/features.ts: pon al día tools/scaffold/feature.mjs");
   const created = [];
   for (const [rel, content] of Object.entries(files(id, { desktop }))) {
     const full = join(dir, rel);
@@ -103,5 +103,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const id = process.argv[2];
   const root = fileURLToPath(new URL('../..', import.meta.url));
   for (const f of scaffoldFeature(root, id, { desktop: process.argv.includes('--desktop') })) console.log(f);
-  console.log('Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes del chat). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".');
+  console.log('Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".');
 }

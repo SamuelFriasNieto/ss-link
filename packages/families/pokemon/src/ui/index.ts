@@ -7,6 +7,7 @@ export { Fold } from './Fold';
 export { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 export { type Shows, useShows } from './shows';
 export { CHART_STORAGE_KEY, Hp, PartyList, useChartKind } from './PartyList';
+export { Person, type PersonProps } from './Person';
 export { usePin } from './usePin';
 export { useGameNames } from './useGameNames';
 export { MonFieldsPicker } from './MonFieldsPicker';

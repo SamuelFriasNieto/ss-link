@@ -41,12 +41,12 @@ describe('scaffoldFeature', () => {
   });
 
   // La app solo pinta las interfaces que tienen sitio en la columna (apps/desktop/src/renderer/features.ts).
-  test('pone la interfaz nueva en la columna, justo antes del chat', () => {
+  test('pone la interfaz nueva en la columna, justo antes de la sala', () => {
     const root = miniRepo();
     scaffoldFeature(root, 'contador', { desktop: false });
     const features = readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8');
     const column = features.match(/export const COLUMN: readonly string\[\] = \[([^\]]*)\]/)?.[1] ?? '';
-    expect(column).toMatch(/'contador', 'chat'$/);
+    expect(column).toMatch(/'contador', 'room'$/);
   });
 
   test('si no encuentra dónde poner la interfaz en la columna, lo dice en vez de dejarla sin sitio', () => {

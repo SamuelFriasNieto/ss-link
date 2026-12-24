@@ -1,7 +1,7 @@
-// La pestaña Disposición: qué controles tiene la barra, qué paneles tiene la columna y en qué orden, y qué lleva «Dónde estás».
-import { useRef } from 'react';
+// La pestaña Disposición: qué controles tiene la barra, qué paneles tiene la columna y en qué orden, y qué llevan «Dónde estás» y la sala.
+import { Fragment, useRef } from 'react';
 import { IN_HERE } from './features';
-import { movePanel, PANEL_NAMES, panelOrder, TOOLS } from './layout';
+import { movePanel, PANEL_NAMES, panelOrder, ROOM_PARTS, TOOLS } from './layout';
 import { DEFAULTS, type Settings } from './settings';
 
 const toggled = (list: readonly string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -60,16 +60,23 @@ export function LayoutTab({ settings: s, onChange }: { settings: Settings; onCha
           );
         })}
       </ul>
-      <p className="muted">Arrastra un panel para moverlo. Cada uno sale cuando tiene algo que enseñar; las preguntas de pareja salen aunque ocultes Amigos.</p>
-      <h3>En «Dónde estás»</h3>
-      <div className="tools">
-        {Object.keys(IN_HERE).map((id) => (
-          <label key={id}>
-            <input type="checkbox" checked={!s.hiddenPanels.includes(id)} onChange={() => onChange({ hiddenPanels: toggled(s.hiddenPanels, id) })} />
-            {PANEL_NAMES[id]}
-          </label>
-        ))}
-      </div>
+      <p className="muted">Arrastra un panel para moverlo. Cada uno sale cuando tiene algo que enseñar; las preguntas de pareja salen aunque ocultes la sala.</p>
+      {[
+        { title: 'En «Dónde estás»', ids: Object.keys(IN_HERE) },
+        { title: 'En la sala', ids: ROOM_PARTS },
+      ].map(({ title, ids }) => (
+        <Fragment key={title}>
+          <h3>{title}</h3>
+          <div className="tools">
+            {ids.map((id) => (
+              <label key={id}>
+                <input type="checkbox" checked={!s.hiddenPanels.includes(id)} onChange={() => onChange({ hiddenPanels: toggled(s.hiddenPanels, id) })} />
+                {PANEL_NAMES[id]}
+              </label>
+            ))}
+          </div>
+        </Fragment>
+      ))}
       <div className="actions">
         <button
           type="button"

@@ -5,7 +5,6 @@ import { flushSync } from 'react-dom';
 import { SPEEDS, WIDE_RATIOS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
-import { ChatPanel } from './Chat';
 import { ControlsTab } from './ControlsTab';
 import { emoteOf, loadControls, saveControls } from './controls';
 import { debugInfo, DEV_VERSION } from './debug-info';
@@ -23,7 +22,8 @@ import { panelOrder } from './layout';
 import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
 import { LayoutTab } from './LayoutTab';
-import { enterRoom, RoomPanel } from './Room';
+import { enterRoom } from './Room';
+import { RoomCard } from './RoomCard';
 import { RoomChat } from './room-chat';
 import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
@@ -48,7 +48,7 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura la notificación de la velocidad: es un número, y se cambia varias veces seguidas. */
 const SPEED_NOTICE_MS = 1400;
 /** Todas las funcionalidades con interfaz: cualquiera puede mandar una notificación, se vea o no su panel. */
-const FEATURES = [...new Set([featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
+const FEATURES = [...new Set([...[featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].flatMap((uis) => Object.keys(uis)), ...Object.values(IN_ROOM).map((r) => r.id)])];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
@@ -66,7 +66,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
-  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || IN_HERE[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
+  const available = (id: string) => !!client && FEATURES.includes(id) && !!session?.features.some((f) => f.id === id && f.available);
   /** Lo que dice ahora alguna funcionalidad que está: por qué en este juego no puede (va al aviso de arriba). */
   const [featureNow, setFeatureNow] = useState<Record<string, string | null>>({});
   useEffect(() => {
@@ -428,18 +428,20 @@ export function App() {
                 )
               );
             }
-            if (item === 'chat') return chat && <ChatPanel key="chat" chat={chat} className={off} />;
             if (item === 'room')
               return (
                 room && (
-                  <section key="room" className={off}>
-                    <RoomPanel room={room.client} appVersion={room.version} store={window.localStorage} />
-                    {IN_ROOM.filter(available).map((id) => (
-                      <div key={id} className="in-room">
-                        {featureUi(id)}
-                      </div>
-                    ))}
-                  </section>
+                  <RoomCard
+                    key="room"
+                    room={room.client}
+                    appVersion={room.version}
+                    chat={chat}
+                    game={session?.label ?? null}
+                    channel={(id) => (available(id) ? client!.channel(id) : null)}
+                    hidden={settings.hiddenPanels}
+                    off={!!off}
+                    focusGame={() => game.current?.focus()}
+                  />
                 )
               );
             return available(item) && <section key={item} className={off}>
