@@ -394,6 +394,39 @@ export interface GameText {
 /** Sin respaldo de familia: cada motor sabe dónde están los textos en su ROM. */
 export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
 
+/** El tipo de un movimiento. `unknown`: el «???» de Maldición, o uno que el motor no conozca. */
+export type MoveType =
+  | 'normal' | 'fighting' | 'flying' | 'poison' | 'ground' | 'rock' | 'bug' | 'ghost' | 'steel' | 'unknown'
+  | 'fire' | 'water' | 'grass' | 'electric' | 'psychic' | 'ice' | 'dragon' | 'dark';
+
+/** Un movimiento que una especie aprende al llegar a un nivel, con sus datos (ADR 0066). Su nombre está en `GAME_TEXT`. */
+export interface LearnedMove {
+  id: number;
+  level: number;
+  type: MoveType;
+  category: 'physical' | 'special' | 'status';
+  /** Null si no hace daño o si no tiene una potencia fija. */
+  power: number | null;
+  /** En tanto por ciento; null si no la tiene en cuenta. */
+  accuracy: number | null;
+  /** Los de base, sin Más PP. */
+  pp: number;
+  /** Lo que cuenta el juego de él, en una línea, o null si no se puede leer. */
+  description: string | null;
+}
+
+/** Lo que aprende cada especie por nivel (ADR 0066). */
+export interface Learnsets {
+  /**
+   * Los de esa especie (número nacional) y esa forma, por nivel. Se leen al pedirlos. Una forma sin lista propia da la de
+   * su especie. Null si no se pueden leer; nunca rechaza.
+   */
+  of(species: number, form: number): Promise<LearnedMove[] | null>;
+}
+
+/** Sin respaldo de familia: cada motor sabe dónde están las listas en su ROM. */
+export const LEARNSETS = defineKey<Learnsets>('pokemon.learnsets');
+
 /** El motor conoce el progreso y las reglas de experiencia de este juego. */
 export interface LevelCapInfo {
   leader: string;

@@ -53,6 +53,13 @@ describe('los colores (style.css)', () => {
     expect(contrast(c['--text'], c['--control']), 'texto de los botones').toBeGreaterThanOrEqual(4.5);
   });
 
+  test('el nombre de cada tipo de movimiento se lee sobre su color', () => {
+    const types = Object.fromEntries(Array.from(css.matchAll(/--type-(\w+):\s*(#\w+);/g), (m) => [m[1], m[2]]));
+    const { text, ...backgrounds } = types;
+    expect(Object.keys(backgrounds)).toHaveLength(18);
+    for (const [name, bg] of Object.entries(backgrounds)) expect(contrast(text, bg), name).toBeGreaterThanOrEqual(4.5);
+  });
+
   test('fuera de los temas no quedan colores sueltos, salvo sobre la imagen del juego y las sombras', () => {
     const rest = css.split('}').filter((rule) => !/data-theme|:root/.test(rule.split('{')[0]));
     const loose = rest.filter((rule) => /#[0-9a-f]{3,8}\b|rgb\(/i.test((rule.split('{')[1] ?? '').replace(/box-shadow:[^;]+;/g, '')));

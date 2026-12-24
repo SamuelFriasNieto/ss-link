@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { narcFile, ncgrFile, nclrFile, ndsRom, overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -808,6 +808,7 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
     const look = { species: 152, form: 0, egg: false };
     expect(isUnavailable(sprites) ? sprites : await sprites.icon(look)).toBeNull(); // esa ROM está vacía
     expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(false);
+    expect(isUnavailable(ctx.capabilities.get(LEARNSETS))).toBe(false);
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(SPRITES))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(GAME_TEXT))).toBe(true);

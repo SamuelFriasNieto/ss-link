@@ -1,6 +1,6 @@
 import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasRepel, hasStory, hasWildDuo, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -19,6 +19,7 @@ import { SurfMount } from './overworld/surf-mount';
 import { GameCaller } from './overworld/game-call';
 import { installInteraction, type Interaction } from './overworld/interaction';
 import { createOverworld } from './overworld/overworld';
+import { learnsetReader } from './moves/learnsets';
 import { loadBasePp } from './party-care/base-pp';
 import { HgssPartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
@@ -98,6 +99,8 @@ export const gen4Engine: EnginePlugin = {
     const romFile = ctx.ports.get(ROM);
     if (romFile && archives) {
       provided.push(ctx.capabilities.provide(SPRITES, spriteReader(romFile, archives.icons), 'engine'));
+      // Lo que aprende cada especie (ADR 0066), también.
+      if (textFiles) provided.push(ctx.capabilities.provide(LEARNSETS, learnsetReader(romFile, { archives, textFiles }), 'engine'));
       if (textFiles && maps !== undefined) provided.push(ctx.capabilities.provide(GAME_TEXT, gameText(romFile, { archives, textFiles, maps }), 'engine'));
     }
     const memory = ctx.ports.get(MEMORY);
@@ -246,7 +249,7 @@ export const gen4Engine: EnginePlugin = {
         basePp(move) {
           if (!askedPp && romFile) {
             askedPp = true;
-            loadBasePp(romFile).then((pp) => (basePp = pp), () => undefined);
+            loadBasePp(romFile, archives.moves).then((pp) => (basePp = pp), () => undefined);
           }
           return basePp?.get(move) ?? null;
         },
