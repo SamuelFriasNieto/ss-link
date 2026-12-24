@@ -17,24 +17,31 @@ const TABLE_OF_MAP = { johto: { column: 0x00, wide: false, none: 0xff }, sinnoh:
 const HOURS: [DayPeriod, number][] = [['morning', 4], ['day', 10], ['night', 20]];
 
 /** Los de todos los mapas donde sale alguno, por número de mapa; null si la ROM no tiene las tablas donde debe. */
-export async function loadAllEncounters(rom: RomReader, { archives, maps, wildTable, wildSpecial }: Program): Promise<WildArea[] | null> {
+export async function loadAllEncounters(rom: RomReader, { archives, maps, wildTable, wildSpecial, fillerMaps }: Program): Promise<WildArea[] | null> {
   if (!archives || maps === undefined) return null;
   const file = (await romFiles(rom)).open(archives.encounters);
   const tables = file && (await openNarc(file));
   const headers = tables && (await mapHeaders(rom, maps));
   if (!headers) return null;
-  const lists = wildSpecial ? await loadDailyLists(rom, wildSpecial) : null;
-  const items = await loadHeldItems(rom, archives.personal);
   const { column, wide, none } = TABLE_OF_MAP[wildTable as keyof typeof TABLE_OF_MAP];
+  // Todo a la vez: una detrás de otra, cada lectura esperaría a que el motor acabe su fotograma.
+  const [files, lists, items] = await Promise.all([
+    Promise.all(
+      Array.from({ length: maps }, (_, map) => {
+        const n = wide ? headers.u16(map, column) : headers.u8(map, column);
+        return n === none || fillerMaps?.includes(map) ? null : tables.file(n);
+      }),
+    ),
+    wildSpecial ? loadDailyLists(rom, wildSpecial) : null,
+    loadHeldItems(rom, archives.personal),
+  ]);
   const areas: WildArea[] = [];
-  for (let mapId = 0; mapId < maps; mapId++) {
-    const n = wide ? headers.u16(mapId, column) : headers.u8(mapId, column);
-    const table = n === none ? null : await tables.file(n);
+  files.forEach((table, mapId) => {
     const groups = table && (wildTable === 'sinnoh' ? sinnohGroups(table, mapId, wildSpecial, lists) : byPeriod((hour) => readEncounters(table, hour)));
-    if (!groups?.length) continue;
-    for (const mon of groups.flatMap((g) => g.mons)) mon.items = (items?.get(mon.species) ?? []);
+    if (!groups?.length) return;
+    for (const mon of groups.flatMap((g) => g.mons)) mon.items = items?.get(mon.species) ?? [];
     areas.push({ mapId, groups });
-  }
+  });
   return areas;
 }
 

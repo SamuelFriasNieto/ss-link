@@ -988,8 +988,10 @@ select {
   grid-template-columns: 32px minmax(0, 1fr) 56px 52px;
 }
 
+/* Entero: puede ser lo que se busca. */
 .wild-hit .mon-item {
   grid-row: 3;
+  white-space: normal;
 }
 
 .wild-hit .mon-level,

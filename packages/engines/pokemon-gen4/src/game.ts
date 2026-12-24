@@ -101,6 +101,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'foot
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
   wildSpecial?: WildSpecial;
+  /** Mapas con una tabla de salvajes de relleno: la entrada de la Zona Safari de HG/SS (todo Rattata, Magikarp y Goldeen). */
+  fillerMaps?: number[];
   /** Otros dibujos con los que el protagonista va a pie, en algún mapa que lo pinta de otra manera. */
   playerSprites?: { boy: number[]; girl: number[] };
   /** El Subsuelo: el juego dibuja ese mapa en la pantalla de abajo, y sin lo que hace falta para el Pokémon de Surf. */
@@ -190,6 +192,10 @@ export function parseGame(value: unknown): Program {
   if (data.undergroundMaps !== undefined) {
     if (!Array.isArray(data.undergroundMaps)) throw Error('Mapas del Subsuelo inválidos');
     data.undergroundMaps.forEach(map => natural(map, 'undergroundMaps'));
+  }
+  if (data.fillerMaps !== undefined) {
+    if (!Array.isArray(data.fillerMaps)) throw Error('Mapas de relleno inválidos');
+    data.fillerMaps.forEach(map => natural(map, 'fillerMaps'));
   }
   if (data.playerSprites !== undefined) {
     for (const look of ['boy', 'girl'] as const) {

@@ -97,6 +97,26 @@ describe('HG/SS', () => {
     expect((await loadAllEncounters(rom, game))?.map((a) => a.mapId)).toEqual([1]);
   });
 
+  test('un mapa con la tabla de relleno (la entrada de la Zona Safari) no sale', async () => {
+    const rom = romOf(game, { 35: 0, [game.fillerMaps![0]]: 0 }, [johto()]);
+    expect((await loadAllEncounters(rom, game))?.map((a) => a.mapId)).toEqual([35]);
+  });
+
+  test('las lecturas de la ROM van a la vez, no una detrás de otra: el motor las atiende entre fotogramas', async () => {
+    const rom = romOf(game, Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, i])), Array(100).fill(johto()), { [game.archives!.personal]: narcFile(Array(494).fill(new Uint8Array(44))) });
+    let turns = 0;
+    let turn: Promise<void> | null = null;
+    const slow: RomReader = {
+      read: async (at, length) => {
+        turn ??= new Promise((done) => setTimeout(() => (turns++, (turn = null), done()), 0));
+        await turn;
+        return rom.read(at, length);
+      },
+    };
+    expect(await loadAllEncounters(slow, game)).toHaveLength(100);
+    expect(turns).toBeLessThan(40);
+  });
+
   test('sin el archivo o sin la tabla de cabeceras, null', async () => {
     const bytes = ndsRom({ [game.archives!.encounters]: narcFile([johto()]) });
     expect(await loadAllEncounters({ read: async (o, n) => bytes.slice(o, o + n) }, game)).toBeNull();
