@@ -18,7 +18,7 @@ export interface Settings extends Arrangement {
   timeOfDay: DayTime | null;
   /** La panorámica (ADR 0064); null: la imagen de siempre. */
   wide: WideRatio | null;
-  /** La columna de la izquierda (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
+  /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
   column: boolean;
   theme: ThemeId;
   /** Los paneles de la columna, en el orden elegido; pueden faltar o sobrar (`panelOrder` de layout.ts). */
