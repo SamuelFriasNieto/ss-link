@@ -6,6 +6,7 @@ export const MON_FIELDS = [
   { id: 'level', label: 'Nivel' },
   { id: 'item', label: 'Objeto' },
   { id: 'hp', label: 'PS' },
+  { id: 'types', label: 'Tipos' },
   { id: 'nature', label: 'Naturaleza' },
   { id: 'ability', label: 'Habilidad' },
   /** Las columnas Base y Valor de la tabla. */

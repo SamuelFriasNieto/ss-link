@@ -4,7 +4,7 @@
 
 ## Contexto
 
-La tarjeta de un Pokémon (con la tabla, las estrellas, las barras y la lista del equipo que la abre con el ratón o el teclado) vivía en `src/ui/` de la funcionalidad `status-panel`. Ahora la necesita también el panel de amigos (ADR 0051).
+La tarjeta de un Pokémon (con la tabla y la lista del equipo que la abre con el ratón o el teclado) vivía en `src/ui/` de la funcionalidad `status-panel`. Ahora la necesita también el panel de amigos (ADR 0051).
 
 Pero una funcionalidad no puede importar otra (ADR 0003), y React solo se permitía en `apps/*` y en `src/ui/` de una funcionalidad.
 
@@ -16,8 +16,6 @@ Pero una funcionalidad no puede importar otra (ADR 0003), y React solo se permit
 - **`@ss-link/family-pokemon/ui`** exporta la interfaz común a los juegos de la familia:
   - `MonSummary`, la tarjeta, que recibe un `MonCard`: la especie y el detalle, que vale igual para un `PartyMon` propio que para el `details` de un amigo;
   - `PartyList`, la lista de un equipo, con la tarjeta al pasar el ratón o llegar con el teclado.
-
-  La elección entre estrellas y barras es una sola para todas las listas. Se guarda en `localStorage` con la clave que ya usaba la versión publicada (`status-panel.chart`).
 - React es dependencia *peer* opcional de la familia: quien solo usa su lógica (motores, la lógica de las funcionalidades) no lo necesita.
 - Las clases CSS siguen en la app (`apps/desktop/src/renderer/style.css`), como las de las funcionalidades.
 

@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
-import { type GameNames, lookOf, speciesName } from '@ss-link/family-pokemon';
-import { MonSheet, MonSprite, PartyList, type Shows, useChartKind, useEvYields, useGameNames, useShows, useSprites } from '@ss-link/family-pokemon/ui';
+import { type GameNames, lookOf, speciesName, speciesTypes } from '@ss-link/family-pokemon';
+import { Hp, MonBanner, MonSheet, PartyList, type Shows, useEvYields, useGameNames, useShows, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { EncounterMsg, EncounterPanelMessage, EncounterSide } from '../messages';
 import { type EncounterSettings, useEncounterSettings } from './settings';
@@ -35,25 +35,26 @@ export function EncounterPanel({ channel, shows }: { channel: UiChannel<Encounte
 
 /** Los salvajes, cada uno con su ficha abierta (`MonSheet`), sin lo que se ha ocultado. */
 function Wild({ foes, hidden, names, channel }: { foes: EncounterSide[]; hidden: EncounterSettings['wild']['hidden']; names: GameNames; channel: UiChannel<EncounterPanelMessage> }) {
-  const [chart, setChart] = useChartKind();
   const [evYields] = useEvYields();
   const mons = foes.flatMap((side) => side.mons);
   const spriteOf = useSprites(channel, mons.map(lookOf));
   return (
     <>
-      {mons.map((mon, i) => {
-        const facts = [!hidden.includes('level') && `Nv. ${mon.level}`, !hidden.includes('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
-        return (
-          <div key={`${mon.pid}-${i}`} className="encounter">
-            <header className="foe-head">
-              <MonSprite sprite={spriteOf(lookOf(mon))} />
-              <h2>{speciesName(mon.species)} salvaje</h2>
-              {facts.length > 0 && <p className="foe-facts">{facts.join(' · ')}</p>}
-            </header>
-            <MonSheet mon={mon} level={mon.level} learnsets={channel} chart={chart} onChart={setChart} hidden={hidden} names={names} evYield={evYields} />
-          </div>
-        );
-      })}
+      {mons.map((mon, i) => (
+        <div key={`${mon.pid}-${i}`} className="encounter">
+          <MonBanner types={hidden.includes('types') ? [] : speciesTypes(mon.species, mon.form)} sprite={spriteOf(lookOf(mon))}>
+            <h2>{speciesName(mon.species)} salvaje</h2>
+            {!hidden.includes('level') && <small>{`Nv. ${mon.level}`}</small>}
+          </MonBanner>
+          {!hidden.includes('hp') && (
+            <p className="mon-life">
+              <Hp hp={mon.hp} maxHp={mon.maxHp} />
+              <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
+            </p>
+          )}
+          <MonSheet mon={mon} level={mon.level} learnsets={channel} hidden={hidden} names={names} evYield={evYields} />
+        </div>
+      ))}
     </>
   );
 }

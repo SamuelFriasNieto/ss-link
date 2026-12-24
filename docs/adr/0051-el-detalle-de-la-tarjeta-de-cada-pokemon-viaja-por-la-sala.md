@@ -33,7 +33,7 @@ Hasta ahora, el ADR 0015 mandaba por la sala solo el resumen (`WirePartyMon`: mo
 ## Alternativas consideradas
 
 - **Una opción para no compartir los datos del equipo:** se descartó, porque las salas son entre amigos. Si hiciera falta, se puede añadir sin cambiar el formato: basta con no mandar `details`.
-- **Mandar solo naturaleza y estadísticas, sin IVs ni EVs:** la tarjeta de un amigo saldría sin gráficas.
+- **Mandar solo naturaleza y estadísticas, sin IVs ni EVs:** la tarjeta de un amigo saldría a medias.
 - **Mandar el PK4 completo (`WirePokemon`):** repartiría los ids del entrenador y los movimientos, y obligaría a descifrar el PK4 en cada panel.
 - **Subir `WIRE_PROTOCOL` o la versión de `FriendState`:** separaría a los jugadores con versiones distintas de la app, cuando un campo opcional basta.
 

@@ -1,6 +1,6 @@
-// Genera data/base-stats-gen4.json (stats base de Gen 4, con formas) y data/ev-yield-gen4.json (los puntos de esfuerzo
-// que da cada especie al derrotarla, con formas) desde la tabla personal de HG/SS de PKHeX.
-// Se usa PKHeX y no PokeAPI porque PokeAPI da las stats actuales, y algunas especies cambiaron en Gen 6 o después.
+// Genera data/base-stats-gen4.json (stats base de Gen 4, con formas), data/ev-yield-gen4.json (los puntos de esfuerzo que da
+// cada especie al derrotarla, con formas) y data/types-gen4.json (sus tipos, con formas) desde la tabla personal de HG/SS de PKHeX.
+// Se usa PKHeX y no PokeAPI porque PokeAPI da los datos actuales, y algunas especies cambiaron en Gen 6 o después.
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/kwsch/PKHeX/master/PKHeX.Core/Resources/byte/personal/personal_hgss';
@@ -19,6 +19,14 @@ const evs = (i) => {
   const v = raw[i * SIZE + 0x0a] | (raw[i * SIZE + 0x0b] << 8);
   return toStatSet([0, 1, 2, 3, 4, 5].map((k) => (v >> (k * 2)) & 3));
 };
+/** Los tipos, en 0x06 y 0x07 (el mismo dos veces si solo tiene uno), con la numeración de PKHeX, que no tiene «???». */
+const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
+const types = (i) => {
+  const both = [raw[i * SIZE + 6], raw[i * SIZE + 7]].map((t) => TYPES[t]);
+  if (both.includes(undefined)) throw new Error(`Tipo inesperado en la fila ${i}`);
+  return [...new Set(both)];
+};
+const ARCEUS = 493;
 
 /** Una tabla por especie y, solo para las formas con datos propios, especie -> datos de las formas 1, 2… */
 function table(entry) {
@@ -37,8 +45,11 @@ function table(entry) {
 for (const [file, entry] of [
   ['data/base-stats-gen4.json', stats],
   ['data/ev-yield-gen4.json', evs],
+  ['data/types-gen4.json', types],
 ]) {
   const t = table(entry);
+  // La tabla no da los de las formas de Arceus: cada una es de un tipo, con la numeración del juego («???» en el 9).
+  if (entry === types) t.forms[ARCEUS] = [...TYPES.slice(1, 9), 'unknown', ...TYPES.slice(9)].map((type) => [type]);
   writeFileSync(file, JSON.stringify(t) + '\n');
   console.log(`${file}: ${MAX} especies y ${Object.keys(t.forms).length} con formas propias`);
 }

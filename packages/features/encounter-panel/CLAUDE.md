@@ -10,7 +10,7 @@ Funcionalidad "Rival en combate" (capa `feature`: depende de `core` y `family-po
   - `EncounterSettingsTab`: su pestaña, que la app pone en Ajustes → Partida (`IN_SETTINGS`). Lleva también la casilla de los puntos de esfuerzo (`useEvYields` de la familia), fuera de los grupos porque vale para salvajes, entrenadores y el panel de salvajes.
   - Va en «Dónde estás» (`shows`, ADR 0022), y en combate se queda sola (`'all'`).
   - Fuera de combate, o en un tipo de combate sin «Verlos», no enseña nada.
-  - Contra salvajes: el sprite, el nombre, el nivel y los PS, y la `MonSheet` de cada uno, con la elección estrella/barras común (`useChartKind`) y sin lo oculto. Con `useEvYields`, dice los puntos de esfuerzo que da, también la tarjeta de cada Pokémon de un entrenador.
+  - Contra salvajes: la cabecera con sus tipos (`MonBanner`: el sprite, el nombre y el nivel), los PS y la `MonSheet` de cada uno, sin lo oculto. Con `useEvYields`, dice los puntos de esfuerzo que da, también la tarjeta de cada Pokémon de un entrenador.
   - Contra entrenadores: un bloque por bando, con su nombre («Entrenador» si no se ha leído) y una `PartyList` con `hidden`, `active` y, con «Ocultar», `unseen` (los que no están en `seen`). Pide los sprites por su canal y la lógica los sirve (`serveSprites`).
   - **Lo que aprende por nivel** (ADR 0066): el salvaje, plegado en su ficha; el del entrenador, al fijar su tarjeta con un clic. No sale con «Nivel» o «Movimientos» ocultos (`hidesLearnset`) ni en los «?».
 - `src/messages.ts`: `EncounterMsg` (`kind` y los bandos, `EncounterSide`, con su `seen`) y `EncounterPanelMessage` (con los nombres), el contrato entre ambas partes. Solo local: no viaja por la sala.

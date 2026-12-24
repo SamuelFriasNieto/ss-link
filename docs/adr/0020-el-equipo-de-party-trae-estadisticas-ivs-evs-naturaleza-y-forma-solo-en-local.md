@@ -9,7 +9,6 @@ Al pasar el ratón por uno de sus Pokémon en el panel de estado, el jugador qui
 
 - las estadísticas, los IVs y los EVs;
 - la naturaleza, con la estadística que sube en rojo y la que baja en azul, o el aviso de que es neutra;
-- los EVs y los IVs como estrellas de seis picos (o como barras, a elegir), con escala absoluta: con 252 EVs el pico llega al extremo y con 126, a la mitad;
 - las stats base de la especie, en su forma.
 
 La capacidad `PARTY` de la familia Pokémon (ADR 0009) solo daba mote, especie, nivel y PS (`PartyMon`). Lo demás está en los 236 bytes del PK4 de equipo que ya se descifran:

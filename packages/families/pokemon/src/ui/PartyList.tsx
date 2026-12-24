@@ -1,52 +1,17 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { PartyMon } from '../gen4/pk4';
+import { speciesTypes } from '../gen4/types';
 import { hidesLearnset, type MonField } from '../mon-fields';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
 import type { WirePartyMon } from '../wire';
 import { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
-import { type ChartKind, type MonCard, MonSummary } from './MonSummary';
+import { type MonCard, MonSummary } from './MonSummary';
 import type { LearnsetChannel } from './MoveList';
 import { PinnedCard } from './PinnedCard';
+import { TypeTags } from './TypeTag';
 import { useGameNames } from './useGameNames';
 import { usePin } from './usePin';
-
-/** Dónde se recuerda si los IVs y EVs se ven como estrellas o como barras: la clave que ya usaba la versión publicada. */
-export const CHART_STORAGE_KEY = 'status-panel.chart';
-
-/** La elección de estrella o barras, una para todas las listas (la tuya y las de tus amigos). */
-const chartStore = (() => {
-  let current: ChartKind | null = null;
-  const listeners = new Set<() => void>();
-  const load = (): ChartKind => {
-    try {
-      return localStorage.getItem(CHART_STORAGE_KEY) === 'bars' ? 'bars' : 'star';
-    } catch {
-      return 'star';
-    }
-  };
-  return {
-    get: (): ChartKind => (current ??= load()),
-    set(kind: ChartKind) {
-      current = kind;
-      try {
-        localStorage.setItem(CHART_STORAGE_KEY, kind);
-      } catch {
-        // Sin almacenamiento, la elección dura hasta cerrar la ventana.
-      }
-      listeners.forEach((l) => l());
-    },
-    subscribe(l: () => void) {
-      listeners.add(l);
-      return () => void listeners.delete(l);
-    },
-  };
-})();
-
-/** La elección de estrella o barras, compartida por todas las tarjetas de la app (listas y paneles). */
-export function useChartKind(): [ChartKind, (kind: ChartKind) => void] {
-  return [useSyncExternalStore(chartStore.subscribe, chartStore.get), chartStore.set];
-}
 
 /** Dónde estaba el ratón la última vez que se movió. Se mira siempre: una lista puede aparecer cuando ya está quieto. */
 let mouse: { x: number; y: number } | null = null;
@@ -56,7 +21,7 @@ if (typeof window !== 'undefined') window.addEventListener('mousemove', (e) => (
 function cardOf(mon: PartyMon | WirePartyMon): MonCard | null {
   if (mon.egg) return null;
   if ('stats' in mon) return mon;
-  return mon.details ? { species: mon.species, ...mon.details } : null;
+  return mon.details ? { species: mon.species, item: mon.item, ...mon.details } : null;
 }
 
 /**
@@ -70,12 +35,12 @@ export function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
 
 /**
  * Un equipo, el propio o el de un amigo: una fila por Pokémon con su sprite (que pide por el canal de la funcionalidad,
- * ADR 0035), su mote, su nivel, el objeto que lleva y sus PS. `hidden` quita datos de todas las filas y de la tarjeta
+ * ADR 0035), su mote, su nivel, sus tipos, sus PS y el objeto que lleva. `hidden` quita datos de todas las filas y de la tarjeta
  * (sin ella, todo se ve; la celda de un dato oculto queda vacía para que la rejilla no se descoloque), `active` marca
  * los huecos que están en el campo y `unseen` pinta los que aún no se han desvelado con «?» en vez del icono y «???»
- * como nombre, sin nivel, objeto, PS, `title` ni tarjeta. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta.
+ * como nombre, sin nivel, tipos, objeto, PS, `title` ni tarjeta. Al pasar el ratón por uno (o llegar con el teclado) sale su tarjeta.
  * Ratón y foco guardan su hueco por separado, para que uno no cierre la tarjeta del otro, y el foco que pasa a la
- * tarjeta (al interruptor) no la cierra. Con `learnsets`, un clic (o Intro) la deja fija, con lo que aprende por nivel
+ * tarjeta no la cierra. Con `learnsets`, un clic (o Intro) la deja fija, con lo que aprende por nivel
  * (ADR 0066), hasta que se cierra (`usePin`); no, si `hidden` oculta el nivel o los movimientos, que la lista revelaría.
  * Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
@@ -104,7 +69,6 @@ export function PartyList({
   /** Un aviso encima de lo que aprende cada uno: que la lista sale de otro juego. */
   learnsetNote?: string;
 }) {
-  const [chart, setChart] = useChartKind();
   const [hovered, setHovered] = useState<number | null>(null);
   /** La fila que se ha puesto bajo el ratón quieto: su tarjeta sale cuando se mueva. */
   const waiting = useRef<number | null>(null);
@@ -148,11 +112,13 @@ export function PartyList({
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
         const facts = [shows('level') && `Nv. ${mon.level}`, shows('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
+        const look = lookOf(mon);
+        const fainted = !masked && !mon.egg && shows('hp') && mon.hp === 0;
         const title = [`${mon.nickname} (${speciesName(mon.species)})`, ...facts].join(' · ');
         return (
           <li
             key={`${mon.pid}-${i}`}
-            className={active?.includes(i) ? 'party-mon active' : 'party-mon'}
+            className={`party-mon${active?.includes(i) ? ' active' : ''}${fainted ? ' fainted' : ''}`}
             aria-current={active?.includes(i) ? 'true' : undefined}
             tabIndex={0}
             title={masked || card || mon.egg ? undefined : title}
@@ -173,7 +139,7 @@ export function PartyList({
             }}
             onFocus={() => setFocused(i)}
             onBlur={(e) => {
-              // El foco que pasa a la tarjeta (al interruptor) sigue dentro: cerrarla lo perdería.
+              // El foco que pasa a la tarjeta sigue dentro: cerrarla lo perdería.
               if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(null);
             }}
           >
@@ -182,27 +148,32 @@ export function PartyList({
                 ?
               </span>
             ) : (
-              <MonSprite sprite={spriteOf(lookOf(mon))} />
+              <MonSprite sprite={spriteOf(look)} />
             )}
-            <span className="mon-name">{masked ? '???' : mon.egg ? 'Huevo' : mon.nickname}</span>
+            {/* Lo que se oculte deja su celda vacía: si no, la rejilla correría el resto. */}
+            <span className="mon-who">
+              <span className="mon-name">{masked ? '???' : mon.egg ? 'Huevo' : mon.nickname}</span>
+              {!mon.egg && <span className="mon-level">{!masked && shows('level') ? `Nv. ${mon.level}` : null}</span>}
+            </span>
             {!mon.egg && (
               <>
-                {/* Nivel y objeto, aunque se oculten, dejan su celda vacía: si no, la rejilla correría el resto. */}
-                <span className="mon-level">{!masked && shows('level') ? `Nv. ${mon.level}` : null}</span>
+                <TypeTags types={masked || !shows('types') ? [] : speciesTypes(look.species, look.form)} />
+                <span className="mon-life">
+                  {!masked && shows('hp') && (
+                    <>
+                      <Hp hp={mon.hp} maxHp={mon.maxHp} />
+                      <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
+                    </>
+                  )}
+                </span>
                 <span className="mon-item" title={masked || !shows('item') ? undefined : (item ?? undefined)}>
                   {masked || !shows('item') ? null : item}
                 </span>
-                {!masked && shows('hp') && (
-                  <>
-                    <Hp hp={mon.hp} maxHp={mon.maxHp} />
-                    <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
-                  </>
-                )}
               </>
             )}
-            {shown && <MonSummary mon={card} title={title} id={cardId} chart={chart} onChart={setChart} hidden={hidden} names={names} evYield={evYield} hint={canPin(i) ? 'Clic: ver movimientos' : undefined} />}
+            {shown && <MonSummary mon={card} name={mon.nickname} level={mon.level} sprite={spriteOf(look)} id={cardId} hidden={hidden} names={names} evYield={evYield} hint={canPin(i) ? 'Clic: ver movimientos' : undefined} />}
             {i === pinnedAt && card && learnsets && (
-              <PinnedCard mon={card} title={title} level={mon.level} learnsets={learnsets} note={learnsetNote} onClose={close} chart={chart} onChart={setChart} hidden={hidden} names={names} evYield={evYield} />
+              <PinnedCard mon={card} name={mon.nickname} sprite={spriteOf(look)} title={title} level={mon.level} learnsets={learnsets} note={learnsetNote} onClose={close} hidden={hidden} names={names} evYield={evYield} />
             )}
           </li>
         );
