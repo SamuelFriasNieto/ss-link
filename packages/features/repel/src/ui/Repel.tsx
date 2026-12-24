@@ -11,7 +11,7 @@ const MODES: [RepelMode, string][] = [
 ];
 const HELP = 'Repelente constante\nDébiles: evita a los salvajes de nivel inferior al primero de tu equipo\nTodos: al andar no sale ningún salvaje';
 
-/** El repelente constante: siempre a la vista, y marcado mientras está puesto, para que nadie lo olvide. */
+/** El repelente constante: a la vista sin abrir nada, y marcado mientras está puesto, para que nadie lo olvide. */
 export function Repel({ channel, shows }: { channel: UiChannel<RepelMsg | RepelRequest>; shows(what: Shows): void }) {
   const [msg, setMsg] = useState<RepelMsg | null>(null);
   useEffect(() => {

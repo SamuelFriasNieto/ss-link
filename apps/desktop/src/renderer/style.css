@@ -935,7 +935,7 @@ select {
   margin-top: 10px;
 }
 
-#side .here ul {
+#side .here ul:not(.mon-card-moves) {
   margin: 0;
   padding: 0;
   list-style: none;
