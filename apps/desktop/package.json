@@ -37,7 +37,7 @@
   "devDependencies": {
     "@electron/asar": "^4.3.4",
     "@electron/packager": "^20.3.1",
-    "@fontsource/m-plus-rounded-1c": "^5.3.1",
+    "@fontsource-variable/figtree": "^5.3.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
