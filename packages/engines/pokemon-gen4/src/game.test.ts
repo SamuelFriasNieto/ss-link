@@ -174,7 +174,7 @@ test('lo que el mapa da por común a la generación es igual en los dos programa
   for (const key of ['object', 'camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'freeFrom', 'freeTo', 'ram', 'saving', 'saves', 'common', 'scriptContexts', 'undergroundMaps'] as const) expect(dataFor('diamond')[key], key).toEqual(pt[key]);
 });
 
-test('de dónde salen los objetos de cada mapa, en los cinco juegos (ADR 0066); a medias, no vale', () => {
+test('de dónde salen los objetos de cada mapa, en los cinco juegos (ADR 0067); a medias, no vale', () => {
   for (const id of ['heart-gold', 'soul-silver', 'platinum', 'diamond', 'pearl']) expect(dataFor(id).mapItems, id).toBeDefined();
   const { mapItems } = dataFor('platinum');
   expect(() => parseGame({ ...pt, mapItems: { ...mapItems, events: '' } })).toThrow(/mapItems/);

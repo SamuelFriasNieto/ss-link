@@ -26,10 +26,11 @@ export function findHiddenItems(code: Uint8Array, lastItem: number): ReadonlyMap
     }
   }
   if (best.length < AT_LEAST) return null;
-  return new Map(
-    Array.from({ length: best.length }, (_, i) => {
-      const { item, count, index } = read(best.at + i * ENTRY.size);
-      return [index, { item, count }];
-    }),
-  );
+  const items = new Map<number, HiddenItem>();
+  for (let i = 0; i < best.length; i++) {
+    const { item, count, index } = read(best.at + i * ENTRY.size);
+    // Lo que haya detrás de la tabla puede cuadrar por casualidad: no pisa a los de verdad.
+    if (!items.has(index)) items.set(index, { item, count });
+  }
+  return items;
 }

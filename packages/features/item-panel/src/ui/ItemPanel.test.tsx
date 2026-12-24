@@ -81,11 +81,10 @@ test('sin ocultos no hay casilla; una clase que no conoce sale como «Otros»', 
 });
 
 test('un mapa sin objetos lo dice; sin mapa aún, no pinta nada', () => {
-  const { container, send } = show([]);
+  const { container } = show([]);
   expect(container.textContent).toBe('Objetos · Ruta 32Aquí no hay objetos.');
   cleanup();
   const other = show([]);
   other.send({ reason: 'No hay mapa en marcha' });
   expect(other.container.textContent).toBe('');
-  expect(send).toBeDefined();
 });

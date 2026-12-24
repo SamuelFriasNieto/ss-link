@@ -1,4 +1,4 @@
-# 0066. Capacidad MAP_ITEMS: los objetos que se pueden conseguir en el mapa actual
+# 0067. Capacidad MAP_ITEMS: los objetos que se pueden conseguir en el mapa actual
 
 - Fecha: 2026-12-24
 
@@ -30,4 +30,4 @@ En la 4.ª generación (`items/`), todo sale de los eventos y los guiones de la 
 
 ## Consecuencias
 
-El panel sirve para cualquier motor que ofrezca la capacidad. No salen los regalos que el juego apunta en una variable (la MT44 de la Ruta 31, las bayas de Ciudad Malva) o solo con una marca que esconde a un personaje (la Master Ball, la MO04 de la Ruta 42). Un regalo que cambia con la edición sale en los dos sitios que lo nombran (Ala Plateada y Ala Arcoíris). Lo que se da una vez al día sale cogido hasta el día siguiente.
+El panel sirve para cualquier motor que ofrezca la capacidad. No salen los regalos que el juego apunta en una variable (la MT44 de la Ruta 31, las bayas de Ciudad Malva) o solo con una marca que esconde a un personaje (la Master Ball, la MO04 de la Ruta 42). Dos entregas iguales del mismo personaje cuentan como una sola. Un regalo que cambia con la edición sale en los dos sitios que lo nombran (Ala Plateada y Ala Arcoíris). Lo que se da una vez al día sale cogido hasta el día siguiente.

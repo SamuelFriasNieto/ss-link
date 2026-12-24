@@ -4,9 +4,11 @@ import type { ItemPanelMessage, ItemsMsg } from '../messages';
 
 export const ITEM_PANEL_ID = 'item-panel';
 const REFRESH_EVERY_FRAMES = 30;
+/** Cuántas veces seguidas se mandan los del mapa anterior mientras se leen los de este. */
+const STALE_REFRESHES = 4;
 
 /**
- * Objetos: cada 30 fotogramas lee MAP_ITEMS (ADR 0066) y manda a su interfaz los del mapa actual, con el nombre del sitio de
+ * Objetos: cada 30 fotogramas lee MAP_ITEMS (ADR 0067) y manda a su interfaz los del mapa actual, con el nombre del sitio de
  * GAME_TEXT.place y la casilla del jugador. Sin mapa en marcha (un combate, un menú) sigue mandando los últimos. Solo lee y
  * no viaja por la sala.
  */
@@ -21,6 +23,7 @@ export const itemPanelLogic: FeaturePlugin = {
     /** El nombre de cada mapa, una vez pedido (null: aún no ha llegado, o no se sabe). */
     const places = new Map<number, string | null>();
     let last: { items: MapItem[]; mapId: number | null } | null = null;
+    let stale = 0;
     const placeOf = (mapId: number): string | null => {
       if (!places.has(mapId)) {
         places.set(mapId, null);
@@ -35,6 +38,8 @@ export const itemPanelLogic: FeaturePlugin = {
       const position = ctx.capabilities.get(POSITION);
       const at = isUnavailable(position) ? position : position.read();
       const mapId = isUnavailable(at) ? null : at.mapId;
+      stale = isUnavailable(here) && last && last.mapId !== mapId ? stale + 1 : 0;
+      if (stale > STALE_REFRESHES) last = null; // no están llegando: mejor el motivo que los de otro mapa
       if (!isUnavailable(here)) last = { items: here, mapId };
       else if (!last) return { reason: here.reason };
       return {

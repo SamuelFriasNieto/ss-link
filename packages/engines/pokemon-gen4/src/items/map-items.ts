@@ -1,4 +1,4 @@
-// MAP_ITEMS (ADR 0066): los objetos del mapa actual, en el suelo, ocultos y regalados. Qué hay y dónde sale de la ROM, una vez
+// MAP_ITEMS (ADR 0067): los objetos del mapa actual, en el suelo, ocultos y regalados. Qué hay y dónde sale de la ROM, una vez
 // por mapa; si ya se han cogido, de las marcas de la partida. Solo lee.
 import { type RomReader, unavailable } from '@ss-link/core';
 import type { MapItem, MapItems } from '@ss-link/family-pokemon';
@@ -61,18 +61,19 @@ async function openItems(rom: RomReader, program: ItemsProgram): Promise<((map: 
   const numbers = new Set(Array.from({ length: maps }, (_, map) => headers.u16(map, EVENTS_COLUMN)));
   const everyone = await Promise.all([...numbers].map(async (n) => parseEvents((await events.file(n)) ?? new Uint8Array())?.people ?? []));
   const hides = new Set(everyone.flat().map((p) => p.flag));
+  if (!ground || !hidden) return null; // mejor no decir nada que decir que no hay objetos
   return async (map) => {
     if (map >= maps) return null;
     const [file, own] = await Promise.all([events.file(headers.u16(map, EVENTS_COLUMN)), scripts.file(headers.u16(map, data.scriptsColumn))]);
     const found = file && parseEvents(file);
     if (!found) return null;
     const balls = found.people.flatMap(({ script, flag, x, y }): RomItem[] => {
-      const given = within(script, GROUND) && ground ? groundItem(ground, script - GROUND.from, data, lastItem) : null;
+      const given = within(script, GROUND) ? groundItem(ground, script - GROUND.from, data, lastItem) : null;
       return given ? [{ kind: 'ball', ...given, x, y, flags: [flag] }] : [];
     });
     const concealed = found.signs.flatMap(({ script, x, y }): RomItem[] => {
       const index = script - HIDDEN.from;
-      const given = within(script, HIDDEN) ? hidden?.get(index) : undefined;
+      const given = within(script, HIDDEN) ? hidden.get(index) : undefined;
       return given ? [{ kind: 'hidden', ...given, x, y, flags: [data.hiddenFlags + index] }] : [];
     });
     const placeOf = (script: number): MapEvent | undefined => [...found.people, ...found.signs].find((e) => e.script === script);

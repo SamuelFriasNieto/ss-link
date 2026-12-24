@@ -6,7 +6,8 @@ import { HealButton } from './HealButton';
 
 /**
  * «Tu equipo»: el sprite, el mote, el nivel y los PS de cada Pokémon, en la lista común de la familia. Al pasar el ratón
- * por uno (o llegar con el teclado) sale su tarjeta, salvo si es un huevo. Todo el texto va como texto. Junto al título, si
+ * por uno (o llegar con el teclado) sale su tarjeta, salvo si es un huevo, y con un clic se queda fija, con lo que aprende por
+ * nivel (ADR 0066). Todo el texto va como texto. Junto al título, si
  * el juego sabe hacerlo, el botón de curar el equipo (ADR 0063).
  */
 export function StatusPanel({ channel }: { channel: UiChannel<StatusPanelMessage> }) {
@@ -33,7 +34,7 @@ export function StatusPanel({ channel }: { channel: UiChannel<StatusPanelMessage
         <p className="muted">{party.reason}</p>
       ) : (
         <>
-          <PartyList mons={party.mons} channel={channel} active={party.active} />
+          <PartyList mons={party.mons} channel={channel} active={party.active} learnsets={channel} />
           {party.source === 'scan' && <p className="muted">equipo encontrado automáticamente</p>}
         </>
       )}

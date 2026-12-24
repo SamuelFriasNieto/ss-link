@@ -76,15 +76,15 @@ describe.each([
   const MAP = 35;
   const HIDDEN = Array.from({ length: 80 }, (_, i): [number, number, number] => [i === 7 ? NUGGET : POTION, i === 7 ? 2 : 1, i]);
 
-  function setup({ eventsFile, elsewhere = new Uint8Array(4), everywhere = 0, mapScripts = scripts(u16s(END)) as Uint8Array, ground = [] as Uint8Array[], flags = [] as number[], map = MAP }: {
-    eventsFile: Uint8Array; elsewhere?: Uint8Array; everywhere?: number; mapScripts?: Uint8Array; ground?: Uint8Array[]; flags?: number[]; map?: number;
+  function setup({ eventsFile, elsewhere = new Uint8Array(4), everywhere = 0, hidden = HIDDEN, mapScripts = scripts(u16s(END)) as Uint8Array, ground = [] as Uint8Array[], flags = [] as number[], map = MAP }: {
+    eventsFile: Uint8Array; elsewhere?: Uint8Array; everywhere?: number; hidden?: typeof HIDDEN; mapScripts?: Uint8Array; ground?: Uint8Array[]; flags?: number[]; map?: number;
   }) {
     const files = Array.from({ length: data.groundScripts + 1 }, () => new Uint8Array(4));
     files[3] = Uint8Array.from(mapScripts);
     files[data.groundScripts] = scripts(...ground);
     const bytes = withArm9(
       ndsRom({ [data.events]: narcFile([new Uint8Array(4), eventsFile, elsewhere, ...Array.from({ length: everywhere }, () => Uint8Array.from(events([], [])))]), [data.scripts]: narcFile(files) }),
-      codeWith(game, { [MAP]: { events: 1, scripts: 3 }, 77: { events: 2, scripts: 0 }, ...Object.fromEntries(Array.from({ length: everywhere }, (_, i) => [100 + i, { events: 3 + i, scripts: 0 }])) }, HIDDEN),
+      codeWith(game, { [MAP]: { events: 1, scripts: 3 }, 77: { events: 2, scripts: 0 }, ...Object.fromEntries(Array.from({ length: everywhere }, (_, i) => [100 + i, { events: 3 + i, scripts: 0 }])) }, hidden),
       { load: LOAD },
     );
     const state = { map: map as number | null, broken: false, reads: 0, flags: new Set(flags) };
@@ -206,6 +206,16 @@ describe.each([
       return state.reads;
     };
     expect(await count(200)).toBe(await count(0));
+  });
+
+  test('sin la tabla de ocultos (una ROM modificada) no se dice que no hay nada: no disponible', async () => {
+    const { cap } = setup({ eventsFile: events([{ script: 8007, x: 5, y: 6 }], []), hidden: HIDDEN.slice(0, 5) });
+    await vi.waitFor(() => expect(cap.here()).toMatchObject({ reason: 'No se pueden leer los objetos de este mapa' }));
+  });
+
+  test('lo que cuadre por casualidad detrás de la tabla no pisa a un oculto', async () => {
+    const { here } = setup({ eventsFile: events([{ script: 8007, x: 5, y: 6 }], []), hidden: [...HIDDEN, [ETHER, 9, 7]] });
+    expect(await here()).toMatchObject([{ item: NUGGET, count: 2 }]);
   });
 
   test('un mapa sin nada, lista vacía; sin mapa en marcha, no disponible', async () => {

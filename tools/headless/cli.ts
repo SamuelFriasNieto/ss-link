@@ -57,7 +57,7 @@ async function main() {
 
   const text = session?.ctx.capabilities.get(GAME_TEXT);
   const itemNames = text && !isUnavailable(text) ? await text.names('item') : null;
-  /** Los objetos del mapa (ADR 0066): salen de la ROM, así que la primera vez que se piden en un mapa aún no están. */
+  /** Los objetos del mapa (ADR 0067): salen de la ROM, así que la primera vez que se piden en un mapa aún no están. */
   const items = async () => {
     const cap = session?.ctx.capabilities.get(MAP_ITEMS);
     if (!cap || isUnavailable(cap)) return describeItems(cap ?? null, () => undefined);

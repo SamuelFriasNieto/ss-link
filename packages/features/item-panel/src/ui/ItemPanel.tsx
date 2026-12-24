@@ -6,7 +6,7 @@ import type { ItemPanelMessage, ItemsMsg } from '../messages';
 
 /** En el orden en que se enseñan. */
 const KINDS: Record<MapItemKind, string> = { ball: 'En el suelo', hidden: 'Ocultos', gift: 'Regalos' };
-/** Una clase de un juego que esta versión de la app aún no conoce (ADR 0066). */
+/** Una clase de un juego que esta versión de la app aún no conoce (ADR 0067). */
 const OTHER = 'Otros';
 
 /** Dónde se recuerda si se dice qué es cada oculto. De fábrica no, para no destripar. */

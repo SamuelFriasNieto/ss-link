@@ -64,6 +64,17 @@ test('mientras se leen los de otro mapa, los anteriores van sin casilla: no se m
   expect(last()).toEqual({ items: [POTION], place: 'Ruta 32', at: null });
 });
 
+test('si los de otro mapa no llegan en un par de segundos, el motivo, y no los del anterior', async () => {
+  const { state, frames, last } = setup();
+  await frames(30);
+  state.here = unavailable('No se pueden leer los objetos de este mapa');
+  state.mapId = 37;
+  await frames(120);
+  expect(last()).toMatchObject({ place: 'Ruta 32' });
+  await frames(30);
+  expect(last()).toEqual({ reason: 'No se pueden leer los objetos de este mapa' });
+});
+
 test('contesta los nombres del juego, y al quitarla deja de mandar', async () => {
   const { frames, active, posted, ask, sent } = setup();
   await frames(0);

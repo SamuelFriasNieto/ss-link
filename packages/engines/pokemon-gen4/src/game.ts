@@ -50,12 +50,12 @@ const structures = {
   keyItems: 'from to',
   tmPocket: 'at slots',
   bag: 'at size balls',
-  textFiles: 'move ability item place',
+  textFiles: 'move moveInfo ability item place',
 };
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters'] as const;
+const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters', 'moves', 'learnsets'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges', 'commands'];
 
 function natural(value: unknown, key: string) {
@@ -87,7 +87,7 @@ const wildSpecial = {
   lists: 'garden marshNational marshLocal',
 };
 
-/** De dónde salen los objetos de cada mapa (ADR 0066). Los números de orden de los guiones cambian de un programa a otro. */
+/** De dónde salen los objetos de cada mapa (ADR 0067). Los números de orden de los guiones cambian de un programa a otro. */
 export interface MapItemsData {
   /** Los paquetes de la ROM con los eventos y los guiones de los mapas. */
   events: string;

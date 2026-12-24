@@ -116,6 +116,26 @@
   --hp-good: #4fc26b;
   --hp-low: #e8b93f;
   --hp-danger: #e0584f;
+  /* El tipo de un movimiento (MoveList): iguales en todos los temas, siempre con la misma letra oscura. */
+  --type-text: #14161b;
+  --type-normal: #c3c1ac;
+  --type-fighting: #e58a80;
+  --type-flying: #b4a5f0;
+  --type-poison: #d08fd0;
+  --type-ground: #dfc47d;
+  --type-rock: #cdb968;
+  --type-bug: #b5c44a;
+  --type-ghost: #b09cd6;
+  --type-steel: #bcbccf;
+  --type-unknown: #a9c4bb;
+  --type-fire: #f39a5c;
+  --type-water: #86adf3;
+  --type-grass: #8fce70;
+  --type-electric: #f5d547;
+  --type-psychic: #f78fad;
+  --type-ice: #9bdbd8;
+  --type-dragon: #a98cf5;
+  --type-dark: #b39c8b;
 }
 
 * {
@@ -1108,6 +1128,211 @@ select {
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+.mon-card-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Fija tras un clic (PinnedCard): como mucho, el hueco que haya hasta el borde de la ventana. Se desplaza solo lo de dentro. */
+.mon-card-pinned {
+  display: flex;
+  flex-direction: column;
+  min-width: 320px;
+  bottom: 8px;
+  align-self: start;
+  max-height: stretch;
+  position-try-order: most-height;
+}
+
+.mon-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.mon-card-head button {
+  padding: 1px 7px;
+}
+
+.mon-card-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mon-card-tabs button {
+  padding: 4px 10px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+
+.mon-card-tabs button[aria-pressed='true'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+}
+
+.mon-card-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Lo que aprende por nivel (MoveList). */
+#side .learn-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.learn-move {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px;
+  background: none;
+  border: 0;
+  text-align: left;
+}
+
+.learn-move:hover {
+  background: var(--hover);
+}
+
+.learn-level {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.learn-detail {
+  margin: 2px 4px 6px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* La descripción se parte: no ensancha la tarjeta. */
+.learn-detail p {
+  width: 0;
+  min-width: 100%;
+  margin: 6px 0 0;
+}
+
+.learn-facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 0;
+}
+
+.learn-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.learn-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.learn-old {
+  margin: 4px 0;
+  padding: 4px;
+  background: none;
+  border: 0;
+  color: var(--accent);
+}
+
+.move-type {
+  padding: 1px 7px;
+  border-radius: 9px;
+  color: var(--type-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.type-normal {
+  background: var(--type-normal);
+}
+
+.type-fighting {
+  background: var(--type-fighting);
+}
+
+.type-flying {
+  background: var(--type-flying);
+}
+
+.type-poison {
+  background: var(--type-poison);
+}
+
+.type-ground {
+  background: var(--type-ground);
+}
+
+.type-rock {
+  background: var(--type-rock);
+}
+
+.type-bug {
+  background: var(--type-bug);
+}
+
+.type-ghost {
+  background: var(--type-ghost);
+}
+
+.type-steel {
+  background: var(--type-steel);
+}
+
+.type-unknown {
+  background: var(--type-unknown);
+}
+
+.type-fire {
+  background: var(--type-fire);
+}
+
+.type-water {
+  background: var(--type-water);
+}
+
+.type-grass {
+  background: var(--type-grass);
+}
+
+.type-electric {
+  background: var(--type-electric);
+}
+
+.type-psychic {
+  background: var(--type-psychic);
+}
+
+.type-ice {
+  background: var(--type-ice);
+}
+
+.type-dragon {
+  background: var(--type-dragon);
+}
+
+.type-dark {
+  background: var(--type-dark);
 }
 
 .mon-card-table td.mon-card-nature {

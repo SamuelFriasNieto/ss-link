@@ -6,8 +6,8 @@ import { decodeText4 } from './text4';
 const HEADER = 4;
 const ENTRY = 8;
 
-/** Los textos del archivo, en su orden; null si no lo es o no cuadra. */
-export function decodeMessages(bytes: Uint8Array): string[] | null {
+/** Los textos del archivo, en su orden; null si no lo es o no cuadra. `lineBreak`: como en `decodeText4`. */
+export function decodeMessages(bytes: Uint8Array, lineBreak?: string): string[] | null {
   if (bytes.length < HEADER) return null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = dv.getUint16(0, true);
@@ -26,7 +26,7 @@ export function decodeMessages(bytes: Uint8Array): string[] | null {
       units[j] = dv.getUint16(at + j * 2, true) ^ charKey;
       charKey = (charKey + 0x493d) & 0xffff;
     }
-    texts.push(decodeText4(units));
+    texts.push(decodeText4(units, lineBreak));
   }
   return texts;
 }

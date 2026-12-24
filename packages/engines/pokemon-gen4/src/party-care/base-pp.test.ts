@@ -11,7 +11,7 @@ const move = (pp: number) => {
 const reader = (rom: Uint8Array) => ({ read: async (offset: number, length: number) => rom.slice(offset, offset + length) });
 
 test('los PP base de cada movimiento, por su número; el 0 no es ninguno', async () => {
-  const pp = await loadBasePp(reader(ndsRom({ 'a/0/1/1': narcFile([move(0), move(35), move(25), new Uint8Array(4)]) })));
+  const pp = await loadBasePp(reader(ndsRom({ 'a/0/1/1': narcFile([move(0), move(35), move(25), new Uint8Array(4)]) })), 'a/0/1/1');
   expect(pp?.get(1)).toBe(35);
   expect(pp?.get(2)).toBe(25);
   expect(pp?.has(0)).toBe(false);
@@ -19,5 +19,5 @@ test('los PP base de cada movimiento, por su número; el 0 no es ninguno', async
 });
 
 test('sin el archivo, null', async () => {
-  expect(await loadBasePp(reader(ndsRom({ 'a/0/0/2': narcFile([move(1)]) })))).toBeNull();
+  expect(await loadBasePp(reader(ndsRom({ 'a/0/0/2': narcFile([move(1)]) })), 'a/0/1/1')).toBeNull();
 });

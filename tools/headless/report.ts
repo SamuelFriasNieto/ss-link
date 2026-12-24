@@ -35,7 +35,7 @@ export function describeBattle(battle: Battle): string {
 
 const KINDS: Record<MapItem['kind'], string> = { ball: 'suelo', hidden: 'oculto', gift: 'regalo' };
 
-/** Los objetos del mapa (ADR 0066), con su nombre (o su número) y su casilla: los cogidos, con una marca. */
+/** Los objetos del mapa (ADR 0067), con su nombre (o su número) y su casilla: los cogidos, con una marca. */
 export function describeItems(items: MapItem[] | Unavailable | null, nameOf: (item: number) => string | undefined): string {
   if (items === null) return 'objetos: no hay quien los lea';
   if (isUnavailable(items)) return `objetos: ${items.reason}`;
