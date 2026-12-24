@@ -46,7 +46,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 
 - Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A y con siete amigos, la partida sale limpia: desde que se toca Guardar, se van en 38 fotogramas y la partida no empieza a escribirse hasta los 322. **Falta HeartGold y cualquier otro idioma.**
 - Comprobado con Platino España y Europa (inglés): lo mismo, y también la Plaza Amistad, bajar al Subsuelo (que guarda la partida) y, en España, dos apps en una sala con Surf y con Vuelo. Desde que se abre el menú, se van en 64 fotogramas y la partida no empieza a escribirse hasta los 336.
-- Comprobado con Diamante España: lo mismo, con el Subsuelo, y dos apps en una sala, las dos con Diamante (también con Surf) y una con Platino. Falta Vuelo. Los tiempos son los de Platino.
+- Comprobado con Diamante España: lo mismo, con el Subsuelo, y dos apps en una sala, las dos con Diamante (también con Surf) y una con Platino. Falta Vuelo. Los tiempos son los de Platino. Con Perla Europa (inglés), lo mismo sin el Subsuelo, y dos apps, una con cada edición.
 - **Diamante y Platino se ven entre ellos:** comparten mundo, y los mapas 0 a 558 son el mismo sitio en los dos salvo el 454 y el 464, que Platino usa para otra cosa. Esos dos están en `hiddenMaps` de Diamante: allí no se ve a nadie, tampoco entre dos Diamante.
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.

@@ -10,7 +10,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 **La familia gana la capacidad `DUO_BATTLE`** (`DuoBattle`). Quien la usa decide con quién y lleva los paquetes de un juego al otro; quien la implementa decide cuándo y cómo, sin saber de salas.
 
-**El combate es el que el juego ya trae para dos consolas conectadas contra dos entrenadores.** Un solo juego, el del retado, lo decide todo, y el otro lo sigue.
+**El combate es el que el juego ya trae para dos consolas conectadas contra dos entrenadores.** Un solo juego, el del retado, lo decide todo, y el otro lo sigue. El juego se lo daría al de la versión más alta del código de combate (cada uno manda la suya, paquete 24, y si empatan lleva el combate el retado): no todas las ediciones e idiomas tienen la misma (Diamante España, `0x120`; Perla Europa, `0x110`). Por eso los datos de ese paquete llegan a cero a los dos juegos (`wire.ts`).
 
 **Se ejecuta código nuestro dentro del juego**, en la memoria que declara libre, delante del de los amigos del mapa (ADR 0028):
 
@@ -29,7 +29,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 ## Consecuencias
 
-- Comprobado con el juego real (`tools/duo-battle`): ganar, perder y a solas, con SoulSilver España, con SoulSilver Europa (inglés) y mezclados, a 1× y con el retraso equivalente a 4×, con Platino España y Europa (inglés), y con Diamante España. **Falta HeartGold y cualquier otro idioma**: `--huellas` dice en un momento si una ROM vale.
+- Comprobado con el juego real (`tools/duo-battle`): ganar, perder y a solas, con SoulSilver España, con SoulSilver Europa (inglés) y mezclados, a 1× y con el retraso equivalente a 4×, con Platino España y Europa (inglés), con Diamante España, con Perla Europa (inglés) y con las dos mezcladas, cada una de retada. **Falta HeartGold y cualquier otro idioma**: `--huellas` dice en un momento si una ROM vale.
 - En este modo el juego no da experiencia ni premio: los reparte nuestro código al acabar el combate, y el premio el motor al volver al mapa.
 - **No se puede guardar un estado durante un combate en pareja** (lo impide el anfitrión de la app): al cargarlo no habría nadie al otro lado, y cerrar ese combate cuelga el juego. Cargar uno de antes cuenta como irse.
 - Si algo falla antes de empezar, el combate del retado vuelve a como estaba (se guarda una copia) y se suelta lo de la conexión. Lo prueban `duel.test.ts` con un juego de mentira y `tools/duo-battle` con el de verdad.
