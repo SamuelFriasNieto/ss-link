@@ -22,8 +22,6 @@ const APP_NAMES = gameNames();
 
 /** El IV más alto de una estadística. */
 export const IV_MAX = 31;
-/** Una stat base que llena su barra: la pasan muy pocas especies, y con el máximo real (255) casi todas serían cortas. */
-const BASE_FULL = 180;
 
 const sum = (s: StatSet) => STAT_ROWS.reduce((acc, { stat }) => acc + s[stat], 0);
 
@@ -114,13 +112,13 @@ export function StatTable({ mon, hidden }: Pick<MonFactsProps, 'mon' | 'hidden'>
           <tr key={stat} className={rowClass(stat)}>
             <th scope="row">{label}</th>
             {stats && <td className="stat-value">{mon.stats[stat]}</td>}
-            {stats && (
-              <td className="stat-base">
-                {base && <meter min={0} max={BASE_FULL} value={base[stat]} aria-hidden="true" />}
-                <span>{base ? base[stat] : '—'}</span>
+            {stats && <td className="stat-base">{base ? base[stat] : '—'}</td>}
+            {ivs && (
+              <td className={mon.ivs[stat] === IV_MAX ? 'stat-iv iv-best' : 'stat-iv'}>
+                <meter min={0} max={IV_MAX} value={mon.ivs[stat]} aria-hidden="true" />
+                <span>{mon.ivs[stat]}</span>
               </td>
             )}
-            {ivs && <td className={mon.ivs[stat] === IV_MAX ? 'iv-best' : undefined}>{mon.ivs[stat]}</td>}
             {evs && <td className={mon.evs[stat] === 0 ? 'muted' : undefined}>{mon.evs[stat]}</td>}
           </tr>
         ))}
@@ -129,11 +127,7 @@ export function StatTable({ mon, hidden }: Pick<MonFactsProps, 'mon' | 'hidden'>
         <tr>
           <th scope="row">Total</th>
           {stats && <td />}
-          {stats && (
-            <td className="stat-base">
-              <span>{base ? baseStatsTotal(base) : '—'}</span>
-            </td>
-          )}
+          {stats && <td className="stat-base">{base ? baseStatsTotal(base) : '—'}</td>}
           {ivs && <td>{sum(mon.ivs)}</td>}
           {evs && <td>{sum(mon.evs)}</td>}
         </tr>

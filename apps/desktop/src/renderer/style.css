@@ -2175,31 +2175,39 @@ button.person-name:focus-visible::after {
   font-weight: 700;
 }
 
-.stat-base meter {
+.mon-card-table .stat-base {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* La barra del IV, pegada a su número y del color de los IVs del salvaje (.iv-list). */
+.mon-card-table .stat-iv {
+  padding-left: 16px;
+}
+
+.stat-iv meter {
   display: inline-block;
-  width: 76px;
+  width: 68px;
   height: 6px;
   border: 0;
   vertical-align: 1px;
 }
 
-.stat-base meter::-webkit-meter-bar {
+.stat-iv meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
   border-radius: var(--radius-bar);
   background: var(--track);
 }
 
-.stat-base meter::-webkit-meter-optimum-value {
+.stat-iv meter::-webkit-meter-optimum-value {
   border-radius: var(--radius-bar);
-  background: var(--muted);
+  background: var(--iv);
 }
 
-.stat-base span {
+.stat-iv span {
   display: inline-block;
-  width: 28px;
-  color: var(--muted);
-  font-size: 12px;
+  width: 26px;
 }
 
 /* Naturaleza, como en el juego: rojo la estadística que sube y azul la que baja. */
