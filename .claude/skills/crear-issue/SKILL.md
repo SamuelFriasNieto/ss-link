@@ -23,7 +23,7 @@ Prueba también con un sinónimo o con el nombre del panel o del paquete.
 
 - **Hay uno abierto que trata lo mismo**: no crees otro. Enséñaselo al usuario y ofrécele añadir lo nuevo en un comentario.
 - **Hay uno cerrado y el fallo ha vuelto**: crea el nuevo y cita el anterior.
-- **Hay relacionados**: cítalos con `#<n>`.
+- **Hay relacionados**: cítalos con `#<n>`. Si este no se puede empezar hasta que se cierre otro, escríbelo en una línea aparte como `Blocked by #<n>`: es lo que busca `/trabajar-issue` para no empezar antes de tiempo.
 
 ## 3. Echa un vistazo al código
 
@@ -95,13 +95,13 @@ No propongas un diseño cerrado: se acuerda al empezar a trabajarlo. Si se te oc
 
 Lo normal es una sola. Si ninguna encaja (una tarea interna, por ejemplo), publícalo sin etiqueta. Si dudas de si existe alguna mejor, mira `gh label list`; no crees etiquetas nuevas.
 
-`ready-for-agent` la pone solo el propietario, cuando decide que el issue está listo. No la pongas ni la nombres en el cuerpo: una regla `deny` bloquea la orden entera. `agente-trabajando`, `needs-human`, `wayfinder:*` y `autorelease:*` son de otros procesos.
+`ready-for-agent` la pone solo el propietario, cuando decide que el issue está listo. No la pongas ni la nombres en el cuerpo: una regla `deny` bloquea la orden entera. Tampoco pongas `needs-human` (marca un issue que espera una decisión del propietario), `agente-trabajando` (de los agentes autónomos, ya retirados: ADR 0054), `wayfinder:*` ni `autorelease:*` (las ponen otras herramientas).
 
 ## 6. Publícalo
 
-Pedir el issue ya es pedir que se suba, así que no esperes otra confirmación. Si el usuario quiere verlo antes, enséñale el borrador y espera.
+Si el usuario ha pedido un issue de forma expresa (`/crear-issue`, «crea un issue», «reporta este bug»), eso ya es pedir que se suba: no esperes otra confirmación. Si solo ha dicho algo como «apunta esto» o «que no se nos olvide», o quiere verlo antes, enséñale el borrador y espera su visto bueno: el repositorio es público y quizá solo quería una nota.
 
-Con Bash, y con comillas simples en el título y en `'FIN'` para que no se interpreten `$` ni los acentos graves:
+Con Bash, y con comillas simples en el título y en `'FIN'` para que no se interpreten `$` ni los acentos graves. Un apóstrofo en el título cierra las comillas: escríbelo `'\''` (`'Farfetch'\''d: …'`). En el cuerpo no hace falta.
 
 ```bash
 gh issue create --title '<título>' --label <etiqueta> --body-file - <<'FIN'
