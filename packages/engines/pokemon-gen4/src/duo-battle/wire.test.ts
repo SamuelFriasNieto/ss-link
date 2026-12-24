@@ -18,9 +18,15 @@ test.each([[Uint8Array.of(23, 0, 9, 0, 1, 2, 3, 4)], [Uint8Array.of(23, 0)]])('u
 
 describe('lo que se le entrega', () => {
   test('cada paquete con quién, tipo y tamaño, y en múltiplos de 4', () => {
-    const inbox = [packet(23, [1, 2, 3], 1), packet(24, [9, 9, 9, 9])];
-    expect([...takeIn(inbox, ALL).bytes]).toEqual([1, 0, 23, 0, 3, 0, 0, 0, 1, 2, 3, 0, 0, 0, 24, 0, 4, 0, 0, 0, 9, 9, 9, 9]);
+    const inbox = [packet(23, [1, 2, 3], 1), packet(25, [9, 9, 9, 9])];
+    expect([...takeIn(inbox, ALL).bytes]).toEqual([1, 0, 23, 0, 3, 0, 0, 0, 1, 2, 3, 0, 0, 0, 25, 0, 4, 0, 0, 0, 9, 9, 9, 9]);
     expect(inbox).toEqual([]);
+  });
+
+  // Perla Europa dice 0x110 y Diamante España 0x120: el juego le daría el combate al compañero (#276).
+  test('la versión del combate llega igual de los dos, para que lo lleve siempre el retado', () => {
+    const inbox = [packet(24, [0x10, 1, 0, 0]), packet(24, [0x20, 1, 0, 0], 1)];
+    expect([...takeIn(inbox, ALL).bytes]).toEqual([0, 0, 24, 0, 4, 0, 0, 0, 0, 0, 0, 0, 1, 0, 24, 0, 4, 0, 0, 0, 0, 0, 0, 0]);
   });
 
   test('los del combate esperan a que el juego esté listo, y nada se adelanta a los que esperan', () => {
