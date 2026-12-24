@@ -299,7 +299,7 @@ describe('notificaciones', () => {
     e.engine(tell('exp-share', { percent: 50, reason: null, notice: 'Poto ha llegado al tope de nivel (Nv. 20)' }));
     e.engine(tell('status-panel', { t: 'heal-result', result: 'timeout', notice: 'El juego no ha respondido', failed: true }));
     expect(notices()).toEqual(['¡Habéis vencido a Roque!', 'Poto ha llegado al tope de nivel (Nv. 20)', 'El juego no ha respondido']);
-    expect([...document.querySelectorAll('#game .notice.failed')].map((n) => n.textContent)).toEqual(['El juego no ha respondido']);
+    expect(Array.from(document.querySelectorAll('#game .notice.failed'), (n) => n.textContent)).toEqual(['El juego no ha respondido']);
   });
 
   test('lo que no es un texto no sale', async () => {
