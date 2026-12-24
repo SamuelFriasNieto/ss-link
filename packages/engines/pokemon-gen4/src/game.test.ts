@@ -51,6 +51,11 @@ test('los números de los combates de Diamante (#274): el combate es más corto,
   expect(() => parseGame({ ...pt, setupLink: { positions: 416, side: 432, mode: 456 } })).toThrow(/setupLink/);
 });
 
+test('los datos de los movimientos están en otro sitio en cada programa', () => {
+  const moves = ['heart-gold', 'soul-silver', 'platinum', 'diamond', 'pearl'].map((id) => dataFor(id).archives?.moves);
+  expect(moves).toEqual(['a/0/1/1', 'a/0/1/1', 'poketool/waza/pl_waza_tbl.narc', 'poketool/waza/waza_tbl.narc', 'poketool/waza/waza_tbl.narc']);
+});
+
 test('un programa puede no traer todos los datos, pero los que trae se validan', () => {
   expect(isComplete(dataFor('heart-gold'))).toBe(true);
   expect(isComplete(dataFor('platinum'))).toBe(false);
