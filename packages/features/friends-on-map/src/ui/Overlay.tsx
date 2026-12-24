@@ -2,7 +2,7 @@ import type { PlacedScreen, UiChannel } from '@ss-link/core';
 import { useEffect, useRef } from 'react';
 import type { FriendsOnMapMsg, FriendsOnMapRequest } from '../messages';
 import { drawOverlay } from './draw';
-import { useFollowed } from './follow';
+import { keepOnly, useFollowed } from './follow';
 import { planOverlay } from './plan';
 
 /** La pantalla del mapa, en DS: la de arriba. Sin pantallas, la de la DS. */
@@ -40,6 +40,7 @@ export function FriendsOnMapOverlay({ channel, screens, width, height }: Overlay
     const sub = channel.on((m) => {
       if (!('friends' in m)) return;
       last.current = m;
+      keepOnly(new Set(m.friends.map((f) => f.id))); // aquí y no en su botón, que solo está con la persona abierta
       draw.current();
     });
     channel.post({ ready: true });

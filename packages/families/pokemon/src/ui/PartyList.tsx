@@ -48,6 +48,10 @@ export function useChartKind(): [ChartKind, (kind: ChartKind) => void] {
   return [useSyncExternalStore(chartStore.subscribe, chartStore.get), chartStore.set];
 }
 
+/** Dónde estaba el ratón la última vez que se movió. Se mira siempre: una lista puede aparecer cuando ya está quieto. */
+let mouse: { x: number; y: number } | null = null;
+if (typeof window !== 'undefined') window.addEventListener('mousemove', (e) => (mouse = { x: e.clientX, y: e.clientY }), true);
+
 /** Lo que dibuja su tarjeta, o null: no la tienen los huevos ni lo que llega sin detalle (una versión anterior de la app). */
 function cardOf(mon: PartyMon | WirePartyMon): MonCard | null {
   if (mon.egg) return null;
@@ -152,7 +156,11 @@ export function PartyList({
             title={masked || card || mon.egg ? undefined : title}
             aria-describedby={shown ? cardId : undefined}
             {...rowProps(i, canPin(i) ? { index: i, pid: mon.pid } : null)}
-            onMouseEnter={() => setHovered(i)}
+            onMouseEnter={(e) => {
+              // Si no se ha movido, es la fila la que se ha puesto debajo (al abrir a alguien): la tarjeta taparía lo abierto.
+              if (e.clientX !== mouse?.x || e.clientY !== mouse.y) setHovered(i);
+            }}
+            onMouseMove={() => setHovered(i)}
             onMouseLeave={() => setHovered(null)}
             onFocus={() => setFocused(i)}
             onBlur={(e) => {

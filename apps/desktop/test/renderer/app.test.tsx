@@ -186,30 +186,102 @@ test('si algo no va a funcionar, un aviso arriba de la columna dice qué y por q
   expect(within(warning).getByText('Amigos en el mapa: Le falta la capacidad overworld.')).toBeTruthy();
 });
 
-test('la columna va en el orden del jugador: sala, amigos, tu equipo y chat', async () => {
+/** Una sala con Ana dentro, que ya tiene juego, y la lógica de los amigos que la conoce. */
+async function withAna() {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
   fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
-  fireEvent.click(screen.getByText('Crear sala')); // el chat solo sale dentro de una sala
+  fireEvent.click(screen.getByText('Crear sala'));
+  act(() => {
+    FakeWebSocket.last!.onopen?.({});
+    FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'welcome', you: 'p0', peers: [{ id: 'p1', name: 'Ana', appVersion: '0.2.0', game: null }] }) });
+  });
+  const { engine, sent } = engineArrives();
+  engine(sessionOf({ features: ALL }));
+  const mons = [partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })];
+  const plugin = (id: string, msg: unknown) => engine({ t: 'plugin', id, msg } as never);
+  plugin('status-panel', { party: { mons, source: 'engine' }, care: null });
+  const friend = { id: 'p1', name: 'Ana', game: 'SoulSilver', place: 'Ciudad Malva', party: [{ ...mons[0], nickname: 'BAYLEEF' }], challenge: { reason: null, max: 0, double: false }, duo: { state: 'none' } };
+  const friends = (more: object = {}) => plugin('friend-panel', { friends: [friend], ...more });
+  friends();
+  return { friends, sent, onMap: () => engine(friendsOnMap()) };
+}
+const people = () => Array.from(document.querySelectorAll('#side .person-name'), (e) => e.textContent);
+
+test('la columna son dos tarjetas: dónde estás y la sala, con cada persona una vez y el chat', async () => {
+  await withAna();
+  expect(headings()).toEqual(['Sala']);
+  expect(people()).toEqual(['Tú', 'Ana']);
+  expect(screen.getByText('Ciudad Malva')).toBeTruthy();
+  expect(Array.from(document.querySelectorAll('.mini-mon'), (e) => e.getAttribute('title'))).toEqual(['CHIKORITA, Nv. 5', 'BAYLEEF, Nv. 5']);
+  expect(screen.getByLabelText('Mensaje').closest('.room')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Retar' })).toBeNull();
+});
+
+test('al pulsar a un amigo sale su equipo y lo que se puede hacer con él; «Seguir» es de otra funcionalidad', async () => {
+  const { onMap } = await withAna();
+  fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
+  onMap(); // lo que contesta la lógica al montarse el botón
+  expect(screen.getByText('BAYLEEF')).toBeTruthy();
+  for (const name of ['Retar', 'Seguir a Ana', 'Emparejar']) expect(screen.getByRole('button', { name })).toBeTruthy();
+});
+
+test('en la sala, tras pulsar algo con el ratón el teclado vuelve al juego, salvo si se ha abierto un diálogo', async () => {
+  const { friends } = await withAna();
+  const press = (e: HTMLElement) => {
+    fireEvent.pointerDown(e);
+    act(() => e.focus());
+    fireEvent.pointerUp(e);
+    fireEvent.click(e);
+  };
+  press(screen.getByRole('button', { name: 'Ana' }));
+  expect(document.activeElement!.id).toBe('game');
+  press(screen.getByLabelText('Mensaje'));
+  expect(document.activeElement).toBe(screen.getByLabelText('Mensaje'));
+  friends({ duo: { asked: null, partner: { name: 'Ana', here: false } } });
+  press(screen.getByRole('button', { name: 'Deshacer pareja' }));
+  const dialog = screen.getByRole('dialog');
+  expect(document.activeElement).toBe(dialog);
+  press(within(dialog).getByRole('button', { name: 'No' }));
+  expect(document.activeElement!.id).toBe('game');
+  friends({ dialog: { peer: 'p1', step: 'options' } });
+  const box = screen.getByRole('checkbox', { name: 'Con EXP y EVs' });
+  press(box);
+  expect(document.activeElement).toBe(box); // el juego no recibe nada con el diálogo abierto
+});
+
+test('lo quitado en Disposición: tu equipo o el chat, o la sala entera, que sigue montada para sus preguntas', async () => {
+  window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['status-panel', 'chat'] }));
+  await withAna();
+  expect(screen.getByText('Tú').closest('[hidden]')).not.toBeNull();
+  expect(screen.queryByLabelText('Mensaje')).toBeNull();
+  cleanup();
+  window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['room'] }));
+  const { friends } = await withAna();
+  friends({ duo: { asked: { id: 'p1', name: 'Ana' }, partner: null } });
+  expect(screen.getByRole('dialog').closest('section')!.className).toContain('off');
+});
+
+test('sin juego, en la sala estás tú igual', async () => {
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  roomsUrl = 'ws://127.0.0.1:8787';
+  joinRoom = { code: 'PRUEBA', name: 'Jugador A' };
+  render(<App />);
+  await screen.findByText('Salir');
   act(() => {
     FakeWebSocket.last!.onopen?.({});
     FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'welcome', you: 'p0', peers: [] }) });
   });
-  const { engine } = engineArrives();
-  engine(sessionOf({ features: ALL }));
-  expect(headings()).toEqual(['Sala', 'Amigos', 'Tu equipo', 'Chat']);
+  expect(people()).toEqual(['Tú']);
 });
 
-test('la columna sigue el orden elegido; un panel oculto no se ve pero sigue montado', async () => {
-  window.localStorage.setItem('sslink.player', JSON.stringify({ panelOrder: ['status-panel', 'friend-panel', 'room', 'chat'], hiddenPanels: ['friend-panel'] }));
+test('la columna sigue el orden elegido', async () => {
+  window.localStorage.setItem('sslink.player', JSON.stringify({ panelOrder: ['room', 'here'] }));
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
-  const { engine } = engineArrives();
-  engine(sessionOf({ features: ALL }));
-  expect(headings()).toEqual(['Tu equipo', 'Amigos', 'Sala']);
-  const hidden = Array.from(document.querySelectorAll('#side section.off'), (s) => s.querySelector('h2')!.textContent);
-  expect(hidden).toEqual(['Amigos']);
+  engineArrives().engine(sessionOf({ features: ALL }));
+  expect(Array.from(document.querySelectorAll('#side > section'), (e) => e.className.trim())).toEqual(['room', 'here']);
 });
 
 test('el tema elegido se pone en la página y se recuerda', async () => {
@@ -361,19 +433,6 @@ const friendsOnMap = (over: Record<string, unknown> = {}) =>
     msg: { friends: [{ id: 'p1', name: 'Ana', where: { kind: 'map' } }], spots: null, emotes: { self: null, friends: {} }, reason: null, ...over },
   }) as never;
 
-test('los botones «Seguir» de los amigos en el mapa van dentro de la sala, sin título propio (ADR 0048)', async () => {
-  roomsUrl = 'ws://127.0.0.1:8787';
-  render(<App />);
-  await screen.findByText('Crear sala');
-  const { engine } = engineArrives();
-  engine(sessionOf({ features: ALL }));
-  engine(friendsOnMap());
-  const follow = screen.getByRole('button', { name: 'Seguir a Ana' });
-  expect(within(follow.closest('section')!).getByRole('heading').textContent).toBe('Sala');
-  expect(headings()).not.toContain('Amigos en el mapa');
-  expect(screen.queryByRole('checkbox', { name: 'Ver a mis amigos en el juego' })).toBeNull();
-});
-
 test('encima del juego, el lienzo de los amigos en el mapa: no recibe el ratón', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
@@ -418,16 +477,15 @@ test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que
   expect(side.classList.contains('collapsed')).toBe(false);
 });
 
-test('sin amigos en el mapa disponibles, ni botones «Seguir» ni lienzo encima del juego, y las teclas de los emotes no mandan nada', async () => {
-  roomsUrl = 'ws://127.0.0.1:8787';
+test('sin amigos en el mapa disponibles, ni lienzo encima del juego ni emotes', async () => {
   render(<App />);
-  await screen.findByText('Crear sala');
-  const { engine } = engineArrives();
+  await screen.findByText(/Servidor de salas sin configurar/);
+  const { engine, sent } = engineArrives();
   const off = { id: 'friends-on-map', name: 'Amigos en el mapa', available: false, reason: 'Le falta la capacidad overworld' };
   engine(sessionOf({ features: [ALL[0], ALL[1], off, ALL[3]] }));
-  engine(friendsOnMap());
-  expect(screen.queryByRole('button', { name: 'Seguir a Ana' })).toBeNull();
   expect(document.querySelector('#game canvas.game-overlay')).toBeNull();
+  fireEvent.keyDown(window, { code: 'Digit3' });
+  expect(sent('plugin').filter((m) => m.id === 'friends-on-map')).toEqual([]);
 });
 
 test('la dificultad solo aparece en Ajustes → Juego y sigue los cambios de la pareja', async () => {

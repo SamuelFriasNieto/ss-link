@@ -27,7 +27,7 @@ La familia Pokémon define **`PARTY_CARE`**, sin respaldo de familia (ADR 0009).
 
 ## Consecuencias
 
-El panel «Tu equipo» enseña el botón «Curar» solo donde el motor sabe hacerlo, y explica por qué no se puede cuando no se puede.
+Tu fila de la sala enseña el botón «Curar» solo donde el motor sabe hacerlo, y explica por qué no se puede cuando no se puede.
 
 Para Blanco y Negro, su motor tendrá que ofrecer `PARTY_CARE` con su propia función de curar. La familia ya tiene la regla de los PP. `GameCaller` vive hoy en `engines/pokemon-gen4`: cuando otro motor lo necesite, habrá que pasarlo a la familia o a `systems/nds`, porque un motor no puede importar otro.
 

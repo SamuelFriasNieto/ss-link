@@ -11,7 +11,7 @@ Funcionalidad "Amigos en el mapa" (capa `feature`: depende de `core` y `family-p
   - Solo con jugadores cuyo anuncio incluye `friends-on-map`, de la familia Pokémon y con el mismo `familyWire` (ADR 0013). A los demás de la sala solo se les nombra (con qué juego están).
   - A la interfaz le dice, en cada fotograma que cambia: quién hay y dónde está respecto a ti (`Whereabouts`), dónde sale cada uno en la pantalla (`ON_SCREEN`, si el motor lo ofrece; sin él, `spots` es null y no hay emotes ni flechas), los emotes que duran y el motivo si no se puede.
 - `src/ui` (`./ui`, corre en la ventana):
-  - `FriendsOnMap`: un botón «Seguir» por amigo, dentro de la sección de la sala (sin título propio). Tras usarlo con el ratón suelta el foco: con el foco en el botón, el teclado no llega al juego.
-  - `FriendsOnMapOverlay`: un lienzo encima del juego (la app lo monta en `#game`, con dónde se ve cada pantalla, `PlacedScreen`). `plan.ts` decide qué se dibuja (emotes, etiquetas y flechas) y `draw.ts` lo dibuja.
+  - `FollowButton`: «Seguir» a un amigo. La app lo pone al abrir a cada persona de la sala; solo está montado mientras se ve.
+  - `FriendsOnMapOverlay`: un lienzo encima del juego (la app lo monta en `#game`, con dónde se ve cada pantalla, `PlacedScreen`). Está siempre, así que es quien deja de seguir a los que se van. `plan.ts` decide qué se dibuja (emotes, etiquetas y flechas) y `draw.ts` lo dibuja.
   - `follow.ts`: a quién sigues, compartido por los dos. Dura la sesión: no se guarda. Su orden da el color (`COLORS`).
 - `src/messages.ts`: el contrato entre ambas partes. La interfaz manda `{ ready: true }` al montarse; la app manda `{ emote: n }` (1 a 8) al pulsar su tecla o empujar el stick derecho.

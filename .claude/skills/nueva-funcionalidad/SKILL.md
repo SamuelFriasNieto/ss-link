@@ -13,7 +13,7 @@ Una funcionalidad es un plugin (ADR 0002) que vive en `packages/features/<id>`, 
    - el id en kebab-case (p. ej. `estado-discord`); propón uno;
    - qué datos del juego necesita: capacidades existentes (`pokemon.party`, `pokemon.position`…) o nuevas;
    - si necesita algo exclusivo de escritorio (archivos, procesos, Discord…): entonces lleva `--desktop`.
-3. **Genera el esqueleto:** `node tools/scaffold/feature.mjs <id> [--desktop]` y después `pnpm install`. Crea el paquete (con `CLAUDE.md`, mensajes, lógica de ejemplo con su test y un componente React) y lo registra en `apps/desktop/src/plugins.ts`, `apps/desktop/src/renderer/features.ts` y `apps/desktop/package.json`. Su interfaz queda en la columna de la derecha, justo antes del chat: el sitio se cambia en `COLUMN` (de arriba abajo) o `IN_ROOM` (dentro de la sección de la sala), en `features.ts`.
+3. **Genera el esqueleto:** `node tools/scaffold/feature.mjs <id> [--desktop]` y después `pnpm install`. Crea el paquete (con `CLAUDE.md`, mensajes, lógica de ejemplo con su test y un componente React) y lo registra en `apps/desktop/src/plugins.ts`, `apps/desktop/src/renderer/features.ts` y `apps/desktop/package.json`. Su interfaz queda en la columna de la derecha, justo antes de la sala: el sitio se cambia en `COLUMN` (de arriba abajo), `IN_HERE` (dentro de «Dónde estás») o `IN_ROOM` (dentro de la sala), en `features.ts`.
 4. **Desarrolla con TDD** sobre el esqueleto:
    - la lógica declara en `requires` las capacidades que usa y en `requiresPorts` los puertos; si falta alguno, la sesión la desactiva sin romper las demás;
    - el contrato entre lógica e interfaz es `src/messages.ts`;

@@ -2,8 +2,8 @@
 import type { PlacedScreen, UiChannel } from '@ss-link/core';
 import { EncounterPanel, EncounterSettingsTab } from '@ss-link/feature-encounter-panel/ui';
 import { ExpShare } from '@ss-link/feature-exp-share/ui';
-import { BattleSettings, FriendPanel } from '@ss-link/feature-friend-panel/ui';
-import { FriendsOnMap, FriendsOnMapOverlay } from '@ss-link/feature-friends-on-map/ui';
+import { BattleSettings, FriendPanel, type FriendPanelProps } from '@ss-link/feature-friend-panel/ui';
+import { FollowButton, FriendsOnMapOverlay } from '@ss-link/feature-friends-on-map/ui';
 import { StatusPanel } from '@ss-link/feature-status-panel/ui';
 import type { Shows } from '@ss-link/family-pokemon/ui';
 import type { ComponentType } from 'react';
@@ -17,21 +17,26 @@ export type HereUi = ComponentType<{ channel: UiChannel<never>; shows(what: Show
 /** Lo que una funcionalidad dibuja encima del juego (ADR 0048): sabe dónde se ve cada pantalla y cuánto mide el hueco. */
 export type OverGameUi = ComponentType<{ channel: UiChannel<never>; screens: PlacedScreen[]; width: number; height: number }>;
 
+/** Las que tienen un panel propio en la columna (`COLUMN`). Hoy, ninguna: van en «Dónde estás» o en la sala. */
 export const features: Record<string, FeatureUi> = {
-  'status-panel': StatusPanel as FeatureUi,
-  'friend-panel': FriendPanel as FeatureUi,
-  'friends-on-map': FriendsOnMap as FeatureUi,
 };
 
 /**
- * La columna, de arriba abajo, en el orden en que la usa el jugador. La decide la app, no cada funcionalidad: así unas
- * pueden ir dentro de otras sin conocerse. `here` es «Dónde estás», con dentro las de `IN_HERE`;
- * `room`, la sección de la sala, con dentro las de `IN_ROOM`; `chat`, el chat.
+ * La columna, de arriba abajo. La decide la app, no cada funcionalidad: así unas pueden ir dentro de otras sin conocerse.
+ * `here` es «Dónde estás», con dentro las de `IN_HERE`; `room`, la sala, con las de `IN_ROOM` y el chat.
  */
-export const COLUMN: readonly string[] = ['here', 'room', 'friend-panel', 'status-panel', 'chat'];
+export const COLUMN: readonly string[] = ['here', 'room'];
 
-/** Dentro de la sección de la sala, debajo de la lista de jugadores. */
-export const IN_ROOM: readonly string[] = ['friends-on-map'];
+type AnyChannel = { channel: UiChannel<never> };
+/**
+ * Lo que pone cada una en la sala, donde cada persona sale una vez (ADR 0022): a ti, a los demás y, entre lo que se puede
+ * hacer con uno de ellos al abrirlo, lo suyo. Quién hay lo dice la sala.
+ */
+export const IN_ROOM = {
+  you: { id: 'status-panel', Ui: StatusPanel as ComponentType<AnyChannel & { compact: boolean }> },
+  friends: { id: 'friend-panel', Ui: FriendPanel as ComponentType<AnyChannel & Omit<FriendPanelProps, 'channel'>> },
+  each: { id: 'friends-on-map', Ui: FollowButton as ComponentType<AnyChannel & { id: string }> },
+} as const;
 
 /**
  * En la pestaña Juego de la ventana Ajustes. Solo están montadas mientras se ve: lo que se elige lo guarda su lógica,

@@ -1,10 +1,9 @@
-// Qué se ve y dónde (Ajustes → Disposición): los paneles de la columna, en su orden, lo que lleva «Dónde estás» y los controles de la barra.
+// Qué se ve y dónde (Ajustes → Disposición): los paneles de la columna, en su orden, lo que llevan «Dónde estás» y la sala, y los controles de la barra.
 import { COLUMN } from './features';
 
 export const PANEL_NAMES: Record<string, string> = {
   here: 'Dónde estás',
   room: 'Sala',
-  'friend-panel': 'Amigos',
   'status-panel': 'Tu equipo',
   chat: 'Chat',
   'encounter-panel': 'Rival en combate',
@@ -12,6 +11,9 @@ export const PANEL_NAMES: Record<string, string> = {
   'item-panel': 'Objetos',
   repel: 'Repelente',
 };
+
+/** Lo que se puede quitar de la sala. */
+export const ROOM_PARTS = ['status-panel', 'chat'] as const;
 
 /** Los controles que se pueden quitar de la barra, en su orden. El juego y Ajustes están siempre. */
 export const TOOLS = [
