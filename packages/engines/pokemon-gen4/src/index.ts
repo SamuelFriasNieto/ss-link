@@ -1,6 +1,6 @@
 import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -12,6 +12,7 @@ import { loadYields } from './duo-battle/yields';
 import { GameLevelCap } from './exp-share/cap';
 import { GameExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, games, identifyGen4 } from './identify';
+import { mapItemsOf } from './items/map-items';
 import { watchField } from './overworld/field-watch';
 import { createWideView } from './overworld/wide-view';
 import { FollowerLook } from './overworld/follower-look';
@@ -125,6 +126,9 @@ export const gen4Engine: EnginePlugin = {
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
     const wild = memory && region !== undefined && watch ? wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour, original: (table) => repel?.original(table, watch.read()?.map ?? -1) ?? table }) : null;
     if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild.encounters, 'engine'));
+    // Los objetos del mapa (ADR 0067): de la ROM y de las marcas de la partida. Solo lee.
+    const items = romFile && watch ? mapItemsOf(game, { rom: romFile, map: () => watch.read()?.map ?? null, block, read: (address, length) => ctx.memory()?.bytes(address, length) ?? null }) : null;
+    if (items) provided.push(ctx.capabilities.provide(MAP_ITEMS, items, 'engine'));
     // Más mundo a los lados (ADR 0064): solo cambia datos de la cámara del mapa, y solo cuando se pide.
     if (watch && memory && region !== undefined && hasField(game)) provided.push(ctx.capabilities.provide(WIDE_VIEW, createWideView(memory, region, game, watch), 'engine'));
     const dispose = () => provided.forEach((d) => d.dispose());

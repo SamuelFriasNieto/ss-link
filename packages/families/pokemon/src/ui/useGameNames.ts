@@ -1,6 +1,12 @@
+import type { Disposable } from '@ss-link/core';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { type GameNames, gameNames, type NamesMsg } from '../names';
-import type { SpriteChannel } from './MonSprite';
+import { type GameNames, gameNames, type NamesMsg, type NamesRequest } from '../names';
+
+/** El canal de una funcionalidad, visto por quien solo pide los nombres del juego por él. */
+export interface NamesChannel {
+  post(m: NamesRequest): void;
+  on(cb: (m: unknown) => void): Disposable;
+}
 
 type Lists = Partial<Omit<NamesMsg, 't'>>;
 const KEYS = ['moves', 'abilities', 'items'] as const;
@@ -64,7 +70,7 @@ export const resetGameNamesForTests = store.reset;
  * montarse (nunca porque cambie la identidad del canal, y no si otro ya los ha pedido); escucha en el canal que tenga.
  * Hasta que llegan (o si no se pueden leer) salen los de la app. Acepta una respuesta que llegue sin haberla pedido.
  */
-export function useGameNames(channel: SpriteChannel): GameNames {
+export function useGameNames(channel: NamesChannel): GameNames {
   const rom = useSyncExternalStore(store.subscribe, store.get);
   const latest = useRef(channel);
   latest.current = channel;

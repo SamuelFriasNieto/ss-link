@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, LEVEL_CAP, MAP_ITEMS, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { narcFile, ncgrFile, nclrFile, ndsRom, overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -517,6 +517,9 @@ describe('Platino (#212, #217)', () => {
     // Los combates entre jugadores, con la ROM: solo contra otro Diamante o Perla (#275).
     const player = activate(match, view, 'ADAS', true, { read: async () => new Uint8Array() }).get(PLAYER_BATTLE);
     expect(!isUnavailable(player) && player.status()).toMatchObject({ rules: 'dp', format: 'pk4' });
+    // Los objetos del mapa, también solo con la ROM (ADR 0067).
+    expect(isUnavailable(caps.get(MAP_ITEMS))).toBe(true);
+    expect(isUnavailable(activate(match, view, 'ADAS', true, { read: async () => new Uint8Array() }).get(MAP_ITEMS))).toBe(false);
   });
 
   test.each([
