@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y oculta la columna de la izquierda; lo primero de la columna dice qué salvajes y qué objetos hay donde estás, o contra quién luchas; un panel muestra en directo tu equipo, con los iconos del propio juego; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y oculta la columna de la derecha; lo primero de la columna dice qué salvajes y qué objetos hay donde estás, o contra quién luchas; un panel muestra en directo tu equipo, con los iconos del propio juego; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -98,7 +98,7 @@ Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con l
 | Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué controles salen en la barra, qué paneles salen en la columna y en qué orden, y qué sale en «Dónde estás». **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego**: qué parte de la experiencia gana el resto del equipo (abajo). **Vídeo**: la panorámica (16:10 o 16:9), que en el mapa enseña más mundo a los lados de la pantalla de arriba; los combates y los menús siguen en 4:3 | `Esc` cierra |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
-| Columna | El primer botón oculta la columna de la izquierda (dónde estás, la sala, los amigos, tu equipo y el chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
+| Columna | El último botón oculta la columna de la derecha (dónde estás, la sala, los amigos, tu equipo y el chat) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
 
 Todo se recuerda para la próxima vez. Con el sonido a 1×, cuando el juego espera a que acabe una melodía, esa espera no se acelera.
 

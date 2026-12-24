@@ -11,7 +11,7 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 ## Decisión
 
 - **La barra es de la app**, como la sala (ADR 0013): existe sin ROM, vale para cualquier juego y manda sobre el bucle del emulador, que ninguna funcionalidad ve. Lo que el jugador elige se guarda en la ventana (`localStorage`), para todos los juegos.
-- **La información va en una sola columna, a la izquierda, y el resto es para el juego.** Lo primero es «Dónde estás» (`Here.tsx`, `IN_HERE`): los salvajes, los objetos y el repelente constante (ADR 0065) o, en combate, solo el rival. Nada va sobre el juego ni a su alrededor.
+- **La información va en una sola columna, a la derecha, y el resto es para el juego.** Lo primero es «Dónde estás» (`Here.tsx`, `IN_HERE`): los salvajes, los objetos y el repelente constante (ADR 0065) o, en combate, solo el rival. Nada va sobre el juego ni a su alrededor.
 - **Lo importante, a la vista y entero; lo demás se abre en su sitio**, debajo de lo que se pulsa. Ningún texto se corta para que quepa: pasa a otra línea.
 - **Cada funcionalidad pinta lo suyo y la app decide qué se ve junto.** Cada una dice con `shows` (de la familia) si tiene algo que enseñar o si se queda sola, como el rival en combate o los resultados de una búsqueda. Ni la app sabe qué hay dentro ni una funcionalidad sabe de las otras.
 - **Cada sistema declara sus pantallas** en `SystemPlugin.screens`: su rectángulo en la imagen y si es táctil. El motor las manda a la ventana en el mensaje `session`.

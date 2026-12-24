@@ -46,19 +46,6 @@ export function Toolbar(p: ToolbarProps) {
   const slow = p.realSpeed !== null && s.speed > 1 && p.realSpeed < s.speed * FALLS_SHORT;
   return (
     <header className="toolbar" inert={p.inert} ref={toGame.ref}>
-      {shown('column') && (
-        <button
-          type="button"
-          className="column-toggle"
-          aria-label={s.column ? 'Ocultar la columna' : 'Mostrar la columna'}
-          aria-expanded={s.column}
-          aria-controls="side"
-          title={s.column ? 'Ocultar la columna de la izquierda: el juego ocupa su hueco' : 'Mostrar la columna de la izquierda'}
-          onClick={() => onChange({ column: !s.column })}
-        >
-          <ColumnIcon />
-        </button>
-      )}
       <Game {...p} />
       {shown('states') && <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
       {shown('speed') && (
@@ -90,6 +77,19 @@ export function Toolbar(p: ToolbarProps) {
         <SettingsIcon />
       </button>
       {shown('screens') && <Screens settings={s} onChange={onChange} twoScreens={p.twoScreens} after={toGame.after} />}
+      {shown('column') && (
+        <button
+          type="button"
+          className="column-toggle"
+          aria-label={s.column ? 'Ocultar la columna' : 'Mostrar la columna'}
+          aria-expanded={s.column}
+          aria-controls="side"
+          title={s.column ? 'Ocultar la columna de la derecha: el juego ocupa su hueco' : 'Mostrar la columna de la derecha'}
+          onClick={() => onChange({ column: !s.column })}
+        >
+          <ColumnIcon />
+        </button>
+      )}
     </header>
   );
 }

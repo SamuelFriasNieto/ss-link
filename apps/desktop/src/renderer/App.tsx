@@ -385,6 +385,20 @@ export function App() {
         </p>
       )}
       <main inert={modal}>
+        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : (
+          <GameView
+            screens={session?.screens ?? []}
+            arrangement={settings}
+            size={settings.size}
+            wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
+            shownWide={shownWide}
+            notices={notices}
+            error={error}
+            box={game}
+            canvases={canvases}
+            over={overGame}
+          />
+        )}
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
@@ -433,20 +447,6 @@ export function App() {
                 </section>;
           })}
         </aside>
-        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : (
-          <GameView
-            screens={session?.screens ?? []}
-            arrangement={settings}
-            size={settings.size}
-            wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
-            shownWide={shownWide}
-            notices={notices}
-            error={error}
-            box={game}
-            canvases={canvases}
-            over={overGame}
-          />
-        )}
       </main>
       {changing && (
         <div className="modal-backdrop">

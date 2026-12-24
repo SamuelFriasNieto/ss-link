@@ -255,6 +255,11 @@ describe('dónde estás, lo primero de la columna', () => {
     return { plugin, route, fight };
   };
 
+  test('la columna va a la derecha del juego', async () => {
+    await start();
+    expect(Array.from(document.querySelector('main')!.children, (e) => e.id)).toEqual(['game', 'side']);
+  });
+
   test('sin juego no está; con él, no se ve hasta que tiene algo', async () => {
     render(<App />);
     await screen.findByText(/Servidor de salas sin configurar/);

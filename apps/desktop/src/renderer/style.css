@@ -246,6 +246,10 @@ body {
   background: none;
 }
 
+.toolbar .column-toggle {
+  margin-left: auto;
+}
+
 .toolbar button[aria-pressed='true'] {
   color: var(--warn);
 }
@@ -578,7 +582,7 @@ main {
  */
 #side.collapsed {
   width: 0;
-  margin-right: -12px;
+  margin-left: -12px;
   overflow: hidden;
   visibility: hidden;
 }
@@ -1387,7 +1391,7 @@ select {
   /* Es más ancha que la columna de paneles, que se desplaza y la cortaría: sale de ella y tapa parte del juego. */
   position: fixed;
   position-anchor: --party;
-  left: 24px;
+  right: 24px;
   /*
    * Pegada al equipo. Si no cabe debajo, va encima. Desde la fila que no la toca, al llevar el ratón hasta ella sale la de
    * otro Pokémon; no importa, porque su interruptor (estrella o barras) vale para todos.

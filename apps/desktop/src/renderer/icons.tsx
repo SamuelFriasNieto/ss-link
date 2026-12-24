@@ -57,7 +57,7 @@ export const ScreensIcon = icon(
 export const ColumnIcon = icon(
   <>
     <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M9 4v16" />
+    <path d="M15 4v16" />
   </>,
 );
 export const SwapIcon = icon(<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />);

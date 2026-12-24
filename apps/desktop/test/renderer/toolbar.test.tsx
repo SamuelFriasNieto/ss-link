@@ -347,12 +347,12 @@ describe('Toolbar: lo que se quita en Ajustes → Disposición', () => {
 });
 
 describe('Toolbar: la columna', () => {
-  test('el primer botón de la barra, junto a la columna, la oculta', () => {
+  test('el último botón de la barra, encima de la columna, la oculta', () => {
     const { onChange } = show();
-    const first = screen.getAllByRole('button')[0];
-    expect(first.getAttribute('aria-label')).toBe('Ocultar la columna');
-    expect(first.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(first);
+    const last = screen.getAllByRole('button').at(-1)!;
+    expect(last.getAttribute('aria-label')).toBe('Ocultar la columna');
+    expect(last.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(last);
     expect(onChange).toHaveBeenLastCalledWith({ column: false });
   });
 
