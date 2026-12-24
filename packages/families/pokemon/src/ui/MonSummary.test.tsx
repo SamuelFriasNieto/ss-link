@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { MonField } from '../mon-fields';
+import { STAT_ROWS } from './Facts';
 import { type MonCard, MonSummary } from './MonSummary';
 
 afterEach(cleanup);
@@ -93,6 +94,15 @@ describe('la tabla', () => {
     expect(headers()).toEqual(['Valor', 'Base', 'IV', 'EV']);
     expect(cells('Velocidad')).toEqual(['6', '50', '31', '8']);
     expect(cells('Total')).toEqual(['', '262', '97', '8']);
+  });
+
+  test('la barra de cada fila es la de su IV, sobre 31; con los IVs ocultos no hay barras', () => {
+    const { container } = draw(card);
+    const bars = () => Array.from(container.querySelectorAll('meter'));
+    expect(bars().map((m) => [m.max, m.value])).toEqual(STAT_ROWS.map(({ stat }) => [31, card.ivs[stat]]));
+    expect(bars().map((m) => m.closest('td')!.textContent)).toEqual(STAT_ROWS.map(({ stat }) => String(card.ivs[stat])));
+    cleanup();
+    expect(draw(card, ['ivs']).container.querySelector('meter')).toBeNull();
   });
 
   test('la que sube la naturaleza y la que baja, marcadas', () => {
