@@ -7,7 +7,7 @@ import { useFocusBack } from './focus-back';
 export interface HereProps {
   /** Las que tiene este juego, en su orden. */
   ids: readonly string[];
-  /** Las quitadas en Ajustes → Disposición: siguen montadas, para no perderse lo que llegue. */
+  /** Las quitadas en Ajustes → Aspecto: siguen montadas, para no perderse lo que llegue. */
   hidden: readonly string[];
   /** Quitada entera. */
   off: boolean;

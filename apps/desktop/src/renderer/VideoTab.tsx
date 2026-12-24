@@ -1,4 +1,4 @@
-// La pestaña Vídeo: cómo se ve el juego.
+// Ajustes → Vídeo: cómo se ve el juego.
 import type { WideRatio } from '../engine/protocol';
 
 const OPTIONS: [WideRatio | null, string][] = [
@@ -12,7 +12,7 @@ export function VideoTab({ wide, canWiden, onPick }: { wide: WideRatio | null; c
   return (
     <fieldset className="wide-view">
       <legend>Panorámica</legend>
-      <div>
+      <div className="choices">
         {OPTIONS.map(([id, label]) => (
           <label key={label}>
             <input type="radio" name="wide" checked={wide === id} onChange={() => onPick(id)} />

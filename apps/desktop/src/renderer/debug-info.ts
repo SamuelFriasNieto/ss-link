@@ -1,4 +1,4 @@
-// Lo que enseña la pestaña Depuración, para contar un fallo. Se copia y se manda a otros: aquí no van la ruta de la ROM
+// Lo que enseña Ajustes → Diagnóstico, para contar un fallo. Se copia y se manda a otros: aquí no van la ruta de la ROM
 // (lleva el nombre de usuario de Windows), ni el código de la sala, ni el nombre de nadie.
 import type { FromEngine } from '../engine/protocol';
 import { times } from './Toolbar';

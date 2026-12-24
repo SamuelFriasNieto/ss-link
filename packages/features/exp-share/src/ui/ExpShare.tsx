@@ -2,7 +2,7 @@ import type { UiChannel } from '@ss-link/core';
 import { useEffect, useState } from 'react';
 import { type ExpShareMsg, type ExpShareRequest, PERCENTS } from '../messages';
 
-/** Qué parte de la experiencia ganan los que no combaten. Va en la pestaña Juego de Ajustes. */
+/** Qué parte de la experiencia ganan los que no combaten. Va en Ajustes → Partida. */
 export function ExpShare({ channel }: { channel: UiChannel<ExpShareMsg | ExpShareRequest> }) {
   const [msg, setMsg] = useState<ExpShareMsg | null>(null);
   useEffect(() => {
@@ -15,7 +15,8 @@ export function ExpShare({ channel }: { channel: UiChannel<ExpShareMsg | ExpShar
 
   const cap = msg?.cap;
   return (
-    <div className="exp-share">
+    <section className="exp-share">
+      <h3>Tu equipo</h3>
       <label>
         <span>Experiencia para el resto del equipo</span>
         <select value={msg?.percent ?? 0} disabled={!msg || msg.reason !== null} onChange={(e) => channel.post({ t: 'set', percent: Number(e.target.value) })}>
@@ -34,11 +35,8 @@ export function ExpShare({ channel }: { channel: UiChannel<ExpShareMsg | ExpShar
       {cap && (
         <>
           <label>
-            <span>Tope de nivel</span>
-            <select value={cap.offset === null ? 'off' : 'leader'} onChange={(e) => channel.post({ t: 'cap', offset: e.target.value === 'off' ? null : 0 })}>
-              <option value="off">Apagado</option>
-              <option value="leader">Siguiente líder</option>
-            </select>
+            <input type="checkbox" checked={cap.offset !== null} onChange={() => channel.post({ t: 'cap', offset: cap.offset === null ? 0 : null })} />
+            Tope de nivel
           </label>
           {cap.offset !== null && (
             <label>
@@ -54,6 +52,6 @@ export function ExpShare({ channel }: { channel: UiChannel<ExpShareMsg | ExpShar
           <p className="muted">Al llegar al tope, tus Pokémon dejan de ganar experiencia en combate. El tope se ajusta con tus medallas y solo se aplica a tu juego.</p>
         </>
       )}
-    </div>
+    </section>
   );
 }

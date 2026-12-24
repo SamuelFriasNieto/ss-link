@@ -1,4 +1,4 @@
-// La pestaña Controles de la ventana Ajustes: qué tecla y qué botón del mando hacen cada cosa.
+// Ajustes → Controles: qué tecla y qué botón del mando hacen cada cosa.
 import type { Disposable } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
 import { ACTION_NAMES, buttonLabel, keyLabel } from './control-names';

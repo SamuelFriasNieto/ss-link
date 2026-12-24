@@ -1,4 +1,4 @@
-// La pestaña Depuración: cómo está la app ahora mismo, y copiarlo para contar un fallo.
+// Ajustes → Diagnóstico: cómo está la app ahora mismo, y copiarlo para contar un fallo.
 import { useState } from 'react';
 import type { DebugLine } from './debug-info';
 
@@ -14,6 +14,7 @@ export function DebugTab({ info }: { info: DebugLine[] }) {
   };
   return (
     <>
+      <p className="muted">Si algo falla, copia esto y mándalo al contarlo.</p>
       <dl className="debug">
         {info.map(([name, value]) => (
           <div key={name}>

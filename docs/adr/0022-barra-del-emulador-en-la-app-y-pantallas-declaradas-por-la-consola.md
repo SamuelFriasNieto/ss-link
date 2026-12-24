@@ -23,10 +23,12 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 - **La ventana las coloca.** Cada pantalla es un lienzo; una función pura (`screen-layout.ts`) calcula dónde va. El emulador sigue dando siempre la misma imagen y no se entera.
 - **El táctil solo escucha en su lienzo** y traduce a coordenadas de la imagen completa, que es lo que espera el puerto `Emulator`.
 - **`Storage` gana `savedAt`**, la fecha de la última escritura, para decir cuándo se guardó la partida aunque fuera en otra sesión.
+- **El orden de la columna es fijo; en Ajustes solo se elige qué se ve.** Ajustes tiene sus secciones a un lado, por lo que se quiere cambiar (la partida, el aspecto, el vídeo, los controles) y no por qué pieza lo hace.
 
 ## Alternativas consideradas
 
 - **La barra de lado a lado, arriba:** era lo que había. Quitaba alto al juego, enseñaba siempre una decena de controles que casi no se tocan, y por eso se podían quitar uno a uno en Ajustes.
+- **Reordenar los paneles arrastrándolos:** era lo que había. Con dos paneles no aporta nada, y complicaba los ajustes.
 - **La captura al cerrar la ventana:** enseñaría un sitio al que no se vuelve si no se había guardado.
 - **Los iconos flotando sobre el juego con la columna oculta:** taparían la imagen o la pantalla táctil.
 - **Las disposiciones del propio núcleo** (melonDS DS tiene ocho): no dejan un reparto libre, cambiarlas pasa por el emulador y mezclan la colocación con el táctil.

@@ -1,5 +1,5 @@
 // Qué se ve del rival, por tipo de combate. Es del panel, no de la app: lo guarda la ventana en su propia clave, y lo
-// comparten el panel y su pestaña de Ajustes → Juego (que solo está montada mientras se ve). Se guarda lo oculto, no lo
+// comparten el panel y su parte de Ajustes → Partida (que solo está montada mientras se ve). Se guarda lo oculto, no lo
 // visible (ver `MON_FIELDS`): un dato que se añada más adelante sale visible sin tocar lo guardado.
 import { type MonField, parseHiddenFields } from '@ss-link/family-pokemon';
 import { useSyncExternalStore } from 'react';

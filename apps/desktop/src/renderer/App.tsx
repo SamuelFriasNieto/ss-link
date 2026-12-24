@@ -11,7 +11,7 @@ import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
-import { features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
+import { COLUMN, features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
@@ -20,7 +20,6 @@ import { Here } from './Here';
 import { HomeRoom, type RoomForm } from './HomeRoom';
 import { Input } from './input';
 import { Camera, LastGameWatcher, saveLastGame } from './last-game';
-import { panelOrder } from './layout';
 import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
 import { LayoutTab } from './LayoutTab';
@@ -424,7 +423,7 @@ export function App() {
               ))}
             </section>
           )}
-          {panelOrder(settings.panelOrder).map((item) => {
+          {COLUMN.map((item) => {
             const off = settings.hiddenPanels.includes(item) ? 'off' : undefined;
             if (item === 'here') {
               const ids = Object.keys(IN_HERE).filter(available);
@@ -480,7 +479,21 @@ export function App() {
       )}
       {settingsOpen && (
         <SettingsWindow
+          start={session ? 'game' : 'look'}
           tabs={[
+            { id: 'game', label: 'Partida', content: <GameTab loaded={!!session}>{Object.keys(IN_SETTINGS).filter(available).map((id) => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
+            {
+              id: 'look',
+              label: 'Aspecto',
+              content: (
+                <>
+                  <h3>Tema</h3>
+                  <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} />
+                  <LayoutTab settings={settings} onChange={change} />
+                </>
+              ),
+            },
+            { id: 'video', label: 'Vídeo', content: <VideoTab wide={settings.wide} canWiden={session && session.canWiden} onPick={(wide) => change({ wide })} /> },
             {
               id: 'controls',
               label: 'Controles',
@@ -496,11 +509,12 @@ export function App() {
                 />
               ),
             },
-            { id: 'game', label: 'Juego', content: <GameTab>{Object.keys(IN_SETTINGS).filter(available).map(id => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
-            { id: 'layout', label: 'Disposición', content: <LayoutTab settings={settings} onChange={change} /> },
-            { id: 'theme', label: 'Tema', content: <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} /> },
-            { id: 'video', label: 'Vídeo', content: <VideoTab wide={settings.wide} canWiden={session && session.canWiden} onPick={(wide) => change({ wide })} /> },
-            { id: 'debug', label: 'Depuración', content: <DebugTab info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName })} /> },
+            {
+              id: 'debug',
+              label: 'Diagnóstico',
+              apart: true,
+              content: <DebugTab info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName })} />,
+            },
           ]}
           onClose={() => {
             setSettingsOpen(false);

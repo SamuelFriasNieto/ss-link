@@ -1,4 +1,4 @@
-// La pestaña Tema: los colores de la app. Cada muestra se pinta con los suyos (style.css).
+// Ajustes → Aspecto: los colores de la app. Cada muestra se pinta con los suyos (style.css).
 import { THEMES, type ThemeId } from './themes';
 
 export function ThemeTab({ theme, onPick }: { theme: ThemeId; onPick(theme: ThemeId): void }) {

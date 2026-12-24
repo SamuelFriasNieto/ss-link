@@ -13,7 +13,7 @@ export interface RoomCardProps {
   game: string | null;
   /** El canal de una funcionalidad, o null si no está con este juego. */
   channel(id: string): UiChannel<never> | null;
-  /** Lo quitado en Ajustes → Disposición. */
+  /** Lo quitado en Ajustes → Aspecto. */
   hidden: readonly string[];
   /** Quitada entera: sigue montada, para que salgan sus diálogos. */
   off: boolean;

@@ -21,8 +21,6 @@ export interface Settings extends Arrangement {
   /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
   column: boolean;
   theme: ThemeId;
-  /** Los paneles de la columna, en el orden elegido; pueden faltar o sobrar (`panelOrder` de layout.ts). */
-  panelOrder: readonly string[];
   /** Los paneles de la columna y lo de «Dónde estás» que no se quieren ver. */
   hiddenPanels: readonly string[];
 }
@@ -41,7 +39,6 @@ export const DEFAULTS: Settings = {
   wide: null,
   column: true,
   theme: 'night',
-  panelOrder: [],
   hiddenPanels: [],
 };
 
@@ -64,7 +61,6 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   wide: (v) => v === null || (typeof v === 'string' && Object.hasOwn(WIDE_RATIOS, v)),
   column: isFlag,
   theme: (v) => THEMES.some((t) => t.id === v),
-  panelOrder: isNames,
   hiddenPanels: isNames,
 };
 

@@ -5,7 +5,7 @@ import { SettingsWindow } from '../../src/renderer/SettingsWindow';
 
 afterEach(cleanup);
 
-function show() {
+function show(start?: string) {
   const onClose = vi.fn();
   render(
     <SettingsWindow
@@ -14,6 +14,7 @@ function show() {
         { id: 'two', label: 'Dos', content: <p>contenido dos</p> },
         { id: 'none', label: 'Vacía', content: null },
       ]}
+      start={start}
       onClose={onClose}
     />,
   );
@@ -37,6 +38,14 @@ test('pulsar otra pestaña cambia el contenido', () => {
   expect(screen.queryByText('contenido uno')).toBeNull();
 });
 
+test('se puede abrir en otra; si no existe, en la primera', () => {
+  show('two');
+  expect(selected()).toBe('Dos');
+  cleanup();
+  show('nada');
+  expect(selected()).toBe('Una');
+});
+
 test('una pestaña sin nada dice que aún no tiene ajustes', () => {
   show();
   fireEvent.click(tab('Vacía'));
@@ -47,14 +56,14 @@ test('con las flechas, Inicio y Fin se pasa de pestaña, dando la vuelta, y el f
   show();
   const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
   tab('Una').focus();
-  press('ArrowRight');
+  press('ArrowDown');
   expect(selected()).toBe('Dos');
   expect(document.activeElement).toBe(tab('Dos'));
   press('End');
   expect(selected()).toBe('Vacía');
-  press('ArrowRight');
+  press('ArrowDown');
   expect(selected()).toBe('Una');
-  press('ArrowLeft');
+  press('ArrowUp');
   expect(selected()).toBe('Vacía');
   press('Home');
   expect(selected()).toBe('Una');

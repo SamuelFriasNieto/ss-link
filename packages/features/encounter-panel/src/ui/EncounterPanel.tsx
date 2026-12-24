@@ -6,7 +6,7 @@ import type { EncounterMsg, EncounterPanelMessage, EncounterSide } from '../mess
 import { type EncounterSettings, useEncounterSettings } from './settings';
 
 /**
- * El rival en combate, con lo que se ha elegido ver en Ajustes → Juego (`useEncounterSettings`). Fuera de combate, o
+ * El rival en combate, con lo que se ha elegido ver en Ajustes → Partida (`useEncounterSettings`). Fuera de combate, o
  * en un tipo de combate que no se quiere ver, no enseña nada. Todo el texto va como texto.
  */
 export function EncounterPanel({ channel, shows }: { channel: UiChannel<EncounterPanelMessage>; shows(what: Shows): void }) {

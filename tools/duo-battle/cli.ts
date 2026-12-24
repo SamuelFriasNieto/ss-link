@@ -25,7 +25,7 @@
 //     reparto y tope son a solas.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
-//     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Juego (#121).
+//     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Partida (#121).
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas. No va más deprisa: ya corre sin freno
 //   --capturas <carpeta>   más lento: hay que dibujar            --huellas     solo dice qué funciones encuentra en la ROM A
 // Basta una partida pasada la introducción. Nunca se escribe en los .sav.
