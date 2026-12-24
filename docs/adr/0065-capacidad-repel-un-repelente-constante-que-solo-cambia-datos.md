@@ -31,6 +31,6 @@ Además:
 ## Consecuencias
 
 - Los entrenadores, los legendarios fijos, la pesca, Golpe Cabeza y Golpe Roca siguen igual.
-- Si se guarda la partida con `weak` puesto, en el `.sav` quedan 2 pasos de Repelente. Lo mismo al cargar en otra sesión un estado guardado con él puesto: no se distinguen de los de un Repelente del jugador, así que no se quitan, y a los dos pasos el juego avisa de que se ha acabado.
+- Si se guarda la partida con `weak` puesto, en el `.sav` quedan 2 pasos de Repelente. Lo mismo al cargar, con el repelente apagado, un estado guardado con él puesto: no se distinguen de los de un Repelente del jugador, así que no se quitan, y a los dos pasos el juego avisa de que se ha acabado.
 - En los mapas de relleno (la Zona Safari de HG/SS) la tabla de la ROM no sirve: las tasas se devuelven solo si se quitaron en la misma sesión. Si no, vuelven al salir del mapa y entrar otra vez.
 - Otro motor la ofrece si sabe hacer las dos cosas en su juego.
