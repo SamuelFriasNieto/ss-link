@@ -194,11 +194,11 @@ export function WildPanel({ channel, slot }: { channel: UiChannel<WildPanelMessa
                     <ul aria-label={speciesName(species)}>
                       {places.map(({ place, hit }) => (
                         <li key={rowKey(place, hit, species)} className="wild-place">
-                          <span className="mon-name">
-                            {place ?? NO_PLACE}
-                            {place !== null && place === here && <small className="wild-here">Estás aquí</small>}
+                          <span className="mon-name">{place ?? NO_PLACE}</span>
+                          <span className="wild-where">
+                            {place !== null && place === here && <strong className="wild-here">Estás aquí</strong>}
+                            {[hitWhere(hit), itemsText(hit.items)].filter(Boolean).join(' · ')}
                           </span>
-                          <span className="wild-where">{[hitWhere(hit), itemsText(hit.items)].filter(Boolean).join(' · ')}</span>
                           <span className="mon-level">{levels(hit)}</span>
                           <span className="mon-hp">{chanceOf(hit.chance)}</span>
                         </li>

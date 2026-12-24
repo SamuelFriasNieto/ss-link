@@ -834,6 +834,14 @@ main {
   grid-column: 3;
 }
 
+#strip-card.band .mon-card-moves {
+  grid-template-columns: minmax(0, 180px);
+}
+
+#strip-card.band .wild-mon {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+}
+
 #strip-card.band ul:not(.mon-card-moves) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -1328,8 +1336,13 @@ select {
 }
 
 .wild-here {
-  margin-left: 6px;
+  margin-right: 6px;
   color: var(--accent);
+}
+
+/* Entero: el sitio es lo que se busca. */
+.wild-place .mon-name {
+  white-space: normal;
 }
 
 .wild-place .mon-hp {
