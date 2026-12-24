@@ -12,7 +12,7 @@ import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
-import { features as featureUis, IN_ROOM, IN_SETTINGS, OVER_GAME } from './features';
+import { features as featureUis, IN_ROOM, IN_SETTINGS, IN_TOOLBAR, OVER_GAME } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
@@ -47,7 +47,7 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura la notificación de la velocidad: es un número, y se cambia varias veces seguidas. */
 const SPEED_NOTICE_MS = 1400;
 /** Todas las funcionalidades con interfaz: cualquiera puede mandar una notificación, se vea o no su panel. */
-const FEATURES = [...new Set([featureUis, IN_SETTINGS, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
+const FEATURES = [...new Set([featureUis, IN_SETTINGS, IN_TOOLBAR, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
@@ -65,7 +65,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
-  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
+  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || IN_TOOLBAR[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
   /** Lo que dice ahora alguna funcionalidad que está: por qué en este juego no puede (va al aviso de arriba). */
   const [featureNow, setFeatureNow] = useState<Record<string, string | null>>({});
   useEffect(() => {
@@ -371,6 +371,7 @@ export function App() {
         states={session?.states ?? null}
         onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
         onSettings={() => setSettingsOpen(true)}
+        extras={Object.keys(IN_TOOLBAR).filter(available).map((id) => featureUi(id, IN_TOOLBAR[id]))}
       />
       <UpdateBar api={window.sslink} inert={modal} />
       {error && (

@@ -16,22 +16,51 @@ const TABLE_OF_MAP = { johto: { column: 0x00, wide: false, none: 0xff }, sinnoh:
 /** Una hora de cada franja. */
 const HOURS: [DayPeriod, number][] = [['morning', 4], ['day', 10], ['night', 20]];
 
-/** Los de todos los mapas donde sale alguno, por número de mapa; null si la ROM no tiene las tablas donde debe. */
-export async function loadAllEncounters(rom: RomReader, { archives, maps, wildTable, wildSpecial, fillerMaps }: Program): Promise<WildArea[] | null> {
+/** La tabla de cada mapa, tal como la carga el juego (null: no tiene, o es de relleno); null si la ROM no las tiene donde debe. */
+export async function openTables(
+  rom: RomReader,
+  { archives, maps, wildTable, fillerMaps }: Pick<Program, 'archives' | 'maps' | 'wildTable' | 'fillerMaps'>,
+): Promise<((map: number) => Promise<Uint8Array | null>) | null> {
   if (!archives || maps === undefined) return null;
   const file = (await romFiles(rom)).open(archives.encounters);
   const tables = file && (await openNarc(file));
   const headers = tables && (await mapHeaders(rom, maps));
   if (!headers) return null;
   const { column, wide, none } = TABLE_OF_MAP[wildTable as keyof typeof TABLE_OF_MAP];
+  return async (map) => {
+    if (map >= maps || fillerMaps?.includes(map)) return null;
+    const n = wide ? headers.u16(map, column) : headers.u8(map, column);
+    return n === none ? null : tables.file(n);
+  };
+}
+
+/** Las mismas tablas de una en una, leídas la primera vez que se piden: null mientras tanto, o si no la hay. */
+export function romTables(rom: RomReader, game: Program): (map: number) => Uint8Array | null {
+  let opened: ReturnType<typeof openTables> | null = null;
+  const known = new Map<number, Uint8Array | null>();
+  return (map) => {
+    if (!known.has(map)) {
+      known.set(map, null);
+      (opened ??= openTables(rom, game))
+        .then(async (tableOf) => known.set(map, (await tableOf?.(map)) ?? null))
+        .catch(() => {
+          // Un fallo de lectura no dice que no la haya: se vuelve a pedir.
+          opened = null;
+          known.delete(map);
+        });
+    }
+    return known.get(map) ?? null;
+  };
+}
+
+/** Los de todos los mapas donde sale alguno, por número de mapa; null si la ROM no tiene las tablas donde debe. */
+export async function loadAllEncounters(rom: RomReader, { archives, maps, wildTable, wildSpecial, fillerMaps }: Program): Promise<WildArea[] | null> {
+  if (!archives || maps === undefined) return null;
+  const tableOf = await openTables(rom, { archives, maps, wildTable, fillerMaps });
+  if (!tableOf) return null;
   // Todo a la vez: una detrás de otra, cada lectura esperaría a que el motor acabe su fotograma.
   const [files, lists, items] = await Promise.all([
-    Promise.all(
-      Array.from({ length: maps }, (_, map) => {
-        const n = wide ? headers.u16(map, column) : headers.u8(map, column);
-        return n === none || fillerMaps?.includes(map) ? null : tables.file(n);
-      }),
-    ),
+    Promise.all(Array.from({ length: maps }, (_, map) => tableOf(map))),
     wildSpecial ? loadDailyLists(rom, wildSpecial) : null,
     loadHeldItems(rom, archives.personal),
   ]);

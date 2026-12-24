@@ -4,6 +4,7 @@ import { CodeFinder } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
 import { findAlternative } from '../patterns';
 import type { Game, StoryProgram, DuoProgram } from '../game';
+import { repelSteps } from '../repel/repel';
 import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM } from '../duo-battle/program';
@@ -41,22 +42,17 @@ export type TestOrder =
 import { battleTeam, setTeam, sharingTeam } from './team';
 import { travel } from './map';
 
-/** En HG/SS, la parte de la partida con el Repelente (la 21) empieza tras la cabecera de 16 bytes y el desplazamiento 0x68a4 de la tabla de guardado. */
-const HGSS_REPEL_PART = 0x68b4;
-
 /** `GameStats_GetCapped(récords, cuál)`. En Diamante los récords no van cifrados, y es más corta. */
 const STAT_CAPPED = [
   { print: 'b5f8 1c0f 1c05 1c38 .... .... 1c04 1c28 1c39 .... .... 1c28 1c39 .... .... 1c06', reads: null },
   { print: 'b570 1c0e 1c05 1c30 .... .... 1c04 1c28 1c31 .... .... 42a0 d800', reads: null },
 ];
 
-/** Los pasos que le quedan al Repelente; 0 lo quita. En Platino y Diamante, su parte de la partida se busca en el índice. */
+/** Los pasos que le quedan al Repelente; 0 lo quita. */
 export function setRepel(memory: Pick<Memory, 'read' | 'write'>, block: number, { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>, steps: number) {
   if (!repel) throw new Error('No se sabe dónde lleva este juego el Repelente');
-  const pages = wildSpecial?.pages;
-  const entry = pages && block + pages.at + repel.part * pages.size + pages.location;
-  const part = pages && entry ? pages.data + (memory.read('main', { address: entry, length: 4 })?.u32(entry) ?? NaN) : HGSS_REPEL_PART;
-  if (Number.isNaN(part) || !memory.write('main', block + part + repel.offset, Uint8Array.of(steps))) throw new Error('No se pudo cambiar el Repelente');
+  const at = repelSteps({ repel, wildSpecial }, block, (address, length) => memory.read('main', { address, length })?.bytes(address, length) ?? null);
+  if (at === null || !memory.write('main', at, Uint8Array.of(steps))) throw new Error('No se pudo cambiar el Repelente');
 }
 
 // En reparto y en la prueba de BATTLE el equipo de prueba obedece con las ocho medallas.

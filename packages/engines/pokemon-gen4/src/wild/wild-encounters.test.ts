@@ -28,7 +28,7 @@ function game({ events = EVENTS, species = [PIDGEY, SENTRET] } = {}) {
   return (address: number, length: number) => mem.get(address)?.subarray(0, length) ?? null;
 }
 
-const at = (deps: Pick<WildDeps, 'field' | 'read' | 'items'>) =>
+const at = (deps: Pick<WildDeps, 'field' | 'read' | 'items' | 'original'>) =>
   wildEncounters({ ...deps, events: program.field.events, encounters: program.eventsEncounters, table: johtoTable(() => 12) });
 
 describe('wildEncounters', () => {
@@ -52,6 +52,15 @@ describe('wildEncounters', () => {
   test('sin los objetos (aún no se han leído de la ROM), sin objetos', () => {
     const here = at({ field: () => FIELD, read: game(), items: () => null }).here();
     expect(isUnavailable(here) ? here : here.groups[0].mons.every((m) => m.items.length === 0)).toBe(true);
+  });
+
+  test('con las tasas a cero por el repelente constante, los de la tabla como es', () => {
+    const read = game();
+    const whole = read(EVENTS + 0x920, ENCOUNTERS.size)!.slice();
+    read(EVENTS + 0x920, ENCOUNTERS.size)![0] = 0;
+    const deps = { field: () => FIELD, read, items: () => null };
+    expect(at(deps).here()).toMatchObject({ groups: [] });
+    expect(at({ ...deps, original: (_table: Uint8Array, field: number) => (field === FIELD ? whole : _table) }).here()).toMatchObject({ groups: [{ method: 'grass' }] });
   });
 
   test('no disponible sin mapa en marcha, sin eventos o con una tabla que no cuadra', () => {

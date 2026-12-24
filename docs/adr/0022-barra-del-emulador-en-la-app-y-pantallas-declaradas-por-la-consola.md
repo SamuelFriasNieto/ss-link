@@ -11,6 +11,7 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 ## Decisión
 
 - **La barra es de la app**, como la sala (ADR 0013): existe sin ROM, vale para cualquier juego y manda sobre el bucle del emulador, que ninguna funcionalidad ve. Lo que el jugador elige se guarda en la ventana (`localStorage`), para todos los juegos.
+- **Una funcionalidad puede tener un control en la barra** (`IN_TOOLBAR`, en `features.ts`), si es algo que se cambia mientras se juega, como el repelente constante (ADR 0065). Solo sale con un juego cargado que la tenga, y su estado es de su lógica, no de los ajustes de la barra. La barra le hace el sitio y devuelve el teclado al juego; no sabe qué hay dentro.
 - **Cada sistema declara sus pantallas** en `SystemPlugin.screens`: su rectángulo en la imagen y si es táctil. El motor las manda a la ventana en el mensaje `session`.
 - **La ventana las coloca.** Cada pantalla es un lienzo; una función pura (`screen-layout.ts`) calcula dónde va. El emulador sigue dando siempre la misma imagen y no se entera.
 - **El táctil solo escucha en su lienzo** y traduce a coordenadas de la imagen completa, que es lo que espera el puerto `Emulator`.

@@ -1,8 +1,8 @@
 import type { RomReader } from '@ss-link/core';
 import { ARM9_PREFIX, narcFile, ndsRom, withArm9 } from '@ss-link/system-nds/testing';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { dataFor, type Program } from '../game';
-import { loadAllEncounters } from './all-encounters';
+import { loadAllEncounters, romTables } from './all-encounters';
 import { ENCOUNTERS, TABLE } from './encounters';
 import { SINNOH } from './sinnoh-table';
 
@@ -65,6 +65,23 @@ function sinnoh({ swarm = PIDGEY, night = PIDGEY } = {}): Uint8Array {
 
 describe('HG/SS', () => {
   const game = dataFor('heart-gold');
+
+  test('si la ROM no se deja leer una vez, la tabla de un mapa se vuelve a pedir', async () => {
+    const rom = romOf(game, { 35: 0 }, [johto()]);
+    let failing = true;
+    const tables = romTables({ read: async (offset, length) => { if (failing) throw new Error('ocupada'); return rom.read(offset, length); } }, game);
+    expect(tables(35)).toBeNull();
+    await new Promise((r) => setTimeout(r, 0));
+    failing = false;
+    await vi.waitFor(() => expect(tables(35)).toEqual(johto()));
+  });
+
+  test('la tabla de un mapa suelto, cuando se ha leído; null si no tiene', async () => {
+    const tables = romTables(romOf(game, { 35: 0 }, [johto()]), game);
+    expect([tables(35), tables(36)]).toEqual([null, null]);
+    await vi.waitFor(() => expect(tables(35)).toEqual(johto()));
+    expect(tables(36)).toBeNull();
+  });
 
   test('los de cada mapa con tabla, por el número de su cabecera, con los objetos que pueden llevar', async () => {
     const personal = Array.from({ length: PIDGEY + 1 }, () => new Uint8Array(44));

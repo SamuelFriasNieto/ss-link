@@ -1,6 +1,6 @@
 // La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), ajustes,
 // pantallas y la columna. Es de la app, no de un juego: existe sin ROM.
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
 import { ClockIcon, ColumnIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, ScreensIcon, SettingsIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
@@ -30,6 +30,8 @@ export interface ToolbarProps {
   onState(action: StateAction): void;
   /** Abre la ventana Ajustes. */
   onSettings(): void;
+  /** Los controles de las funcionalidades (`IN_TOOLBAR`, en features.ts). */
+  extras?: ReactNode;
 }
 
 export type StateAction = 'save' | 'load' | 'undo';
@@ -68,6 +70,10 @@ export function Toolbar(p: ToolbarProps) {
       {shown('sound') && <Sound settings={s} onChange={onChange} keepsSound={p.game?.keepsSound ?? true} />}
       {/* Con una hora fija sale siempre: nadie debe quedarse de noche sin darse cuenta. */}
       {(shown('time') || s.timeOfDay !== null) && <TimeOfDay time={s.timeOfDay} onPick={(timeOfDay) => onChange({ timeOfDay })} />}
+      {/* No saben nada de la barra: es ella quien devuelve el teclado al juego cuando se elige en uno. */}
+      <div className="extras" onChange={toGame.after(() => {})}>
+        {p.extras}
+      </div>
       {shown('fullscreen') && (
         <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
           <FullscreenIcon />

@@ -994,6 +994,18 @@ describe('dos salvajes (ADR 0050)', () => {
     expect(duel.wildReady()).toBe(false);
   });
 
+  test('con el repelente constante para todos no puede unirse a unos salvajes', async () => {
+    let none = false;
+    duel = new Duel({ ...g.deps(() => now), noWild: () => none });
+    duel.expect(true, true);
+    await new Promise((r) => setTimeout(r, 0));
+    g.field = { ...g.field, busy: false };
+    frames(20);
+    expect(duel.wildReady()).toBe(true);
+    none = true;
+    expect(duel.wildReady()).toBe(false);
+  });
+
   test('a unos salvajes que no existen no se une', () => {
     duel.join({ trainers: [], names: [], wild: { species: [0, 5000], transition: 5, music: 6 } });
     expect(duel.phase()).toBe('idle');

@@ -87,6 +87,16 @@ describe('Toolbar: velocidad', () => {
   });
 });
 
+describe('Toolbar: lo de las funcionalidades', () => {
+  test('al elegir con el ratón, el teclado vuelve al juego', () => {
+    const { focusGame } = show({ extras: <select aria-label="De una funcionalidad"><option>a</option><option>b</option></select> });
+    const select = screen.getByLabelText('De una funcionalidad');
+    fireEvent.pointerDown(select);
+    fireEvent.change(select, { target: { value: 'b' } });
+    expect(focusGame).toHaveBeenCalled();
+  });
+});
+
 describe('Toolbar: hora del juego', () => {
   const FOLLOWS = 'Hora del juego: sigue a tu reloj';
   const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);

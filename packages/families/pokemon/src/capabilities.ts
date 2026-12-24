@@ -522,3 +522,20 @@ export interface PartyCare {
 
 /** Sin respaldo de familia: cada motor sabe cómo cura su juego. */
 export const PARTY_CARE = defineKey<PartyCare>('pokemon.party-care');
+
+/**
+ * El repelente constante (ADR 0065). `weak`: como el objeto del juego, evita a los salvajes de nivel inferior al primero del
+ * equipo; `all`: al andar no sale ninguno.
+ */
+export type RepelMode = 'off' | 'weak' | 'all';
+
+export interface Repel {
+  /**
+   * Se llama en cada `frame`, también apagado: un estado guardado puede traer el juego sin salvajes, y hay que devolverlos.
+   * Devuelve si en este juego se puede, o por qué no.
+   */
+  apply(mode: RepelMode): true | Unavailable;
+}
+
+/** Sin respaldo de familia: cada motor sabe cómo evitar los salvajes de su juego. */
+export const REPEL = defineKey<Repel>('pokemon.repel');

@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { narcFile, ncgrFile, nclrFile, ndsRom, overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -460,7 +460,7 @@ describe('Platino (#212, #217)', () => {
     dv.setUint32(page + 8, 0x7f24, true);
     dv.setUint32(at(BLOCK) + layout.data + 0x7f24 + 4, swarm, true);
     view.raw[at(BLOCK) + layout.data + 0x7f24 + layout.enabled] = 1;
-    return { running: (on: boolean) => dv.setUint32(at(field) + layout.running, on ? 1 : 0, true) };
+    return { table, running: (on: boolean) => dv.setUint32(at(field) + layout.running, on ? 1 : 0, true) };
   }
 
   test.each([
@@ -480,6 +480,20 @@ describe('Platino (#212, #217)', () => {
     });
     running(false);
     expect(isUnavailable(wild.here())).toBe(true);
+  });
+
+  test('con el repelente constante para todos, los salvajes del mapa se siguen viendo', () => {
+    const view = platinum(0x021c0600);
+    const { table } = onRoute(view, 344);
+    const caps = activate(prefixPt, view, 'CPUS');
+    const [wild, repel] = [caps.get(WILD_ENCOUNTERS), caps.get(REPEL)];
+    if (isUnavailable(wild) || isUnavailable(repel)) throw new Error('no están');
+    const before = wild.here();
+    expect(repel.apply('all')).toBe(true);
+    expect(view.raw[table]).toBe(0);
+    expect(wild.here()).toEqual(before);
+    repel.apply('off');
+    expect(view.raw[table]).toBe(30);
   });
 
   test('en Diamante, los salvajes con su mapa en marcha y su partida; ofrecer los amigos en el mapa y la historia no escribe nada', () => {
@@ -749,6 +763,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     const onScreen = ctx.capabilities.get(ON_SCREEN);
     expect(isUnavailable(onScreen) ? onScreen : onScreen.where().self).toMatchObject({ screen: 0 });
     expect(isUnavailable(ctx.capabilities.get(WILD_ENCOUNTERS))).toBe(false);
+    expect(isUnavailable(ctx.capabilities.get(REPEL))).toBe(false);
     active.dispose();
     expect(isUnavailable(ctx.capabilities.get(WILD_ENCOUNTERS))).toBe(true);
     expect(isUnavailable(ctx.capabilities.get(FRIEND_INTERACTION))).toBe(true);
