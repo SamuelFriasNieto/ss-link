@@ -11,6 +11,7 @@ import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 import { required } from '../game';
 import { png } from '../headless/png';
@@ -54,7 +55,7 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
     emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
     const shot = (what: string) => void (folder && image && png(join(folder, `${name}-${what}.png`), image));
     const frames = (n: number) => {
-      for (let i = 0; i < n; i++) emu.runFrame();
+      runFrames(emu, n);
     };
     const press = (button: Button, held = 6, after = 60) => {
       const pointer = { x: 0, y: 0, pressed: false };

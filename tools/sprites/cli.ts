@@ -1,3 +1,4 @@
+import { runFrames } from '../frames';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba los iconos de los Pokémon (ADR 0035) con el juego real. Saca de la ROM los de todas las especies, formas y
 // huevos, en hojas PNG para mirarlos; y, en una COPIA de una partida, cambia el equipo en la memoria por otros
@@ -92,7 +93,7 @@ async function main(): Promise<number> {
   let frame: VideoFrame | null = null;
   emu.onVideo((f) => (frame = { ...f, rgba: f.rgba.slice() }));
   const run = (n: number) => {
-    for (let i = 0; i < n; i++) emu.runFrame();
+    runFrames(emu, n);
   };
   const press = (button: Button, after: number) => {
     const idle = { x: 0, y: 0, pressed: false };

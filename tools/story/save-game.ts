@@ -1,14 +1,15 @@
 // Guarda la partida con el menú del juego, como lo haría el jugador.
 import { JOYPAD, type LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { runFrames } from '../frames';
 
 const still = { x: 0, y: 0, pressed: false };
 const OPTIONS = 8;
 
 export function press(emu: LibretroEmulator, button: keyof typeof JOYPAD, frames: number, after: number) {
   emu.setInput({ buttons: 1 << JOYPAD[button], pointer: still });
-  for (let i = 0; i < frames; i++) emu.runFrame();
+  runFrames(emu, frames);
   emu.setInput({ buttons: 0, pointer: still });
-  for (let i = 0; i < after; i++) emu.runFrame();
+  runFrames(emu, after);
 }
 
 const changed = (emu: LibretroEmulator, before: Uint8Array) => emu.saveRam()!.some((b, i) => b !== before[i]);
@@ -29,9 +30,9 @@ function choose(emu: LibretroEmulator, button: SaveButton) {
   }
   const at = { x: Math.round((button.x / 256) * 0xfffe - 0x7fff), y: Math.round(((button.y + 192) / 384) * 0xfffe - 0x7fff) };
   emu.setInput({ buttons: 0, pointer: { ...at, pressed: true } });
-  for (let i = 0; i < 4; i++) emu.runFrame();
+  runFrames(emu, 4);
   emu.setInput({ buttons: 0, pointer: { ...at, pressed: false } });
-  for (let i = 0; i < 2; i++) emu.runFrame();
+  runFrames(emu, 2);
 }
 
 /** Cuántas opciones hay entre la mochila y «Guardar» en ese menú: en medio está la tarjeta de entrenador. */
@@ -49,7 +50,7 @@ export function showBag(emu: LibretroEmulator, save: SaveButton): SaveButton {
   }
   for (const [at, after] of [[{ x: 45, y: 106 }, 200], [{ x: 112, y: 16 }, 120]] as const) {
     choose(emu, at);
-    for (let i = 0; i < after; i++) emu.runFrame();
+    runFrames(emu, after);
   }
   return save;
 }
@@ -60,7 +61,7 @@ export function saveGame(emu: LibretroEmulator, button: SaveButton): boolean {
   choose(emu, button);
   for (let i = 0; i < 700 && !changed(emu, before); i++) press(emu, 'A', 2, 2);
   const saved = changed(emu, before);
-  for (let i = 0; i < 900; i++) emu.runFrame();
+  runFrames(emu, 900);
   for (let i = 0; i < 4; i++) press(emu, 'B', 4, 60);
   return saved;
 }
@@ -76,7 +77,7 @@ export function findSaveButton(emu: LibretroEmulator, touch: { x: number; y: num
     for (let i = 0; i < 8 && inMap() && !changed(emu, before); i++) press(emu, 'A', 4, 100);
     const found = changed(emu, before);
     emu.loadState(start);
-    for (let i = 0; i < 30; i++) emu.runFrame();
+    runFrames(emu, 30);
     if (found) return { option };
   }
   throw new Error('No encuentro «Guardar» en el menú');

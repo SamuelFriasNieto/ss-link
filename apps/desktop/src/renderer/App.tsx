@@ -74,7 +74,10 @@ export function App() {
     return () => sub.dispose();
   }, [client]);
   const [lastRom, setLastRom] = useState<string | null>(null);
-  const [settings, setSettings] = useState(() => loadSettings(window.localStorage));
+  const [saved, setSaved] = useState(() => loadSettings(window.localStorage));
+  /** La velocidad de `--speed` (pruebas): manda sobre la guardada, sin tocarla, hasta que se elige otra. */
+  const [devSpeed, setDevSpeed] = useState<number | null>(null);
+  const settings: Settings = devSpeed === null ? saved : { ...saved, speed: devSpeed };
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
@@ -107,7 +110,8 @@ export function App() {
     });
     window.sslink.onAutoload((path) => void load(path));
 
-    void window.sslink.appInfo().then(({ version, roomsUrl, joinRoom }) => {
+    void window.sslink.appInfo().then(({ version, roomsUrl, joinRoom, speed }) => {
+      setDevSpeed(speed);
       const client = roomsUrl ? new RoomClient({ serverUrl: roomsUrl, appVersion: version }) : null;
       try {
         if (client && joinRoom) enterRoom(client, window.localStorage, joinRoom.code, joinRoom.name);
@@ -193,7 +197,7 @@ export function App() {
   useEffect(() => shortcutKeys.current?.setSuspended(modal), [modal]);
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
-  useEffect(() => saveSettings(window.localStorage, settings), [settings]);
+  useEffect(() => saveSettings(window.localStorage, saved), [saved]);
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = settings.theme; // antes de pintar: si no, se vería un momento el de fábrica
   }, [settings.theme]);
@@ -207,8 +211,11 @@ export function App() {
   }, [client, started, settings.timeOfDay]);
 
   function change(patch: Partial<Settings>) {
-    if (patch.speed !== undefined) setRealSpeed(null); // lo medido era a otra velocidad
-    setSettings((s) => ({ ...s, ...patch }));
+    if (patch.speed !== undefined) {
+      setRealSpeed(null); // lo medido era a otra velocidad
+      setDevSpeed(null);
+    }
+    setSaved((s) => ({ ...s, ...patch }));
   }
 
   function notify(text: string, { ms = NOTICE_MS, always = false } = {}) {

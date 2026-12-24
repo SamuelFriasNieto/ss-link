@@ -1,3 +1,4 @@
+import { runFrames } from '../frames';
 import { required, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba dentro del juego que un jefe con escena, una vez dado (ADR 0053), ya no te enfrenta y la historia sigue.
@@ -54,7 +55,7 @@ async function main(): Promise<number> {
 
   const still = { x: 0, y: 0, pressed: false };
   const run = (n: number) => {
-    for (let i = 0; i < n; i++) emu.runFrame();
+    runFrames(emu, n);
   };
   const touch = (x: number, y: number) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
   const press = (button: keyof typeof JOYPAD, frames: number, after: number) => {

@@ -1,3 +1,4 @@
+import { runFrames } from '../frames';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con el juego real (HeartGold, SoulSilver, Platino o Diamante) la historia compartida (ADR 0030): que a una partida se le pueden dar
@@ -91,7 +92,7 @@ async function main(): Promise<void> {
   if (isUnavailable(overworld)) throw new Error(overworld.reason);
 
   const run = (frames: number) => {
-    for (let i = 0; i < frames; i++) emu.runFrame();
+    runFrames(emu, frames);
   };
   const still = { x: 0, y: 0, pressed: false };
   const press = (buttons: (keyof typeof JOYPAD)[], frames: number, after: number) => {

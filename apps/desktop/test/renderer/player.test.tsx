@@ -9,8 +9,10 @@ import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
 let browser: ReturnType<typeof stubBrowser>;
 let autoload: (path: string) => void;
 let crashed: (code: number) => void;
+let devSpeed: number | null;
 
 beforeEach(() => {
+  devSpeed = null;
   window.localStorage.clear();
   browser = stubBrowser();
   const api: SslinkApi = {
@@ -23,7 +25,7 @@ beforeEach(() => {
     loadRom: async () => {},
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: (cb) => void (autoload = cb),
-    appInfo: async () => ({ version: '0.3.0', roomsUrl: null, joinRoom: null }),
+    appInfo: async () => ({ version: '0.3.0', roomsUrl: null, joinRoom: null, speed: devSpeed }),
     onUpdateReady: () => {},
     openUpdateNews: async () => {},
     restartToUpdate: async () => {},
@@ -85,6 +87,19 @@ describe('velocidad y sonido', () => {
     expect(e.sent('clock').at(-1)).toEqual({ t: 'clock', time: 'night' });
     fireEvent.click(screen.getByRole('button', { name: 'Seguir mi reloj' }));
     expect(e.sent('clock').at(-1)).toEqual({ t: 'clock', time: null });
+  });
+
+  test('con --speed el juego va a esa velocidad sin cambiar la guardada, hasta que se elige otra', async () => {
+    devSpeed = 5;
+    const e = await playing();
+    expect(e.sent('playback').at(-1)).toMatchObject({ speed: 5 });
+    expect(screen.getByLabelText<HTMLSelectElement>('Velocidad').value).toBe('5');
+    fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
+    const saved = () => JSON.parse(window.localStorage.getItem('sslink.player')!);
+    expect(saved()).toMatchObject({ speed: 1, muted: true });
+    press('Comma');
+    expect(e.sent('playback').at(-1)).toMatchObject({ speed: 4.5 });
+    expect(saved()).toMatchObject({ speed: 4.5 });
   });
 
   test('las teclas , y . bajan y suben un escalón, sin salirse', async () => {

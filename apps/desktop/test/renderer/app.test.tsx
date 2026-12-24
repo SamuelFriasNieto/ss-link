@@ -29,7 +29,7 @@ beforeEach(() => {
     loadRom: async () => {},
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: () => {},
-    appInfo: async () => ({ version: '0.2.0', roomsUrl, joinRoom }),
+    appInfo: async () => ({ version: '0.2.0', roomsUrl, joinRoom, speed: null }),
     onUpdateReady: (cb) => void (updateReady = cb),
     openUpdateNews: async () => {},
     restartToUpdate: async () => {},

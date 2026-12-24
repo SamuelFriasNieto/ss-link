@@ -8,7 +8,7 @@ import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
 import { cover } from './covers';
 import { Closing } from './closing';
-import { devOptions, half } from './dev-options';
+import { devOptions, half, pressMs } from './dev-options';
 import { plugins } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
@@ -29,10 +29,11 @@ const release = product !== null;
  * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana (y su texto, en `<png>.txt`) tras `--after=<ms>` y sale;
  * `--rooms-url=ws://127.0.0.1:8787` usa un servidor de salas local (no en la versión publicada); `--data-dir=<carpeta>` guarda
  * partidas y ajustes en otra carpeta (para una segunda instancia que nunca toque la partida real). Las de `dev-options.ts`
- * son para abrir dos copias a la vez (`tools/coop`).
+ * son para abrir dos copias a la vez (`tools/coop`) y para acelerar el juego en las pruebas (`--speed=5`).
  */
 const arg = (name: string) => option(process.argv, name);
 const dev = devOptions(process.argv, { release });
+if (!release && arg('speed') !== undefined && dev.speed === null) console.error(`--speed=${arg('speed')} no es una velocidad de la app: se ignora`);
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
@@ -138,7 +139,7 @@ function run(): void {
     console.warn(
       `--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`,
     );
-  ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room }));
+  ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room, speed: dev.speed }));
   const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name })));
   ipcMain.handle('cover', (_, id: string) => {
     const game = plugins.engines.flatMap((e) => e.games).find((g) => g.id === id);
@@ -190,14 +191,14 @@ function run(): void {
 
   if (rom) win.webContents.once('did-finish-load', () => win.webContents.send('autoload', roms.allow(rom)));
 
-  // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos, para pruebas sin manos.
+  // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos (reales, vaya como vaya el juego), para pruebas sin manos.
   for (const step of (arg('press') ?? '').split(',').filter(Boolean)) {
     const [ms, code] = step.split(':');
     const key = (type: string) =>
       win.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('${type}', { code: ${JSON.stringify(code)} }))`);
     setTimeout(() => {
       void key('keydown');
-      setTimeout(() => void key('keyup'), 120);
+      setTimeout(() => void key('keyup'), pressMs(dev.speed));
     }, Number(ms));
   }
 
