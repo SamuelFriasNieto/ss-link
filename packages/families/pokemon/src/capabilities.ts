@@ -572,3 +572,31 @@ export interface Repel {
 
 /** Sin respaldo de familia: cada motor sabe cómo evitar los salvajes de su juego. */
 export const REPEL = defineKey<Repel>('pokemon.repel');
+
+/**
+ * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido o porque lo dan. Lista cerrada
+ * que crece con cada juego: quien la enseñe debe tener un nombre genérico para lo que no conozca.
+ */
+export type MapItemKind = 'ball' | 'hidden' | 'gift';
+
+/** Un objeto que se puede conseguir una vez en un mapa. */
+export interface MapItem {
+  kind: MapItemKind;
+  /** Su número en el juego. */
+  item: number;
+  count: number;
+  /** La partida ya lo tiene cogido. */
+  taken: boolean;
+  /** Su casilla, en las coordenadas de `POSITION`; null las dos si no se sabe dónde está (lo da una escena). */
+  x: number | null;
+  y: number | null;
+}
+
+/** Los objetos del mapa donde está el jugador (ADR 0067). Solo lee. */
+export interface MapItems {
+  /** Vacío: aquí no hay ninguno. No disponible sin mapa en marcha, o mientras se leen. */
+  here(): MapItem[] | Unavailable;
+}
+
+/** Sin respaldo de familia: cada motor sabe dónde están los suyos. */
+export const MAP_ITEMS = defineKey<MapItems>('pokemon.map-items');

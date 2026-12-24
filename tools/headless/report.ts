@@ -1,6 +1,6 @@
 // Lo que lee el motor, en una línea: así se comprueba una versión del juego sin abrir la app.
 import { isUnavailable, type Unavailable } from '@ss-link/core';
-import { type BattleSide, speciesName, type PartyMon } from '@ss-link/family-pokemon';
+import { type BattleSide, type MapItem, speciesName, type PartyMon } from '@ss-link/family-pokemon';
 
 type Position = { world: string; mapId: number; x: number; y: number } | Unavailable | null;
 type Party = { mons: PartyMon[]; source: 'engine' | 'scan' } | Unavailable | null;
@@ -31,4 +31,14 @@ export function describeBattle(battle: Battle): string {
   const sides = battle.foes.map((s) => (s.trainer ? `${s.trainer}: ${team(s)}` : team(s)));
   const you = battle.player ? ` | tú: ${team(battle.player)}` : '';
   return `combate contra ${battle.kind === 'trainer' ? 'entrenador' : 'salvaje'}${battle.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${sides.join(' · ')}${you}`;
+}
+
+const KINDS: Record<MapItem['kind'], string> = { ball: 'suelo', hidden: 'oculto', gift: 'regalo' };
+
+/** Los objetos del mapa (ADR 0067), con su nombre (o su número) y su casilla: los cogidos, con una marca. */
+export function describeItems(items: MapItem[] | Unavailable | null, nameOf: (item: number) => string | undefined): string {
+  if (items === null) return 'objetos: no hay quien los lea';
+  if (isUnavailable(items)) return `objetos: ${items.reason}`;
+  if (!items.length) return 'objetos: ninguno';
+  return `objetos: ${items.map((i) => `${i.taken ? '[cogido] ' : ''}${KINDS[i.kind]} ${nameOf(i.item) ?? `#${i.item}`}${i.count > 1 ? ` x${i.count}` : ''}${i.x === null ? '' : ` (${i.x}, ${i.y})`}`).join(' · ')}`;
 }

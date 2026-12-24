@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, LEVEL_CAP, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, LEVEL_CAP, MAP_ITEMS, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { narcFile, ncgrFile, nclrFile, ndsRom, overlayRom } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -378,12 +378,13 @@ describe('Platino (#212, #217)', () => {
     expect(dex.caught()).toEqual(new Set([387]));
   });
 
-  test('lo demás no se ofrece, con un motivo que se entiende, y nada escribe en la memoria', () => {
+  test('curar el equipo, también (#296), y ofrecerlo no escribe en la memoria', () => {
     const view = platinum(0x021c0600);
     const before = view.raw.slice();
     const caps = activate(prefixPt, view, 'CPUS');
-    const rest = [PARTY_CARE];
-    for (const key of rest) expect(caps.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    const care = caps.get(PARTY_CARE);
+    if (isUnavailable(care)) throw new Error(care.reason);
+    expect(care.blocked()).toBe('not-on-field');
     expect(Buffer.compare(view.raw, before)).toBe(0);
   });
 
@@ -508,16 +509,17 @@ describe('Platino (#212, #217)', () => {
     const wild = caps.get(WILD_ENCOUNTERS);
     if (isUnavailable(wild)) throw new Error(wild.reason);
     expect(wild.here()).toMatchObject({ groups: [{ method: 'grass', mons: [{ species: 396, chance: 60 }, { species: 104, chance: 40 }] }, { method: 'grass', variant: 'swarm', active: true }] });
-    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
-    for (const key of [LEVEL_CAP, EXP_SHARE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
-    // El motivo lo lee el jugador, en el aviso de la app.
-    expect(caps.get(PARTY_CARE)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
+    for (const key of [LEVEL_CAP, EXP_SHARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
     const duo = caps.get(DUO_BATTLE);
     expect(!isUnavailable(duo) && typeof duo.wildReady).toBe('function');
     expect(Buffer.compare(view.raw, before)).toBe(0);
     // Los combates entre jugadores, con la ROM: solo contra otro Diamante o Perla (#275).
     const player = activate(match, view, 'ADAS', true, { read: async () => new Uint8Array() }).get(PLAYER_BATTLE);
     expect(!isUnavailable(player) && player.status()).toMatchObject({ rules: 'dp', format: 'pk4' });
+    // Los objetos del mapa, también solo con la ROM (ADR 0067).
+    expect(isUnavailable(caps.get(MAP_ITEMS))).toBe(true);
+    expect(isUnavailable(activate(match, view, 'ADAS', true, { read: async () => new Uint8Array() }).get(MAP_ITEMS))).toBe(false);
   });
 
   test.each([

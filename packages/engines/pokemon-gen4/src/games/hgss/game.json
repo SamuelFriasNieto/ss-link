@@ -5,6 +5,7 @@
   "maps": 540,
   "fillerMaps": [357],
   "archives": {"messages": "a/0/2/7", "icons": "a/0/2/0", "personal": "a/0/0/2", "growth": "a/0/0/3", "evolutions": "a/0/3/4", "trainers": "a/0/5/5", "teams": "a/0/5/6", "encounters": "a/0/3/7", "moves": "a/0/1/1", "learnsets": "a/0/3/3"},
+  "mapItems": {"events": "a/0/3/2", "scripts": "a/0/1/2", "scriptsColumn": 6, "groundScripts": 141, "hiddenFlags": 800, "setVar": 41, "hasSpace": 127, "give": [2033, 2008]},
   "textFiles": {"move": 750, "moveInfo": 749, "ability": 720, "item": 222, "place": 279},
   "storyId": "hgss",
   "saveLayout": {"party": 160, "location": 4676},

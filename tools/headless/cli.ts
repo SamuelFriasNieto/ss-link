@@ -1,18 +1,18 @@
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
-// captura imprime lo que lee el motor (mapa, casilla, equipo y combate), para comprobar una versión sin abrir la app.
+// captura imprime lo que lee el motor (mapa, casilla, equipo, combate y objetos del mapa), para comprobar una versión sin abrir la app.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica]
 // Con --panoramica pide 16:9 (ADR 0064) y en cada captura dice qué lleva la imagen: si la lleva, sale apretada a lo ancho.
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, isUnavailable, MEMORY, PortRegistry, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
-import { BATTLE, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
+import { BATTLE, GAME_TEXT, MAP_ITEMS, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parsePlan } from './plan';
 import { png } from './png';
-import { describeBattle, describeGame } from './report';
+import { describeBattle, describeGame, describeItems } from './report';
 
 // pnpm deja pasar el separador "--" y ejecuta el script desde tools/: las rutas relativas son respecto a donde se lanzó.
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -44,6 +44,7 @@ async function main() {
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
+  ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const session = id ? startSession(id, plugins, ports) : null;
   /** Lo que lee el motor ahora mismo (o la familia, si el motor no sabe). */
   const game = () => {
@@ -52,6 +53,17 @@ async function main() {
     const battle = session?.ctx.capabilities.get(BATTLE);
     const read = <T,>(cap: { read(): T } | { unavailable: true; reason: string } | undefined) => (cap === undefined ? null : 'read' in cap ? cap.read() : cap);
     return `${describeGame(read(position), read(party))} | ${describeBattle(read(battle))}`;
+  };
+
+  const text = session?.ctx.capabilities.get(GAME_TEXT);
+  const itemNames = text && !isUnavailable(text) ? await text.names('item') : null;
+  /** Los objetos del mapa (ADR 0067): salen de la ROM, así que la primera vez que se piden en un mapa aún no están. */
+  const items = async () => {
+    const cap = session?.ctx.capabilities.get(MAP_ITEMS);
+    if (!cap || isUnavailable(cap)) return describeItems(cap ?? null, () => undefined);
+    cap.here();
+    await new Promise((r) => setTimeout(r, 100));
+    return describeItems(cap.here(), (n) => itemNames?.[n]);
   };
 
   let frames = 0;
@@ -84,7 +96,7 @@ async function main() {
       if (saved) writeFileSync(join(outDir, `${step.save}.sav`), saved);
     } else if ('shot' in step) {
       if (frame) png(join(outDir, `${step.shot}.png`), frame);
-      console.log(`${step.shot}: ${game()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
+      console.log(`${step.shot}: ${game()} | ${await items()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
     }
     else if ('dump' in step) {
       const view = emu.read('main');

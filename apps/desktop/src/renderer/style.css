@@ -892,6 +892,41 @@ select {
   grid-row: 1;
 }
 
+/* Los objetos del mapa (item-panel): el nombre y, a la derecha, hacia dónde y a cuántos pasos. Los cogidos, tachados. */
+.item-group h3 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.map-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+.map-item-where {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.map-item.taken .mon-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.item-name-hidden {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* El buscador de todos los mapas: cada resultado dice además cómo sale, entre el nombre y los objetos. */
 .wild-search {
   width: 100%;

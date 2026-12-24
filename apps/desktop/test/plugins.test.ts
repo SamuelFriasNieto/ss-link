@@ -1,4 +1,4 @@
-import { isRoomId, MEMORY, NETWORK, PortRegistry, ROOM_LIMITS, startSession, UI_BRIDGE } from '@ss-link/core';
+import { isRoomId, MEMORY, NETWORK, PortRegistry, ROM, ROOM_LIMITS, startSession, UI_BRIDGE } from '@ss-link/core';
 import { loadVersions } from '@ss-link/engine-pokemon-gen4';
 import { expect, test } from 'vitest';
 import { plugins } from '../src/plugins';
@@ -34,6 +34,7 @@ function sessionOf(gameCode: string) {
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, { channel: () => ({ post: () => {}, on: () => ({ dispose() {} }) }) });
   ports.set(MEMORY, { regions: () => [{ name: 'main', base: 0x02000000, size: 0x400000 }], read: () => null, write: () => false, writeCode: () => false, checkpoint: () => null });
+  ports.set(ROM, { read: async () => new Uint8Array() });
   ports.set(NETWORK, { channel: () => ({ send: () => {}, on: () => ({ dispose() {} }) }), peers: () => [], onPeers: () => ({ dispose() {} }) } as never);
   return startSession({ rom: { sha1: '', header: { title: '', gameCode }, systemId: 'nds' }, match: match! }, plugins, ports);
 }
