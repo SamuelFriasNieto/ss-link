@@ -43,9 +43,12 @@ function useLearnset(channel: LearnsetChannel, species: number, form: number): L
   const [got, setGot] = useState<LearnsetMsg | null>(null);
   const latest = useRef(channel);
   latest.current = channel;
+  // Por el canal pueden ir a la vez las de otra lista (un salvaje doble): solo cuenta la que se espera aquí.
+  const wanted = useRef({ species, form });
+  wanted.current = { species, form };
   useEffect(() => {
     const sub = channel.on((m) => {
-      if (isLearnset(m)) setGot(m);
+      if (isLearnset(m) && m.species === wanted.current.species && m.form === wanted.current.form) setGot(m);
     });
     return () => sub.dispose();
   }, [channel]);

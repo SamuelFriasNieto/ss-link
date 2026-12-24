@@ -345,3 +345,12 @@ describe('la tarjeta solo con movimientos', () => {
     expect(levels()).toHaveLength(4);
   });
 });
+
+test('dos listas abiertas a la vez (un salvaje doble) se quedan cada una con su respuesta', () => {
+  const channel = answering();
+  render(<TabbedCard mon={quilava} level={22} learnsets={channel} chart="star" onChart={() => {}} layout="inline" />);
+  render(<TabbedCard mon={geodude} level={16} learnsets={channel} chart="star" onChart={() => {}} layout="inline" />);
+  for (const tab of screen.getAllByRole('button', { name: 'Movimientos' })) click(tab);
+  expect(screen.getAllByRole('list', { name: 'Por aprender' })).toHaveLength(2);
+  expect(screen.queryByText('Leyendo los movimientos…')).toBeNull();
+});
