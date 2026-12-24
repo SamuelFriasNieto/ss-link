@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
 import { type MonLook, speciesName, speciesTypes, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
-import { evFact, Facts, Fold, MonSprite, MoveList, type Shows, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
+import { evFact, Facts, Fold, MonSprite, MoveList, PokeBallMark, type Shows, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
 import { bySpecies, canSearch, hereFirst, type Hit, searchAreas } from './search';
@@ -54,7 +54,7 @@ const chanceOf = ([min, max]: Hit['chance']) => (min === max ? `${max} %` : `${m
 
 /**
  * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio, el buscador y las especies del primer método con sus
- * tipos, sus niveles, su probabilidad y si faltan en la Pokédex. Los demás métodos, y lo que cambian un enjambre, el Pokéradar o los Pokémon
+ * tipos, sus niveles, su probabilidad y su Poké Ball de la Pokédex. Los demás métodos, y lo que cambian un enjambre, el Pokéradar o los Pokémon
  * del día, van plegados. Al pulsar una especie se abre debajo lo demás: qué puede llevar, los puntos de esfuerzo que da (si se
  * quiere, `useEvYields`) y lo que aprende por nivel (ADR 0066). Mientras se busca, en su lugar, lo encontrado: cada especie una
  * vez, con sus sitios. Sin nada que enseñar, no pinta nada.
@@ -104,8 +104,9 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
   if (!msg || 'reason' in msg) return null;
   const dex = msg.dex;
   const itemsText = (items: WildMon['items']) => items.map((it) => `${names.item(it.item) ?? `#${it.item}`}, ${it.chance} %`).join(' · ');
-  /** Solo se dice lo que falta: lo demás no cambia lo que haría el jugador (ADR 0061). */
-  const missing = (species: number) => dex && !dex.caught.includes(species) && <span className="wild-missing">Te falta</span>;
+  /** Lo que dice la Pokédex de una especie (ADR 0061): capturada, solo vista o, si ni eso o no se puede leer, nada. */
+  const mark = (species: number) =>
+    dex?.caught.includes(species) ? <PokeBallMark dex="caught" /> : dex?.seen.includes(species) ? <PokeBallMark dex="seen" /> : null;
   /** Lo que lleva una fila que se puede pulsar. */
   const pressable = (key: string) => ({ tabIndex: 0, title: pin.at === key ? undefined : 'Pulsa para ver sus datos', ...pin.rowProps(key, key) });
   /** Lo que se abre debajo de ella. */
@@ -126,7 +127,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
           <li key={key} className="wild-mon" {...pressable(key)}>
             <MonSprite sprite={spriteOf(lookOf(m.species))} />
             <span className="mon-name">{speciesName(m.species)}</span>
-            {missing(m.species)}
+            {mark(m.species)}
             <TypeTags types={speciesTypes(m.species)} />
             <span className="mon-level">{levels(m)}</span>
             <span className="wild-chance">{`${m.chance} %`}</span>
@@ -181,7 +182,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
                   <div className="wild-species" {...pressable(key)}>
                     <MonSprite sprite={spriteOf(lookOf(species))} />
                     <h2 className="mon-name">{speciesName(species)}</h2>
-                    {missing(species)}
+                    {mark(species)}
                     <TypeTags types={speciesTypes(species)} />
                     <small>{sites === 1 ? 'En 1 sitio' : `En ${sites} sitios`}</small>
                     {more(key, species, min)}

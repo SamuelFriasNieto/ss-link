@@ -11,6 +11,7 @@ export { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 export { type Shows, useShows } from './shows';
 export { Hp, PartyList } from './PartyList';
 export { Person, type PersonProps } from './Person';
+export { type DexState, PokeBallMark } from './PokeBallMark';
 export { usePin } from './usePin';
 export { useGameNames } from './useGameNames';
 export { MonFieldsPicker } from './MonFieldsPicker';

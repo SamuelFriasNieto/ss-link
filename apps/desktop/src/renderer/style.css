@@ -1349,7 +1349,7 @@ button.person-name:focus-visible::after {
   margin-bottom: 10px;
 }
 
-/* Una especie: sprite, nombre, si te falta y probabilidad; debajo, los tipos y los niveles. Lo que se abre, después y a todo lo ancho. */
+/* Una especie: sprite, nombre, la Poké Ball de la Pokédex y probabilidad; debajo, los tipos y los niveles. Lo que se abre, después y a todo lo ancho. */
 .wild-mon,
 .wild-species {
   display: grid;
@@ -1395,9 +1395,24 @@ button.person-name:focus-visible::after {
   grid-row: 1;
 }
 
-.wild-missing {
-  color: var(--accent);
-  font-size: 13px;
+/* La Poké Ball de la Pokédex: llena si está capturado, hueca si solo visto (ADR 0061). */
+.dex-mark {
+  stroke: var(--text);
+  stroke-width: 1.2;
+}
+
+.dex-caught .dex-top {
+  fill: var(--ball-red);
+}
+
+.dex-caught .dex-bottom,
+.dex-caught .dex-button {
+  fill: var(--ball-white);
+}
+
+.dex-seen {
+  fill: none;
+  stroke: var(--muted);
 }
 
 .wild-chance {
