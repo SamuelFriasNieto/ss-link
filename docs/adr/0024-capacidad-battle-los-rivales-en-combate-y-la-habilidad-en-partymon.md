@@ -46,4 +46,4 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
 - Otros juegos solo necesitan un motor que ofrezca `BATTLE`; las funcionalidades lo consumen sin saber de qué juego viene.
 - Quien construya un `PartyMon` a mano (tests, `testing`) debe dar la habilidad.
 - La habilidad solo se ve en la tarjeta propia y en la del rival en combate; en la tarjeta de otro jugador no, hasta que se decida ampliar el formato de red con otro ADR.
-- Las posiciones dentro de la estructura son del programa (`game.json`, ADR 0008). Están comprobadas en HeartGold EU, SoulSilver ES, Platino ES y EN y Diamante ES: son las mismas.
+- Las posiciones dentro de la estructura son del programa (`game.json`, ADR 0008). Están comprobadas en HeartGold EU, SoulSilver ES, Platino ES y EN, Diamante ES y Perla EN: son las mismas.

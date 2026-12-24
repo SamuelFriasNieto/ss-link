@@ -77,7 +77,7 @@ export class FakeGame {
   ) {
     this.off = program.field!;
     this.slot = program.object!.size;
-    this.commands = program.commands!;
+    this.commands = program.commands![0];
     this.followMon = program.followMon ? this.off.followMon : null;
     this.fieldOverlay = fakeFieldOverlay(overlay);
     const code = (at: number, text: string) => text.split(' ').forEach((h, i) => this.dv.setUint16(at - MAIN.base + i * 2, parseInt(h, 16), true));

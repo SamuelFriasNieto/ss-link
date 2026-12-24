@@ -9,7 +9,7 @@ La tarjeta de un Pokémon enseña sus movimientos (ADR 0041), su habilidad y su 
 ## Decisión
 
 - Capacidad nueva `GAME_TEXT` (`pokemon.game-text`) en la familia: `names(kind)` da los nombres de movimientos, habilidades u objetos tal como los escribe la ROM, o null. La ofrece cada motor.
-- La familia sabe leer los archivos de mensajes de la 4.ª generación (`gen4/msg.ts`); el motor de la 4.ª generación sabe dónde están, por programa (`textFiles` y `archives` en su `game.json`; iguales en todas las versiones comprobadas: HeartGold EU, SoulSilver ES y Platino ES y EN; Diamante, solo ES).
+- La familia sabe leer los archivos de mensajes de la 4.ª generación (`gen4/msg.ts`); el motor de la 4.ª generación sabe dónde están, por programa (`textFiles` y `archives` en su `game.json`; iguales en todas las versiones comprobadas: HeartGold EU, SoulSilver ES y Platino ES y EN; Diamante, solo ES; Perla, solo EN).
 - Los nombres llegan a la interfaz por el canal de cada funcionalidad, como los iconos (ADR 0035): la interfaz los pide una vez (`useGameNames`) y la lógica los contesta (`serveNames`).
 - Además de contestar la petición, la lógica de cada funcionalidad **manda los nombres al activarse**, para que un cambio de ROM los renueve. En la ventana hay **un almacén por ventana**, compartido por todos los paneles, que acepta respuestas no pedidas y se pide solo al montarse.
 - Respaldo: mientras no llegan, o si falta uno, las listas de la app; si tampoco, el número, salvo en los objetos: un objeto desconocido no se enseña.

@@ -39,7 +39,7 @@ packages/
   core/                      núcleo: puertos, capacidades, eventos, sesión (no sabe nada de juegos)
   systems/nds/               Nintendo DS: mapa de memoria, cabecera de ROM y sus archivos
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
-  engines/pokemon-gen4/      HeartGold/SoulSilver, Platino y Diamante: código + versions/*.json (datos de cada versión)
+  engines/pokemon-gen4/      HeartGold/SoulSilver, Platino y Diamante/Perla: código + versions/*.json (datos de cada versión)
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
@@ -126,7 +126,7 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX -
 
 ### Experiencia para el resto del equipo
 
-Con HeartGold, SoulSilver, Platino o Diamante, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
+Con HeartGold, SoulSilver, Platino, Diamante o Perla, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
 
 - El juego hace el resto: el mensaje de cada uno, los niveles, los movimientos y las evoluciones.
 - Los puntos de esfuerzo van enteros. Los huevos, los debilitados y los de nivel 100 no ganan nada.
@@ -139,25 +139,25 @@ En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un códi
 
 **Pokémon Platino.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), la experiencia para el resto del equipo y el tope de nivel, la sala, el chat, y el equipo y el sitio de tus amigos, también si ellos juegan a HeartGold o SoulSilver. A quien juega a Platino como tú lo ves además en el mapa y le puedes hablar con la A y retarlo a un combate, aunque su juego esté en otro idioma (en el Subsuelo no). Con otro jugador de Platino puedes hacer la historia en pareja: los líderes, el rival, los jefes del Team Galaxia y los entrenadores corrientes. También los combates en pareja contra entrenadores, y la Liga: si los dos habláis con el mismo miembro, lucháis juntos y cuenta en las dos partidas. Se puede elegir la dificultad y el nivel de los contrarios, en pareja y a solas. Y los salvajes en pareja: si tu pareja está cerca cuando te sale uno en la hierba o en el agua, entra sola y lucháis contra dos, que podéis capturar. Con el Pokéradar en marcha, un Repelente puesto o en el Gran Pantano, cada uno sigue a solas.
 
-**Pokémon Diamante.** De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), el sonido a su ritmo, la experiencia para el resto del equipo y el tope de nivel, la sala, el chat, y el equipo y el sitio de tus amigos, jueguen a lo que jueguen. A quien juega a Diamante o a Platino lo ves además en el mapa y le puedes hablar con la A. Con quien juega a Diamante puedes hacer la historia en pareja, con los combates contra entrenadores y la Liga; con quien juega a Platino, no. Se puede elegir la dificultad y el nivel de los contrarios, en pareja y a solas. Los líderes, el Alto Mando y Cintia no llevan Pokémon de más con ninguna dificultad, porque en Diamante solo tienen un equipo; sus niveles sí se ajustan. También hay salvajes en pareja, como en Platino, y puedes retar a un combate a quien juega a Diamante (en el Subsuelo no); a quien juega a Platino, no.
+**Pokémon Diamante y Perla.** Son el mismo juego con otros Pokémon salvajes, y se juega con uno y otro en la misma sala. De momento se juega con «Tu equipo», «Rival en combate», «Salvajes» (con el enjambre de hoy, el Pokéradar y los Pokémon del día), el sonido a su ritmo, la experiencia para el resto del equipo y el tope de nivel, la sala, el chat, y el equipo y el sitio de tus amigos, jueguen a lo que jueguen. A quien juega a Diamante, a Perla o a Platino lo ves además en el mapa y le puedes hablar con la A. Con quien juega a Diamante o a Perla puedes hacer la historia en pareja, con los combates contra entrenadores y la Liga; con quien juega a Platino, no. Se puede elegir la dificultad y el nivel de los contrarios, en pareja y a solas. Los líderes, el Alto Mando y Cintia no llevan Pokémon de más con ninguna dificultad, porque en estos juegos solo tienen un equipo; sus niveles sí se ajustan. También hay salvajes en pareja, como en Platino, y puedes retar a un combate a quien juega a Diamante o a Perla (en el Subsuelo no); a quien juega a Platino, no.
 
-**Amigos en el mapa.** Con HeartGold, SoulSilver, Platino o Diamante, en cualquier idioma que la app reconozca, los demás jugadores de la sala que estén en tu región andan por tu juego como un personaje más. En HeartGold y SoulSilver, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
+**Amigos en el mapa.** Con HeartGold, SoulSilver, Platino, Diamante o Perla, en cualquier idioma que la app reconozca, los demás jugadores de la sala que estén en tu región andan por tu juego como un personaje más. En HeartGold y SoulSilver, con su Pokémon detrás, variocolor incluido. Los ves si están en tu mapa o, en exteriores, a 20 casillas como mucho. Los puedes atravesar. Todos los de la sala se ven siempre: a la sala solo se entra con el código.
 
 - Mientras estás en un menú, un diálogo o un combate, desaparecen y luego vuelven. Así nunca se quedan en tu partida guardada.
 - Al que hace Surf se le ve en el agua, sobre su Pokémon de Surf. Al que usa Vuelo no se le ve mientras vuela: aparece donde llega. En bici, haciendo Surf o donde el juego no deja sacar al Pokémon, se le ve sin él.
 - **Emotes:** las teclas 1 a 8 o el stick derecho del mando. Sale un bocadillo sobre tu personaje durante 2 segundos, y los demás lo ven si te tienen a la vista.
 - **Seguir:** en el panel **Sala**, junto a cada amigo. Sale arriba del juego una etiqueta con dónde está («Ana · 11 casillas», «en otro mapa», «juega a…») y una flecha de su color: sobre su cabeza si le ves, o en el borde de la pantalla, hacia donde está. Puedes seguir a varios a la vez.
 
-**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver, a Platino si tú juegas a Platino, o a Diamante si tú juegas a Diamante. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo (en Platino y Diamante, el rival y el Team Galaxia; y en Platino, Lectro y Fausto en la Zona de Combate): lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
+**La historia en pareja.** En el panel **Amigos**, pulsa **Emparejar** junto a un amigo que también juegue a HeartGold o SoulSilver, a Platino si tú juegas a Platino, o a Diamante o Perla si tú juegas a uno de los dos. Si acepta, sois pareja en esas dos partidas. Cuando uno vence a un líder de gimnasio, la partida del otro recibe la medalla, la MT y lo que pasa después en la historia, aunque no esté conectado en ese momento (si quien lo venció ha guardado). También cuentan el rival, el Team Rocket, las chicas kimono y Rojo (en Platino, Diamante y Perla, el rival y el Team Galaxia; y en Platino, Lectro y Fausto en la Zona de Combate): lo que haya ganado uno, el otro ya no tiene que pelearlo si aún no está delante.
 
 - Te llega cuando tu personaje está libre en el mapa, y el panel te lo dice. **Guarda dentro del juego para conservarlo.** Si sales sin guardar, solo te vuelve a llegar lo que tu pareja sí haya guardado: si no guarda ninguno, los dos volvéis a ese momento.
 - Nunca te quita nada de lo que ya tienes, pero una vez guardado no se puede deshacer.
 - La pareja se recuerda en este PC, para esa partida. **Deshacer pareja** deja de compartir; lo que ya tienes se queda.
 - Si vas por detrás, algunos te esperan hasta que llegas a ese punto de la historia, para que no te saltes nada que haga falta, como Surf.
-- El Alto Mando y el Campeón no se comparten: cada uno gana su Liga. En Platino, tampoco lo que pasa en la cima del Monte Corona y en el Mundo Distorsión. En Diamante, en la cima sí se comparte la victoria contra Helio, pero a Dialga se enfrenta cada uno en su partida.
+- El Alto Mando y el Campeón no se comparten: cada uno gana su Liga. En Platino, tampoco lo que pasa en la cima del Monte Corona y en el Mundo Distorsión. En Diamante y Perla, en la cima sí se comparte la victoria contra Helio, pero a Dialga o a Palkia se enfrenta cada uno en su partida.
 - Los entrenadores que vence uno por las rutas y los gimnasios dejan de retar al otro.
 
-En Platino, al recibir a Brega, a Mananti o a Acerón, la historia sigue en la puerta de su gimnasio: el panel te dice en cuál tienes que entrar y volver a salir. Con Helio en Pueblo Caelestis pasa lo mismo en las ruinas; Surf (MO03) lo recibes en el momento. En Diamante pasa con Brega, Fantina y Acerón.
+En Platino, al recibir a Brega, a Mananti o a Acerón, la historia sigue en la puerta de su gimnasio: el panel te dice en cuál tienes que entrar y volver a salir. Con Helio en Pueblo Caelestis pasa lo mismo en las ruinas; Surf (MO03) lo recibes en el momento. En Diamante y Perla pasa con Brega, Fantina y Acerón.
 
 **Combates en pareja.** Con tu pareja en la sala, cuando a uno de los dos lo reta un entrenador, al otro le sale **¿Te unes?**, esté donde esté. Si acepta, pelead juntos un combate doble: cada uno con sus tres primeros Pokémon que puedan luchar, y manejando solo los suyos. El que fue retado espera en su mapa como mucho un minuto, y puede pulsar **Pelear a solas**.
 
@@ -167,7 +167,7 @@ En Platino, al recibir a Brega, a Mananti o a Acerón, la historia sigue en la p
 - **Unirme siempre sin preguntar** se recuerda con la pareja. Se quita con **Preguntarme antes**, debajo de ella.
 - Si se corta la conexión menos de 20 segundos, solo hay que esperar. Si se va el compañero, el juego elige por sus Pokémon hasta el final. Si se va el que fue retado, el compañero vuelve a su mapa como estaba.
 - No se unen el primer combate contra el rival, los que el juego deja perder ni los que ya llevan a alguien de la historia a tu lado, como Lance.
-- En Platino y Diamante, mientras alguien de la historia camina contigo (como en el Bosque Vetusto) tus combates son los del juego, y tampoco te puedes unir a los de tu pareja: el panel te lo dice.
+- En Platino, Diamante y Perla, mientras alguien de la historia camina contigo (como en el Bosque Vetusto) tus combates son los del juego, y tampoco te puedes unir a los de tu pareja: el panel te lo dice.
 
 El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
 
@@ -244,7 +244,7 @@ python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 
 ### Quién está en el campo en un combate
 
-`BATTLE` dice qué Pokémon de cada bando está en el campo. En HG/SS es un byte por combatiente en el contexto del combate (`battleContext.selected` en el `game.json` de su programa, `+0x219C`, igual en Platino y Diamante: jugador, rival, jugador 2, rival 2). Otro juego de la 4.ª generación tiene el mismo campo en otro sitio, y se encuentra igual:
+`BATTLE` dice qué Pokémon de cada bando está en el campo. En HG/SS es un byte por combatiente en el contexto del combate (`battleContext.selected` en el `game.json` de su programa, `+0x219C`, igual en Platino, Diamante y Perla: jugador, rival, jugador 2, rival 2). Otro juego de la 4.ª generación tiene el mismo campo en otro sitio, y se encuentra igual:
 
 ```bash
 pnpm --filter @ss-link/tools battle -- "ruta/a/la.rom.nds" copia.sav --dificultad Harder --buscar
@@ -258,11 +258,11 @@ Contra Pegaso con `Harder`, tu primer Pokémon, reforzado solo en la memoria, tu
 
 Usa copias de partidas pasadas la introducción. Las herramientas preparan en memoria el equipo, la posición y el progreso que necesitan. En `duo-battle` las dos ROMs deben ser del mismo programa. En `story` y `overworld` se simula al compañero y se puede comprobar la compatibilidad con otra ROM usando `--rom-b <rom>`. Para comprobar las escenas de historia, ejecuta `pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav>`.
 
-En Platino y Diamante, `battle` cambia su propia copia de la partida para continuar delante de un entrenador de la Ruta 203, y no admite `--dificultad`, `--buscar` ni `--exp`.
+En Platino, Diamante y Perla, `battle` cambia su propia copia de la partida para continuar delante de un entrenador de la Ruta 203, y no admite `--dificultad`, `--buscar` ni `--exp`.
 
 ## Comprobar la partida guardada
 
-`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS, Platino y Diamante. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.
+`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS, Platino, Diamante y Perla. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.
 
 ```bash
 pnpm --filter @ss-link/tools saves -- "ruta/a/la.rom.nds" copia.sav [--capturas carpeta]
@@ -271,7 +271,7 @@ pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.nds" copia.sav gym-chuck ro
 
 ## Comprobar la memoria libre
 
-El código de ss-link va en la memoria que el juego declara libre (ADR 0028). Antes de meter nada en otro juego de la 4.ª generación, `tools/free-memory` comprueba con el juego real que nadie más la usa: la llena de marcas y mira si siguen tras andar, abrir los menús, guardar, un combate y un cambio de mapa. También pide al juego una función que solo mira y comprueba lo que contesta. En Platino y Diamante el cambio de mapa es el de perder el combate, así que usa una partida con poco equipo.
+El código de ss-link va en la memoria que el juego declara libre (ADR 0028). Antes de meter nada en otro juego de la 4.ª generación, `tools/free-memory` comprueba con el juego real que nadie más la usa: la llena de marcas y mira si siguen tras andar, abrir los menús, guardar, un combate y un cambio de mapa. También pide al juego una función que solo mira y comprueba lo que contesta. En Platino, Diamante y Perla el cambio de mapa es el de perder el combate, así que usa una partida con poco equipo.
 
 ```bash
 pnpm --filter @ss-link/tools free-memory -- "ruta/a/la.rom.nds" copia.sav [--casos menus,guardar,combate] [--capturas carpeta]
@@ -279,7 +279,7 @@ pnpm --filter @ss-link/tools free-memory -- "ruta/a/la.rom.nds" copia.sav [--cas
 
 ## Comprobar los amigos en el mapa
 
-Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio. Vale también para Platino y Diamante, sin lo del Pokémon que sigue; con `--casilla mapa,x,y` empieza en otro sitio.
+Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio. Vale también para Platino, Diamante y Perla, sin lo del Pokémon que sigue; con `--casilla mapa,x,y` empieza en otro sitio.
 
 ```bash
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas" --dialogo --interaccion
@@ -312,7 +312,7 @@ pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida [--
 
 ## Comprobar los nombres del juego
 
-Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros, y cuántos mapas (540 en HG/SS, 593 en Platino, 559 en Diamante) tienen sitio (#135), con el de unos cuantos:
+Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros, y cuántos mapas (540 en HG/SS, 593 en Platino, 559 en Diamante y Perla) tienen sitio (#135), con el de unos cuantos:
 
 ```bash
 pnpm --filter @ss-link/tools names -- "ruta/a/la.rom.nds"

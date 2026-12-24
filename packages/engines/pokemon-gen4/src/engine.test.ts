@@ -15,7 +15,7 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = (sha1: string, gameCode: string): RomInfo => ({ sha1, header: { title: 'POKEMON SS', gameCode }, systemId: 'nds' });
 
 test('el catálogo identifica también por prefijo y respeta la huella exacta', () => {
-  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum', 'diamond']);
+  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum', 'diamond', 'pearl']);
   expect(gen4Engine.identify(rom(SS_ES_SHA1, 'IPKE'))?.gameId).toBe('soul-silver');
   expect(gen4Engine.identify(rom('', 'IPKJ'))?.gameId).toBe('heart-gold');
   expect(gen4Engine.identify(rom('', 'IPGS'))?.gameId).toBe('soul-silver');
@@ -63,6 +63,12 @@ describe('versiones', () => {
 test('Diamante España está en los datos', () => {
   expect(loadVersions().find((v) => v.id === 'diamond-es')).toMatchObject({
     gameId: 'diamond', gameCode: 'ADAS', language: 'es', sha1: 'ce2595eba1e23eacb37056598319619f81aefc29', saveBlockPointer: 0x02107160, saveBlock: { party: 0x2a4, location: 0x144c }, battlePointer: 0x021c4a5c,
+  });
+});
+
+test('Perla Europa (inglés) está en los datos', () => {
+  expect(loadVersions().find((v) => v.id === 'pearl-en')).toMatchObject({
+    gameId: 'pearl', gameCode: 'APAE', language: 'en', sha1: 'b5652db288c75417de159d93d297689c885dbbd1', saveBlockPointer: 0x02106fc0, saveBlock: { party: 0x2a4, location: 0x144c }, battlePointer: 0x021c48bc,
   });
 });
 
@@ -131,8 +137,14 @@ describe('Diamante', () => {
     expect(identifyGen4(rom('otra', 'ADAE'), v)).toMatchObject({ gameId: 'diamond', level: 'prefix', versionId: null, label: 'Pokémon Diamante (ADAE)' });
   });
 
-  test('Perla no se anuncia hasta probarla con su ROM (#276)', () => {
-    expect(identifyGen4(rom('otra', 'APAS'), v)).toBeNull();
+});
+
+describe('Perla', () => {
+  const v = loadVersions();
+
+  test('se reconoce como otro juego, también de otra región', () => {
+    expect(identifyGen4(rom('b5652db288c75417de159d93d297689c885dbbd1', 'APAE'), v)).toMatchObject({ gameId: 'pearl', level: 'exact', versionId: 'pearl-en' });
+    expect(identifyGen4(rom('otra', 'APAS'), v)).toMatchObject({ gameId: 'pearl', level: 'prefix', versionId: null, label: 'Pokémon Perla (APAS)' });
   });
 });
 

@@ -994,4 +994,14 @@ describe('Diamante: como Platino, con sus números (#272)', () => {
       expect(game.friends).toHaveLength(left);
     }
   });
+
+  // Perla Europa (721) no trae la última orden de Diamante España (722); las demás son las mismas (#276).
+  test.each([[721, 1], [722, 1], [720, 0], [723, 0]])('al hablar en una edición con %i órdenes quedan %i', (commands, left) => {
+    const { play, game } = start(undefined, undefined, dp);
+    play(15, { lucas });
+    game.talk({ number: 2, files: ['16 00 2c 00 05 00 31 00 02 00'] });
+    game.spoilScript('commands', commands);
+    play(10, { lucas });
+    expect(game.friends).toHaveLength(left);
+  });
 });

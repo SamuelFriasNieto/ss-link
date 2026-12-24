@@ -21,6 +21,8 @@ export const PACKET = {
   action: 23,
   /** Lo que cada uno dice de sí mismo al empezar (su ficha, su equipo…); y entre medias, los rivales, que los manda el retado. */
   firstOwn: 24,
+  /** El primero de esos: la versión del combate de su juego, que solo sirve para elegir quién lo lleva (`takeIn`). */
+  version: 24,
   firstFoes: 29,
   lastOwn: 33,
   /**
@@ -102,6 +104,9 @@ export interface Ready {
 /**
  * Saca de `inbox` los que el juego puede recibir ya, sin saltarse el orden, y los pone como los espera. Tras un «todos han
  * llegado» no va nada más: el juego da un paso por fotograma y tiene que verlo antes que el siguiente.
+ *
+ * El juego da el combate a quien tenga la versión más nueva y, si empatan, al jugador 0. Entre dos ediciones o idiomas podría
+ * tocarle al compañero, y aquí lo lleva siempre el retado: la versión llega a cero de los dos (ADR 0038).
  */
 export function takeIn(inbox: GamePacket[], ready: Ready): { bytes: Uint8Array; pause: boolean } {
   const parts: GamePacket[] = [];
@@ -126,7 +131,7 @@ export function takeIn(inbox: GamePacket[], ready: Ready): { bytes: Uint8Array; 
     dv.setUint16(at, from, true);
     dv.setUint16(at + 2, type, true);
     dv.setUint16(at + 4, data.length, true);
-    bytes.set(data, at + 8);
+    if (type !== PACKET.version) bytes.set(data, at + 8);
     at += (data.length + 11) & ~3;
   }
   return { bytes, pause };
