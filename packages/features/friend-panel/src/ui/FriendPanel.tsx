@@ -141,7 +141,7 @@ function BattleDialog({ battle, partner, send }: { battle: DuoBattlePanel; partn
           <button type="button" onClick={no}>
             Ahora no
           </button>
-          <button type="button" onClick={() => send({ t: 'battle-answer', yes: true, always })}>
+          <button type="button" className="primary" onClick={() => send({ t: 'battle-answer', yes: true, always })}>
             Unirme
           </button>
         </div>
@@ -195,7 +195,7 @@ function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: 
           <button type="button" onClick={no}>
             Rechazar
           </button>
-          <button type="button" onClick={() => send({ t: 'duo-answer', yes: true })}>
+          <button type="button" className="primary" onClick={() => send({ t: 'duo-answer', yes: true })}>
             Aceptar
           </button>
         </div>
@@ -398,7 +398,7 @@ function Options({ friend, limits, send, close }: {
       {reason && <p role="status">{reason}</p>}
       <div className="actions">
         <button onClick={close}>Cancelar</button>
-        <button disabled={!!reason} onClick={submit}>Enviar reto</button>
+        <button className="primary" disabled={!!reason} onClick={submit}>Enviar reto</button>
       </div>
     </Dialog>
   );
@@ -414,7 +414,7 @@ function ChallengeDialog({ msg, send }: { msg: FriendPanelMsg; send: Send }) {
       {d.reason && <p role="status">{d.reason}</p>}
       <div className="actions">
         <button onClick={close}>Cancelar</button>
-        <button disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>Combate</button>
+        <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>Combate</button>
       </div>
     </Dialog>
   );
@@ -429,7 +429,7 @@ function ChallengeDialog({ msg, send }: { msg: FriendPanelMsg; send: Send }) {
       <div className="actions">
         {incoming ? <>
           <button onClick={() => answer(false)}>Rechazar</button>
-          <button onClick={() => answer(true)}>Aceptar</button>
+          <button className="primary" onClick={() => answer(true)}>Aceptar</button>
         </> : <button onClick={close}>Cancelar reto</button>}
       </div>
     </Dialog>

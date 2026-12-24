@@ -1,93 +1,131 @@
-/* Los temas (themes.ts). Cada uno define los mismos colores; un test comprueba que no falte ninguno y que se lean. */
+/* La letra, incluida en la app (src/build/fonts.ts). */
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-weight: 500;
+  src: url('m-plus-rounded-1c-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'M PLUS Rounded 1c';
+  font-weight: 800;
+  src: url('m-plus-rounded-1c-latin-800-normal.woff2') format('woff2');
+}
+
+/*
+ * Los temas (themes.ts). Cada uno define los mismos colores; un test comprueba que no falte ninguno y que se lean.
+ * `bg` es el fondo, donde está el juego, y se distingue de los paneles sin bordes; `accent`, el del botón principal.
+ */
 :root,
 [data-theme='night'] {
   color-scheme: dark;
-  --bg: #15171c;
-  --panel: #1c1f26;
-  --well: #11131a;
-  --line: #2a2e37;
-  --border: #3a4052;
-  --control: #2b3040;
-  --control-hover: #353b4f;
-  --hover: #262a34;
-  --text: #e6e8ee;
-  --muted: #9aa1ad;
-  --accent: #7c9cff;
+  --bg: #192331;
+  --panel: #283546;
+  --well: #1f2b3a;
+  --line: #35455b;
+  --border: #4d607a;
+  --control: #35455b;
+  --control-hover: #415470;
+  --hover: #304055;
+  --text: #edf3fa;
+  --muted: #a9b9cc;
+  --accent: #a9caff;
+  --on-accent: #16243a;
+}
+
+[data-theme='silver'] {
+  color-scheme: light;
+  --bg: #d3dde8;
+  --panel: #fafbfd;
+  --well: #e9eef4;
+  --line: #dbe3ec;
+  --border: #b4c3d4;
+  --control: #e4eaf2;
+  --control-hover: #d6dfea;
+  --hover: #eff3f8;
+  --text: #1f2c3d;
+  --muted: #46566a;
+  --accent: #2f5fa8;
+  --on-accent: #ffffff;
 }
 
 [data-theme='coal'] {
   color-scheme: dark;
   --bg: #000000;
-  --panel: #111111;
-  --well: #080808;
-  --line: #262626;
-  --border: #3d3d3d;
-  --control: #222222;
-  --control-hover: #303030;
-  --hover: #1c1c1c;
+  --panel: #161616;
+  --well: #0b0b0b;
+  --line: #2a2a2a;
+  --border: #444444;
+  --control: #292929;
+  --control-hover: #373737;
+  --hover: #202020;
   --text: #ededed;
-  --muted: #a3a3a3;
+  --muted: #a9a9a9;
   --accent: #e0e0e0;
+  --on-accent: #141414;
 }
 
 [data-theme='forest'] {
   color-scheme: dark;
-  --bg: #111a15;
-  --panel: #18231d;
-  --well: #0c1410;
-  --line: #26362d;
-  --border: #36503f;
-  --control: #243a2d;
-  --control-hover: #2e4939;
-  --hover: #1f2e26;
+  --bg: #101c16;
+  --panel: #1c2d24;
+  --well: #14221b;
+  --line: #2b4337;
+  --border: #3f5f4e;
+  --control: #294436;
+  --control-hover: #345544;
+  --hover: #24392e;
   --text: #e3eee7;
-  --muted: #95aa9d;
-  --accent: #6fd39a;
+  --muted: #9fb5a7;
+  --accent: #7fdba6;
+  --on-accent: #0f2418;
 }
 
 [data-theme='grape'] {
   color-scheme: dark;
-  --bg: #1a1424;
-  --panel: #231b31;
-  --well: #130e1b;
-  --line: #34294a;
-  --border: #4b3b69;
-  --control: #35294d;
-  --control-hover: #43345f;
-  --hover: #2c223e;
+  --bg: #1c1530;
+  --panel: #2b2143;
+  --well: #221a37;
+  --line: #3f3160;
+  --border: #57457f;
+  --control: #3d2f5e;
+  --control-hover: #4c3b73;
+  --hover: #352952;
   --text: #ece6f5;
-  --muted: #a99dbd;
-  --accent: #b48cff;
+  --muted: #b3a7c9;
+  --accent: #c6a8ff;
+  --on-accent: #23163d;
 }
 
 [data-theme='paper'] {
   color-scheme: light;
-  --bg: #f4efe4;
+  --bg: #eae1cf;
   --panel: #fffcf5;
-  --well: #efe8d9;
-  --line: #e0d7c4;
+  --well: #f4eddf;
+  --line: #e5dcc9;
   --border: #c9bda4;
-  --control: #ece3d0;
-  --control-hover: #e0d5bd;
-  --hover: #f0e9da;
+  --control: #efe6d4;
+  --control-hover: #e3d8c1;
+  --hover: #f7f1e5;
   --text: #2f2a20;
-  --muted: #665d4b;
-  --accent: #a34f1c;
+  --muted: #5f5645;
+  --accent: #9a4817;
+  --on-accent: #ffffff;
 }
 
 [data-theme='sky'] {
   color-scheme: light;
-  --bg: #eaf1f9;
+  --bg: #d8e7f7;
   --panel: #ffffff;
-  --well: #e3ecf6;
-  --line: #cfdcea;
+  --well: #eaf2fa;
+  --line: #d3e1f0;
   --border: #b1c4d9;
-  --control: #dfe9f4;
-  --control-hover: #cfddec;
-  --hover: #e9f0f8;
+  --control: #e0ebf6;
+  --control-hover: #cfdfef;
+  --hover: #eff5fb;
   --text: #1c2733;
-  --muted: #4e5f72;
+  --muted: #475a6e;
   --accent: #1f66c7;
+  --on-accent: #ffffff;
 }
 
 /* Los que solo cambian con claro u oscuro: light-dark(claro, oscuro), según el `color-scheme` del tema. */
@@ -97,17 +135,16 @@
   --warn: light-dark(#8a4b00, #f0b45a);
   --iv: light-dark(#0b7a70, #4fd1c5);
   --me: light-dark(#1f56b8, #8fb8ff);
-  --up: light-dark(#b3261e, #ff6b6b);
+  --up: light-dark(#b3261e, #ff7575);
   --down: light-dark(#1f5ab8, #6ea8ff);
   --error-bg: light-dark(#fbe0e0, #3a1f24);
   --error-text: light-dark(#9b1c1c, #ffb4b4);
   --info-bg: light-dark(#dbe6ff, #1d2a44);
-  --info-line: light-dark(#b0c5f3, #2f4470);
   --note-bg: light-dark(#fff0d1, #33291a);
-  --note-line: light-dark(#e2c387, #5a4422);
   --note-text: light-dark(#6b4300, #f0c98a);
   --picked: light-dark(#ccdafb, #3a4a6b);
-  --picked-line: light-dark(#8ba6e6, #4f6597);
+  --track: color-mix(in srgb, var(--text) 20%, transparent); /* el fondo de una barra */
+  --shadow: 0 14px 40px light-dark(#1f2c3d40, #00000080);
   --ball-red: light-dark(#d03a32, #ef5a50);
   --ball-white: light-dark(#ffffff, #f2f2f2);
   /* El rosa de la enfermera del Centro Pokémon: el botón de curar (ADR 0063). */
@@ -140,6 +177,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 body {
@@ -149,16 +188,17 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 system-ui, 'Segoe UI', sans-serif;
+  font: 500 14px/1.4 'M PLUS Rounded 1c', system-ui, 'Segoe UI', sans-serif;
+  accent-color: var(--accent);
 }
 
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
+  gap: 5px;
   align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--line);
+  padding: 10px 12px 0;
+  font-size: 13px; /* con la ventana de fábrica, la barra cabe en una línea */
 }
 
 .toolbar button,
@@ -166,21 +206,28 @@ body {
   display: flex;
   gap: 6px;
   align-items: center;
-  min-height: 32px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+
+.toolbar > button {
+  background: var(--panel);
+}
+
+.toolbar > button:hover {
+  background: var(--control-hover);
 }
 
 .toolbar .control {
-  padding: 0 8px;
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 18px;
 }
 
 .toolbar .control select {
   max-width: 150px;
   padding: 3px 0;
   background: var(--panel);
-  border: 0;
+  border-radius: 0;
 }
 
 .toolbar .extras {
@@ -194,32 +241,23 @@ body {
 }
 
 .toolbar .repel.on {
-  border-color: var(--warn);
+  box-shadow: inset 0 0 0 2px var(--warn);
 }
 
 .toolbar input[type='range'] {
   width: 60px;
   padding: 0;
-  accent-color: var(--accent);
-}
-
-.toolbar .divider {
-  align-self: stretch;
-  width: 1px;
-  margin: 2px 4px;
-  background: var(--line);
 }
 
 .toolbar .menu {
-  position: relative;
+  anchor-name: --menu;
+  anchor-scope: --menu;
   gap: 0;
   padding: 0;
 }
 
 .toolbar .menu > button {
-  min-height: 30px;
   background: none;
-  border: 0;
 }
 
 .toolbar .column-toggle {
@@ -230,24 +268,22 @@ body {
   color: var(--warn);
 }
 
-.toolbar :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
+/* Bajo su botón, alineado a la izquierda; si se sale de la ventana, a la derecha. */
 .popover {
-  position: absolute;
+  position: fixed;
+  position-anchor: --menu;
+  position-try-fallbacks: flip-inline;
   z-index: 10;
-  top: calc(100% + 6px);
-  left: 0;
+  top: calc(anchor(bottom) + 8px);
+  left: anchor(left);
   display: grid;
-  gap: 8px;
-  width: 260px;
-  padding: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  width: 280px;
+  padding: 16px;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px #0008;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
 }
 
 .popover label {
@@ -258,6 +294,7 @@ body {
 
 .popover input[type='range'] {
   flex: 1;
+  min-width: 0;
 }
 
 .popover p {
@@ -266,7 +303,7 @@ body {
 }
 
 .popover.states {
-  width: 300px;
+  width: 320px;
 }
 
 .popover .slots {
@@ -279,6 +316,7 @@ body {
   flex-direction: column;
   gap: 0;
   padding: 6px 2px;
+  border-radius: 14px;
   font-size: 12px;
 }
 
@@ -287,7 +325,8 @@ body {
 }
 
 .toolbar .slots button[aria-pressed='true'] {
-  border-color: var(--warn);
+  background: var(--picked);
+  color: var(--text);
 }
 
 .popover .actions {
@@ -318,14 +357,15 @@ body {
   flex: 1;
   min-width: 0;
   max-width: none;
-  padding: 3px 6px;
-  border: 1px solid var(--border);
+  padding: 6px 10px;
+  background: var(--control);
+  border-radius: 14px;
 }
 
 .popover.times {
   grid-template-columns: 1fr 1fr;
   gap: 6px;
-  width: 220px;
+  width: 250px;
 }
 
 .toolbar .times button {
@@ -333,7 +373,8 @@ body {
 }
 
 .toolbar .times button[aria-pressed='true'] {
-  border-color: var(--warn);
+  background: var(--picked);
+  color: var(--text);
 }
 
 .times > :first-child,
@@ -364,9 +405,10 @@ body {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  padding: 6px 12px;
+  margin: 10px 12px 0;
+  padding: 8px 8px 8px 16px;
   background: var(--info-bg);
-  border-bottom: 1px solid var(--info-line);
+  border-radius: 22px;
 }
 
 .update span {
@@ -377,11 +419,18 @@ body {
 button {
   background: var(--control);
   color: inherit;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 10px;
+  border: 0;
+  border-radius: 18px;
+  padding: 6px 14px;
   font: inherit;
+  font-weight: 800;
   cursor: pointer;
+}
+
+/* En la columna, más pequeños: hay varios en poco sitio. `:where` deja que cada panel los cambie. */
+:where(#side) button {
+  padding: 5px 11px;
+  font-size: 13px;
 }
 
 button:hover {
@@ -392,6 +441,21 @@ button:disabled {
   background: none;
   color: var(--disabled);
   cursor: default;
+}
+
+/* El botón principal: como mucho, uno por zona. */
+button.primary:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+button.primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 main {
@@ -453,7 +517,7 @@ main {
   margin: 0;
   padding: 8px 16px;
   background: #3a1f24e6;
-  border-radius: 8px;
+  border-radius: 18px;
   color: #ffb4b4;
   transform: translateX(-50%);
 }
@@ -474,13 +538,13 @@ main {
 #game .notice {
   max-width: 100%;
   margin: 0;
-  padding: 8px 12px;
+  padding: 8px 16px;
   font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
-  background: #15171ce6; /* sobre el juego, igual con cualquier tema */
-  color: #e6e8ee;
-  border-radius: 8px;
+  background: #192331e6; /* sobre el juego, igual con cualquier tema */
+  color: #edf3fa;
+  border-radius: 18px;
   animation: notice-in 0.2s ease-out, notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
 }
 
@@ -547,7 +611,6 @@ main {
   width: 0;
   height: 0;
   padding: 0;
-  border: 0;
   overflow: hidden;
   visibility: hidden;
 }
@@ -562,21 +625,25 @@ main {
 
 #side section {
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 10px 12px;
+  border-radius: 20px;
+  padding: 14px 16px;
+}
+
+/* Los grupos de dentro de un panel (los salvajes de cada sitio) no son otro panel. */
+#side section section {
+  background: none;
+  border-radius: 0;
+  padding: 0;
 }
 
 h2 {
   margin: 0 0 8px;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
 }
 
 .mono {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -590,12 +657,21 @@ h2 {
 
 input,
 select {
-  background: var(--well);
+  background: var(--control);
   color: inherit;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 3px 6px;
+  border: 0;
+  border-radius: 16px;
+  padding: 6px 12px;
   font: inherit;
+}
+
+/* El borde transparente separa la flecha del final. */
+select {
+  border-right: 8px solid transparent;
+}
+
+::placeholder {
+  color: var(--muted);
 }
 
 #root {
@@ -603,9 +679,9 @@ select {
 }
 
 .error {
-  margin: 8px 12px 0;
-  padding: 8px 12px;
-  border-radius: 6px;
+  margin: 10px 12px 0;
+  padding: 10px 16px;
+  border-radius: 18px;
   background: var(--error-bg);
   color: var(--error-text);
 }
@@ -613,7 +689,6 @@ select {
 /* El aviso de arriba de la columna: solo sale si algo del juego no va a funcionar. */
 #side .game-warning {
   background: var(--note-bg);
-  border-color: var(--note-line);
   color: var(--note-text);
 }
 
@@ -652,12 +727,10 @@ select {
 }
 
 .room-code {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  font-size: 15px;
-  letter-spacing: 0.12em;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--well);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   user-select: all;
 }
 
@@ -679,9 +752,8 @@ select {
 /* La pareja te espera ante un miembro de la Liga (ADR 0057): un aviso en el panel, sin diálogo */
 .awaits {
   margin: 4px 0 8px;
-  padding: 6px 8px;
-  border-left: 3px solid var(--accent);
-  border-radius: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
   background: var(--well);
 }
 
@@ -689,10 +761,10 @@ select {
 .chat-lines {
   list-style: none;
   margin: 0 0 8px;
-  padding: 6px 8px;
+  padding: 8px 12px;
   max-height: 220px;
   overflow-y: auto;
-  border-radius: 6px;
+  border-radius: 14px;
   background: var(--well);
   overflow-wrap: anywhere;
 }
@@ -722,7 +794,6 @@ select {
 
 .chat-notice {
   color: var(--muted);
-  font-style: italic;
 }
 
 .chat-failed {
@@ -741,7 +812,7 @@ select {
   gap: 2px;
   margin-top: 6px;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: 14px;
   background: var(--well);
 }
 
@@ -770,7 +841,7 @@ select {
   align-items: center;
   padding: 4px;
   cursor: default;
-  border-radius: 6px;
+  border-radius: 12px;
 }
 
 /* El hueco está desde el principio: al llegar los iconos no se mueve nada. Miden 32 px: se ven a su tamaño. */
@@ -824,7 +895,7 @@ select {
   height: 6px;
   border: 0;
   border-radius: 3px;
-  background: var(--well);
+  background: var(--track);
 }
 
 .hp::-webkit-meter-inner-element {
@@ -835,7 +906,7 @@ select {
   height: 6px;
   border: 0;
   border-radius: 3px;
-  background: var(--well);
+  background: var(--track);
 }
 
 .hp::-webkit-meter-optimum-value {
@@ -861,14 +932,23 @@ select {
 
 /* En el campo ahora mismo (el panel del rival). */
 .party-mon.active {
-  box-shadow: inset 3px 0 0 var(--accent);
+  position: relative;
+}
+
+.party-mon.active::before {
+  content: '';
+  position: absolute;
+  inset: 6px auto 6px -4px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 /* Los salvajes del mapa (wild-panel): el sprite a la izquierda, el nombre y debajo lo que puede llevar, y a la derecha
    los niveles y la probabilidad. Las columnas, iguales en todas las filas. */
 .wild-group h3 {
-  margin: 8px 0 2px;
-  font-size: 12px;
+  margin: 10px 0 4px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -883,7 +963,7 @@ select {
 .wild-mon:hover,
 .wild-mon:focus-visible {
   background: var(--hover);
-  border-radius: 6px;
+  border-radius: 12px;
   outline: none;
 }
 
@@ -894,8 +974,8 @@ select {
 
 /* Los objetos del mapa (item-panel): el nombre y, a la derecha, hacia dónde y a cuántos pasos. Los cogidos, tachados. */
 .item-group h3 {
-  margin: 8px 0 2px;
-  font-size: 12px;
+  margin: 10px 0 4px;
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -986,16 +1066,15 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 10px 2px 6px;
+  padding: 4px 12px 4px 8px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
-  transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
+  transition: box-shadow 0.15s, color 0.15s;
 }
 
 .heal-button:not([aria-disabled='true']):hover,
 .heal-button:not([aria-disabled='true']):focus-visible {
-  border-color: var(--nurse);
   color: var(--nurse);
   box-shadow: 0 0 0 3px var(--nurse-glow);
 }
@@ -1012,7 +1091,6 @@ select {
 
 .heal-button.healing {
   color: var(--nurse);
-  border-color: var(--nurse);
   animation: heal-glow 0.9s ease-in-out infinite alternate;
 }
 
@@ -1135,11 +1213,10 @@ select {
   top: anchor(bottom);
   position-try-fallbacks: flip-block;
   z-index: 10;
-  padding: 8px 10px;
-  background: var(--well);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+  padding: 14px 16px;
+  background: var(--panel);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
 }
 
 .mon-card-hint {
@@ -1181,7 +1258,6 @@ select {
 .mon-card-tabs button {
   padding: 4px 10px;
   background: none;
-  border: 0;
   border-bottom: 2px solid transparent;
   border-radius: 0;
   color: var(--muted);
@@ -1221,7 +1297,8 @@ select {
   width: 100%;
   padding: 4px;
   background: none;
-  border: 0;
+  border-radius: 12px;
+  font-weight: inherit;
   text-align: left;
 }
 
@@ -1249,9 +1326,8 @@ select {
 .learn-detail {
   margin: 2px 4px 6px;
   padding: 6px 8px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  background: var(--well);
+  border-radius: 12px;
 }
 
 /* La descripción se parte: no ensancha la tarjeta. */
@@ -1282,7 +1358,6 @@ select {
   margin: 4px 0;
   padding: 4px;
   background: none;
-  border: 0;
   color: var(--accent);
 }
 
@@ -1367,7 +1442,6 @@ select {
 }
 
 .mon-card-table td.mon-card-nature {
-  font-family: system-ui, 'Segoe UI', sans-serif;
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
@@ -1390,11 +1464,11 @@ p.mon-card-nature {
 }
 
 /* Los movimientos de la tarjeta: dos columnas, nombre y PP (MonSummary). */
-.mon-card-moves {
+#side .mon-card-moves {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 12px;
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1459,7 +1533,7 @@ p.mon-card-nature {
 
 .chart-switch button {
   display: flex;
-  padding: 2px 5px;
+  padding: 4px 8px;
   border-radius: 0;
   color: var(--muted);
 }
@@ -1469,18 +1543,16 @@ p.mon-card-nature {
 }
 
 .chart-switch button:first-child {
-  border-radius: 6px 0 0 6px;
+  border-radius: 12px 0 0 12px;
 }
 
 .chart-switch button:last-child {
-  border-radius: 0 6px 6px 0;
-  border-left: none;
+  border-radius: 0 12px 12px 0;
 }
 
 .chart-switch button[aria-pressed='true'] {
   background: var(--picked);
   color: var(--text);
-  border-color: var(--picked-line);
 }
 
 .mon-card-table tfoot th,
@@ -1549,7 +1621,7 @@ p.mon-card-nature {
 }
 
 .bar-track {
-  fill: var(--hover);
+  fill: var(--track);
 }
 
 .bar-iv {
@@ -1576,6 +1648,7 @@ p.mon-card-nature {
 /* En el panel del rival la tarjeta no flota: va en su sitio, abierta, y con las gráficas debajo cabe en la columna. */
 .encounter .mon-card {
   position: static;
+  padding: 0;
   box-shadow: none;
 }
 
@@ -1632,10 +1705,6 @@ p.mon-card-nature {
   text-align: left;
 }
 
-.mon-card-bars th[scope='row'] {
-  font-family: system-ui, 'Segoe UI', sans-serif;
-}
-
 .mon-card-bars tr.nat-up th {
   color: var(--up);
 }
@@ -1655,15 +1724,14 @@ p.mon-card-nature {
 
 .modal {
   display: grid;
-  gap: 10px;
+  gap: 12px;
   width: min(520px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   overflow: auto;
-  padding: 16px;
+  padding: 24px;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px #0008;
+  border-radius: 26px;
+  box-shadow: var(--shadow);
 }
 
 .modal:focus {
@@ -1672,12 +1740,12 @@ p.mon-card-nature {
 
 .modal h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 20px;
 }
 
 .modal p {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .modal .actions {
@@ -1703,17 +1771,15 @@ p.mon-card-nature {
 .settings .tabs {
   display: flex;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   background: var(--well);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 22px;
 }
 
 .settings [role='tab'] {
   flex: 1;
   padding: 4px 6px;
   background: none;
-  border-color: transparent;
   color: var(--muted);
 }
 
@@ -1722,13 +1788,13 @@ p.mon-card-nature {
 }
 
 .settings [role='tab'][aria-selected='true'] {
-  background: var(--control);
-  border-color: var(--border);
+  background: var(--picked);
   color: inherit;
 }
 
 .settings .panel {
   overflow: auto;
+  padding-right: 6px;
 }
 
 .settings .actions {
@@ -1784,9 +1850,9 @@ p.mon-card-nature {
   display: grid;
   gap: 8px;
   margin: 0;
-  padding: 8px 10px 10px;
+  padding: 10px 14px 14px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 16px;
 }
 
 .encounter-settings-group legend {
@@ -1829,8 +1895,8 @@ p.mon-card-nature {
 }
 
 .settings h3 {
-  margin: 14px 0 6px;
-  font-size: 13px;
+  margin: 18px 0 8px;
+  font-size: 15px;
 }
 
 .settings h3:first-child {
@@ -1850,7 +1916,6 @@ p.mon-card-nature {
 
 .layout input {
   margin: 0;
-  accent-color: var(--accent);
 }
 
 .layout p {
@@ -1875,10 +1940,9 @@ p.mon-card-nature {
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 4px 8px;
+  padding: 6px 8px 6px 14px;
   background: var(--well);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 16px;
   cursor: grab;
 }
 
@@ -1935,8 +1999,7 @@ p.mon-card-nature {
 }
 
 .themes button[aria-pressed='true'] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* La muestra: el fondo del tema, con un panel y su color. */
@@ -1949,15 +2012,14 @@ p.mon-card-nature {
   padding: 5px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .themes [data-theme] i {
   flex: 1;
   height: 100%;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 3px;
+  border-radius: 5px;
 }
 
 .themes [data-theme] i:last-child {
@@ -1997,16 +2059,11 @@ p.mon-card-nature {
 
 .controls button[aria-pressed='true'] {
   color: var(--warn);
-  border-color: var(--warn);
+  box-shadow: inset 0 0 0 2px var(--warn);
 }
 
 .controls tr.flash > * {
   background: color-mix(in srgb, var(--warn) 13%, transparent);
-}
-
-.settings :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
 }
 
 /* Seguir a un amigo (ADR 0048): una fila por amigo, dentro de la sala. */
@@ -2058,14 +2115,12 @@ p.mon-card-nature {
   gap: 18px;
   align-items: center;
   background: var(--panel);
-  border: 1px solid var(--border);
-  padding: 18px;
-  border-radius: 14px;
+  padding: 16px;
+  border-radius: 24px;
   margin-bottom: 12px;
 }
 .selector article.featured {
   padding: clamp(18px, 5cqw, 40px);
-  background: linear-gradient(115deg, var(--info-bg), var(--panel));
   grid-template-columns: auto 1fr;
   gap: 18px 30px;
 }
@@ -2074,16 +2129,15 @@ p.mon-card-nature {
 .selector .featured .game-cover ~ * { grid-column: 2; }
 .selector .featured .game-info { align-self: end; }
 .selector .featured .game-actions { align-self: start; }
-.selector h1 { font-size: clamp(22px, 4cqw, 34px); line-height: 1.15; margin: 8px 0; }
+.selector h1 { font-size: clamp(24px, 5cqw, 42px); font-weight: 800; line-height: 1.1; margin: 8px 0; }
 .selector h2 { font-size: 17px; margin: 32px 0 14px; }
-.selector small { color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; }
+.selector small { color: var(--muted); font-size: 14px; }
 .selector strong { font-size: 16px; }
 .selector p { color: var(--muted); margin: 5px 0; }
-.selector [role=alert] { color: var(--error-text); background: var(--error-bg); padding: 12px; }
+.selector [role=alert] { color: var(--error-text); background: var(--error-bg); padding: 12px 16px; border-radius: 18px; }
 .selector .game-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.selector button { padding: 9px 16px; font-weight: 600; }
-.selector .play-game { color: var(--bg); background: var(--accent); padding-inline: 24px; }
-.selector .play-game:hover { filter: brightness(1.1); }
+.selector button { padding: 9px 18px; border-radius: 22px; }
+.selector .play-game { padding-inline: 28px; }
 .game-cover canvas { width: 100%; }
 .game-cover {
   width: 76px;
@@ -2094,13 +2148,12 @@ p.mon-card-nature {
   font-weight: 700;
   color: var(--accent);
   background: var(--well);
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 16px;
   overflow: hidden;
 }
-.selector .rom-option { width: 100%; text-align: left; margin: 12px 0; }
-.selector .rom-option span { display: block; color: var(--muted); font-weight: 400; }
-.selector .rom-option[aria-pressed=true] { border-color: var(--accent); background: var(--info-bg); }
+.selector .rom-option { width: 100%; padding: 12px 18px; text-align: left; margin: 6px 0; }
+.selector .rom-option span { display: block; color: var(--muted); font-weight: 500; }
+.selector .rom-option[aria-pressed=true] { background: var(--picked); }
 @container (width < 560px) {
   .selector article { grid-template-columns: auto 1fr; gap: 12px; }
   .selector article .game-actions, .selector .featured .game-cover ~ .game-actions { grid-column: 1 / -1; }

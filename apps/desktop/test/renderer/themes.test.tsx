@@ -7,8 +7,8 @@ import { ThemeTab } from '../../src/renderer/ThemeTab';
 
 afterEach(cleanup);
 
-test('hay seis temas, claros y oscuros, y el primero es el de fábrica', () => {
-  expect(THEMES.map((t) => t.label)).toEqual(['Noche', 'Carbón', 'Bosque', 'Uva', 'Papel', 'Cielo']);
+test('hay siete temas, claros y oscuros, y el primero es el de fábrica', () => {
+  expect(THEMES.map((t) => t.label)).toEqual(['Noche', 'Plata', 'Carbón', 'Bosque', 'Uva', 'Papel', 'Cielo']);
 });
 
 test('se ve cuál está puesto, y pulsar otro lo elige', () => {
@@ -51,6 +51,7 @@ describe('los colores (style.css)', () => {
       for (const bg of ['--bg', '--panel', '--well']) expect(contrast(text, c[bg]), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
     expect(contrast(c['--text'], c['--control']), 'texto de los botones').toBeGreaterThanOrEqual(4.5);
+    expect(contrast(c['--on-accent'], c['--accent']), 'texto del botón principal').toBeGreaterThanOrEqual(4.5);
   });
 
   test('el nombre de cada tipo de movimiento se lee sobre su color', () => {

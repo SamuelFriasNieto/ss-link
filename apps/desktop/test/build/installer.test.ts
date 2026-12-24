@@ -27,6 +27,7 @@ test('el aviso de licencias dice qué núcleo exacto va dentro y dónde está el
   expect(text).toContain('melonDS DS 1.4.0');
   expect(text).toContain(source);
   expect(text).toContain('GPL');
+  expect(text).toContain('m-plus-rounded-LICENSE.txt'); // la OFL pide que su licencia vaya con la letra
   expect(text).toContain('Squirrel.Windows'); // su Update.exe se reparte con la app
 });
 

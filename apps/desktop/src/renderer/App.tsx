@@ -430,7 +430,7 @@ export function App() {
             <strong>¿Cambiar de juego?</strong>
             <p>Guarda dentro del juego antes de salir. Perderás el progreso sin guardar. La sala y el chat seguirán abiertos.</p>
             <button autoFocus disabled={changing === 'saving'} onClick={() => setChanging(null)}>Cancelar</button>
-            <button disabled={changing === 'saving'} onClick={changeGame}>{changing === 'saving' ? 'Guardando…' : 'Volver al selector'}</button>
+            <button className="primary" disabled={changing === 'saving'} onClick={changeGame}>{changing === 'saving' ? 'Guardando…' : 'Volver al selector'}</button>
           </div>
         </div>
       )}

@@ -151,7 +151,7 @@ export function Selector({ api, play, ref }: { api: LibraryApi; play: (path: str
                 <button onClick={() => run(() => pick(game, rom))}>Localizar ROM</button>
               ) : (
                 <button
-                  className="play-game"
+                  className="play-game primary"
                   onClick={() =>
                     run(async () => {
                       await verify(rom.verified, rom.name, async () => play(await api.path(rom.id)));
@@ -228,7 +228,7 @@ export function Selector({ api, play, ref }: { api: LibraryApi; play: (path: str
               <p>{prompt.detail}</p>
             </div>
             <div className="game-actions">
-              <button className="play-game" onClick={() => run(prompt.confirm)}>
+              <button className="play-game primary" onClick={() => run(prompt.confirm)}>
                 {prompt.label}
               </button>
               <button onClick={() => setPrompt(null)}>Cancelar</button>
@@ -248,7 +248,7 @@ export function Selector({ api, play, ref }: { api: LibraryApi; play: (path: str
                   <p>Abre una ROM de tu equipo o elige un juego de la lista.</p>
                 </div>
                 <div className="game-actions">
-                  <button className="play-game" onClick={() => run(() => pick())}>
+                  <button className="play-game primary" onClick={() => run(() => pick())}>
                     Abrir archivo .nds
                   </button>
                 </div>

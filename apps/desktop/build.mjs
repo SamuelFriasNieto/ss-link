@@ -2,10 +2,12 @@
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contentSecurityPolicy } from './src/build/csp.ts';
 import { devVersion } from './src/build/dev-version.ts';
+import { FONT_PACKAGE, FONTS } from './src/build/fonts.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 
@@ -44,6 +46,8 @@ export async function buildApp({ outDir = join(here, 'dist'), product = null } =
     build({ ...common, entryPoints: ['src/renderer/speakers.ts'], outfile: out('speakers.js'), platform: 'browser', format: 'iife' }), // el hilo del sonido
   ]);
   copyFileSync(join(here, 'src/renderer/style.css'), out('style.css'));
+  const { resolve } = createRequire(import.meta.url);
+  for (const file of FONTS) copyFileSync(resolve(`${FONT_PACKAGE}/files/${file}`), out(file));
 
   // La CSP de la ventana deja conectar con el servidor de salas de rooms.json y, en desarrollo, con uno local (ADR 0013, 0014).
   const rooms = JSON.parse(readFileSync(join(here, 'rooms.json'), 'utf8'));
