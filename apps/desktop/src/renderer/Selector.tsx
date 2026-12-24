@@ -1,6 +1,6 @@
 // La portada (ADR 0022): el último juego a toda la ventana, con lo que se recuerda de su partida, y las carátulas de los demás.
 import { Hp, MonSprite } from '@ss-link/family-pokemon/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LibraryApi, RomRow } from '../preload/preload';
 import { ago } from './ago';
 import { fromBase64, loadLastGame, type LastMon, type Picture } from './last-game';
@@ -111,6 +111,9 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
   const sorted = games.toSorted((a, b) => entries.findLastIndex((e) => e.game === b.id) - entries.findLastIndex((e) => e.game === a.id));
   const shown = sorted.find((g) => g.id === picked && chosen(g)) ?? sorted.find((g) => chosen(g));
   const rom = shown && chosen(shown);
+  const romId = rom?.id;
+  const savedAt = rom?.savedAt ?? null;
+  const last = useMemo(() => (romId ? loadLastGame(window.localStorage, romId, savedAt) : null), [romId, savedAt]);
   const refresh = async () => {
     setCatalog(await api.catalog());
     setLoaded(true);
@@ -174,7 +177,6 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
   }
 
   function hero(game: Game, rom: RomRow) {
-    const last = loadLastGame(window.localStorage, rom.id, rom.savedAt);
     const several = rows(game).length > 1;
     return (
       <>
@@ -262,11 +264,10 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
     );
   }
 
-  const picture = rom && loadLastGame(window.localStorage, rom.id, rom.savedAt)?.picture;
   return (
     <div className="selector">
-      {picture ? (
-        <Backdrop picture={picture} />
+      {last?.picture ? (
+        <Backdrop picture={last.picture} />
       ) : (
         shown && (
           <div className="home-cover">
@@ -278,58 +279,58 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
       {loaded && (
         <fieldset disabled={busy}>
           <div className="home-page">
-          <div className="hero">
-            {error && <p role="alert">{error}</p>}
-            {prompt ? (
-              <div className="home-panel">
-                <h2>{prompt.title}</h2>
-                <p className="muted">{prompt.detail}</p>
-                <div className="game-actions">
-                  <button className="primary" onClick={() => run(prompt.confirm)}>
-                    {prompt.label}
-                  </button>
-                  <button onClick={() => setPrompt(null)}>Cancelar</button>
+            <div className="hero">
+              {error && <p role="alert">{error}</p>}
+              {prompt ? (
+                <div className="home-panel">
+                  <h2>{prompt.title}</h2>
+                  <p className="muted">{prompt.detail}</p>
+                  <div className="game-actions">
+                    <button className="primary" onClick={() => run(prompt.confirm)}>
+                      {prompt.label}
+                    </button>
+                    <button onClick={() => setPrompt(null)}>Cancelar</button>
+                  </div>
                 </div>
-              </div>
-            ) : shown && rom ? (
-              managing ? library(shown, rom) : hero(shown, rom)
-            ) : (
-              <>
-                <h1>Empieza a jugar</h1>
-                <p>Abre una ROM de tu equipo o elige un juego de la lista.</p>
-                <div className="game-actions">
-                  <button className="primary" onClick={() => run(() => pick())}>
-                    Abrir archivo .nds
-                  </button>
-                </div>
-              </>
-            )}
-            {busy && <p role="status">Comprobando la ROM…</p>}
-          </div>
-          <div className="shelf">
-            {sorted
-              .filter((g) => g !== shown)
-              .map((g) => {
-                const mine = chosen(g);
-                return (
-                  <button
-                    key={g.id}
-                    className={mine || !shown ? undefined : 'without-rom'}
-                    onClick={() => {
-                      setManaging(false);
-                      setPrompt(null);
-                      setError('');
-                      if (mine) setPicked(g.id);
-                      else void run(() => pick(g));
-                    }}
-                  >
-                    <Cover game={g} api={api} />
-                    <strong>{short(g)}</strong>
-                    <small>{!mine ? 'Añadir ROM' : mine.missing ? 'No se encuentra la ROM' : saved(mine)}</small>
-                  </button>
-                );
-              })}
-          </div>
+              ) : shown && rom ? (
+                managing ? library(shown, rom) : hero(shown, rom)
+              ) : (
+                <>
+                  <h1>Empieza a jugar</h1>
+                  <p>Abre una ROM de tu equipo o elige un juego de la lista.</p>
+                  <div className="game-actions">
+                    <button className="primary" onClick={() => run(() => pick())}>
+                      Abrir archivo .nds
+                    </button>
+                  </div>
+                </>
+              )}
+              {busy && <p role="status">Comprobando la ROM…</p>}
+            </div>
+            <div className="shelf">
+              {sorted
+                .filter((g) => g !== shown)
+                .map((g) => {
+                  const mine = chosen(g);
+                  return (
+                    <button
+                      key={g.id}
+                      className={mine || !shown ? undefined : 'without-rom'}
+                      onClick={() => {
+                        setManaging(false);
+                        setPrompt(null);
+                        setError('');
+                        if (mine) setPicked(g.id);
+                        else void run(() => pick(g));
+                      }}
+                    >
+                      <Cover game={g} api={api} />
+                      <strong>{short(g)}</strong>
+                      <small>{!mine ? 'Añadir ROM' : mine.missing ? 'No se encuentra la ROM' : saved(mine)}</small>
+                    </button>
+                  );
+                })}
+            </div>
           </div>
         </fieldset>
       )}

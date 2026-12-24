@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { partyMon } from '@ss-link/family-pokemon/testing';
-import { beforeEach, expect, test } from 'vitest';
-import { LastGameWatcher, loadLastGame, saveLastGame, type LastGame } from '../../src/renderer/last-game';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { Camera, LastGameWatcher, loadLastGame, saveLastGame, type LastGame } from '../../src/renderer/last-game';
 
 /** Los canales de las funcionalidades: `send` simula lo que manda su lógica. */
 function channels() {
@@ -20,6 +21,7 @@ const camera = () => ({ kept: 0, keep() { this.kept++; }, picture: () => picture
 const store = new Map<string, string>();
 const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
 beforeEach(() => store.clear());
+afterEach(() => vi.restoreAllMocks());
 
 test('junta el sitio, el equipo y sus dibujos según llegan', () => {
   const c = channels();
@@ -54,6 +56,40 @@ test('se queda con la imagen de cuando el mapa está libre, sin el menú de guar
   c.send('status-panel', { party, care: null });
   c.send('status-panel', { party, care: 'healthy' });
   expect(cam.kept).toBe(2);
+});
+
+/** jsdom no dibuja: cada lienzo recuerda en `shows` lo que se le ha copiado, y eso es su PNG. */
+function screenOf(shows: string, width = 256) {
+  return Object.assign(document.createElement('canvas'), { width, height: 192, shows });
+}
+function fakeCanvas() {
+  type Shown = HTMLCanvasElement & { shows?: string };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: Shown) {
+    return { drawImage: (from: Shown) => void (this.shows = `${from.shows} ${this.width}x${this.height}`) } as never;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockImplementation(function (this: Shown) {
+    return `data:image/png;base64,${this.shows}`;
+  });
+}
+
+test('la cámara saca la imagen que se quedó, con su proporción, aunque la pantalla ya enseñe otra cosa', () => {
+  fakeCanvas();
+  let now = { canvas: screenOf('mapa', 341), ratio: 16 / 9 };
+  const cam = new Camera(() => now);
+  cam.keep();
+  now.canvas.shows = 'menú'; // el mismo lienzo, que el juego sigue pintando
+  expect(cam.picture()).toEqual({ png: 'mapa 341x192', ratio: 16 / 9 });
+  now = { canvas: screenOf('cueva'), ratio: 4 / 3 };
+  cam.keep();
+  expect(cam.picture()).toEqual({ png: 'cueva 256x192', ratio: 4 / 3 });
+});
+
+test('sin imagen guardada, la cámara saca la de ahora; sin pantalla, nada', () => {
+  fakeCanvas();
+  expect(new Camera(() => ({ canvas: screenOf('ahora'), ratio: 4 / 3 })).picture()).toEqual({ png: 'ahora', ratio: 4 / 3 });
+  const none = new Camera(() => null);
+  none.keep();
+  expect(none.picture()).toBeNull();
 });
 
 const last: LastGame = { at: 1_000_000, place: 'Ruta 201', team: [{ name: 'Tortu', egg: false, hp: 20, maxHp: 40, sprite }], picture };
