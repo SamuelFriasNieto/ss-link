@@ -142,6 +142,19 @@ describe('con el teclado', () => {
     window.removeEventListener('keydown', game);
   });
 
+  test('con Intro pulsada no se abre y se cierra sin parar, ni le llega al juego', () => {
+    const { asked } = setup();
+    const game = vi.fn();
+    window.addEventListener('keydown', game);
+    act(() => row('Brasa').focus());
+    fireEvent.keyDown(row('Brasa'), { key: 'Enter' });
+    fireEvent.keyDown(row('Brasa'), { key: 'Enter', repeat: true });
+    expect(pinned()).toBeTruthy();
+    expect(asked()).toHaveLength(1);
+    expect(game).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', game);
+  });
+
   // Quien la fija con el ratón sigue jugando con el teclado: Intro suele ser Start.
   test('fijada con el ratón, las teclas siguen siendo del juego', () => {
     setup();

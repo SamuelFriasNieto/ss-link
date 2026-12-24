@@ -181,7 +181,7 @@ export function PartyList({
               const enter = e.key === 'Enter' && e.target === e.currentTarget && canPin && (!isPinned || byKeyboard.current);
               if (enter) {
                 e.preventDefault();
-                toggle(i, true);
+                if (!e.repeat) toggle(i, true);
               }
               // En la app, las teclas que nadie para son botones de la consola.
               if (enter || (i === pinnedAt && byKeyboard.current && (e.key === 'Enter' || e.key === ' '))) e.stopPropagation();

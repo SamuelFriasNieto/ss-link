@@ -25,7 +25,7 @@ const within = (x: unknown, min: number, max: number) => Number.isInteger(x) && 
 
 /** Contesta una petición de la interfaz. */
 export async function serveLearnset(reader: Learnsets | Unavailable, { species, form }: LearnsetRequest, post: (m: LearnsetMsg) => void): Promise<void> {
-  if (!within(species, 1, MAX_SPECIES) || !within(form, 0, FORM_MAX)) return;
-  const moves = isUnavailable(reader) ? null : await reader.of(species, form).catch(() => null);
+  const valid = within(species, 1, MAX_SPECIES) && within(form, 0, FORM_MAX);
+  const moves = !valid || isUnavailable(reader) ? null : await reader.of(species, form).catch(() => null);
   post({ t: 'learnset', species, form, moves });
 }
