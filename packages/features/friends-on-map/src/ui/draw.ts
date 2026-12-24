@@ -65,7 +65,7 @@ export function drawOverlay(p: Pen, plan: OverlayPlan, screens: readonly PlacedS
   const place = (screen: number, x: number, y: number) => {
     const s = screens[screen];
     if (!s) return null;
-    const scale = (s.width / s.area.width) * ratio;
+    const scale = (s.height / s.area.height) * ratio; // a lo alto: con la panorámica (ADR 0064), a lo ancho está estirada
     return { x: (s.left + x * (s.width / s.area.width)) * ratio, y: (s.top + y * (s.height / s.area.height)) * ratio, scale };
   };
 

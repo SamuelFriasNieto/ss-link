@@ -1,11 +1,11 @@
-import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
 // captura imprime lo que lee el motor (mapa, casilla, equipo y combate), para comprobar una versión sin abrir la app.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json>
+// Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica]
+// Con --panoramica pide 16:9 (ADR 0064) y en cada captura dice qué lleva la imagen: si la lleva, sale apretada a lo ancho.
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, MEMORY, PortRegistry, startSession, type VideoFrame } from '@ss-link/core';
+import { identifyRom, isUnavailable, MEMORY, PortRegistry, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
 import { BATTLE, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -18,10 +18,11 @@ import { describeBattle, describeGame } from './report';
 const from = process.env.INIT_CWD ?? process.cwd();
 const [romPath, savPath, outDir, planPath] = process.argv
   .slice(2)
-  .filter((a) => a !== '--')
+  .filter((a) => a !== '--' && a !== '--panoramica')
   .map((a) => resolve(from, a));
+const wide = process.argv.includes('--panoramica') ? 16 / 9 : null;
 if (!planPath) {
-  console.error('Uso: pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json>');
+  console.error('Uso: pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica]');
   process.exit(1);
 }
 
@@ -54,8 +55,13 @@ async function main() {
   };
 
   let frames = 0;
+  let shown: number | null = null;
   const run = (n: number) => {
-    runFrames(emu, n);
+    for (let i = 0; i < n; i++) {
+      const view = wide === null ? undefined : session?.ctx.capabilities.get(WIDE_VIEW);
+      shown = !view || isUnavailable(view) ? null : view.apply(wide);
+      emu.runFrame(i === n - 1); // solo se dibuja el último, como la app acelerada (ADR 0032)
+    }
     frames += n;
   };
   for (const step of plan) {
@@ -78,7 +84,7 @@ async function main() {
       if (saved) writeFileSync(join(outDir, `${step.save}.sav`), saved);
     } else if ('shot' in step) {
       if (frame) png(join(outDir, `${step.shot}.png`), frame);
-      console.log(`${step.shot}: ${game()}`);
+      console.log(`${step.shot}: ${game()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
     }
     else if ('dump' in step) {
       const view = emu.read('main');

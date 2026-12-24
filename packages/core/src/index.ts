@@ -8,3 +8,4 @@ export * from './ports';
 export * from './room';
 export * from './session';
 export * from './sha1';
+export * from './video';

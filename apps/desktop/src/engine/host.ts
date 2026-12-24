@@ -12,6 +12,7 @@ import {
   STORAGE,
   startSession,
   UI_BRIDGE,
+  WIDE_VIEW,
   type Disposable,
   type Emulator,
   type Memory,
@@ -20,6 +21,7 @@ import {
   type Session,
   type SoundPacing,
   type Storage,
+  type WideView,
 } from '@ss-link/core';
 import { DUO_BATTLE } from '@ss-link/family-pokemon';
 import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
@@ -27,7 +29,7 @@ import { createUiBridge } from '@ss-link/adapter-ui-bridge-electron';
 import { FrameMailbox } from './frame-mailbox';
 import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
-import { DAY_TIMES, SPEEDS, STATE_SLOTS, type FromEngine, type SaveBinding, type ToEngine } from './protocol';
+import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type FromEngine, type SaveBinding, type ToEngine } from './protocol';
 import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
@@ -157,6 +159,10 @@ export class EngineHost {
   private settling = false;
   /** Cola de guardados: nunca se solapan dos escrituras de la partida. */
   private saving: Promise<void> = Promise.resolve();
+  /** La panorámica (ADR 0064): quien sabe hacerla en este juego, la elegida y la que lleva la última imagen dibujada. */
+  private wideView: WideView | null = null;
+  private wide: number | null = null;
+  private drawnWide: number | null = null;
   private stopped = false;
   /** Un proceso, una ROM (ADR 0005): una segunda carga podría guardar la partida en el archivo de la primera. */
   private loadRequested = false;
@@ -201,6 +207,11 @@ export class EngineHost {
     if (m.t === 'clock') {
       if (m.time === null) this.deps.emulator.setClockHour(null);
       else if (Object.hasOwn(DAY_TIMES, m.time)) this.deps.emulator.setClockHour(DAY_TIMES[m.time]);
+      return;
+    }
+    if (m.t === 'wide') {
+      if (m.ratio === null) this.wide = null;
+      else if (Object.hasOwn(WIDE_RATIOS, m.ratio)) this.wide = WIDE_RATIOS[m.ratio];
       return;
     }
     if (m.t === 'state') return this.stateOrder(m);
@@ -252,6 +263,8 @@ export class EngineHost {
       ports.set(UI_BRIDGE, createUiBridge(toWindow));
       ports.set(NETWORK, createNetworkProxy(toWindow)); // la sala la lleva la ventana (ADR 0013)
       this.session = startSession(id, plugins, ports);
+      const wideView = this.session.ctx.capabilities.get(WIDE_VIEW);
+      this.wideView = isUnavailable(wideView) ? null : wideView;
 
       post({ t: 'av', av });
       post({
@@ -263,6 +276,7 @@ export class EngineHost {
         hello: peerHello(id, plugins, this.session.features),
         keepsSound: this.pacing !== null,
         screens: plugins.systems.find((s) => s.id === id.rom.systemId)?.screens ?? [],
+        canWiden: this.wideView !== null,
         savedAt,
         states: this.states(),
       });
@@ -514,7 +528,10 @@ export class EngineHost {
       last = this.owed < 2 - 1e-6 || n + 1 >= limit || started - t + 2 * this.frameMs >= MAX_BATCH_MS;
       this.paceSound(speed);
       // Si no toca ni un fotograma por refresco, el siguiente puede no traer ninguno: este se guarda dibujado para él.
-      this.deps.emulator.runFrame(last && (imageDue || due < 1));
+      const draw = last && (imageDue || due < 1);
+      const wide = this.wideView?.apply(this.wide) ?? null;
+      if (draw) this.drawnWide = wide;
+      this.deps.emulator.runFrame(draw);
       this.owed -= 1;
       n++;
       this.tick(this.session, speed);
@@ -584,7 +601,7 @@ export class EngineHost {
     this.unconfirmed++;
     this.sentAt = t;
     const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
-    this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height }, [copy.buffer]);
+    this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height, wide: this.drawnWide }, [copy.buffer]);
     return true;
   }
 

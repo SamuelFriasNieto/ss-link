@@ -20,6 +20,7 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
     swapped: false,
     stateSlot: 1,
     timeOfDay: null,
+    wide: null,
     column: true,
     theme: 'night',
     panelOrder: [],
@@ -29,7 +30,7 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
 });
 
 test('lo que se guarda se recupera', () => {
-  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3, timeOfDay: 'night' as const, column: false, ...looks };
+  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3, timeOfDay: 'night' as const, wide: '16:9' as const, column: false, ...looks };
   saveSettings(window.localStorage, mine);
   expect(loadSettings(window.localStorage)).toEqual(mine);
 });
@@ -48,6 +49,9 @@ test.each<[string, unknown]>([
   ['muted', 'sí'],
   ['normalSound', 0],
   ['size', 10],
+  ['wide', '21:9'],
+  ['wide', 'toString'],
+  ['wide', 1.6],
   ['direction', 'diagonal'],
   ['split', 90],
   ['swapped', 1],
@@ -67,7 +71,7 @@ test.each<[string, unknown]>([
   ['hiddenPanels', { room: true }],
   ['hiddenTools', null],
 ])('un valor que no vale (%s: %s) vuelve al de fábrica sin afectar a los demás', (key, value) => {
-  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', column: false, ...looks };
+  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', wide: '16:10', column: false, ...looks };
   raw({ ...others, [key]: value });
   expect(loadSettings(window.localStorage)).toEqual({ ...others, [key]: DEFAULTS[key as keyof typeof DEFAULTS] });
 });

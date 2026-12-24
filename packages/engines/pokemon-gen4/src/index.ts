@@ -1,5 +1,5 @@
 import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasStory, hasWildDuo, isComplete } from './game';
-import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable } from '@ss-link/core';
+import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
@@ -13,6 +13,7 @@ import { GameLevelCap } from './exp-share/cap';
 import { GameExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, games, identifyGen4 } from './identify';
 import { watchField } from './overworld/field-watch';
+import { createWideView } from './overworld/wide-view';
 import { FollowerLook } from './overworld/follower-look';
 import { SurfMount } from './overworld/surf-mount';
 import { GameCaller } from './overworld/game-call';
@@ -108,6 +109,8 @@ export const gen4Engine: EnginePlugin = {
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
     const wild = memory && region !== undefined && watch ? wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour }) : null;
     if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild.encounters, 'engine'));
+    // Más mundo a los lados (ADR 0064): solo cambia datos de la cámara del mapa, y solo cuando se pide.
+    if (watch && memory && region !== undefined && hasField(game)) provided.push(ctx.capabilities.provide(WIDE_VIEW, createWideView(memory, region, game, watch), 'engine'));
     const dispose = () => provided.forEach((d) => d.dispose());
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined && map ? new GameCaller(memory, region, map) : undefined;

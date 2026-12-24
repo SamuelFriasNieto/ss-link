@@ -1,5 +1,5 @@
 // Lo que el jugador elige en la barra y en la ventana Ajustes. Se recuerda entre sesiones, para todos los juegos.
-import { DAY_TIMES, SPEEDS, STATE_SLOTS, type DayTime } from '../engine/protocol';
+import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type DayTime, type WideRatio } from '../engine/protocol';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
 import { THEMES, type ThemeId } from './themes';
 
@@ -16,6 +16,8 @@ export interface Settings extends Arrangement {
   stateSlot: number;
   /** La franja del día en la que se queda el juego; null: sigue a la hora del PC (ADR 0026). */
   timeOfDay: DayTime | null;
+  /** La panorámica (ADR 0064); null: la imagen de siempre. */
+  wide: WideRatio | null;
   /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
   column: boolean;
   theme: ThemeId;
@@ -37,6 +39,7 @@ export const DEFAULTS: Settings = {
   swapped: false,
   stateSlot: 1,
   timeOfDay: null,
+  wide: null,
   column: true,
   theme: 'night',
   panelOrder: [],
@@ -60,6 +63,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   swapped: isFlag,
   stateSlot: (v) => Number.isInteger(v) && within(1, STATE_SLOTS)(v),
   timeOfDay: (v) => v === null || (typeof v === 'string' && Object.hasOwn(DAY_TIMES, v)),
+  wide: (v) => v === null || (typeof v === 'string' && Object.hasOwn(WIDE_RATIOS, v)),
   column: isFlag,
   theme: (v) => THEMES.some((t) => t.id === v),
   panelOrder: isNames,

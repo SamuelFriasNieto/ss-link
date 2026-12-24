@@ -65,7 +65,7 @@ function fakeScreen() {
 }
 /** Las notificaciones que se ven sobre el juego, de arriba abajo. */
 const notices = () => Array.from(document.querySelectorAll('#game .notice'), (n) => n.textContent);
-const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384 });
+const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384, wide: null });
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 /** Tamaño, reparto, disposición e intercambio están en el panel «Pantallas» de la barra. */
 const openScreens = () => fireEvent.click(screen.getByRole('button', { name: 'Pantallas' }));
@@ -196,7 +196,7 @@ describe('pantallas', () => {
     const { refresh } = fakeScreen();
     render(<App />);
     const e = engineArrives();
-    e.engine({ t: 'frame', rgba: new ArrayBuffer(4), width: 1, height: 1 });
+    e.engine({ t: 'frame', rgba: new ArrayBuffer(4), width: 1, height: 1, wide: null });
     refresh();
     expect(e.sent('frame-ack')).toHaveLength(1);
   });
@@ -614,4 +614,46 @@ test('si ha fallado el guardado no se pide cambiar de juego',async()=>{
  expect(screen.getByText(/no se pudo guardar/i)).toBeTruthy();
  expect(screen.queryByText('Volver al selector')).toBeNull();
  expect(canvases()).toHaveLength(2);
+});
+describe('panorámica (ADR 0064)', () => {
+  const pickWide = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Vídeo' }));
+    fireEvent.click(screen.getByRole('radio', { name }));
+  };
+  const sides = () => document.querySelector<HTMLElement>('#game .wide-sides');
+
+  test('se elige en Ajustes › Vídeo, llega al motor y se recuerda', async () => {
+    const e = await playing(sessionOf({ canWiden: true }));
+    expect(e.sent('wide')).toEqual([{ t: 'wide', ratio: null }]);
+    pickWide('16:9');
+    expect(e.sent('wide').at(-1)).toEqual({ t: 'wide', ratio: '16:9' });
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!).wide).toBe('16:9');
+    pickWide('No');
+    expect(e.sent('wide').at(-1)).toEqual({ t: 'wide', ratio: null });
+  });
+
+  test('la imagen que la lleva ocupa todo el hueco; las demás van en 4:3, centradas y con negro a los lados', async () => {
+    const { refresh } = fakeScreen();
+    const e = await playing(sessionOf({ canWiden: true }));
+    pickWide('16:9');
+    // Hueco de 1000×768: apiladas, 384 de alto cada una.
+    expect(box(canvases()[0])).toEqual(['244px', '0px', '512px', '384px']);
+    expect([sides()!.style.left, sides()!.style.width]).toEqual(['159px', '682px']);
+    e.engine({ ...image(), wide: 16 / 9 });
+    act(() => refresh());
+    expect(box(canvases()[0])).toEqual(['159px', '0px', '682px', '384px']);
+    e.engine({ ...image(), wide: null });
+    act(() => refresh());
+    expect(box(canvases()[0])).toEqual(['244px', '0px', '512px', '384px']);
+    expect(box(canvases()[1])).toEqual(['244px', '384px', '512px', '384px']);
+  });
+
+  test('con un juego que no sabe, todo queda como siempre y se dice', async () => {
+    await playing();
+    pickWide('16:9');
+    expect(sides()).toBeNull();
+    expect(box(canvases()[0])).toEqual(['244px', '0px', '512px', '384px']);
+    expect(screen.getByText('Este juego no la admite.')).toBeTruthy();
+  });
 });
