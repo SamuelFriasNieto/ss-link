@@ -2584,6 +2584,7 @@ main.home {
   height: 100%;
   object-fit: cover;
   object-position: 100% 45%;
+  object-view-box: inset(0 1px 0 0); /* la última columna del juego sale oscura, y a este tamaño se nota */
   image-rendering: pixelated;
 }
 
