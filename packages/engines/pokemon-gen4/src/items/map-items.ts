@@ -24,6 +24,15 @@ const hasItems = (program: Program): program is ItemsProgram =>
 
 const within = (script: number, { from, to }: typeof GROUND) => script >= from && script < to;
 
+/** Más de lo que ocupa cualquier paquete de eventos: leer hasta aquí es leerlo entero. */
+const WHOLE = 0x400000;
+
+/** El mismo archivo, leído entero de una vez: a trozos, cada lectura esperaría a que el motor acabe su fotograma. */
+async function inMemory(file: RomReader): Promise<RomReader> {
+  const bytes = await file.read(0, WHOLE);
+  return { read: async (offset, length) => bytes.subarray(offset, offset + length) };
+}
+
 /** El mismo objeto que da el mismo personaje, o con la misma marca, por dos caminos del guion es uno solo. */
 function merge(gifts: Gift[]): Gift[] {
   const merged: Gift[] = [];
@@ -41,13 +50,17 @@ async function openItems(rom: RomReader, program: ItemsProgram): Promise<((map: 
   const lastItem = program.keyItems.to;
   const files = await romFiles(rom);
   const [eventsFile, scriptsFile] = [files.open(data.events), files.open(data.scripts)];
-  const events = eventsFile && (await openNarc(eventsFile));
+  const events = eventsFile && (await openNarc(await inMemory(eventsFile)));
   const scripts = scriptsFile && (await openNarc(scriptsFile));
   const headers = await mapHeaders(rom, maps);
   if (!events || !scripts || !headers) return null;
   const ground = await scripts.file(data.groundScripts);
   const code = (await openArm9(rom))?.code;
   const hidden = code ? findHiddenItems(code, lastItem) : null;
+  // Las marcas que esconden a algún personaje, en cualquier mapa.
+  const numbers = new Set(Array.from({ length: maps }, (_, map) => headers.u16(map, EVENTS_COLUMN)));
+  const everyone = await Promise.all([...numbers].map(async (n) => parseEvents((await events.file(n)) ?? new Uint8Array())?.people ?? []));
+  const hides = new Set(everyone.flat().map((p) => p.flag));
   return async (map) => {
     if (map >= maps) return null;
     const [file, own] = await Promise.all([events.file(headers.u16(map, EVENTS_COLUMN)), scripts.file(headers.u16(map, data.scriptsColumn))]);
@@ -63,7 +76,7 @@ async function openItems(rom: RomReader, program: ItemsProgram): Promise<((map: 
       return given ? [{ kind: 'hidden', ...given, x, y, flags: [data.hiddenFlags + index] }] : [];
     });
     const placeOf = (script: number): MapEvent | undefined => [...found.people, ...found.signs].find((e) => e.script === script);
-    const gifts = merge(own ? giftsIn(own, data, lastItem, program.varsFlags.flags) : []).map(({ item, count, flags, script }): RomItem => {
+    const gifts = merge(own ? giftsIn(own, data, lastItem, program.varsFlags.flags, hides) : []).map(({ item, count, flags, script }): RomItem => {
       const at = placeOf(script);
       return { kind: 'gift', item, count, x: at?.x ?? null, y: at?.y ?? null, flags };
     });

@@ -76,20 +76,21 @@ describe.each([
   const MAP = 35;
   const HIDDEN = Array.from({ length: 80 }, (_, i): [number, number, number] => [i === 7 ? NUGGET : POTION, i === 7 ? 2 : 1, i]);
 
-  function setup({ eventsFile, mapScripts = scripts(u16s(END)) as Uint8Array, ground = [] as Uint8Array[], flags = [] as number[], map = MAP }: {
-    eventsFile: Uint8Array; mapScripts?: Uint8Array; ground?: Uint8Array[]; flags?: number[]; map?: number;
+  function setup({ eventsFile, elsewhere = new Uint8Array(4), everywhere = 0, mapScripts = scripts(u16s(END)) as Uint8Array, ground = [] as Uint8Array[], flags = [] as number[], map = MAP }: {
+    eventsFile: Uint8Array; elsewhere?: Uint8Array; everywhere?: number; mapScripts?: Uint8Array; ground?: Uint8Array[]; flags?: number[]; map?: number;
   }) {
     const files = Array.from({ length: data.groundScripts + 1 }, () => new Uint8Array(4));
     files[3] = Uint8Array.from(mapScripts);
     files[data.groundScripts] = scripts(...ground);
     const bytes = withArm9(
-      ndsRom({ [data.events]: narcFile([new Uint8Array(4), eventsFile]), [data.scripts]: narcFile(files) }),
-      codeWith(game, { [MAP]: { events: 1, scripts: 3 } }, HIDDEN),
+      ndsRom({ [data.events]: narcFile([new Uint8Array(4), eventsFile, elsewhere, ...Array.from({ length: everywhere }, () => Uint8Array.from(events([], [])))]), [data.scripts]: narcFile(files) }),
+      codeWith(game, { [MAP]: { events: 1, scripts: 3 }, 77: { events: 2, scripts: 0 }, ...Object.fromEntries(Array.from({ length: everywhere }, (_, i) => [100 + i, { events: 3 + i, scripts: 0 }])) }, HIDDEN),
       { load: LOAD },
     );
-    const state = { map: map as number | null, broken: false, flags: new Set(flags) };
+    const state = { map: map as number | null, broken: false, reads: 0, flags: new Set(flags) };
     const rom: RomReader = {
       read: async (offset, length) => {
+        state.reads++;
         if (state.broken) throw new Error('ocupada');
         return bytes.slice(offset, offset + length);
       },
@@ -171,6 +172,40 @@ describe.each([
       flags: [431],
     });
     expect(await here()).toEqual([{ kind: 'gift', item: CHARM, count: 1, taken: true, x: 7, y: 8 }]);
+  });
+
+  // La Master Ball de Pueblo Primavera salía cogida en una partida recién empezada: la primera marca que pone la escena es
+  // la que esconde a un personaje, y el juego la trae puesta.
+  test('una marca que esconde a un personaje, de este mapa o de otro, no dice que el regalo esté dado', async () => {
+    const { here } = setup({
+      eventsFile: events([], [{ script: 9, flag: 422, x: 1, y: 1 }]),
+      elsewhere: events([], [{ script: 9, flag: 712, x: 1, y: 1 }]),
+      mapScripts: scripts(
+        join(vars(CHARM, 1), u16s(CALL_STD, give, SET_FLAG, 422, SET_FLAG, 712, SET_FLAG, 332, END)),
+        join(vars(NUGGET, 1), u16s(CALL_STD, give, SET_FLAG, 422, END)),
+      ),
+      flags: [422, 712],
+    });
+    expect(await here()).toEqual([{ kind: 'gift', item: CHARM, count: 1, taken: false, x: null, y: null }]);
+  });
+
+  test('si entre la marca del regalo y darlo hay una que esconde a un personaje, vale la del regalo', async () => {
+    const { here } = setup({
+      eventsFile: events([], [{ script: 1, flag: 607, x: 4, y: 5 }]),
+      mapScripts: scripts(join(vars(CHARM, 1), u16s(SET_FLAG, 315, SET_FLAG, 607, CALL_STD, give, END))),
+      flags: [315],
+    });
+    expect(await here()).toEqual([{ kind: 'gift', item: CHARM, count: 1, taken: true, x: 4, y: 5 }]);
+  });
+
+  // En la app cada lectura espera a que el motor acabe su fotograma: una por mapa eran más de tres segundos.
+  test('los eventos de todos los mapas se leen de una vez', async () => {
+    const count = async (maps: number) => {
+      const { here, state } = setup({ eventsFile: events([], []), everywhere: maps });
+      await here();
+      return state.reads;
+    };
+    expect(await count(200)).toBe(await count(0));
   });
 
   test('un mapa sin nada, lista vacía; sin mapa en marcha, no disponible', async () => {

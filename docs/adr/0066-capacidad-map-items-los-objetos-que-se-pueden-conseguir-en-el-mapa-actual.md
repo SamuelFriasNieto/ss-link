@@ -1,0 +1,33 @@
+# 0066. Capacidad MAP_ITEMS: los objetos que se pueden conseguir en el mapa actual
+
+- Fecha: 2026-12-24
+
+## Contexto
+
+El panel de objetos (#231, como el «Item Search» de LinkCable) enseña qué se puede conseguir en el mapa donde está el jugador: lo que hay en el suelo, lo oculto y lo que regalan, con lo que ya tiene tachado. Dónde guarda cada juego sus objetos, y cómo apunta los cogidos, cambia de un juego a otro (en Blanco/Negro los ocultos también salen de un guion). El panel no puede saber nada de eso, y debe valer cuando lleguen esos juegos.
+
+## Decisión
+
+La familia Pokémon define **`MAP_ITEMS`**, sin respaldo de familia (ADR 0009), de solo lectura:
+
+- `here()` da los objetos del mapa actual, o no disponible sin mapa en marcha o mientras se leen de la ROM. Cada uno lleva `kind` (`MapItemKind`: `ball`, `hidden`, `gift`), su número y cantidad, si la partida ya lo tiene (`taken`) y su casilla en las coordenadas de `POSITION`, null si no se sabe quién lo da.
+- `MapItemKind` es una lista cerrada que crece con cada juego. Quien la enseñe tiene un nombre genérico para lo que no conozca.
+- Los ocultos llevan su número como los demás: callárselo para no destripar es cosa del panel. Los nombres salen de `GAME_TEXT`.
+
+En la 4.ª generación (`items/`), todo sale de los eventos y los guiones de la ROM y de las marcas de la partida. Lo que cambia entre programas va en `mapItems` de sus datos; la tabla de ocultos, que en cada versión está en un sitio, se encuentra por su forma.
+
+**Los regalos se reconocen por la forma del guion**, sin interpretarlo: el objeto y la cantidad, justo detrás mirar si cabe, darlo o apuntar la marca, y la marca pegada delante de darlo o la primera que se pone después. Con dos condiciones:
+
+- **Sin marca no sale.** No se sabría si ya se tiene, y suele ser algo que se da más de una vez (premios, tiendas de fichas).
+- **No valen las marcas que esconden a algún personaje**, en cualquier mapa. La escena también las pone, y el juego trae muchas puestas desde el principio: la Master Ball de Pueblo Primavera salía cogida en una partida recién empezada.
+
+## Alternativas consideradas
+
+- **Interpretar los guiones**: pide saber cuánto mide cada una de las más de 800 órdenes de cada programa.
+- **Una lista de regalos hecha a mano por juego**: exacta, pero hay que hacerla para cada uno, y no vale para un hack que cambie los objetos.
+- **La primera marca que se ponga detrás del regalo, como LinkCable**: en Sinnoh la marca va muchas veces delante, y a menudo la primera de detrás es de un personaje.
+- **Enseñar los regalos sin marca como pendientes**: se quedarían así para siempre.
+
+## Consecuencias
+
+El panel sirve para cualquier motor que ofrezca la capacidad. No salen los regalos que el juego apunta en una variable (la MT44 de la Ruta 31, las bayas de Ciudad Malva) o solo con una marca que esconde a un personaje (la Master Ball, la MO04 de la Ruta 42). Un regalo que cambia con la edición sale en los dos sitios que lo nombran (Ala Plateada y Ala Arcoíris). Lo que se da una vez al día sale cogido hasta el día siguiente.

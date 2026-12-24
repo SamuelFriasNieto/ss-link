@@ -56,9 +56,10 @@ export function groundItem(file: Uint8Array, index: number, { setVar }: ScriptOr
 /**
  * Lo que se da una sola vez en los guiones de un mapa. Tras decir el objeto, el guion mira si cabe, lo da o pone la marca: si hace
  * otra cosa (saltar, por ejemplo) está eligiendo un premio entre varios. Y sin una marca que lo apunte no se puede saber si
- * ya se tiene, o se da más de una vez: no sale.
+ * ya se tiene, o se da más de una vez: no sale. `hides`: las marcas que esconden personajes, que la escena también pone y que
+ * el juego puede traer puestas desde el principio: no dicen nada del regalo.
  */
-export function giftsIn(file: Uint8Array, { setVar, hasSpace, give }: ScriptOrders, lastItem: number, flagCount: number): Gift[] {
+export function giftsIn(file: Uint8Array, { setVar, hasSpace, give }: ScriptOrders, lastItem: number, flagCount: number, hides: ReadonlySet<number>): Gift[] {
   const u16 = reader(file);
   const starts = entries(file);
   const pairs: { at: number; given: GivenItem }[] = [];
@@ -69,7 +70,7 @@ export function giftsIn(file: Uint8Array, { setVar, hasSpace, give }: ScriptOrde
   /** La marca que se pone en `at`, o null si ahí no se pone ninguna. */
   const flagAt = (at: number) => {
     const flag = u16(at) === SET_FLAG ? u16(at + 2) : 0;
-    return flag >= FIRST_FLAG && flag < flagCount ? flag : null;
+    return flag >= FIRST_FLAG && flag < flagCount && !hides.has(flag) ? flag : null;
   };
   const gifts: Gift[] = [];
   pairs.forEach(({ at, given }, i) => {
@@ -81,7 +82,7 @@ export function giftsIn(file: Uint8Array, { setVar, hasSpace, give }: ScriptOrde
     if (handed >= end) return;
     // La marca, pegada delante (Sinnoh casi siempre) o la primera que se pone después.
     let flag: number | null = null;
-    for (let p = handed - 4; p >= next && flagAt(p) !== null; p -= 4) flag = flagAt(p);
+    for (let p = handed - 4; p >= next && u16(p) === SET_FLAG; p -= 4) flag = flagAt(p) ?? flag;
     for (let p = handed + 4; p + 4 <= end && flag === null; p++) flag = flagAt(p);
     if (flag === null) return;
     const from = Math.max(...starts.filter((s) => s <= at));
