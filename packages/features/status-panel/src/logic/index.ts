@@ -9,6 +9,16 @@ const BATTLE_MISSES = 3;
 /** Lo que se espera a que el juego cure (unos 5 s): si la app lo tiene ocupado más, se dice. */
 const HEAL_TIMEOUT_FRAMES = 300;
 
+/** Cómo se cuenta el resultado de la cura. Que ya estuviera sano no es un fallo. */
+const HEAL_NOTICE: Record<HealResultMsg['result'], { notice: string; failed?: true }> = {
+  healed: { notice: '¡Tu equipo está como nuevo!' },
+  healthy: { notice: 'Tu equipo ya está en plena forma' },
+  battle: { notice: 'No se puede curar durante un combate', failed: true },
+  'not-on-field': { notice: 'Sal al mapa para curar', failed: true },
+  timeout: { notice: 'El juego no ha respondido: prueba otra vez', failed: true },
+  unsupported: { notice: 'Este juego no sabe curar', failed: true },
+};
+
 /**
  * «Tu equipo»: cada 6 fotogramas lee el equipo y lo envía a su interfaz, o el motivo si no está; y los sprites y los
  * nombres del juego (ADR 0042) que pide ella. En combate, si `BATTLE` da tu bando, el equipo de combate (#127). Con
@@ -50,7 +60,7 @@ export const statusPanelLogic: FeaturePlugin = {
       if (!heal || isUnavailable(care)) return void (heal = null);
       const done = (result: HealResultMsg['result']) => {
         heal = null;
-        channel.post({ t: 'heal-result', result });
+        channel.post({ t: 'heal-result', result, ...HEAL_NOTICE[result] });
       };
       if (heal.started) {
         if (!care.healing()) done('healed');

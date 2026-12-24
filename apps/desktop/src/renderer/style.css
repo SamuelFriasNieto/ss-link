@@ -418,28 +418,62 @@ main {
   transform: translateX(-50%);
 }
 
-#game .notice {
-  pointer-events: none;
+/* Las notificaciones, apiladas en la esquina: la más nueva, abajo, para no mover las que se están leyendo. */
+#game .notices {
+  pointer-events: none; /* debajo puede estar la pantalla táctil */
   position: absolute;
-  top: 24px;
-  left: 50%;
-  width: max-content;
-  max-width: 90%;
-  padding: 6px 16px;
-  font-size: 20px;
-  text-align: center;
-  background: #15171ccc; /* sobre el juego, igual con cualquier tema */
-  color: #e6e8ee;
-  border-radius: 8px;
-  transform: translateX(-50%);
-  opacity: 0;
-  animation: notice; /* lo que dura lo pone GameView */
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(320px, 100% - 24px);
 }
 
-@keyframes notice {
-  0%,
-  70% {
-    opacity: 1;
+#game .notice {
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  background: #15171ce6; /* sobre el juego, igual con cualquier tema */
+  color: #e6e8ee;
+  border-radius: 8px;
+  animation: notice-in 0.2s ease-out, notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
+}
+
+/* A pantalla completa se mira desde más lejos. */
+#game:fullscreen .notices {
+  width: min(440px, 100% - 24px);
+}
+
+#game:fullscreen .notice {
+  font-size: 18px;
+}
+
+#game .notice.failed {
+  background: #3a1f24e6;
+  color: #ffb4b4;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes notice-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #game .notice {
+    animation: none;
   }
 }
 
@@ -913,23 +947,6 @@ select {
   transform-origin: 50% 50%;
 }
 
-.heal-note {
-  flex-basis: 100%;
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.heal-note.ok {
-  color: var(--nurse);
-  font-weight: 600;
-  animation: heal-note-in 0.3s ease-out;
-}
-
-@keyframes heal-note-in {
-  from { opacity: 0; transform: translateY(-3px); }
-}
-
 /* Las barras de PS crecen poco a poco al curar, en vez de saltar. */
 .hp::-webkit-meter-optimum-value,
 .hp::-webkit-meter-suboptimum-value,
@@ -939,8 +956,7 @@ select {
 
 @media (prefers-reduced-motion: reduce) {
   .heal-button.healing,
-  .heal-button.healing .heal-mark,
-  .heal-note.ok {
+  .heal-button.healing .heal-mark {
     animation: none;
   }
 }

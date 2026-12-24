@@ -148,5 +148,6 @@ test('si falla la instalación del tope avisa una sola vez', () => {
   s.frame();
   s.ask({ t: 'cap', offset: -3 });
   expect(s.posted.at(-1)?.cap?.offset).toBe(-3);
+  expect(s.posted.filter((m) => m.failed)).toHaveLength(1);
   expect(s.posted.filter((m) => m.notice).map((m) => m.notice)).toEqual(['No se pudo aplicar el tope de nivel. Memoria ocupada']);
 });

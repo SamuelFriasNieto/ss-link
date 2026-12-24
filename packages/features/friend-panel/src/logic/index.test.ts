@@ -449,6 +449,13 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     expect(s.last()).not.toHaveProperty('duo');
   });
 
+  test('lo que hay que contar un momento sale como notificación, fuera del estado del panel', () => {
+    const s = setup({ story: true });
+    s.playing.waits = 'el gimnasio de Ciudad Canal';
+    s.frames(60);
+    expect(s.posted.filter((m) => 'notice' in (m as object))).toEqual([{ notice: 'Para seguir la historia, entra en el gimnasio de Ciudad Canal y vuelve a salir.' }]);
+  });
+
   test('sin la historia de la partida (otro juego), ni manda nada por su canal ni hay botones', () => {
     const s = setup();
     s.frames(60);

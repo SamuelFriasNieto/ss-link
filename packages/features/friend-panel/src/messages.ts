@@ -15,19 +15,19 @@ export interface FriendView {
   challenge?: { reason: string | null; max: number; double: boolean };
 }
 
-/** La pareja vista desde la línea de un amigo. `none`: se le puede pedir, con un aviso si lo hay. */
-export type DuoView = { state: 'none'; note?: string } | { state: 'asking' } | { state: 'partner' };
+/** La pareja vista desde la línea de un amigo. `none`: se le puede pedir. */
+export type DuoView = { state: 'none' } | { state: 'asking' } | { state: 'partner' };
 
 /** La pareja vista desde el panel entero. */
 export interface DuoPanel {
   /** Quién te está pidiendo ser tu pareja ahora mismo: la ventana lo pregunta con un diálogo. */
   asked: { id: string; name: string } | null;
   /**
-   * Tu pareja en esta partida, si está en la sala, y lo último que ha llegado de su parte. `noBattles`: por qué no os
+   * Tu pareja en esta partida, si está en la sala. `noBattles`: por qué no os
    * podéis unir a los combates del otro, si es por algo que dura (ADR 0038). `noWild`: el motor aún no hace salvajes en
    * pareja con tu juego, así que no se ofrece unirse a los salvajes.
    */
-  partner: { name: string; here: boolean; news?: string; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean; noWild?: true } | null;
+  partner: { name: string; here: boolean; always?: boolean; settings?: DuoSettings; noBattles?: string; joinWild?: boolean; noWild?: true } | null;
   /**
    * Los sitios en los que hay que entrar y volver a salir para que siga la historia, si algo recibido espera allí
    * (`Story.pending`). Puede haberlos sin pareja.
@@ -101,5 +101,10 @@ export type FriendPanelRequest =
   /** Qué movimiento olvida (0 a 3), o null para no aprender el nuevo. */
   | { t: 'battle-learn'; instead: number | null };
 
+/** Algo que contar un momento: la app lo enseña como notificación sobre el juego. No forma parte del estado del panel. */
+export interface NoticeMsg {
+  notice: string;
+}
+
 /** Todo lo que va por el canal, en los dos sentidos, con los sprites que pide la interfaz (ADR 0035). */
-export type FriendPanelMessage = FriendPanelMsg | FriendPanelRequest | SpriteMsg | SpriteRequest | NamesMsg | NamesRequest;
+export type FriendPanelMessage = FriendPanelMsg | NoticeMsg | FriendPanelRequest | SpriteMsg | SpriteRequest | NamesMsg | NamesRequest;

@@ -8,15 +8,7 @@ const BLOCKED: Record<Exclude<CareBlock, 'unsupported'>, string> = {
   'not-on-field': 'Sal al mapa para curar',
   healthy: 'Tu equipo ya está en plena forma',
 };
-const RESULT: Record<HealResultMsg['result'], string> = {
-  ...BLOCKED,
-  healed: '¡Tu equipo está como nuevo!',
-  timeout: 'El juego no ha respondido: prueba otra vez',
-  unsupported: 'Este juego no sabe curar',
-};
 const READY = 'Curar el equipo como en un Centro Pokémon: todos los PS, sin estados y los PP al máximo';
-/** Lo que se ve el aviso tras curar. */
-const NOTE_MS = 4000;
 
 /** El cartel del Centro Pokémon, dibujado aquí: media Poké Ball roja con una cruz blanca encima. */
 function CenterMark() {
@@ -32,19 +24,14 @@ function CenterMark() {
 
 /**
  * El botón de curar el equipo (ADR 0063), junto al título del panel. `care`: null si se puede, o por qué no (el botón se
- * queda, desactivado, con el motivo al pasar el ratón). `result` es la última respuesta de la lógica: cierra el «Curando…» y
- * deja un aviso unos segundos.
+ * queda, desactivado, con el motivo al pasar el ratón). `result` es la última respuesta de la lógica: cierra el «Curando…» (cómo
+ * ha ido lo cuenta la app, como notificación).
  */
 export function HealButton({ care, result, onHeal }: { care: CareBlock | null; result: HealResultMsg | null; onHeal(): void }) {
   const [healing, setHealing] = useState(false);
-  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
-    if (!result) return;
-    setHealing(false);
-    setNote({ text: RESULT[result.result], ok: result.result === 'healed' });
-    const hide = setTimeout(() => setNote(null), NOTE_MS);
-    return () => clearTimeout(hide);
+    if (result) setHealing(false);
   }, [result]);
 
   if (care === 'unsupported') return null;
@@ -53,28 +40,20 @@ export function HealButton({ care, result, onHeal }: { care: CareBlock | null; r
   const pulse = () => {
     if (off) return;
     setHealing(true);
-    setNote(null);
     onHeal();
   };
   return (
-    <>
-      <button
-        type="button"
-        className={`heal-button${healing ? ' healing' : ''}`}
-        aria-disabled={off}
-        aria-label="Curar el equipo"
-        aria-busy={healing}
-        title={care === null ? READY : BLOCKED[care]}
-        onClick={pulse}
-      >
-        <CenterMark />
-        <span>{healing ? 'Curando…' : 'Curar'}</span>
-      </button>
-      {note && (
-        <p className={`heal-note${note.ok ? ' ok' : ''}`} role="status">
-          {note.text}
-        </p>
-      )}
-    </>
+    <button
+      type="button"
+      className={`heal-button${healing ? ' healing' : ''}`}
+      aria-disabled={off}
+      aria-label="Curar el equipo"
+      aria-busy={healing}
+      title={care === null ? READY : BLOCKED[care]}
+      onClick={pulse}
+    >
+      <CenterMark />
+      <span>{healing ? 'Curando…' : 'Curar'}</span>
+    </button>
   );
 }

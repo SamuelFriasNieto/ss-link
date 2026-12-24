@@ -63,7 +63,6 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
       <button type="button" onClick={() => send({ t: 'duo-ask', id: f.id })}>
         Emparejar
       </button>
-      {duo.note && <span className="muted">{` ${duo.note}`}</span>}
     </>
   );
 }
@@ -72,7 +71,7 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
  * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, fighting, news, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; fighting: boolean; news?: string; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, fighting, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; fighting: boolean; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
   return (
     <div className="friend">
       <p>
@@ -87,7 +86,6 @@ function Friend({ f, fighting, news, always, joinWild, noBattles, awaits, send, 
           <span className="muted">{fighting ? `En combate con ${f.name}` : f.challenge.reason}</span>
         </p>
       )}
-      {news && <p>{news}</p>}
       {awaits && (
         // Sin diálogo: con uno abierto, las teclas no llegan al juego, y tiene que poder seguir hasta ese miembro.
         <div className="awaits">
@@ -333,7 +331,6 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
               Deshacer pareja
             </button>
           </p>
-          {partner.news && <p>{partner.news}</p>}
         </div>
       )}
       {!msg ? (
@@ -346,7 +343,6 @@ export function FriendPanel({ channel }: { channel: UiChannel<FriendPanelMessage
             key={f.id}
             fighting={msg.dialog?.step === 'fighting' && msg.dialog.peer === f.id}
             f={f}
-            news={f.duo?.state === 'partner' && partner?.here ? partner.news : undefined}
             always={f.duo?.state === 'partner' && partner?.always}
             joinWild={f.duo?.state === 'partner' && !partner?.noWild ? partner?.joinWild !== false : undefined}
             noBattles={f.duo?.state === 'partner' ? partner?.noBattles : undefined}

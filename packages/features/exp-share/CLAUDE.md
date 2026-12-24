@@ -7,4 +7,4 @@ Funcionalidad "Experiencia para el resto del equipo" (capa `feature`: depende de
 - `src/messages.ts`: el contrato entre ambas partes, y `PERCENTS`, lo que se puede elegir.
 - Cada jugador elige la suya: no viaja por la sala. En los combates en pareja la aplica el motor a los Pokémon de este jugador.
 
-- El **tope de nivel** (ADR 0056) solo aparece con `LEVEL_CAP`. Se recuerda por ROM en `settings/level-cap-<sha1>.json` (null o desfase de −50 a +50), se aplica cada fotograma y se avisa al alcanzar el tope por primera vez en la sesión.
+- El **tope de nivel** (ADR 0056) solo aparece con `LEVEL_CAP`. Se recuerda por ROM en `settings/level-cap-<sha1>.json` (null o desfase de −50 a +50), se aplica cada fotograma y se avisa (`notice`, que la app enseña como notificación sobre el juego) al alcanzar el tope por primera vez en la sesión y si no se puede aplicar.

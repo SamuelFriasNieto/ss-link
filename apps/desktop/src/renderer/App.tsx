@@ -14,9 +14,10 @@ import { features as featureUis, IN_ROOM, IN_SETTINGS, OVER_GAME } from './featu
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
-import { GameView, type Notice } from './GameView';
+import { GameView } from './GameView';
 import { Input } from './input';
 import { panelOrder } from './layout';
+import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
 import { LayoutTab } from './LayoutTab';
 import { enterRoom, RoomPanel } from './Room';
@@ -41,9 +42,10 @@ declare global {
 
 type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 
-/** Lo que dura el aviso sobre el juego. Un fallo, más: hay que leerlo. */
-const NOTICE_MS = 1400;
-const FAILURE_MS = 5000;
+/** Lo que dura la notificación de la velocidad: es un número, y se cambia varias veces seguidas. */
+const SPEED_NOTICE_MS = 1400;
+/** Todas las funcionalidades con interfaz: cualquiera puede mandar una notificación, se vea o no su panel. */
+const FEATURES = [...new Set([featureUis, IN_SETTINGS, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
@@ -79,7 +81,7 @@ export function App() {
   const [devSpeed, setDevSpeed] = useState<number | null>(null);
   const settings: Settings = devSpeed === null ? saved : { ...saved, speed: devSpeed };
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const { notices, notify, clear: clearNotices } = useNotices();
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
   // Teclado y mando: qué hace cada tecla y cada botón (se recuerda). Se cambia en la ventana Ajustes.
@@ -144,10 +146,13 @@ export function App() {
         saveFailed.current = false;
       }),
       client.on('states', ({ slots, canUndo }) => setSession((s) => s && { ...s, states: { slots, canUndo } })),
-      client.channel<{ notice?: string }>('exp-share').on(({ notice }) => {
-        if (notice) notify(notice, { always: true });
-      }),
-      client.on('state-done', (m) => notify(m.text, { ms: m.ok ? NOTICE_MS : FAILURE_MS, always: true })),
+      ...FEATURES.map((id) =>
+        client.channel<unknown>(id).on((m) => {
+          const notice = noticeIn(m);
+          if (notice) notify(notice.text, { failed: notice.failed });
+        }),
+      ),
+      client.on('state-done', (m) => notify(m.text, { failed: !m.ok, kind: 'state' })),
       client.on('speed', (m) => setRealSpeed(m.real)),
       client.on('error', (m) => {
         setError(m.message);
@@ -218,17 +223,6 @@ export function App() {
     setSaved((s) => ({ ...s, ...patch }));
   }
 
-  function notify(text: string, { ms = NOTICE_MS, always = false } = {}) {
-    // Con la ventana normal, uno que no se va a ver no quita el que se está leyendo.
-    const unseen = !always && !document.fullscreenElement;
-    setNotice((n) => (unseen && n?.always ? n : { text, ms, always, id: (n?.id ?? 0) + 1 }));
-  }
-  useEffect(() => {
-    if (!notice) return;
-    const id = setTimeout(() => setNotice(null), notice.ms);
-    return () => clearTimeout(id);
-  }, [notice]);
-
   const shortcuts = useRef<Parameters<typeof listenShortcuts>[1]>(() => {});
   shortcuts.current = (shortcut) => {
     if (live.current.settingsOpen) return; // las teclas y los botones son para asignar
@@ -246,7 +240,8 @@ export function App() {
     }
     const speed = SPEEDS[SPEEDS.indexOf(settings.speed) + (shortcut === 'faster' ? 1 : -1)] ?? settings.speed;
     change({ speed });
-    notify(times(speed));
+    // Con la ventana normal ya se ve en la barra.
+    if (document.fullscreenElement) notify(times(speed), { ms: SPEED_NOTICE_MS, kind: 'speed' });
   };
   useEffect(() => {
     const sub = listenShortcuts(window, (s) => shortcuts.current(s), live.current.controls.keyboard);
@@ -282,11 +277,21 @@ export function App() {
     if (!room?.client) return;
     const c = new RoomChat(room.client);
     setChat(c);
+    // Quién entra y quién sale, también sobre el juego: con la columna oculta, el chat no se ve.
+    let seen = 0;
+    const sub = c.onChange(() => {
+      for (const line of c.lines) {
+        if (line.id <= seen) continue;
+        seen = line.id;
+        if (line.kind !== 'msg') notify(`${line.name} ${line.kind === 'joined' ? 'ha entrado en la sala' : 'ha salido de la sala'}`);
+      }
+    });
     return () => {
+      sub.dispose();
       c.dispose();
       setChat(null);
     };
-  }, [room]);
+  }, [room, notify]);
 
   // La sala habla con el motor de la ROM cargada en cada momento.
   useEffect(() => {
@@ -308,7 +313,7 @@ export function App() {
       await window.sslink.changeGame();
       setSession(null);
       setClient(null);
-      setNotice(null);
+      clearNotices();
       setError(null);
     } catch (err) {
       setError(romError(err));
@@ -368,7 +373,7 @@ export function App() {
           screens={session?.screens ?? []}
           arrangement={settings}
           size={settings.size}
-          notice={notice}
+          notices={notices}
           error={error}
           box={game}
           canvases={canvases}

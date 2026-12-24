@@ -64,7 +64,9 @@ export const friendPanelLogic: FeaturePlugin = {
     const net = ctx.ports.get(NETWORK)!;
     const channel = net.channel(FRIEND_PANEL_ID);
     const duoChannel = net.channel(DUO_CHANNEL);
+    const notify = (notice: string) => ui.post({ notice });
     const duo = new Duo({
+      notify,
       story: () => {
         const story = ctx.capabilities.get(STORY);
         return isUnavailable(story) ? null : story;
@@ -108,7 +110,7 @@ export const friendPanelLogic: FeaturePlugin = {
         const theirs = partner ? received.get(partner.id) : undefined;
         return isNear(mine?.position, theirs && theirs !== UNREADABLE ? theirs.position : null);
       },
-      tell: (news) => duo.tell(news),
+      tell: notify,
     });
 
     const player = ctx.capabilities.get(PLAYER_BATTLE);

@@ -5,12 +5,12 @@ import { RoomClient } from '../../packages/adapters/network-websocket/src/client
 import { FRIEND_PANEL_ID, friendPanelLogic } from '../../packages/features/friend-panel/src/logic/index';
 import { friendsOnMapLogic } from '../../packages/features/friends-on-map/src/logic/index';
 import { packetsSent } from './stall';
-import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
+import type { FriendPanelMessage, FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 
 export interface App {
   /** Lo último que se enseña en el panel. */
   panel(): FriendPanelMsg | null;
-  /** Lo que se contaría debajo de la pareja, todo. */
+  /** Las notificaciones del panel de amigos, todas. */
   news(): string[];
   click(request: FriendPanelRequest): void;
   frame(): void;
@@ -49,10 +49,10 @@ export function openApp(ctx: { ports: PortRegistry; events: EventBus<CoreEvents>
   ctx.ports.set(UI_BRIDGE, {
     channel: <M>(id: string) => ({
       post: (m: M) => {
-        if (id !== FRIEND_PANEL_ID || !('friends' in (m as object))) return;
-        panel = m as FriendPanelMsg;
-        const now = panel.duo?.partner?.news;
-        if (now && now !== news.at(-1)) news.push(now);
+        if (id !== FRIEND_PANEL_ID) return;
+        const msg = m as FriendPanelMessage;
+        if ('friends' in msg) panel = msg;
+        else if ('notice' in msg) news.push(msg.notice);
       },
       on: (cb: (m: M) => void) => {
         if (id === FRIEND_PANEL_ID) toLogic = cb as (m: unknown) => void;

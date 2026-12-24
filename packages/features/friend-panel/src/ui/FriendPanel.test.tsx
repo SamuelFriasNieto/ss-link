@@ -135,11 +135,13 @@ describe('FriendPanel: la historia en pareja', () => {
     expect(screen.queryByRole('button', { name: 'Emparejar' })).toBeNull();
   });
 
-  test('el aviso de la última vez sale junto al botón', () => {
+  test('una notificación no cambia lo que enseña el panel: la pinta la app', () => {
     const { ch, send } = channel();
     render(<FriendPanel channel={ch} />);
-    send({ friends: [{ ...pablo, duo: { state: 'none', note: 'Pablo no ha aceptado' } }] });
-    expect(screen.getByText('Pablo no ha aceptado')).toBeTruthy();
+    send({ friends: [pablo] });
+    send({ notice: 'Pablo no ha aceptado' });
+    expect(screen.getByText('Pablo')).toBeTruthy();
+    expect(screen.queryByText('Pablo no ha aceptado')).toBeNull();
   });
 
   test('mientras espera, lo dice y se puede cancelar', () => {
@@ -223,13 +225,11 @@ describe('FriendPanel: la historia en pareja', () => {
     expect(screen.queryByText(/Para seguir la historia/)).toBeNull();
   });
 
-  test('con pareja: lo dice junto al amigo, con lo último que ha llegado, y se puede deshacer confirmándolo', () => {
+  test('con pareja: lo dice junto al amigo, y se puede deshacer confirmándolo', () => {
     const { ch, send, asked } = channel();
     render(<FriendPanel channel={ch} />);
-    const news = 'Pablo ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.';
-    send({ friends: [{ ...pablo, duo: { state: 'partner' } }], duo: { asked: null, partner: { name: 'Pablo', here: true, news } } });
+    send({ friends: [{ ...pablo, duo: { state: 'partner' } }], duo: { asked: null, partner: { name: 'Pablo', here: true } } });
     expect(screen.getByText('· tu pareja')).toBeTruthy();
-    expect(screen.getByText(news)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Deshacer pareja' }));
     const dialog = screen.getByRole('dialog', { name: '¿Deshacer la pareja con Pablo?' });
     expect(within(dialog).getByText('Lo que ya tienes se queda en tu partida.')).toBeTruthy();
