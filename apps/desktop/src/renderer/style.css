@@ -2154,6 +2154,7 @@ p.mon-card-nature {
 .selector .rom-option { width: 100%; padding: 12px 18px; text-align: left; margin: 6px 0; }
 .selector .rom-option span { display: block; color: var(--muted); font-weight: 500; }
 .selector .rom-option[aria-pressed=true] { background: var(--picked); }
+.selector .rom-option[aria-pressed=true] span { color: var(--text); }
 @container (width < 560px) {
   .selector article { grid-template-columns: auto 1fr; gap: 12px; }
   .selector article .game-actions, .selector .featured .game-cover ~ .game-actions { grid-column: 1 / -1; }
