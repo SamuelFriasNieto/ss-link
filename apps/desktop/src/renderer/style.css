@@ -366,6 +366,11 @@ body {
   width: 122px;
 }
 
+/* Sus opciones son largas: más sitio, para que no se corten. */
+.popover .long > span {
+  width: auto;
+}
+
 .popover select,
 .popover input[type='range'] {
   flex: 1;

@@ -259,7 +259,7 @@ function Options({ game, settings: s, onChange, realSpeed, twoScreens, onSetting
                   <span>Pantalla de arriba</span>
                   <input type="range" {...SPLIT} value={s.split} onChange={(e) => onChange({ split: Number(e.target.value) })} />
                 </label>
-                <label title="Cómo se colocan las pantallas">
+                <label className="long" title="Cómo se colocan las pantallas">
                   <span>Disposición</span>
                   <select value={presetOf(s)} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange(withPreset(e.target.value as PresetId)))}>
                     {PRESETS.map((preset) => (
