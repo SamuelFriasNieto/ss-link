@@ -316,7 +316,7 @@ describe('curar el equipo', () => {
     expect(healButton()).toBeNull();
   });
 
-  test('se puede: al pulsar lo pide, dice que está curando y, cuando el juego acaba, que está como nuevo', () => {
+  test('se puede: al pulsar lo pide, dice que está curando hasta que el juego acaba', () => {
     const { ch, send, asked } = channel();
     render(<StatusPanel channel={ch} />);
     send({ party: team, care: null });
@@ -325,8 +325,8 @@ describe('curar el equipo', () => {
     fireEvent.click(button);
     expect(asked).toContainEqual({ t: 'heal' });
     expect(button.textContent).toMatch(/Curando/);
-    send({ t: 'heal-result', result: 'healed' });
-    expect(screen.getByRole('status').textContent).toBe('¡Tu equipo está como nuevo!');
+    send({ t: 'heal-result', result: 'healed', notice: '¡Tu equipo está como nuevo!' });
+    expect(screen.queryByText('¡Tu equipo está como nuevo!')).toBeNull(); // lo notifica la app sobre el juego
     expect(button.textContent).toMatch(/^Curar$/);
   });
 
@@ -354,12 +354,13 @@ describe('curar el equipo', () => {
     expect(asked.filter((m) => 't' in m && m.t === 'heal')).toEqual([]);
   });
 
-  test('si no se ha podido, lo dice', () => {
+  test('si no se ha podido, se puede volver a pedir', () => {
     const { ch, send } = channel();
     render(<StatusPanel channel={ch} />);
     send({ party: team, care: null });
     fireEvent.click(healButton()!);
-    send({ t: 'heal-result', result: 'timeout' });
-    expect(screen.getByRole('status').textContent).toBe('El juego no ha respondido: prueba otra vez');
+    send({ t: 'heal-result', result: 'timeout', notice: 'El juego no ha respondido: prueba otra vez', failed: true });
+    expect(healButton()!.textContent).toMatch(/^Curar$/);
+    expect(healButton()!.getAttribute('aria-disabled')).toBe('false');
   });
 });

@@ -59,6 +59,8 @@ interface Player {
   story: FakeStory;
   storage: MemoryStorage;
   duo: Duo;
+  /** Lo que se le ha notificado. */
+  notices: string[];
 }
 
 /** Una sala de mentira: lo que manda uno le llega al otro al hacer `deliver`. */
@@ -67,14 +69,16 @@ function room() {
   const queue: { from: string; to: string; msg: unknown }[] = [];
   const add = (id: string, name: string, run: StoryRun | null, storage = new MemoryStorage()): Player => {
     const story = new FakeStory(run);
+    const notices: string[] = [];
     const duo = new Duo({
       story: () => story,
       storage,
+      notify: (text) => void notices.push(text),
       send: (to, msg) => {
         for (const other of players.values()) if (other.id !== id && (to === '*' || to === other.id)) queue.push({ from: id, to: other.id, msg });
       },
     });
-    const p = { id, name, story, storage, duo };
+    const p = { id, name, story, storage, duo, notices };
     players.set(id, p);
     return p;
   };
@@ -187,7 +191,8 @@ describe('emparejarse', () => {
     await r.tick();
     b.duo.answer(false);
     await r.tick();
-    expect(a.duo.view('b')).toEqual({ state: 'none', note: 'Bea no ha aceptado' });
+    expect(a.duo.view('b')).toEqual({ state: 'none' });
+    expect(a.notices).toEqual(['Bea no ha aceptado']);
     expect(a.duo.panel().partner).toBeNull();
   });
 
@@ -199,7 +204,8 @@ describe('emparejarse', () => {
     c.duo.ask('b');
     await r.tick();
     expect(b.duo.panel().asked).toBeNull();
-    expect(c.duo.view('b')).toEqual({ state: 'none', note: 'Bea ya tiene pareja en su partida' });
+    expect(c.duo.view('b')).toEqual({ state: 'none' });
+    expect(c.notices).toEqual(['Bea ya tiene pareja en su partida']);
     expect(a.duo.view('b')).toEqual({ state: 'partner' });
   });
 
@@ -210,7 +216,8 @@ describe('emparejarse', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await r.tick();
     expect(b.duo.panel().asked).toBeNull();
-    expect(a.duo.view('b')).toEqual({ state: 'none', note: 'Bea no ha aceptado' });
+    expect(a.duo.view('b')).toEqual({ state: 'none' });
+    expect(a.notices).toEqual(['Bea no ha aceptado']);
   });
 
   test('si quien pidió cancela, la pregunta se cierra', async () => {
@@ -289,7 +296,8 @@ describe('nadie se empareja sin pedirlo o aceptarlo', () => {
     b.duo.answer(true);
     await r.tick(2);
     expect(a.duo.panel().asked).toBeNull();
-    expect(c.duo.view('a')).toEqual({ state: 'none', note: 'Ana ya tiene pareja en su partida' });
+    expect(c.duo.view('a')).toEqual({ state: 'none' });
+    expect(c.notices).toEqual(['Ana ya tiene pareja en su partida']);
   });
 
   test('si aceptas a otro mientras esperas una respuesta, tu petición se retira', async () => {
@@ -337,7 +345,8 @@ describe('nadie se empareja sin pedirlo o aceptarlo', () => {
     expect(b.duo.panel().asked).toBeNull();
     b.story.who = eco;
     await r.tick(3);
-    expect(a.duo.view('b')).toEqual({ state: 'none', note: 'Bea no ha aceptado' });
+    expect(a.duo.view('b')).toEqual({ state: 'none' });
+    expect(a.notices).toEqual(['Bea no ha aceptado']);
   });
 
   test('si quien pidió cambia de partida, al otro se le cierra la pregunta', async () => {
@@ -353,7 +362,7 @@ describe('nadie se empareja sin pedirlo o aceptarlo', () => {
   test('si no se puede leer la pareja guardada, la ventana también se entera de que ya se puede emparejar', async () => {
     const storage = new MemoryStorage();
     storage.get = () => Promise.reject(new Error('disco'));
-    const duo = new Duo({ story: () => new FakeStory(lira), storage, send: () => {} });
+    const duo = new Duo({ story: () => new FakeStory(lira), storage, send: () => {}, notify: () => {} });
     duo.peers([{ id: 'b', name: 'Bea' }]);
     duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: null, beaten: [] });
     let seen: unknown;
@@ -382,11 +391,7 @@ describe('compartir la historia', () => {
     b.story.beatenKeys = ['gym-falkner'];
     await r.tick(2);
     expect(a.story.beatenKeys).toEqual(['gym-falkner']);
-    expect(a.duo.panel().partner).toEqual({
-      name: 'Bea',
-      here: true,
-      news: 'Bea ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.',
-    });
+    expect(a.notices).toEqual(['Bea ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.']);
   });
 
   test.each([
@@ -399,7 +404,7 @@ describe('compartir la historia', () => {
     const { r, a, b } = await paired();
     b.story.beatenKeys = beaten;
     await r.tick(2);
-    expect(a.duo.panel().partner?.news).toBe(news);
+    expect(a.notices).toEqual([news]);
   });
 
   test('dice a dónde hay que ir mientras algo recibido espera, también sin pareja', async () => {
@@ -419,6 +424,17 @@ describe('compartir la historia', () => {
     a.story.places = [];
     await r.tick();
     expect(a.duo.panel()).not.toHaveProperty('pending');
+  });
+
+  test('un sitio nuevo al que ir también se notifica, una sola vez por partida', async () => {
+    const { r, a } = await paired();
+    a.story.places = ['el gimnasio de Ciudad Canal'];
+    await r.tick(2);
+    a.story.places = []; // el juego no se puede leer un momento
+    await r.tick();
+    a.story.places = ['el gimnasio de Ciudad Canal'];
+    await r.tick();
+    expect(a.notices).toEqual(['Para seguir la historia, entra en el gimnasio de Ciudad Canal y vuelve a salir.']);
   });
 
   test('sin partida, ya no se dice', async () => {
@@ -458,7 +474,7 @@ describe('compartir la historia', () => {
     await r.tick(3);
     expect(a.story.beatenTrainers).toEqual([8, 47, 52]);
     expect(b.story.beatenTrainers).toEqual([8, 47, 52]);
-    expect(a.duo.panel().partner).not.toHaveProperty('news');
+    expect(a.notices).toEqual([]);
   });
 
   test('con el juego ocupado espera, y llega al quedar libre', async () => {
@@ -701,7 +717,8 @@ describe('deshacer la pareja', () => {
     a.duo.end();
     await r.tick();
     expect(a.duo.view('b')).toEqual({ state: 'none' });
-    expect(b.duo.view('a')).toEqual({ state: 'none', note: 'Ana ha deshecho la pareja' });
+    expect(b.duo.view('a')).toEqual({ state: 'none' });
+    expect(b.notices).toEqual(['Ana ha deshecho la pareja']);
     b.story.beatenKeys = ['gym-falkner'];
     await r.tick(2);
     expect(a.story.beatenKeys).toEqual([]);
@@ -721,7 +738,8 @@ describe('deshacer la pareja', () => {
     later.meet();
     await vi.advanceTimersByTimeAsync(15_000);
     await later.tick(3);
-    expect(b3.duo.view('a3')).toEqual({ state: 'none', note: 'Ana ha deshecho la pareja' });
+    expect(b3.duo.view('a3')).toEqual({ state: 'none' });
+    expect(b3.notices).toEqual(['Ana ha deshecho la pareja']);
     expect(b3.duo.panel().partner).toBeNull();
     expect(a3.duo.panel().partner).toBeNull();
   });
@@ -743,6 +761,23 @@ describe('volver a la sala', () => {
   });
 });
 
+test('los ajustes que la pareja cambió antes de leerse la partida llegan a la ventana al leerla', async () => {
+  const { r, a, b } = await paired();
+  const edited = { difficulty: 'Hard', bosses: 5, trainers: 5 };
+  r.leave('a');
+  b.duo.configure(edited);
+  const back = r.add('a', 'Ana', lira, a.storage);
+  let seen: unknown;
+  back.duo.onChange(() => void (seen = back.duo.settings));
+  r.meet();
+  r.deliver(); // el estado de Bea llega sin que Ana haya mirado aún su partida
+  back.duo.tick(); // empieza a leer la pareja guardada
+  await vi.advanceTimersByTimeAsync(0);
+  back.duo.tick();
+  expect(back.notices).toEqual(['Bea ha cambiado los ajustes del próximo combate en pareja.']);
+  expect(seen).toEqual(edited);
+});
+
 test('la última edición de la pareja se anuncia y se recupera al volver', async () => {
   const { r, a, b } = await paired();
   expect(a.duo.settings).toEqual({ difficulty: 'Normal', bosses: -2, trainers: -2 });
@@ -750,7 +785,7 @@ test('la última edición de la pareja se anuncia y se recupera al volver', asyn
   a.duo.configure(first);
   await r.tick(2);
   expect(b.duo.settings).toEqual(first);
-  expect(b.duo.panel().partner?.news).toContain('Ana');
+  expect(b.notices).toEqual(['Ana ha cambiado los ajustes del próximo combate en pareja.']);
   const last = { ...first, difficulty: 'Harder', bosses: -50 };
   b.duo.configure(last);
   await r.tick(2);

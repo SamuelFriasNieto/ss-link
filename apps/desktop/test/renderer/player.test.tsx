@@ -63,6 +63,8 @@ function fakeScreen() {
   vi.stubGlobal('cancelAnimationFrame', cancelled);
   return { cancelled, refresh: (at = 0) => waiting.splice(0).forEach((cb) => cb(at)) };
 }
+/** Las notificaciones que se ven sobre el juego, de arriba abajo. */
+const notices = () => Array.from(document.querySelectorAll('#game .notice'), (n) => n.textContent);
 const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384 });
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 /** Tamaño, reparto, disposición e intercambio están en el panel «Pantallas» de la barra. */
@@ -288,6 +290,55 @@ describe('pantallas', () => {
   });
 });
 
+describe('notificaciones', () => {
+  const tell = (id: string, msg: unknown) => ({ t: 'plugin', id, msg }) as never;
+
+  test('las de cualquier funcionalidad salen sobre el juego, apiladas, la más nueva abajo', async () => {
+    const e = await playing();
+    e.engine(tell('friend-panel', { notice: '¡Habéis vencido a Roque!' }));
+    e.engine(tell('exp-share', { percent: 50, reason: null, notice: 'Poto ha llegado al tope de nivel (Nv. 20)' }));
+    e.engine(tell('status-panel', { t: 'heal-result', result: 'timeout', notice: 'El juego no ha respondido', failed: true }));
+    expect(notices()).toEqual(['¡Habéis vencido a Roque!', 'Poto ha llegado al tope de nivel (Nv. 20)', 'El juego no ha respondido']);
+    expect([...document.querySelectorAll('#game .notice.failed')].map((n) => n.textContent)).toEqual(['El juego no ha respondido']);
+  });
+
+  test('lo que no es un texto no sale', async () => {
+    const e = await playing();
+    for (const msg of [null, 'hola', { notice: 3 }, { notice: '' }, { friends: [] }]) e.engine(tell('friend-panel', msg));
+    expect(notices()).toEqual([]);
+  });
+
+  test('como mucho cuatro a la vez: se va la más antigua', async () => {
+    const e = await playing();
+    for (const n of [1, 2, 3, 4, 5]) e.engine(tell('friend-panel', { notice: `Aviso ${n}` }));
+    expect(notices()).toEqual(['Aviso 2', 'Aviso 3', 'Aviso 4', 'Aviso 5']);
+  });
+
+  test('cada una se va a su hora, y un texto largo dura más', async () => {
+    const e = await playing();
+    vi.useFakeTimers();
+    try {
+      const long = '¡Habéis vencido a Roque! Ganas 144 Pokécuartos. BAYLEEF sube al nivel 17. Guarda la partida para conservarlo.';
+      e.engine(tell('friend-panel', { notice: long }));
+      e.engine(tell('friend-panel', { notice: 'Ana no ha aceptado' }));
+      act(() => void vi.advanceTimersByTime(3500));
+      expect(notices()).toEqual([long]);
+      act(() => void vi.advanceTimersByTime(8500));
+      expect(notices()).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('otro resultado de los estados sustituye al anterior: no se amontonan', async () => {
+    const e = await playing();
+    e.engine({ t: 'state-done', ok: true, text: 'Estado 1 guardado' });
+    e.engine(tell('friend-panel', { notice: 'Ana no ha aceptado' }));
+    e.engine({ t: 'state-done', ok: true, text: 'Estado 2 guardado' });
+    expect(notices()).toEqual(['Ana no ha aceptado', 'Estado 2 guardado']);
+  });
+});
+
 describe('estados de guardado', () => {
   const pressF = (code: string, init: KeyboardEventInit = {}) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init })));
 
@@ -339,13 +390,13 @@ describe('estados de guardado', () => {
     try {
       act(() => void e.engine({ t: 'state-done', ok: true, text: 'Estado 1 guardado' }));
       // La animación dura lo mismo que el aviso: sin ella no se vería nada.
-      expect(document.querySelector<HTMLElement>('#game .notice')?.style.animationDuration).toBe('1400ms');
-      act(() => void vi.advanceTimersByTime(2000));
+      expect(document.querySelector<HTMLElement>('#game .notice')?.style.getPropertyValue('--ms')).toBe('3000ms');
+      act(() => void vi.advanceTimersByTime(3100));
       expect(document.querySelector('#game .notice')).toBeNull();
       act(() => void e.engine({ t: 'state-done', ok: false, text: 'No se pudo guardar el estado 1: disco lleno' }));
-      act(() => void vi.advanceTimersByTime(3000));
-      expect(document.querySelector('#game .notice')?.textContent).toMatch(/disco lleno/);
-      act(() => void vi.advanceTimersByTime(3000));
+      act(() => void vi.advanceTimersByTime(5000));
+      expect(document.querySelector('#game .notice.failed')?.textContent).toMatch(/disco lleno/);
+      act(() => void vi.advanceTimersByTime(5000));
       expect(document.querySelector('#game .notice')).toBeNull();
     } finally {
       vi.useRealTimers();
@@ -359,7 +410,7 @@ describe('estados de guardado', () => {
     expect(document.querySelector('#game .notice')?.textContent).toBe('El hueco 3 está vacío');
     fullscreen(true);
     press('Period');
-    expect(document.querySelector('#game .notice')?.textContent).toBe('2×');
+    expect(notices()).toEqual(['El hueco 3 está vacío', '2×']); // salen los dos
   });
 
   test('sin juego cargado, las teclas F no mandan nada ni cambian el hueco', async () => {

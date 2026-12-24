@@ -7,7 +7,9 @@ export const PERCENTS: readonly number[] = [0, 50, 60, 70, 80, 90, 100];
 export interface ExpShareMsg {
   percent: number;
   cap?: LevelCapInfo & { offset: number | null };
+  /** Algo que contar un momento: la app lo enseña como notificación sobre el juego; con `failed`, como un fallo. */
   notice?: string;
+  failed?: true;
   /** Por qué en este juego no se puede, o null si se puede. */
   reason: string | null;
 }

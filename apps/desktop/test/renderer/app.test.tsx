@@ -235,6 +235,28 @@ test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un jueg
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
 });
 
+test('quien entra en la sala o sale se notifica sobre el juego, y sigue en el chat', async () => {
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  roomsUrl = 'ws://127.0.0.1:8787';
+  render(<App />);
+  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
+  fireEvent.click(screen.getByText('Crear sala'));
+  const ws = FakeWebSocket.last!;
+  const says = (m: unknown) => act(() => ws.onmessage?.({ data: JSON.stringify(m) }));
+  const ana = { id: 'a1', name: 'Ana', appVersion: '0.2.0', game: null };
+  const bea = { id: 'b1', name: 'Bea', appVersion: '0.2.0', game: null };
+  act(() => ws.onopen?.({}));
+  engineArrives().engine(sessionOf());
+  const notices = () => Array.from(document.querySelectorAll('#game .notice'), (n) => n.textContent);
+  says({ t: 'welcome', you: 'p0', peers: [ana] });
+  expect(notices()).toEqual([]); // quien ya estaba no ha entrado ahora
+  says({ t: 'peer-joined', peer: bea });
+  says({ t: 'msg', from: 'a1', ch: 'app.chat', msg: { v: 1, text: '¡buenas!' } });
+  says({ t: 'peer-left', id: 'a1' });
+  expect(notices()).toEqual(['Bea ha entrado en la sala', 'Ana ha salido de la sala']);
+  expect(screen.getByText(/Bea ha entrado/, { selector: '.chat-notice' })).toBeTruthy();
+});
+
 /** Lo que la lógica de los amigos en el mapa le dice a su interfaz. */
 const friendsOnMap = (over: Record<string, unknown> = {}) =>
   ({

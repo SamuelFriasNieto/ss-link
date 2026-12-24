@@ -25,6 +25,8 @@ export interface DuoDeps {
   /** La historia de la partida cargada, o null si el juego no la ofrece. */
   story: () => Story | null;
   send: (to: string, msg: DuoMsg) => void;
+  /** Cuenta algo que acaba de pasar, como notificación. */
+  notify: (text: string) => void;
   /** Dónde recordar la pareja de cada partida; sin él, dura lo que la sesión. */
   storage: Storage | null;
 }
@@ -105,7 +107,6 @@ function parseRecord(bytes: Uint8Array | null): DuoRecord | null {
 export class Duo {
   private readonly names = new Map<string, string>();
   private readonly theirs = new Map<string, PeerState>();
-  private readonly notes = new Map<string, string>();
   private mine: DuoProgress & { run: StoryRun | null; saved?: DuoProgress } = { run: null, ...NOTHING };
   /** La pareja de la partida cargada. `undefined`: aún no se sabe (no se ha mirado la partida, o se está leyendo). */
   private record: DuoRecord | null | undefined = undefined;
@@ -120,9 +121,10 @@ export class Duo {
    */
   private askedOf: { id: string; until: number } | null = null;
   private incoming: { id: string; until: number } | null = null;
-  private news: string | undefined;
   /** Los sitios en los que espera algo de la historia que ha llegado de la pareja (`Story.pending`). */
   private places: string[] = [];
+  /** De qué partida y sitio se ha notificado ya: el motor puede dejar de decirlo un momento y volver. */
+  private readonly toldPlaces = new Set<string>();
   private sent = '';
   private readonly listeners = new Set<() => void>();
 
@@ -147,7 +149,6 @@ export class Duo {
     this.names.clear();
     for (const p of list) this.names.set(p.id, p.name);
     for (const id of [...this.theirs.keys()]) if (!ids.has(id)) this.theirs.delete(id);
-    for (const id of [...this.notes.keys()]) if (!ids.has(id)) this.notes.delete(id);
     if (this.asking && !ids.has(this.asking.id)) this.asking = null;
     if (this.incoming && !ids.has(this.incoming.id)) this.incoming = null;
     const state = this.state();
@@ -178,7 +179,7 @@ export class Duo {
         this.answered(from, msg.yes, msg.taken);
         break;
       case 'end':
-        if (this.record && this.isPartner(from)) this.drop(from, `${this.name(from)} ha deshecho la pareja`);
+        if (this.record && this.isPartner(from)) this.drop(`${this.name(from)} ha deshecho la pareja`);
         break;
     }
     this.changed();
@@ -206,7 +207,7 @@ export class Duo {
     if (this.asking && now > this.asking.until) {
       const { id } = this.asking;
       this.deps.send(id, { v: DUO_VERSION, t: 'cancel' });
-      this.notes.set(id, `${this.name(id)} no ha aceptado`);
+      this.deps.notify(`${this.name(id)} no ha aceptado`);
       this.asking = null;
       this.changed();
     }
@@ -227,6 +228,12 @@ export class Duo {
     const places = isUnavailable(pending) ? [] : pending.map((p) => p.place);
     if (places.join('\n') === this.places.join('\n')) return;
     this.places = places;
+    for (const place of places) {
+      const key = `${this.recordOf}\n${place}`;
+      if (this.toldPlaces.has(key)) continue;
+      this.toldPlaces.add(key);
+      this.deps.notify(`Para seguir la historia, entra en ${place} y vuelve a salir.`);
+    }
     this.changed();
   }
 
@@ -245,7 +252,6 @@ export class Duo {
     if (this.view(id)?.state !== 'none' || this.asking) return;
     this.asking = { id, until: Date.now() + ASK_MS };
     this.askedOf = { id, until: this.asking.until + LATE_MS };
-    this.notes.delete(id);
     this.deps.send(id, { v: DUO_VERSION, t: 'ask' });
     this.changed();
   }
@@ -275,7 +281,7 @@ export class Duo {
     if (!this.record) return;
     const here = this.partnerId();
     if (here) this.deps.send(here, { v: DUO_VERSION, t: 'end' });
-    this.drop(null, null);
+    this.drop();
     this.changed();
   }
 
@@ -286,8 +292,7 @@ export class Duo {
     if (this.record && sameRun(this.record.partner, theirs)) return { state: 'partner' };
     if (this.record) return null;
     if (this.asking?.id === id) return { state: 'asking' };
-    const note = this.notes.get(id);
-    return note ? { state: 'none', note } : { state: 'none' };
+    return { state: 'none' };
   }
 
   panel(): DuoPanel {
@@ -296,7 +301,7 @@ export class Duo {
     if (!this.record) return { asked, partner: null, ...pending };
     const here = this.partnerId();
     const partner = { name: here ? this.name(here) : this.record.name, here: here !== null, ...(this.always ? { always: true } : {}), ...(this.joinWild ? {} : { joinWild: false }) };
-    return { asked, partner: this.news ? { ...partner, news: this.news } : partner, ...pending };
+    return { asked, partner, ...pending };
   }
 
   /** Lo que se manda a la sala, o null mientras no se sepa si esta partida tiene pareja. */
@@ -311,7 +316,6 @@ export class Duo {
     const key = run ? storageKey(run) : '';
     if (key === this.recordOf) return;
     this.recordOf = key;
-    this.news = undefined;
     this.pairedAt = -Infinity;
     // Lo que se pidió o se preguntó con la partida de antes ya no vale con esta.
     if (this.asking) this.deps.send(this.asking.id, { v: DUO_VERSION, t: 'cancel' });
@@ -393,7 +397,8 @@ export class Duo {
     if (old && (old.at > next.at || (old.at === next.at && JSON.stringify(old) >= JSON.stringify(next)))) return;
     this.record.settings = next;
     this.save();
-    this.tell(partner.name + ' ha cambiado los ajustes del próximo combate en pareja.');
+    this.deps.notify(partner.name + ' ha cambiado los ajustes del próximo combate en pareja.');
+    this.changed();
   }
 
   /** Unirse a sus combates sin preguntar. Se recuerda con la pareja. */
@@ -420,19 +425,12 @@ export class Duo {
     this.changed();
   }
 
-  /** Algo que contar debajo de la pareja. */
-  tell(news: string): void {
-    this.news = news;
-    this.changed();
-  }
-
   private isPartner = (id: string) => this.partnerId() === id;
 
   private pair(id: string, run: WireRun): void {
     const theirs = this.theirs.get(id);
     this.record = { v: 2, partner: run, name: this.name(id), ...only(theirs?.saved ?? theirs ?? NOTHING), mine: only(this.mine), undone: NOTHING };
     this.pairedAt = Date.now();
-    this.notes.delete(id);
     // La petición que estuviera esperando a otro se retira: ya no puede ser su pareja.
     if (this.asking && this.asking.id !== id) this.deps.send(this.asking.id, { v: DUO_VERSION, t: 'cancel' });
     this.asking = null;
@@ -443,10 +441,9 @@ export class Duo {
     this.save();
   }
 
-  private drop(id: string | null, note: string | null): void {
+  private drop(notice?: string): void {
     this.record = null;
-    this.news = undefined;
-    if (id && note) this.notes.set(id, note);
+    if (notice) this.deps.notify(notice);
     this.save();
   }
 
@@ -482,7 +479,7 @@ export class Duo {
       else this.deps.send(from, { v: DUO_VERSION, t: 'end' });
       return;
     }
-    if (wasAsking) this.notes.set(from, taken ? `${this.name(from)} ya tiene pareja en su partida` : `${this.name(from)} no ha aceptado`);
+    if (wasAsking) this.deps.notify(taken ? `${this.name(from)} ya tiene pareja en su partida` : `${this.name(from)} no ha aceptado`);
   }
 
   /** Apunta lo que esta partida ha deshecho al volver atrás: se salió sin guardar, o se cargó un estado (ADR 0043). */
@@ -521,7 +518,7 @@ export class Duo {
       if (!theirs.partner || !sameRun(theirs.partner, run)) {
         // Su estado no te nombra: ha deshecho la pareja sin que estuvieras.
         if (now - this.pairedAt > GRACE_MS) {
-          this.drop(here, `${this.name(here)} ha deshecho la pareja`);
+          this.drop(`${this.name(here)} ha deshecho la pareja`);
           this.changed();
         }
         return;
@@ -531,8 +528,7 @@ export class Duo {
     const { beaten, trainers } = this.wanted(record, theirs);
     const gifts = story.catchUp(beaten, trainers);
     if (gifts.length) {
-      this.news = newsOf(here ? this.name(here) : record.name, gifts);
-      this.changed();
+      this.deps.notify(newsOf(here ? this.name(here) : record.name, gifts));
     }
   }
 }

@@ -231,7 +231,7 @@ describe('curar el equipo', () => {
     expect(results()).toEqual([]);
     game.healing = false; // el juego avanza
     frames(1);
-    expect(results()).toEqual([{ t: 'heal-result', result: 'healed' }]);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'healed', notice: '¡Tu equipo está como nuevo!' }]);
     frames(60);
     expect(game.asked).toBe(1);
   });
@@ -246,7 +246,7 @@ describe('curar el equipo', () => {
     frames(1);
     game.healing = false;
     frames(1);
-    expect(results()).toEqual([{ t: 'heal-result', result: 'healed' }]);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'healed', notice: '¡Tu equipo está como nuevo!' }]);
   });
 
   test('si no se puede, dice por qué y no insiste', async () => {
@@ -255,7 +255,7 @@ describe('curar el equipo', () => {
     await ui({ t: 'heal' });
     frames(10);
     expect(game.asked).toBe(1);
-    expect(results()).toEqual([{ t: 'heal-result', result: 'healthy' }]);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'healthy', notice: 'Tu equipo ya está en plena forma' }]);
   });
 
   test('si el juego no lo hace en unos segundos, se rinde y lo dice', async () => {
@@ -265,7 +265,7 @@ describe('curar el equipo', () => {
     frames(299);
     expect(results()).toEqual([]);
     frames(1);
-    expect(results()).toEqual([{ t: 'heal-result', result: 'timeout' }]);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'timeout', notice: 'El juego no ha respondido: prueba otra vez', failed: true }]);
     frames(30);
     expect(results()).toHaveLength(1);
   });

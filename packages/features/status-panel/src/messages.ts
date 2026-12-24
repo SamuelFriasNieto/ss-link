@@ -15,10 +15,12 @@ export interface HealRequest {
   t: 'heal';
 }
 
-/** Cómo ha acabado la cura pedida: hecha, por qué no se ha podido o, si el juego no la ha hecho a tiempo, `timeout`. */
+/** Cómo ha acabado la cura pedida: hecha, por qué no se ha podido o, si el juego no la ha hecho a tiempo, `timeout`. `notice` lo cuenta con palabras: la app lo enseña como notificación sobre el juego, y con `failed`, como un fallo. */
 export interface HealResultMsg {
   t: 'heal-result';
   result: 'healed' | 'timeout' | CareBlock;
+  notice: string;
+  failed?: true;
 }
 
 /** Todo lo que va por el canal, en los dos sentidos: el equipo, los sprites que pide la interfaz (ADR 0035) y la cura. */

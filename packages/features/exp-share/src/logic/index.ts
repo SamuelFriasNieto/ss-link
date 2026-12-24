@@ -40,7 +40,7 @@ export const expShareLogic: FeaturePlugin = {
     const key = `settings/level-cap-${ctx.rom.sha1}.json`;
     let offset: number | null | undefined;
     let cap: ExpShareMsg['cap'];
-    const post = (notice?: string) => ui.post({ percent: percent ?? OFF, reason, ...(cap && { cap }), ...(notice && { notice }) });
+    const post = (notice?: { notice: string; failed?: true }) => ui.post({ percent: percent ?? OFF, reason, ...(cap && { cap }), ...notice });
     if (!isUnavailable(rule)) {
       storage?.get(key).then((bytes) => {
         if (offset !== undefined || !bytes) return;
@@ -64,7 +64,7 @@ export const expShareLogic: FeaturePlugin = {
           failure = info.reason;
           cap = { ...cap, offset: offset ?? null, limit: null };
           previous.clear();
-          post(notify ? `No se pudo aplicar el tope de nivel. ${failure}` : undefined);
+          post(notify ? { notice: `No se pudo aplicar el tope de nivel. ${failure}`, failed: true } : undefined);
         }
         return;
       }
@@ -83,7 +83,7 @@ export const expShareLogic: FeaturePlugin = {
         if (egg) continue;
         if (level === limit && (previous.get(pid) ?? limit) < limit) {
           announced = true;
-          post(`${nickname} ha llegado al tope de nivel (Nv. ${limit})`);
+          post({ notice: `${nickname} ha llegado al tope de nivel (Nv. ${limit})` });
           break;
         }
         previous.set(pid, level);
