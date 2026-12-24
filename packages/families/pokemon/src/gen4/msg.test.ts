@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { decodeMessages } from './msg';
-import { encodeText4 } from './text4';
+import { decodeText4, encodeText4 } from './text4';
 
 /** Un archivo de mensajes de la 4.ª generación con esos textos, cifrado como lo hace el juego. */
 function encodeMessages(texts: string[], seed: number): Uint8Array {
@@ -34,6 +34,12 @@ describe('textos de la 4.ª generación', () => {
 
   test('con otra semilla, igual', () => {
     expect(decodeMessages(encodeMessages(['Placaje', 'Gruñido'], 0xbeef))).toEqual(['Placaje', 'Gruñido']);
+  });
+
+  test('el salto de línea es lo que se pida; sin pedirlo, como lo que no es un carácter', () => {
+    const units = Uint16Array.from([...encodeText4('Sí').slice(0, 2), 0xe000, ...encodeText4('no?')]);
+    expect(decodeText4(units, '\n')).toBe('Sí\nno?');
+    expect(decodeText4(units)).toBe('Sí?no?');
   });
 
   test('un archivo sin textos es una lista vacía', () => {

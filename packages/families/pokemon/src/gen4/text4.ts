@@ -10,6 +10,9 @@ TABLE.forEach((ch, i) => {
   if (ch !== null && !REVERSE.has(ch)) REVERSE.set(ch, i);
 });
 
+/** Los saltos de línea de los textos largos. */
+const LINE_BREAK = 0xe000;
+
 /** Los nombres de los entrenadores van comprimidos: esta marca y, detrás, letras de 9 bits en palabras de 15. */
 const PACKED = 0xf100;
 const PACKED_END = 0x1ff;
@@ -28,12 +31,13 @@ function unpack(units: Uint16Array): number[] {
   return out;
 }
 
-export function decodeText4(units: Uint16Array): string {
-  if (units[0] === PACKED) return decodeText4(Uint16Array.from(unpack(units.subarray(1))));
+/** `lineBreak`: qué se pone en cada salto de línea; sin él, como lo que no es un carácter. */
+export function decodeText4(units: Uint16Array, lineBreak = '?'): string {
+  if (units[0] === PACKED) return decodeText4(Uint16Array.from(unpack(units.subarray(1))), lineBreak);
   let s = '';
   for (const u of units) {
     if (u === TERMINATOR || u === 0) break;
-    s += TABLE[u] ?? '?';
+    s += u === LINE_BREAK ? lineBreak : (TABLE[u] ?? '?');
   }
   return s;
 }
