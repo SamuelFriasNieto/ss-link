@@ -10,10 +10,10 @@ import { StatBars } from './StatBars';
 import { EV_MAX_STAT, IV_MAX, StatStar } from './StatStar';
 
 /**
- * Lo que dibuja la tarjeta: la especie y el detalle (un `PartyMon` propio, o el `details` de un amigo). `ability` y
- * `moves` solo los traen los Pokémon propios y los rivales: no viajan por la sala.
+ * Lo que dibuja la tarjeta: la especie y el detalle (un `PartyMon` propio, o el `details` de un amigo). `moves`
+ * solo los traen los Pokémon propios y los rivales: no viajan por la sala.
  */
-export type MonCard = WireMonDetails & { species: number; ability?: number; moves?: readonly MonMove[] };
+export type MonCard = WireMonDetails & { species: number; moves?: readonly MonMove[] };
 
 /** Los nombres de la app, para quien no pasa los de la ROM. */
 const APP_NAMES = gameNames();

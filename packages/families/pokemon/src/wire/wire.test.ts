@@ -94,6 +94,22 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
     expect(parseWirePartyMon({ ...wire, details })).toEqual({ ...wire, details: undefined });
   });
 
+  test.each([1, 123, 255])('la habilidad viaja en el detalle, por su número (%i), y vuelve igual', (ability) => {
+    const w = toWirePartyMon({ ...chikorita, ability });
+    expect(w.details).toEqual({ ...d, ability });
+    expect(parseWirePartyMon(JSON.parse(JSON.stringify(w)))).toEqual(w);
+  });
+
+  test('sin habilidad (el 0 del juego) no se manda', () => {
+    expect(toWirePartyMon({ ...chikorita, ability: 0 }).details).not.toHaveProperty('ability');
+  });
+
+  test.each([0, -1, 256, 1.5, '65', null])('una habilidad que no cuadra (%j) se descarta solo ella, y la tarjeta se queda', (ability) => {
+    const parsed = parseWirePartyMon({ ...wire, details: { ...d, ability } });
+    expect(parsed).toEqual(wire);
+    expect(parsed?.details).not.toHaveProperty('ability');
+  });
+
   test('del detalle solo se quedan los campos conocidos', () => {
     const parsed = parseWirePartyMon({ ...wire, details: { ...d, extra: 1, ivs: { ...d.ivs, extra: 2 } } });
     expect(parsed?.details).toEqual(d);

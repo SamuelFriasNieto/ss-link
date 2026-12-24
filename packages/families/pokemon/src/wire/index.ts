@@ -22,13 +22,15 @@ export interface WirePosition {
   y: number;
 }
 
-/** Lo que dibuja la tarjeta de un Pokémon (ADR 0051): naturaleza, forma, estadísticas, IVs y EVs. */
+/** Lo que dibuja la tarjeta de un Pokémon (ADR 0051): naturaleza, forma, estadísticas, IVs, EVs y habilidad. */
 export interface WireMonDetails {
   nature: number;
   form: number;
   stats: StatSet;
   ivs: StatSet;
   evs: StatSet;
+  /** Su número: el nombre lo pone la ROM de quien la ve. Opcional: no la manda una versión anterior de la app. */
+  ability?: number;
 }
 
 /**
@@ -63,6 +65,11 @@ const isInt = (x: unknown, min: number, max: number): x is number => Number.isIn
 const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const satisfies readonly (keyof StatSet)[];
 const pickStats = (s: StatSet): StatSet => ({ hp: s.hp, atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe });
 
+/** En el PK4 ocupa un byte. No se limita a las que conoce la app: un hack puede tener más. */
+const ABILITY_MAX = 255;
+/** La habilidad, solo si es una de verdad: el 0 es no tener. */
+const abilityOf = (m: { ability?: unknown }) => (isInt(m.ability, 1, ABILITY_MAX) ? { ability: m.ability } : {});
+
 /** Lo que dibuja la tarjeta de un Pokémon propio. */
 const detailsOf = (m: PartyMon): WireMonDetails => ({
   nature: m.nature,
@@ -70,6 +77,7 @@ const detailsOf = (m: PartyMon): WireMonDetails => ({
   stats: pickStats(m.stats),
   ivs: pickStats(m.ivs),
   evs: pickStats(m.evs),
+  ...abilityOf(m),
 });
 
 /** El objeto, solo si es uno de verdad. */
@@ -106,7 +114,8 @@ function parseDetails(x: unknown, maxHp: number): WireMonDetails | null {
   const ivs = parseStats(x.ivs, 0, IV_MAX);
   const evs = parseStats(x.evs, 0, EV_MAX);
   if (!stats || !ivs || !evs || stats.hp !== maxHp) return null;
-  return { nature: x.nature, form: x.form, stats, ivs, evs };
+  // Una habilidad que no cuadra se descarta sola: la tarjeta se ve sin ella.
+  return { nature: x.nature, form: x.form, stats, ivs, evs, ...abilityOf(x) };
 }
 
 /** Un resumen de Pokémon que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */

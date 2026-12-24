@@ -31,7 +31,7 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
   - en un combate en pareja, el juego del invitado no lleva al día ese contexto: se queda en los primeros (#315). Ahí el hueco es el que enseña la barra de PS de cada combatiente: cuatro punteros desde `+0x34`, y en cada uno, `+0x4E`. Está al día en los dos juegos, pero el anfitrión y quien lucha a solas siguen con el contexto, que además dice cuándo no queda nadie.
 
   Sin `MULTI`, los dos combatientes rivales usan el mismo equipo, y tus dos combatientes (0 y 2), el tuyo; con `MULTI`, el 2 es tu compañero. Lo que no cuadra (un hueco fuera del equipo, un nombre ilegible) se deja sin saber, sin tirar el combate.
-- **`PartyMon.ability`** cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). `MonCard.ability` es opcional y **solo local**: la habilidad no viaja por la red y `WireMonDetails` no cambia, así que no se toca el formato de red (ADR 0015, 0051).
+- **`PartyMon.ability`** cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). La de los Pokémon de los demás jugadores llega en el detalle de su tarjeta, opcional (`WireMonDetails.ability`, ADR 0051).
 - **`battlePointer`:** dato de versión opcional del motor de la 4.ª generación (`versions/*.json`), nunca código.
 
 ## Alternativas consideradas
@@ -46,5 +46,5 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
 
 - Otros juegos solo necesitan un motor que ofrezca `BATTLE`; las funcionalidades lo consumen sin saber de qué juego viene.
 - Quien construya un `PartyMon` a mano (tests, `testing`) debe dar la habilidad.
-- La habilidad solo se ve en la tarjeta propia y en la del rival en combate; en la tarjeta de otro jugador no, hasta que se decida ampliar el formato de red con otro ADR.
+- La habilidad se ve en la tarjeta propia, en la del rival en combate y en la de los Pokémon de los demás jugadores de la sala.
 - Las posiciones dentro de la estructura son del programa (`game.json`, ADR 0008). Están comprobadas en HeartGold EU, SoulSilver ES, Platino ES y EN, Diamante ES y Perla EN: son las mismas.
