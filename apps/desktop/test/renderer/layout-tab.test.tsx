@@ -37,8 +37,8 @@ test('la columna entera se oculta también desde aquí: su botón puede no estar
 });
 
 test('los paneles salen en su orden, y cada uno se oculta', () => {
-  const now = show({ panelOrder: ['chat', 'room', 'friend-panel', 'status-panel', 'wild-panel', 'encounter-panel'], hiddenPanels: ['room'] });
-  expect(rows()).toEqual(['Chat', 'Sala', 'Amigos', 'Tu equipo', 'Salvajes', 'Rival en combate']);
+  const now = show({ panelOrder: ['chat', 'room', 'friend-panel', 'status-panel', 'wild-panel', 'item-panel', 'encounter-panel'], hiddenPanels: ['room'] });
+  expect(rows()).toEqual(['Chat', 'Sala', 'Amigos', 'Tu equipo', 'Salvajes', 'Objetos', 'Rival en combate']);
   expect(box('Sala').checked).toBe(false);
   fireEvent.click(box('Chat'));
   expect(now().hiddenPanels).toEqual(['room', 'chat']);
@@ -60,7 +60,7 @@ test('los paneles se arrastran: pasan al sitio de aquel sobre el que están', ()
   const row = (name: string) => box(name).closest('li')!;
   fireEvent.dragStart(row('Chat'));
   fireEvent.dragOver(row('Sala'));
-  expect(rows()).toEqual(['Rival en combate', 'Chat', 'Sala', 'Amigos', 'Tu equipo', 'Salvajes']);
+  expect(rows()).toEqual(['Rival en combate', 'Chat', 'Sala', 'Amigos', 'Tu equipo', 'Salvajes', 'Objetos']);
   fireEvent.dragEnd(row('Chat'));
   const before = now().panelOrder;
   fireEvent.dragOver(row('Tu equipo')); // ya no se arrastra ninguno (un archivo, por ejemplo)

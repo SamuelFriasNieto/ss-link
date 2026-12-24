@@ -7,6 +7,7 @@ export const PANEL_NAMES: Record<string, string> = {
   'friend-panel': 'Amigos',
   'status-panel': 'Tu equipo',
   'wild-panel': 'Salvajes',
+  'item-panel': 'Objetos',
   chat: 'Chat',
 };
 

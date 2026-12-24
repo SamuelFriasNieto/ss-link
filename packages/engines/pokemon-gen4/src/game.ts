@@ -87,8 +87,26 @@ const wildSpecial = {
   lists: 'garden marshNational marshLocal',
 };
 
+/** De dónde salen los objetos de cada mapa (ADR 0066). Los números de orden de los guiones cambian de un programa a otro. */
+export interface MapItemsData {
+  /** Los paquetes de la ROM con los eventos y los guiones de los mapas. */
+  events: string;
+  scripts: string;
+  /** Dónde lleva la cabecera de un mapa el número de su archivo de guiones. */
+  scriptsColumn: number;
+  /** El archivo de guiones con lo que hay en cada Poké Ball del suelo. */
+  groundScripts: number;
+  /** La marca del primer oculto. */
+  hiddenFlags: number;
+  /** Las órdenes que ponen una variable y que miran si cabe un objeto. */
+  setVar: number;
+  hasSpace: number;
+  /** Los guiones comunes que dan un objeto. */
+  give: number[];
+}
+
 /** Todos los datos de un programa: con ellos el motor lo ofrece todo. */
-export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'footer' | 'repel'> & {
+export type Game = Omit<typeof raw, 'hiddenMaps' | 'mapItems' | 'setup' | 'setupLink' | 'footer' | 'repel'> & {
   hiddenMaps: number[];
   /** El pie de cada mitad del cartucho. `partCount`: el segundo contador, el de la parte, que solo lleva Platino. */
   footer: typeof raw.footer & { partCount?: number };
@@ -101,6 +119,7 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'foot
   partnerFlag?: number;
   /** El Pokérreloj, solo de Platino: dónde apunta a él un combate (`FieldBattleDTO.poketch`) y dónde está en la partida. */
   poketch?: { setup: number; save: number };
+  mapItems: MapItemsData;
   /** El Pokéradar, de los juegos de Sinnoh: en el mapa en marcha, dónde señala su cadena (`RadarChain`), y en ella, si está en marcha. */
   radar?: { chain: number; active: number };
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
@@ -187,6 +206,13 @@ export function parseGame(value: unknown): Program {
     }
   }
   if (data.poketch !== undefined) for (const key of ['setup', 'save'] as const) natural(data.poketch[key], 'poketch.' + key);
+  if (data.mapItems !== undefined) {
+    const { events, scripts, give } = data.mapItems;
+    for (const path of [events, scripts]) if (typeof path !== 'string' || !path) throw Error('Ruta de la ROM inválida: mapItems');
+    for (const key of ['scriptsColumn', 'groundScripts', 'hiddenFlags', 'setVar', 'hasSpace'] as const) natural(data.mapItems[key], 'mapItems.' + key);
+    if (!Array.isArray(give) || !give.length) throw Error('Lista de juego inválida: mapItems.give');
+    give.forEach(n => natural(n, 'mapItems.give'));
+  }
   if (data.radar !== undefined) for (const key of ['chain', 'active'] as const) natural(data.radar[key], 'radar.' + key);
   if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);
   if (data.wildSpecial !== undefined) {
@@ -242,7 +268,7 @@ export function parseGame(value: unknown): Program {
  */
 export function isComplete(program: Program): program is Game {
   const fields = program as unknown as Record<string, unknown>;
-  return [...Object.keys(structures), ...numbers, ...lists, 'archives', 'version'].every(key => fields[key] !== undefined);
+  return [...Object.keys(structures), ...numbers, ...lists, 'archives', 'version', 'mapItems'].every(key => fields[key] !== undefined);
 }
 
 function complete(program: Program): Game {
