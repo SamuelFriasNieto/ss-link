@@ -2,8 +2,10 @@
 // React solo aquí (`src/ui/`); el resto de la familia no la usa. Las clases CSS están en la app.
 export { type CardLayout, type ChartKind, type MonCard, MonSummary } from './MonSummary';
 export type { LearnsetChannel } from './MoveList';
+export { MovesCard, TabbedCard } from './PinnedCard';
 export { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 export { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
+export { usePin } from './usePin';
 export { useGameNames } from './useGameNames';
 export { MonFieldsPicker } from './MonFieldsPicker';
 export { type DexState, PokeBallMark } from './PokeBallMark';

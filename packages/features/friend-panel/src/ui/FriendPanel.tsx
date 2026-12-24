@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
 import { type BattleOptions, type DuoSettings, moveName } from '@ss-link/family-pokemon';
-import { PartyList, type SpriteChannel } from '@ss-link/family-pokemon/ui';
+import { type LearnsetChannel, PartyList, type SpriteChannel } from '@ss-link/family-pokemon/ui';
 import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { DuoBattlePanel, DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
 
@@ -68,10 +68,10 @@ function FriendDuo({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () =>
 }
 
 /**
- * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón.
+ * Un amigo de la sala. Su equipo va en la lista común de la familia, con la tarjeta de cada Pokémon al pasar el ratón, que se fija con un clic.
  * Todo lo que viene de él va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-function Friend({ f, fighting, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; fighting: boolean; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel }) {
+function Friend({ f, fighting, always, joinWild, noBattles, awaits, send, onEnd, channel }: { f: FriendView; fighting: boolean; always?: boolean; joinWild?: boolean; noBattles?: string; awaits?: DuoPanel['awaits']; send: Send; onEnd: () => void; channel: SpriteChannel & LearnsetChannel }) {
   return (
     <div className="friend">
       <p>
@@ -119,7 +119,7 @@ function Friend({ f, fighting, always, joinWild, noBattles, awaits, send, onEnd,
       ) : f.party.length === 0 ? (
         <p className="muted">Sin Pokémon en el equipo</p>
       ) : (
-        <PartyList mons={f.party} channel={channel} />
+        <PartyList mons={f.party} channel={channel} learnsets={channel} learnsetNote={f.otherGame && `${f.name} juega a otro juego: algún nivel puede no coincidir.`} />
       )}
     </div>
   );

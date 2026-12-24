@@ -55,9 +55,10 @@ function useLearnset(channel: LearnsetChannel, species: number, form: number): L
 
 /**
  * Los movimientos que un Pokémon aprende por nivel (ADR 0066): los que le quedan, con el siguiente ya desplegado, y con un
- * botón, los anteriores. Al pulsar uno salen sus datos. Todo el texto va como texto.
+ * botón, los anteriores. Con `whole`, todos juntos y por orden, con los que le quedan marcados. Al pulsar uno salen sus
+ * datos. Todo el texto va como texto.
  */
-export function MoveList({ channel, species, form, level, names }: { channel: LearnsetChannel; species: number; form: number; level: number; names: GameNames }) {
+export function MoveList({ channel, species, form, level, names, whole = false }: { channel: LearnsetChannel; species: number; form: number; level: number; names: GameNames; whole?: boolean }) {
   const moves = useLearnset(channel, species, form);
   const [showOld, setShowOld] = useState(false);
   /** El desplegado, por su sitio en la lista; null, ninguno. Mientras no se elige, el siguiente por aprender. */
@@ -72,7 +73,10 @@ export function MoveList({ channel, species, form, level, names }: { channel: Le
     <li key={i}>
       <button type="button" className="learn-move" aria-expanded={open === i} onClick={() => setChosen(open === i ? null : i)}>
         <span className="learn-level">{`Nv. ${move.level}`}</span>
-        <span className="learn-name">{names.move(move.id)}</span>
+        <span className="learn-name">
+          {names.move(move.id)}
+          {whole && move.level > level && <span className="learn-ahead" role="img" aria-label="Por aprender" />}
+        </span>
         <span className={`move-type type-${move.type}`}>{TYPES[move.type]}</span>
       </button>
       {open === i && (
@@ -95,6 +99,16 @@ export function MoveList({ channel, species, form, level, names }: { channel: Le
       )}
     </li>
   );
+  const none = <p className="muted">Ya no aprende más movimientos por nivel.</p>;
+  if (whole)
+    return (
+      <>
+        {next.length > 0 ? <p className="muted">{`Marcados, los que aprende después del Nv. ${level}.`}</p> : none}
+        <ul className="learn-list" aria-label="Movimientos por nivel">
+          {all.map(row)}
+        </ul>
+      </>
+    );
   return (
     <>
       {next.length > 0 ? (
@@ -102,7 +116,7 @@ export function MoveList({ channel, species, form, level, names }: { channel: Le
           {next.map(row)}
         </ul>
       ) : (
-        <p className="muted">Ya no aprende más movimientos por nivel.</p>
+        none
       )}
       {old.length > 0 && (
         <button type="button" className="learn-old" aria-expanded={showOld} onClick={() => setShowOld(!showOld)}>

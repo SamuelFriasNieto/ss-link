@@ -129,6 +129,13 @@ describe('encounterPanelLogic', () => {
     expect(posted.filter((m) => 't' in m)).toHaveLength(1); // solo el de la activación, que ya salió
   });
 
+  test('contesta lo que aprende por nivel un Pokémon (ADR 0066)', async () => {
+    const { c, posted, ui } = ctx();
+    encounterPanelLogic.activate(c);
+    await ui({ t: 'learnset', species: 163, form: 0 });
+    expect(posted).toContainEqual({ t: 'learnset', species: 163, form: 0, moves: null });
+  });
+
   test('contesta con los sprites que pide la lista del entrenador', async () => {
     const { c, posted, ui } = ctx();
     const sprite = { width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 255]) };

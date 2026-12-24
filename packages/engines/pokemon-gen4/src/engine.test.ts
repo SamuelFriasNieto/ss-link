@@ -875,3 +875,8 @@ describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => 
     for (const ports of [onlyRom, onlyMemory]) expect(isUnavailable(activate(ports, 'soul-silver-es'))).toBe(true);
   });
 });
+
+// El panel de amigos saca de ahí si otro jugador juega a lo mismo: el id del juego no va en su anuncio.
+test('el id de cada versión es el de su juego y el idioma', () => {
+  for (const v of loadVersions()) expect(v.id).toBe(`${v.gameId}-${v.language}`);
+});

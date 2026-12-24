@@ -96,7 +96,7 @@ const fakeStory = (game: { started: boolean; waits?: string }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
+function setup({ gameId = null as string | null, talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -109,7 +109,7 @@ function setup({ talk = null as FriendInteraction | null, player = null as Playe
   const events = new EventBus<CoreEvents>();
   const ctx: SessionContext = {
     rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
-    match: null,
+    match: gameId === null ? null : { gameId, engineId: 'pokemon-gen4', level: 'exact', versionId: null, label: 'El mío' },
     capabilities: new CapabilityRegistry(),
     ports,
     events,
@@ -808,4 +808,24 @@ test('una respuesta tardía no acepta el reto de otro jugador con el mismo ident
   offer('p2', 300);
   s.ui({ t: 'challenge-answer', token: d.token, yes: true });
   expect(s.last().dialog).toMatchObject({ step: 'incoming', peer: 'p2', options: { wager: 300 } });
+});
+
+describe('lo que aprende el equipo de un amigo (ADR 0066)', () => {
+  test('la lista sale de la ROM propia', async () => {
+    const s = setup();
+    s.ui({ t: 'learnset', species: 155, form: 0 });
+    await settle();
+    expect(s.posted).toContainEqual({ t: 'learnset', species: 155, form: 0, moves: null });
+  });
+
+  test.each([
+    ['el mismo, aunque sea otra versión', 'soul-silver', 'soul-silver-es', undefined],
+    ['otro', 'platinum', 'soul-silver-es', true],
+    ['otro cuyo nombre empieza igual', 'soul', 'soul-silver-es', true],
+    ['una versión sin reconocer: no se sabe', 'platinum', null, undefined],
+  ])('juega a %s', (_, gameId, versionId, otherGame) => {
+    const s = setup({ gameId });
+    s.setPeers([{ ...pablo, game: { ...game, versionId } }]);
+    expect(s.last().friends[0].otherGame).toBe(otherGame);
+  });
 });

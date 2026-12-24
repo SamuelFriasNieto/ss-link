@@ -18,7 +18,7 @@ function channel() {
   return { ch, asked, send: (m: WildPanelMessage) => act(() => listeners.forEach((cb) => cb(m))) };
 }
 
-const ROUTE: WildPanelMessage = {
+const ROUTE: Extract<WildPanelMessage, { groups: unknown }> = {
   place: 'Ruta 29',
   dex: null,
   period: 'morning',
@@ -203,5 +203,67 @@ describe('el buscador', () => {
     type('');
     type('gl');
     expect(asked.filter((m) => 't' in m && m.t === 'areas')).toHaveLength(2);
+  });
+});
+
+describe('lo que aprende cada especie', () => {
+  const learned = (level: number, id: number) => ({ id, level, type: 'normal' as const, category: 'status' as const, power: null, accuracy: null, pp: 40, description: `Descripción ${id}.` });
+  const row = (name: string) => screen.getAllByText(name).find((e) => e.closest('.wild-mon'))!.closest('li')!;
+  const dialog = () => screen.queryByRole('dialog');
+  const click = (e: Element) => (fireEvent.pointerDown(e), fireEvent.click(e));
+  const open = () => {
+    const c = channel();
+    render(<WildPanel channel={c.ch} />);
+    c.send(ROUTE);
+    click(row('Pidgey'));
+    return c;
+  };
+
+  test('un clic abre su tarjeta, solo con los movimientos, contados desde su nivel mínimo', () => {
+    const { asked, send } = open();
+    expect(asked.filter((m) => 't' in m && m.t === 'learnset')).toEqual([{ t: 'learnset', species: 16, form: 0 }]);
+    send({ t: 'learnset', species: 16, form: 0, moves: [learned(1, 33), learned(3, 28)] });
+    const card = within(dialog()!);
+    expect(card.getByText('Marcados, los que aprende después del Nv. 2.')).toBeTruthy();
+    expect(card.getAllByText(/^Nv\. \d+$/).map((e) => e.textContent)).toEqual(['Nv. 1', 'Nv. 3']);
+    expect(card.getByText('Descripción 28.')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Datos' })).toBeNull();
+  });
+
+  test('otro clic en la misma la cierra, y en otra, aunque sea de otro grupo, la cambia', () => {
+    open();
+    click(row('Magikarp'));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(within(dialog()!).getByText('Magikarp · Nv. 10')).toBeTruthy();
+    click(row('Magikarp'));
+    expect(dialog()).toBeNull();
+  });
+
+  test('con el teclado, Intro la abre sin que llegue al juego', () => {
+    const { ch, send } = channel();
+    render(<WildPanel channel={ch} />);
+    send(ROUTE);
+    act(() => row('Pidgey').focus());
+    expect(document.activeElement).toBe(row('Pidgey'));
+    expect(fireEvent.keyDown(row('Pidgey'), { key: 'Enter' })).toBe(false);
+    expect(dialog()).toBeTruthy();
+  });
+
+  test('sigue abierta al refrescarse el mapa, y se cierra al cambiar de sitio', () => {
+    const { send } = open();
+    send({ ...ROUTE });
+    expect(dialog()).toBeTruthy();
+    send({ ...ROUTE, place: 'Ruta 30' });
+    expect(dialog()).toBeNull();
+  });
+
+  test('también en los resultados del buscador', () => {
+    const { ch, send } = channel();
+    render(<WildPanel channel={ch} />);
+    send({ ...ROUTE, search: true });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'pidgey' } });
+    send({ t: 'areas', areas: [{ place: 'Ruta 30', groups: ROUTE.groups }] });
+    click(row('Pidgey'));
+    expect(dialog()).toBeTruthy();
   });
 });

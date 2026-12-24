@@ -451,3 +451,25 @@ test('muestra el bloqueo, el resumen, las dos respuestas y el combate en curso',
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.getByText('En combate con Pablo')).toBeTruthy();
 });
+
+describe('lo que aprende por nivel el equipo de un amigo', () => {
+  const zero = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
+  const mon = { ...fuego, details: { nature: 0, form: 0, stats: zero, ivs: zero, evs: zero } };
+  const NOTE = 'Pablo juega a otro juego: algún nivel puede no coincidir.';
+  const open = (more: object) => {
+    const { ch, asked, send } = channel();
+    render(<FriendPanel channel={ch} />);
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'X', party: [mon], ...more }] });
+    fireEvent.click(screen.getByText('Fuego'));
+    expect(asked).toContainEqual({ t: 'learnset', species: 155, form: 0 });
+    return within(screen.getByRole('dialog'));
+  };
+
+  test('un clic fija su tarjeta; con el mismo juego, sin aviso', () => {
+    expect(open({}).queryByText(NOTE)).toBeNull();
+  });
+
+  test('si juega a otro juego, la tarjeta lo avisa', () => {
+    expect(open({ otherGame: true }).getByText(NOTE)).toBeTruthy();
+  });
+});

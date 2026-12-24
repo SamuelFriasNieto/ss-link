@@ -239,3 +239,54 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
     expect(line()).toBeNull();
   });
 });
+
+describe('lo que aprende por nivel', () => {
+  const tab = () => screen.queryByRole('button', { name: 'Movimientos' });
+  const learnsets = (asked: EncounterPanelMessage[]) => asked.filter((m) => 't' in m && m.t === 'learnset');
+
+  test('el salvaje lleva las pestañas, abierto por los datos; la lista se pide al ir a «Movimientos»', () => {
+    const { ch, asked, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(learnsets(asked)).toEqual([]);
+    fireEvent.click(tab()!);
+    expect(learnsets(asked)).toEqual([{ t: 'learnset', species: 163, form: 0 }]);
+    send({ t: 'learnset', species: 163, form: 0, moves: [{ id: 33, level: 9, type: 'normal', category: 'physical', power: 40, accuracy: 100, pp: 35, description: 'Carga.' }] });
+    expect(screen.getByText('Carga.')).toBeTruthy();
+    send(wild({ ...hoothoot, hp: 3 }));
+    expect(screen.getByText('Carga.')).toBeTruthy();
+  });
+
+  test.each(['moves', 'level'] as const)('con «%s» oculto en Salvajes, sin pestañas', (field) => {
+    chosen({ wild: { hidden: [field] } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(wild(hoothoot));
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(tab()).toBeNull();
+  });
+
+  const trainer: EncounterPanelMessage = { kind: 'trainer', foes: [{ trainer: 'NICO', mons: [hoothoot, { ...hoothoot, pid: 9 }], active: [0], seen: [0] }] };
+
+  test('el del entrenador se fija con un clic; el «?» no', () => {
+    chosen({ trainer: { show: true } });
+    const { ch, asked, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(trainer);
+    fireEvent.click(screen.getByText('???'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByText('HOOTHOOT'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(learnsets(asked)).toHaveLength(1);
+  });
+
+  test('con los movimientos del entrenador ocultos, no', () => {
+    chosen({ trainer: { show: true, hidden: ['moves'] } });
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} />);
+    send(trainer);
+    fireEvent.click(screen.getByText('HOOTHOOT'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});

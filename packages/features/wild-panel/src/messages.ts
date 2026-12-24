@@ -1,4 +1,4 @@
-import type { NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WildArea, WildHere } from '@ss-link/family-pokemon';
+import type { LearnsetMsg, LearnsetRequest, NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WildArea, WildHere } from '@ss-link/family-pokemon';
 
 /** De las especies del mapa (y de las del buscador, desde que se piden), las que la Pokédex de la partida tiene capturadas y vistas (ADR 0061). */
 export interface WildDex {
@@ -28,5 +28,5 @@ export interface AreasMsg {
   areas: NamedArea[] | null;
 }
 
-/** Todo lo que va por el canal, en los dos sentidos: los salvajes, los de todos los mapas (el buscador), y los nombres del juego (ADR 0042) y los sprites (ADR 0035) que pide la interfaz. */
-export type WildPanelMessage = WildMsg | AreasMsg | AreasRequest | NamesMsg | NamesRequest | SpriteMsg | SpriteRequest;
+/** Todo lo que va por el canal, en los dos sentidos: los salvajes, los de todos los mapas (el buscador), y los nombres del juego (ADR 0042), los sprites (ADR 0035) y lo que aprende cada especie (ADR 0066), que pide la interfaz. */
+export type WildPanelMessage = WildMsg | AreasMsg | AreasRequest | NamesMsg | NamesRequest | SpriteMsg | SpriteRequest | LearnsetMsg | LearnsetRequest;

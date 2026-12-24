@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { LearnedMove } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
 import { partyMon } from '../testing';
 import { PartyList } from './PartyList';
+import { MovesCard, TabbedCard } from './PinnedCard';
 import { resetGameNamesForTests } from './testing';
 
 beforeEach(resetGameNamesForTests);
@@ -19,13 +21,13 @@ const LIST = [move(1, 33), move(20, 172), move(24, 111), move(42, 53, { type: 'f
 const NAMES = Object.assign([] as string[], { 33: 'Placaje', 53: 'Lanzallamas', 111: 'Rizo Defensa', 172: 'Rueda Fuego' });
 for (let i = 0; i < NAMES.length; i++) NAMES[i] ??= '';
 
-function setup(mons: PartyMon[] = [quilava, geodude, egg]) {
+function setup(mons: PartyMon[] = [quilava, geodude, egg], more: Partial<ComponentProps<typeof PartyList>> = {}) {
   const listeners = new Set<(m: unknown) => void>();
   const posted: { t: string }[] = [];
   const ch = { post: (m: { t: string }) => void posted.push(m), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) };
-  const list = (m: PartyMon[]) => (
+  const list = (m: PartyMon[], now = more) => (
     <>
-      <PartyList mons={m} channel={ch} learnsets={ch} />
+      <PartyList mons={m} channel={ch} learnsets={ch} {...now} />
       <button>fuera</button>
     </>
   );
@@ -36,7 +38,7 @@ function setup(mons: PartyMon[] = [quilava, geodude, egg]) {
     send,
     asked: () => posted.filter((m) => m.t === 'learnset'),
     answer: (moves: LearnedMove[] | null = LIST, species = 156) => send({ t: 'learnset', species, form: 0, moves }),
-    update: (m: PartyMon[]) => rerender(list(m)),
+    update: (m: PartyMon[], now = more) => rerender(list(m, now)),
   };
 }
 const row = (name: string) => screen.getAllByText(name).find((e) => e.classList.contains('mon-name'))!.closest('li')!;
@@ -261,5 +263,85 @@ describe('los movimientos', () => {
     click(card().getByRole('button', { name: 'Datos' }));
     expect(card().getByRole('rowheader', { name: 'Velocidad' })).toBeTruthy();
     expect(card().queryByText('Leyendo los movimientos…')).toBeNull();
+  });
+});
+
+describe('lo que no se debe revelar', () => {
+  test.each(['moves', 'level'] as const)('con «%s» oculto, el clic no la fija ni se anuncia', (field) => {
+    setup([quilava], { hidden: [field] });
+    fireEvent.mouseEnter(row('Brasa'));
+    expect(screen.queryByText('Clic: ver movimientos')).toBeNull();
+    click(row('Brasa'));
+    expect(pinned()).toBeNull();
+  });
+
+  test('con otro dato oculto, sí', () => {
+    setup([quilava], { hidden: ['ivs'] });
+    click(row('Brasa'));
+    expect(pinned()).toBeTruthy();
+  });
+
+  test('si se oculta con la tarjeta fija, se cierra', () => {
+    const { update } = setup([quilava]);
+    click(row('Brasa'));
+    update([quilava], { hidden: ['level'] });
+    expect(pinned()).toBeNull();
+    update([quilava], {});
+    expect(pinned()).toBeNull();
+  });
+
+  test('uno sin desvelar no se abre', () => {
+    setup([quilava], { unseen: [0] });
+    click(row('???'));
+    expect(pinned()).toBeNull();
+  });
+});
+
+test('el aviso sale con los movimientos, no con los datos, y como texto', () => {
+  setup([quilava], { learnsetNote: 'Es <b>otro</b> juego' });
+  click(row('Brasa'));
+  expect(card().getByText('Es <b>otro</b> juego')).toBeTruthy();
+  click(card().getByRole('button', { name: 'Datos' }));
+  expect(card().queryByText('Es <b>otro</b> juego')).toBeNull();
+});
+
+/** Un canal que contesta la misma lista a lo que le pidan. */
+const answering = () => {
+  const listeners = new Set<(m: unknown) => void>();
+  return {
+    post: (m: object) => listeners.forEach((cb) => cb({ ...m, moves: LIST })),
+    on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }),
+  };
+};
+
+test('la tarjeta abierta en un panel empieza por los datos, y los movimientos están en su pestaña', () => {
+  render(<TabbedCard mon={quilava} level={22} learnsets={answering()} chart="star" onChart={() => {}} layout="inline" />);
+  expect(screen.getByRole('table')).toBeTruthy();
+  click(screen.getByRole('button', { name: 'Movimientos' }));
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(screen.getByRole('list', { name: 'Por aprender' })).toBeTruthy();
+});
+
+describe('la tarjeta solo con movimientos', () => {
+  const show = (from: number) => {
+    const channel = answering();
+    render(<MovesCard title="Quilava" species={156} from={from} learnsets={channel} onClose={() => {}} />);
+  };
+  const marked = () => card().queryAllByRole('img', { name: 'Por aprender' }).map((e) => e.closest('button')!.querySelector('.learn-level')!.textContent);
+
+  test('la lista entera y por orden, con los que aprende después del nivel mínimo marcados y el primero desplegado', () => {
+    show(20);
+    expect(levels()).toEqual(['Nv. 1', 'Nv. 20', 'Nv. 24', 'Nv. 42']);
+    expect(marked()).toEqual(['Nv. 24', 'Nv. 42']);
+    expect(card().getByText('Marcados, los que aprende después del Nv. 20.')).toBeTruthy();
+    expect(card().getByText('Descripción 111.')).toBeTruthy();
+    expect(card().queryByRole('button', { name: 'Datos' })).toBeNull();
+  });
+
+  test('si no le queda ninguno, lo dice y no marca nada', () => {
+    show(50);
+    expect(card().getByText('Ya no aprende más movimientos por nivel.')).toBeTruthy();
+    expect(marked()).toEqual([]);
+    expect(levels()).toHaveLength(4);
   });
 });
