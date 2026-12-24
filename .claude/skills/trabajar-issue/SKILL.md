@@ -19,6 +19,19 @@ Lo que importa de esta skill es que **un corte no pierda trabajo**. El límite d
 
 Para trabajar en varios issues a la vez, abre una sesión por issue. Cada una va en su worktree. Asignarte el issue evita que otra sesión lo coja a la vez.
 
+## 0. Trae lo último de `main` (siempre, también al retomar)
+
+Antes de leer nada, desde `<raíz>`:
+
+```bash
+git fetch origin
+git diff --stat HEAD origin/main -- CLAUDE.md .claude/skills/trabajar-issue
+```
+
+- **Si el `fetch` falla, para y díselo al propietario.** Sin él, `origin/main` es el de la última vez.
+- **`<raíz>` no está al día**: suele estar en otra rama o con `main` atrasado, y el `fetch` no cambia sus archivos. Mientras no estés en el worktree, lee el código y los documentos con `git show origin/main:<ruta>` y `git grep <texto> origin/main`, nunca los archivos de `<raíz>`. No hagas `pull` ni cambies de rama ahí.
+- **Si el `diff` saca algo**, las instrucciones que has cargado no son las de `main`: lee esos archivos con `git show origin/main:<ruta>` y sigue esa versión.
+
 ## 1. Identifica el issue
 
 Acepta una URL (`https://github.com/<dueño>/<repo>/issues/<n>`), `#<n>` o `<n>`. Si es una URL, comprueba que el repositorio es este (`gh repo view --json nameWithOwner,owner`). Si es otro, díselo y para.
@@ -39,7 +52,7 @@ Busca el trabajo anterior, desde `<raíz>`:
 ```bash
 cat .claude/worktrees/issue-<n>.md            # la nota
 git worktree list                              # ¿existe .claude/worktrees/issue-<n>?
-git fetch origin && git branch -a --list "*issue-<n>"
+git branch -a --list "*issue-<n>"
 gh pr list --state all --limit 300 --json number,state,headRefName,url --jq '.[] | select(.headRefName | endswith("issue-<n>"))'
 ```
 
@@ -53,16 +66,17 @@ Cuéntale en dos o tres líneas lo que has encontrado y por dónde sigues.
 
 ## 2b. ¿Cabe en una sesión? (solo al empezar)
 
-Antes de crear el worktree, mira si el issue ya está dividido: un comentario suyo con la lista de partes, o issues con «Parte k de #<n>». Si lo está, díselo al propietario y sigue con la primera parte abierta. Si no, lee el issue y lo justo del código para calcular su tamaño con [`tamano.md`](tamano.md). Si no cabe, divídelo como dice ese archivo y sigue con la primera parte. Al retomar no se vuelve a calcular.
+Antes de crear el worktree, mira si el issue ya está dividido: un comentario suyo con la lista de partes, o issues con «Parte k de #<n>». Si lo está, díselo al propietario y sigue con la primera parte abierta. Si no, lee el issue y lo justo del código (de `origin/main`, paso 0) para calcular su tamaño con [`tamano.md`](tamano.md). Si no cabe, divídelo como dice ese archivo y sigue con la primera parte. Al retomar no se vuelve a calcular.
 
 ## 3. Prepara el worktree (solo la primera vez)
 
 No trabajes en la carpeta de `<raíz>`: otra sesión o el propietario pueden estar usándola en otra rama, y cambiarla les rompería su trabajo. Desde `<raíz>`:
 
 ```bash
-git fetch origin
-git worktree add .claude/worktrees/issue-<n> -b <tipo>/issue-<n> origin/main   # rama nueva
-git worktree add .claude/worktrees/issue-<n> <tipo>/issue-<n>                  # si la rama ya existe en origin
+# rama nueva: el fetch va en la misma orden, porque main ha podido avanzar desde el paso 0
+git fetch origin && git worktree add .claude/worktrees/issue-<n> -b <tipo>/issue-<n> origin/main
+# si la rama ya existe
+git fetch origin && git worktree add .claude/worktrees/issue-<n> <tipo>/issue-<n>
 ```
 
 `<tipo>` es `feat`, `fix`, `docs`… según el issue. El nombre termina siempre en `issue-<n>` para que el paso 2 la encuentre.
@@ -104,11 +118,20 @@ Actualízala sobre todo **después de cada respuesta del propietario**: es lo ú
 1. Lee la nota.
 2. Entra en el worktree con `EnterWorktree`.
 3. Mira `git status` y `git log --oneline origin/main..HEAD`.
-4. Ejecuta los tests del paquete en el que estabas.
+4. Pon la rama al día con `main` (abajo).
+5. Ejecuta los tests del paquete en el que estabas.
 
 Los cambios sin commit son el paso de TDD que quedó a medias. Un test en rojo sin implementar es normal: no lo descartes, sigue desde ahí.
 
-**Unir `main` (`git merge origin/main`), solo si hace falta:** antes de la primera publicación (cuando aún no hay informes en `.claude/reviews/<rama>/`), si hay conflictos o si el PR lo pide. La puerta mide desde el último árbol revisado, así que, tras una revisión, unir `main` mete el código ajeno en la siguiente: gasta cuota, y lo que el revisor encuentre ahí cuenta como ronda de hallazgos de tu rama. Si hace falta de todos modos, avisa al propietario.
+**Poner la rama al día con `main`.** Hazlo al retomar y justo antes de escribir la primera línea de código, porque acordar el diseño puede llevar horas y `main` avanza mientras tanto:
+
+```bash
+git fetch origin && git rev-list --count HEAD..origin/main   # 0: ya está al día
+git merge origin/main
+```
+
+- **Sin informes en `.claude/reviews/<rama>/`** (aún no se ha revisado): une siempre. Si hay cambios sin commit, termina antes ese paso de TDD y haz commit. Si cambia `pnpm-lock.yaml`, repite `pnpm install`.
+- **Con informes**: une solo si hay conflictos o si el PR lo pide, y avisa antes al propietario. La puerta mide desde el último árbol revisado, así que unir `main` mete el código ajeno en la siguiente revisión: gasta cuota, y lo que el revisor encuentre ahí cuenta como ronda de hallazgos de tu rama.
 
 ## 5. Entiende y acuerda el diseño
 
@@ -124,7 +147,7 @@ Apunta lo acordado en la nota.
 
 ## 6. Implementa
 
-Con TDD, como dice `CLAUDE.md`: el test, míralo fallar, lo mínimo, míralo pasar.
+Pon la rama al día con `main` (paso 4) y vuelve a leer lo que haya cambiado de lo que vas a tocar. Después, con TDD, como dice `CLAUDE.md`: el test, míralo fallar, lo mínimo, míralo pasar.
 
 - **Haz commit cada vez que estés en verde.** Cada commit es un punto al que se puede volver si la sesión se corta. La puerta del `pre-commit` comprueba lint, typecheck, tests y build. Si falla, arréglalo y repite el commit.
 - **No publiques hasta tenerlo terminado.** Cada push no minúsculo pide una revisión, y revisar trabajo a medias es gastar cuota en balde. Los commits locales ya protegen el trabajo, porque viven en el worktree.
