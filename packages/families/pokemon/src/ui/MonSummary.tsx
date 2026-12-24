@@ -28,7 +28,7 @@ export type ChartKind = 'star' | 'bars';
 export type CardLayout = 'beside' | 'inline';
 
 /** Las filas en el orden de la pantalla de datos del juego. */
-const ROWS: readonly { stat: keyof StatSet; label: string }[] = [
+export const STAT_ROWS: readonly { stat: keyof StatSet; label: string }[] = [
   { stat: 'hp', label: 'PS' },
   { stat: 'atk', label: 'Ataque' },
   { stat: 'def', label: 'Defensa' },
@@ -37,7 +37,7 @@ const ROWS: readonly { stat: keyof StatSet; label: string }[] = [
   { stat: 'spe', label: 'Velocidad' },
 ];
 
-const sum = (s: StatSet) => ROWS.reduce((acc, { stat }) => acc + s[stat], 0);
+const sum = (s: StatSet) => STAT_ROWS.reduce((acc, { stat }) => acc + s[stat], 0);
 
 /** Los botones son iconos para que el interruptor quepa encima de las columnas IV y EV sin ensancharlas. */
 const CHARTS: readonly { kind: ChartKind; label: string; icon: ReactNode }[] = [
@@ -206,7 +206,7 @@ export function MonFacts({
               </tr>
             </thead>
             <tbody>
-              {ROWS.map(({ stat, label }, i) => (
+              {STAT_ROWS.map(({ stat, label }, i) => (
                 <tr key={stat} className={rowClass(stat)}>
                   <th scope="row">{label}</th>
                   {showStats && <td>{base ? base[stat] : '—'}</td>}
@@ -222,12 +222,12 @@ export function MonFacts({
                   {sideStars && i === 0 && (
                     <>
                       {showEvs && (
-                        <td rowSpan={ROWS.length} className="chart-cell">
+                        <td rowSpan={STAT_ROWS.length} className="chart-cell">
                           <StatStar title="EVs" values={mon.evs} max={EV_MAX_STAT} up={up} down={down} />
                         </td>
                       )}
                       {showIvs && (
-                        <td rowSpan={ROWS.length} className="chart-cell">
+                        <td rowSpan={STAT_ROWS.length} className="chart-cell">
                           <StatStar title="IVs" values={mon.ivs} max={IV_MAX} up={up} down={down} />
                         </td>
                       )}
@@ -263,7 +263,7 @@ export function MonFacts({
                 </tr>
               </thead>
               <tbody>
-                {ROWS.map(({ stat, label }) => (
+                {STAT_ROWS.map(({ stat, label }) => (
                   <tr key={stat} className={rowClass(stat)}>
                     <th scope="row">{label}</th>
                     <td className="stat-bars">

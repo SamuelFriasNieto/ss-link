@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
 import { machineMove, type MapItem, type MapItemKind } from '@ss-link/family-pokemon';
-import { type StripSlot, useGameNames, useShows } from '@ss-link/family-pokemon/ui';
+import { Fold, type Shows, useGameNames, useShows } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { ItemPanelMessage, ItemsMsg } from '../messages';
 
@@ -30,7 +30,7 @@ type At = { x: number; y: number };
 const steps = (item: MapItem, at: At | null) => (at && item.x !== null && item.y !== null ? Math.abs(item.x - at.x) + Math.abs(item.y - at.y) : null);
 
 /** Desde la derecha y en el sentido del reloj: en el mapa, la `y` crece hacia abajo. */
-const ARROWS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'];
+const WAYS = ['a la derecha', 'abajo a la derecha', 'abajo', 'abajo a la izquierda', 'a la izquierda', 'arriba a la izquierda', 'arriba', 'arriba a la derecha'];
 function whereIs(item: MapItem, at: At | null): string {
   if (item.taken) return 'cogido';
   if (item.x === null || item.y === null) return item.kind === 'gift' ? 'regalo' : '';
@@ -38,8 +38,11 @@ function whereIs(item: MapItem, at: At | null): string {
   if (at === null || n === null) return '';
   if (n === 0) return 'aquí';
   const turn = Math.round(Math.atan2(item.y - at.y, item.x - at.x) / (Math.PI / 4));
-  return `${ARROWS[(turn + 8) % 8]} ${n} ${n === 1 ? 'paso' : 'pasos'}`;
+  return `${n} ${n === 1 ? 'paso' : 'pasos'} ${WAYS[(turn + 8) % 8]}`;
 }
+
+/** Cuántos se ven sin abrir nada. */
+const NEAR = 2;
 
 /** Primero los que quedan y, de ellos, los más cercanos; los que no se sabe dónde están, detrás. */
 const inOrder = (items: MapItem[], at: At | null) =>
@@ -47,10 +50,10 @@ const inOrder = (items: MapItem[], at: At | null) =>
 
 /**
  * Los objetos que se pueden conseguir en el mapa donde está el jugador: en el suelo, ocultos y regalados, con hacia dónde y a
- * cuántos pasos están, y los que ya tiene tachados. En la tira, solo el más cercano de los que quedan. Sin nada que enseñar aún, no
+ * cuántos pasos están, y los que ya tiene tachados. A la vista, solo los más cercanos de los que quedan; la lista entera, plegada. Sin objetos en el mapa, no
  * pinta nada.
  */
-export function ItemPanel({ channel, slot }: { channel: UiChannel<ItemPanelMessage>; slot: StripSlot }) {
+export function ItemPanel({ channel, shows }: { channel: UiChannel<ItemPanelMessage>; shows(what: Shows): void }) {
   const [msg, setMsg] = useState<ItemsMsg | null>(null);
   const names = useGameNames(channel);
   const [nameHidden, setNameHidden] = useState(loadNameHidden);
@@ -61,9 +64,9 @@ export function ItemPanel({ channel, slot }: { channel: UiChannel<ItemPanelMessa
     });
     return () => sub.dispose();
   }, [channel]);
-  useShows(slot, msg && 'items' in msg ? 'some' : 'nothing');
-  if (!msg || 'reason' in msg) return null;
-  const { items, place, at } = msg;
+  useShows(shows, msg && 'items' in msg && msg.items.length > 0 ? 'some' : 'nothing');
+  if (!msg || 'reason' in msg || msg.items.length === 0) return null;
+  const { items, at } = msg;
   const nameOf = ({ item, count }: MapItem): string => {
     const move = machineMove(item);
     const moveName = move === null ? null : names.move(move);
@@ -76,15 +79,13 @@ export function ItemPanel({ channel, slot }: { channel: UiChannel<ItemPanelMessa
   ].filter((g) => g.own.length > 0);
   const hiddenName = (i: MapItem) => i.kind === 'hidden' && !i.taken && !nameHidden;
   const left = inOrder(items, at).filter((i) => !i.taken);
-  const next = left[0];
+  const near = left.filter((i) => steps(i, at) !== null).slice(0, NEAR);
   const details = (
     <>
-      <h2>{['Objetos', place].filter(Boolean).join(' · ')}</h2>
-      {groups.length === 0 && <p className="muted">Aquí no hay objetos.</p>}
       {groups.map(({ name, own }) => (
         <section key={name} className="item-group">
           <h3>{`${name} · quedan ${own.filter((i) => !i.taken).length} de ${own.length}`}</h3>
-          <ul className="party" aria-label={name}>
+          <ul className="item-list" aria-label={name}>
             {inOrder(own, at).map((i, n) => (
               <li key={n} className={i.taken ? 'map-item taken' : 'map-item'}>
                 <span className="mon-name">{hiddenName(i) ? '???' : nameOf(i)}</span>
@@ -111,12 +112,13 @@ export function ItemPanel({ channel, slot }: { channel: UiChannel<ItemPanelMessa
   );
   return (
     <>
-      {next && (
-        <span className="strip-item" title={left.length > 1 ? `Quedan ${left.length} objetos aquí` : undefined}>
-          <b>{hiddenName(next) ? 'Objeto oculto' : nameOf(next)}</b> <small>{whereIs(next, at)}</small>
-        </span>
-      )}
-      {slot.card?.(details)}
+      {near.map((i, n) => (
+        <p key={n} className="near-item">
+          <b>{hiddenName(i) ? 'Objeto oculto' : nameOf(i)}</b>
+          <span>{whereIs(i, at)}</span>
+        </p>
+      ))}
+      <Fold title={`Todos los objetos: quedan ${left.length} de ${items.length}`}>{details}</Fold>
     </>
   );
 }

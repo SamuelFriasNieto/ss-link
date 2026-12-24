@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef } from 'react';
 
 /**
  * Tras usar un control con el ratón, el teclado vuelve al juego: si no, las flechas moverían el deslizador y Enter (que
@@ -6,9 +6,9 @@ import { useEffect, useRef, type RefObject } from 'react';
  *
  * Hay que devolverlo dos veces: al soltar (tras arrastrar un deslizador puede no haber clic) y tras el clic. Si se ha
  * pulsado el icono o el texto de un control, es después de soltar cuando el navegador le da el foco y otro clic.
- * En un campo de texto no vuelve: se está escribiendo. `also`: otro sitio que cuenta como el mismo.
+ * En un campo de texto no vuelve: se está escribiendo.
  */
-export function useFocusBack<E extends HTMLElement>(focusGame: () => void, also?: RefObject<HTMLElement | null>) {
+export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
   const bar = useRef<E>(null);
   const byMouse = useRef(false);
   const focus = useRef(focusGame);
@@ -18,7 +18,7 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void, also?
     if (byMouse.current && !openSelect(document.activeElement) && !isTextField(document.activeElement)) focus.current();
   };
   useEffect(() => {
-    const inside = (e: Element) => !!bar.current?.contains(e) || !!also?.current?.contains(e);
+    const inside = (e: Element) => !!bar.current?.contains(e);
     let pressed = false;
     const down = (e: Event) => {
       const target = e.target as Element;
@@ -57,7 +57,7 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void, also?
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('click', back);
     };
-  }, [also]);
+  }, []);
   return {
     ref: bar,
     /** Para los desplegables: al elegir, el foco vuelve. */

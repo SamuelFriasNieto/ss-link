@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
 import { useEvYields } from '@ss-link/family-pokemon/ui';
-import { resetEvYieldsForTests, resetGameNamesForTests, testSlot } from '@ss-link/family-pokemon/ui/testing';
+import { resetEvYieldsForTests, resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { WildPanelMessage } from '../messages';
@@ -34,20 +34,25 @@ const ROUTE: Extract<WildPanelMessage, { groups: unknown }> = {
   ],
 };
 
-test('el sitio y la franja, y un grupo por método con cada especie, niveles, probabilidad y objeto', () => {
+test('el sitio y la franja, y cada especie del primer método con sus niveles y su probabilidad; los demás métodos, plegados', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  render(<WildPanel channel={ch} shows={() => undefined} />);
   send(ROUTE);
-  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Ruta 29 · Mañana');
+  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Ruta 29');
+  expect(screen.getByText('Mañana')).toBeTruthy();
   const grass = screen.getByRole('list', { name: 'Hierba' });
   const rows = within(grass).getAllByRole('listitem');
-  expect(rows.map((r) => r.textContent)).toEqual(['Pidgey1 Vel.Nv. 2–355 %', 'Sentret1 At.Baya Aranja 5 %Nv. 245 %']);
-  expect(screen.getByRole('list', { name: 'Caña Vieja' })).toBeTruthy();
+  expect(rows.map((r) => r.textContent)).toEqual(['PidgeyNv. 2–355 %', 'SentretNv. 245 %']);
+  expect(screen.queryByRole('list', { name: 'Caña Vieja' })).toBeNull();
+  const rod = screen.getByRole('button', { name: 'Caña Vieja' });
+  expect(rod.querySelectorAll('.mon-sprite')).toHaveLength(1); // plegado ya se ve qué sale
+  fireEvent.click(rod);
+  expect(within(screen.getByRole('list', { name: 'Caña Vieja' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['MagikarpNv. 10100 %']);
 });
 
 test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si es hoy', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  render(<WildPanel channel={ch} shows={() => undefined} />);
   const mons = [{ species: 104, min: 4, max: 4, chance: 40, items: [] }];
   send({
     ...ROUTE,
@@ -60,107 +65,99 @@ test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si e
       { method: 'grass', variant: 'del-futuro' as 'swarm', mons },
     ],
   });
-  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
-    'Hierba', 'Caña Vieja', 'Hierba · Enjambre (hoy)', 'Hierba · Enjambre (hoy no)', 'Hierba · Pokéradar', 'Hierba · Pokémon del día (hoy)', 'Hierba · Otros',
+  expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Hierba');
+  expect(screen.getAllByRole('button').map((h) => h.textContent)).toEqual([
+    'Caña Vieja', 'Hierba · Enjambre (hoy)', 'Hierba · Enjambre (hoy no)', 'Hierba · Pokéradar', 'Hierba · Pokémon del día (hoy)', 'Hierba · Otros',
   ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Hierba · Pokéradar' }));
   expect(within(screen.getByRole('list', { name: 'Hierba · Pokéradar' })).getAllByRole('listitem')).toHaveLength(1);
 });
 
-test('la Pokédex junto a cada especie: llena si está capturada, hueca si solo vista, nada si ni vista', () => {
+test('dice cuáles faltan en la Pokédex; sin Pokédex, nada', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
-  send({ ...ROUTE, dex: { caught: [16], seen: [16, 161] } });
+  render(<WildPanel channel={ch} shows={() => undefined} />);
+  send({ ...ROUTE, dex: { caught: [16], seen: [16] } });
   const [pidgey, sentret] = within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem');
-  expect(within(screen.getByRole('list', { name: 'Salvajes: Hierba' })).getAllByRole('img').map((m) => m.getAttribute('aria-label'))).toEqual(['Capturado', 'Visto']);
-  expect(within(pidgey).getByRole('img', { name: 'Capturado' })).toBeTruthy();
-  expect(within(sentret).getByRole('img', { name: 'Visto' })).toBeTruthy();
-  const magikarp = within(screen.getByRole('list', { name: 'Caña Vieja' })).getByRole('listitem');
-  expect(within(magikarp).queryByRole('img', { name: /Capturado|Visto/ })).toBeNull();
-});
-
-test('sin Pokédex, ninguna marca', () => {
-  const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  expect(within(pidgey).queryByText('Te falta')).toBeNull();
+  expect(within(sentret).getByText('Te falta')).toBeTruthy();
   send(ROUTE);
-  expect(screen.queryAllByRole('img', { name: /Capturado|Visto/ })).toEqual([]);
+  expect(screen.queryByText('Te falta')).toBeNull();
 });
 
 test('pide los sprites de las especies', () => {
   const { ch, asked, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  render(<WildPanel channel={ch} shows={() => undefined} />);
   send(ROUTE);
   expect(asked).toContainEqual({ t: 'sprites', looks: [{ species: 16, form: 0, egg: false }, { species: 161, form: 0, egg: false }, { species: 129, form: 0, egg: false }] });
 });
 
-test('en la tira, el sitio y lo que sale en la hierba con su probabilidad; los detalles, solo con la tarjeta abierta', () => {
-  const { ch, send } = channel();
-  const { container } = render(<WildPanel channel={ch} slot={testSlot(false).slot} />);
-  send(ROUTE);
-  expect(container.querySelector('.strip-title')!.textContent).toBe('Ruta 29 · Mañana');
-  expect(within(screen.getByRole('list', { name: 'Salvajes: Hierba' })).getAllByRole('listitem').map((l) => [l.title, l.textContent])).toEqual([
-    ['Pidgey · Nv. 2–3', '55 %'],
-    ['Sentret · Nv. 2', '45 %'],
-  ]);
-  expect(screen.queryByRole('heading')).toBeNull();
-});
-
-test('donde no salen salvajes, la tira solo dice el sitio', () => {
-  const { ch, send } = channel();
-  const { container } = render(<WildPanel channel={ch} slot={testSlot(false).slot} />);
-  send({ place: 'Pueblo Primavera', period: null, groups: [], dex: null });
-  expect(container.textContent).toBe('Pueblo Primavera');
-});
-
 test('sin sitio ni franja, solo el título', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  render(<WildPanel channel={ch} shows={() => undefined} />);
   send({ ...ROUTE, place: null, period: null });
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Salvajes');
 });
 
 test('un mapa sin salvajes lo dice', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  render(<WildPanel channel={ch} shows={() => undefined} />);
   send({ place: 'Pueblo Primavera', period: null, groups: [], dex: null });
   expect(screen.getByText('Aquí no salen Pokémon salvajes.')).toBeTruthy();
 });
 
 test('un método que no conoce sale como «Otros»', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  render(<WildPanel channel={ch} shows={() => undefined} />);
   send({ place: null, period: null, dex: null, groups: [{ method: 'dark-grass' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
   expect(screen.getByRole('list', { name: 'Otros' })).toBeTruthy();
 });
 
 test('sin salvajes que enseñar (aún no hay mapa), no enseña nada', () => {
   const { ch, send } = channel();
-  const { container } = render(<WildPanel channel={ch} slot={testSlot().slot} />);
+  const { container } = render(<WildPanel channel={ch} shows={() => undefined} />);
   expect(container.textContent).toBe('');
   send({ reason: 'No hay mapa en marcha' });
   expect(container.textContent).toBe('');
 });
 
-describe('los puntos de esfuerzo que da cada especie', () => {
-  beforeEach(resetEvYieldsForTests);
-  const ev = (row: HTMLElement) => row.querySelector('.mon-ev');
+/** La fila de una especie, en el mapa o en lo buscado. */
+const row = (name: string) => screen.getAllByText(name).map((e) => e.closest<HTMLElement>('.wild-mon, .wild-species')).find(Boolean)!;
+const click = (e: Element) => (fireEvent.pointerDown(e), fireEvent.click(e));
 
-  test('de fábrica, junto al nombre en corto, y en largo al pasar el ratón', () => {
-    const { ch, send } = channel();
-    render(<WildPanel channel={ch} slot={testSlot().slot} />);
-    send(ROUTE);
-    const [pidgey, sentret] = within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem');
-    expect(ev(pidgey)?.textContent).toBe('1 Vel.');
-    expect(ev(pidgey)?.getAttribute('title')).toBe('PE al derrotarlo: 1 Velocidad');
-    expect(ev(sentret)?.textContent).toBe('1 At.');
+describe('los datos de una especie, al pulsarla', () => {
+  beforeEach(resetEvYieldsForTests);
+  const open = (name: string) => {
+    const c = channel();
+    render(<WildPanel channel={c.ch} shows={() => undefined} />);
+    c.send(ROUTE);
+    click(row(name));
+    return c;
+  };
+  const more = () => document.querySelector('.mon-more');
+
+  test('se abren debajo de su fila: qué puede llevar y qué puntos de esfuerzo da', () => {
+    open('Sentret');
+    expect(row('Sentret').contains(more())).toBe(true);
+    expect(Array.from(more()!.querySelectorAll('.fact'), (f) => f.textContent)).toEqual(['Puede llevarBaya Aranja, 5 %', 'Al derrotarlo1 PE de Ataque']);
   });
 
-  test('si se han apagado, no', () => {
-    const { ch, send } = channel();
-    render(<WildPanel channel={ch} slot={testSlot().slot} />);
-    send(ROUTE);
+  test('sin los puntos de esfuerzo, si se han apagado', () => {
+    open('Pidgey');
+    expect(more()!.textContent).toContain('Al derrotarlo');
     const set = renderHook(() => useEvYields()).result.current[1];
     act(() => set(false));
-    expect(document.querySelector('.mon-ev')).toBeNull();
+    expect(more()!.textContent).not.toContain('Al derrotarlo');
+  });
+
+  test('siguen a la vista al volver a jugar; otro clic los cierra, y pulsar otra especie los cambia', () => {
+    open('Pidgey');
+    fireEvent.pointerDown(document.body);
+    expect(more()).not.toBeNull();
+    click(row('Sentret'));
+    expect(document.querySelectorAll('.mon-more')).toHaveLength(1);
+    expect(row('Sentret').contains(more())).toBe(true);
+    click(row('Sentret'));
+    expect(more()).toBeNull();
   });
 });
 
@@ -174,7 +171,7 @@ describe('el buscador', () => {
   };
   const open = () => {
     const c = channel();
-    render(<WildPanel channel={c.ch} slot={testSlot().slot} />);
+    render(<WildPanel channel={c.ch} shows={() => undefined} />);
     c.send({ ...ROUTE, search: true } as WildPanelMessage);
     const type = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar en todos los mapas' }), { target: { value } });
     return { ...c, type };
@@ -190,6 +187,15 @@ describe('el buscador', () => {
     expect(rowsOf('Gligar')).toEqual(['Ruta 29Estás aquíHierbaNv. 25 %', 'Ruta 45HierbaNv. 230 %']);
   });
 
+  test('dice en cuántos sitios sale: con dos métodos en el mismo, uno', () => {
+    const { send, type } = open();
+    type('gligar');
+    const mons = [{ species: 207, min: 2, max: 2, chance: 30, items: [] }];
+    send({ t: 'areas', areas: [{ place: 'Ruta 45', groups: [{ method: 'grass', mons }, { method: 'surf', mons }] }] });
+    expect(rowsOf('Gligar')).toHaveLength(2);
+    expect(screen.getByText('En 1 sitio')).toBeTruthy();
+  });
+
   test('el sitio donde estás sale aunque haya más de los que caben', () => {
     const { send, type } = open();
     type('gligar');
@@ -199,33 +205,22 @@ describe('el buscador', () => {
     expect(rowsOf('Gligar')[0]).toContain('Ruta 29Estás aquí');
   });
 
-  test('abre la tarjeta al empezar a escribir y la cierra al borrarlo; mientras, es solo suya', () => {
-    const { slot, opened, shown } = testSlot();
+  test('mientras se busca, solo se ve lo encontrado; al borrarlo vuelve lo demás', () => {
+    const shown: string[] = [];
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} slot={slot} />);
+    render(<WildPanel channel={ch} shows={(what) => void shown.push(what)} />);
     send({ ...ROUTE, search: true });
     const type = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
-    type('gl');
-    type('gli');
-    expect(opened).toEqual([true]);
-    expect(shown.at(-1)).toBe('card');
-    type('');
-    expect(opened).toEqual([true, false]);
     expect(shown.at(-1)).toBe('some');
-  });
-
-  test('si se cierra la tarjeta, se acaba la búsqueda', () => {
-    const { ch, send } = channel();
-    const { rerender } = render(<WildPanel channel={ch} slot={testSlot().slot} />);
-    send({ ...ROUTE, search: true });
-    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'gligar' } });
-    rerender(<WildPanel channel={ch} slot={testSlot(false).slot} />);
-    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+    type('gl');
+    expect(shown.at(-1)).toBe('all');
+    type('');
+    expect(shown.at(-1)).toBe('some');
   });
 
   test('solo si el motor sabe buscar', () => {
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} slot={testSlot().slot} />);
+    render(<WildPanel channel={ch} shows={() => undefined} />);
     send(ROUTE);
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
@@ -241,7 +236,7 @@ describe('el buscador', () => {
     type('gligar');
     expect(requests()).toHaveLength(1);
     // Una vez cada especie, con sus sitios debajo.
-    expect(rowsOf('Gligar')).toEqual(['Sitio sin nombreHierba · Enjambre · Baya Aranja 5 %Nv. 940 %', 'Ruta 45Hierba · NocheNv. 23–2530 %']);
+    expect(rowsOf('Gligar')).toEqual(['Sitio sin nombreHierba · Enjambre · Baya Aranja, 5 %Nv. 940 %', 'Ruta 45Hierba · NocheNv. 23–2530 %']);
     expect(asked).toContainEqual({ t: 'sprites', looks: [{ species: 207, form: 0, egg: false }] });
     type('');
     expect(screen.getByRole('list', { name: 'Hierba' })).toBeTruthy();
@@ -269,73 +264,50 @@ describe('el buscador', () => {
 
 describe('lo que aprende cada especie', () => {
   const learned = (level: number, id: number) => ({ id, level, type: 'normal' as const, category: 'status' as const, power: null, accuracy: null, pp: 40, description: `Descripción ${id}.` });
-  const row = (name: string) => screen.getAllByText(name).map((e) => e.closest<HTMLElement>('.wild-mon, .wild-species')).find(Boolean)!;
-  const dialog = () => screen.queryByRole('dialog');
-  const click = (e: Element) => (fireEvent.pointerDown(e), fireEvent.click(e));
+  const moves = () => screen.getByRole('button', { name: 'Movimientos que aprende' });
   const open = () => {
     const c = channel();
-    render(<WildPanel channel={c.ch} slot={testSlot().slot} />);
+    render(<WildPanel channel={c.ch} shows={() => undefined} />);
     c.send(ROUTE);
     click(row('Pidgey'));
     return c;
   };
+  const asks = (asked: WildPanelMessage[]) => asked.filter((m) => 't' in m && m.t === 'learnset');
 
-  test('un clic abre su tarjeta, solo con los movimientos, contados desde su nivel mínimo', () => {
+  test('plegado entre sus datos, y se pide al abrirlo; marca los que aprende desde su nivel mínimo', () => {
     const { asked, send } = open();
-    expect(asked.filter((m) => 't' in m && m.t === 'learnset')).toEqual([{ t: 'learnset', species: 16, form: 0 }]);
+    expect(asks(asked)).toEqual([]);
+    click(moves());
+    expect(asks(asked)).toEqual([{ t: 'learnset', species: 16, form: 0 }]);
     send({ t: 'learnset', species: 16, form: 0, moves: [learned(1, 33), learned(3, 28)] });
-    const card = within(dialog()!);
-    expect(card.getByText('Marcados, los que aprende después del Nv. 2.')).toBeTruthy();
-    expect(card.getAllByText(/^Nv\. \d+$/).map((e) => e.textContent)).toEqual(['Nv. 1', 'Nv. 3']);
-    expect(card.getByText('Descripción 28.')).toBeTruthy();
-    expect(card.queryByRole('button', { name: 'Datos' })).toBeNull();
+    expect(screen.getByText('Marcados, los que aprende después del Nv. 2.')).toBeTruthy();
+    expect(screen.getByText('Descripción 28.')).toBeTruthy();
   });
 
-  test('al cerrarse la tarjeta de los detalles se suelta: no vuelve a salir sola', () => {
+  test('con el teclado, Intro abre la especie sin que llegue al juego', () => {
     const { ch, send } = channel();
-    const { rerender } = render(<WildPanel channel={ch} slot={testSlot().slot} />);
-    send(ROUTE);
-    click(row('Pidgey'));
-    expect(document.querySelector('.mon-card')).not.toBeNull();
-    rerender(<WildPanel channel={ch} slot={testSlot(false).slot} />);
-    rerender(<WildPanel channel={ch} slot={testSlot().slot} />);
-    expect(document.querySelector('.mon-card')).toBeNull();
-  });
-
-  test('otro clic en la misma la cierra, y en otra, aunque sea de otro grupo, la cambia', () => {
-    open();
-    click(row('Magikarp'));
-    expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(within(dialog()!).getByText('Magikarp · Nv. 10')).toBeTruthy();
-    click(row('Magikarp'));
-    expect(dialog()).toBeNull();
-  });
-
-  test('con el teclado, Intro la abre sin que llegue al juego', () => {
-    const { ch, send } = channel();
-    render(<WildPanel channel={ch} slot={testSlot().slot} />);
+    render(<WildPanel channel={ch} shows={() => undefined} />);
     send(ROUTE);
     act(() => row('Pidgey').focus());
-    expect(document.activeElement).toBe(row('Pidgey'));
     expect(fireEvent.keyDown(row('Pidgey'), { key: 'Enter' })).toBe(false);
-    expect(dialog()).toBeTruthy();
+    expect(moves()).toBeTruthy();
   });
 
   test('sigue abierta al refrescarse el mapa, y se cierra al cambiar de sitio', () => {
     const { send } = open();
     send({ ...ROUTE });
-    expect(dialog()).toBeTruthy();
+    expect(moves()).toBeTruthy();
     send({ ...ROUTE, place: 'Ruta 30' });
-    expect(dialog()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Movimientos que aprende' })).toBeNull();
   });
 
   test('también en los resultados del buscador', () => {
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} slot={testSlot().slot} />);
+    render(<WildPanel channel={ch} shows={() => undefined} />);
     send({ ...ROUTE, search: true });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'pidgey' } });
     send({ t: 'areas', areas: [{ place: 'Ruta 30', groups: ROUTE.groups }] });
     click(row('Pidgey'));
-    expect(dialog()).toBeTruthy();
+    expect(moves()).toBeTruthy();
   });
 });

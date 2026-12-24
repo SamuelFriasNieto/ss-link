@@ -236,12 +236,10 @@ test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un jueg
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
 });
 
-describe('la tira bajo el juego', () => {
-  const strip = () => document.querySelector('#strip') as HTMLElement;
-  const card = () => document.querySelector('#strip-card') as HTMLElement | null;
+describe('dónde estás, lo primero de la columna', () => {
+  const here = () => document.querySelector('#side > .here') as HTMLElement;
   /** Lo que se ve, sin lo que la app aparta. */
-  const seen = (box: HTMLElement) => Array.from(box.querySelectorAll<HTMLElement>('[data-feature]')).filter((p) => !p.hidden && p.textContent).map((p) => p.dataset.feature);
-  const details = () => screen.getByRole('button', { name: 'Detalles' });
+  const seen = () => Array.from(here().querySelectorAll<HTMLElement>('[data-feature]')).filter((p) => !p.hidden && p.textContent).map((p) => p.dataset.feature);
   const start = async () => {
     render(<App />);
     await screen.findByText(/Servidor de salas sin configurar/);
@@ -254,98 +252,57 @@ describe('la tira bajo el juego', () => {
       plugin('repel', { mode: 'weak', reason: null });
     };
     const fight = () => plugin('encounter-panel', { kind: 'wild', foes: [{ trainer: null, mons: [partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })], active: [0], seen: [0] }] });
-    return { engine, plugin, route, fight };
+    return { plugin, route, fight };
   };
 
-  test('sin juego no hay tira; con él guarda su sitio aunque aún no tenga nada, para que el juego no cambie de tamaño', async () => {
+  test('sin juego no está; con él, no se ve hasta que tiene algo', async () => {
     render(<App />);
     await screen.findByText(/Servidor de salas sin configurar/);
-    expect(strip()).toBeNull();
+    expect(here()).toBeNull();
     engineArrives().engine(sessionOf({ features: ALL }));
-    expect(strip()).not.toBeNull();
-    expect(screen.queryByRole('button', { name: 'Detalles' })).toBeNull();
+    expect(here().hidden).toBe(true);
   });
 
-  test('en una ruta: el sitio, lo más cercano y el repelente puesto; los detalles, en una tarjeta sobre el juego', async () => {
+  test('en una ruta, todo a la vista y nada sobre el juego', async () => {
     const { route } = await start();
     route();
-    expect(seen(strip())).toEqual(['wild-panel', 'item-panel', 'repel']);
-    expect(card()).toBeNull();
-    fireEvent.click(details());
-    expect(document.querySelector('#game')!.contains(card())).toBe(true);
-    expect(seen(card()!)).toEqual(['wild-panel', 'item-panel', 'repel']);
-    expect(details().getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(details());
-    expect(card()).toBeNull();
+    expect(here().hidden).toBe(false);
+    expect(seen()).toEqual(['wild-panel', 'item-panel', 'repel']);
+    expect(headings().slice(0, 2)).toEqual(['Ruta 29', 'Sala']);
+    expect(document.querySelector('#game')!.textContent).not.toContain('Ruta 29');
   });
 
-  test('en combate, la tira y la tarjeta son del rival; la que hubiera abierta se cierra', async () => {
+  test('en combate solo está el rival, y al acabar vuelve lo de antes', async () => {
     const { route, fight, plugin } = await start();
     route();
-    fireEvent.click(details());
     fight();
-    expect(card()).toBeNull();
-    expect(seen(strip())).toEqual(['encounter-panel']);
-    fireEvent.click(screen.getByRole('button', { name: 'Ficha' }));
-    expect(seen(card()!)).toEqual(['encounter-panel']);
-    expect(within(card()!).getByRole('heading', { name: 'Chikorita salvaje' })).toBeTruthy();
+    expect(seen()).toEqual(['encounter-panel']);
     plugin('encounter-panel', { reason: 'No hay combate' });
-    expect(card()).toBeNull();
-    expect(seen(strip())).toEqual(['wild-panel', 'item-panel', 'repel']);
+    expect(seen()).toEqual(['wild-panel', 'item-panel', 'repel']);
   });
 
-  test('al buscar, la tarjeta se abre sola con los resultados, y Escape la cierra y borra la búsqueda', async () => {
-    const { route } = await start();
+  test('al buscar solo está lo encontrado; un combate a medias manda más', async () => {
+    const { route, fight } = await start();
     route();
-    const field = screen.getByRole('searchbox') as HTMLInputElement;
-    fireEvent.change(field, { target: { value: 'pidgey' } });
-    expect(seen(card()!)).toEqual(['wild-panel']);
-    expect(seen(strip())).toEqual(['wild-panel', 'item-panel', 'repel']);
-    fireEvent.keyDown(field, { key: 'Escape' });
-    expect(card()).toBeNull();
-    expect(field.value).toBe('');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'pidgey' } });
+    expect(seen()).toEqual(['wild-panel']);
+    fight();
+    expect(seen()).toEqual(['encounter-panel']);
   });
 
-  test('se cierra con su botón y al pulsar fuera, pero no al jugar con la táctil', async () => {
-    const { route } = await start();
+  test('lo quitado en Disposición no sale: una parte, o el panel entero', async () => {
+    window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['item-panel', 'encounter-panel'] }));
+    const { route, fight } = await start();
     route();
-    fireEvent.click(details());
-    const [top, touch] = Array.from(document.querySelectorAll('#game canvas'));
-    fireEvent.pointerDown(touch);
-    fireEvent.pointerDown(within(card()!).getByRole('heading', { name: 'Ruta 29 · Día' }));
-    expect(card()).not.toBeNull();
-    fireEvent.pointerDown(top);
-    expect(card()).toBeNull();
-    fireEvent.click(details());
-    fireEvent.click(within(card()!).getByRole('button', { name: 'Cerrar' }));
-    expect(card()).toBeNull();
-  });
-
-  test('Escape cierra primero lo que haya abierto dentro', async () => {
-    const { route } = await start();
-    route();
-    fireEvent.click(details());
-    fireEvent.click(within(card()!).getByText('Pidgey').closest('li')!);
-    expect(screen.getByRole('dialog', { name: /Pidgey/ })).toBeTruthy();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: /Pidgey/ })).toBeNull();
-    expect(card()).not.toBeNull();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(card()).toBeNull();
-  });
-
-  test('lo quitado en Disposición no sale; si no queda nada, no se ve la tira', async () => {
-    window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['item-panel'] }));
-    const { route } = await start();
-    route();
-    expect(seen(strip())).toEqual(['wild-panel', 'repel']);
+    fight();
+    expect(seen()).toEqual(['wild-panel', 'repel']);
     cleanup();
-    window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['item-panel', 'wild-panel', 'repel', 'encounter-panel'] }));
-    await start();
-    expect(strip().hidden).toBe(true);
+    window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['here'] }));
+    (await start()).route();
+    expect(here().className).toContain('off');
   });
 
-  test('tras pulsar en la tira o en la tarjeta con el ratón, el teclado vuelve al juego; al escribir en el buscador, no', async () => {
+  test('tras pulsar algo con el ratón, el teclado vuelve al juego; al escribir en el buscador, no', async () => {
     const { route } = await start();
     route();
     const press = (e: HTMLElement) => {
@@ -354,7 +311,7 @@ describe('la tira bajo el juego', () => {
       fireEvent.pointerUp(e);
       fireEvent.click(e);
     };
-    press(details());
+    press(within(here()).getByText('Pidgey').closest('li')!);
     expect(document.activeElement!.id).toBe('game');
     const select = screen.getByLabelText('Repelente');
     fireEvent.pointerDown(select);

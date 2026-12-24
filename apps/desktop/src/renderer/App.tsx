@@ -12,11 +12,12 @@ import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
-import { features as featureUis, IN_ROOM, IN_SETTINGS, IN_STRIP, OVER_GAME } from './features';
+import { features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView } from './GameView';
+import { Here } from './Here';
 import { Input } from './input';
 import { panelOrder } from './layout';
 import { noticeIn, useNotices } from './notices';
@@ -30,7 +31,6 @@ import { swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { romError } from './rom-error';
 import { Selector } from './Selector';
-import { Strip, StripCard, useStrip } from './Strip';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
 import { ThemeTab } from './ThemeTab';
@@ -48,7 +48,7 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura la notificación de la velocidad: es un número, y se cambia varias veces seguidas. */
 const SPEED_NOTICE_MS = 1400;
 /** Todas las funcionalidades con interfaz: cualquiera puede mandar una notificación, se vea o no su panel. */
-const FEATURES = [...new Set([featureUis, IN_SETTINGS, IN_STRIP, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
+const FEATURES = [...new Set([featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
@@ -66,7 +66,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
-  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || IN_STRIP[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
+  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || IN_HERE[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
   /** Lo que dice ahora alguna funcionalidad que está: por qué en este juego no puede (va al aviso de arriba). */
   const [featureNow, setFeatureNow] = useState<Record<string, string | null>>({});
   useEffect(() => {
@@ -98,12 +98,6 @@ export function App() {
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
   const live = useRef({ controls, settingsOpen });
   live.current = { controls, settingsOpen: modal };
-  const strip = useStrip({
-    ids: Object.keys(IN_STRIP).filter(available),
-    hidden: settings.hiddenPanels,
-    suspended: modal,
-    focusGame: () => game.current?.focus(),
-  });
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -364,7 +358,6 @@ export function App() {
         .map(([id, Ui]) => (
           <Ui key={id} channel={client!.channel(id)} screens={screens} width={size.width} height={size.height} />
         ))}
-      {strip.open && <StripCard strip={strip} screens={screens} size={size} />}
     </>
   );
 
@@ -403,6 +396,24 @@ export function App() {
           )}
           {panelOrder(settings.panelOrder).map((item) => {
             const off = settings.hiddenPanels.includes(item) ? 'off' : undefined;
+            if (item === 'here') {
+              const ids = Object.keys(IN_HERE).filter(available);
+              return (
+                ids.length > 0 && (
+                  <Here
+                    key="here"
+                    ids={ids}
+                    hidden={settings.hiddenPanels}
+                    off={!!off}
+                    focusGame={() => game.current?.focus()}
+                    render={(id, shows) => {
+                      const Ui = IN_HERE[id];
+                      return <Ui channel={client!.channel(id)} shows={shows} />;
+                    }}
+                  />
+                )
+              );
+            }
             if (item === 'chat') return chat && <ChatPanel key="chat" chat={chat} className={off} />;
             if (item === 'room')
               return (
@@ -423,29 +434,18 @@ export function App() {
           })}
         </aside>
         {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : (
-          <div id="stage">
-            <GameView
-              screens={session?.screens ?? []}
-              arrangement={settings}
-              size={settings.size}
-              wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
-              shownWide={shownWide}
-              notices={notices}
-              error={error}
-              box={game}
-              canvases={canvases}
-              over={overGame}
-            />
-            {session && strip.ids.length > 0 && (
-              <Strip
-                strip={strip}
-                render={(id, slot) => {
-                  const Ui = IN_STRIP[id];
-                  return <Ui channel={client!.channel(id)} slot={slot} />;
-                }}
-              />
-            )}
-          </div>
+          <GameView
+            screens={session?.screens ?? []}
+            arrangement={settings}
+            size={settings.size}
+            wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
+            shownWide={shownWide}
+            notices={notices}
+            error={error}
+            box={game}
+            canvases={canvases}
+            over={overGame}
+          />
         )}
       </main>
       {changing && (

@@ -1,7 +1,8 @@
-// Qué se ve y dónde (Ajustes → Disposición): los paneles de la columna, en su orden, lo de la tira y los controles de la barra.
+// Qué se ve y dónde (Ajustes → Disposición): los paneles de la columna, en su orden, lo que lleva «Dónde estás» y los controles de la barra.
 import { COLUMN } from './features';
 
 export const PANEL_NAMES: Record<string, string> = {
+  here: 'Dónde estás',
   room: 'Sala',
   'friend-panel': 'Amigos',
   'status-panel': 'Tu equipo',

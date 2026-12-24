@@ -6,7 +6,6 @@ import type { LearnedMove } from '../capabilities';
 import type { PartyMon } from '../gen4/pk4';
 import { partyMon } from '../testing';
 import { PartyList } from './PartyList';
-import { MovesCard, TabbedCard } from './PinnedCard';
 import { resetGameNamesForTests } from './testing';
 
 beforeEach(resetGameNamesForTests);
@@ -303,54 +302,4 @@ test('el aviso sale con los movimientos, no con los datos, y como texto', () => 
   expect(card().getByText('Es <b>otro</b> juego')).toBeTruthy();
   click(card().getByRole('button', { name: 'Datos' }));
   expect(card().queryByText('Es <b>otro</b> juego')).toBeNull();
-});
-
-/** Un canal que contesta la misma lista a lo que le pidan. */
-const answering = () => {
-  const listeners = new Set<(m: unknown) => void>();
-  return {
-    post: (m: object) => listeners.forEach((cb) => cb({ ...m, moves: LIST })),
-    on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }),
-  };
-};
-
-test('la tarjeta abierta en un panel empieza por los datos, y los movimientos están en su pestaña', () => {
-  render(<TabbedCard mon={quilava} level={22} learnsets={answering()} chart="star" onChart={() => {}} layout="inline" />);
-  expect(screen.getByRole('table')).toBeTruthy();
-  click(screen.getByRole('button', { name: 'Movimientos' }));
-  expect(screen.queryByRole('table')).toBeNull();
-  expect(screen.getByRole('list', { name: 'Por aprender' })).toBeTruthy();
-});
-
-describe('la tarjeta solo con movimientos', () => {
-  const show = (from: number) => {
-    const channel = answering();
-    render(<MovesCard title="Quilava" species={156} from={from} learnsets={channel} onClose={() => {}} />);
-  };
-  const marked = () => card().queryAllByRole('img', { name: 'Por aprender' }).map((e) => e.closest('button')!.querySelector('.learn-level')!.textContent);
-
-  test('la lista entera y por orden, con los que aprende después del nivel mínimo marcados y el primero desplegado', () => {
-    show(20);
-    expect(levels()).toEqual(['Nv. 1', 'Nv. 20', 'Nv. 24', 'Nv. 42']);
-    expect(marked()).toEqual(['Nv. 24', 'Nv. 42']);
-    expect(card().getByText('Marcados, los que aprende después del Nv. 20.')).toBeTruthy();
-    expect(card().getByText('Descripción 111.')).toBeTruthy();
-    expect(card().queryByRole('button', { name: 'Datos' })).toBeNull();
-  });
-
-  test('si no le queda ninguno, lo dice y no marca nada', () => {
-    show(50);
-    expect(card().getByText('Ya no aprende más movimientos por nivel.')).toBeTruthy();
-    expect(marked()).toEqual([]);
-    expect(levels()).toHaveLength(4);
-  });
-});
-
-test('dos listas abiertas a la vez (un salvaje doble) se quedan cada una con su respuesta', () => {
-  const channel = answering();
-  render(<TabbedCard mon={quilava} level={22} learnsets={channel} chart="star" onChart={() => {}} layout="inline" />);
-  render(<TabbedCard mon={geodude} level={16} learnsets={channel} chart="star" onChart={() => {}} layout="inline" />);
-  for (const tab of screen.getAllByRole('button', { name: 'Movimientos' })) click(tab);
-  expect(screen.getAllByRole('list', { name: 'Por aprender' })).toHaveLength(2);
-  expect(screen.queryByText('Leyendo los movimientos…')).toBeNull();
 });

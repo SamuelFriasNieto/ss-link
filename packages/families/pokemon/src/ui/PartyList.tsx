@@ -123,9 +123,11 @@ export function PartyList({
       const at = mons[index]?.pid === pid ? index : mons.findIndex((m) => m.pid === pid);
       return at >= 0 && canPin(at) ? at : null;
     },
-    () => {
-      setHovered(null);
-      setFocused(null);
+    {
+      onClose: () => {
+        setHovered(null);
+        setFocused(null);
+      },
     },
   );
 

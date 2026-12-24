@@ -1,5 +1,5 @@
 import { type ComponentProps, type ReactNode, useState } from 'react';
-import { type GameNames, gameNames } from '../names';
+import { gameNames } from '../names';
 import { MonFacts } from './MonSummary';
 import { type LearnsetChannel, MoveList } from './MoveList';
 
@@ -16,8 +16,8 @@ type TabsProps = {
 } & ComponentProps<typeof MonFacts>;
 
 /** «Datos», lo mismo que enseña `MonSummary`, y «Movimientos», lo que aprende por nivel. Se desplaza lo de dentro. */
-function CardTabs({ start, level, learnsets, note, ...facts }: { start: (typeof TABS)[number]['id'] } & TabsProps) {
-  const [tab, setTab] = useState(start);
+function CardTabs({ level, learnsets, note, ...facts }: TabsProps) {
+  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('moves');
   const { mon, names = gameNames() } = facts;
   return (
     <>
@@ -55,30 +55,7 @@ function PinnedFrame({ title, onClose, children }: { title: string; onClose: () 
 export function PinnedCard({ title, onClose, ...tabs }: { title: string; onClose: () => void } & TabsProps) {
   return (
     <PinnedFrame title={title} onClose={onClose}>
-      <CardTabs start="moves" {...tabs} />
-    </PinnedFrame>
-  );
-}
-
-/** La tarjeta siempre abierta dentro de un panel (el salvaje en combate), con las mismas pestañas. Se abre por los datos. */
-export function TabbedCard(tabs: TabsProps) {
-  return (
-    <div className="mon-card">
-      <CardTabs start="data" {...tabs} />
-    </div>
-  );
-}
-
-/**
- * La tarjeta fija de una especie de la que no hay un Pokémon concreto (los salvajes de la ruta): solo la lista entera de
- * movimientos, con los que aprende después del nivel `from` marcados.
- */
-export function MovesCard({ title, species, from, learnsets, names = gameNames(), onClose }: { title: string; species: number; from: number; learnsets: LearnsetChannel; names?: GameNames; onClose: () => void }) {
-  return (
-    <PinnedFrame title={title} onClose={onClose}>
-      <div className="mon-card-scroll">
-        <MoveList key={species} channel={learnsets} species={species} form={0} level={from} names={names} whole />
-      </div>
+      <CardTabs {...tabs} />
     </PinnedFrame>
   );
 }

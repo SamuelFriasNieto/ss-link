@@ -2,19 +2,18 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { testSlot } from '@ss-link/family-pokemon/ui/testing';
 import type { RepelMsg, RepelRequest } from '../messages';
 import { Repel } from './Repel';
 
 afterEach(cleanup);
 
-function open(card = true) {
-  const { slot, opened } = testSlot(card);
+function open() {
+  const shown: string[] = [];
   const sent: unknown[] = [];
   let hear: (m: RepelMsg | RepelRequest) => void = () => {};
-  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} slot={slot} />);
+  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} shows={(what) => void shown.push(what)} />);
   const select = () => screen.getByLabelText<HTMLSelectElement>('Repelente');
-  return { opened, sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
+  return { shown, sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
 }
 
 test('al abrirse pregunta cómo está, y hasta saberlo no deja cambiarlo', () => {
@@ -33,13 +32,14 @@ test('ofrece los tres modos y manda el elegido', () => {
   expect(s.sent.at(-1)).toEqual({ t: 'set', mode: 'all' });
 });
 
-test('mientras está puesto se ve en la tira, sin abrir nada; pulsarlo abre la tarjeta', () => {
-  const s = open(false);
+test('siempre a la vista en cuanto se sabe cómo está, y marcado mientras está puesto', () => {
+  const s = open();
+  expect(s.shown).toEqual(['nothing']);
   s.hear({ mode: 'off', reason: null });
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(s.shown.at(-1)).toBe('some');
+  expect(s.box().className).toBe('repel');
   s.hear({ mode: 'weak', reason: null });
-  fireEvent.click(screen.getByRole('button', { name: 'Repelente: débiles' }));
-  expect(s.opened).toEqual([true]);
+  expect(s.box().className).toBe('repel on');
 });
 
 test('si no se puede, dice por qué y no deja elegir', () => {

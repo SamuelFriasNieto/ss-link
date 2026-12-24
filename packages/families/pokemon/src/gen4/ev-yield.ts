@@ -16,19 +16,22 @@ export function evYield(species: number, form = 0): StatSet | null {
   return { hp, atk, def, spa, spd, spe };
 }
 
-/** El orden de la pantalla de datos del juego, con el nombre largo y el corto. */
-const STATS: readonly [keyof StatSet, string, string][] = [
-  ['hp', 'PS', 'PS'],
-  ['atk', 'Ataque', 'At.'],
-  ['def', 'Defensa', 'Def.'],
-  ['spa', 'At. Esp.', 'At. Esp.'],
-  ['spd', 'Def. Esp.', 'Def. Esp.'],
-  ['spe', 'Velocidad', 'Vel.'],
+/** El orden de la pantalla de datos del juego. */
+const STATS: readonly [keyof StatSet, string][] = [
+  ['hp', 'PS'],
+  ['atk', 'Ataque'],
+  ['def', 'Defensa'],
+  ['spa', 'At. Esp.'],
+  ['spd', 'Def. Esp.'],
+  ['spe', 'Velocidad'],
 ];
+const given = (evs: StatSet) => STATS.filter(([stat]) => evs[stat] > 0);
 
-/** «2 Ataque · 1 Defensa» (o «2 At. · 1 Def.» con `short`): solo lo que da. Sin nada, vacío. */
-export function evYieldText(evs: StatSet, length: 'long' | 'short' = 'long'): string {
-  return STATS.filter(([stat]) => evs[stat] > 0)
-    .map(([stat, long, short]) => `${evs[stat]} ${length === 'short' ? short : long}`)
-    .join(' · ');
-}
+/** «2 Ataque · 1 Defensa»: solo lo que da. Sin nada, vacío. */
+export const evYieldText = (evs: StatSet): string => given(evs).map(([stat, name]) => `${evs[stat]} ${name}`).join(' · ');
+
+/** Lo mismo, para leerlo suelto: «2 PE de Ataque y 1 de Defensa». */
+export const evYieldSentence = (evs: StatSet): string =>
+  given(evs)
+    .map(([stat, name], i) => `${evs[stat]} ${i === 0 ? 'PE ' : ''}de ${name}`)
+    .join(' y ');
