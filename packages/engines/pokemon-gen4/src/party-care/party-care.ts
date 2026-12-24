@@ -22,7 +22,7 @@ export interface PartyCareDeps {
   basePp(move: number): number | null;
 }
 
-export class HgssPartyCare implements PartyCare {
+export class GamePartyCare implements PartyCare {
   /** `HealParty`: undefined mientras no se ha buscado, null si no está. */
   private code: number | null | undefined;
   private pending = false;
