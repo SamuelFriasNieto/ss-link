@@ -1,5 +1,67 @@
 # Changelog
 
+## [0.7.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Novedades
+
+* **desktop:** Ajustes, con las secciones a un lado e interruptores ([2a8a687](https://github.com/SamuelFriasNieto/ss-link/commit/2a8a687e1b7cb513825fe29a2e1b692a9d637a18))
+* **desktop:** dónde estás, lo primero de la columna, sin tira ni tarjeta ([9a55d10](https://github.com/SamuelFriasNieto/ss-link/commit/9a55d10dfad2ef655848c2526d90786025189c47))
+* **desktop:** dónde estás, los salvajes, los objetos y el rival, juntos en la columna ([644a694](https://github.com/SamuelFriasNieto/ss-link/commit/644a6943f6d5c98a76ee43df56e76da03c25a5b4))
+* **desktop:** el rival, los salvajes, los objetos y el repelente, en una tira bajo el juego ([b4c7362](https://github.com/SamuelFriasNieto/ss-link/commit/b4c7362332fab8c2ee1f53af6de473ffb9efcab4)), refs [#307](https://github.com/SamuelFriasNieto/ss-link/issues/307)
+* **desktop:** en la sala, cada persona una sola vez, con su equipo y el chat ([302a7e2](https://github.com/SamuelFriasNieto/ss-link/commit/302a7e2227576c07b9d7df0644afb3c3c1c63132))
+* **desktop:** en la sala, cada persona una sola vez, con su equipo y el chat ([c68520d](https://github.com/SamuelFriasNieto/ss-link/commit/c68520dc0001ca86139e06ad76f9f5ee44a7df7b))
+* **desktop:** estilo nuevo de la ventana, con el tema claro Plata ([e69ffd4](https://github.com/SamuelFriasNieto/ss-link/commit/e69ffd466dc42fddfc0c030eae2265405769354e))
+* **desktop:** estilo nuevo, con el tema claro Plata ([700c2db](https://github.com/SamuelFriasNieto/ss-link/commit/700c2dbe492fc8da2053a99491895d76173e8bc8)), refs [#302](https://github.com/SamuelFriasNieto/ss-link/issues/302)
+* **desktop:** iconos encima de la columna y un panel de opciones, en lugar de la barra ([c8e233b](https://github.com/SamuelFriasNieto/ss-link/commit/c8e233b0789a60b3447e2101526446bf97b52d75))
+* **desktop:** la columna, a la derecha del juego ([05e477e](https://github.com/SamuelFriasNieto/ss-link/commit/05e477ee5abb80bba7d92c2e84b0c4f4d202e69d))
+* **desktop:** la portada enseña la última partida, las carátulas y la sala ([6fe1a19](https://github.com/SamuelFriasNieto/ss-link/commit/6fe1a19a6e3d5a8058fcf22dbc7a372c5aa4519c))
+* **desktop:** la portada enseña tu última partida, los demás juegos y la sala ([adb26bc](https://github.com/SamuelFriasNieto/ss-link/commit/adb26bcb798c213841f773999e85d1df29add08e))
+* **desktop:** lo que acaba de pasar sale como notificación sobre el juego ([483fa52](https://github.com/SamuelFriasNieto/ss-link/commit/483fa52194946b1b68b5427083fc35cd940376ec))
+* **desktop:** lo que acaba de pasar sale como notificación sobre el juego ([633e9f3](https://github.com/SamuelFriasNieto/ss-link/commit/633e9f35874d8b7e8d63f26df4562ae169c9c699))
+* **desktop:** los ajustes, ordenados por secciones y con interruptores ([b42d3b4](https://github.com/SamuelFriasNieto/ss-link/commit/b42d3b4b2cc3c4762fad906c88e7270354011f66))
+* **desktop:** los iconos sobre la columna y las opciones sustituyen a la barra ([d555129](https://github.com/SamuelFriasNieto/ss-link/commit/d555129933517918a0ebb5ffec4c629acca4af0b))
+* **desktop:** panorámica que enseña más mundo a los lados en el mapa ([818217a](https://github.com/SamuelFriasNieto/ss-link/commit/818217a3f0feb04f475585f438eee36c71ac7240))
+* **item-panel:** panel con los objetos del mapa, en el suelo, ocultos y regalados ([584b864](https://github.com/SamuelFriasNieto/ss-link/commit/584b864367fbcbce0f3b8c08e69a0cd01ce101b7))
+* **item-panel:** panel con los objetos del mapa, en el suelo, ocultos y regalados ([#231](https://github.com/SamuelFriasNieto/ss-link/issues/231)) ([617b42d](https://github.com/SamuelFriasNieto/ss-link/commit/617b42d6080177ae9c6b94f6cd1b8289d7b48c73))
+* panorámica con más mundo a los lados en el mapa (ADR 0064) ([2a07e3b](https://github.com/SamuelFriasNieto/ss-link/commit/2a07e3b1f8fef23612ac0cc1400a576c1590adff))
+* **pokemon-gen4:** curar el equipo también en Platino, Diamante y Perla ([57e6e75](https://github.com/SamuelFriasNieto/ss-link/commit/57e6e752239fed2f063c4620e4d3f68196542e2e))
+* **pokemon-gen4:** curar el equipo también en Platino, Diamante y Perla ([af6a1dd](https://github.com/SamuelFriasNieto/ss-link/commit/af6a1dd02fd05f6a8c5f40eef8f247e485720601)), refs [#296](https://github.com/SamuelFriasNieto/ss-link/issues/296)
+* **pokemon-gen4:** leer de la ROM los movimientos por nivel y sus datos (ADR 0066) ([96c441e](https://github.com/SamuelFriasNieto/ss-link/commit/96c441e539f7ece1b77ce127e246b2c79b182c16))
+* **pokemon-gen4:** leer de la ROM los salvajes de todos los mapas ([#171](https://github.com/SamuelFriasNieto/ss-link/issues/171)) ([261ebca](https://github.com/SamuelFriasNieto/ss-link/commit/261ebca94f9ad6ff0ae1d5e9992efdbcd7803a9a))
+* **pokemon:** los movimientos por nivel, también en combate, en el equipo de los amigos y en la ruta ([db2f99a](https://github.com/SamuelFriasNieto/ss-link/commit/db2f99a99ed0539a597af2b3657cf5713c24e4d6))
+* **pokemon:** los movimientos por nivel, también en combate, en el equipo de los amigos y en la ruta ([ba007f7](https://github.com/SamuelFriasNieto/ss-link/commit/ba007f7469ded4a35cf5983038b4800a367b2402))
+* **repel:** repelente constante desde la barra del emulador ([5f96575](https://github.com/SamuelFriasNieto/ss-link/commit/5f965754f0bd7d3d45912340d1c9ba6836564df8))
+* **repel:** repelente constante desde la barra del emulador ([10f3a50](https://github.com/SamuelFriasNieto/ss-link/commit/10f3a50ed6d7e38ac8fadbda98c74caca865585b)), refs [#291](https://github.com/SamuelFriasNieto/ss-link/issues/291)
+* **status-panel:** la tarjeta se fija con un clic y enseña lo que aprende por nivel ([8bac4fb](https://github.com/SamuelFriasNieto/ss-link/commit/8bac4fbc1412d90c3fdf78348ade65b6099d7326))
+* **status-panel:** ver qué movimientos va a aprender cada Pokémon de tu equipo ([f58466c](https://github.com/SamuelFriasNieto/ss-link/commit/f58466c0f305059d812311ae3a84ce47ef65d1d1))
+* **tools:** las pruebas con el juego real van aceleradas ([6fd76e4](https://github.com/SamuelFriasNieto/ss-link/commit/6fd76e4c35ab811d87e2883803ecf6a98b090d67))
+* **tools:** las pruebas con el juego real van aceleradas ([21e0dd9](https://github.com/SamuelFriasNieto/ss-link/commit/21e0dd91a24ba01e77d716f45d58045d34d824ae))
+* **wild-panel:** buscador de salvajes por todos los mapas ([fbe9b86](https://github.com/SamuelFriasNieto/ss-link/commit/fbe9b86a1c100ca304645b7d718c8c91ea9103a3))
+* **wild-panel:** buscador de salvajes por todos los mapas ([#171](https://github.com/SamuelFriasNieto/ss-link/issues/171)) ([d7a1f35](https://github.com/SamuelFriasNieto/ss-link/commit/d7a1f35b9245486cda51030ca22eb0a9c7b5a3aa))
+
+
+### Arreglos
+
+* **desktop:** detalles de la sala vistos en la revisión ([ecc0978](https://github.com/SamuelFriasNieto/ss-link/commit/ecc09783840b0b632e7b4e239f7bbbd460d9994f))
+* **desktop:** el foco se queda en Opciones al ocultar o mostrar la columna, y las etiquetas caben ([c7aecbc](https://github.com/SamuelFriasNieto/ss-link/commit/c7aecbc263e90deb0081f4df3de944fb9144b8d9))
+* **desktop:** el texto de la ROM elegida se lee en todos los temas ([b3c58b3](https://github.com/SamuelFriasNieto/ss-link/commit/b3c58b32dd8e1cce4b07b88c52972e9625bcc009))
+* **desktop:** la disposición elegida se lee entera ([c187e11](https://github.com/SamuelFriasNieto/ss-link/commit/c187e11ec18ab7da37c97f4a859569c031d41c64))
+* **desktop:** la portada no enseña la columna oscura del borde del juego ([3b96601](https://github.com/SamuelFriasNieto/ss-link/commit/3b96601b94f9f2e08ff569e9148d12796131fc3e))
+* **desktop:** la tira con dos rivales no se monta encima ([264438d](https://github.com/SamuelFriasNieto/ss-link/commit/264438d007cccc787e7404be805f8cb53026e7e0)), refs [#307](https://github.com/SamuelFriasNieto/ss-link/issues/307)
+* **desktop:** margen de los movimientos y comentarios de la tira ([c079ad8](https://github.com/SamuelFriasNieto/ss-link/commit/c079ad8a12124bd8e20b3c48fa6767cb73a36529))
+* **desktop:** Partida distingue no tener juego de que el juego no tenga ajustes ([fb028d5](https://github.com/SamuelFriasNieto/ss-link/commit/fb028d5e654634f987ddc622e12ba552b7a7d4d1))
+* **desktop:** textos que se cortaban en la tarjeta de los detalles ([a2b989c](https://github.com/SamuelFriasNieto/ss-link/commit/a2b989c44bdbf3df4ece235c683a05e48d41c6d3)), refs [#307](https://github.com/SamuelFriasNieto/ss-link/issues/307)
+* **item-panel:** sin saber dónde está el jugador, siguen los últimos objetos ([#231](https://github.com/SamuelFriasNieto/ss-link/issues/231)) ([82ad635](https://github.com/SamuelFriasNieto/ss-link/commit/82ad6351dfc671c3549876caea9f6bc8eb3e96db))
+* **pokemon-gen4:** las marcas que esconden personajes no dicen que un regalo esté dado, y los eventos se leen de una vez ([#231](https://github.com/SamuelFriasNieto/ss-link/issues/231)) ([315e2ef](https://github.com/SamuelFriasNieto/ss-link/commit/315e2efafe0f8e9c4ef5f032327966a95816755b))
+* **pokemon-gen4:** los Pokémon del día del Gran Pantano que ya trae la tabla ([#171](https://github.com/SamuelFriasNieto/ss-link/issues/171)) ([4780077](https://github.com/SamuelFriasNieto/ss-link/commit/47800774185d58ce6d6c111c2cd82f41d81e7d3b))
+* **pokemon-gen4:** volver a pedir la tabla de un mapa si la ROM no se pudo leer ([15c0d6f](https://github.com/SamuelFriasNieto/ss-link/commit/15c0d6fcf319d76d3adcd2a2abaa7fa6ec293b02))
+* **pokemon:** contestar siempre a la lista pedida y no repetir Intro en la tarjeta ([0fca3ad](https://github.com/SamuelFriasNieto/ss-link/commit/0fca3ad202baba9bb911a2ae5d86ddd6f65fe6d2))
+* **pokemon:** dos listas de movimientos abiertas a la vez no se quitan la respuesta ([c0d4d99](https://github.com/SamuelFriasNieto/ss-link/commit/c0d4d99ee60b7d84e863b377cd29e26747731598))
+* **tools:** battle solo dibuja si se piden capturas ([ce7d345](https://github.com/SamuelFriasNieto/ss-link/commit/ce7d345041a04c5229a3735a2ee22afb9e8a43a6))
+* **tools:** la herramienta de salvajes, sin direcciones de RAM y fuera del registro de versiones ([#171](https://github.com/SamuelFriasNieto/ss-link/issues/171)) ([d94e7ad](https://github.com/SamuelFriasNieto/ss-link/commit/d94e7ad437809ca9920ff158afc54133194c9171))
+* **wild-panel:** saltar la tabla de relleno, leer a la vez y enseñar entero el objeto ([#171](https://github.com/SamuelFriasNieto/ss-link/issues/171)) ([039e6b8](https://github.com/SamuelFriasNieto/ss-link/commit/039e6b8647d58b41b706f8842db8d671c04c6bf6))
+
 ## [0.6.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.5.0...v0.6.0) (2026-12-24)
 
 
