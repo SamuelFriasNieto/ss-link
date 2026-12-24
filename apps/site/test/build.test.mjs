@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Script } from 'node:vm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { buildSite } from '../build.mjs';
 
@@ -39,7 +40,7 @@ describe('sin lo que sale del juego (no está en git)', () => {
 
   test('se abre con doble clic: el programa es un archivo normal, que los módulos no cargan sin servidor', () => {
     expect(text('index.html')).not.toContain('type="module"');
-    expect(text('site.js')).not.toMatch(/^\s*(import|export)\b/m);
+    expect(() => new Script(text('site.js'))).not.toThrow(); // con un import o un export dentro, no valdría
   });
 
   test('sin fotos ni clips, lo que se baja no llega a 150 KB', () => {

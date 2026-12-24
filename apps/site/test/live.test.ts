@@ -220,6 +220,23 @@ describe('al bajar', () => {
     expect($('.chapter.on').id).toBe('capitulo-3');
   });
 
+  test('cogido con el teclado, el clip espera a que contesten; después sigue, aunque el navegador deje el foco en lo escondido', () => {
+    startLive();
+    photosArrive();
+    scrollToY(inChapter(1));
+    run(1000);
+    const clip = Array.from(document.querySelectorAll('video')).find((v) => v.src.endsWith('challenge.mp4'))!;
+    const no = document.querySelector<HTMLButtonElement>('.board .dialog button')!;
+    expect(clip.paused).toBe(false);
+    no.focus();
+    run();
+    expect(clip.paused).toBe(true);
+    no.click();
+    run();
+    expect(document.activeElement).toBe(no);
+    expect(clip.paused).toBe(false);
+  });
+
   test('«Ahora no» lo quita', () => {
     startLive();
     photosArrive();
@@ -289,6 +306,24 @@ describe('el botón de parar', () => {
     run(6000);
     expect(videos()[0].paused).toBe(false);
     expect(drawn.length).toBeGreaterThan(0);
+  });
+
+  test('a media conversación, ya no llega la respuesta a un emote que salió solo; a uno de quien mira, sí', () => {
+    const reply = () => {
+      run(3000); // el bocadillo que ya estaba se va
+      drawn = [];
+      vi.advanceTimersByTime(1300);
+      run();
+      return drawn;
+    };
+    startLive();
+    photosArrive();
+    run(2500);
+    expect(drawn).toContain('♥\ufe0e');
+    $('.stop').click();
+    expect(reply()).toEqual([]);
+    $('[data-emote=heart]').click();
+    expect(reply()).toContain('♥\ufe0e');
   });
 
   test('parada, los emotes de quien mira siguen yendo', () => {

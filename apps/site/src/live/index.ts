@@ -229,7 +229,7 @@ export function startLive(): void {
     send('leo', emote);
     clearTimeout(replying);
     replying = window.setTimeout(() => {
-      if (!running || !paired()) return;
+      if (!running || !paired() || (stopped && !asked)) return;
       send('ana', REPLIES[emote]);
       if (asked) $('#reply').textContent = `Ana contesta: ${buttonOf(REPLIES[emote]).title}`;
     }, 1250);
@@ -321,7 +321,7 @@ export function startLive(): void {
     if (scrollY > 0) clips.load('map');
     if (place === 'board') for (const id of CHAPTERS.slice(0, CHAPTERS.indexOf(chapter!) + 2)) clips.load(id);
     // Con el aviso cogido con el teclado, el clip espera: si no, se cerraría antes de poder contestar.
-    clips.play(stopped || dialog.matches(':focus-within') ? [] : seen);
+    clips.play(stopped || dialog.matches('.on:focus-within') ? [] : seen);
 
     if (seen.length) {
       const painted = SIDES.map((side) => windows[side].paint(t, curtains[side], bubbles));

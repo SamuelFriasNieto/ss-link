@@ -47,6 +47,7 @@ packages/
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
+apps/site/                   la web pública: una página estática, sin framework
 tools/                       reglas de capas, puerta del harness, núcleo fijado, versión que toca publicar, ADRs, dos copias de la app para probar en compañía, investigación de memoria
 docs/adr/                    decisiones de arquitectura
 ```
