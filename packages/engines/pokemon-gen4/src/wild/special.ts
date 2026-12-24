@@ -66,6 +66,16 @@ export function readSpecial(data: WildSpecial, { block, map, read, lists }: Spec
   return { swarm, daily: daily() };
 }
 
+/**
+ * Lo que puede tocar algún día en los huecos del día de ese mapa, cada opción como la de `Special.daily`. En el Jardín
+ * Trofeo cada hueco lleva su Pokémon; en el Gran Pantano, los dos el mismo, de una lista u otra según la Pokédex Nacional.
+ */
+export function dailyOptions(data: WildSpecial, map: number, lists: DailyLists): (number | null)[][] {
+  if (data.marshMaps.includes(map)) return [...new Set([...lists.marsh.local, ...lists.marsh.national])].map((species) => [species, species]);
+  if (map === data.gardenMap) return [...new Set(lists.garden)].flatMap((species) => [[species, null], [null, species]]);
+  return [];
+}
+
 /** Las listas de los Pokémon del día; null si la ROM no las tiene donde debe. */
 export async function loadDailyLists(rom: RomReader, { archive, lists }: Pick<WildSpecial, 'archive' | 'lists'>): Promise<DailyLists | null> {
   const file = (await romFiles(rom)).open(archive);

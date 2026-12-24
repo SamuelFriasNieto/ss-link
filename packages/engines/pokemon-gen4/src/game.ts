@@ -1,5 +1,6 @@
 import type { EngineMatch } from '@ss-link/core';
 import raw from './games/hgss/game.json';
+import soulSilver from './games/hgss/soul-silver.json';
 import dp from './games/dp/game.json';
 import pearl from './games/dp/pearl.json';
 import pt from './games/pt/game.json';
@@ -54,7 +55,7 @@ const structures = {
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams'] as const;
+const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges', 'commands'];
 
 function natural(value: unknown, key: string) {
@@ -100,6 +101,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'foot
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
   wildSpecial?: WildSpecial;
+  /** Mapas con una tabla de salvajes de relleno: la entrada de la Zona Safari de HG/SS (todo Rattata, Magikarp y Goldeen). */
+  fillerMaps?: number[];
   /** Otros dibujos con los que el protagonista va a pie, en algún mapa que lo pinta de otra manera. */
   playerSprites?: { boy: number[]; girl: number[] };
   /** El Subsuelo: el juego dibuja ese mapa en la pantalla de abajo, y sin lo que hace falta para el Pokémon de Surf. */
@@ -190,6 +193,10 @@ export function parseGame(value: unknown): Program {
     if (!Array.isArray(data.undergroundMaps)) throw Error('Mapas del Subsuelo inválidos');
     data.undergroundMaps.forEach(map => natural(map, 'undergroundMaps'));
   }
+  if (data.fillerMaps !== undefined) {
+    if (!Array.isArray(data.fillerMaps)) throw Error('Mapas de relleno inválidos');
+    data.fillerMaps.forEach(map => natural(map, 'fillerMaps'));
+  }
   if (data.playerSprites !== undefined) {
     for (const look of ['boy', 'girl'] as const) {
       if (!Array.isArray(data.playerSprites[look])) throw Error('Dibujos del protagonista inválidos');
@@ -232,11 +239,11 @@ function complete(program: Program): Game {
   return program;
 }
 
-/** HeartGold y SoulSilver, que comparten programa. Los datos no cambian al activar otra sesión. */
+/** HeartGold y SoulSilver, que comparten programa: en `soul-silver.json`, las rutas que en la suya son otras. Los datos no cambian al activar otra sesión. */
 export const game = complete(parseGame(raw));
 const platinum = parseGame(pt);
 /** Diamante y Perla, también un solo programa: en `pearl.json`, las rutas que en la ROM de Perla son otras. */
-const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum], ['diamond', parseGame(dp)],
+const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', parseGame({ ...raw, archives: { ...raw.archives, ...soulSilver.archives } })], ['platinum', platinum], ['diamond', parseGame(dp)],
   ['pearl', parseGame({ ...dp, archives: { ...dp.archives, ...pearl.archives } })]]);
 
 export function dataFor(id: string): Program {

@@ -102,3 +102,24 @@ test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera
   // Los salvajes en pareja eligen el segundo con lo mismo: los del día, en los huecos 6 y 7 (#226).
   expect(slots(FIELD)?.land[0].map((s) => s.species)).toEqual([...Array(6).fill(PIDGEY), SENTRET, SENTRET, ...Array(4).fill(PIDGEY)]);
 });
+
+describe('all', () => {
+  const sources = { memory: { read: () => null } as unknown as Memory, region: 'main', field: () => null, block: () => null, hour: () => 12 };
+
+  test('un fallo de lectura es null y se reintenta; lo leído no se vuelve a leer', async () => {
+    const empty = ndsRom({ otro: new Uint8Array(4) });
+    const read = vi.fn<(at: number, length: number) => Promise<Uint8Array>>().mockRejectedValueOnce(new Error('sin disco')).mockImplementation(async (at: number, length: number) => empty.slice(at, at + length));
+    const { all } = wildOf(program, { ...sources, rom: { read } })!.encounters;
+    expect(await all!()).toBeNull();
+    const failed = read.mock.calls.length;
+    await all!();
+    const again = read.mock.calls.length;
+    expect(again).toBeGreaterThan(failed);
+    await all!();
+    expect(read.mock.calls.length).toBe(again);
+  });
+
+  test('sin la ROM no se ofrece', () => {
+    expect(wildOf(program, { ...sources, rom: undefined })!.encounters.all).toBeUndefined();
+  });
+});

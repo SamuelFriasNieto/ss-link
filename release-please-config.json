@@ -34,6 +34,7 @@
         "tools/free-memory",
         "tools/headless",
         "tools/layers",
+        "tools/wild",
         "tools/names",
         "tools/overworld",
         "tools/release",

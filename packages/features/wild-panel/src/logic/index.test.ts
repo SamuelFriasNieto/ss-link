@@ -1,20 +1,21 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge, type Unavailable } from '@ss-link/core';
-import { GAME_TEXT, POKEDEX, POSITION, WILD_ENCOUNTERS, type WildHere } from '@ss-link/family-pokemon';
-import { expect, test } from 'vitest';
+import { GAME_TEXT, POKEDEX, POSITION, WILD_ENCOUNTERS, type WildArea, type WildHere } from '@ss-link/family-pokemon';
+import { describe, expect, test } from 'vitest';
 import type { WildPanelMessage } from '../messages';
 import { wildPanelLogic } from './index';
 
 const ROUTE_29: WildHere = { period: 'day', groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 100, items: [] }] }] };
 
-function setup({ place = true, pokedex }: { place?: boolean; pokedex?: { caught: number[]; seen: number[] } | 'unavailable' } = {}) {
+function setup({ place = true, pokedex, all }: { all?: () => Promise<WildArea[] | null>; place?: boolean; pokedex?: { caught: number[]; seen: number[] } | 'unavailable' } = {}) {
   const posted: WildPanelMessage[] = [];
-  const bridge: UiBridge = { channel: <M>() => ({ post: (m: M) => void posted.push(m as WildPanelMessage), on: () => ({ dispose() {} }) }) };
+  const listeners: ((m: WildPanelMessage) => void)[] = [];
+  const bridge: UiBridge = { channel: <M>() => ({ post: (m: M) => void posted.push(m as WildPanelMessage), on: (cb) => (listeners.push(cb as never), { dispose() {} }) }) };
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, bridge);
   const events = new EventBus<CoreEvents>();
   const capabilities = new CapabilityRegistry();
   const state = { here: ROUTE_29 as WildHere | Unavailable, mapId: 35 };
-  capabilities.provide(WILD_ENCOUNTERS, { here: () => state.here }, 'engine');
+  capabilities.provide(WILD_ENCOUNTERS, { here: () => state.here, ...(all ? { all } : {}) }, 'engine');
   capabilities.provide(POSITION, { read: () => ({ world: 'johto', mapId: state.mapId, x: 0, y: 0 }) }, 'engine');
   capabilities.provide(GAME_TEXT, { names: async () => null, ...(place ? { place: async (id: number) => (id === 35 ? 'Ruta 29' : null) } : {}) }, 'engine');
   const dex = typeof pokedex === 'object' ? { ...pokedex } : null;
@@ -27,7 +28,11 @@ function setup({ place = true, pokedex }: { place?: boolean; pokedex?: { caught:
     await new Promise((r) => setTimeout(r, 0));
   };
   const last = () => posted.filter((m) => 'reason' in m || 'groups' in m).at(-1);
-  return { state, frames, last, active, posted, dex };
+  const ask = async (m: WildPanelMessage) => {
+    listeners.forEach((l) => l(m));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  return { ask, state, frames, last, active, posted, dex };
 }
 
 test('cada 30 fotogramas manda los salvajes del mapa con el nombre del sitio', async () => {
@@ -96,4 +101,45 @@ test('sin POKEDEX, o sin poder leerla, dex null', async () => {
   const other = setup({ pokedex: 'unavailable' });
   await other.frames(30);
   expect(other.last()).toMatchObject({ dex: null });
+});
+
+describe('el buscador', () => {
+  const AREAS: WildArea[] = [
+    { mapId: 35, groups: ROUTE_29.groups },
+    { mapId: 36, groups: [{ method: 'surf', mons: [{ species: 72, min: 5, max: 9, chance: 100, items: [] }] }] },
+  ];
+  const areasOf = (posted: WildPanelMessage[]) => posted.filter((m) => 'areas' in m);
+
+  test('dice si el motor sabe buscar', async () => {
+    const without = setup();
+    await without.frames(30);
+    expect(without.last()).not.toHaveProperty('search');
+    const { frames, last } = setup({ all: async () => AREAS });
+    await frames(30);
+    expect(last()).toMatchObject({ search: true });
+  });
+
+  test('al pedirlos, los de todos los mapas con el nombre de cada sitio', async () => {
+    const { ask, posted } = setup({ all: async () => AREAS });
+    expect(areasOf(posted)).toEqual([]);
+    await ask({ t: 'areas' });
+    expect(areasOf(posted)).toEqual([{ t: 'areas', areas: [{ place: 'Ruta 29', groups: AREAS[0].groups }, { place: null, groups: AREAS[1].groups }] }]);
+  });
+
+  test('sin poder leerlos, o sin que el motor sepa, null', async () => {
+    for (const all of [undefined, async () => null, async () => Promise.reject(new Error('x'))]) {
+      const { ask, posted } = setup({ all });
+      await ask({ t: 'areas' });
+      expect(areasOf(posted)).toEqual([{ t: 'areas', areas: null }]);
+    }
+  });
+
+  test('desde que se piden, la Pokédex dice también lo de sus especies', async () => {
+    const { ask, frames, last } = setup({ all: async () => AREAS, pokedex: { caught: [72], seen: [16, 72, 99] } });
+    await frames(30);
+    expect(last()).toMatchObject({ dex: { caught: [], seen: [16] } });
+    await ask({ t: 'areas' });
+    await frames(30);
+    expect(last()).toMatchObject({ dex: { caught: [72], seen: [16, 72] } });
+  });
 });

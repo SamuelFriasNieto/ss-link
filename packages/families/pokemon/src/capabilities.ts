@@ -464,10 +464,24 @@ export interface WildHere {
   groups: WildGroup[];
 }
 
+/** Los de un grupo en cualquier momento, no solo ahora: con `period`, los de esa franja; sin él, los de todas. */
+export type WildAreaGroup = Omit<WildGroup, 'active'> & { period?: WildPeriod };
+
+/** Los salvajes de un mapa, el de `POSITION`. */
+export interface WildArea {
+  mapId: number;
+  groups: WildAreaGroup[];
+}
+
 /** Los salvajes que pueden salir (ADR 0060). El nombre del sitio está en `GAME_TEXT.place`. */
 export interface WildEncounters {
   /** Los del mapa donde está el jugador, ahora. No disponible sin mapa en marcha (un combate, el título). */
   here(): WildHere | Unavailable;
+  /**
+   * Los de todos los mapas donde sale alguno, estés donde estés, por número de mapa. Se lee una vez, al pedirlo. Null si no
+   * se pueden leer; nunca rechaza. Opcional: un motor que no sepa hacerlo no lo ofrece.
+   */
+  all?(): Promise<WildArea[] | null>;
 }
 
 /** Sin respaldo de familia: cada motor sabe dónde están sus tablas de encuentros. */

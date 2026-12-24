@@ -25,10 +25,11 @@ export async function loadHeldItems(rom: RomReader, personal: string): Promise<R
   const archive = file && (await openNarc(file));
   if (!archive) return null;
   const items = new Map<number, WildItem[]>();
-  for (let species = 1; species <= MAX_SPECIES; species++) {
-    const data = await archive.file(species);
+  // Todas a la vez: una detrás de otra, cada lectura esperaría a que el motor acabe su fotograma.
+  const files = await Promise.all(Array.from({ length: MAX_SPECIES }, (_, i) => archive.file(i + 1)));
+  files.forEach((data, i) => {
     const held = data ? parseHeldItems(data) : [];
-    if (held.length) items.set(species, held);
-  }
+    if (held.length) items.set(i + 1, held);
+  });
   return items;
 }
