@@ -4,7 +4,7 @@
 
 ## Contexto
 
-El panel de salvajes (#170, como LinkCable) marca las especies del mapa que ya están en la Pokédex, para ver de un vistazo qué falta. El buscador de todos los mapas (#171) querrá lo mismo. Dónde guarda cada juego su Pokédex cambia de uno a otro, y las funcionalidades no pueden saberlo.
+El panel de salvajes (#170, como LinkCable) dice qué especies del mapa no están capturadas, para ver de un vistazo qué falta. El buscador de todos los mapas (#171) querrá lo mismo. Dónde guarda cada juego su Pokédex cambia de uno a otro, y las funcionalidades no pueden saberlo.
 
 ## Decisión
 
@@ -19,7 +19,7 @@ La familia Pokémon define **`POKEDEX`**, sin respaldo de familia (ADR 0009): ca
 
 - **Un campo `caught` en cada salvaje de `WILD_ENCOUNTERS`**: mezcla la Pokédex con los encuentros, y el buscador (#171) y cualquier otra funcionalidad tendrían que repetirlo.
 - **Llamar a `Save_Pokedex_Get` del juego**, como los salvajes en pareja: pide ejecutar código del juego para algo que basta con leer.
-- **Solo lo capturado**: lo visto está en los mismos bytes, y el panel ya lo usa para distinguir lo visto de lo que falta por ver.
+- **Solo lo capturado**: lo visto está en los mismos bytes, y así quien lo necesite no tiene que pedir otra capacidad.
 
 ## Consecuencias
 

@@ -1,14 +1,16 @@
-// Qué se ve y dónde (Ajustes → Disposición): los paneles de la columna, en su orden, y los controles de la barra.
+// Qué se ve y dónde (Ajustes → Disposición): los paneles de la columna, en su orden, lo que lleva «Dónde estás» y los controles de la barra.
 import { COLUMN } from './features';
 
 export const PANEL_NAMES: Record<string, string> = {
-  'encounter-panel': 'Rival en combate',
+  here: 'Dónde estás',
   room: 'Sala',
   'friend-panel': 'Amigos',
   'status-panel': 'Tu equipo',
+  chat: 'Chat',
+  'encounter-panel': 'Rival en combate',
   'wild-panel': 'Salvajes',
   'item-panel': 'Objetos',
-  chat: 'Chat',
+  repel: 'Repelente',
 };
 
 /** Los controles que se pueden quitar de la barra, en su orden. El juego y Ajustes están siempre. */

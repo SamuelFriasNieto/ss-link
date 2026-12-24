@@ -16,13 +16,16 @@ afterEach(() => {
 const at = (x: number, y: number) => ({ x, y });
 const item = (over: Partial<MapItem>): MapItem => ({ kind: 'ball', item: 17, count: 1, taken: false, x: 10, y: 10, ...over });
 
-function show(items: MapItem[], player: { x: number; y: number } | null = at(10, 10), place: string | null = 'Ruta 32') {
+function show(items: MapItem[], player: { x: number; y: number } | null = at(10, 10), place: string | null = 'Ruta 32', unfold = true) {
   const listeners = new Set<(m: ItemPanelMessage) => void>();
   const channel: UiChannel<ItemPanelMessage> = { post: () => undefined, on: (cb) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) };
-  const { container } = render(<ItemPanel channel={channel} />);
+  const { container } = render(<ItemPanel channel={channel} shows={() => undefined} />);
   const send = (m: ItemPanelMessage) => act(() => listeners.forEach((l) => l(m)));
   send({ items, place, at: player });
-  return { send, container };
+  const all = screen.queryByRole('button', { name: /Todos los objetos/ });
+  const near = () => Array.from(container.querySelectorAll('.near-item'), (e) => e.textContent);
+  if (all && unfold) fireEvent.click(all);
+  return { send, container, near };
 }
 const rows = (group: string) => within(screen.getByRole('list', { name: group })).getAllByRole('listitem').map((li) => li.textContent);
 
@@ -33,31 +36,30 @@ test('un grupo por clase con los que quedan, el nombre del juego y a cuántos pa
     item({ item: 4, taken: true }),
     item({ kind: 'gift', item: 81, count: 2, x: null, y: null }),
   ]);
-  expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Objetos · Ruta 32');
   expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['En el suelo · quedan 2 de 3', 'Regalos · quedan 1 de 1']);
-  expect(rows('En el suelo')).toEqual(['Poción↗ 7 pasos', 'MT05: Rugido← 10 pasos', 'Poké Ballcogido']);
+  expect(rows('En el suelo')).toEqual(['Poción7 pasos arriba a la derecha', 'MT05: Rugido10 pasos a la izquierda', 'Poké Ballcogido']);
   expect(rows('Regalos')).toEqual(['Piedra Lunar ×2regalo']);
 });
 
 test('primero los que quedan y, de ellos, el más cercano; los que no se sabe dónde están, al final', () => {
   show([item({ item: 1, taken: true }), item({ item: 2, x: null, y: null }), item({ item: 3, x: 30 }), item({ item: 4, x: 11 })]);
-  expect(rows('En el suelo').map((r) => r?.replace(/ ?[↗→].*/, ''))).toEqual(['Poké Ball', 'Super Ball', 'Ultra Ball', 'Master Ballcogido']);
+  expect(rows('En el suelo').map((r) => r?.replace(/\d+ pasos?.*/, ''))).toEqual(['Poké Ball', 'Super Ball', 'Ultra Ball', 'Master Ballcogido']);
 });
 
 test.each([
-  [at(10, 9), '↑ 1 paso'],
-  [at(11, 11), '↘ 2 pasos'],
-  [at(10, 14), '↓ 4 pasos'],
-  [at(5, 15), '↙ 10 pasos'],
-  [at(2, 3), '↖ 15 pasos'],
-  [at(40, 11), '→ 31 pasos'],
+  [at(10, 9), '1 paso arriba'],
+  [at(11, 11), '2 pasos abajo a la derecha'],
+  [at(10, 14), '4 pasos abajo'],
+  [at(5, 15), '10 pasos abajo a la izquierda'],
+  [at(2, 3), '15 pasos arriba a la izquierda'],
+  [at(40, 11), '31 pasos a la derecha'],
   [at(10, 10), 'aquí'],
-])('la flecha hacia %o: %s', ({ x, y }, text) => {
+])('hacia dónde queda lo que está en %o: %s', ({ x, y }, text) => {
   show([item({ x, y })]);
   expect(rows('En el suelo')).toEqual([`Poción${text}`]);
 });
 
-test('sin saber dónde está el jugador no hay flecha', () => {
+test('sin saber dónde está el jugador no dice hacia dónde', () => {
   show([item({})], null);
   expect(rows('En el suelo')).toEqual(['Poción']);
 });
@@ -65,13 +67,13 @@ test('sin saber dónde está el jugador no hay flecha', () => {
 test('los ocultos no dicen qué son hasta que se cogen, salvo que se quiera; y se recuerda', () => {
   const hidden = [item({ kind: 'hidden', x: 10, y: 13 }), item({ kind: 'hidden', item: 4, taken: true })];
   const { container } = show(hidden);
-  expect(rows('Ocultos')).toEqual(['???↓ 3 pasos', 'Poké Ballcogido']);
+  expect(rows('Ocultos')).toEqual(['???3 pasos abajo', 'Poké Ballcogido']);
   expect(container.innerHTML).not.toContain('Poción');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Nombrar ocultos' }));
-  expect(rows('Ocultos')[0]).toBe('Poción↓ 3 pasos');
+  expect(rows('Ocultos')[0]).toBe('Poción3 pasos abajo');
   cleanup();
   show(hidden);
-  expect(rows('Ocultos')[0]).toBe('Poción↓ 3 pasos');
+  expect(rows('Ocultos')[0]).toBe('Poción3 pasos abajo');
 });
 
 test('sin ocultos no hay casilla; una clase que no conoce sale como «Otros»', () => {
@@ -80,11 +82,20 @@ test('sin ocultos no hay casilla; una clase que no conoce sale como «Otros»', 
   expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Otros · quedan 1 de 1');
 });
 
-test('un mapa sin objetos lo dice; sin mapa aún, no pinta nada', () => {
-  const { container } = show([]);
-  expect(container.textContent).toBe('Objetos · Ruta 32Aquí no hay objetos.');
-  cleanup();
-  const other = show([]);
-  other.send({ reason: 'No hay mapa en marcha' });
-  expect(other.container.textContent).toBe('');
+test('sin objetos en el mapa, o sin mapa aún, no pinta nada', () => {
+  const { container, send } = show([]);
+  expect(container.textContent).toBe('');
+  send({ reason: 'No hay mapa en marcha' });
+  expect(container.textContent).toBe('');
+});
+
+test('a la vista, los dos más cercanos de los que quedan, sin decir qué es un oculto; los demás, plegados', () => {
+  const items = [item({ x: 30 }), item({ kind: 'hidden', x: 10, y: 13 }), item({ x: 11 }), item({ taken: true })];
+  const { near, send } = show(items, at(10, 10), 'Pueblo', false);
+  expect(near()).toEqual(['Poción1 paso a la derecha', 'Objeto oculto3 pasos abajo']);
+  expect(screen.queryByRole('list')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Todos los objetos: quedan 3 de 4' })).toBeTruthy();
+  send({ items: [item({ taken: true })], place: 'Pueblo', at: at(10, 10) });
+  expect(near()).toEqual([]);
+  expect(screen.getByRole('button', { name: 'Todos los objetos: quedan 0 de 1' })).toBeTruthy();
 });

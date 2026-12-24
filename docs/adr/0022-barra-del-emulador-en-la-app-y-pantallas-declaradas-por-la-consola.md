@@ -11,7 +11,9 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 ## Decisión
 
 - **La barra es de la app**, como la sala (ADR 0013): existe sin ROM, vale para cualquier juego y manda sobre el bucle del emulador, que ninguna funcionalidad ve. Lo que el jugador elige se guarda en la ventana (`localStorage`), para todos los juegos.
-- **Una funcionalidad puede tener un control en la barra** (`IN_TOOLBAR`, en `features.ts`), si es algo que se cambia mientras se juega, como el repelente constante (ADR 0065). Solo sale con un juego cargado que la tenga, y su estado es de su lógica, no de los ajustes de la barra. La barra le hace el sitio y devuelve el teclado al juego; no sabe qué hay dentro.
+- **La información va en una sola columna, a la derecha, y el resto es para el juego.** Lo primero es «Dónde estás» (`Here.tsx`, `IN_HERE`): los salvajes, los objetos y el repelente constante (ADR 0065) o, en combate, solo el rival. Nada va sobre el juego ni a su alrededor.
+- **Lo importante, a la vista y entero; lo demás se abre en su sitio**, debajo de lo que se pulsa. Ningún texto se corta para que quepa: pasa a otra línea.
+- **Cada funcionalidad pinta lo suyo y la app decide qué se ve junto.** Cada una dice con `shows` (de la familia) si tiene algo que enseñar o si se queda sola, como el rival en combate o los resultados de una búsqueda. Ni la app sabe qué hay dentro ni una funcionalidad sabe de las otras.
 - **Cada sistema declara sus pantallas** en `SystemPlugin.screens`: su rectángulo en la imagen y si es táctil. El motor las manda a la ventana en el mensaje `session`.
 - **La ventana las coloca.** Cada pantalla es un lienzo; una función pura (`screen-layout.ts`) calcula dónde va. El emulador sigue dando siempre la misma imagen y no se entera.
 - **El táctil solo escucha en su lienzo** y traduce a coordenadas de la imagen completa, que es lo que espera el puerto `Emulator`.
@@ -21,6 +23,9 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 
 - **Las disposiciones del propio núcleo** (melonDS DS tiene ocho): no dejan un reparto libre, cambiarlas pasa por el emulador y mezclan la colocación con el táctil.
 - **La barra como funcionalidad:** solo existiría con un juego cargado y necesitaría puertos nuevos para mandar sobre el motor.
+- **Un panel de la columna para cada cosa** (salvajes, objetos, rival): era lo que había. Alargaban la columna, mezclados con la sala y los amigos, y cada uno repetía el sitio.
+- **Una tira bajo el juego con una tarjeta flotante para los detalles:** se llegó a hacer. En una línea casi todo salía cortado, la misma información estaba en dos sitios y el jugador no sabía dónde mirar.
+- **Los detalles en otra columna:** con las pantallas en fila dejaría muy poco sitio al juego.
 - **Escribir las medidas de DS en la ventana:** era lo que había; cada consola nueva obligaría a tocarla.
 - **Guardar la fecha del guardado en los ajustes de la ventana:** mentiría si el `.sav` se cambia por fuera.
 

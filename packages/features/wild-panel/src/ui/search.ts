@@ -21,6 +21,33 @@ export interface PlaceHits {
   hits: Hit[];
 }
 
+/** Una especie encontrada y sus sitios, del más al menos probable; el de ahora, el primero. */
+export interface SpeciesHits {
+  species: number;
+  /** El menor nivel al que sale. */
+  min: number;
+  places: { place: string | null; hit: Hit }[];
+}
+
+/** Lo encontrado, por especies: cada una sale una vez, con sus sitios debajo. */
+export function bySpecies(found: readonly PlaceHits[], here: string | null): SpeciesHits[] {
+  const all = new Map<number, SpeciesHits>();
+  for (const { place, hits } of found) {
+    for (const hit of hits) {
+      const own = all.get(hit.species) ?? { species: hit.species, min: hit.min, places: [] };
+      all.set(hit.species, own);
+      own.min = Math.min(own.min, hit.min);
+      own.places.push({ place, hit });
+    }
+  }
+  const isHere = (p: string | null) => Number(p !== null && p === here);
+  return [...all.values()].map((s) => ({ ...s, places: s.places.toSorted((a, b) => isHere(b.place) - isHere(a.place) || b.hit.chance[1] - a.hit.chance[1]) }));
+}
+
+/** El sitio donde está el jugador, delante: que no se quede fuera si hay más de los que caben. */
+export const hereFirst = (found: readonly PlaceHits[], here: string | null): PlaceHits[] =>
+  here === null ? [...found] : [...found.filter((p) => p.place === here), ...found.filter((p) => p.place !== here)];
+
 const MIN_LETTERS = 2;
 /** Lo que se compara de un nombre: letras y números, sin tildes ni mayúsculas. */
 const plain = (text: string) => text.normalize('NFD').replace(/[^\p{L}\p{N}♀♂]/gu, '').toLowerCase();

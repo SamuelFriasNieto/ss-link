@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { evYield, evYieldText } from './ev-yield';
+import { evYield, evYieldSentence, evYieldText } from './ev-yield';
 
 const s = (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) => ({ hp, atk, def, spa, spd, spe });
 
@@ -36,8 +36,8 @@ describe('puntos de esfuerzo que da una especie de Gen 4', () => {
 describe('el texto de los puntos de esfuerzo', () => {
   test('largo y corto, solo las estadísticas que dan, en el orden del juego', () => {
     expect(evYieldText(s(0, 2, 1, 0, 0, 0))).toBe('2 Ataque · 1 Defensa');
-    expect(evYieldText(s(0, 2, 1, 0, 0, 0), 'short')).toBe('2 At. · 1 Def.');
-    expect(evYieldText(s(1, 0, 0, 0, 1, 1), 'short')).toBe('1 PS · 1 Def. Esp. · 1 Vel.');
+    expect(evYieldSentence(s(0, 2, 1, 0, 0, 0))).toBe('2 PE de Ataque y 1 de Defensa');
+    expect(evYieldSentence(s(1, 0, 0, 0, 0, 0))).toBe('1 PE de PS');
     expect(evYieldText(s(0, 0, 0, 1, 0, 0))).toBe('1 At. Esp.');
   });
 

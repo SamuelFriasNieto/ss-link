@@ -1,9 +1,9 @@
 import type { UiChannel } from '@ss-link/core';
-import { evYield, evYieldText, type MonLook, speciesName, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
-import { type DexState, MonSprite, MovesCard, PokeBallMark, useEvYields, useGameNames, usePin, useSprites } from '@ss-link/family-pokemon/ui';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type MonLook, speciesName, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
+import { evFact, Facts, Fold, MonSprite, MoveList, type Shows, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
-import { canSearch, type Hit, searchAreas } from './search';
+import { bySpecies, canSearch, hereFirst, type Hit, searchAreas } from './search';
 
 const METHODS: Record<WildMethod, string> = {
   grass: 'Hierba',
@@ -42,20 +42,24 @@ const levels = (m: Pick<WildMon, 'min' | 'max'>) => (m.min === m.max ? `Nv. ${m.
 
 /** Hasta cuántos sitios se enseñan: una búsqueda corta puede dar casi todos. */
 const MAX_PLACES = 40;
+/** Cuántos sprites asoman en un método plegado. */
+const PEEK = 6;
 /** Dónde sale lo encontrado: el método, lo que lo cambia y, si no es siempre, las franjas. */
 const hitWhere = ({ method, variant, periods }: Hit): string =>
   [groupName({ method, variant, mons: [] }), ...(periods ?? []).map(periodName)].filter(Boolean).join(' · ');
-/** Cada fila, para saber cuál tiene la tarjeta fija: otro sitio u otro método es otra fila. */
+/** Cada fila, para saber cuál está abierta: otro sitio u otro método es otra fila. */
 const rowKey = (place: string | null, { method, variant, active }: Pick<WildGroup, 'method' | 'variant' | 'active'>, species: number) =>
   [place, method, variant, active, species].join('/');
 const chanceOf = ([min, max]: Hit['chance']) => (min === max ? `${max} %` : `${min}–${max} %`);
 
 /**
- * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio y la franja en el título, y un grupo por método
- * (y, aparte, lo que cambian un enjambre, el Pokéradar o los Pokémon del día) con cada especie, sus niveles, su probabilidad, los objetos que puede llevar y, si se quiere (`useEvYields`), los
- * puntos de esfuerzo que da al derrotarlo. Un clic en una fija una tarjeta con lo que aprende por nivel (ADR 0066). Con el buscador, donde salga lo que se escriba, por sitios, en lugar de los del mapa. Sin nada que enseñar, no pinta nada.
+ * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio, el buscador y las especies del primer método con sus
+ * niveles, su probabilidad y si faltan en la Pokédex. Los demás métodos, y lo que cambian un enjambre, el Pokéradar o los Pokémon
+ * del día, van plegados. Al pulsar una especie se abre debajo lo demás: qué puede llevar, los puntos de esfuerzo que da (si se
+ * quiere, `useEvYields`) y lo que aprende por nivel (ADR 0066). Mientras se busca, en su lugar, lo encontrado: cada especie una
+ * vez, con sus sitios. Sin nada que enseñar, no pinta nada.
  */
-export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> }) {
+export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMessage>; shows(what: Shows): void }) {
   const [msg, setMsg] = useState<WildMsg | null>(null);
   const names = useGameNames(channel);
   const [evYields] = useEvYields();
@@ -83,68 +87,71 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
     });
     return () => sub.dispose();
   }, [channel]);
+  const here = msg && 'groups' in msg ? msg.place : null;
   const groups = msg && 'groups' in msg ? msg.groups : [];
   const found = useMemo(() => (areas && searching ? searchAreas(areas, query, names.item) : []), [areas, searching, query, names]);
-  const shown = found.slice(0, MAX_PLACES);
-  const species = [...new Set(searching ? shown.flatMap((p) => p.hits.map((h) => h.species)) : groups.flatMap((g) => g.mons.map((m) => m.species)))];
+  const shown = useMemo(() => bySpecies(hereFirst(found, here).slice(0, MAX_PLACES), here), [found, here]);
+  const species = [...new Set([...groups.flatMap((g) => g.mons.map((m) => m.species)), ...shown.map((s) => s.species)])];
   const spriteOf = useSprites(channel, species.map(lookOf));
 
-  const here = msg && 'groups' in msg ? msg.place : null;
-  const keys = searching
-    ? shown.flatMap((p) => p.hits.map((h) => rowKey(p.place, h, h.species)))
-    : groups.flatMap((g) => g.mons.map((m) => rowKey(here, g, m.species)));
+  const foundKey = (species: number) => `buscado/${species}`;
+  const keys = searching ? shown.map((s) => foundKey(s.species)) : groups.flatMap((g) => g.mons.map((m) => rowKey(here, g, m.species)));
   const lists = useRef<HTMLDivElement>(null);
-  const pin = usePin<string>(lists, (key) => (keys.includes(key) ? key : null));
+  const pin = usePin<string>(lists, (key) => (keys.includes(key) ? key : null), { stay: true });
+  const ready = msg !== null && 'groups' in msg;
+  useShows(shows, !ready ? 'nothing' : searching ? 'all' : 'some');
 
   if (!msg || 'reason' in msg) return null;
   const dex = msg.dex;
-  /** Lo que dice la Pokédex de la partida (ADR 0061): nada si no se ha visto o no se puede leer. */
-  const dexOf = (species: number): DexState | null =>
-    dex?.caught.includes(species) ? 'caught' : dex?.seen.includes(species) ? 'seen' : null;
-  const title = ['Salvajes', msg.place, msg.period && periodName(msg.period)].filter(Boolean).join(' · ');
-  const row = (key: string, m: Pick<WildMon, 'species' | 'min' | 'max' | 'items'>, chance: string, where?: ReactNode) => {
-    const mark = dexOf(m.species);
-    const evs = evYields ? evYield(m.species) : null;
-    const items = m.items.map((it) => `${names.item(it.item) ?? `#${it.item}`} ${it.chance} %`).join(' · ');
-    return (
-      <li
-        key={key}
-        className={where ? 'wild-mon wild-hit' : 'wild-mon'}
-        tabIndex={0}
-        title={pin.at === key ? undefined : 'Clic: ver movimientos'}
-        {...pin.rowProps(key, key)}
-      >
-        <MonSprite sprite={spriteOf(lookOf(m.species))} />
-        <span className="mon-name">
-          {speciesName(m.species)}
-          {mark && <PokeBallMark dex={mark} />}
-          {evs && (
-            <small className="mon-ev" title={`PE al derrotarlo: ${evYieldText(evs)}`}>
-              {evYieldText(evs, 'short')}
-            </small>
-          )}
-        </span>
-        {where}
-        {items && (
-          <span className="mon-item" title={items}>
-            {items}
-          </span>
-        )}
-        <span className="mon-level">{levels(m)}</span>
-        <span className="mon-hp">{chance}</span>
-        {pin.at === key && <MovesCard title={`${speciesName(m.species)} · ${levels(m)}`} species={m.species} from={m.min} learnsets={channel} names={names} onClose={pin.close} />}
-      </li>
+  const itemsText = (items: WildMon['items']) => items.map((it) => `${names.item(it.item) ?? `#${it.item}`}, ${it.chance} %`).join(' · ');
+  /** Solo se dice lo que falta: lo demás no cambia lo que haría el jugador (ADR 0061). */
+  const missing = (species: number) => dex && !dex.caught.includes(species) && <span className="wild-missing">Te falta</span>;
+  /** Lo que lleva una fila que se puede pulsar. */
+  const pressable = (key: string) => ({ tabIndex: 0, title: pin.at === key ? undefined : 'Pulsa para ver sus datos', ...pin.rowProps(key, key) });
+  /** Lo que se abre debajo de ella. */
+  const more = (key: string, species: number, from: number, items = '') =>
+    pin.at === key && (
+      <div className="mon-more">
+        <Facts of={[['Puede llevar', items], ...(evYields ? [evFact(species)] : [])]} />
+        <Fold title="Movimientos que aprende">
+          <MoveList channel={channel} species={species} form={0} level={from} names={names} whole />
+        </Fold>
+      </div>
     );
-  };
+  const monsOf = (g: WildGroup) => (
+    <ul className="wild-list" aria-label={groupName(g)}>
+      {g.mons.map((m) => {
+        const key = rowKey(here, g, m.species);
+        return (
+          <li key={key} className="wild-mon" {...pressable(key)}>
+            <MonSprite sprite={spriteOf(lookOf(m.species))} />
+            <span className="mon-name">{speciesName(m.species)}</span>
+            {missing(m.species)}
+            <span className="mon-level">{levels(m)}</span>
+            <span className="wild-chance">{`${m.chance} %`}</span>
+            {more(key, m.species, m.min, itemsText(m.items))}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const [first, ...others] = groups;
   return (
     <>
-      <h2>{title}</h2>
+      {!searching && (
+        <header className="here-head">
+          <h2>{msg.place ?? 'Salvajes'}</h2>
+          {msg.period && <small>{periodName(msg.period)}</small>}
+        </header>
+      )}
       {msg.search && (
         <input
+          key="search"
           type="search"
           className="wild-search"
           aria-label="Buscar en todos los mapas"
-          placeholder="Buscar Pokémon u objeto en todos los mapas"
+          placeholder="Buscar Pokémon u objeto"
+          title="Busca en todos los mapas del juego"
           value={query}
           onChange={(e) => search(e.target.value)}
         />
@@ -165,26 +172,59 @@ export function WildPanel({ channel }: { channel: UiChannel<WildPanelMessage> })
                 </p>
               )
             )}
-            {shown.map(({ place, hits }) => (
-              <section key={place ?? ''} className="wild-group">
-                <h3>{place ?? NO_PLACE}</h3>
-                <ul className="party" aria-label={place ?? NO_PLACE}>
-                  {hits.map((h) => row(rowKey(place, h, h.species), h, chanceOf(h.chance), <span className="wild-where">{hitWhere(h)}</span>))}
-                </ul>
-              </section>
-            ))}
-            {found.length > shown.length && <p className="muted">{`Y ${found.length - shown.length} sitios más: escribe algo más para afinar.`}</p>}
+            {shown.map(({ species, min, places }) => {
+              const key = foundKey(species);
+              const sites = new Set(places.map((p) => p.place)).size;
+              return (
+                <section key={species} className="wild-found">
+                  <div className="wild-species" {...pressable(key)}>
+                    <MonSprite sprite={spriteOf(lookOf(species))} />
+                    <h2 className="mon-name">{speciesName(species)}</h2>
+                    {missing(species)}
+                    <small>{sites === 1 ? 'En 1 sitio' : `En ${sites} sitios`}</small>
+                    {more(key, species, min)}
+                  </div>
+                  <ul aria-label={speciesName(species)}>
+                    {places.map(({ place, hit }) => (
+                      <li key={rowKey(place, hit, species)} className="wild-place">
+                        <span className="mon-name">{place ?? NO_PLACE}</span>
+                        <span className="wild-where">
+                          {place !== null && place === here && <strong className="wild-here">Estás aquí</strong>}
+                          {[hitWhere(hit), itemsText(hit.items)].filter(Boolean).join(' · ')}
+                        </span>
+                        <span className="mon-level">{levels(hit)}</span>
+                        <span className="wild-chance">{chanceOf(hit.chance)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+            {found.length > MAX_PLACES && <p className="muted">{`Y ${found.length - MAX_PLACES} sitios más: escribe algo más para afinar.`}</p>}
           </>
         ) : (
           <>
-            {groups.length === 0 && <p className="muted">Aquí no salen Pokémon salvajes.</p>}
-            {groups.map((g, i) => (
-              <section key={`${g.method}-${i}`} className="wild-group">
-                <h3>{groupName(g)}</h3>
-                <ul className="party" aria-label={groupName(g)}>
-                  {g.mons.map((m) => row(rowKey(here, g, m.species), m, `${m.chance} %`))}
-                </ul>
+            {!first && <p className="muted">Aquí no salen Pokémon salvajes.</p>}
+            {first && (
+              <section className="wild-group">
+                <h3>{groupName(first)}</h3>
+                {monsOf(first)}
               </section>
+            )}
+            {others.map((g, i) => (
+              <Fold
+                key={`${here}/${g.method}/${g.variant}/${i}`}
+                title={groupName(g)}
+                peek={
+                  <span className="fold-peek">
+                    {[...new Set(g.mons.map((m) => m.species))].slice(0, PEEK).map((species) => (
+                      <MonSprite key={species} sprite={spriteOf(lookOf(species))} />
+                    ))}
+                  </span>
+                }
+              >
+                {monsOf(g)}
+              </Fold>
             ))}
           </>
         )}

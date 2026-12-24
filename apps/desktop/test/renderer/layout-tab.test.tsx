@@ -37,8 +37,8 @@ test('la columna entera se oculta también desde aquí: su botón puede no estar
 });
 
 test('los paneles salen en su orden, y cada uno se oculta', () => {
-  const now = show({ panelOrder: ['chat', 'room', 'friend-panel', 'status-panel', 'wild-panel', 'item-panel', 'encounter-panel'], hiddenPanels: ['room'] });
-  expect(rows()).toEqual(['Chat', 'Sala', 'Amigos', 'Tu equipo', 'Salvajes', 'Objetos', 'Rival en combate']);
+  const now = show({ panelOrder: ['here', 'chat', 'room', 'friend-panel', 'status-panel'], hiddenPanels: ['room'] });
+  expect(rows()).toEqual(['Dónde estás', 'Chat', 'Sala', 'Amigos', 'Tu equipo']);
   expect(box('Sala').checked).toBe(false);
   fireEvent.click(box('Chat'));
   expect(now().hiddenPanels).toEqual(['room', 'chat']);
@@ -52,7 +52,7 @@ test('los paneles se mueven con sus botones, sin salirse', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Subir Sala' }));
   expect(rows()[0]).toBe('Sala');
   fireEvent.click(screen.getByRole('button', { name: 'Bajar Sala' }));
-  expect(rows().slice(0, 2)).toEqual(['Rival en combate', 'Sala']);
+  expect(rows().slice(0, 2)).toEqual(['Dónde estás', 'Sala']);
 });
 
 test('los paneles se arrastran: pasan al sitio de aquel sobre el que están', () => {
@@ -60,7 +60,7 @@ test('los paneles se arrastran: pasan al sitio de aquel sobre el que están', ()
   const row = (name: string) => box(name).closest('li')!;
   fireEvent.dragStart(row('Chat'));
   fireEvent.dragOver(row('Sala'));
-  expect(rows()).toEqual(['Rival en combate', 'Chat', 'Sala', 'Amigos', 'Tu equipo', 'Salvajes', 'Objetos']);
+  expect(rows()).toEqual(['Dónde estás', 'Chat', 'Sala', 'Amigos', 'Tu equipo']);
   fireEvent.dragEnd(row('Chat'));
   const before = now().panelOrder;
   fireEvent.dragOver(row('Tu equipo')); // ya no se arrastra ninguno (un archivo, por ejemplo)
@@ -71,4 +71,12 @@ test('restaurar la disposición no toca los demás ajustes', () => {
   const now = show({ panelOrder: ['chat'], hiddenPanels: ['room'], hiddenTools: ['sound'], column: false, volume: 30, size: 70 });
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar disposición' }));
   expect(now()).toEqual({ ...DEFAULTS, volume: 30, size: 70 });
+});
+
+test('lo que lleva «Dónde estás» se quita y se vuelve a poner, sin orden', () => {
+  const now = show();
+  expect(['Rival en combate', 'Salvajes', 'Objetos', 'Repelente'].map((n) => box(n).checked)).toEqual(Array(4).fill(true));
+  fireEvent.click(box('Objetos'));
+  expect(now().hiddenPanels).toEqual(['item-panel']);
+  expect(screen.queryByRole('button', { name: 'Subir Objetos' })).toBeNull();
 });

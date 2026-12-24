@@ -12,11 +12,12 @@ import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
-import { features as featureUis, IN_ROOM, IN_SETTINGS, IN_TOOLBAR, OVER_GAME } from './features';
+import { features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView } from './GameView';
+import { Here } from './Here';
 import { Input } from './input';
 import { panelOrder } from './layout';
 import { noticeIn, useNotices } from './notices';
@@ -47,7 +48,7 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura la notificación de la velocidad: es un número, y se cambia varias veces seguidas. */
 const SPEED_NOTICE_MS = 1400;
 /** Todas las funcionalidades con interfaz: cualquiera puede mandar una notificación, se vea o no su panel. */
-const FEATURES = [...new Set([featureUis, IN_SETTINGS, IN_TOOLBAR, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
+const FEATURES = [...new Set([featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].flatMap((uis) => Object.keys(uis)))];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
@@ -65,7 +66,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
   /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
-  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || IN_TOOLBAR[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
+  const available = (id: string) => !!client && !!(featureUis[id] || IN_SETTINGS[id] || IN_HERE[id] || OVER_GAME[id]) && !!session?.features.some((f) => f.id === id && f.available);
   /** Lo que dice ahora alguna funcionalidad que está: por qué en este juego no puede (va al aviso de arriba). */
   const [featureNow, setFeatureNow] = useState<Record<string, string | null>>({});
   useEffect(() => {
@@ -350,10 +351,15 @@ export function App() {
 
   const featureUi = (id: string, Ui = featureUis[id]) => <Ui key={id} channel={client!.channel(id)} />;
   const warnings = session ? gameWarnings({ ...session, now: featureNow }) : [];
-  const overGame = (screens: PlacedScreen[], size: { width: number; height: number }) =>
-    Object.entries(OVER_GAME)
-      .filter(([id]) => available(id))
-      .map(([id, Ui]) => <Ui key={id} channel={client!.channel(id)} screens={screens} width={size.width} height={size.height} />);
+  const overGame = (screens: PlacedScreen[], size: { width: number; height: number }) => (
+    <>
+      {Object.entries(OVER_GAME)
+        .filter(([id]) => available(id))
+        .map(([id, Ui]) => (
+          <Ui key={id} channel={client!.channel(id)} screens={screens} width={size.width} height={size.height} />
+        ))}
+    </>
+  );
 
   return (
     <>
@@ -371,7 +377,6 @@ export function App() {
         states={session?.states ?? null}
         onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
         onSettings={() => setSettingsOpen(true)}
-        extras={Object.keys(IN_TOOLBAR).filter(available).map((id) => featureUi(id, IN_TOOLBAR[id]))}
       />
       <UpdateBar api={window.sslink} inert={modal} />
       {error && (
@@ -380,18 +385,20 @@ export function App() {
         </p>
       )}
       <main inert={modal}>
-        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : <GameView
-          screens={session?.screens ?? []}
-          arrangement={settings}
-          size={settings.size}
-          wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
-          shownWide={shownWide}
-          notices={notices}
-          error={error}
-          box={game}
-          canvases={canvases}
-          over={overGame}
-        />}
+        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : (
+          <GameView
+            screens={session?.screens ?? []}
+            arrangement={settings}
+            size={settings.size}
+            wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
+            shownWide={shownWide}
+            notices={notices}
+            error={error}
+            box={game}
+            canvases={canvases}
+            over={overGame}
+          />
+        )}
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
@@ -403,6 +410,24 @@ export function App() {
           )}
           {panelOrder(settings.panelOrder).map((item) => {
             const off = settings.hiddenPanels.includes(item) ? 'off' : undefined;
+            if (item === 'here') {
+              const ids = Object.keys(IN_HERE).filter(available);
+              return (
+                ids.length > 0 && (
+                  <Here
+                    key="here"
+                    ids={ids}
+                    hidden={settings.hiddenPanels}
+                    off={!!off}
+                    focusGame={() => game.current?.focus()}
+                    render={(id, shows) => {
+                      const Ui = IN_HERE[id];
+                      return <Ui channel={client!.channel(id)} shows={shows} />;
+                    }}
+                  />
+                )
+              );
+            }
             if (item === 'chat') return chat && <ChatPanel key="chat" chat={chat} className={off} />;
             if (item === 'room')
               return (

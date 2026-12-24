@@ -8,11 +8,12 @@ import { Repel } from './Repel';
 afterEach(cleanup);
 
 function open() {
+  const shown: string[] = [];
   const sent: unknown[] = [];
   let hear: (m: RepelMsg | RepelRequest) => void = () => {};
-  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} />);
+  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} shows={(what) => void shown.push(what)} />);
   const select = () => screen.getByLabelText<HTMLSelectElement>('Repelente');
-  return { sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
+  return { shown, sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
 }
 
 test('al abrirse pregunta cómo está, y hasta saberlo no deja cambiarlo', () => {
@@ -31,12 +32,14 @@ test('ofrece los tres modos y manda el elegido', () => {
   expect(s.sent.at(-1)).toEqual({ t: 'set', mode: 'all' });
 });
 
-test('se ve marcado mientras está puesto', () => {
+test('siempre a la vista en cuanto se sabe cómo está, y marcado mientras está puesto', () => {
   const s = open();
+  expect(s.shown).toEqual(['nothing']);
   s.hear({ mode: 'off', reason: null });
-  expect(s.box().classList.contains('on')).toBe(false);
-  s.hear({ mode: 'all', reason: null });
-  expect(s.box().classList.contains('on')).toBe(true);
+  expect(s.shown.at(-1)).toBe('some');
+  expect(s.box().className).toBe('repel');
+  s.hear({ mode: 'weak', reason: null });
+  expect(s.box().className).toBe('repel on');
 });
 
 test('si no se puede, dice por qué y no deja elegir', () => {

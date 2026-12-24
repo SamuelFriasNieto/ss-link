@@ -130,7 +130,7 @@
 
 /* Los que solo cambian con claro u oscuro: light-dark(claro, oscuro), según el `color-scheme` del tema. */
 :root {
-  --grid: light-dark(#c4c8d0, #2f3442);
+  --grid: color-mix(in srgb, var(--text) 22%, transparent);
   --disabled: light-dark(#868b95, #6b7180);
   --warn: light-dark(#8a4b00, #f0b45a);
   --iv: light-dark(#0b7a70, #4fd1c5);
@@ -228,20 +228,6 @@ body {
   padding: 3px 0;
   background: var(--panel);
   border-radius: 0;
-}
-
-.toolbar .extras {
-  display: contents;
-}
-
-/* Tan ancho como lo elegido: con el de la opción más larga, la barra no cabía en una línea. */
-.toolbar .repel select {
-  appearance: none;
-  field-sizing: content;
-}
-
-.toolbar .repel.on {
-  box-shadow: inset 0 0 0 2px var(--warn);
 }
 
 .toolbar input[type='range'] {
@@ -482,7 +468,7 @@ main {
   margin: 0;
 }
 
-#game canvas {
+#game > canvas {
   position: absolute;
   image-rendering: pixelated;
   background: #000;
@@ -495,7 +481,7 @@ main {
 }
 
 /* Lo que las funcionalidades dibujan encima del juego (ADR 0048): todo el hueco, transparente y sin recibir el ratón. */
-#game canvas.game-overlay {
+#game > canvas.game-overlay {
   inset: 0;
   width: 100%;
   height: 100%;
@@ -583,7 +569,7 @@ main {
 
 #side {
   flex: none;
-  width: 360px;
+  width: 340px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -944,53 +930,334 @@ select {
   background: var(--accent);
 }
 
-/* Los salvajes del mapa (wild-panel): el sprite a la izquierda, el nombre y debajo lo que puede llevar, y a la derecha
-   los niveles y la probabilidad. Las columnas, iguales en todas las filas. */
-.wild-group h3 {
-  margin: 10px 0 4px;
-  font-size: 13px;
+/* «Dónde estás» (Here): lo del sitio, o el rival en combate. */
+.here [hidden] {
+  display: none;
+}
+
+.here [data-feature]:not([hidden], :empty) ~ [data-feature]:not(:empty) {
+  margin-top: 10px;
+}
+
+#side .here ul:not(.mon-card-moves) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.here h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.here h3 {
+  margin: 0 0 2px;
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.here-head {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.here-head small,
+.wild-species small {
+  color: var(--muted);
+}
+
+.wild-search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+/* Una especie en una línea: sprite, nombre, si te falta, niveles y probabilidad. Lo que se abre, debajo y a todo lo ancho. */
+.wild-mon,
+.wild-species {
+  display: grid;
+  align-items: center;
+  column-gap: 8px;
+  margin: 0 -8px;
+  padding: 2px 8px;
+  border-radius: 9px;
+  cursor: pointer;
 }
 
 .wild-mon {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 56px 40px;
-  column-gap: 8px;
-  align-items: center;
-  padding: 2px 4px;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto 42px;
 }
 
-.wild-mon:hover,
-.wild-mon:focus-visible {
-  background: var(--hover);
-  border-radius: 9px;
-  outline: none;
+.wild-species {
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
 }
 
-.wild-mon .mon-name {
-  grid-column: 2;
+.wild-mon .mon-sprite,
+.wild-species .mon-sprite {
   grid-row: 1;
 }
 
-/* Los objetos del mapa (item-panel): el nombre y, a la derecha, hacia dónde y a cuántos pasos. Los cogidos, tachados. */
-.item-group h3 {
-  margin: 10px 0 4px;
+.wild-mon:hover,
+.wild-species:hover {
+  background: var(--hover);
+}
+
+:is(.wild-mon, .wild-species)[data-pinned] {
+  background: var(--well);
+}
+
+.wild-mon .mon-name,
+.wild-place .mon-name,
+.wild-species .mon-name {
+  grid-row: 1;
+  overflow: visible;
+  white-space: normal;
+}
+
+.wild-mon .mon-level {
+  grid-column: 4;
+}
+
+.wild-missing {
+  color: var(--accent);
   font-size: 13px;
+}
+
+.wild-chance {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.wild-mon .wild-chance {
+  grid-column: 5;
+}
+
+.mon-more {
+  grid-column: 1 / -1;
+  padding: 4px 0 6px 40px;
+  cursor: default;
+}
+
+/* Lo encontrado: cada especie una vez y, debajo, sus sitios. */
+.wild-found + .wild-found {
+  margin-top: 12px;
+}
+
+.here .mon-level {
+  font-size: 13px;
+}
+
+.near-item span {
+  font-size: 13px;
+}
+
+.wild-place {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0 8px;
+  padding: 4px 0;
+}
+
+.wild-place .wild-chance {
+  min-width: 42px;
+}
+
+.wild-where {
+  grid-column: 1 / -1;
+  grid-row: 2;
   color: var(--muted);
+  font-size: 13px;
+}
+
+.wild-here {
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+/* Datos en líneas (Facts), el objeto más cercano y el repelente: el nombre a la izquierda y el valor a la derecha. */
+.facts {
+  margin: 0;
+}
+
+.fact,
+.near-item,
+.repel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 3px 0;
+}
+
+.fact dt,
+.near-item span {
+  color: var(--muted);
+}
+
+.fact dd {
+  margin: 0 0 0 auto;
+  font-weight: 600;
+  text-align: right;
+}
+
+.fact small {
+  font-size: 12px;
+}
+
+.repel {
+  align-items: center;
+  font-weight: 600;
+}
+
+.repel.on {
+  color: var(--warn);
+}
+
+/* Un apartado plegado (Fold): toda la línea se pulsa. */
+.fold {
+  margin-top: 4px;
+}
+
+#side .fold-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+  text-align: left;
+}
+
+.fold-title::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 3px 3px 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.fold-head[aria-expanded='true'] .fold-title::after {
+  margin-bottom: -1px;
+  transform: rotate(-135deg);
+}
+
+.fold-head:hover {
+  text-decoration: underline;
+}
+
+.fold-title {
+  flex: none;
+}
+
+/* Los que no quepan pasan a otra línea, que no se ve: están al abrirlo. */
+.fold-peek {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  height: 26px;
+  overflow: hidden;
+}
+
+.fold-peek .mon-sprite,
+.fold-peek canvas {
+  width: 26px;
+  height: 26px;
+}
+
+/* El rival: quién es y, debajo, su ficha (MonSheet). */
+.encounter + .encounter,
+.encounter-trainer + .encounter-trainer {
+  margin-top: 14px;
+}
+
+.foe-head {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.foe-facts {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.iv-list li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 24px;
+  gap: 10px;
+  align-items: center;
+  padding: 2px 0;
+}
+
+.iv-list span {
+  color: var(--muted);
+}
+
+.iv-list b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.iv-list meter {
+  width: 100%;
+  height: 6px;
+}
+
+.iv-list meter::-webkit-meter-inner-element {
+  display: block;
+}
+
+.iv-list meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.iv-list meter::-webkit-meter-optimum-value {
+  border-radius: 3px;
+  background: var(--iv);
+}
+
+/* Los objetos del mapa (item-panel): el nombre y, a la derecha, a cuántos pasos y hacia dónde. Los cogidos, tachados. */
+.item-group + .item-group {
+  margin-top: 8px;
 }
 
 .map-item {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
-  padding: 2px 4px;
+  gap: 0 8px;
+  padding: 2px 0;
+}
+
+.map-item .mon-name {
+  white-space: normal;
 }
 
 .map-item-where {
-  flex: none;
+  margin-left: auto;
   color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
+  font-size: 13px;
 }
 
 .map-item.taken .mon-name {
@@ -1004,48 +1271,7 @@ select {
   gap: 6px;
   margin-top: 8px;
   color: var(--muted);
-  font-size: 12px;
-}
-
-/* El buscador de todos los mapas: cada resultado dice además cómo sale, entre el nombre y los objetos. */
-.wild-search {
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 6px;
-}
-
-.wild-where {
-  grid-column: 2;
-  grid-row: 2;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-/* La marca de la Pokédex junto al nombre (PokeBallMark, ADR 0061): llena si está capturado, hueca si solo visto. */
-.dex-mark {
-  margin-left: 4px;
-  vertical-align: -1px;
-  stroke: var(--text);
-  stroke-width: 1.2;
-}
-
-.dex-caught .dex-top {
-  fill: var(--ball-red);
-}
-
-.dex-caught .dex-bottom,
-.dex-caught .dex-button {
-  fill: var(--ball-white);
-}
-
-.dex-seen {
-  stroke: var(--muted);
-}
-
-.dex-seen .dex-top,
-.dex-seen .dex-bottom,
-.dex-seen .dex-button {
-  fill: none;
+  font-size: 13px;
 }
 
 /* «Tu equipo»: el título y, a su derecha, el botón de curar (ADR 0063); el aviso, debajo, a lo ancho. */
@@ -1133,46 +1359,6 @@ select {
   .heal-button.healing .heal-mark {
     animation: none;
   }
-}
-
-/* Los puntos de esfuerzo que da, en corto, detrás del nombre (el largo, en su title). */
-.wild-mon .mon-ev {
-  margin-left: 6px;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.wild-mon .mon-item {
-  grid-column: 2;
-  grid-row: 2;
-  text-align: left;
-}
-
-.wild-mon .mon-level {
-  grid-column: 3;
-  grid-row: 1 / 3;
-}
-
-.wild-mon .mon-hp {
-  grid-column: 4;
-  grid-row: 1 / 3;
-  text-align: right;
-}
-
-.wild-hit {
-  grid-template-columns: 32px minmax(0, 1fr) 56px 52px;
-}
-
-/* Entero: puede ser lo que se busca. */
-.wild-hit .mon-item {
-  grid-row: 3;
-  white-space: normal;
-}
-
-.wild-hit .mon-level,
-.wild-hit .mon-hp {
-  grid-row: 1 / 4;
 }
 
 /* Un Pokémon aún sin desvelar: ocupa el sitio del icono (32 px, como .mon-sprite). */
@@ -1645,35 +1831,18 @@ p.mon-card-nature {
   color: var(--warn);
 }
 
-/* En el panel del rival la tarjeta no flota: va en su sitio, abierta, y con las gráficas debajo cabe en la columna. */
-.encounter .mon-card {
-  position: static;
-  padding: 0;
-  box-shadow: none;
-}
-
-/* Abierta en el panel, la tarjeta ocupa todo el ancho de la columna: la tabla se estira y las estrellas crecen. */
-/* Dentro del panel, la lista no empuja lo de debajo: se desplaza. */
-.encounter .mon-card-moves-tab {
-  max-height: 260px;
+/* La tabla de la ficha del rival, a lo ancho de la columna (MonSheet). */
+.encounter .mon-card-table,
+.encounter .mon-card-bars {
+  width: 100%;
 }
 
 .encounter .mon-card-body {
   display: block;
 }
 
-.encounter .mon-card-table {
-  width: 100%;
-}
-
-/* Con la tabla estirada, el interruptor se alinea con el borde derecho de los números, como la naturaleza con el izquierdo. */
 .encounter .chart-switch {
   justify-content: flex-end;
-}
-
-/* Las barras, con su ancho natural y centradas en la tarjeta. */
-.encounter .mon-card-bars {
-  margin: 0 auto;
 }
 
 .mon-card-charts {

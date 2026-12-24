@@ -23,6 +23,7 @@ export interface Settings extends Arrangement {
   theme: ThemeId;
   /** Los paneles de la columna, en el orden elegido; pueden faltar o sobrar (`panelOrder` de layout.ts). */
   panelOrder: readonly string[];
+  /** Los paneles de la columna y lo de «Dónde estás» que no se quieren ver. */
   hiddenPanels: readonly string[];
   /** Los controles quitados de la barra (`ToolId` de layout.ts). */
   hiddenTools: readonly string[];

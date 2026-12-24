@@ -1,5 +1,6 @@
-// La pestaña Disposición: qué controles tiene la barra, y qué paneles tiene la columna y en qué orden.
+// La pestaña Disposición: qué controles tiene la barra, qué paneles tiene la columna y en qué orden, y qué lleva «Dónde estás».
 import { useRef } from 'react';
+import { IN_HERE } from './features';
 import { movePanel, PANEL_NAMES, panelOrder, TOOLS } from './layout';
 import { DEFAULTS, type Settings } from './settings';
 
@@ -60,6 +61,15 @@ export function LayoutTab({ settings: s, onChange }: { settings: Settings; onCha
         })}
       </ul>
       <p className="muted">Arrastra un panel para moverlo. Cada uno sale cuando tiene algo que enseñar; las preguntas de pareja salen aunque ocultes Amigos.</p>
+      <h3>En «Dónde estás»</h3>
+      <div className="tools">
+        {Object.keys(IN_HERE).map((id) => (
+          <label key={id}>
+            <input type="checkbox" checked={!s.hiddenPanels.includes(id)} onChange={() => onChange({ hiddenPanels: toggled(s.hiddenPanels, id) })} />
+            {PANEL_NAMES[id]}
+          </label>
+        ))}
+      </div>
       <div className="actions">
         <button
           type="button"

@@ -59,7 +59,7 @@ function cardOf(mon: PartyMon | WirePartyMon): MonCard | null {
  * La barra de PS. Los colores salen de sus límites, como en el juego: verde con más de la mitad, amarilla con más de un
  * quinto, roja con el resto. Un valor justo en el límite cuenta como los de arriba: por eso el +1.
  */
-function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
+export function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
   const text = `PS ${hp} de ${maxHp}`;
   return <meter className="hp" aria-label={text} min={0} max={maxHp} low={Math.floor(maxHp / 5) + 1} high={Math.floor(maxHp / 2) + 1} optimum={maxHp} value={hp} />;
 }
@@ -123,9 +123,11 @@ export function PartyList({
       const at = mons[index]?.pid === pid ? index : mons.findIndex((m) => m.pid === pid);
       return at >= 0 && canPin(at) ? at : null;
     },
-    () => {
-      setHovered(null);
-      setFocused(null);
+    {
+      onClose: () => {
+        setHovered(null);
+        setFocused(null);
+      },
     },
   );
 
