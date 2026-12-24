@@ -163,6 +163,20 @@ body {
   border: 0;
 }
 
+.toolbar .extras {
+  display: contents;
+}
+
+/* Tan ancho como lo elegido: con el de la opción más larga, la barra no cabía en una línea. */
+.toolbar .repel select {
+  appearance: none;
+  field-sizing: content;
+}
+
+.toolbar .repel.on {
+  border-color: var(--warn);
+}
+
 .toolbar input[type='range'] {
   width: 60px;
   padding: 0;

@@ -17,6 +17,8 @@ export interface WildDeps {
   events: number;
   encounters: number;
   read(address: number, length: number): Uint8Array | null;
+  /** Esa tabla cargada como es, aunque el repelente constante le haya quitado las tasas (ADR 0065). */
+  original?(table: Uint8Array, field: number): Uint8Array;
   /** La forma de la tabla del juego: cuánto mide y qué dice en ese mapa en marcha, o null si no cuadra. */
   table: { size: number; read(table: Uint8Array, field: number): WildHere | null; slots(table: Uint8Array, field: number): WildSlots | null };
   /** Los objetos que puede llevar cada especie, o null si aún no se saben. */
@@ -39,9 +41,10 @@ export function wildEncounters(deps: WildDeps): WildEncounters {
 }
 
 /** La tabla de encuentros que ese mapa en marcha tiene cargada. */
-function loadedTable(deps: Pick<WildDeps, 'events' | 'encounters' | 'read' | 'table'>, field: number): Uint8Array | null {
+function loadedTable(deps: Pick<WildDeps, 'events' | 'encounters' | 'read' | 'table' | 'original'>, field: number): Uint8Array | null {
   const events = u32(deps.read, field + deps.events);
-  return events ? deps.read(events + deps.encounters, deps.table.size) : null;
+  const table = events ? deps.read(events + deps.encounters, deps.table.size) : null;
+  return table && (deps.original?.(table, field) ?? table);
 }
 
 function u32(read: WildDeps['read'], address: number): number | null {
@@ -88,6 +91,7 @@ export interface WildSources {
   block(): number | null;
   /** La hora de la consola. */
   hour(): number;
+  original?: WildDeps['original'];
 }
 
 export interface WildTable {
@@ -97,7 +101,7 @@ export interface WildTable {
 }
 
 /** La capacidad y los huecos, con los datos de un programa, o null si le faltan. */
-export function wildOf(game: Program, { memory, region, rom, field, block, hour }: WildSources): WildTable | null {
+export function wildOf(game: Program, { memory, region, rom, field, block, hour, original }: WildSources): WildTable | null {
   const { field: layout, eventsEncounters, archives, wildSpecial } = game;
   if (!layout || eventsEncounters === undefined) return null;
   const read: WildDeps['read'] = (address, length) => memory.read(region, { address, length })?.bytes(address, length) ?? null;
@@ -117,6 +121,7 @@ export function wildOf(game: Program, { memory, region, rom, field, block, hour 
     events: layout.events,
     encounters: eventsEncounters,
     read,
+    original,
     table: game.wildTable === 'sinnoh' ? sinnohTable : johtoTable(hour),
     items: once(rom && archives ? () => loadHeldItems(rom, archives.personal) : null),
   };

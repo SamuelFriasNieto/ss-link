@@ -36,6 +36,7 @@ test('en HG/SS, quita el Repelente activo en las dos copias y conserva los bytes
 test('en Platino, el Repelente se busca por el índice de las partes de la partida (#226)', () => {
   const bytes = new Uint8Array(0x30000);
   const { pages } = platinum.wildSpecial!;
+  new DataView(bytes.buffer).setUint32(pages.at + 25 * pages.size, 25, true);
   new DataView(bytes.buffer).setUint32(pages.at + 25 * pages.size + pages.location, 0x7f24, true);
   setRepel(flat(bytes), 0, platinum, 100);
   expect([...bytes.slice(pages.data + 0x7f24 + 0x14e, pages.data + 0x7f24 + 0x151)]).toEqual([0, 100, 0]);

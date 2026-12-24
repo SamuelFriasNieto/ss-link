@@ -1,6 +1,6 @@
-import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasStory, hasWildDuo, isComplete } from './game';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasRepel, hasStory, hasWildDuo, isComplete } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -22,11 +22,13 @@ import { createOverworld } from './overworld/overworld';
 import { loadBasePp } from './party-care/base-pp';
 import { HgssPartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
+import { GameRepel } from './repel/repel';
 import { blockAt, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, readBadges } from './story/story';
 import { storyTables } from './story/tables';
 import { gameText } from './text/names';
+import { romTables } from './wild/all-encounters';
 import { consoleHour } from './wild/console-hour';
 import { wildOf } from './wild/wild-encounters';
 import { type GameVersion, loadVersions } from './versions';
@@ -106,8 +108,21 @@ export const gen4Engine: EnginePlugin = {
     const watch = hasField(game) && memory && region !== undefined ? watchField(memory, region, game) : null;
     // La hora de la consola, que puede ser la elegida en la app (ADR 0026): dice qué salvajes salen.
     const hour = consoleHour(ctx.ports.get(EMULATOR));
+    // El repelente constante (ADR 0065): cambia las tasas de la tabla del mapa o los pasos del Repelente, y solo si se pide.
+    const repel =
+      memory && region !== undefined && watch && hasRepel(game)
+        ? new GameRepel(game, {
+            read: (address, length) => memory.read(region, { address, length })?.bytes(address, length) ?? null,
+            write: (address, bytes) => memory.write(region, address, bytes),
+            field: () => watch.read(),
+            unknown: () => watch.unknown(),
+            block,
+            romTable: romFile ? romTables(romFile, game) : () => null,
+          })
+        : null;
+    provided.push(ctx.capabilities.provide(REPEL, repel ?? unavailable(NOT_YET), 'engine'));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
-    const wild = memory && region !== undefined && watch ? wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour }) : null;
+    const wild = memory && region !== undefined && watch ? wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour, original: (table) => repel?.original(table, watch.read()?.map ?? -1) ?? table }) : null;
     if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild.encounters, 'engine'));
     // Más mundo a los lados (ADR 0064): solo cambia datos de la cámara del mapa, y solo cuando se pide.
     if (watch && memory && region !== undefined && hasField(game)) provided.push(ctx.capabilities.provide(WIDE_VIEW, createWideView(memory, region, game, watch), 'engine'));
@@ -196,6 +211,7 @@ export const gen4Engine: EnginePlugin = {
         tables: tablesOfDuo,
         mapId,
         slots: wild?.slots,
+        noWild: repel?.blocksAll,
         memory,
         region,
         watch,

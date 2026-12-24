@@ -88,10 +88,15 @@ const wildSpecial = {
 };
 
 /** Todos los datos de un programa: con ellos el motor lo ofrece todo. */
-export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'footer'> & {
+export type Game = Omit<typeof raw, 'hiddenMaps' | 'setup' | 'setupLink' | 'footer' | 'repel'> & {
   hiddenMaps: number[];
   /** El pie de cada mitad del cartucho. `partCount`: el segundo contador, el de la parte, que solo lleva Platino. */
   footer: typeof raw.footer & { partCount?: number };
+  /**
+   * Los pasos que le quedan al Repelente: en qué parte de la partida y dónde en ella. `at`: dónde empieza esa parte en el
+   * bloque, si es siempre el mismo sitio; sin él, lo dice el índice de `wildSpecial.pages`.
+   */
+  repel: { part: number; offset: number; at?: number };
   /** La marca de que alguien camina contigo (`FLAG_HAS_PARTNER` de Platino): con ella, los combates son los del juego. */
   partnerFlag?: number;
   /** El Pokérreloj, solo de Platino: dónde apunta a él un combate (`FieldBattleDTO.poketch`) y dónde está en la partida. */
@@ -141,6 +146,11 @@ export const hasExp = (program: Program): program is ExpProgram => expKeys.every
 const duoKeys = ['setup', 'setupSize', 'monData', 'trainerMon', 'battleCtx', 'getter', 'battleLayout', 'battleResult', 'battleServer', 'varsFlags', 'eventsEncounters'] as const;
 export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
 export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every(key => program[key] !== undefined);
+
+/** Lo que hace falta para el repelente constante (ADR 0065). */
+export type RepelProgram = FieldProgram & Pick<Game, 'eventsEncounters' | 'repel'>;
+export const hasRepel = (program: Program): program is RepelProgram =>
+  hasField(program) && program.eventsEncounters !== undefined && program.repel !== undefined && (program.repel.at ?? program.wildSpecial) !== undefined;
 
 /** Lo que hacen falta además los salvajes en pareja (ADR 0050). */
 const wildDuoKeys = ['bagOverlay', 'setupBag', 'setupStorage', 'repel', 'bag', 'ballSlots'] as const;
@@ -208,6 +218,7 @@ export function parseGame(value: unknown): Program {
     if (data.setupSize === undefined || data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');
   }
   if (data.repel && data.repel.part > 255) throw Error('Parte del Repelente inválida');
+  if (data.repel?.at !== undefined) natural(data.repel.at, 'repel.at');
   for (const list of [data.halves, data.saving, data.saves, data.badges, data.commands]) {
     if (list !== undefined && (!Array.isArray(list) || !list.length)) throw Error('Lista de juego inválida');
   }

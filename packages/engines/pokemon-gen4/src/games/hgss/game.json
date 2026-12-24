@@ -60,6 +60,6 @@
   "footer": {"size": 16, "count": 0, "length": 4, "crc": 14},
   "blockHeader": 16,
   "version": {"hg": 7, "ss": 8},
-  "repel": {"part": 21, "offset": 101},
+  "repel": {"part": 21, "offset": 101, "at": 26804},
   "cartridgeSize": 63016
 }

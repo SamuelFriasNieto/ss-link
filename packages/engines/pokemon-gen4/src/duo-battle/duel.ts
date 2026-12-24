@@ -91,6 +91,8 @@ export interface DuelDeps {
   expRoom?: (species: number, level: number, exp: number) => number | undefined;
   /** De qué huecos salen los salvajes al andar en ese mapa en marcha: de ahí sale el segundo (`wild/wild-encounters.ts`). */
   slots?: (field: number) => WildSlots | null;
+  /** El repelente constante no deja salir a ninguno (ADR 0065): tampoco se une a los de la pareja. */
+  noWild?: () => boolean;
   random?: () => number;
   /** El código de combate de la ROM (`battleOverlay`), para poder capturar en los salvajes en pareja (ADR 0050). */
   battleCode?: () => Promise<Overlay | null>;
@@ -521,7 +523,7 @@ export class Duel implements DuoBattle {
   /** Si puede unirse ya a dos salvajes de la pareja: no hay espera, así que el mapa tiene que estar libre ahora. */
   wildReady(): boolean {
     if (!this.canCatch() || this.program?.wild == null || !this.started || this.available() !== true || this.phase() !== 'idle' || this.deps.watch.read()?.busy !== false) return false;
-    if (this.chaining()) return false;
+    if (this.chaining() || this.deps.noWild?.()) return false;
     // Con un Repelente activo, a solas (decisión de #53). Sin saberlo aún, tampoco.
     return this.roamers !== null && this.read(this.roamers + this.wildData!.repel.offset, 1)?.[0] === 0;
   }

@@ -6,8 +6,8 @@ import type { WildSlots } from '../duo-battle/wild';
 
 /** `EncounterData`: la tabla de encuentros del mapa, tal como la carga el juego. */
 export const ENCOUNTERS = { levels: 0x08, morning: 0x14, day: 0x2c, night: 0x44, surf: 0x64, size: 0xc4 } as const;
-/** `EncounterData`: la tasa de hierba en el byte 0 y, tras las listas de andar y los sonidos, los grupos de 4 bytes (mín, máx, especie). */
-export const TABLE = { landRate: 0x00, surf: 0x64, rockSmash: 0x78, oldRod: 0x80, goodRod: 0x94, superRod: 0xa8 } as const;
+/** `EncounterData`: la tasa de hierba en el byte 0, la de Surf en el 1 y, tras las listas de andar y los sonidos, los grupos de 4 bytes (mín, máx, especie). */
+export const TABLE = { landRate: 0x00, surfRate: 0x01, surf: 0x64, rockSmash: 0x78, oldRod: 0x80, goodRod: 0x94, superRod: 0xa8 } as const;
 
 /** Lo que sale cada hueco, en tanto por ciento (`EncounterSlot_WildMonSlotRoll_*`). */
 export const LAND_RATES = [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1];

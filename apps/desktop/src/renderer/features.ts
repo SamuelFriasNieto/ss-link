@@ -7,6 +7,7 @@ import { FriendsOnMap, FriendsOnMapOverlay } from '@ss-link/feature-friends-on-m
 import { StatusPanel } from '@ss-link/feature-status-panel/ui';
 import type { ComponentType } from 'react';
 import { WildPanel } from '@ss-link/feature-wild-panel/ui';
+import { Repel } from '@ss-link/feature-repel/ui';
 
 export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
 /** Lo que una funcionalidad dibuja encima del juego (ADR 0048): sabe dónde se ve cada pantalla y cuánto mide el hueco. */
@@ -38,6 +39,11 @@ export const IN_SETTINGS: Record<string, FeatureUi> = {
   'exp-share': ExpShare as FeatureUi,
   'friend-panel': BattleSettings as FeatureUi,
   'encounter-panel': EncounterSettingsTab as FeatureUi,
+};
+
+/** En la barra del emulador (ADR 0022), siempre a la vista: lo que se cambia mientras se juega. Solo con un juego cargado que lo tenga. */
+export const IN_TOOLBAR: Readonly<Record<string, FeatureUi>> = {
+  repel: Repel as FeatureUi,
 };
 
 /** Encima del juego, dentro de su hueco (también a pantalla completa), por id: lo que dibujan las funcionalidades (ADR 0048). */

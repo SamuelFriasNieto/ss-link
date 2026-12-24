@@ -235,6 +235,18 @@ test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un jueg
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
 });
 
+test('la barra lleva los controles de las funcionalidades del juego cargado', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  expect(screen.queryByLabelText('Repelente')).toBeNull();
+  const { engine } = engineArrives();
+  engine(sessionOf({ features: [{ id: 'repel', name: 'Repelente constante', available: true }] }));
+  engine({ t: 'plugin', id: 'repel', msg: { mode: 'all', reason: null } });
+  const select = screen.getByLabelText('Repelente') as HTMLSelectElement;
+  expect(select.closest('header')).not.toBeNull();
+  expect(select.value).toBe('all');
+});
+
 test('quien entra en la sala o sale se notifica sobre el juego, y sigue en el chat', async () => {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
