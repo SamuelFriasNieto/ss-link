@@ -3,6 +3,7 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools wild -- <rom> [número de especie…]
 import { identifyRom, isUnavailable, MEMORY, type Memory, PortRegistry, ROM, startSession } from '@ss-link/core';
 import { GAME_TEXT, speciesName, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { ndsSystem } from '@ss-link/system-nds';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
@@ -21,7 +22,7 @@ async function main(): Promise<void> {
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   // Sin emulador: el motor pide una memoria para ofrecer la capacidad, pero aquí no hay mapa en marcha.
-  ports.set(MEMORY, { regions: () => [{ name: 'main', base: 0x02000000, size: 0x400000 }], read: () => null, write: () => false } as unknown as Memory);
+  ports.set(MEMORY, { regions: () => ndsSystem.memoryMap, read: () => null, write: () => false } as unknown as Memory);
   const { capabilities } = startSession(id, { ...plugins, features: [] }, ports).ctx;
   const [wild, text] = [capabilities.get(WILD_ENCOUNTERS), capabilities.get(GAME_TEXT)];
   if (isUnavailable(wild)) throw new Error(wild.reason);
