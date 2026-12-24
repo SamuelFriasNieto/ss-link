@@ -12,6 +12,8 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 
 - **Los controles del emulador (lo que en otros ADR es «la barra») son de la app**, como la sala (ADR 0013): existen sin ROM, valen para cualquier juego y mandan sobre el bucle del emulador, que ninguna funcionalidad ve. Lo que el jugador elige se guarda en la ventana (`localStorage`), para todos los juegos.
 - **Son cinco iconos encima de la columna** (`Toolbar.tsx`): volver a los juegos, estados, sonido, pantalla completa y opciones. Lo demás (velocidad, hora, volumen, pantallas, Ajustes, ocultar la columna) va en el panel de opciones. **Una hora fija o una velocidad distinta de 1× se leen junto a su icono**, sin abrirlo: nadie debe quedarse de noche o acelerado sin darse cuenta. Con la columna oculta, los iconos quedan en una tira vertical junto al juego.
+- **La portada es el último juego a toda la ventana** (`Selector.tsx`): la pantalla, el sitio, cuándo se guardó y el equipo, y debajo las carátulas de los demás; al pulsar una, pasa a ser la de la portada. La sala se abre desde arriba a la derecha y es la misma tarjeta que en la columna.
+- **Lo que enseña se apunta en cada guardado de la partida, no al cerrar** (`last-game.ts`): es desde donde se sigue jugando. La imagen es la última con el mapa libre, porque al guardar el juego tiene su menú encima. Va en la ventana (`localStorage`), por ROM de la biblioteca, y solo vale si la fecha del `.sav` es la de entonces: si se cambia por fuera, sale la carátula. La fecha la da siempre el archivo.
 - **La información va en una sola columna, a la derecha, y el resto es para el juego.** Lo primero es «Dónde estás» (`Here.tsx`, `IN_HERE`): los salvajes, los objetos y el repelente constante (ADR 0065) o, en combate, solo el rival. Debajo, la sala. Nada va sobre el juego ni a su alrededor.
 - **En la sala, cada persona sale una vez**, tú la primera: su cara, dónde está y su equipo en miniatura; al pulsarla, su equipo entero y todo lo que se puede hacer con ella. Con más de cuatro, cada una en una línea: caben las ocho. Quién hay lo dice la app, que es la dueña de la sala (ADR 0013), y cada funcionalidad pone lo suyo de esa persona (`IN_ROOM`).
 - **El chat va al final de la sala, con su campo siempre a la vista.** Si no cabe todo, lo que se desplaza es «Dónde estás».
@@ -25,6 +27,7 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 ## Alternativas consideradas
 
 - **La barra de lado a lado, arriba:** era lo que había. Quitaba alto al juego, enseñaba siempre una decena de controles que casi no se tocan, y por eso se podían quitar uno a uno en Ajustes.
+- **La captura al cerrar la ventana:** enseñaría un sitio al que no se vuelve si no se había guardado.
 - **Los iconos flotando sobre el juego con la columna oculta:** taparían la imagen o la pantalla táctil.
 - **Las disposiciones del propio núcleo** (melonDS DS tiene ocho): no dejan un reparto libre, cambiarlas pasa por el emulador y mezclan la colocación con el táctil.
 - **La barra como funcionalidad:** solo existiría con un juego cargado y necesitaría puertos nuevos para mandar sobre el motor.

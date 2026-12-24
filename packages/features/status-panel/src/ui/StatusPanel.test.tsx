@@ -6,7 +6,7 @@ import { partyMon } from '@ss-link/family-pokemon/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { StatusPanelMessage } from '../messages';
-import { StatusPanel } from './StatusPanel';
+import { freeIn, StatusPanel, teamIn } from './StatusPanel';
 
 beforeEach(resetGameNamesForTests);
 afterEach(cleanup);
@@ -392,4 +392,13 @@ describe('curar el equipo', () => {
     expect(healButton()!.textContent).toMatch(/^Curar$/);
     expect(healButton()!.getAttribute('aria-disabled')).toBe('false');
   });
+});
+
+test('para la portada: el equipo de un mensaje y si el jugador está libre en el mapa', () => {
+  const party = { mons: [feraligatr], source: 'engine' as const };
+  expect(teamIn({ party })).toEqual([feraligatr]);
+  for (const m of [{ party: { reason: 'Sin partida' } }, { t: 'sprite', key: '1', sprite: null }, null, 7]) expect(teamIn(m)).toBeUndefined();
+  expect(freeIn({ party, care: null })).toBe(true);
+  expect(freeIn({ party, care: 'healthy' })).toBe(true);
+  for (const m of [{ party }, { party, care: 'battle' }, { party, care: 'not-on-field' }, null]) expect(freeIn(m)).toBe(false);
 });

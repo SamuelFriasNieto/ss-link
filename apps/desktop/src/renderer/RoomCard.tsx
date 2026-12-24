@@ -3,7 +3,7 @@ import type { UiChannel } from '@ss-link/core';
 import { ChatPanel, type ChatView } from './Chat';
 import { IN_ROOM } from './features';
 import { useFocusBack } from './focus-back';
-import { RoomPanel, type RoomView } from './Room';
+import { RoomPanel, type RoomPanelProps, type RoomView } from './Room';
 
 export interface RoomCardProps {
   room: RoomView | null;
@@ -18,9 +18,10 @@ export interface RoomCardProps {
   /** Quitada entera: sigue montada, para que salgan sus diálogos. */
   off: boolean;
   focusGame(): void;
+  form?: RoomPanelProps['form'];
 }
 
-export function RoomCard({ room, appVersion, chat, game, channel, hidden, off, focusGame }: RoomCardProps) {
+export function RoomCard({ room, appVersion, chat, game, channel, hidden, off, focusGame, form }: RoomCardProps) {
   const toGame = useFocusBack<HTMLElement>(focusGame);
   const { you, friends, each } = IN_ROOM;
   const [mine, theirs, every] = [channel(you.id), channel(friends.id), channel(each.id)];
@@ -31,6 +32,7 @@ export function RoomCard({ room, appVersion, chat, game, channel, hidden, off, f
         appVersion={appVersion}
         store={window.localStorage}
         game={game}
+        form={form}
         // Quitado tu equipo, sigue montado: al volver a ponerlo no espera al siguiente mensaje.
         you={mine ? (compact) => <div hidden={hidden.includes(you.id)}><you.Ui channel={mine} compact={compact} /></div> : undefined}
         friends={theirs ? (people, compact) => <friends.Ui channel={theirs} people={people} compact={compact} actions={(p) => every && <each.Ui channel={every} id={p.id} />} /> : undefined}

@@ -68,7 +68,7 @@ pnpm --filter @ss-link/desktop start
 
 (O abre la app instalada; las dos comparten partidas, así que no pueden estar abiertas a la vez.)
 
-Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
+Pulsa **Abrir archivo .nds** y elige tu ROM. La próxima vez, la portada enseña dónde guardaste y tu equipo: **Seguir jugando** continúa desde ahí, **Cambiar de ROM** elige otro archivo del mismo juego, y las carátulas de abajo son los demás juegos. Arriba a la derecha se crea una sala o se entra con un código. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
 
 Los controles de fábrica. Se cambian en **Ajustes → Controles** (teclado y mando):
 

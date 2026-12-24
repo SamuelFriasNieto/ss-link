@@ -12,7 +12,7 @@ export const forbiddenFiles = (paths: readonly string[]): string[] => paths.filt
 
 /** Qué falla en el texto de la ventana de la app recién empaquetada; null si la interfaz ha cargado. */
 export function interfaceProblem(text: string): string | null {
-  if (text.includes('Cargar ROM')) return null;
+  if (text.includes('Empieza a jugar')) return null;
   return text.trim() ? `la interfaz no ha cargado, y la ventana dice: ${text.trim().slice(0, 200)}` : 'la ventana sale vacía';
 }
 

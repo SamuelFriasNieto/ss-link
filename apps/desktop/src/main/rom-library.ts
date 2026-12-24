@@ -68,12 +68,14 @@ export class RomLibrary {
   }
 
   list() {
+    const saved = new Map([...this.store.saves()].map(([name, at]) => [key(name), at]));
     return this.entries()
       .filter((e) => !e.removed)
       .map((e) => ({
         ...e,
         name: parse(e.path).base,
         missing: !this.store.exists(e.path),
+        savedAt: saved.get(key(e.save)) ?? null,
       }));
   }
 

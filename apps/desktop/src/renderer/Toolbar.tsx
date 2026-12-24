@@ -1,19 +1,19 @@
 // Los iconos de encima de la columna (ADR 0022): los juegos, los estados de guardado (ADR 0025), el sonido, la pantalla
-// completa y las opciones, que llevan lo demás. Son de la app, no de un juego: sin ROM quedan cargarla y las opciones.
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+// completa y las opciones, que llevan lo demás. Son de la app, no de un juego: sin ROM quedan las opciones.
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
 import { useFocusBack } from './focus-back';
-import { BackIcon, ColumnIcon, FullscreenIcon, GameIcon, MutedIcon, OptionsIcon, SoundIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { BackIcon, ColumnIcon, FullscreenIcon, MutedIcon, OptionsIcon, SoundIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
 export interface ToolbarProps {
   /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
   game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
-  /** Se está cargando un juego. */
-  loading: boolean;
-  /** Cargar una ROM o, con un juego, volver a la lista. */
+  /** En la portada, lo que va delante de las opciones; null fuera de ella. Allí no hay columna. */
+  home: ReactNode;
+  /** Volver a la portada. */
   onPick(): void;
   settings: Settings;
   onChange(patch: Partial<Settings>): void;
@@ -42,7 +42,8 @@ export function Toolbar(p: ToolbarProps) {
   const toGame = useFocusBack<HTMLElement>(p.focusGame);
   return (
     <header className="toolbar" ref={toGame.ref}>
-      {!s.column && (
+      {p.home}
+      {!p.home && !s.column && (
         <button
           type="button"
           aria-label="Mostrar la columna"
@@ -55,14 +56,9 @@ export function Toolbar(p: ToolbarProps) {
           <ColumnIcon />
         </button>
       )}
-      {p.game ? (
+      {p.game && (
         <button type="button" aria-label="Volver a los juegos" title="Volver a los juegos" onClick={p.onPick}>
           <BackIcon />
-        </button>
-      ) : (
-        <button type="button" className="load" aria-label="Cargar ROM" title="Cargar ROM" disabled={p.loading} onClick={p.onPick}>
-          <GameIcon />
-          <span>Cargar ROM</span>
         </button>
       )}
       {p.states && <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
@@ -178,7 +174,7 @@ type After = <E>(run: (e: E) => void) => (e: E) => void;
  * Lo que no se toca a cada momento. El botón dice la velocidad y la hora si no son las de siempre: nadie debe quedarse
  * acelerado o de noche sin darse cuenta.
  */
-function Options({ game, settings: s, onChange, realSpeed, twoScreens, onSettings, after }: ToolbarProps & { after: After }) {
+function Options({ game, home, settings: s, onChange, realSpeed, twoScreens, onSettings, after }: ToolbarProps & { after: After }) {
   const { open, setOpen, box } = useMenu();
   const now = useNow(30_000, game?.savedAt);
   const slow = realSpeed !== null && s.speed > 1 && realSpeed < s.speed * FALLS_SHORT;
@@ -277,7 +273,7 @@ function Options({ game, settings: s, onChange, realSpeed, twoScreens, onSetting
             )}
           </div>
           <div className="group actions">
-            {s.column && (
+            {!home && s.column && (
               <button type="button" title="El juego ocupa su hueco" onClick={leave(() => onChange({ column: false }))}>
                 Ocultar la columna
               </button>

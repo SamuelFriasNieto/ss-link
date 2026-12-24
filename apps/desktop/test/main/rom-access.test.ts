@@ -11,7 +11,7 @@ function setup(opts: { files?: string[]; rememberFails?: boolean } = {}) {
       remembered.push(p);
     },
     exists: (p) => files.has(p),
-    load: async (p) => void loaded.push(p),
+    load: async (p) => (loaded.push(p), 'rom-1'),
   });
   return { roms, loaded, remembered, files };
 }
@@ -19,7 +19,7 @@ function setup(opts: { files?: string[]; rememberFails?: boolean } = {}) {
 describe('RomAccess: la ventana solo puede cargar ROMs que haya elegido la app', () => {
   test('una ruta que no ha entregado la app se rechaza aunque exista, y no se carga', async () => {
     const { roms, loaded } = setup();
-    await expect(roms.load('C:/otra/cosa.nds')).rejects.toThrow(/Cargar ROM/);
+    await expect(roms.load('C:/otra/cosa.nds')).rejects.toThrow(/portada/);
     expect(loaded).toEqual([]);
   });
 
@@ -56,7 +56,7 @@ describe('RomAccess: la ventana solo puede cargar ROMs que haya elegido la app',
 test('una autorización del selector sirve para una sola carga y recuerda la ruta', async () => {
   const { roms, remembered } = setup();
   const path = roms.allow('C:/roms/elegida.nds');
-  await roms.load(path);
+  expect(await roms.load(path)).toBe('rom-1');
   expect(remembered).toEqual([path]);
   await expect(roms.load(path)).rejects.toThrow();
 });

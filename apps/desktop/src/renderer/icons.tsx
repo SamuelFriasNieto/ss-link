@@ -10,12 +10,6 @@ const icon = (children: ReactNode) =>
     );
   };
 
-export const GameIcon = icon(
-  <>
-    <rect x="2" y="7" width="20" height="11" rx="5" />
-    <path d="M7 10.5v4M5 12.5h4M15.5 13.5h.01M18 11.5h.01" />
-  </>,
-);
 export const SoundIcon = icon(
   <>
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />

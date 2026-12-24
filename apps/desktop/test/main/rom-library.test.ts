@@ -196,3 +196,12 @@ test('una entrada quitada no se puede volver a abrir con la ruta anterior', asyn
   await session.remove(entry.id);
   await expect(session.load(path)).rejects.toThrow(/selector/);
 });
+
+test('la lista dice cuándo se guardó cada partida', async () => {
+  const s = setup();
+  await s.start();
+  await s.lib.add(a);
+  expect(s.lib.list()[0].savedAt).toBeNull();
+  s.saves.set('Juego', 77);
+  expect(s.lib.list()[0].savedAt).toBe(77);
+});
