@@ -37,13 +37,16 @@ const sentret = partyMon({ pid: 8, species: 161, nickname: 'SENTRET', level: 3, 
 const nico = (active: number[], mons = [bellsprout, bellsprout, sentret]) => ({ kind: 'trainer' as const, foes: [{ trainer: 'NICO', mons, active }], source: 'engine' as const });
 
 describe('encounterPanelLogic', () => {
-  test('cada 6 fotogramas envía el combate: un salvaje, desvelado', () => {
+  test('cada 6 fotogramas, desde el 3, envía el combate: un salvaje, desvelado', () => {
     const { c, posted, frames } = ctx();
     c.capabilities.provide(BATTLE, { read: () => wild() }, 'engine');
     encounterPanelLogic.activate(c);
-    frames(5);
+    frames(2);
     expect(posted).toEqual([]);
     frames(1);
+    expect(posted).toHaveLength(1);
+    frames(5);
+    expect(posted).toHaveLength(1);
     expect(posted).toEqual([{ kind: 'wild', foes: [{ trainer: null, mons: [hoothoot], active: [0], seen: [0] }] }]);
   });
 

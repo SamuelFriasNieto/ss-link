@@ -75,7 +75,7 @@ export interface Memory {
   /**
    * Copia actual de una región, o null si no existe o no hay juego cargado. Con `part`, solo ese trozo, con las mismas
    * direcciones; null si no cabe entero en la región. Copiar una región entera cuesta: quien lea en cada fotograma, que
-   * pida solo lo que necesita (ADR 0028).
+   * pida solo lo que necesita (ADR 0028). Puede ser la misma copia para varios lectores: no se modifica.
    */
   read(region: string, part?: MemoryPart): MemoryView | null;
   /**

@@ -95,3 +95,13 @@ test('contesta los nombres del juego, y al quitarla deja de mandar', async () =>
   await frames(60);
   expect(sent()).toEqual([]);
 });
+
+test('lee en el fotograma 14 de cada 30, no a la vez que los demás paneles', async () => {
+  const { frames, posted } = setup();
+  await frames(0);
+  const before = posted.length;
+  await frames(13);
+  expect(posted).toHaveLength(before);
+  await frames(14);
+  expect(posted).toHaveLength(before + 1);
+});

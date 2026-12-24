@@ -39,6 +39,8 @@ export const FRIEND_PANEL_ID = 'friend-panel';
 const READ_EVERY_FRAMES = 10;
 /** Cada cuántos fotogramas mira la pareja la historia de la partida (~2 veces por segundo). */
 const DUO_EVERY_FRAMES = 30;
+/** En cuál de ellos: así no coincide con los demás paneles (ver `apps/desktop/CLAUDE.md`). */
+const DUO_AT = 22;
 
 const UNREADABLE = 'Ha enviado datos que no se entienden';
 /** El nombre del sitio de un mapa que se está leyendo de la ROM (#135). */
@@ -320,7 +322,7 @@ export const friendPanelLogic: FeaturePlugin = {
       ctx.events.on('frame', (n) => {
         challenges?.frame();
         battles.frame(); // el juego de un combate en pareja avanza con esto: en todos los fotogramas
-        if (n % DUO_EVERY_FRAMES === 0) {
+        if (n % DUO_EVERY_FRAMES === DUO_AT) {
           duo.tick();
           solo.follow(duo.run);
         }
