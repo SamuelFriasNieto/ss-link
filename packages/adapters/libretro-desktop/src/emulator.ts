@@ -36,6 +36,11 @@ export class LibretroEmulator implements Emulator, Memory {
   private videoCb: (f: VideoFrame) => void = () => {};
   private audioCb: (s: Int16Array) => void = () => {};
   private loaded = false;
+  /**
+   * La última copia de la región entera, mientras el juego no cambie: varias funcionalidades la leen en el mismo
+   * fotograma, y son 4 MB cada vez. Todo lo que cambie la memoria del juego tiene que soltarla.
+   */
+  private whole: MemoryView | null = null;
   private alive = true;
 
   constructor(
@@ -67,6 +72,7 @@ export class LibretroEmulator implements Emulator, Memory {
     if (!this.loaded) return;
     this.clock.update();
     this.core.runFrame(draw);
+    this.whole = null;
   }
 
   setInput(state: InputState): void {
@@ -98,7 +104,7 @@ export class LibretroEmulator implements Emulator, Memory {
   /** Un estado dañado no llega al núcleo, que podría aceptarlo o quedarse colgado. */
   loadState(data: Uint8Array): boolean {
     const state = this.loaded ? unseal(data) : null;
-    return state !== null && this.core.unserialize(state);
+    return state !== null && this.restore(state);
   }
 
   setClockHour(hour: number | null): void {
@@ -117,8 +123,11 @@ export class LibretroEmulator implements Emulator, Memory {
     const region = this.memoryMap[0];
     if (!this.loaded || !region || region.name !== name) return null;
     if (!part) {
-      const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
-      return bytes ? new MemoryView(region, bytes) : null;
+      if (!this.whole) {
+        const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
+        this.whole = bytes && new MemoryView(region, bytes);
+      }
+      return this.whole;
     }
     const offset = offsetInRegion(region, part.address, part.length);
     const bytes = offset === null ? null : this.core.memory(MEMORY_SYSTEM_RAM, { offset, length: part.length });
@@ -129,7 +138,9 @@ export class LibretroEmulator implements Emulator, Memory {
     const region = this.memoryMap[0];
     if (!this.loaded || !region || region.name !== name) return false;
     const offset = offsetInRegion(region, address, bytes.length);
-    return offset !== null && this.core.writeMemory(MEMORY_SYSTEM_RAM, bytes, offset);
+    if (offset === null) return false;
+    this.whole = null; // no se cambia: quien ya la tenga conserva lo que leyó
+    return this.core.writeMemory(MEMORY_SYSTEM_RAM, bytes, offset);
   }
 
   /**
@@ -145,20 +156,26 @@ export class LibretroEmulator implements Emulator, Memory {
     }
     for (const { address, bytes } of pieces) this.write(name, address, bytes);
     const state = this.core.serialize();
-    if (state && this.core.unserialize(state)) return true;
+    if (state && this.restore(state)) return true;
     for (const { address, bytes } of before.reverse()) this.write(name, address, bytes);
     return false;
   }
 
   checkpoint(): { back(): boolean } | null {
     const state = this.loaded ? this.core.serialize() : null;
-    return state && { back: () => this.core.unserialize(state) };
+    return state && { back: () => this.restore(state) };
+  }
+
+  private restore(state: Uint8Array): boolean {
+    this.whole = null;
+    return this.core.unserialize(state);
   }
 
   unload(): void {
     if (!this.alive) return;
     this.alive = false;
     this.loaded = false;
+    this.whole = null;
     this.core.unload();
     this.clock.release();
   }

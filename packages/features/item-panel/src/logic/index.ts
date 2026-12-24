@@ -4,6 +4,8 @@ import type { ItemPanelMessage, ItemsMsg } from '../messages';
 
 export const ITEM_PANEL_ID = 'item-panel';
 const REFRESH_EVERY_FRAMES = 30;
+/** En cuál de ellos: así no coincide con los demás paneles (ver `apps/desktop/CLAUDE.md`). */
+const REFRESH_AT = 14;
 /** Cuántas veces seguidas se mandan los del mapa anterior mientras se leen los de este. */
 const STALE_REFRESHES = 4;
 
@@ -55,7 +57,7 @@ export const itemPanelLogic: FeaturePlugin = {
         if (typeof m === 'object' && m !== null && 't' in m && m.t === 'names') sendNames();
       }),
       ctx.events.on('frame', (n) => {
-        if (n % REFRESH_EVERY_FRAMES === 0) channel.post(read());
+        if (n % REFRESH_EVERY_FRAMES === REFRESH_AT) channel.post(read());
       }),
     ];
     sendNames();

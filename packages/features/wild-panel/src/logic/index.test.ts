@@ -149,3 +149,13 @@ test('contesta lo que aprende por nivel una especie (ADR 0066)', async () => {
   await ask({ t: 'learnset', species: 16, form: 0 });
   expect(posted).toContainEqual({ t: 'learnset', species: 16, form: 0, moves: null });
 });
+
+test('lee en el fotograma 8 de cada 30, no a la vez que los demás paneles', async () => {
+  const { frames, posted } = setup();
+  await frames(0);
+  const before = posted.length;
+  await frames(7);
+  expect(posted).toHaveLength(before);
+  await frames(8);
+  expect(posted).toHaveLength(before + 1);
+});

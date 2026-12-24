@@ -50,6 +50,31 @@ describe.skipIf(!existsSync(DLL))('estados de guardado con el núcleo real', () 
     }
   });
 
+  test('las lecturas de la memoria entera comparten la copia hasta que el juego cambia', () => {
+    const first = emu.read('main')!;
+    expect(emu.read('main')!.raw === first.raw).toBe(true); // con toBe, un fallo compararía los 4 MB
+    const changes: [string, () => unknown][] = [
+      ['avanza', () => emu.runFrame(false)],
+      ['se escribe', () => emu.write('main', MARK, Uint8Array.of(5, 5, 5, 5))],
+      ['se escribe código', () => emu.writeCode('main', [{ address: MARK, bytes: Uint8Array.of(6, 6, 6, 6) }])],
+      ['se carga un estado', () => emu.loadState(emu.saveState()!)],
+      ['se vuelve a un punto de retorno', () => emu.checkpoint()!.back()],
+    ];
+    for (const [why, change] of changes) {
+      const before = emu.read('main')!;
+      change();
+      expect(emu.read('main')!.raw === before.raw, why).toBe(false);
+    }
+    expect(emu.read('main')!.u32(MARK)).toBe(0x06060606);
+  });
+
+  test('escribir no cambia una copia que ya se había dado', () => {
+    emu.write('main', MARK, Uint8Array.of(1, 1, 1, 1));
+    const before = emu.read('main')!;
+    emu.write('main', MARK, Uint8Array.of(2, 2, 2, 2));
+    expect([before.u32(MARK), emu.read('main')!.u32(MARK)]).toEqual([0x01010101, 0x02020202]);
+  });
+
   test('un estado dañado del mismo tamaño se rechaza y el juego sigue como estaba', () => {
     const state = emu.saveState()!;
     emu.write('main', MARK, Uint8Array.of(4, 4, 4, 4));

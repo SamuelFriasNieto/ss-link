@@ -682,7 +682,7 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
   test('sin pareja, la ventana recibe los propios (de fábrica, el juego tal cual) y los cambia; el motor los recibe', () => {
     const { duel, got } = withDifficulty();
     const s = setup({ story: true, duel });
-    s.frames(31); // la partida se mira en el fotograma 30, y el motor recibe sus ajustes en el siguiente
+    s.frames(31);
     expect(s.last().solo).toEqual(NORMAL);
     expect(got.at(-1)).toEqual(NORMAL);
     s.ui({ t: 'solo-settings', settings: harder });
@@ -691,6 +691,15 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
     expect(got.at(-1)).toEqual(harder);
     s.ui({ t: 'solo-settings', settings: { difficulty: 'Imposible', bosses: null, trainers: null } });
     expect(s.last().solo).toEqual(harder);
+  });
+
+  test('la partida se mira en el fotograma 22 de cada 30, no a la vez que los demás paneles', () => {
+    const { duel, got } = withDifficulty();
+    const s = setup({ story: true, duel });
+    s.frames(22); // el motor recibe sus ajustes en el fotograma siguiente
+    expect(got.at(-1) ?? null).toBeNull();
+    s.frames(1);
+    expect(got.at(-1)).toEqual(NORMAL);
   });
 
   test('con pareja no salen los propios: el motor recibe los de la pareja', () => {

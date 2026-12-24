@@ -4,6 +4,8 @@ import type { NamedArea, WildDex, WildMsg, WildPanelMessage } from '../messages'
 
 export const WILD_PANEL_ID = 'wild-panel';
 const REFRESH_EVERY_FRAMES = 30;
+/** En cuál de ellos: así no coincide con los demás paneles (ver `apps/desktop/CLAUDE.md`). */
+const REFRESH_AT = 8;
 
 const speciesOf = ({ groups }: Pick<WildHere, 'groups'>): number[] => groups.flatMap((g) => g.mons.map((m) => m.species));
 
@@ -77,7 +79,7 @@ export const wildPanelLogic: FeaturePlugin = {
         else if (m.t === 'areas') void sendAreas();
       }),
       ctx.events.on('frame', (n) => {
-        if (n % REFRESH_EVERY_FRAMES === 0) channel.post(read());
+        if (n % REFRESH_EVERY_FRAMES === REFRESH_AT) channel.post(read());
       }),
     ];
     sendNames();

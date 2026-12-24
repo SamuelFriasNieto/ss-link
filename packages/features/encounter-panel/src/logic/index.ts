@@ -5,6 +5,8 @@ import { Seen } from './seen';
 
 export const ENCOUNTER_PANEL_ID = 'encounter-panel';
 const REFRESH_EVERY_FRAMES = 6;
+/** En cuál de ellos: así no coincide con los demás paneles (ver `apps/desktop/CLAUDE.md`). */
+const REFRESH_AT = 3;
 
 /**
  * Rival en combate: cada 6 fotogramas lee BATTLE y envía a su interfaz los bandos rivales, con lo que ya se ha desvelado
@@ -38,7 +40,7 @@ export const encounterPanelLogic: FeaturePlugin = {
         else if (m.t === 'learnset' && !('moves' in m)) void serveLearnset(ctx.capabilities.get(LEARNSETS), m, (l) => channel.post(l));
       }),
       ctx.events.on('frame', (n) => {
-        if (n % REFRESH_EVERY_FRAMES === 0) channel.post(read());
+        if (n % REFRESH_EVERY_FRAMES === REFRESH_AT) channel.post(read());
       }),
     ];
     // Sin que se los pidan, para que un cambio de ROM renueve los de la ventana; si aún no escucha, los pide al montarse.
