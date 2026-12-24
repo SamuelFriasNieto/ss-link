@@ -39,12 +39,12 @@ export const IN_ROOM = {
 } as const;
 
 /**
- * En la pestaña Juego de la ventana Ajustes. Solo están montadas mientras se ve: lo que se elige lo guarda su lógica,
+ * En Ajustes → Partida, en su orden. Solo están montadas mientras se ve: lo que se elige lo guarda su lógica,
  * o la propia ventana si es de la interfaz (lo que se ve del rival, `sslink.encounter`).
  */
 export const IN_SETTINGS: Record<string, FeatureUi> = {
-  'exp-share': ExpShare as FeatureUi,
   'friend-panel': BattleSettings as FeatureUi,
+  'exp-share': ExpShare as FeatureUi,
   'encounter-panel': EncounterSettingsTab as FeatureUi,
 };
 

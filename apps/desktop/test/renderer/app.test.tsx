@@ -318,30 +318,22 @@ test('sin juego, en la sala estás tú igual', async () => {
   expect(people()).toEqual(['Tú']);
 });
 
-test('la columna sigue el orden elegido', async () => {
-  window.localStorage.setItem('sslink.player', JSON.stringify({ panelOrder: ['room', 'here'] }));
-  render(<App />);
-  await screen.findByText(/Servidor de salas sin configurar/);
-  engineArrives().engine(sessionOf({ features: ALL }));
-  expect(Array.from(document.querySelectorAll('#side > section'), (e) => e.className.trim())).toEqual(['room', 'here']);
-});
-
 test('el tema elegido se pone en la página y se recuerda', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
   expect(document.documentElement.dataset.theme).toBe('night');
   openSettings();
-  fireEvent.click(screen.getByRole('tab', { name: 'Tema' }));
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Aspecto'); // sin juego, Partida no tiene nada
   fireEvent.click(screen.getByRole('button', { name: 'Papel' }));
   expect(document.documentElement.dataset.theme).toBe('paper');
   expect(JSON.parse(window.localStorage.getItem('sslink.player')!).theme).toBe('paper');
 });
 
-test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un juego cargado', async () => {
+test('Ajustes → Partida lleva los ajustes de las funcionalidades, si hay un juego cargado', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
   openSettings();
-  fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Partida' }));
   expect(screen.getByText('Carga un juego para ver sus ajustes.')).toBeTruthy();
   const { engine } = engineArrives();
   engine(sessionOf({ features: [{ id: 'exp-share', name: 'Experiencia para el resto del equipo', available: true }] }));
@@ -531,7 +523,7 @@ test('sin amigos en el mapa disponibles, ni lienzo encima del juego ni emotes', 
   expect(sent('plugin').filter((m) => m.id === 'friends-on-map')).toEqual([]);
 });
 
-test('la dificultad solo aparece en Ajustes → Juego y sigue los cambios de la pareja', async () => {
+test('la dificultad solo aparece en Ajustes → Partida y sigue los cambios de la pareja', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
   const { engine, sent } = engineArrives();
@@ -543,7 +535,7 @@ test('la dificultad solo aparece en Ajustes → Juego y sigue los cambios de la 
   publish('Hard');
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
   openSettings();
-  fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Partida' }));
   publish('Hard');
   const panel = within(screen.getByRole('tabpanel'));
   const difficulty = panel.getByLabelText('Dificultad') as HTMLSelectElement;

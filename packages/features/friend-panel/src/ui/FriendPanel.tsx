@@ -253,7 +253,7 @@ function useFriends(channel: UiChannel<FriendPanelMessage>) {
 }
 
 /**
- * Comparte canal con Amigos. Al abrir Ajustes → Juego pide el estado actual. Con pareja, sus ajustes, que valen también
+ * Comparte canal con Amigos. Al abrir Ajustes → Partida pide el estado actual. Con pareja, sus ajustes, que valen también
  * cuando un combate acaba a solas; sin ella, los propios de los combates a solas (ADR 0047).
  */
 export function BattleSettings({ channel }: { channel: UiChannel<FriendPanelMessage> }) {

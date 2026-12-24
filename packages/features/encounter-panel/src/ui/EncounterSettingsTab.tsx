@@ -31,7 +31,7 @@ function GroupFields({ title, group, onChange, children }: { title: string; grou
 }
 
 /**
- * Lo que se ve del rival, en Ajustes → Juego: un grupo para los salvajes y otro para los entrenadores, cada uno con
+ * Lo que se ve del rival, en Ajustes → Partida: un grupo para los salvajes y otro para los entrenadores, cada uno con
  * «Verlos» y una casilla por dato. «Marcar todo» y «Desmarcar todo» cambian solo los datos, no «Ocultar». Lo elegido
  * se guarda en la ventana (`useEncounterSettings`) y el panel lo ve al momento.
  */

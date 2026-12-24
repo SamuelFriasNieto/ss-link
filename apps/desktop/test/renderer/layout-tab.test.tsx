@@ -18,7 +18,6 @@ function show(over: Partial<Settings> = {}) {
   return () => latest;
 }
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
-const rows = () => screen.getAllByRole('listitem').map((li) => li.querySelector('label')!.textContent);
 
 test('la columna entera se oculta también desde aquí', () => {
   const now = show();
@@ -26,55 +25,26 @@ test('la columna entera se oculta también desde aquí', () => {
   expect(now().column).toBe(false);
 });
 
-test('los paneles salen en su orden, y cada uno se oculta', () => {
-  const now = show({ panelOrder: ['room', 'here'], hiddenPanels: ['room'] });
-  expect(rows()).toEqual(['Sala', 'Dónde estás']);
-  expect(box('Sala').checked).toBe(false);
-  fireEvent.click(box('Dónde estás'));
-  expect(now().hiddenPanels).toEqual(['room', 'here']);
-});
-
-test('los paneles se mueven con sus botones, sin salirse', () => {
-  show();
-  const up = screen.getByRole('button', { name: 'Subir Sala' });
-  fireEvent.click(up);
-  expect(rows()[0]).toBe('Sala');
-  fireEvent.click(screen.getByRole('button', { name: 'Subir Sala' }));
-  expect(rows()[0]).toBe('Sala');
-  fireEvent.click(screen.getByRole('button', { name: 'Bajar Sala' }));
-  expect(rows().slice(0, 2)).toEqual(['Dónde estás', 'Sala']);
-});
-
-test('los paneles se arrastran: pasan al sitio de aquel sobre el que están', () => {
-  const now = show();
-  const row = (name: string) => box(name).closest('li')!;
-  fireEvent.dragStart(row('Sala'));
-  fireEvent.dragOver(row('Dónde estás'));
-  expect(rows()).toEqual(['Sala', 'Dónde estás']);
-  fireEvent.dragEnd(row('Sala'));
-  const before = now().panelOrder;
-  fireEvent.dragOver(row('Dónde estás')); // ya no se arrastra ninguno (un archivo, por ejemplo)
-  expect(now().panelOrder).toEqual(before);
-});
-
-test('restaurar la disposición no toca los demás ajustes', () => {
-  const now = show({ panelOrder: ['room', 'here'], hiddenPanels: ['room'], column: false, volume: 30, size: 70 });
-  fireEvent.click(screen.getByRole('button', { name: 'Restaurar disposición' }));
-  expect(now()).toEqual({ ...DEFAULTS, volume: 30, size: 70 });
-});
-
-test('lo que lleva «Dónde estás» se quita y se vuelve a poner, sin orden', () => {
-  const now = show();
-  expect(['Rival en combate', 'Salvajes', 'Objetos', 'Repelente'].map((n) => box(n).checked)).toEqual(Array(4).fill(true));
+test('cada panel se quita y se vuelve a poner, y también lo que lleva dentro', () => {
+  const now = show({ hiddenPanels: ['chat'] });
+  expect(screen.getAllByRole('checkbox').map((b) => b.closest('label')!.textContent)).toEqual([
+    'Mostrar la columna', 'Dónde estás', 'Rival en combate', 'Salvajes', 'Objetos', 'Repelente', 'Sala', 'Tu equipo', 'Chat',
+  ]);
+  expect(box('Chat').checked).toBe(false);
   fireEvent.click(box('Objetos'));
+  fireEvent.click(box('Chat'));
   expect(now().hiddenPanels).toEqual(['item-panel']);
-  expect(screen.queryByRole('button', { name: 'Subir Objetos' })).toBeNull();
 });
 
-test('lo que lleva la sala también se quita: tu equipo y el chat', () => {
-  const now = show();
-  fireEvent.click(box('Tu equipo'));
-  fireEvent.click(box('Chat'));
-  expect(now().hiddenPanels).toEqual(['status-panel', 'chat']);
-  expect(screen.queryByRole('button', { name: 'Subir Chat' })).toBeNull();
+test('lo de dentro de un panel oculto no se puede tocar, y conserva lo elegido', () => {
+  const now = show({ hiddenPanels: ['chat'] });
+  fireEvent.click(box('Sala'));
+  expect([box('Tu equipo').disabled, box('Chat').disabled, box('Salvajes').disabled]).toEqual([true, true, false]);
+  fireEvent.click(box('Sala'));
+  expect(now().hiddenPanels).toEqual(['chat']);
+});
+
+test('sin la columna, no se puede tocar nada de ella', () => {
+  show({ column: false });
+  expect([box('Dónde estás').disabled, box('Salvajes').disabled, box('Sala').disabled, box('Mostrar la columna').disabled]).toEqual([true, true, true, false]);
 });

@@ -635,7 +635,7 @@ main > :first-child {
   visibility: visible;
 }
 
-/* Un panel oculto en Ajustes → Disposición: como la columna oculta, sigue montado y sus diálogos salen. */
+/* Un panel oculto en Ajustes → Aspecto: como la columna oculta, sigue montado y sus diálogos salen. */
 #side section.off {
   position: absolute;
   width: 0;
@@ -2233,33 +2233,42 @@ p.mon-card-nature {
   gap: 8px;
 }
 
-/* Ajustes: el mismo tamaño en todas las pestañas, para que la ventana no salte al cambiar. */
+/* Ajustes: las secciones a la izquierda. Mide lo mismo en todas, para que la ventana no salte al cambiar. */
 .modal.settings {
-  grid-template-rows: auto auto minmax(0, 1fr);
-  width: min(640px, calc(100vw - 32px));
-  height: min(680px, calc(100vh - 32px));
+  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  width: min(840px, calc(100vw - 32px));
+  height: min(620px, calc(100vh - 32px));
+  padding: 0;
   overflow: hidden;
 }
 
-.settings > header {
+.settings nav {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  grid-row: 1 / 3;
+  flex-direction: column;
+  gap: 18px;
+  padding: 26px 14px 16px;
+  background: var(--well);
+}
+
+.settings nav h2 {
+  padding: 0 14px;
 }
 
 .settings .tabs {
   display: flex;
-  gap: 2px;
-  padding: 4px;
-  background: var(--well);
-  border-radius: 14px;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .settings [role='tab'] {
-  flex: 1;
-  padding: 4px 6px;
+  padding: 9px 14px;
   background: none;
   color: var(--muted);
+  text-align: left;
 }
 
 .settings [role='tab']:hover {
@@ -2271,14 +2280,126 @@ p.mon-card-nature {
   color: inherit;
 }
 
+.settings .apart {
+  margin-top: auto;
+}
+
+.settings > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 24px 14px 32px;
+}
+
+.settings > header strong {
+  font-size: 20px;
+}
+
 .settings .panel {
+  padding: 0 32px 28px;
   overflow: auto;
-  padding-right: 6px;
+  scrollbar-gutter: stable;
+}
+
+.settings h3 {
+  margin: 30px 0 6px;
+  font-size: 17px;
+}
+
+.settings .panel > h3:first-child,
+.settings .panel > :first-child > h3:first-child {
+  margin-top: 0;
+}
+
+.settings .panel p {
+  max-width: 62ch;
+  margin: 2px 0 10px;
 }
 
 .settings .actions {
   align-items: center;
-  margin-top: 10px;
+  margin-top: 14px;
+}
+
+/* Cada ajuste, en una fila: qué es a la izquierda y su control a la derecha. */
+.settings .panel label {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+}
+
+.settings .panel label:has(> input) {
+  flex-direction: row-reverse;
+  cursor: pointer;
+}
+
+.settings .panel label:has(:disabled) {
+  color: var(--disabled);
+  cursor: default;
+}
+
+/* Las casillas de Ajustes son interruptores. */
+.settings input[type='checkbox'] {
+  flex: none;
+  width: 42px;
+  height: 25px;
+  margin: 0;
+  padding: 4px;
+  appearance: none;
+  background: var(--border);
+  border-radius: 13px;
+  cursor: inherit;
+  transition: background 0.15s;
+}
+
+.settings input[type='checkbox']::before {
+  display: block;
+  width: 17px;
+  height: 17px;
+  background: var(--panel);
+  border-radius: 50%;
+  content: '';
+  transition: transform 0.15s;
+}
+
+.settings input[type='checkbox']:checked {
+  background: var(--accent);
+}
+
+.settings input[type='checkbox']:checked::before {
+  background: var(--on-accent);
+  transform: translateX(17px);
+}
+
+.settings input[type='checkbox']:disabled {
+  opacity: 0.45;
+}
+
+@media (max-width: 820px) {
+  .modal.settings {
+    grid-template-columns: 160px minmax(0, 1fr);
+  }
+
+  .settings .panel {
+    padding-inline: 20px;
+  }
+
+  .settings > header {
+    padding-inline: 20px;
+  }
+}
+
+/* Lo que lleva dentro un panel de la columna. */
+.settings .parts > div {
+  margin-left: 14px;
+  padding-left: 16px;
+  border-left: 2px solid var(--line);
+}
+
+.settings .parts > div label {
+  min-height: 36px;
 }
 
 .settings .debug {
@@ -2304,169 +2425,119 @@ p.mon-card-nature {
   user-select: text;
 }
 
-.exp-share label:not(:first-child) {
-  margin-top: 12px;
+.duo-settings small {
+  color: var(--muted);
 }
 
-.duo-settings {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-/* Qué se ve del rival (Ajustes → Juego): un grupo para los salvajes y otro para los entrenadores. */
-.encounter-settings {
-  display: grid;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
+/* Qué se ve del rival: un grupo para los salvajes y otro para los entrenadores. */
 .encounter-settings-group {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 10px 14px 14px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
 }
 
 .encounter-settings-group legend {
-  padding: 0 4px;
-  font-weight: 600;
-}
-
-.encounter-settings-group > label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.encounter-settings-group > label:has(:disabled) {
-  color: var(--disabled);
-}
-
-/* Los puntos de esfuerzo: fuera de los grupos, porque valen para los dos y para el panel de salvajes. */
-.encounter-settings-ev {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+  padding: 0;
+  font-weight: 800;
 }
 
 .encounter-settings-all {
   display: flex;
   gap: 8px;
+  margin: 10px 0 4px;
 }
 
-.duo-settings small {
-  color: var(--muted);
+.encounter-settings-all button {
+  padding: 4px 11px;
+  font-size: 13px;
 }
 
-.duo-settings label,
-.exp-share label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.settings h3 {
-  margin: 18px 0 8px;
-  font-size: 15px;
-}
-
-.settings h3:first-child {
-  margin-top: 4px;
-}
-
-.layout label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.layout input,
-.layout label {
-  cursor: pointer;
-}
-
-.layout input {
-  margin: 0;
-}
-
-.layout p {
-  margin-top: 8px;
-}
-
-.layout .tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 8px;
-}
-
-.layout ul {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.layout li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 8px 6px 14px;
-  background: var(--well);
-  border-radius: 11px;
-  cursor: grab;
-}
-
-.layout li label {
-  flex: 1;
-}
-
-.layout .grip {
-  color: var(--muted);
-}
-
-.layout button[aria-disabled='true'] {
-  color: var(--disabled);
-  cursor: default;
-}
-
-/* Las casillas de qué datos de un Pokémon se ven (MonFieldsPicker). */
+/* Qué datos de un Pokémon se ven (MonFieldsPicker): se encienden y se apagan al pulsarlos. */
 .mon-fields {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0;
+  gap: 6px;
+  margin: 4px 0 0;
   padding: 0;
   border: 0;
 }
 
-.mon-fields:disabled {
+.settings .mon-fields label {
+  position: relative;
+  min-height: 0;
+  padding: 4px 12px;
+  background: var(--well);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.settings .mon-fields label:has(:checked) {
+  background: var(--picked);
+  color: inherit;
+}
+
+.settings .mon-fields:disabled label {
+  background: var(--well);
   color: var(--disabled);
 }
 
-.wide-view {
-  border: 0;
+.settings .mon-fields input,
+.settings .choices input,
+.settings .mon-fields input:disabled {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
-  padding: 0;
+  opacity: 0;
 }
 
-.wide-view > div {
-  display: flex;
-  gap: 16px;
+.settings .mon-fields label:has(:focus-visible),
+.settings .choices label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Elegir una entre pocas. */
+.settings .choices {
+  display: inline-flex;
+  gap: 2px;
   margin: 8px 0;
+  padding: 4px;
+  background: var(--well);
+  border-radius: 14px;
+}
+
+.settings .choices label {
+  position: relative;
+  min-height: 0;
+  padding: 6px 18px;
+  border-radius: 10px;
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.settings .choices label:has(:checked) {
+  background: var(--picked);
+  color: inherit;
+}
+
+.wide-view {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wide-view legend {
+  padding: 0;
+  font-size: 17px;
+  font-weight: 800;
 }
 
 .themes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
   gap: 8px;
 }
 
@@ -2534,6 +2605,17 @@ p.mon-card-nature {
 .controls .binding button:first-child {
   flex: 1;
   text-align: left;
+}
+
+.controls .clear {
+  padding-inline: 8px;
+  background: none;
+  color: var(--muted);
+}
+
+.controls .clear:hover {
+  background: var(--control-hover);
+  color: inherit;
 }
 
 .controls button[aria-pressed='true'] {

@@ -50,8 +50,11 @@ test('solo ofrece el tope con tabla y envía el desfase', () => {
 test('al activar el tope se parte del siguiente líder sin desfase', () => {
   const s = open();
   s.hear({ percent: 0, reason: null, cap: { leader: 'Pegaso', level: 13, limit: null, offset: null } });
-  const mode = screen.getByLabelText<HTMLSelectElement>('Tope de nivel');
-  expect(mode.options.length).toBe(2);
-  fireEvent.change(mode, { target: { value: 'leader' } });
+  const cap = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Tope de nivel' });
+  expect(cap.checked).toBe(false);
+  fireEvent.click(cap);
   expect(s.sent.at(-1)).toEqual({ t: 'cap', offset: 0 });
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Pegaso', level: 13, limit: 13, offset: 0 } });
+  fireEvent.click(cap);
+  expect(s.sent.at(-1)).toEqual({ t: 'cap', offset: null });
 });

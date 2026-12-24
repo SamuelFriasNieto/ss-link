@@ -97,7 +97,7 @@ Encima de la columna hay cinco iconos: volver a los juegos, estados, sonido, pan
 | Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, lo dice junto al icono de Opciones y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En Opciones, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
-| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué paneles salen en la columna y en qué orden, y qué sale en «Dónde estás» y en la sala. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego**: qué parte de la experiencia gana el resto del equipo (abajo). **Vídeo**: la panorámica (16:10 o 16:9), que en el mapa enseña más mundo a los lados de la pantalla de arriba; los combates y los menús siguen en 4:3 | `Esc` cierra |
+| Ajustes | **Partida**: la dificultad, igualar niveles, la experiencia del resto del equipo (abajo) y qué se ve del rival. **Aspecto**: siete temas, claros y oscuros, y qué sale en la columna. **Vídeo**: la panorámica (16:10 o 16:9), que en el mapa enseña más mundo a los lados de la pantalla de arriba; los combates y los menús siguen en 4:3. **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Diagnóstico**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo | `Esc` cierra |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
 | Columna | **Ocultar la columna** quita lo de la derecha (dónde estás y la sala) y el juego ocupa su hueco. Quedan los iconos, en vertical, y el primero la vuelve a mostrar. Las preguntas de pareja salen igual | |
@@ -128,7 +128,7 @@ pnpm exec electron . --rom="F:/ruta/al/juego.nds" --speed=5 --press=2500:Enter,3
 
 ### Experiencia para el resto del equipo
 
-Con HeartGold, SoulSilver, Platino, Diamante o Perla, en **Ajustes → Juego** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
+Con HeartGold, SoulSilver, Platino, Diamante o Perla, en **Ajustes → Partida** eliges qué parte de la experiencia ganan los Pokémon que no combaten: del 50 al 100 % de lo que gana cada uno de los que sí, que no pierden nada. Viene apagado, vale para todas tus partidas y se puede cambiar en mitad de un combate.
 
 - El juego hace el resto: el mensaje de cada uno, los niveles, los movimientos y las evoluciones.
 - Los puntos de esfuerzo van enteros. Los huevos, los debilitados y los de nivel 100 no ganan nada.

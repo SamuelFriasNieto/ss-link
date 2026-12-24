@@ -512,10 +512,10 @@ describe('la partida y los ajustes', () => {
 
 describe('controles', () => {
   const pressKey = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })));
-  /** Ajustes se abre en la pestaña Controles. */
   const openControls = () => {
     openOptions();
     fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Controles' }));
   };
 
   test('con la ventana Ajustes abierta, el juego no recibe teclas ni atajos; al cerrarla, sí', async () => {
@@ -578,11 +578,13 @@ describe('controles', () => {
     expect(JSON.parse(window.localStorage.getItem('sslink.controls')!).keyboard.a).toBe('KeyP');
   });
 
-  test('Ajustes tiene sus pestañas, y Depuración habla del juego cargado sin decir dónde está el archivo', async () => {
+  test('Ajustes tiene sus secciones, se abre en Partida, y Diagnóstico habla del juego cargado sin decir dónde está el archivo', async () => {
     await playing();
-    openControls();
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Controles', 'Juego', 'Disposición', 'Tema', 'Vídeo', 'Depuración']);
-    fireEvent.click(screen.getByRole('tab', { name: 'Depuración' }));
+    openOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Partida', 'Aspecto', 'Vídeo', 'Controles', 'Diagnóstico']);
+    expect(screen.getByRole('tab', { selected: true }).textContent).toBe('Partida');
+    fireEvent.click(screen.getByRole('tab', { name: 'Diagnóstico' }));
     const panel = screen.getByRole('tabpanel').textContent;
     expect(panel).toContain('0.3.0');
     expect(panel).toContain('SoulSilver (IPGS)');

@@ -1,4 +1,4 @@
-// La pestaña Juego: los ajustes de las funcionalidades que cambian el juego cargado (`IN_SETTINGS`, en features.ts).
+// Ajustes → Partida: los ajustes de las funcionalidades que cambian el juego cargado (`IN_SETTINGS`, en features.ts).
 import { Children, type ReactNode } from 'react';
 
 export function GameTab({ children }: { children: ReactNode }) {
