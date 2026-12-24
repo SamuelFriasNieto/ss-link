@@ -134,11 +134,12 @@
  * mayor que el radio de fuera, su curva no llega hasta el de dentro y vale cualquiera.
  */
 :root {
-  --radius-dialog: 18px;
-  --radius-panel: 14px;
+  --radius-dialog: 22px;
+  --radius-panel: 18px;
+  --radius-person: 16px;
+  --radius-card: 14px; /* botones grandes, carátulas y muestras de los temas */
   --radius-button: 12px;
   --radius-field: 11px;
-  --radius-person: 11px;
   --radius-tile: 10px; /* cuadros y botones pequeños */
   --radius-line: 9px; /* una línea de una lista */
   --radius-mini: 6px; /* las miniaturas del equipo */
@@ -857,7 +858,7 @@ select {
   display: flex;
   gap: 10px;
   align-items: center;
-  min-height: 50px;
+  min-height: 54px; /* la cara, a 8px por arriba y por los lados */
   padding: 4px 0;
 }
 
@@ -867,7 +868,7 @@ select {
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: calc(var(--radius-person) - 6px);
+  border-radius: calc(var(--radius-person) - 8px);
   background: var(--control);
   color: var(--muted);
   font-weight: 800;
@@ -926,11 +927,17 @@ button.person-name:focus-visible::after {
   color: var(--accent);
 }
 
+/* Lo que va detrás del nombre (curar), si cabe en su línea. */
+.person:not(.compact) .person-who > span:first-child {
+  margin-right: 10px;
+}
+
 /* Por encima de la línea, que se pulsa entera. */
 .person-who .heal-button {
   position: relative;
   z-index: 1;
   margin-top: 2px;
+  vertical-align: middle; /* a la altura del nombre */
 }
 
 .minis {
@@ -1020,6 +1027,11 @@ button.person-name:focus-visible::after {
   padding: 1px 0;
 }
 
+/* Abierta tiene fondo: la cara, separada igual por arriba y por los lados. */
+.compact.open .person-head {
+  min-height: 41px;
+}
+
 .compact .person-face,
 .compact .person-face canvas,
 .compact .person-face .mon-sprite {
@@ -1046,6 +1058,10 @@ button.person-name:focus-visible::after {
 .compact .heal-button {
   padding: 2px 8px;
   margin-right: -8px;
+}
+
+.compact.open .heal-button {
+  margin-right: 0;
 }
 
 /* La pareja te espera ante un miembro de la Liga (ADR 0057): un aviso en el panel, sin diálogo */
@@ -2374,7 +2390,7 @@ p.mon-card-nature {
   padding: 4px;
   appearance: none;
   background: var(--border);
-  border-radius: var(--radius-panel); /* más de la mitad de su alto: redondo del todo */
+  border-radius: var(--radius-card); /* más de la mitad de su alto: redondo del todo */
   cursor: inherit;
   transition: background 0.15s;
 }
@@ -2531,14 +2547,14 @@ p.mon-card-nature {
   margin: 8px 0;
   padding: 4px;
   background: var(--well);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-card);
 }
 
 .settings .choices label {
   position: relative;
   min-height: 0;
   padding: 6px 18px;
-  border-radius: calc(var(--radius-panel) - 4px);
+  border-radius: calc(var(--radius-card) - 4px);
   color: var(--muted);
   font-weight: 800;
 }
@@ -2571,6 +2587,7 @@ p.mon-card-nature {
   gap: 10px;
   align-items: center;
   padding: 8px;
+  border-radius: var(--radius-card);
 }
 
 .themes button[aria-pressed='true'] {
@@ -2587,14 +2604,14 @@ p.mon-card-nature {
   padding: 5px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: calc(var(--radius-button) - 8px);
+  border-radius: calc(var(--radius-card) - 8px);
 }
 
 .themes [data-theme] i {
   flex: 1;
   height: 100%;
   background: var(--panel);
-  border-radius: max(2px, var(--radius-button) - 8px - 6px); /* la cuenta da 0, y del todo rectas desentonan */
+  border-radius: max(3px, var(--radius-card) - 8px - 6px); /* la cuenta da 0, y del todo rectas desentonan */
 }
 
 .themes [data-theme] i:last-child {
@@ -2783,7 +2800,7 @@ main.home {
 
 .hero > .game-actions button {
   padding: 13px 26px;
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-card);
   font-size: 16px;
 }
 
@@ -2834,7 +2851,7 @@ main.home {
   gap: 1px;
   width: 146px;
   padding: 0;
-  border-radius: var(--radius-panel); /* el de la carátula, que llega hasta el borde */
+  border-radius: var(--radius-card); /* el de la carátula, que llega hasta el borde */
   background: none;
   text-align: left;
 }
@@ -2854,7 +2871,7 @@ main.home {
   place-items: center;
   aspect-ratio: 1;
   background: var(--well);
-  border-radius: var(--radius-panel);
+  border-radius: var(--radius-card);
   color: var(--accent);
   font-size: 40px;
   overflow: hidden;
