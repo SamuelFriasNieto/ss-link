@@ -220,7 +220,7 @@ body {
 
 .toolbar .control {
   background: var(--panel);
-  border-radius: 18px;
+  border-radius: 12px;
 }
 
 .toolbar .control select {
@@ -282,7 +282,7 @@ body {
   width: 280px;
   padding: 16px;
   background: var(--panel);
-  border-radius: 20px;
+  border-radius: 14px;
   box-shadow: var(--shadow);
 }
 
@@ -316,7 +316,7 @@ body {
   flex-direction: column;
   gap: 0;
   padding: 6px 2px;
-  border-radius: 14px;
+  border-radius: 10px;
   font-size: 12px;
 }
 
@@ -359,7 +359,7 @@ body {
   max-width: none;
   padding: 6px 10px;
   background: var(--control);
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .popover.times {
@@ -408,7 +408,7 @@ body {
   margin: 10px 12px 0;
   padding: 8px 8px 8px 16px;
   background: var(--info-bg);
-  border-radius: 22px;
+  border-radius: 14px;
 }
 
 .update span {
@@ -420,7 +420,7 @@ button {
   background: var(--control);
   color: inherit;
   border: 0;
-  border-radius: 18px;
+  border-radius: 12px;
   padding: 6px 14px;
   font: inherit;
   font-weight: 800;
@@ -517,7 +517,7 @@ main {
   margin: 0;
   padding: 8px 16px;
   background: #3a1f24e6;
-  border-radius: 18px;
+  border-radius: 12px;
   color: #ffb4b4;
   transform: translateX(-50%);
 }
@@ -544,7 +544,7 @@ main {
   overflow-wrap: anywhere;
   background: #192331e6; /* sobre el juego, igual con cualquier tema */
   color: #edf3fa;
-  border-radius: 18px;
+  border-radius: 12px;
   animation: notice-in 0.2s ease-out, notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
 }
 
@@ -625,7 +625,7 @@ main {
 
 #side section {
   background: var(--panel);
-  border-radius: 20px;
+  border-radius: 14px;
   padding: 14px 16px;
 }
 
@@ -660,7 +660,7 @@ select {
   background: var(--control);
   color: inherit;
   border: 0;
-  border-radius: 16px;
+  border-radius: 11px;
   padding: 6px 12px;
   font: inherit;
 }
@@ -681,7 +681,7 @@ select {
 .error {
   margin: 10px 12px 0;
   padding: 10px 16px;
-  border-radius: 18px;
+  border-radius: 12px;
   background: var(--error-bg);
   color: var(--error-text);
 }
@@ -753,7 +753,7 @@ select {
 .awaits {
   margin: 4px 0 8px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--well);
 }
 
@@ -764,7 +764,7 @@ select {
   padding: 8px 12px;
   max-height: 220px;
   overflow-y: auto;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--well);
   overflow-wrap: anywhere;
 }
@@ -812,7 +812,7 @@ select {
   gap: 2px;
   margin-top: 6px;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--well);
 }
 
@@ -841,7 +841,7 @@ select {
   align-items: center;
   padding: 4px;
   cursor: default;
-  border-radius: 12px;
+  border-radius: 9px;
 }
 
 /* El hueco está desde el principio: al llegar los iconos no se mueve nada. Miden 32 px: se ven a su tamaño. */
@@ -963,7 +963,7 @@ select {
 .wild-mon:hover,
 .wild-mon:focus-visible {
   background: var(--hover);
-  border-radius: 12px;
+  border-radius: 9px;
   outline: none;
 }
 
@@ -1067,7 +1067,7 @@ select {
   align-items: center;
   gap: 5px;
   padding: 4px 12px 4px 8px;
-  border-radius: 999px;
+  border-radius: 10px;
   font-size: 12px;
   font-weight: 600;
   transition: box-shadow 0.15s, color 0.15s;
@@ -1215,7 +1215,7 @@ select {
   z-index: 10;
   padding: 14px 16px;
   background: var(--panel);
-  border-radius: 20px;
+  border-radius: 14px;
   box-shadow: var(--shadow);
 }
 
@@ -1297,7 +1297,7 @@ select {
   width: 100%;
   padding: 4px;
   background: none;
-  border-radius: 12px;
+  border-radius: 9px;
   font-weight: inherit;
   text-align: left;
 }
@@ -1327,7 +1327,7 @@ select {
   margin: 2px 4px 6px;
   padding: 6px 8px;
   background: var(--well);
-  border-radius: 12px;
+  border-radius: 9px;
 }
 
 /* La descripción se parte: no ensancha la tarjeta. */
@@ -1363,7 +1363,7 @@ select {
 
 .move-type {
   padding: 1px 7px;
-  border-radius: 9px;
+  border-radius: 6px;
   color: var(--type-text);
   font-size: 11px;
   font-weight: 600;
@@ -1543,11 +1543,11 @@ p.mon-card-nature {
 }
 
 .chart-switch button:first-child {
-  border-radius: 12px 0 0 12px;
+  border-radius: 9px 0 0 9px;
 }
 
 .chart-switch button:last-child {
-  border-radius: 0 12px 12px 0;
+  border-radius: 0 9px 9px 0;
 }
 
 .chart-switch button[aria-pressed='true'] {
@@ -1730,7 +1730,7 @@ p.mon-card-nature {
   overflow: auto;
   padding: 24px;
   background: var(--panel);
-  border-radius: 26px;
+  border-radius: 18px;
   box-shadow: var(--shadow);
 }
 
@@ -1773,7 +1773,7 @@ p.mon-card-nature {
   gap: 2px;
   padding: 4px;
   background: var(--well);
-  border-radius: 22px;
+  border-radius: 14px;
 }
 
 .settings [role='tab'] {
@@ -1852,7 +1852,7 @@ p.mon-card-nature {
   margin: 0;
   padding: 10px 14px 14px;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: 11px;
 }
 
 .encounter-settings-group legend {
@@ -1942,7 +1942,7 @@ p.mon-card-nature {
   align-items: center;
   padding: 6px 8px 6px 14px;
   background: var(--well);
-  border-radius: 16px;
+  border-radius: 11px;
   cursor: grab;
 }
 
@@ -2012,7 +2012,7 @@ p.mon-card-nature {
   padding: 5px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 .themes [data-theme] i {
@@ -2116,7 +2116,7 @@ p.mon-card-nature {
   align-items: center;
   background: var(--panel);
   padding: 16px;
-  border-radius: 24px;
+  border-radius: 16px;
   margin-bottom: 12px;
 }
 .selector article.featured {
@@ -2134,9 +2134,9 @@ p.mon-card-nature {
 .selector small { color: var(--muted); font-size: 14px; }
 .selector strong { font-size: 16px; }
 .selector p { color: var(--muted); margin: 5px 0; }
-.selector [role=alert] { color: var(--error-text); background: var(--error-bg); padding: 12px 16px; border-radius: 18px; }
+.selector [role=alert] { color: var(--error-text); background: var(--error-bg); padding: 12px 16px; border-radius: 12px; }
 .selector .game-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.selector button { padding: 9px 18px; border-radius: 22px; }
+.selector button { padding: 9px 18px; border-radius: 14px; }
 .selector .play-game { padding-inline: 28px; }
 .game-cover canvas { width: 100%; }
 .game-cover {
@@ -2148,7 +2148,7 @@ p.mon-card-nature {
   font-weight: 700;
   color: var(--accent);
   background: var(--well);
-  border-radius: 16px;
+  border-radius: 11px;
   overflow: hidden;
 }
 .selector .rom-option { width: 100%; padding: 12px 18px; text-align: left; margin: 6px 0; }
