@@ -444,6 +444,15 @@ main {
   animation: notice-in 0.2s ease-out, notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
 }
 
+/* A pantalla completa se mira desde más lejos. */
+#game:fullscreen .notices {
+  width: min(440px, 100% - 24px);
+}
+
+#game:fullscreen .notice {
+  font-size: 18px;
+}
+
 #game .notice.failed {
   background: #3a1f24e6;
   color: #ffb4b4;
