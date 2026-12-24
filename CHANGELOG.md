@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.8.0...v0.9.0) (2026-12-24)
+
+
+### Novedades
+
+* **wild-panel:** una Poké Ball dice qué salvajes has capturado y cuáles solo visto ([ac287f5](https://github.com/SamuelFriasNieto/ss-link/commit/ac287f5f1434c9e20f7b20a5f65e24258d541401))
+* **wild-panel:** una Poké Ball dice qué salvajes has capturado y cuáles solo visto ([dea1986](https://github.com/SamuelFriasNieto/ss-link/commit/dea198681bf94fb9a433f39d23265236c23ecfe5))
+
+
+### Arreglos
+
+* **family-pokemon:** la barra de la tarjeta enseña los IVs, no la stat base ([9524030](https://github.com/SamuelFriasNieto/ss-link/commit/952403089b54b801dec6af686ff559a963fc8e97))
+* **family-pokemon:** la barra de la tarjeta enseña los IVs, no la stat base ([e150e03](https://github.com/SamuelFriasNieto/ss-link/commit/e150e03e7fed3151a76a60834a315a2d771dd2a9))
+
 ## [0.8.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.7.0...v0.8.0) (2026-12-24)
 
 
