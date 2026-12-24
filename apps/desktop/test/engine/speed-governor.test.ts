@@ -52,13 +52,23 @@ describe('SpeedGovernor: a qué velocidad mover el juego', () => {
     expect(s.g.target).toBe(4);
   });
 
-  test('si no llega, en segundo y medio baja a la mayor entera que sí: así cada imagen avanza lo mismo', () => {
-    const s = playing(5, 3.8); // da para 4,4×
+  test('si no llega, en segundo y medio baja a la mayor que sí, de medio en medio', () => {
+    const s = playing(5, 3.6); // da para 4,6×
     s.run(3);
-    expect(s.g.target).toBe(4);
-    const slower = playing(5, 6); // 2,8×
-    slower.run(3);
-    expect(slower.g.target).toBe(2);
+    expect(s.g.target).toBe(4.5);
+    expect(changes(s.run(100))).toBe(0);
+  });
+
+  test('por quedarse un poco corto baja medio paso, no a la mitad', () => {
+    const s = playing(2, 8.8); // 1,9×
+    s.run(3);
+    expect(s.g.target).toBe(1.5);
+  });
+
+  test('un bache fuerte no la lleva de golpe abajo del todo: como mucho 1× cada vez', () => {
+    const s = playing(3.5, 14); // 1,2×
+    expect(s.run(9)).toEqual([3.5, 3.5, 3.5, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]);
+    expect(s.g.target).toBe(1);
   });
 
   test('un tirón suelto (cargar una zona, un combate que empieza) no la cambia', () => {
@@ -72,21 +82,20 @@ describe('SpeedGovernor: a qué velocidad mover el juego', () => {
   });
 
   test('al bajar cuenta la mejor de las malas: un tirón en medio no dice lo que aguanta el PC', () => {
-    const s = playing(5, 4.8); // 3,5×
+    const s = playing(4, 4.7); // 3,5×
     s.run(1);
     s.cost = 16;
     s.run(1);
     s.run(1);
-    expect(s.g.target).toBe(3);
+    expect(s.g.target).toBe(3.5);
   });
 
-  test('cuando el PC vuelve a ir bien, recupera la elegida en unos segundos', () => {
+  test('cuando el PC vuelve a ir bien, recupera la elegida en un segundo', () => {
     const s = playing(4, 3);
     s.cost = 8; // otro programa se come el procesador
-    s.run(4);
-    expect(s.g.target).toBe(2);
+    while (s.g.target > 2) s.run(1);
     s.cost = 3;
-    s.run(12);
+    s.run(2);
     expect(s.g.target).toBe(4);
   });
 
@@ -101,7 +110,7 @@ describe('SpeedGovernor: a qué velocidad mover el juego', () => {
 
   test('no sube a una que ya se sabe que no aguanta', () => {
     const s = playing(5, 5); // 3,3×
-    s.run(3);
+    s.run(6); // baja en dos pasos
     expect(changes(s.run(200))).toBe(0);
     expect(s.g.target).toBe(3);
   });
@@ -117,7 +126,21 @@ describe('SpeedGovernor: a qué velocidad mover el juego', () => {
       seen.push(...s.run(1));
     }
     expect(changes(seen)).toBeGreaterThan(0); // lo intenta
-    expect(changes(seen)).toBeLessThanOrEqual(12); // en dos minutos, seis veces como mucho
+    expect(changes(seen)).toBeLessThanOrEqual(20); // en dos minutos, diez veces como mucho
+  });
+
+  test('por mucho que haya fallado, no tarda más de 16 segundos en volver a probar', () => {
+    const s = playing(4, 5);
+    const step = () => {
+      s.cost = s.g.target === 4 ? 4.6 : 4;
+      s.run(1);
+    };
+    for (let i = 0; i < 400; i++) step();
+    while (s.g.target < 4) step();
+    while (s.g.target === 4) step(); // acaba de fallar otra vez: lo que más espera
+    s.cost = 3;
+    s.run(32);
+    expect(s.g.target).toBe(4);
   });
 
   test('nunca baja de 1× por ir lento: a partir de ahí el juego va como pueda', () => {
