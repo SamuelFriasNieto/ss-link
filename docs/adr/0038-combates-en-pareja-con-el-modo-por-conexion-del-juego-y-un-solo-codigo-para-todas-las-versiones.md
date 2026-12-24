@@ -12,6 +12,8 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 **El combate es el que el juego ya trae para dos consolas conectadas contra dos entrenadores.** Un solo juego, el del retado, lo decide todo, y el otro lo sigue. El juego se lo daría al de la versión más alta del código de combate (cada uno manda la suya, paquete 24, y si empatan lleva el combate el retado): no todas las ediciones e idiomas tienen la misma (Diamante España, `0x120`; Perla Europa, `0x110`). Por eso los datos de ese paquete llegan a cero a los dos juegos (`wire.ts`).
 
+**Contra un entrenador solo, su equipo se reparte entre los dos lados,** porque este modo pide un equipo para cada uno (con un número impar, el primero lleva uno más). El juego solo busca relevo en el equipo del lado que se queda vacío, así que se lo pasamos nosotros (`relief.ts`, #317): al caer el último de un lado, entra en él el primero que espere en el otro, y en su sitio queda un debilitado. Si caen los dos y solo espera uno, se queda en su lado. Cada juego lo calcula por su cuenta con las órdenes del combate, que son las mismas y en el mismo orden para los dos: no se manda nada nuevo. Con una app anterior al otro lado el combate acaba igual; solo su panel del rival y parte de su experiencia pueden no cuadrar. Contra dos entrenadores, cada uno saca a los suyos.
+
 **Se ejecuta código nuestro dentro del juego**, en la memoria que declara libre, delante del de los amigos del mapa (ADR 0028):
 
 - **El conector:** ocho funciones de comunicación del juego se sustituyen. Lo que manda va a una cola y lo que llega se lo entrega el juego a sí mismo. Sin un combate en pareja contestan lo mismo que el juego sin conexión.
@@ -24,6 +26,8 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 - **Un combate con acompañante en cada juego,** pasando solo lo que elige cada uno: son dos combates calculados por separado, y una diferencia cualquiera daría resultados distintos.
 - **Tablas de direcciones por versión,** como LinkCable: solo valdría para las de la lista, y el usuario no quiere código ni datos distintos para cada una.
+- **Un solo equipo para los dos lados,** como en los dobles de un entrenador: con `MULTI`, el juego no mira a quién ha sacado ya el otro lado, y podría sacar dos veces al mismo.
+- **Mandar el relevo del retado al compañero:** un paquete nuevo haría que una app anterior diera al otro por ido (ADR 0057), y no hace falta.
 - **Volver al mapa por el camino del combate por conexión:** apunta el resultado en un historial que aquí no existe, y el juego se cuelga.
 - **Devolver sus datos al compañero desde fuera del juego:** si se llega tarde, su partida acaba con el nombre y el dinero del otro. Pasó en la prueba.
 

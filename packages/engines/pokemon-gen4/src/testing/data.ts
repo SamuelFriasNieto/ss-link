@@ -77,6 +77,8 @@ export interface TestData {
   roles: {
     approaching: Role<Trainer>;
     single: Role<{ trainer: number }>;
+    /** Cinco Pokémon o más. */
+    many: Role<{ trainer: number }>;
     defeat: Role<{ trainer: number }>;
     boss: Role<{ trainer: number; hard: number[]; harder: number[] }>;
     companion: Role<Companion>;

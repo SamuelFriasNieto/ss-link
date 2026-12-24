@@ -186,6 +186,7 @@ export const dp: TestData = {
     approaching: { trainer: 4, map: 344, x: 201, y: 750, size: 2, walk: 'RIGHT' },
     // El joven Teo, con un Starly.
     single: { trainer: 1 },
+    many: { trainer: 476 },
     // Cintia, en la Liga.
     defeat: { trainer: 267 },
     // El rival de la Ruta 203, con Turtwig: Starly y Turtwig, y de más, Buizel, Ponyta, Heracross y Munchlax.
