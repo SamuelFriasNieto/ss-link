@@ -1,5 +1,5 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, PARTY, PARTY_CARE, serveNames, serveSprites, SPRITES } from '@ss-link/family-pokemon';
+import { BATTLE, GAME_TEXT, LEARNSETS, PARTY, PARTY_CARE, serveLearnset, serveNames, serveSprites, SPRITES } from '@ss-link/family-pokemon';
 import type { HealResultMsg, StatusMsg, StatusPanelMessage } from '../messages';
 
 export const STATUS_PANEL_ID = 'status-panel';
@@ -21,7 +21,7 @@ const HEAL_NOTICE: Record<HealResultMsg['result'], { notice: string; failed?: tr
 
 /**
  * «Tu equipo»: cada 6 fotogramas lee el equipo y lo envía a su interfaz, o el motivo si no está; y los sprites y los
- * nombres del juego (ADR 0042) que pide ella. En combate, si `BATTLE` da tu bando, el equipo de combate (#127). Con
+ * nombres del juego (ADR 0042) que pide ella, y lo que aprende un Pokémon (ADR 0066). En combate, si `BATTLE` da tu bando, el equipo de combate (#127). Con
  * `PARTY_CARE` (ADR 0063), si se puede curar el equipo; al pedirlo la interfaz, lo pide al juego en cada fotograma hasta
  * que empieza, y avisa cuando lo ha hecho, si no se puede o si no llega a hacerlo.
  */
@@ -82,6 +82,7 @@ export const statusPanelLogic: FeaturePlugin = {
         if (typeof m !== 'object' || m === null || !('t' in m)) return;
         if (m.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), m.looks, (s) => channel.post(s));
         else if (m.t === 'names') sendNames();
+        else if (m.t === 'learnset' && !('moves' in m)) void serveLearnset(ctx.capabilities.get(LEARNSETS), m, (l) => channel.post(l));
         else if (m.t === 'heal') heal ??= { since: frameNow, started: false };
       }),
       ctx.events.on('frame', (n) => {

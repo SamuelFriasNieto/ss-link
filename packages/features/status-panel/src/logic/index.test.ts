@@ -1,7 +1,7 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
-import { BATTLE, type BattleReader, type BattleSide, type CareBlock, GAME_TEXT, lookOf, PARTY, PARTY_CARE, type PartyCare, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
+import { BATTLE, type BattleReader, type BattleSide, type CareBlock, GAME_TEXT, LEARNSETS, lookOf, PARTY, PARTY_CARE, type PartyCare, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import type { StatusMsg } from '../messages';
 import { statusPanelLogic } from './index';
 
@@ -178,6 +178,17 @@ describe('statusPanelLogic', () => {
     statusPanelLogic.activate(c);
     await ui({ t: 'names' });
     expect(posted.at(-1)).toEqual({ t: 'names', moves: null, abilities: null, items: null });
+  });
+
+  // Lo que aprende cada uno (ADR 0066): se lee solo si la interfaz lo pide.
+  test('contesta con lo que aprende el Pokémon que pide la interfaz', async () => {
+    const { c, posted, ui } = ctx();
+    const of = vi.fn(async () => []);
+    c.capabilities.provide(LEARNSETS, { of }, 'engine');
+    statusPanelLogic.activate(c);
+    expect(of).not.toHaveBeenCalled();
+    await ui({ t: 'learnset', species: 156, form: 0 });
+    expect(posted.at(-1)).toEqual({ t: 'learnset', species: 156, form: 0, moves: [] });
   });
 
   test('al desactivarse deja de enviar y de contestar', async () => {
