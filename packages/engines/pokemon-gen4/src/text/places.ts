@@ -18,8 +18,16 @@ export const SECTION_OF_MAP = [
   { print: 'b508 .... .... 2118 4341 4801 5a40 bd08 .... .... b508 .... .... 2118 4341 4801 5c40 bd08', reads: { literal: 10, column: 0, wide: true } },
 ];
 
-/** El sitio de cada mapa de los `maps` del juego, por número de mapa, o null si el código no tiene la función o la tabla no cabe. */
-export async function mapSections(rom: RomReader, maps: number): Promise<Uint16Array | null> {
+/** Un dato de la cabecera de cada mapa, por la columna donde está. */
+export interface MapHeaders {
+  u8(map: number, column: number): number;
+  u16(map: number, column: number): number;
+  /** El sitio lo lee cada juego con su tamaño. */
+  section(map: number): number;
+}
+
+/** La tabla de cabeceras de los `maps` del juego, o null si el código no tiene la función que la lee o la tabla no cabe. */
+export async function mapHeaders(rom: RomReader, maps: number): Promise<MapHeaders | null> {
   const arm9 = await openArm9(rom);
   if (!arm9) return null;
   const view = new MemoryView({ name: 'arm9', base: arm9.base, size: arm9.code.length }, arm9.code);
@@ -27,8 +35,16 @@ export async function mapSections(rom: RomReader, maps: number): Promise<Uint16A
   const fn = findAlternative(finder, SECTION_OF_MAP);
   if (!fn) return null;
   const { literal, column, wide } = fn.reads;
-  const table = finder.pointerAt(fn.at + literal);
-  const first = table === null ? null : table + column;
-  if (first === null || !view.contains(first, (maps - 1) * HEADER.size + 2)) return null;
-  return Uint16Array.from({ length: maps }, (_, map) => (wide ? view.u16(first + map * HEADER.size) : view.u8(first + map * HEADER.size))!);
+  const pointer = finder.pointerAt(fn.at + literal);
+  const table = pointer === null ? null : pointer + column - HEADER.section;
+  if (table === null || !view.contains(table, maps * HEADER.size)) return null;
+  const u8 = (map: number, at: number) => view.u8(table + map * HEADER.size + at)!;
+  const u16 = (map: number, at: number) => view.u16(table + map * HEADER.size + at)!;
+  return { u8, u16, section: (map) => (wide ? u16 : u8)(map, HEADER.section) };
+}
+
+/** El sitio de cada mapa, por número de mapa, o null sin la tabla. */
+export async function mapSections(rom: RomReader, maps: number): Promise<Uint16Array | null> {
+  const headers = await mapHeaders(rom, maps);
+  return headers && Uint16Array.from({ length: maps }, (_, map) => headers.section(map));
 }

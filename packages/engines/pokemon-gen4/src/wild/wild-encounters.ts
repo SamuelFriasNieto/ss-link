@@ -1,9 +1,10 @@
 // WILD_ENCOUNTERS (ADR 0060): los salvajes del mapa actual, de la tabla que el juego tiene cargada. Solo lee. De la misma
 // tabla salen los huecos para el segundo salvaje en pareja (ADR 0050).
 import { type Memory, type RomReader, unavailable } from '@ss-link/core';
-import type { WildEncounters, WildHere, WildItem } from '@ss-link/family-pokemon';
+import type { WildArea, WildEncounters, WildHere, WildItem } from '@ss-link/family-pokemon';
 import type { WildSlots } from '../duo-battle/wild';
 import type { Program } from '../game';
+import { loadAllEncounters } from './all-encounters';
 import { ENCOUNTERS, johtoSlots, readEncounters } from './encounters';
 import { loadHeldItems } from './items';
 import { readSinnohEncounters, SINNOH, sinnohSlots } from './sinnoh-table';
@@ -54,6 +55,16 @@ export const johtoTable = (hour: () => number): WildDeps['table'] => ({
   read: (table) => readEncounters(table, hour()),
   slots: (table) => johtoSlots(table, hour()),
 });
+
+/** Los de todos los mapas, leídos una vez y compartiendo la lectura en curso. Nunca rechaza: un fallo es null y se reintenta. */
+function allOnce(load: () => Promise<WildArea[] | null>): () => Promise<WildArea[] | null> {
+  let known: Promise<WildArea[] | null> | null = null;
+  return () =>
+    (known ??= load().catch(() => {
+      known = null;
+      return null;
+    }));
+}
 
 /** Lo que se lee de la ROM una sola vez, al pedirlo: una ROM sin esos datos no los tendrá después. */
 function once<T>(load: (() => Promise<T | null>) | null): () => T | null {
@@ -110,7 +121,7 @@ export function wildOf(game: Program, { memory, region, rom, field, block, hour 
     items: once(rom && archives ? () => loadHeldItems(rom, archives.personal) : null),
   };
   return {
-    encounters: wildEncounters(deps),
+    encounters: { ...wildEncounters(deps), ...(rom ? { all: allOnce(() => loadAllEncounters(rom, game)) } : {}) },
     slots(at) {
       const table = loadedTable(deps, at);
       return table && deps.table.slots(table, at);

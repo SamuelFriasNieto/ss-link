@@ -1,5 +1,6 @@
 import type { EngineMatch } from '@ss-link/core';
 import raw from './games/hgss/game.json';
+import soulSilver from './games/hgss/soul-silver.json';
 import dp from './games/dp/game.json';
 import pearl from './games/dp/pearl.json';
 import pt from './games/pt/game.json';
@@ -54,7 +55,7 @@ const structures = {
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams'] as const;
+const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges', 'commands'];
 
 function natural(value: unknown, key: string) {
@@ -232,11 +233,11 @@ function complete(program: Program): Game {
   return program;
 }
 
-/** HeartGold y SoulSilver, que comparten programa. Los datos no cambian al activar otra sesión. */
+/** HeartGold y SoulSilver, que comparten programa: en `soul-silver.json`, las rutas que en la suya son otras. Los datos no cambian al activar otra sesión. */
 export const game = complete(parseGame(raw));
 const platinum = parseGame(pt);
 /** Diamante y Perla, también un solo programa: en `pearl.json`, las rutas que en la ROM de Perla son otras. */
-const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum], ['diamond', parseGame(dp)],
+const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', parseGame({ ...raw, archives: { ...raw.archives, ...soulSilver.archives } })], ['platinum', platinum], ['diamond', parseGame(dp)],
   ['pearl', parseGame({ ...dp, archives: { ...dp.archives, ...pearl.archives } })]]);
 
 export function dataFor(id: string): Program {

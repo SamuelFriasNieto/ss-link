@@ -11,7 +11,8 @@ test('la versión y el prefijo remiten al mismo programa', () => {
   for (const version of loadVersions()) {
     expect(dataFor(version.gameId).saveLayout).toEqual(version.saveBlock);
   }
-  expect(dataFor('soul-silver')).toBe(dataFor('heart-gold'));
+  const [soulSilver, heartGold] = [dataFor('soul-silver'), dataFor('heart-gold')];
+  expect({ ...soulSilver, archives: { ...soulSilver.archives, encounters: heartGold.archives!.encounters } }).toEqual(heartGold);
   expect(dataFor('platinum').world).toBe('sinnoh');
   expect(() => dataFor('otro')).toThrow();
 });
@@ -24,11 +25,11 @@ test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emp
   expect(diamond.rules).not.toBe(platinum.rules);
 });
 
-test('Perla es el programa de Diamante: solo cambia dónde están en su ROM los datos de cada especie', () => {
+test('Perla es el programa de Diamante: solo cambia dónde están en su ROM los datos de cada especie y las tablas de salvajes', () => {
   const [diamond, pearl] = [dataFor('diamond'), dataFor('pearl')];
   expect(pearl.archives?.personal).toBe('poketool/personal_pearl/personal.narc');
   expect(diamond.archives?.personal).toBe('poketool/personal/personal.narc');
-  expect({ ...pearl, archives: { ...pearl.archives, personal: diamond.archives?.personal } }).toEqual(diamond);
+  expect({ ...pearl, archives: { ...pearl.archives, personal: diamond.archives?.personal, encounters: diamond.archives?.encounters } }).toEqual(diamond);
 });
 
 test('en Diamante se ofrecen el mapa, la historia y los combates en pareja, contra entrenadores y contra salvajes', () => {
