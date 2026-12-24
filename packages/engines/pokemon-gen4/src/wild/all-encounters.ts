@@ -56,7 +56,9 @@ function byPeriod(read: (hour: number) => WildHere | null): WildAreaGroup[] | nu
 /** Los de Sinnoh: el enjambre, solo donde el juego lo pone, y los Pokémon del día, todos los que pueden tocar en ese mapa. */
 function sinnohGroups(table: Uint8Array, map: number, data: WildSpecial | undefined, lists: DailyLists | null): WildAreaGroup[] | null {
   const read = (special: Special) => byPeriod((hour) => readSinnohEncounters(table, hour, special));
-  const groups = read(NOTHING_SPECIAL)?.filter((g) => g.variant !== 'swarm' || data?.swarmMaps.includes(map));
+  // En el Gran Pantano siempre hay Pokémon del día: lo que trae la tabla en sus huecos no sale nunca (especie 0, hueco vacío).
+  const always = data?.marshMaps.includes(map) ? { swarm: false, daily: [0, 0] } : NOTHING_SPECIAL;
+  const groups = read(always)?.filter((g) => g.variant !== 'swarm' || data?.swarmMaps.includes(map));
   if (!groups || !data || !lists) return groups ?? null;
   const daily = new Map<number, WildMon>();
   for (const option of dailyOptions(data, map, lists)) {

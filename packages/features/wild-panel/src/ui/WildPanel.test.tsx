@@ -2,7 +2,7 @@
 import type { UiChannel } from '@ss-link/core';
 import { useEvYields } from '@ss-link/family-pokemon/ui';
 import { resetEvYieldsForTests, resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
-import { act, cleanup, render, renderHook, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { WildPanelMessage } from '../messages';
 import { WildPanel } from './WildPanel';
@@ -141,5 +141,67 @@ describe('los puntos de esfuerzo que da cada especie', () => {
     const set = renderHook(() => useEvYields()).result.current[1];
     act(() => set(false));
     expect(document.querySelector('.mon-ev')).toBeNull();
+  });
+});
+
+describe('el buscador', () => {
+  const AREAS: WildPanelMessage = {
+    t: 'areas',
+    areas: [
+      { place: 'Ruta 45', groups: [{ method: 'grass', period: 'night', mons: [{ species: 207, min: 23, max: 25, chance: 30, items: [] }] }, { method: 'grass', period: 'day', mons: [{ species: 74, min: 23, max: 23, chance: 100, items: [] }] }] },
+      { place: null, groups: [{ method: 'grass', variant: 'swarm', mons: [{ species: 207, min: 9, max: 9, chance: 40, items: [{ item: 155, chance: 5 }] }] }] },
+    ],
+  };
+  const open = () => {
+    const c = channel();
+    render(<WildPanel channel={c.ch} />);
+    c.send({ ...ROUTE, search: true } as WildPanelMessage);
+    const type = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar en todos los mapas' }), { target: { value } });
+    return { ...c, type };
+  };
+
+  test('solo si el motor sabe buscar', () => {
+    const { ch, send } = channel();
+    render(<WildPanel channel={ch} />);
+    send(ROUTE);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  test('al escribir pide los mapas una vez, y sus resultados sustituyen a los del mapa', () => {
+    const { asked, send, type } = open();
+    const requests = () => asked.filter((m) => 't' in m && m.t === 'areas');
+    expect(requests()).toEqual([]);
+    type('gl');
+    expect(screen.getByText('Leyendo los mapas…')).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Hierba' })).toBeNull();
+    send(AREAS);
+    type('gligar');
+    expect(requests()).toHaveLength(1);
+    expect(screen.getAllByRole('list').map((l) => [l.getAttribute('aria-label'), l.textContent])).toEqual([
+      ['Sitio sin nombre', 'Gligar1 Def.Hierba · EnjambreBaya Aranja 5 %Nv. 940 %'],
+      ['Ruta 45', 'Gligar1 Def.Hierba · NocheNv. 23–2530 %'],
+    ]);
+    expect(asked).toContainEqual({ t: 'sprites', looks: [{ species: 207, form: 0, egg: false }] });
+    type('');
+    expect(screen.getByRole('list', { name: 'Hierba' })).toBeTruthy();
+  });
+
+  test('con una letra pide otra; sin resultados dice qué no mira', () => {
+    const { send, type } = open();
+    type('g');
+    send(AREAS);
+    expect(screen.getByText('Escribe al menos dos letras.')).toBeTruthy();
+    type('heracross');
+    expect(screen.getByText(/No sale en ninguna tabla de encuentros/)).toBeTruthy();
+  });
+
+  test('si no se pueden leer lo dice, y al volver a buscar los pide otra vez', () => {
+    const { asked, send, type } = open();
+    type('gligar');
+    send({ t: 'areas', areas: null });
+    expect(screen.getByText('No se pueden leer los salvajes de la ROM.')).toBeTruthy();
+    type('');
+    type('gl');
+    expect(asked.filter((m) => 't' in m && m.t === 'areas')).toHaveLength(2);
   });
 });

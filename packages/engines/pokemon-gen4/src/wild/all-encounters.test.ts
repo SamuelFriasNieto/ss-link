@@ -128,6 +128,15 @@ describe('Sinnoh', () => {
       [[47, 46].map((species) => ({ species, min: 26, max: 27, chance: 10, items: [] }))],
     ]);
   });
+
+  test('en el Gran Pantano, lo que trae la tabla en los huecos del día no sale nunca', async () => {
+    const table = sinnoh();
+    for (const i of [6, 7]) new DataView(table.buffer).setUint32(SINNOH.land + i * 8 + 4, SENTRET, true);
+    const areas = await loadAllEncounters(romOf(game, { [gardenMap]: 0, [marshMaps[0]]: 0 }, [table], lists), game);
+    const grass = (i: number) => areas?.[i].groups.find((g) => !g.variant)?.mons.map((m) => [m.species, m.chance]);
+    expect(grass(0)).toEqual([[PIDGEY, 90], [SENTRET, 10]]); // el Jardín Trofeo, sin la Pokédex Nacional
+    expect(grass(1)).toEqual([[PIDGEY, 90]]);
+  });
 });
 
 test('cada edición lee las suyas', () => {

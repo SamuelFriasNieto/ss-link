@@ -1,6 +1,6 @@
-import type { NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WildHere } from '@ss-link/family-pokemon';
+import type { NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WildArea, WildHere } from '@ss-link/family-pokemon';
 
-/** De las especies del mapa, las que la Pokédex de la partida tiene capturadas y vistas (ADR 0061). */
+/** De las especies del mapa (y de las del buscador, desde que se piden), las que la Pokédex de la partida tiene capturadas y vistas (ADR 0061). */
 export interface WildDex {
   caught: number[];
   /** Incluye las capturadas. */
@@ -9,9 +9,24 @@ export interface WildDex {
 
 /**
  * Lo que la lógica (motor) envía a la interfaz: los salvajes del mapa actual con el nombre del sitio (null si no se
- * sabe) y lo que hay de ellos en la Pokédex (null si no se puede leer), o por qué aún no los hay.
+ * sabe), lo que hay de ellos en la Pokédex (null si no se puede leer) y si se puede buscar en todos los mapas, o por qué
+ * aún no los hay.
  */
-export type WildMsg = (WildHere & { place: string | null; dex: WildDex | null }) | { reason: string };
+export type WildMsg = (WildHere & { place: string | null; dex: WildDex | null; search?: true }) | { reason: string };
 
-/** Todo lo que va por el canal, en los dos sentidos: los salvajes, y los nombres del juego (ADR 0042) y los sprites (ADR 0035) que pide la interfaz. */
-export type WildPanelMessage = WildMsg | NamesMsg | NamesRequest | SpriteMsg | SpriteRequest;
+/** Los salvajes de un mapa, con el nombre de su sitio (null si no se sabe). */
+export type NamedArea = Omit<WildArea, 'mapId'> & { place: string | null };
+
+/** De la interfaz a la lógica: los salvajes de todos los mapas, para el buscador. */
+export interface AreasRequest {
+  t: 'areas';
+}
+
+/** De la lógica a la interfaz: los de todos los mapas, o null si no se pueden leer. */
+export interface AreasMsg {
+  t: 'areas';
+  areas: NamedArea[] | null;
+}
+
+/** Todo lo que va por el canal, en los dos sentidos: los salvajes, los de todos los mapas (el buscador), y los nombres del juego (ADR 0042) y los sprites (ADR 0035) que pide la interfaz. */
+export type WildPanelMessage = WildMsg | AreasMsg | AreasRequest | NamesMsg | NamesRequest | SpriteMsg | SpriteRequest;
