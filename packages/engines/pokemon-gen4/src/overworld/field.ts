@@ -7,7 +7,7 @@ import type { Camera, Vec } from './screen';
 
 // Desplazamientos dentro de cada estructura, los comunes a la generación (`game.test.ts` comprueba que lo son).
 /** `Camera`: la perspectiva, y desde dónde, hacia dónde y con qué «arriba» mira (`fx32`). */
-const CAMERA = game.camera;
+export const CAMERA = game.camera;
 const FEMALE = 1;
 const LOCATION = game.location;
 const MANAGER = game.manager;
@@ -70,6 +70,8 @@ export interface Field {
   characters: MapCharacter[];
   /** La cámara con la que se dibuja el mapa, o null si no cuadra. */
   camera: Camera | null;
+  /** Dónde está esa cámara. */
+  cameraAt: number;
   /** Null en un juego en el que no te sigue ninguno. */
   followMon: FollowMon | null;
 }
@@ -138,6 +140,7 @@ export function readField(memory: Memory, region: string, fieldPointer: number, 
     location: { x: location.u32(locationAt + LOCATION.x)! | 0, z: location.u32(locationAt + LOCATION.z)! | 0 },
     characters,
     camera: readCamera(part, field.u32(at + FIELD.camera)!),
+    cameraAt: field.u32(at + FIELD.camera)!,
     followMon: FOLLOW_MON ? readFollowMon(field, at + FIELD.followMon, FOLLOW_MON) : null,
   };
 }

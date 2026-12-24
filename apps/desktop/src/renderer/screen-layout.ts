@@ -47,11 +47,18 @@ export function presetOf({ direction, split, swapped }: Arrangement): PresetId {
 /** Cada pantalla pasa al hueco de la otra, con su tamaño. */
 export const swap = (a: Arrangement): Arrangement => ({ ...a, split: 100 - a.split, swapped: !a.swapped });
 
-/** Una caja por pantalla, en el orden de `screens`: pegadas, centradas, sin deformar y tan grandes como deje `size` (%). */
-export function placeScreens(space: { width: number; height: number }, screens: ScreenArea[], a: Arrangement, size: number): Box[] {
+/** La pantalla principal, la que se ensancha con la panorámica: la primera que no es táctil. */
+export const mainScreen = (screens: readonly ScreenArea[]): number => screens.findIndex((s) => !s.touch);
+
+/**
+ * Una caja por pantalla, en el orden de `screens`: pegadas, centradas, sin deformar y tan grandes como deje `size` (%).
+ * Con `wide`, la de la principal tiene esa proporción, a la misma altura (ADR 0064).
+ */
+export function placeScreens(space: { width: number; height: number }, screens: ScreenArea[], a: Arrangement, size: number, wide: number | null = null): Box[] {
+  const main = wide === null ? -1 : mainScreen(screens);
   const two = screens.length === 2;
   const weight = (i: number) => (two ? (i === 0 ? a.split : 100 - a.split) / 100 : 1);
-  const items = screens.map((s, i) => ({ i, width: s.width * weight(i), height: s.height * weight(i) }));
+  const items = screens.map((s, i) => ({ i, width: (i === main ? s.height * wide! : s.width) * weight(i), height: s.height * weight(i) }));
   if (two && a.swapped) items.reverse();
 
   const sum = (of: (b: { width: number; height: number }) => number) => items.reduce((n, b) => n + of(b), 0);
@@ -73,6 +80,13 @@ export function placeScreens(space: { width: number; height: number }, screens: 
     boxes[item.i] = toPixels(left, top, width, height);
   }
   return boxes;
+}
+
+/** La caja de una imagen de esa proporción, centrada en `slot` y tan grande como quepa. */
+export function fitInside(slot: Box, ratio: number): Box {
+  const width = Math.min(slot.width, slot.height * ratio);
+  const height = width / ratio;
+  return toPixels(slot.left + (slot.width - width) / 2, slot.top + (slot.height - height) / 2, width, height);
 }
 
 /** Se redondean los bordes, no el ancho: así dos pantallas pegadas siguen pegadas. */

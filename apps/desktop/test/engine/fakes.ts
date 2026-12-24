@@ -131,13 +131,13 @@ export function romWithCode(code: string): Uint8Array {
   return rom;
 }
 
-export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; system?: Partial<SystemPlugin>; coreVersion?: string } = {}) {
+export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; system?: Partial<SystemPlugin>; engines?: Plugins['engines']; coreVersion?: string } = {}) {
   let scheduled = 0;
   const emulator = new FakeEmulator();
   const storage = new FakeStorage();
   const posted: FromEngine[] = [];
   let now = 0;
-  const plugins: Plugins = { systems: [{ ...ndsSystem, ...opts.system }], families: [pokemonFamily], engines: [gen4Engine], features: opts.features ?? [] };
+  const plugins: Plugins = { systems: [{ ...ndsSystem, ...opts.system }], families: [pokemonFamily], engines: opts.engines ?? [gen4Engine], features: opts.features ?? [] };
   const host = new EngineHost({
     emulator,
     storage,

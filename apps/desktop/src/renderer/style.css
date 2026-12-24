@@ -390,6 +390,12 @@ main {
   background: #000;
 }
 
+#game .wide-sides {
+  /* El hueco de la panorámica (ADR 0064): se ve a los lados cuando la imagen va en 4:3. */
+  position: absolute;
+  background: #000;
+}
+
 /* Lo que las funcionalidades dibujan encima del juego (ADR 0048): todo el hueco, transparente y sin recibir el ratón. */
 #game canvas.game-overlay {
   inset: 0;
@@ -1562,6 +1568,18 @@ p.mon-card-nature {
 
 .mon-fields:disabled {
   color: var(--disabled);
+}
+
+.wide-view {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.wide-view > div {
+  display: flex;
+  gap: 16px;
+  margin: 8px 0;
 }
 
 .themes {

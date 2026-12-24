@@ -1,7 +1,8 @@
 import { RoomClient } from '@ss-link/adapter-network-websocket';
 import type { PlacedScreen } from '@ss-link/core';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { SPEEDS, type FromEngine } from '../engine/protocol';
+import { flushSync } from 'react-dom';
+import { SPEEDS, WIDE_RATIOS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
 import { Audio } from './audio';
 import { ChatPanel } from './Chat';
@@ -9,6 +10,7 @@ import { ControlsTab } from './ControlsTab';
 import { emoteOf, loadControls, saveControls } from './controls';
 import { debugInfo, DEV_VERSION } from './debug-info';
 import { DebugTab } from './DebugTab';
+import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
 import { features as featureUis, IN_ROOM, IN_SETTINGS, OVER_GAME } from './features';
 import { FrameQueue } from './frame-queue';
@@ -80,6 +82,8 @@ export function App() {
   /** La velocidad de `--speed` (pruebas): manda sobre la guardada, sin tocarla, hasta que se elige otra. */
   const [devSpeed, setDevSpeed] = useState<number | null>(null);
   const settings: Settings = devSpeed === null ? saved : { ...saved, speed: devSpeed };
+  /** La proporción de la imagen que se está viendo (ADR 0064). */
+  const [shownWide, setShownWide] = useState<number | null>(null);
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
   const { notices, notify, clear: clearNotices } = useNotices();
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
@@ -170,6 +174,8 @@ export function App() {
     const refresh = (at: number) => {
       next = requestAnimationFrame(refresh); // lo primero: si algo de lo que sigue falla, el próximo refresco llega igual
       const image = images.next();
+      // En este mismo refresco: si la imagen y su tamaño no cambiaran a la vez, se vería un salto.
+      if (image) flushSync(() => setShownWide(image.wide));
       if (image) showFrame(image, (rgba, width, height) => paintScreens(new ImageData(rgba, width, height), screens.current, canvases.current), ack);
       client.send({ t: 'refresh', at }); // después de confirmar: si no, el motor contaría esa imagen como pendiente
     };
@@ -214,6 +220,10 @@ export function App() {
   useEffect(() => {
     if (started) client?.send({ t: 'clock', time: settings.timeOfDay });
   }, [client, started, settings.timeOfDay]);
+
+  useEffect(() => {
+    if (started) client?.send({ t: 'wide', ratio: settings.wide });
+  }, [client, started, settings.wide]);
 
   function change(patch: Partial<Settings>) {
     if (patch.speed !== undefined) {
@@ -373,6 +383,8 @@ export function App() {
           screens={session?.screens ?? []}
           arrangement={settings}
           size={settings.size}
+          wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
+          shownWide={shownWide}
           notices={notices}
           error={error}
           box={game}
@@ -442,7 +454,7 @@ export function App() {
             { id: 'game', label: 'Juego', content: <GameTab>{Object.keys(IN_SETTINGS).filter(available).map(id => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
             { id: 'layout', label: 'Disposición', content: <LayoutTab settings={settings} onChange={change} /> },
             { id: 'theme', label: 'Tema', content: <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} /> },
-            { id: 'video', label: 'Vídeo', content: null },
+            { id: 'video', label: 'Vídeo', content: <VideoTab wide={settings.wide} canWiden={session && session.canWiden} onPick={(wide) => change({ wide })} /> },
             { id: 'debug', label: 'Depuración', content: <DebugTab info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName })} /> },
           ]}
           onClose={() => {

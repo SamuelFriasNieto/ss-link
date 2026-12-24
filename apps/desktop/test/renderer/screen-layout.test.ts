@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { placeScreens, PRESETS, presetOf, swap, withPreset, type Arrangement } from '../../src/renderer/screen-layout';
+import { fitInside, placeScreens, PRESETS, presetOf, swap, withPreset, type Arrangement } from '../../src/renderer/screen-layout';
 
 const DS = [
   { x: 0, y: 0, width: 256, height: 192, touch: false },
@@ -103,5 +103,33 @@ describe('las disposiciones del desplegable', () => {
       expect(touch2).toEqual(top);
       expect(swap(swap(a))).toEqual(a);
     }
+  });
+});
+
+describe('panorámica (ADR 0064)', () => {
+  const WIDE = 16 / 9;
+  const wide = (a: Arrangement, width: number, height: number) => placeScreens({ width, height }, DS, a, 100, WIDE);
+
+  test('la pantalla que no es táctil gana ancho, y la táctil no se deforma', () => {
+    const [top, touch] = wide(stacked, 2000, 768);
+    expect(top).toEqual({ left: 659, top: 0, width: 682, height: 384 });
+    expect(touch).toEqual({ left: 744, top: 384, width: 512, height: 384 });
+  });
+
+  test('si no cabe a lo ancho, todo se reduce hasta caber', () => {
+    const [top, touch] = wide(side, 1000, 800);
+    expect(top.left).toBe(0);
+    expect(right(touch)).toBe(1000);
+    expect(top.width / top.height).toBeCloseTo(WIDE, 1);
+    expect(touch.width / touch.height).toBeCloseTo(4 / 3, 1);
+  });
+
+  test('una imagen de otra proporción se centra en su hueco, a toda la altura', () => {
+    expect(fitInside({ left: 659, top: 0, width: 682, height: 384 }, 4 / 3)).toEqual({ left: 744, top: 0, width: 512, height: 384 });
+    expect(fitInside({ left: 10, top: 20, width: 512, height: 384 }, 4 / 3)).toEqual({ left: 10, top: 20, width: 512, height: 384 });
+  });
+
+  test('una más ancha que su hueco se queda dentro', () => {
+    expect(fitInside({ left: 0, top: 0, width: 512, height: 384 }, 2)).toEqual({ left: 0, top: 64, width: 512, height: 256 });
   });
 });

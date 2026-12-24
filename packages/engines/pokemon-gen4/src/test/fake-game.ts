@@ -22,6 +22,9 @@ const MATRIX = 0x022a0a00;
 const STACK = 0x027e3000;
 const TASK = 0x022a0b00;
 const CAMERA = 0x022a0c00;
+/** `Camera_ApplyPerspectiveType`, que lleva dónde está la matriz con la que se dibuja, y esa matriz. */
+const CAMERA_CODE = 0x02023462;
+export const PROJECTION = 0x021da4e4;
 /** La cámara de SoulSilver España en la Ruta 29: desde dónde mira, respecto a lo que mira (el protagonista). */
 const CAMERA_FROM: [number, number, number] = [0, 0x1f45ac, 0x1b845d];
 const SCRIPT = { env: 0x022b0000, contexts: 0x022b0200, files: 0x022b1000, fileRoom: 0x1000 };
@@ -85,6 +88,12 @@ export class FakeGame {
     this.w(FIELD_CODE + 20, FIELD_POINTER);
     code(CREATE, createCode ?? (program.followMon ? CREATE_CODE : CREATE_CODE_PT));
     code(REMOVE, 'b538 1c04 f000 ff36 1c05 1c20 f001 f80c 0429 0c09 f7e2 fb2e 1c20 f7ff ffd8 bd38');
+    code(CAMERA_CODE, '4809 425a 9003 1c20 f0a9 ea96 4907 2050 6fca 3544 4382 67ca 2001 7028 4804 2100 6001 b004 bd70');
+    this.w(0x02023488, PROJECTION);
+    this.w(0x0202348c, PROJECTION + 0x78);
+    this.w(PROJECTION, 0x547c);
+    this.w(PROJECTION + 20, 0x70a4);
+    this.w(PROJECTION + 0xf4, 0x51);
     this.w(0x023ffda0, FREE.from);
     this.w(0x023ffdc4, FREE.to);
     if (program.followMon) writeFakeFollowerCode((at, v) => this.dv.setUint16(at - MAIN.base, v, true), this.w, { without: withoutFollower });
@@ -161,6 +170,19 @@ export class FakeGame {
     [map, 0xffffffff, x, z, 1].forEach((v, i) => this.w(LOCATION + i * 4, v));
     this.put(255, 1, 0, x, z, 1);
     this.aim();
+  }
+
+  /** La proporción de la cámara del mapa (`fx32`). */
+  get aspect(): number {
+    return this.r(CAMERA + 8);
+  }
+  set aspect(v: number) {
+    this.w(CAMERA + 8, v);
+  }
+
+  /** Una versión en la que la función de la cámara es otra. */
+  eraseCameraCode(): void {
+    this.w(CAMERA_CODE - 2, 0);
   }
 
   /** Dónde está un personaje en el mapa 3D (`fx32`): el centro de su casilla, a la altura del suelo. */

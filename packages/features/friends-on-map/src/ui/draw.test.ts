@@ -89,6 +89,14 @@ describe('drawOverlay', () => {
     expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(10 * 2, 5); // la pantalla va al doble
   });
 
+  test('con la pantalla ensanchada (ADR 0064) cae en su sitio, y no se agranda', () => {
+    const { p, points } = pen();
+    const wide = { ...top, width: 683 };
+    drawOverlay(p, { ...empty, arrows: [{ screen: 0, x: 128, y: 96, edge: true, angle: Math.PI / 2, color: '#f00' }] }, [wide], 1);
+    const xs = points.map(([x]) => x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(10 * 2, 5);
+  });
+
   test('todos los emotes tienen símbolo', () => {
     expect(Object.keys(GLYPHS).sort()).toEqual(['check', 'cross', 'dots', 'exclamation', 'heart', 'question', 'smile', 'zzz']);
   });

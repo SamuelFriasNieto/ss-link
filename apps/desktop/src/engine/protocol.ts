@@ -19,6 +19,10 @@ export const STATE_SLOTS = 4;
 export const DAY_TIMES = { morning: 8, day: 13, evening: 18, night: 22 } as const;
 export type DayTime = keyof typeof DAY_TIMES;
 
+/** Las proporciones de la panorámica (ADR 0064): ancho entre alto de la pantalla principal. */
+export const WIDE_RATIOS = { '16:10': 16 / 10, '16:9': 16 / 9 } as const;
+export type WideRatio = keyof typeof WIDE_RATIOS;
+
 /** Los huecos de estados: cuándo se guardó cada uno (null: vacío), y si se puede deshacer la última carga. */
 export interface StatesInfo {
   slots: (number | null)[];
@@ -39,26 +43,29 @@ export type FromWindow =
   | { t: 'state'; action: 'undo' }
   /** La hora del juego: fija en una franja del día, o null para seguir a la del PC (ADR 0026). */
   | { t: 'clock'; time: DayTime | null }
+  /** Enseñar más mundo a los lados (ADR 0064), o null para la imagen de siempre. */
+  | { t: 'wide'; ratio: WideRatio | null }
   | { t: 'plugin'; id: string; msg: unknown }
   /** La sala que lleva la ventana (ADR 0013): quién hay y lo que llega. El motor lo vuelve a validar. */
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, clock: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, clock: true, wide: true, plugin: true, room: true, net: true };
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;
 
 export type FromEngine =
   | { t: 'av'; av: AvInfo }
-  | { t: 'frame'; rgba: ArrayBuffer; width: number; height: number }
+  /** `wide`: la proporción con la que hay que enseñar la pantalla principal (ADR 0064); null, la suya. */
+  | { t: 'frame'; rgba: ArrayBuffer; width: number; height: number; wide: number | null }
   | { t: 'audio'; samples: ArrayBuffer }
   /** Una vez por segundo: a qué velocidad va de verdad el juego (puede no llegar a la elegida). */
   | { t: 'speed'; real: number }
   /**
    * `hello`: el anuncio de juego que la ventana manda a la sala. `keepsSound`: con este juego, el sonido se puede quedar
    * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay. `states`: los huecos de
-   * estados de esta ROM.
+   * estados de esta ROM. `canWiden`: el juego sabe enseñar más mundo a los lados (ADR 0064).
    */
   | {
       t: 'session';
@@ -69,6 +76,7 @@ export type FromEngine =
       hello: PeerHello;
       keepsSound: boolean;
       screens: ScreenArea[];
+      canWiden: boolean;
       savedAt: number | null;
       states: StatesInfo;
     }

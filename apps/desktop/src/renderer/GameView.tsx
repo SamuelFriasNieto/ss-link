@@ -2,7 +2,7 @@
 import type { PlacedScreen, ScreenArea } from '@ss-link/core';
 import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Notice } from './notices';
-import { placeScreens, type Arrangement } from './screen-layout';
+import { fitInside, mainScreen, placeScreens, type Arrangement, type Box } from './screen-layout';
 
 export interface GameViewProps {
   /** Las pantallas de la consola; vacío si no hay juego. */
@@ -10,6 +10,10 @@ export interface GameViewProps {
   arrangement: Arrangement;
   /** Cuánto del hueco ocupan, en %. */
   size: number;
+  /** Con la panorámica elegida (ADR 0064), la proporción del hueco de la pantalla principal; null sin ella. */
+  wide: number | null;
+  /** La proporción que lleva la imagen de ahora; null: la suya. */
+  shownWide: number | null;
   notices: Notice[];
   /** Solo a pantalla completa: fuera ya sale bajo la barra. */
   error: string | null;
@@ -19,7 +23,7 @@ export interface GameViewProps {
   over?: (screens: PlacedScreen[], size: { width: number; height: number }) => ReactNode;
 }
 
-export function GameView({ screens, arrangement, size, notices, error, box, canvases, over }: GameViewProps) {
+export function GameView({ screens, arrangement, size, wide, shownWide, notices, error, box, canvases, over }: GameViewProps) {
   const [space, setSpace] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setSpace({ width: e.contentRect.width, height: e.contentRect.height }));
@@ -34,10 +38,15 @@ export function GameView({ screens, arrangement, size, notices, error, box, canv
     return () => document.removeEventListener('fullscreenchange', changed);
   }, [box]);
 
-  const boxes = screens.length ? placeScreens(space, screens, arrangement, size) : [];
+  const slots = screens.length ? placeScreens(space, screens, arrangement, size, wide) : [];
+  // El hueco ancho no cambia al entrar en un combate o en un menú: la imagen se queda en medio, con negro a los lados.
+  const main = wide === null ? -1 : mainScreen(screens);
+  const sides: Box | undefined = slots[main];
+  const boxes = slots.map((slot, i) => (i === main ? fitInside(slot, shownWide ?? screens[i].width / screens[i].height) : slot));
   return (
     <div id="game" ref={box} tabIndex={-1}>
       {screens.length === 0 && <p className="muted">Carga una ROM para empezar a jugar</p>}
+      {sides && <div className="wide-sides" style={{ ...sides }} />}
       {screens.map((s, i) => (
         <canvas
           key={i}

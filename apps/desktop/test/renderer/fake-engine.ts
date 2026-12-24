@@ -50,6 +50,7 @@ export const sessionOf = (over: Partial<Session> = {}): Session => ({
   hello: { systemId: 'nds', familyId: null, engineId: null, versionId: null, label: 'SoulSilver', familyWire: null, features: [] },
   keepsSound: true,
   screens: DS,
+  canWiden: false,
   savedAt: null,
   states: { slots: [null, null, null, null], canUndo: false },
   ...over,
