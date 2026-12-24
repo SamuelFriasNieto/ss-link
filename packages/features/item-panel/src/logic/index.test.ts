@@ -14,9 +14,9 @@ function setup() {
   ports.set(UI_BRIDGE, bridge);
   const events = new EventBus<CoreEvents>();
   const capabilities = new CapabilityRegistry();
-  const state = { here: [POTION] as MapItem[] | Unavailable, mapId: 36, x: 41, y: 20 };
+  const state = { here: [POTION] as MapItem[] | Unavailable, mapId: 36 as number | null, x: 41, y: 20 };
   capabilities.provide(MAP_ITEMS, { here: () => state.here }, 'engine');
-  capabilities.provide(POSITION, { read: () => ({ world: 'johto', mapId: state.mapId, x: state.x, y: state.y }) }, 'engine');
+  capabilities.provide(POSITION, { read: () => (state.mapId === null ? unavailable('Sin partida') : { world: 'johto', mapId: state.mapId, x: state.x, y: state.y }) }, 'engine');
   capabilities.provide(GAME_TEXT, { names: async () => null, place: async (id: number) => (id === 36 ? 'Ruta 32' : null) }, 'engine');
   const ctx: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
   const active = itemPanelLogic.activate(ctx);
@@ -73,6 +73,15 @@ test('si los de otro mapa no llegan en un par de segundos, el motivo, y no los d
   expect(last()).toMatchObject({ place: 'Ruta 32' });
   await frames(30);
   expect(last()).toEqual({ reason: 'No se pueden leer los objetos de este mapa' });
+});
+
+test('si tampoco se sabe dónde está el jugador, los últimos siguen: nada dice que haya cambiado de mapa', async () => {
+  const { state, frames, last } = setup();
+  await frames(30);
+  state.here = unavailable('No hay mapa en marcha');
+  state.mapId = null;
+  await frames(300);
+  expect(last()).toEqual({ items: [POTION], place: 'Ruta 32', at: null });
 });
 
 test('contesta los nombres del juego, y al quitarla deja de mandar', async () => {

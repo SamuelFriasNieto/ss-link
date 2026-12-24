@@ -9,8 +9,8 @@ const STALE_REFRESHES = 4;
 
 /**
  * Objetos: cada 30 fotogramas lee MAP_ITEMS (ADR 0067) y manda a su interfaz los del mapa actual, con el nombre del sitio de
- * GAME_TEXT.place y la casilla del jugador. Sin mapa en marcha (un combate, un menú) sigue mandando los últimos. Solo lee y
- * no viaja por la sala.
+ * GAME_TEXT.place y la casilla del jugador. Sin mapa en marcha (un combate, un menú) sigue mandando los últimos; en otro
+ * mapa, solo STALE_REFRESHES veces, y después el motivo. Solo lee y no viaja por la sala.
  */
 export const itemPanelLogic: FeaturePlugin = {
   kind: 'feature',
@@ -38,7 +38,7 @@ export const itemPanelLogic: FeaturePlugin = {
       const position = ctx.capabilities.get(POSITION);
       const at = isUnavailable(position) ? position : position.read();
       const mapId = isUnavailable(at) ? null : at.mapId;
-      stale = isUnavailable(here) && last && last.mapId !== mapId ? stale + 1 : 0;
+      stale = isUnavailable(here) && last && mapId !== null && last.mapId !== mapId ? stale + 1 : 0;
       if (stale > STALE_REFRESHES) last = null; // no están llegando: mejor el motivo que los de otro mapa
       if (!isUnavailable(here)) last = { items: here, mapId };
       else if (!last) return { reason: here.reason };
