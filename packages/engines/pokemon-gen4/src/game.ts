@@ -22,8 +22,9 @@ export const games = [
 
 // El esquema es independiente de los valores del fichero.
 const structures = {
-  battleLayout: 'type context player opponent ally others trainers',
+  battleLayout: 'type context battlers player opponent ally others trainers',
   battleContext: 'selected',
+  battlerData: 'barSlot',
   setup: 'scene type parties result trainerIds trainers profiles levelUps',
   /** Los números de unos datos de un Pokémon (`MON_DATA_*`): del 116 en adelante no son los mismos en todos los programas. */
   monData: 'hp metLocation ball metTerrain',

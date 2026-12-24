@@ -28,10 +28,10 @@ export function storyProgram(match: EngineMatch): MapProgram & StoryProgram {
 /** Los mismos, si además tiene los de los combates. */
 export function commandProgram(match: EngineMatch): CommandProgram {
   const program = storyProgram(match);
-  const { battleContext } = program;
-  if (!hasDuo(program) || !battleContext) throw new Error('Faltan los datos de los combates de ' + match.label);
+  const { battleContext, battlerData } = program;
+  if (!hasDuo(program) || !battleContext || !battlerData) throw new Error('Faltan los datos de los combates de ' + match.label);
   const { linkRecord } = testData(match);
-  return { ...program, battleContext, ...('ausente' in linkRecord ? {} : { linkRecord: linkRecord.first }) };
+  return { ...program, battleContext, battlerData, ...('ausente' in linkRecord ? {} : { linkRecord: linkRecord.first }) };
 }
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {
