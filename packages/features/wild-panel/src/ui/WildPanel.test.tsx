@@ -73,15 +73,19 @@ test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si e
   expect(within(screen.getByRole('list', { name: 'Hierba · Pokéradar' })).getAllByRole('listitem')).toHaveLength(1);
 });
 
-test('dice cuáles faltan en la Pokédex; sin Pokédex, nada', () => {
+test('la Poké Ball de cada especie: llena si está capturada, hueca si solo se ha visto, y nada si ni eso o sin Pokédex', () => {
   const { ch, send } = channel();
   render(<WildPanel channel={ch} shows={() => undefined} />);
-  send({ ...ROUTE, dex: { caught: [16], seen: [16] } });
-  const [pidgey, sentret] = within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem');
-  expect(within(pidgey).queryByText('Te falta')).toBeNull();
-  expect(within(sentret).getByText('Te falta')).toBeTruthy();
+  const marks = () =>
+    within(screen.getByRole('list', { name: 'Hierba' }))
+      .getAllByRole('listitem')
+      .map((r) => within(r).queryByRole('img', { name: /Capturado|Visto/ })?.getAttribute('aria-label') ?? null);
+  send({ ...ROUTE, dex: { caught: [16], seen: [16, 161] } });
+  expect(marks()).toEqual(['Capturado', 'Visto']);
+  send({ ...ROUTE, dex: { caught: [], seen: [16] } });
+  expect(marks()).toEqual(['Visto', null]);
   send(ROUTE);
-  expect(screen.queryByText('Te falta')).toBeNull();
+  expect(marks()).toEqual([null, null]);
 });
 
 test('pide los sprites de las especies', () => {
@@ -194,6 +198,14 @@ describe('el buscador', () => {
     send({ t: 'areas', areas: [{ place: 'Ruta 45', groups: [{ method: 'grass', mons }, { method: 'surf', mons }] }] });
     expect(rowsOf('Gligar')).toHaveLength(2);
     expect(screen.getByText('En 1 sitio')).toBeTruthy();
+  });
+
+  test('lo encontrado también lleva su Poké Ball', () => {
+    const { send, type } = open();
+    type('gligar');
+    send(AREAS);
+    send({ ...ROUTE, search: true, dex: { caught: [], seen: [207] } });
+    expect(within(row('Gligar')).getByRole('img', { name: 'Visto' })).toBeTruthy();
   });
 
   test('el sitio donde estás sale aunque haya más de los que caben', () => {

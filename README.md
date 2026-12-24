@@ -141,7 +141,7 @@ En la portada, pulsa **Crear sala**, escribe tu nombre y créala: aparece un có
 
 Cada persona sale una vez, tú la primera, con dónde está y su equipo en miniatura. Pulsa a un amigo y se abre debajo su equipo entero, con **Retar**, **Seguir** (una etiqueta y una flecha sobre el juego dicen dónde está) y **Emparejar**. Púlsate a ti para ver tu equipo; al lado está **Curar**. El chat va debajo.
 
-**Dónde estás.** Lo primero de la columna dice en qué sitio estás, qué salvajes salen, a qué nivel y con qué probabilidad, cuáles te faltan, y qué objeto tienes más cerca. Pulsa un Pokémon y se abre debajo lo demás: qué puede llevar, qué puntos de esfuerzo da y qué movimientos aprende. En un combate, en su lugar sale el rival.
+**Dónde estás.** Lo primero de la columna dice en qué sitio estás, qué salvajes salen, a qué nivel y con qué probabilidad, cuáles has capturado (Poké Ball llena) o solo visto (Poké Ball vacía), y qué objeto tienes más cerca. Pulsa un Pokémon y se abre debajo lo demás: qué puede llevar, qué puntos de esfuerzo da y qué movimientos aprende. En un combate, en su lugar sale el rival.
 
 **Buscar un Pokémon salvaje.** El campo de arriba de la columna busca en todos los mapas del juego a la vez: escribe un Pokémon o un objeto y sale dónde encontrarlo, cómo, en qué franja, a qué nivel y con qué probabilidad. No están los árboles, la Zona Safari de HeartGold y SoulSilver ni sus enjambres.
 

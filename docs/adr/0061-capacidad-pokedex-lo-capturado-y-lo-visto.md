@@ -4,7 +4,7 @@
 
 ## Contexto
 
-El panel de salvajes (#170, como LinkCable) dice qué especies del mapa no están capturadas, para ver de un vistazo qué falta. El buscador de todos los mapas (#171) querrá lo mismo. Dónde guarda cada juego su Pokédex cambia de uno a otro, y las funcionalidades no pueden saberlo.
+El panel de salvajes (#170, como LinkCable) marca qué especies del mapa están capturadas y cuáles solo vistas, para ver de un vistazo qué falta. El buscador de todos los mapas (#171) querrá lo mismo. Dónde guarda cada juego su Pokédex cambia de uno a otro, y las funcionalidades no pueden saberlo.
 
 ## Decisión
 
