@@ -18,7 +18,8 @@ const MAX_FILE = 0x4000;
 
 /**
  * Lo propio de cada programa:
- * - `commands`: cuántas órdenes tienen sus guiones. Con otra cantidad, los demás números podrían ser otros.
+ * - `commands`: cuántas órdenes pueden tener sus guiones. Con otra cantidad, los demás números podrían ser otros. Diamante
+ *   España lleva una más que Perla Europa, la última: las demás son las mismas, y los archivos que guardan también (#276).
  * - `common`: los guiones comunes, un solo archivo que usan todos los mapas (la enfermera, los carteles, recibir un objeto…).
  * - `saving`: los dos comunes que guardan. Ningún otro de su archivo llega a esa parte.
  * - `saves`: las órdenes que apuntan en la partida a los personajes del mapa, tal como van en los archivos.
@@ -57,7 +58,7 @@ export function isHarmlessScript(memory: Memory, region: string, field: Field, {
     const contextAt = env.u32(envAt + ENV.contexts + i * 4)!;
     if (!contextAt) continue;
     const context = part(contextAt, CONTEXT.size);
-    if (!context || context.u32(contextAt + CONTEXT.commands) !== commands) return false;
+    if (!context || !commands.includes(context.u32(contextAt + CONTEXT.commands)!)) return false;
     const fileAt = context.u32(contextAt + CONTEXT.file)!;
     const block = part(fileAt && fileAt - BLOCK.before, 8);
     if (!block || block.u16(fileAt - BLOCK.before) !== BLOCK.mark) return false;

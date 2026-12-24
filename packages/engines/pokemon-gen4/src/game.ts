@@ -1,6 +1,7 @@
 import type { EngineMatch } from '@ss-link/core';
 import raw from './games/hgss/game.json';
 import dp from './games/dp/game.json';
+import pearl from './games/dp/pearl.json';
 import pt from './games/pt/game.json';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
@@ -12,9 +13,10 @@ export const games = [
   // Reducida: la original pasa del tamaño que admite la app.
   { id: 'platinum', name: 'Pokémon Platino', prefixes: ['CPU'],
     coverUrl: covers + 'thumb/f/f4/latest/20211108120853/Carátula_Pokémon_Platino_(ESP).png/800px-Carátula_Pokémon_Platino_(ESP).png' },
-  // Perla comparte programa con Diamante (`games/dp/`), pero no se anuncia hasta probarla con su ROM.
   { id: 'diamond', name: 'Pokémon Diamante', prefixes: ['ADA'],
     coverUrl: covers + '9/94/latest/20211108123315/Pokémon_Diamante.png' },
+  { id: 'pearl', name: 'Pokémon Perla', prefixes: ['APA'],
+    coverUrl: covers + '6/64/latest/20211108123252/Pokémon_Perla.png' },
 ];
 
 // El esquema es independiente de los valores del fichero.
@@ -50,10 +52,10 @@ const structures = {
   textFiles: 'move ability item place',
 };
 
-const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo commands scriptContexts blockHeader cartridgeSize'.split(' ');
+const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
 const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams'] as const;
-const lists = ['halves', 'saving', 'saves', 'badges'];
+const lists = ['halves', 'saving', 'saves', 'badges', 'commands'];
 
 function natural(value: unknown, key: string) {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 0xffffffff) throw Error('Dato de juego inválido en ' + key);
@@ -199,12 +201,13 @@ export function parseGame(value: unknown): Program {
     if (data.setupSize === undefined || data.setup.outOfBall + 4 > data.setupSize) throw Error('outOfBall fuera del combate');
   }
   if (data.repel && data.repel.part > 255) throw Error('Parte del Repelente inválida');
-  for (const list of [data.halves, data.saving, data.saves, data.badges]) {
+  for (const list of [data.halves, data.saving, data.saves, data.badges, data.commands]) {
     if (list !== undefined && (!Array.isArray(list) || !list.length)) throw Error('Lista de juego inválida');
   }
   data.halves?.forEach(n => natural(n, 'halves'));
   data.saving?.forEach(n => natural(n, 'saving'));
   data.badges?.forEach(n => natural(n, 'badges'));
+  data.commands?.forEach(n => natural(n, 'commands'));
   for (const bytes of data.saves ?? []) {
     if (!Array.isArray(bytes) || !bytes.length) throw Error('Orden de guardado inválida');
     for (const byte of bytes) {
@@ -232,7 +235,9 @@ function complete(program: Program): Game {
 /** HeartGold y SoulSilver, que comparten programa. Los datos no cambian al activar otra sesión. */
 export const game = complete(parseGame(raw));
 const platinum = parseGame(pt);
-const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum], ['diamond', parseGame(dp)]]);
+/** Diamante y Perla, también un solo programa: en `pearl.json`, las rutas que en la ROM de Perla son otras. */
+const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', game], ['platinum', platinum], ['diamond', parseGame(dp)],
+  ['pearl', parseGame({ ...dp, archives: { ...dp.archives, ...pearl.archives } })]]);
 
 export function dataFor(id: string): Program {
   const program = programs.get(id);

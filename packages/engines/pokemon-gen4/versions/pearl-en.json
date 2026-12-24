@@ -1,0 +1,10 @@
+{
+  "id": "pearl-en",
+  "label": "Pokémon Perla (Europa, inglés)",
+  "sha1": "b5652db288c75417de159d93d297689c885dbbd1",
+  "gameCode": "APAE",
+  "language": "en",
+  "saveBlockPointer": "0x02106FC0",
+  "battlePointer": "0x021C48BC",
+  "gameId": "pearl"
+}

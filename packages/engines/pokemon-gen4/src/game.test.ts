@@ -24,6 +24,13 @@ test('Diamante comparte mundo con Platino, pero no historia ni reglas: no se emp
   expect(diamond.rules).not.toBe(platinum.rules);
 });
 
+test('Perla es el programa de Diamante: solo cambia dónde están en su ROM los datos de cada especie', () => {
+  const [diamond, pearl] = [dataFor('diamond'), dataFor('pearl')];
+  expect(pearl.archives?.personal).toBe('poketool/personal_pearl/personal.narc');
+  expect(diamond.archives?.personal).toBe('poketool/personal/personal.narc');
+  expect({ ...pearl, archives: { ...pearl.archives, personal: diamond.archives?.personal } }).toEqual(diamond);
+});
+
 test('en Diamante se ofrecen el mapa, la historia y los combates en pareja, contra entrenadores y contra salvajes', () => {
   const diamond = dataFor('diamond');
   for (const has of [hasStory, hasField, hasMap, hasExp, hasDuo]) expect(has(diamond), has.name).toBe(true);
@@ -50,7 +57,7 @@ test('un programa puede no traer todos los datos, pero los que trae se validan',
   expect(isComplete(parseGame({ ...raw, setup: undefined }))).toBe(false);
   expect(() => parseGame({ ...pt, saveLayout: undefined })).toThrow();
   expect(() => parseGame({ ...pt, profile: { ...pt.profile, at: -1 } })).toThrow();
-  expect(() => parseGame({ ...pt, commands: '840' })).toThrow();
+  expect(() => parseGame({ ...pt, commands: ['840'] })).toThrow();
   expect(() => parseGame({ ...pt, footer: { ...pt.footer, partCount: -1 } })).toThrow();
   expect(() => parseGame({ ...pt, archives: { ...pt.archives, icons: '' } })).toThrow();
   expect(() => parseGame({ ...pt, archives: { icons: 'x' } })).toThrow();
