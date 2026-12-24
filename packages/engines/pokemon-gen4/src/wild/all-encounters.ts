@@ -41,7 +41,13 @@ export function romTables(rom: RomReader, game: Program): (map: number) => Uint8
   return (map) => {
     if (!known.has(map)) {
       known.set(map, null);
-      (opened ??= openTables(rom, game)).then(async (tableOf) => known.set(map, (await tableOf?.(map)) ?? null)).catch(() => undefined);
+      (opened ??= openTables(rom, game))
+        .then(async (tableOf) => known.set(map, (await tableOf?.(map)) ?? null))
+        .catch(() => {
+          // Un fallo de lectura no dice que no la haya: se vuelve a pedir.
+          opened = null;
+          known.delete(map);
+        });
     }
     return known.get(map) ?? null;
   };

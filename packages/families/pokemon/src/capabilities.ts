@@ -531,7 +531,7 @@ export type RepelMode = 'off' | 'weak' | 'all';
 
 export interface Repel {
   /**
-   * Se llama en cada `frame`, también apagado: un estado guardado puede traer el juego cambiado, y hay que devolverlo.
+   * Se llama en cada `frame`, también apagado: un estado guardado puede traer el juego sin salvajes, y hay que devolverlos.
    * Devuelve si en este juego se puede, o por qué no.
    */
   apply(mode: RepelMode): true | Unavailable;

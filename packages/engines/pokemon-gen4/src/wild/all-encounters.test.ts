@@ -66,6 +66,16 @@ function sinnoh({ swarm = PIDGEY, night = PIDGEY } = {}): Uint8Array {
 describe('HG/SS', () => {
   const game = dataFor('heart-gold');
 
+  test('si la ROM no se deja leer una vez, la tabla de un mapa se vuelve a pedir', async () => {
+    const rom = romOf(game, { 35: 0 }, [johto()]);
+    let failing = true;
+    const tables = romTables({ read: async (offset, length) => { if (failing) throw new Error('ocupada'); return rom.read(offset, length); } }, game);
+    expect(tables(35)).toBeNull();
+    await new Promise((r) => setTimeout(r, 0));
+    failing = false;
+    await vi.waitFor(() => expect(tables(35)).toEqual(johto()));
+  });
+
   test('la tabla de un mapa suelto, cuando se ha leído; null si no tiene', async () => {
     const tables = romTables(romOf(game, { 35: 0 }, [johto()]), game);
     expect([tables(35), tables(36)]).toEqual([null, null]);
