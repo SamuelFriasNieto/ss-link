@@ -28,6 +28,7 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
   - los equipos, en `+0x68`;
   - los entrenadores, en `+0xAC`, con el nombre en `+0x14`;
   - en el contexto (`+0x30`), el hueco de cada combatiente está desde `+0x219C`. Se comprueba con un entrenador que no saque en orden: `+0x21AB`, el que se tomó primero, acertaba con el primero y el segundo y luego se quedaba quieto (#128). `tools/battle --buscar` lo encuentra en otro juego.
+  - en un combate en pareja, el juego del invitado no lleva al día ese contexto: se queda en los primeros (#315). Ahí el hueco es el que enseña la barra de PS de cada combatiente: cuatro punteros desde `+0x34`, y en cada uno, `+0x4E`. Está al día en los dos juegos, pero el anfitrión y quien lucha a solas siguen con el contexto, que además dice cuándo no queda nadie.
 
   Sin `MULTI`, los dos combatientes rivales usan el mismo equipo, y tus dos combatientes (0 y 2), el tuyo; con `MULTI`, el 2 es tu compañero. Lo que no cuadra (un hueco fuera del equipo, un nombre ilegible) se deja sin saber, sin tirar el combate.
 - **`PartyMon.ability`** cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). `MonCard.ability` es opcional y **solo local**: la habilidad no viaja por la red y `WireMonDetails` no cambia, así que no se toca el formato de red (ADR 0015, 0051).

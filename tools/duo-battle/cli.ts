@@ -341,12 +341,13 @@ async function saveAndReopen(room: Room, a: Player, b: Player, after: Save[]): P
 }
 
 /** Juega por los dos, sin pensar: luchar, el primer movimiento, y a quien se pueda. Si nada avanza, saca a otro. */
-async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }): Promise<boolean> {
+async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>): Promise<boolean> {
   const fighting = () => [room.a, room.b].some((p) => p !== room.left && p.phase === 'fighting');
   // Los centros de los seis huecos del menú del equipo: la columna derecha está algo más abajo que la izquierda.
   const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
   let tries = 0;
   for (let i = 0; i < 400 && fighting(); i++) {
+    await watch?.();
     if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
     const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
     if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
@@ -363,6 +364,24 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
     if (i % 4 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
   }
   return !fighting();
+}
+
+type Sides = { foes?: BattleSide[]; player?: BattleSide };
+
+/**
+ * Quién ha ido saliendo al campo en cada bando, según `BATTLE`: los dos rivales y tu bando. Sin los ratos sin nadie: el
+ * anfitrión no los marca si con ese acaba el combate.
+ */
+class Appearances {
+  readonly sides: string[][] = [[], [], []];
+  constructor(private readonly p: Player) {}
+  async look(): Promise<void> {
+    const { foes = [], player } = await this.p.ask<Sides>({ op: 'battle' });
+    [foes[0], foes[1], player].forEach((side, i) => {
+      const now = side?.active.join() ?? '';
+      if (now && now !== this.sides[i].at(-1)) this.sides[i].push(now);
+    });
+  }
 }
 
 async function reopen(p: Player, rom: string, expected: Save) {
@@ -525,17 +544,35 @@ async function scenario(name: string): Promise<void> {
       // El compañero lee el combate con su equipo y el rival: su juego le pone en el combatiente 2, con un equipo de
       // capacidad 3 (#238).
       const mine = new Set(before[1].mons.map((m) => m.pid));
-      type GuestBattle = { foes?: unknown[]; player?: { mons: { pid: number }[] } } | null;
-      let seen: GuestBattle = null;
+      let seen: Sides | null = null;
       // Deja que termine la entrada antes de buscar el combate. Si aún no existe,
       // el motor espera varios segundos reales para repetir la búsqueda.
       for (let i = 0; i < 11 && !seen?.player; i++) {
         await room.step(i === 0 ? 600 : 60);
-        seen = await b.ask<GuestBattle>({ op: 'battle' });
+        seen = await b.ask<Sides>({ op: 'battle' });
       }
       check(!!seen?.player?.mons.length && seen.player.mons.every((m) => mine.has(m.pid)) && !!seen.foes?.length, `B ve el combate con su equipo y el rival: ${JSON.stringify(seen?.player?.mons.map((m) => m.pid) ?? seen)}`);
     }
-    const done = await fight(room, name);
+    const appeared = [new Appearances(a), new Appearances(b)];
+    const look = () => Promise.all(appeared.map((x) => x.look())).then(() => undefined);
+    if (name === 'ganar') {
+      // B cambia a su segundo por su cuenta, mientras A elige: Pokémon, el segundo de la columna derecha, que es la suya, y
+      // Cambiar (#315). Se repite hasta que salga: lo que tarda en poderse elegir depende del juego, y en Diamante los
+      // mensajes de la entrada esperan a que se pulse algo.
+      for (let i = 0; i < 16 && appeared[1].sides[2].at(-1) !== '1'; i++) {
+        // Un toque a destiempo entra en los movimientos y en sus blancos: de vuelta al menú.
+        for (let n = 0; n < 3; n++) await room.press('B', 40);
+        for (const p of [[216, 175], [190, 68], [128, 110]] as Point[]) await room.tap([64, 45], p, 170);
+        await room.shot(`${name}-cambio-${i}`);
+        await look();
+      }
+    }
+    const done = await fight(room, name, undefined, name === 'ganar' ? look : undefined);
+    if (name === 'ganar') {
+      const [host, guest] = appeared.map((x) => x.sides);
+      check(guest[0].length > 0 && JSON.stringify(guest.slice(0, 2)) === JSON.stringify(host.slice(0, 2)), `los dos ven salir a los mismos rivales: ${JSON.stringify([host.slice(0, 2), guest.slice(0, 2)])}`);
+      check(guest[2].slice(0, 2).join() === '0,1', `B ve su propio cambio: ${JSON.stringify(guest[2])}`);
+    }
     await room.shot(`${name}-acabado`);
     check(done, 'el combate acaba en los dos juegos');
     const won = !hard && name !== 'perder';

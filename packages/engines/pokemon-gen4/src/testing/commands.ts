@@ -61,7 +61,7 @@ export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { pr
 }
 
 /** Lo que hace falta de un programa. Lo de los salvajes en pareja y los retos puede faltar: sus órdenes fallan. */
-export type CommandProgram = StoryProgram & DuoProgram & Pick<Game, 'battleContext'> & {
+export type CommandProgram = StoryProgram & DuoProgram & Pick<Game, 'battleContext' | 'battlerData'> & {
   /** El primero de los récords de combates por conexión: los hechos, y detrás los ganados, los perdidos y los empates. */
   linkRecord?: number;
 };

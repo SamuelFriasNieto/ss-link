@@ -37,6 +37,8 @@ function writeParty(dv: DataView, buf: Uint8Array, addr: number, mons: ReturnTyp
 const CTX = 0x022c3000;
 const OTHER_PARTY = 0x022cb8ac;
 const ALLY_PARTY = 0x022cbe7c;
+/** Los datos de cada combatiente, seguidos (SoulSilver España, `tools/duo-battle`). */
+const BATTLERS = 0x022cc4bc;
 
 /**
  * RAM en combate (o, con `inBattle: false`, como fuera de combate: en +0x6C hay un 1, no un puntero). `type` es el tipo
@@ -45,6 +47,7 @@ const ALLY_PARTY = 0x022cbe7c;
  * `mine`, el equipo de combate del jugador (+0x68), que el juego cambia durante el combate sin tocar el de la partida.
  * `partner`: el combate es el de tu pareja, como lo ve el invitado; su equipo va en +0x68 y `mine` en +0x70, con
  * capacidad 3 (HeartGold EU, `tools/duo-battle`).
+ * `bars`: el hueco que enseña la barra de PS de cada combatiente, que en el juego del invitado es lo único al día (#315).
  */
 function ram({
   inBattle = true,
@@ -58,6 +61,7 @@ function ram({
   others = null as ReturnType<typeof partyMon>[] | null,
   mine = [chikorita],
   partner = null as ReturnType<typeof partyMon>[] | null,
+  bars = null as number[] | null,
 } = {}) {
   const buf = new Uint8Array(MAIN.size);
   const dv = new DataView(buf.buffer);
@@ -69,6 +73,10 @@ function ram({
       buf.set(selected, at(CTX + 0x219c));
       buf.set([0, 1, 0, 0], at(CTX + 0x21ab));
     }
+    bars?.forEach((slot, i) => {
+      dv.setUint32(at(ROOT + 0x34 + i * 4), BATTLERS + i * 0x240, true);
+      buf[at(BATTLERS + i * 0x240 + 0x4e)] = slot;
+    });
     names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
     dv.setUint32(at(ROOT + 0x6c), ENEMY_PARTY, true);
@@ -130,12 +138,37 @@ describe('readBattle', () => {
       enemies: [bellsprout(1), bellsprout(2)],
       others: [zubat],
       names: ['', 'NICO', '', 'NICO'],
-      selected: [0, 1, 1, 0],
+      bars: [0, 1, 1, 0],
     });
     expect(readBattle(game, view, ROOT, pids)).toMatchObject({
       kind: 'trainer',
       player: { mons: [{ species: 152 }, { species: 74 }], active: [1] },
       foes: [{ trainer: 'NICO', active: [1] }, { trainer: 'NICO', active: [0] }],
+    });
+  });
+
+  // #315: su juego sigue el combate del retado y no toca el contexto, que se queda en los primeros.
+  describe('quién está en el campo, en el juego del invitado', () => {
+    const guest = { type: TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi, mine: [geodude, chikorita], partner: [sentret], others: [zubat] };
+
+    test('sale de las barras de PS, no del contexto', () => {
+      const view = ram({ ...guest, enemies: [1, 2, 3].map(bellsprout), selected: [0, 0, 0, 0], bars: [0, 2, 1, 0] });
+      expect(readBattle(game, view, ROOT, pids)).toMatchObject({ player: { active: [1] }, foes: [{ active: [2] }, { active: [0] }] });
+    });
+
+    test('un bando sin nadie en pie: nadie, aunque la barra se quede en el último', () => {
+      const view = ram({ ...guest, enemies: [geodude], bars: [0, 0, 1, 0] });
+      expect(readBattle(game, view, ROOT, pids)?.foes).toMatchObject([{ active: [] }, { active: [0] }]);
+    });
+
+    test('sin las barras no se sabe, y el resto vale', () => {
+      const view = ram({ ...guest, enemies: [bellsprout(1)] });
+      expect(readBattle(game, view, ROOT, pids)).toMatchObject({ player: { mons: [{ species: 74 }, { species: 152 }], active: [] }, foes: [{ active: [] }, { active: [] }] });
+    });
+
+    test('el anfitrión sigue con el contexto', () => {
+      const view = ram({ type: guest.type, mine: [geodude, chikorita], others: [zubat], enemies: [bellsprout(1), bellsprout(2)], selected: [1, 1, 0, 0], bars: [0, 0, 0, 0] });
+      expect(readBattle(game, view, ROOT, pids)).toMatchObject({ player: { active: [1] }, foes: [{ active: [1] }, { active: [0] }] });
     });
   });
 

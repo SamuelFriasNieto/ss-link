@@ -14,9 +14,10 @@ import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type P
 /**
  * Dónde está cada cosa, en los datos del programa. Dentro del contexto del combate (`battleLayout.context`): `selected`,
  * el hueco del equipo de cada combatiente (jugador, rival, jugador 2, rival 2), un byte cada uno. Otro juego de la 4.ª
- * generación tiene el mismo campo en otro sitio: `tools/battle --buscar` lo encuentra.
+ * generación tiene el mismo campo en otro sitio: `tools/battle --buscar` lo encuentra. Dentro de los datos de cada
+ * combatiente (cuatro punteros desde `battleLayout.battlers`): `barSlot`, el hueco del Pokémon que enseña su barra de PS.
  */
-export type BattleData = Pick<Game, 'battleLayout' | 'battleContext'>;
+export type BattleData = Pick<Game, 'battleLayout' | 'battleContext' | 'battlerData'>;
 /** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
@@ -74,7 +75,7 @@ function trainerName({ battleLayout }: BattleData, view: MemoryView, root: numbe
  * anterior, para el Pokémon que el juego tenga a medio descifrar. Solo el tuyo: los iguales de un rival comparten PID.
  */
 export function readBattle(data: BattleData, view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
-  const { battleLayout, battleContext } = data;
+  const { battleLayout, battleContext, battlerData } = data;
   const type = view.u32(root + battleLayout.type) ?? 0;
   // Con `MULTI` cada combatiente tiene su equipo: el 0 y el 2 son tu lado (tú y tu pareja o un acompañante), y el 3, otro
   // rival (o el segundo salvaje de una pareja). Sin él, el 2 y el 3 usan el equipo del 0 y del 1.
@@ -92,9 +93,17 @@ export function readBattle(data: BattleData, view: MemoryView, root: number, pla
   if (!player || !opponent) return null;
   const kind = type & TYPE.trainer ? 'trainer' : 'wild';
   const context = pointerAt(view, root + battleLayout.context);
+  // El contexto solo lo lleva al día el juego que decide el combate. El del invitado sigue al del retado y lo deja en los
+  // primeros: ahí vale el hueco de la barra de PS, que cambia al salir otro (#315). Con todos debilitados, la barra se queda
+  // en el último, y el contexto del retado, sin nadie.
+  const shown = (battler: number, mons: PartyMon[]): number | null => {
+    const bar = pointerAt(view, root + battleLayout.battlers + battler * 4);
+    return bar === null || mons.every((m) => m.hp === 0) ? null : view.u8(bar + battlerData.barSlot);
+  };
+  const selected = (battler: number) => (context === null ? null : view.u8(context + battleContext.selected + battler));
   /** El hueco en el campo del combatiente, si es uno de su equipo. */
   const slot = (battler: number, mons: PartyMon[]): number[] => {
-    const s = context === null ? null : view.u8(context + battleContext.selected + battler);
+    const s = me === PLAYER2 ? shown(battler, mons) : selected(battler);
     return s !== null && s < mons.length ? [s] : [];
   };
   const side = (battler: number, mons: PartyMon[], active: number[]): BattleSide => ({

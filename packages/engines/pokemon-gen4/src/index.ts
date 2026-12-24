@@ -88,9 +88,9 @@ export const gen4Engine: EnginePlugin = {
       ctx.capabilities.provide(POKEDEX, pokedex, 'engine'),
     ];
     // El combate en curso (ADR 0024): por el puntero de la versión o buscándolo. Solo lee.
-    const { battleLayout, battleContext, archives, textFiles, maps } = game;
-    if (battleLayout && battleContext) {
-      const data = { battleLayout, battleContext };
+    const { battleLayout, battleContext, battlerData, archives, textFiles, maps } = game;
+    if (battleLayout && battleContext && battlerData) {
+      const data = { battleLayout, battleContext, battlerData };
       const locators = version ? battleLocators(data, version, match.level) : [searchLocator(data)];
       provided.push(ctx.capabilities.provide(BATTLE, battleReader(ctx, party, locators), 'engine'));
     }
