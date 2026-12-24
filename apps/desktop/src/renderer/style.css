@@ -122,6 +122,24 @@
   --on-accent: #ffffff;
 }
 
+/*
+ * Los radios de las esquinas. Lo que va en la esquina de otro elemento no usa uno de estos: se calcula con el de fuera
+ * menos lo que los separa, `calc(var(--radius-…) - 4px)`, y así las dos curvas son concéntricas. Si la separación es
+ * mayor que el radio de fuera, su curva no llega hasta el de dentro y vale cualquiera.
+ */
+:root {
+  --radius-dialog: 22px;
+  --radius-panel: 18px;
+  --radius-person: 16px;
+  --radius-card: 14px; /* botones grandes, carátulas y muestras de los temas */
+  --radius-button: 12px;
+  --radius-field: 11px;
+  --radius-tile: 10px; /* cuadros y botones pequeños */
+  --radius-line: 9px; /* una línea de una lista */
+  --radius-mini: 6px; /* las miniaturas del equipo */
+  --radius-bar: 3px;
+}
+
 /* Los que solo cambian con claro u oscuro: light-dark(claro, oscuro), según el `color-scheme` del tema. */
 :root {
   --grid: color-mix(in srgb, var(--text) 22%, transparent);
@@ -296,7 +314,7 @@ body {
   padding: 16px;
   overflow: auto;
   background: var(--panel);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
 }
 
@@ -385,7 +403,7 @@ body {
   flex-direction: column;
   gap: 0;
   padding: 6px 2px;
-  border-radius: 10px;
+  border-radius: var(--radius-tile);
   font-size: 12px;
 }
 
@@ -429,7 +447,11 @@ body {
   margin: 10px 12px 0;
   padding: 8px 8px 8px 16px;
   background: var(--info-bg);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
+}
+
+.update button {
+  border-radius: calc(var(--radius-panel) - 8px);
 }
 
 .update span {
@@ -441,7 +463,7 @@ button {
   background: var(--control);
   color: inherit;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   padding: 6px 14px;
   font: inherit;
   font-weight: 800;
@@ -543,7 +565,7 @@ main > :first-child {
   margin: 0;
   padding: 8px 16px;
   background: #3a1f24e6;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   color: #ffb4b4;
   transform: translateX(-50%);
 }
@@ -570,7 +592,7 @@ main > :first-child {
   overflow-wrap: anywhere;
   background: #192331e6; /* sobre el juego, igual con cualquier tema */
   color: #edf3fa;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   animation: notice-in 0.2s ease-out, notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
 }
 
@@ -683,7 +705,7 @@ main > :first-child {
 
 #side section {
   background: var(--panel);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   padding: 14px 16px;
 }
 
@@ -724,7 +746,7 @@ select {
   background: var(--control);
   color: inherit;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--radius-field);
   padding: 6px 12px;
   font: inherit;
 }
@@ -745,7 +767,7 @@ select {
 .error {
   margin: 10px 12px 0;
   padding: 10px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   background: var(--error-bg);
   color: var(--error-text);
 }
@@ -822,7 +844,7 @@ select {
 /* Una persona (Person): cara, nombre y sitio, y su equipo en miniatura. Toda la línea se pulsa: el botón es su nombre. */
 .person {
   padding: 0 8px;
-  border-radius: 11px;
+  border-radius: var(--radius-person);
 }
 
 .person.open {
@@ -836,7 +858,7 @@ select {
   display: flex;
   gap: 10px;
   align-items: center;
-  min-height: 50px;
+  min-height: 54px; /* la cara, a 8px por arriba y por los lados */
   padding: 4px 0;
 }
 
@@ -846,7 +868,7 @@ select {
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 11px;
+  border-radius: calc(var(--radius-person) - 8px);
   background: var(--control);
   color: var(--muted);
   font-weight: 800;
@@ -883,7 +905,7 @@ button.person-name::after {
   content: '';
   position: absolute;
   inset: 0 -8px;
-  border-radius: 11px;
+  border-radius: var(--radius-person);
 }
 
 button.person-name:focus-visible {
@@ -905,11 +927,17 @@ button.person-name:focus-visible::after {
   color: var(--accent);
 }
 
+/* Lo que va detrás del nombre (curar), si cabe en su línea. */
+.person:not(.compact) .person-who > span:first-child {
+  margin-right: 10px;
+}
+
 /* Por encima de la línea, que se pulsa entera. */
 .person-who .heal-button {
   position: relative;
   z-index: 1;
-  margin-top: 2px;
+  margin: 2px 0;
+  vertical-align: middle; /* a la altura del nombre */
 }
 
 .minis {
@@ -924,7 +952,7 @@ button.person-name:focus-visible::after {
   display: grid;
   justify-items: center;
   width: 26px;
-  border-radius: 6px;
+  border-radius: var(--radius-mini);
 }
 
 /* Las medidas de una lista de equipo (.party-mon) no valen aquí. */
@@ -975,8 +1003,12 @@ button.person-name:focus-visible::after {
   padding: 2px 8px;
 }
 
-.person-more .party {
+#side .person-more .party {
   margin: 6px -4px 0;
+}
+
+.person-more .party-mon {
+  border-radius: calc(var(--radius-person) - 4px);
 }
 
 .person-actions {
@@ -995,6 +1027,11 @@ button.person-name:focus-visible::after {
   padding: 1px 0;
 }
 
+/* Abierta tiene fondo: la cara, separada igual por arriba y por los lados. */
+.compact.open .person-head {
+  min-height: 41px;
+}
+
 .compact .person-face,
 .compact .person-face canvas,
 .compact .person-face .mon-sprite {
@@ -1003,7 +1040,6 @@ button.person-name:focus-visible::after {
 }
 
 .compact .person-face {
-  border-radius: 7px;
   font-size: 13px;
 }
 
@@ -1024,11 +1060,15 @@ button.person-name:focus-visible::after {
   margin-right: -8px;
 }
 
+.compact.open .heal-button {
+  margin-right: 0;
+}
+
 /* La pareja te espera ante un miembro de la Liga (ADR 0057): un aviso en el panel, sin diálogo */
 .awaits {
   margin: 4px 0 8px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-tile);
   background: var(--well);
 }
 
@@ -1107,12 +1147,13 @@ button.person-name:focus-visible::after {
   gap: 2px;
   margin-top: 6px;
   padding: 4px;
-  border-radius: 10px;
+  border-radius: var(--radius-tile);
   background: var(--well);
 }
 
 .chat-emojis button {
   padding: 2px;
+  border-radius: calc(var(--radius-tile) - 4px);
   font-size: 18px;
   background: transparent;
 }
@@ -1136,7 +1177,7 @@ button.person-name:focus-visible::after {
   align-items: center;
   padding: 4px;
   cursor: default;
-  border-radius: 9px;
+  border-radius: var(--radius-line);
 }
 
 .party-mon.fainted > .mon-sprite {
@@ -1213,7 +1254,7 @@ button.person-name:focus-visible::after {
   width: 100%;
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--track);
 }
 
@@ -1224,22 +1265,22 @@ button.person-name:focus-visible::after {
 .hp::-webkit-meter-bar {
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--track);
 }
 
 .hp::-webkit-meter-optimum-value {
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--hp-good);
 }
 
 .hp::-webkit-meter-suboptimum-value {
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--hp-low);
 }
 
 .hp::-webkit-meter-even-less-good-value {
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--hp-danger);
 }
 
@@ -1259,7 +1300,7 @@ button.person-name:focus-visible::after {
   position: absolute;
   inset: 6px auto 6px -4px;
   width: 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
   background: var(--accent);
 }
 
@@ -1317,7 +1358,7 @@ button.person-name:focus-visible::after {
   grid-template-columns: 32px auto minmax(0, 1fr) auto;
   margin: 0 -8px;
   padding: 4px 8px;
-  border-radius: 9px;
+  border-radius: var(--radius-line);
   cursor: pointer;
 }
 
@@ -1525,7 +1566,7 @@ button.person-name:focus-visible::after {
 
 .encounter:first-child .mon-banner {
   margin-top: -14px;
-  border-radius: 14px 14px 0 0;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 }
 
 #side .encounter p.mon-life {
@@ -1563,12 +1604,12 @@ button.person-name:focus-visible::after {
 .iv-list meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--track);
 }
 
 .iv-list meter::-webkit-meter-optimum-value {
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--iv);
 }
 
@@ -1614,7 +1655,7 @@ button.person-name:focus-visible::after {
   align-items: center;
   gap: 5px;
   padding: 4px 12px 4px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-tile);
   font-size: 12px;
   font-weight: 600;
   transition: box-shadow 0.15s, color 0.15s;
@@ -1786,7 +1827,7 @@ button.person-name:focus-visible::after {
   width: 340px;
   overflow: hidden;
   background: var(--panel);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
 }
 
@@ -1900,7 +1941,7 @@ button.person-name:focus-visible::after {
   width: 100%;
   padding: 4px;
   background: none;
-  border-radius: 9px;
+  border-radius: var(--radius-line);
   font-weight: inherit;
   text-align: left;
 }
@@ -1930,7 +1971,7 @@ button.person-name:focus-visible::after {
   margin: 2px 4px 6px;
   padding: 6px 8px;
   background: var(--well);
-  border-radius: 9px;
+  border-radius: var(--radius-line);
 }
 
 .learn-detail p {
@@ -1969,7 +2010,7 @@ button.person-name:focus-visible::after {
 
 .type-tag {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: calc(var(--radius-line) - 4px);
   color: var(--type-text);
   font-size: 11px;
   font-weight: 700;
@@ -2072,7 +2113,7 @@ button.person-name:focus-visible::after {
   justify-items: start;
   padding: 5px 8px;
   background: var(--well);
-  border-radius: 9px;
+  border-radius: var(--radius-line);
   font-size: 13px;
 }
 
@@ -2145,12 +2186,12 @@ button.person-name:focus-visible::after {
 .stat-base meter::-webkit-meter-bar {
   height: 6px;
   border: 0;
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--track);
 }
 
 .stat-base meter::-webkit-meter-optimum-value {
-  border-radius: 3px;
+  border-radius: var(--radius-bar);
   background: var(--muted);
 }
 
@@ -2198,7 +2239,7 @@ button.person-name:focus-visible::after {
   overflow: auto;
   padding: 24px;
   background: var(--panel);
-  border-radius: 18px;
+  border-radius: var(--radius-dialog);
   box-shadow: var(--shadow);
 }
 
@@ -2338,7 +2379,7 @@ button.person-name:focus-visible::after {
   padding: 4px;
   appearance: none;
   background: var(--border);
-  border-radius: 13px;
+  border-radius: var(--radius-card); /* más de la mitad de su alto: redondo del todo */
   cursor: inherit;
   transition: background 0.15s;
 }
@@ -2456,7 +2497,7 @@ button.person-name:focus-visible::after {
   min-height: 0;
   padding: 4px 12px;
   background: var(--well);
-  border-radius: 10px;
+  border-radius: var(--radius-tile);
   color: var(--muted);
   font-size: 13px;
 }
@@ -2495,14 +2536,14 @@ button.person-name:focus-visible::after {
   margin: 8px 0;
   padding: 4px;
   background: var(--well);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
 }
 
 .settings .choices label {
   position: relative;
   min-height: 0;
   padding: 6px 18px;
-  border-radius: 10px;
+  border-radius: calc(var(--radius-card) - 4px);
   color: var(--muted);
   font-weight: 800;
 }
@@ -2535,6 +2576,7 @@ button.person-name:focus-visible::after {
   gap: 10px;
   align-items: center;
   padding: 8px;
+  border-radius: var(--radius-card);
 }
 
 .themes button[aria-pressed='true'] {
@@ -2551,14 +2593,14 @@ button.person-name:focus-visible::after {
   padding: 5px;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: calc(var(--radius-card) - 8px);
 }
 
 .themes [data-theme] i {
   flex: 1;
   height: 100%;
   background: var(--panel);
-  border-radius: 5px;
+  border-radius: max(3px, var(--radius-card) - 8px - 6px); /* la cuenta da 0, y del todo rectas desentonan */
 }
 
 .themes [data-theme] i:last-child {
@@ -2677,7 +2719,7 @@ main.home {
 }
 
 .home-cover .game-cover {
-  border-radius: 18px;
+  border-radius: var(--radius-dialog);
 }
 
 .selector fieldset {
@@ -2747,14 +2789,14 @@ main.home {
 
 .hero > .game-actions button {
   padding: 13px 26px;
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   font-size: 16px;
 }
 
 .hero [role='alert'] {
   padding: 12px 16px;
   background: var(--error-bg);
-  border-radius: 12px;
+  border-radius: var(--radius-button);
   color: var(--error-text);
 }
 
@@ -2764,7 +2806,7 @@ main.home {
   width: min(620px, 100%);
   padding: 22px;
   background: var(--panel);
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
 }
 
 .rom-option {
@@ -2798,6 +2840,7 @@ main.home {
   gap: 1px;
   width: 146px;
   padding: 0;
+  border-radius: var(--radius-card); /* el de la carátula, que llega hasta el borde */
   background: none;
   text-align: left;
 }
@@ -2817,7 +2860,7 @@ main.home {
   place-items: center;
   aspect-ratio: 1;
   background: var(--well);
-  border-radius: 14px;
+  border-radius: var(--radius-card);
   color: var(--accent);
   font-size: 40px;
   overflow: hidden;
@@ -2887,7 +2930,7 @@ main.home {
 .home #side.popup {
   max-height: calc(100% - 74px);
   margin-top: 60px;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow);
 }
 

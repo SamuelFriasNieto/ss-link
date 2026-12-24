@@ -3,7 +3,11 @@ const KEEPS_UP = 0.97;
 /** Medidas seguidas sin llegar para bajar. Un tirón corto (cargar una zona, un combate que empieza) puede tocar dos. */
 const BAD_TO_DROP = 3;
 /** Medidas buenas antes de volver a subir. Se dobla cada vez que sube y no aguanta, para no estar cambiando. */
-const HOLD = { min: 4, max: 64 };
+const HOLD = { min: 2, max: 32 };
+/** Lo que baja como mucho de una vez: un bache fuerte dura poco, y muy abajo el PC rinde menos (ADR 0027). */
+const MAX_DROP = 1;
+/** Las velocidades van de medio en medio, como las que se pueden elegir. */
+const halfBelow = (speed: number) => Math.floor(speed * 2) / 2;
 /** Medidas buenas tras subir para dar la velocidad por buena. */
 const PROVEN = 20;
 
@@ -16,7 +20,8 @@ export interface Work {
 
 /**
  * Decide a qué velocidad se mueve el juego: la elegida mientras llegue. Solo baja cuando ya no está llegando, y entonces
- * a la mayor entera que pueda mantener: a 3,3× unos refrescos avanzarían 3 fotogramas y otros 4, y se vería a tirones.
+ * a la mayor que pueda mantener, de medio en medio y sin caer más de 1× de una vez. Nunca más de lo necesario: cada imagen
+ * cuesta lo mismo aunque el juego vaya más lento, así que al bajar el PC da menos de sí, y podría acabar en 1× pudiendo ir a 3×.
  *
  * No intenta adivinarlo antes (ADR 0027): lo que cuesta un fotograma cambia mucho de un momento a otro, y con el margen
  * que haría falta, un PC que llega a 4× se quedaría en 3×.
@@ -53,7 +58,7 @@ export class SpeedGovernor {
     if (++this.bad < BAD_TO_DROP || this.target <= 1) return;
     if (this.trying) this.hold = Math.min(this.hold * 2, HOLD.max);
     this.trying = false;
-    this.move(Math.max(1, Math.floor(this.bestBad)));
+    this.move(Math.max(1, this.target - MAX_DROP, halfBelow(this.bestBad)));
   }
 
   /** `capacity`: la velocidad a la que iría sin descansar. */
@@ -62,7 +67,7 @@ export class SpeedGovernor {
     this.good++;
     if (this.trying && this.good >= PROVEN) [this.trying, this.hold] = [false, HOLD.min];
     if (this.target >= this.chosen || this.good < this.hold) return;
-    const next = capacity >= this.chosen ? this.chosen : Math.floor(capacity);
+    const next = capacity >= this.chosen ? this.chosen : halfBelow(capacity);
     if (next <= this.target) return;
     this.trying = true;
     this.move(next);

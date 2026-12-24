@@ -213,10 +213,12 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
     expect(emulator.frames).toBe(0);
   });
 
-  test('si el PC no llega, baja a una velocidad entera y el avance sigue siendo regular', async () => {
+  test('si el PC no llega, baja a la que puede mantener y el avance sigue siendo regular', async () => {
     const { refresh, frameCosts } = await screenAt(60, 5);
     frameCosts(4.7); // da para 3,5×
     await refresh(400);
-    expect(only(await refresh(200))).toEqual([3]);
+    const steps = await refresh(200);
+    expect(only(steps)).toEqual([3, 4]);
+    expect(steps.every((n, i) => i === 0 || n !== steps[i - 1])).toBe(true); // a 3,5×, uno de 3 y uno de 4
   });
 });

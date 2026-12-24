@@ -134,7 +134,7 @@ describe('EngineHost: cuando el PC no llega a la velocidad elegida', () => {
     const real = posted.filter((m) => m.t === 'speed').map((m) => m.real);
     expect(real).toHaveLength(5);
     // Da para 3,3×: se queda en 3×, que puede mantener.
-    for (const r of real.slice(2)) expect(Math.abs(r - 3)).toBeLessThan(0.1); // tarda segundo y medio en bajar
+    for (const r of real.slice(3)) expect(Math.abs(r - 3)).toBeLessThan(0.1); // baja en dos pasos, de segundo y medio
   });
 
   test('al cambiar de velocidad se mide desde cero: no se mezcla con la de antes', async () => {
