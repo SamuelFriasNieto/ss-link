@@ -3,7 +3,7 @@ import { evYield, evYieldText, type MonLook, speciesName, type WildGroup, type W
 import { type DexState, MonSprite, MovesCard, PokeBallMark, type StripSlot, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
-import { bySpecies, canSearch, type Hit, searchAreas } from './search';
+import { bySpecies, canSearch, hereFirst, type Hit, searchAreas } from './search';
 
 const METHODS: Record<WildMethod, string> = {
   grass: 'Hierba',
@@ -77,13 +77,6 @@ export function WildPanel({ channel, slot }: { channel: UiChannel<WildPanelMessa
     if ((text.trim() !== '') !== searching) slot.open(!searching);
     setQuery(text);
   };
-  // Al cerrar la tarjeta se acaba la búsqueda.
-  const isOpen = slot.card !== null;
-  const wasOpen = useRef(isOpen);
-  useEffect(() => {
-    if (wasOpen.current && !isOpen) setQuery('');
-    wasOpen.current = isOpen;
-  }, [isOpen]);
   useEffect(() => {
     // Por el canal van también los nombres, los sprites y los de todos los mapas, que no son de los salvajes.
     const sub = channel.on((m) => {
@@ -98,7 +91,7 @@ export function WildPanel({ channel, slot }: { channel: UiChannel<WildPanelMessa
   const here = msg && 'groups' in msg ? msg.place : null;
   const groups = msg && 'groups' in msg ? msg.groups : [];
   const found = useMemo(() => (areas && searching ? searchAreas(areas, query, names.item) : []), [areas, searching, query, names]);
-  const shown = useMemo(() => bySpecies(found.slice(0, MAX_PLACES), here), [found, here]);
+  const shown = useMemo(() => bySpecies(hereFirst(found, here).slice(0, MAX_PLACES), here), [found, here]);
   const species = [...new Set([...groups.flatMap((g) => g.mons.map((m) => m.species)), ...shown.map((s) => s.species)])];
   const spriteOf = useSprites(channel, species.map(lookOf));
 
@@ -106,6 +99,17 @@ export function WildPanel({ channel, slot }: { channel: UiChannel<WildPanelMessa
   const keys = searching ? shown.map((s) => foundKey(s.species)) : groups.flatMap((g) => g.mons.map((m) => rowKey(here, g, m.species)));
   const lists = useRef<HTMLDivElement>(null);
   const pin = usePin<string>(lists, (key) => (keys.includes(key) ? key : null));
+  // Al cerrar la tarjeta se acaba la búsqueda y se suelta la especie fijada.
+  const isOpen = slot.card !== null;
+  const wasOpen = useRef(isOpen);
+  const unpin = pin.close;
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) {
+      setQuery('');
+      unpin();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen, unpin]);
   const ready = msg !== null && 'groups' in msg;
   useShows(slot, !ready ? 'nothing' : searching ? 'card' : 'some');
 

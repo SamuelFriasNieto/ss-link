@@ -190,6 +190,15 @@ describe('el buscador', () => {
     expect(rowsOf('Gligar')).toEqual(['Ruta 29Estás aquíHierbaNv. 25 %', 'Ruta 45HierbaNv. 230 %']);
   });
 
+  test('el sitio donde estás sale aunque haya más de los que caben', () => {
+    const { send, type } = open();
+    type('gligar');
+    const groups = (chance: number) => [{ method: 'grass' as const, mons: [{ species: 207, min: 2, max: 2, chance, items: [] }] }];
+    send({ t: 'areas', areas: [...Array.from({ length: 50 }, (_, i) => ({ place: `Sitio ${i}`, groups: groups(30) })), { place: 'Ruta 29', groups: groups(5) }] });
+    expect(rowsOf('Gligar')).toHaveLength(40);
+    expect(rowsOf('Gligar')[0]).toContain('Ruta 29Estás aquí');
+  });
+
   test('abre la tarjeta al empezar a escribir y la cierra al borrarlo; mientras, es solo suya', () => {
     const { slot, opened, shown } = testSlot();
     const { ch, send } = channel();
@@ -280,6 +289,17 @@ describe('lo que aprende cada especie', () => {
     expect(card.getAllByText(/^Nv\. \d+$/).map((e) => e.textContent)).toEqual(['Nv. 1', 'Nv. 3']);
     expect(card.getByText('Descripción 28.')).toBeTruthy();
     expect(card.queryByRole('button', { name: 'Datos' })).toBeNull();
+  });
+
+  test('al cerrarse la tarjeta de los detalles se suelta: no vuelve a salir sola', () => {
+    const { ch, send } = channel();
+    const { rerender } = render(<WildPanel channel={ch} slot={testSlot().slot} />);
+    send(ROUTE);
+    click(row('Pidgey'));
+    expect(document.querySelector('.mon-card')).not.toBeNull();
+    rerender(<WildPanel channel={ch} slot={testSlot(false).slot} />);
+    rerender(<WildPanel channel={ch} slot={testSlot().slot} />);
+    expect(document.querySelector('.mon-card')).toBeNull();
   });
 
   test('otro clic en la misma la cierra, y en otra, aunque sea de otro grupo, la cambia', () => {

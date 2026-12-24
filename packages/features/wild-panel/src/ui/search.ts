@@ -44,6 +44,10 @@ export function bySpecies(found: readonly PlaceHits[], here: string | null): Spe
   return [...all.values()].map((s) => ({ ...s, places: s.places.toSorted((a, b) => isHere(b.place) - isHere(a.place) || b.hit.chance[1] - a.hit.chance[1]) }));
 }
 
+/** El sitio donde está el jugador, delante: que no se quede fuera si hay más de los que caben. */
+export const hereFirst = (found: readonly PlaceHits[], here: string | null): PlaceHits[] =>
+  here === null ? [...found] : [...found.filter((p) => p.place === here), ...found.filter((p) => p.place !== here)];
+
 const MIN_LETTERS = 2;
 /** Lo que se compara de un nombre: letras y números, sin tildes ni mayúsculas. */
 const plain = (text: string) => text.normalize('NFD').replace(/[^\p{L}\p{N}♀♂]/gu, '').toLowerCase();

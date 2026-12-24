@@ -683,20 +683,36 @@ main {
   margin-left: auto;
 }
 
+/* Con dos rivales encogen los dos: primero las barras y luego los nombres. */
 .strip-foe {
+  flex: 0 1 auto;
   display: flex;
   gap: 12px;
   align-items: center;
   min-width: 0;
+  overflow: hidden;
+}
+
+.strip-foe > * {
+  flex: none;
 }
 
 .strip-foe .strip-title {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 70px;
+}
+
+/* Los que no quepan están en la ficha. */
+.strip-foe .strip-team {
+  flex: 0 4 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .strip-foe .hp {
-  flex: none;
+  flex: 0 20 160px;
   width: 160px;
+  min-width: 40px;
 }
 
 .strip-team {
