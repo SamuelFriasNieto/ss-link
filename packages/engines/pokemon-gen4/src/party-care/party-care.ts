@@ -12,7 +12,7 @@ const PARTY_MAX = 6;
 
 export interface PartyCareDeps {
   read(address: number, length: number): MemoryView | null;
-  /** El mapa en marcha, o null. `busy`: hay una tarea del mapa (un diálogo, una puerta, una escena; el menú START no lo es). */
+  /** El mapa en marcha, o null. `busy`: hay una tarea del mapa (un diálogo, una puerta, una escena, el menú). */
   field(): { busy: boolean; playerTask: number } | null;
   caller: { start(task: number, call: GameCall): boolean; running(): boolean };
   /** Dónde está el equipo de la partida (la estructura `Party`, con su capacidad delante), o null. */
@@ -22,7 +22,7 @@ export interface PartyCareDeps {
   basePp(move: number): number | null;
 }
 
-export class HgssPartyCare implements PartyCare {
+export class GamePartyCare implements PartyCare {
   /** `HealParty`: undefined mientras no se ha buscado, null si no está. */
   private code: number | null | undefined;
   private pending = false;

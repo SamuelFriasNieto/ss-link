@@ -5,10 +5,13 @@ import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { GameCall } from '../overworld/game-call';
 import { HEAL_PARTY } from './heal-code';
-import { HgssPartyCare } from './party-care';
+import { GamePartyCare } from './party-care';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const HEAL_AT = 0x02090c1c;
+/** El principio de la función en la ROM de Diamante y de Perla (España): como la de HG/SS, con los números de los datos de un Pokémon uno antes. */
+const HEAL_DP =
+  'b5f0 b083 9000 f7e6 fc31 2700 9001 2800 dd30 267f 9800 1c39 f7e6 fc2a 21ab 2200 1c05 f7e2 f82b 2800 d020 1c28 21a3 2200 f7e2 f824 9002 1c28 21a2 aa02 f7e2 fb58 2000 9002 1c28 219f aa02';
 const PARTY = 0x0227c284;
 const PLAYER_TASK = 0x023bc100;
 
@@ -16,10 +19,10 @@ const hurt = partyMon({ pid: 1, species: 155, nickname: 'Poto', level: 16, hp: 2
 const fine = { ...hurt, hp: 45 };
 const BASE_PP: Record<number, number> = { 33: 35 };
 
-function world({ code = true, mons = [hurt] }: { code?: boolean; mons?: (Uint8Array | PartyMon)[] } = {}) {
+function world({ code = HEAL_PARTY[0].print, mons = [hurt] }: { code?: string | null; mons?: (Uint8Array | PartyMon)[] } = {}) {
   const raw = new Uint8Array(MAIN.size);
   const dv = new DataView(raw.buffer);
-  if (code) fingerprint(HEAL_PARTY[0].print).forEach((h, i) => dv.setUint16(HEAL_AT - MAIN.base + i * 2, h ?? 0, true));
+  if (code) fingerprint(code).forEach((h, i) => dv.setUint16(HEAL_AT - MAIN.base + i * 2, h ?? 0, true));
   dv.setUint32(PARTY - MAIN.base, 6, true);
   dv.setUint32(PARTY - MAIN.base + 4, mons.length, true);
   for (let i = 0; i < 6; i++) {
@@ -43,7 +46,7 @@ function world({ code = true, mons = [hurt] }: { code?: boolean; mons?: (Uint8Ar
     },
     running: () => state.callerBusy,
   };
-  const care = new HgssPartyCare({
+  const care = new GamePartyCare({
     read: (address, length) => {
       const off = address - MAIN.base;
       return off >= 0 && off + length <= raw.length ? new MemoryView({ ...MAIN, base: address, size: length }, raw.subarray(off, off + length)) : null;
@@ -108,9 +111,15 @@ describe('curar el equipo con la función del propio juego (ADR 0063)', () => {
   });
 
   test('si la función del juego no aparece, en esta versión no se sabe', () => {
-    const { care } = world({ code: false });
+    const { care } = world({ code: null });
     expect(care.blocked()).toBe('unsupported');
     expect(care.heal()).toBe('unsupported');
+  });
+
+  test('en Diamante y Perla, donde los datos de un Pokémon llevan otros números, también la encuentra', () => {
+    const { care, state } = world({ code: HEAL_DP });
+    expect(care.heal()).toBe('started');
+    expect(state.calls).toEqual([{ task: PLAYER_TASK, call: { func: HEAL_AT, args: [PARTY] } }]);
   });
 
   test('en plena forma no hay nada que curar', () => {
