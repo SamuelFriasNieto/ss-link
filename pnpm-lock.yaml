@@ -93,7 +93,7 @@ importers:
       '@electron/packager':
         specifier: ^20.3.1
         version: 20.3.1
-      '@fontsource/m-plus-rounded-1c':
+      '@fontsource-variable/figtree':
         specifier: ^5.3.1
         version: 5.3.1
       '@testing-library/dom':
@@ -941,8 +941,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fontsource/m-plus-rounded-1c@5.3.1':
-    resolution: {integrity: sha512-G6Ta2plpcS/OD2h2djA3kpxeuyhd36b8WEdNpb1poyhKF7PMTFC2jTuWGb250Ds6QeIZm7hB0ztlVITgZ5E/Pw==}
+  '@fontsource-variable/figtree@5.3.1':
+    resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2543,7 +2543,7 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
-  '@fontsource/m-plus-rounded-1c@5.3.1': {}
+  '@fontsource-variable/figtree@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

@@ -62,7 +62,7 @@ for (const [name, from] of Object.entries({
   'koffi-LICENSE.txt': join(koffi, 'LICENSE.txt'),
   'squirrel-LICENSE.txt': join(here, 'assets', 'squirrel-LICENSE.txt'),
   'react-LICENSE.txt': join(packageDir('react'), 'LICENSE'),
-  'm-plus-rounded-LICENSE.txt': join(dirname(require.resolve('@fontsource/m-plus-rounded-1c/package.json')), 'LICENSE'),
+  'figtree-LICENSE.txt': join(dirname(require.resolve('@fontsource-variable/figtree/package.json')), 'LICENSE'),
   'electron-LICENSE.txt': join(electron, 'dist', 'LICENSE'),
   'chromium-LICENSES.html': join(electron, 'dist', 'LICENSES.chromium.html'),
 })) {
