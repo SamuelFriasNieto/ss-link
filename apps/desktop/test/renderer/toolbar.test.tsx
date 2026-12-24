@@ -337,6 +337,18 @@ describe('Toolbar: la columna', () => {
   });
 });
 
+test.each([
+  ['Ocultar la columna', true],
+  ['Mostrar la columna', false],
+])('Toolbar: tras «%s» con el teclado, el foco queda en Opciones', (name, column) => {
+  show({}, { column });
+  if (column) openOptions();
+  const button = screen.getByRole('button', { name });
+  button.focus();
+  fireEvent.click(button);
+  expect(document.activeElement).toBe(options());
+});
+
 describe('Toolbar: el teclado vuelve al juego', () => {
   test('al elegir en un desplegable con el ratón', () => {
     const { focusGame } = show();

@@ -43,7 +43,15 @@ export function Toolbar(p: ToolbarProps) {
   return (
     <header className="toolbar" ref={toGame.ref}>
       {!s.column && (
-        <button type="button" aria-label="Mostrar la columna" title="Mostrar la columna" onClick={() => onChange({ column: true })}>
+        <button
+          type="button"
+          aria-label="Mostrar la columna"
+          title="Mostrar la columna"
+          onClick={() => {
+            toGame.ref.current?.querySelector<HTMLElement>('.options > button')?.focus(); // este icono desaparece
+            onChange({ column: true });
+          }}
+        >
           <ColumnIcon />
         </button>
       )}
@@ -177,8 +185,9 @@ function Options({ game, settings: s, onChange, realSpeed, twoScreens, onSetting
   const speed = slow ? `va a ${times(realSpeed)}` : s.speed !== 1 && times(s.speed);
   const time = TIMES.find(([id]) => id === s.timeOfDay)?.[1];
   const keepsSound = game?.keepsSound ?? true;
-  /** Lo que mueve o tapa los iconos cierra el panel. */
+  /** Lo que mueve o tapa los iconos cierra el panel; quien va con el teclado se queda en el botón que lo abre. */
   const leave = (run: () => void) => () => {
+    box.current?.querySelector('button')?.focus();
     setOpen(false);
     run();
   };
