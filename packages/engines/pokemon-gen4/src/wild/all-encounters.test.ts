@@ -157,6 +157,16 @@ describe('Sinnoh', () => {
     expect(grass(0)).toEqual([[PIDGEY, 90], [SENTRET, 10]]); // el Jardín Trofeo, sin la Pokédex Nacional
     expect(grass(1)).toEqual([[PIDGEY, 90]]);
   });
+
+  test('en el Gran Pantano, un Pokémon del día que la tabla ya trae en esos huecos sale con toda su probabilidad', async () => {
+    for (const slots of [[6, 7], [6]]) {
+      const table = sinnoh();
+      for (const i of slots) new DataView(table.buffer).setUint32(SINNOH.land + i * 8 + 4, 47, true);
+      const areas = await loadAllEncounters(romOf(game, { [marshMaps[0]]: 0 }, [table], lists), game);
+      const daily = areas?.[0].groups.find((g) => g.variant === 'daily');
+      expect(daily?.mons.map((m) => [m.species, m.chance])).toEqual([[47, 10], [46, 10]]);
+    }
+  });
 });
 
 test('cada edición lee las suyas', () => {

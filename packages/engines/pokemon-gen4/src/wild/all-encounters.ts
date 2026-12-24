@@ -7,7 +7,7 @@ import type { Program, WildSpecial } from '../game';
 import { mapHeaders } from '../text/places';
 import { type DayPeriod, readEncounters } from './encounters';
 import { loadHeldItems } from './items';
-import { NOTHING_SPECIAL, readSinnohEncounters, type Special } from './sinnoh-table';
+import { DAILY_SLOTS, NOTHING_SPECIAL, readSinnohEncounters, SINNOH, type Special } from './sinnoh-table';
 import { type DailyLists, dailyOptions, loadDailyLists } from './special';
 
 /** Dónde lleva la cabecera de un mapa (`MapHeader` de pret) el número de su tabla, y el que dice que no tiene. */
@@ -61,11 +61,12 @@ function byPeriod(read: (hour: number) => WildHere | null): WildAreaGroup[] | nu
 }
 
 /** Los de Sinnoh: el enjambre, solo donde el juego lo pone, y los Pokémon del día, todos los que pueden tocar en ese mapa. */
-function sinnohGroups(table: Uint8Array, map: number, data: WildSpecial | undefined, lists: DailyLists | null): WildAreaGroup[] | null {
-  const read = (special: Special) => byPeriod((hour) => readSinnohEncounters(table, hour, special));
+function sinnohGroups(loaded: Uint8Array, map: number, data: WildSpecial | undefined, lists: DailyLists | null): WildAreaGroup[] | null {
   // En el Gran Pantano siempre hay Pokémon del día: lo que trae la tabla en sus huecos no sale nunca (especie 0, hueco vacío).
-  const always = data?.marshMaps.includes(map) ? { swarm: false, daily: [0, 0] } : NOTHING_SPECIAL;
-  const groups = read(always)?.filter((g) => g.variant !== 'swarm' || data?.swarmMaps.includes(map));
+  const table = loaded.slice();
+  if (data?.marshMaps.includes(map)) for (const slot of DAILY_SLOTS) table.fill(0, SINNOH.land + slot * 8 + 4, SINNOH.land + slot * 8 + 8);
+  const read = (special: Special) => byPeriod((hour) => readSinnohEncounters(table, hour, special));
+  const groups = read(NOTHING_SPECIAL)?.filter((g) => g.variant !== 'swarm' || data?.swarmMaps.includes(map));
   if (!groups || !data || !lists) return groups ?? null;
   const daily = new Map<number, WildMon>();
   for (const option of dailyOptions(data, map, lists)) {

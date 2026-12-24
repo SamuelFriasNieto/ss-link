@@ -9,8 +9,8 @@ const speciesOf = ({ groups }: Pick<WildHere, 'groups'>): number[] => groups.fla
 
 /**
  * Salvajes: cada 30 fotogramas lee WILD_ENCOUNTERS (ADR 0060) y manda a su interfaz los del mapa actual, con el nombre
- * del sitio de GAME_TEXT.place. Sin mapa en marcha (un combate, un menú) sigue mandando los últimos. Si la interfaz los pide, los de todos los mapas, para el buscador. Solo lee y no viaja
- * por la sala.
+ * del sitio de GAME_TEXT.place. Sin mapa en marcha (un combate, un menú) sigue mandando los últimos. Si la interfaz los
+ * pide, manda los de todos los mapas, para el buscador. Solo lee y no viaja por la sala.
  */
 export const wildPanelLogic: FeaturePlugin = {
   kind: 'feature',

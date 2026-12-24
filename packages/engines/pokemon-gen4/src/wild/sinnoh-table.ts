@@ -13,7 +13,7 @@ const SLOT = { size: 8, species: 4 };
 /** Los huecos de hierba que cambia cada cosa (`WildEncounters_Replace*` y `TryGenerateGrassEncounter_WithRadar`). */
 const HOUR_SLOTS = [2, 3];
 const SWARM_SLOTS = [0, 1];
-const DAILY_SLOTS = [6, 7];
+export const DAILY_SLOTS = [6, 7];
 const RADAR_SLOTS = [4, 5, 10, 11];
 
 /** `GetRodEncounterSlot`: la Caña Vieja, como Surf; las otras dos, iguales. */
