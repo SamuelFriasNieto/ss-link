@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
 import type { MapItem } from '@ss-link/family-pokemon';
-import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
+import { resetGameNamesForTests, testSlot } from '@ss-link/family-pokemon/ui/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { ItemPanelMessage } from '../messages';
@@ -16,10 +16,10 @@ afterEach(() => {
 const at = (x: number, y: number) => ({ x, y });
 const item = (over: Partial<MapItem>): MapItem => ({ kind: 'ball', item: 17, count: 1, taken: false, x: 10, y: 10, ...over });
 
-function show(items: MapItem[], player: { x: number; y: number } | null = at(10, 10), place: string | null = 'Ruta 32') {
+function show(items: MapItem[], player: { x: number; y: number } | null = at(10, 10), place: string | null = 'Ruta 32', open = true) {
   const listeners = new Set<(m: ItemPanelMessage) => void>();
   const channel: UiChannel<ItemPanelMessage> = { post: () => undefined, on: (cb) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) };
-  const { container } = render(<ItemPanel channel={channel} />);
+  const { container } = render(<ItemPanel channel={channel} slot={testSlot(open).slot} />);
   const send = (m: ItemPanelMessage) => act(() => listeners.forEach((l) => l(m)));
   send({ items, place, at: player });
   return { send, container };
@@ -87,4 +87,11 @@ test('un mapa sin objetos lo dice; sin mapa aún, no pinta nada', () => {
   const other = show([]);
   other.send({ reason: 'No hay mapa en marcha' });
   expect(other.container.textContent).toBe('');
+});
+
+test('en la tira, solo el más cercano de los que quedan, sin decir qué es un oculto', () => {
+  const { container, send } = show([item({ x: 30 }), item({ kind: 'hidden', x: 10, y: 13 }), item({ taken: true })], at(10, 10), 'Pueblo', false);
+  expect(container.textContent).toBe('Objeto oculto ↓ 3 pasos');
+  send({ items: [item({ taken: true })], place: 'Pueblo', at: at(10, 10) });
+  expect(container.textContent).toBe('');
 });

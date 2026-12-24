@@ -4,7 +4,8 @@ export { type CardLayout, type ChartKind, type MonCard, MonSummary } from './Mon
 export type { LearnsetChannel } from './MoveList';
 export { MovesCard, TabbedCard } from './PinnedCard';
 export { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
-export { CHART_STORAGE_KEY, PartyList, useChartKind } from './PartyList';
+export { type StripShows, type StripSlot, useShows } from './strip-slot';
+export { CHART_STORAGE_KEY, Hp, PartyList, useChartKind } from './PartyList';
 export { usePin } from './usePin';
 export { useGameNames } from './useGameNames';
 export { MonFieldsPicker } from './MonFieldsPicker';

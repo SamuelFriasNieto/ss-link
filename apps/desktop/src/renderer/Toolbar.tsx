@@ -1,8 +1,9 @@
 // La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), ajustes,
 // pantallas y la columna. Es de la app, no de un juego: existe sin ROM.
-import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
+import { useFocusBack } from './focus-back';
 import { ClockIcon, ColumnIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, ScreensIcon, SettingsIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import type { ToolId } from './layout';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
@@ -30,8 +31,6 @@ export interface ToolbarProps {
   onState(action: StateAction): void;
   /** Abre la ventana Ajustes. */
   onSettings(): void;
-  /** Los controles de las funcionalidades (`IN_TOOLBAR`, en features.ts). */
-  extras?: ReactNode;
 }
 
 export type StateAction = 'save' | 'load' | 'undo';
@@ -42,11 +41,24 @@ export const times = (speed: number) => `${speed.toLocaleString('es', { maximumF
 
 export function Toolbar(p: ToolbarProps) {
   const { settings: s, onChange } = p;
-  const toGame = useFocusBack(p.focusGame);
+  const toGame = useFocusBack<HTMLElement>(p.focusGame);
   const shown = (id: ToolId) => !s.hiddenTools.includes(id);
   const slow = p.realSpeed !== null && s.speed > 1 && p.realSpeed < s.speed * FALLS_SHORT;
   return (
-    <header className="toolbar" inert={p.inert} {...toGame.root}>
+    <header className="toolbar" inert={p.inert} ref={toGame.ref}>
+      {shown('column') && (
+        <button
+          type="button"
+          className="column-toggle"
+          aria-label={s.column ? 'Ocultar la columna' : 'Mostrar la columna'}
+          aria-expanded={s.column}
+          aria-controls="side"
+          title={s.column ? 'Ocultar la columna de la izquierda: el juego ocupa su hueco' : 'Mostrar la columna de la izquierda'}
+          onClick={() => onChange({ column: !s.column })}
+        >
+          <ColumnIcon />
+        </button>
+      )}
       <Game {...p} />
       {shown('states') && <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
       {shown('speed') && (
@@ -69,10 +81,6 @@ export function Toolbar(p: ToolbarProps) {
       {shown('sound') && <Sound settings={s} onChange={onChange} keepsSound={p.game?.keepsSound ?? true} />}
       {/* Con una hora fija sale siempre: nadie debe quedarse de noche sin darse cuenta. */}
       {(shown('time') || s.timeOfDay !== null) && <TimeOfDay time={s.timeOfDay} onPick={(timeOfDay) => onChange({ timeOfDay })} />}
-      {/* No saben nada de la barra: es ella quien devuelve el teclado al juego cuando se elige en uno. */}
-      <div className="extras" onChange={toGame.after(() => {})}>
-        {p.extras}
-      </div>
       {shown('fullscreen') && (
         <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
           <FullscreenIcon />
@@ -82,98 +90,8 @@ export function Toolbar(p: ToolbarProps) {
         <SettingsIcon />
       </button>
       {shown('screens') && <Screens settings={s} onChange={onChange} twoScreens={p.twoScreens} after={toGame.after} />}
-      {shown('column') && (
-        <button
-          type="button"
-          className="column-toggle"
-          aria-label={s.column ? 'Ocultar la columna' : 'Mostrar la columna'}
-          aria-expanded={s.column}
-          aria-controls="side"
-          title={s.column ? 'Ocultar la columna de la derecha: el juego ocupa su hueco' : 'Mostrar la columna de la derecha'}
-          onClick={() => onChange({ column: !s.column })}
-        >
-          <ColumnIcon />
-        </button>
-      )}
     </header>
   );
-}
-
-/**
- * Tras usar un control con el ratón, el teclado vuelve al juego: si no, las flechas moverían el deslizador y Enter (que
- * es Start) pulsaría el botón. Quien llega con el tabulador se queda donde está.
- *
- * Hay que devolverlo dos veces: al soltar (tras arrastrar un deslizador puede no haber clic) y tras el clic. Si se ha
- * pulsado el icono o el texto de un control, es después de soltar cuando el navegador le da el foco y otro clic.
- */
-function useFocusBack(focusGame: () => void) {
-  const bar = useRef<HTMLElement>(null);
-  const byMouse = useRef(false);
-  const focus = useRef(focusGame);
-  focus.current = focusGame;
-  /** Un desplegable abierto espera a que se elija algo. */
-  const back = () => {
-    if (byMouse.current && !openSelect(document.activeElement)) focus.current();
-  };
-  useEffect(() => {
-    let pressed = false;
-    const down = (e: Event) => {
-      const target = e.target as Element;
-      byMouse.current = !!bar.current?.contains(target);
-      // El desplegable no cuenta: se abre al pulsar, y si se suelta dentro de su lista no llega ningún aviso.
-      pressed = byMouse.current && !isSelect(target);
-    };
-    // En toda la ventana: se puede soltar fuera de la barra.
-    const up = () => {
-      if (pressed) back();
-      pressed = false;
-    };
-    // Desde que se usa el teclado, el foco es suyo. Salvo en un desplegable que se tocó con el ratón y se dejó como
-    // estaba: esa tecla era para el juego, y no debe cambiarlo. Tampoco cuentan las que se pulsan sin soltar el ratón ni
-    // las que ya venían pulsadas (correr mientras se baja el volumen): siguen siendo del juego.
-    const key = (event: Event) => {
-      const e = event as globalThis.KeyboardEvent;
-      const target = e.target as Element;
-      if (!byMouse.current || openSelect(target)) return;
-      const held = pressed || e.repeat;
-      if (e.code !== 'Tab' && (held || isSelect(target)) && bar.current?.contains(target)) {
-        e.preventDefault();
-        if (!pressed) back(); // a medio arrastrar, quitarle el foco al deslizador lo soltaría
-      }
-      if (!held) byMouse.current = false;
-    };
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('pointerup', up, true);
-    window.addEventListener('pointercancel', up, true);
-    window.addEventListener('keydown', key, true);
-    return () => {
-      window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('pointerup', up, true);
-      window.removeEventListener('pointercancel', up, true);
-      window.removeEventListener('keydown', key, true);
-    };
-  }, []);
-  return {
-    root: { ref: bar, onClick: back },
-    /** Para los desplegables: al elegir, el foco vuelve. */
-    after:
-      <E,>(run: (e: E) => void) =>
-      (e: E) => {
-        run(e);
-        if (byMouse.current) focus.current();
-      },
-  };
-}
-
-const isSelect = (e: Element | null) => e?.tagName === 'SELECT';
-
-/** ¿Es un desplegable con la lista abierta? Entonces el teclado es para elegir en ella. */
-function openSelect(e: Element | null): boolean {
-  try {
-    return isSelect(e) && e!.matches(':open');
-  } catch {
-    return false; // donde no se entiende `:open` (los tests)
-  }
 }
 
 function Game({ game, status, onPick }: ToolbarProps) {

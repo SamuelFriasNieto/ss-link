@@ -64,6 +64,6 @@ describe('los colores (style.css)', () => {
   test('fuera de los temas no quedan colores sueltos, salvo sobre la imagen del juego y las sombras', () => {
     const rest = css.split('}').filter((rule) => !/data-theme|:root/.test(rule.split('{')[0]));
     const loose = rest.filter((rule) => /#[0-9a-f]{3,8}\b|rgb\(/i.test((rule.split('{')[1] ?? '').replace(/box-shadow:[^;]+;/g, '')));
-    expect(loose.map((r) => r.split('{')[0].trim())).toEqual(['#game canvas', '#game .wide-sides', '#game:fullscreen', '#game .alert', '#game .notice', '#game .notice.failed', '.modal-backdrop']);
+    expect(loose.map((r) => r.split('{')[0].trim())).toEqual(['#game > canvas', '#game .wide-sides', '#game:fullscreen', '#game .alert', '#game .notice', '#game .notice.failed', '.modal-backdrop']);
   });
 });

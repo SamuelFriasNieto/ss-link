@@ -130,7 +130,7 @@
 
 /* Los que solo cambian con claro u oscuro: light-dark(claro, oscuro), según el `color-scheme` del tema. */
 :root {
-  --grid: light-dark(#c4c8d0, #2f3442);
+  --grid: color-mix(in srgb, var(--text) 22%, transparent);
   --disabled: light-dark(#868b95, #6b7180);
   --warn: light-dark(#8a4b00, #f0b45a);
   --iv: light-dark(#0b7a70, #4fd1c5);
@@ -230,20 +230,6 @@ body {
   border-radius: 0;
 }
 
-.toolbar .extras {
-  display: contents;
-}
-
-/* Tan ancho como lo elegido: con el de la opción más larga, la barra no cabía en una línea. */
-.toolbar .repel select {
-  appearance: none;
-  field-sizing: content;
-}
-
-.toolbar .repel.on {
-  box-shadow: inset 0 0 0 2px var(--warn);
-}
-
 .toolbar input[type='range'] {
   width: 60px;
   padding: 0;
@@ -258,10 +244,6 @@ body {
 
 .toolbar .menu > button {
   background: none;
-}
-
-.toolbar .column-toggle {
-  margin-left: auto;
 }
 
 .toolbar button[aria-pressed='true'] {
@@ -482,7 +464,7 @@ main {
   margin: 0;
 }
 
-#game canvas {
+#game > canvas {
   position: absolute;
   image-rendering: pixelated;
   background: #000;
@@ -495,7 +477,7 @@ main {
 }
 
 /* Lo que las funcionalidades dibujan encima del juego (ADR 0048): todo el hueco, transparente y sin recibir el ratón. */
-#game canvas.game-overlay {
+#game > canvas.game-overlay {
   inset: 0;
   width: 100%;
   height: 100%;
@@ -581,6 +563,318 @@ main {
   }
 }
 
+/* El juego y, debajo, la tira: su alto no cambia, para que el juego tampoco. */
+#stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+#stage #game {
+  min-height: 0;
+}
+
+#strip {
+  flex: none;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  height: 60px;
+  padding: 0 12px 0 18px;
+  background: var(--panel);
+  border-radius: 14px;
+}
+
+#strip[hidden],
+#strip [hidden],
+#strip-card [hidden] {
+  display: none;
+}
+
+/* Sus piezas se reparten la tira entre todas: el sitio, los salvajes, el objeto, el repelente, el buscador y el botón. */
+.strip-part {
+  display: contents;
+}
+
+.strip-title {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Los que no quepan pasan a otra línea, que no se ve: están en los detalles. */
+.strip-mons {
+  flex: 0 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  min-width: 52px;
+  height: 50px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.strip-mons li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 46px;
+  height: 50px;
+}
+
+.strip-mons small,
+.strip-item small,
+.strip-foe small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.strip-mons .dex-mark {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.strip-item {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.25;
+}
+
+.strip-item b,
+.strip-item small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip-repel {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--warn);
+  font-size: 13px;
+}
+
+#strip .wild-search {
+  flex: 0 1 220px;
+  order: 1;
+  min-width: 110px;
+  margin-left: auto;
+}
+
+.strip-more {
+  flex: none;
+  order: 2;
+}
+
+#strip:not(:has(.strip-part:not([hidden]) .wild-search)) .strip-more {
+  margin-left: auto;
+}
+
+.strip-foe {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+
+.strip-foe .strip-title {
+  flex: none;
+}
+
+.strip-foe .hp {
+  flex: none;
+  width: 160px;
+}
+
+.strip-team {
+  display: flex;
+  gap: 4px;
+}
+
+/* La tarjeta de los detalles, sobre el juego. Dónde va y hasta dónde llega lo dice card-place.ts. */
+#strip-card {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+/* A pantalla completa solo están las pantallas del juego. */
+#game:fullscreen #strip-card {
+  display: none;
+}
+
+.strip-card-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px;
+}
+
+.strip-card-scroll > div + div:not(:empty) {
+  margin-top: 14px;
+}
+
+.strip-close {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  right: 14px;
+  padding: 2px 8px;
+}
+
+#strip-card h2 {
+  margin: 0 0 8px;
+  padding-right: 36px;
+}
+
+#strip-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ancha y baja: los salvajes a la izquierda, lo demás a su lado, y las listas en columnas. */
+#strip-card.band .strip-card-scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 12px 32px;
+  align-items: start;
+  padding-right: 52px;
+}
+
+#strip-card.band .strip-card-scroll > div {
+  min-width: 0;
+  margin: 0;
+}
+
+#strip-card.band .strip-card-scroll > div:empty {
+  display: none;
+}
+
+#strip-card.band [data-feature='wild-panel'] {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+
+/* Lo que sale solo, a todo lo ancho: el rival en combate o lo buscado. */
+#strip-card.band [data-feature]:not([hidden], :has(~ [data-feature]:not([hidden])), [data-feature]:not([hidden]) ~ *) {
+  grid-column: 1 / -1;
+}
+
+/* La ficha del rival: nombre, datos y pestañas en una línea; debajo, la tabla, las gráficas y lo demás, uno al lado del otro. */
+#strip-card.band .encounter {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 8px 20px;
+  align-items: baseline;
+}
+
+#strip-card.band .encounter + .encounter {
+  margin-top: 14px;
+}
+
+#strip-card.band .encounter :is(h2, .mono) {
+  margin: 0;
+  padding: 0;
+}
+
+#strip-card.band .encounter .mon-card {
+  display: contents;
+}
+
+#strip-card.band .encounter .mon-card-tabs {
+  grid-column: 3;
+  margin: 0;
+}
+
+#strip-card.band .encounter .mon-card-scroll {
+  grid-column: 1 / -1;
+  max-height: none;
+}
+
+#strip-card.band .encounter .mon-card-scroll:has(.mon-card-body) {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 300px) minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 0 20px;
+}
+
+#strip-card.band .encounter :is(.mon-card-body, .mon-card-charts) {
+  grid-row: 1 / span 3;
+  margin: 0;
+}
+
+#strip-card.band .encounter .mon-card-body {
+  grid-column: 1;
+}
+
+#strip-card.band .encounter .mon-card-charts {
+  grid-column: 2;
+}
+
+#strip-card.band .encounter .mon-card-scroll > :is(.mon-card-ability, .mon-card-ev-yield, .mon-card-moves, .mon-card-nature) {
+  grid-column: 3;
+}
+
+#strip-card.band ul:not(.mon-card-moves) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 24px;
+  align-items: start;
+}
+
+/* Lo que se fija al pulsar un Pokémon se abre debajo de él, dentro de la tarjeta: flotando, taparía la táctil. */
+#strip-card .mon-card-pinned {
+  position: static;
+  grid-column: 1 / -1;
+  min-width: 0;
+  max-height: none;
+  margin: 6px 0;
+  padding: 10px 12px;
+  background: var(--well);
+  box-shadow: none;
+  cursor: default;
+}
+
+#strip-card .mon-card-scroll {
+  overflow: visible;
+}
+
+/* La de pasar el ratón sale al lado de la tarjeta. */
+#strip-card .mon-card:not(.mon-card-pinned, .encounter *) {
+  left: auto;
+  right: calc(anchor(left) + 20px);
+  top: anchor(top);
+}
+
+.repel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.repel select {
+  margin-left: auto;
+}
+
 #side {
   flex: none;
   width: 360px;
@@ -596,7 +890,7 @@ main {
  */
 #side.collapsed {
   width: 0;
-  margin-left: -12px;
+  margin-right: -12px;
   overflow: hidden;
   visibility: hidden;
 }
@@ -1007,15 +1301,43 @@ select {
   font-size: 12px;
 }
 
-/* El buscador de todos los mapas: cada resultado dice además cómo sale, entre el nombre y los objetos. */
-.wild-search {
-  width: 100%;
-  box-sizing: border-box;
-  margin-top: 6px;
+/* Lo encontrado: cada especie una vez y, debajo, sus sitios. */
+.wild-found + .wild-found {
+  margin-top: 12px;
+}
+
+.wild-species {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: center;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.wild-species:hover,
+.wild-species:focus-visible {
+  background: var(--hover);
+}
+
+.wild-place {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 62px;
+  gap: 0 8px;
+  padding: 3px 4px 3px 40px;
+}
+
+.wild-here {
+  margin-left: 6px;
+  color: var(--accent);
+}
+
+.wild-place .mon-hp {
+  text-align: right;
 }
 
 .wild-where {
-  grid-column: 2;
+  grid-column: 1 / -1;
   grid-row: 2;
   color: var(--muted);
   font-size: 12px;
@@ -1160,21 +1482,6 @@ select {
   text-align: right;
 }
 
-.wild-hit {
-  grid-template-columns: 32px minmax(0, 1fr) 56px 52px;
-}
-
-/* Entero: puede ser lo que se busca. */
-.wild-hit .mon-item {
-  grid-row: 3;
-  white-space: normal;
-}
-
-.wild-hit .mon-level,
-.wild-hit .mon-hp {
-  grid-row: 1 / 4;
-}
-
 /* Un Pokémon aún sin desvelar: ocupa el sitio del icono (32 px, como .mon-sprite). */
 .mon-unknown {
   grid-row: 1 / 3;
@@ -1205,7 +1512,7 @@ select {
   /* Es más ancha que la columna de paneles, que se desplaza y la cortaría: sale de ella y tapa parte del juego. */
   position: fixed;
   position-anchor: --party;
-  right: 24px;
+  left: 24px;
   /*
    * Pegada al equipo. Si no cabe debajo, va encima. Desde la fila que no la toca, al llevar el ratón hasta ella sale la de
    * otro Pokémon; no importa, porque su interruptor (estrella o barras) vale para todos.
@@ -1283,7 +1590,7 @@ select {
 }
 
 /* Lo que aprende por nivel (MoveList). */
-#side .learn-list {
+:is(#side, #strip-card) .learn-list {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1464,7 +1771,7 @@ p.mon-card-nature {
 }
 
 /* Los movimientos de la tarjeta: dos columnas, nombre y PP (MonSummary). */
-#side .mon-card-moves {
+:is(#side, #strip-card) .mon-card-moves {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 2px 12px;

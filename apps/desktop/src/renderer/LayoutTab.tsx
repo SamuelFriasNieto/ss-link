@@ -1,5 +1,6 @@
-// La pestaña Disposición: qué controles tiene la barra, y qué paneles tiene la columna y en qué orden.
+// La pestaña Disposición: qué controles tiene la barra, qué lleva la tira, y qué paneles tiene la columna y en qué orden.
 import { useRef } from 'react';
+import { IN_STRIP } from './features';
 import { movePanel, PANEL_NAMES, panelOrder, TOOLS } from './layout';
 import { DEFAULTS, type Settings } from './settings';
 
@@ -21,6 +22,15 @@ export function LayoutTab({ settings: s, onChange }: { settings: Settings; onCha
         ))}
       </div>
       <p className="muted">Sus atajos de teclado siguen valiendo. Si dejas fija la hora del juego, su control sale siempre.</p>
+      <h3>Tira bajo el juego</h3>
+      <div className="tools">
+        {Object.keys(IN_STRIP).map((id) => (
+          <label key={id}>
+            <input type="checkbox" checked={!s.hiddenPanels.includes(id)} onChange={() => onChange({ hiddenPanels: toggled(s.hiddenPanels, id) })} />
+            {PANEL_NAMES[id]}
+          </label>
+        ))}
+      </div>
       <h3>Columna</h3>
       <label>
         <input type="checkbox" checked={s.column} onChange={() => onChange({ column: !s.column })} />

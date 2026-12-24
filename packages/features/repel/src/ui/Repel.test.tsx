@@ -2,17 +2,19 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
+import { testSlot } from '@ss-link/family-pokemon/ui/testing';
 import type { RepelMsg, RepelRequest } from '../messages';
 import { Repel } from './Repel';
 
 afterEach(cleanup);
 
-function open() {
+function open(card = true) {
+  const { slot, opened } = testSlot(card);
   const sent: unknown[] = [];
   let hear: (m: RepelMsg | RepelRequest) => void = () => {};
-  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} />);
+  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} slot={slot} />);
   const select = () => screen.getByLabelText<HTMLSelectElement>('Repelente');
-  return { sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
+  return { opened, sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
 }
 
 test('al abrirse pregunta cómo está, y hasta saberlo no deja cambiarlo', () => {
@@ -31,12 +33,13 @@ test('ofrece los tres modos y manda el elegido', () => {
   expect(s.sent.at(-1)).toEqual({ t: 'set', mode: 'all' });
 });
 
-test('se ve marcado mientras está puesto', () => {
-  const s = open();
+test('mientras está puesto se ve en la tira, sin abrir nada; pulsarlo abre la tarjeta', () => {
+  const s = open(false);
   s.hear({ mode: 'off', reason: null });
-  expect(s.box().classList.contains('on')).toBe(false);
-  s.hear({ mode: 'all', reason: null });
-  expect(s.box().classList.contains('on')).toBe(true);
+  expect(screen.queryByRole('button')).toBeNull();
+  s.hear({ mode: 'weak', reason: null });
+  fireEvent.click(screen.getByRole('button', { name: 'Repelente: débiles' }));
+  expect(s.opened).toEqual([true]);
 });
 
 test('si no se puede, dice por qué y no deja elegir', () => {

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { plugins } from '../../src/plugins';
-import { COLUMN, features, IN_ROOM, IN_SETTINGS, IN_TOOLBAR } from '../../src/renderer/features';
+import { COLUMN, features, IN_ROOM, IN_SETTINGS, IN_STRIP } from '../../src/renderer/features';
 
 // Una interfaz sin sitio no saldría nunca, y sin ningún error.
 test('cada interfaz de la columna tiene un solo sitio', () => {
@@ -9,8 +9,8 @@ test('cada interfaz de la columna tiene un solo sitio', () => {
 });
 
 test('cada funcionalidad de la app tiene su interfaz', () => {
-  for (const f of plugins.features) expect(features[f.id] ?? IN_SETTINGS[f.id] ?? IN_TOOLBAR[f.id], f.id).toBeDefined();
-  for (const id of [...Object.keys(IN_SETTINGS), ...Object.keys(IN_TOOLBAR)]) expect(plugins.features.some(f => f.id === id), id).toBe(true);
+  for (const f of plugins.features) expect(features[f.id] ?? IN_SETTINGS[f.id] ?? IN_STRIP[f.id], f.id).toBeDefined();
+  for (const id of [...Object.keys(IN_SETTINGS), ...Object.keys(IN_STRIP)]) expect(plugins.features.some(f => f.id === id), id).toBe(true);
 });
 
 test('la sala y el chat están en la columna', () => {

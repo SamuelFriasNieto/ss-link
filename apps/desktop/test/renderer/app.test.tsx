@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SslinkApi } from '../../src/preload/preload';
 import { App } from '../../src/renderer/App';
 import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
@@ -141,12 +141,15 @@ test('en la sala, sin juego cargado, hay chat: se envía a todos y llega lo que 
   expect(screen.getByText(/^: ¡buenas!$/).closest('li')!.textContent).toMatch(/^\d\d:\d\dAna: ¡buenas!$/);
 });
 
-/** Las cuatro funcionalidades de la app, disponibles. */
+/** Las funcionalidades de la app, disponibles. */
 const ALL = [
   { id: 'status-panel', name: 'Tu equipo', available: true },
   { id: 'friend-panel', name: 'Panel de amigos', available: true },
   { id: 'friends-on-map', name: 'Amigos en el mapa', available: true },
   { id: 'encounter-panel', name: 'Rival en combate', available: true },
+  { id: 'wild-panel', name: 'Salvajes', available: true },
+  { id: 'item-panel', name: 'Objetos', available: true },
+  { id: 'repel', name: 'Repelente constante', available: true },
 ];
 
 const headings = () => Array.from(document.querySelectorAll('#side h2'), (h) => h.textContent);
@@ -183,7 +186,7 @@ test('si algo no va a funcionar, un aviso arriba de la columna dice qué y por q
   expect(within(warning).getByText('Amigos en el mapa: Le falta la capacidad overworld.')).toBeTruthy();
 });
 
-test('la columna va en el orden del jugador: rival, sala, amigos, tu equipo y chat', async () => {
+test('la columna va en el orden del jugador: sala, amigos, tu equipo y chat', async () => {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
@@ -195,13 +198,11 @@ test('la columna va en el orden del jugador: rival, sala, amigos, tu equipo y ch
   });
   const { engine } = engineArrives();
   engine(sessionOf({ features: ALL }));
-  const wild = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
-  engine({ t: 'plugin', id: 'encounter-panel', msg: { kind: 'wild', foes: [{ trainer: null, mons: [wild], active: [0], seen: [0] }] } });
-  expect(headings()).toEqual(['Chikorita salvaje', 'Sala', 'Amigos', 'Tu equipo', 'Chat']);
+  expect(headings()).toEqual(['Sala', 'Amigos', 'Tu equipo', 'Chat']);
 });
 
 test('la columna sigue el orden elegido; un panel oculto no se ve pero sigue montado', async () => {
-  window.localStorage.setItem('sslink.player', JSON.stringify({ panelOrder: ['status-panel', 'friend-panel', 'room', 'encounter-panel', 'chat'], hiddenPanels: ['friend-panel'] }));
+  window.localStorage.setItem('sslink.player', JSON.stringify({ panelOrder: ['status-panel', 'friend-panel', 'room', 'chat'], hiddenPanels: ['friend-panel'] }));
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
   const { engine } = engineArrives();
@@ -235,16 +236,137 @@ test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un jueg
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
 });
 
-test('la barra lleva los controles de las funcionalidades del juego cargado', async () => {
-  render(<App />);
-  await screen.findByText(/Servidor de salas sin configurar/);
-  expect(screen.queryByLabelText('Repelente')).toBeNull();
-  const { engine } = engineArrives();
-  engine(sessionOf({ features: [{ id: 'repel', name: 'Repelente constante', available: true }] }));
-  engine({ t: 'plugin', id: 'repel', msg: { mode: 'all', reason: null } });
-  const select = screen.getByLabelText('Repelente') as HTMLSelectElement;
-  expect(select.closest('header')).not.toBeNull();
-  expect(select.value).toBe('all');
+describe('la tira bajo el juego', () => {
+  const strip = () => document.querySelector('#strip') as HTMLElement;
+  const card = () => document.querySelector('#strip-card') as HTMLElement | null;
+  /** Lo que se ve, sin lo que la app aparta. */
+  const seen = (box: HTMLElement) => Array.from(box.querySelectorAll<HTMLElement>('[data-feature]')).filter((p) => !p.hidden && p.textContent).map((p) => p.dataset.feature);
+  const details = () => screen.getByRole('button', { name: 'Detalles' });
+  const start = async () => {
+    render(<App />);
+    await screen.findByText(/Servidor de salas sin configurar/);
+    const { engine } = engineArrives();
+    engine(sessionOf({ features: ALL }));
+    const plugin = (id: string, msg: unknown) => engine({ t: 'plugin', id, msg } as never);
+    const route = () => {
+      plugin('wild-panel', { place: 'Ruta 29', dex: null, period: 'day', search: true, groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 55, items: [] }] }] });
+      plugin('item-panel', { place: 'Ruta 29', at: { x: 1, y: 1 }, items: [{ kind: 'ball', item: 17, count: 1, taken: false, x: 1, y: 3 }] });
+      plugin('repel', { mode: 'weak', reason: null });
+    };
+    const fight = () => plugin('encounter-panel', { kind: 'wild', foes: [{ trainer: null, mons: [partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })], active: [0], seen: [0] }] });
+    return { engine, plugin, route, fight };
+  };
+
+  test('sin juego no hay tira; con él guarda su sitio aunque aún no tenga nada, para que el juego no cambie de tamaño', async () => {
+    render(<App />);
+    await screen.findByText(/Servidor de salas sin configurar/);
+    expect(strip()).toBeNull();
+    engineArrives().engine(sessionOf({ features: ALL }));
+    expect(strip()).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Detalles' })).toBeNull();
+  });
+
+  test('en una ruta: el sitio, lo más cercano y el repelente puesto; los detalles, en una tarjeta sobre el juego', async () => {
+    const { route } = await start();
+    route();
+    expect(seen(strip())).toEqual(['wild-panel', 'item-panel', 'repel']);
+    expect(card()).toBeNull();
+    fireEvent.click(details());
+    expect(document.querySelector('#game')!.contains(card())).toBe(true);
+    expect(seen(card()!)).toEqual(['wild-panel', 'item-panel', 'repel']);
+    expect(details().getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(details());
+    expect(card()).toBeNull();
+  });
+
+  test('en combate, la tira y la tarjeta son del rival; la que hubiera abierta se cierra', async () => {
+    const { route, fight, plugin } = await start();
+    route();
+    fireEvent.click(details());
+    fight();
+    expect(card()).toBeNull();
+    expect(seen(strip())).toEqual(['encounter-panel']);
+    fireEvent.click(screen.getByRole('button', { name: 'Ficha' }));
+    expect(seen(card()!)).toEqual(['encounter-panel']);
+    expect(within(card()!).getByRole('heading', { name: 'Chikorita salvaje' })).toBeTruthy();
+    plugin('encounter-panel', { reason: 'No hay combate' });
+    expect(card()).toBeNull();
+    expect(seen(strip())).toEqual(['wild-panel', 'item-panel', 'repel']);
+  });
+
+  test('al buscar, la tarjeta se abre sola con los resultados, y Escape la cierra y borra la búsqueda', async () => {
+    const { route } = await start();
+    route();
+    const field = screen.getByRole('searchbox') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'pidgey' } });
+    expect(seen(card()!)).toEqual(['wild-panel']);
+    expect(seen(strip())).toEqual(['wild-panel', 'item-panel', 'repel']);
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(card()).toBeNull();
+    expect(field.value).toBe('');
+  });
+
+  test('se cierra con su botón y al pulsar fuera, pero no al jugar con la táctil', async () => {
+    const { route } = await start();
+    route();
+    fireEvent.click(details());
+    const [top, touch] = Array.from(document.querySelectorAll('#game canvas'));
+    fireEvent.pointerDown(touch);
+    fireEvent.pointerDown(within(card()!).getByRole('heading', { name: 'Ruta 29 · Día' }));
+    expect(card()).not.toBeNull();
+    fireEvent.pointerDown(top);
+    expect(card()).toBeNull();
+    fireEvent.click(details());
+    fireEvent.click(within(card()!).getByRole('button', { name: 'Cerrar' }));
+    expect(card()).toBeNull();
+  });
+
+  test('Escape cierra primero lo que haya abierto dentro', async () => {
+    const { route } = await start();
+    route();
+    fireEvent.click(details());
+    fireEvent.click(within(card()!).getByText('Pidgey').closest('li')!);
+    expect(screen.getByRole('dialog', { name: /Pidgey/ })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /Pidgey/ })).toBeNull();
+    expect(card()).not.toBeNull();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(card()).toBeNull();
+  });
+
+  test('lo quitado en Disposición no sale; si no queda nada, no se ve la tira', async () => {
+    window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['item-panel'] }));
+    const { route } = await start();
+    route();
+    expect(seen(strip())).toEqual(['wild-panel', 'repel']);
+    cleanup();
+    window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['item-panel', 'wild-panel', 'repel', 'encounter-panel'] }));
+    await start();
+    expect(strip().hidden).toBe(true);
+  });
+
+  test('tras pulsar en la tira o en la tarjeta con el ratón, el teclado vuelve al juego; al escribir en el buscador, no', async () => {
+    const { route } = await start();
+    route();
+    const press = (e: HTMLElement) => {
+      fireEvent.pointerDown(e);
+      act(() => e.focus());
+      fireEvent.pointerUp(e);
+      fireEvent.click(e);
+    };
+    press(details());
+    expect(document.activeElement!.id).toBe('game');
+    const select = screen.getByLabelText('Repelente');
+    fireEvent.pointerDown(select);
+    act(() => select.focus());
+    fireEvent.change(select, { target: { value: 'all' } });
+    expect(document.activeElement!.id).toBe('game');
+    const field = screen.getByRole('searchbox');
+    press(field);
+    expect(document.activeElement).toBe(field);
+    expect(fireEvent.keyDown(field, { code: 'Backspace', key: 'Backspace', repeat: true })).toBe(true);
+    expect(document.activeElement).toBe(field);
+  });
 });
 
 test('quien entra en la sala o sale se notifica sobre el juego, y sigue en el chat', async () => {

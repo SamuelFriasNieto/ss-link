@@ -23,7 +23,7 @@ export type ChartKind = 'star' | 'bars';
 
 /**
  * Dónde van las gráficas: al lado de la tabla (`beside`, la tarjeta flotante de las listas, que tiene sitio) o debajo
- * (`inline`, la tarjeta abierta dentro de un panel de la columna lateral, que es estrecha).
+ * (`inline`, la ficha del salvaje, que puede ir en una tarjeta estrecha).
  */
 export type CardLayout = 'beside' | 'inline';
 

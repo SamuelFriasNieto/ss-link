@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Repelente constante: que no salgan salvajes al andar, o solo los débiles, elegido en la barra.",
+  "description": "Repelente constante: que no salgan salvajes al andar, o solo los débiles, elegido bajo el juego.",
   "exports": {
     "./logic": "./src/logic/index.ts",
     "./ui": "./src/ui/Repel.tsx"

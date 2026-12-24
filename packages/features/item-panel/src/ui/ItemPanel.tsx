@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
 import { machineMove, type MapItem, type MapItemKind } from '@ss-link/family-pokemon';
-import { useGameNames } from '@ss-link/family-pokemon/ui';
+import { type StripSlot, useGameNames, useShows } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { ItemPanelMessage, ItemsMsg } from '../messages';
 
@@ -47,9 +47,10 @@ const inOrder = (items: MapItem[], at: At | null) =>
 
 /**
  * Los objetos que se pueden conseguir en el mapa donde está el jugador: en el suelo, ocultos y regalados, con hacia dónde y a
- * cuántos pasos están, y los que ya tiene tachados. Sin nada que enseñar aún, no pinta nada.
+ * cuántos pasos están, y los que ya tiene tachados. En la tira, solo el más cercano de los que quedan. Sin nada que enseñar aún, no
+ * pinta nada.
  */
-export function ItemPanel({ channel }: { channel: UiChannel<ItemPanelMessage> }) {
+export function ItemPanel({ channel, slot }: { channel: UiChannel<ItemPanelMessage>; slot: StripSlot }) {
   const [msg, setMsg] = useState<ItemsMsg | null>(null);
   const names = useGameNames(channel);
   const [nameHidden, setNameHidden] = useState(loadNameHidden);
@@ -60,6 +61,7 @@ export function ItemPanel({ channel }: { channel: UiChannel<ItemPanelMessage> })
     });
     return () => sub.dispose();
   }, [channel]);
+  useShows(slot, msg && 'items' in msg ? 'some' : 'nothing');
   if (!msg || 'reason' in msg) return null;
   const { items, place, at } = msg;
   const nameOf = ({ item, count }: MapItem): string => {
@@ -72,7 +74,10 @@ export function ItemPanel({ channel }: { channel: UiChannel<ItemPanelMessage> })
     ...known.map((kind) => ({ name: KINDS[kind], own: items.filter((i) => i.kind === kind) })),
     { name: OTHER, own: items.filter((i) => !known.includes(i.kind)) },
   ].filter((g) => g.own.length > 0);
-  return (
+  const hiddenName = (i: MapItem) => i.kind === 'hidden' && !i.taken && !nameHidden;
+  const left = inOrder(items, at).filter((i) => !i.taken);
+  const next = left[0];
+  const details = (
     <>
       <h2>{['Objetos', place].filter(Boolean).join(' · ')}</h2>
       {groups.length === 0 && <p className="muted">Aquí no hay objetos.</p>}
@@ -82,7 +87,7 @@ export function ItemPanel({ channel }: { channel: UiChannel<ItemPanelMessage> })
           <ul className="party" aria-label={name}>
             {inOrder(own, at).map((i, n) => (
               <li key={n} className={i.taken ? 'map-item taken' : 'map-item'}>
-                <span className="mon-name">{i.kind === 'hidden' && !i.taken && !nameHidden ? '???' : nameOf(i)}</span>
+                <span className="mon-name">{hiddenName(i) ? '???' : nameOf(i)}</span>
                 <span className="map-item-where">{whereIs(i, at)}</span>
               </li>
             ))}
@@ -102,6 +107,16 @@ export function ItemPanel({ channel }: { channel: UiChannel<ItemPanelMessage> })
           Nombrar ocultos
         </label>
       )}
+    </>
+  );
+  return (
+    <>
+      {next && (
+        <span className="strip-item" title={left.length > 1 ? `Quedan ${left.length} objetos aquí` : undefined}>
+          <b>{hiddenName(next) ? 'Objeto oculto' : nameOf(next)}</b> <small>{whereIs(next, at)}</small>
+        </span>
+      )}
+      {slot.card?.(details)}
     </>
   );
 }

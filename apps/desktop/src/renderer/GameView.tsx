@@ -55,6 +55,7 @@ export function GameView({ screens, arrangement, size, wide, shownWide, notices,
           }}
           width={s.width}
           height={s.height}
+          data-touch={s.touch || undefined}
           style={boxes[i]}
         />
       ))}

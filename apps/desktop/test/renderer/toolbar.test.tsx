@@ -87,16 +87,6 @@ describe('Toolbar: velocidad', () => {
   });
 });
 
-describe('Toolbar: lo de las funcionalidades', () => {
-  test('al elegir con el ratón, el teclado vuelve al juego', () => {
-    const { focusGame } = show({ extras: <select aria-label="De una funcionalidad"><option>a</option><option>b</option></select> });
-    const select = screen.getByLabelText('De una funcionalidad');
-    fireEvent.pointerDown(select);
-    fireEvent.change(select, { target: { value: 'b' } });
-    expect(focusGame).toHaveBeenCalled();
-  });
-});
-
 describe('Toolbar: hora del juego', () => {
   const FOLLOWS = 'Hora del juego: sigue a tu reloj';
   const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
@@ -357,12 +347,12 @@ describe('Toolbar: lo que se quita en Ajustes → Disposición', () => {
 });
 
 describe('Toolbar: la columna', () => {
-  test('el último botón de la barra oculta la columna', () => {
+  test('el primer botón de la barra, junto a la columna, la oculta', () => {
     const { onChange } = show();
-    const last = screen.getAllByRole('button').at(-1)!;
-    expect(last.getAttribute('aria-label')).toBe('Ocultar la columna');
-    expect(last.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(last);
+    const first = screen.getAllByRole('button')[0];
+    expect(first.getAttribute('aria-label')).toBe('Ocultar la columna');
+    expect(first.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(first);
     expect(onChange).toHaveBeenLastCalledWith({ column: false });
   });
 
