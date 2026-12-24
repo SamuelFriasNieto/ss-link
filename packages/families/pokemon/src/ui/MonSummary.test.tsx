@@ -71,7 +71,7 @@ describe('los datos', () => {
     expect(fact('Habilidad')).toBe('Hab51');
     expect(screen.getByText('Mov33')).toBeTruthy();
     cleanup();
-    draw(card); // la de un amigo no trae habilidad, y este no lleva nada
+    draw(card); // sin habilidad (la de un amigo con una versión anterior de la app) y sin objeto
     expect([fact('Habilidad'), fact('Lleva')]).toEqual([null, null]);
   });
 
