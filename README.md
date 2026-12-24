@@ -94,7 +94,7 @@ Encima de la columna hay cinco iconos: volver a los juegos, estados, sonido, pan
 | Control | Qué hace | Atajo |
 |---|---|---|
 | Estados | Guarda el juego tal como está en uno de 4 huecos, y vuelve a él cuando quieras. **Deshacer carga** vuelve a donde estabas antes de la última carga | `F1`–`F4` cargan el hueco 1–4; con `Shift` izquierdo, guardan en él |
-| Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, lo dice junto al icono de Opciones y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
+| Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja poco a poco a la mayor que aguanta, lo dice junto al icono de Opciones y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
 | Sonido | Silencia con el altavoz. En Opciones, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
 | Ajustes | **Partida**: la dificultad, igualar niveles, la experiencia del resto del equipo (abajo) y qué se ve del rival. **Aspecto**: siete temas, claros y oscuros, y qué sale en la columna. **Vídeo**: la panorámica (16:10 o 16:9), que en el mapa enseña más mundo a los lados de la pantalla de arriba; los combates y los menús siguen en 4:3. **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Diagnóstico**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo | `Esc` cierra |

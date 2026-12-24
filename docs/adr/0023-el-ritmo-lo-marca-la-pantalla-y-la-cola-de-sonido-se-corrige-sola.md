@@ -18,7 +18,7 @@ LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva
 - **El ritmo lo marca la pantalla.** La ventana avisa al motor en cada refresco, con su hora (`refresh`), y el motor avanza lo que ha pasado desde el anterior según esa hora. Da igual que el aviso llegue unos milisegundos antes o después. Si a un refresco le toca casi un número entero de fotogramas, se redondea.
 - **El bucle por tiempo queda de repuesto**, para cuando no hay refrescos: la ventana minimizada o atascada. Lo que avance mientras tanto no lo vuelven a contar los refrescos siguientes, y si el motor se atasca y le llegan varios refrescos juntos, cada uno trae solo su parte.
 - **Las imágenes esperan al refresco** en una cola de dos (`FrameQueue`), y sale una en cada uno. Si una llega tarde, la siguiente no la pisa.
-- **Si el PC no llega a la velocidad elegida, baja a una entera:** a 3,3× unos refrescos avanzarían 3 fotogramas y otros 4.
+- **Si el PC no llega a la velocidad elegida, baja a una que mantenga, de medio en medio (ADR 0027):** a 3,3× los refrescos de 3 fotogramas y los de 4 irían sin orden; a 3,5× se alternan.
 - **La cola de sonido mantiene una reserva de 70 ms** (`SoundQueue`), acelerando o frenando el sonido un 1,5 % como mucho. Corre en el hilo del sonido (`AudioWorklet`), así que lo que haga la ventana no lo corta.
 - **Las ondas cuadradas se tocan como una muestra de 32 pasos** en vez de 8. El temporizador necesita la cuarta parte, y los graves llegan a 40 Hz incluso a 5×.
 
@@ -39,4 +39,4 @@ LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva
 - Para reconocer el programa de sonido hacen falta ahora también la función de las ondas cuadradas y quien las pone a sonar. Un juego que tuviera el tono y el compás pero no eso pierde el sonido a 1× entero (su música va acelerada) en vez de quedarse sin el arreglo de los graves. No se conoce ninguno.
 - Si un juego pone a mano un canal de onda cuadrada y después le cambia el temporizador (`SND_SetChannelTimer`), ese canal sonaría dos octavas más grave: el temporizador nuevo llega sin dividir. No se ha visto en SoulSilver.
 - El hilo del sonido carga `speakers.js` desde la app, también dentro del `.asar` de la versión instalada (comprobado con la compilación de prueba). Si no cargara, el juego seguiría sin sonido y solo quedaría un error en la consola.
-- Precisa el ADR 0021: la velocidad que se mantiene es entera, y a 1× la onda ya no es idéntica byte a byte a la original, porque las ondas cuadradas se generan de otra forma. Suenan igual.
+- Precisa el ADR 0021: la velocidad que se mantiene va de medio en medio, y a 1× la onda ya no es idéntica byte a byte a la original, porque las ondas cuadradas se generan de otra forma. Suenan igual.
