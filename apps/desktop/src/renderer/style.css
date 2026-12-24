@@ -880,6 +880,13 @@ select {
   padding: 2px 4px;
 }
 
+.wild-mon:hover,
+.wild-mon:focus-visible {
+  background: var(--hover);
+  border-radius: 6px;
+  outline: none;
+}
+
 .wild-mon .mon-name {
   grid-column: 2;
   grid-row: 1;
@@ -1101,7 +1108,12 @@ select {
   font-weight: 700;
 }
 
-/* La tarjeta cuelga del equipo entero, no de la celda: así no tapa a los demás Pokémon. */
+/* La tarjeta cuelga del equipo entero, no de la celda: así no tapa a los demás Pokémon. Cada una, del suyo, aunque haya otra
+   lista con la suya abierta. */
+.party {
+  anchor-scope: --party;
+}
+
 .party:has(.mon-card) {
   anchor-name: --party;
 }
@@ -1186,6 +1198,14 @@ select {
   overscroll-behavior: contain;
 }
 
+.mon-card-note {
+  width: 0;
+  min-width: 100%;
+  margin: 0 0 6px;
+  color: var(--warn);
+  font-size: 12px;
+}
+
 /* Lo que aprende por nivel (MoveList). */
 #side .learn-list {
   margin: 0;
@@ -1213,6 +1233,17 @@ select {
   color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* En la lista entera, los que aún aprenderá. */
+.learn-ahead {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
 }
 
 .learn-detail {
@@ -1549,6 +1580,11 @@ p.mon-card-nature {
 }
 
 /* Abierta en el panel, la tarjeta ocupa todo el ancho de la columna: la tabla se estira y las estrellas crecen. */
+/* Dentro del panel, la lista no empuja lo de debajo: se desplaza. */
+.encounter .mon-card-moves-tab {
+  max-height: 260px;
+}
+
 .encounter .mon-card-body {
   display: block;
 }

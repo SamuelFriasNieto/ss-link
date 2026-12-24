@@ -12,6 +12,8 @@ import {
   pokemonFamily,
   POSITION,
   GAME_TEXT,
+  LEARNSETS,
+  serveLearnset,
   serveNames,
   serveSprites,
   SPRITES,
@@ -19,6 +21,7 @@ import {
   toWirePartyMon,
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
+  type LearnsetRequest,
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
@@ -52,6 +55,13 @@ function incompatibility(peer: RoomPeer): string | null {
   if (game.familyWire !== WIRE_PROTOCOL) return `Usa otro formato de datos de Pokémon (versión ${game.familyWire ?? 'desconocida'})`;
   return null;
 }
+
+/**
+ * Si se sabe que juega a otro juego. Su anuncio no trae el juego, pero sí la versión: el id de su juego y el idioma
+ * (`soul-silver-es`). Sin versión reconocida, o sin saber cuál es el propio, no se dice nada.
+ */
+const playsAnother = (peer: RoomPeer, gameId: string | undefined): boolean =>
+  !!gameId && !!peer.game?.versionId && peer.game.versionId.replace(/-[^-]+$/, '') !== gameId;
 
 export const friendPanelLogic: FeaturePlugin = {
   kind: 'feature',
@@ -204,7 +214,7 @@ export const friendPanelLogic: FeaturePlugin = {
       const incompatible = incompatibility(peer);
       // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
       const pair = incompatible === null ? duo.view(peer.id) : null;
-      const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(pair ? { duo: pair } : {}) };
+      const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(playsAnother(peer, ctx.match?.gameId) ? { otherGame: true as const } : {}), ...(pair ? { duo: pair } : {}) };
       const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       const got = received.get(peer.id);
       if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
@@ -290,6 +300,8 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
         // Los nombres del equipo de un amigo también salen de tu ROM (ADR 0042): por la sala no viaja ninguno.
         else if (r.t === 'names') sendNames();
+        // Y lo que aprende cada uno (ADR 0066): si su juego es otro, `otherGame` lo dice.
+        else if (r.t === 'learnset' && !('moves' in r)) void serveLearnset(ctx.capabilities.get(LEARNSETS), r as unknown as LearnsetRequest, (l) => ui.post(l));
       }),
       duoChannel.on((from, msg) => duo.receive(from, msg)),
       duo.onChange(publish),

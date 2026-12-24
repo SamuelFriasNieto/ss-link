@@ -143,3 +143,9 @@ describe('el buscador', () => {
     expect(last()).toMatchObject({ dex: { caught: [72], seen: [16, 72] } });
   });
 });
+
+test('contesta lo que aprende por nivel una especie (ADR 0066)', async () => {
+  const { ask, posted } = setup();
+  await ask({ t: 'learnset', species: 16, form: 0 });
+  expect(posted).toContainEqual({ t: 'learnset', species: 16, form: 0, moves: null });
+});

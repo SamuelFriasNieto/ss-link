@@ -1,5 +1,5 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
-import { GAME_TEXT, POKEDEX, POSITION, serveNames, serveSprites, SPRITES, WILD_ENCOUNTERS, type WildHere } from '@ss-link/family-pokemon';
+import { GAME_TEXT, LEARNSETS, POKEDEX, POSITION, serveLearnset, serveNames, serveSprites, SPRITES, WILD_ENCOUNTERS, type WildHere } from '@ss-link/family-pokemon';
 import type { NamedArea, WildDex, WildMsg, WildPanelMessage } from '../messages';
 
 export const WILD_PANEL_ID = 'wild-panel';
@@ -73,6 +73,7 @@ export const wildPanelLogic: FeaturePlugin = {
         if (typeof m !== 'object' || m === null || !('t' in m)) return;
         if (m.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), m.looks, (s) => channel.post(s));
         else if (m.t === 'names') sendNames();
+        else if (m.t === 'learnset' && !('moves' in m)) void serveLearnset(ctx.capabilities.get(LEARNSETS), m, (l) => channel.post(l));
         else if (m.t === 'areas') void sendAreas();
       }),
       ctx.events.on('frame', (n) => {

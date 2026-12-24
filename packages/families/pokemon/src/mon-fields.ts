@@ -22,3 +22,6 @@ export function parseHiddenFields(v: unknown): MonField[] | null {
   if (!Array.isArray(v)) return null;
   return MON_FIELDS.map((f) => f.id).filter((id) => v.includes(id));
 }
+
+/** Si lo oculto impide enseñar lo que aprende por nivel: la lista revelaría sus movimientos y su nivel. */
+export const hidesLearnset = (hidden?: readonly MonField[]): boolean => !!hidden && (hidden.includes('moves') || hidden.includes('level'));

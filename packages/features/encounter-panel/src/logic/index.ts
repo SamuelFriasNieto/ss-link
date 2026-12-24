@@ -1,5 +1,5 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, serveNames, serveSprites, SPRITES } from '@ss-link/family-pokemon';
+import { BATTLE, GAME_TEXT, LEARNSETS, serveLearnset, serveNames, serveSprites, SPRITES } from '@ss-link/family-pokemon';
 import type { EncounterMsg, EncounterPanelMessage } from '../messages';
 import { Seen } from './seen';
 
@@ -8,7 +8,7 @@ const REFRESH_EVERY_FRAMES = 6;
 
 /**
  * Rival en combate: cada 6 fotogramas lee BATTLE y envía a su interfaz los bandos rivales, con lo que ya se ha desvelado
- * de cada uno, o el motivo si no hay combate; y los nombres del juego (ADR 0042).
+ * de cada uno, o el motivo si no hay combate; y los nombres del juego (ADR 0042) y lo que aprende cada uno (ADR 0066).
  */
 export const encounterPanelLogic: FeaturePlugin = {
   kind: 'feature',
@@ -35,6 +35,7 @@ export const encounterPanelLogic: FeaturePlugin = {
         if (typeof m !== 'object' || m === null || !('t' in m)) return;
         if (m.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), m.looks, (s) => channel.post(s));
         else if (m.t === 'names') sendNames();
+        else if (m.t === 'learnset' && !('moves' in m)) void serveLearnset(ctx.capabilities.get(LEARNSETS), m, (l) => channel.post(l));
       }),
       ctx.events.on('frame', (n) => {
         if (n % REFRESH_EVERY_FRAMES === 0) channel.post(read());
