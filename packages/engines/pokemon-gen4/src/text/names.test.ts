@@ -1,34 +1,9 @@
 import type { RomReader } from '@ss-link/core';
-import { encodeText4 } from '@ss-link/family-pokemon';
 import { ARM9_PREFIX, narcFile, ndsRom, withArm9 } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
 import { dataFor, game } from '../game';
+import { encodeMessages } from '../testing/messages';
 import { gameText } from './names';
-
-/** Un archivo de mensajes de la 4.ª generación con esos textos, cifrado como lo hace el juego. */
-function encodeMessages(texts: string[], seed: number): Uint8Array {
-  const units = texts.map((t) => [...encodeText4(t)]);
-  const tableEnd = 4 + texts.length * 8;
-  const size = tableEnd + units.reduce((n, u) => n + u.length * 2, 0);
-  const buf = new Uint8Array(size);
-  const dv = new DataView(buf.buffer);
-  dv.setUint16(0, texts.length, true);
-  dv.setUint16(2, seed, true);
-  let at = tableEnd;
-  units.forEach((u, i) => {
-    const key = Math.imul(Math.imul(seed, 0x2fd) & 0xffff, i + 1) & 0xffff;
-    const k2 = (key | (key << 16)) >>> 0;
-    dv.setUint32(4 + i * 8, (at ^ k2) >>> 0, true);
-    dv.setUint32(8 + i * 8, (u.length ^ k2) >>> 0, true);
-    let ck = Math.imul(0x91bd3, i + 1) & 0xffff;
-    u.forEach((c, j) => {
-      dv.setUint16(at + j * 2, c ^ ck, true);
-      ck = (ck + 0x493d) & 0xffff;
-    });
-    at += u.length * 2;
-  });
-  return buf;
-}
 
 const MOVES = ['-', 'Destructor', 'Síntesis'];
 const ABILITIES = ['-', 'Hedor'];

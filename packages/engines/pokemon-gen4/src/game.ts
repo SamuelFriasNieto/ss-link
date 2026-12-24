@@ -50,12 +50,12 @@ const structures = {
   keyItems: 'from to',
   tmPocket: 'at slots',
   bag: 'at size balls',
-  textFiles: 'move ability item place',
+  textFiles: 'move moveInfo ability item place',
 };
 
 const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(' ');
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
-const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters', 'moves'] as const;
+const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters', 'moves', 'learnsets'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges', 'commands'];
 
 function natural(value: unknown, key: string) {

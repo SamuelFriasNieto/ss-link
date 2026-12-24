@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { baseStats, baseStatsTotal } from '../gen4/base-stats';
 import { evYield as evYieldOf, evYieldText } from '../gen4/ev-yield';
 import type { MonMove, StatSet } from '../gen4/pk4';
@@ -76,10 +76,25 @@ function BarsLegend({ iv, ev }: { iv: boolean; ev: boolean }) {
  * Como en el juego, la estadística que sube la naturaleza va en rojo y la que baja en azul. `hidden` quita los datos
  * que no se deben enseñar (ver `MON_FIELDS`). Todo el texto va como texto.
  */
-export function MonSummary({
+export function MonSummary({ title, id, hint, ...facts }: {
+  /** La línea de arriba: quién es. Sin ella, ya lo dice quien la enseña. */
+  title?: string;
+  id: string;
+  /** La línea de abajo: qué más se puede hacer. */
+  hint?: string;
+} & ComponentProps<typeof MonFacts>) {
+  return (
+    <div className="mon-card" role="tooltip" id={id}>
+      {title && <p className="mon-card-title">{title}</p>}
+      <MonFacts {...facts} />
+      {hint && <p className="mon-card-hint">{hint}</p>}
+    </div>
+  );
+}
+
+/** Lo de dentro de la tarjeta, sin su marco: también es la pestaña «Datos» de la fija (`PinnedCard`). */
+export function MonFacts({
   mon,
-  title,
-  id,
   chart,
   onChart,
   layout = 'beside',
@@ -88,9 +103,6 @@ export function MonSummary({
   evYield = false,
 }: {
   mon: MonCard;
-  /** La línea de arriba: quién es. Sin ella, ya lo dice quien la enseña. */
-  title?: string;
-  id: string;
   chart: ChartKind;
   onChart: (kind: ChartKind) => void;
   layout?: CardLayout;
@@ -126,8 +138,7 @@ export function MonSummary({
   const sideBars = side && bars && charts;
   const sideStars = side && !bars && charts;
   return (
-    <div className="mon-card" role="tooltip" id={id}>
-      {title && <p className="mon-card-title">{title}</p>}
+    <>
       {shows('ability') && mon.ability !== undefined && mon.ability > 0 && (
         <p className="mon-card-ability">Habilidad {names.ability(mon.ability)}</p>
       )}
@@ -289,6 +300,6 @@ export function MonSummary({
           ))}
         </ul>
       )}
-    </div>
+    </>
   );
 }

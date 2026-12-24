@@ -1,4 +1,4 @@
-import type { CareBlock, NamesMsg, NamesRequest, PartyMon, SpriteMsg, SpriteRequest } from '@ss-link/family-pokemon';
+import type { CareBlock, LearnsetMsg, LearnsetRequest, NamesMsg, NamesRequest, PartyMon, SpriteMsg, SpriteRequest } from '@ss-link/family-pokemon';
 
 /**
  * Lo que la lógica del panel (motor) envía a su interfaz (ventana): tu equipo, o por qué no está. En combate, el equipo con
@@ -23,5 +23,5 @@ export interface HealResultMsg {
   failed?: true;
 }
 
-/** Todo lo que va por el canal, en los dos sentidos: el equipo, los sprites que pide la interfaz (ADR 0035) y la cura. */
-export type StatusPanelMessage = StatusMsg | SpriteMsg | SpriteRequest | NamesMsg | NamesRequest | HealRequest | HealResultMsg;
+/** Todo lo que va por el canal, en los dos sentidos: el equipo, los sprites (ADR 0035), los nombres y lo que aprende cada uno (ADR 0066), que pide la interfaz, y la cura. */
+export type StatusPanelMessage = StatusMsg | SpriteMsg | SpriteRequest | NamesMsg | NamesRequest | LearnsetMsg | LearnsetRequest | HealRequest | HealResultMsg;
