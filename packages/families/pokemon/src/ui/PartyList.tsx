@@ -106,6 +106,8 @@ export function PartyList({
 }) {
   const [chart, setChart] = useChartKind();
   const [hovered, setHovered] = useState<number | null>(null);
+  /** La fila que se ha puesto bajo el ratón quieto: su tarjeta sale cuando se mueva. */
+  const waiting = useRef<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const baseId = useId();
@@ -158,10 +160,17 @@ export function PartyList({
             {...rowProps(i, canPin(i) ? { index: i, pid: mon.pid } : null)}
             onMouseEnter={(e) => {
               // Si no se ha movido, es la fila la que se ha puesto debajo (al abrir a alguien): la tarjeta taparía lo abierto.
-              if (e.clientX !== mouse?.x || e.clientY !== mouse.y) setHovered(i);
+              if (e.clientX === mouse?.x && e.clientY === mouse.y) waiting.current = i;
+              else setHovered(i);
             }}
-            onMouseMove={() => setHovered(i)}
-            onMouseLeave={() => setHovered(null)}
+            onMouseMove={() => {
+              if (waiting.current === i) setHovered(i);
+              waiting.current = null;
+            }}
+            onMouseLeave={() => {
+              waiting.current = null;
+              setHovered(null);
+            }}
             onFocus={() => setFocused(i)}
             onBlur={(e) => {
               // El foco que pasa a la tarjeta (al interruptor) sigue dentro: cerrarla lo perdería.

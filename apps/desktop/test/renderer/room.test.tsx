@@ -128,8 +128,16 @@ describe('RoomPanel', () => {
     room.set({ s: 'in', code: 'K7QX2M', you: 'p0' }, []);
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copiar el código K7QX2M' })));
     expect(writeText).toHaveBeenCalledWith('K7QX2M');
-    expect(screen.getByText('Copiado')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copiado' })).toBeTruthy();
     vi.unstubAllGlobals();
+  });
+
+  test('con un juego que no tiene panel de equipo, tu fila dice cuál es', () => {
+    const room = new FakeRoom();
+    render(<RoomPanel room={room} appVersion="0.2.0" store={memoryStore()} game="Otro juego" />);
+    room.set({ s: 'in', code: 'K7QX2M', you: 'p0' }, []);
+    expect(screen.getByText('Otro juego')).toBeTruthy();
+    expect(screen.queryByText('Sin juego')).toBeNull();
   });
 
   test('con más de cuatro personas, cada una en una línea', () => {

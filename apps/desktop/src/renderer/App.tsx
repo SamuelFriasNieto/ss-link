@@ -436,6 +436,7 @@ export function App() {
                     room={room.client}
                     appVersion={room.version}
                     chat={chat}
+                    game={session?.label ?? null}
                     channel={(id) => (available(id) ? client!.channel(id) : null)}
                     hidden={settings.hiddenPanels}
                     off={!!off}

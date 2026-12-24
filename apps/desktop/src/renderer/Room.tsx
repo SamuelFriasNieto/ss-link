@@ -52,7 +52,7 @@ function Code({ code }: { code: string }) {
   }, [copied]);
   const copy = () => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {});
   return (
-    <button type="button" className="room-code" aria-label={`Copiar el código ${code}`} title="Copiar el código" onClick={copy}>
+    <button type="button" className="room-code" aria-label={copied ? 'Copiado' : `Copiar el código ${code}`} title="Copiar el código" onClick={copy}>
       {copied ? 'Copiado' : <>Código <span>{code}</span></>}
     </button>
   );
@@ -65,7 +65,9 @@ export interface RoomPanelProps {
   room: RoomView | null;
   appVersion: string;
   store: Store;
-  /** Tú, con tu juego. Sin él, dentro de la sala sale solo «Tú». */
+  /** A qué juegas, para tu fila si no la pinta `you`. */
+  game?: string | null;
+  /** Tú, con tu equipo. Sin esto, dentro de la sala sale solo «Tú». */
   you?(compact: boolean): ReactNode;
   /** Los demás, con lo que sabe tu juego de ellos. Se monta también fuera de la sala: sus diálogos tienen que salir. */
   friends?(people: RoomPerson[], compact: boolean): ReactNode;
@@ -74,7 +76,7 @@ export interface RoomPanelProps {
 }
 
 /** La tarjeta de la sala: cada persona una vez, tú la primera, y el chat (ADR 0022). Quién hay lo dice la sala. */
-export function RoomPanel({ room, appVersion, store, you, friends, chat }: RoomPanelProps) {
+export function RoomPanel({ room, appVersion, store, game, you, friends, chat }: RoomPanelProps) {
   const [state, setState] = useState<RoomState>(room?.state ?? { s: 'out' });
   const [peers, setPeers] = useState<RoomPeer[]>(room?.peers ?? []);
   const [name, setName] = useState(() => store.getItem(NAME_KEY) ?? '');
@@ -118,7 +120,7 @@ export function RoomPanel({ room, appVersion, store, you, friends, chat }: RoomP
         {room && !outside && <button onClick={() => room.leave()}>Salir</button>}
       </header>
       <div className="people">
-        {you ? you(compact) : inside && <Person name="Tú" where="Sin juego" compact={compact} />}
+        {you ? you(compact) : inside && <Person name="Tú" where={game ?? 'Sin juego'} compact={compact} />}
         {friends ? friends(people, compact) : people.map((p) => <Person key={p.id} name={p.name} where={p.game ?? 'Sin juego'} note={p.note} compact={compact} />)}
       </div>
       {!room && <p className="muted">Servidor de salas sin configurar: la app funciona igual, pero sin jugar con amigos.</p>}

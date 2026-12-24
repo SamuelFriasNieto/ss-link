@@ -9,6 +9,8 @@ export interface RoomCardProps {
   room: RoomView | null;
   appVersion: string;
   chat: ChatView | null;
+  /** A qué juegas. */
+  game: string | null;
   /** El canal de una funcionalidad, o null si no está con este juego. */
   channel(id: string): UiChannel<never> | null;
   /** Lo quitado en Ajustes → Disposición. */
@@ -18,7 +20,7 @@ export interface RoomCardProps {
   focusGame(): void;
 }
 
-export function RoomCard({ room, appVersion, chat, channel, hidden, off, focusGame }: RoomCardProps) {
+export function RoomCard({ room, appVersion, chat, game, channel, hidden, off, focusGame }: RoomCardProps) {
   const toGame = useFocusBack<HTMLElement>(focusGame);
   const { you, friends, each } = IN_ROOM;
   const [mine, theirs, every] = [channel(you.id), channel(friends.id), channel(each.id)];
@@ -28,6 +30,7 @@ export function RoomCard({ room, appVersion, chat, channel, hidden, off, focusGa
         room={room}
         appVersion={appVersion}
         store={window.localStorage}
+        game={game}
         // Quitado tu equipo, sigue montado: al volver a ponerlo no espera al siguiente mensaje.
         you={mine ? (compact) => <div hidden={hidden.includes(you.id)}><you.Ui channel={mine} compact={compact} /></div> : undefined}
         friends={theirs ? (people, compact) => <friends.Ui channel={theirs} people={people} compact={compact} actions={(p) => every && <each.Ui channel={every} id={p.id} />} /> : undefined}

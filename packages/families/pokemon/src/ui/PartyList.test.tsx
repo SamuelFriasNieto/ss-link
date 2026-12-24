@@ -119,6 +119,16 @@ describe('un equipo', () => {
     expect(screen.getByRole('tooltip')).toBeTruthy();
   });
 
+  test('al cerrar la tarjeta fija, mover el ratón dentro de la fila no saca la otra', () => {
+    render(<PartyList mons={[gator]} channel={quiet} learnsets={quiet as never} />);
+    const item = screen.getByRole('listitem');
+    fireEvent.mouseEnter(item, { clientX: 50, clientY: 50 });
+    fireEvent.click(item);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    fireEvent.mouseMove(item, { clientX: 51, clientY: 50 });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
   test('un huevo pone «Huevo», sin nivel, sin objeto, sin PS y sin tarjeta', () => {
     render(<PartyList mons={[{ ...egg, item: 249 }]} channel={quiet} />);
     hover('Huevo');
