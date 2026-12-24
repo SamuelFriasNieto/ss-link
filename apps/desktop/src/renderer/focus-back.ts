@@ -26,7 +26,7 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
       // El desplegable no cuenta: se abre al pulsar, y si se suelta dentro de su lista no llega ningún aviso.
       pressed = byMouse.current && !isSelect(target);
     };
-    // En toda la ventana: se puede soltar fuera de la barra.
+    // En toda la ventana: se puede soltar fuera de los controles.
     const up = () => {
       if (pressed) back();
       pressed = false;

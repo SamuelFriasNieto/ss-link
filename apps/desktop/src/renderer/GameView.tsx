@@ -8,6 +8,8 @@ export interface GameViewProps {
   /** Las pantallas de la consola; vacío si no hay juego. */
   screens: ScreenArea[];
   arrangement: Arrangement;
+  /** Lo que se dice mientras no hay juego («Cargando…»). */
+  status: string;
   /** Cuánto del hueco ocupan, en %. */
   size: number;
   /** Con la panorámica elegida (ADR 0064), la proporción del hueco de la pantalla principal; null sin ella. */
@@ -15,7 +17,7 @@ export interface GameViewProps {
   /** La proporción que lleva la imagen de ahora; null: la suya. */
   shownWide: number | null;
   notices: Notice[];
-  /** Solo a pantalla completa: fuera ya sale bajo la barra. */
+  /** Solo a pantalla completa: fuera ya sale arriba. */
   error: string | null;
   box: RefObject<HTMLDivElement | null>;
   canvases: RefObject<(HTMLCanvasElement | null)[]>;
@@ -23,7 +25,7 @@ export interface GameViewProps {
   over?: (screens: PlacedScreen[], size: { width: number; height: number }) => ReactNode;
 }
 
-export function GameView({ screens, arrangement, size, wide, shownWide, notices, error, box, canvases, over }: GameViewProps) {
+export function GameView({ screens, status, arrangement, size, wide, shownWide, notices, error, box, canvases, over }: GameViewProps) {
   const [space, setSpace] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setSpace({ width: e.contentRect.width, height: e.contentRect.height }));
@@ -45,7 +47,7 @@ export function GameView({ screens, arrangement, size, wide, shownWide, notices,
   const boxes = slots.map((slot, i) => (i === main ? fitInside(slot, shownWide ?? screens[i].width / screens[i].height) : slot));
   return (
     <div id="game" ref={box} tabIndex={-1}>
-      {screens.length === 0 && <p className="muted">Carga una ROM para empezar a jugar</p>}
+      {screens.length === 0 && <p className="muted">{status}</p>}
       {sides && <div className="wide-sides" style={{ ...sides }} />}
       {screens.map((s, i) => (
         <canvas

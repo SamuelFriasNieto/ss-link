@@ -1,21 +1,19 @@
-// La barra del emulador (ADR 0022): estados de guardado (ADR 0025), velocidad, sonido, hora del juego (ADR 0026), ajustes,
-// pantallas y la columna. Es de la app, no de un juego: existe sin ROM.
+// Los iconos de encima de la columna (ADR 0022): los juegos, los estados de guardado (ADR 0025), el sonido, la pantalla
+// completa y las opciones, que llevan lo demás. Son de la app, no de un juego: sin ROM quedan cargarla y las opciones.
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { SPEEDS, type DayTime, type StatesInfo } from '../engine/protocol';
 import { ago, clock } from './ago';
 import { useFocusBack } from './focus-back';
-import { ClockIcon, ColumnIcon, FullscreenIcon, GameIcon, LayoutIcon, MutedIcon, ScreensIcon, SettingsIcon, SizeIcon, SoundIcon, SpeedIcon, SplitIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
-import type { ToolId } from './layout';
+import { BackIcon, ColumnIcon, FullscreenIcon, GameIcon, MutedIcon, OptionsIcon, SoundIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
 export interface ToolbarProps {
-  /** Con la ventana Ajustes abierta, la barra no recibe foco ni clics. */
-  inert?: boolean;
   /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
   game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
-  /** Lo que pasa mientras no hay juego («Cargando…»). */
-  status: string;
+  /** Se está cargando un juego. */
+  loading: boolean;
+  /** Cargar una ROM o, con un juego, volver a la lista. */
   onPick(): void;
   settings: Settings;
   onChange(patch: Partial<Settings>): void;
@@ -42,82 +40,36 @@ export const times = (speed: number) => `${speed.toLocaleString('es', { maximumF
 export function Toolbar(p: ToolbarProps) {
   const { settings: s, onChange } = p;
   const toGame = useFocusBack<HTMLElement>(p.focusGame);
-  const shown = (id: ToolId) => !s.hiddenTools.includes(id);
-  const slow = p.realSpeed !== null && s.speed > 1 && p.realSpeed < s.speed * FALLS_SHORT;
   return (
-    <header className="toolbar" inert={p.inert} ref={toGame.ref}>
-      <Game {...p} />
-      {shown('states') && <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
-      {shown('speed') && (
-        <label className="control" title="Velocidad del juego (teclas , y .)">
-          <SpeedIcon />
-          <select aria-label="Velocidad" value={s.speed} onChange={toGame.after((e) => onChange({ speed: Number(e.target.value) }))}>
-            {SPEEDS.map((speed) => (
-              <option key={speed} value={speed}>
-                {times(speed)}
-              </option>
-            ))}
-          </select>
-          {slow && (
-            <span className="warn" title="Tu PC no llega a la velocidad elegida con este juego">
-              va a {times(p.realSpeed!)}
-            </span>
-          )}
-        </label>
-      )}
-      {shown('sound') && <Sound settings={s} onChange={onChange} keepsSound={p.game?.keepsSound ?? true} />}
-      {/* Con una hora fija sale siempre: nadie debe quedarse de noche sin darse cuenta. */}
-      {(shown('time') || s.timeOfDay !== null) && <TimeOfDay time={s.timeOfDay} onPick={(timeOfDay) => onChange({ timeOfDay })} />}
-      {shown('fullscreen') && (
-        <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
-          <FullscreenIcon />
-        </button>
-      )}
-      <button type="button" aria-label="Ajustes" title="Ajustes: controles y lo demás" onClick={p.onSettings}>
-        <SettingsIcon />
-      </button>
-      {shown('screens') && <Screens settings={s} onChange={onChange} twoScreens={p.twoScreens} after={toGame.after} />}
-      {shown('column') && (
-        <button
-          type="button"
-          className="column-toggle"
-          aria-label={s.column ? 'Ocultar la columna' : 'Mostrar la columna'}
-          aria-expanded={s.column}
-          aria-controls="side"
-          title={s.column ? 'Ocultar la columna de la derecha: el juego ocupa su hueco' : 'Mostrar la columna de la derecha'}
-          onClick={() => onChange({ column: !s.column })}
-        >
+    <header className="toolbar" ref={toGame.ref}>
+      {!s.column && (
+        <button type="button" aria-label="Mostrar la columna" title="Mostrar la columna" onClick={() => onChange({ column: true })}>
           <ColumnIcon />
         </button>
       )}
-    </header>
-  );
-}
-
-function Game({ game, status, onPick }: ToolbarProps) {
-  const now = useNow(30_000, game?.savedAt);
-  if (!game) {
-    return (
-      <>
-        <button type="button" disabled={!!status} onClick={onPick}>
-          <GameIcon />
-          Cargar ROM
+      {p.game ? (
+        <button type="button" aria-label="Volver a los juegos" title="Volver a los juegos" onClick={p.onPick}>
+          <BackIcon />
         </button>
-        {status && <span className="muted status">{status}</span>}
-      </>
-    );
-  }
-  return (
-    <>
-      <button type="button" aria-label={`Cambiar de juego · ${game.label}`} title={`${game.path}\nCambiar de juego`} onClick={onPick}>
-        <GameIcon />
-        <span className="status">{game.label}</span>
-        <span>Cambiar de juego</span>
-      </button>
-      <span className="muted" title="La última vez que guardaste dentro del juego">
-        {game.savedAt === null ? 'Sin guardar' : `Guardado ${ago(game.savedAt, now)}`}
-      </span>
-    </>
+      ) : (
+        <button type="button" className="load" aria-label="Cargar ROM" title="Cargar ROM" disabled={p.loading} onClick={p.onPick}>
+          <GameIcon />
+          <span>Cargar ROM</span>
+        </button>
+      )}
+      {p.states && <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
+      {p.game && (
+        <>
+          <button type="button" aria-label="Silenciar" aria-pressed={s.muted} title={s.muted ? 'Quitar el silencio' : 'Silenciar'} onClick={() => onChange({ muted: !s.muted })}>
+            {s.muted ? <MutedIcon /> : <SoundIcon />}
+          </button>
+          <button type="button" aria-label="Pantalla completa" title="Pantalla completa (Esc para salir)" onClick={p.onFullscreen}>
+            <FullscreenIcon />
+          </button>
+        </>
+      )}
+      <Options {...p} after={toGame.after} />
+    </header>
   );
 }
 
@@ -132,7 +84,7 @@ function useNow(every: number, key: unknown): number {
   return now;
 }
 
-/** Un botón con un panel debajo, que se cierra con Esc o al pulsar fuera. */
+/** Un botón con un panel, que se cierra con Esc o al pulsar fuera. */
 function useMenu() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -158,7 +110,7 @@ function useMenu() {
 }
 
 /** Los estados de guardado. Elegir un hueco solo lo elige; guardar en uno ocupado no pregunta, como en LinkCable. */
-function States({ states, slot, onPick, onState }: { states: StatesInfo | null; slot: number; onPick(slot: number): void; onState(action: StateAction): void }) {
+function States({ states, slot, onPick, onState }: { states: StatesInfo; slot: number; onPick(slot: number): void; onState(action: StateAction): void }) {
   const { open, setOpen, box } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
   const now = useNow(30_000, states);
@@ -168,12 +120,12 @@ function States({ states, slot, onPick, onState }: { states: StatesInfo | null; 
     button.current?.focus(); // lo pulsado desaparece: quien va con el teclado se queda aquí, y con el ratón vuelve al juego
   };
   return (
-    <div className="control menu" ref={box}>
-      <button type="button" ref={button} disabled={!states} aria-expanded={open && !!states} title="Estados de guardado: el juego tal como está ahora mismo" onClick={() => setOpen(!open)}>
+    <div className="menu" ref={box}>
+      <button type="button" ref={button} aria-label={`Estado ${slot}`} aria-expanded={open} title="Estados de guardado: el juego tal como está ahora mismo" onClick={() => setOpen(!open)}>
         <StateIcon />
-        Estado {slot}
+        <small>{slot}</small>
       </button>
-      {open && states && (
+      {open && (
         <div className="popover states">
           <div className="slots">
             {states.slots.map((at, i) => {
@@ -205,37 +157,6 @@ function States({ states, slot, onPick, onState }: { states: StatesInfo | null; 
   );
 }
 
-function Sound({ settings: s, onChange, keepsSound }: { settings: Settings; onChange(patch: Partial<Settings>): void; keepsSound: boolean }) {
-  const { open, setOpen, box } = useMenu();
-  return (
-    <div className="control menu" ref={box}>
-      <button type="button" aria-label="Silenciar" aria-pressed={s.muted} title={s.muted ? 'Quitar el silencio' : 'Silenciar'} onClick={() => onChange({ muted: !s.muted })}>
-        {s.muted ? <MutedIcon /> : <SoundIcon />}
-      </button>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
-        Sonido
-      </button>
-      {open && (
-        <div className="popover">
-          <label>
-            Volumen
-            <input type="range" min={0} max={100} value={s.volume} onChange={(e) => onChange({ volume: Number(e.target.value), muted: false })} />
-          </label>
-          <label>
-            <input type="checkbox" checked={keepsSound && s.normalSound} disabled={!keepsSound} onChange={() => onChange({ normalSound: !s.normalSound })} />
-            Música y efectos a 1×
-          </label>
-          <p className="muted">
-            {keepsSound
-              ? 'Suenan a su velocidad normal aunque el juego vaya más rápido o más lento.'
-              : 'Este juego no lo permite: la música va a la velocidad del juego, con su tono normal.'}
-          </p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 const TIMES: [DayTime, string][] = [
   ['morning', 'Mañana'],
   ['day', 'Día'],
@@ -243,78 +164,119 @@ const TIMES: [DayTime, string][] = [
   ['night', 'Noche'],
 ];
 
-/** La hora del juego. El botón dice la franja elegida: nadie debe quedarse de noche sin darse cuenta. */
-function TimeOfDay({ time, onPick }: { time: DayTime | null; onPick(time: DayTime | null): void }) {
-  const { open, setOpen, box } = useMenu();
-  const fixed = TIMES.find(([id]) => id === time)?.[1];
-  const option = (id: DayTime | null, label: string) => (
-    <button key={label} type="button" aria-pressed={time === id} onClick={() => onPick(id)}>
-      {label}
-    </button>
-  );
-  return (
-    <div className="control menu" ref={box}>
-      <button type="button" aria-expanded={open} aria-label={`Hora del juego: ${fixed ?? 'sigue a tu reloj'}`} title="Hora del juego" onClick={() => setOpen(!open)}>
-        <ClockIcon />
-        {fixed ?? 'Hora'}
-      </button>
-      {open && (
-        <div className="popover times">
-          {option(null, 'Seguir mi reloj')}
-          {TIMES.map(([id, label]) => option(id, label))}
-          <p className="muted">Cambia la hora, no la fecha.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 type After = <E>(run: (e: E) => void) => (e: E) => void;
 
-/** Tamaño y colocación de las pantallas, en un panel: sueltos en la barra no cabían en una línea. */
-function Screens({ settings: s, onChange, twoScreens, after }: { settings: Settings; onChange(patch: Partial<Settings>): void; twoScreens: boolean; after: After }) {
+/**
+ * Lo que no se toca a cada momento. El botón dice la velocidad y la hora si no son las de siempre: nadie debe quedarse
+ * acelerado o de noche sin darse cuenta.
+ */
+function Options({ game, settings: s, onChange, realSpeed, twoScreens, onSettings, after }: ToolbarProps & { after: After }) {
   const { open, setOpen, box } = useMenu();
+  const now = useNow(30_000, game?.savedAt);
+  const slow = realSpeed !== null && s.speed > 1 && realSpeed < s.speed * FALLS_SHORT;
+  const speed = slow ? `va a ${times(realSpeed)}` : s.speed !== 1 && times(s.speed);
+  const time = TIMES.find(([id]) => id === s.timeOfDay)?.[1];
+  const keepsSound = game?.keepsSound ?? true;
+  /** Lo que mueve o tapa los iconos cierra el panel. */
+  const leave = (run: () => void) => () => {
+    setOpen(false);
+    run();
+  };
   return (
-    <div className="control menu" ref={box}>
-      <button type="button" aria-expanded={open} title="Tamaño y colocación de las pantallas" onClick={() => setOpen(!open)}>
-        <ScreensIcon />
-        Pantallas
+    <div className="menu options" ref={box}>
+      <button
+        type="button"
+        aria-label={['Opciones', speed, time].filter(Boolean).join(' · ')}
+        aria-expanded={open}
+        title={slow ? 'Opciones. Tu PC no llega a la velocidad elegida con este juego' : 'Opciones'}
+        onClick={() => setOpen(!open)}
+      >
+        {speed && <span className={slow ? 'chip warn' : 'chip'}>{speed}</span>}
+        {time && <span className="chip">{time}</span>}
+        <OptionsIcon />
       </button>
       {open && (
-        <div className="popover screens">
-          <label title="Cuánto ocupan las pantallas en su hueco">
-            <SizeIcon />
-            <span>Tamaño</span>
-            <input type="range" aria-label="Tamaño del juego" {...SIZE} value={s.size} onChange={(e) => onChange({ size: Number(e.target.value) })} />
-          </label>
-          {twoScreens && (
-            <>
-              <label title="Cuánto ocupa la pantalla de arriba">
-                <SplitIcon />
-                <span>Arriba</span>
-                <input type="range" aria-label="Pantalla de arriba" {...SPLIT} value={s.split} onChange={(e) => onChange({ split: Number(e.target.value) })} />
-              </label>
-              <label title="Cómo se colocan las pantallas">
-                <LayoutIcon />
-                <select aria-label="Disposición" value={presetOf(s)} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange(withPreset(e.target.value as PresetId)))}>
-                  {PRESETS.map((preset) => (
-                    <option key={preset.id} value={preset.id}>
-                      {preset.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                aria-label="Intercambiar pantallas"
-                title="Intercambiar pantallas (tecla E)"
-                onClick={() => onChange(swap({ direction: s.direction, split: s.split, swapped: s.swapped }))}
-              >
-                <SwapIcon />
-                Intercambiar
-              </button>
-            </>
+        <div className="popover">
+          {game && (
+            <p className="playing">
+              <b title={game.path}>{game.label}</b>
+              <span className="muted" title="La última vez que guardaste dentro del juego">
+                {game.savedAt === null ? 'Sin guardar' : `Guardado ${ago(game.savedAt, now)}`}
+              </span>
+            </p>
           )}
+          <div className="group">
+            <label title="Teclas , y .">
+              <span>Velocidad</span>
+              <select value={s.speed} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange({ speed: Number(e.target.value) }))}>
+                {SPEEDS.map((speed) => (
+                  <option key={speed} value={speed}>
+                    {times(speed)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label title="Cambia la hora, no la fecha">
+              <span>Hora del juego</span>
+              <select value={s.timeOfDay ?? ''} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange({ timeOfDay: (e.target.value || null) as DayTime | null }))}>
+                <option value="">La de tu reloj</option>
+                {TIMES.map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="group">
+            <label>
+              <span>Volumen</span>
+              <input type="range" min={0} max={100} value={s.volume} onChange={(e) => onChange({ volume: Number(e.target.value), muted: false })} />
+            </label>
+            <label title={keepsSound ? 'Suenan a su velocidad normal aunque el juego vaya más rápido o más lento' : undefined}>
+              <input type="checkbox" checked={keepsSound && s.normalSound} disabled={!keepsSound} onChange={() => onChange({ normalSound: !s.normalSound })} />
+              Música y efectos a 1×
+            </label>
+            {!keepsSound && <p className="muted">Este juego no lo permite: la música va a la velocidad del juego, con su tono normal.</p>}
+          </div>
+          <div className="group">
+            <label title="Cuánto ocupan las pantallas en su hueco">
+              <span>Tamaño</span>
+              <input type="range" aria-label="Tamaño del juego" {...SIZE} value={s.size} onChange={(e) => onChange({ size: Number(e.target.value) })} />
+            </label>
+            {twoScreens && (
+              <>
+                <label title="Cuánto ocupa la pantalla de arriba">
+                  <span>Pantalla de arriba</span>
+                  <input type="range" {...SPLIT} value={s.split} onChange={(e) => onChange({ split: Number(e.target.value) })} />
+                </label>
+                <label title="Cómo se colocan las pantallas">
+                  <span>Disposición</span>
+                  <select value={presetOf(s)} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange(withPreset(e.target.value as PresetId)))}>
+                    {PRESETS.map((preset) => (
+                      <option key={preset.id} value={preset.id}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" title="Tecla E" onClick={() => onChange(swap({ direction: s.direction, split: s.split, swapped: s.swapped }))}>
+                  <SwapIcon />
+                  Intercambiar pantallas
+                </button>
+              </>
+            )}
+          </div>
+          <div className="group actions">
+            {s.column && (
+              <button type="button" title="El juego ocupa su hueco" onClick={leave(() => onChange({ column: false }))}>
+                Ocultar la columna
+              </button>
+            )}
+            <button type="button" title="Controles, tema, vídeo y lo demás" onClick={leave(onSettings)}>
+              Ajustes
+            </button>
+          </div>
         </div>
       )}
     </div>

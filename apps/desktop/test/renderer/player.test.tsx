@@ -67,16 +67,22 @@ function fakeScreen() {
 const notices = () => Array.from(document.querySelectorAll('#game .notice'), (n) => n.textContent);
 const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384, wide: null });
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-/** Tamaño, reparto, disposición e intercambio están en el panel «Pantallas» de la barra. */
-const openScreens = () => fireEvent.click(screen.getByRole('button', { name: 'Pantallas' }));
+/** Lo que no son los cinco iconos está en el panel «Opciones», que se queda abierto. */
+const openOptions = () => {
+  const button = screen.getByRole('button', { name: /^Opciones/ });
+  if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button);
+};
+const option = (label: string, value: string) => {
+  openOptions();
+  choose(label, value);
+};
 
 describe('velocidad y sonido', () => {
   test('al arrancar un juego, el motor recibe lo elegido; y otra vez en cada cambio', async () => {
     const e = await playing();
     expect(e.sent('playback')).toEqual([{ t: 'playback', speed: 1, normalSound: true }]);
-    choose('Velocidad', '4');
+    option('Velocidad', '4');
     expect(e.sent('playback').at(-1)).toEqual({ t: 'playback', speed: 4, normalSound: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Sonido' }));
     fireEvent.click(screen.getByLabelText('Música y efectos a 1×'));
     expect(e.sent('playback').at(-1)).toEqual({ t: 'playback', speed: 4, normalSound: false });
   });
@@ -84,10 +90,9 @@ describe('velocidad y sonido', () => {
   test('al arrancar un juego, el motor sabe en qué hora dejarlo; y otra vez en cada cambio', async () => {
     const e = await playing();
     expect(e.sent('clock')).toEqual([{ t: 'clock', time: null }]);
-    fireEvent.click(screen.getByRole('button', { name: 'Hora del juego: sigue a tu reloj' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Noche' }));
+    option('Hora del juego', 'night');
     expect(e.sent('clock').at(-1)).toEqual({ t: 'clock', time: 'night' });
-    fireEvent.click(screen.getByRole('button', { name: 'Seguir mi reloj' }));
+    option('Hora del juego', '');
     expect(e.sent('clock').at(-1)).toEqual({ t: 'clock', time: null });
   });
 
@@ -95,6 +100,7 @@ describe('velocidad y sonido', () => {
     devSpeed = 5;
     const e = await playing();
     expect(e.sent('playback').at(-1)).toMatchObject({ speed: 5 });
+    openOptions();
     expect(screen.getByLabelText<HTMLSelectElement>('Velocidad').value).toBe('5');
     fireEvent.click(screen.getByRole('button', { name: 'Silenciar' }));
     const saved = () => JSON.parse(window.localStorage.getItem('sslink.player')!);
@@ -116,10 +122,10 @@ describe('velocidad y sonido', () => {
 
   test('si el motor no llega, se ve a cuánto va; al cambiar de velocidad se olvida', async () => {
     const e = await playing();
-    choose('Velocidad', '5');
+    option('Velocidad', '5');
     e.engine({ t: 'speed', real: 3.2 });
     expect(screen.getByText('va a 3,2×')).toBeTruthy();
-    choose('Velocidad', '4');
+    option('Velocidad', '4');
     expect(screen.queryByText(/va a/)).toBeNull();
   });
 
@@ -219,7 +225,7 @@ describe('pantallas', () => {
     ]);
     press('KeyE');
     expect(canvases().map((c) => c.style.top)).toEqual(['384px', '0px']);
-    openScreens();
+    openOptions();
     choose('Disposición', 'side');
     expect(canvases().map((c) => c.style.left)).toEqual(['0px', '500px']);
   });
@@ -245,7 +251,7 @@ describe('pantallas', () => {
   test('una consola de una pantalla no ofrece disposiciones', async () => {
     await playing(sessionOf({ screens: [{ x: 0, y: 0, width: 240, height: 160, touch: false }] }));
     expect(canvases()).toHaveLength(1);
-    openScreens();
+    openOptions();
     expect(screen.queryByLabelText('Disposición')).toBeNull();
     expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
   });
@@ -258,7 +264,7 @@ describe('pantallas', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
     expect(full).toHaveBeenCalledTimes(1);
     press('Period');
-    expect(game.querySelector('.notice')).toBeNull(); // con la barra a la vista no hace falta
+    expect(game.querySelector('.notice')).toBeNull(); // se ve en el icono de Opciones
     press('Comma');
     fullscreen(true);
     press('Period');
@@ -418,6 +424,7 @@ describe('estados de guardado', () => {
     const e = engineArrives();
     pressF('F3');
     expect(e.sent('state')).toEqual([]);
+    e.engine(sessionOf());
     expect(screen.getByRole('button', { name: 'Estado 1' })).toBeTruthy();
   });
 
@@ -433,6 +440,7 @@ describe('estados de guardado', () => {
 describe('la partida y los ajustes', () => {
   test('cuándo se guardó: al cargar, y en cada guardado', async () => {
     const e = await playing(sessionOf({ savedAt: Date.now() - 2 * 24 * 3600_000 }));
+    openOptions();
     expect(screen.getByText('Guardado hace 2 d')).toBeTruthy();
     await act(async () => e.engine({ t: 'saved', at: Date.now() }));
     expect(screen.getByText('Guardado ahora mismo')).toBeTruthy();
@@ -462,17 +470,16 @@ describe('la partida y los ajustes', () => {
 
   test('todo se recuerda al volver a abrir la app', async () => {
     await playing();
-    choose('Velocidad', '3');
-    openScreens();
+    option('Velocidad', '3');
+    openOptions();
     choose('Disposición', 'side-top');
     choose('Tamaño del juego', '80');
-    fireEvent.click(screen.getByRole('button', { name: 'Hora del juego: sigue a tu reloj' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Noche' }));
+    option('Hora del juego', 'night');
     cleanup();
     const e = await playing();
     expect(e.sent('clock')).toEqual([{ t: 'clock', time: 'night' }]);
     expect(e.sent('playback')).toEqual([{ t: 'playback', speed: 3, normalSound: true }]);
-    openScreens();
+    openOptions();
     expect((screen.getByLabelText('Disposición') as HTMLSelectElement).value).toBe('side-top');
     expect((screen.getByLabelText('Tamaño del juego') as HTMLInputElement).value).toBe('80');
   });
@@ -480,7 +487,7 @@ describe('la partida y los ajustes', () => {
   test('si la ROM no se puede cargar, se dice por qué y deja de poner que está cargando', async () => {
     render(<App />);
     await act(async () => autoload('F:/rota.nds'));
-    expect(screen.getByText('Cargando…')).toBeTruthy();
+    expect(document.querySelector('#game')!.textContent).toBe('Cargando…');
     engineArrives().engine({ t: 'error', message: 'Ningún sistema reconoce esta ROM' });
     expect(screen.getByText('Ningún sistema reconoce esta ROM')).toBeTruthy();
     expect(screen.queryByText('Cargando…')).toBeNull();
@@ -498,7 +505,10 @@ describe('la partida y los ajustes', () => {
 describe('controles', () => {
   const pressKey = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true })));
   /** Ajustes se abre en la pestaña Controles. */
-  const openControls = () => fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  const openControls = () => {
+    openOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  };
 
   test('con la ventana Ajustes abierta, el juego no recibe teclas ni atajos; al cerrarla, sí', async () => {
     const e = await playing();
@@ -525,13 +535,12 @@ describe('controles', () => {
 
   test('con la ventana abierta, el resto de la página es inerte; al cerrarla, no', async () => {
     await playing();
-    const bar = document.querySelector('header.toolbar')!;
-    expect(bar.hasAttribute('inert')).toBe(false);
+    const inert = () => ['.toolbar', '#game', '#side'].map((s) => !!document.querySelector(s)!.closest('[inert]'));
+    expect(inert()).toEqual([false, false, false]);
     openControls();
-    expect(bar.hasAttribute('inert')).toBe(true);
-    expect(document.querySelector('main')!.hasAttribute('inert')).toBe(true);
+    expect(inert()).toEqual([true, true, true]);
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
-    expect(bar.hasAttribute('inert')).toBe(false);
+    expect(inert()).toEqual([false, false, false]);
   });
 
   test('con la ventana abierta, los atajos del mando no hacen nada', async () => {
@@ -592,7 +601,7 @@ describe('controles', () => {
 test('cambiar de juego permite cancelar, mantiene el motor si se rechaza y vuelve al selector si se guarda', async()=>{
  await playing();
  const change=window.sslink.changeGame=vi.fn().mockRejectedValueOnce(Error('Combate en pareja')).mockResolvedValue(undefined);
- const request=()=>fireEvent.click(screen.getByText('Cambiar de juego'));
+ const request=()=>fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
  request();
  expect(screen.getByText(/guarda dentro del juego/i)).toBeTruthy();
  fireEvent.click(screen.getByText('Cancelar'));
@@ -610,13 +619,14 @@ test('cambiar de juego permite cancelar, mantiene el motor si se rechaza y vuelv
 test('si ha fallado el guardado no se pide cambiar de juego',async()=>{
  const e=await playing();
  e.engine({t:'error',saving:true,message:'disco lleno'});
- fireEvent.click(screen.getByText('Cambiar de juego'));
+ fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
  expect(screen.getByText(/no se pudo guardar/i)).toBeTruthy();
  expect(screen.queryByText('Volver al selector')).toBeNull();
  expect(canvases()).toHaveLength(2);
 });
 describe('panorámica (ADR 0064)', () => {
   const pickWide = (name: string) => {
+    openOptions();
     fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
     fireEvent.click(screen.getByRole('tab', { name: 'Vídeo' }));
     fireEvent.click(screen.getByRole('radio', { name }));

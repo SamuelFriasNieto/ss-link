@@ -2,7 +2,7 @@
 
 App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
 
-- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; una barra cambia la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y oculta la columna de la derecha; lo primero de la columna dice qué salvajes y qué objetos hay donde estás, o contra quién luchas; un panel muestra en directo tu equipo, con los iconos del propio juego; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
+- **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; unos iconos y su panel de opciones cambian la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y ocultan la columna de la derecha; lo primero de la columna dice qué salvajes y qué objetos hay donde estás, o contra quién luchas; un panel muestra en directo tu equipo, con los iconos del propio juego; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
 
 ## Instalar
 
@@ -87,22 +87,24 @@ Los controles de fábrica. Se cambian en **Ajustes → Controles** (teclado y ma
 
 Vale cualquier mando que reconozca Windows. Si no aparece, pulsa un botón con la ventana de la app delante.
 
-### La barra
+### Los iconos y las opciones
+
+Encima de la columna hay cinco iconos: volver a los juegos, estados, sonido, pantalla completa y **Opciones**, que lleva lo demás. Si la velocidad no es 1× o has dejado fija la hora, se lee junto al icono de Opciones.
 
 | Control | Qué hace | Atajo |
 |---|---|---|
 | Estados | Guarda el juego tal como está en uno de 4 huecos, y vuelve a él cuando quieras. **Deshacer carga** vuelve a donde estabas antes de la última carga | `F1`–`F4` cargan el hueco 1–4; con `Shift` izquierdo, guardan en él |
-| Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, la barra lo dice y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
-| Sonido | Silencia con el altavoz. En el desplegable, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
+| Velocidad | De 0,5× a 5×. Se mantiene mientras tu PC llegue; si no, baja a la mayor entera que aguanta, lo dice junto al icono de Opciones y vuelve a subir en cuanto puede | `,` baja y `.` sube; en el mando, LT y RT |
+| Sonido | Silencia con el altavoz. En Opciones, el volumen y **Música y efectos a 1×**: suenan a su velocidad normal aunque el juego vaya acelerado | |
 | Hora | Deja el juego de **mañana** (8:00), de **día** (13:00), de **tarde** (18:00) o de **noche** (22:00), o sigue la hora de tu PC. Cambia la hora, no la fecha, y los minutos siguen corriendo | |
-| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué controles salen en la barra, qué paneles salen en la columna y en qué orden, y qué sale en «Dónde estás» y en la sala. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego**: qué parte de la experiencia gana el resto del equipo (abajo). **Vídeo**: la panorámica (16:10 o 16:9), que en el mapa enseña más mundo a los lados de la pantalla de arriba; los combates y los menús siguen en 4:3 | `Esc` cierra |
+| Ajustes | **Controles**: qué tecla y qué botón del mando hacen cada botón de la DS y cada atajo; pulsa una casilla y luego la tecla o el botón, y `Esc` cancela. **Disposición**: qué paneles salen en la columna y en qué orden, y qué sale en «Dónde estás» y en la sala. **Tema**: seis temas, claros y oscuros. **Depuración**: cómo está la app, con un botón para copiarlo si tienes que contar un fallo. **Juego**: qué parte de la experiencia gana el resto del equipo (abajo). **Vídeo**: la panorámica (16:10 o 16:9), que en el mapa enseña más mundo a los lados de la pantalla de arriba; los combates y los menús siguen en 4:3 | `Esc` cierra |
 | Pantalla completa | Solo las pantallas del juego | `Esc` para salir |
 | Pantallas | Cuánto ocupa el juego y cuánto de eso la pantalla de arriba; apiladas o lado a lado, con la de arriba o la táctil mayor; e intercambiarlas | `E` (en el mando, R3) intercambia las dos |
-| Columna | El último botón oculta la columna de la derecha (dónde estás y la sala) y el juego ocupa su hueco. Las preguntas de pareja salen igual | |
+| Columna | **Ocultar la columna** quita lo de la derecha (dónde estás y la sala) y el juego ocupa su hueco. Quedan los iconos, en vertical, y el primero la vuelve a mostrar. Las preguntas de pareja salen igual | |
 
 Todo se recuerda para la próxima vez. Con el sonido a 1×, cuando el juego espera a que acabe una melodía, esa espera no se acelera.
 
-Junto al nombre del juego sale cuándo guardaste por última vez.
+En Opciones, junto al nombre del juego, sale cuándo guardaste por última vez.
 
 La partida guardada dentro del juego se escribe en `%APPDATA%\ss-link\saves\` cada pocos segundos, al cargar otra ROM y al cerrar la ventana, solo si ha cambiado. Antes de la primera escritura de cada sesión, la app copia la partida que había en `<juego>.sav.bak` (una sola copia: la siguiente sesión que guarde la sustituye). Si algo sale mal, para recuperarla:
 
@@ -122,7 +124,7 @@ pnpm build
 pnpm exec electron . --rom="F:/ruta/al/juego.nds" --speed=5 --press=2500:Enter,3500:KeyX --screenshot="$TEMP/ss-link/captura.png" --after=6000
 ```
 
-`--rom` carga la ROM al abrir; `--speed` pone el juego a una velocidad de la barra (hasta 5) sin cambiar la guardada; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos, que son reales: a 5×, en cada segundo pasan cinco del juego; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
+`--rom` carga la ROM al abrir; `--speed` pone el juego a una velocidad de Opciones (hasta 5) sin cambiar la guardada; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos, que son reales: a 5×, en cada segundo pasan cinco del juego; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
 
 ### Experiencia para el resto del equipo
 
