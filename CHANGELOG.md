@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.8.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.7.0...v0.8.0) (2026-12-24)
+
+
+### Novedades
+
+* **desktop:** Figtree como letra de la ventana ([e945229](https://github.com/SamuelFriasNieto/ss-link/commit/e945229fd7edfda5c3fbb7f8af17d849fa20a21c))
+* **desktop:** Figtree como letra de la ventana ([93154b2](https://github.com/SamuelFriasNieto/ss-link/commit/93154b2943bdcede41015470c852fdaed1e4f672))
+* **family-pokemon:** los tipos de cada Pokémon y las tarjetas rediseñadas ([72cc4a3](https://github.com/SamuelFriasNieto/ss-link/commit/72cc4a319e0dce3d7c79f9efe9b0d4af44869f26))
+* **family-pokemon:** los tipos de cada Pokémon y tarjetas rediseñadas ([322b50c](https://github.com/SamuelFriasNieto/ss-link/commit/322b50c76483da8425002c1783f807b392e107b1))
+* **friend-panel:** la habilidad de los Pokémon de los demás en su tarjeta ([4f7fd9f](https://github.com/SamuelFriasNieto/ss-link/commit/4f7fd9f8695bb8e1926d3a229b68d3162288c3c4))
+* **friend-panel:** la habilidad de los Pokémon de los demás en su tarjeta ([608304b](https://github.com/SamuelFriasNieto/ss-link/commit/608304bd54be6fe905f18c6335a307f9a7d4fe7c))
+
+
+### Arreglos
+
+* **desktop:** con el PC cargado, el juego acelerado ya no se queda a 1× ([a362551](https://github.com/SamuelFriasNieto/ss-link/commit/a3625517233a4477ad1e591e2706e550df1d4de5))
+* **desktop:** con el PC cargado, el juego acelerado ya no se queda a 1× ([c418523](https://github.com/SamuelFriasNieto/ss-link/commit/c4185233a5476ea41c383efb263256f17c499092))
+* **desktop:** el botón de curar, a la altura del nombre ([27918a7](https://github.com/SamuelFriasNieto/ss-link/commit/27918a75f26fd8573ac4dbeccd8f315ce9f4e430))
+* **desktop:** el icono de la tarjeta de un Pokémon debilitado no sale en gris ([92a53cd](https://github.com/SamuelFriasNieto/ss-link/commit/92a53cd2b4cd29cfa28a871ed3131fe24b000001))
+* **desktop:** el juego acelerado no pierde velocidad por las lecturas de los paneles ([6d4bf7e](https://github.com/SamuelFriasNieto/ss-link/commit/6d4bf7edc12855b2d7c96aa1fd9db226f790afed))
+* **desktop:** el juego acelerado no pierde velocidad por las lecturas de los paneles ([b7ce362](https://github.com/SamuelFriasNieto/ss-link/commit/b7ce362356d850cdd740e9645abfbbed0cf9ed4a))
+* **desktop:** la cara de cada persona, centrada y a la misma distancia de los dos bordes ([ad647ce](https://github.com/SamuelFriasNieto/ss-link/commit/ad647cea62a0f5522f33539cbfe2b26c61998da4))
+* **desktop:** las esquinas de dentro encajan con las del elemento que las contiene ([39b5fbc](https://github.com/SamuelFriasNieto/ss-link/commit/39b5fbcd375753e9b626abf1402bd556b0e8070a))
+* **desktop:** las esquinas redondeadas de dentro encajan con las de fuera ([586ca18](https://github.com/SamuelFriasNieto/ss-link/commit/586ca1830ac75f5932198a7c3eff4343c98849a2))
+* **pokemon-gen4:** el invitado de un combate en pareja ve los rivales que van saliendo ([69969f7](https://github.com/SamuelFriasNieto/ss-link/commit/69969f7d7e0a0c026673cd7cfc6663fe05cdb82b))
+* **pokemon-gen4:** el invitado de un combate en pareja ve quién está en el campo ([be3f749](https://github.com/SamuelFriasNieto/ss-link/commit/be3f749be267f2d8cddcb9534de6bfcd1e49b89c))
+
 ## [0.7.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
