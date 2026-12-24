@@ -119,10 +119,10 @@ Opciones de desarrollo (útiles para probar sin hacer clic):
 ```bash
 cd apps/desktop
 pnpm build
-pnpm exec electron . --rom="F:/ruta/al/juego.nds" --press=6700:Enter,8900:KeyX --screenshot="$TEMP/ss-link/captura.png" --after=15000
+pnpm exec electron . --rom="F:/ruta/al/juego.nds" --speed=5 --press=2500:Enter,3500:KeyX --screenshot="$TEMP/ss-link/captura.png" --after=6000
 ```
 
-`--rom` carga la ROM al abrir; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
+`--rom` carga la ROM al abrir; `--speed` pone el juego a una velocidad de la barra (hasta 5) sin cambiar la guardada; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos, que son reales: a 5×, en cada segundo pasan cinco del juego; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
 
 ### Experiencia para el resto del equipo
 
@@ -181,6 +181,7 @@ Compila la app, arranca un servidor de salas y abre dos ventanas, una en cada mi
 
 - Cada una tiene su partida, en `.pruebas/a` y `.pruebas/b`. La primera vez es una copia de la tuya, y después sigue donde la dejaste. `--reset` vuelve a copiarla y olvida la pareja.
 - `--rom=<rom>` abre otro juego, y `--rom-b=<rom>` uno distinto en la segunda copia, para probar una sala mixta. `--sav-a=<sav>` y `--sav-b=<sav>` dicen de qué partida parte cada una. Para probar la pareja, mejor dos distintas: si no, los dos jugadores son el mismo entrenador.
+- `--speed=5` acelera las dos copias, sin cambiar la velocidad guardada de cada una. Si el PC no llega, bajan solas.
 - El teclado solo llega a la ventana activa.
 
 Lo mismo, a mano:

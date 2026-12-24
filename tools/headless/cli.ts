@@ -1,3 +1,4 @@
+import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
 // captura imprime lo que lee el motor (mapa, casilla, equipo y combate), para comprobar una versión sin abrir la app.
@@ -54,7 +55,8 @@ async function main() {
 
   let frames = 0;
   const run = (n: number) => {
-    for (let i = 0; i < n; i++, frames++) emu.runFrame();
+    runFrames(emu, n);
+    frames += n;
   };
   for (const step of plan) {
     if ('wait' in step) run(step.wait);

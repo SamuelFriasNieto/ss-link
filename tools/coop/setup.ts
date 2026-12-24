@@ -1,6 +1,7 @@
 // Lo que prepara tools/coop antes de abrir las dos copias de la app: opciones, partidas y argumentos de cada una.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
+import { SPEEDS } from '../../apps/desktop/src/engine/protocol';
 
 /** La sala de las pruebas. Es fija porque el servidor es local, en un puerto libre y solo para esta sesión. */
 const ROOM = 'PRUEBA';
@@ -11,6 +12,8 @@ export interface CoopOptions {
   romB?: string;
   savA?: string;
   savB?: string;
+  /** La velocidad del juego en las dos copias; sin ella, la de los ajustes de cada una. */
+  speed?: number;
   reset: boolean;
 }
 
@@ -26,6 +29,10 @@ export function parseArgs(argv: readonly string[], from: string): CoopOptions {
       continue;
     }
     const [, name, value] = /^(--[a-z-]+)=(.+)$/.exec(arg) ?? [];
+    if (name === '--speed' && SPEEDS.includes(Number(value))) {
+      options.speed = Number(value);
+      continue;
+    }
     if (!name || !Object.hasOwn(PATHS, name)) throw new Error(`No entiendo «${arg}»`);
     options[PATHS[name as keyof typeof PATHS]] = resolve(from, value);
   }
@@ -76,12 +83,13 @@ export function preparePlayer({ dataDir, rom, source, reset }: PlayerSetup): 'co
   return 'copied';
 }
 
-export function instanceArgs(player: 'A' | 'B', at: { rom: string; roomsUrl: string; dataDir: string }): string[] {
+export function instanceArgs(player: 'A' | 'B', at: { rom: string; roomsUrl: string; dataDir: string; speed?: number }): string[] {
   return [
     `--rom=${at.rom}`,
     `--rooms-url=${at.roomsUrl}`,
     `--data-dir=${at.dataDir}`,
     `--room=${ROOM}:Jugador ${player}`,
     ...(player === 'A' ? ['--side=left'] : ['--side=right', '--muted']),
+    ...(at.speed === undefined ? [] : [`--speed=${at.speed}`]),
   ];
 }

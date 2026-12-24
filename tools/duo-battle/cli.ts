@@ -26,8 +26,8 @@
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
 //     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Juego (#121).
-//   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas
-//   --capturas <carpeta>                                        --huellas     solo dice qué funciones encuentra en la ROM A
+//   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas. No va más deprisa: ya corre sin freno
+//   --capturas <carpeta>   más lento: hay que dibujar            --huellas     solo dice qué funciones encuentra en la ROM A
 // Basta una partida pasada la introducción. Nunca se escribe en los .sav.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -58,6 +58,7 @@ if (!savA) {
 const delay = Number(delayText ?? 6);
 const speed = Number(speedText ?? 1);
 const shotsDir = shots && resolve(from, shots);
+Player.draws = !!shotsDir;
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
 /** Los dos juegos a la vez, con una sala entre medias que tarda `delay` fotogramas. El orden es el mismo para los dos. */

@@ -1,3 +1,4 @@
+import { runFrames } from '../frames';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con el juego real que el motor sabe cuál es el último guardado del cartucho (ADR 0043): guarda tres veces, un
 // paso más allá cada vez, y mira que lo leído es de donde está el jugador y que las dos mitades valen. No usa la historia,
@@ -57,7 +58,7 @@ async function main(): Promise<void> {
   const [position, overworld, story] = [capabilities.get(POSITION), capabilities.get(OVERWORLD), capabilities.get(STORY)];
   if (isUnavailable(position) || isUnavailable(overworld)) throw new Error('El motor no dice dónde está el jugador');
 
-  for (let i = 0; i < 400; i++) emu.runFrame();
+  runFrames(emu, 400);
   for (const [button, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) press(emu, button, 6, after);
   const where = () => {
     const p = position.read();

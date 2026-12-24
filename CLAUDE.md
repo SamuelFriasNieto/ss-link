@@ -77,8 +77,10 @@ Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con 
 | Mapa, casilla y equipo que lee el motor, sin ventana | `pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <salida> <plan.json>` (plan de pulsaciones: `tools/headless/plan-ejemplo.json`) |
 | Combates en pareja y reparto de experiencia, dos juegos con el motor de la app | `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> [--casos …] [--capturas <carpeta>]` |
 | Lo que lee `BATTLE` en un combate de entrenador: bando, nombre y quién está en el campo, y tu bando frente a `PARTY` hasta el final | `pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard\|Harder] [--exp <n>] [--capturas <carpeta>]` |
-| La interfaz y lo que se hace con amigos: dos copias de la app en una sala local | `pnpm --filter @ss-link/tools coop --rom=<rom> --sav-a=<sav> --sav-b=<sav>` (solo lee las partidas, para copiarlas) |
-| La interfaz de una sola app, sin hacer clic | en `apps/desktop`, tras `pnpm build`: `pnpm exec electron . --data-dir=<temporal> --rom=<rom> --press=… --screenshot=<temporal>/captura.png --after=<ms>`, con la copia del `.sav` en `<temporal>/saves/` |
+| La interfaz y lo que se hace con amigos: dos copias de la app en una sala local | `pnpm --filter @ss-link/tools coop --rom=<rom> --sav-a=<sav> --sav-b=<sav> --speed=5` (solo lee las partidas, para copiarlas) |
+| La interfaz de una sola app, sin hacer clic | en `apps/desktop`, tras `pnpm build`: `pnpm exec electron . --data-dir=<temporal> --rom=<rom> --speed=5 --press=… --screenshot=<temporal>/captura.png --after=<ms>`, con la copia del `.sav` en `<temporal>/saves/` |
+
+**Prueba siempre acelerado.** Las herramientas sin ventana ya corren sin freno (`--velocidad` de `duo-battle` no las acelera: imita cómo recibe los fotogramas el motor); la app y `coop` van a 1× si no les pasas `--speed=5`. Los tiempos de `--press` y `--after` son milisegundos reales: a 5× pasan cinco segundos de juego en cada uno, así que acórtalos. Usa 1× solo si lo que compruebas depende del ritmo (sonido, fluidez, tiempos de red). `--capturas` obliga a `duo-battle` a dibujar y lo frena: pásalo solo si vas a mirar las capturas.
 
 Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. El README («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
 

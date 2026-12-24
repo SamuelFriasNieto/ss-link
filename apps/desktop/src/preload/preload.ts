@@ -26,8 +26,8 @@ export interface SslinkApi {
   loadRom(path: string): Promise<void>;
   onEngineCrashed(cb: (code: number) => void): void;
   onAutoload(cb: (path: string) => void): void;
-  /** Versión de la app, servidor de salas (null si no hay ninguno configurado) y sala en la que entrar al abrir (`--room`, solo en desarrollo). */
-  appInfo(): Promise<{ version: string; roomsUrl: string | null; joinRoom: { code: string; name: string } | null }>;
+  /** Versión de la app, servidor de salas (null si no hay ninguno configurado) y, solo en desarrollo, sala en la que entrar al abrir (`--room`) y velocidad de la sesión (`--speed`). */
+  appInfo(): Promise<{ version: string; roomsUrl: string | null; joinRoom: { code: string; name: string } | null; speed: number | null }>;
   /** Hay una versión nueva descargada, lista para usarse. */
   onUpdateReady(cb: (version: string) => void): void;
   /** Abre en el navegador la página de la versión lista (la dirección la pone el proceso principal). */

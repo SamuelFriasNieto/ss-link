@@ -104,7 +104,7 @@ async function main(): Promise<void> {
     for (let i = 0; i < frames; i++) {
       // Como en la app: acelerado, entre dos avisos pasan varios fotogramas del juego.
       if (watching && ticks++ % speed === 0) seen = overworld.show(friends);
-      emu.runFrame();
+      emu.runFrame(i === frames - 1); // solo se puede capturar el último
     }
   };
   const still = { x: 0, y: 0, pressed: false };

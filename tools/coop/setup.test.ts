@@ -38,6 +38,11 @@ describe('parseArgs', () => {
     expect(romOf('A', { reset: false }, null)).toBeNull();
   });
 
+  test('--speed acelera las dos copias, y una velocidad que la app no tiene se rechaza', () => {
+    expect(parseArgs(['--speed=5'], dir)).toEqual({ speed: 5, reset: false });
+    expect(() => parseArgs(['--speed=8'], dir)).toThrow(/--speed=8/);
+  });
+
   test('una opción desconocida o sin valor se rechaza: callarla haría creer que se aplicó', () => {
     expect(() => parseArgs(['--save-a=x'], dir)).toThrow(/--save-a=x/);
     expect(() => parseArgs(['--rom='], dir)).toThrow(/--rom=/);
@@ -106,4 +111,5 @@ test('instanceArgs: A a la izquierda con sonido y B a la derecha sin él, en la 
   const b = instanceArgs('B', { ...at, dataDir: 'C:/p/b' });
   expect(a).toEqual(['--rom=F:/j.nds', '--rooms-url=ws://127.0.0.1:5000', '--data-dir=C:/p/a', '--room=PRUEBA:Jugador A', '--side=left']);
   expect(b).toEqual(['--rom=F:/j.nds', '--rooms-url=ws://127.0.0.1:5000', '--data-dir=C:/p/b', '--room=PRUEBA:Jugador B', '--side=right', '--muted']);
+  expect(instanceArgs('A', { ...at, dataDir: 'C:/p/a', speed: 5 })).toEqual([...a, '--speed=5']);
 });

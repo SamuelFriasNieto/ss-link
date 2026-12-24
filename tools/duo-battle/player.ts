@@ -15,8 +15,11 @@ import { findSaveButton, saveGame } from '../story/save-game';
 import { type App, openApp } from './app';
 import type { Answer, Order, WirePacket } from './orders';
 
-/** `speed`: como la app acelerada, el motor solo se entera de uno de cada tantos fotogramas (ADR 0021). */
-const [romPath, savPath, speedText = '1'] = process.argv.slice(2);
+/**
+ * `speed`: como la app acelerada, el motor solo se entera de uno de cada tantos fotogramas (ADR 0021).
+ * `drawing`: `no` si no se va a pedir ninguna captura; sin dibujar, el juego va más deprisa.
+ */
+const [romPath, savPath, speedText = '1', drawing = 'yes'] = process.argv.slice(2);
 const speed = Math.max(1, Number(speedText));
 let ticks = 0;
 const received: DuoPacket[] = [];
@@ -91,7 +94,7 @@ async function main(): Promise<void> {
           if (app && heard) app.frame();
           else if (!app && heard && o.engine !== false && !isUnavailable(duel)) for (const p of (contest ? opponent() : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           if (contest) commands.trace(ticks);
-          emu.runFrame(i === o.frames - 1);
+          emu.runFrame(drawing !== 'no' && i === o.frames - 1);
           if (nextFoes && !isUnavailable(duel) && duel.phase() === 'challenged') {
             commands.obey({ op: 'foes', ...nextFoes });
             nextFoes = null;
@@ -173,6 +176,7 @@ async function main(): Promise<void> {
       case 'panel':
         return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest(), packets: app!.packets() };
       case 'shot':
+        if (drawing === 'no') throw new Error('Este juego no dibuja: no puede haber capturas');
         if (image) png(o.file, image);
         return null;
       case 'sav':

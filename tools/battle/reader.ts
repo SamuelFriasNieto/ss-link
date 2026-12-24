@@ -9,6 +9,7 @@ import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 import { png } from '../headless/png';
 import type { Point } from '../duo-battle/remote';
@@ -54,7 +55,7 @@ export class Reader {
       ? { x: Math.round((touch[0] / 256) * 0xfffe - 0x7fff), y: Math.round(((touch[1] + 192) / 384) * 0xfffe - 0x7fff), pressed: true }
       : { x: 0, y: 0, pressed: false };
     this.emu.setInput({ buttons, pointer });
-    for (let i = 0; i < frames; i++) this.emu.runFrame();
+    runFrames(this.emu, frames);
   }
 
   async boot(): Promise<void> {
