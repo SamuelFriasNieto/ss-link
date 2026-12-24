@@ -293,7 +293,7 @@ test('en la sala, tras pulsar algo con el ratón el teclado vuelve al juego, sal
   expect(document.activeElement).toBe(box); // el juego no recibe nada con el diálogo abierto
 });
 
-test('lo quitado en Disposición: tu equipo o el chat, o la sala entera, que sigue montada para sus preguntas', async () => {
+test('lo quitado en Aspecto: tu equipo o el chat, o la sala entera, que sigue montada para sus preguntas', async () => {
   window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['status-panel', 'chat'] }));
   await withAna();
   expect(screen.getByText('Tú').closest('[hidden]')).not.toBeNull();
@@ -327,6 +327,14 @@ test('el tema elegido se pone en la página y se recuerda', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Papel' }));
   expect(document.documentElement.dataset.theme).toBe('paper');
   expect(JSON.parse(window.localStorage.getItem('sslink.player')!).theme).toBe('paper');
+});
+
+test('con un juego sin ajustes propios, Partida lo dice', async () => {
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  engineArrives().engine(sessionOf());
+  openSettings();
+  expect(screen.getByRole('tabpanel', { name: 'Partida' }).textContent).toBe('Este juego no tiene ajustes propios.');
 });
 
 test('Ajustes → Partida lleva los ajustes de las funcionalidades, si hay un juego cargado', async () => {
@@ -401,7 +409,7 @@ describe('dónde estás, lo primero de la columna', () => {
     expect(seen()).toEqual(['encounter-panel']);
   });
 
-  test('lo quitado en Disposición no sale: una parte, o el panel entero', async () => {
+  test('lo quitado en Aspecto no sale: una parte, o el panel entero', async () => {
     window.localStorage.setItem('sslink.player', JSON.stringify({ hiddenPanels: ['item-panel', 'encounter-panel'] }));
     const { route, fight } = await start();
     route();

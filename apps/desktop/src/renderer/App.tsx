@@ -481,7 +481,7 @@ export function App() {
         <SettingsWindow
           start={session ? 'game' : 'look'}
           tabs={[
-            { id: 'game', label: 'Partida', content: <GameTab>{Object.keys(IN_SETTINGS).filter(available).map((id) => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
+            { id: 'game', label: 'Partida', content: <GameTab loaded={!!session}>{Object.keys(IN_SETTINGS).filter(available).map((id) => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
             {
               id: 'look',
               label: 'Aspecto',

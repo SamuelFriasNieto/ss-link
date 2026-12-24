@@ -63,7 +63,7 @@ describe('debugInfo', () => {
   });
 });
 
-describe('pestaña Depuración', () => {
+describe('pestaña Diagnóstico', () => {
   const clipboard = (writeText: (text: string) => Promise<void>) => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   const copy = () => act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copiar' })));
 
