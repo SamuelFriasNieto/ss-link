@@ -1139,7 +1139,7 @@ button.person-name:focus-visible::after {
   border-radius: 9px;
 }
 
-.party-mon.fainted .mon-sprite {
+.party-mon.fainted > .mon-sprite {
   filter: grayscale(1);
   opacity: 0.5;
 }
