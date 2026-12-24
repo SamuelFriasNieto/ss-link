@@ -290,6 +290,15 @@ describe('friendPanelLogic: lo que se muestra', () => {
     expect(party[1].details).toBeUndefined();
   });
 
+  test('la habilidad de los Pokémon de un amigo llega a la interfaz (#318)', () => {
+    const s = setup();
+    s.frames(10);
+    s.setPeers([pablo]);
+    const details = { ...chikoritaWire.details, ability: 65 };
+    s.receive('p1', state(herePosition, [{ ...chikoritaWire, details }]));
+    expect(s.last().friends[0].party).toMatchObject([{ pid: 7, details: { ability: 65 } }]);
+  });
+
   // Su posición sigue viajando (las versiones anteriores de la app la enseñan), pero son números internos del juego.
   test('el equipo de un amigo, sin su posición, esté en el mundo que esté', () => {
     const s = setup();

@@ -116,6 +116,7 @@ describe('FriendPanel', () => {
       stats: { hp: 24, atk: 12, def: 11, spa: 16, spd: 13, spe: 15 },
       ivs: { hp: 1, atk: 2, def: 3, spa: 4, spd: 5, spe: 6 },
       evs: { hp: 0, atk: 0, def: 0, spa: 8, spd: 0, spe: 4 },
+      ability: 66,
     };
     send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [{ ...fuego, details }] }] });
     open('Pablo');
@@ -124,6 +125,7 @@ describe('FriendPanel', () => {
     fireEvent.mouseEnter(item);
     const card = screen.getByRole('tooltip');
     expect(within(card).getByText('Modesta')).toBeTruthy();
+    expect(within(card).getByText('Mar Llamas')).toBeTruthy(); // #318
     expect(within(card).getByRole('rowheader', { name: 'At. Esp.' }).closest('tr')!.className).toBe('nat-up');
   });
 

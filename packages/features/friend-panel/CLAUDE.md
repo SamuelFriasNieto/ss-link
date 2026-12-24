@@ -4,7 +4,7 @@ Funcionalidad "Panel de amigos" (capa `feature`: depende de `core` y `family-pok
 
 - `src/logic` (`./logic`, corre en el motor): `friendPanelLogic`, con `requiresPorts: [UI_BRIDGE, NETWORK]` y `requires: []` (muestra motivos en vez de desactivarse).
   - Cada 10 fotogramas lee `POSITION` y `PARTY`. Si han cambiado, los manda a todos por su canal de la sala, y a quien entra (o carga un juego compatible) le manda el estado actual.
-  - Por la sala viaja `FriendState` (`state.ts`, versión `v: 1`): `WirePosition | null` y `WirePartyMon[] | null`, el formato común de la familia (ADR 0015), con el detalle de la tarjeta de cada Pokémon (ADR 0051). Lo que llega se valida entero con `parseFriendState`; si algo no cuadra, se descarta entero, salvo el detalle de un Pokémon, que se descarta solo él.
+  - Por la sala viaja `FriendState` (`state.ts`, versión `v: 1`): `WirePosition | null` y `WirePartyMon[] | null`, el formato común de la familia (ADR 0015), con el detalle de la tarjeta de cada Pokémon (ADR 0051). Lo que llega se valida entero con `parseFriendState`; si algo no cuadra, se descarta entero, salvo el detalle de un Pokémon, que se descarta solo él (y su habilidad, sola también).
   - Solo trabaja con un jugador si su anuncio incluye `friend-panel`, es de la familia Pokémon y tiene su mismo `familyWire` (ADR 0013). Si no, muestra el motivo.
   - Lo que aprenden sus Pokémon por nivel sale de la ROM propia (ADR 0066). Si la versión que anuncia es de otro juego, `otherGame` lo dice y la tarjeta lo avisa; con una versión sin reconocer no se sabe, y no se avisa.
   - La posición del otro llega, pero no se enseña: son números internos del juego, y en el mapa ya se le ve. Se sigue mandando la propia para las versiones anteriores de la app.
