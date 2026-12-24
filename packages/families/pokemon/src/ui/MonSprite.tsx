@@ -1,5 +1,5 @@
 import type { Disposable } from '@ss-link/core';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MonLook, Sprite } from '../capabilities';
 import type { NamesRequest } from '../names';
 import { spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
@@ -38,11 +38,32 @@ export function useSprites(channel: SpriteChannel, looks: MonLook[]): (look: Mon
   return (look) => known.get(spriteKey(look)) ?? null;
 }
 
-/** El hueco del sprite, y el sprite cuando está. En un lienzo: la ventana no deja imágenes `data:` (CSP). */
-export function MonSprite({ sprite }: { sprite: Sprite | null }) {
+/**
+ * Cuánto mover el dibujo para que lo que se ve quede en el centro de su lienzo: los iconos del juego se apoyan abajo.
+ * En porcentaje, para que valga a cualquier tamaño, y de puntos enteros, para que a su tamaño no salga borroso.
+ */
+function toCenter({ width, height, rgba }: Sprite): string {
+  let [left, right, top, bottom] = [width, -1, height, -1];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (rgba[(y * width + x) * 4 + 3] === 0) continue;
+      [left, right, top, bottom] = [Math.min(left, x), Math.max(right, x), Math.min(top, y), Math.max(bottom, y)];
+    }
+  }
+  if (right < 0) return '0% 0%';
+  const shift = (size: number, from: number, to: number) => (Math.trunc((size - 1 - from - to) / 2) / size) * 100;
+  return `${shift(width, left, right)}% ${shift(height, top, bottom)}%`;
+}
+
+/**
+ * El hueco del sprite, y el sprite cuando está. En un lienzo: la ventana no deja imágenes `data:` (CSP). `centered`, para
+ * uno suelto en una caja; en una lista no, que todos se apoyen a la misma altura.
+ */
+export function MonSprite({ sprite, centered = false }: { sprite: Sprite | null; centered?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (sprite) canvas.current?.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(sprite.rgba), sprite.width, sprite.height), 0, 0);
   }, [sprite]);
-  return <span className="mon-sprite">{sprite && <canvas ref={canvas} width={sprite.width} height={sprite.height} aria-hidden="true" />}</span>;
+  const style = useMemo(() => (sprite && centered ? { translate: toCenter(sprite) } : undefined), [sprite, centered]);
+  return <span className="mon-sprite">{sprite && <canvas ref={canvas} width={sprite.width} height={sprite.height} style={style} aria-hidden="true" />}</span>;
 }

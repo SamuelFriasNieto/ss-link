@@ -47,7 +47,7 @@ export function Person({ name, tag, where, note, mons = [], active, channel = SI
     <div ref={row} className={`person${compact ? ' compact' : ''}${open ? ' open' : ''}`}>
       <div className="person-head">
         <span className="person-face" aria-hidden="true">
-          {mons.length ? <MonSprite sprite={spriteOf(lookOf(mons[0]))} /> : (Array.from(name)[0] ?? '').toUpperCase()}
+          {mons.length ? <MonSprite sprite={spriteOf(lookOf(mons[0]))} centered /> : (Array.from(name)[0] ?? '').toUpperCase()}
         </span>
         <div className="person-who">
           <span>
