@@ -1,0 +1,382 @@
+<!doctype html>
+<!--
+  La página quieta: sin programa ya está entera, con los textos y una foto de cada escena, los capítulos uno debajo de otro.
+  Si el navegador deja moverla, site.js pone encima las dos ventanas que viajan (la clase `live`; las reglas, en CLAUDE.md).
+-->
+<html lang="es" data-theme="night">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ss-link: juega a tu Pokémon de DS con amigos por internet</title>
+    <meta name="description" content="Cada uno juega su partida, os veis por el mapa y lucháis juntos. HeartGold, SoulSilver, Platino, Diamante y Perla. Gratis, open source y para Windows.">
+    <meta name="theme-color" content="#0a0f16">
+    <link rel="canonical" href="https://ss-link-app.vercel.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="es_ES">
+    <meta property="og:site_name" content="ss-link">
+    <meta property="og:url" content="https://ss-link-app.vercel.app/">
+    <meta property="og:title" content="ss-link: juega a tu Pokémon de DS con amigos por internet">
+    <meta property="og:description" content="Cada uno juega su partida, os veis por el mapa y lucháis juntos. HeartGold, SoulSilver, Platino, Diamante y Perla. Gratis, open source y para Windows.">
+    <meta property="og:image" content="https://ss-link-app.vercel.app/media/share.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Dos ventanas de ss-link, la de Leo y la de Ana, con el mismo instante en las dos partidas.">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="style.css">
+    <script>
+      // Antes de pintar: qué botón toca y si la página se mueve. Si site.js no llega a arrancar, se queda la página quieta.
+      (function (root) {
+        root.classList.add('js');
+        root.dataset.system = /Windows NT/.test(navigator.userAgent) ? 'windows' : 'other';
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('live');
+        document.addEventListener('DOMContentLoaded', function () {
+          if ('started' in root.dataset) return;
+          root.classList.remove('js', 'live');
+          delete root.dataset.system;
+        });
+      })(document.documentElement);
+    </script>
+    <script src="site.js" defer></script>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="wrap">
+        <a class="logo" href="#inicio" aria-label="ss-link, al principio"><i>s</i><u>s</u>-link</a>
+        <nav aria-label="Secciones"><a href="#que-hace">Qué hace</a><a href="#colabora">Colabora</a><a href="#preguntas">Preguntas</a></nav>
+        <button type="button" class="stop" aria-pressed="false" aria-label="Parar el movimiento" title="Parar el movimiento">
+          <svg viewBox="0 0 12 12" aria-hidden="true"><path class="running" d="M2 1h3v10H2zM7 1h3v10H7z"/><path class="stopped" d="M2 1h2v1h2v1h2v1h1v1h1v2H9v1H8v1H6v1H4v1H2z"/></svg>
+        </button>
+        <a class="button small" data-download href="https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe"><span class="windows">Descargar</span><span class="other">Enviar al PC</span></a>
+      </div>
+    </header>
+
+    <div id="light" aria-hidden="true"><canvas width="48" height="18"></canvas></div>
+    <div id="flight"></div>
+
+    <main>
+      <section class="hero wrap" id="inicio">
+        <h1 aria-label="Dos partidas. Un mismo mundo.">
+          <span aria-hidden="true"><span class="line">Dos partidas.</span> <span class="line">Un <em class="same"><span class="left">mismo</span><span class="right">mismo</span></em> mundo.</span></span>
+        </h1>
+        <div class="intro">
+          <p>ss-link une por internet tu Pokémon de DS con los de tus amigos. Cada uno juega su partida, os veis por el mapa y lucháis juntos.</p>
+          <div>
+            <a class="button" data-download href="https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe"><span class="windows">Descargar para Windows</span><span class="other">Envíamelo al PC</span></a>
+            <small><span class="other">Se juega en Windows. </span>Gratis y open source. Usa tu propia ROM. <a class="other" href="https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe">Bajar el instalador de todas formas</a></small>
+          </div>
+        </div>
+        <div class="pair">
+          <div class="slot leo">
+            <figure class="window leo">
+              <figcaption><i></i><b>Leo</b><span>SoulSilver</span></figcaption>
+              <div class="screen"><img src="media/towns.webp" width="2048" height="768" fetchpriority="high" alt="La partida de Leo: pasea por Ciudad Olivo con su Quilava y a su lado ve a Ana, con su Vaporeon."></div>
+            </figure>
+          </div>
+          <div class="emotes" role="group" aria-label="Manda un emote a Ana">
+            <button type="button" data-emote="exclamation" title="Exclamación" aria-label="Exclamación" style="--i:0">!</button>
+            <button type="button" data-emote="question" title="Pregunta" aria-label="Pregunta" style="--i:1">?</button>
+            <button type="button" data-emote="heart" title="Corazón" aria-label="Corazón" style="--i:2">♥&#xfe0e;</button>
+            <button type="button" data-emote="smile" title="Sonrisa" aria-label="Sonrisa" style="--i:3">☺&#xfe0e;</button>
+            <button type="button" data-emote="cross" title="No" aria-label="No" style="--i:4">✖&#xfe0e;</button>
+            <button type="button" data-emote="check" title="Sí" aria-label="Sí" style="--i:5">✔&#xfe0e;</button>
+            <button type="button" data-emote="dots" title="Puntos" aria-label="Puntos" style="--i:6">…</button>
+            <button type="button" data-emote="zzz" title="Sueño" aria-label="Sueño" style="--i:7">Zzz</button>
+          </div>
+          <div class="slot ana">
+            <figure class="window ana">
+              <figcaption><i></i><b>Ana</b><span>SoulSilver</span></figcaption>
+              <div class="screen"><img src="media/towns.webp" width="2048" height="768" alt="La partida de Ana en ese mismo instante: la misma calle, y Leo a su lado con su Quilava."></div>
+            </figure>
+          </div>
+        </div>
+        <p class="hint">Es el mismo instante, grabado desde las dos partidas. <span class="live-only">Manda un emote: Ana lo ve y te contesta. <span class="keys">También valen las teclas 1 a 8, como en la app.</span></span></p>
+        <p class="unseen" id="reply" role="status"></p>
+      </section>
+
+      <section class="games" aria-label="Juegos con los que funciona">
+        <div class="wrap">
+          <p>Funciona con</p>
+          <ul>
+            <li><em>HeartGold</em><small>en inglés</small></li>
+            <li><em>SoulSilver</em><small>en español</small></li>
+            <li><em>Platino</em><small>en español e inglés</small></li>
+            <li><em>Diamante</em><small>en español</small></li>
+            <li><em>Perla</em><small>en inglés</small></li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="story" id="que-hace">
+        <div class="stage">
+          <div class="wrap">
+            <div class="telling">
+              <h2>Lo que el juego <em>nunca te dejó</em> hacer</h2>
+              <ol class="chapters">
+                <li class="chapter" id="capitulo-1" data-chapter="map">
+                  <h3><a href="#capitulo-1"><em>1</em> Os veis por el mapa</a></h3>
+                  <div class="words"><p>Entráis en la misma sala y tu amigo aparece en tu juego, con su Pokémon detrás. Si lo sigues, una flecha te dice hacia dónde está.</p></div>
+                  <div class="scene">
+                    <div class="slot leo">
+                      <figure class="window leo">
+                        <figcaption><i></i><b>Leo</b><span>SoulSilver</span></figcaption>
+                        <div class="screen">
+                          <img src="media/map.webp" width="2048" height="768" loading="lazy" alt="La partida de Leo: Ana anda a su lado con su Vaporeon. Una flecha la señala y arriba pone «Ana · 2 casillas».">
+                          <svg class="over" viewBox="0 0 256 192" aria-hidden="true"><path class="arrow" d="M5 0-5-4-2.5 0-5 4z" transform="translate(144 98.8) rotate(90)"/><g class="bubble" transform="translate(129 75.5)"><rect x="-8" y="-16" width="16" height="16" rx="5.3"/><text y="-8">♥&#xfe0e;</text></g></svg>
+                          <span class="follow" aria-hidden="true">Ana · 2 casillas</span>
+                        </div>
+                      </figure>
+                    </div>
+                    <div class="slot ana">
+                      <figure class="window ana">
+                        <figcaption><i></i><b>Ana</b><span>SoulSilver</span></figcaption>
+                        <div class="screen">
+                          <img src="media/map.webp" width="2048" height="768" loading="lazy" alt="La partida de Ana: Leo anda a su lado con su Quilava y le manda un corazón.">
+                          <svg class="over" viewBox="0 0 256 192" aria-hidden="true"><g class="bubble" transform="translate(111 51.8)"><rect x="-8" y="-16" width="16" height="16" rx="5.3"/><text y="-8">♥&#xfe0e;</text></g></svg>
+                        </div>
+                      </figure>
+                    </div>
+                  </div>
+                </li>
+                <li class="chapter" id="capitulo-2" data-chapter="challenge">
+                  <h3><a href="#capitulo-2"><em>2</em> ¿Te unes?</a></h3>
+                  <div class="words"><p>Si a tu pareja la reta un entrenador, te llega el aviso estés donde estés. Aceptas y luchas a su lado.</p></div>
+                  <div class="scene">
+                    <div class="slot leo">
+                      <figure class="window leo">
+                        <figcaption><i></i><b>Leo</b><span>SoulSilver</span></figcaption>
+                        <div class="screen"><img src="media/challenge.webp" width="2048" height="768" loading="lazy" alt="La partida de Leo: una entrenadora se le ha puesto delante para luchar."></div>
+                      </figure>
+                    </div>
+                    <div class="slot ana">
+                      <figure class="window ana">
+                        <figcaption><i></i><b>Ana</b><span>SoulSilver</span></figcaption>
+                        <div class="screen"><img src="media/challenge.webp" width="2048" height="768" loading="lazy" alt="La partida de Ana, en otra parte del mapa. La app le avisa: ¡Combate en pareja! Dominguera Belén ha retado a Leo. ¿Te unes? Puede responder «Ahora no» o «Unirme»."></div>
+                        <div class="dialog on" aria-hidden="true">
+                          <b>¡Combate en pareja!</b>
+                          <p>Dominguera Belén ha retado a Leo.</p>
+                          <p>¿Te unes? Llevas a tus tres primeros Pokémon.</p>
+                          <div><span>Ahora no</span><span>Unirme</span></div>
+                        </div>
+                      </figure>
+                    </div>
+                  </div>
+                </li>
+                <li class="chapter" id="capitulo-3" data-chapter="battle">
+                  <h3><a href="#capitulo-3"><em>3</em> Cada uno con su equipo</a></h3>
+                  <div class="words"><p>Un combate doble de verdad, repartido en dos partidas: tú eliges los ataques de los tuyos y tu amigo, los de los suyos.</p></div>
+                  <div class="scene">
+                    <div class="slot leo both">
+                      <figure class="window leo">
+                        <figcaption><i></i><b>Leo</b><span>SoulSilver</span></figcaption>
+                        <div class="screen"><img src="media/battle.webp" width="2048" height="1536" loading="lazy" alt="La partida de Leo: un combate doble contra Pikachu y Vulpix. Abajo elige el ataque de su Quilava."></div>
+                      </figure>
+                    </div>
+                    <div class="slot ana both">
+                      <figure class="window ana">
+                        <figcaption><i></i><b>Ana</b><span>SoulSilver</span></figcaption>
+                        <div class="screen"><img src="media/battle.webp" width="2048" height="1536" loading="lazy" alt="La partida de Ana: el mismo combate. Abajo elige el ataque de su Vaporeon."></div>
+                      </figure>
+                    </div>
+                  </div>
+                </li>
+                <li class="chapter" id="capitulo-4" data-chapter="medal">
+                  <h3><a href="#capitulo-4"><em>4</em> La medalla es de los dos</a></h3>
+                  <div class="words"><p>Cuando tu pareja vence a un líder, la medalla y la historia avanzan también en tu partida, aunque tú no estuvieras.</p></div>
+                  <div class="scene">
+                    <div class="slot ana">
+                      <figure class="window ana">
+                        <figcaption><i></i><b>Ana</b><span>SoulSilver</span></figcaption>
+                        <div class="screen"><img src="media/medal.webp" width="2048" height="768" loading="lazy" alt="La partida de Ana, en el gimnasio: «¡Ana ha recibido la Medalla Céfiro de Pegaso!»."></div>
+                      </figure>
+                    </div>
+                    <div class="slot leo card-shaped">
+                      <figure class="window leo">
+                        <figcaption><i></i><b>Leo</b><span>SoulSilver</span></figcaption>
+                        <div class="screen"><img src="media/medal.webp" width="2048" height="768" loading="lazy" alt="La partida de Leo: la medalla también está en su ficha, y la app le avisa: «Ana ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo»."></div>
+                        <p class="notice on" aria-hidden="true">Ana ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.</p>
+                      </figure>
+                    </div>
+                  </div>
+                </li>
+              </ol>
+            </div>
+            <div class="board"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="stack">
+        <section class="guide" id="guia">
+          <div class="wrap">
+            <header>
+              <h2>La guía va <em>incluida</em></h2>
+              <p>Qué salvajes salen donde estás y cuáles te faltan, los objetos escondidos y lo que aprende cada Pokémon. Al lado del juego, sin salir a buscarlo.</p>
+            </header>
+            <div class="themes">
+              <span>La app trae siete temas. Elige uno y la página entera lo sigue.</span>
+              <div role="group" aria-label="Tema">
+                <button type="button" data-pick="night" title="Noche" aria-label="Noche" aria-pressed="true"></button>
+                <button type="button" data-pick="silver" title="Plata" aria-label="Plata" aria-pressed="false"></button>
+                <button type="button" data-pick="coal" title="Carbón" aria-label="Carbón" aria-pressed="false"></button>
+                <button type="button" data-pick="forest" title="Bosque" aria-label="Bosque" aria-pressed="false"></button>
+                <button type="button" data-pick="grape" title="Uva" aria-label="Uva" aria-pressed="false"></button>
+                <button type="button" data-pick="paper" title="Papel" aria-label="Papel" aria-pressed="false"></button>
+                <button type="button" data-pick="sky" title="Cielo" aria-label="Cielo" aria-pressed="false"></button>
+              </div>
+            </div>
+            <div class="cards">
+              <div class="card" role="img" aria-label="Lo que hay donde estás. En la Torre Bellsprout, de noche, salen Gastly, que ya tienes, el 85 % de las veces, y Rattata, que solo has visto, el 15 %. Queda un objeto, Precisión X, a 9 pasos arriba a la izquierda. El repelente está quitado.">
+                <div>
+                  <p class="place"><b>Torre BELLSPROUT</b> <small>Noche</small></p>
+                  <p class="search">Buscar Pokémon u objeto</p>
+                  <p class="method">Hierba</p>
+                  <div class="mon">
+                    <img src="media/gastly.png" width="256" height="256" loading="lazy" alt="">
+                    <b>Gastly <svg class="dex caught" viewBox="0 0 16 16"><path class="top" d="M1.5 8a6.5 6.5 0 0 1 13 0z"/><path class="bottom" d="M1.5 8a6.5 6.5 0 0 0 13 0z"/><path d="M1.5 8h13"/><circle cx="8" cy="8" r="2.2"/></svg></b>
+                    <b>85 %</b>
+                    <span><span class="type ghost">Fantasma</span><span class="type poison">Veneno</span></span>
+                    <small>Nv. 3–6</small>
+                  </div>
+                  <div class="mon">
+                    <img src="media/rattata.png" width="256" height="256" loading="lazy" alt="">
+                    <b>Rattata <svg class="dex seen" viewBox="0 0 16 16"><path class="top" d="M1.5 8a6.5 6.5 0 0 1 13 0z"/><path class="bottom" d="M1.5 8a6.5 6.5 0 0 0 13 0z"/><path d="M1.5 8h13"/><circle cx="8" cy="8" r="2.2"/></svg></b>
+                    <b>15 %</b>
+                    <span><span class="type normal">Normal</span></span>
+                    <small>Nv. 3–5</small>
+                  </div>
+                  <div class="fact"><b>Precisión X</b><span>9 pasos arriba a la izquierda</span></div>
+                  <p class="more">Todos los objetos: quedan 1 de 1</p>
+                  <div class="fact"><b>Repelente</b><span class="select">No</span></div>
+                </div>
+              </div>
+              <div class="card" role="img" aria-label="Tu Pokémon. Poto, un Totodile de nivel 15 de tipo Agua, de naturaleza Activa y con Torrente, con cada característica, sus IV, sus EV y sus cuatro movimientos.">
+                <div class="banner water"><img src="media/totodile.png" width="256" height="256" loading="lazy" alt=""><span><b>Poto</b>Totodile, Nv. 15</span><u>Agua</u></div>
+                <div>
+                  <div class="fact"><span>Naturaleza</span><b>Activa <small class="up">+Velocidad</small> <small class="down">−Defensa</small></b></div>
+                  <div class="fact"><span>Habilidad</span><b>Torrente</b></div>
+                  <div class="stats">
+                    <span></span><small>Valor</small><small>Base</small><span></span><small>IV</small><small>EV</small>
+                    <span>PS</span><b>44</b><span>50</span><span class="meter" style="--v:84%"></span><span>26</span><span>16</span>
+                    <span>Ataque</span><b>29</b><span>65</span><span class="meter" style="--v:97%"></span><span>30</span><span>7</span>
+                    <span class="down">Defensa</span><b class="down">22</b><span>64</span><span class="meter" style="--v:19%"></span><span class="down">6</span><span class="down">8</span>
+                    <span>At. Esp.</span><b>19</b><span>44</span><span class="meter" style="--v:23%"></span><span>7</span><span>0</span>
+                    <span>Def. Esp.</span><b>21</b><span>48</span><span class="meter" style="--v:35%"></span><span>11</span><span>6</span>
+                    <span class="up">Velocidad</span><b class="up">20</b><span>43</span><span class="meter" style="--v:10%"></span><span class="up">3</span><span class="up">31</span>
+                  </div>
+                  <div class="moves">
+                    <span>Mordisco<span>23 <small>PP</small></span></span>
+                    <span>Cara Susto<span>10 <small>PP</small></span></span>
+                    <span>Pistola Agua<span>25 <small>PP</small></span></span>
+                    <span>Arañazo<span>35 <small>PP</small></span></span>
+                  </div>
+                </div>
+              </div>
+              <div class="card" role="img" aria-label="El rival. Un Gastly salvaje de nivel 4, de tipo Fantasma y Veneno, con Hipnosis y Lengüetazo, su naturaleza, su habilidad, los puntos de esfuerzo que da y sus IV.">
+                <div class="banner ghost and-poison"><img src="media/gastly.png" width="256" height="256" loading="lazy" alt=""><span><b>Gastly salvaje</b>Nv. 4</span><u>Fantasma</u><u>Veneno</u></div>
+                <div>
+                  <div class="health"><span class="meter" style="--v:100%"></span><small>17/17</small></div>
+                  <div class="moves">
+                    <span>Hipnosis<span>20 <small>PP</small></span><span class="type psychic">Psíquico</span><small>Estado</small></span>
+                    <span>Lengüetazo<span>30 <small>PP</small></span><span class="type ghost">Fantasma</span><small>Pot. 20</small></span>
+                  </div>
+                  <div class="fact"><span>Naturaleza</span><b>Fuerte <small>neutra</small></b></div>
+                  <div class="fact"><span>Habilidad</span><b>Levitación</b></div>
+                  <div class="fact"><span>Al derrotarlo</span><b>1 PE de At. Esp.</b></div>
+                  <div class="ivs">
+                    <span>PS</span><span class="meter" style="--v:68%"></span><b>21</b>
+                    <span>Ataque</span><span class="meter" style="--v:19%"></span><b>6</b>
+                    <span>Defensa</span><span class="meter" style="--v:68%"></span><b>21</b>
+                    <span>At. Esp.</span><span class="meter" style="--v:52%"></span><b>16</b>
+                    <span>Def. Esp.</span><span class="meter" style="--v:16%"></span><b>5</b>
+                    <span>Velocidad</span><span class="meter" style="--v:32%"></span><b>10</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="join" id="colabora">
+          <div class="wrap">
+            <div>
+              <h2>Lo hacemos entre amigos. <em>Súmate.</em></h2>
+              <a class="button dark" href="https://github.com/SamuelFriasNieto/ss-link" target="_blank" rel="noopener">Abrir en GitHub</a>
+            </div>
+            <ul>
+              <li><a href="https://github.com/SamuelFriasNieto/ss-link/issues/new" target="_blank" rel="noopener"><b>Prueba tu juego</b><span>Dinos si tu versión, en tu idioma, va bien.</span></a></li>
+              <li><a href="https://github.com/SamuelFriasNieto/ss-link#colaborar" target="_blank" rel="noopener"><b>Traduce la app</b><span>Hoy solo habla español.</span></a></li>
+              <li><a href="https://github.com/SamuelFriasNieto/ss-link/issues" target="_blank" rel="noopener"><b>Escribe código</b><span>TypeScript y, si te atreves, las tripas del juego.</span></a></li>
+            </ul>
+          </div>
+        </section>
+      </div>
+
+      <section class="faq wrap" id="preguntas">
+        <h2>Preguntas</h2>
+        <div>
+          <details open>
+            <summary>¿Cómo juego con un amigo?</summary>
+            <p>Creas una sala y sale un código de seis caracteres. Se lo pasas, pulsa Unirse y ya estáis. Caben ocho personas.</p>
+          </details>
+          <details>
+            <summary>¿Necesito tener el juego?</summary>
+            <p>Sí. ss-link no incluye ninguno: abres tu propia ROM y la app la reconoce.</p>
+          </details>
+          <details>
+            <summary>¿Por qué me avisa Windows al instalarla?</summary>
+            <p>Porque la app aún no lleva firma digital. Pulsa «Más información» y luego «Ejecutar de todas formas». Si no te da esa opción, <a href="https://github.com/SamuelFriasNieto/ss-link#instalar" target="_blank" rel="noopener">mira aquí qué puedes hacer</a>. El código está en GitHub, así que puedes ver todo lo que hace.</p>
+          </details>
+          <details>
+            <summary>¿Hay que estar conectados a la vez?</summary>
+            <p>Para veros y luchar juntos, sí. La medalla y la historia te llegan aunque no estuvieras.</p>
+          </details>
+          <details>
+            <summary>Mi juego está en otro idioma. ¿Funciona?</summary>
+            <p>Puede que no del todo: solo hemos comprobado los de la lista, y la app te avisa si algo no va. Cuéntanos cómo te va y lo añadimos.</p>
+          </details>
+          <details>
+            <summary>¿Y en Mac, Linux o el móvil?</summary>
+            <p>Por ahora solo hay versión para Windows 10 y 11 de 64 bits.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="closing wrap" id="descargar">
+        <div class="slot leo">
+          <figure class="window leo">
+            <figcaption><i></i><b>Leo</b><span>SoulSilver</span></figcaption>
+            <div class="screen"><img src="media/towns.webp" width="2048" height="768" alt=""></div>
+          </figure>
+        </div>
+        <div class="slot ana">
+          <figure class="window ana">
+            <figcaption><i></i><b>Ana</b><span>SoulSilver</span></figcaption>
+            <div class="screen"><img src="media/towns.webp" width="2048" height="768" alt=""></div>
+          </figure>
+        </div>
+        <div class="dialog big">
+          <h2>¿Te unes?</h2>
+          <p>Solo hacen falta tu ROM y un amigo.</p>
+          <div>
+            <a href="https://github.com/SamuelFriasNieto/ss-link" target="_blank" rel="noopener">Ver el código</a>
+            <a data-download href="https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe"><span class="windows">Descargar para Windows</span><span class="other">Envíamelo al PC</span></a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap"><span>Proyecto de fans, sin relación con Nintendo, Game Freak ni The Pokémon Company. No incluye ningún juego.</span><span>GPLv3</span></footer>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Mientras se descarga</h2>
+      <ol>
+        <li><b>Abre ss-link-Setup.exe</b><p>Está en tu carpeta de descargas. Pesa unos 160 MB.</p></li>
+        <li><b>Windows te va a avisar</b><p>No conoce al editor, porque la app aún no lleva firma digital. Pulsa «Más información» y luego «Ejecutar de todas formas». <a href="https://github.com/SamuelFriasNieto/ss-link#instalar" target="_blank" rel="noopener">¿No te sale esa opción?</a></p></li>
+        <li><b>Crea una sala y pasa el código</b><p>Se abre sola. Elige tu ROM, crea la sala y mándale a tu amigo algo como esto:</p><em>AM1G0S</em></li>
+      </ol>
+      <form method="dialog"><button class="button">Entendido</button></form>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
