@@ -8,6 +8,7 @@ export * from './gen4/msg';
 export * from './gen4/party';
 export * from './gen4/pk4';
 export * from './gen4/text4';
+export * from './gen4/types';
 export * from './item';
 export * from './learnsets';
 export * from './mon-fields';

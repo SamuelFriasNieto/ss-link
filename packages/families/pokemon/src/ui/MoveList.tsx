@@ -1,8 +1,9 @@
 import type { Disposable } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
-import type { LearnedMove, MoveType } from '../capabilities';
+import type { LearnedMove } from '../capabilities';
 import type { LearnsetMsg, LearnsetRequest } from '../learnsets';
 import type { GameNames } from '../names';
+import { TypeTag } from './TypeTag';
 
 /** El canal de una funcionalidad, visto por quien solo pide por él lo que aprende un Pokémon (ADR 0066). */
 export interface LearnsetChannel {
@@ -10,26 +11,6 @@ export interface LearnsetChannel {
   on(cb: (m: unknown) => void): Disposable;
 }
 
-const TYPES: Record<MoveType, string> = {
-  normal: 'Normal',
-  fighting: 'Lucha',
-  flying: 'Volador',
-  poison: 'Veneno',
-  ground: 'Tierra',
-  rock: 'Roca',
-  bug: 'Bicho',
-  ghost: 'Fantasma',
-  steel: 'Acero',
-  unknown: '???',
-  fire: 'Fuego',
-  water: 'Agua',
-  grass: 'Planta',
-  electric: 'Eléctrico',
-  psychic: 'Psíquico',
-  ice: 'Hielo',
-  dragon: 'Dragón',
-  dark: 'Siniestro',
-};
 const CATEGORIES: Record<LearnedMove['category'], string> = { physical: 'Físico', special: 'Especial', status: 'Estado' };
 
 const isLearnset = (m: unknown): m is LearnsetMsg => {
@@ -39,7 +20,7 @@ const isLearnset = (m: unknown): m is LearnsetMsg => {
 };
 
 /** Lo que aprende esa especie: lo pide al montarse y cuando cambia. Undefined hasta que llega; null si no se puede leer. */
-function useLearnset(channel: LearnsetChannel, species: number, form: number): LearnedMove[] | null | undefined {
+export function useLearnset(channel: LearnsetChannel, species: number, form: number): LearnedMove[] | null | undefined {
   const [got, setGot] = useState<LearnsetMsg | null>(null);
   const latest = useRef(channel);
   latest.current = channel;
@@ -80,7 +61,7 @@ export function MoveList({ channel, species, form, level, names, whole = false }
           {names.move(move.id)}
           {whole && move.level > level && <span className="learn-ahead" role="img" aria-label="Por aprender" />}
         </span>
-        <span className={`move-type type-${move.type}`}>{TYPES[move.type]}</span>
+        <TypeTag type={move.type} />
       </button>
       {open === i && (
         <div className="learn-detail">

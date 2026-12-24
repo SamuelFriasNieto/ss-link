@@ -27,10 +27,7 @@ const STATS: readonly [keyof StatSet, string][] = [
 ];
 const given = (evs: StatSet) => STATS.filter(([stat]) => evs[stat] > 0);
 
-/** «2 Ataque · 1 Defensa»: solo lo que da. Sin nada, vacío. */
-export const evYieldText = (evs: StatSet): string => given(evs).map(([stat, name]) => `${evs[stat]} ${name}`).join(' · ');
-
-/** Lo mismo, para leerlo suelto: «2 PE de Ataque y 1 de Defensa». */
+/** Solo lo que da: «2 PE de Ataque y 1 de Defensa». Sin nada, vacío. */
 export const evYieldSentence = (evs: StatSet): string =>
   given(evs)
     .map(([stat, name], i) => `${evs[stat]} ${i === 0 ? 'PE ' : ''}de ${name}`)

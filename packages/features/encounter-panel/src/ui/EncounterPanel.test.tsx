@@ -130,16 +130,18 @@ describe('panel del rival en combate', () => {
     const { ch, send } = channel();
     render(<EncounterPanel channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
-    expect(screen.getByText('PS 14/14')).toBeTruthy();
+    expect(screen.getByText('14/14')).toBeTruthy();
+    expect(screen.queryByText('Nv. 2')).toBeNull();
     expect(screen.queryByText('Vista Lince')).toBeNull();
   });
 
-  test('sin nivel ni PS, el salvaje no tiene línea de datos', () => {
+  test('sin nivel ni PS, el salvaje no los enseña en ningún sitio', () => {
     chosen({ wild: { hidden: ['level', 'hp'] } });
     const { ch, send } = channel();
     const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
-    expect(container.querySelector('.encounter .foe-facts')).toBeNull();
+    expect(container.querySelector('.hp')).toBeNull();
+    expect(container.textContent).not.toMatch(/Nv\.|14\/14/);
   });
 
   test('un cambio en Ajustes se ve al momento en el panel', () => {
@@ -173,17 +175,32 @@ describe('panel del rival en combate', () => {
     render(<EncounterPanel channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(screen.getByRole('heading', { name: 'Hoothoot salvaje' })).toBeTruthy();
-    expect(screen.getByText('Nv. 2 · PS 14/14')).toBeTruthy();
+    expect(screen.getByText('Nv. 2')).toBeTruthy();
+    expect(screen.getByText('14/14')).toBeTruthy();
     expect(screen.getByText('Vista Lince')).toBeTruthy();
   });
 
-  test('la tarjeta cabe en la columna: las gráficas van debajo de la tabla, no a su lado', () => {
+  test('sus tipos, en la cabecera; ocultos en Salvajes, no', () => {
     const { ch, send } = channel();
     const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
+    expect(Array.from(container.querySelectorAll('.mon-banner-type'), (t) => t.textContent)).toEqual(['Normal', 'Volador']);
+    cleanup();
+    chosen({ wild: { hidden: ['types'] } });
+    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    send(wild(hoothoot));
+    expect(screen.getByRole('heading', { name: 'Hoothoot salvaje' })).toBeTruthy();
+    expect(screen.queryByText('Volador')).toBeNull();
+  });
+
+  test('«Todos los datos» lleva la tabla, y no repite lo de arriba', () => {
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    send(wild(hoothoot));
+    expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Todos los datos' }));
-    expect(container.querySelectorAll('.mon-card-table .stat-star, .mon-card-table .stat-bars-svg')).toHaveLength(0);
-    expect(container.querySelector('.mon-card-charts')).not.toBeNull();
+    expect(screen.getByRole('table')).toBeTruthy();
+    expect(screen.getAllByText('Naturaleza')).toHaveLength(1);
   });
 
   test('al terminar el combate, desaparece', () => {
@@ -223,7 +240,7 @@ describe('panel del rival en combate', () => {
 
 describe('los puntos de esfuerzo que da al derrotarlo', () => {
   beforeEach(resetEvYieldsForTests);
-  const line = () => screen.queryByText(/^PE al derrotarlo/);
+  const line = () => screen.queryByText('Al derrotarlo')?.nextElementSibling;
 
   test('de fábrica, la tarjeta del salvaje los lleva', () => {
     const { ch, send } = channel();
@@ -238,7 +255,7 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
     render(<EncounterPanel channel={ch} shows={() => undefined} />);
     send({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [hoothoot], active: [0], seen: [0] }] });
     fireEvent.mouseEnter(screen.getByText('HOOTHOOT').closest('li')!);
-    expect(line()?.textContent).toBe('PE al derrotarlo: 1 PS');
+    expect(line()?.textContent).toBe('1 PE de PS');
   });
 
   test('si se han apagado, no', () => {
@@ -251,15 +268,52 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
   });
 });
 
+describe('los movimientos del salvaje', () => {
+  const armed = { ...hoothoot, moves: [{ id: 33, pp: 35 }, { id: 45, pp: 40 }, { id: 162, pp: 10 }, { id: 57, pp: 15 }] };
+  const learned = { accuracy: 100, level: 1, pp: 35, description: null };
+  const moves = [
+    { ...learned, id: 33, type: 'normal' as const, category: 'physical' as const, power: 40 },
+    { ...learned, id: 45, type: 'normal' as const, category: 'status' as const, power: null },
+    { ...learned, id: 162, type: 'normal' as const, category: 'physical' as const, power: null },
+  ];
+  const boxes = () => screen.getAllByRole('list', { name: 'Movimientos' }).flatMap((l) => Array.from(l.children, (li) => li.textContent));
+
+  test('cada uno con sus PP y, de lo que su especie aprende por nivel en la ROM, su tipo y su potencia', () => {
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    send(wild(armed));
+    expect(boxes()).toEqual(['Placaje35 PP', 'Gruñido40 PP', 'Superdiente10 PP', 'Surf15 PP']);
+    send({ t: 'learnset', species: 163, form: 0, moves });
+    // Uno de estado no tiene potencia; el que hace un daño que no sale de ella, tampoco; el que no está en la lista se queda como estaba.
+    expect(boxes()).toEqual(['Placaje35 PPNormalPot. 40', 'Gruñido40 PPNormalEstado', 'Superdiente10 PPNormalPot. —', 'Surf15 PP']);
+  });
+
+  test('si la ROM no se puede leer, con su nombre y sus PP', () => {
+    const { ch, send } = channel();
+    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    send(wild(armed));
+    send({ t: 'learnset', species: 163, form: 0, moves: null });
+    expect(boxes()[0]).toBe('Placaje35 PP');
+  });
+
+  test('ocultos en Salvajes, ni salen ni se piden', () => {
+    chosen({ wild: { hidden: ['moves'] } });
+    const { ch, asked, send } = channel();
+    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    send(wild(armed));
+    expect(screen.queryByText('Placaje')).toBeNull();
+    expect(asked.some((m) => 't' in m && m.t === 'learnset')).toBe(false);
+  });
+});
+
 describe('lo que aprende por nivel', () => {
   const tab = () => screen.queryByRole('button', { name: 'Movimientos que aprende' });
   const learnsets = (asked: EncounterPanelMessage[]) => asked.filter((m) => 't' in m && m.t === 'learnset');
 
-  test('los del salvaje van plegados, y la lista se pide al abrirlos', () => {
+  test('los del salvaje van plegados', () => {
     const { ch, asked, send } = channel();
     render(<EncounterPanel channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
-    expect(learnsets(asked)).toEqual([]);
     fireEvent.click(tab()!);
     expect(learnsets(asked)).toEqual([{ t: 'learnset', species: 163, form: 0 }]);
     send({ t: 'learnset', species: 163, form: 0, moves: [{ id: 33, level: 9, type: 'normal', category: 'physical', power: 40, accuracy: 100, pp: 35, description: 'Carga.' }] });

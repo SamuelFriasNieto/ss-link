@@ -27,7 +27,7 @@ function InRoom({ channel: ch, ...more }: Partial<FriendPanelProps> & Pick<Frien
 }
 const open = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
-const fuego = { pid: 8, species: 155, nickname: 'Fuego', level: 7, hp: 22, maxHp: 24 };
+const fuego = { pid: 8, species: 155, nickname: 'Brasita', level: 7, hp: 22, maxHp: 24 };
 
 describe('FriendPanel', () => {
   test('al montarse, pide el estado a la lógica (su primer mensaje puede haber llegado antes)', () => {
@@ -75,16 +75,16 @@ describe('FriendPanel', () => {
     render(<InRoom channel={ch} actions={(p) => <button>{`Seguir a ${p.name}`}</button>} />);
     const friend = { game: 'SoulSilver', party: [fuego], duo: { state: 'none' as const }, challenge: { reason: null, max: 0, double: false } };
     send({ friends: [{ ...friend, id: 'p1', name: 'Pablo' }, { ...friend, id: 'p2', name: 'Ana' }] });
-    expect(screen.queryByText('Fuego')).toBeNull();
+    expect(screen.queryByText('Brasita')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(2);
     open('Pablo');
-    expect(screen.getByText('Fuego')).toBeTruthy();
+    expect(screen.getByText('Brasita')).toBeTruthy();
     for (const name of ['Retar', 'Seguir a Pablo', 'Emparejar']) expect(screen.getByRole('button', { name })).toBeTruthy();
     open('Ana');
     expect(screen.queryByRole('button', { name: 'Seguir a Pablo' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Seguir a Ana' })).toBeTruthy();
     open('Ana');
-    expect(screen.queryByText('Fuego')).toBeNull();
+    expect(screen.queryByText('Brasita')).toBeNull();
   });
 
   test('de cada amigo: nombre, juego y equipo, sin mapa ni coordenadas', () => {
@@ -95,7 +95,7 @@ describe('FriendPanel', () => {
     expect(screen.getByText('Pablo')).toBeTruthy();
     expect(screen.getByText(/SoulSilver/)).toBeTruthy();
     expect(screen.queryByText(/Mapa|X \d/)).toBeNull();
-    expect(within(screen.getByText('Fuego').closest('li')!).getByRole('meter', { name: 'PS 22 de 24' })).toBeTruthy();
+    expect(within(screen.getByText('Brasita').closest('li')!).getByRole('meter', { name: 'PS 22 de 24' })).toBeTruthy();
   });
 
   // Salen de la ROM de quien los ve (ADR 0035): por la sala no viaja ningún dibujo.
@@ -119,11 +119,11 @@ describe('FriendPanel', () => {
     };
     send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [{ ...fuego, details }] }] });
     open('Pablo');
-    const item = screen.getByText('Fuego').closest('li')!;
+    const item = screen.getByText('Brasita').closest('li')!;
     expect(item.tabIndex).toBe(0);
     fireEvent.mouseEnter(item);
     const card = screen.getByRole('tooltip');
-    expect(within(card).getByText('Naturaleza Modesta')).toBeTruthy();
+    expect(within(card).getByText('Modesta')).toBeTruthy();
     expect(within(card).getByRole('rowheader', { name: 'At. Esp.' }).closest('tr')!.className).toBe('nat-up');
   });
 
@@ -132,7 +132,7 @@ describe('FriendPanel', () => {
     render(<InRoom channel={ch} />);
     send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [fuego] }] });
     open('Pablo');
-    fireEvent.mouseEnter(screen.getByText('Fuego').closest('li')!);
+    fireEvent.mouseEnter(screen.getByText('Brasita').closest('li')!);
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
@@ -532,7 +532,7 @@ describe('lo que aprende por nivel el equipo de un amigo', () => {
     render(<InRoom channel={ch} />);
     send({ friends: [{ id: 'p1', name: 'Pablo', game: 'X', party: [mon], ...more }] });
     open('Pablo');
-    fireEvent.click(screen.getByText('Fuego'));
+    fireEvent.click(screen.getByText('Brasita'));
     expect(asked).toContainEqual({ t: 'learnset', species: 155, form: 0 });
     return within(screen.getByRole('dialog'));
   };

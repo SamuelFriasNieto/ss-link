@@ -34,7 +34,7 @@ const ROUTE: Extract<WildPanelMessage, { groups: unknown }> = {
   ],
 };
 
-test('el sitio y la franja, y cada especie del primer método con sus niveles y su probabilidad; los demás métodos, plegados', () => {
+test('el sitio y la franja, y cada especie del primer método con sus tipos, sus niveles y su probabilidad; los demás métodos, plegados', () => {
   const { ch, send } = channel();
   render(<WildPanel channel={ch} shows={() => undefined} />);
   send(ROUTE);
@@ -42,12 +42,12 @@ test('el sitio y la franja, y cada especie del primer método con sus niveles y 
   expect(screen.getByText('Mañana')).toBeTruthy();
   const grass = screen.getByRole('list', { name: 'Hierba' });
   const rows = within(grass).getAllByRole('listitem');
-  expect(rows.map((r) => r.textContent)).toEqual(['PidgeyNv. 2–355 %', 'SentretNv. 245 %']);
+  expect(rows.map((r) => r.textContent)).toEqual(['PidgeyNormalVoladorNv. 2–355 %', 'SentretNormalNv. 245 %']);
   expect(screen.queryByRole('list', { name: 'Caña Vieja' })).toBeNull();
   const rod = screen.getByRole('button', { name: 'Caña Vieja' });
   expect(rod.querySelectorAll('.mon-sprite')).toHaveLength(1); // plegado ya se ve qué sale
   fireEvent.click(rod);
-  expect(within(screen.getByRole('list', { name: 'Caña Vieja' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['MagikarpNv. 10100 %']);
+  expect(within(screen.getByRole('list', { name: 'Caña Vieja' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['MagikarpAguaNv. 10100 %']);
 });
 
 test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si es hoy', () => {

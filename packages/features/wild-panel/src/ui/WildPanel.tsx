@@ -1,6 +1,6 @@
 import type { UiChannel } from '@ss-link/core';
-import { type MonLook, speciesName, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
-import { evFact, Facts, Fold, MonSprite, MoveList, type Shows, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
+import { type MonLook, speciesName, speciesTypes, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
+import { evFact, Facts, Fold, MonSprite, MoveList, type Shows, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
 import { bySpecies, canSearch, hereFirst, type Hit, searchAreas } from './search';
@@ -54,7 +54,7 @@ const chanceOf = ([min, max]: Hit['chance']) => (min === max ? `${max} %` : `${m
 
 /**
  * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio, el buscador y las especies del primer método con sus
- * niveles, su probabilidad y si faltan en la Pokédex. Los demás métodos, y lo que cambian un enjambre, el Pokéradar o los Pokémon
+ * tipos, sus niveles, su probabilidad y si faltan en la Pokédex. Los demás métodos, y lo que cambian un enjambre, el Pokéradar o los Pokémon
  * del día, van plegados. Al pulsar una especie se abre debajo lo demás: qué puede llevar, los puntos de esfuerzo que da (si se
  * quiere, `useEvYields`) y lo que aprende por nivel (ADR 0066). Mientras se busca, en su lugar, lo encontrado: cada especie una
  * vez, con sus sitios. Sin nada que enseñar, no pinta nada.
@@ -127,6 +127,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
             <MonSprite sprite={spriteOf(lookOf(m.species))} />
             <span className="mon-name">{speciesName(m.species)}</span>
             {missing(m.species)}
+            <TypeTags types={speciesTypes(m.species)} />
             <span className="mon-level">{levels(m)}</span>
             <span className="wild-chance">{`${m.chance} %`}</span>
             {more(key, m.species, m.min, itemsText(m.items))}
@@ -181,6 +182,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
                     <MonSprite sprite={spriteOf(lookOf(species))} />
                     <h2 className="mon-name">{speciesName(species)}</h2>
                     {missing(species)}
+                    <TypeTags types={speciesTypes(species)} />
                     <small>{sites === 1 ? 'En 1 sitio' : `En ${sites} sitios`}</small>
                     {more(key, species, min)}
                   </div>

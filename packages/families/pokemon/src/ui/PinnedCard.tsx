@@ -1,6 +1,6 @@
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { gameNames } from '../names';
-import { MonFacts } from './MonSummary';
+import { MonFacts, type MonFactsProps, MonHead, type MonHeadProps } from './MonSummary';
 import { type LearnsetChannel, MoveList } from './MoveList';
 
 const TABS = [
@@ -13,7 +13,7 @@ type TabsProps = {
   learnsets: LearnsetChannel;
   /** Lo que hay que saber de la lista, encima de ella: que sale de otro juego. */
   note?: string;
-} & ComponentProps<typeof MonFacts>;
+} & MonFactsProps;
 
 /** «Datos», lo mismo que enseña `MonSummary`, y «Movimientos», lo que aprende por nivel. Se desplaza lo de dentro. */
 function CardTabs({ level, learnsets, note, ...facts }: TabsProps) {
@@ -36,26 +36,15 @@ function CardTabs({ level, learnsets, note, ...facts }: TabsProps) {
   );
 }
 
-/** El marco de una tarjeta fija: el nombre y la ✕, siempre a la vista. */
-function PinnedFrame({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** La tarjeta de un Pokémon, fija tras un clic: la cabecera de siempre con una ✕, siempre a la vista, y sus pestañas. Se abre por los movimientos. */
+export function PinnedCard({ title, onClose, name, sprite, ...tabs }: { title: string; onClose: () => void } & Pick<MonHeadProps, 'name' | 'sprite'> & TabsProps) {
   return (
     <div className="mon-card mon-card-pinned" role="dialog" aria-label={title}>
-      <header className="mon-card-head">
-        <p className="mon-card-title">{title}</p>
-        <button type="button" aria-label="Cerrar" title="Cerrar" onClick={onClose}>
-          ✕
-        </button>
-      </header>
-      {children}
-    </div>
-  );
-}
-
-/** La tarjeta de un Pokémon, fija tras un clic, con sus pestañas. Se abre por los movimientos. */
-export function PinnedCard({ title, onClose, ...tabs }: { title: string; onClose: () => void } & TabsProps) {
-  return (
-    <PinnedFrame title={title} onClose={onClose}>
+      <MonHead mon={tabs.mon} name={name} level={tabs.level} sprite={sprite} hidden={tabs.hidden} />
+      <button type="button" className="mon-card-close" aria-label="Cerrar" title="Cerrar" onClick={onClose}>
+        ✕
+      </button>
       <CardTabs {...tabs} />
-    </PinnedFrame>
+    </div>
   );
 }

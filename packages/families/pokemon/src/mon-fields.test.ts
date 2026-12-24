@@ -6,6 +6,7 @@ test('los datos que se pueden ocultar, en el orden de las casillas y con su nomb
     ['level', 'Nivel'],
     ['item', 'Objeto'],
     ['hp', 'PS'],
+    ['types', 'Tipos'],
     ['nature', 'Naturaleza'],
     ['ability', 'Habilidad'],
     ['stats', 'Estadísticas'],

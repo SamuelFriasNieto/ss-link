@@ -1127,16 +1127,37 @@ button.person-name:focus-visible::after {
   list-style: none;
 }
 
-/* El sprite a la izquierda; arriba mote, nivel y objeto, y debajo los PS. Las columnas, iguales en todas las filas. */
+/* El sprite a la izquierda; arriba mote, nivel y tipos, y debajo los PS y el objeto. */
 .party-mon {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) 44px 100px;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   column-gap: 8px;
   row-gap: 2px;
   align-items: center;
   padding: 4px;
   cursor: default;
   border-radius: 9px;
+}
+
+.party-mon.fainted .mon-sprite {
+  filter: grayscale(1);
+  opacity: 0.5;
+}
+
+.mon-who {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+/* Los PS: la barra y, a su lado, el número. */
+.mon-life {
+  display: grid;
+  grid-template-columns: 84px auto;
+  gap: 8px;
+  align-items: center;
+  justify-content: start;
 }
 
 /* El hueco está desde el principio: al llegar los iconos no se mueve nada. Miden 32 px: se ven a su tamaño. */
@@ -1163,7 +1184,7 @@ button.person-name:focus-visible::after {
 }
 
 /* Un huevo solo tiene nombre: centrado con su sprite. */
-.mon-name:last-child {
+.mon-who:last-child {
   grid-row: 1 / 3;
 }
 
@@ -1172,6 +1193,10 @@ button.person-name:focus-visible::after {
 .mon-hp {
   color: var(--muted);
   font-size: 12px;
+}
+
+.mon-level {
+  flex: none;
 }
 
 .mon-item,
@@ -1185,7 +1210,6 @@ button.person-name:focus-visible::after {
 
 .hp {
   display: block;
-  grid-column: 2 / 4; /* bajo el mote y el nivel */
   width: 100%;
   height: 6px;
   border: 0;
@@ -1248,7 +1272,7 @@ button.person-name:focus-visible::after {
   margin-top: 10px;
 }
 
-#side .here ul:not(.mon-card-moves) {
+#side .here ul:not(.mon-moves) {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1284,29 +1308,22 @@ button.person-name:focus-visible::after {
   margin-bottom: 10px;
 }
 
-/* Una especie en una línea: sprite, nombre, si te falta, niveles y probabilidad. Lo que se abre, debajo y a todo lo ancho. */
+/* Una especie: sprite, nombre, si te falta y probabilidad; debajo, los tipos y los niveles. Lo que se abre, después y a todo lo ancho. */
 .wild-mon,
 .wild-species {
   display: grid;
   align-items: center;
   column-gap: 8px;
+  grid-template-columns: 32px auto minmax(0, 1fr) auto;
   margin: 0 -8px;
-  padding: 2px 8px;
+  padding: 4px 8px;
   border-radius: 9px;
   cursor: pointer;
 }
 
-.wild-mon {
-  grid-template-columns: 32px minmax(0, 1fr) auto auto 42px;
-}
-
-.wild-species {
-  grid-template-columns: 32px minmax(0, 1fr) auto auto;
-}
-
-.wild-mon .mon-sprite,
-.wild-species .mon-sprite {
-  grid-row: 1;
+:is(.wild-mon, .wild-species) .type-tags {
+  grid-column: 2 / 4;
+  grid-row: 2;
 }
 
 .wild-mon:hover,
@@ -1328,6 +1345,13 @@ button.person-name:focus-visible::after {
 
 .wild-mon .mon-level {
   grid-column: 4;
+  grid-row: 2;
+  text-align: right;
+}
+
+.wild-species small {
+  grid-column: 4;
+  grid-row: 1;
 }
 
 .wild-missing {
@@ -1342,7 +1366,8 @@ button.person-name:focus-visible::after {
 }
 
 .wild-mon .wild-chance {
-  grid-column: 5;
+  grid-column: 4;
+  grid-row: 1;
 }
 
 .mon-more {
@@ -1487,25 +1512,26 @@ button.person-name:focus-visible::after {
   height: 26px;
 }
 
-/* El rival: quién es y, debajo, su ficha (MonSheet). */
+/* El rival: quién es, sus PS y, debajo, su ficha (MonSheet). */
 .encounter + .encounter,
 .encounter-trainer + .encounter-trainer {
   margin-top: 14px;
 }
 
-.foe-head {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  column-gap: 10px;
-  align-items: center;
-  margin-bottom: 6px;
+/* La cabecera, hasta los bordes del panel. */
+.encounter .mon-banner {
+  margin: 0 -16px 10px;
 }
 
-.foe-facts {
-  grid-column: 2;
-  margin: 0;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
+.encounter:first-child .mon-banner {
+  margin-top: -14px;
+  border-radius: 14px 14px 0 0;
+}
+
+#side .encounter p.mon-life {
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-content: stretch;
+  margin: 0 0 8px;
 }
 
 .iv-list li {
@@ -1677,27 +1703,95 @@ button.person-name:focus-visible::after {
   anchor-name: --party;
 }
 
+/* Quién es, sobre los colores de sus tipos (MonBanner): el segundo, en diagonal, desde `--split`. */
+.mon-banner {
+  --split: 74%;
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  min-height: 84px;
+  padding: 8px 14px;
+  overflow: hidden;
+  background: var(--well);
+}
+
+.mon-banner.typed,
+.typed small {
+  color: var(--type-text);
+}
+
+.mon-banner-color {
+  position: absolute;
+  inset: 0;
+}
+
+.mon-banner-color + .mon-banner-color {
+  clip-path: polygon(var(--split) 0, 100% 0, 100% 100%, calc(var(--split) - 12%) 100%);
+}
+
+.mon-banner .mon-sprite,
+.mon-banner canvas {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.mon-banner-who {
+  position: relative;
+  align-self: flex-end;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.mon-banner-who h2,
 .mon-card-title {
-  margin: 0 0 6px;
-  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.mon-banner-type {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mon-banner-type:not(:last-child) {
+  right: calc(100% - var(--split) + 12px);
+}
+
+.mon-banner-type + .mon-banner-type {
+  right: auto;
+  left: calc(var(--split) + 10px);
 }
 
 .mon-card {
-  /* Es más ancha que la columna de paneles, que se desplaza y la cortaría: sale de ella y tapa parte del juego. */
+  /* La columna de paneles se desplaza y la cortaría: sale de ella. */
   position: fixed;
   position-anchor: --party;
   right: 24px;
   /*
-   * Pegada al equipo. Si no cabe debajo, va encima. Desde la fila que no la toca, al llevar el ratón hasta ella sale la de
-   * otro Pokémon; no importa, porque su interruptor (estrella o barras) vale para todos.
+   * Pegada al equipo. Si no cabe debajo, va encima.
    */
   top: anchor(bottom);
   position-try-fallbacks: flip-block;
   z-index: 10;
-  padding: 14px 16px;
+  width: 340px;
+  overflow: hidden;
   background: var(--panel);
   border-radius: 14px;
   box-shadow: var(--shadow);
+}
+
+.mon-card-body {
+  padding: 8px 16px 14px;
 }
 
 /* En la sala, al lado del equipo: encima taparía lo que se puede hacer con esa persona. Si no cabe, como las demás. */
@@ -1725,29 +1819,43 @@ button.person-name:focus-visible::after {
 .mon-card-pinned {
   display: flex;
   flex-direction: column;
-  min-width: 320px;
   bottom: 8px;
   align-self: start;
   max-height: stretch;
   position-try-order: most-height;
 }
 
-.mon-card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
+/* Con la ✕ en la esquina, el segundo color deja más sitio a su nombre. */
+.mon-card-pinned .mon-banner {
+  --split: 62%;
 }
 
-.mon-card-head button {
-  padding: 1px 7px;
+.mon-card-pinned .mon-banner:not(:has(.mon-banner-color + .mon-banner-color)) .mon-banner-type {
+  right: 44px;
+}
+
+#side .mon-card-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  padding: 2px 7px;
+  background: none;
+  color: inherit;
+}
+
+#side .typed + .mon-card-close {
+  color: var(--type-text);
+}
+
+#side .mon-card-close:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .mon-card-tabs {
   display: flex;
   flex: none;
   gap: 4px;
-  margin-bottom: 6px;
+  padding: 4px 16px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1766,14 +1874,13 @@ button.person-name:focus-visible::after {
 
 .mon-card-scroll {
   min-height: 0;
+  padding: 8px 16px 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .mon-card-note {
-  width: 0;
-  min-width: 100%;
-  margin: 0 0 6px;
+  margin: 8px 16px 0;
   color: var(--warn);
   font-size: 12px;
 }
@@ -1826,10 +1933,7 @@ button.person-name:focus-visible::after {
   border-radius: 9px;
 }
 
-/* La descripción se parte: no ensancha la tarjeta. */
 .learn-detail p {
-  width: 0;
-  min-width: 100%;
   margin: 6px 0 0;
 }
 
@@ -1857,12 +1961,20 @@ button.person-name:focus-visible::after {
   color: var(--accent);
 }
 
-.move-type {
-  padding: 1px 7px;
+/* El nombre de un tipo sobre su color (TypeTag): de un movimiento o de un Pokémon. */
+.type-tags {
+  display: flex;
+  gap: 4px;
+}
+
+.type-tag {
+  padding: 1px 6px;
   border-radius: 6px;
   color: var(--type-text);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
 }
 
 .type-normal {
@@ -1937,73 +2049,116 @@ button.person-name:focus-visible::after {
   background: var(--type-dark);
 }
 
-.mon-card-table td.mon-card-nature {
-  font-weight: 600;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.mon-card-ability {
-  margin: 0 0 4px;
-}
-
-/* Los puntos de esfuerzo que da al derrotarlo (MonSummary de un rival). */
-.mon-card-ev-yield {
-  margin: 0 0 4px;
-  color: var(--muted);
-}
-
-/* Sin Base y Valor, la naturaleza va en su línea, sobre la tabla (MonSummary). */
-p.mon-card-nature {
-  margin: 0 0 4px;
-  font-weight: 600;
-}
-
-/* Los movimientos de la tarjeta: dos columnas, nombre y PP (MonSummary). */
-#side .mon-card-moves {
+/* Los movimientos que tiene (MoveBoxes), en casillas: nombre y PP y, en el salvaje, debajo su tipo y su potencia. */
+#side .mon-moves {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.mon-card-moves li {
-  display: flex;
-  justify-content: space-between;
+#side .encounter .mon-moves {
   gap: 6px;
+  margin: 0 0 8px;
 }
 
-.mon-card-moves .mono {
+.mon-moves li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 6px;
+  align-items: center;
+  justify-items: start;
+  padding: 5px 8px;
+  background: var(--well);
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.mon-move-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mon-move-pp,
+.mon-move-power {
+  justify-self: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mon-move-pp small {
   color: var(--muted);
+  font-size: 11px;
 }
 
-.mon-card-body {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
+.mon-move-power {
+  font-size: 12px;
 }
 
+.mon-move-wait {
+  height: 18px;
+}
+
+/* Valor, stat base, IV y EV de cada estadística (StatTable). */
 .mon-card-table {
+  width: 100%;
+  margin-top: 6px;
   border-collapse: collapse;
   white-space: nowrap;
 }
 
 .mon-card-table th,
 .mon-card-table td {
-  padding: 1px 6px;
+  padding: 2px 0 2px 10px;
+  font-weight: 500;
   text-align: right;
 }
 
-.mon-card-table th[scope='row'],
-.mon-card-table thead th:first-child {
+.mon-card-table th[scope='row'] {
+  width: 100%; /* lo que sobra, para los nombres: los números van juntos */
+  padding-left: 0;
   text-align: left;
 }
 
 .mon-card-table thead th {
   color: var(--muted);
-  font-weight: normal;
+  font-size: 12px;
+}
+
+.mon-card-table .stat-value {
+  font-weight: 700;
+}
+
+.stat-base meter {
+  display: inline-block;
+  width: 76px;
+  height: 6px;
+  border: 0;
+  vertical-align: 1px;
+}
+
+.stat-base meter::-webkit-meter-bar {
+  height: 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.stat-base meter::-webkit-meter-optimum-value {
+  border-radius: 3px;
+  background: var(--muted);
+}
+
+.stat-base span {
+  display: inline-block;
+  width: 28px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* Naturaleza, como en el juego: rojo la estadística que sube y azul la que baja. */
@@ -2015,181 +2170,15 @@ p.mon-card-nature {
   color: var(--down);
 }
 
-/* El interruptor, centrado encima de las columnas IV y EV. */
-.mon-card-table .chart-row th,
-.mon-card-table .chart-row td {
-  padding-bottom: 6px;
-  vertical-align: middle;
-}
-
-.chart-switch {
-  display: flex;
-  justify-content: center;
-}
-
-.chart-switch button {
-  display: flex;
-  padding: 4px 8px;
-  border-radius: 0;
-  color: var(--muted);
-}
-
-.chart-switch button svg {
-  fill: currentColor;
-}
-
-.chart-switch button:first-child {
-  border-radius: 9px 0 0 9px;
-}
-
-.chart-switch button:last-child {
-  border-radius: 0 9px 9px 0;
-}
-
-.chart-switch button[aria-pressed='true'] {
-  background: var(--picked);
-  color: var(--text);
+.mon-card-table td.iv-best {
+  color: var(--iv);
+  font-weight: 700;
 }
 
 .mon-card-table tfoot th,
 .mon-card-table tfoot td {
-  border-top: 1px solid var(--grid);
   padding-top: 3px;
-}
-
-/* IVs y EVs: los mismos colores en las estrellas y en las barras. */
-/* Las estrellas, en la tabla: cada una ocupa las filas de las estadísticas, con su título en la cabecera. */
-.mon-card-table td.chart-cell {
-  padding: 0 2px;
-  vertical-align: middle;
-}
-
-.mon-card-table th.star-title {
-  text-align: center;
-}
-
-.stat-star {
-  display: block;
-}
-
-.stat-star text {
-  font-size: 9px;
-  fill: var(--muted);
-}
-
-.stat-star text.nat-up {
-  fill: var(--up);
-}
-
-.stat-star text.nat-down {
-  fill: var(--down);
-}
-
-.star-grid {
-  fill: none;
-  stroke: var(--grid);
-  stroke-width: 0.6;
-}
-
-.star-shape {
-  stroke-width: 1.2;
-  stroke-linejoin: round;
-}
-
-.star-evs {
-  fill: color-mix(in srgb, var(--warn) 35%, transparent);
-  stroke: var(--warn);
-}
-
-.star-ivs {
-  fill: color-mix(in srgb, var(--iv) 30%, transparent);
-  stroke: var(--iv);
-}
-
-.mon-card-table td.stat-bars {
-  padding-left: 10px;
-  text-align: left;
-  vertical-align: middle;
-}
-
-.stat-bars-svg {
-  display: block;
-}
-
-.bar-track {
-  fill: var(--track);
-}
-
-.bar-iv {
-  fill: var(--iv);
-}
-
-.bar-ev {
-  fill: var(--warn);
-}
-
-.mon-card-table th.bars-legend {
-  text-align: left;
-  padding-left: 10px;
-}
-
-.legend-iv {
-  color: var(--iv);
-}
-
-.legend-ev {
-  color: var(--warn);
-}
-
-/* La tabla de la ficha del rival, a lo ancho de la columna (MonSheet). */
-.encounter .mon-card-table,
-.encounter .mon-card-bars {
-  width: 100%;
-}
-
-.encounter .mon-card-body {
-  display: block;
-}
-
-.encounter .chart-switch {
-  justify-content: flex-end;
-}
-
-.mon-card-charts {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.mon-card-star {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  text-align: center;
-}
-
-.mon-card-star .stat-star {
-  width: 100%;
-  height: auto;
-}
-
-.mon-card-star figcaption {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.mon-card-bars th,
-.mon-card-bars td {
-  padding: 1px 6px;
-  text-align: left;
-}
-
-.mon-card-bars tr.nat-up th {
-  color: var(--up);
-}
-
-.mon-card-bars tr.nat-down th {
-  color: var(--down);
+  border-top: 1px solid var(--grid);
 }
 
 .modal-backdrop {
