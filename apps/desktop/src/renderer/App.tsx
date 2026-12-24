@@ -251,7 +251,7 @@ export function App() {
     }
     const speed = SPEEDS[SPEEDS.indexOf(settings.speed) + (shortcut === 'faster' ? 1 : -1)] ?? settings.speed;
     change({ speed });
-    // Con la ventana normal ya se ve en la barra.
+    // Con la ventana normal ya se ve en el icono de Opciones.
     if (document.fullscreenElement) notify(times(speed), { ms: SPEED_NOTICE_MS, kind: 'speed' });
   };
   useEffect(() => {
@@ -363,31 +363,17 @@ export function App() {
 
   return (
     <>
-      <Toolbar
-        inert={modal}
-        game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
-        status={status}
-        onPick={requestGame}
-        settings={settings}
-        onChange={change}
-        realSpeed={realSpeed}
-        twoScreens={session?.screens.length !== 1}
-        onFullscreen={() => void game.current?.requestFullscreen()}
-        focusGame={() => game.current?.focus()}
-        states={session?.states ?? null}
-        onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
-        onSettings={() => setSettingsOpen(true)}
-      />
       <UpdateBar api={window.sslink} inert={modal} />
       {error && (
         <p className="error" inert={modal}>
           {error}
         </p>
       )}
-      <main inert={modal}>
+      <main inert={modal} className={settings.column ? undefined : 'no-column'}>
         {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : (
           <GameView
             screens={session?.screens ?? []}
+            status={status}
             arrangement={settings}
             size={settings.size}
             wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
@@ -399,6 +385,20 @@ export function App() {
             over={overGame}
           />
         )}
+        <Toolbar
+          game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
+          loading={!!status}
+          onPick={requestGame}
+          settings={settings}
+          onChange={change}
+          realSpeed={realSpeed}
+          twoScreens={session?.screens.length !== 1}
+          onFullscreen={() => void game.current?.requestFullscreen()}
+          focusGame={() => game.current?.focus()}
+          states={session?.states ?? null}
+          onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
+          onSettings={() => setSettingsOpen(true)}
+        />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
         <aside id="side" className={settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (

@@ -11,7 +11,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
   const focusGame = vi.fn();
   const all: ToolbarProps = {
     game: { label: 'SoulSilver', path: 'F:/juego.nds', savedAt: Date.now() - 5 * 60_000, keepsSound: true },
-    status: '',
+    loading: false,
     onPick: vi.fn(),
     settings: { ...DEFAULTS, ...settings },
     onChange,
@@ -28,52 +28,74 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
   return { ...all, onChange, focusGame };
 }
 const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement | HTMLSelectElement).value;
-const openSound = () => fireEvent.click(screen.getByRole('button', { name: 'Sonido' }));
-const openScreens = () => fireEvent.click(screen.getByRole('button', { name: 'Pantallas' }));
-const SCREEN_CONTROLS = ['Tamaño del juego', 'Pantalla de arriba', 'Disposición', 'Intercambiar pantallas'];
+const options = () => screen.getByRole('button', { name: /^Opciones/ });
+const openOptions = () => fireEvent.click(options());
+const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+const SCREEN_CONTROLS = ['Tamaño del juego', 'Pantalla de arriba', 'Disposición'];
 
-describe('Toolbar: el juego', () => {
-  test('sin juego ofrece cargar una ROM desde el selector', () => {
-    const { onPick } = show({ game: null });
-    fireEvent.click(screen.getByText('Cargar ROM'));
+describe('Toolbar: los iconos', () => {
+  test('con un juego, cinco: los juegos, estados, sonido, pantalla completa y opciones', () => {
+    const { onPick, onFullscreen } = show();
+    expect(names()).toEqual(['Volver a los juegos', 'Estado 1', 'Silenciar', 'Pantalla completa', 'Opciones']);
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
     expect(onPick).toHaveBeenCalledTimes(1);
-    expect(screen.queryByText(/Guardado/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
+    expect(onFullscreen).toHaveBeenCalledTimes(1);
   });
 
-  test('con juego, su nombre (y la ruta al pasar el ratón) y cuándo se guardó; pulsarlo elige otra ROM', () => {
-    const { onPick } = show();
-    const game = screen.getByText('SoulSilver').closest('button')!;
-    expect(game.title).toContain('F:/juego.nds');
-    expect(screen.getByText('Guardado hace 5 min')).toBeTruthy();
-    expect(screen.queryByText('Última ROM')).toBeNull();
-    fireEvent.click(game);
+  test('sin juego, solo cargar una ROM y las opciones', () => {
+    const { onPick } = show({ game: null, states: null });
+    expect(names()).toEqual(['Cargar ROM', 'Opciones']);
+    fireEvent.click(screen.getByText('Cargar ROM'));
     expect(onPick).toHaveBeenCalledTimes(1);
+  });
+
+  test('mientras carga, no deja cargar otra', () => {
+    show({ game: null, states: null, loading: true });
+    expect((screen.getByRole('button', { name: 'Cargar ROM' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('en Opciones, el juego (y su ruta al pasar el ratón) y cuándo se guardó', () => {
+    show();
+    openOptions();
+    expect(screen.getByText('SoulSilver').title).toBe('F:/juego.nds');
+    expect(screen.getByText('Guardado hace 5 min')).toBeTruthy();
   });
 
   test('si nunca se ha guardado, lo dice', () => {
     show({ game: { label: 'SoulSilver', path: 'x', savedAt: null, keepsSound: true } });
+    openOptions();
     expect(screen.getByText('Sin guardar')).toBeTruthy();
   });
+});
 
-  test('mientras carga, dice qué pasa', () => {
-    show({ game: null, status: 'Cargando…' });
-    expect(screen.getByText('Cargando…')).toBeTruthy();
+describe('Toolbar: lo que no está como siempre se ve sin abrir Opciones', () => {
+  test('de fábrica, nada', () => {
+    show();
+    expect(options().textContent).toBe('');
+  });
+
+  test('la velocidad y la hora fija', () => {
+    show({}, { speed: 2.5, timeOfDay: 'night' });
+    expect(options().textContent).toBe('2,5×Noche');
+    expect(options().getAttribute('aria-label')).toBe('Opciones · 2,5× · Noche');
+  });
+
+  test('si el PC no llega, a cuánto va', () => {
+    show({ realSpeed: 4.12 }, { speed: 5 });
+    expect(options().textContent).toBe('va a 4,1×');
   });
 });
 
 describe('Toolbar: velocidad', () => {
   test('ofrece de 0,5× a 5× y avisa de la elegida', () => {
     const { onChange } = show();
-    const options = Array.from((screen.getByLabelText('Velocidad') as HTMLSelectElement).options).map((o) => o.text);
-    expect(options).toEqual(['0,5×', '1×', '1,5×', '2×', '2,5×', '3×', '3,5×', '4×', '4,5×', '5×']);
+    openOptions();
+    const speeds = Array.from((screen.getByLabelText('Velocidad') as HTMLSelectElement).options).map((o) => o.text);
+    expect(speeds).toEqual(['0,5×', '1×', '1,5×', '2×', '2,5×', '3×', '3,5×', '4×', '4,5×', '5×']);
     expect(value('Velocidad')).toBe('1');
     fireEvent.change(screen.getByLabelText('Velocidad'), { target: { value: '2.5' } });
     expect(onChange).toHaveBeenCalledWith({ speed: 2.5 });
-  });
-
-  test('si el PC no llega, dice a cuánto va', () => {
-    show({ realSpeed: 4.12 }, { speed: 5 });
-    expect(screen.getByText('va a 4,1×')).toBeTruthy();
   });
 
   test.each([
@@ -88,34 +110,21 @@ describe('Toolbar: velocidad', () => {
 });
 
 describe('Toolbar: hora del juego', () => {
-  const FOLLOWS = 'Hora del juego: sigue a tu reloj';
-  const pressed = () => screen.getAllByRole('button', { pressed: true }).map((b) => b.textContent);
-
-  test('de fábrica sigue al reloj del PC, y el panel ofrece las cuatro franjas', () => {
-    show();
-    const button = screen.getByRole('button', { name: FOLLOWS });
-    expect(button.textContent).toBe('Hora');
-    expect(screen.queryByText('Mañana')).toBeNull();
-    fireEvent.click(button);
-    for (const name of ['Seguir mi reloj', 'Mañana', 'Día', 'Tarde', 'Noche']) expect(screen.getByRole('button', { name })).toBeTruthy();
-    expect(pressed()).toEqual(['Seguir mi reloj']);
-  });
-
-  test.each([['Mañana', 'morning'], ['Día', 'day'], ['Tarde', 'evening'], ['Noche', 'night']])('«%s» se elige sin cerrar el panel', (name, timeOfDay) => {
+  test('de fábrica sigue al reloj del PC, y ofrece las cuatro franjas', () => {
     const { onChange } = show();
-    fireEvent.click(screen.getByRole('button', { name: FOLLOWS }));
-    fireEvent.click(screen.getByRole('button', { name }));
-    expect(onChange).toHaveBeenCalledWith({ timeOfDay });
-    expect(screen.getByRole('button', { name })).toBeTruthy();
+    openOptions();
+    const select = screen.getByLabelText('Hora del juego') as HTMLSelectElement;
+    expect(Array.from(select.options, (o) => o.text)).toEqual(['La de tu reloj', 'Mañana', 'Día', 'Tarde', 'Noche']);
+    expect(select.selectedOptions[0].text).toBe('La de tu reloj');
+    fireEvent.change(select, { target: { value: 'evening' } });
+    expect(onChange).toHaveBeenLastCalledWith({ timeOfDay: 'evening' });
   });
 
-  test('con la hora cambiada se ve sin abrir el panel, y se puede volver al reloj, también sin juego', () => {
+  test('se puede volver al reloj, también sin juego', () => {
     const { onChange } = show({ game: null, states: null }, { timeOfDay: 'night' });
-    const button = screen.getByRole('button', { name: 'Hora del juego: Noche' });
-    expect(button.textContent).toBe('Noche');
-    fireEvent.click(button);
-    expect(pressed()).toEqual(['Noche']);
-    fireEvent.click(screen.getByRole('button', { name: 'Seguir mi reloj' }));
+    openOptions();
+    expect(value('Hora del juego')).toBe('night');
+    fireEvent.change(screen.getByLabelText('Hora del juego'), { target: { value: '' } });
     expect(onChange).toHaveBeenCalledWith({ timeOfDay: null });
   });
 });
@@ -133,10 +142,10 @@ describe('Toolbar: sonido', () => {
     expect(again.onChange).toHaveBeenLastCalledWith({ muted: false });
   });
 
-  test('el desplegable tiene el volumen y la casilla del sonido a 1×', () => {
+  test('Opciones tiene el volumen y la casilla del sonido a 1×', () => {
     const { onChange } = show({}, { volume: 70 });
     expect(screen.queryByLabelText('Volumen')).toBeNull();
-    openSound();
+    openOptions();
     expect(value('Volumen')).toBe('70');
     fireEvent.change(screen.getByLabelText('Volumen'), { target: { value: '30' } });
     expect(onChange).toHaveBeenLastCalledWith({ volume: 30, muted: false });
@@ -148,26 +157,11 @@ describe('Toolbar: sonido', () => {
 
   test('si el juego no lo permite, la casilla sale quitada y desactivada, con el motivo', () => {
     show({ game: { label: 'Otro', path: 'x', savedAt: null, keepsSound: false } });
-    openSound();
+    openOptions();
     const normal = screen.getByLabelText('Música y efectos a 1×') as HTMLInputElement;
     expect(normal.disabled).toBe(true);
     expect(normal.checked).toBe(false);
     expect(screen.getByText(/Este juego no lo permite/)).toBeTruthy();
-  });
-
-  test('se cierra con Esc, al volver a pulsar o al pulsar fuera, pero no al usarlo', () => {
-    show();
-    openSound();
-    fireEvent.pointerDown(screen.getByLabelText('Volumen'));
-    expect(screen.queryByLabelText('Volumen')).not.toBeNull();
-    fireEvent.pointerDown(document.body);
-    expect(screen.queryByLabelText('Volumen')).toBeNull();
-    openSound();
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByLabelText('Volumen')).toBeNull();
-    openSound();
-    openSound();
-    expect(screen.queryByLabelText('Volumen')).toBeNull();
   });
 });
 
@@ -175,11 +169,6 @@ describe('Toolbar: estados de guardado', () => {
   const today = (h: number, m: number) => new Date(new Date().setHours(h, m, 0, 0)).getTime();
   const openStates = () => fireEvent.click(screen.getByRole('button', { name: /^Estado \d$/ }));
   const slot = (n: number) => screen.getByRole('button', { name: new RegExp(`^Hueco ${n}`) });
-
-  test('sin juego, el control sale desactivado', () => {
-    show({ game: null, states: null });
-    expect((screen.getByRole('button', { name: /^Estado \d$/ }) as HTMLButtonElement).disabled).toBe(true);
-  });
 
   test('dice el hueco elegido, y el desplegable enseña los 4 con su hora, su fecha o vacío', () => {
     show({ states: { slots: [today(9, 5), null, new Date(2026, 0, 3).getTime(), null], canUndo: false } }, { stateSlot: 2 });
@@ -275,16 +264,17 @@ describe('Toolbar: estados de guardado', () => {
 });
 
 describe('Toolbar: pantallas', () => {
-  test('tamaño, reparto, disposición e intercambio van en el panel Pantallas, que empieza cerrado', () => {
+  test('tamaño, reparto, disposición e intercambio van en Opciones, que empieza cerrado', () => {
     show();
     for (const label of SCREEN_CONTROLS) expect(screen.queryByLabelText(label)).toBeNull();
-    openScreens();
+    openOptions();
     for (const label of SCREEN_CONTROLS) expect(screen.getByLabelText(label)).toBeTruthy();
+    expect(screen.getByText('Intercambiar pantallas')).toBeTruthy();
   });
 
   test('tamaño, reparto, disposición e intercambio', () => {
     const { onChange } = show({}, { size: 90, split: 65 });
-    openScreens();
+    openOptions();
     expect(value('Tamaño del juego')).toBe('90');
     fireEvent.change(screen.getByLabelText('Tamaño del juego'), { target: { value: '60' } });
     expect(onChange).toHaveBeenLastCalledWith({ size: 60 });
@@ -301,73 +291,68 @@ describe('Toolbar: pantallas', () => {
     expect(onChange).toHaveBeenLastCalledWith({ direction: 'stacked', split: 35, swapped: true });
   });
 
-  test('la pantalla completa sigue en la barra, sin abrir nada', () => {
-    const { onFullscreen } = show();
-    fireEvent.click(screen.getByRole('button', { name: 'Pantalla completa' }));
-    expect(onFullscreen).toHaveBeenCalledTimes(1);
-  });
-
-  test('con una consola de una pantalla, el panel solo tiene el tamaño', () => {
+  test('con una consola de una pantalla, solo sale el tamaño', () => {
     show({ twoScreens: false });
-    openScreens();
+    openOptions();
     expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
     for (const label of SCREEN_CONTROLS.slice(1)) expect(screen.queryByLabelText(label)).toBeNull();
+    expect(screen.queryByText('Intercambiar pantallas')).toBeNull();
   });
 
   test('se cierra con Esc, al volver a pulsar o al pulsar fuera, pero no al usarlo', () => {
     const { onChange } = show();
-    openScreens();
+    openOptions();
     fireEvent.click(screen.getByRole('button', { name: 'Intercambiar pantallas' }));
     expect(onChange).toHaveBeenCalled();
     expect(screen.getByLabelText('Tamaño del juego')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByLabelText('Tamaño del juego')).toBeNull();
-    openScreens();
-    openScreens();
+    openOptions();
+    openOptions();
     expect(screen.queryByLabelText('Tamaño del juego')).toBeNull();
-    openScreens();
+    openOptions();
     fireEvent.pointerDown(document.body);
     expect(screen.queryByLabelText('Tamaño del juego')).toBeNull();
   });
 });
 
-describe('Toolbar: lo que se quita en Ajustes → Disposición', () => {
-  const ALL = ['states', 'speed', 'sound', 'time', 'fullscreen', 'screens', 'column'];
-
-  test('quitado todo, quedan el juego y Ajustes', () => {
-    show({}, { hiddenTools: ALL });
-    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Cambiar de juego · SoulSilver', 'Ajustes']);
-    expect(screen.queryByLabelText('Velocidad')).toBeNull();
+describe('Toolbar: la columna', () => {
+  test('se oculta desde Opciones', () => {
+    const { onChange } = show();
+    openOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la columna' }));
+    expect(onChange).toHaveBeenLastCalledWith({ column: false });
+    expect(screen.queryByLabelText('Volumen')).toBeNull(); // todo se mueve: el panel no se queda suelto
   });
 
-  test('con una hora fija, su control sale igual: nadie debe quedarse de noche sin darse cuenta', () => {
-    show({}, { hiddenTools: ALL, timeOfDay: 'night' });
-    expect(screen.getByRole('button', { name: 'Hora del juego: Noche' })).toBeTruthy();
+  test('oculta, el primer icono la vuelve a mostrar, también sin juego', () => {
+    for (const game of [undefined, null]) {
+      const { onChange } = show(game === null ? { game, states: null } : {}, { column: false });
+      const [first] = screen.getAllByRole('button');
+      expect(first.getAttribute('aria-label')).toBe('Mostrar la columna');
+      fireEvent.click(first);
+      expect(onChange).toHaveBeenLastCalledWith({ column: true });
+      cleanup();
+    }
   });
 });
 
-describe('Toolbar: la columna', () => {
-  test('el último botón de la barra, encima de la columna, la oculta', () => {
-    const { onChange } = show();
-    const last = screen.getAllByRole('button').at(-1)!;
-    expect(last.getAttribute('aria-label')).toBe('Ocultar la columna');
-    expect(last.getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(last);
-    expect(onChange).toHaveBeenLastCalledWith({ column: false });
-  });
-
-  test('oculta, el mismo botón la vuelve a mostrar, también sin juego', () => {
-    const { onChange } = show({ game: null }, { column: false });
-    const button = screen.getByRole('button', { name: 'Mostrar la columna' });
-    expect(button.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(button);
-    expect(onChange).toHaveBeenLastCalledWith({ column: true });
-  });
+test.each([
+  ['Ocultar la columna', true],
+  ['Mostrar la columna', false],
+])('Toolbar: tras «%s» con el teclado, el foco queda en Opciones', (name, column) => {
+  show({}, { column });
+  if (column) openOptions();
+  const button = screen.getByRole('button', { name });
+  button.focus();
+  fireEvent.click(button);
+  expect(document.activeElement).toBe(options());
 });
 
 describe('Toolbar: el teclado vuelve al juego', () => {
   test('al elegir en un desplegable con el ratón', () => {
     const { focusGame } = show();
+    openOptions();
     fireEvent.pointerDown(screen.getByLabelText('Velocidad'));
     expect(focusGame).not.toHaveBeenCalled(); // aún está eligiendo
     fireEvent.change(screen.getByLabelText('Velocidad'), { target: { value: '2' } });
@@ -376,7 +361,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('al soltar un deslizador', () => {
     const { focusGame } = show();
-    openScreens();
+    openOptions();
     const size = screen.getByLabelText('Tamaño del juego');
     fireEvent.pointerDown(size);
     fireEvent.change(size, { target: { value: '70' } });
@@ -396,14 +381,13 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   // Al pulsar el icono o el texto, el navegador pone el foco en su control y le manda otro clic, después de soltar.
   test.each([
-    ['el icono de un desplegable', 'Velocidad', (c: Element) => c.parentElement!.querySelector('svg')!],
-    ['el icono de un deslizador', 'Tamaño del juego', (c: Element) => c.parentElement!.querySelector('svg')!],
+    ['el texto de un desplegable', 'Velocidad', (c: Element) => c.parentElement!.querySelector('span')!],
+    ['el texto de un deslizador', 'Tamaño del juego', (c: Element) => c.parentElement!.querySelector('span')!],
     ['el texto de la casilla', 'Música y efectos a 1×', (c: Element) => c.parentElement!],
     ['el texto del volumen', 'Volumen', (c: Element) => c.parentElement!],
   ])('al pulsar %s', (_what, label, around) => {
     const { focusGame } = show();
-    openSound();
-    openScreens();
+    openOptions();
     const control = screen.getByLabelText(label);
     const order: string[] = [];
     control.addEventListener('click', () => order.push('foco en el control'));
@@ -419,12 +403,11 @@ describe('Toolbar: el teclado vuelve al juego', () => {
   // Correr con Z mientras se toca la barra: el sistema repite la tecla unas 30 veces por segundo.
   test.each([
     ['un deslizador', 'Tamaño del juego', (c: Element) => c],
-    ['el icono de un desplegable', 'Velocidad', (c: Element) => c.parentElement!.querySelector('svg')!],
+    ['el texto de un desplegable', 'Velocidad', (c: Element) => c.parentElement!.querySelector('span')!],
     ['la casilla', 'Música y efectos a 1×', (c: Element) => c],
   ])('al usar %s con una tecla del juego mantenida', (_what, label, part) => {
     const { focusGame } = show();
-    openSound();
-    openScreens();
+    openOptions();
     const control = screen.getByLabelText(label);
     const order: string[] = [];
     control.addEventListener('click', () => order.push('foco en el control'));
@@ -440,7 +423,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('con una flecha mantenida, el deslizador que se está arrastrando no se mueve por su cuenta', () => {
     show();
-    openScreens();
+    openOptions();
     const size = screen.getByLabelText('Tamaño del juego');
     fireEvent.pointerDown(size);
     expect(fireEvent.keyDown(size, { code: 'ArrowRight', repeat: true })).toBe(false); // cancelada
@@ -455,7 +438,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('si el navegador corta el gesto (arrastrar con el dedo), quien llega con el tabulador puede usar la barra', () => {
     show();
-    openScreens();
+    openOptions();
     const size = screen.getByLabelText('Tamaño del juego');
     fireEvent.pointerDown(size);
     fireEvent.pointerCancel(size);
@@ -478,6 +461,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
     fireEvent.click(button);
     focusGame.mockClear();
     fireEvent.keyDown(document.body, { code: 'Tab' });
+    openOptions();
     const speed = screen.getByLabelText('Velocidad');
     expect(fireEvent.keyDown(speed, { code: 'ArrowDown' })).toBe(true);
     fireEvent.change(speed, { target: { value: '2' } });
@@ -486,6 +470,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('si se deja un desplegable como estaba, la primera tecla lo suelta y no lo cambia', () => {
     const { focusGame } = show();
+    openOptions();
     const speed = screen.getByLabelText('Velocidad');
     fireEvent.pointerDown(speed);
     expect(fireEvent.keyDown(speed, { code: 'ArrowDown' })).toBe(false); // cancelada
@@ -494,6 +479,7 @@ describe('Toolbar: el teclado vuelve al juego', () => {
 
   test('quien va con el tabulador conserva el foco', () => {
     const { focusGame } = show();
+    openOptions();
     const speed = screen.getByLabelText('Velocidad');
     expect(fireEvent.keyDown(speed, { code: 'ArrowDown' })).toBe(true);
     fireEvent.change(speed, { target: { value: '2' } });
@@ -502,8 +488,9 @@ describe('Toolbar: el teclado vuelve al juego', () => {
   });
 });
 
-test('Toolbar: el botón Ajustes abre la ventana, también sin juego', () => {
-  const { onSettings } = show({ game: null });
+test('Toolbar: Ajustes, en Opciones, abre la ventana, también sin juego', () => {
+  const { onSettings } = show({ game: null, states: null });
+  openOptions();
   fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
   expect(onSettings).toHaveBeenCalledTimes(1);
 });

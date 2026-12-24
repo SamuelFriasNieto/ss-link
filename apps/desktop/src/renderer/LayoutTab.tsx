@@ -1,7 +1,7 @@
-// La pestaña Disposición: qué controles tiene la barra, qué paneles tiene la columna y en qué orden, y qué llevan «Dónde estás» y la sala.
+// La pestaña Disposición: qué paneles tiene la columna y en qué orden, y qué llevan «Dónde estás» y la sala.
 import { Fragment, useRef } from 'react';
 import { IN_HERE } from './features';
-import { movePanel, PANEL_NAMES, panelOrder, ROOM_PARTS, TOOLS } from './layout';
+import { movePanel, PANEL_NAMES, panelOrder, ROOM_PARTS } from './layout';
 import { DEFAULTS, type Settings } from './settings';
 
 const toggled = (list: readonly string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
@@ -12,16 +12,6 @@ export function LayoutTab({ settings: s, onChange }: { settings: Settings; onCha
   const move = (id: string, to: number) => onChange({ panelOrder: movePanel(order, id, to) });
   return (
     <div className="layout">
-      <h3>Barra</h3>
-      <div className="tools">
-        {TOOLS.map(({ id, label }) => (
-          <label key={id}>
-            <input type="checkbox" checked={!s.hiddenTools.includes(id)} onChange={() => onChange({ hiddenTools: toggled(s.hiddenTools, id) })} />
-            {label}
-          </label>
-        ))}
-      </div>
-      <p className="muted">Sus atajos de teclado siguen valiendo. Si dejas fija la hora del juego, su control sale siempre.</p>
       <h3>Columna</h3>
       <label>
         <input type="checkbox" checked={s.column} onChange={() => onChange({ column: !s.column })} />
@@ -81,8 +71,8 @@ export function LayoutTab({ settings: s, onChange }: { settings: Settings; onCha
         <button
           type="button"
           onClick={() => {
-            const { column, panelOrder, hiddenPanels, hiddenTools } = DEFAULTS;
-            onChange({ column, panelOrder, hiddenPanels, hiddenTools });
+            const { column, panelOrder, hiddenPanels } = DEFAULTS;
+            onChange({ column, panelOrder, hiddenPanels });
           }}
         >
           Restaurar disposición

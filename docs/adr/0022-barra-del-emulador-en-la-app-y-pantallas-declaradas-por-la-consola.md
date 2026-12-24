@@ -10,7 +10,8 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 
 ## Decisión
 
-- **La barra es de la app**, como la sala (ADR 0013): existe sin ROM, vale para cualquier juego y manda sobre el bucle del emulador, que ninguna funcionalidad ve. Lo que el jugador elige se guarda en la ventana (`localStorage`), para todos los juegos.
+- **Los controles del emulador (lo que en otros ADR es «la barra») son de la app**, como la sala (ADR 0013): existen sin ROM, valen para cualquier juego y mandan sobre el bucle del emulador, que ninguna funcionalidad ve. Lo que el jugador elige se guarda en la ventana (`localStorage`), para todos los juegos.
+- **Son cinco iconos encima de la columna** (`Toolbar.tsx`): volver a los juegos, estados, sonido, pantalla completa y opciones. Lo demás (velocidad, hora, volumen, pantallas, Ajustes, ocultar la columna) va en el panel de opciones. **Una hora fija o una velocidad distinta de 1× se leen junto a su icono**, sin abrirlo: nadie debe quedarse de noche o acelerado sin darse cuenta. Con la columna oculta, los iconos quedan en una tira vertical junto al juego.
 - **La información va en una sola columna, a la derecha, y el resto es para el juego.** Lo primero es «Dónde estás» (`Here.tsx`, `IN_HERE`): los salvajes, los objetos y el repelente constante (ADR 0065) o, en combate, solo el rival. Debajo, la sala. Nada va sobre el juego ni a su alrededor.
 - **En la sala, cada persona sale una vez**, tú la primera: su cara, dónde está y su equipo en miniatura; al pulsarla, su equipo entero y todo lo que se puede hacer con ella. Con más de cuatro, cada una en una línea: caben las ocho. Quién hay lo dice la app, que es la dueña de la sala (ADR 0013), y cada funcionalidad pone lo suyo de esa persona (`IN_ROOM`).
 - **El chat va al final de la sala, con su campo siempre a la vista.** Si no cabe todo, lo que se desplaza es «Dónde estás».
@@ -23,6 +24,8 @@ Para colocar las pantallas por separado hay que saber dónde está cada una dent
 
 ## Alternativas consideradas
 
+- **La barra de lado a lado, arriba:** era lo que había. Quitaba alto al juego, enseñaba siempre una decena de controles que casi no se tocan, y por eso se podían quitar uno a uno en Ajustes.
+- **Los iconos flotando sobre el juego con la columna oculta:** taparían la imagen o la pantalla táctil.
 - **Las disposiciones del propio núcleo** (melonDS DS tiene ocho): no dejan un reparto libre, cambiarlas pasa por el emulador y mezclan la colocación con el táctil.
 - **La barra como funcionalidad:** solo existiría con un juego cargado y necesitaría puertos nuevos para mandar sobre el motor.
 - **Un panel de la columna para cada cosa** (salvajes, objetos, rival): era lo que había. Alargaban la columna, mezclados con la sala y los amigos, y cada uno repetía el sitio.

@@ -1,4 +1,4 @@
-// Lo que el jugador elige en la barra y en la ventana Ajustes. Se recuerda entre sesiones, para todos los juegos.
+// Lo que el jugador elige en las opciones y en la ventana Ajustes. Se recuerda entre sesiones, para todos los juegos.
 import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type DayTime, type WideRatio } from '../engine/protocol';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
 import { THEMES, type ThemeId } from './themes';
@@ -25,8 +25,6 @@ export interface Settings extends Arrangement {
   panelOrder: readonly string[];
   /** Los paneles de la columna y lo de «Dónde estás» que no se quieren ver. */
   hiddenPanels: readonly string[];
-  /** Los controles quitados de la barra (`ToolId` de layout.ts). */
-  hiddenTools: readonly string[];
 }
 
 export const DEFAULTS: Settings = {
@@ -45,7 +43,6 @@ export const DEFAULTS: Settings = {
   theme: 'night',
   panelOrder: [],
   hiddenPanels: [],
-  hiddenTools: [],
 };
 
 const KEY = 'sslink.player';
@@ -69,7 +66,6 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   theme: (v) => THEMES.some((t) => t.id === v),
   panelOrder: isNames,
   hiddenPanels: isNames,
-  hiddenTools: isNames,
 };
 
 /** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */

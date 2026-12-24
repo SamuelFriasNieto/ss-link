@@ -6,7 +6,7 @@ beforeEach(() => window.localStorage.clear());
 const raw = (v: unknown) => window.localStorage.setItem('sslink.player', typeof v === 'string' ? v : JSON.stringify(v));
 
 /** Tema y disposición. */
-const looks = { theme: 'paper' as const, panelOrder: ['chat', 'room'], hiddenPanels: ['room'], hiddenTools: ['sound'] };
+const looks = { theme: 'paper' as const, panelOrder: ['chat', 'room'], hiddenPanels: ['room'] };
 
 test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas como siempre, y todo a la vista con el tema Noche', () => {
   expect(loadSettings(window.localStorage)).toEqual({
@@ -25,7 +25,6 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
     theme: 'night',
     panelOrder: [],
     hiddenPanels: [],
-    hiddenTools: [],
   });
 });
 
@@ -69,7 +68,6 @@ test.each<[string, unknown]>([
   ['panelOrder', 'chat'],
   ['panelOrder', ['chat', 3]],
   ['hiddenPanels', { room: true }],
-  ['hiddenTools', null],
 ])('un valor que no vale (%s: %s) vuelve al de fábrica sin afectar a los demás', (key, value) => {
   const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', wide: '16:10', column: false, ...looks };
   raw({ ...others, [key]: value });

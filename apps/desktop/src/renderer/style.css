@@ -192,95 +192,127 @@ body {
   accent-color: var(--accent);
 }
 
+/* Los iconos de encima de la columna. Con ella oculta, en vertical, en una tira junto al juego. */
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
-  padding: 10px 12px 0;
-  font-size: 13px; /* con la ventana de fábrica, la barra cabe en una línea */
+  width: 340px;
 }
 
-.toolbar button,
-.toolbar .control {
+.no-column .toolbar {
+  flex-direction: column;
+  align-items: stretch;
+  width: 44px;
+}
+
+.toolbar > button,
+.menu > button {
+  position: relative;
   display: flex;
   gap: 6px;
   align-items: center;
-  min-height: 36px;
-  padding: 0 10px;
-}
-
-.toolbar > button {
-  background: var(--panel);
-}
-
-.toolbar > button:hover {
-  background: var(--control-hover);
-}
-
-.toolbar .control {
-  background: var(--panel);
-  border-radius: 12px;
-}
-
-.toolbar .control select {
-  max-width: 150px;
-  padding: 3px 0;
-  background: var(--panel);
-  border-radius: 0;
-}
-
-.toolbar input[type='range'] {
-  width: 60px;
-  padding: 0;
-}
-
-.toolbar .menu {
-  anchor-name: --menu;
-  anchor-scope: --menu;
-  gap: 0;
-  padding: 0;
-}
-
-.toolbar .menu > button {
+  justify-content: center;
+  min-width: 40px; /* con «va a 4,5×» y «Mañana» a la vez, caben justos */
+  height: 36px;
+  padding: 0 9px;
   background: none;
+  color: var(--muted);
 }
 
-.toolbar .column-toggle {
-  margin-left: auto;
+.toolbar > button:not(:disabled):hover,
+.menu > button:hover,
+.menu > button[aria-expanded='true'] {
+  background: var(--panel);
+  color: var(--text);
 }
 
-.toolbar button[aria-pressed='true'] {
+.toolbar > button .icon,
+.menu > button .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.toolbar > button[aria-pressed='true'] {
   color: var(--warn);
 }
 
-/* Bajo su botón, alineado a la izquierda; si se sale de la ventana, a la derecha. */
+.no-column .load span {
+  display: none;
+}
+
+/* El número del hueco elegido, en la esquina del icono. */
+.menu > button small {
+  position: absolute;
+  right: 5px;
+  bottom: 1px;
+  font-size: 11px;
+}
+
+.options {
+  margin-left: auto;
+}
+
+/* La velocidad y la hora, cuando no son las de siempre. */
+.chip {
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.chip.warn {
+  color: var(--warn);
+}
+
+.no-column .options {
+  margin-left: 0;
+}
+
+.no-column .options > button {
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 44px;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 0;
+}
+
+.no-column .chip {
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+.menu {
+  anchor-name: --menu;
+  anchor-scope: --menu;
+}
+
+/* Bajo los iconos, con el borde derecho de la columna; con ella oculta, a la izquierda de la tira. */
 .popover {
   position: fixed;
   position-anchor: --menu;
-  position-try-fallbacks: flip-inline;
   z-index: 10;
   top: calc(anchor(bottom) + 8px);
-  left: anchor(left);
+  right: 12px;
+  bottom: 12px;
+  align-self: start;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  width: 280px;
+  width: 340px;
+  max-height: -webkit-fill-available;
   padding: 16px;
+  overflow: auto;
   background: var(--panel);
   border-radius: 14px;
   box-shadow: var(--shadow);
 }
 
-.popover label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.popover input[type='range'] {
-  flex: 1;
-  min-width: 0;
+.no-column .popover {
+  top: 12px;
+  right: calc(anchor(left) + 8px);
 }
 
 .popover p {
@@ -288,8 +320,69 @@ body {
   font-size: 12px;
 }
 
-.popover.states {
-  width: 320px;
+.popover button {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.popover .playing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.playing b {
+  font-size: 15px;
+}
+
+.popover .group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.popover .group + .group,
+.popover .playing + .group {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.popover label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 30px;
+}
+
+.popover label > span {
+  flex: none;
+  width: 122px;
+}
+
+/* Sus opciones son largas: más sitio, para que no se corten. */
+.popover .long > span {
+  width: auto;
+}
+
+.popover select,
+.popover input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.popover select {
+  padding-inline: 8px 4px;
+}
+
+.popover input[type='range'] {
+  padding: 0;
 }
 
 .popover .slots {
@@ -298,7 +391,7 @@ body {
   gap: 6px;
 }
 
-.toolbar .slots button {
+.popover .slots button {
   flex-direction: column;
   gap: 0;
   padding: 6px 2px;
@@ -310,61 +403,20 @@ body {
   font-size: 15px;
 }
 
-.toolbar .slots button[aria-pressed='true'] {
+.popover .slots button[aria-pressed='true'] {
   background: var(--picked);
-  color: var(--text);
 }
 
 .popover .actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: none;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   gap: 6px;
-}
-
-.toolbar .popover .actions button {
-  justify-content: center;
 }
 
 .popover .actions .undo {
-  grid-column: 1 / -1;
-}
-
-/* «Pantallas»: cada control, en su fila entera; los textos, a la misma anchura, para que los deslizadores se alineen. */
-.popover.screens {
-  width: 280px;
-}
-
-.popover.screens label > span {
-  flex: none;
-  width: 52px;
-}
-
-.toolbar .popover.screens select {
-  flex: 1;
-  min-width: 0;
-  max-width: none;
-  padding: 6px 10px;
-  background: var(--control);
-  border-radius: 10px;
-}
-
-.popover.times {
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  width: 250px;
-}
-
-.toolbar .times button {
-  justify-content: center;
-}
-
-.toolbar .times button[aria-pressed='true'] {
-  background: var(--picked);
-  color: var(--text);
-}
-
-.times > :first-child,
-.times > p {
+  grid-row: 2;
   grid-column: 1 / -1;
 }
 
@@ -377,13 +429,6 @@ body {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.status {
-  max-width: 155px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .update {
@@ -444,18 +489,22 @@ button.primary:not(:disabled):hover {
   outline-offset: 2px;
 }
 
+/* El juego (o la lista de juegos) a la izquierda, de arriba abajo; a la derecha, los iconos y la columna. */
 main {
   flex: 1;
-  display: flex;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  gap: 8px 12px;
   min-height: 0;
-  gap: 12px;
   padding: 12px;
+}
+
+main > :first-child {
+  grid-row: 1 / 3;
 }
 
 #game {
   position: relative;
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
   outline: none;
 }
@@ -568,7 +617,6 @@ main {
 }
 
 #side {
-  flex: none;
   width: 340px;
   display: flex;
   flex-direction: column;
@@ -578,11 +626,10 @@ main {
 
 /*
  * Oculta, la columna no ocupa sitio ni se ve, pero sigue montada. Sus diálogos (la pregunta de pareja) son fijos: no
- * los corta el desbordamiento y vuelven a ser visibles. El margen negativo se come el hueco entre el juego y ella.
+ * los corta el desbordamiento y vuelven a ser visibles. Su sitio es para los iconos.
  */
 #side.collapsed {
   width: 0;
-  margin-left: -12px;
   overflow: hidden;
   visibility: hidden;
 }

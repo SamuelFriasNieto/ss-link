@@ -20,17 +20,7 @@ function show(over: Partial<Settings> = {}) {
 const box = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement;
 const rows = () => screen.getAllByRole('listitem').map((li) => li.querySelector('label')!.textContent);
 
-test('la barra: cada control se quita y se vuelve a poner', () => {
-  const now = show();
-  expect(['Estados', 'Velocidad', 'Sonido', 'Hora', 'Pantalla completa', 'Pantallas', 'Columna'].map((n) => box(n).checked)).toEqual(Array(7).fill(true));
-  fireEvent.click(box('Sonido'));
-  fireEvent.click(box('Estados'));
-  expect(now().hiddenTools).toEqual(['sound', 'states']);
-  fireEvent.click(box('Sonido'));
-  expect(now().hiddenTools).toEqual(['states']);
-});
-
-test('la columna entera se oculta también desde aquí: su botón puede no estar en la barra', () => {
+test('la columna entera se oculta también desde aquí', () => {
   const now = show();
   fireEvent.click(box('Mostrar la columna'));
   expect(now().column).toBe(false);
@@ -68,7 +58,7 @@ test('los paneles se arrastran: pasan al sitio de aquel sobre el que están', ()
 });
 
 test('restaurar la disposición no toca los demás ajustes', () => {
-  const now = show({ panelOrder: ['room', 'here'], hiddenPanels: ['room'], hiddenTools: ['sound'], column: false, volume: 30, size: 70 });
+  const now = show({ panelOrder: ['room', 'here'], hiddenPanels: ['room'], column: false, volume: 30, size: 70 });
   fireEvent.click(screen.getByRole('button', { name: 'Restaurar disposición' }));
   expect(now()).toEqual({ ...DEFAULTS, volume: 30, size: 70 });
 });

@@ -37,6 +37,12 @@ beforeEach(() => {
   window.sslink = api;
 });
 
+const openOptions = () => fireEvent.click(screen.getByRole('button', { name: /^Opciones/ }));
+const openSettings = () => {
+  openOptions();
+  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+};
+
 test('si el motor cae, la ventana lo dice y se puede volver a cargar', async () => {
   render(<App />);
   await act(async () => crashed(3221225477));
@@ -288,7 +294,7 @@ test('el tema elegido se pone en la página y se recuerda', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
   expect(document.documentElement.dataset.theme).toBe('night');
-  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  openSettings();
   fireEvent.click(screen.getByRole('tab', { name: 'Tema' }));
   fireEvent.click(screen.getByRole('button', { name: 'Papel' }));
   expect(document.documentElement.dataset.theme).toBe('paper');
@@ -298,7 +304,7 @@ test('el tema elegido se pone en la página y se recuerda', async () => {
 test('Ajustes → Juego lleva los ajustes de las funcionalidades, si hay un juego cargado', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
-  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  openSettings();
   fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
   expect(screen.getByText('Carga un juego para ver sus ajustes.')).toBeTruthy();
   const { engine } = engineArrives();
@@ -327,9 +333,9 @@ describe('dónde estás, lo primero de la columna', () => {
     return { plugin, route, fight };
   };
 
-  test('la columna va a la derecha del juego', async () => {
+  test('a la derecha del juego, los iconos y debajo la columna', async () => {
     await start();
-    expect(Array.from(document.querySelector('main')!.children, (e) => e.id)).toEqual(['game', 'side']);
+    expect(Array.from(document.querySelector('main')!.children, (e) => e.id || e.className)).toEqual(['game', 'toolbar', 'side']);
   });
 
   test('sin juego no está; con él, no se ve hasta que tiene algo', async () => {
@@ -469,6 +475,7 @@ test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que
   await screen.findByText(/Servidor de salas sin configurar/);
   const side = document.querySelector('#side') as HTMLElement;
   expect(side.classList.contains('collapsed')).toBe(false);
+  openOptions();
   fireEvent.click(screen.getByRole('button', { name: 'Ocultar la columna' }));
   expect(side.classList.contains('collapsed')).toBe(true);
   expect(within(side).getByText(/Servidor de salas sin configurar/)).toBeTruthy();
@@ -499,7 +506,7 @@ test('la dificultad solo aparece en Ajustes → Juego y sigue los cambios de la 
   });
   publish('Hard');
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+  openSettings();
   fireEvent.click(screen.getByRole('tab', { name: 'Juego' }));
   publish('Hard');
   const panel = within(screen.getByRole('tabpanel'));
