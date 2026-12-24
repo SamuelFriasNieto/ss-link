@@ -41,7 +41,7 @@ test('con el núcleo propio, el aviso dice dónde están sus cambios y no que va
 });
 
 test('una ventana que abre vacía o rota no vale para repartir', () => {
-  expect(interfaceProblem('Cargar ROM\nSin ROM cargada\nSALA')).toBeNull();
+  expect(interfaceProblem('ss-link\nEmpieza a jugar')).toBeNull();
   expect(interfaceProblem('')).toMatch(/vacía/);
   expect(interfaceProblem('algo raro')).toMatch(/algo raro/);
 });

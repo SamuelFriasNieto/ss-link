@@ -1,8 +1,18 @@
 import type { UiChannel } from '@ss-link/core';
+import type { PartyMon } from '@ss-link/family-pokemon';
 import { PartyList, Person } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { HealResultMsg, StatusMsg, StatusPanelMessage } from '../messages';
 import { HealButton } from './HealButton';
+
+/** El equipo que trae un mensaje del canal, si trae uno: para enseñarlo sin el juego (la portada). */
+export function teamIn(m: unknown): PartyMon[] | undefined {
+  const party = typeof m === 'object' && m !== null && 'party' in m ? (m as StatusMsg).party : null;
+  return party && 'mons' in party ? party.mons : undefined;
+}
+
+/** Si, según un mensaje del canal, el jugador está libre en el mapa. Lo dice la cura (ADR 0063): sin ella no se sabe, y es que no. */
+export const freeIn = (m: unknown): boolean => typeof m === 'object' && m !== null && 'care' in m && (m.care === null || m.care === 'healthy');
 
 /**
  * Tú, la primera persona de la sala (ADR 0022): tu equipo en miniatura y, si el juego sabe hacerlo, el botón de curarlo

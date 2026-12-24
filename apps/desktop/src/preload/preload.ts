@@ -9,6 +9,8 @@ export interface RomRow {
   code?: string;
   missing: boolean;
   verified?: boolean;
+  /** Cuándo se guardó su partida por última vez; null si no hay. */
+  savedAt: number | null;
 }
 
 export interface LibraryApi {
@@ -23,7 +25,8 @@ export interface LibraryApi {
 export interface SslinkApi {
   library: LibraryApi;
   changeGame(): Promise<void>;
-  loadRom(path: string): Promise<void>;
+  /** Devuelve su id en la biblioteca. */
+  loadRom(path: string): Promise<string>;
   onEngineCrashed(cb: (code: number) => void): void;
   onAutoload(cb: (path: string) => void): void;
   /** Versión de la app, servidor de salas (null si no hay ninguno configurado) y, solo en desarrollo, sala en la que entrar al abrir (`--room`) y velocidad de la sesión (`--speed`). */

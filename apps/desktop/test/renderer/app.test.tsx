@@ -26,7 +26,7 @@ beforeEach(() => {
       accept: async () => null, remove: async () => {}, path: async () => '',
     },
     changeGame: async () => {},
-    loadRom: async () => {},
+    loadRom: async () => 'rom-1',
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: () => {},
     appInfo: async () => ({ version: '0.2.0', roomsUrl, joinRoom, speed: null }),
@@ -47,7 +47,7 @@ test('si el motor cae, la ventana lo dice y se puede volver a cargar', async () 
   render(<App />);
   await act(async () => crashed(3221225477));
   expect(screen.getByText(/El motor se ha cerrado inesperadamente \(código 3221225477\)/)).toBeTruthy();
-  expect(screen.getByText('Cargar ROM')).toBeTruthy();
+  expect(await screen.findByText('Empieza a jugar')).toBeTruthy();
 });
 
 test('la ventana avisa cuando hay una versión nueva lista', async () => {
@@ -56,16 +56,46 @@ test('la ventana avisa cuando hay una versión nueva lista', async () => {
   expect(screen.getByText(/La versión 0\.4\.0 está lista/)).toBeTruthy();
 });
 
-test('la sala se puede usar sin haber cargado ninguna ROM', async () => {
-  roomsUrl = 'ws://127.0.0.1:8787';
-  render(<App />);
-  expect(await screen.findByText('Crear sala')).toBeTruthy();
-});
-
 test('sin servidor de salas configurado, la ventana lo dice y todo lo demás sigue igual', async () => {
   render(<App />);
   expect(await screen.findByText(/Servidor de salas sin configurar/)).toBeTruthy();
-  expect(screen.getByText('Cargar ROM')).toBeTruthy();
+  expect(await screen.findByText('Empieza a jugar')).toBeTruthy();
+});
+
+describe('la sala desde la portada', () => {
+  const side = () => document.querySelector('#side') as HTMLElement;
+  const start = async () => {
+    roomsUrl = 'ws://127.0.0.1:8787';
+    render(<App />);
+    await screen.findByText('Crear sala');
+  };
+
+  test('crear y entrar con un código son dos botones; cada uno abre lo suyo y se cierra', async () => {
+    await start();
+    expect(side().className).toBe('collapsed');
+    fireEvent.click(screen.getByText('Tengo un código'));
+    expect(side().className).toBe('popup');
+    expect(within(side()).getByLabelText('Código de sala')).toBeTruthy();
+    expect(within(side()).queryByText('Crear sala')).toBeNull();
+    fireEvent.click(screen.getByText('Crear sala'));
+    expect(within(side()).queryByLabelText('Código de sala')).toBeNull();
+    expect(within(side()).getByRole('button', { name: 'Crear sala' })).toBeTruthy();
+    fireEvent.pointerDown(side());
+    expect(side().className).toBe('popup');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(side().className).toBe('collapsed');
+    fireEvent.click(screen.getByText('Crear sala'));
+    fireEvent.pointerDown(document.body);
+    expect(side().className).toBe('collapsed');
+  });
+
+  test('con un juego, la sala vuelve a la columna', async () => {
+    await start();
+    engineArrives().engine(sessionOf());
+    expect(side().className).toBe('');
+    expect(within(side()).getByText('Crear sala')).toBeTruthy();
+    expect(screen.queryByText('Tengo un código')).toBeNull();
+  });
 });
 
 /** WebSocket de mentira: guarda lo que manda la app y deja simular al servidor. */
@@ -85,6 +115,14 @@ class FakeWebSocket {
   close() {}
 }
 
+/** Desde la portada: el botón, el nombre y crear. */
+async function createRoom() {
+  fireEvent.click(await screen.findByText('Crear sala'));
+  const card = within(document.querySelector('#side') as HTMLElement);
+  fireEvent.change(card.getByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
+  fireEvent.click(card.getByText('Crear sala'));
+}
+
 test('con --room (desarrollo) la ventana entra sola en la sala, y recuerda nombre y código por si sales', async () => {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
@@ -92,6 +130,7 @@ test('con --room (desarrollo) la ventana entra sola en la sala, y recuerda nombr
   render(<App />);
   fireEvent.click(await screen.findByText('Salir'));
   expect(FakeWebSocket.last!.url).toContain('/rooms/PRUEBA?');
+  fireEvent.click(screen.getByText('Tengo un código'));
   expect((screen.getByLabelText('Tu nombre') as HTMLInputElement).value).toBe('Jugador A');
   expect((screen.getByLabelText('Código de sala') as HTMLInputElement).value).toBe('PRUEBA');
 });
@@ -108,8 +147,7 @@ test('la sala anuncia el juego del motor que arranca y lo retira si ese motor ca
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
-  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
-  fireEvent.click(screen.getByText('Crear sala'));
+  await createRoom();
   const ws = FakeWebSocket.last!;
   act(() => {
     ws.onopen?.({});
@@ -129,8 +167,7 @@ test('en la sala, sin juego cargado, hay chat: se envía a todos y llega lo que 
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
-  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
-  fireEvent.click(screen.getByText('Crear sala'));
+  await createRoom();
   expect(screen.queryByLabelText('Mensaje')).toBeNull();
   const ws = FakeWebSocket.last!;
   const ana = { id: 'a1', name: 'Ana', appVersion: '0.2.0', game: null };
@@ -197,8 +234,7 @@ async function withAna() {
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
-  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
-  fireEvent.click(screen.getByText('Crear sala'));
+  await createRoom();
   act(() => {
     FakeWebSocket.last!.onopen?.({});
     FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'welcome', you: 'p0', peers: [{ id: 'p1', name: 'Ana', appVersion: '0.2.0', game: null }] }) });
@@ -413,8 +449,7 @@ test('quien entra en la sala o sale se notifica sobre el juego, y sigue en el ch
   vi.stubGlobal('WebSocket', FakeWebSocket);
   roomsUrl = 'ws://127.0.0.1:8787';
   render(<App />);
-  fireEvent.change(await screen.findByLabelText('Tu nombre'), { target: { value: 'Samuel' } });
-  fireEvent.click(screen.getByText('Crear sala'));
+  await createRoom();
   const ws = FakeWebSocket.last!;
   const says = (m: unknown) => act(() => ws.onmessage?.({ data: JSON.stringify(m) }));
   const ana = { id: 'a1', name: 'Ana', appVersion: '0.2.0', game: null };
@@ -473,6 +508,7 @@ test('si en este juego no se puede ver a los demás, el motivo va al aviso de ar
 test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que sus diálogos salgan igual', async () => {
   render(<App />);
   await screen.findByText(/Servidor de salas sin configurar/);
+  engineArrives().engine(sessionOf());
   const side = document.querySelector('#side') as HTMLElement;
   expect(side.classList.contains('collapsed')).toBe(false);
   openOptions();

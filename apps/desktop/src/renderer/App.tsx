@@ -17,7 +17,9 @@ import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView } from './GameView';
 import { Here } from './Here';
+import { HomeRoom, type RoomForm } from './HomeRoom';
 import { Input } from './input';
+import { Camera, LastGameWatcher, saveLastGame } from './last-game';
 import { panelOrder } from './layout';
 import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
@@ -27,7 +29,7 @@ import { RoomCard } from './RoomCard';
 import { RoomChat } from './room-chat';
 import { linkRoomToEngine } from './room-link';
 import { frameSize, paintScreens, showFrame } from './screen';
-import { swap } from './screen-layout';
+import { mainScreen, swap } from './screen-layout';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { romError } from './rom-error';
 import { Selector } from './Selector';
@@ -53,7 +55,6 @@ const FEATURES = [...new Set([...[featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].f
 const FRIENDS_ON_MAP = 'friends-on-map';
 
 export function App() {
-  const picker = useRef<{open():void}>(null);
   const game = useRef<HTMLDivElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   const screens = useRef<SessionInfo['screens']>([]);
@@ -65,6 +66,10 @@ export function App() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<SessionInfo | null>(null);
+  /** Sin juego ni nada cargando, se ve la portada. */
+  const home = !session && !status;
+  /** En la portada, para qué está abierta la sala. */
+  const [roomForm, setRoomForm] = useState<RoomForm | null>(null);
   /** Funcionalidades con interfaz que están disponibles en el juego cargado. */
   const available = (id: string) => !!client && FEATURES.includes(id) && !!session?.features.some((f) => f.id === id && f.available);
   /** Lo que dice ahora alguna funcionalidad que está: por qué en este juego no puede (va al aviso de arriba). */
@@ -85,6 +90,8 @@ export function App() {
   const settings: Settings = devSpeed === null ? saved : { ...saved, speed: devSpeed };
   /** La proporción de la imagen que se está viendo (ADR 0064). */
   const [shownWide, setShownWide] = useState<number | null>(null);
+  /** La ROM cargada, en la biblioteca. */
+  const playing = useRef<string | null>(null);
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
   const { notices, notify, clear: clearNotices } = useNotices();
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
@@ -96,8 +103,8 @@ export function App() {
   const modal = settingsOpen || !!changing;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ controls, settingsOpen });
-  live.current = { controls, settingsOpen: modal };
+  const live = useRef({ controls, settingsOpen, shownWide });
+  live.current = { controls, settingsOpen: modal, shownWide };
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -136,7 +143,14 @@ export function App() {
     const sound = (audio.current = new Audio());
     const ack = () => client.send({ t: 'frame-ack' });
     const images = new FrameQueue<Extract<FromEngine, { t: 'frame' }>>(ack);
+    const camera = new Camera(() => {
+      const main = mainScreen(screens.current);
+      const canvas = canvases.current[main];
+      return canvas ? { canvas, ratio: live.current.shownWide ?? canvas.width / canvas.height } : null;
+    });
+    const last = new LastGameWatcher((id) => client.channel(id), camera);
     const subs = [
+      last,
       client.on('av', (m) => sound.start(m.av.sampleRate)),
       client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
       client.on('frame', (m) => images.push(m)),
@@ -149,6 +163,7 @@ export function App() {
         setSession((s) => s && { ...s, savedAt: m.at });
         if (saveFailed.current) setError(null);
         saveFailed.current = false;
+        if (playing.current) saveLastGame(window.localStorage, playing.current, last.at(m.at));
       }),
       client.on('states', ({ slots, canUndo }) => setSession((s) => s && { ...s, states: { slots, canUndo } })),
       ...FEATURES.map((id) =>
@@ -312,7 +327,6 @@ export function App() {
   }, [room, client]);
 
   function requestGame() {
-    if (!session) return picker.current?.open();
     if (saveFailed.current) return setError('No se pudo guardar la partida. Espera al siguiente guardado antes de cambiar de juego.');
     setChanging('confirm');
   }
@@ -339,8 +353,10 @@ export function App() {
     saveFailed.current = false;
     setSession(null);
     setStatus('Cargando…');
+    setRoomForm(null);
+    playing.current = null;
     try {
-      await window.sslink.loadRom(path);
+      playing.current = await window.sslink.loadRom(path);
       setLastRom(path);
       game.current?.focus();
     } catch (err) {
@@ -369,8 +385,8 @@ export function App() {
           {error}
         </p>
       )}
-      <main inert={modal} className={settings.column ? undefined : 'no-column'}>
-        {!session && !status ? <Selector ref={picker} api={window.sslink.library} play={load} /> : (
+      <main inert={modal} className={home ? 'home' : settings.column ? undefined : 'no-column'}>
+        {home ? <Selector api={window.sslink.library} play={load} /> : (
           <GameView
             screens={session?.screens ?? []}
             status={status}
@@ -387,7 +403,7 @@ export function App() {
         )}
         <Toolbar
           game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
-          loading={!!status}
+          home={home && (room?.client ? <HomeRoom room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
           settings={settings}
           onChange={change}
@@ -400,7 +416,7 @@ export function App() {
           onSettings={() => setSettingsOpen(true)}
         />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
-        <aside id="side" className={settings.column ? undefined : 'collapsed'}>
+        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : settings.column ? undefined : 'collapsed'}>
           {warnings.length > 0 && (
             <section className="game-warning">
               {warnings.map((w) => (
@@ -439,8 +455,9 @@ export function App() {
                     game={session?.label ?? null}
                     channel={(id) => (available(id) ? client!.channel(id) : null)}
                     hidden={settings.hiddenPanels}
-                    off={!!off}
+                    off={!!off && !home}
                     focusGame={() => game.current?.focus()}
+                    form={home ? roomForm : 'both'}
                   />
                 )
               );

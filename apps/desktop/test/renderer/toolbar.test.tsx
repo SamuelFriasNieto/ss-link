@@ -11,7 +11,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
   const focusGame = vi.fn();
   const all: ToolbarProps = {
     game: { label: 'SoulSilver', path: 'F:/juego.nds', savedAt: Date.now() - 5 * 60_000, keepsSound: true },
-    loading: false,
+    home: null,
     onPick: vi.fn(),
     settings: { ...DEFAULTS, ...settings },
     onChange,
@@ -43,16 +43,18 @@ describe('Toolbar: los iconos', () => {
     expect(onFullscreen).toHaveBeenCalledTimes(1);
   });
 
-  test('sin juego, solo cargar una ROM y las opciones', () => {
-    const { onPick } = show({ game: null, states: null });
-    expect(names()).toEqual(['Cargar ROM', 'Opciones']);
-    fireEvent.click(screen.getByText('Cargar ROM'));
-    expect(onPick).toHaveBeenCalledTimes(1);
+  test('sin juego, solo las opciones', () => {
+    show({ game: null, states: null });
+    expect(names()).toEqual(['Opciones']);
   });
 
-  test('mientras carga, no deja cargar otra', () => {
-    show({ game: null, states: null, loading: true });
-    expect((screen.getByRole('button', { name: 'Cargar ROM' }) as HTMLButtonElement).disabled).toBe(true);
+  test('en la portada, con lo de la sala delante, y sin la columna, que no hay', () => {
+    show({ game: null, states: null, home: <button type="button">Crear sala</button> }, { column: false });
+    expect(names()).toEqual(['Crear sala', 'Opciones']);
+    cleanup();
+    show({ game: null, states: null, home: <i /> });
+    openOptions();
+    expect(screen.queryByText('Ocultar la columna')).toBeNull();
   });
 
   test('en Opciones, el juego (y su ruta al pasar el ratón) y cuándo se guardó', () => {

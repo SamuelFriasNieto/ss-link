@@ -68,7 +68,7 @@ pnpm --filter @ss-link/desktop start
 
 (O abre la app instalada; las dos comparten partidas, así que no pueden estar abiertas a la vez.)
 
-Pulsa **Cargar ROM** y elige tu `.nds`. La próxima vez aparece el botón **Última ROM**. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
+Pulsa **Abrir archivo .nds** y elige tu ROM. La próxima vez, la portada enseña dónde guardaste y tu equipo: **Seguir jugando** continúa desde ahí, **Cambiar de ROM** elige otro archivo del mismo juego, y las carátulas de abajo son los demás juegos. Arriba a la derecha se crea una sala o se entra con un código. La app solo carga ROMs elegidas así (o con `--rom`): la ventana no puede pedir abrir otra ruta.
 
 Los controles de fábrica. Se cambian en **Ajustes → Controles** (teclado y mando):
 
@@ -137,7 +137,7 @@ Con HeartGold, SoulSilver, Platino, Diamante o Perla, en **Ajustes → Juego** e
 
 ### Jugar con un amigo (salas)
 
-En el panel **Sala**, escribe tu nombre y pulsa **Crear sala**: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él lo escribe y pulsa **Unirse**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código. Para copiarlo, púlsalo.
+En la portada, pulsa **Crear sala**, escribe tu nombre y créala: aparece un código de 6 caracteres (p. ej. `K7QX2M`) que le pasas a tu amigo. Él pulsa **Tengo un código**, lo escribe y pulsa **Unirse**. Con el juego abierto, lo mismo está en la columna, en **Sala**. La sala no depende del juego: puedes entrar antes de cargar la ROM y sigues dentro si cambias de juego. La app recuerda tu nombre y el último código, así que volver a vuestra sala es pulsar **Unirse**. Caben 8 jugadores; entra quien tenga el código. Para copiarlo, púlsalo.
 
 Cada persona sale una vez, tú la primera, con dónde está y su equipo en miniatura. Pulsa a un amigo y se abre debajo su equipo entero, con **Retar**, **Seguir** (una etiqueta y una flecha sobre el juego dicen dónde está) y **Emparejar**. Púlsate a ti para ver tu equipo; al lado está **Curar**. El chat va debajo.
 

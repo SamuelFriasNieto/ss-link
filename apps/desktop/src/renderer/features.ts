@@ -4,11 +4,11 @@ import { EncounterPanel, EncounterSettingsTab } from '@ss-link/feature-encounter
 import { ExpShare } from '@ss-link/feature-exp-share/ui';
 import { BattleSettings, FriendPanel, type FriendPanelProps } from '@ss-link/feature-friend-panel/ui';
 import { FollowButton, FriendsOnMapOverlay } from '@ss-link/feature-friends-on-map/ui';
-import { StatusPanel } from '@ss-link/feature-status-panel/ui';
+import { freeIn, StatusPanel, teamIn } from '@ss-link/feature-status-panel/ui';
 import type { Shows } from '@ss-link/family-pokemon/ui';
 import type { ComponentType } from 'react';
 import { ItemPanel } from '@ss-link/feature-item-panel/ui';
-import { WildPanel } from '@ss-link/feature-wild-panel/ui';
+import { placeIn, WildPanel } from '@ss-link/feature-wild-panel/ui';
 import { Repel } from '@ss-link/feature-repel/ui';
 
 export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
@@ -55,6 +55,13 @@ export const IN_HERE: Readonly<Record<string, HereUi>> = {
   'item-panel': ItemPanel as HereUi,
   repel: Repel as HereUi,
 };
+
+/** Lo que recuerda la portada de cada partida (`last-game.ts`): quién sabe el sitio, el equipo y si el mapa está libre (sin menús encima), y cómo se leen en sus mensajes. */
+export const ON_COVER = {
+  place: { id: 'wild-panel', read: placeIn },
+  team: { id: 'status-panel', read: teamIn },
+  free: { id: 'status-panel', read: freeIn },
+} as const;
 
 /** Encima del juego, dentro de su hueco (también a pantalla completa), por id: lo que dibujan las funcionalidades (ADR 0048). */
 export const OVER_GAME: Readonly<Record<string, OverGameUi>> = {

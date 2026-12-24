@@ -58,6 +58,21 @@ function Code({ code }: { code: string }) {
   );
 }
 
+/** Cómo está la sala y quién más hay, al día. */
+export function useRoom(room: RoomView | null): { state: RoomState; peers: RoomPeer[] } {
+  const [state, setState] = useState<RoomState>(room?.state ?? { s: 'out' });
+  const [peers, setPeers] = useState<RoomPeer[]>(room?.peers ?? []);
+  useEffect(() => {
+    if (!room) return;
+    const subs = [room.onState(setState), room.onPeers(setPeers)];
+    // Lo que cambie entre el primer dibujo y la suscripción no llega por onState: se vuelve a leer.
+    setState(room.state);
+    setPeers(room.peers);
+    return () => subs.forEach((s) => s.dispose());
+  }, [room]);
+  return { state, peers };
+}
+
 /** Con más personas que estas, contándote, cada una va en una línea: así caben las 8. */
 const ROOMY = 4;
 
@@ -71,26 +86,18 @@ export interface RoomPanelProps {
   you?(compact: boolean): ReactNode;
   /** Los demás, con lo que sabe tu juego de ellos. Se monta también fuera de la sala: sus diálogos tienen que salir. */
   friends?(people: RoomPerson[], compact: boolean): ReactNode;
+  /** Qué se puede hacer fuera de la sala: crear una, entrar con un código, las dos cosas (de fábrica) o, con null, nada. */
+  form?: 'both' | 'create' | 'join' | null;
   /** El chat, abajo. */
   chat?: ReactNode;
 }
 
 /** La tarjeta de la sala: cada persona una vez, tú la primera, y el chat (ADR 0022). Quién hay lo dice la sala. */
-export function RoomPanel({ room, appVersion, store, game, you, friends, chat }: RoomPanelProps) {
-  const [state, setState] = useState<RoomState>(room?.state ?? { s: 'out' });
-  const [peers, setPeers] = useState<RoomPeer[]>(room?.peers ?? []);
+export function RoomPanel({ room, appVersion, store, game, you, friends, form = 'both', chat }: RoomPanelProps) {
+  const { state, peers } = useRoom(room);
   const [name, setName] = useState(() => store.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState(() => store.getItem(ROOM_KEY) ?? '');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!room) return;
-    const subs = [room.onState(setState), room.onPeers(setPeers)];
-    // Lo que cambie entre el primer dibujo y la suscripción no llega por onState: se vuelve a leer.
-    setState(room.state);
-    setPeers(room.peers);
-    return () => subs.forEach((s) => s.dispose());
-  }, [room]);
 
   const enter = (target: string) => {
     if (!room) return;
@@ -124,18 +131,22 @@ export function RoomPanel({ room, appVersion, store, game, you, friends, chat }:
         {friends ? friends(people, compact) : people.map((p) => <Person key={p.id} name={p.name} where={p.game ?? 'Sin juego'} note={p.note} compact={compact} />)}
       </div>
       {!room && <p className="muted">Servidor de salas sin configurar: la app funciona igual, pero sin jugar con amigos.</p>}
-      {room && outside && (
-        <div className="room-form">
-          <label>
+      {room && outside && form && (
+        <div key={form} className={`room-form ${form}`}>
+          <label className="room-name">
             Tu nombre
-            <input value={name} onChange={(e) => setName(e.target.value)} />
+            <input autoFocus={form !== 'both' && !(form === 'join' && name)} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <button className="primary" onClick={() => enter(newRoomCode())}>Crear sala</button>
-          <label>
-            Código de sala
-            <input value={code} maxLength={9} onChange={(e) => setCode(e.target.value)} />
-          </label>
-          <button onClick={() => enter(code)}>Unirse</button>
+          {form !== 'join' && <button className="primary" onClick={() => enter(newRoomCode())}>Crear sala</button>}
+          {form !== 'create' && (
+            <>
+              <label>
+                Código de sala
+                <input autoFocus={form === 'join' && !!name} value={code} maxLength={9} onChange={(e) => setCode(e.target.value)} />
+              </label>
+              <button className={form === 'join' ? 'primary' : undefined} onClick={() => enter(code)}>Unirse</button>
+            </>
+          )}
         </div>
       )}
       {status(state) && <p className={state.s === 'refused' ? 'error' : 'muted'}>{status(state)}</p>}

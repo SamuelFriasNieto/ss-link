@@ -22,7 +22,7 @@ beforeEach(() => {
       accept: async () => null, remove: async () => {}, path: async () => '',
     },
     changeGame: async () => {},
-    loadRom: async () => {},
+    loadRom: async () => 'rom-1',
     onEngineCrashed: (cb) => void (crashed = cb),
     onAutoload: (cb) => void (autoload = cb),
     appInfo: async () => ({ version: '0.3.0', roomsUrl: null, joinRoom: null, speed: devSpeed }),
@@ -438,6 +438,14 @@ describe('estados de guardado', () => {
 });
 
 describe('la partida y los ajustes', () => {
+  test('en cada guardado se recuerda dónde estabas y tu equipo, para la portada', async () => {
+    const e = await playing(sessionOf({ features: [{ id: 'wild-panel', name: 'Salvajes', available: true }] }));
+    await act(async () => e.engine({ t: 'plugin', id: 'wild-panel', msg: { place: 'Ruta 201', groups: [], period: 'day', dex: null } }));
+    expect(window.localStorage.getItem('sslink.last.rom-1')).toBeNull();
+    await act(async () => e.engine({ t: 'saved', at: 1234 }));
+    expect(JSON.parse(window.localStorage.getItem('sslink.last.rom-1')!)).toMatchObject({ at: 1234, place: 'Ruta 201' });
+  });
+
   test('cuándo se guardó: al cargar, y en cada guardado', async () => {
     const e = await playing(sessionOf({ savedAt: Date.now() - 2 * 24 * 3600_000 }));
     openOptions();
