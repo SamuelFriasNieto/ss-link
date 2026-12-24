@@ -49,7 +49,6 @@ export function Toolbar(p: ToolbarProps) {
     <header className="toolbar" inert={p.inert} {...toGame.root}>
       <Game {...p} />
       {shown('states') && <States states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
-      <span className="divider" />
       {shown('speed') && (
         <label className="control" title="Velocidad del juego (teclas , y .)">
           <SpeedIcon />

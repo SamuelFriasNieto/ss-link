@@ -91,7 +91,7 @@ export function RoomPanel({ room, appVersion, store }: { room: RoomView | null; 
             Tu nombre
             <input value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          <button onClick={() => enter(newRoomCode())}>Crear sala</button>
+          <button className="primary" onClick={() => enter(newRoomCode())}>Crear sala</button>
           <label>
             Código de sala
             <input value={code} maxLength={9} onChange={(e) => setCode(e.target.value)} />

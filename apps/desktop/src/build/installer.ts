@@ -35,6 +35,7 @@ export function notices(o: { version: string; repoUrl: string; core: { version: 
     `  ${o.core.source}`,
     '- Koffi, de Niels Martignène. Licencia MIT (koffi-LICENSE.txt). https://koffi.dev/',
     '- React, de Meta. Licencia MIT (react-LICENSE.txt). https://react.dev/',
+    '- M PLUS Rounded 1c, la letra de la ventana, de The M+ FONTS Project Authors. Licencia SIL OFL 1.1 (m-plus-rounded-LICENSE.txt). https://mplusfonts.github.io/',
     '- Squirrel.Windows, que instala y actualiza la app. Licencia MIT (squirrel-LICENSE.txt). https://github.com/Squirrel/Squirrel.Windows',
     '- Electron y Chromium (electron-LICENSE.txt y chromium-LICENSES.html). https://www.electronjs.org/',
     '',
