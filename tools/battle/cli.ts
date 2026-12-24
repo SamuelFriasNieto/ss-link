@@ -74,6 +74,7 @@ async function main() {
   const onlyReads = continueFlag !== undefined;
   if (onlyReads && (search || exp !== null)) return console.log('No disponible en este juego: --buscar y --exp cambian el equipo con funciones del juego, y aquí el motor solo lee');
   const facing = ['UP', 'DOWN', 'LEFT', 'RIGHT'].indexOf(walk);
+  Player.draws = !!shots;
   const opened = onlyReads ? await Reader.open(rom, sav, { ...SAGE, facing, flag: continueFlag }) : new Player('A', rom, sav);
   const p = opened as Playing;
   console.log(`juego: ${await opened.label}${difficulty ? ` · dificultad ${difficulty}, a solas` : ''}`);
