@@ -353,7 +353,8 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
     const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
     if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
     if (room.time - last < 400 || (room.left && i % 6 < 5)) {
-      const taps = target ? [[64, 45], [64, 45], target(), [64, 110]] : [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]];
+      // El último toque es él mismo, por si le ha tocado un movimiento que lo pide.
+      const taps = target ? [[64, 45], [64, 45], target(), [64, 110], [190, 110]] : [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]];
       for (const p of taps as Point[]) if (fighting()) await room.tap(p);
       // Sin el otro no se sabe si avanza: por si ha entrado en un menú, que puede tener otro encima.
       for (let n = 0; room.left && n < 3; n++) await room.press('B', 40);
@@ -371,17 +372,19 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
 type Sides = { foes?: BattleSide[]; player?: BattleSide };
 
 /**
- * Quién ha ido saliendo al campo en cada bando, según `BATTLE`: los dos rivales y tu bando. Sin los ratos sin nadie: el
- * anfitrión no los marca si con ese acaba el combate.
+ * Quién ha ido saliendo al campo en cada bando, según `BATTLE`: los rivales (dos bandos si son dos entrenadores) y el tuyo.
+ * Solo quién entra: cuándo se queda un sitio vacío no lo ven los dos juegos a la vez.
  */
 class Appearances {
   readonly sides: string[][] = [[], [], []];
+  private readonly before: number[][] = [[], [], []];
   constructor(private readonly p: Player) {}
   async look(): Promise<void> {
     const { foes = [], player } = await this.p.ask<Sides>({ op: 'battle' });
     [foes[0], foes[1], player].forEach((side, i) => {
-      const now = side?.active.join() ?? '';
-      if (now && now !== this.sides[i].at(-1)) this.sides[i].push(now);
+      const now = side?.active ?? [];
+      this.sides[i].push(...now.filter((slot) => !this.before[i].includes(slot)).map(String));
+      if (now.length) this.before[i] = now;
     });
   }
 }
@@ -497,10 +500,11 @@ async function scenario(name: string): Promise<void> {
       await p.ask({ op: 'set', slot: 1, what: 163, value: 1 });
     }
     if (name === 'relevo') {
-      // Rayo Hielo de primer movimiento (54, y sus PP en el 58) y nivel de sobra: el combate acaba, y nadie es inmune.
+      // Nivel de sobra y los cuatro movimientos, Rayo Hielo (del 54 al 57, y sus PP del 58 al 61): cualquier toque ataca, y
+      // nadie es inmune.
       for (const p of [a, b]) for (const slot of [0, 1]) {
         await p.ask({ op: 'exp', slot, exp: 800_000 });
-        for (const [what, value] of [[54, 58], [58, 15]]) await p.ask({ op: 'set', slot, what, value });
+        for (let i = 0; i < 4; i++) for (const [what, value] of [[54 + i, 58], [58 + i, 15]]) await p.ask({ op: 'set', slot, what, value });
       }
     }
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
