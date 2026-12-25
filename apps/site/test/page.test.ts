@@ -42,6 +42,12 @@ describe('lo que carga', () => {
   });
 });
 
+test('la tira dice los juegos y no los idiomas: la app está hecha para todos, y los probados se cuentan en las preguntas', () => {
+  expect(all('.games li').map(text)).toEqual(['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla']);
+  const answer = all('.faq details').find((d) => text(d).includes('otro idioma'))!;
+  expect(text(answer)).toContain('en español o en inglés');
+});
+
 describe('la descarga y los enlaces', () => {
   test('cada botón de descargar es un enlace normal al instalador de la última versión', () => {
     const buttons = all('[data-download]');

@@ -730,18 +730,9 @@ html:not(.painted) :is(.slot, #flight) > .moving {
   display: contents;
   list-style: none;
 }
-.games li {
-  display: grid;
-  gap: calc(0.25 * var(--u));
-}
 .games em {
   font-size: calc(2.8 * var(--u));
   line-height: 1.05;
-}
-.games small {
-  color: var(--on-brand-soft);
-  font-size: max(11.5px, calc(0.95 * var(--u)));
-  font-weight: 500;
 }
 
 /* La historia, quieta: los capítulos uno debajo de otro, cada uno con su escena al lado. */
