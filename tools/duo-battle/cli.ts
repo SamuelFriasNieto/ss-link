@@ -4,6 +4,7 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-battle -- <rom A> <copia A.sav> [<rom B> <copia B.sav>] [opciones]
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
+//     uno-caido y uno-caido-b (y salvaje-caido): se gana con el equipo entero de A, o de B, debilitado, y vuelve al mapa con 1 PS (#337).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
 //     relevo: un entrenador solo con muchos Pokémon, al que se le vacía un lado (#317).
 //     salvaje, salvaje-huir y salvaje-perder: los salvajes en pareja (ADR 0050), andando por la hierba de la ruta donde está
@@ -173,6 +174,7 @@ async function wildScenario(name: string): Promise<void> {
         for (const [what, value] of [[54, 75], [58, 25]]) await p.ask({ op: 'set', slot: 0, what, value });
       }
     }
+    if (name === 'salvaje-caido') await oneFallen(a, b);
     if (name === 'salvaje-perder') {
       // Solo el primero en pie, con 1 PS y Gruñido de primer movimiento: caen sin tocar a los salvajes.
       for (const p of [a, b]) {
@@ -292,6 +294,7 @@ async function wildScenario(name: string): Promise<void> {
       }
     }
     for (const i of [0, 1]) check(after[i].run === before[i].run && after[i].mons.map((m) => m.pid).join() === before[i].mons.map((m) => m.pid).join(), `${'AB'[i]} sigue con su ficha y sus ${before[i].mons.length} Pokémon (ahora ${after[i].mons.length})`);
+    if (name === 'salvaje-caido') checkStood(a, after[0]);
     const whereB = await b.ask<{ map: number; x: number; z: number } | null>({ op: 'where' });
     if (name === 'salvaje-perder') check(whereB !== null && whereB.map !== startB.map, `B está en el Centro Pokémon (${JSON.stringify(whereB)})`);
     else check(whereB?.map === startB.map && whereB.x === startB.x && whereB.z === startB.z, `B sigue donde estaba (${JSON.stringify(whereB)})`);
@@ -482,6 +485,20 @@ async function checkSaves(players: Player[], after: Save[]): Promise<void> {
 /** Hacia dónde se mira al andar con esa tecla, como lo numera el juego. */
 const facingOf = (key: string): number => ['UP', 'DOWN', 'LEFT', 'RIGHT'].indexOf(key);
 
+/**
+ * Que ganen con el equipo entero de `falls` debilitado: el único que tiene en pie, con 1 PS, usa Autodestrucción (120), y el
+ * de `wins` gana con Llave Vital (233), que siempre va la última.
+ */
+async function oneFallen(falls: Player, wins: Player): Promise<void> {
+  const { mons } = await falls.ask<Save>({ op: 'save' });
+  for (const slot of mons.keys()) await falls.ask({ op: 'set', slot, what: HP, value: slot ? 0 : 1 });
+  await wins.ask({ op: 'exp', exp: 200_000 });
+  for (const [p, move] of [[falls, 120], [wins, 233]] as const) for (const [what, value] of [[54, move], [58, 5]]) await p.ask({ op: 'set', slot: 0, what, value });
+}
+
+/** Quien ha ganado sin nadie en pie vuelve al mapa con el primero a 1 PS y los demás como estaban. */
+const checkStood = (p: Player, { mons }: Save) => check(mons.map((m) => m.hp).join() === mons.map((_, i) => (i ? 0 : 1)).join(), `${p.name} vuelve con el primero a 1 PS (${mons.map((m) => m.hp)})`);
+
 async function scenario(name: string): Promise<void> {
   const SAGE = required(data.roles.approaching);
   const walk = SAGE.walk ?? 'UP';
@@ -508,6 +525,7 @@ async function scenario(name: string): Promise<void> {
       }
     }
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
+    if (name.startsWith('uno-caido')) await (name.endsWith('-b') ? oneFallen(b, a) : oneFallen(a, b));
     if (name === 'tope-pareja') {
       for (const p of [a, b]) {
         await p.ask({ op: 'code' });
@@ -557,7 +575,7 @@ async function scenario(name: string): Promise<void> {
       return;
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: required(data.roles.defeat).trainer });
-    if (name === 'uno') await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer });
+    if (name.startsWith('uno')) await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer });
     if (hard) await a.ask({ op: 'foes', trainer: required(data.roles.boss).trainer });
     if (name === 'relevo') await a.ask({ op: 'foes', trainer: required(data.roles.many).trainer });
     const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
@@ -644,7 +662,10 @@ async function scenario(name: string): Promise<void> {
     console.log(`      PS de A: ${before[0].mons.map((m) => m.hp)} → ${after[0].mons.map((m) => m.hp)} · de B: ${before[1].mons.map((m) => m.hp)} → ${after[1].mons.map((m) => m.hp)} · dinero: ${before[0].money} → ${after[0].money}, ${before[1].money} → ${after[1].money}`);
     const mon = (m: Save['mons'][number]) => `especie ${m.species} nivel ${m.level} (${m.exp} puntos; ${m.moves})`;
     [a, b].forEach((p, i) => console.log(`      ${p.name}: ${before[i].mons.slice(0, 2).map(mon).join(', ')}\n       → ${after[i].mons.slice(0, 2).map(mon).join(', ')} · ${JSON.stringify(p.outcome)}`));
-    if (won) check([0, 1].every((i) => after[i].mons.some((m, n) => m.exp > before[i].mons[n].exp) && after[i].money > before[i].money), 'los dos ganan experiencia y dinero');
+    // Al que cae entero le toca el dinero; experiencia, solo si aún estaba en pie al caer el rival.
+    const fallen = name.startsWith('uno-caido') ? (name.endsWith('-b') ? 1 : 0) : null;
+    if (fallen !== null) checkStood([a, b][fallen], after[fallen]);
+    if (won) check([0, 1].every((i) => (i === fallen || after[i].mons.some((m, n) => m.exp > before[i].mons[n].exp)) && after[i].money > before[i].money), 'los dos ganan experiencia y dinero');
     [a, b].forEach((p, i) => check(told(p.outcome) === real(before[i], after[i]), `${p.name}: lo que cuenta (${told(p.outcome)}) es lo que gana cada uno (${real(before[i], after[i])})`));
     if (name === 'subir') {
       check(after.every((s) => s.mons[0].level === CHIKORITA.level && s.mons[0].species === CHIKORITA.evolved), 'los dos suben de nivel y evolucionan');

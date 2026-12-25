@@ -1276,7 +1276,6 @@ export class Duel implements DuoBattle {
     const exp = intact ? this.earned() : [];
     if (won && intact) this.pay();
     this.finish(won ? 'won' : 'lost', won && intact ? this.prize : 0, levels, caught, exp);
-    if (won) this.chores.push(() => this.standUp());
     yield* this.release();
   }
 
@@ -1431,16 +1430,6 @@ export class Duel implements DuoBattle {
     if (!save) return;
     if (this.gains?.doublesPrize()) this.prize *= 2;
     this.w32(save.profile + this.deps.program.profile.money, Math.min(MAX_MONEY, this.u32(save.profile + this.deps.program.profile.money) + this.prize));
-  }
-
-  /** Si han ganado pero no le queda nadie en pie, el primero se queda con 1 PS: no hay quien lo lleve al Centro Pokémon. */
-  private *standUp(): Script {
-    const mons = this.partyMons();
-    const first = mons.findIndex((m) => m !== null && !m.egg);
-    const save = this.deps.save();
-    if (!save || first < 0 || mons.some((m) => m !== null && !m.egg && m.hp > 0)) return;
-    this.w32(this.program!.slots, 1);
-    yield* this.call(this.ready().fn.setMon, [save.party + PARTY.mons + first * PARTY.mon, this.deps.program.monData.hp, this.program!.slots]);
   }
 
   private *teach(pid: number, move: number, instead: number): Script {

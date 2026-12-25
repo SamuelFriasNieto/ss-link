@@ -18,7 +18,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 - **El conector:** ocho funciones de comunicación del juego se sustituyen. Lo que manda va a una cola y lo que llega se lo entrega el juego a sí mismo. Sin un combate en pareja contestan lo mismo que el juego sin conexión.
 - **La espera:** todos los combates de la historia pasan por un sitio. Ahí se retienen los de entrenador hasta que se decide si son a solas.
-- **El cierre:** antes de que el juego copie el resultado a la partida, se le pone delante lo que esa partida ya tenía, con sus Pokémon que han luchado al día. No añade ni quita ninguno. Además se guarda una copia antes de empezar y, si la ficha o quiénes son los Pokémon no coinciden al volver, se restaura.
+- **El cierre:** antes de que el juego copie el resultado a la partida, se le pone delante lo que esa partida ya tenía, con sus Pokémon que han luchado al día. No añade ni quita ninguno. Si se gana sin nadie en pie, el primero se queda con 1 PS, antes de volver al mapa: HG/SS se cuelga si no hay quien siga al jugador. Además se guarda una copia antes de empezar y, si la ficha o quiénes son los Pokémon no coinciden al volver, se restaura.
 
 **Ninguna dirección del juego está escrita.** Las funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`packages/engines/pokemon-gen4/src/testing/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`, del sistema `nds`, que también guarda la búsqueda por huella: sirven a cualquier juego de DS).
 
