@@ -2,6 +2,24 @@
   "world": "unova",
   "maps": 427,
   "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600", "flags": "0x2037C", "outbreak": "0x21B30", "repel": "0x21B31" },
+  "cartridge": {
+    "second": "0x24000", "copySize": "0x23F9C",
+    "footer": { "at": "0x23F00", "sums": "0x8C", "count": "0x8C", "length": "0x90", "crc": "0x9A" },
+    "blocks": [
+      { "index": 25, "at": "0x18400", "size": "0x9C0" }, { "index": 27, "at": "0x19400", "size": "0x68" }, { "index": 33, "at": "0x1C100", "size": "0x658" },
+      { "index": 45, "at": "0x20100", "size": "0x3EC" }, { "index": 52, "at": "0x21200", "size": "0xEC" }
+    ]
+  },
+  "story": {
+    "id": "bw", "editions": { "20": "white", "21": "black" }, "trainerFlag": 1420, "badges": "0x21204",
+    "profile": { "name": "0x19404", "nameChars": 8, "trainerId": "0x19414", "edition": "0x1941F" },
+    "card": { "at": "0x1C700", "size": 88, "dates": "0x1C704", "last": "0x1C724", "shine": "0x1C738", "newShine": 240 },
+    "vars": { "at": "0x20100", "first": 16384 },
+    "bag": {
+      "items": { "at": "0x18400", "slots": 310 }, "key": { "at": "0x188D8", "slots": 83 }, "machines": { "at": "0x18A24", "slots": 109 },
+      "medicine": { "at": "0x18BD8", "slots": 48 }, "berries": { "at": "0x18C98", "slots": 64 }
+    }
+  },
   "location": "0x1C0",
   "field": "0x20",
   "fieldCamera": "0xA4",
