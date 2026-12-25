@@ -52,5 +52,5 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (existsSync(file)) throw new Error(`Ya existe ${file}`);
   writeFileSync(file, `${JSON.stringify(version, null, 2)}\n`);
   console.log(`packages/engines/${engine}/versions/${version.id}.json`);
-  console.log('Rellena las direcciones (README, "Cómo encontrar direcciones") y solo entonces regístrala en src/versions/index.ts.');
+  console.log('Rellena las direcciones (docs/herramientas.md, "Cómo encontrar direcciones") y solo entonces regístrala en src/versions/index.ts.');
 }

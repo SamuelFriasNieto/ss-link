@@ -1,31 +1,31 @@
-name: Algo no va
-description: La app falla o hace algo que no debería.
+name: Something is wrong
+description: The app crashes or does something it shouldn't.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Gracias por contarlo. Esto lo puede leer cualquiera: no adjuntes ROMs ni partidas, ni pongas el código de tu sala.
+        Thanks for telling us. You can write in English or Spanish. Anyone can read this: don't attach ROMs or saves, and don't include your room code.
   - type: textarea
     id: what
     attributes:
-      label: Qué pasa
-      description: Lo que ves, y lo que esperabas ver. Si tienes una captura, arrástrala aquí.
+      label: What happens
+      description: What you see, and what you expected to see. If you have a screenshot, drag it here.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Cómo se llega a ello
-      description: Qué estabas haciendo, paso a paso. Si no siempre pasa, dilo.
+      label: How to get there
+      description: What you were doing, step by step. If it doesn't always happen, say so.
   - type: textarea
     id: diagnostics
     attributes:
-      label: El diagnóstico
-      description: En la app, Ajustes → Diagnóstico → Copiar, con el juego abierto. Lleva la versión de la app y del juego, y nada personal.
+      label: Diagnostics
+      description: In the app, Ajustes (settings) → Diagnóstico (diagnostics) → Copiar (copy), with the game open. It includes the app and game versions, and nothing personal.
       render: text
   - type: input
     id: windows
     attributes:
-      label: Tu Windows
+      label: Your Windows version
       placeholder: Windows 11

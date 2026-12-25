@@ -29,7 +29,7 @@ try {
     const address = `0x${(BASE + at).toString(16).toUpperCase().padStart(8, '0')}`;
     console.log(`  ${address}  ${views.map((v) => read(v, at)).join(' → ')}`);
   }
-  if (found.length > 0 && found.length <= SHOWN) console.log('Para hacerla estable: python tools/chains.py <carpeta> <volcado>:<dirección> … (README, «Cómo encontrar direcciones»).');
+  if (found.length > 0 && found.length <= SHOWN) console.log('Para hacerla estable: python tools/chains.py <carpeta> <volcado>:<dirección> … (docs/herramientas.md, «Cómo encontrar direcciones»).');
 } catch (err) {
   console.error((err as Error).message);
   process.exit(1);

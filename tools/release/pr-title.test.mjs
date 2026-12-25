@@ -21,5 +21,5 @@ describe('el título del PR, que al unir con squash es el commit en main y la l�
     ['sin descripción', 'fix(desktop): '],
     ['ámbito vacío', 'fix(): la versión'],
     ['vacío', ''],
-  ])('no vale (%s): %s', (_, title) => expect(titleProblem(title)).toMatch(/tipo\(ámbito\): descripción/));
+  ])('no vale (%s): %s', (_, title) => expect(titleProblem(title)).toMatch(/type\(scope\): description/));
 });

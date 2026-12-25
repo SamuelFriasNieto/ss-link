@@ -19,6 +19,6 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
 
 `src/testing.ts` tiene las ayudas de `tools/` con los nombres de las de `pokemon-gen4`; las que faltan se declaran con su motivo, y `tools/engines.ts` no compila si falta alguna.
 
-No hace falta tener partida: `tools/headless/plan-blanco-negro.json` la fabrica desde un cartucho vacío (README, «Partidas para las pruebas»). Queda en la Ruta 1, con Tepig, la Pokédex, Poké Balls y la hierba al norte.
+No hace falta tener partida: `tools/headless/plan-blanco-negro.json` la fabrica desde un cartucho vacío (`docs/herramientas.md`, «Partidas para las pruebas»). Queda en la Ruta 1, con Tepig, la Pokédex, Poké Balls y la hierba al norte.
 
 Comprobado en `IRAS` e `IRBS`: `headless` (Ruta 1, Pueblo Arcilla, dentro del laboratorio, de vuelta y tras reiniciar), `states`, y una sala de Blanco con Negro. En `IRAS`, además, una sala con SoulSilver y la hora fija de la consola.
