@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { encodePartyPk4 } from '../gen4/pk4';
 import { crypt, shuffle } from '../pk45';
 import { partyMon } from '../testing';
-import { decodePartyPk5, encodePartyPk5, PK5_PARTY_SIZE } from './pk5';
+import { decodePartyPk5, encodePartyPk5, monCare5, PK5_PARTY_SIZE } from './pk5';
 
 const snivy = partyMon({
   generation: 5,
@@ -88,6 +88,15 @@ describe('PK5', () => {
       crypt(raw, 0x88, PK5_PARTY_SIZE, snivy.pid);
       expect(decodePartyPk5(raw)).toBeNull();
     });
+  });
+
+  test('lo que cura un Centro Pokémon', () => {
+    const raw = encodePartyPk5(snivy);
+    crypt(raw, 0x88, PK5_PARTY_SIZE, snivy.pid);
+    raw[0x88] = 8; // envenenado
+    crypt(raw, 0x88, PK5_PARTY_SIZE, snivy.pid);
+    expect(monCare5(raw)).toEqual({ egg: false, hp: 18, maxHp: 20, status: 8, moves: [{ id: 33, pp: 35, ppUps: 0 }, { id: 559, pp: 5, ppUps: 0 }] });
+    expect(monCare5(new Uint8Array(PK5_PARTY_SIZE).fill(3))).toBeNull();
   });
 
   test('un PK4 no lo es, por su tamaño', () => {

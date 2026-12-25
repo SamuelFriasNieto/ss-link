@@ -1,4 +1,4 @@
-import { CapabilityRegistry, EventBus, MemoryView, PortRegistry, ROM, type CoreEvents, type RomReader } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, MEMORY, type Memory, MemoryView, PortRegistry, ROM, type CoreEvents, type RomReader } from '@ss-link/core';
 import { gen5Engine } from '../index';
 import { loadVersions } from '../versions';
 
@@ -46,6 +46,18 @@ export function play(code: string, rom: RomReader, start: Live = {}) {
   const memory = () => new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw);
   gen5Engine.activate({ rom: identity, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory }, match);
   return { capabilities, go: (live: Live) => void (raw = fakeMemory(live)) };
+}
+
+/** El motor en marcha sobre una memoria que se puede cambiar. */
+export function playOn(memory: Memory, rom: RomReader | null, code = 'IRAS'): CapabilityRegistry {
+  const identity = { sha1: '0', header: { title: 'POKEMON', gameCode: code }, systemId: 'nds' };
+  const match = gen5Engine.identify(identity)!;
+  const capabilities = new CapabilityRegistry();
+  const ports = new PortRegistry();
+  ports.set(MEMORY, memory);
+  if (rom) ports.set(ROM, rom);
+  gen5Engine.activate({ rom: identity, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => memory.read('main') }, match);
+  return capabilities;
 }
 
 /** La tabla de zonas: lo que se use de cada mapa. Los demás no tienen nada. */

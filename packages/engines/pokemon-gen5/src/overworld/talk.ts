@@ -91,6 +91,9 @@ export class Talk {
     this.next = this.asked = this.pressedAt = null;
   }
 
+  /** Se ha pedido un evento al juego y falta recogerlo. */
+  waiting = (): boolean => this.asked !== null;
+
   /** Con quién es ese evento, o 0 si no es de hablar. */
   private talkerOf(event: number): number {
     const script = this.u32(this.u32(event + EVENT.work));

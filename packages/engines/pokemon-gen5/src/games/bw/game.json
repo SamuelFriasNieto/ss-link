@@ -1,12 +1,13 @@
 {
   "world": "unova",
   "maps": 427,
-  "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600", "flags": "0x2037C", "outbreak": "0x21B30" },
+  "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600", "flags": "0x2037C", "outbreak": "0x21B30", "repel": "0x21B31" },
   "location": "0x1C0",
   "field": "0x20",
   "fieldCamera": "0xA4",
   "data": "0x1C",
   "season": "0x1C4",
+  "wildTable": "0x810",
   "map": {
     "event": "0x18", "manager": "0x1A8", "effects": "0x94", "kind": "0x108", "held": "0x02215F88",
     "freeFrom": "0x023FFDA0", "freeTo": "0x023FFDC4",

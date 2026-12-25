@@ -20,6 +20,8 @@ export * from './mon-fields';
 export * from './move';
 export * from './names';
 export * from './nature';
+export * from './party-care';
+export * from './repel';
 export * from './species';
 export * from './sprites';
 export * from './types';

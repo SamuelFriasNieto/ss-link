@@ -3,7 +3,7 @@ import type { WildGroup, WildMethod, WildMon } from '@ss-link/family-pokemon';
 import { isSpecies } from '../species';
 
 /** Una tabla: siete tasas, qué clase de sitio es y, detrás, los huecos de cada método, de 4 bytes. */
-const TABLE = { size: 0xe8, place: 7, slots: 8 };
+export const TABLE = { size: 0xe8, place: 7, slots: 8 };
 const SEASONS = 4;
 
 /** Lo que sale cada hueco, en tanto por ciento. */
