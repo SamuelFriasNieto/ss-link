@@ -123,6 +123,12 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
 
   let look: ActorLook | null = null;
   let walked: ActorPace = 'walk';
+  /**
+   * Vuelo, como en la 4.ª generación (#133): al llegar, el juego te enseña un momento con la pantalla en negro y te esconde
+   * otra vez para aterrizar. Si estabas escondido al quedarte sin mapa, lo sigues hasta que puedas moverte.
+   */
+  let hiddenLast = false;
+  let landing = false;
 
   /** Qué número tiene cada amigo. */
   const ids = new Map<string, number>();
@@ -160,13 +166,18 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
     self() {
       const f = watch.read();
       if (watch.unknown()) return unavailable('Esta versión del juego no se reconoce');
-      if (!f) return 'away';
+      if (!f) {
+        landing ||= hiddenLast;
+        return 'away';
+      }
+      if (!f.busy) landing = false;
       const { sprite, order, marks, facing, height, position } = f.player;
       const base = order & ~3;
       if (base === ORDER.run) walked = 'run';
       else if (WALKING.includes(base)) walked = 'walk';
       look = LOOKS.find((l) => Object.values(SPRITES[l]).includes(sprite)) ?? look;
-      if (marks & MARK.hidden || look === null) return 'hidden';
+      hiddenLast = (marks & MARK.hidden) !== 0;
+      if (hiddenLast || landing || look === null) return 'hidden';
       const pace = sprite === SPRITES[look].bike ? 'bike' : sprite === SPRITES[look].surf ? 'surf' : walked;
       const [x, y] = tileOf(f);
       const sixteenths = position.map((v) => Math.floor(v / SIXTEENTH));

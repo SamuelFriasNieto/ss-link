@@ -77,6 +77,27 @@ describe('self: cómo se te ve', () => {
     expect(overworld.self()).toBe('hidden');
   });
 
+  test('al llegar volando sigue escondido hasta que puede moverse: el juego lo enseña un momento con la pantalla en negro', () => {
+    game.event(true);
+    game.w(game.player.at, game.r(game.player.at) | 4);
+    expect(overworld.self()).toBe('hidden');
+    game.leave();
+    expect(overworld.self()).toBe('away');
+    game.enter(NEXT_TOWN, 782, 750);
+    expect(overworld.self()).toBe('hidden');
+    game.event(false);
+    expect(overworld.self()).toMatchObject({ mapId: NEXT_TOWN });
+  });
+
+  test('al cruzar una puerta o volver de un combate se le ve en seguida', () => {
+    overworld.self();
+    game.leave();
+    overworld.self();
+    game.enter(HOUSE, 6, 10);
+    game.event(true);
+    expect(overworld.self()).toMatchObject({ mapId: HOUSE });
+  });
+
   test('con un aspecto pasajero sigue con el que tenía', () => {
     game.w16(game.player.at + 0x0c, 5);
     overworld.self();
