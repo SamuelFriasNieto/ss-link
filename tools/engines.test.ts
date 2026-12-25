@@ -1,0 +1,30 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { EngineMatch } from '@ss-link/core';
+import { expect, test } from 'vitest';
+import { helper, testing } from './engines';
+import { UnavailableTest } from './game';
+
+const match = (engineId: string, gameId = 'platinum') => ({ engineId, gameId, label: 'Un juego', level: 'exact' }) as EngineMatch;
+
+test('las ayudas son las del motor que reconoce la ROM', () => {
+  const { testData } = testing(match('pokemon-gen4'), 'testData', 'travel');
+  expect(testData(match('pokemon-gen4')).program).toBe('pt');
+});
+
+test('lo que un motor no tiene se salta con su motivo, sin usar lo de otro', () => {
+  expect(helper(match('de-otra-consola'), 'travel')).toEqual({ ausente: expect.stringContaining('de-otra-consola') });
+  expect(() => testing(match('de-otra-consola'), 'travel')).toThrow(UnavailableTest);
+});
+
+test('Blanco y Negro dicen qué les falta para cada prueba', () => {
+  const white = match('pokemon-gen5', 'white');
+  expect(helper(white, 'testCommands')).toEqual({ ausente: expect.stringMatching(/combates.*Blanco y Negro/) });
+  expect(() => testing(white, 'testData')).toThrow(/Blanco y Negro/);
+});
+
+test('ninguna herramienta elige el motor a mano', () => {
+  const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.includes('node_modules'));
+  const direct = files.filter((f) => /from '@ss-link\/engine-/.test(readFileSync(join(__dirname, f), 'utf8')));
+  expect(direct).toEqual(['engines.ts']);
+});

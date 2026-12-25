@@ -3,11 +3,12 @@
 // cuántos mapas tienen nombre, y el de unos cuantos.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
 import { identifyRom, isUnavailable, PortRegistry, ROM, startSession } from '@ss-link/core';
-import { testData } from '@ss-link/engine-pokemon-gen4/testing';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { GAME_TEXT, abilityName, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { testing } from '../engines';
+import { exitCode } from '../game';
 import { differences, unnamed } from './compare';
 
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -27,7 +28,7 @@ async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const { maps, samples } = testData(id.match);
+  const { maps, samples } = testing(id.match, 'testData').testData(id.match);
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const session = startSession(id, { ...plugins, features: [] }, ports);
@@ -56,6 +57,5 @@ async function main(): Promise<number> {
 main()
   .then((failures) => (process.exitCode = failures ? 1 : 0))
   .catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
+    process.exitCode = exitCode(err);
   });

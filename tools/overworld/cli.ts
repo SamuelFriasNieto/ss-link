@@ -1,3 +1,4 @@
+import { testing } from '../engines';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un juego real de la 4.ª generación los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
@@ -15,9 +16,6 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { mapChecks, mapProgram, travel, watchField, testData } from '@ss-link/engine-pokemon-gen4/testing';
-import { installInteraction } from '@ss-link/engine-pokemon-gen4/testing';
-import { createOverworld } from '@ss-link/engine-pokemon-gen4/testing';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
 
@@ -68,6 +66,9 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
+  const { createOverworld, installInteraction, mapChecks, mapProgram, testData, travel, watchField } = testing(
+    id.match, 'createOverworld', 'installInteraction', 'mapChecks', 'mapProgram', 'testData', 'travel', 'watchField',
+  );
   const program = mapProgram(id.match);
   /** ¿Te sigue un Pokémon en este juego? */
   const follows = program.followMon !== undefined;

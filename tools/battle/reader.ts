@@ -3,18 +3,18 @@
 // del entrenador (`arriveAt`). La partida que se le pasa no cambia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, MEMORY, PortRegistry, startSession, type VideoFrame } from '@ss-link/core';
-import { arriveAt, dataForMatch } from '@ss-link/engine-pokemon-gen4/testing';
 import { BATTLE, PARTY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { testing } from '../engines';
 import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 import { png } from '../headless/png';
 import type { Point } from '../duo-battle/remote';
 
-type Arrival = Parameters<typeof arriveAt>[2];
+type Arrival = Parameters<ReturnType<typeof testing<'arriveAt'>>['arriveAt']>[2];
 /** Lo que se le puede pedir: lo mismo que al jugador de `tools/duo-battle`, solo lo que lee. */
 type Question = { op: 'battle' | 'party' | 'where' } | { op: 'shot'; file: string };
 
@@ -32,6 +32,7 @@ export class Reader {
     const plugins = { ...appPlugins, features: [] };
     const id = await identifyRom(rom, romPath, plugins);
     if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
+    const { arriveAt, dataForMatch } = testing(id.match, 'arriveAt', 'dataForMatch');
     const work = mkdtempSync(join(tmpdir(), 'sslink-battle-'));
     process.on('exit', () => rmSync(work, { recursive: true, force: true }));
     const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);

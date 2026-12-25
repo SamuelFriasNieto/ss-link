@@ -47,6 +47,9 @@ importers:
       '@ss-link/engine-pokemon-gen4':
         specifier: workspace:*
         version: link:../../packages/engines/pokemon-gen4
+      '@ss-link/engine-pokemon-gen5':
+        specifier: workspace:*
+        version: link:../../packages/engines/pokemon-gen5
       '@ss-link/family-pokemon':
         specifier: workspace:*
         version: link:../../packages/families/pokemon
@@ -278,6 +281,25 @@ importers:
       '@ss-link/system-nds':
         specifier: workspace:*
         version: link:../../systems/nds
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/engines/pokemon-gen5:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@ss-link/family-pokemon':
+        specifier: workspace:*
+        version: link:../../families/pokemon
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -653,6 +675,9 @@ importers:
       '@ss-link/engine-pokemon-gen4':
         specifier: workspace:*
         version: link:../packages/engines/pokemon-gen4
+      '@ss-link/engine-pokemon-gen5':
+        specifier: workspace:*
+        version: link:../packages/engines/pokemon-gen5
       '@ss-link/family-pokemon':
         specifier: workspace:*
         version: link:../packages/families/pokemon

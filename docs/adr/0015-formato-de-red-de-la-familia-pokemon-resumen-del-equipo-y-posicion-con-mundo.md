@@ -28,6 +28,7 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
 - **`POSITION` devuelve también `world`**, el mundo cuyos mapas comparten numeración.
   - Es dato del motor o de la versión, nunca de una funcionalidad.
   - El motor HG/SS da `johto` para todos sus mapas, Kanto incluido, como hace LinkCable con HeartGold y SoulSilver.
+  - Blanco y Negro dan `unova`. Sus mapas tienen altura: `x` e `y` son las dos coordenadas del plano, y la altura no viaja.
 - **`parseWirePosition`** valida la posición que llega:
   - el protocolo de la familia;
   - el mundo, como un id de la sala (`isRoomId`);

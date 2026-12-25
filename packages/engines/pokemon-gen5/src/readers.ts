@@ -1,0 +1,82 @@
+// Lo que se lee de la memoria del juego. Cada lectura pasa una comprobación de cordura: nunca se enseñan datos basura.
+import { type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
+import { MAX_SPECIES_GEN5, type PartyMon, type PartyReader, type Pokedex, type PositionReader, readParty5 } from '@ss-link/family-pokemon';
+import { program } from './game';
+import type { GameVersion } from './versions';
+
+const NO_MEMORY = 'No hay memoria del juego';
+
+/** Lo que señala el puntero de `at`, o null si aún no señala nada. */
+function follow(view: MemoryView, at: number): number | null {
+  const to = view.u32(at);
+  return to !== null && view.contains(to) ? to : null;
+}
+
+/** Dónde está la copia de la partida: tiene la forma del archivo, y es lo que el juego escribe al guardar. */
+function saveAt(view: MemoryView, version: GameVersion): number | null {
+  const control = follow(view, version.savePointer);
+  return control === null ? null : follow(view, control + program.save.block);
+}
+
+export function partyReader(ctx: SessionContext, version: GameVersion): PartyReader {
+  let before: PartyMon[] = [];
+  return {
+    read() {
+      const view = ctx.memory();
+      if (!view) return unavailable(NO_MEMORY);
+      const save = saveAt(view, version);
+      if (save === null) return unavailable('No se encuentra la partida');
+      const mons = readParty5(view, save + program.save.party, before);
+      before = mons ?? [];
+      return mons?.length ? { mons, source: 'engine' } : unavailable('Todavía no hay equipo');
+    },
+  };
+}
+
+/** Las coordenadas van en coma fija, con una casilla en los 16 bits altos. */
+const TILE = 16;
+const s32 = (view: MemoryView, at: number) => (view.u32(at) ?? -1) | 0;
+
+/**
+ * La posición en vivo: mapa, X, altura y Z. La de la copia de la partida solo cambia al guardar. La altura no se dice: en
+ * la familia una casilla son dos números, y aquí el plano del mapa es X y Z.
+ */
+export function positionReader(ctx: SessionContext, version: GameVersion): PositionReader {
+  return {
+    read() {
+      const view = ctx.memory();
+      if (!view) return unavailable(NO_MEMORY);
+      const game = follow(view, version.gamePointer);
+      if (game === null) return unavailable('La partida aún no ha empezado (¿estás en la pantalla de título?)');
+      const at = game + program.location;
+      const mapId = s32(view, at);
+      const [x, y] = [s32(view, at + 4) >> TILE, s32(view, at + 12) >> TILE];
+      const plausible = mapId >= 0 && mapId < program.maps && x >= 0 && y >= 0;
+      return plausible ? { world: program.world, mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
+    },
+  };
+}
+
+/** Un bit por especie (la n en el bit n−1). Lo visto va en cuatro listas: macho, hembra, y los dos en variocolor. */
+const DEX = { magic: 0xbeefcafe, caught: 0x08, seen: 0x5c, flags: 0x54, seenLists: 4 };
+const DEX_SIZE = DEX.seen + DEX.flags * DEX.seenLists;
+
+export function pokedexReader(ctx: SessionContext, version: GameVersion): Pokedex {
+  const read = (): { caught: Set<number>; seen: Set<number> } | Unavailable => {
+    const view = ctx.memory();
+    if (!view) return unavailable(NO_MEMORY);
+    const save = saveAt(view, version);
+    const at = save === null ? null : save + program.save.pokedex;
+    const data = at !== null && view.u32(at) === DEX.magic ? view.bytes(at, DEX_SIZE) : null;
+    if (!data) return unavailable('No se encuentra la Pokédex en la partida');
+    const list = (from: number) => Array.from({ length: MAX_SPECIES_GEN5 }, (_, i) => i + 1).filter((s) => data[from + ((s - 1) >> 3)] & (1 << ((s - 1) & 7)));
+    const caught = new Set(list(DEX.caught));
+    const seen = new Set(Array.from({ length: DEX.seenLists }, (_, i) => list(DEX.seen + i * DEX.flags)).flat());
+    return [...caught].every((s) => seen.has(s)) ? { caught, seen } : unavailable('La Pokédex de la partida no cuadra');
+  };
+  const part = (which: 'caught' | 'seen') => {
+    const dex = read();
+    return 'seen' in dex ? dex[which] : dex;
+  };
+  return { caught: () => part('caught'), seen: () => part('seen') };
+}

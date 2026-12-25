@@ -1,4 +1,5 @@
 import { runFrames } from '../frames';
+import { testing } from '../engines';
 import { required, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba dentro del juego que un jefe con escena, una vez dado (ADR 0053), ya no te enfrenta y la historia sigue.
@@ -8,14 +9,12 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Basta una copia pasada la introducción. Nunca se escribe en el .sav.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
-import { sceneChecks, storyProgram, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 import { POSITION, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { png } from '../headless/png';
-import { openBag, POCKET } from '@ss-link/engine-pokemon-gen4/testing';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -35,6 +34,7 @@ async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
+  const { openBag, POCKET, sceneChecks, storyProgram, testData, travel } = testing(id.match, 'openBag', 'POCKET', 'sceneChecks', 'storyProgram', 'testData', 'travel');
   const CASES = required(testData(id.match).scenes);
   const unknown = only.filter((b) => !CASES.some((c) => c.boss === b));
   if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${CASES.map((c) => c.boss).join(', ')}`);

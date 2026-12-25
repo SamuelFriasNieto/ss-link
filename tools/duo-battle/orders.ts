@@ -5,7 +5,7 @@ import type { FriendPanelRequest } from '../../packages/features/friend-panel/sr
 /** De quién, tipo y datos en base64. */
 export type WirePacket = [number, number, string];
 
-import type { TestOrder } from '@ss-link/engine-pokemon-gen4/testing';
+import type { TestOrder } from '../engines';
 
 export type Order =
   | TestOrder

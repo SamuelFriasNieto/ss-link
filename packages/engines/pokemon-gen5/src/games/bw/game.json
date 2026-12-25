@@ -1,0 +1,6 @@
+{
+  "world": "unova",
+  "maps": 427,
+  "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600" },
+  "location": "0x1C0"
+}

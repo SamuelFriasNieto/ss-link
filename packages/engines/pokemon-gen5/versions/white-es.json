@@ -1,0 +1,10 @@
+{
+  "id": "white-es",
+  "label": "Pokémon Edición Blanca (España)",
+  "sha1": "2e0eb8546fd022af29f132858661d0d538dd4d06",
+  "gameCode": "IRAS",
+  "language": "es",
+  "gameId": "white",
+  "savePointer": "0x02146128",
+  "gamePointer": "0x02146208"
+}

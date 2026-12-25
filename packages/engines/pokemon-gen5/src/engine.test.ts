@@ -1,0 +1,145 @@
+import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type SessionContext } from '@ss-link/core';
+import { BATTLE, encodePartyPk5, OVERWORLD, PARTY, PK5_PARTY_SIZE, POKEDEX, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
+import { describe, expect, test } from 'vitest';
+import { gen5Engine } from './index';
+import { loadVersions, parseVersions } from './versions';
+
+const WHITE = '2e0eb8546fd022af29f132858661d0d538dd4d06';
+const BLACK = 'ba75914b99e1558f217ed082fbac9e86f2021a30';
+const rom = (sha1: string, gameCode: string) => ({ sha1, header: { title: 'POKEMON', gameCode }, systemId: 'nds' });
+const GAMES: [string, string, string][] = [['white', 'IRAS', WHITE], ['black', 'IRBS', BLACK]];
+
+describe('identificación (ADR 0008)', () => {
+  test.each(GAMES)('%s por huella, por código y por prefijo', (gameId, code, sha1) => {
+    expect(gen5Engine.identify(rom(sha1, code))).toMatchObject({ engineId: 'pokemon-gen5', gameId, level: 'exact', versionId: `${gameId}-es` });
+    expect(gen5Engine.identify(rom('0', code))).toMatchObject({ gameId, level: 'code', versionId: `${gameId}-es`, label: expect.stringContaining('(no verificada)') });
+    expect(gen5Engine.identify(rom('0', `${code.slice(0, 3)}O`))).toMatchObject({ gameId, level: 'prefix', versionId: null });
+  });
+
+  test('ni los de la 4.ª generación ni Blanco 2 y Negro 2 son suyos', () => {
+    for (const code of ['IPGS', 'CPUS', 'ADAS', 'IRDO', 'IREO']) expect(gen5Engine.identify(rom('0', code)), code).toBeNull();
+  });
+
+  test('cada juego se anuncia con su carátula (ADR 0062)', () => {
+    expect(gen5Engine.games.map((g) => g.id)).toEqual(['black', 'white']);
+    for (const g of gen5Engine.games) expect(g.coverUrl).toMatch(/^https:\/\/.*\.png$/);
+  });
+
+  test('una dirección mal escrita en los datos de una versión no pasa', () => {
+    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208' };
+    expect(parseVersions([raw])[0]).toMatchObject({ sha1: 'abc', savePointer: 0x02146128 });
+    expect(() => parseVersions([{ ...raw, gamePointer: '' }])).toThrow(/gamePointer/);
+    expect(() => parseVersions([{ ...raw, savePointer: '0' }])).toThrow(/savePointer/);
+    expect(() => parseVersions([{ ...raw, gameCode: 'IRBS' }])).toThrow(/gameId/);
+  });
+});
+
+const BASE = 0x02000000;
+const CONTROL = 0x0221b598;
+const BLOCK = 0x0221bb6c;
+const GAME = 0x0224f70c;
+const tepig = partyMon({ generation: 5, pid: 0x304f962b, species: 498, nickname: 'Tepig', level: 6, hp: 24, maxHp: 24, nature: 2 });
+
+/** La memoria de Blanco y Negro, con lo que se dé: sin `at`, el juego está en la pantalla de título. */
+function ram({ mons = [tepig], at, dex = {} }: { mons?: PartyMon[]; at?: { map: number; x: number; height?: number; z: number }; dex?: { caught?: number[]; seen?: number[]; shinyFemale?: number[]; magic?: number } } = {}) {
+  const raw = new Uint8Array(0x400000);
+  const dv = new DataView(raw.buffer);
+  const w = (address: number, value: number) => dv.setUint32(address - BASE, value, true);
+  for (const { savePointer, gamePointer } of loadVersions()) {
+    w(savePointer, CONTROL);
+    w(gamePointer, at ? GAME : 0);
+  }
+  w(CONTROL + 0x98, BLOCK);
+  w(BLOCK + 0x18e00, 6);
+  w(BLOCK + 0x18e04, mons.length);
+  mons.forEach((m, i) => raw.set(encodePartyPk5(m), BLOCK + 0x18e08 - BASE + i * PK5_PARTY_SIZE));
+  if (at) [at.map, at.x * 0x10000, (at.height ?? 0) * 0x10000, at.z * 0x10000].forEach((v, i) => w(GAME + 0x1c0 + 4 * i, v));
+  const DEX = BLOCK + 0x21600;
+  w(DEX, dex.magic ?? 0xbeefcafe);
+  const put = (from: number, species: number[] = []) => {
+    for (const s of species) raw[from - BASE + ((s - 1) >> 3)] |= 1 << ((s - 1) & 7);
+  };
+  put(DEX + 0x08, dex.caught);
+  put(DEX + 0x5c, dex.seen);
+  put(DEX + 0x5c + 3 * 0x54, dex.shinyFemale);
+  return raw;
+}
+
+function open(raw: Uint8Array | null, identity = rom(WHITE, 'IRAS')) {
+  const match = gen5Engine.identify(identity)!;
+  const capabilities = new CapabilityRegistry();
+  const ctx: SessionContext = {
+    rom: identity, match, capabilities, ports: new PortRegistry(), events: new EventBus<CoreEvents>(),
+    memory: () => raw && new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw),
+  };
+  gen5Engine.activate(ctx, match);
+  const read = <T>(cap: { read(): T } | { unavailable: true; reason: string }) => ('read' in cap ? cap.read() : cap);
+  return { party: () => read(capabilities.get(PARTY)), position: () => read(capabilities.get(POSITION)), capabilities };
+}
+
+describe.each(GAMES)('%s: lo que lee', (_, code, sha1) => {
+  const of = (raw: Uint8Array | null) => open(raw, rom(sha1, code));
+
+  test('el equipo, desde la copia de la partida', () => {
+    expect(of(ram()).party()).toEqual({ mons: [tepig], source: 'engine' });
+  });
+
+  test('la posición: la casilla de X y Z, sin la altura, en el mundo de Teselia', () => {
+    expect(of(ram({ at: { map: 317, x: 787.5, height: 2, z: 725.5 } })).position()).toEqual({ world: 'unova', mapId: 317, x: 787, y: 725 });
+  });
+
+  test('la Pokédex: vista es la que lo está de cualquier sexo o color', () => {
+    const { capabilities } = of(ram({ dex: { caught: [498], seen: [495, 498], shinyFemale: [649] } }));
+    const dex = capabilities.get(POKEDEX);
+    if (isUnavailable(dex)) throw new Error(dex.reason);
+    expect(dex.caught()).toEqual(new Set([498]));
+    expect(dex.seen()).toEqual(new Set([495, 498, 649]));
+  });
+});
+
+describe('lo que no se sabe no se enseña', () => {
+  test('en la pantalla de título no hay posición', () => {
+    expect(open(ram()).position()).toMatchObject({ unavailable: true, reason: expect.stringContaining('título') });
+  });
+
+  test('una posición imposible, tampoco', () => {
+    for (const at of [{ map: 427, x: 1, z: 1 }, { map: 317, x: -3, z: 1 }, { map: 317, x: 1, z: -1 }]) expect(open(ram({ at })).position(), JSON.stringify(at)).toMatchObject({ unavailable: true });
+  });
+
+  test('sin Pokémon todavía, no hay equipo', () => {
+    expect(open(ram({ mons: [] })).party()).toMatchObject({ unavailable: true, reason: 'Todavía no hay equipo' });
+  });
+
+  test('sin el puntero o sin memoria, nada', () => {
+    for (const raw of [new Uint8Array(0x400000), null]) {
+      const game = open(raw);
+      expect(game.party()).toMatchObject({ unavailable: true });
+      expect(game.position()).toMatchObject({ unavailable: true });
+    }
+  });
+
+  test.each([['otra cosa', { magic: 1 }], ['algo capturado sin haberlo visto', { caught: [498] }]])('una Pokédex con %s', (_, dex) => {
+    const found = open(ram({ dex })).capabilities.get(POKEDEX);
+    expect(isUnavailable(found) ? found : found.caught()).toMatchObject({ unavailable: true });
+  });
+
+  test('un Pokémon a medio descifrar se queda como en la lectura anterior', () => {
+    const raw = ram();
+    const game = open(raw);
+    game.party();
+    raw[BLOCK + 0x18e08 + 0x20 - BASE] ^= 0xff;
+    expect(game.party()).toEqual({ mons: [tepig], source: 'engine' });
+  });
+
+  test('en otro idioma no hay direcciones: el equipo se busca y la posición dice por qué falta', () => {
+    const game = open(ram({ at: { map: 1, x: 1, z: 1 } }), rom('0', 'IRAO'));
+    expect(game.party()).toEqual({ mons: [tepig], source: 'scan' });
+    expect(game.position()).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+  });
+
+  test('lo que aún no está hecho dice por qué', () => {
+    const { capabilities } = open(ram());
+    for (const key of [BATTLE, OVERWORLD, STORY]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+  });
+});

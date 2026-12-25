@@ -37,8 +37,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { BattleSide, DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
-import { game, required, requireSameProgram, UnavailableTest } from '../game';
-import { type TestData } from '@ss-link/engine-pokemon-gen4/testing';
+import { exitCode, game, required, requireSameProgram, UnavailableTest } from '../game';
+import type { TestData } from '../engines';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
 import { battleButton } from '../battle/field';
 import type { WirePacket } from './orders';
@@ -1634,8 +1634,5 @@ async function main(): Promise<void> {
 
 main().then(
   () => process.exit(failures ? 1 : 0),
-  (err: Error) => {
-    console.error(err.stack);
-    process.exit(1);
-  },
+  (err) => process.exit(exitCode(err)),
 );

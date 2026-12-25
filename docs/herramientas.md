@@ -45,6 +45,15 @@ Usa copias de partidas pasadas la introducción. Las herramientas preparan en me
 
 En Platino, Diamante y Perla, `battle` cambia su propia copia de la partida para continuar delante de un entrenador de la Ruta 203, y no admite `--dificultad`, `--buscar` ni `--exp`.
 
+Cada herramienta usa las ayudas del motor que reconoce la ROM (`tools/engines.ts`). Si ese motor aún no tiene las que necesita, dice «No disponible en este juego» y por qué, y no cuenta como fallo.
+
+De Blanco y Negro se puede fabricar una partida desde un cartucho vacío (512 KiB a `0xFF`), en unos minutos y con el mismo plan para los dos. La deja en `partida.sav`, en la Ruta 1, con un Tepig y la hierba delante:
+
+```bash
+node -e "require('fs').writeFileSync('vacia.sav', Buffer.alloc(524288, 255))"   # fuera del repositorio
+pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tools/headless/plan-blanco-negro.json
+```
+
 ## Comprobar la partida guardada
 
 `tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS, Platino, Diamante y Perla. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.

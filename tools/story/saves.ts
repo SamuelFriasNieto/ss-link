@@ -1,3 +1,5 @@
+import { testing } from '../engines';
+import { UnavailableTest } from '../game';
 import { runFrames } from '../frames';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con el juego real que el motor sabe cuál es el último guardado del cartucho (ADR 0043): guarda tres veces, un
@@ -7,7 +9,6 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
 import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EMULATOR, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, type CoreEvents, type VideoFrame } from '@ss-link/core';
-import { dataForMatch, halfIsValid, lastHalf, lastSaved, testData } from '@ss-link/engine-pokemon-gen4/testing';
 import { OVERWORLD, POSITION, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -41,6 +42,7 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   const engine = plugins.engines.find((e) => e.id === id?.match?.engineId);
   if (!id?.match || !engine) throw new Error('Ningún motor reconoce la ROM');
+  const { dataForMatch, halfIsValid, lastHalf, lastSaved, testData } = testing(id.match, 'dataForMatch', 'halfIsValid', 'lastHalf', 'lastSaved', 'testData');
   const { halves, cartridgeSize, footer, blockHeader, saveLayout } = dataForMatch(id.match);
   if (!halves || !cartridgeSize || !footer || blockHeader === undefined) throw new Error('Faltan los datos de la partida guardada');
   const cartridge = { halves, cartridgeSize, footer, blockHeader };
@@ -119,6 +121,10 @@ async function main(): Promise<void> {
 void main().then(
   () => process.exit(failed ? 1 : 0),
   (err) => {
+    if (err instanceof UnavailableTest) {
+      console.log('No disponible en este juego:', err.message);
+      process.exit(0);
+    }
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);
   },
