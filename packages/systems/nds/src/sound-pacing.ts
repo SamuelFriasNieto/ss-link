@@ -79,7 +79,7 @@ const DRIVERS: KnownDriver[] = [
   },
 ];
 
-/** En qué registro lleva el canal quien pide su tono: depende de cómo se compiló el juego (r5 en HeartGold y Diamante, r4 en Platino). */
+/** En qué registro lleva el canal quien pide su tono: depende de cómo se compiló el juego (r5 en HeartGold y Diamante, r4 en Platino, Blanco y Negro). */
 const CHANNEL_REGISTERS = [4, 5];
 /** Lo que hace luego: si el canal es de onda cuadrada, quita dos bits al resultado. */
 const afterTone = (channelIn: number, bits: number) => [0xe5d01001 | (channelIn << 16), 0xe3510001, bits, 0x00000001].map((w) => w >>> 0);
