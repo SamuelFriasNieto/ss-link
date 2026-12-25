@@ -100,6 +100,16 @@ test('cargado encima del anterior, con unos puntos nuevos y otros aún nuestros,
   expect(at(SITE)).toEqual(both.sites[0].bytes);
 });
 
+test('apagado entre medias, al volver a encenderlo ya no cuenta como recién cargado', () => {
+  keep();
+  put(SITE, GAME);
+  keep();
+  code.off(BLOCK, OFF);
+  keep();
+  keep();
+  expect(how).toContain('code');
+});
+
 test('si ya estaba en marcha, con pausa; si el emulador no puede, espera antes de repetir', () => {
   put(SITE, GAME);
   canWriteCode = false;

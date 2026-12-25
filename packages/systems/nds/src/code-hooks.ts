@@ -61,7 +61,8 @@ export class CodeHooks {
   /** Deja esos datos sin tocar el código: con ellos, si está puesto, tiene que hacer lo mismo que el juego. */
   off(base: number, data: Uint8Array): void {
     if (this.look(base, 4) === 'ours') this.leave(base, data);
-    this.before = null;
+    this.before = this.under = null;
+    this.justLoaded = false;
   }
 
   /** Cambia el código si hace falta y le deja sus datos. */
