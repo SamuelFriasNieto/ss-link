@@ -6,6 +6,7 @@ import {
 import { battleReader } from './battle';
 import { games } from './game';
 import { ENGINE_ID, identifyGen5 } from './identify';
+import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { partyReader, pokedexReader, positionReader } from './readers';
 import { spriteReader } from './sprites';
@@ -20,7 +21,7 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE,
   PLAYER_BATTLE, REPEL, STORY, WIDE_VIEW,
 ];
 
@@ -49,6 +50,7 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(SPRITES, romFile ? spriteReader(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, romFile ? learnsetReader(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(WILD_ENCOUNTERS, romFile ? wildEncounters(ctx, romFile, version) : noRom, 'engine'),
+      ctx.capabilities.provide(MAP_ITEMS, romFile ? mapItems(ctx, romFile, version) : noRom, 'engine'),
       ...NOT_YET.map((key) => ctx.capabilities.provide(key, unavailable('Todavía no está hecho para este juego'), 'engine')),
     ];
     return { dispose: () => provided.forEach((p) => p.dispose()) };

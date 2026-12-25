@@ -1,0 +1,84 @@
+// MAP_ITEMS (ADR 0067): los objetos del mapa actual, en el suelo, ocultos y regalados. Qué hay y dónde sale de la ROM, una vez
+// por mapa; si ya se han cogido, de las marcas de la partida. Solo lee.
+import { type RomReader, type SessionContext, unavailable } from '@ss-link/core';
+import type { MapItem, MapItems } from '@ss-link/family-pokemon';
+import { program } from '../game';
+import { flagIn, mapAt, NO_MEMORY } from '../readers';
+import { perMap, romStore } from '../rom-files';
+import type { GameVersion } from '../versions';
+import { openZones } from '../zones';
+import { type MapEvent, parseEvents } from './events';
+import { giftsIn, groundItem, hiddenItem } from './scripts';
+
+/** Los guiones comunes de cada objeto del suelo y de cada oculto. */
+const GROUND = { from: 7000, to: 8000 };
+const HIDDEN = { from: 8000, to: 9000 };
+const within = (script: number, { from, to }: typeof GROUND) => script >= from && script < to;
+
+type RomItem = Omit<MapItem, 'taken'> & { flag: number };
+const place = (event: MapEvent | undefined) => event?.at ?? { x: null, y: null };
+
+/** Con qué leer los objetos de un mapa, o null si la ROM no los tiene donde debe. */
+async function openItems(rom: RomReader): Promise<((map: number) => Promise<RomItem[] | null>) | null> {
+  const store = romStore(rom);
+  const { events, scripts } = program.archives;
+  const [zones, ground, hidden] = await Promise.all([openZones(store), store.file(scripts, program.items.ground), store.file(scripts, program.items.hidden)]);
+  if (!zones || !ground || !hidden) return null; // mejor no decir nada que decir que no hay objetos
+  const eventsOf = async (n: number) => {
+    const file = await store.file(events, n);
+    return file && parseEvents(file);
+  };
+  // Las marcas que esconden a algún personaje, en cualquier mapa.
+  const numbers = new Set(Array.from({ length: program.maps }, (_, map) => zones(map)!.events));
+  const everyone = await Promise.all([...numbers].map(eventsOf));
+  const hides = new Set(everyone.flatMap((e) => e?.people ?? []).map((p) => p.flag));
+  return async (map) => {
+    const zone = zones(map);
+    if (!zone) return null;
+    const [found, own] = await Promise.all([eventsOf(zone.events), store.file(scripts, zone.scripts)]);
+    if (!found) return null;
+    const { signs, people } = found;
+    const items = [
+      ...people.map((p): RomItem | null => {
+        const given = within(p.script, GROUND) ? groundItem(ground, p.script - GROUND.from) : null;
+        return given && { kind: 'ball', ...given, ...place(p), flag: p.flag };
+      }),
+      ...signs.map((s): RomItem | null => {
+        const given = within(s.script, HIDDEN) ? hiddenItem(hidden, s.script - HIDDEN.from) : null;
+        return given && { kind: 'hidden', ...given, ...place(s) };
+      }),
+      ...(own ? giftsIn(own, hides) : []).map(({ script, ...given }): RomItem => ({ kind: 'gift', ...given, ...place([...people, ...signs].find((e) => e.script === script)) })),
+    ].filter((i) => i !== null);
+    // El mismo, en dos carteles o por dos caminos del guion, es uno solo.
+    return items.filter((i, n) => items.findIndex((o) => o.kind === i.kind && o.item === i.item && o.flag === i.flag) === n);
+  };
+}
+
+/** Sin `version` (otro idioma) no se sabe en qué mapa está el jugador. */
+export function mapItems(ctx: SessionContext, rom: RomReader, version: GameVersion | undefined): MapItems {
+  let opened: ReturnType<typeof openItems> | null = null;
+  const known = perMap(async (map) => {
+    const open = (opened ??= openItems(rom));
+    // Un fallo de lectura no dice que no los haya: se vuelve a abrir.
+    open.catch(() => (opened = null));
+    return (await open)?.(map) ?? null;
+  });
+  return {
+    here() {
+      if (!version) return unavailable('No se sabe leer en esta versión del juego');
+      const view = ctx.memory();
+      if (!view) return unavailable(NO_MEMORY);
+      const map = mapAt(view, version);
+      if (map === null) return unavailable('No hay mapa en marcha');
+      const items = known(map);
+      if (!items) return unavailable(items === null ? 'No se pueden leer los objetos de este mapa' : 'Leyendo los objetos del mapa');
+      const now: MapItem[] = [];
+      for (const { flag, ...item } of items) {
+        const taken = flagIn(view, version, flag);
+        if (taken === null) return unavailable('No se puede leer la partida');
+        now.push({ ...item, taken });
+      }
+      return now;
+    },
+  };
+}

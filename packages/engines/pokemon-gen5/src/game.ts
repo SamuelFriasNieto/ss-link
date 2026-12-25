@@ -34,6 +34,8 @@ export const program = {
   outbreaks: bw.outbreaks,
   /** Los paquetes de la ROM. */
   archives: bw.archives,
+  /** Los archivos de guiones de los objetos del suelo y de los ocultos, los guiones comunes que dan uno y cuántas marcas hay. */
+  items: bw.items,
   /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */
   texts: bw.texts,
   icons: {

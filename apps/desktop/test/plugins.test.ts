@@ -66,7 +66,7 @@ test('los juegos de los motores no comparten id ni prefijo', () => {
 test.each([['Blanco', 'IRAS'], ['Negro', 'IRBS']])('con %s están los paneles que leen, y lo demás dice por qué no', (_, code) => {
   const session = sessionOf(code);
   const status = new Map(session.features.map((f) => [f.id, f]));
-  for (const id of ['status-panel', 'friend-panel', 'encounter-panel', 'wild-panel']) expect(status.get(id)?.available, id).toBe(true);
-  for (const id of ['friends-on-map', 'item-panel']) expect(status.get(id), id).toMatchObject({ available: false, reason: 'Todavía no está hecho para este juego' });
+  for (const id of ['status-panel', 'friend-panel', 'encounter-panel', 'wild-panel', 'item-panel']) expect(status.get(id)?.available, id).toBe(true);
+  expect(status.get('friends-on-map')).toMatchObject({ available: false, reason: 'Todavía no está hecho para este juego' });
   session.dispose();
 });
