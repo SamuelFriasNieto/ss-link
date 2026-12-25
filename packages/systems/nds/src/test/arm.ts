@@ -81,9 +81,13 @@ export function runArm(cpu: Cpu, start: number): void {
       else if ((w & 0x0e500000) === 0x04500000) r[rd] = loadPart((reg(rn) + offset(w)) >>> 0, 8);
       else if ((w & 0x0e500000) === 0x04400000) storePart((reg(rn) + offset(w)) >>> 0, r[rd], 8);
       else if ((w & 0x0e5000f0) === 0x004000b0) storePart((reg(rn) + (((w >> 4) & 0xf0) | (w & 15))) >>> 0, r[rd], 16);
+      else if ((w & 0x0e5000f0) === 0x005000b0) r[rd] = loadPart((reg(rn) + (((w >> 4) & 0xf0) | (w & 15))) >>> 0, 16);
       else if ((w & 0x0fff0000) === 0x092d0000) {
         const list = [...Array(16).keys()].filter((i) => w & (1 << i));
         r[13] -= list.length * 4;
+        list.forEach((i, k) => cpu.store((r[13] + k * 4) >>> 0, r[i]));
+      } else if ((w & 0x0fff0000) === 0x088d0000) {
+        const list = [...Array(16).keys()].filter((i) => w & (1 << i));
         list.forEach((i, k) => cpu.store((r[13] + k * 4) >>> 0, r[i]));
       } else if ((w & 0x0fff0000) === 0x08bd0000) {
         const list = [...Array(16).keys()].filter((i) => w & (1 << i));
@@ -95,7 +99,7 @@ export function runArm(cpu: Cpu, start: number): void {
         const op = (w >> 21) & 15;
         const sub = (x: number, y: number) => ({ v: (x - y) >>> 0, c: x >= y });
         const add = (x: number, y: number) => ({ v: (x + y) >>> 0, c: x + y > 0xffffffff });
-        const out = { 2: sub(a, b), 3: sub(b, a), 4: add(a, b), 10: sub(a, b), 12: { v: (a | b) >>> 0, c: carry }, 13: { v: b, c: carry } }[op];
+        const out = { 0: { v: (a & b) >>> 0, c: carry }, 2: sub(a, b), 3: sub(b, a), 4: add(a, b), 10: sub(a, b), 12: { v: (a | b) >>> 0, c: carry }, 13: { v: b, c: carry }, 14: { v: (a & ~b) >>> 0, c: carry } }[op];
         if (!out) throw new Error(`operación ${op} no soportada en ${pc.toString(16)}`);
         if (op !== 10) r[rd] = out.v;
         if (w & (1 << 20)) [n, z, c] = [out.v >>> 31 === 1, out.v === 0, out.c];
