@@ -44,7 +44,8 @@ export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {
   return {
     move: (id) => fromRom(rom.moves, id) ?? moveName(id) ?? `#${id}`,
     ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id) ?? `#${id}`,
-    // La lista de la ROM no dice de qué generación es: un número que cambió en la 5.ª sale siempre con el nombre de la app.
+    // La lista de la ROM no dice de qué generación es: de un Pokémon de la 5.ª, un número que
+    // cambió sale con el nombre de la app. Cuando un motor de la 5.ª dé sus textos, hará falta lo mismo con uno de la 4.ª (#346).
     item: (id, generation = 4) => (id > 0 ? ((generation === 5 && itemReused(id) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
   };
 }

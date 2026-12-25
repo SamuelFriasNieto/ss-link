@@ -54,6 +54,7 @@ describe('gameNames', () => {
     expect(n.item(234, 5)).toBe('ROM 234');
     expect(n.item(571, 5)).toBe('Pluma Bella');
     expect(n.item(571)).toBeNull();
+    expect(n.item(116, 5)).toBe('HidroROM'); // en la 4.ª no se usa, y la ROM lo llena con un relleno
   });
 });
 

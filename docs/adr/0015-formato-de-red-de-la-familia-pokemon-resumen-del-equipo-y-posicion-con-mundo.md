@@ -34,7 +34,6 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
   - mapa y coordenadas enteros entre 0 y 65535.
 - **Versión:** el formato de la familia sigue en `WIRE_PROTOCOL = 1`, porque aún no había viajado nada por la red. Va en el anuncio de juego (`familyWire`, ADR 0013).
 - **Lo que viaja por el canal del panel de amigos** es `FriendState` (`v: 1`, en `packages/features/friend-panel/src/logic/state.ts`): `WirePosition | null` y `WirePartyMon[] | null`. Un equipo de la 5.ª generación va en `party5`, opcional, y entonces `party` es null. Cada funcionalidad versiona sus propios mensajes (ADR 0013). Quien envía solo manda los Pokémon que pasan `parseWirePartyMon`, y quien recibe valida el estado entero.
-
 - **Qué ve una app anterior a la 5.ª generación** (hasta la 0.9) cuando alguien de la sala juega a Blanco o Negro:
   - en el panel de amigos, a esa persona, su juego y dónde está, y «Su equipo no está disponible»;
   - no puede retarla: no entiende su anuncio de combate (`format: 'pk5'`) y lo descarta, así que sale «Juego incompatible o sin anuncio». Tampoco podría una app nueva: son juegos distintos;
@@ -46,7 +45,6 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
 - **Mandar en `party` solo los que entiende una app anterior:** enseñaría como completo un equipo al que le faltan Pokémon.
 - **Subir `WIRE_PROTOCOL`:** separaría también a los que juegan a la 4.ª generación con versiones distintas de la app, y para ellos no cambia nada.
 - **Deducir la generación de la especie:** no sirve con un Pokémon antiguo en un juego nuevo.
-
 - **Mandar el PK4 completo:** obligaría a cambiar `PARTY` (en el motor y en la búsqueda de la familia) para dar los bytes originales. Además repartiría por el servidor datos que el panel no usa: el nombre y los ids del entrenador, los IVs y los movimientos.
 - **Rehacer un PK4 a medias con `encodePartyPk4`:** `format: 'pk4'` significaría cosas distintas según la fase.
 - **Calcular el mundo en la funcionalidad:** tendría que saber de motores, y una funcionalidad no puede importarlos.

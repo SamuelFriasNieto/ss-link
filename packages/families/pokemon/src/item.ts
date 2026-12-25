@@ -17,5 +17,5 @@ export function itemName(id: number, generation: Generation = 4): string | null 
   return (generation === 5 ? (GEN5[id] ?? NAMES[id]) : NAMES[id]) || null;
 }
 
-/** Si ese número es un objeto de la 4.ª generación y en la 5.ª es otro, o ninguno. */
-export const itemReused = (id: number): boolean => !!NAMES[id] && id in GEN5;
+/** Si ese número está en las listas de las dos generaciones y en la 5.ª no es lo mismo que en la 4.ª (que puede no usarlo). */
+export const itemReused = (id: number): boolean => id <= MAX[4] && id in GEN5;
