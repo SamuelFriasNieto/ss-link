@@ -31,6 +31,7 @@ test.skipIf(!existsSync(DLL))('la partida escrita al cargar es la que ve el jueg
     expect(emu.writeSaveRam(save)).toBe(true);
     emu.write('main', 0x02100000, Uint8Array.of(1, 2, 3, 4));
     emu.runFrame();
+    expect(Buffer.from(emu.saveRam()!).equals(save), 'arrancar no cambia la partida: la app no tiene nada que escribir').toBe(true);
     expect(Buffer.from(emu.saveState()!).includes(mark), 'la partida está en el cartucho').toBe(true);
     expect(Array.from(emu.read('main', { address: 0x02100000, length: 4 })!.raw)).toEqual([1, 2, 3, 4]);
   } finally {

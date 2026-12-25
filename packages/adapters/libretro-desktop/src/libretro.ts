@@ -194,7 +194,8 @@ export class LibretroCore {
   /**
    * Con OpenGL, el núcleo no arranca la consola hasta el primer fotograma, y entonces borra su RAM y le da la partida al
    * cartucho. Quien vaya a tocar la consola antes necesita ese fotograma: se da aquí, sin imagen ni sonido. Nunca en
-   * `loadGame`, ni al escribir la partida: el juego arrancaría sin ella.
+   * `loadGame`, ni al escribir la partida: el juego arrancaría sin ella. Este fotograma ve la hora del PC aunque se
+   * haya elegido otra (`CoreClock`): el siguiente ya la corrige.
    */
   private wake(): void {
     if (!this.asleep) return;

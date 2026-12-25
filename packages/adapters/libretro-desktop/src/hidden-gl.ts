@@ -40,6 +40,9 @@ const PFD = { SIZE: 40, FLAGS: 0x4 | 0x20 | 0x1 }; // para ventana, con OpenGL y
 const CONTEXT_ATTRIBS = { MAJOR: 0x2091, MINOR: 0x2092, PROFILE: 0x9126, CORE: 1 };
 const MEM = { COMMIT_RESERVE: 0x3000, RELEASE: 0x8000, READWRITE: 0x04, EXECUTE_READ: 0x20 };
 
+/** Más que la imagen de cualquier consola a la resolución más alta que se ofrece. */
+const PROBE = 2048;
+
 /** koffi no deja repetir el nombre de un tipo. */
 let types = 0;
 
@@ -173,6 +176,7 @@ export class HiddenGl implements HardwareRender {
     this.f = this.functions();
     this.drawn = this.target();
     this.flipped = this.target();
+    this.resize(PROBE, PROBE); // si no puede con una imagen grande, que se sepa aquí: aún se puede ir por software
     this.code = this.machineCode(this.drawn.fbo);
   }
 

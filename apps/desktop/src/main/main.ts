@@ -35,6 +35,7 @@ const release = product !== null;
 const arg = (name: string) => option(process.argv, name);
 const dev = devOptions(process.argv, { release });
 if (!release && arg('speed') !== undefined && dev.speed === null) console.error(`--speed=${arg('speed')} no es una velocidad de la app: se ignora`);
+if (!release && arg('resolution') !== undefined && dev.resolution === null) console.error(`--resolution=${arg('resolution')} no es una resolución de la app: se ignora`);
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
