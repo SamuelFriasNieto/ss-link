@@ -253,6 +253,35 @@ describe('con Surf', () => {
     expect(game.mounts).toEqual([]);
   });
 
+  test('al irse, se va con él; y con un estado que lo traía puesto no se le pone otro', () => {
+    put({ pace: 'surf' }, 8);
+    start();
+    put({ pace: 'surf' }, 8);
+    expect(game.mounts).toHaveLength(1);
+    friends.clear();
+    run(8);
+    expect(game.friends).toEqual([]);
+    expect(game.mounts).toEqual([]);
+  });
+
+  test('el del propio jugador no se toca, pero se dibuja también en su sitio', () => {
+    game.w16(game.player.at + 0x0c, 3);
+    game.mount();
+    put({ pace: 'surf' }, 8);
+    expect(game.drawn).toHaveLength(2);
+    expect(game.drawn.every((d) => d.placed)).toBe(true);
+    friends.clear();
+    run(8);
+    expect(game.mounts).toEqual([game.player.at]);
+  });
+
+  test('el de un personaje del juego tampoco', () => {
+    const at = game.put({ uid: 9, sprite: 3, x: 780, z: 720 });
+    game.mount(at);
+    run(8);
+    expect(game.mounts).toEqual([at]);
+  });
+
   test('tras la bolsa o un combate se le vuelve a poner', () => {
     put({ pace: 'surf' }, 8);
     game.leave();

@@ -1,7 +1,7 @@
 import { testing } from '../engines';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
-// Comprueba con un juego real de la 4.ª generación los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
+// Comprueba con un juego real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
 // bici, con su Pokémon detrás y su variocolor (ADR 0049), que hace Surf con el Pokémon de Surf debajo (#133), que se limpia al cargar un estado y, sobre todo, que no se queda
 // en la partida al guardar lo más deprisa posible. En las capturas, una cruz donde `ON_SCREEN` dice que está cada cabeza.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [--rom-b <rom>] [carpeta-de-capturas] [plan.json] [--casilla mapa,x,y] [--dialogo] [--interaccion]
@@ -48,7 +48,6 @@ const TO_THE_MAP: unknown = [
   { press: 'A', after: 300 },
   { press: 'B', after: 60 },
 ];
-const plan: PlanStep[] = parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : TO_THE_MAP);
 
 
 const work = mkdtempSync(join(tmpdir(), 'sslink-mapa-'));
@@ -66,15 +65,11 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
-  const { createOverworld, installInteraction, mapChecks, mapProgram, testData, travel, watchField } = testing(
-    id.match, 'createOverworld', 'installInteraction', 'mapChecks', 'mapProgram', 'testData', 'travel', 'watchField',
-  );
-  const program = mapProgram(id.match);
-  /** ¿Te sigue un Pokémon en este juego? */
-  const follows = program.followMon !== undefined;
-  const { saveTouch } = testData(id.match);
-  const outside = tile ? { map: tile[0], x: tile[1], y: tile[2] } : required(testData(id.match).outside);
-  if (partner) requireSameProgram(testData(id.match).program, (await game(resolve(from, partner))).program);
+  const kit = testing(id.match, 'friendsTest').friendsTest(id.match);
+  const { follows, girl, saveTouch, staysWhileSaving } = kit;
+  const talking = interaction >= 0 ? testing(id.match, 'createOverworld', 'installInteraction', 'mapChecks', 'mapProgram', 'watchField') : null;
+  const outside = tile ? { map: tile[0], x: tile[1], y: tile[2] } : required(kit.outside);
+  if (partner) requireSameProgram(kit.program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -139,7 +134,7 @@ async function main(): Promise<void> {
     }
     png(join(shotsDir, `${name}.png`), marked);
   };
-  const { lift, saveOnTalk, ours, inTheGame, mons, lookInstalled, talkingTo } = mapChecks(emu);
+  const { saveOnTalk, ours, inTheGame, mons, lookInstalled, talkingTo } = kit.checks(emu);
   const follow = (steps: PlanStep[]) => {
     for (const step of steps) {
       if ('wait' in step) run(step.wait);
@@ -153,12 +148,12 @@ async function main(): Promise<void> {
     const child = spawnSync(process.execPath, [...process.execArgv, __filename, COUNT_ONLY, romPath, copy, '', planPath ?? ''], { encoding: 'utf8' });
     return /amigos en la partida: (\d+)/.exec(child.stdout)?.[1] ?? `no se ha podido abrir: ${child.stderr.split('\n').find((l) => l.includes('Error')) ?? child.status}`;
   };
-  follow(plan);
+  follow(parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : (kit.toTheMap ?? TO_THE_MAP)));
 
   if (!countOnly && !planPath) {
     const here = overworld.self();
     if (typeof here !== 'string' && !isUnavailable(here) && (here.mapId !== outside.map || here.x !== outside.x || here.y !== outside.y)) {
-      travel(emu, program, outside);
+      kit.travel(emu, outside);
       run(420);
     }
   }
@@ -172,10 +167,16 @@ async function main(): Promise<void> {
   console.log(`${id.match.label} · mapa ${me.mapId} (${me.x}, ${me.y}) · ${me.outdoors ? 'exterior' : 'interior'}`);
   console.log(`      tu Pokémon que sigue: ${me.follower ? JSON.stringify(me.follower) : 'ninguno a la vista'}`);
 
-  const watch = watchField(emu, 'main', program);
-  const talk = interaction >= 0 ? installInteraction(emu, 'main', program) : null;
-  if (interaction >= 0 && !talk) throw new Error('No se pudo instalar la interacción');
-  if (talk) overworld = createOverworld({ ports }, program, { shared: watch, talk });
+  const withTalk = () => {
+    if (!talking) return null;
+    const program = talking.mapProgram(id.match!);
+    const watch = talking.watchField(emu, 'main', program);
+    const talk = talking.installInteraction(emu, 'main', program);
+    if (!talk) throw new Error('No se pudo instalar la interacción');
+    overworld = talking.createOverworld({ ports }, program, { shared: watch, talk });
+    return { watch, talk, lift: talking.mapChecks(emu).lift };
+  };
+  const conversation = withTalk();
   watching = true;
   // Sin el Pokémon que te sigue a ti: el suyo se pone aparte.
   const here: Actor = { ...me };
@@ -186,7 +187,8 @@ async function main(): Promise<void> {
     run(frames);
   };
   put({}, 10);
-  if (talk) {
+  if (conversation) {
+    const { watch, talk, lift } = conversation;
     // Casilla de prueba: mirando hacia arriba, con una casilla libre delante.
     const front = { x: me.x, y: me.y - 1, facing: 'up' as const };
     put(front, 70);
@@ -204,7 +206,7 @@ async function main(): Promise<void> {
     press(['DOWN'], 30, 20);
     const paused = watch.read()!;
     check(paused.player.x === me.x && paused.player.z === me.y && paused.player.facing === 0, 'el jugador no se mueve');
-    check(friend().facing === 1 && friend().x === front.x && friend().z === front.y && friend().sprite === 97, 'Ana se gira y espera aunque se mueva en remoto');
+    check(friend().facing === 1 && friend().x === front.x && friend().z === front.y && friend().sprite === girl.foot, 'Ana se gira y espera aunque se mueva en remoto');
     shot('a-hablando');
     talk.cancel();
     run(60);
@@ -235,12 +237,12 @@ async function main(): Promise<void> {
   // Haciendo Surf (#133): sentada, con el Pokémon de Surf debajo, que la sigue; al bajar, a pie y sin él.
   put({ pace: 'surf' }, 30);
   shot('12-surf');
-  check(seen.includes('ana') && inTheGame() === 1 && ours()[0]?.sprite === 179 && ours()[0].lifted, 'hace Surf: sentada y con el Pokémon de Surf debajo');
+  check(seen.includes('ana') && inTheGame() === 1 && ours()[0]?.sprite === girl.surf && ours()[0].lifted, 'hace Surf: sentada y con el Pokémon de Surf debajo');
   for (let i = 1; i <= 3; i++) put({ pace: 'surf', x: ana.x - i, facing: 'left' }, 18);
   shot('13-surf-andando');
   check(inTheGame() === 1 && ours()[0]?.x === ana.x - 3 && ours()[0].lifted, '  y la sigue al moverse');
   put({}, 40);
-  check(inTheGame() === 1 && ours()[0]?.sprite === 97 && !ours()[0].lifted, '  al bajar del agua va a pie, sin él');
+  check(inTheGame() === 1 && ours()[0]?.sprite === girl.foot && !ours()[0].lifted, '  al bajar del agua va a pie, sin él');
 
   // Su Pokémon detrás (ADR 0049): un Quilava variocolor. Sin él en el juego, no lo lleva nadie.
   const quilava = { species: 156, form: 0, female: false, shiny: true, x: ana.x, y: ana.y - 1, facing: 'down' as const };
@@ -291,7 +293,7 @@ async function main(): Promise<void> {
   const everyone = follows ? 13 : 7;
   run(60);
   shot('10-siete');
-  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === 179 && c.lifted), `caben siete amigos${follows ? ' con sus Pokémon' : ''}, uno haciendo Surf (hay ${inTheGame()})`);
+  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === girl.surf && c.lifted), `caben siete amigos${follows ? ' con sus Pokémon' : ''}, uno haciendo Surf (hay ${inTheGame()})`);
   /** Abre el menú y baja hasta «Guardar». Devuelve los fotogramas que han pasado. */
   const openMenu = (option: number): number => {
     press(['X'], 4, 26);
@@ -323,21 +325,31 @@ async function main(): Promise<void> {
   const before = emu.saveRam()!.slice();
   const saved = () => emu.saveRam()!.some((b, i) => b !== before[i]);
   // Las cuentas empiezan al tocar Guardar, o al abrir el menú.
-  let frames = saveTouch ? tap(saveTouch.x, saveTouch.y, 4) : openMenu(option);
+  let frames = 0;
+  if (saveTouch?.menu) {
+    press(['X'], 4, 100);
+    frames = 104;
+  }
+  frames += saveTouch ? tap(saveTouch.x, saveTouch.y, 4) : openMenu(option);
   let clean: number | null = null;
   for (; frames < 3000 && !saved(); frames += 4) {
     press(['A'], 2, 2);
     if (clean === null && inTheGame() === 0) clean = frames + 4;
   }
   check(saved(), 'la partida se guarda');
-  console.log(`      tras ${saveTouch ? 'tocar Guardar' : 'abrir el menú'}, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
-  check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
+  if (staysWhileSaving) {
+    console.log(`      la partida empieza a escribirse a los ${frames} fotogramas`);
+    check(clean === null && inTheGame() === everyone, `mientras se guarda siguen todos en el mapa (hay ${inTheGame()})`);
+  } else {
+    console.log(`      tras ${saveTouch ? 'tocar Guardar' : 'abrir el menú'}, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
+    check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
+  }
   shot('5-guardando');
   run(900);
   for (let i = 0; i < 4; i++) press(['B'], 4, 60);
   run(120);
   shot('6-despues');
-  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === 179 && c.lifted), `al terminar, vuelven todos, también el que hace Surf (hay ${inTheGame()})`);
+  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === girl.surf && c.lifted), `al terminar están todos, también el que hace Surf (hay ${inTheGame()})`);
 
   const counted = inTheSave();
   check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);
@@ -347,10 +359,10 @@ async function main(): Promise<void> {
     speed = 1;
     friends = new Map();
     run(60);
-    travel(emu, program, required(testData(id.match).dialogue));
+    kit.travel(emu, required(kit.dialogue));
     run(420);
-    if (talk) {
-      const f = watch.read()!;
+    if (conversation) {
+      const f = conversation.watch.read()!;
       const other = f.characters.find((c) => c.id < 232 && c.x === f.player.x && c.z === f.player.z - 1);
       if (!other) throw new Error(`Sin personaje delante de ${f.player.x}, ${f.player.z}`);
       put({ x: other.x, y: other.z }, 30);
@@ -383,6 +395,7 @@ async function main(): Promise<void> {
     check(talkingTo() === null && always && inTheGame() === 1, '  y sigue ahí hasta que acabas y después');
     shot('hablando-3');
 
+    if (staysWhileSaving) return void emu.unload();
     // Lo peor: alguien que guarda la partida al hablar (aquí, a esa misma persona se le pone el guion común de guardar).
     friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...beside, x: beside.x - i, look: i % 2 ? 'boy' : 'girl' }]));
     run(40);

@@ -19,7 +19,7 @@ const MANAGER = 0x02252130;
 const ACTORS = 0x02252200;
 const TASKS = 0x02260000;
 const STACK = 0x027e3000;
-export const CODE = { create: 0x0216ce10, remove: 0x0216cedc, mount: 0x021acaf8, draw: 0x021acf98, place: 0x021acc70 };
+export const CODE = { create: 0x0216ce10, remove: 0x0216cedc, mount: 0x021acaf8, draw: 0x021acf98, place: 0x021acc70, drop: 0x021ac114 };
 const UPDATE = 0x0216d358;
 export const FREE = { from: 0x023b47b0, to: 0x023e0000 };
 const HEADS: [number, string][] = [
@@ -27,6 +27,7 @@ const HEADS: [number, string][] = [
   [CODE.remove, 'b510 1c04 f000 f801 f000 f801 2801 d102 1c20 f000 f801 1c20 2102 f000 f801 2800 d005 1c20 f000 f801 1c20 f000 f801'],
   [CODE.mount, 'b5f0 b089 1c0e 1c1c 2103 1c07 1c15 f000 f801 9002 1c20 9403 f000 f801 a902 8108 1c20 f000 f801 a902 8148 1c08 8186 aa06'],
   [CODE.draw, 'b538 1c0c 69e0 6800 f000 f801 8b21 1c05 f000 f801 3454 8821 1c28 f000 f801 bd38 b5f8 b08c 1c07 1c0d'],
+  [CODE.drop, 'b510 1c04 d00c 1c22 32c0 1c21 6812 3118 4790 1c20 30d0 6800 f000 f801 2000 6020'],
   [CODE.place, 'b5f0 b09d 4b40 1c0c 9000 aa17 210c 8818 1c9b 8010 1c92 1e49 d1f9 89a0 2606 1c07 4377 a817'],
 ];
 const TILE = 0x10000;
@@ -157,9 +158,17 @@ export class FakeMap {
     return this.actors.filter((a) => a.uid >= 232 && a.uid <= 238);
   }
   get mounts(): number[] {
-    return this.effects().filter((e) => this.r(e) !== 0).map((e) => this.r(e));
+    return this.effects().filter((e) => this.r(e) !== 0).map((e) => this.r(e + 0x38));
   }
   private effects = () => Array.from({ length: 6 }, (_, i) => EFFECT_LIST + 0x10 + i * EFFECT);
+
+  /** Alguien del juego, haciendo Surf. */
+  mount(rider = this.player.at): void {
+    const free = this.effects().find((e) => this.r(e) === 0)!;
+    this.w(free, 1);
+    this.w(free + 0x38, rider);
+    this.w(free + 0xc8, CODE.draw | 1);
+  }
 
   /** El juego vuelve a montar el mapa tras la bolsa o un combate: los personajes siguen, los efectos no. */
   rebuildEffects = () => this.effects().forEach((e) => this.raw.fill(0, e - BASE, e - BASE + EFFECT));
@@ -174,14 +183,19 @@ export class FakeMap {
     }],
     [CODE.remove, (r) => {
       this.w(r[0], 0);
-      for (const e of this.effects()) if (this.r(e) === r[0]) this.w(e, 0);
       return 0;
+    }],
+    [CODE.drop, (r) => {
+      if (!this.effects().includes(r[0]) || !this.r(r[0])) throw new Error('no es un efecto');
+      this.w(r[0], 0);
     }],
     [CODE.mount, (r) => {
       if (r[0] !== EFFECTS || this.r(r[2]) !== this.r(r[3] + 0x44)) throw new Error('no son los efectos o no está en su sitio');
       if (this.readStack(r[13]) !== 1) throw new Error('no le sigue');
       const free = this.effects().find((e) => this.r(e) === 0)!;
-      this.w(free, r[3]);
+      if (this.mounts.includes(r[3])) throw new Error('ya tiene uno');
+      this.w(free, 1);
+      this.w(free + 0x38, r[3]);
       this.w(free + 0xc8, CODE.draw | 1);
       return free;
     }],
@@ -211,6 +225,8 @@ export class FakeMap {
     for (let i = 0; i < times; i++) {
       if (!this.r(GAME + program.map.running)) return;
       for (const { at } of this.actors) this.run(this.r(at + 0x84), this.r(this.r(at + 0x84) + 0x14), at, [[UPDATE, (r) => this.obey(r[1])]]);
+      // Mover un Pokémon de Surf escribe en su personaje, aunque ya no esté: el hueco puede ser de otro.
+      for (const actor of this.mounts) if (!(this.r(actor) & 1) || ![3, 6].includes(this.r16(actor + 0x0c))) throw new Error('un Pokémon de Surf sin nadie encima');
       this.drawn = [];
       this.placed = 0;
       for (const e of this.effects()) if (this.r(e)) this.run(e, this.r(e + 0xc8), e + 4);

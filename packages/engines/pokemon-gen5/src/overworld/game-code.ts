@@ -12,12 +12,14 @@ const PRINTS = {
   create: 'b508 2300 .... .... bd08 0000 b5f0 b089 1c07 1c0d 1c14 a800 2100 2224 1c1e .... .... a90e 880a a800',
   /** `(personaje)`: lo quita. */
   remove: 'b510 1c04 .... .... .... .... 2801 d102 1c20 .... .... 1c20 2102 .... .... 2800 d005 1c20 .... .... 1c20 .... ....',
-  /** `(efectos, dirección, sitio, personaje, sigue)`: pone el Pokémon de Surf debajo. Se va solo con su personaje. */
+  /** `(efectos, dirección, sitio, personaje, sigue)`: pone el Pokémon de Surf debajo. */
   mount: 'b5f0 b089 1c0e 1c1c 2103 1c07 1c15 .... .... 9002 1c20 9403 .... .... a902 8108 1c20 .... .... a902 8148 1c08 8186 aa06',
   /** `(efecto, datos)`: lo dibuja donde esté el modelo, que es uno para todos. */
   drawMount: 'b538 1c0c 69e0 6800 .... .... 8b21 1c05 .... .... 3454 8821 1c28 .... .... bd38',
   /** `(efecto, datos)`: lleva ese modelo a su sitio. */
   placeMount: 'b5f0 b09d 4b40 1c0c 9000 aa17 210c 8818 1c9b 8010 1c92 1e49 d1f9 89a0 2606 1c07 4377 a817',
+  /** `(efecto)`: quita un efecto del mapa. */
+  dropEffect: 'b510 1c04 d00c 1c22 32c0 1c21 6812 3118 4790 1c20 30d0 6800 .... .... 2000 6020',
 } as const;
 
 export type GameCode = Record<keyof typeof PRINTS, number>;

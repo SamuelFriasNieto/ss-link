@@ -37,8 +37,8 @@ interface Case {
   visits: Visit[];
 }
 
-type Role<T> = T | { ausente: string };
-type Tile = { map: number; x: number; y: number };
+export type Role<T> = T | { ausente: string };
+export type Tile = { map: number; x: number; y: number };
 /** `walk`: hacia dónde hay que andar para que te vea; hacia arriba si no se dice. */
 type Trainer = Tile & { trainer: number; size: number; walk?: Direction };
 type Companion = Tile & {

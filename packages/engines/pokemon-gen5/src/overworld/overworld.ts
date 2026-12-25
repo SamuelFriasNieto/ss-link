@@ -8,6 +8,7 @@ import { program } from '../game';
 import type { GameVersion } from '../versions';
 import { type Field, giveOrder, idAddress, isIdle, type MapCharacter, MARK, MORE, placeAt, positionAddress, TILE } from './field';
 import { watchField } from './field-watch';
+import { readMounts, riderAddress } from './mounts';
 import { Room } from './room';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
@@ -131,8 +132,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
   /** El que se ha pedido crear, y los que el juego no ha podido. */
   let creating: number | null = null;
   const retryAt = new Map<number, number>();
-  /** A qué personaje (su dirección) se le ha puesto el Pokémon de Surf, por su número. */
-  const mounted = new Map<number, number>();
+  /** Cuándo se puede volver a pedir el Pokémon de Surf de cada uno. */
+  const mountAt = new Map<number, number>();
   /** Cuándo se movió por última vez, donde no hay casillas. */
   const moved = new Map<number, number>();
   /** Desde que hay este mapa, el jugador ha podido moverse: el juego ya ha acabado de montarlo. */
@@ -193,8 +194,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
       const f = watch.read();
       const code = watch.code();
       if (!f || !code) {
-        // Sin mapa, el juego tira los efectos, y con ellos los Pokémon de Surf. Los personajes, solo al cambiar de sitio.
-        mounted.clear();
+        mountAt.clear();
         settled = false;
         return (shown = new Set()), [];
       }
@@ -211,22 +211,28 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
         else extra.push(c);
       }
 
-      // El Pokémon de Surf se borra solo con su personaje: el que no está, o es otro, ya no lo tiene.
-      for (const [id, at] of mounted) if (present.get(id)?.at !== at) mounted.delete(id);
-      const unmounted = [...present.values()].find((c) => wanted.get(c.uid)!.pace === 'surf' && !mounted.has(c.uid));
+      const surfers = [...present.values()].filter((c) => wanted.get(c.uid)!.pace === 'surf');
+      const mounts = readMounts(memory, region, f.effects, code, room);
+      // El de quien ya no está, o el de uno nuestro que ha bajado del agua. Los del juego no se tocan.
+      const loose = mounts.find(({ rider }) => {
+        const c = f.characters.find((o) => o.at === rider);
+        return !c || (isOurs(c) && !surfers.includes(c));
+      });
+      const unmounted = surfers.find((c) => !mounts.some(({ rider }) => rider === c.at) && frame >= (mountAt.get(c.uid) ?? 0));
       for (const id of moved.keys()) if (!present.has(id)) moved.delete(id);
-      if (mounted.size > 0) room.drawEachMount(f.effects, code);
 
       if (!caller.running()) {
         if (creating !== null && !present.has(creating)) retryAt.set(creating, frame + RETRY_FRAMES);
         creating = null;
-        // Primero quitar: un número no puede estar dos veces.
-        if (extra.length > 0) {
+        // Primero quitar: un número no puede estar dos veces. Y antes que a nadie, el Pokémon de Surf que lleve debajo.
+        if (loose) {
+          caller.start(f.playerTask, { func: code.dropEffect, args: [loose.at], onlyIf: { address: riderAddress(loose), value: loose.rider } });
+        } else if (extra.length > 0) {
           const [c] = extra;
           caller.start(f.playerTask, { func: code.remove, args: [c.at], onlyIf: wordOf(c) });
         } else if (settled && unmounted) {
           const args = [f.effects, unmounted.facing, positionAddress(unmounted), unmounted.at, 1];
-          if (caller.start(f.playerTask, { func: code.mount, args, onlyIf: wordOf(unmounted) })) mounted.set(unmounted.uid, unmounted.at);
+          if (caller.start(f.playerTask, { func: code.mount, args, onlyIf: wordOf(unmounted) })) mountAt.set(unmounted.uid, frame + RETRY_FRAMES);
         } else if (settled) {
           const next = [...wanted].find(([id]) => !present.has(id) && frame >= (retryAt.get(id) ?? 0));
           if (next) {
