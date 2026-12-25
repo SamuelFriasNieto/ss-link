@@ -140,6 +140,11 @@ type Base = Pick<Game, 'world' | 'hiddenMaps' | 'wildTable' | 'storyId' | 'rules
 /** Lo que se sabe de un programa: lo básico siempre, y lo demás solo si ya se ha averiguado (ADR 0008). */
 export type Program = Base & Partial<Omit<Game, keyof Base>>;
 
+/** Dónde está la memoria que el juego deja libre: lo que hace falta para meterle código propio. */
+const freeKeys = ['freeFrom', 'freeTo', 'ram'] as const;
+export type FreeProgram = Program & Pick<Game, (typeof freeKeys)[number]>;
+export const hasFree = (program: Program): program is FreeProgram => freeKeys.every(key => program[key] !== undefined);
+
 /** Lo que hace falta para leer el mapa en marcha, sin tocarlo: con eso se sabe qué salvajes salen (ADR 0060). */
 const fieldKeys = ['field', 'object'] as const;
 export type FieldProgram = Program & Pick<Game, (typeof fieldKeys)[number]>;

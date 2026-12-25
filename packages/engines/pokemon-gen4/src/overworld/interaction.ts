@@ -115,7 +115,7 @@ export function installInteraction(memory: Memory, region: string, program: MapP
   const scripts = finder.pointerAt(start + 30);
   const free = freeMemory(address => memory.read(region, { address, length: 4 })?.u32(address) ?? null, program);
   if (!scripts || !(scripts & 1) || !view.contains(scripts) || !free) return null;
-  // Por debajo del tope de nivel y los demás bloques del motor (ocupan 0x7a20 desde el final).
+  // Por debajo del tope de nivel y los demás bloques del motor (0x7a20 desde el final) y del texto instantáneo (0x7c00).
   const box = (free.to - 0x8000) & ~15;
   if (box < free.from) return null;
   const block = memory.read(region, { address: box, length: 256 });

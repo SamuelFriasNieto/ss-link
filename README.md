@@ -44,6 +44,7 @@ packages/
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
   features/exp-share/        experiencia para los Pokémon que no combaten
+  features/instant-text/     los mensajes del juego, enteros y sin esperar letra a letra
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local

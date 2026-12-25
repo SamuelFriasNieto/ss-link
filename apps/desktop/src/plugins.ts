@@ -11,10 +11,11 @@ import { expShareLogic } from '@ss-link/feature-exp-share/logic';
 import { itemPanelLogic } from '@ss-link/feature-item-panel/logic';
 import { wildPanelLogic } from '@ss-link/feature-wild-panel/logic';
 import { repelLogic } from '@ss-link/feature-repel/logic';
+import { instantTextLogic } from '@ss-link/feature-instant-text/logic';
 
 export const plugins: Plugins = {
   systems: [ndsSystem],
   families: [pokemonFamily],
   engines: [gen4Engine],
-  features: [statusPanelLogic, friendPanelLogic, friendsOnMapLogic, encounterPanelLogic, expShareLogic, wildPanelLogic, itemPanelLogic, repelLogic],
+  features: [statusPanelLogic, friendPanelLogic, friendsOnMapLogic, encounterPanelLogic, expShareLogic, wildPanelLogic, itemPanelLogic, repelLogic, instantTextLogic],
 };
