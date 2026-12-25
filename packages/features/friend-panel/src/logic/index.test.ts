@@ -96,7 +96,7 @@ const fakeStory = (game: { started: boolean; waits?: string }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ gameId = null as string | null, talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
+function setup({ gameId = null as string | null, engineId = 'pokemon-gen4', talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -108,8 +108,8 @@ function setup({ gameId = null as string | null, talk = null as FriendInteractio
   ports.set(NETWORK, room.net);
   const events = new EventBus<CoreEvents>();
   const ctx: SessionContext = {
-    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
-    match: gameId === null ? null : { gameId, engineId: 'pokemon-gen4', level: 'exact', versionId: null, label: 'El mío' },
+    rom: { sha1: 'x', header: { title: 'T', gameCode: engineId === 'pokemon-gen5' ? 'IRBS' : 'IPGS' }, systemId: 'nds' },
+    match: gameId === null ? null : { gameId, engineId, level: 'exact', versionId: null, label: 'El mío' },
     capabilities: new CapabilityRegistry(),
     ports,
     events,
@@ -207,11 +207,69 @@ describe('friendPanelLogic: un equipo de la 5.ª generación', () => {
     expect(s.sent).toEqual([{ to: '*', msg: { ...state(herePosition, null), party5: [snivyWire] } }]);
   });
 
-  test('el de un amigo se enseña, y se avisa de que juega a otro juego', () => {
-    const s = setup();
-    s.setPeers([pablo]);
+  test('el de un amigo de la misma generación se enseña', () => {
+    const s = setup({ gameId: 'black', engineId: 'pokemon-gen5' });
+    s.setPeers([{ ...pablo, game: { ...game, engineId: 'pokemon-gen5', versionId: 'white-es' } }]);
     s.receive('p1', { ...state(null, null), party5: [snivyWire] });
     expect(s.last().friends[0]).toMatchObject({ party: [snivyWire], otherGame: true });
+    expect(s.last().friends[0].otherGeneration).toBeUndefined();
+  });
+
+  // #364: entre generaciones solo sirve el chat.
+  describe('con alguien de otra generación', () => {
+    const white: RoomPeer = { ...pablo, game: { ...game, engineId: 'pokemon-gen5', versionId: 'white-es', label: 'Blanco' } };
+    const only = { id: 'p1', name: 'Pablo', game: 'Blanco', otherGeneration: true, party: { reason: 'Juega a otra generación: solo podéis hablar por el chat' } };
+
+    test('solo su nombre, su juego y el aviso, desde que entra y aunque mande su estado', () => {
+      const s = setup({ gameId: 'soul-silver', story: true });
+      s.setPeers([white]);
+      expect(s.last().friends).toEqual([only]);
+      s.receive('p1', { ...state(herePosition, null), party5: [snivyWire], place: 'Ciudad Gres' });
+      expect(s.last().friends).toEqual([only]);
+    });
+
+    test('no se le manda el estado al entrar, ni el de la pareja', () => {
+      const s = setup({ gameId: 'soul-silver', story: true });
+      s.frames(60);
+      const [panel, duo] = [s.sent.length, s.duoSent.length];
+      s.setPeers([white]);
+      expect(s.sent).toHaveLength(panel);
+      expect(s.duoSent).toHaveLength(duo);
+    });
+
+    test('si cambia de juego sin salir, su tarjeta cambia con él, sin lo que mandó con el otro', () => {
+      const s = setup({ gameId: 'soul-silver' });
+      s.frames(10);
+      s.setPeers([pablo]);
+      s.receive('p1', state(null, [cyndaquil]));
+      s.setPeers([white]);
+      expect(s.last().friends).toEqual([only]);
+      s.receive('p1', { ...state(null, null), party5: [snivyWire] });
+      const before = s.sent.length;
+      s.setPeers([pablo]);
+      expect(s.last().friends[0]).toMatchObject({ party: { reason: 'Aún no ha enviado datos' } });
+      expect(s.last().friends[0].otherGeneration).toBeUndefined();
+      expect(s.sent.slice(before)).toEqual([{ to: 'p1', msg: state(herePosition, [chikoritaWire]) }]);
+      s.receive('p1', state(null, [cyndaquil]));
+      expect(s.last().friends[0].party).toEqual([cyndaquil]);
+    });
+
+    test('sin motor en su anuncio, se sabe por su equipo, y no se olvida al cambiar la sala', () => {
+      const s = setup({ gameId: 'soul-silver' });
+      const unknown = { ...white, game: { ...white.game!, engineId: null, versionId: null } };
+      s.setPeers([unknown]);
+      expect(s.last().friends[0].otherGeneration).toBeUndefined();
+      s.receive('p1', { ...state(null, null), party5: [snivyWire] });
+      expect(s.last().friends).toEqual([only]);
+      s.setPeers([unknown, { ...pablo, id: 'p2' }]);
+      expect(s.last().friends[0]).toEqual(only);
+    });
+
+    test('un juego de otra familia conserva su motivo', () => {
+      const s = setup({ gameId: 'soul-silver' });
+      s.setPeers([{ ...pablo, game: { ...game, familyId: 'zelda', engineId: 'zelda-ds' } }]);
+      expect(s.last().friends[0].party).toEqual({ reason: 'Juega a un juego de otra familia' });
+    });
   });
 
   test.each([

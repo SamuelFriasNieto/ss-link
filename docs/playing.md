@@ -88,7 +88,7 @@ If you hide your opponent's level or moves in the settings, the list doesn't app
 
 - «Tu equipo» (your team), «Rival en combate» (opponent in battle), «Salvajes» (wild Pokémon, with today's mass outbreak, the Poké Radar and the daily Pokémon) and «Objetos» (items).
 - Experience for the rest of the team and the level cap.
-- The room, the chat, and your friends' teams and locations, even if they play HeartGold or SoulSilver.
+- The room, the chat, and your friends' teams and locations, even if they play HeartGold or SoulSilver (with Black and White, only the chat).
 - You also see other Platinum players on the map, and you can talk to them with A and challenge them to a battle, even if their game is in another language (not in the Underground).
 - With another Platinum player you can play the story as partners: Gym Leaders, your rival, the Team Galactic bosses and regular trainers. You can also battle trainers together, and the Pokémon League: if you both talk to the same member, you fight together and it counts in both saves.
 - You can choose the difficulty and the level of your opponents, with a partner or alone.
@@ -98,14 +98,14 @@ If you hide your opponent's level or moves in the settings, the list doesn't app
 
 - «Tu equipo», «Rival en combate», «Salvajes» (with today's mass outbreak, the Poké Radar and the daily Pokémon) and «Objetos», as above.
 - Sound at its own pace, experience for the rest of the team and the level cap.
-- The room, the chat, and your friends' teams and locations, whatever they play.
+- The room, the chat, and your friends' teams and locations, whichever of the games above they play (with Black and White, only the chat).
 - You also see Diamond, Pearl and Platinum players on the map, and you can talk to them with A.
 - With a Diamond or Pearl player you can play the story as partners, including trainer battles and the Pokémon League; with a Platinum player you can't.
 - You can choose the difficulty and the level of your opponents, with a partner or alone. Gym Leaders, the Elite Four and Cynthia don't get extra Pokémon at any difficulty, because in these games they only have one team; their levels are still adjusted.
 - Wild battles with a partner, as in Platinum.
 - You can challenge Diamond or Pearl players to a battle (not in the Underground), but not Platinum players.
 
-**Pokémon Black and White.** For now, in the Spanish versions, you can play with the room, the chat, your team and your friends' teams (whatever game they play), save states, speed, music at its own pace, widescreen, instant text, healing, the constant Repel and the console clock. Black and White players see each other on the map, with emotes and the follow arrow, and can talk to each other with A (battles aren't done yet). In a battle you see the wild Pokémon's card or, if you turn it on in **Ajustes → Partida**, the Trainer's team; not in battles against other people or in the Battle Subway. A Pokémon's card also shows the moves it learns by level. The side column shows the wild Pokémon of the place you're in, for the season you're playing in and with today's mass outbreak, and its items, with the ones you already have crossed out; the search covers the whole game. The rest isn't done yet, and the side panel says so.
+**Pokémon Black and White.** For now, in the Spanish versions, you can play with the room, the chat, your team and the teams of friends who also play Black or White, save states, speed, music at its own pace, widescreen, instant text, healing, the constant Repel and the console clock. Black and White players see each other on the map, with emotes and the follow arrow, and can talk to each other with A (battles aren't done yet). In a battle you see the wild Pokémon's card or, if you turn it on in **Ajustes → Partida**, the Trainer's team; not in battles against other people or in the Battle Subway. A Pokémon's card also shows the moves it learns by level. The side column shows the wild Pokémon of the place you're in, for the season you're playing in and with today's mass outbreak, and its items, with the ones you already have crossed out; the search covers the whole game. The rest isn't done yet, and the side panel says so. You can share a room with friends who play the other games, but only to chat: from each other you just see the name, the game and a note saying so.
 
 **Friends on the map.** In HeartGold, SoulSilver, Platinum, Diamond or Pearl, in any language the app recognizes, and in the Spanish Black and White, the other players in the room who are in your region walk around in your game like any other character. In HeartGold and SoulSilver their Pokémon follows them, Shiny ones included. You see them if they are on your map or, outdoors, up to 20 tiles away. You can walk through them. Everyone in the room is always visible: the only way into a room is with its code.
 

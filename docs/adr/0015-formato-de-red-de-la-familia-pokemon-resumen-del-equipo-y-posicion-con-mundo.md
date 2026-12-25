@@ -38,7 +38,7 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
 - **Qué ve una app anterior a la 5.ª generación** (hasta la 0.9) cuando alguien de la sala juega a Blanco o Negro:
   - en el panel de amigos, a esa persona, su juego y dónde está, y «Su equipo no está disponible»;
   - no puede retarla: no entiende su anuncio de combate (`format: 'pk5'`) y lo descarta, así que sale «Juego incompatible o sin anuncio». Tampoco podría una app nueva: son juegos distintos;
-  - quien juega a Blanco o Negro ve el equipo de los demás como siempre.
+- **Entre generaciones distintas el equipo no se enseña** (#364): los iconos y los nombres salen de la ROM de cada uno (ADR 0035 y 0042), y una de la 4.ª generación no tiene los Pokémon de Teselia. El panel de amigos da el nombre, el juego y el aviso de que solo queda el chat. Entrar en la sala no se impide: es de la app, no del juego (ADR 0013). `party5` lo usan entre sí quienes juegan a la 5.ª.
 
 ## Alternativas consideradas
 
