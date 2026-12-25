@@ -1,6 +1,8 @@
 // Prototipo de investigación (docs/research/bw-combates.md): dos juegos, uno por proceso, en el combate de conexión de dos
 // consolas contra dos entrenadores de Blanco y Negro, con el conector de bw-link-game.ts en lugar de la red del juego.
-// Uso: pnpm --filter @ss-link/tools exec tsx research/bw-link-battle.ts <romA> <savA> <romB> <savB> <carpeta-capturas> [--caso=…] [--entrenadores=56,498]
+// Uso: pnpm --filter @ss-link/tools exec tsx research/bw-link-battle.ts <romA> <savA> <romB> <savB> <carpeta-capturas> [opciones]
+// --caso=normal|historia|repartido|perder|irse · --entrenadores=56,498 · --nivel=20 · --equipo=2 (cuántos lleva cada uno)
+// --fotogramas=30000 (el límite) · --cada=1200 (entre capturas) · --paso=2 (fotogramas entre entregas)
 import { type ChildProcess, fork } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -137,6 +139,7 @@ async function main() {
     let synced: number | undefined;
     const log = new Map<string, number>();
     let fought = false;
+    let over = false;
     let quiet = 0;
     const [limit, every] = [Number(option('fotogramas', '30000')), Number(option('cada', '1200'))];
     for (let f = 0, shot = 0; f < limit; f += STEP) {
@@ -195,14 +198,19 @@ async function main() {
       if (fought && steps.every((s) => !s.event)) quiet += STEP;
       if (quiet > 200) {
         console.log(`  f${f} los dos libres en el mapa`);
+        over = true;
         break;
       }
     }
     await Promise.all(games.map((g) => g.shot('final')));
+    if (!over) {
+      console.log('Se han acabado los fotogramas sin que los dos queden libres en el mapa');
+      process.exitCode = 1;
+    }
     for (const g of games) console.log(`${g.name}: equipo después ${JSON.stringify(await g.ask({ op: 'party' }))}`);
     console.log(Object.fromEntries(log));
   } finally {
     games.forEach((g) => g.kill());
   }
 }
-void main().then(() => process.exit(0), (e: Error) => (console.error(e.message), process.exit(1)));
+void main().then(() => process.exit(), (e: Error) => (console.error(e.message), process.exit(1)));
