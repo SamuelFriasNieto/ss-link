@@ -1,25 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { canFilter, paintFiltered } from '../../src/renderer/image-filter';
-import { DS } from './fake-engine';
+import { DS, fakeGl } from './fake-engine';
 
 const image = { data: new Uint8ClampedArray(256 * 384 * 4), width: 256, height: 384 } as ImageData;
-
-/** Una tarjeta gráfica que apunta lo que se le pide. `broken`: no compila los filtros. */
-function fakeGl({ broken = false } = {}) {
-  const calls: [string, ...unknown[]][] = [];
-  let lost = false;
-  const own: Record<string | symbol, unknown> = {
-    getShaderParameter: () => !broken,
-    getProgramParameter: () => !broken,
-    getShaderInfoLog: () => 'no compila',
-    isContextLost: () => lost,
-  };
-  const gl = new Proxy(own, {
-    get: (t, k) => t[k] ?? (/^[A-Z]/.test(String(k)) ? k : (...args: unknown[]) => (calls.push([String(k), ...args]), {})),
-  });
-  return { gl, of: (name: string) => calls.filter(([n]) => n === name).map(([, ...args]) => args), lose: (v: boolean) => (lost = v) };
-}
 
 const canvas = (gl: unknown, width = 512, height = 384) => {
   const c = document.createElement('canvas');
@@ -75,6 +59,17 @@ test.each([
   expect(c.hidden).toBe(true);
   expect(c.getContext).toHaveBeenCalledTimes(1);
   expect(console.error).toHaveBeenCalledTimes(1);
+});
+
+test('si un filtro no compila, los demás siguen valiendo', () => {
+  const card = fakeGl({ broken: true });
+  const c = canvas(card.gl);
+  paintFiltered(image, DS, [c], 'xbrz');
+  card.mend();
+  paintFiltered(image, DS, [c], 'lcd');
+  expect(c.hidden).toBe(false);
+  paintFiltered(image, DS, [c], 'xbrz');
+  expect(c.hidden).toBe(true);
 });
 
 test('si la tarjeta gráfica se reinicia, se esconde hasta que vuelve', () => {

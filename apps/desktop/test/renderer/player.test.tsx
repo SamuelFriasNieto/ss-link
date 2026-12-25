@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SslinkApi } from '../../src/preload/preload';
 import { App } from '../../src/renderer/App';
-import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
+import { engineArrives, fakeGl, sessionOf, stubBrowser } from './fake-engine';
 
 let browser: ReturnType<typeof stubBrowser>;
 let autoload: (path: string) => void;
@@ -688,6 +688,25 @@ describe('filtro de imagen', () => {
   const plain = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('#game > canvas:not(.filtered)'));
   const filtered = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('#game > canvas.filtered'));
 
+  /** Lo que da cada lienzo al pedirle WebGL; lo demás, como siempre. */
+  const webgl = (of: (c: HTMLCanvasElement) => unknown) => {
+    const usual = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string) {
+      return type === 'webgl2' ? of(this) : usual.call(this, type);
+    } as never;
+  };
+
+  test('si el equipo no puede con los que usan la tarjeta gráfica, se dice', async () => {
+    webgl(() => null);
+    await playing();
+    openVideo();
+    const warning = () => screen.queryByText(/Este equipo no puede/);
+    pick('Suave');
+    expect(warning()).toBeNull();
+    pick('xBRZ');
+    expect(warning()).toBeTruthy();
+  });
+
   test('se elige en Ajustes › Vídeo y se recuerda; de fábrica no hay ninguno', async () => {
     await playing();
     openVideo();
@@ -708,6 +727,8 @@ describe('filtro de imagen', () => {
   });
 
   test.each(['xBRZ', 'LCD'])('%s va en otro lienzo, en el sitio de cada pantalla; el del juego se sigue pintando', async (name) => {
+    const cards = new Map<HTMLCanvasElement, ReturnType<typeof fakeGl>>();
+    webgl((c) => cards.set(c, cards.get(c) ?? fakeGl()).get(c)!.gl);
     const { refresh } = fakeScreen();
     const e = await playing(sessionOf({ canWiden: true }));
     openVideo();
@@ -717,6 +738,10 @@ describe('filtro de imagen', () => {
     act(() => refresh());
     expect(filtered().map(box)).toEqual(plain().map(box));
     expect(box(filtered()[0])).toEqual(['159px', '0px', '682px', '384px']);
+    expect(filtered().map((c) => [c.hidden, cards.get(c)?.of('drawArrays').length])).toEqual([
+      [false, 1],
+      [false, 1],
+    ]);
     expect(browser.painted.map((p) => p.canvas)).toEqual(plain());
     expect(e.sent('frame-ack')).toHaveLength(1);
   });

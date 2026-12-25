@@ -152,15 +152,18 @@ function compile(gl: WebGL2RenderingContext, source: string): WebGLProgram {
   return program;
 }
 
+const report = (why: unknown) => console.error('No se puede poner el filtro de imagen:', why);
+
 /** Los filtros de un lienzo. */
 class Painter {
   private readonly gl: WebGL2RenderingContext | null;
   private programs = new Map<ShaderFilter, WebGLProgram>();
-  private failed = false;
+  /** Los que no compilan: no se reintenta en cada fotograma. */
+  private readonly failed = new Set<ShaderFilter>();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.gl = open(canvas);
-    if (!this.gl) this.fail('no hay WebGL');
+    if (!this.gl) report('no hay WebGL');
     // La tarjeta gráfica se puede reiniciar (al suspender el equipo, por ejemplo): se pierde todo y hay que volver a empezar.
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault(); // si no, no vuelve
@@ -171,12 +174,14 @@ class Painter {
 
   paint(image: ImageData, area: ScreenArea, filter: ShaderFilter): void {
     const { gl, canvas } = this;
-    if (!gl || this.failed || gl.isContextLost()) return void (canvas.hidden = true);
+    if (!gl || this.failed.has(filter) || gl.isContextLost()) return void (canvas.hidden = true);
     canvas.hidden = false; // antes de medirlo
     try {
       this.draw(gl, image, area, filter);
     } catch (err) {
-      this.fail(err);
+      this.failed.add(filter);
+      canvas.hidden = true;
+      report(err);
     }
   }
 
@@ -204,12 +209,6 @@ class Painter {
     gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, image.data);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-  }
-
-  private fail(why: unknown): void {
-    this.failed = true;
-    this.canvas.hidden = true;
-    console.error('No se puede poner el filtro de imagen:', why);
   }
 }
 

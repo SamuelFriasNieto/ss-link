@@ -542,6 +542,7 @@ main > :first-child {
 
 /* La imagen con filtro (`image-filter.ts`), encima del lienzo del juego, que es el que recibe el toque. */
 #game > canvas.filtered {
+  background: transparent; /* hasta que se pinta, se ve el de debajo */
   pointer-events: none;
 }
 

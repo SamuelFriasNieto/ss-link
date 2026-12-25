@@ -104,3 +104,19 @@ export function stubBrowser(): { painted: Painted[]; gains: { gain: { value: num
   );
   return { painted, gains };
 }
+
+/** Una tarjeta gráfica que apunta lo que se le pide. `broken`: no compila los filtros. */
+export function fakeGl({ broken = false } = {}) {
+  const calls: [string, ...unknown[]][] = [];
+  let lost = false;
+  const own: Record<string | symbol, unknown> = {
+    getShaderParameter: () => !broken,
+    getProgramParameter: () => !broken,
+    getShaderInfoLog: () => 'no compila',
+    isContextLost: () => lost,
+  };
+  const gl = new Proxy(own, {
+    get: (t, k) => t[k] ?? (/^[A-Z]/.test(String(k)) ? k : (...args: unknown[]) => (calls.push([String(k), ...args]), {})),
+  });
+  return { gl, of: (name: string) => calls.filter(([n]) => n === name).map(([, ...args]) => args), lose: (v: boolean) => (lost = v), mend: () => (broken = false) };
+}
