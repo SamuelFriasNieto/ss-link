@@ -1,10 +1,10 @@
 import { isUnavailable, type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
-import { encodePartyPk4 } from '@ss-link/family-pokemon';
+import { encodePartyPk4, shareFactor } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { BATTLE_BASE, fakeBattle } from '../test/fake-battle';
 import { game } from '../game';
-import { BLOCK_SIZE, buildHooks, DATA_AT, findSites, shareFactor } from './code';
+import { BLOCK_SIZE, buildHooks, DATA_AT, findSites } from './code';
 import { GameExpShare } from './exp-share';
 
 const RAM = { name: 'main', base: 0x02000000, size: 0x400000 };

@@ -1,6 +1,5 @@
 // El trozo de `RunTextPrinter` que se busca, con sus llamadas, en un código por lo demás vacío.
-import { fingerprint } from '@ss-link/system-nds';
-import { callTo } from '../exp-share/code';
+import { callTo, fingerprint } from '@ss-link/system-nds';
 import { SHAPES } from '../instant-text/code';
 
 export const TEXT = { at: 0x02020302, render: 0x02020358, copy: 0x0201da70 };

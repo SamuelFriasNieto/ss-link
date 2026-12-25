@@ -33,6 +33,7 @@ export { drawTiles, ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } f
 export { openOverlay, type Overlay } from './overlays';
 export { openArm9 } from './arm9';
 export { CodeFinder, fingerprint, inRam, RAM, type Fingerprint } from './code-finder';
-export { assemble, type Assembled } from './thumb-asm';
+export { assemble, type Assembled, callTo } from './thumb-asm';
+export { CodeHooks, type Hooks, type HookSite } from './code-hooks';
 export { CALLER_SIZE, type FreeArea, freeMemory, type GameCall, GameCaller } from './game-call';
 export { type Camera, project, SCREEN, type Vec } from './camera';

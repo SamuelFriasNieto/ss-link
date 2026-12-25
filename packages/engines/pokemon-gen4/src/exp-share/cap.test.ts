@@ -6,7 +6,8 @@ import { LOOK_SIZE, MARK } from '../overworld/follower-look';
 import { CALLER_SIZE } from '@ss-link/system-nds';
 import { BLOCK_SIZE as SHARE_SIZE } from './code';
 import { dataFor, hasExp } from '../game';
-import { capFor, clipCode, findCap, GameLevelCap } from './cap';
+import { capFor } from '@ss-link/family-pokemon';
+import { clipCode, findCap, GameLevelCap } from './cap';
 import { leadersOf } from './leaders';
 
 const [hgss, pt, dp] = [dataFor('heart-gold'), dataFor('platinum'), dataFor('diamond')].map((program) => {

@@ -1,8 +1,7 @@
 // Cuánta experiencia le toca a cada uno en un combate en pareja (ADR 0038). En el modo por conexión el juego no la da, así
 // que se calcula aquí con sus mismas reglas. Quién ha participado se sabe por las órdenes del combate, que pasan todas por
 // la app: en los dos juegos, las mismas y en el mismo orden.
-import type { StatSet } from '@ss-link/family-pokemon';
-import { benchExp } from '../exp-share/code';
+import { benchExp, type StatSet } from '@ss-link/family-pokemon';
 import { type GamePacket, PACKET } from './wire';
 
 /** Lo que da una especie al debilitarla. */

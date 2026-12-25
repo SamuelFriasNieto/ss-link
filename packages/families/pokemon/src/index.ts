@@ -3,6 +3,7 @@ export * from './base-stats';
 export * from './capabilities';
 export * from './crc16';
 export * from './ev-yield';
+export * from './exp';
 export * from './family';
 export * from './gen4/machines';
 export * from './gen4/msg';
