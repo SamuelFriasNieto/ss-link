@@ -59,6 +59,18 @@ export interface Actor {
   pace: ActorPace;
   /** El Pokémon que le sigue, solo mientras el juego lo enseña (ADR 0049). Un motor que no sabe dibujarlo lo ignora. */
   follower?: Follower;
+  /**
+   * El sitio exacto, solo si la casilla no lo dice todo: en un mapa por el que no se anda por casillas, o a otra altura que
+   * 0 (ADR 0029). Quien no lo entiende usa la casilla.
+   */
+  exact?: ExactPlace;
+}
+
+/** En dieciseisavos de casilla: el centro de la casilla n es `n * 16 + 8`. */
+export interface ExactPlace {
+  x: number;
+  y: number;
+  height: number;
 }
 
 /** El Pokémon que sigue a un jugador, tal como se ve (ADR 0049). */
