@@ -79,7 +79,13 @@ const EARLIER = form(
   { words: 46, decay: 25, masterPan: 42, channels: 44, volumes: 43, pans: 41 },
   { beat: [0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe59fc004, 0xe12fff1c, QUEUE, SEND], bits: 0x059f10dc, beforeSquare: [0xe5991044, 0xe20320ff, 0xe1a03443] },
 );
-const FORMS: [string, Form][] = [['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER]];
+/** La de Blanco y Negro: el temporizador ocupa justo lo que el código nuevo. */
+const LATEST = form(
+  { words: 70, pitchTable: 15 },
+  { words: 43, decay: 23, masterPan: 38, channels: 39, volumes: 40, pans: 41 },
+  { beat: [0xe59f000c, 0xe59fc00c, 0xe3a01001, 0xe3a02000, 0xe12fff1c, QUEUE, SEND], bits: 0x059f10c4, beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443] },
+);
+const FORMS: [string, Form][] = [['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER], ['Blanco y Negro', LATEST]];
 const { known, driver: DRIVER, timerWords, beatWords } = LATER;
 
 function romWith(blocks: [number, number[]][]): Uint8Array {
@@ -287,7 +293,7 @@ describe('soundPacing: solo toca lo que reconoce', () => {
   });
 
   test('de las formas conocidas, usa la del juego; con las piezas de dos mezcladas, ninguna', () => {
-    const both = [LATER.known, EARLIER.known];
+    const both = FORMS.map(([, f]) => f.known);
     for (const [, f] of FORMS) expect(soundPacing(romWith(f.driver), both)!.patches).toEqual(soundPacing(romWith(f.driver), [f.known])!.patches);
     expect(soundPacing(romWith([...EARLIER.driver, [BEAT_AT, LATER.beatWords]]), both)).toBeNull();
   });

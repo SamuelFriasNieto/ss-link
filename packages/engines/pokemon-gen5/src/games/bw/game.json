@@ -3,6 +3,8 @@
   "maps": 427,
   "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600", "flags": "0x2037C", "outbreak": "0x21B30" },
   "location": "0x1C0",
+  "field": "0x20",
+  "fieldCamera": "0xA4",
   "data": "0x1C",
   "season": "0x1C4",
   "outbreaks": { "flag": 2400, "min": 15, "max": 55, "chance": 40 },

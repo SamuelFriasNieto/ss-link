@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen5
 
-Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). **Solo lee** la memoria del juego.
+Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Solo cambian el juego la panorámica y el texto instantáneo, y solo si se piden; lo demás **solo lee** su memoria.
 
 Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus estructuras valen aquí (ADR 0008). Un motor no importa otro: lo que sea de la consola y sirva a los dos pasa a `system-nds`.
 
@@ -22,6 +22,9 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
 - `zones.ts`: la tabla de zonas (`a/0/1/2`), que dice de cada mapa sus guiones (`+0x06`), su tabla de salvajes (`+0x14`), sus eventos (`+0x16`) y su sitio.
 - `WILD_ENCOUNTERS` (`wild/`, ADR 0060): las tablas de `a/1/2/6`, de `0xE8` bytes, o cuatro seguidas si cambian con la estación. Es el único paquete de los que se leen que no es igual en los dos juegos. La estación está en lo que señala `gamePointer` `+0x1C`, en `+0x1C4`: es la de la partida, no la del reloj. Los enjambres (`outbreaks` de la versión: mapa y especie, copiados del trozo 21, `0x021D8DA4` en Blanco y `0x021D8DAC` en Negro) los hay desde la marca 2400; el de hoy es el byte `+0x21B30` de la partida, y sale el 40 % de las veces en la hierba normal.
 - `MAP_ITEMS` (`items/`, ADR 0067): los eventos de cada mapa están en `a/1/2/5` (carteles de `0x14` bytes y personajes de `0x24`) y los guiones en `a/0/5/7`. El guion 7000+n de un personaje es el objeto n del archivo 864; el 8000+n de un cartel, el oculto n del 865. Los guiones que dan un objeto y lo apuntan son los de `items.give` (`game.json`); el 10110 no apunta nada y no se lee. Las marcas de la partida, en `+0x2037C`. Cogidos en los dos juegos uno del suelo, uno oculto y dos regalos.
+- `WIDE_VIEW` (`wide-view.ts`, ADR 0064): `gamePointer` señala el sistema del juego; en `+0x20` está el mapa en marcha (`fieldmap.c`; nulo en combates y pantallas enteras) y en el mapa, `+0xA4`, su cámara (`g3d_camera.c`): tipo, seno, coseno y, en `+0x0C`, la proporción. El mapa la aplica entera en cada fotograma, así que basta con escribir ese dato. Comprobado en ciudades, un interior, Ciudad Porcelana y el Puente Saeta de punta a punta, sin huecos a los lados.
+- `INSTANT_TEXT` (`instant-text.ts`, ADR 0068): tres órdenes de la tarea del texto (`printsys.c`, 0x0201CEFC en `IRAS`), que se buscan por huella en el ARM9. Comprobado con bocadillos, un cartel, el menú de guardar, un combate y estados guardados con la opción al revés. No usa memoria libre: **cuál lo está en estos juegos sigue sin demostrarse**, y hay que hacerlo antes de meter código propio.
+- El código lleva los nombres de sus archivos fuente (`fieldmap.c`, `printsys.c`…), que se pasan al reservar memoria: buscar quién usa cada nombre lleva a sus funciones.
 - **Lo demás no está hecho** y se declara en `NOT_YET` (`index.ts`): así la app dice por qué falta. Al hacer una capacidad, quítala de ahí.
 
 ## Pruebas con el juego

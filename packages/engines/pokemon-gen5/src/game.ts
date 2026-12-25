@@ -27,7 +27,11 @@ export const program = {
   },
   /** La posición en vivo, en lo que señala `gamePointer`. */
   location: hex(bw.location, 'location'),
-  /** También ahí, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
+  /** El puntero al mapa en marcha (`fieldmap.c`), en lo que señala `gamePointer`. Nulo si no lo hay. */
+  field: hex(bw.field, 'field'),
+  /** El puntero a la cámara, en el mapa en marcha. */
+  fieldCamera: hex(bw.fieldCamera, 'fieldCamera'),
+  /** En lo que señala `gamePointer`, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
   data: hex(bw.data, 'data'),
   season: hex(bw.season, 'season'),
   /** Los enjambres: la marca desde la que los hay, sus niveles y cuánto salen. Dónde y cuáles, en cada versión. */

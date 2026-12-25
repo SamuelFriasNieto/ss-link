@@ -1,17 +1,20 @@
-import { type EnginePlugin, type Key, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type EnginePlugin, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
   PLAYER_BATTLE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
+import { openArm9 } from '@ss-link/system-nds';
 import { battleReader } from './battle';
 import { games } from './game';
 import { ENGINE_ID, identifyGen5 } from './identify';
+import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { partyReader, pokedexReader, positionReader } from './readers';
 import { spriteReader } from './sprites';
 import { gameText } from './text';
 import { loadVersions } from './versions';
+import { wideView } from './wide-view';
 import { wildEncounters } from './wild/wild-encounters';
 
 export { identifyGen5 } from './identify';
@@ -21,11 +24,11 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE,
-  PLAYER_BATTLE, REPEL, STORY, WIDE_VIEW,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE,
+  PLAYER_BATTLE, REPEL, STORY,
 ];
 
-/** Motor Pokémon (5.ª generación): Blanco y Negro. Solo lee la memoria del juego. */
+/** Motor Pokémon (5.ª generación): Blanco y Negro. Solo cambian el juego la panorámica y el texto instantáneo, y si se piden. */
 export const gen5Engine: EnginePlugin = {
   kind: 'engine',
   games,
@@ -40,11 +43,19 @@ export const gen5Engine: EnginePlugin = {
     const unknown = unavailable('No se sabe leer en esta versión del juego');
     const romFile = ctx.ports.get(ROM);
     const noRom = unavailable('No se puede leer la ROM');
+    const memory = ctx.ports.get(MEMORY);
+    const region = memory?.regions()[0]?.name;
+    const game = memory && region !== undefined ? { memory, region } : null;
+    const noGame = unavailable('No se puede cambiar la memoria del juego');
     const provided = [
       ctx.capabilities.provide(PARTY, version ? partyReader(ctx, version) : scanParty(ctx), 'engine'),
       ctx.capabilities.provide(POSITION, version ? positionReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(POKEDEX, version ? pokedexReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(BATTLE, version ? battleReader(ctx, version) : unknown, 'engine'),
+      // Más mundo a los lados (ADR 0064): solo cambia un dato de la cámara del mapa.
+      ctx.capabilities.provide(WIDE_VIEW, !version ? unknown : game ? wideView(game.memory, game.region, version) : noGame, 'engine'),
+      // El texto de golpe (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.
+      ctx.capabilities.provide(INSTANT_TEXT, !romFile ? noRom : game ? new GameInstantText({ ...game, code: () => openArm9(romFile) }) : noGame, 'engine'),
       // De la ROM: no depende de la versión.
       ctx.capabilities.provide(GAME_TEXT, romFile ? gameText(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(SPRITES, romFile ? spriteReader(romFile) : noRom, 'engine'),
