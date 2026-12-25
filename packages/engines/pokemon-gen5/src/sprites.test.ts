@@ -45,21 +45,21 @@ describe('qué icono y qué paleta son los de cada Pokémon', () => {
 
   test('las formas van detrás de los huevos, donde dicen los datos de la especie', async () => {
     const deerling = { 585: personal({ forms: 4, icon: 49 }) };
-    expect(await colorOf(rom(7 + 2 * (652 + 49), deerling), look(585, { form: 1 }))).not.toBeNull();
-    expect(await colorOf(rom(7 + 2 * (652 + 51), deerling), look(585, { form: 3 }))).not.toBeNull();
+    expect(await colorOf(rom(7 + 2 * (652 + 49), deerling), look(585, { form: 1 }))).toBe('verde');
+    expect(await colorOf(rom(7 + 2 * (652 + 51), deerling), look(585, { form: 3 }))).toBe('azul');
   });
 
   test('una forma sin icono propio, o que no existe, lleva el normal', async () => {
     const arceus = { 493: personal({ forms: 17, sameIcon: true }) };
-    expect(await colorOf(rom(7 + 2 * 493, arceus), look(493, { form: 5 }))).not.toBeNull();
+    expect(await colorOf(rom(7 + 2 * 493, arceus), look(493, { form: 5 }))).toBe('rojo');
     const shellos = { 422: personal({ forms: 2, icon: 38 }) };
-    expect(await colorOf(rom(7 + 2 * 422, shellos), look(422, { form: 2 }))).not.toBeNull();
+    expect(await colorOf(rom(7 + 2 * 422, shellos), look(422, { form: 2 }))).toBe('rojo');
   });
 
   // Blanco 2 y Negro 2 tienen formas que estos juegos no: la de un amigo no se puede quedar sin icono.
   test('si falta el de su forma o el de la hembra, el normal', async () => {
-    expect(await colorOf(rom(7 + 2 * 585, { 585: personal({ forms: 4, icon: 49 }) }), look(585, { form: 1 }))).not.toBeNull();
-    expect(await colorOf(rom(7 + 2 * 592), look(592, { female: true }))).not.toBeNull();
+    expect(await colorOf(rom(7 + 2 * 585, { 585: personal({ forms: 4, icon: 49 }) }), look(585, { form: 1 }))).toBe('verde');
+    expect(await colorOf(rom(7 + 2 * 592), look(592, { female: true }))).toBe('rojo');
   });
 });
 

@@ -33,7 +33,7 @@ Para los entrenadores hace falta saber además quién está en el campo. Los Pok
   Sin `MULTI`, los dos combatientes rivales usan el mismo equipo, y tus dos combatientes (0 y 2), el tuyo; con `MULTI`, el 2 es tu compañero. Lo que no cuadra (un hueco fuera del equipo, un nombre ilegible) se deja sin saber, sin tirar el combate.
 - **En Blanco y Negro**, `battlePointer` señala el módulo del combate, con dos copias de cada combatiente: la de quien lo decide, que va por delante, y la de quien lo enseña. Se lee la segunda, que es lo que se ve. Cada bando guarda sus Pokémon en el orden del campo, y cada uno su puesto en el equipo: de ahí salen `mons`, en el orden del equipo, y `active`. El módulo guarda un puntero a sí mismo que deja de cuadrar al acabar: así una copia vieja no pasa por un combate. Los combates que no son contra un salvaje ni contra un entrenador del juego (otra persona, el Metro Batalla) no se leen, y se dice.
 - **`PartyMon.ability`** cambia los datos de la capacidad `PARTY`: cada Pokémon del equipo trae ahora su habilidad (byte `0x15` del PK4). La de los Pokémon de los demás jugadores llega en el detalle de su tarjeta, opcional (`WireMonDetails.ability`, ADR 0051).
-- **`battlePointer`:** dato de versión opcional de los motores de la 4.ª y la 5.ª generación (`versions/*.json`), nunca código.
+- **`battlePointer`:** dato de versión de los motores de la 4.ª generación (opcional) y de la 5.ª (obligatorio) (`versions/*.json`), nunca código.
 
 ## Alternativas consideradas
 
