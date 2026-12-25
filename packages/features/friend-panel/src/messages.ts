@@ -8,6 +8,8 @@ export interface FriendView {
   game: string | null;
   /** Si se sabe que su juego no es el tuyo: lo que aprenden sus Pokémon sale de tu ROM y puede no coincidir (ADR 0066). */
   otherGame?: true;
+  /** Juega a otra generación: solo se enseñan su nombre, su juego y el aviso, que va en `party` (#364). */
+  otherGeneration?: true;
   /** El sitio donde está, como lo escribe su juego (#135). Sin esto, no se sabe: no se enseña. */
   place?: string;
   /** Su equipo, o el motivo de no tenerlo. */

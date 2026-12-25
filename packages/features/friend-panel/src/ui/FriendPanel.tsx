@@ -341,6 +341,8 @@ export function FriendPanel({ channel, people, compact, actions }: FriendPanelPr
   const send: Send = (m) => channel.post(m);
   const partner = msg?.duo?.partner;
   const onEnd = () => setEnding(true);
+  // Con su otro juego no se sabe qué partida es la suya: se la reconoce por el nombre.
+  const away = msg?.friends.some((f) => f.otherGeneration && f.name === partner?.name) ? 'juega a otra generación' : 'no está en la sala';
   return (
     <>
       {msg?.duo?.pending?.map((place) => (
@@ -348,7 +350,7 @@ export function FriendPanel({ channel, people, compact, actions }: FriendPanelPr
       ))}
       {partner && !partner.here && (
         <p className="person-waiting">
-          <span>{`Tu pareja en esta partida: ${partner.name} · no está en la sala`}</span>
+          <span>{`Tu pareja en esta partida: ${partner.name} · ${away}`}</span>
           <button type="button" onClick={onEnd}>
             Deshacer pareja
           </button>
@@ -357,19 +359,21 @@ export function FriendPanel({ channel, people, compact, actions }: FriendPanelPr
       {people.map((p) => {
         const f = msg?.friends.find((v) => v.id === p.id);
         const mine = f?.duo?.state === 'partner';
+        const warning = f?.otherGeneration && 'reason' in f.party ? f.party.reason : undefined;
+        const opens = !!f && !f.otherGeneration; // de otra generación, no hay nada que hacer con él
         return (
           <Person
             key={p.id}
             name={p.name}
             tag={mine ? 'tu pareja' : undefined}
             where={f?.place ?? p.game ?? 'Sin juego'}
-            note={p.note}
+            note={[p.note, warning].filter(Boolean).join('. ') || undefined}
             mons={f && Array.isArray(f.party) ? f.party : undefined}
             channel={channel}
             compact={compact}
             below={f && <Waiting f={f} awaits={mine && partner?.here ? msg?.duo?.awaits : undefined} send={send} />}
-            open={!!f && open === p.id}
-            onToggle={f && (() => setOpen(open === p.id ? null : p.id))}
+            open={opens && open === p.id}
+            onToggle={opens ? () => setOpen(open === p.id ? null : p.id) : undefined}
           >
             {f && (
               <FriendMore

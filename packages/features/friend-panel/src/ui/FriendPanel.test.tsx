@@ -547,3 +547,46 @@ describe('lo que aprende por nivel el equipo de un amigo', () => {
     expect(pin({ otherGame: true }).getByText(NOTE)).toBeTruthy();
   });
 });
+
+
+describe('con alguien de otra generación (#364)', () => {
+  const NOTE = 'Juega a otra generación: solo podéis hablar por el chat';
+  const white = { id: 'p1', name: 'Pablo', game: 'Blanco', otherGeneration: true as const, party: { reason: NOTE } };
+  const follow: FriendPanelProps['actions'] = (p) => <button>{`Seguir a ${p.name}`}</button>;
+
+  test('su nombre, su juego y el aviso a la vista, sin nada que abrir', () => {
+    const { ch, send } = channel();
+    const { container } = render(<InRoom channel={ch} actions={follow} />);
+    send({ friends: [white] });
+    expect(screen.getByText('Pablo')).toBeTruthy();
+    expect(container.querySelector('.person-where')!.textContent).toBe('Blanco');
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(container.querySelector('.minis')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  test('si estaba abierto y cambia de juego, se cierra', () => {
+    const { ch, send } = channel();
+    const { container } = render(<InRoom channel={ch} actions={follow} />);
+    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', party: [fuego] }] });
+    open('Pablo');
+    send({ friends: [white] });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(container.querySelector('.person.open')).toBeNull();
+  });
+
+  test('no tapa el aviso de la app', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel channel={ch} people={[{ id: 'p1', name: 'Pablo', game: 'Blanco', note: 'Otra versión de la app (0.1.0)' }]} />);
+    send({ friends: [white] });
+    expect(screen.getByText(`Otra versión de la app (0.1.0). ${NOTE}`)).toBeTruthy();
+  });
+
+  test('si es tu pareja, no se dice que no está en la sala, y se puede deshacer', () => {
+    const { ch, send } = channel();
+    render(<InRoom channel={ch} />);
+    send({ friends: [white], duo: { asked: null, partner: { name: 'Pablo', here: false } } });
+    expect(screen.getByText('Tu pareja en esta partida: Pablo · juega a otra generación')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Deshacer pareja' })).toBeTruthy();
+  });
+});
