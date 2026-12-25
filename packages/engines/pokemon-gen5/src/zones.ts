@@ -1,11 +1,16 @@
 // La tabla de zonas de la ROM: un registro por mapa, que dice dónde está lo suyo.
 import { program } from './game';
-import type { RomStore } from './rom-files';
+import type { RomReader } from '@ss-link/core';
+import { type RomStore, romStore } from './rom-files';
 
 const SIZE = 0x30;
-const OFF = { scripts: 0x06, encounters: 0x14, events: 0x16, place: 0x1a };
+const OFF = { matrix: 0x04, scripts: 0x06, encounters: 0x14, events: 0x16, place: 0x1a };
+
+const OUTDOORS_MATRIX = 0;
 
 export interface Zone {
+  /** Es de los exteriores que se tocan, donde las coordenadas siguen de una zona a la de al lado: todos van en la misma matriz. */
+  outdoors: boolean;
   /** Sus archivos en los paquetes de guiones, de salvajes y de eventos. */
   scripts: number;
   encounters: number;
@@ -22,6 +27,13 @@ export async function openZones(store: RomStore): Promise<((map: number) => Zone
   return (map) => {
     if (!Number.isInteger(map) || map < 0 || map >= program.maps) return null;
     const u16 = (at: number) => view.getUint16(map * SIZE + at, true);
-    return { scripts: u16(OFF.scripts), encounters: u16(OFF.encounters), events: u16(OFF.events), place: view.getUint8(map * SIZE + OFF.place) };
+    return { outdoors: u16(OFF.matrix) === OUTDOORS_MATRIX, scripts: u16(OFF.scripts), encounters: u16(OFF.encounters), events: u16(OFF.events), place: view.getUint8(map * SIZE + OFF.place) };
   };
+}
+
+/** Si un mapa es de los exteriores. Mientras se lee la ROM, o si no se puede, de ninguno se dice que lo sea. */
+export function outdoorMaps(rom: RomReader): (map: number) => boolean {
+  let zones: Awaited<ReturnType<typeof openZones>> = null;
+  openZones(romStore(rom)).then((read) => (zones = read), () => undefined);
+  return (map) => zones?.(map)?.outdoors ?? false;
 }

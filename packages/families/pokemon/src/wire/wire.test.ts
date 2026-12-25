@@ -247,6 +247,39 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
     expect(parseWireActor(x)).toBeNull();
   });
 
+  describe('con el sitio exacto, para los mapas con altura o sin casillas (ADR 0029)', () => {
+    const exact = { x: 654 * 16 + 11, y: 408 * 16 + 8, height: -24 };
+    const placed: Actor = { ...actor, exact };
+
+    test('viaja y se entiende al otro lado', () => {
+      expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor(placed))))).toEqual({ protocol: 1, ...placed });
+    });
+
+    test('sin él, el mensaje es el de siempre', () => {
+      expect(toWireActor(actor)).not.toHaveProperty('exact');
+      expect(parseWireActor(toWireActor(actor))).not.toHaveProperty('exact');
+    });
+
+    test('solo con los campos conocidos', () => {
+      const sent = toWireActor({ ...actor, exact: { ...exact, otra: 'cosa' } as Actor['exact'] });
+      expect(sent.exact).toEqual(exact);
+      expect(parseWireActor({ ...sent, exact: { ...exact, otra: 'cosa' } })?.exact).toEqual(exact);
+    });
+
+    test.each([
+      ['que no es de su casilla', { x: 700 * 16 }],
+      ['con decimales', { y: 408.5 }],
+      ['con una altura desmesurada', { height: 1e6 }],
+      ['sin altura', { height: undefined }],
+    ])('uno %s se descarta solo él: el jugador se sigue viendo', (_name, change) => {
+      expect(parseWireActor({ ...toWireActor(placed), exact: { ...exact, ...change } })).toEqual(toWireActor(actor));
+    });
+
+    test.each([null, 'x', 3, []])('%j no es un sitio exacto', (x) => {
+      expect(parseWireActor({ ...toWireActor(actor), exact: x })).toEqual(toWireActor(actor));
+    });
+  });
+
   describe('con el Pokémon que le sigue (ADR 0049)', () => {
     const follower: Follower = { species: 158, form: 0, female: true, shiny: true, x: 655, y: 408, facing: 'left' };
     const withMon: Actor = { ...actor, follower };

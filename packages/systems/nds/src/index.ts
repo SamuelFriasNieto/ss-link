@@ -34,3 +34,5 @@ export { openOverlay, type Overlay } from './overlays';
 export { openArm9 } from './arm9';
 export { CodeFinder, fingerprint, inRam, RAM, type Fingerprint } from './code-finder';
 export { assemble, type Assembled } from './thumb-asm';
+export { CALLER_SIZE, type FreeArea, freeMemory, type GameCall, GameCaller } from './game-call';
+export { type Camera, project, SCREEN, type Vec } from './camera';

@@ -1,4 +1,5 @@
 import type { EngineGame } from '@ss-link/core';
+import { RAM } from '@ss-link/system-nds';
 import bw from './games/bw/game.json';
 import { hex } from './num';
 
@@ -34,6 +35,23 @@ export const program = {
   /** En lo que señala `gamePointer`, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
   data: hex(bw.data, 'data'),
   season: hex(bw.season, 'season'),
+  /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
+  map: {
+    event: hex(bw.map.event, 'map.event'),
+    running: hex(bw.field, 'field'),
+    /** En los datos de la partida en marcha: el gestor de personajes. */
+    manager: hex(bw.map.manager, 'map.manager'),
+    /** En el mapa en marcha: los efectos, la cámara y si se anda por casillas (0), por raíles o de las dos formas. */
+    effects: hex(bw.map.effects, 'map.effects'),
+    camera: hex(bw.fieldCamera, 'fieldCamera'),
+    kind: hex(bw.map.kind, 'map.kind'),
+    /** Dónde apunta el sistema de la consola el principio y el final de la memoria que el juego no usa. */
+    freeFrom: hex(bw.map.freeFrom, 'map.freeFrom'),
+    freeTo: hex(bw.map.freeTo, 'map.freeTo'),
+    ram: RAM,
+    /** Los dibujos de los dos protagonistas. */
+    sprites: bw.map.sprites,
+  },
   /** Los enjambres: la marca desde la que los hay, sus niveles y cuánto salen. Dónde y cuáles, en cada versión. */
   outbreaks: bw.outbreaks,
   /** Los paquetes de la ROM. */

@@ -1,5 +1,6 @@
 // Para los tests de quien lee archivos de una ROM de DS: construye ROMs, NARC, NCGR y NCLR de mentira. No es parte
-// de la API de la app.
+// de la API de la app. `runThumb` ejecuta el código Thumb que se mete en un juego.
+export { type Cpu, runThumb } from './test/thumb';
 
 const u16 = (v: number) => [v & 0xff, (v >>> 8) & 0xff];
 const u32 = (v: number) => [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];

@@ -1,7 +1,7 @@
 # 0029. Formato de red del personaje en el mapa
 
 - Fecha: 2026-12-13
-- Revisado: 2026-12-20, con Surf (#134)
+- Revisado: 2026-12-20, con Surf (#134); 2026-12-25, con el sitio exacto (#349)
 
 ## Contexto
 
@@ -16,12 +16,13 @@ Una app anterior toma por `null` («no me dibujes») un mensaje cuya `v` no cono
 - **La familia tiene `WireActor`:** lo de `WirePosition` más `outdoors`, `facing` (`up`, `down`, `left`, `right`), `look` (`boy`, `girl`) y `pace` (`walk`, `run`, `bike`, `surf`). Son palabras y no números del juego, para que valga con otros motores.
   - `surf` es ir por el agua con Surf. El motor lo dibuja con el aspecto de Surf del juego.
   - `follower`, opcional, es el Pokémon que le sigue (ADR 0049). Si no cuadra se descarta solo él.
+  - `exact`, opcional, es el sitio exacto: X, Y y altura en dieciseisavos de casilla. Blanco y Negro tienen sitios por los que no se anda por casillas (Ciudad Porcelana, algunos puentes) y suelos a distinta altura. Solo va si la casilla no lo dice todo: en un mapa de esos, o a otra altura que 0. Tiene que ser de la casilla que dice el mensaje; si no cuadra se descarta solo él.
 - **`parseWireActor` lo valida entero o lo descarta entero**, y se queda solo con los campos conocidos.
 - **Va por el canal de `friends-on-map`** en `{ v: 1, actor: WireActor | null }`. `null` significa «no me dibujes» (Vuelo, o cuando el juego te esconde). Lo que no se entiende cuenta como `null`.
 - **Se manda cuando cambia, 15 veces por segundo como mucho**, y a quien entra en la sala. Fuera del mapa no se manda nada: para los demás, ese jugador sigue donde estaba.
 - **Cuándo se sube la versión del mensaje.** Se sube solo si una app anterior dibujaría mal lo nuevo. Sin subirla:
   - Un valor nuevo de `look` o de `pace`, cuando para una app anterior basta con no dibujar al jugador mientras dure. Ella lo toma por `null` y, en cuanto vuelve a un valor que conoce, lo dibuja otra vez. Así llegó `surf`: antes, quien hacía Surf mandaba `null`.
-  - Un campo opcional nuevo, si la app anterior puede dibujar al jugador sin él. Así llegó `follower`.
+  - Un campo opcional nuevo, si la app anterior puede dibujar al jugador sin él. Así llegaron `follower` y `exact`: sin él, la casilla.
 - `WIRE_PROTOCOL` sigue en 1: es un tipo propio y no cambia ninguno de los que ya viajan.
 
 ## Alternativas consideradas
@@ -32,6 +33,9 @@ Una app anterior toma por `null` («no me dibujes») un mensaje cuya `v` no cono
 - **Repetirlo cada segundo, como LinkCable:** el WebSocket ya entrega todo y en orden.
 - **Surf con `v: 2`:** una app anterior dejaría de dibujar al jugador también a pie.
 - **Surf con `v: 2` por otro canal, además del de siempre:** se mandaría todo dos veces, unos 36 mensajes por segundo de los 40 que admite el servidor.
+
+- **Mandar siempre el sitio exacto:** cambiaría los mensajes de la 4.ª generación, donde no aporta nada, y en Teselia mandaría uno por fotograma en vez de uno por casilla.
+- **Mandar solo la altura:** en Ciudad Porcelana los amigos irían a saltos de casilla en casilla, y por mitad de las aceras.
 
 ## Consecuencias
 

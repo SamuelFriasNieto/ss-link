@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { dataFor, game } from '../game';
-import { runThumb } from '../test/thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
 import { BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, type ProgramData, TASK, TYPE } from './program';
 

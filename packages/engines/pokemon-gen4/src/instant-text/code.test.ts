@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { fakeText, TEXT } from '../test/fake-text';
-import { runThumb } from '../test/thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 import { BLOCK_SIZE, buildHook, DATA_AT, findText, SHAPES } from './code';
 
 const BLOCK = 0x023d8400;

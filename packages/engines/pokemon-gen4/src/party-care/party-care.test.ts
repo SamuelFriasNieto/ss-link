@@ -1,9 +1,8 @@
-import { fingerprint } from '@ss-link/system-nds';
+import { fingerprint, type GameCall } from '@ss-link/system-nds';
 import { MemoryView } from '@ss-link/core';
 import { emptyPartyPk4, encodePartyPk4, type PartyMon, PK4_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
-import type { GameCall } from '../overworld/game-call';
 import { HEAL_PARTY } from './heal-code';
 import { GamePartyCare } from './party-care';
 

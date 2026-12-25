@@ -4,7 +4,7 @@ import type { Memory } from '@ss-link/core';
 import type { MapProgram } from '../game';
 import { watchField } from '../overworld/field-watch';
 import { CODE_PART } from '../overworld/game-code';
-import { CALLER_SIZE, freeMemory, GameCaller } from '../overworld/game-call';
+import { CALLER_SIZE, freeMemory, GameCaller } from '@ss-link/system-nds';
 import { searchBlock } from '../save-block';
 
 /** `MapObject_GetID`: contesta el número de un personaje. Solo lee, y son dos órdenes que salen muchas veces: vale cualquiera. */

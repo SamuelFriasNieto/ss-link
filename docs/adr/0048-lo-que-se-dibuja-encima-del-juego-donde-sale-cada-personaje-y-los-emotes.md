@@ -19,9 +19,11 @@ Para eso la app tiene que saber dónde sale cada personaje en la pantalla. Heart
 **En la 4.ª generación se proyecta con la cámara del propio juego.**
 
 - `FieldSystem + 0x24` es la `Camera` (perspectiva, posición, objetivo y «arriba»), y cada personaje tiene su posición 3D en `+0x70`.
-- `overworld/screen.ts` hace lo que `G3_LookAt` y `G3_Perspective` de la DS. No hay constantes por versión ni por mapa.
+- `camera.ts`, de `system-nds`, hace lo que `G3_LookAt` y `G3_Perspective` de la DS. No hay constantes por versión ni por mapa.
 - «Encima de la cabeza» es casilla y media por encima de los pies.
 - El mapa sale en la pantalla de arriba, salvo en el Subsuelo (Platino y Diamante), que sale en la de abajo (`undergroundMaps` en los datos de su programa).
+
+En la 5.ª generación es igual, con la cámara del mapa en marcha (`+0xA4`) y la posición de cada personaje (`+0x44`).
 
 **La app gana una zona encima del juego, `OVER_GAME`** (`apps/desktop/src/renderer/features.ts`), como `IN_ROOM` en la sala.
 

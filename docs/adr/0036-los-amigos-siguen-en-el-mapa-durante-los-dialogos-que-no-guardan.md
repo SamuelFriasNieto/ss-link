@@ -1,6 +1,7 @@
 # 0036. Los amigos siguen en el mapa durante los diálogos que no guardan
 
 - Fecha: 2026-12-13
+- En Blanco y Negro no hace falta: allí los amigos siguen también al guardar (ADR 0028).
 
 ## Contexto
 

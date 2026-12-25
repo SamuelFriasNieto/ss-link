@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { FakeDuelGame, mon } from '../test/fake-duel';
 import { screens } from '../test/player-overlay';
-import { CALLER_SIZE } from '../overworld/game-call';
+import { CALLER_SIZE } from '@ss-link/system-nds';
 import { game as hgss } from '../game';
 import { Duel, type DuelDeps } from './duel';
 import { BLOCK_SIZE, BOX, BOX_AT, ENCOUNTER, PARTY, TASK } from './program';

@@ -3,7 +3,7 @@
 // programa a otro solo cambian dónde está cada cosa en `FieldSystem`, cuánto ocupa un personaje y si te sigue un Pokémon.
 import { game, type FieldProgram } from '../game';
 import type { Memory, MemoryView } from '@ss-link/core';
-import type { Camera, Vec } from './screen';
+import type { Camera, Vec } from '@ss-link/system-nds';
 
 // Desplazamientos dentro de cada estructura, los comunes a la generación (`game.test.ts` comprueba que lo son).
 /** `Camera`: la perspectiva, y desde dónde, hacia dónde y con qué «arriba» mira (`fx32`). */

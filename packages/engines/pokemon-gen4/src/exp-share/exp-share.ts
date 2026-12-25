@@ -2,10 +2,9 @@
 // los datos. Ese código se carga con cada combate, así que se mira en cada fotograma y se vuelve a cambiar cuando toca.
 import { type Memory, type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk4, type ExpShare } from '@ss-link/family-pokemon';
-import type { Overlay } from '@ss-link/system-nds';
+import { CALLER_SIZE, freeMemory, type Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_BLOCK_SIZE, PARTY } from '../duo-battle/program';
 import type { ExpProgram } from '../game';
-import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE, buildHooks, DATA_AT, DATA_SIZE, findSites, type Hooks, MARK, shareFactor, type Site } from './code';
 
 /** Cada cuántas llamadas se vuelve a mirar el equipo: descifrarlo cuesta, y en un combate no cambia. */

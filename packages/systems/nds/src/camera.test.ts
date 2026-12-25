@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { type Camera, project } from './screen';
+import { type Camera, project } from './camera';
 
 // La cámara y las posiciones tal como estaban en SoulSilver España, en la Ruta 29 con la partida de pruebas: el punto
 // proyectado cae en los pies de cada personaje en la captura.

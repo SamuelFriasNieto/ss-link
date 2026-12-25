@@ -5,7 +5,7 @@ import { CodeFinder } from '@ss-link/system-nds';
 import { expect, test, vi } from 'vitest';
 import { dataFor, type MapProgram } from '../game';
 import { FakeGame } from '../test/fake-game';
-import { runThumb } from '../test/thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 import { installInteraction } from './interaction';
 
 const FACE = 0x02022000;

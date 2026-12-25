@@ -4,7 +4,7 @@ import { type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
 import { game as hgss, type Program } from '../game';
 import { fakeFieldOverlay, SURF_MOUNT } from './fake-field-overlay';
 import { FOLLOWER_AT, type FollowerPart, writeFakeFollowerCode } from './fake-follower';
-import { runThumb } from './thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const FIELD_CODE = 0x0203e324;

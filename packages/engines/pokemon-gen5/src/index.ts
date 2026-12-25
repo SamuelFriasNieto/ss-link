@@ -10,11 +10,13 @@ import { ENGINE_ID, identifyGen5 } from './identify';
 import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
+import { createOverworld } from './overworld/overworld';
 import { partyReader, pokedexReader, positionReader } from './readers';
 import { spriteReader } from './sprites';
 import { gameText } from './text';
 import { loadVersions } from './versions';
 import { wideView } from './wide-view';
+import { outdoorMaps } from './zones';
 import { wildEncounters } from './wild/wild-encounters';
 
 export { identifyGen5 } from './identify';
@@ -24,11 +26,11 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, ON_SCREEN, OVERWORLD, PARTY_CARE,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE,
   PLAYER_BATTLE, REPEL, STORY,
 ];
 
-/** Motor Pokémon (5.ª generación): Blanco y Negro. Solo cambian el juego la panorámica y el texto instantáneo, y si se piden. */
+/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la panorámica y el texto instantáneo. */
 export const gen5Engine: EnginePlugin = {
   kind: 'engine',
   games,
@@ -43,11 +45,14 @@ export const gen5Engine: EnginePlugin = {
     const unknown = unavailable('No se sabe leer en esta versión del juego');
     const romFile = ctx.ports.get(ROM);
     const noRom = unavailable('No se puede leer la ROM');
+    const overworld = version ? createOverworld(ctx, version, romFile ? outdoorMaps(romFile) : () => false) : unknown;
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     const game = memory && region !== undefined ? { memory, region } : null;
     const noGame = unavailable('No se puede cambiar la memoria del juego');
     const provided = [
+      ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
+      ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
       ctx.capabilities.provide(PARTY, version ? partyReader(ctx, version) : scanParty(ctx), 'engine'),
       ctx.capabilities.provide(POSITION, version ? positionReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(POKEDEX, version ? pokedexReader(ctx, version) : unknown, 'engine'),

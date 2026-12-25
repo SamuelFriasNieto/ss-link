@@ -1,10 +1,9 @@
 import { findAlternative } from '../patterns';
 import type { Memory } from '@ss-link/core';
-import { assemble, CodeFinder } from '@ss-link/system-nds';
+import { assemble, CodeFinder, freeMemory } from '@ss-link/system-nds';
 import { callTo } from '../exp-share/code';
 import type { Field } from './field';
 import type { MapProgram } from '../game';
-import { freeMemory } from './game-call';
 import { CODE_PART } from './game-code';
 
 // sub_0203DC64 y StartMapSceneScript (pret). Solo cambian las llamadas BL

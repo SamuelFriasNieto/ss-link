@@ -6,6 +6,7 @@ export { dataForMatch, isComplete } from '../game';
 export { watchField } from '../overworld/field-watch';
 export { installInteraction } from '../overworld/interaction';
 export { createOverworld } from '../overworld/overworld';
+export * from './friends-test';
 export * from './map';
 export * from './scenes';
 export * from './programs';

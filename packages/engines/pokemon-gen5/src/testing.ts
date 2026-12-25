@@ -21,6 +21,95 @@ export const monField = battles;
 export const sharingTeam = battles;
 export const testCommands = battles;
 
+/** El botón de arriba, en el mando de libretro. */
+const UP = 4;
+/** El protagonista, por su número, entre los personajes del mapa en marcha. */
+const PLAYER = 0xff;
+const [FIRST, LAST] = [232, 238];
+const ACTOR = { uid: 0x08, sprite: 0x0c, script: 0x14, x: 0x3c, z: 0x40, position: 0x44, task: 0x84 };
+const TILE = 0x10000;
+
+const versionOf = (match: EngineMatch) => {
+  const version = loadVersions().find((v) => v.id === match.versionId);
+  if (!version) throw new Error('No hay datos de ' + match.label);
+  return version;
+};
+
+/**
+ * Los personajes que hay en la memoria con un número de esos. No usa el código del motor, para no repetir sus errores: busca
+ * en toda la memoria algo activo, con ese número y con una tarea que le apunte.
+ */
+function charactersIn(emu: Memory, from: number, to: number) {
+  const view = emu.read('main')!;
+  const found: { at: number; id: number; x: number; z: number; sprite: number; param: number[]; lifted: boolean }[] = [];
+  for (let a = 0x02200000; a < 0x023b0000; a += 4) {
+    const id = view.u16(a + ACTOR.uid)!;
+    if (id < from || id > to || !(view.u32(a)! & 1)) continue;
+    const task = view.u32(a + ACTOR.task)!;
+    if (!view.contains(task, 0x18) || view.u32(task + 0x10) !== a) continue;
+    found.push({ at: a, id, x: view.u16(a + ACTOR.x)!, z: view.u16(a + ACTOR.z)!, sprite: view.u16(a + ACTOR.sprite)!, param: [], lifted: false });
+  }
+  return found;
+}
+
+/** Los amigos en el mapa, para `tools/overworld`. La partida fabricada empieza en la Ruta 1, junto a su cartel. */
+export function friendsTest(match: EngineMatch) {
+  const { gamePointer } = versionOf(match);
+  const word = (emu: Memory, at: number) => emu.read('main', { address: at, length: 4 })?.u32(at) ?? 0;
+  return {
+    program: 'bw',
+    follows: false,
+    girl: { foot: 4, surf: 6 },
+    outside: { map: 317, x: 787, y: 725 },
+    dialogue: { map: 317, x: 791, y: 726 },
+    toTheMap: [{ wait: 900 }, { press: 'START', after: 150 }, ...Array.from({ length: 5 }, () => ({ press: 'A', after: 150 })), { wait: 200 }],
+    saveTouch: { x: 60, y: 140, menu: true },
+    staysWhileSaving: true,
+    /** Solo dentro del mapa en el que está: cambia al protagonista de casilla y lo deja mirando hacia arriba. */
+    travel(emu: Emulator & Memory, to: { map: number; x: number; y: number }) {
+      const [player] = charactersIn(emu, PLAYER, PLAYER);
+      const game = word(emu, gamePointer);
+      if (!player || word(emu, game + program.location) !== to.map) throw new Error('El protagonista no está en ese mapa');
+      const half = (at: number, v: number) => emu.write('main', at, new Uint8Array(Uint16Array.of(v).buffer));
+      const full = (at: number, v: number) => emu.write('main', at, new Uint8Array(Uint32Array.of(v).buffer));
+      half(player.at + ACTOR.x, to.x);
+      half(player.at + ACTOR.z, to.y);
+      full(player.at + ACTOR.position, (to.x + 0.5) * TILE);
+      full(player.at + ACTOR.position + 8, (to.y + 0.5) * TILE);
+      for (let i = 0; i < 30; i++) emu.runFrame();
+      emu.setInput({ buttons: 1 << UP, pointer: { x: 0, y: 0, pressed: false } });
+      for (let i = 0; i < 4; i++) emu.runFrame();
+      emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+    },
+    checks(emu: Memory) {
+      /** `lifted`: hay un efecto del mapa que se dibuja y es suyo, el Pokémon de Surf. */
+      const ours = ([from, to] = [FIRST, LAST]) => {
+        const view = emu.read('main')!;
+        const effects = view.u32(view.u32(view.u32(gamePointer)! + program.map.running)! + program.map.effects) ?? 0;
+        const list = view.u32(effects + 0x20) ?? 0;
+        const [count, first] = [view.u32(list) ?? 0, view.u32(list + 8) ?? 0];
+        const owned = new Set<number>();
+        for (let i = 0; i < Math.min(count, 256); i++) {
+          const at = first + i * 0xd4;
+          // Las sombras también son efectos: el Pokémon de Surf se conoce por quién lo dibuja, el juego o nuestra función.
+          const draw = view.u32(at + 0xc8) ?? 0;
+          if (view.u32(at) && (draw === 0x021acf99 || draw >= 0x023b0000)) owned.add(view.u32(at + 0x38) ?? 0);
+        }
+        return charactersIn(emu, from, to).map((c) => ({ ...c, lifted: owned.has(c.at) }));
+      };
+      return {
+        ours,
+        inTheGame: () => ours().length,
+        mons: () => [],
+        lookInstalled: () => false,
+        /** El evento en marcha: aquí, leer el cartel. */
+        talkingTo: () => word(emu, word(emu, gamePointer) + program.map.event) || null,
+        saveOnTalk: () => false,
+      };
+    },
+  };
+}
+
 export const createOverworld = map;
 export const freeProbe = map;
 export const installInteraction = map;

@@ -3,7 +3,7 @@ import type { DuoSettings } from '@ss-link/family-pokemon';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { ADDR, ENCOUNTER_TABLE, FakeDuelGame, mon, INTRO, ROAMERS, ROQUE } from '../test/fake-duel';
 import { CATCH } from './program';
-import { CALLER_SIZE } from '../overworld/game-call';
+import { CALLER_SIZE } from '@ss-link/system-nds';
 import { Duel } from './duel';
 import { dataFor, type DuoProgram, game, hasDuo, type WildDuoProgram } from '../game';
 import { findBattleCode } from './functions';

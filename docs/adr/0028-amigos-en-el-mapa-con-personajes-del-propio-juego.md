@@ -1,6 +1,7 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
 - Fecha: 2026-12-13
+- Revisado: 2026-12-25, con Blanco y Negro (#349).
 - Precisado por 0036: los amigos siguen en el mapa durante los diálogos que no guardan.
 - Precisado por 0049: cada amigo lleva detrás su Pokémon, con los números 239 a 245.
 
@@ -25,12 +26,19 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 **El motor de la 4.ª generación la implementa así**, en HG/SS, Platino y Diamante (`packages/engines/pokemon-gen4/src/overworld/`):
 
 - **Encuentra las funciones por su huella** (`game-code.ts`): sus primeras instrucciones, sin los saltos, que son lo que cambia. Si alguna no aparece **exactamente una vez**, en esa versión no se escribe nada. Las huellas son del juego, no de una versión, como la forma del bloque de la partida (ADR 0018).
-- **Llama al juego con un trocito de código y un buzón** (`game-call.ts`). Van en los últimos 256 bytes de la memoria que el sistema del juego declara libre. El código se engancha a la tarea que mueve al protagonista, se ejecuta una vez dentro del bucle normal del juego y deja la tarea como estaba. El buzón dice también si la función sigue en marcha: crear un personaje puede durar más de un fotograma, y no se pide otra cosa hasta que acaba.
+- **Llama al juego con un trocito de código y un buzón** (`game-call.ts`, de `system-nds`). Van en los últimos 256 bytes de la memoria que el sistema del juego declara libre. El código se engancha a la tarea que mueve al protagonista, se ejecuta una vez dentro del bucle normal del juego y deja la tarea como estaba. El buzón dice también si la función sigue en marcha: crear un personaje puede durar más de un fotograma, y no se pide otra cosa hasta que acaba.
 - **Cada amigo es un personaje con un número propio** (del 232 al 238, los de LinkCable), atravesable y no permanente. El propio código lo marca al crearlo, así que nunca hay uno nuestro sin marca.
 - **Con una tarea del mapa en marcha no hay amigos.** Un menú, un diálogo, una puerta o el principio de un combate los quitan a todos, y vuelven al terminar. El juego solo guarda dentro de una tarea de esas, también cuando guarda la historia.
 - **Lo que tenga uno de esos números y no toque se borra**, aunque no haya sala: restos de un estado de guardado, de un combate o de una partida.
 - Antes del primer cambio se comprueba que el protagonista está donde dice el mapa. Si con un mapa en marcha no cuadra durante 10 segundos, se dice que la versión no se reconoce.
 - En el mismo mapa se ve a los amigos hasta a 256 casillas: la casilla la escribe otro jugador, y una disparatada no debe llegar al juego.
+
+**El motor de la 5.ª generación** (`packages/engines/pokemon-gen5/src/overworld/`) lo hace igual, con `GameCaller`, los mismos números y las mismas órdenes, salvo en esto:
+
+- **Los amigos siguen en el mapa mientras se guarda**, y también con menús y diálogos. El juego tiene una marca para que un personaje no entre en la partida, la que pone a los jugadores de la Zona Nexo. Nuestro código la pone en la misma llamada que crea al amigo. Uno nuestro que no la lleve se quita.
+- **Al llegar a un mapa no se crea a nadie hasta que el jugador puede moverse:** antes, el juego aún lo está montando.
+- **Donde no se anda por casillas** (Ciudad Porcelana, algunos puentes) no hay órdenes que dar: se escribe la posición de cada amigo en cada fotograma, con el sitio exacto que manda (ADR 0029).
+- **El Pokémon de Surf es un efecto suelto:** no se va con su personaje, y si se queda sigue escribiendo en su hueco. Se quita antes que a él. Como el juego solo tiene un modelo para todos, los efectos apuntan a una función nuestra que lo coloca antes de cada dibujo.
 
 **`Memory.read` y `SessionContext.memory` pueden leer solo un trozo** (`MemoryPart`). Esto lee en cada fotograma, y copiar los 4 MB costaba 0,65 ms cada vez.
 
@@ -42,15 +50,18 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, com
 - **Quitar a los amigos solo al guardar:** no hay una señal común a todos los guardados.
 - **Limpiar solo al cargar, como LinkCable:** la partida abierta en otro emulador o en una consola tendría un personaje de más.
 
+- **En Blanco y Negro, quitar a los amigos al guardar, como en la 4.ª generación:** no protege más, porque la marca ya los deja fuera, y desaparecerían con cada menú y cada cartel.
+
 ## Consecuencias
 
 - Comprobado con SoulSilver España y Europa (inglés): aparecer, andar, correr, bici, estados, combates, casas y cambio de zona. También dos apps en una sala, una con cada versión, y a 5×. Al guardar a 5× sin soltar la A y con siete amigos, la partida sale limpia: desde que se toca Guardar, se van en 38 fotogramas y la partida no empieza a escribirse hasta los 322. **Falta HeartGold y cualquier otro idioma.**
 - Comprobado con Platino España y Europa (inglés): lo mismo, y también la Plaza Amistad, bajar al Subsuelo (que guarda la partida) y, en España, dos apps en una sala con Surf y con Vuelo. Desde que se abre el menú, se van en 64 fotogramas y la partida no empieza a escribirse hasta los 336.
 - Comprobado con Diamante España: lo mismo, con el Subsuelo, y dos apps en una sala, las dos con Diamante (también con Surf) y una con Platino. Falta Vuelo. Los tiempos son los de Platino. Con Perla Europa (inglés), lo mismo sin el Subsuelo, y dos apps, una con cada edición.
+- Comprobado con Blanco y Negro España, guardando de verdad: con siete amigos en el mapa, la partida que queda no lleva ninguno, y sin la marca sí. También andar, correr, bici, casas, cambio de zona, menús, bolsa, combates, estados, Vuelo, Surf con el jugador también en el agua, Ciudad Porcelana, la Calle Victoria, cinco puentes y la Zona Nexo sin conexión. **Falta** la C-Gear encendida.
 - **Diamante y Platino se ven entre ellos:** comparten mundo, y los mapas 0 a 558 son el mismo sitio en los dos salvo el 454 y el 464, que Platino usa para otra cosa. Esos dos están en `hiddenMaps` de Diamante: allí no se ve a nadie, tampoco entre dos Diamante.
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.
-- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` no se exporta: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.
+- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` solo lo usan los motores: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.
 - Al hablar con alguien, los amigos desaparecen un momento.
 - Un personaje del juego con un número del 232 al 238 se borraría. No se conoce ninguno.
 - Los estados de guardado pueden llevar dentro nuestro código y algún amigo. Al cargarlos, se limpia el amigo y se actualiza el código.

@@ -1,6 +1,6 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
-import type { Actor, ActorLook, ActorPace, Facing, Follower, StoryRun } from '../capabilities';
+import type { Actor, ActorLook, ActorPace, ExactPlace, Facing, Follower, StoryRun } from '../capabilities';
 import { decodePartyPk4, MAX_SPECIES, PK4_PARTY_SIZE } from '../gen4/pk4';
 import type { Generation } from '../generation';
 import { decodePartyPk5, MAX_SPECIES_GEN5, PK5_PARTY_SIZE } from '../gen5/pk5';
@@ -158,9 +158,14 @@ const FACINGS: readonly unknown[] = ['up', 'down', 'left', 'right'] satisfies Fa
 const LOOKS: readonly unknown[] = ['boy', 'girl'] satisfies ActorLook[];
 const PACES: readonly unknown[] = ['walk', 'run', 'bike', 'surf'] satisfies ActorPace[];
 
+/** En cuántas partes se divide una casilla en el sitio exacto, y la altura máxima, unas 127 casillas. */
+const EXACT = 16;
+const MAX_HEIGHT = 0x7ff;
+
+const pickExact = ({ x, y, height }: ExactPlace): ExactPlace => ({ x, y, height });
 const pickFollower = ({ species, form, female, shiny, x, y, facing }: Follower): Follower => ({ species, form, female, shiny, x, y, facing });
 
-export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, follower }: Actor): WireActor => ({
+export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, follower, exact }: Actor): WireActor => ({
   protocol: WIRE_PROTOCOL,
   world,
   mapId,
@@ -171,6 +176,7 @@ export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, 
   look,
   pace,
   ...(follower ? { follower: pickFollower(follower) } : {}),
+  ...(exact ? { exact: pickExact(exact) } : {}),
 });
 
 /** El Pokémon que sigue a otro jugador, o null si algo no cuadra. */
@@ -182,9 +188,18 @@ function parseFollower(x: unknown): Follower | null {
   return { species, form, female, shiny, x: fx, y, facing: facing as Facing };
 }
 
+/** El sitio exacto de otro jugador, o null si algo no cuadra: tiene que ser de la casilla en la que dice que está. */
+function parseExact(e: unknown, tile: WirePosition): ExactPlace | null {
+  if (!isObj(e)) return null;
+  const { x, y, height } = e;
+  if (!isInt(x, 0, MAX_COORD * EXACT) || !isInt(y, 0, MAX_COORD * EXACT) || !isInt(height, -MAX_HEIGHT, MAX_HEIGHT)) return null;
+  if (Math.floor(x / EXACT) !== tile.x || Math.floor(y / EXACT) !== tile.y) return null;
+  return { x, y, height };
+}
+
 /**
- * Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. Su Pokémon, si no
- * cuadra, se descarta solo él (ADR 0049).
+ * Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. Su Pokémon (ADR 0049)
+ * y su sitio exacto, si no cuadran, se descartan solo ellos.
  */
 export function parseWireActor(x: unknown): WireActor | null {
   const at = parseWirePosition(x);
@@ -192,7 +207,8 @@ export function parseWireActor(x: unknown): WireActor | null {
   const { outdoors, facing, look, pace } = x as Obj;
   if (typeof outdoors !== 'boolean' || !FACINGS.includes(facing) || !LOOKS.includes(look) || !PACES.includes(pace)) return null;
   const follower = parseFollower((x as Obj).follower);
-  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace, ...(follower ? { follower } : {}) };
+  const exact = parseExact((x as Obj).exact, at);
+  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace, ...(follower ? { follower } : {}), ...(exact ? { exact } : {}) };
 }
 
 const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
