@@ -44,6 +44,7 @@ packages/
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
   features/exp-share/        experiencia para los Pokémon que no combaten
+  features/instant-text/     los mensajes del juego, enteros y sin esperar letra a letra
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (salas)
 apps/desktop/                la app Electron (raíz de composición: src/plugins.ts)
 apps/rooms-server/           servidor de salas: Cloudflare (Workers + Durable Objects) y Node local
@@ -242,7 +243,7 @@ El juego coloca sus datos en un sitio distinto en cada carga, así que cada dato
 
 Todo se hace con `tools/` y una **copia** de tu `.sav`, nunca el original.
 
-**1. Encontrar el valor.** `tools/headless` arranca el juego sin ventana, sigue un plan de pulsaciones y vuelca la RAM en los pasos `dump`. En cada paso `shot` guarda una captura y dice qué lee el motor: mapa, casilla, equipo, combate y objetos del mapa. Un paso `{"touch": [x, y]}` toca la pantalla de abajo (256×192), y `{"save": "nombre"}` deja en la salida la partida que haya guardado el juego. `tools/scan` busca en esos volcados las direcciones cuyo valor cambia como le digas. Entre cada dos volcados va una relación: `sube`, `baja`, `igual`, `cambia`, `+N` o `-N`. Un volcado puede llevar su valor conocido (`runA-a=483`). `plan-ejemplo.json` vuelca quieto, tras dos pasos a la derecha y tras uno abajo; así se busca la X:
+**1. Encontrar el valor.** `tools/headless` arranca el juego sin ventana, sigue un plan de pulsaciones y vuelca la RAM en los pasos `dump`. En cada paso `shot` guarda una captura y dice qué lee el motor: mapa, casilla, equipo, combate y objetos del mapa. Un paso `{"touch": [x, y]}` toca la pantalla de abajo (256×192), y `{"save": "nombre"}` deja en la salida la partida que haya guardado el juego. `{"instantText": true}` enciende desde ahí el texto instantáneo. `tools/scan` busca en esos volcados las direcciones cuyo valor cambia como le digas. Entre cada dos volcados va una relación: `sube`, `baja`, `igual`, `cambia`, `+N` o `-N`. Un volcado puede llevar su valor conocido (`runA-a=483`). `plan-ejemplo.json` vuelca quieto, tras dos pasos a la derecha y tras uno abajo; así se busca la X:
 
 ```bash
 pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida tools/headless/plan-ejemplo.json

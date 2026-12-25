@@ -5,7 +5,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type VideoFrame } from '@ss-link/core';
 import { commandProgram, testCommands, testData } from '@ss-link/engine-pokemon-gen4/testing';
-import { moveName, BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
+import { moveName, BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, INSTANT_TEXT, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,9 +17,10 @@ import type { Answer, Order, WirePacket } from './orders';
 
 /**
  * `speed`: como la app acelerada, el motor solo se entera de uno de cada tantos fotogramas (ADR 0021).
+ * `typing`: `instant`, con el texto instantáneo (ADR 0068), como lo pide la app.
  * `drawing`: `no` si no se va a pedir ninguna captura; sin dibujar, el juego va más deprisa.
  */
-const [romPath, savPath, speedText = '1', drawing = 'yes'] = process.argv.slice(2);
+const [romPath, savPath, speedText = '1', drawing = 'yes', typing = 'typed'] = process.argv.slice(2);
 const speed = Math.max(1, Number(speedText));
 let ticks = 0;
 const received: DuoPacket[] = [];
@@ -49,6 +50,7 @@ async function main(): Promise<void> {
   const player = capabilities.get(PLAYER_BATTLE);
   let contest = false;
   const cap = capabilities.get(LEVEL_CAP);
+  const text = capabilities.get(INSTANT_TEXT);
   let offset: number | null | undefined;
   let percent: number | null = null;
   let nextFoes: { trainer: number; second?: number } | null = null;
@@ -89,6 +91,10 @@ async function main(): Promise<void> {
           if (heard && offset !== undefined && !isUnavailable(cap)) {
             const result = cap.apply(offset);
             if (isUnavailable(result)) throw new Error(result.reason);
+          }
+          if (heard && typing === 'instant') {
+            const can = isUnavailable(text) ? text : text.apply(true);
+            if (can !== true) throw new Error(can.reason);
           }
           if (heard && percent !== null && !isUnavailable(expShare)) expShare.share(percent);
           if (app && heard) app.frame();

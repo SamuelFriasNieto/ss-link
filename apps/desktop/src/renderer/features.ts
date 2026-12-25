@@ -10,6 +10,7 @@ import type { ComponentType } from 'react';
 import { ItemPanel } from '@ss-link/feature-item-panel/ui';
 import { placeIn, WildPanel } from '@ss-link/feature-wild-panel/ui';
 import { Repel } from '@ss-link/feature-repel/ui';
+import { InstantText } from '@ss-link/feature-instant-text/ui';
 
 export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
 /** La que va en «Dónde estás»: además de pintar lo suyo, dice cuánto enseña (ADR 0022). */
@@ -45,6 +46,7 @@ export const IN_ROOM = {
 export const IN_SETTINGS: Record<string, FeatureUi> = {
   'friend-panel': BattleSettings as FeatureUi,
   'exp-share': ExpShare as FeatureUi,
+  'instant-text': InstantText as FeatureUi,
   'encounter-panel': EncounterSettingsTab as FeatureUi,
 };
 

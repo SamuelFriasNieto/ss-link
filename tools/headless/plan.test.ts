@@ -43,6 +43,11 @@ describe('parsePlan', () => {
     expect(() => parsePlan([{ save: '../fuera' }])).toThrow(/paso 1.*save/);
   });
 
+  test('enciende y apaga el texto instantáneo', () => {
+    expect(parsePlan([{ instantText: true }, { instantText: false }])).toEqual([{ instantText: true }, { instantText: false }]);
+    expect(() => parsePlan([{ instantText: 1 }])).toThrow(/paso 1.*instantText/);
+  });
+
   test('un paso que no es un objeto dice qué paso es', () => {
     expect(() => parsePlan([{ wait: 1 }, null])).toThrow(/paso 2/);
     expect(() => parsePlan([5])).toThrow(/paso 1/);

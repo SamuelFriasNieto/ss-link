@@ -342,6 +342,15 @@ export interface ExpShare {
   share(percent: number): true | Unavailable;
 }
 
+/** Que los textos del juego salgan enteros, sin escribirse letra a letra (ADR 0068). */
+export interface InstantText {
+  /**
+   * Se llama en cada fotograma con lo elegido, también apagado: un estado guardado puede traer el juego cambiado. Los
+   * mensajes siguen esperando al botón y conservan sus pausas y sonidos. Devuelve si en este juego se puede, o por qué no.
+   */
+  apply(on: boolean): true | Unavailable;
+}
+
 /** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */
 export interface MonLook {
   species: number;
@@ -375,6 +384,8 @@ export const STORY = defineKey<Story>('pokemon.story');
 export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
 /** La ofrece cada motor que sepa cambiar el reparto de su juego: no hay respaldo genérico de familia. */
 export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
+/** La ofrece cada motor que sepa hacerlo con su juego: no hay respaldo genérico de familia. */
+export const INSTANT_TEXT = defineKey<InstantText>('pokemon.instant-text');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
 

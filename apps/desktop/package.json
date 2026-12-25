@@ -25,6 +25,7 @@
     "@ss-link/feature-exp-share": "workspace:*",
     "@ss-link/feature-friend-panel": "workspace:*",
     "@ss-link/feature-friends-on-map": "workspace:*",
+    "@ss-link/feature-instant-text": "workspace:*",
     "@ss-link/feature-item-panel": "workspace:*",
     "@ss-link/feature-repel": "workspace:*",
     "@ss-link/feature-status-panel": "workspace:*",

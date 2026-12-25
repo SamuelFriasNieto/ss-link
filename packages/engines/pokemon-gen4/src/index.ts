@@ -1,7 +1,7 @@
-import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
-import { openOverlay } from '@ss-link/system-nds';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { openArm9, openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
@@ -12,6 +12,7 @@ import { loadYields } from './duo-battle/yields';
 import { GameLevelCap } from './exp-share/cap';
 import { GameExpShare } from './exp-share/exp-share';
 import { ENGINE_ID, games, identifyGen4 } from './identify';
+import { GameInstantText } from './instant-text/instant-text';
 import { mapItemsOf } from './items/map-items';
 import { watchField } from './overworld/field-watch';
 import { createWideView } from './overworld/wide-view';
@@ -104,6 +105,8 @@ export const gen4Engine: EnginePlugin = {
     }
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
+    // El texto instantáneo (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.
+    if (memory && region !== undefined && romFile && hasFree(game)) provided.push(ctx.capabilities.provide(INSTANT_TEXT, new GameInstantText({ program: game, memory, region, code: () => openArm9(romFile) }), 'engine'));
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
     // comparten los amigos del mapa, la historia (ADR 0030) y los salvajes. Leerlo pide menos datos que poner personajes.
     const map = hasMap(game) ? game : null;

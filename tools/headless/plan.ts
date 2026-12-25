@@ -11,11 +11,13 @@ export type PlanStep =
   | { shot: string }
   | { dump: string }
   /** Copia lo que hay guardado en el cartucho a un `.sav`. */
-  | { save: string };
+  | { save: string }
+  /** El texto instantáneo (ADR 0068), desde aquí. */
+  | { instantText: boolean };
 
-const ACTIONS = ['wait', 'press', 'touch', 'shot', 'dump', 'save'] as const;
+const ACTIONS = ['wait', 'press', 'touch', 'shot', 'dump', 'save', 'instantText'] as const;
 /** Claves permitidas en cada tipo de paso, además de la propia acción. */
-const MODIFIERS: Record<(typeof ACTIONS)[number], string[]> = { wait: [], press: ['frames', 'after'], touch: ['frames', 'after'], shot: [], dump: [], save: [] };
+const MODIFIERS: Record<(typeof ACTIONS)[number], string[]> = { wait: [], press: ['frames', 'after'], touch: ['frames', 'after'], shot: [], dump: [], save: [], instantText: [] };
 const SAFE_NAME = /^[\w.-]+$/;
 const SCREEN = [256, 192];
 const isCount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
@@ -55,6 +57,10 @@ export function parsePlan(json: unknown): PlanStep[] {
       const bad = buttons.find((b) => !BUTTONS.includes(b as Button));
       if (bad !== undefined) throw new Error(`${where}: el botón "${bad}" no existe (válidos: ${BUTTONS.join(', ')})`);
       return { press: buttons as Button[], ...times };
+    }
+    if (action === 'instantText') {
+      if (typeof step.instantText !== 'boolean') throw new Error(`${where}: instantText debe ser true o false`);
+      return { instantText: step.instantText };
     }
     const name = step[action];
     if (typeof name !== 'string' || !SAFE_NAME.test(name)) throw new Error(`${where}: ${action} debe ser un nombre de archivo sin rutas`);

@@ -22,6 +22,8 @@ export interface Save {
 export class Player {
   /** Si los juegos que se abran dibujan. Quien no vaya a pedir capturas lo quita, y van más deprisa. */
   static draws = true;
+  /** Los nombres de quienes juegan con el texto instantáneo (ADR 0068): «A», «B» o «AB». */
+  static instantText = '';
   private readonly child: ChildProcess;
   private next = 0;
   private readonly waiting = new Map<number, { ok(v: unknown): void; no(e: Error): void }>();
@@ -35,7 +37,7 @@ export class Player {
 
   constructor(readonly name: string, rom: string, sav: string, speed = 1) {
     // Lo que escribe el núcleo no interesa, y son cientos de líneas.
-    this.child = fork(join(__dirname, 'player.ts'), [rom, sav, String(speed), Player.draws ? 'yes' : 'no'], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
+    this.child = fork(join(__dirname, 'player.ts'), [rom, sav, String(speed), Player.draws ? 'yes' : 'no', Player.instantText.includes(name[0]) ? 'instant' : 'typed'], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
     this.label = new Promise((ok, no) => this.waiting.set(0, { ok: (v) => ok(v as string), no }));
     this.child.on('message', (a: Answer) => {
       const w = this.waiting.get(a.id);

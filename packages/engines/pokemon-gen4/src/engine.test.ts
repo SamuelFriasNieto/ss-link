@@ -1,13 +1,14 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, LEVEL_CAP, MAP_ITEMS, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, LEVEL_CAP, MAP_ITEMS, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
-import { narcFile, ncgrFile, nclrFile, ndsRom, overlayRom } from '@ss-link/system-nds/testing';
+import { ARM9_PREFIX, narcFile, ncgrFile, nclrFile, ndsRom, overlayRom, withArm9 } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CREATE_CODE_PT } from './test/fake-game';
 import { gen4Engine } from './index';
 import { identifyGen4 } from './identify';
 import { BATTLE_BASE, fakeBattle } from './test/fake-battle';
 import { FakeGame } from './test/fake-game';
+import { fakeText, TEXT } from './test/fake-text';
 import { loadVersions, parseVersions, SAVE_LAYOUT } from './versions';
 
 const SS_ES_SHA1 = 'beaae88bb1dc7d09de5f393a67ef0559bde508c8';
@@ -881,4 +882,34 @@ describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => 
 // El panel de amigos saca de ahí si otro jugador juega a lo mismo: el id del juego no va en su anuncio.
 test('el id de cada versión es el de su juego y el idioma', () => {
   for (const v of loadVersions()) expect(v.id).toBe(`${v.gameId}-${v.language}`);
+});
+
+describe('el texto instantáneo (INSTANT_TEXT, ADR 0068)', () => {
+  const activate = (gameId: string, versionId: string | null, file: Uint8Array | null) => {
+    const game = new FakeGame();
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    if (file) ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
+    const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId, level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
+    return { game, text: ctx.capabilities.get(INSTANT_TEXT) };
+  };
+
+  test.each([['soul-silver', 'soul-silver-es', 0], ['soul-silver', null, 0], ['platinum', null, 0], ['diamond', null, 1]] as const)('cambia el código de la ROM, con cualquier versión: %s, %s', async (gameId, versionId, shape) => {
+    const { code } = fakeText(shape);
+    const { game, text } = activate(gameId, versionId, withArm9(ndsRom({}), code.subarray(ARM9_PREFIX), { load: MAIN.base, params: false }));
+    if (isUnavailable(text)) throw new Error(text.reason);
+    await new Promise((r) => setTimeout(r, 0));
+    game.ram.set(code.subarray(TEXT.at - MAIN.base, TEXT.at - MAIN.base + 64), TEXT.at - MAIN.base);
+    const now = () => game.ram.slice(TEXT.at - MAIN.base, TEXT.at - MAIN.base + 64);
+    const before = now();
+    expect(text.apply(false)).toBe(true);
+    expect(now()).toEqual(before);
+    expect(text.apply(true)).toBe(true);
+    expect(now()).not.toEqual(before);
+  });
+
+  test('sin poder leer la ROM no se ofrece', () => {
+    expect(isUnavailable(activate('soul-silver', null, null).text)).toBe(true);
+  });
 });
