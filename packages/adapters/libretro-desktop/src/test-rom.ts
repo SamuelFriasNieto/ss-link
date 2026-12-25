@@ -88,7 +88,7 @@ export const POLYGONS = 200;
  * `CAPTURE_COLOR_AT`, sobre fondo negro. melonDS dibuja el 3D en otro hilo y el 2D recoge cada línea cuando la compone:
  * dice si un núcleo sigue esperando a ese hilo después de fotogramas sin dibujar (ADR 0032).
  */
-export function polygonsRom(): Uint8Array {
+export function polygonsRom(polygons = POLYGONS): Uint8Array {
   return arm9Rom(({ ldr, op, here, raw, branch }) => {
     const store = (address: number, value: number) => { ldr(0, address); ldr(1, value); op(STR, 1, 0); };
     ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); // POWCNT1: pantallas, 2D A y B, 3D; la A arriba
@@ -99,7 +99,7 @@ export function polygonsRom(): Uint8Array {
     store(0x04000440, 0); store(0x04000454, 0); //          proyección: identidad
     store(0x04000440, 2); store(0x04000454, 0); //          posición y vector: identidad
     const frame = here();
-    ldr(3, POLYGONS);
+    ldr(3, polygons);
     const polygon = here();
     store(0x040004a4, 0x001f00c0); //                       POLYGON_ATTR: opaco, las dos caras
     store(0x04000500, 1); //                                BEGIN_VTXS: cuadrados

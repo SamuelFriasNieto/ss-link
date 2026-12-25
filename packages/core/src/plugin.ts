@@ -57,7 +57,7 @@ export interface SessionContext {
   memory(region?: string, part?: MemoryPart): MemoryView | null;
 }
 
-/** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0022). */
+/** Una pantalla de la consola: su sitio dentro de la imagen que da el emulador, y si es táctil (ADR 0022). Siempre en píxeles de la consola, aunque la imagen venga a más resolución (ADR 0070). */
 export interface ScreenArea {
   x: number;
   y: number;

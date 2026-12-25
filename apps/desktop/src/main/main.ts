@@ -14,6 +14,7 @@ import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
 import { pickRoomsUrl } from './rooms-url';
+import { RESOLUTIONS } from '../engine/protocol';
 import { lockNavigation } from './secure';
 import { squirrelShortcuts } from './shortcuts';
 import { corePath, option, startApp } from './startup';
@@ -34,6 +35,7 @@ const release = product !== null;
 const arg = (name: string) => option(process.argv, name);
 const dev = devOptions(process.argv, { release });
 if (!release && arg('speed') !== undefined && dev.speed === null) console.error(`--speed=${arg('speed')} no es una velocidad de la app: se ignora`);
+if (!release && arg('resolution') !== undefined && dev.resolution === null) console.error(`--resolution=${arg('resolution')} no es una resolución de la app: se ignora`);
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
@@ -51,12 +53,13 @@ function writeConfig(c: { lastRom?: string }): void {
 }
 
 /** Configuración que necesita el proceso del motor. */
-const engineConfig = () => ({
+const engineConfig = (resolution: number) => ({
   t: 'config',
   dll: corePath({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
   system: join(app.getPath('userData'), 'system'),
   saves: join(app.getPath('userData'), 'saves'),
   storageRoot: app.getPath('userData'),
+  resolution,
 });
 
 function createWindow(): BrowserWindow {
@@ -86,12 +89,14 @@ let mainWindow: BrowserWindow | null = null;
 function run(): void {
   const win = (mainWindow = createWindow());
 
+  /** La que pide la ventana con cada juego: vale para el proceso que arranca con él (ADR 0070). */
+  let resolution = 1;
   const supervisor = new EngineSupervisor(
     () => utilityProcess.fork(join(__dirname, 'engine.js'), [], { serviceName: 'ss-link-motor' }) as unknown as ChildLike,
     (e) => win.webContents.send('engine-crashed', e.code),
     (child) => {
       const { port1, port2 } = new MessageChannelMain();
-      child.postMessage(engineConfig());
+      child.postMessage(engineConfig(resolution));
       (child as unknown as Electron.UtilityProcess).postMessage({ t: 'port' }, [port1]);
       win.webContents.postMessage('engine-port', null, [port2]);
     },
@@ -165,7 +170,10 @@ function run(): void {
   ipcMain.handle('accept-rom', async (_, id?: string) => (await session.accept(id))?.id ?? null);
   ipcMain.handle('remove-rom', (_, id: string) => session.remove(id));
   ipcMain.handle('library-path', async (_, id: string) => roms.allow(await session.path(id)));
-  ipcMain.handle('load-rom', (_e, romPath: unknown) => roms.load(romPath));
+  ipcMain.handle('load-rom', (_e, romPath: unknown, wanted: unknown) => {
+    resolution = dev.resolution ?? (RESOLUTIONS.includes(wanted as number) ? (wanted as number) : 1);
+    return roms.load(romPath);
+  });
 
   // Cerrar la ventana: primero el motor guarda la partida y para; después se cierra.
   const closing = new Closing((changing) => supervisor.stop(3000, changing));

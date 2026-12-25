@@ -51,6 +51,7 @@ export const sessionOf = (over: Partial<Session> = {}): Session => ({
   keepsSound: true,
   screens: DS,
   canWiden: false,
+  resolution: { wanted: 1, shown: 1 },
   savedAt: null,
   states: { slots: [null, null, null, null], canUndo: false },
   ...over,

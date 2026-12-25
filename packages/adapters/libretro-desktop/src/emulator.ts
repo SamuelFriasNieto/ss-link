@@ -2,6 +2,7 @@ import type { AvInfo, Emulator, InputState, Memory, MemoryPart, MemoryPiece, Mem
 import { MemoryView } from '@ss-link/core';
 import { CoreClock, msvcrtZone, SYNCED_CLOCK } from './core-clock';
 import { CoreOptions } from './core-options';
+import { HiddenGl, type HardwareRender } from './hidden-gl';
 import { LibretroCore } from './libretro';
 import { DEVICE_JOYPAD, DEVICE_POINTER, MEMORY_SAVE_RAM, MEMORY_SYSTEM_RAM, POINTER } from './libretro-types';
 import { seal, unseal } from './state-seal';
@@ -24,6 +25,24 @@ export function offsetInRegion(region: MemoryRegion, address: number, length: nu
   return Number.isInteger(offset) && offset >= 0 && offset + length <= region.size ? offset : null;
 }
 
+export interface VideoOptions {
+  /** Cuántas veces la resolución de la consola: un entero. Con 1, por software. Se fija para todo el proceso (ADR 0070). */
+  resolution?: number;
+  /** Abre el contexto de OpenGL, o lanza un error si este equipo no puede. */
+  openGl?: () => HardwareRender;
+}
+
+/** Null, y el juego se dibuja por software, si no hace falta OpenGL o este equipo no puede. */
+function hardwareFor({ resolution = 1, openGl = () => new HiddenGl() }: VideoOptions): HardwareRender | null {
+  if (resolution === 1) return null;
+  try {
+    return openGl();
+  } catch (err) {
+    console.warn('Este equipo no puede dibujar a más resolución; se usa la de la consola:', err);
+    return null;
+  }
+}
+
 /**
  * Puertos Emulator y Memory sobre un núcleo libretro de escritorio (DLL con koffi).
  * Un proceso, una ROM (ADR 0005): tras `unload()` no se vuelve a cargar.
@@ -31,6 +50,7 @@ export function offsetInRegion(region: MemoryRegion, address: number, length: nu
  */
 export class LibretroEmulator implements Emulator, Memory {
   private readonly core: LibretroCore;
+  private readonly hardware: HardwareRender | null;
   private readonly clock = new CoreClock(msvcrtZone());
   private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
   private videoCb: (f: VideoFrame) => void = () => {};
@@ -47,12 +67,20 @@ export class LibretroEmulator implements Emulator, Memory {
     dllPath: string,
     dirs: { system: string; save: string },
     private readonly memoryMap: MemoryRegion[],
+    private readonly video: VideoOptions = {},
   ) {
+    this.hardware = hardwareFor(video); // antes que el núcleo (ver hidden-gl.ts)
+    const drawing: Record<string, string> = this.hardware ? { melonds_render_mode: 'compute', melonds_opengl_resolution: String(video.resolution) } : {};
     this.core = new LibretroCore(dllPath, dirs, {
       video: (rgba, width, height) => this.videoCb({ rgba, width, height }),
       audio: (samples) => this.audioCb(samples),
       input: (port, device, _index, id) => inputValue(this.input, port, device, id),
-    }, new CoreOptions(SYNCED_CLOCK));
+    }, new CoreOptions({ ...SYNCED_CLOCK, ...drawing }), this.hardware);
+  }
+
+  /** Cuántas veces la resolución de la consola tiene la imagen de verdad: 1 si este equipo no puede con la pedida. Vale con el juego cargado. */
+  get resolution(): number {
+    return this.hardware?.active ? (this.video.resolution ?? 1) : 1;
   }
 
   /** Nombre y versión del núcleo («melonDS DS 1.4.0»): va en cada estado de guardado, para diagnosticar. */

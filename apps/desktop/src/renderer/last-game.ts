@@ -67,6 +67,13 @@ export class LastGameWatcher {
   }
 }
 
+/** El lienzo del juego y su proporción. `size`: lo que mide la foto; sin él, lo que el lienzo. */
+interface View {
+  canvas: HTMLCanvasElement;
+  ratio: number;
+  size?: { width: number; height: number };
+}
+
 /**
  * La pantalla del juego. `keep` se queda con la imagen de ahora, y `picture` saca la última: al guardar, el juego tiene su
  * menú encima, así que vale la de justo antes. Copiar es barato; hacer el PNG, no, y solo se hace al guardar.
@@ -74,22 +81,26 @@ export class LastGameWatcher {
 export class Camera {
   private kept: { canvas: HTMLCanvasElement; ratio: number } | null = null;
 
-  constructor(private readonly view: () => { canvas: HTMLCanvasElement; ratio: number } | null) {}
+  constructor(private readonly view: () => View | null) {}
 
   keep(): void {
-    const now = this.view();
-    if (!now) return;
-    const canvas = this.kept?.canvas ?? document.createElement('canvas');
-    canvas.width = now.canvas.width;
-    canvas.height = now.canvas.height;
-    canvas.getContext('2d')?.drawImage(now.canvas, 0, 0);
-    this.kept = { canvas, ratio: now.ratio };
+    this.kept = this.copy(this.kept?.canvas) ?? this.kept;
   }
 
   picture(): Picture | null {
-    const from = this.kept ?? this.view();
+    const from = this.kept ?? this.copy();
     const png = from?.canvas.toDataURL('image/png')?.split(',')[1];
     return png ? { png, ratio: from!.ratio } : null;
+  }
+
+  private copy(canvas = document.createElement('canvas')): { canvas: HTMLCanvasElement; ratio: number } | null {
+    const now = this.view();
+    if (!now) return null;
+    const { width, height } = now.size ?? now.canvas;
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d')?.drawImage(now.canvas, 0, 0, width, height);
+    return { canvas, ratio: now.ratio };
   }
 }
 

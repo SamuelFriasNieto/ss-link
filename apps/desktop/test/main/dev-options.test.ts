@@ -5,7 +5,7 @@ const parse = (argv: string[], release = false) => devOptions(['electron', '.', 
 
 describe('devOptions', () => {
   test('sin opciones, la app se abre como siempre', () => {
-    expect(parse([])).toEqual({ room: null, side: null, muted: false, speed: null });
+    expect(parse([])).toEqual({ room: null, side: null, muted: false, speed: null, resolution: null });
   });
 
   test('--room lleva el código y el nombre; el nombre puede tener espacios y dos puntos', () => {
@@ -33,8 +33,13 @@ describe('devOptions', () => {
     for (const bad of ['8', '0', 'rápido', '']) expect(parse([`--speed=${bad}`]).speed).toBeNull();
   });
 
+  test('--resolution solo entiende las que se pueden elegir', () => {
+    expect(parse(['--resolution=2']).resolution).toBe(2);
+    for (const bad of ['8', '0', '1.5', '']) expect(parse([`--resolution=${bad}`]).resolution).toBeNull();
+  });
+
   test('la versión publicada las ignora todas', () => {
-    expect(parse(['--room=PRUEBA:A', '--side=left', '--muted', '--speed=5'], true)).toEqual({ room: null, side: null, muted: false, speed: null });
+    expect(parse(['--room=PRUEBA:A', '--side=left', '--muted', '--speed=5', '--resolution=2'], true)).toEqual({ room: null, side: null, muted: false, speed: null, resolution: null });
   });
 });
 

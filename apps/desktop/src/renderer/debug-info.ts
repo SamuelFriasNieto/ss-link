@@ -12,7 +12,7 @@ export const DEV_VERSION = typeof __DEV_VERSION__ === 'undefined' ? null : __DEV
 export interface DebugSources {
   /** Null: aún no se sabe. */
   version: string | null;
-  session: Pick<Session, 'label' | 'gameCode' | 'level' | 'features' | 'hello'> | null;
+  session: Pick<Session, 'label' | 'gameCode' | 'level' | 'features' | 'hello' | 'resolution'> | null;
   /** La velocidad elegida, y a cuánto va de verdad si se sabe. */
   speed: number;
   realSpeed: number | null;
@@ -34,6 +34,7 @@ export function debugInfo({ version, session, speed, realSpeed, padName }: Debug
         ['Reconocido', session.level ? LEVEL[session.level] : 'No'],
         ['Motor', [session.hello.engineId, session.hello.versionId].filter(Boolean).join(' · ') || 'Ninguno'],
         ['Velocidad', realSpeed === null ? times(speed) : `${times(speed)} (va a ${times(realSpeed)})`],
+        ['Resolución', session.resolution.shown === session.resolution.wanted ? `${session.resolution.shown}×` : `${session.resolution.shown}× (este equipo no puede con ${session.resolution.wanted}×)`],
         ...session.features.map((f): DebugLine => [f.name, f.available ? 'Funciona' : `No disponible${f.reason ? `: ${f.reason}` : ''}`]),
       ]
     : [['Juego', 'Ninguno']];

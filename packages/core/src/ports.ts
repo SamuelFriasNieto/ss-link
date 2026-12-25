@@ -22,6 +22,7 @@ export interface AvInfo {
   height: number;
 }
 
+/** Una imagen con todas las pantallas. Mide lo que declara la consola (`SystemPlugin.screens`) o un múltiplo entero, el mismo a lo ancho y a lo alto (ADR 0070). */
 export interface VideoFrame {
   rgba: Uint8ClampedArray;
   width: number;

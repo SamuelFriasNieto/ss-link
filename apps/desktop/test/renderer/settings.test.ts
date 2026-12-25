@@ -21,6 +21,7 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
     stateSlot: 1,
     timeOfDay: null,
     wide: null,
+    resolution: 1,
     filter: null,
     column: true,
     theme: 'night',
@@ -29,7 +30,7 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
 });
 
 test('lo que se guarda se recupera', () => {
-  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3, timeOfDay: 'night' as const, wide: '16:9' as const, filter: 'xbrz' as const, column: false, ...looks };
+  const mine = { speed: 2.5, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side' as const, split: 65, swapped: true, stateSlot: 3, timeOfDay: 'night' as const, wide: '16:9' as const, resolution: 2, filter: 'xbrz' as const, column: false, ...looks };
   saveSettings(window.localStorage, mine);
   expect(loadSettings(window.localStorage)).toEqual(mine);
 });
@@ -54,6 +55,8 @@ test.each<[string, unknown]>([
   ['filter', 'hq2x'],
   ['filter', 'toString'],
   ['filter', 2],
+  ['resolution', 8],
+  ['resolution', '2'],
   ['direction', 'diagonal'],
   ['split', 90],
   ['swapped', 1],
@@ -71,7 +74,7 @@ test.each<[string, unknown]>([
   ['hiddenPanels', ['chat', 3]],
   ['hiddenPanels', { room: true }],
 ])('un valor que no vale (%s: %s) vuelve al de fábrica sin afectar a los demás', (key, value) => {
-  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', wide: '16:10', filter: 'lcd', column: false, ...looks };
+  const others = { speed: 3, volume: 40, muted: true, normalSound: false, size: 80, direction: 'side', split: 65, swapped: true, stateSlot: 2, timeOfDay: 'day', wide: '16:10', resolution: 1, filter: 'lcd', column: false, ...looks };
   raw({ ...others, [key]: value });
   expect(loadSettings(window.localStorage)).toEqual({ ...others, [key]: DEFAULTS[key as keyof typeof DEFAULTS] });
 });

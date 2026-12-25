@@ -41,11 +41,16 @@ describe('debugInfo', () => {
       ['Reconocido', 'Por su código: versión sin comprobar'],
       ['Motor', 'pokemon-gen4 · soulsilver-es'],
       ['Velocidad', '4× (va a 3,2×)'],
+      ['Resolución', '1×'],
       ['Tu equipo', 'Funciona'],
       ['Amigos en el mapa', 'No disponible: No hay mapa'],
       ['Amigos', 'No disponible'],
       ['Mando', 'Xbox Controller'],
     ]);
+  });
+
+  test('si el equipo no puede con la resolución pedida, lo dice', () => {
+    expect(debugInfo({ ...nothing, session: { ...game, resolution: { wanted: 2, shown: 1 } } })).toContainEqual(['Resolución', '1× (este equipo no puede con 2×)']);
   });
 
   test.each([

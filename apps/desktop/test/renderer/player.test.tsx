@@ -678,6 +678,41 @@ describe('panorámica (ADR 0064)', () => {
   });
 });
 
+describe('resolución (ADR 0070)', () => {
+  const openVideo = () => {
+    openOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Vídeo' }));
+  };
+  const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+  const later = () => screen.queryByText(/la próxima vez que abras un juego/);
+  const cannot = () => screen.queryByText(/Este equipo no puede con más resolución/);
+
+  test('se elige en Ajustes › Vídeo, se recuerda, y se pide al abrir el juego', async () => {
+    const loadRom = (window.sslink.loadRom = vi.fn(async () => 'rom-1'));
+    await playing();
+    expect(loadRom).toHaveBeenLastCalledWith('F:/juego.nds', 1);
+    openVideo();
+    expect(later()).toBeNull();
+    pick('2×');
+    expect(later()).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!).resolution).toBe(2);
+    await act(async () => autoload('F:/otro.nds'));
+    expect(loadRom).toHaveBeenLastCalledWith('F:/otro.nds', 2);
+  });
+
+  test('si el equipo no puede, se dice; al volver a la de la consola, ya no hace falta', async () => {
+    window.localStorage.setItem('sslink.player', JSON.stringify({ resolution: 2 }));
+    await playing(sessionOf({ resolution: { wanted: 2, shown: 1 } }));
+    openVideo();
+    expect(cannot()).toBeTruthy();
+    expect(later()).toBeNull();
+    pick('1×');
+    expect(cannot()).toBeNull();
+    expect(later()).toBeNull();
+  });
+});
+
 describe('filtro de imagen', () => {
   const openVideo = () => {
     openOptions();

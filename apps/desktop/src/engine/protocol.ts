@@ -12,6 +12,9 @@ export type FromMain = { t: 'load'; romPath: string; binding?: SaveBinding } | {
 /** Las velocidades que se pueden elegir; el motor no acepta otras. */
 export const SPEEDS: readonly number[] = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
 
+/** Cuántas veces la resolución de la consola se puede elegir para el dibujado (ADR 0070). */
+export const RESOLUTIONS: readonly number[] = [1, 2, 3];
+
 /** Huecos de estados de guardado (ADR 0025): del 1 al 4. */
 export const STATE_SLOTS = 4;
 
@@ -65,7 +68,8 @@ export type FromEngine =
   /**
    * `hello`: el anuncio de juego que la ventana manda a la sala. `keepsSound`: con este juego, el sonido se puede quedar
    * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay. `states`: los huecos de
-   * estados de esta ROM. `canWiden`: el juego sabe enseñar más mundo a los lados (ADR 0064).
+   * estados de esta ROM. `canWiden`: el juego sabe enseñar más mundo a los lados (ADR 0064). `resolution`: la que se
+   * pidió al abrir el juego y la que hay; si no coinciden, este equipo no puede (ADR 0070).
    */
   | {
       t: 'session';
@@ -77,6 +81,7 @@ export type FromEngine =
       keepsSound: boolean;
       screens: ScreenArea[];
       canWiden: boolean;
+      resolution: { wanted: number; shown: number };
       savedAt: number | null;
       states: StatesInfo;
     }
