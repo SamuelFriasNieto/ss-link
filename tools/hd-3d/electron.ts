@@ -1,12 +1,15 @@
 // Prototipo (issue #373): lo mismo que run.ts dentro del proceso del motor de Electron (utilityProcess), como en la app, y
-// cuánto tarda cada fotograma en llegar a una ventana y pintarse. Se empaqueta con esbuild y se abre con `electron`.
+// cuánto tarda cada fotograma en llegar a una ventana y pintarse.
+// Uso, desde la raíz (en node_modules para que encuentre koffi; opciones de run.ts, y HD_ROOT con la ruta del repositorio):
+//   node apps/desktop/node_modules/esbuild/bin/esbuild tools/hd-3d/electron.ts --bundle --platform=node --external:koffi --external:electron --outfile=tools/node_modules/.hd-3d/electron.cjs
+//   HD_ROOT=<raíz> apps/desktop/node_modules/electron/dist/electron.exe tools/node_modules/.hd-3d/electron.cjs --user-data-dir=<temporal> --rom=… --state=… --plan=… --out=… --bench
 import { app, BrowserWindow, MessageChannelMain, utilityProcess } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { VideoFrame } from '@ss-link/core';
 import { run } from './run';
 
-const args = process.argv.filter((a) => a.startsWith('--') && a.includes('=') || a === '--late' || a === '--bench');
+const args = process.argv.filter((a) => (a.startsWith('--') && a.includes('=')) || ['--late', '--bench', '--wide'].includes(a));
 const parent = (process as unknown as { parentPort?: { once(e: 'message', cb: (m: { ports: { postMessage(m: unknown): void; start(): void; on(e: 'message', cb: (m: { data: number }) => void): void }[] }) => void): void } }).parentPort;
 
 if (parent)

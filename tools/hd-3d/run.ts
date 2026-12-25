@@ -86,7 +86,7 @@ export async function run(argv: string[], root: string, onFrame?: (f: VideoFrame
     } else if ('shot' in s) {
       frames(has('late') ? 2 : 1);
       shot(s.shot);
-    }
+    } else throw new Error(`Este paso del plan no vale aquí: ${JSON.stringify(s)}`);
   }
   if (opt['save-state']) writeFileSync(opt['save-state'], emu.saveState()!);
 
