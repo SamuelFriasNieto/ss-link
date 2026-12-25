@@ -2,11 +2,10 @@
 // sus argumentos salen de `tools/scene_cmds.tsv` de github.com/Project-Holon/eidos, que se le pasa como archivo.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools exec tsx research/bw-scripts.ts <rom> <scene_cmds.tsv> <carpeta-salida>
 // Escribe un .txt por archivo de guiones, con los mapas que lo usan, sus personajes y, al lado de cada entrenador, su tipo.
-import { decodeMessages5 } from '@ss-link/family-pokemon';
+import { decodeMessages5, itemName, speciesName } from '@ss-link/family-pokemon';
 import { openNarc, romFiles, type Narc } from '@ss-link/system-nds';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { itemName, speciesName } from '@ss-link/family-pokemon';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const [romPath, tablePath, out] = process.argv.slice(2).filter((a) => a !== '--').map((a) => resolve(from, a));

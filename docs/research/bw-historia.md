@@ -145,7 +145,7 @@ Leídos el 25-12-2026: sus guías de [jefes en pareja](https://linkcable.app/gui
 
 ## Fuentes
 
-- `tools/research/bw-scripts.ts`, en esta rama: escribe en texto los guiones de una ROM.
+- `tools/research/bw-scripts.ts`: escribe en texto los guiones de una ROM.
 - [Project-Holon/eidos](https://github.com/Project-Holon/eidos) `1df7afa`: los nombres de las órdenes (`tools/scene_cmds.tsv`).
 - [Project-Holon/aletheia](https://github.com/Project-Holon/aletheia) `ef95029`: marca de entrenador, bolsillos, variables y mapas cambiados.
 - [somefosterkid/Nitro-Native](https://github.com/somefosterkid/Nitro-Native) `30522ac`: marcas y variables.
