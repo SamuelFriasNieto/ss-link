@@ -13,6 +13,7 @@ El núcleo define la capacidad opcional **`WIDE_VIEW`**, con un solo método: `a
 - **La imagen del emulador mide lo mismo.** Sale apretada a lo ancho, y la ventana ensancha la pantalla principal. La proporción viaja con cada fotograma (`frame.wide`) para que la imagen y su tamaño cambien en el mismo refresco.
 - **El hueco es siempre el ancho.** Cuando la imagen no la lleva (un combate, un menú), se enseña en su proporción, centrada, con negro a los lados.
 - **En la 4.ª generación** se cambian dos datos, nunca código: la proporción de la cámara del mapa y la matriz de proyección que el juego ya tiene preparada (`NNS_G3dGlb.projMtx`). Hacen falta los dos: HG/SS y Platino solo preparan la matriz al entrar en el mapa. La matriz se encuentra por la huella de `Camera_ApplyPerspectiveType`. Si no aparece, no se toca nada y la imagen se queda en 4:3.
+- **En la 5.ª generación** basta un dato, la proporción de la cámara del mapa: el juego vuelve a preparar la matriz con ella en cada fotograma. Se llega a la cámara por punteros desde los datos de la versión. Sus cámaras propias (el Puente Saeta, Ciudad Porcelana) son la misma, movida.
 - **Se pone y se quita mirando cómo está la cámara**, sin recordar lo que se hizo: así vale también tras cargar un estado guardado con la opción puesta.
 - Es un ajuste de cada jugador. Nada viaja por la sala ni acaba en la partida guardada.
 

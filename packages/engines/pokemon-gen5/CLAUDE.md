@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen5
 
-Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). **Solo lee** la memoria del juego.
+Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Solo cambian el juego la panorámica y el texto instantáneo, y solo si se piden; lo demás **solo lee** su memoria.
 
 Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus estructuras valen aquí (ADR 0008). Un motor no importa otro: lo que sea de la consola y sirva a los dos pasa a `system-nds`.
 
@@ -19,6 +19,9 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
 - `SPRITES` (`sprites.ts`, ADR 0035): `a/0/0/7`, la paleta en el archivo 0 y, desde el 7, dos archivos por icono: el normal y el de la hembra, que solo existe en 521, 592 y 593. El 650 es el huevo, el 651 el de Manaphy y del 652 en adelante las formas. Qué paleta lleva cada uno es la tabla de `0x0209E45C` del ARM9, copiada en `icons.palettes` (`game.json`).
 - `LEARNSETS` (`learnsets.ts`, ADR 0066): las listas en `a/0/1/8`, los movimientos en `a/0/2/1` y sus descripciones en el archivo de textos 202. Las 649 especies y las 13 formas con lista propia coinciden con las de PKHeX.
 - `BATTLE` (`battle.ts`, ADR 0024): `battlePointer` (`0x021F6358`) señala el módulo del combate; su puntero a sí mismo (`+0xC8`) deja de cuadrar al acabar. Los datos de cada combatiente son los de la copia que se enseña; la de `+0x1B0` va por delante. Comprobado en los dos juegos contra N con seis Pokémon, que no saca en orden, y con salvajes; en doble, triple y rotatorio, solo en `IRAS` y con la regla cambiada en una copia de la ROM. **Sin comprobar**: con un compañero o contra dos entrenadores. Contra otra persona y en el Metro Batalla dice que no se sabe leer.
+- `WIDE_VIEW` (`wide-view.ts`, ADR 0064): `gamePointer` señala el sistema del juego; en `+0x20` está el mapa en marcha (`fieldmap.c`; nulo en combates y pantallas enteras) y en el mapa, `+0xA4`, su cámara (`g3d_camera.c`): tipo, seno, coseno y, en `+0x0C`, la proporción. El mapa la aplica entera en cada fotograma, así que basta con escribir ese dato. Comprobado en ciudades, un interior, Ciudad Porcelana y el Puente Saeta de punta a punta, sin huecos a los lados.
+- `INSTANT_TEXT` (`instant-text.ts`, ADR 0068): tres órdenes de la tarea del texto (`printsys.c`, 0x0201CEFC en `IRAS`), que se buscan por huella en el ARM9. No usa memoria libre: **cuál lo está en estos juegos sigue sin demostrarse**, y hay que hacerlo antes de meter código propio.
+- El código lleva los nombres de sus archivos fuente (`fieldmap.c`, `printsys.c`…), que se pasan al reservar memoria: buscar quién usa cada nombre lleva a sus funciones.
 - **Lo demás no está hecho** y se declara en `NOT_YET` (`index.ts`): así la app dice por qué falta. Al hacer una capacidad, quítala de ahí.
 
 ## Pruebas con el juego
