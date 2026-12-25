@@ -23,6 +23,7 @@ El PR lo mira una persona antes de unirlo. Si se queda parado, pregunta sin mied
 ## Para orientarte
 
 - [Estructura](README.md#estructura): qué hay en cada carpeta.
+- [Probar la app](docs/probar-la-app.md): sin hacer clic, o con dos jugadores en el mismo PC.
 - [`CLAUDE.md`](CLAUDE.md): las reglas del proyecto. Está escrito para agentes de IA, pero vale para cualquiera: qué capa puede usar cuál y cómo se prueba. Cada paquete tiene el suyo, corto. Lo de las revisiones con agentes al publicar la rama solo se pide a quien usa Claude Code.
 - [`docs/adr/`](docs/adr): por qué las cosas son como son.
 
