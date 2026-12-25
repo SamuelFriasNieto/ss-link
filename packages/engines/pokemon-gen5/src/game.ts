@@ -92,6 +92,8 @@ export const program = {
   season: hex(bw.season, 'season'),
   /** También en ellos: la tabla de salvajes del mapa, como en la ROM. */
   wildTable: hex(bw.wildTable, 'wildTable'),
+  /** El trozo de código que lleva el combate. */
+  battleOverlay: bw.battleOverlay,
   /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
   map: {
     event: hex(bw.map.event, 'map.event'),

@@ -5,10 +5,12 @@ import { helper, testing, UnavailableTest } from './engines';
 
 export { UnavailableTest };
 
-export async function game(path: string) {
+/** Los datos de prueba del juego de esa ROM. `needs`: las ayudas sin las que la prueba no se puede hacer. */
+export async function game(path: string, ...needs: Parameters<typeof helper>[1][]) {
   const identity = await identifyRom(new Uint8Array(readFileSync(path)), path, plugins);
   if (!identity?.match) throw new Error('Ningún motor reconoce la ROM');
   const { match } = identity;
+  testing(match, ...needs);
   const dataForMatch = helper(match, 'dataForMatch');
   return { ...testing(match, 'testData').testData(match), battleContext: 'ausente' in dataForMatch ? undefined : dataForMatch(match).battleContext };
 }

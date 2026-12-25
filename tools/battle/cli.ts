@@ -66,7 +66,7 @@ const shown = (mons: PartyMon[]) => mons.map((m) => `${m.nickname} Nv. ${m.level
 type Playing = Pick<Player, 'run' | 'ask' | 'boot' | 'challenge'>;
 
 async function main() {
-  const { roles, continueFlag, battleContext } = await game(rom);
+  const { roles, continueFlag, battleContext } = await game(rom, 'testCommands');
   const reason = missingRole(difficulty ? [roles.approaching, roles.boss] : [roles.approaching]);
   if (reason) return console.log('No disponible en este juego:', reason);
   const SAGE = required(roles.approaching);

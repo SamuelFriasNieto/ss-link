@@ -26,6 +26,7 @@
   "data": "0x1C",
   "season": "0x1C4",
   "wildTable": "0x810",
+  "battleOverlay": 93,
   "map": {
     "event": "0x18", "manager": "0x1A8", "effects": "0x94", "kind": "0x108", "held": "0x02215F88",
     "freeFrom": "0x023FFDA0", "freeTo": "0x023FFDC4",

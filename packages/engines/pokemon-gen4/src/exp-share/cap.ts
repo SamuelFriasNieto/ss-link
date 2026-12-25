@@ -1,20 +1,12 @@
 import { findAlternative } from '../patterns';
 import type { ExpProgram } from '../game';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
-import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
-import { assemble, CALLER_SIZE, CodeFinder, freeMemory, inRam, openNarc, type Overlay, romFiles } from '@ss-link/system-nds';
+import { capFor, type Leaders, MAX_SPECIES, type LevelCap } from '@ss-link/family-pokemon';
+import { assemble, CALLER_SIZE, callTo, CodeFinder, freeMemory, inRam, openNarc, type Overlay, romFiles } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE } from '../overworld/follower-look';
-import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
-import { type Leaders, leadersOf } from './leaders';
-
-export function capFor(leaders: Leaders, badges: number, offset: number | null): LevelCapInfo {
-  let count = 0;
-  for (let bits = badges & 0xffff; bits; bits &= bits - 1) count++;
-  const [leader, level] = leaders[count];
-  const highest = Math.max(...leaders.slice(0, count + 1).map(([, n]) => n));
-  return { leader, level, limit: offset === null ? null : Math.max(1, Math.min(100, highest + offset)) };
-}
+import { BLOCK_SIZE as SHARE_SIZE } from './code';
+import { leadersOf } from './leaders';
 
 // `personal` indica la curva de la especie. `growth` da la experiencia acumulada de cada nivel.
 async function growth(rom: RomReader, archives: ExpProgram['archives']) {

@@ -181,12 +181,17 @@ export function sealMon(mon: CommonMon, size: number, nickname: Uint16Array, mor
   dv.setUint32(OFF.ivs, ivWord >>> 0, true);
   dv.setUint8(OFF.form, (mon.form << FORM_SHIFT) & 0xff);
   more?.(dv);
+  return closeMon(buf);
+}
 
-  const sum = checksum(buf);
+/** Cifra, en su sitio, un Pokémon con los datos ya puestos: su suma de comprobación, el orden de sus bloques y las dos partes. */
+export function closeMon(buf: Uint8Array): Uint8Array {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.length);
+  const [pid, sum] = [dv.getUint32(OFF.pid, true), checksum(buf)];
   dv.setUint16(OFF.checksum, sum, true);
-  shuffle(buf, mon.pid, false);
+  shuffle(buf, pid, false);
   crypt(buf, BLOCKS_START, BLOCKS_END, sum);
-  crypt(buf, BLOCKS_END, size, mon.pid);
+  crypt(buf, BLOCKS_END, buf.length, pid);
   return buf;
 }
 

@@ -20,6 +20,9 @@ con las ocho, espera Cintia (Nv. 62), sin parar en el Alto Mando, igual que Lanc
 antes de conceder EVs y recorta la cantidad final. En pareja `Gains` descuenta
 lo ya concedido en el combate. En ambos casos conserva el reparto original.
 
+En Blanco y Negro la tabla es la de sus ocho líderes y, con las ocho medallas, Ghechis (Nv. 54). El recorte va en la
+misma función que calcula la experiencia, antes de los EVs: quien ya está en el tope no gana ninguno (ADR 0044).
+
 ## Alternativas consideradas
 
 Cambiar solo la comparación permite rebasar el tope. Modificar la subida de nivel

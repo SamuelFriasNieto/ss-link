@@ -1,7 +1,7 @@
-import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
+import type { CapabilityRegistry, Emulator, EngineMatch, Memory } from '@ss-link/core';
 import { CodeFinder, fingerprint, GameCaller } from '@ss-link/system-nds';
 import { dataForMatch, hasDuo, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
-import type { CommandProgram } from './commands';
+import { type CommandProgram, testCommands } from './commands';
 import { watchField } from '../overworld/field-watch';
 import { testData } from './programs';
 
@@ -32,6 +32,9 @@ export function commandProgram(match: EngineMatch): CommandProgram {
   const { linkRecord } = testData(match);
   return { ...program, battleContext, battlerData, ...('ausente' in linkRecord ? {} : { linkRecord: linkRecord.first }) };
 }
+
+/** Las órdenes de `tools/duo-battle` para este juego. */
+export const gameCommands = (emu: Emulator & Memory, capabilities: CapabilityRegistry, match: EngineMatch) => testCommands(emu, capabilities, commandProgram(match));
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {
   const field = watchField(emu, 'main', program).read();

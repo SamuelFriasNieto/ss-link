@@ -1,14 +1,16 @@
 import { isUnavailable, type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
-import { encodePartyPk4 } from '@ss-link/family-pokemon';
+import { encodePartyPk4, shareFactor } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { BATTLE_BASE, fakeBattle } from '../test/fake-battle';
 import { game } from '../game';
-import { BLOCK_SIZE, buildHooks, DATA_AT, findSites, shareFactor } from './code';
+import { BLOCK_SIZE, buildHooks, DATA_AT, findSites } from './code';
 import { GameExpShare } from './exp-share';
 
 const RAM = { name: 'main', base: 0x02000000, size: 0x400000 };
 const PARTY = 0x022b00a0;
+/** Los refrescos de pantalla que cuenta la consola. */
+const VBLANKS = 0x023ffc3c;
 const overlay = { base: BATTLE_BASE, code: fakeBattle.bytes };
 const sites = findSites(overlay)!;
 
@@ -32,7 +34,7 @@ const memory = {
   checkpoint: () => null,
 } as Memory;
 
-/** El juego carga el código del combate; o, al acabar, otra cosa en su sitio. */
+/** El juego carga el código del combate (la llamada siguiente ve que ya está entero, y la otra lo cambia); o, al acabar, otra cosa en su sitio. */
 const loadBattle = () => put(BATTLE_BASE, fakeBattle.bytes);
 const unloadBattle = () => put(BATTLE_BASE, new Uint8Array(fakeBattle.bytes.length).fill(0x55));
 const hooked = () => sites.every((s, i) => bytes(s.at, 4).join() === buildHooks(sites, block()).sites[i].bytes.join());
@@ -50,7 +52,10 @@ const open = async (over: Partial<ConstructorParameters<typeof GameExpShare>[0]>
 };
 const frames = (share: GameExpShare, percent: number, n = 1) => {
   let last;
-  for (let i = 0; i < n; i++) last = share.share(percent);
+  for (let i = 0; i < n; i++) {
+    w32(VBLANKS, u32(VBLANKS) + 1);
+    last = share.share(percent);
+  }
   return last!;
 };
 
@@ -73,7 +78,7 @@ describe('encendido', () => {
     expect(frames(share, 50, 5)).toBe(true);
     expect(writes).toEqual([]);
     loadBattle();
-    frames(share, 50);
+    frames(share, 50, 2);
     expect(hooked()).toBe(true);
     expect(writes.every((w) => w.how === 'write')).toBe(true);
     expect(data()).toEqual([0b101, shareFactor(50)]); // el huevo no cobra
@@ -83,7 +88,7 @@ describe('encendido', () => {
     const share = await open();
     frames(share, 50);
     loadBattle();
-    frames(share, 50);
+    frames(share, 50, 2);
     writes = [];
     frames(share, 50, 200);
     expect(writes).toEqual([]);
@@ -99,7 +104,7 @@ describe('encendido', () => {
       frames(share, 50, 3);
     }
     loadBattle(); // encima del anterior, sin nada entre medias
-    frames(share, 50);
+    frames(share, 50, 2);
     expect(hooked()).toBe(true);
     expect(writes.every((w) => w.how === 'write')).toBe(true);
   });
@@ -109,7 +114,7 @@ describe('encendido', () => {
     loadBattle();
     frames(share, 0, 10);
     expect(pristine()).toBe(true);
-    frames(share, 80);
+    frames(share, 80, 2);
     expect(hooked()).toBe(true);
     expect(writes.filter((w) => sites.some((s) => s.at === w.address)).map((w) => w.how)).toEqual(['code', 'code', 'code']);
     expect(data()).toEqual([0b101, shareFactor(80)]);
@@ -130,7 +135,7 @@ describe('encendido', () => {
     const share = await open();
     frames(share, 50);
     loadBattle();
-    frames(share, 50);
+    frames(share, 50, 2);
     put(PARTY + 8 + 30, [1, 2, 3, 4]);
     frames(share, 50, 100);
     expect(data()[0]).toBe(0b101);
@@ -140,7 +145,7 @@ describe('encendido', () => {
     const share = await open();
     frames(share, 50);
     loadBattle();
-    frames(share, 50);
+    frames(share, 50, 2);
     writes = [];
     frames(share, 100);
     expect(writes).toEqual([{ how: 'write', address: block() + DATA_AT }]);
@@ -160,7 +165,7 @@ describe('apagado', () => {
     const share = await open();
     frames(share, 50);
     loadBattle();
-    frames(share, 50);
+    frames(share, 50, 2);
     frames(share, 0);
     expect(data()).toEqual([0, 0]);
     expect(hooked()).toBe(true);
@@ -170,7 +175,7 @@ describe('apagado', () => {
     const other = await open();
     frames(other, 100);
     loadBattle();
-    frames(other, 100);
+    frames(other, 100, 2);
     const share = await open(); // otra sesión, con el estado cargado
     frames(share, 0);
     expect(data()).toEqual([0, 0]);
@@ -193,7 +198,7 @@ test('un estado guardado por otra versión de la app se pone al día', async () 
   put(block() + BLOCK_SIZE - 40, [9, 9, 9, 9]);
   put(sites[0].at, buildHooks(sites, block() + 8).sites[0].bytes); // saltaba a otro punto del bloque
   const share = await open();
-  frames(share, 50);
+  frames(share, 50, 2);
   expect(hooked()).toBe(true);
   expect(bytes(block() + 12, BLOCK_SIZE - 12)).toEqual(hooks.block.bytes.slice(12));
   expect(writes.filter((w) => w.address === sites[0].at).map((w) => w.how)).toEqual(['code']);

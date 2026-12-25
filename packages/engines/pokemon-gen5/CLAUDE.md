@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen5
 
-Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Cambian el juego `overworld/`, que además ejecuta código en él, la historia en pareja, que escribe en la partida, y, solo si se piden, la cura (la hace el juego), el repelente, la panorámica y el texto instantáneo; lo demás **solo lee** su memoria.
+Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Cambian el juego `overworld/`, que además ejecuta código en él, la historia en pareja, que escribe en la partida, y, solo si se piden, la cura (la hace el juego), el repelente, la panorámica, el texto instantáneo, el reparto de experiencia y el tope de nivel; lo demás **solo lee** su memoria.
 
 Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus estructuras valen aquí (ADR 0008). Un motor no importa otro: lo que sea de la consola y sirva a los dos pasa a `system-nds`.
 
@@ -28,7 +28,7 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
   - `overworld.ts`: a quién crear, mover o quitar. No se crea a nadie en un mapa hasta que el jugador ha podido moverse en él. `MARK.stays` evita que el juego los quite al cruzar de zona; por una puerta los quita a todos.
   - `mounts.ts`: los Pokémon de Surf. Se quitan **antes** que su personaje: el efecto sigue escribiendo en su hueco.
   - `talk.ts` (`FRIEND_INTERACTION`, ADR 0058): hablar con un amigo. El evento en marcha está en `gamePointer` `+0x18`: su función en `+0x04` y sus datos en `+0x0C`, que empiezan por el guion (`0x3643F`, y en `+0x08` con quién se habla). El juego lo atiende cada dos fotogramas; a la mitad, el guion abre otro, que en `+0x00` dice de quién es. Con el juego acelerado, la app no ve todos los fotogramas y el evento vacío dura cinco: pruébalo mirando uno de cada cinco, en cada fase. Mientras hable con uno nuestro, **no se quita**: el guion aún lo usa. Hacia dónde miras, en raíles, va según la cámara.
-  - `room.ts`: lo nuestro en la memoria libre, `0x80` bytes delante de lo de `GameCaller`. Si añades un bloque, no lo pises.
+  - `room.ts`: lo nuestro en la memoria libre, `0x80` bytes delante de lo de `GameCaller`; delante va el bloque de la experiencia (`exp/`). Si añades otro, no los pises.
   - Hay un tope de dibujos distintos cargados: al pasarlo, de los nuevos solo se ve la sombra. Los seis de los protagonistas caben en la Ruta 1.
   - Sin comprobar: con la C-Gear encendida, y donde hay dos suelos en la misma casilla.
 - `PARTY_CARE` (`party-care.ts`, ADR 0063): la función del juego que cura el equipo está en el código fijo (`0x0201BA50` en `IRAS`, `0x0201BA34` en `IRBS`). Se pide con el `GameCaller` del mapa: pásate siempre por `LiveMap.caller` (`overworld.live`), que espera a que se recoja lo que contesta el juego. Comprobado en los dos: 3 PS, un debilitado envenenado y los PP a 0 pasan a todo al máximo, y queda en el `.sav` al guardar.
@@ -40,6 +40,11 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
   - Un jefe nuevo o cambiado pide pasar `story` y `story-scenes` en los dos juegos (`src/testing/scenes.ts`). Para dar todos de una vez, pásalos **del último al primero**: cada uno prepara lo que pide el suyo.
 - `WIDE_VIEW` (`wide-view.ts`, ADR 0064): `gamePointer` señala el sistema del juego; en `+0x20` está el mapa en marcha (`fieldmap.c`; nulo en combates y pantallas enteras) y en el mapa, `+0xA4`, su cámara (`g3d_camera.c`): tipo, seno, coseno y, en `+0x0C`, la proporción. El mapa la aplica entera en cada fotograma, así que basta con escribir ese dato. Comprobado en ciudades, un interior, Ciudad Porcelana y el Puente Saeta de punta a punta, sin huecos a los lados.
 - `INSTANT_TEXT` (`instant-text.ts`, ADR 0068): tres órdenes de la tarea del texto (`printsys.c`, 0x0201CEFC en `IRAS`), que se buscan por huella en el ARM9. Comprobado con bocadillos, un cartel, el menú de guardar, un combate y estados guardados con la opción al revés. No usa memoria libre.
+- **La experiencia** (`exp/`, ADR 0044 y 0056): `EXP_SHARE` y `LEVEL_CAP`, los dos en `GameExp`, con un solo bloque de código y dos datos. Todo está en la función del combate que calcula lo que gana cada uno (trozo 93, `0x021CB294`, igual en `IRAS` e `IRBS`): una tabla de seis filas de 12 bytes, con los puntos y el esfuerzo.
+  - `code.ts`: las huellas, los tres saltos y el código. La parte se pone antes del ajuste por nivel. Los huevos están en el equipo del combate con sus PS: se descartan con la función del juego que lee un dato de un Pokémon.
+  - `leaders.ts`: el tope por número de medallas, leído de la ROM; con las ocho, Ghechis.
+  - Solo a solas. Los combates en pareja, cuando se hagan, tienen que apagar la experiencia del juego o repartirla ellos.
+  - Comprobado en los dos juegos con `duo-battle --casos reparto` y `--casos tope`: con y sin el objeto, con un huevo y un debilitado, encendiéndolo a mitad de combate, con un estado guardado y tras guardar y volver a abrir. Sin comprobar: contra Ghechis y en combates dobles y triples.
 - El código lleva los nombres de sus archivos fuente (`fieldmap.c`, `printsys.c`…), que se pasan al reservar memoria: buscar quién usa cada nombre lleva a sus funciones.
 - **Lo demás no está hecho** y se declara en `NOT_YET` (`index.ts`): así la app dice por qué falta. Al hacer una capacidad, quítala de ahí.
 
@@ -49,7 +54,7 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
 
 No hace falta tener partida: `tools/headless/plan-blanco-negro.json` la fabrica desde un cartucho vacío (`docs/herramientas.md`, «Partidas para las pruebas»). Queda en la Ruta 1, con Tepig, la Pokédex, Poké Balls y la hierba al norte.
 
-`iconTest` es el equipo inventado con el que `tools/sprites` compara los iconos; el menú de equipo se abre tocando la pantalla. `tools/battle` y `tools/duo-battle` no valen para este motor. `friendsTest` es lo que `tools/overworld` necesita: el amigo aparece junto al cartel de la Ruta 1.
+`iconTest` es el equipo inventado con el que `tools/sprites` compara los iconos; el menú de equipo se abre tocando la pantalla. `tools/battle` no vale para este motor. De `tools/duo-battle` valen `reparto` y `tope`, que son a solas: `testing/commands.ts` cambia el equipo en la memoria y lleva al jugador ante un entrenador del Bosque Azulejo; lo que falta dice por qué. No quites la marca de vencido de un entrenador con el jugador delante de él: empieza el reto a la vez que el viaje, y su guion se queda sin liberar. `friendsTest` es lo que `tools/overworld` necesita: el amigo aparece junto al cartel de la Ruta 1.
 
 `storyTest` y `savesTest` son lo que necesita `tools/story`. Llevan al jugador a cualquier mapa con el evento de los guiones (`testing/travel.ts`). La bolsa no se lee: mira las capturas `1-mochila`.
 

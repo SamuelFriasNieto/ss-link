@@ -20,7 +20,10 @@ test('lo que un motor no tiene se salta con su motivo, sin usar lo de otro', () 
 test('Blanco y Negro dicen qué les falta para cada prueba', () => {
   const white = match('pokemon-gen5', 'white');
   expect(helper(white, 'testCommands')).toEqual({ ausente: expect.stringMatching(/combates.*Blanco y Negro/) });
-  expect(() => testing(white, 'testData')).toThrow(/Blanco y Negro/);
+  expect(() => testing(white, 'dataForMatch')).toThrow(/Blanco y Negro/);
+  const { roles } = testing(white, 'testData').testData({ ...white, versionId: 'white-es' });
+  expect(roles.approaching).toMatchObject({ trainer: 501 });
+  expect(roles.single).toEqual({ ausente: expect.stringMatching(/pareja.*Blanco y Negro/) });
 });
 
 test('los mapas de muestra los tienen los dos motores', () => {

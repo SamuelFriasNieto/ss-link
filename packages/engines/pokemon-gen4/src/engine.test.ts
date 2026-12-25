@@ -859,6 +859,8 @@ describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => 
     const at = () => game.ram.slice(BATTLE_BASE - MAIN.base, BATTLE_BASE - MAIN.base + fakeBattle.bytes.length);
     expect(share.share(50)).toBe(true);
     game.ram.set(fakeBattle.bytes, BATTLE_BASE - MAIN.base);
+    share.share(50);
+    game.ram[0x023ffc3c - MAIN.base]++; // otro fotograma
     expect(share.share(50)).toBe(true);
     expect(at()).not.toEqual(fakeBattle.bytes);
   });

@@ -33,6 +33,15 @@ export function saveIn(u32: (address: number) => number | null, version: GameVer
   return control === null ? null : u32(control + program.save.block);
 }
 
+/** Las medallas de la partida, un bit cada una, o null si no hay partida. */
+export function badgesReader({ memory, region }: { memory: Memory; region: string }, version: GameVersion): () => number | null {
+  const { bytes, u32 } = memoryReader(memory, region);
+  return () => {
+    const save = saveIn(u32, version);
+    return save === null ? null : (bytes(save + program.story.badges, 1)?.[0] ?? null);
+  };
+}
+
 /** El mapa en marcha, o null si no lo hay (el título, la introducción). */
 export function mapAt(view: MemoryView, version: GameVersion): number | null {
   const game = follow(view, version.gamePointer);

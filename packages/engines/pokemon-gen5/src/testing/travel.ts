@@ -48,6 +48,8 @@ export function travelTo(emu: Emulator & Memory, gamePointer: number, to: Place)
   for (let i = 0; i < 30 && caller.running(); i++) run(1);
   const event = caller.result();
   if (!event) throw new Error('El juego no ha creado el viaje');
+  // Mientras tanto ha podido empezar otro: pisarlo lo dejaría sin liberar, y a los pocos viajes el juego se queda sin memoria.
+  if (emu.read('main')!.u32(field.eventAt)) throw new Error('Ha empezado una escena a la vez que el viaje');
   emu.write('main', field.eventAt, words(event));
   run(60);
   for (let i = 0; i < 900; i++) {

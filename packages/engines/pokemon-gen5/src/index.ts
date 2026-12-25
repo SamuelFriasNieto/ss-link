@@ -3,16 +3,17 @@ import {
   BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
   PLAYER_BATTLE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
-import { openArm9 } from '@ss-link/system-nds';
+import { openArm9, openOverlay } from '@ss-link/system-nds';
 import { battleReader } from './battle';
-import { games } from './game';
+import { GameExp } from './exp/exp';
+import { games, program } from './game';
 import { ENGINE_ID, identifyGen5 } from './identify';
 import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { createOverworld } from './overworld/overworld';
 import { partyCare } from './party-care';
-import { partyReader, pokedexReader, positionReader } from './readers';
+import { badgesReader, partyReader, pokedexReader, positionReader } from './readers';
 import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
 import { createStory } from './story/story';
@@ -29,10 +30,10 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE,
+  DUO_BATTLE, PLAYER_BATTLE,
 ];
 
-/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la historia compartida, la cura, el repelente, la panorámica y el texto instantáneo. */
+/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la historia compartida, la cura, el repelente, la panorámica, el texto instantáneo, el reparto de la experiencia y el tope de nivel. */
 export const gen5Engine: EnginePlugin = {
   kind: 'engine',
   games,
@@ -52,6 +53,8 @@ export const gen5Engine: EnginePlugin = {
     const region = memory?.regions()[0]?.name;
     const game = memory && region !== undefined ? { memory, region } : null;
     const noGame = unavailable('No se puede cambiar la memoria del juego');
+    // El reparto y el tope cambian la misma cuenta del juego: son la misma pieza.
+    const exp = !version ? unknown : !romFile ? noRom : game ? new GameExp({ ...game, battleCode: () => openOverlay(romFile, program.battleOverlay), badges: badgesReader(game, version) }) : noGame;
     const live = 'live' in overworld ? overworld.live : null;
     const provided = [
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
@@ -70,6 +73,9 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(WIDE_VIEW, !version ? unknown : game ? wideView(game.memory, game.region, version) : noGame, 'engine'),
       // El texto de golpe (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.
       ctx.capabilities.provide(INSTANT_TEXT, !romFile ? noRom : game ? new GameInstantText({ ...game, code: () => openArm9(romFile) }) : noGame, 'engine'),
+      // La experiencia de los que no combaten (ADR 0044) y el tope de nivel (ADR 0056): cambian el código del combate.
+      ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
+      ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
       // De la ROM: no depende de la versión.
       ctx.capabilities.provide(GAME_TEXT, romFile ? gameText(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(SPRITES, romFile ? spriteReader(romFile) : noRom, 'engine'),
