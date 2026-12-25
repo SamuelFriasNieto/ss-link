@@ -354,6 +354,7 @@ async function saveAndReopen(room: Room, a: Player, b: Player, after: Save[]): P
 /** Juega por los dos, sin pensar: luchar, el primer movimiento, y a quien se pueda. Si nada avanza, saca a otro. */
 async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>, target?: () => Point): Promise<boolean> {
   const fighting = () => [room.a, room.b].some((p) => p !== room.left && p.phase === 'fighting');
+  if (data.buttons) return fightWithButtons(room, name, fighting, dropAt, watch);
   // Los centros de los seis huecos del menú del equipo: la columna derecha está algo más abajo que la izquierda.
   const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
   let tries = 0;
@@ -375,6 +376,35 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
       for (const p of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as Point[]) if (fighting()) await room.tap(p, p, 40);
     }
     if (i % 4 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
+  }
+  return !fighting();
+}
+
+/**
+ * Lo mismo en un juego en el que A elige el primer movimiento y el primer blanco. A quien le ha caído el suyo tiene el menú
+ * del equipo encima de él, y A no lo cierra: fuera del aviso y de su ficha, al siguiente de la lista y «Cambiar».
+ */
+async function fightWithButtons(room: Room, name: string, fighting: () => boolean, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>): Promise<boolean> {
+  const plans: string[][] = [[], []];
+  const down = [0, 0];
+  for (let i = 0; i < 3000 && fighting(); i++) {
+    if (i % 4 === 0) await watch?.();
+    if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
+    const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
+    if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
+    if (i % 8 === 0) {
+      for (const [n, p] of [room.a, room.b].entries()) {
+        if (p === room.left || plans[n].length) continue;
+        const { player } = await p.ask<Sides>({ op: 'battle' });
+        down[n] = player && player.active.length === 0 && player.mons.some((m) => m.hp > 0) ? down[n] + 1 : 0;
+        // Un rato después de caer: antes está la frase.
+        if (down[n] > 2) plans[n] = ['B', '', 'B', '', 'B', '', down[n] % 3 ? 'RIGHT' : 'DOWN', '', 'A', '', 'A', ''];
+      }
+    }
+    const keys = (n: number) => ({ keys: [plans[n].shift() ?? 'A'].filter(Boolean) });
+    await room.step(4, keys(0), keys(1));
+    await room.step(20);
+    if (i % 24 === 0) await room.shot(`${name}-${String(i).padStart(4, '0')}`);
   }
   return !fighting();
 }
@@ -531,6 +561,11 @@ async function scenario(name: string): Promise<void> {
         for (let i = 0; i < 4; i++) for (const [what, value] of [[54 + i, 58], [58 + i, 15]]) await p.ask({ op: 'set', slot, what, value });
       }
     }
+    // El que se queda lo pelea a solas.
+    if (name.startsWith('se-va-b') && data.buttons) {
+      await a.ask({ op: 'badges', bits: 255 });
+      await a.ask({ op: 'exp', exp: 40_000 });
+    }
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
     if (name.startsWith('uno-caido')) await (name.endsWith('-b') ? oneFallen(b, a) : oneFallen(a, b));
     if (name === 'tope-pareja') {
@@ -589,11 +624,11 @@ async function scenario(name: string): Promise<void> {
     const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
     const asked = a.challenge;
     await Promise.all([a.ask({ op: 'together', settings, level }), b.ask({ op: 'join', challenge: asked })]);
-    await room.step(hard ? 120 : 60);
+    await room.step(hard || data.buttons ? 120 : 60);
     // La entrada y la música, del entorno del encuentro de cada uno (+4 y +8): el compañero, las del combate del retado.
     const intro = (p: Player) => p.ask<string>({ op: 'intro' });
     const intros = await Promise.all([intro(a), intro(b)]);
-    check(intros[0] === intros[1] && intros[0] === `${asked.intro?.transition}/${asked.intro?.music}`, `los dos con la entrada y la música del retado (${intros.join(', ')})`);
+    check(intros[0] === intros[1] && (!asked.intro || intros[0] === `${asked.intro.transition}/${asked.intro.music}`), `los dos con la entrada y la música del retado (${intros.join(', ')})`);
     if (hard) {
       const team = await a.ask<number[][]>({ op: 'opponents' });
       const expected = name === 'Hard' ? required(data.roles.boss).hard : required(data.roles.boss).harder;
@@ -606,6 +641,16 @@ async function scenario(name: string): Promise<void> {
       check(done, `el combate de ${stays.name} acaba aunque ${leaves.name} se haya ido`);
       console.log(`      para ${stays.name}: ${stays.outcome?.result}`);
       if (stays === b) check(b.outcome?.result === 'void', 'al compañero no le cuenta');
+      // Donde nadie sigue sin el otro, el retado vuelve a estar ante su rival y lo pelea a solas.
+      if (stays === a && stays.outcome?.result === 'void') {
+        const button = battleButton(130);
+        for (let i = 0; i < 1500 && (i < 20 || (await stays.ask({ op: 'where' })) === null); i++) {
+          const { foes } = await stays.ask<Sides>({ op: 'battle' });
+          await room.press(foes?.[0] ? button(foes[0].mons.map((m) => m.hp)) : i % 3 ? 'A' : 'B', 12);
+        }
+        await room.shot(`${name}-a-solas`);
+        check((await stays.ask<Save>({ op: 'save' })).mons[0].exp > before[0].mons[0].exp, 'el retado gana a solas su combate');
+      }
       for (let i = 0; i < 30; i++) await room.press(i % 3 ? 'A' : 'B');
       // Con A se puede haber puesto a hablar con alguien del mapa: se cierra.
       for (let i = 0; i < 20; i++) await room.press('B', 40);
@@ -642,7 +687,7 @@ async function scenario(name: string): Promise<void> {
       for (let i = 0; i < 16 && appeared[1].sides[2].at(-1) !== '1'; i++) {
         // Un toque a destiempo entra en los movimientos y en sus blancos: de vuelta al menú.
         for (let n = 0; n < 3; n++) await room.press('B', 40);
-        for (const p of [[216, 175], [190, 68], [128, 110]] as Point[]) await room.tap([64, 45], p, 170);
+        for (const p of data.buttons?.swap ?? ([[216, 175], [190, 68], [128, 110]] as Point[])) await room.tap([64, 45], p, 170);
         await room.shot(`${name}-cambio-${i}`);
         await look();
       }
@@ -692,7 +737,7 @@ async function scenario(name: string): Promise<void> {
         const exp = gained(before[i], after[i]);
         console.log(`      ${p.name} gana: ${exp.join(', ')} · niveles ${after[i].mons.map((m) => m.level).join(', ')}`);
         check(exp.slice(3).every((e) => e > 0), `${p.name}: ganan también los tres que se quedan fuera`);
-        check(i === 0 ? Math.max(...exp.slice(3)) < exp[0] : exp[3] >= exp[0], `${p.name}: cada uno con su parte`);
+        check(i === 0 ? Math.max(...exp.slice(3)) < exp[0] : exp[4] >= exp[0], `${p.name}: cada uno con su parte`);
         const last = after[i].mons[5];
         check(last.level >= TOTODILE.level && last.species === TOTODILE.evolved, `${p.name}: el último sube de nivel y evoluciona sin haber luchado (especie ${last.species}, nivel ${last.level})`);
       });

@@ -122,6 +122,33 @@ describe('los bandos', () => {
   });
 });
 
+/** En pareja (ADR 0038) cada juego tiene al retado en el primer puesto, y al compañero en el suyo. */
+describe('en pareja', () => {
+  const MATE = [mon(16), mon(20)];
+  const clients = [side(TEAM, 0), side(FOES.slice(0, 2), 12), side(MATE, 6), side(FOES.slice(2), 18)];
+  /** Deja un equipo en la copia de la partida. */
+  const withSave = (made: ReturnType<typeof ram>, team: PartyMon[]) => {
+    const [control, save] = [0x02300000, 0x02310000];
+    made.u32(version.savePointer, control);
+    made.u32(control + 0x98, save);
+    made.u32(save + 0x18e00, 6);
+    made.u32(save + 0x18e04, team.length);
+    team.forEach((m, i) => made.raw.set(encodePartyPk5(m), save + 0x18e08 + i * PK5_PARTY_SIZE - BASE));
+    return made;
+  };
+
+  test.each([['el retado', TEAM], ['el compañero', MATE]])('tu bando es el de tu partida: %s', (_, team) => {
+    const names = [undefined, 'Ana', undefined, 'Leo'];
+    expect(read(withSave(ram({ rule: 1, clients, names }), team).raw).player).toEqual({ trainer: null, mons: team, active: [0] });
+  });
+
+  test('un entrenador solo, repartido entre los dos lados, es un equipo con dos en el campo', () => {
+    const made = withSave(ram({ rule: 1, clients, names: [undefined, 'Ana', undefined, 'Ana'] }), TEAM);
+    for (const i of [1, 3]) made.u32(new DataView(made.raw.buffer).getUint32(SETUP + 0x48 + i * 4 - BASE, true), 501);
+    expect(read(made.raw).foes).toEqual([{ trainer: 'Ana', mons: FOES, active: [0, 2] }]);
+  });
+});
+
 describe('lo que cambia en el combate', () => {
   test('los PS, el nivel y los PP son los del combate', () => {
     const [first, ...rest] = side(TEAM, 0);

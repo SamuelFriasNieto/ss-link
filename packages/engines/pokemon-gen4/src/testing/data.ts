@@ -76,6 +76,11 @@ export interface TestData {
   grass: Role<Tile>;
   /** Dónde se toca «Guardar» en la pantalla de abajo; sin ello, está en un menú que se abre con X. */
   saveTouch?: { x: number; y: number };
+  /**
+   * Un juego en el que los combates se juegan con los botones. `swap`: los toques con los que uno saca a su segundo Pokémon
+   * desde el menú del combate.
+   */
+  buttons?: { swap: [number, number][] };
   maps: number;
   samples: number[];
   storyBoss: Role<{ key: string }>;

@@ -5,6 +5,8 @@ import {
 } from '@ss-link/family-pokemon';
 import { openArm9, openOverlay } from '@ss-link/system-nds';
 import { battleReader } from './battle';
+import { Duel } from './duo-battle/duel';
+import { romDuelData } from './duo-battle/rom-data';
 import { GameExp } from './exp/exp';
 import { games, program } from './game';
 import { ENGINE_ID, identifyGen5 } from './identify';
@@ -13,7 +15,7 @@ import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { createOverworld } from './overworld/overworld';
 import { partyCare } from './party-care';
-import { badgesReader, partyReader, pokedexReader, positionReader } from './readers';
+import { badgesReader, memoryReader, partyReader, pokedexReader, positionReader, saveIn } from './readers';
 import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
 import { createStory } from './story/story';
@@ -29,9 +31,7 @@ export { type GameVersion, loadVersions } from './versions';
 const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
-const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, PLAYER_BATTLE,
-];
+const NOT_YET: readonly Key<unknown>[] = [PLAYER_BATTLE];
 
 /** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la historia compartida, la cura, el repelente, la panorámica, el texto instantáneo, el reparto de la experiencia y el tope de nivel. */
 export const gen5Engine: EnginePlugin = {
@@ -56,6 +56,8 @@ export const gen5Engine: EnginePlugin = {
     // El reparto y el tope cambian la misma cuenta del juego: son la misma pieza.
     const exp = !version ? unknown : !romFile ? noRom : game ? new GameExp({ ...game, battleCode: () => openOverlay(romFile, program.battleOverlay), badges: badgesReader(game, version) }) : noGame;
     const live = 'live' in overworld ? overworld.live : null;
+    const save = game && version ? () => saveIn(memoryReader(game.memory, game.region).u32, version) : () => null;
+    const duel = !version ? unknown : !romFile ? noRom : !game || !live || !(exp instanceof GameExp) ? noGame : new Duel({ ...game, gamePointer: version.gamePointer, badges: badgesReader(game, version), field: live.field, save, exp, ...romDuelData(romFile) });
     const provided = [
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
@@ -76,6 +78,8 @@ export const gen5Engine: EnginePlugin = {
       // La experiencia de los que no combaten (ADR 0044) y el tope de nivel (ADR 0056): cambian el código del combate.
       ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
       ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
+      // Los combates de la historia en pareja (ADR 0038): código propio dentro del juego, y la conexión por la app.
+      ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       // De la ROM: no depende de la versión.
       ctx.capabilities.provide(GAME_TEXT, romFile ? gameText(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(SPRITES, romFile ? spriteReader(romFile) : noRom, 'engine'),

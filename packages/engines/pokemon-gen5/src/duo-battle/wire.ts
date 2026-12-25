@@ -1,0 +1,182 @@
+// Los paquetes de un combate en pareja de Blanco y Negro (ADR 0038): los del juego, tal cual, y los de ss-link, que van con
+// ellos en el mismo orden y nunca llegan al juego.
+import { decodePartyPk5, type DuoPacket, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
+import { FIRST_ORDER, HEADER, LOG_MAX, TO_ALL } from './program';
+
+/** Las órdenes del combate por conexión del juego, contadas desde la primera. */
+export const ORDER = {
+  version: 0,
+  rules: 1,
+  /** El equipo de cada jugador; y los de los dos rivales, que los manda quien decide. */
+  party: 2,
+  voice: 3,
+  foesParty: 4,
+  profile: 5,
+  foe: 6,
+  /** Lo que tiene que hacer cada juego, de quien decide; y lo que contesta. */
+  ask: 7,
+  reply: 8,
+} as const;
+/** El tipo de un paquete del juego: su orden y, si no es para los dos, para quién (1, el retado; 2, el compañero). */
+const TARGET = 0x10;
+
+/** Los de ss-link. */
+export const OURS = {
+  /** El juego ha llegado a ese punto y espera al otro. */
+  sync: 0x40,
+  /** Al empezar: su reparto, su tope y el escenario de su combate con la música. */
+  hello: 0xf0,
+  /** El combate ha acabado: el resultado y lo que gana cada uno del equipo del compañero. Del retado. */
+  end: 0xf1,
+} as const;
+const HELLO_SIZE = 0x1c;
+const TEAM = 6;
+const GAIN_SIZE = 4 + 6 * 2;
+const END_SIZE = 4 + TEAM * GAIN_SIZE;
+
+const PARTY = { count: 4, mons: 8, max: TEAM };
+export const PARTY_SIZE = PARTY.mons + PARTY.max * PK5_PARTY_SIZE;
+/** El mayor mensaje de una orden de turno que se ha visto son 212 bytes. */
+const MAX_TURN = 1024;
+const SIZES: Readonly<Record<number, number>> = { [ORDER.version]: 4, [ORDER.rules]: 32, [ORDER.party]: PARTY_SIZE + 4, [ORDER.voice]: 4, [ORDER.foesParty]: PARTY_SIZE + 8, [ORDER.profile]: 32, [ORDER.foe]: 108 };
+/** Solo las manda quien decide el combate. */
+const FROM_LEAD: readonly number[] = [ORDER.rules, ORDER.foesParty, ORDER.foe, ORDER.ask];
+
+/** Lo que cada uno dice de sí mismo al empezar. */
+export interface Hello {
+  share: number;
+  cap: number;
+  /** El escenario, 16 bytes, y la música y la de la victoria, 4. */
+  scene: Uint8Array;
+}
+/** Lo que ha ganado un Pokémon del equipo: puntos y esfuerzo, en el orden de los datos del juego. */
+export interface Gain {
+  exp: number;
+  evs: number[];
+}
+export interface End {
+  won: boolean;
+  gains: Gain[];
+}
+
+const view = (data: Uint8Array) => new DataView(data.buffer, data.byteOffset, data.byteLength);
+
+export const targetOf = (type: number): number | null => (type >> 4 === 0 ? null : (type >> 4) - 1);
+export const orderOf = (type: number): number => type & 0xf;
+export const isOrder = (type: number): boolean => type < OURS.sync;
+
+/** Si lo que llega del otro se puede usar: de un tipo conocido, con su tamaño y, si es un equipo, con todos sus Pokémon enteros. */
+export function isSafe({ from, type, data }: DuoPacket): boolean {
+  if (from !== 0 && from !== 1) return false;
+  if (type === OURS.sync) return data.length === 2;
+  if (type === OURS.hello) return data.length === HELLO_SIZE && helloFits(readHello(data));
+  if (type === OURS.end) return from === 0 && data.length === END_SIZE;
+  if (!Number.isInteger(type) || type < 0 || type >> 4 > 2 || orderOf(type) > ORDER.reply) return false;
+  const order = orderOf(type);
+  if (from !== 0 && FROM_LEAD.includes(order)) return false;
+  // La versión sin nadie que la reciba solo a medias: lo que no es de un turno va siempre a los dos.
+  if (order < ORDER.ask) {
+    if (targetOf(type) !== null || SIZES[order] !== data.length) return false;
+    return order in PARTY_AT ? hasParty(data, PARTY_AT[order]) : true;
+  }
+  return data.length > 0 && data.length <= MAX_TURN;
+}
+
+/** Dónde empieza el equipo: en los de los rivales, detrás del puesto de quien lo lleva. */
+const PARTY_AT: Readonly<Record<number, number>> = { [ORDER.party]: 0, [ORDER.foesParty]: 4 };
+
+function hasParty(data: Uint8Array, at: number): boolean {
+  const count = view(data).getUint32(at + PARTY.count, true);
+  if (count < 1 || count > PARTY.max) return false;
+  return Array.from({ length: count }, (_, i) => at + PARTY.mons + i * PK5_PARTY_SIZE).every((from) => {
+    const mon = decodePartyPk5(data.subarray(from, from + PK5_PARTY_SIZE));
+    return mon !== null && mon.level >= 1 && mon.level <= 100;
+  });
+}
+
+const helloFits = ({ cap, share }: Hello) => cap <= 100 && share <= 0x10000;
+
+export function helloPacket(from: number, { share, cap, scene }: Hello): DuoPacket {
+  const data = new Uint8Array(HELLO_SIZE);
+  view(data).setUint32(0, share, true);
+  view(data).setUint32(4, cap, true);
+  data.set(scene, 8);
+  return { from, type: OURS.hello, data };
+}
+export function readHello(data: Uint8Array): Hello {
+  return { share: view(data).getUint32(0, true), cap: view(data).getUint32(4, true), scene: data.slice(8) };
+}
+
+export function endPacket({ won, gains }: End): DuoPacket {
+  const data = new Uint8Array(END_SIZE);
+  const v = view(data);
+  data[0] = won ? 1 : 0;
+  gains.forEach(({ exp, evs }, i) => {
+    v.setUint32(4 + i * GAIN_SIZE, exp, true);
+    evs.forEach((n, k) => v.setUint16(8 + i * GAIN_SIZE + k * 2, n, true));
+  });
+  return { from: 0, type: OURS.end, data };
+}
+export function readEnd(data: Uint8Array): End {
+  const v = view(data);
+  const gains = Array.from({ length: TEAM }, (_, i) => ({
+    exp: v.getUint32(4 + i * GAIN_SIZE, true),
+    evs: Array.from({ length: 6 }, (_e, k) => v.getUint16(8 + i * GAIN_SIZE + k * 2, true)),
+  }));
+  return { won: data[0] === 1, gains };
+}
+
+export const syncPacket = (from: number, point: number): DuoPacket => ({ from, type: OURS.sync, data: Uint8Array.of(point & 0xff, point >> 8) });
+export const readSync = (data: Uint8Array): number => data[0] | (data[1] << 8);
+
+/** Los mensajes de la cola del juego. Null si no cuadra: entonces se ha leído a medias. */
+export function readOut(bytes: Uint8Array, from: number): DuoPacket[] | null {
+  const v = view(bytes);
+  const out: DuoPacket[] = [];
+  for (let at = 0; at < bytes.length; ) {
+    if (at + HEADER > bytes.length) return null;
+    const [to, order, size] = [v.getUint16(at, true), v.getUint16(at + 2, true) - FIRST_ORDER, v.getUint16(at + 4, true)];
+    if (order < 0 || order > ORDER.reply || (to !== TO_ALL && to > 1) || at + HEADER + size > bytes.length) return null;
+    out.push({ from, type: (to === TO_ALL ? 0 : (to + 1) * TARGET) | order, data: bytes.slice(at + HEADER, at + HEADER + size) });
+    at += HEADER + ((size + 3) & ~3);
+  }
+  return out;
+}
+
+/** Los que caben en la cola de entrada, tal como los lee el código. */
+export function takeIn(packets: DuoPacket[], room: number): Uint8Array {
+  const parts: Uint8Array[] = [];
+  let used = 0;
+  while (packets.length) {
+    const { from, type, data } = packets[0];
+    const size = HEADER + ((data.length + 3) & ~3);
+    if (used + size > room) break;
+    const part = new Uint8Array(size);
+    const v = view(part);
+    v.setUint16(0, from, true);
+    v.setUint16(2, FIRST_ORDER + orderOf(type), true);
+    v.setUint16(4, data.length, true);
+    part.set(data, HEADER);
+    parts.push(part);
+    used += size;
+    packets.shift();
+  }
+  const all = new Uint8Array(used);
+  parts.reduce((at, p) => (all.set(p, at), at + p.length), 0);
+  return all;
+}
+
+/** Suma lo apuntado durante el combate para un jugador (0, el retado; 2, el compañero). */
+export function sumGains(log: Uint8Array, count: number, player: 0 | 2, entry: number, row: number): Gain[] {
+  const v = view(log);
+  const gains = Array.from({ length: TEAM }, (): Gain => ({ exp: 0, evs: [0, 0, 0, 0, 0, 0] }));
+  for (let i = 0; i < Math.min(count, LOG_MAX); i++) {
+    if (v.getUint32(i * entry, true) !== player) continue;
+    gains.forEach((g, slot) => {
+      const at = i * entry + 4 + slot * row;
+      g.exp += v.getUint32(at, true);
+      g.evs.forEach((_, k) => (g.evs[k] += log[at + 5 + k]));
+    });
+  }
+  return gains;
+}

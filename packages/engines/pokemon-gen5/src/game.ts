@@ -94,6 +94,8 @@ export const program = {
   wildTable: hex(bw.wildTable, 'wildTable'),
   /** El trozo de código que lleva el combate. */
   battleOverlay: bw.battleOverlay,
+  /** El que lleva los eventos del mapa, y entre ellos el que empieza un combate. */
+  eventOverlay: bw.eventOverlay,
   /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
   map: {
     event: hex(bw.map.event, 'map.event'),

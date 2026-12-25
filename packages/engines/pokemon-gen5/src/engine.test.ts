@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, encodePartyPk5, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
+import { BATTLE, encodePartyPk5, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
@@ -191,6 +191,6 @@ describe('lo que no se sabe no se enseña', () => {
 
   test('lo que aún no está hecho dice por qué', () => {
     const { capabilities } = open(ram());
-    for (const key of [DUO_BATTLE, PLAYER_BATTLE]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    for (const key of [PLAYER_BATTLE]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
   });
 });

@@ -182,6 +182,7 @@ export const testData = (match: EngineMatch) => {
     program: 'bw',
     toTheMap,
     saveTouch,
+    buttons: { swap: [[229, 168], [190, 40], [128, 110]] as [number, number][] },
     outside,
     scenes,
     storyBoss,
@@ -196,9 +197,9 @@ export const testData = (match: EngineMatch) => {
     roles: {
       /** Bosque Azulejo: mira hacia arriba, con Cottonee y Petilil al 13. Cada uno da un punto de esfuerzo. */
       approaching: { trainer: 501, map: 154, x: 590, y: 598, size: 2, walk: 'DOWN' as const },
-      single: pair,
-      many: pair,
-      defeat: pair,
+      single: { trainer: 1 },
+      many: { trainer: 361 },
+      defeat: { trainer: 407 },
       boss: pair,
       companion: pair,
       secondCompanion: pair,
