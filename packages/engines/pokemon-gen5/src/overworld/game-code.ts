@@ -18,6 +18,8 @@ const PRINTS = {
   drawMount: 'b538 1c0c 69e0 6800 .... .... 8b21 1c05 .... .... 3454 8821 1c28 .... .... bd38',
   /** `(efecto, datos)`: lleva ese modelo a su sitio. */
   placeMount: 'b5f0 b09d 4b40 1c0c 9000 aa17 210c 8818 1c9b 8010 1c92 1e49 d1f9 89a0 2606 1c07 4377 a817',
+  /** `(juego, guion, personaje, montón)`: crea el evento de hablar con alguien. Ponerlo en marcha es cosa de quien llama. */
+  talk: 'b538 1c0d 1c14 2100 9100 1c19 1c2a 1c23 .... .... bd38',
   /** `(efecto)`: quita un efecto del mapa. */
   dropEffect: 'b510 1c04 d00c 1c22 32c0 1c21 6812 3118 4790 1c20 30d0 6800 .... .... 2000 6020',
 } as const;

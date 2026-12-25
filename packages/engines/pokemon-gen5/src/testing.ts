@@ -1,6 +1,8 @@
-import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
+import type { Emulator, EngineMatch, Memory, PortRegistry } from '@ss-link/core';
 import { encodePartyPk5, MAX_SPECIES_GEN5, type PartyMon, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { program } from './game';
+import { createOverworld as friendsMap } from './overworld/overworld';
+import { readField } from './overworld/field';
 import { saveAt } from './readers';
 import { loadVersions } from './versions';
 
@@ -80,6 +82,21 @@ export function friendsTest(match: EngineMatch) {
       emu.setInput({ buttons: 1 << UP, pointer: { x: 0, y: 0, pressed: false } });
       for (let i = 0; i < 4; i++) emu.runFrame();
       emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+    },
+    /** Hablar con un amigo (ADR 0058), con un mapa solo para eso. */
+    interaction(emu: Emulator & Memory, ports: PortRegistry) {
+      const overworld = friendsMap({ ports }, versionOf(match), () => true);
+      const read = () => {
+        const field = readField(emu, 'main', gamePointer);
+        if (typeof field === 'string') throw new Error('No hay mapa en marcha');
+        const { busy, player, characters } = field;
+        return { busy, player, friend: characters.find((c) => c.uid === FIRST)! };
+      };
+      const { talk } = overworld;
+      const listening = { ...overworld, show: (friends: Parameters<typeof overworld.show>[0]) => (talk.listen(), overworld.show(friends)) };
+      /** Aquí la altura de quien habla es la de su sitio en el mapa. */
+      const lift = () => void emu.write('main', read().friend.at + ACTOR.position + 4, new Uint8Array(Uint32Array.of(2 * TILE).buffer));
+      return { overworld: listening, talk, read, above: () => null, lift };
     },
     checks(emu: Memory) {
       /** `lifted`: hay un efecto del mapa que se dibuja y es suyo, el Pokémon de Surf. */

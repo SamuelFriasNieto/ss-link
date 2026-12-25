@@ -1,15 +1,32 @@
 // Lo nuestro en la memoria que el juego declara libre (ADR 0028), delante de lo de `GameCaller`: la cabecera con la que se
-// crea un personaje y la función que dibuja bien a varios Pokémon de Surf (`mounts.ts`).
+// crea un personaje, la función que dibuja bien a varios Pokémon de Surf (`mounts.ts`) y la espera al hablar con un amigo
+// (`talk.ts`).
 import type { Memory } from '@ss-link/core';
 import { CALLER_SIZE, type FreeArea, freeMemory } from '@ss-link/system-nds';
 import type { GameCode } from './game-code';
 
 const MARK = 0x354c5353; // "SSL5"
 const SIZE = 0x80;
+/** De la espera: los fotogramas que le quedan y, detrás, la función del evento a la que vuelve. */
+const COUNT_AT = 0x04;
 const HEADER_AT = 0x10;
 const DRAW_AT = 0x40;
 /** push {r3, r4, r5, lr}; colocar(r0, r1); dibujar(r0, r1); pop {r3, r4, r5, pc}, con las dos direcciones detrás. */
 const DRAW = [0xb538, 0x1c04, 0x1c0d, 0x4b03, 0x4798, 0x1c20, 0x1c29, 0x4b02, 0x4798, 0xbd38];
+const WAIT_AT = 0x60;
+/**
+ * La función de un evento, `(evento, paso, datos)`: contesta 0, que es «sigo», hasta que la cuenta llega a 0. Entonces devuelve
+ * al evento su función y sigue por ella. La cuenta la renueva la app: un estado cargado sin nadie que atienda se suelta solo.
+ */
+const WAIT = [
+  0xb410, 0x4b06, //         push {r4}; r3 = lo nuestro
+  0x685c, 0x2c00, 0xd004, // ¿queda cuenta?
+  0x3c01, 0x605c, //         una menos
+  0xbc10, 0x2000, 0x4770, // pop {r4}; return 0
+  0x689b, 0x6043, //         evento.func = la suya
+  0xbc10, 0x4718, //         pop {r4}; y sigue por ella
+];
+const WAIT_FRAMES = 60;
 
 export interface NewCharacter {
   uid: number;
@@ -65,6 +82,36 @@ export class Room {
     this.memory.write(this.region, at, halves(uid, sprite, 0, 0, 0, 0, facing, 0, 0, 0, 0, 0, 0, 0, x, z));
     this.memory.write(this.region, at + 0x20, words(height));
     return at;
+  }
+
+  /** Dónde va la espera, esté o no. */
+  waitAt(): number | null {
+    const at = this.place();
+    return at === null ? null : (at + WAIT_AT) | 1;
+  }
+
+  /** ¿Queda cuenta? Solo vale si hay un evento en la espera. */
+  waiting(): boolean {
+    const at = this.place();
+    return at !== null && this.u32(at) === MARK && this.u32(at + COUNT_AT) !== 0;
+  }
+
+  /** Deja lista la espera para un evento con esa función. Null si no hay dónde. */
+  hold(func: number): number | null {
+    const base = this.base();
+    if (base === null) return null;
+    this.memory.write(this.region, base + COUNT_AT, words(WAIT_FRAMES, func));
+    this.memory.write(this.region, base + WAIT_AT, Uint8Array.from([...halves(...WAIT), ...words(base)]));
+    return (base + WAIT_AT) | 1;
+  }
+
+  /** Que siga esperando. */
+  wait = () => this.count(WAIT_FRAMES);
+  letGo = () => this.count(0);
+
+  private count(frames: number): void {
+    const at = this.place();
+    if (at !== null && this.u32(at) === MARK) this.memory.write(this.region, at + COUNT_AT, words(frames));
   }
 
   /** Nuestra función de dibujo, ya puesta. Null si no hay dónde. */

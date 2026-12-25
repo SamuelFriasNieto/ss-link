@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type SessionContext } from '@ss-link/core';
-import { BATTLE, encodePartyPk5, INSTANT_TEXT, PARTY, PARTY_CARE, PK5_PARTY_SIZE, POKEDEX, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
+import { BATTLE, encodePartyPk5, FRIEND_INTERACTION, INSTANT_TEXT, PARTY, PARTY_CARE, PK5_PARTY_SIZE, POKEDEX, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
@@ -161,6 +161,11 @@ describe('lo que no se sabe no se enseña', () => {
     expect(isUnavailable(other.get(INSTANT_TEXT))).toBe(false); // su código se busca en la ROM
     const without = open(ram()).capabilities;
     for (const key of [WIDE_VIEW, INSTANT_TEXT]) expect(isUnavailable(without.get<unknown>(key)), key.id).toBe(true);
+  });
+
+  test('hablar con un amigo, solo si se conoce el mapa de esa versión', () => {
+    expect(isUnavailable(open(ram()).capabilities.get(FRIEND_INTERACTION))).toBe(false);
+    expect(open(ram(), rom('0', 'IRAO')).capabilities.get(FRIEND_INTERACTION)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
   });
 
   test('lo que aún no está hecho dice por qué', () => {
