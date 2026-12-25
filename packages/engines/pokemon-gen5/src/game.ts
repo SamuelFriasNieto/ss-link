@@ -20,9 +20,18 @@ export const program = {
     /** Dentro de la copia, que tiene la forma del archivo. */
     party: hex(bw.save.party, 'save.party'),
     pokedex: hex(bw.save.pokedex, 'save.pokedex'),
+    /** Las marcas de lo que ya ha pasado, un bit por marca. */
+    flags: hex(bw.save.flags, 'save.flags'),
+    /** El enjambre que ha tocado hoy: su puesto en `outbreaks` de la versión. */
+    outbreak: hex(bw.save.outbreak, 'save.outbreak'),
   },
   /** La posición en vivo, en lo que señala `gamePointer`. */
   location: hex(bw.location, 'location'),
+  /** También ahí, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
+  data: hex(bw.data, 'data'),
+  season: hex(bw.season, 'season'),
+  /** Los enjambres: la marca desde la que los hay, sus niveles y cuánto salen. Dónde y cuáles, en cada versión. */
+  outbreaks: bw.outbreaks,
   /** Los paquetes de la ROM. */
   archives: bw.archives,
   /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */

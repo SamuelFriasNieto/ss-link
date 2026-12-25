@@ -109,10 +109,21 @@ test('un mapa sin salvajes lo dice', () => {
   expect(screen.getByText('Aquí no salen Pokémon salvajes.')).toBeTruthy();
 });
 
+test('los métodos y las estaciones de Blanco y Negro, y una probabilidad con decimales', () => {
+  const { ch, send } = channel();
+  render(<WildPanel channel={ch} shows={() => undefined} />);
+  send({
+    place: 'Ruta 6', period: 'winter', dex: null,
+    groups: (['dark-grass', 'shaking-grass', 'dust-cloud', 'bridge-shadow', 'rippling-surf', 'rippling-rod'] as const).map((method) => ({ method, mons: [{ species: 585, min: 22, max: 24, chance: 0.6, items: [] }] })),
+  });
+  for (const name of ['Invierno', 'Hierba oscura', 'Hierba que se mueve', 'Nube de polvo', 'Sombra en el puente', 'Surf en las ondas', 'Supercaña en las ondas']) expect(screen.getByText(name)).toBeTruthy();
+  expect(screen.getAllByText('0,6 %').length).toBeGreaterThan(0);
+});
+
 test('un método que no conoce sale como «Otros»', () => {
   const { ch, send } = channel();
   render(<WildPanel channel={ch} shows={() => undefined} />);
-  send({ place: null, period: null, dex: null, groups: [{ method: 'dark-grass' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
+  send({ place: null, period: null, dex: null, groups: [{ method: 'honey-tree' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
   expect(screen.getByRole('list', { name: 'Otros' })).toBeTruthy();
 });
 
