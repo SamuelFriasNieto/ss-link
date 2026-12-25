@@ -1,4 +1,4 @@
-# 0068. La web pública es una página estática en apps/site, publicada aparte de la app
+# 0069. La web pública es una página estática en apps/site, publicada aparte de la app
 
 - Fecha: 2026-12-25
 

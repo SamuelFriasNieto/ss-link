@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// La página tal como llega, sin programa: tiene que bastar por sí sola (la «página quieta» del ADR 0068).
+// La página tal como llega, sin programa: tiene que bastar por sí sola (la «página quieta» del ADR 0069).
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import media from '../media.json';

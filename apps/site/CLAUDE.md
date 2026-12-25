@@ -1,6 +1,6 @@
 # @ss-link/site
 
-La web pública (capa `app`, ADR 0068): una sola página estática, sin framework. No importa nada de la app ni de los paquetes. Lo que se le parece (colores, bocadillos, tarjetas, lista de juegos) es una copia: si cambia allí, se pasa a mano.
+La web pública (capa `app`, ADR 0069): una sola página estática, sin framework. No importa nada de la app ni de los paquetes. Lo que se le parece (colores, bocadillos, tarjetas, lista de juegos) es una copia: si cambia allí, se pasa a mano.
 
 ## La página quieta y lo que se mueve
 
