@@ -1,5 +1,5 @@
 import { isUnavailable } from '@ss-link/core';
-import { encodePartyPk5, OVERWORLD, PARTY_CARE, type PartyMon, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
+import { BATTLE, encodePartyPk5, OVERWORLD, PARTY_CARE, type PartyMon, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { playOn } from './test/fake-game';
@@ -25,7 +25,7 @@ const open = (rom: typeof ROM_FILE | null = ROM_FILE) => {
   const care = capabilities.get(PARTY_CARE);
   const overworld = capabilities.get(OVERWORLD);
   if (isUnavailable(care) || isUnavailable(overworld)) throw new Error('no están');
-  return { care, overworld };
+  return { care, overworld, capabilities };
 };
 
 beforeEach(() => {
@@ -68,6 +68,13 @@ test('con un diálogo o sin mapa en marcha, no', () => {
   game.event(false);
   game.leave();
   expect(care.heal()).toBe('not-on-field');
+});
+
+test('en un combate, no', () => {
+  setTeam({ ...fine, hp: 3 });
+  const { care, capabilities } = open();
+  capabilities.provide(BATTLE, { read: () => ({ kind: 'wild', foes: [], source: 'engine' }) }, 'engine');
+  expect(care.heal()).toBe('battle');
 });
 
 test('si la función no aparece, en esta versión no se sabe', () => {

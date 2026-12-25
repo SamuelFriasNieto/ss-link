@@ -23,7 +23,7 @@ const SHAPE = {
 export function gameRepel({ memory, region }: { memory: Memory; region: string }, version: GameVersion, live: LiveMap, rom: RomReader | undefined): GameRepel {
   const { bytes, u32 } = memoryReader(memory, region);
   const store = rom && romStore(rom);
-  /** Las de un mapa: una, o una por estación. */
+  /** Las de un mapa: una, o una por estación. En las dos ROM, dos estaciones con los mismos huecos tienen las mismas tasas: basta con comparar los huecos. */
   const tables = perMap(async (map) => {
     const zone = store && (await openZones(store))?.(map);
     const file = zone && (await store.file(program.archives.encounters, zone.encounters));
