@@ -26,7 +26,7 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE,
+  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE,
   PLAYER_BATTLE, REPEL, STORY,
 ];
 
@@ -52,6 +52,7 @@ export const gen5Engine: EnginePlugin = {
     const noGame = unavailable('No se puede cambiar la memoria del juego');
     const provided = [
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
+      ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
       ctx.capabilities.provide(PARTY, version ? partyReader(ctx, version) : scanParty(ctx), 'engine'),
       ctx.capabilities.provide(POSITION, version ? positionReader(ctx, version) : unknown, 'engine'),
@@ -69,6 +70,11 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(MAP_ITEMS, romFile ? mapItems(ctx, romFile, version) : noRom, 'engine'),
       ...NOT_YET.map((key) => ctx.capabilities.provide(key, unavailable('Todavía no está hecho para este juego'), 'engine')),
     ];
-    return { dispose: () => provided.forEach((p) => p.dispose()) };
+    return {
+      dispose() {
+        if ('talk' in overworld) overworld.talk.cancel(); // que el juego no se quede esperando
+        provided.forEach((p) => p.dispose());
+      },
+    };
   },
 };

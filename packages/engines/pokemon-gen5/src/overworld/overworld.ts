@@ -2,7 +2,7 @@
 // decide a quién crear, mover o quitar. A diferencia de la 4.ª generación, siguen en el mapa mientras se guarda: el juego
 // tiene una marca para que un personaje no entre en la partida, y la llevan desde que existen.
 import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
-import type { Actor, ActorLook, ActorPace, Facing, OnScreen, Overworld, ScreenSpot } from '@ss-link/family-pokemon';
+import type { Actor, ActorLook, ActorPace, Facing, FriendInteraction, OnScreen, Overworld, ScreenSpot } from '@ss-link/family-pokemon';
 import { GameCaller, project, type Vec } from '@ss-link/system-nds';
 import { program } from '../game';
 import type { GameVersion } from '../versions';
@@ -10,6 +10,7 @@ import { type Field, giveOrder, idAddress, isIdle, type MapCharacter, MARK, MORE
 import { watchField } from './field-watch';
 import { readMounts, riderAddress } from './mounts';
 import { Room } from './room';
+import { Talk } from './talk';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 const LOOKS: ActorLook[] = ['boy', 'girl'];
@@ -110,16 +111,21 @@ function spotOf(f: Field, { position: [x, y, z] }: MapCharacter): ScreenSpot | n
 }
 
 /** `outdoors`: si ese mapa es de los exteriores, donde las coordenadas siguen de una zona a la de al lado. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: GameVersion, outdoors: (map: number) => boolean): Overworld & OnScreen {
+export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: GameVersion, outdoors: (map: number) => boolean): Overworld & OnScreen & { talk: FriendInteraction } {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) {
-    return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }) };
+    const talk = { listen: () => false, peer: null, cancel: () => {} };
+    return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }), talk };
   }
 
   const caller = new GameCaller(memory, region, program.map);
   const room = new Room(memory, region, program.map);
   const watch = watchField(memory, region, version.gamePointer);
+  const talk = new Talk(memory, region, room, caller);
+  let listening = false;
+  /** Con quién se está hablando. */
+  let peer: string | null = null;
 
   let look: ActorLook | null = null;
   let walked: ActorPace = 'walk';
@@ -162,7 +168,20 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
 
   const wordOf = (c: MapCharacter) => ({ address: idAddress(c), value: memory.read(region, { address: idAddress(c), length: 4 })!.u32(idAddress(c))! });
 
+  const cancel = () => {
+    peer = null;
+    talk.release();
+  };
+
   return {
+    talk: {
+      listen: () => (listening = watch.read() !== null && watch.code() !== null),
+      get peer() {
+        return peer;
+      },
+      cancel,
+    },
+
     self() {
       const f = watch.read();
       if (watch.unknown()) return unavailable('Esta versión del juego no se reconoce');
@@ -206,15 +225,29 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
       const code = watch.code();
       if (!f || !code) {
         mountAt.clear();
+        talk.forget();
+        peer = null;
         settled = false;
         return (shown = new Set()), [];
       }
       settled ||= !f.busy;
+      // Antes de repartir números: que quien se va no le deje la conversación al siguiente.
+      const talker = talk.talker(f, isOurs);
+      const player = talker && [...ids].find(([, id]) => id === talker.character.uid)?.[0];
+      peer = null;
+      if (talker && player !== undefined && player !== null && listening && friends.has(player) && talk.hold(f, talker, isOurs)) peer = player;
+      else if (talker?.held) talk.release();
+      talk.open(f, talker, isOurs, listening, code.talk);
       const wanted = new Map([...numbered(friends)].filter(([, a]) => inSight(f, a, outdoors)));
 
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
       for (const c of f.characters.filter(isOurs)) {
+        // Mientras el juego hable con él, ni se quita ni se cambia.
+        if (c.at === talker?.character.at) {
+          present.set(c.uid, c);
+          continue;
+        }
         const want = wanted.get(c.uid);
         // Sin la marca, entraría en la partida: no debería pasar, pero de eso depende. Se quita, y vuelve con ella.
         const fits = want && !present.has(c.uid) && c.sprite === spriteOf(want) && behind(f, c, want) <= MAX_BEHIND && c.more & MORE.unsaved;
@@ -222,7 +255,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
         else extra.push(c);
       }
 
-      const surfers = [...present.values()].filter((c) => wanted.get(c.uid)!.pace === 'surf');
+      const surfers = [...present.values()].filter((c) => LOOKS.some((l) => SPRITES[l].surf === c.sprite));
       const mounts = readMounts(memory, region, f.effects, code, room);
       // El de quien ya no está, o el de uno nuestro que ha bajado del agua. Los del juego no se tocan.
       const loose = mounts.find(({ rider }) => {
@@ -258,6 +291,13 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
       }
 
       for (const [id, c] of present) {
+        if (c.at === talker?.character.at) {
+          // Te mira y espera, haga lo que haga el otro.
+          const facing = f.player.facing ^ 1;
+          if (f.offGrid) placeAt(memory, region, c, c.position, facing, false);
+          else if (isIdle(c) && c.facing !== facing) giveOrder(memory, region, c, ORDER.face + facing);
+          continue;
+        }
         const want = wanted.get(id)!;
         if (f.offGrid) {
           const to = targetOf(want);

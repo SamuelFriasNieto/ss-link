@@ -67,7 +67,6 @@ async function main(): Promise<void> {
 
   const kit = testing(id.match, 'friendsTest').friendsTest(id.match);
   const { follows, girl, saveTouch, staysWhileSaving } = kit;
-  const talking = interaction >= 0 ? testing(id.match, 'createOverworld', 'installInteraction', 'mapChecks', 'mapProgram', 'watchField') : null;
   const outside = tile ? { map: tile[0], x: tile[1], y: tile[2] } : required(kit.outside);
   if (partner) requireSameProgram(kit.program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -152,7 +151,7 @@ async function main(): Promise<void> {
 
   if (!countOnly && !planPath) {
     const here = overworld.self();
-    if (typeof here !== 'string' && !isUnavailable(here) && (here.mapId !== outside.map || here.x !== outside.x || here.y !== outside.y)) {
+    if (typeof here !== 'string' && !isUnavailable(here) && (here.mapId !== outside.map || here.x !== outside.x || here.y !== outside.y || (interaction >= 0 && here.facing !== 'up'))) {
       kit.travel(emu, outside);
       run(420);
     }
@@ -167,16 +166,8 @@ async function main(): Promise<void> {
   console.log(`${id.match.label} · mapa ${me.mapId} (${me.x}, ${me.y}) · ${me.outdoors ? 'exterior' : 'interior'}`);
   console.log(`      tu Pokémon que sigue: ${me.follower ? JSON.stringify(me.follower) : 'ninguno a la vista'}`);
 
-  const withTalk = () => {
-    if (!talking) return null;
-    const program = talking.mapProgram(id.match!);
-    const watch = talking.watchField(emu, 'main', program);
-    const talk = talking.installInteraction(emu, 'main', program);
-    if (!talk) throw new Error('No se pudo instalar la interacción');
-    overworld = talking.createOverworld({ ports }, program, { shared: watch, talk });
-    return { watch, talk, lift: talking.mapChecks(emu).lift };
-  };
-  const conversation = withTalk();
+  const conversation = interaction >= 0 ? kit.interaction(emu, ports) : null;
+  if (conversation) ({ overworld } = conversation);
   watching = true;
   // Sin el Pokémon que te sigue a ti: el suyo se pone aparte.
   const here: Actor = { ...me };
@@ -188,29 +179,28 @@ async function main(): Promise<void> {
   };
   put({}, 10);
   if (conversation) {
-    const { watch, talk, lift } = conversation;
+    const { talk, read, lift } = conversation;
     // Casilla de prueba: mirando hacia arriba, con una casilla libre delante.
     const front = { x: me.x, y: me.y - 1, facing: 'up' as const };
     put(front, 70);
     shot('a-antes');
-    const friend = () => watch.read()!.characters.find((c) => c.id === 232)!;
     const state = emu.saveState()!;
     // Simula un desnivel cambiando únicamente la altura 3D del amigo.
-    lift(friend());
+    lift();
     press(['A'], 4, 20);
-    check(!talk.peer && !watch.read()!.busy, 'a otra altura no se habla con el amigo');
+    check(!talk.peer && !read().busy, 'a otra altura no se habla con el amigo');
     check(emu.loadState(state), 'recupera el mapa con los enganches instalados');
     press(['A'], 4, 30);
-    check(talk.peer === 'ana' && watch.read()!.busy, 'A reconoce a Ana');
+    check(talk.peer === 'ana' && read().busy, 'A reconoce a Ana');
     put({ x: me.x + 4, pace: 'bike' }, 80);
     press(['DOWN'], 30, 20);
-    const paused = watch.read()!;
-    check(paused.player.x === me.x && paused.player.z === me.y && paused.player.facing === 0, 'el jugador no se mueve');
-    check(friend().facing === 1 && friend().x === front.x && friend().z === front.y && friend().sprite === girl.foot, 'Ana se gira y espera aunque se mueva en remoto');
+    const { player, friend } = read();
+    check(player.x === me.x && player.z === me.y && player.facing === 0, 'el jugador no se mueve');
+    check(friend.facing === 1 && friend.x === front.x && friend.z === front.y && friend.sprite === girl.foot, 'Ana se gira y espera aunque se mueva en remoto');
     shot('a-hablando');
     talk.cancel();
     run(60);
-    check(!watch.read()!.busy && !talk.peer && friend().x === me.x + 4, 'al cancelar vuelve el mapa y se actualiza Ana');
+    check(!read().busy && !talk.peer && read().friend.x === me.x + 4, 'al cancelar vuelve el mapa y se actualiza Ana');
     shot('a-cancelar');
     friends.clear();
     run(30);
@@ -361,10 +351,8 @@ async function main(): Promise<void> {
     run(60);
     kit.travel(emu, required(kit.dialogue));
     run(420);
-    if (conversation) {
-      const f = conversation.watch.read()!;
-      const other = f.characters.find((c) => c.id < 232 && c.x === f.player.x && c.z === f.player.z - 1);
-      if (!other) throw new Error(`Sin personaje delante de ${f.player.x}, ${f.player.z}`);
+    const other = conversation?.above();
+    if (other) {
       put({ x: other.x, y: other.z }, 30);
       check(ours().some((c) => c.id === 232 && c.x === other.x && c.z === other.z), 'Ana comparte casilla con el personaje');
       shot('a-solapados');

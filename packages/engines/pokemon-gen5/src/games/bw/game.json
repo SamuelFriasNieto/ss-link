@@ -8,7 +8,7 @@
   "data": "0x1C",
   "season": "0x1C4",
   "map": {
-    "event": "0x18", "manager": "0x1A8", "effects": "0x94", "kind": "0x108",
+    "event": "0x18", "manager": "0x1A8", "effects": "0x94", "kind": "0x108", "pressed": "0x02215F8C",
     "freeFrom": "0x023FFDA0", "freeTo": "0x023FFDC4",
     "sprites": { "boy": { "foot": 1, "bike": 2, "surf": 3 }, "girl": { "foot": 4, "bike": 5, "surf": 6 } }
   },

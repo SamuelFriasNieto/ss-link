@@ -7,7 +7,7 @@ const MANAGER = { size: 0x1c, max: 0x04, actors: 0x18 };
 const MAX_ACTORS = 64;
 /** Un personaje. `position`: `fx32`, con una casilla en los 16 bits altos (son 16 unidades del mapa 3D). */
 const ACTOR = {
-  size: 0x100, marks: 0x00, more: 0x04, uid: 0x08, sprite: 0x0c, facing: 0x18, order: 0x26, step: 0x2a, x: 0x3c, height: 0x3e, z: 0x40, position: 0x44, task: 0x84,
+  size: 0x100, marks: 0x00, more: 0x04, uid: 0x08, sprite: 0x0c, script: 0x14, facing: 0x18, order: 0x26, step: 0x2a, x: 0x3c, height: 0x3e, z: 0x40, position: 0x44, task: 0x84,
 };
 const TASK_DATA = 0x10;
 const CAMERA = { size: 0x44, fovySin: 0x04, fovyCos: 0x08, aspect: 0x0c, near: 0x14, position: 0x20, up: 0x2c, target: 0x38 };
@@ -29,6 +29,8 @@ export interface MapCharacter {
   more: number;
   uid: number;
   sprite: number;
+  /** El guion que se abre al hablarle. */
+  script: number;
   /** 0 arriba, 1 abajo, 2 izquierda, 3 derecha. */
   facing: number;
   order: number;
@@ -42,6 +44,14 @@ export interface MapCharacter {
 
 export interface Field {
   at: number;
+  /** El sistema del juego, y el montón de memoria del mapa, para sus funciones. */
+  game: number;
+  heap: number;
+  /** El evento en marcha (0 si no lo hay) y dónde se apunta. */
+  event: number;
+  eventAt: number;
+  /** Los botones que se acaban de pulsar. */
+  pressed: number;
   map: number;
   /** Hay un evento en marcha: un menú, un diálogo, una puerta, un combate que empieza… */
   busy: boolean;
@@ -96,6 +106,7 @@ export function readField(memory: Memory, region: string, gamePointer: number): 
       more: actors.u32(a + ACTOR.more)!,
       uid: u16(ACTOR.uid),
       sprite: u16(ACTOR.sprite),
+      script: u16(ACTOR.script),
       facing: u16(ACTOR.facing) & 3,
       order: u16(ACTOR.order),
       x: u16(ACTOR.x),
@@ -111,10 +122,17 @@ export function readField(memory: Memory, region: string, gamePointer: number): 
   if (u32(playerTask + TASK_DATA) !== player.at) return 'odd';
   if (Math.abs(player.position[0] - location[0]) > NEAR || Math.abs(player.position[2] - location[2]) > NEAR) return 'odd';
 
+  const eventAt = at + program.map.event;
+  const event = game.u32(eventAt)!;
   return {
     at: running,
+    game: at,
+    heap: u32(running) & 0xffff,
+    event,
+    eventAt,
+    pressed: u32(program.map.pressed) & 0xffff,
     map,
-    busy: game.u32(at + program.map.event) !== 0,
+    busy: event !== 0,
     offGrid: u32(u32(running + program.map.kind)) !== 0,
     manager,
     effects: u32(running + program.map.effects),

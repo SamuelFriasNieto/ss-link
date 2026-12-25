@@ -1,0 +1,211 @@
+import { MEMORY, PortRegistry } from '@ss-link/core';
+import type { Actor } from '@ss-link/family-pokemon';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { program } from '../game';
+import { FakeMap } from '../test/fake-map';
+import { loadVersions } from '../versions';
+import { createOverworld } from './overworld';
+
+const ROUTE1 = 317;
+const CITY = 28;
+const EVENT = 0x0224f70c + program.map.event;
+
+let game: FakeMap;
+let overworld: ReturnType<typeof createOverworld>;
+let friends: Map<string, Actor>;
+let seen: string[];
+
+const start = () => {
+  const ports = new PortRegistry();
+  ports.set(MEMORY, game.memory);
+  overworld = createOverworld({ ports }, loadVersions()[0], (map) => map === ROUTE1);
+};
+const run = (frames: number) => {
+  for (let i = 0; i < frames; i++) {
+    seen = overworld.show(friends);
+    game.tick();
+  }
+};
+/** A tu izquierda, que es hacia donde miras. */
+const ana: Actor = { world: 'unova', mapId: ROUTE1, x: 786, y: 725, outdoors: true, facing: 'down', look: 'girl', pace: 'walk' };
+const put = (change: Partial<Actor> = {}, frames = 8) => {
+  friends = new Map([['ana', { ...ana, ...change }]]);
+  run(frames);
+};
+const face = (facing: number) => game.w16(game.player.at + 0x18, facing);
+const pressA = (frames = 12) => {
+  game.pressA();
+  run(frames);
+};
+const busy = () => game.r(EVENT) !== 0;
+
+beforeEach(() => {
+  game = new FakeMap();
+  game.enter(ROUTE1, 787, 725);
+  face(2);
+  friends = new Map();
+  start();
+});
+
+describe('hablar con un amigo', () => {
+  test('con A delante, el juego se queda esperando con él hasta que se suelta', () => {
+    put();
+    expect(overworld.talk.listen()).toBe(true);
+    pressA(200);
+    expect(overworld.talk.peer).toBe('ana');
+    expect(busy()).toBe(true);
+    expect(game.said).toEqual([]);
+    overworld.talk.cancel();
+    expect(overworld.talk.peer).toBeNull();
+    run(8);
+    expect(busy()).toBe(false);
+    expect(game.said).toEqual([{ script: 0, uid: 232 }]);
+    pressA();
+    expect(overworld.talk.peer).toBe('ana');
+  });
+
+  test('sin que nadie escuche no se espera: el guion vacío acaba solo', () => {
+    put();
+    pressA();
+    expect(busy()).toBe(false);
+    expect(overworld.talk.peer).toBeNull();
+  });
+
+  test('sin mapa todavía no se puede escuchar', () => {
+    game.leave();
+    expect(overworld.talk.listen()).toBe(false);
+  });
+
+  test('mientras, te mira y no se mueve de ahí, vaya donde vaya; al soltarlo, sí', () => {
+    put();
+    overworld.talk.listen();
+    pressA();
+    put({ x: 770, pace: 'bike' }, 20);
+    expect(game.friends).toMatchObject([{ x: 786, z: 725, facing: 3, sprite: 4 }]);
+    expect(seen).toEqual(['ana']);
+    overworld.talk.cancel();
+    run(20);
+    expect(game.friends).toMatchObject([{ x: 770, sprite: 5 }]);
+  });
+
+  test('si se va de la sala, se suelta, y no se quita hasta que el juego acaba con él', () => {
+    put();
+    overworld.talk.listen();
+    pressA();
+    friends = new Map();
+    run(1);
+    expect(overworld.talk.peer).toBeNull();
+    run(12); // el juego de mentira falla si habla alguien que ya no está
+    expect(busy()).toBe(false);
+    expect(game.friends).toEqual([]);
+  });
+
+  test('haciendo Surf sigue con su Pokémon mientras se habla', () => {
+    put({ pace: 'surf' }, 12);
+    overworld.talk.listen();
+    pressA(30);
+    expect(overworld.talk.peer).toBe('ana');
+    expect(game.mounts).toHaveLength(1);
+  });
+
+  test('un estado guardado a medias, sin nadie que lo atienda, se suelta solo', () => {
+    put();
+    overworld.talk.listen();
+    pressA();
+    game.tick(80);
+    expect(busy()).toBe(false);
+  });
+
+  test('y con otra sesión que lo atiende, se puede soltar', () => {
+    put();
+    overworld.talk.listen();
+    pressA();
+    start();
+    overworld.talk.listen();
+    run(2);
+    expect(busy()).toBe(true);
+    overworld.talk.cancel();
+    run(8);
+    expect(busy()).toBe(false);
+  });
+
+  test('con un personaje del juego no se toca nada', () => {
+    game.put({ uid: 9, sprite: 40, x: 786, z: 725, script: 5 });
+    overworld.talk.listen();
+    run(4);
+    pressA();
+    expect(game.said).toEqual([{ script: 5, uid: 9 }]);
+    expect(overworld.talk.peer).toBeNull();
+  });
+
+  test('si el amigo está encima de un personaje del juego, se habla con el del juego, también sin nadie escuchando', () => {
+    put();
+    game.put({ uid: 9, sprite: 40, x: 786, z: 725, script: 5 });
+    pressA(30);
+    expect(game.said).toEqual([{ script: 0, uid: 232 }, { script: 5, uid: 9 }]);
+    overworld.talk.listen();
+    pressA(30);
+    expect(game.said.slice(2)).toEqual([{ script: 0, uid: 232 }, { script: 5, uid: 9 }]);
+    expect(overworld.talk.peer).toBeNull();
+  });
+
+  test('un guion que no es de los de hablar no se abre', () => {
+    put();
+    game.put({ uid: 9, sprite: 40, x: 786, z: 725, script: 2000 });
+    pressA(30);
+    expect(game.said).toEqual([{ script: 0, uid: 232 }]);
+  });
+});
+
+describe('hablar donde no hay casillas', () => {
+  const exact = (x: number, y: number, height = 0): Partial<Actor> => ({ mapId: CITY, outdoors: false, x: x >> 4, y: y >> 4, exact: { x, y, height } });
+  beforeEach(() => {
+    game = new FakeMap();
+    game.enter(CITY, 66, 60, { kind: 1 }); // en 1064, 968, y la cámara mira hacia arriba
+    face(0);
+    start();
+  });
+  const talkTo = (where: Partial<Actor>) => {
+    put(where, 20);
+    overworld.talk.listen();
+    pressA(20);
+    return overworld.talk.peer;
+  };
+
+  test('delante, aunque el juego no lo encuentre', () => {
+    expect(talkTo(exact(1066, 952))).toBe('ana');
+    expect(busy()).toBe(true);
+    overworld.talk.cancel();
+    run(10);
+    expect(busy()).toBe(false);
+  });
+
+  test.each([
+    ['detrás', exact(1064, 984)],
+    ['a un lado', exact(1080, 966)],
+    ['lejos', exact(1064, 930)],
+    ['en otro piso', exact(1064, 952, 40)],
+  ])('%s, no', (_, where) => {
+    expect(talkTo(where)).toBeNull();
+    expect(busy()).toBe(false);
+  });
+
+  test('delante es según la cámara: si gira, cambia', () => {
+    const camera = 0x02301000;
+    const [x, , z] = game.player.position.map((v) => v * 0x10000);
+    game.w(camera + 0x20, x - 0x1b845d);
+    game.w(camera + 0x28, z);
+    expect(talkTo(exact(1080, 968))).toBe('ana');
+  });
+
+  test('si el juego ya ha encontrado algo, manda él', () => {
+    put(exact(1066, 952), 20);
+    overworld.talk.listen();
+    game.pressA();
+    run(2);
+    game.w(EVENT, 0x02299000);
+    run(10);
+    expect(overworld.talk.peer).toBeNull();
+    expect(game.r(EVENT)).toBe(0x02299000);
+  });
+});
