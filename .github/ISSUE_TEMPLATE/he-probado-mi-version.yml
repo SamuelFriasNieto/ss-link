@@ -1,50 +1,50 @@
-name: He probado mi versión
-description: Cuéntanos si tu juego, en tu idioma, va bien. También si va perfecto.
-title: "Versión probada: "
+name: I tested my version
+description: Tell us whether your game, in your language, works. Even if everything is perfect.
+title: "Tested version: "
 body:
   - type: markdown
     attributes:
       value: |
-        Cada idioma y región de un juego es un poco distinto por dentro, y solo hemos comprobado unos pocos. Con esto sabemos cuál añadir. No adjuntes ROMs ni partidas.
+        Each language and region of a game is a bit different inside, and we have only checked a few. This tells us which one to add. You can write in English or Spanish. Don't attach ROMs or saves.
   - type: dropdown
     id: game
     attributes:
-      label: Juego
+      label: Game
       options:
         - HeartGold
         - SoulSilver
-        - Platino
-        - Diamante
-        - Perla
-        - Otro
+        - Platinum
+        - Diamond
+        - Pearl
+        - Other
     validations:
       required: true
   - type: input
     id: language
     attributes:
-      label: Idioma y región
-      placeholder: Francés, Europa
+      label: Language and region
+      placeholder: French, Europe
     validations:
       required: true
   - type: textarea
     id: diagnostics
     attributes:
-      label: El diagnóstico
-      description: En la app, Ajustes → Diagnóstico → Copiar, con el juego abierto. Dice cómo ha reconocido tu versión, y nada personal.
+      label: Diagnostics
+      description: In the app, Ajustes (settings) → Diagnóstico (diagnostics) → Copiar (copy), with the game open. It says how the app recognized your version, and nothing personal.
       render: text
     validations:
       required: true
   - type: checkboxes
     id: works
     attributes:
-      label: Qué has visto funcionar
+      label: What you have seen working
       options:
-        - label: El juego arranca y guarda
-        - label: Se ve tu equipo
-        - label: Se ven los salvajes y los objetos de donde estás
-        - label: Un amigo y tú os veis por el mapa
-        - label: Un combate en pareja
+        - label: The game starts and saves
+        - label: Your team is shown
+        - label: The wild Pokémon and items of the place you're in are shown
+        - label: You and a friend see each other on the map
+        - label: A battle with a partner
   - type: textarea
     id: notes
     attributes:
-      label: Qué ha ido mal, o qué más quieres contar
+      label: What went wrong, or anything else you want to tell us

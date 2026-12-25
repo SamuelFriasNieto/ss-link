@@ -1,21 +1,24 @@
-name: Una idea
-description: Algo que te gustaría que hiciera la app.
+name: An idea
+description: Something you'd like the app to do.
 labels: [enhancement]
 body:
+  - type: markdown
+    attributes:
+      value: You can write in English or Spanish.
   - type: textarea
     id: idea
     attributes:
-      label: Qué te gustaría
-      description: Cuéntalo como lo verías al jugar.
+      label: What you'd like
+      description: Describe it as you would see it while playing.
     validations:
       required: true
   - type: textarea
     id: why
     attributes:
-      label: Para qué
-      description: Qué echas de menos hoy, o cómo te las apañas sin ello.
+      label: What it's for
+      description: What you miss today, or how you manage without it.
   - type: input
     id: games
     attributes:
-      label: En qué juegos
-      placeholder: Todos, o solo Platino
+      label: Which games
+      placeholder: All of them, or only Platinum

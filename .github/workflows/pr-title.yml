@@ -1,6 +1,6 @@
 # Los PR se unen con squash: el título es el commit en main, y release-please saca de él el número de la versión y la
 # línea del changelog (ADR 0017). Aparte de la CI para lanzarse también al editar el título sin repetir todo lo demás.
-name: Título del PR
+name: PR title
 
 on:
   pull_request:
@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 24
 
-      - name: "El título sigue «tipo(ámbito): descripción»"
+      - name: 'The title looks like "type(scope): description"'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: node tools/release/pr-title.mjs

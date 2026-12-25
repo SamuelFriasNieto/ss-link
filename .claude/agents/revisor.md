@@ -27,7 +27,7 @@ Solo lectura: no modifiques el repositorio, el índice ni las ramas. Lo único q
 - **Versiones como datos** (ADR 0008): nada específico de una versión de un juego escrito en código.
 - **Tests**: prueban comportamiento real (no el de un doble de prueba), cubren los casos límite, y el cambio tiene tests para lo que añade.
 - **ADR** (criterio de «Cuándo hace falta un ADR» en `CLAUDE.md`): si el cambio lo necesita y no trae un ADR nuevo o editado, es un hallazgo **importante**. Si precisa un ADR existente y en vez de editarlo trae otro que lo modifica, o deja citas a un ADR borrado, es **menor**.
-- **Idioma**: código en inglés; comentarios, documentación y textos de interfaz en español.
+- **Idioma**: código en inglés; comentarios, documentación y textos de interfaz en español, y en inglés lo que ve el público (lista en «Convenciones» de `CLAUDE.md`). Que alguien de fuera escriba sus comentarios en inglés no es un hallazgo.
 
 ## Clasificación
 

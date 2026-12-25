@@ -1,19 +1,21 @@
-## Qué cambia y por qué
+<!-- You can write in English or Spanish. The title, in English: type(scope): description -->
 
-<!-- Una o dos frases. Enlaza el issue o la conversación si la hay. -->
+## What changes and why
 
-## Resumen de las revisiones
+<!-- One or two sentences. Link the issue or the conversation if there is one. -->
 
-<!-- Copia el "Resumen" de cada informe de .claude/reviews/ de esta rama (ronda y si fue bloqueante). Si el cambio fue minúsculo y no hubo revisión, dilo. -->
+## Review summary
 
-## Hallazgos menores pendientes
+<!-- Only if you use Claude Code: copy the "Resumen" of each report in .claude/reviews/ for this branch (round, and whether it was blocking). If the change was tiny and there was no review, say so. Otherwise, delete this section. -->
 
-<!-- Los "Menores" de los informes que no se arreglaron, para que el equipo los vea. -->
+## Minor findings left
+
+<!-- Only if you use Claude Code: the "Menores" of the reports that were not fixed, so the team can see them. -->
 
 ## ADRs
 
-<!-- ADRs nuevos o modificados en este PR, o "ninguno". -->
+<!-- ADRs added or changed in this PR, or "none". -->
 
-## Cómo se ha probado
+## How it was tested
 
-<!-- Tests añadidos y, si aplica, prueba con el juego real. Si el cambio se nota en el juego o en la app, alguna captura de las pruebas, subida a un gist secreto y enlazada aquí (ver "Capturas en el PR" en CLAUDE.md); en el equipo no se guarda ninguna. -->
+<!-- Tests added and, if it applies, testing with the real game. If the change is visible in the game or the app, add a screenshot: drag it here. (Agents: secret gist, see "Capturas en el PR" in CLAUDE.md; keep none on the computer.) -->

@@ -5,7 +5,7 @@
 // `BATTLE` tiene que ser el que recibe los golpes (#128, `field.ts`): con `--dificultad Harder`, Pegaso saca fuera de
 // orden, que es lo que lo pone a prueba. Con `--buscar`, tu primer Pokémon tumba a cada rival de un golpe y, al acabar,
 // se dice qué bytes del contexto del combate siguen al que está en el campo: así se encuentra el campo en otro juego de
-// la 4.ª generación (README, «Cómo encontrar direcciones»). Mira también tu bando (#127): el equipo de combate,
+// la 4.ª generación (docs/herramientas.md, «Cómo encontrar direcciones»). Mira también tu bando (#127): el equipo de combate,
 // que cambia mientras `PARTY` sigue como antes de empezar, y que al acabar `PARTY` tiene lo mismo. Usa el jugador de
 // `tools/duo-battle`. Con `--dificultad Hard|Harder`, el combate pasa por la retención de los combates a solas (#119);
 // sin ella, el juego pelea como siempre. Nunca se escribe en el .sav.

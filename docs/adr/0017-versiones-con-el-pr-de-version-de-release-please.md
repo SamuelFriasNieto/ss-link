@@ -15,7 +15,7 @@ Sin una persona delante en cada paso, algo tiene que cubrir lo que esa persona c
 
 - **release-please** (`release-please-config.json`, `.release-please-manifest.json`) mantiene abierto un **PR de versión** con el número que toca y el `CHANGELOG.md`. Se pone al día cada vez que se une algo a `main`. **Unir ese PR es publicar**, y lo decide siempre una persona.
 - **El número sale de los títulos de los PR**, en formato Conventional Commits. Antes de 1.0, `feat` sube el segundo número (0.3.63 → 0.4.0) y `fix` o `perf` el tercero (→ 0.3.64). Un cambio incompatible (`feat!`) también sube solo el segundo: pasar a 1.0 es a propósito (`Release-As: 1.0.0` en un commit). El resto de tipos no generan versión.
-- **Los PR se unen con squash**: el título del PR es el commit en `main` y la línea del changelog. La CI comprueba el título (`.github/workflows/pr-title.yml`, `tools/release/pr-title.mjs`).
+- **Los PR se unen con squash**: el título del PR es el commit en `main` y la línea del changelog, así que va en inglés, como el resto de lo que ve el público. La CI comprueba el título (`.github/workflows/pr-title.yml`, `tools/release/pr-title.mjs`).
 - **Qué cambios cuentan:** los de `apps/desktop`, `packages`, el núcleo fijado (`tools/core`), las dependencias y la licencia. No cuentan los commits que solo tocan `docs/`, `apps/rooms-server/`, `apps/site/`, el resto de `tools/`, `.claude/` o `.github/` (`exclude-paths`, que un test mantiene al día con las carpetas de `tools/`). `exclude-paths` solo quita carpetas: un `feat` o `fix` que toque además un `.md` de la raíz o un test de la app sí cuenta. Lo que no llega a quien juega lleva otro tipo (`docs`, `test`, `chore`…); la web (ADR 0069), `chore(site)`, porque un `feat` que cambie también `pnpm-lock.yaml` contaría.
 - **La versión se crea en borrador.** Al unir el PR de versión, release-please crea la etiqueta `vX.Y.Z` y una versión en borrador con las notas del changelog. El flujo *Publicar* (`.github/workflows/release.yml`) construye el instalador desde esa etiqueta, lo sube al borrador y lo publica como la última versión. Las apps instaladas no ven los borradores (ADR 0016), así que nunca ven una versión sin instalador.
 - **El número vive en el repositorio:** release-please lo escribe en el manifiesto, en `package.json` de la raíz y en `apps/desktop/package.json`, que es el que se empaqueta. La publicación comprueba que coinciden.
@@ -42,7 +42,7 @@ Sin una persona delante en cada paso, algo tiene que cubrir lo que esa persona c
 ## Consecuencias
 
 - Unir el PR de versión es repartir. Lo que lleva cada versión se ve en ese PR antes de unirlo.
-- El título de cada PR importa: decide el número y es lo que leen los amigos en las notas de la versión.
+- El título de cada PR importa: decide el número y es lo que lee quien juega en las notas de la versión.
 - Un robot hace commits en `main`: los del PR de versión. Ese PR lo abre el token de Actions y no lanza la CI. Solo cambia el número y el changelog, y todo se comprueba antes de publicar. Si se exigen comprobaciones para unir a `main`, hará falta un token propio.
 - En GitHub hay que permitir que Actions abra PR (Settings → Actions → General) y dejar solo la unión con squash, con el título del PR como mensaje.
 - Nadie juega a la versión antes que los amigos: un fallo que los tests no vean les llega a todos. Se arregla publicando otra, porque las apps no vuelven a una anterior.
