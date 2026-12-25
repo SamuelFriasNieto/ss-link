@@ -3,10 +3,12 @@
   "maps": 427,
   "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600", "flags": "0x2037C", "outbreak": "0x21B30" },
   "location": "0x1C0",
+  "field": "0x20",
+  "fieldCamera": "0xA4",
   "data": "0x1C",
   "season": "0x1C4",
   "map": {
-    "event": "0x18", "running": "0x20", "manager": "0x1A8", "effects": "0x94", "camera": "0xA4", "kind": "0x108",
+    "event": "0x18", "manager": "0x1A8", "effects": "0x94", "kind": "0x108",
     "freeFrom": "0x023FFDA0", "freeTo": "0x023FFDC4",
     "sprites": { "boy": { "foot": 1, "bike": 2, "surf": 3 }, "girl": { "foot": 4, "bike": 5, "surf": 6 } }
   },

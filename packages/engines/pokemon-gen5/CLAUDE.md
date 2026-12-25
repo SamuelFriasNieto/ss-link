@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen5
 
-Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Solo `overworld/` escribe en el juego; lo demás lee.
+Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Cambian el juego `overworld/`, que además ejecuta código en él, y, solo si se piden, la panorámica y el texto instantáneo; lo demás **solo lee** su memoria.
 
 Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus estructuras valen aquí (ADR 0008). Un motor no importa otro: lo que sea de la consola y sirva a los dos pasa a `system-nds`.
 
@@ -30,6 +30,9 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
   - `room.ts`: lo nuestro en la memoria libre, `0x80` bytes delante de lo de `GameCaller`. Si añades un bloque, no lo pises.
   - Hay un tope de dibujos distintos cargados: al pasarlo, de los nuevos solo se ve la sombra. Los seis de los protagonistas caben en la Ruta 1.
   - Sin comprobar: con la C-Gear encendida, y donde hay dos suelos en la misma casilla.
+- `WIDE_VIEW` (`wide-view.ts`, ADR 0064): `gamePointer` señala el sistema del juego; en `+0x20` está el mapa en marcha (`fieldmap.c`; nulo en combates y pantallas enteras) y en el mapa, `+0xA4`, su cámara (`g3d_camera.c`): tipo, seno, coseno y, en `+0x0C`, la proporción. El mapa la aplica entera en cada fotograma, así que basta con escribir ese dato. Comprobado en ciudades, un interior, Ciudad Porcelana y el Puente Saeta de punta a punta, sin huecos a los lados.
+- `INSTANT_TEXT` (`instant-text.ts`, ADR 0068): tres órdenes de la tarea del texto (`printsys.c`, 0x0201CEFC en `IRAS`), que se buscan por huella en el ARM9. Comprobado con bocadillos, un cartel, el menú de guardar, un combate y estados guardados con la opción al revés. No usa memoria libre.
+- El código lleva los nombres de sus archivos fuente (`fieldmap.c`, `printsys.c`…), que se pasan al reservar memoria: buscar quién usa cada nombre lleva a sus funciones.
 - **Lo demás no está hecho** y se declara en `NOT_YET` (`index.ts`): así la app dice por qué falta. Al hacer una capacidad, quítala de ahí.
 
 ## Pruebas con el juego
