@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useRef } from 'react';
-import type { PartyMon } from '../gen4/pk4';
+import type { PartyMon } from '../mon';
 import { lookOf } from '../sprites';
 import type { WirePartyMon } from '../wire';
 import { MonSprite, type SpriteChannel, useSprites } from './MonSprite';

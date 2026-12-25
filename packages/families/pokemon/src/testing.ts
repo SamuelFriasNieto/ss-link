@@ -1,5 +1,5 @@
 // Ayudas para los tests de quien usa la familia. No es parte de la API de la app: importa `@ss-link/family-pokemon/testing`.
-import type { PartyMon, StatSet } from './gen4/pk4';
+import type { PartyMon, StatSet } from './mon';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });
 

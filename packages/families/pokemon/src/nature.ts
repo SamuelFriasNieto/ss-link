@@ -1,4 +1,4 @@
-import type { StatSet } from './gen4/pk4';
+import type { StatSet } from './mon';
 
 /** Nombres en español de las 25 naturalezas, en el orden de los juegos (el número de la naturaleza). */
 const NAMES = [

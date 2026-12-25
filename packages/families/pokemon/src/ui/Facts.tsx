@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { evYield, evYieldSentence } from '../gen4/ev-yield';
-import type { StatSet } from '../gen4/pk4';
+import { evYield, evYieldSentence } from '../ev-yield';
+import type { Generation } from '../generation';
+import type { StatSet } from '../mon';
 import { natureInfo } from '../nature';
 
 /** Las filas en el orden de la pantalla de datos del juego. */
@@ -32,8 +33,8 @@ export function Facts({ of }: { of: readonly Fact[] }) {
 }
 
 /** Los puntos de esfuerzo que da una especie, para `Facts`. */
-export function evFact(species: number, form = 0): readonly [string, string] {
-  const evs = evYield(species, form);
+export function evFact(species: number, form = 0, generation?: Generation): readonly [string, string] {
+  const evs = evYield(species, form, generation);
   return ['Al derrotarlo', evs ? evYieldSentence(evs) : ''];
 }
 

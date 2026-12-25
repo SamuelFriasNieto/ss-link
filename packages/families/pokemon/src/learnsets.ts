@@ -2,7 +2,7 @@
 // lógica contesta siempre, con null si no se puede leer.
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { LearnedMove, Learnsets } from './capabilities';
-import { MAX_SPECIES } from './gen4/pk4';
+import { MAX_SPECIES_GEN5 } from './gen5/pk5';
 
 const FORM_MAX = 31;
 
@@ -25,7 +25,7 @@ const within = (x: unknown, min: number, max: number) => Number.isInteger(x) && 
 
 /** Contesta una petición de la interfaz. */
 export async function serveLearnset(reader: Learnsets | Unavailable, { species, form }: LearnsetRequest, post: (m: LearnsetMsg) => void): Promise<void> {
-  const valid = within(species, 1, MAX_SPECIES) && within(form, 0, FORM_MAX);
+  const valid = within(species, 1, MAX_SPECIES_GEN5) && within(form, 0, FORM_MAX);
   const moves = !valid || isUnavailable(reader) ? null : await reader.of(species, form).catch(() => null);
   post({ t: 'learnset', species, form, moves });
 }

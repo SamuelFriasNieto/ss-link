@@ -1,15 +1,18 @@
 // Formato común de red de la familia Pokémon (ADR 0006, 0015). Cambiar algo aquí es cambiar un contrato.
 import { isRoomId, withoutHidden } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, Follower, StoryRun } from '../capabilities';
-import { decodePartyPk4, MAX_SPECIES, PK4_PARTY_SIZE, type PartyMon, type StatSet } from '../gen4/pk4';
-import { ITEM_MAX } from '../item';
+import { decodePartyPk4, MAX_SPECIES, PK4_PARTY_SIZE } from '../gen4/pk4';
+import type { Generation } from '../generation';
+import { decodePartyPk5, MAX_SPECIES_GEN5, PK5_PARTY_SIZE } from '../gen5/pk5';
+import { itemMax } from '../item';
+import type { PartyMon, StatSet } from '../mon';
 
 export const WIRE_PROTOCOL = 1;
 
-/** Un Pokémon completo en la red, para intercambios: los 236 bytes del formato PK4 (común a Gen 4), en base64. */
+/** Un Pokémon completo en la red, en base64: los 236 bytes de un PK4 (común a Gen 4) o los 220 de un PK5 (a Gen 5). */
 export interface WirePokemon {
   protocol: 1;
-  format: 'pk4';
+  format: 'pk4' | 'pk5';
   data: string;
 }
 
@@ -38,6 +41,8 @@ export interface WireMonDetails {
  * por la sala los ids del entrenador ni los movimientos, que sí van en el PK4 completo (`WirePokemon`).
  */
 export interface WirePartyMon {
+  /** Solo si es de la 5.ª generación: sus límites son otros, y algunas formas tienen otros tipos. */
+  generation?: 5;
   pid: number;
   species: number;
   nickname: string;
@@ -80,11 +85,15 @@ const detailsOf = (m: PartyMon): WireMonDetails => ({
   ...abilityOf(m),
 });
 
-/** El objeto, solo si es uno de verdad. */
-const itemOf = (m: { item?: unknown }) => (isInt(m.item, 1, ITEM_MAX) ? { item: m.item } : {});
+/** La especie más alta de cada generación. */
+const SPECIES_MAX: Record<Generation, number> = { 4: MAX_SPECIES, 5: MAX_SPECIES_GEN5 };
+
+/** El objeto, solo si es uno de verdad en su generación. */
+const itemOf = (m: { item?: unknown }, generation: Generation = 4) => (isInt(m.item, 1, itemMax(generation)) ? { item: m.item } : {});
 
 /** El resumen que se manda de un Pokémon propio. De un huevo no va el detalle, como en el juego. */
 export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
+  ...(m.generation ? { generation: m.generation } : {}),
   pid: m.pid,
   species: m.species,
   nickname: m.nickname,
@@ -92,7 +101,7 @@ export const toWirePartyMon = (m: PartyMon): WirePartyMon => ({
   hp: m.hp,
   maxHp: m.maxHp,
   ...(m.egg ? {} : { details: detailsOf(m) }),
-  ...(m.egg ? { egg: true } : itemOf(m)),
+  ...(m.egg ? { egg: true } : itemOf(m, m.generation)),
 });
 
 const NATURES = 25;
@@ -121,8 +130,9 @@ function parseDetails(x: unknown, maxHp: number): WireMonDetails | null {
 /** Un resumen de Pokémon que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
 export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   if (!isObj(x)) return null;
-  const { pid, species, nickname, level, hp, maxHp } = x;
-  if (!isInt(pid, 0, 0xffffffff) || !isInt(species, 1, MAX_SPECIES) || !isInt(level, 1, 100)) return null;
+  const { generation, pid, species, nickname, level, hp, maxHp } = x;
+  if (generation !== undefined && generation !== 5) return null;
+  if (!isInt(pid, 0, 0xffffffff) || !isInt(species, 1, SPECIES_MAX[generation ?? 4]) || !isInt(level, 1, 100)) return null;
   if (!isInt(maxHp, 1, MAX_HP) || !isInt(hp, 0, maxHp)) return null;
   if (typeof nickname !== 'string' || nickname.length > NICKNAME_MAX * 2) return null;
   const chars = Array.from(nickname).length;
@@ -130,7 +140,7 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp);
   // Igual que el detalle: de lo demás, lo que no cuadra se descarta solo, y el Pokémon se sigue viendo.
-  return { pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...(x.egg === true ? { egg: true } : {}), ...itemOf(x) };
+  return { ...(generation ? { generation } : {}), pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...(x.egg === true ? { egg: true } : {}), ...itemOf(x, generation) };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
@@ -188,15 +198,23 @@ export function parseWireActor(x: unknown): WireActor | null {
 const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
 const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-export function toWire(raw: Uint8Array): WirePokemon {
-  return { protocol: WIRE_PROTOCOL, format: 'pk4', data: toBase64(raw) };
+/** Lo que es de cada formato: su tamaño, su decodificador y sus objetos. */
+const FORMATS: Record<WirePokemon['format'], { size: number; decode: (raw: Uint8Array) => PartyMon | null; generation: Generation }> = {
+  pk4: { size: PK4_PARTY_SIZE, decode: decodePartyPk4, generation: 4 },
+  pk5: { size: PK5_PARTY_SIZE, decode: decodePartyPk5, generation: 5 },
+};
+export const isWireFormat = (x: unknown): x is WirePokemon['format'] => x === 'pk4' || x === 'pk5';
+
+export function toWire(raw: Uint8Array, format: WirePokemon['format'] = 'pk4'): WirePokemon {
+  return { protocol: WIRE_PROTOCOL, format, data: toBase64(raw) };
 }
 
 export function fromWire(w: WirePokemon): Uint8Array {
   if (w.protocol !== WIRE_PROTOCOL) throw new Error(`Protocolo de red desconocido: ${w.protocol}`);
-  if (w.format !== 'pk4') throw new Error(`Formato de Pokémon desconocido: ${w.format}`);
+  if (!isWireFormat(w.format)) throw new Error(`Formato de Pokémon desconocido: ${w.format}`);
   const raw = fromBase64(w.data);
-  if (raw.length !== PK4_PARTY_SIZE) throw new Error(`Un Pokémon PK4 de equipo ocupa ${PK4_PARTY_SIZE} bytes, no ${raw.length}`);
+  const { size } = FORMATS[w.format];
+  if (raw.length !== size) throw new Error(`Un Pokémon ${w.format} de equipo ocupa ${size} bytes, no ${raw.length}`);
   return raw;
 }
 
@@ -255,20 +273,15 @@ export function parseTrainerNumbers(x: unknown): number[] | null {
 export function parseWirePokemon(value: unknown): WirePokemon | null {
   if (!value || typeof value !== 'object') return null;
   const { protocol, format, data } = value as Partial<WirePokemon>;
-  if (protocol !== WIRE_PROTOCOL || typeof data !== 'string') return null;
-  switch (format) {
-    case 'pk4': {
-      if (data.length !== Math.ceil(PK4_PARTY_SIZE / 3) * 4) return null;
-      const wire = { protocol, format, data } as const;
-      try {
-        const bytes = fromWire(wire);
-        const mon = decodePartyPk4(bytes); // comprueba también la especie
-        return mon && mon.item <= ITEM_MAX && toBase64(bytes) === data ? wire : null;
-      } catch {
-        return null;
-      }
-    }
-    default:
-      return null;
+  if (protocol !== WIRE_PROTOCOL || typeof data !== 'string' || !isWireFormat(format)) return null;
+  const { size, decode, generation } = FORMATS[format];
+  if (data.length !== Math.ceil(size / 3) * 4) return null;
+  const wire = { protocol, format, data } as const;
+  try {
+    const bytes = fromWire(wire);
+    const mon = decode(bytes); // comprueba también la especie
+    return mon && mon.item <= itemMax(generation) && toBase64(bytes) === data ? wire : null;
+  } catch {
+    return null;
   }
 }

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { LearnedMove } from '../capabilities';
-import type { PartyMon } from '../gen4/pk4';
+import type { PartyMon } from '../mon';
 import { partyMon } from '../testing';
 import { PartyList } from './PartyList';
 import { resetGameNamesForTests } from './testing';

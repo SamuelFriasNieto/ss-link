@@ -1,6 +1,6 @@
 // Capacidades de la familia Pokémon (ADR 0009). Cambiar algo aquí es cambiar un contrato: necesita ADR y revisión.
 import { defineKey, type Unavailable } from '@ss-link/core';
-import type { PartyMon } from './gen4/pk4';
+import type { PartyMon } from './mon';
 
 export interface PartyReader {
   /** `engine`: leído con los datos de la versión; `scan`: encontrado buscando en la memoria. */

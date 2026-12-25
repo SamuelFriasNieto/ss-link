@@ -42,7 +42,7 @@ function Wild({ foes, hidden, names, channel }: { foes: EncounterSide[]; hidden:
     <>
       {mons.map((mon, i) => (
         <div key={`${mon.pid}-${i}`} className="encounter">
-          <MonBanner types={hidden.includes('types') ? [] : speciesTypes(mon.species, mon.form)} sprite={spriteOf(lookOf(mon))}>
+          <MonBanner types={hidden.includes('types') ? [] : speciesTypes(mon.species, mon.form, mon.generation)} sprite={spriteOf(lookOf(mon))}>
             <h2>{speciesName(mon.species)} salvaje</h2>
             {!hidden.includes('level') && <small>{`Nv. ${mon.level}`}</small>}
           </MonBanner>

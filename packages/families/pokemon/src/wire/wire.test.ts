@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { Actor, Follower } from '../capabilities';
-import type { PartyMon } from '../gen4/pk4';
+import type { PartyMon } from '../mon';
 import { partyMon } from '../testing';
 import {
   parseStoryKeys,
@@ -142,6 +142,53 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
   ])('rechaza %s', (_why, x) => {
     expect(parseWirePartyMon(x)).toBeNull();
   });
+});
+
+describe('un Pokémon de la 5.ª generación en el resumen', () => {
+  const snivy = partyMon({ generation: 5, pid: 9, species: 495, nickname: 'Snivy', level: 5, hp: 18, maxHp: 20, item: 571, ability: 65, nature: 3, hiddenAbility: true });
+
+  test('va y vuelve igual, y dice de qué generación es', () => {
+    const w = toWirePartyMon(snivy);
+    expect(w).toEqual({
+      generation: 5,
+      pid: 9,
+      species: 495,
+      nickname: 'Snivy',
+      level: 5,
+      hp: 18,
+      maxHp: 20,
+      item: 571,
+      details: { nature: 3, form: 0, stats: snivy.stats, ivs: snivy.ivs, evs: snivy.evs, ability: 65 },
+    });
+    expect(parseWirePartyMon(JSON.parse(JSON.stringify(w)))).toEqual(w);
+  });
+
+  test('también uno de una especie antigua', () => {
+    const w = toWirePartyMon({ ...snivy, species: 25 });
+    expect(parseWirePartyMon(w)).toEqual(w);
+    expect(w.generation).toBe(5);
+  });
+
+  test('con los límites de su generación', () => {
+    const w = toWirePartyMon(snivy);
+    expect(parseWirePartyMon({ ...w, species: 649 })).not.toBeNull();
+    expect(parseWirePartyMon({ ...w, species: 650 })).toBeNull();
+    expect(parseWirePartyMon({ ...w, item: 626 })?.item).toBe(626);
+    expect(parseWirePartyMon({ ...w, item: 627 })).not.toHaveProperty('item');
+  });
+
+  test.each([4, 6, '5', null])('una generación que no se conoce (%j) no se da por buena', (generation) => {
+    expect(parseWirePartyMon({ ...toWirePartyMon(chikorita), generation })).toBeNull();
+  });
+});
+
+// Las versiones anteriores de la app leen esto: no puede cambiar ni un byte (#344).
+test('lo que se manda de uno de la 4.ª generación es lo de siempre', () => {
+  const mon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20, item: 249, ability: 65 });
+  const six = (n: number) => `{"hp":${n},"atk":${n},"def":${n},"spa":${n},"spd":${n},"spe":${n}}`;
+  expect(JSON.stringify(toWirePartyMon(mon))).toBe(
+    `{"pid":7,"species":152,"nickname":"CHIKORITA","level":5,"hp":20,"maxHp":20,"details":{"nature":7,"form":0,"stats":${six(10).replace('10', '20')},"ivs":${six(0)},"evs":${six(0)},"ability":65},"item":249}`,
+  );
 });
 
 describe('posición en la red (WirePosition)', () => {

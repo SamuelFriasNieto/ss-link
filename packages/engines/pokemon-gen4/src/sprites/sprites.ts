@@ -1,7 +1,7 @@
 // Los iconos del menú de equipo, sacados de la ROM (ADR 0035): el primero de sus dos fotogramas.
 import { PALETTE_FILE } from '../tables';
 import type { RomReader } from '@ss-link/core';
-import type { Sprite, SpriteReader } from '@ss-link/family-pokemon';
+import { MAX_SPECIES, type Sprite, type SpriteReader } from '@ss-link/family-pokemon';
 import { type Narc, ncgr, nclr, openNarc, romFiles } from '@ss-link/system-nds';
 import { type Icon, iconOf } from './icon-of';
 
@@ -56,6 +56,8 @@ export function spriteReader(rom: RomReader, path: string): SpriteReader {
   }
   return {
     icon(look) {
+      // El de un amigo con un juego de la 5.ª generación: detrás del último de estos juegos están los huevos y las formas.
+      if (look.species > MAX_SPECIES && !look.egg) return Promise.resolve(null);
       // Por su archivo y no por cómo es: los que se ven igual comparten icono, y no puede haber más que en la ROM.
       const icon = (which: Icon) => remember(sprites, String(which.image), () => read(which));
       // Diamante no trae las formas que llegaron con Platino, y las puede llevar un amigo: ahí vale el icono normal.

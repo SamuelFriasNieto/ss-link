@@ -65,6 +65,14 @@ function rom(icon = frames(2, 13, 22), path = ICONS) {
 }
 
 describe('spriteReader', () => {
+  // Detrás del último de la 4.ª generación están los de los huevos y las formas: el 494 no puede salir como uno de ellos.
+  test('una especie de la 5.ª generación no tiene icono en estos juegos; su huevo, sí', async () => {
+    const { reader, reads } = rom();
+    expect(await spriteReader(reader, ICONS).icon(look(494))).toBeNull();
+    expect(reads).toEqual([]);
+    expect(iconOf(look(494, { egg: true }))).toEqual(iconOf(look(152, { egg: true })));
+  });
+
   test('el primer fotograma, con su paleta; el color 0 es transparente', async () => {
     const sprite = (await spriteReader(rom().reader, ICONS).icon(look(1)))!;
     expect(sprite).toMatchObject({ width: 32, height: 32 });

@@ -3,7 +3,8 @@
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import { abilityName } from './ability';
 import type { GameText, NameKind } from './capabilities';
-import { itemName } from './item';
+import type { Generation } from './generation';
+import { itemName, itemReused } from './item';
 import { moveName } from './move';
 
 /** De la interfaz a la lógica: los nombres del juego. */
@@ -30,8 +31,8 @@ export async function serveNames(text: GameText | Unavailable, post: (m: NamesMs
 export interface GameNames {
   move(id: number): string;
   ability(id: number): string;
-  /** Null si no lleva objeto (0) o no se conoce, como `itemName`. */
-  item(id: number): string | null;
+  /** Null si no lleva objeto (0) o no se conoce, como `itemName`. `generation`, la del Pokémon que lo lleva. */
+  item(id: number, generation?: Generation): string | null;
 }
 
 /** El de la ROM si lo hay (el texto 0 nunca es un nombre: es el «-----» de «nada»). */
@@ -43,6 +44,7 @@ export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {
   return {
     move: (id) => fromRom(rom.moves, id) ?? moveName(id) ?? `#${id}`,
     ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id) ?? `#${id}`,
-    item: (id) => (id > 0 ? (fromRom(rom.items, id) ?? itemName(id)) : null),
+    // La lista de la ROM no dice de qué generación es: un número que cambió en la 5.ª sale siempre con el nombre de la app.
+    item: (id, generation = 4) => (id > 0 ? ((generation === 5 && itemReused(id) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
   };
 }

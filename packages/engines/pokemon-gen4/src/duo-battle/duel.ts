@@ -261,7 +261,7 @@ export class Duel implements DuoBattle {
       const { wager } = options;
       if (!save || !Number.isInteger(wager) || wager < 0 || wager > MAX_MONEY || wager > this.u32(save.profile + this.deps.program.profile.money)) return false;
       const needed = options.double ? 2 : 1;
-      if (this.able().length < needed || !rival.every(parseWirePokemon)) return false;
+      if (this.able().length < needed || !rival.every(w => w.format === 'pk4' && parseWirePokemon(w))) return false;
       const opponents = rival.map(w => decodePartyPk4(fromWire(w)));
       const able = opponents.filter(m => m && !m.egg && m.hp > 0);
       if (able.length < needed) return false;

@@ -1,16 +1,18 @@
-import data from '../../data/ev-yield-gen4.json';
-import { MAX_SPECIES, type StatSet } from './pk4';
+import gen4 from '../data/ev-yield-gen4.json';
+import gen5 from '../data/ev-yield-gen5.json';
+import type { Generation } from './generation';
+import type { StatSet } from './mon';
+import { speciesData, type SpeciesTable } from './species-data';
 
 type Row = [hp: number, atk: number, def: number, spa: number, spd: number, spe: number];
-const TABLE = data as unknown as { species: (Row | null)[]; forms: Record<string, Row[]> };
+const TABLES = { 4: gen4, 5: gen5 } as unknown as Record<Generation, SpeciesTable<Row>>;
 
 /**
- * Los puntos de esfuerzo que da una especie de Gen 4 (1–493) y su forma al derrotarla, o null si no es de Gen 4. Una
+ * Los puntos de esfuerzo que da una especie y su forma al derrotarla en esa generación, o null si no existe. Una
  * forma sin datos propios o desconocida da los de la especie. Datos de `scripts/gen-base-stats.mjs`.
  */
-export function evYield(species: number, form = 0): StatSet | null {
-  if (!Number.isInteger(species) || species < 1 || species > MAX_SPECIES) return null;
-  const row = (form > 0 && TABLE.forms[species]?.[form - 1]) || TABLE.species[species];
+export function evYield(species: number, form = 0, generation: Generation = 4): StatSet | null {
+  const row = speciesData(TABLES, species, form, generation);
   if (!row) return null;
   const [hp, atk, def, spa, spd, spe] = row;
   return { hp, atk, def, spa, spd, spe };

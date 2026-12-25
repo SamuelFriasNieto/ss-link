@@ -3,7 +3,7 @@ import { baseStats, baseStatsTotal } from './base-stats';
 
 const s = (hp: number, atk: number, def: number, spa: number, spd: number, spe: number) => ({ hp, atk, def, spa, spd, spe });
 
-describe('stats base de Gen 4', () => {
+describe('stats base', () => {
   test('son las de Gen 4, no las que cambiaron después', () => {
     expect(baseStats(12)).toEqual(s(60, 45, 50, 80, 80, 70)); // Butterfree: At. Esp. 90 desde Gen 6
     expect(baseStats(25)).toEqual(s(35, 55, 30, 50, 40, 90)); // Pikachu: Defensa 40 y Def. Esp. 50 desde Gen 6
@@ -35,9 +35,15 @@ describe('stats base de Gen 4', () => {
     expect(baseStats(386, 9)).toEqual(baseStats(386));
   });
 
-  test('una especie que no es de Gen 4 no tiene stats base', () => {
+  test('las de la 5.ª generación', () => {
+    expect(baseStats(495)).toEqual(s(45, 45, 55, 45, 55, 63)); // Snivy
+    expect(baseStats(649)).toEqual(s(71, 120, 95, 120, 95, 99)); // Genesect
+    expect(baseStats(555, 1)).toEqual(s(105, 30, 105, 140, 105, 55)); // Darmanitan modo Daruma
+  });
+
+  test('una especie que no existe no tiene stats base', () => {
     expect(baseStats(0)).toBeNull();
-    expect(baseStats(494)).toBeNull();
+    expect(baseStats(650)).toBeNull();
     expect(baseStats(1.5)).toBeNull();
   });
 

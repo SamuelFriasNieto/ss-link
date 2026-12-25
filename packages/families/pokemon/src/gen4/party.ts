@@ -1,5 +1,7 @@
 import type { MemoryView } from '@ss-link/core';
-import { decodePartyPk4, emptyPartyPk4, PK4_PARTY_SIZE, type PartyMon } from './pk4';
+import type { PartyMon } from '../mon';
+import { readMons } from '../pk45';
+import { decodePartyPk4, emptyPartyPk4, PK4_PARTY_SIZE } from './pk4';
 
 /** Estructura Party de Gen 4: u32 capacidad (6), u32 cantidad, 6 Pokémon de 236 bytes. */
 export const PARTY_CAPACITY = 6;
@@ -12,10 +14,6 @@ function header(view: MemoryView, addr: number, anyCapacity = false): number | n
   if (count === null || count < 1 || count > capacity) return null;
   return view.contains(addr, HEADER + PARTY_CAPACITY * PK4_PARTY_SIZE) ? count : null;
 }
-
-/** Marcas del juego en +0x04 de cada Pokémon: la del bit 2 es que sus datos están rotos («Huevo malo»). */
-const FLAGS = 4;
-const BROKEN = 0b100;
 
 /**
  * Lee el equipo en `addr`. Devuelve null si la cabecera no cuadra; omite los Pokémon que no se descifran.
@@ -31,15 +29,7 @@ const BROKEN = 0b100;
 export function readParty(view: MemoryView, addr: number, before: readonly PartyMon[] = [], { anyCapacity = false } = {}): PartyMon[] | null {
   const count = header(view, addr, anyCapacity);
   if (count === null) return null;
-  const mons: PartyMon[] = [];
-  for (let i = 0; i < count; i++) {
-    const at = addr + HEADER + i * PK4_PARTY_SIZE;
-    const raw = view.bytes(at, PK4_PARTY_SIZE);
-    const broken = raw !== null && (raw[FLAGS] & BROKEN) !== 0;
-    const mon = raw && (decodePartyPk4(raw) ?? (broken ? null : before.find((m) => m.pid === view.u32(at))));
-    if (mon) mons.push(mon);
-  }
-  return mons;
+  return readMons(view, addr + HEADER, count, PK4_PARTY_SIZE, decodePartyPk4, before);
 }
 
 const EMPTY_SLOT = emptyPartyPk4();

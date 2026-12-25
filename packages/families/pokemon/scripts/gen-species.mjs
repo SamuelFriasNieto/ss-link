@@ -1,9 +1,9 @@
-// Genera data/species-es.json (nombres de especies 1-493 en español) desde los CSV de PokeAPI.
+// Genera data/species-es.json (nombres de especies 1-649, hasta la 5.ª generación, en español) desde los CSV de PokeAPI.
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/pokemon_species_names.csv';
 const ES = '7';
-const MAX = 493;
+const MAX = 649;
 
 const csv = await (await fetch(URL)).text();
 const names = new Array(MAX + 1).fill('');

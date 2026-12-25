@@ -1,19 +1,25 @@
-import { encodePartyPk4, ITEM_MAX, MAX_SPECIES, toWire } from '@ss-link/family-pokemon';
+import { encodePartyPk4, encodePartyPk5, itemMax, MAX_SPECIES, toWire } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { expect, test } from 'vitest';
 import { parseChallenge } from './wire';
 
 const route = { v: 1, source: 'abc', target: 'xyz', owner: 'abc', n: 1 };
 const mon = (species: number, item: number) => toWire(encodePartyPk4(partyMon({ pid: 7, nickname: 'ANA', species, item, hp: 20, maxHp: 20, level: 5 })));
-const last = mon(MAX_SPECIES, ITEM_MAX);
+const last = mon(MAX_SPECIES, itemMax(4));
 const accept = { ...route, t: 'accept', money: 123, options: { wager: 100, exp: false, double: false }, team: [last] };
 
 test('equipo completo con los límites de su formato', () => {
   expect(parseChallenge(accept)).toEqual(accept);
-  for (const team of [[], Array(7).fill(last), [last, null], [mon(MAX_SPECIES + 1, 0)], [mon(1, ITEM_MAX + 1)],
+  for (const team of [[], Array(7).fill(last), [last, null], [mon(MAX_SPECIES + 1, 0)], [mon(1, itemMax(4) + 1)],
     [{ ...last, format: 'pk5' }], [{ ...last, protocol: 2 }], [{ ...last, data: '!!!!' }], [{ ...last, data: last.data.slice(4) }]]) {
     expect(parseChallenge({ ...accept, team })).toBeNull();
   }
+});
+
+test('un equipo de la 5.ª generación, pero no uno mezclado', () => {
+  const snivy = toWire(encodePartyPk5(partyMon({ pid: 7, nickname: 'ANA', species: 495, item: 571, hp: 20, maxHp: 20, level: 5 })), 'pk5');
+  expect(parseChallenge({ ...accept, team: [snivy, snivy] })).toEqual({ ...accept, team: [snivy, snivy] });
+  expect(parseChallenge({ ...accept, team: [snivy, last] })).toBeNull();
 });
 
 test('descarta mensajes y rutas inválidos sin entregar partes al motor', () => {
@@ -30,6 +36,9 @@ test('el anuncio acepta los ids de la sala y descarta versiones y contadores inv
   const msg = { v: 1, t: 'ready', you: 'ana.1', revision: 1, source: 'abc',
     status: { format: 'pk4', rules: 'hgss', money: 500, fighters: 2, busy: null } };
   expect(parseChallenge(msg)).toEqual(msg);
+  const gen5 = { ...msg, status: { ...msg.status, format: 'pk5', rules: 'bw' } };
+  expect(parseChallenge(gen5)).toEqual(gen5);
+  expect(parseChallenge({ ...msg, status: { ...msg.status, format: 'pk6' } })).toBeNull();
   for (const change of [{ you: 'a'.repeat(41) }, { revision: -1 }, { v: 0 }, { status: { ...msg.status, fighters: 7 } }]) {
     expect(parseChallenge({ ...msg, ...change })).toBeNull();
   }

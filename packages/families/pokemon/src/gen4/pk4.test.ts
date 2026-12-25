@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { decodePartyPk4, encodePartyPk4, isHealthy, maxPp, monCare, monOrigin, PK4_PARTY_SIZE, type PartyMon, type StatSet } from './pk4';
+import type { PartyMon, StatSet } from '../mon';
+import { decodePartyPk4, encodePartyPk4, isHealthy, maxPp, monCare, monOrigin, PK4_PARTY_SIZE } from './pk4';
 import { partyMon } from '../testing';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });

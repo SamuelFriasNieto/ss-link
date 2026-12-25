@@ -3,14 +3,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BATTLE, PARTY } from './capabilities';
 import { pokemonFamily } from './family';
 import { encodePartyPk4, PK4_PARTY_SIZE } from './gen4/pk4';
+import { encodePartyPk5 } from './gen5/pk5';
 import { partyMon } from './testing';
-import { fromWire, sameWorld, toWire, WIRE_PROTOCOL, type WirePosition } from './wire';
+import { fromWire, parseWirePokemon, sameWorld, toWire, WIRE_PROTOCOL, type WirePosition } from './wire';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x10000 };
 
-function ctxWith(view: MemoryView | null): SessionContext {
+function ctxWith(view: MemoryView | null, gameCode = 'IPGS'): SessionContext {
   return {
-    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
+    rom: { sha1: 'x', header: { title: 'T', gameCode }, systemId: 'nds' },
     match: null,
     capabilities: new CapabilityRegistry(),
     ports: new PortRegistry(),
@@ -54,6 +55,31 @@ describe('pokemonFamily', () => {
     expect(!isUnavailable(party) && party.read()).toEqual(before);
   });
 
+  // Un equipo de un solo Pokémon tiene la misma forma en las dos generaciones: solo la ROM dice cuál es.
+  describe('la generación la dice el código de la ROM', () => {
+    const mon = partyMon({ generation: 5, pid: 7, species: 25, nickname: 'Pikachu', level: 5, hp: 20, maxHp: 20, nature: 3 });
+    const ram5 = () => {
+      const view = ramWithParty();
+      view.raw.fill(0, 0x2008);
+      view.raw.set(encodePartyPk5(mon), 0x2008);
+      return view;
+    };
+    const read = (view: MemoryView, gameCode: string) => {
+      const ctx = ctxWith(view, gameCode);
+      pokemonFamily.activate(ctx);
+      const party = ctx.capabilities.get(PARTY);
+      return isUnavailable(party) ? party : party.read();
+    };
+
+    test.each(['IRBS', 'IRAS', 'IREO', 'IRDO'])('%s es de la 5.ª', (code) => {
+      expect(read(ram5(), code)).toEqual({ source: 'scan', mons: [mon] });
+    });
+
+    test.each(['IPKS', 'CPUS', 'ADAS', 'XXXX'])('%s se lee como siempre, de la 4.ª', (code) => {
+      expect(read(ramWithParty(), code)).toMatchObject({ mons: [{ species: 152, nickname: 'CHIKORITA' }] });
+    });
+  });
+
   test('sin memoria o sin equipo, el equipo no está disponible con un motivo', () => {
     const noMemory = ctxWith(null);
     pokemonFamily.activate(noMemory);
@@ -75,10 +101,27 @@ describe('formato de red', () => {
     expect(toWire(raw)).toMatchObject({ protocol: 1, format: 'pk4' });
   });
 
+  test('uno de la 5.ª generación, con su formato, también', () => {
+    const raw = encodePartyPk5(partyMon({ pid: 1, species: 649, nickname: 'Genesect', level: 5, hp: 18, maxHp: 20, item: 626 }));
+    const wire = toWire(raw, 'pk5');
+    expect(wire).toMatchObject({ protocol: 1, format: 'pk5' });
+    expect(fromWire(wire)).toEqual(raw);
+    expect(parseWirePokemon(JSON.parse(JSON.stringify(wire)))).toEqual(wire);
+  });
+
+  test('un Pokémon no pasa por ser del otro formato, ni fuera de los límites del suyo', () => {
+    const mon = partyMon({ pid: 1, species: 25, nickname: 'Pika', level: 5, hp: 18, maxHp: 20 });
+    expect(parseWirePokemon({ ...toWire(encodePartyPk5(mon), 'pk5'), format: 'pk4' })).toBeNull();
+    expect(parseWirePokemon({ ...toWire(encodePartyPk4(mon)), format: 'pk5' })).toBeNull();
+    expect(parseWirePokemon(toWire(encodePartyPk5({ ...mon, species: 650 }), 'pk5'))).toBeNull();
+    expect(parseWirePokemon(toWire(encodePartyPk5({ ...mon, item: 627 }), 'pk5'))).toBeNull();
+    expect(parseWirePokemon(toWire(encodePartyPk4({ ...mon, item: 537 })))).toBeNull();
+  });
+
   test('rechaza un protocolo o un formato desconocidos', () => {
     const w = toWire(new Uint8Array(PK4_PARTY_SIZE));
     expect(() => fromWire({ ...w, protocol: 2 } as never)).toThrow();
-    expect(() => fromWire({ ...w, format: 'pk5' } as never)).toThrow();
+    expect(() => fromWire({ ...w, format: 'pk6' } as never)).toThrow();
   });
 
   test('el anuncio de juego de una ROM Pokémon lleva la versión del formato de red de la familia', () => {
