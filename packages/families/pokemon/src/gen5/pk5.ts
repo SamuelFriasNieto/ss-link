@@ -1,4 +1,5 @@
 import type { PartyMon } from '../mon';
+import { careOf, type MonCare } from '../party-care';
 import { openMon, sealMon } from '../pk45';
 import { decodeText5, encodeText5 } from './text5';
 
@@ -26,6 +27,9 @@ export function decodePartyPk5(raw: Uint8Array): PartyMon | null {
   const hidden = (open.data.getUint8(OFF.flags) & HIDDEN_ABILITY) !== 0;
   return { generation: 5, ...open.mon, nickname: decodeText5(open.nickname), nature, ...(hidden ? { hiddenAbility: true } : {}) };
 }
+
+/** Lo que necesita curarse de un Pokémon del equipo de Gen 5, como `monCare`. */
+export const monCare5 = (raw: Uint8Array): MonCare | null => careOf(openMon(raw, PK5_PARTY_SIZE, MAX_SPECIES_GEN5));
 
 /** Codifica un Pokémon del equipo de Gen 5. `maxHp` manda sobre `stats.hp`. */
 export function encodePartyPk5(mon: PartyMon): Uint8Array {

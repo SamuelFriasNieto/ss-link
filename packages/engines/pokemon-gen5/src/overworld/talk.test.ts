@@ -2,7 +2,7 @@ import { MEMORY, PortRegistry } from '@ss-link/core';
 import type { Actor } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { program } from '../game';
-import { FakeMap } from '../test/fake-map';
+import { CODE, FakeMap } from '../test/fake-map';
 import { loadVersions } from '../versions';
 import { createOverworld } from './overworld';
 
@@ -258,6 +258,28 @@ describe('hablar donde no hay casillas', () => {
     pressA(20);
     return overworld.talk.peer;
   };
+
+  /** Hasta que el motor pide al juego que cree el evento. */
+  const asked = () => {
+    put(exact(1066, 952), 20);
+    overworld.talk.listen();
+    game.pressA();
+    for (let i = 0; i < 20 && !overworld.live!.caller.running(); i++) {
+      overworld.show(friends);
+      if (!overworld.live!.caller.running()) game.tick();
+    }
+    expect(overworld.live!.caller.running()).toBe(true);
+    game.tick();
+  };
+
+  test('nadie más llama al juego hasta que se recoge su evento', () => {
+    asked();
+    const call = { func: CODE.heal, args: [0] };
+    expect(overworld.live!.caller.start(game.r(game.player.at + 0x84), call)).toBe(false);
+    run(1);
+    expect(busy()).toBe(true);
+    expect(overworld.live!.caller.start(game.r(game.player.at + 0x84), call)).toBe(true);
+  });
 
   test('delante, aunque el juego no lo encuentre', () => {
     expect(talkTo(exact(1066, 952))).toBe('ana');

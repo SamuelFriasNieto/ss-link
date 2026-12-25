@@ -110,13 +110,20 @@ function spotOf(f: Field, { position: [x, y, z] }: MapCharacter): ScreenSpot | n
   return at && { screen: TOP_SCREEN, ...at };
 }
 
+/** Lo que otras partes del motor usan del mapa: cómo está y la forma de pedirle algo al juego, que es una para todas. */
+export interface LiveMap {
+  field(): Field | null;
+  unknown(): boolean;
+  caller: Pick<GameCaller, 'start' | 'running'>;
+}
+
 /** `outdoors`: si ese mapa es de los exteriores, donde las coordenadas siguen de una zona a la de al lado. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: GameVersion, outdoors: (map: number) => boolean): Overworld & OnScreen & { talk: FriendInteraction } {
+export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: GameVersion, outdoors: (map: number) => boolean): Overworld & OnScreen & { talk: FriendInteraction; live: LiveMap | null } {
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) {
     const talk = { listen: () => false, peer: null, cancel: () => {} };
-    return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }), talk };
+    return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }), talk, live: null };
   }
 
   const caller = new GameCaller(memory, region, program.map);
@@ -174,7 +181,15 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
     talk.release();
   };
 
+  const live: LiveMap = {
+    field: watch.read,
+    unknown: watch.unknown,
+    // Lo que contesta el juego se recoge en el `show` siguiente: otra llamada antes lo perdería.
+    caller: { start: (task, call) => !talk.waiting() && caller.start(task, call), running: () => caller.running() },
+  };
+
   return {
+    live,
     talk: {
       listen: () => (listening = watch.read() !== null && watch.code() !== null),
       get peer() {

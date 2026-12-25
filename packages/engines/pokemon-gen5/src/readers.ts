@@ -1,5 +1,5 @@
 // Lo que se lee de la memoria del juego. Cada lectura pasa una comprobación de cordura: nunca se enseñan datos basura.
-import { type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
+import { type Memory, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
 import { MAX_SPECIES_GEN5, type PartyMon, type PartyReader, type Pokedex, type PositionReader, readParty5 } from '@ss-link/family-pokemon';
 import { program } from './game';
 import type { GameVersion } from './versions';
@@ -16,6 +16,21 @@ export function follow(view: MemoryView, at: number): number | null {
 export function saveAt(view: MemoryView, version: GameVersion): number | null {
   const control = follow(view, version.savePointer);
   return control === null ? null : follow(view, control + program.save.block);
+}
+
+/** Lee trozos sueltos, para lo que se mira en cada fotograma: pedir la memoria entera sale caro. */
+export function memoryReader(memory: Memory, region: string) {
+  return {
+    bytes: (address: number, length: number): Uint8Array | null => memory.read(region, { address, length })?.bytes(address, length) ?? null,
+    /** Null también si es 0: un puntero que aún no señala nada. */
+    u32: (address: number): number | null => memory.read(region, { address, length: 4 })?.u32(address) || null,
+  };
+}
+
+/** Como `saveAt`, con lecturas sueltas. */
+export function saveIn(u32: (address: number) => number | null, version: GameVersion): number | null {
+  const control = u32(version.savePointer);
+  return control === null ? null : u32(control + program.save.block);
 }
 
 /** El mapa en marcha, o null si no lo hay (el título, la introducción). */

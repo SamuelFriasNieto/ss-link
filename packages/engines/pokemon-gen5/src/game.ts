@@ -25,6 +25,8 @@ export const program = {
     flags: hex(bw.save.flags, 'save.flags'),
     /** El enjambre que ha tocado hoy: su puesto en `outbreaks` de la versión. */
     outbreak: hex(bw.save.outbreak, 'save.outbreak'),
+    /** Los pasos que le quedan al Repelente. */
+    repel: hex(bw.save.repel, 'save.repel'),
   },
   /** La posición en vivo, en lo que señala `gamePointer`. */
   location: hex(bw.location, 'location'),
@@ -35,6 +37,8 @@ export const program = {
   /** En lo que señala `gamePointer`, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
   data: hex(bw.data, 'data'),
   season: hex(bw.season, 'season'),
+  /** También en ellos: la tabla de salvajes del mapa, como en la ROM. */
+  wildTable: hex(bw.wildTable, 'wildTable'),
   /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
   map: {
     event: hex(bw.map.event, 'map.event'),

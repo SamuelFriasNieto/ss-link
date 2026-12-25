@@ -19,7 +19,7 @@ const MANAGER = 0x02252130;
 const ACTORS = 0x02252200;
 const TASKS = 0x02260000;
 const STACK = 0x027e3000;
-export const CODE = { create: 0x0216ce10, remove: 0x0216cedc, mount: 0x021acaf8, draw: 0x021acf98, place: 0x021acc70, drop: 0x021ac114, talk: 0x02158728 };
+export const CODE = { create: 0x0216ce10, remove: 0x0216cedc, mount: 0x021acaf8, draw: 0x021acf98, place: 0x021acc70, drop: 0x021ac114, talk: 0x02158728, heal: 0x0201ba50 };
 const SCRIPT = 0x0215889c;
 const EVENT = 0x02290000;
 /** El que abre un guion a la mitad, un momento. Mientras, es el que está en marcha, y dice de quién es. */
@@ -34,6 +34,7 @@ const HEADS: [number, string][] = [
   [CODE.draw, 'b538 1c0c 69e0 6800 f000 f801 8b21 1c05 f000 f801 3454 8821 1c28 f000 f801 bd38 b5f8 b08c 1c07 1c0d'],
   [CODE.drop, 'b510 1c04 d00c 1c22 32c0 1c21 6812 3118 4790 1c20 30d0 6800 f000 f801 2000 6020'],
   [CODE.talk, 'b538 1c0d 1c14 2100 9100 1c19 1c2a 1c23 f000 f8d2 bd38'],
+  [CODE.heal, 'b5f8 1c07 f7ff ffe5 1c06 2500 2e00 dd10 1c38 1c29 f7ff ffe0 21a9 2200 1c04 f001 fa2e 2800 d002 1c20 f002 f801 1c6d 42b5 dbee bdf8'],
   [CODE.place, 'b5f0 b09d 4b40 1c0c 9000 aa17 210c 8818 1c9b 8010 1c92 1e49 d1f9 89a0 2606 1c07 4377 a817'],
 ];
 const TILE = 0x10000;
@@ -66,6 +67,8 @@ export class FakeMap {
   created = 0;
   /** Lo que contesta la función que crea el evento de hablar. */
   talkGives = (event: number) => event;
+  /** Los equipos que ha curado el juego: dónde estaban. */
+  healed: number[] = [];
   /** Los guiones que han acabado: cuál y de quién. */
   said: { script: number; uid: number }[] = [];
   /** Lo que ve el juego al mirar los botones, un fotograma después. */
@@ -271,6 +274,7 @@ export class FakeMap {
       if (r[0] !== GAME || r[3] !== HEAP) throw new Error('no es el juego o no es su montón');
       return this.talkGives(this.talk(r[1], r[2]));
     }],
+    [CODE.heal, (r) => void this.healed.push(r[0])],
     [CODE.place, (r) => void (this.placed = r[0])],
     [CODE.draw, (r) => void this.drawn.push({ effect: r[0], placed: this.placed === r[0] })],
   ]);

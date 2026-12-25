@@ -11,7 +11,9 @@ import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { createOverworld } from './overworld/overworld';
+import { partyCare } from './party-care';
 import { partyReader, pokedexReader, positionReader } from './readers';
+import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
 import { gameText } from './text';
 import { loadVersions } from './versions';
@@ -26,11 +28,10 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE,
-  PLAYER_BATTLE, REPEL, STORY,
+  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE, STORY,
 ];
 
-/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la panorámica y el texto instantáneo. */
+/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la cura, el repelente, la panorámica y el texto instantáneo. */
 export const gen5Engine: EnginePlugin = {
   kind: 'engine',
   games,
@@ -50,6 +51,7 @@ export const gen5Engine: EnginePlugin = {
     const region = memory?.regions()[0]?.name;
     const game = memory && region !== undefined ? { memory, region } : null;
     const noGame = unavailable('No se puede cambiar la memoria del juego');
+    const live = 'live' in overworld ? overworld.live : null;
     const provided = [
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
@@ -58,6 +60,9 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(POSITION, version ? positionReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(POKEDEX, version ? pokedexReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(BATTLE, version ? battleReader(ctx, version) : unknown, 'engine'),
+      // Curar lo hace el juego (ADR 0063), por el mismo camino que los amigos. El repelente (ADR 0065) solo cambia datos.
+      ctx.capabilities.provide(PARTY_CARE, !version ? unknown : game && live ? partyCare(ctx, game, version, live, romFile) : noGame, 'engine'),
+      ctx.capabilities.provide(REPEL, !version ? unknown : game && live ? gameRepel(game, version, live, romFile) : noGame, 'engine'),
       // Más mundo a los lados (ADR 0064): solo cambia un dato de la cámara del mapa.
       ctx.capabilities.provide(WIDE_VIEW, !version ? unknown : game ? wideView(game.memory, game.region, version) : noGame, 'engine'),
       // El texto de golpe (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.
