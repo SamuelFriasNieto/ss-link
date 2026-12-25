@@ -29,11 +29,12 @@ describe('identificación (ADR 0008)', () => {
   });
 
   test('una dirección mal escrita en los datos de una versión no pasa', () => {
-    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208', battlePointer: '0x021F6358' };
+    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208', battlePointer: '0x021F6358', outbreaks: [[317, 83]] };
     expect(parseVersions([raw])[0]).toMatchObject({ sha1: 'abc', savePointer: 0x02146128 });
     expect(() => parseVersions([{ ...raw, gamePointer: '' }])).toThrow(/gamePointer/);
     expect(() => parseVersions([{ ...raw, savePointer: '0' }])).toThrow(/savePointer/);
     expect(() => parseVersions([{ ...raw, gameCode: 'IRBS' }])).toThrow(/gameId/);
+    expect(() => parseVersions([{ ...raw, outbreaks: [[317]] }])).toThrow(/outbreaks/);
   });
 });
 

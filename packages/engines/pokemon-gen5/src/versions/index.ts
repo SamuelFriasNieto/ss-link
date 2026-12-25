@@ -17,18 +17,24 @@ export interface GameVersion {
   gamePointer: number;
   /** Dirección fija con el puntero al combate en marcha. Es del trozo de código 93: fuera de un combate puede haber cualquier cosa. */
   battlePointer: number;
+  /** Los enjambres, en el orden del juego: el mapa y la especie. */
+  outbreaks: [map: number, species: number][];
 }
 
 const POINTERS = ['savePointer', 'gamePointer', 'battlePointer'] as const;
 type Pointer = (typeof POINTERS)[number];
-type VersionJson = Omit<GameVersion, Pointer> & Record<Pointer, string>;
+type VersionJson = Omit<GameVersion, Pointer | 'outbreaks'> & Record<Pointer, string> & { outbreaks: number[][] };
 
 /** Convierte los JSON en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
     if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
     const pointers = Object.fromEntries(POINTERS.map((p) => [p, hex(v[p], `${v.id}.${p}`)])) as Record<Pointer, number>;
-    return { ...v, ...pointers, sha1: v.sha1.toLowerCase() };
+    const outbreaks = v.outbreaks.map((pair): [number, number] => {
+      if (pair.length !== 2 || !pair.every(Number.isInteger)) throw new Error(`Datos del juego: ${v.id}.outbreaks no son parejas de mapa y especie`);
+      return [pair[0], pair[1]];
+    });
+    return { ...v, ...pointers, outbreaks, sha1: v.sha1.toLowerCase() };
   });
 }
 

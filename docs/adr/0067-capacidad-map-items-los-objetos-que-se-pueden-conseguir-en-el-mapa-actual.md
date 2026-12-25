@@ -21,6 +21,8 @@ En la 4.ª generación (`items/`), todo sale de los eventos y los guiones de la 
 - **Sin marca no sale.** No se sabría si ya se tiene, y suele ser algo que se da más de una vez (premios, tiendas de fichas).
 - **No valen las marcas que esconden a algún personaje**, en cualquier mapa. La escena también las pone, y el juego trae muchas puestas desde el principio: la Master Ball de Pueblo Primavera salía cogida en una partida recién empezada.
 
+**En Blanco y Negro** la forma es otra. Los del suelo y los ocultos están en dos archivos de guiones comunes a todos los mapas, y el evento dice cuál le toca: el del suelo se apunta con la marca que esconde la bola, y el oculto, con la que nombra su guion. Un regalo son el objeto y la cantidad seguidos de la llamada a uno de los guiones comunes que dan algo (`items.give` de sus datos), y se apunta con la primera marca que se pone después. A las dos condiciones se suma otra: **no valen las marcas que el mismo archivo de guiones borra**. Dicen que lo llevas encima, no que ya te lo dieron (los envíos que se llevan de un sitio a otro).
+
 ## Alternativas consideradas
 
 - **Interpretar los guiones**: pide saber cuánto mide cada una de las más de 800 órdenes de cada programa.

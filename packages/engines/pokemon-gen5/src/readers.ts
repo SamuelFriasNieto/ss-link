@@ -18,6 +18,20 @@ export function saveAt(view: MemoryView, version: GameVersion): number | null {
   return control === null ? null : follow(view, control + program.save.block);
 }
 
+/** El mapa en marcha, o null si no lo hay (el título, la introducción). */
+export function mapAt(view: MemoryView, version: GameVersion): number | null {
+  const game = follow(view, version.gamePointer);
+  const map = game === null ? null : view.u32(game + program.location);
+  return map !== null && map < program.maps ? map : null;
+}
+
+/** Si la partida tiene puesta esa marca, o null si no se puede leer. */
+export function flagIn(view: MemoryView, version: GameVersion, flag: number): boolean | null {
+  const save = saveAt(view, version);
+  const bits = save === null ? undefined : view.bytes(save + program.save.flags + (flag >> 3), 1)?.[0];
+  return bits === undefined ? null : ((bits >> (flag & 7)) & 1) === 1;
+}
+
 export function partyReader(ctx: SessionContext, version: GameVersion): PartyReader {
   let before: PartyMon[] = [];
   return {

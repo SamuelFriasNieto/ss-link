@@ -465,9 +465,13 @@ export type WildPeriod = 'morning' | 'day' | 'night' | 'spring' | 'summer' | 'au
 
 /**
  * Cómo se encuentra un grupo de salvajes (ADR 0060). Lista cerrada que crece con cada juego: quien la enseñe debe tener un
- * nombre genérico para un método que no conozca.
+ * nombre genérico para un método que no conozca. Los de la segunda línea son de Blanco y Negro: la hierba oscura, donde pueden
+ * salir de dos en dos, y los sitios que aparecen un momento (la hierba que se mueve, el polvo de las cuevas, la sombra de
+ * los puentes y las ondas del agua, con Surf o con la caña).
  */
-export type WildMethod = 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod';
+export type WildMethod =
+  | 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod'
+  | 'dark-grass' | 'shaking-grass' | 'dust-cloud' | 'bridge-shadow' | 'rippling-surf' | 'rippling-rod';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
 export interface WildItem {
