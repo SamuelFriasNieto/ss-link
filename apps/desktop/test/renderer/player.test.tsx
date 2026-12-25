@@ -677,3 +677,47 @@ describe('panorámica (ADR 0064)', () => {
     expect(screen.getByText('Este juego no la admite.')).toBeTruthy();
   });
 });
+
+describe('filtro de imagen', () => {
+  const openVideo = () => {
+    openOptions();
+    fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Vídeo' }));
+  };
+  const pick = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+  const plain = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('#game > canvas:not(.filtered)'));
+  const filtered = () => Array.from(document.querySelectorAll<HTMLCanvasElement>('#game > canvas.filtered'));
+
+  test('se elige en Ajustes › Vídeo y se recuerda; de fábrica no hay ninguno', async () => {
+    await playing();
+    openVideo();
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Píxeles' }).checked).toBe(true);
+    pick('xBRZ');
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!).filter).toBe('xbrz');
+    pick('Píxeles');
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!).filter).toBeNull();
+  });
+
+  test('«Suave» cambia cómo se amplía el lienzo del juego, sin otro encima', async () => {
+    await playing();
+    openVideo();
+    expect(plain().map((c) => c.className)).toEqual(['', '']);
+    pick('Suave');
+    expect(plain().map((c) => c.className)).toEqual(['smooth', 'smooth']);
+    expect(filtered()).toHaveLength(0);
+  });
+
+  test.each(['xBRZ', 'LCD'])('%s va en otro lienzo, en el sitio de cada pantalla; el del juego se sigue pintando', async (name) => {
+    const { refresh } = fakeScreen();
+    const e = await playing(sessionOf({ canWiden: true }));
+    openVideo();
+    pick('16:9');
+    pick(name);
+    e.engine({ ...image(), wide: 16 / 9 });
+    act(() => refresh());
+    expect(filtered().map(box)).toEqual(plain().map(box));
+    expect(box(filtered()[0])).toEqual(['159px', '0px', '682px', '384px']);
+    expect(browser.painted.map((p) => p.canvas)).toEqual(plain());
+    expect(e.sent('frame-ack')).toHaveLength(1);
+  });
+});

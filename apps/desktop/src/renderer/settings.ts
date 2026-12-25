@@ -1,5 +1,6 @@
 // Lo que el jugador elige en las opciones y en la ventana Ajustes. Se recuerda entre sesiones, para todos los juegos.
 import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type DayTime, type WideRatio } from '../engine/protocol';
+import { isFilter, type ImageFilter } from './image-filter';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
 import { THEMES, type ThemeId } from './themes';
 
@@ -18,6 +19,8 @@ export interface Settings extends Arrangement {
   timeOfDay: DayTime | null;
   /** La panorámica (ADR 0064); null: la imagen de siempre. */
   wide: WideRatio | null;
+  /** El filtro de imagen; null: los píxeles tal cual. */
+  filter: ImageFilter | null;
   /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
   column: boolean;
   theme: ThemeId;
@@ -37,6 +40,7 @@ export const DEFAULTS: Settings = {
   stateSlot: 1,
   timeOfDay: null,
   wide: null,
+  filter: null,
   column: true,
   theme: 'night',
   hiddenPanels: [],
@@ -59,6 +63,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   stateSlot: (v) => Number.isInteger(v) && within(1, STATE_SLOTS)(v),
   timeOfDay: (v) => v === null || (typeof v === 'string' && Object.hasOwn(DAY_TIMES, v)),
   wide: (v) => v === null || (typeof v === 'string' && Object.hasOwn(WIDE_RATIOS, v)),
+  filter: (v) => v === null || isFilter(v),
   column: isFlag,
   theme: (v) => THEMES.some((t) => t.id === v),
   hiddenPanels: isNames,
