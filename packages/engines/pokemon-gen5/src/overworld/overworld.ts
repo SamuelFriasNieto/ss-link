@@ -58,16 +58,16 @@ const MIDDLE = 8;
 const isOurs = (c: MapCharacter) => c.uid >= FIRST_ID && c.uid < FIRST_ID + MAX_FRIENDS;
 const spriteOf = (a: Actor) => SPRITES[a.look][a.pace === 'bike' || a.pace === 'surf' ? a.pace : 'foot'];
 
-/** Dónde va ese amigo. Sin su sitio exacto (otra versión de la app), en el centro de su casilla y a tu altura. */
-function targetOf(f: Field, { x, y, exact }: Actor): Vec {
-  const at = exact ?? { x: x * 16 + MIDDLE, y: y * 16 + MIDDLE, height: Math.round(f.player.position[1] / SIXTEENTH) };
+/** Dónde va ese amigo. Si no manda su sitio exacto es que está en el centro de su casilla, a la altura 0. */
+function targetOf({ x, y, exact }: Actor): Vec {
+  const at = exact ?? { x: x * 16 + MIDDLE, y: y * 16 + MIDDLE, height: 0 };
   return [at.x * SIXTEENTH, at.height * SIXTEENTH, at.y * SIXTEENTH];
 }
 
 /** A cuántas casillas está de su sitio. */
 function behind(f: Field, c: MapCharacter, a: Actor): number {
   if (!f.offGrid) return Math.abs(a.x - c.x) + Math.abs(a.y - c.z);
-  const to = targetOf(f, a);
+  const to = targetOf(a);
   return Math.hypot(to[0] - c.position[0], to[2] - c.position[2]) / TILE;
 }
 
@@ -230,6 +230,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
         return !c || (isOurs(c) && !surfers.includes(c));
       });
       const unmounted = surfers.find((c) => !mounts.some(({ rider }) => rider === c.at) && frame >= (mountAt.get(c.uid) ?? 0));
+      for (const id of mountAt.keys()) if (!surfers.some((c) => c.uid === id)) mountAt.delete(id);
       for (const id of moved.keys()) if (!present.has(id)) moved.delete(id);
 
       if (!caller.running()) {
@@ -248,7 +249,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
           const next = [...wanted].find(([id]) => !present.has(id) && frame >= (retryAt.get(id) ?? 0));
           if (next) {
             const [id, a] = next;
-            const header = room.header({ uid: id, sprite: spriteOf(a), facing: FACINGS.indexOf(a.facing), x: a.x, z: a.y, height: targetOf(f, a)[1] });
+            const header = room.header({ uid: id, sprite: spriteOf(a), facing: FACINGS.indexOf(a.facing), x: a.x, z: a.y, height: targetOf(a)[1] });
             // El número lleva detrás la zona, en la misma palabra.
             const tag = { id: (f.map << 16) | id, flags: MARKS, more: MORE_MARKS };
             if (header !== null && caller.start(f.playerTask, { func: code.create, args: [f.manager, header, f.map], tag })) creating = id;
@@ -259,7 +260,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
       for (const [id, c] of present) {
         const want = wanted.get(id)!;
         if (f.offGrid) {
-          const to = targetOf(f, want);
+          const to = targetOf(want);
           // Recién creado está en el centro de su casilla: a su sitio, sin andar.
           const next = moved.has(id) ? glide(c.position, to, want.pace) : to;
           if (!moved.has(id)) moved.set(id, -STILL_FRAMES);

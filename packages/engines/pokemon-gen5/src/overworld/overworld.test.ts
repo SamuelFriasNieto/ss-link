@@ -1,7 +1,7 @@
 import { MEMORY, PortRegistry } from '@ss-link/core';
 import type { Actor } from '@ss-link/family-pokemon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { FakeMap, FREE, MARKS } from '../test/fake-map';
+import { CODE, FakeMap, FREE, MARKS } from '../test/fake-map';
 import { loadVersions } from '../versions';
 import { createOverworld } from './overworld';
 
@@ -165,6 +165,12 @@ describe('show: los amigos', () => {
     expect(game.friends).toEqual([]);
   });
 
+  test('sin sitio exacto está a la altura 0, aunque tú no', () => {
+    game.enter(ROUTE1, 787, 725, { height: 5.5 });
+    put();
+    expect(game.friends[0].position[1]).toBe(0);
+  });
+
   test('siguen con un menú, un diálogo o guardando, y andan', () => {
     put();
     game.event(true);
@@ -222,6 +228,23 @@ describe('show: los amigos', () => {
   });
 });
 
+// De esto depende no tocar un juego que no se conoce.
+test.each([
+  ['falta', () => game.w16(CODE.drop, 0)],
+  ['está dos veces', () => game.raw.copyWithin(CODE.drop - 0x02000000 + 0x40, CODE.drop - 0x02000000, CODE.drop - 0x02000000 + 0x24)],
+])('si una función del juego %s, acaba diciendo que no se reconoce, y no se toca nada', (_, spoil) => {
+  spoil();
+  const before = game.raw.slice();
+  friends = new Map([['ana', ana]]);
+  for (let i = 0; i < 12; i++) {
+    overworld.self();
+    expect(overworld.show(friends)).toEqual([]);
+    vi.advanceTimersByTime(1000);
+  }
+  expect(overworld.self()).toMatchObject({ unavailable: true, reason: expect.stringContaining('no se reconoce') });
+  expect(Buffer.compare(game.raw, before)).toBe(0);
+});
+
 describe('en un mapa sin casillas', () => {
   const inCity = (x: number, y: number, height = 0): Partial<Actor> => ({ mapId: CITY, outdoors: false, x: x >> 4, y: y >> 4, exact: { x, y, height } });
   beforeEach(() => {
@@ -251,7 +274,7 @@ describe('en un mapa sin casillas', () => {
     expect(game.created).toBe(1);
   });
 
-  test('de una app que no manda el sitio exacto, el centro de su casilla y a tu altura', () => {
+  test('sin el sitio exacto, el centro de su casilla', () => {
     put({ mapId: CITY, outdoors: false, x: 66, y: 59 });
     expect(game.friends[0].position).toEqual([66.5, 0, 59.5]);
   });
@@ -272,6 +295,14 @@ describe('con Surf', () => {
     put({}, 8);
     expect(game.friends.map((f) => f.sprite)).toEqual([4]);
     expect(game.mounts).toEqual([]);
+  });
+
+  test('si vuelve al agua en seguida, lo tiene otra vez sin esperar', () => {
+    put({ pace: 'surf' }, 8);
+    put({}, 8);
+    expect(game.mounts).toEqual([]);
+    put({ pace: 'surf' }, 8);
+    expect(game.mounts).toEqual([game.friends[0].at]);
   });
 
   test('al irse, se va con él; y con un estado que lo traía puesto no se le pone otro', () => {

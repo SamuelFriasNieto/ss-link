@@ -62,7 +62,7 @@ test('los juegos de los motores no comparten id ni prefijo', () => {
   for (const list of [games.map((g) => g.id), games.flatMap((g) => g.prefixes)]) expect(new Set(list).size).toBe(list.length);
 });
 
-// Blanco y Negro solo leen por ahora: lo que no está hecho no se ofrece y dice por qué.
+// Lo que aún les falta lo dice cada panel; que el motor dé el motivo lo comprueban sus tests.
 test.each([['Blanco', 'IRAS'], ['Negro', 'IRBS']])('con %s están los paneles y los amigos en el mapa', (_, code) => {
   const session = sessionOf(code);
   const status = new Map(session.features.map((f) => [f.id, f]));
