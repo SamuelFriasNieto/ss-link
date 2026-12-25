@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { MonField } from '../mon-fields';
+import { gameNames } from '../names';
 import { STAT_ROWS } from './Facts';
 import { type MonCard, MonSummary } from './MonSummary';
 
@@ -58,6 +59,11 @@ describe('la cabecera', () => {
     expect(screen.queryByText('Fantasma')).toBeNull();
     expect(screen.getByText('Fuego')).toBeTruthy();
     expect(fact('Lleva')).toBe('Carta Inicial');
+  });
+
+  test('con una ROM de la 5.ª, el objeto de uno de la 4.ª sigue siendo el suyo', () => {
+    render(<MonSummary mon={{ ...card, item: 137 }} name="Ulu" level={9} sprite={null} id="c" names={gameNames({ generation: 5 })} />);
+    expect(fact('Lleva')).toBe('Carta Hierba');
   });
 
   test('con los tipos ocultos, ni nombre ni color', () => {

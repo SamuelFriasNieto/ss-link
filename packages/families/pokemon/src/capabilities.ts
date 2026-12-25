@@ -1,5 +1,6 @@
 // Capacidades de la familia Pokémon (ADR 0009). Cambiar algo aquí es cambiar un contrato: necesita ADR y revisión.
 import { defineKey, type Unavailable } from '@ss-link/core';
+import type { Generation } from './generation';
 import type { PartyMon } from './mon';
 
 export interface PartyReader {
@@ -393,6 +394,8 @@ export type NameKind = 'move' | 'ability' | 'item';
 
 /** Los textos del propio juego, sacados de la ROM de quien los ve (ADR 0042). */
 export interface GameText {
+  /** De qué generación es la ROM (sin ella, la 4.ª): unos pocos números de objeto no son lo mismo en las dos. */
+  generation?: Generation;
   /** Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. */
   names(kind: NameKind): Promise<readonly string[] | null>;
   /**

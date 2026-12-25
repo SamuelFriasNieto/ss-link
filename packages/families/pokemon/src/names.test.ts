@@ -56,6 +56,21 @@ describe('gameNames', () => {
     expect(n.item(571)).toBeNull();
     expect(n.item(116, 5)).toBe('HidroROM'); // en la 4.ª no se usa, y la ROM lo llena con un relleno
   });
+
+  test('con una ROM de la 5.ª, los suyos mandan, y el de un Pokémon de la 4.ª sale con su nombre en ella', () => {
+    const items = Array.from({ length: 627 }, (_, i) => `ROM ${i}`);
+    const n = gameNames({ items, generation: 5 });
+    expect(n.item(137, 5)).toBe('ROM 137');
+    expect(n.item(137, 4)).toBe(gameNames().item(137, 4));
+    expect(n.item(234, 4)).toBe('ROM 234');
+    expect(n.item(116, 4)).toBeNull(); // en la 4.ª no es nada
+    expect(n.item(571, 5)).toBe('ROM 571');
+  });
+
+  test('sin decir de qué generación es, un objeto es del juego de la ROM', () => {
+    expect(gameNames({ generation: 5 }).item(137)).toBe('Carta Inicial');
+    expect(gameNames().item(137)).toBe(gameNames().item(137, 4));
+  });
 });
 
 describe('serveNames', () => {
@@ -68,6 +83,11 @@ describe('serveNames', () => {
   test('contesta las tres listas', async () => {
     const text: GameText = { names: async (k: NameKind) => [k] };
     expect(await run(text)).toEqual([{ t: 'names', moves: ['move'], abilities: ['ability'], items: ['item'] }]);
+  });
+
+  test('dice de qué generación es la ROM si no es de la 4.ª', async () => {
+    const names = async () => null;
+    expect(await run({ names, generation: 5 })).toEqual([{ t: 'names', moves: null, abilities: null, items: null, generation: 5 }]);
   });
 
   test('lo que rechaza o da null va como null', async () => {

@@ -2,5 +2,12 @@
   "world": "unova",
   "maps": 427,
   "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600" },
-  "location": "0x1C0"
+  "location": "0x1C0",
+  "archives": { "messages": "a/0/0/2", "zones": "a/0/1/2" },
+  "texts": {
+    "move": { "file": 203, "count": 560 },
+    "ability": { "file": 182, "count": 165 },
+    "item": { "file": 54, "count": 627 },
+    "place": { "file": 89, "count": 117 }
+  }
 }

@@ -18,20 +18,23 @@ export interface NamesMsg {
   moves: readonly string[] | null;
   abilities: readonly string[] | null;
   items: readonly string[] | null;
+  /** La de la ROM. Sin ella, la 4.ª. */
+  generation?: Generation;
 }
 
 /** Contesta la petición de nombres con lo que dé el juego; lo que falle va como null. Nadie se queda esperando. */
 export async function serveNames(text: GameText | Unavailable, post: (m: NamesMsg) => void): Promise<void> {
   const read = (kind: NameKind) => (isUnavailable(text) ? Promise.resolve(null) : Promise.resolve().then(() => text.names(kind)).catch(() => null));
   const [moves, abilities, items] = await Promise.all([read('move'), read('ability'), read('item')]);
-  post({ t: 'names', moves, abilities, items });
+  const generation = isUnavailable(text) ? undefined : text.generation;
+  post({ t: 'names', moves, abilities, items, ...(generation && { generation }) });
 }
 
 /** Cómo se llama cada cosa: los de la ROM, o las listas de la app, o `#número`. */
 export interface GameNames {
   move(id: number): string;
   ability(id: number): string;
-  /** Null si no lleva objeto (0) o no se conoce, como `itemName`. `generation`, la del Pokémon que lo lleva. */
+  /** Null si no lleva objeto (0) o no se conoce, como `itemName`. `generation`, la del Pokémon que lo lleva; sin ella, es un objeto del juego de la ROM. */
   item(id: number, generation?: Generation): string | null;
 }
 
@@ -41,11 +44,11 @@ const fromRom = (list: readonly string[] | null | undefined, id: number): string
 
 /** Los nombres con esas listas de la ROM (o sin ellas: las de la app). */
 export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {
+  const own = rom.generation ?? 4;
   return {
     move: (id) => fromRom(rom.moves, id) ?? moveName(id) ?? `#${id}`,
     ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id) ?? `#${id}`,
-    // La lista de la ROM no dice de qué generación es: de un Pokémon de la 5.ª, un número que
-    // cambió sale con el nombre de la app. Cuando un motor de la 5.ª dé sus textos, hará falta lo mismo con uno de la 4.ª (#346).
-    item: (id, generation = 4) => (id > 0 ? ((generation === 5 && itemReused(id) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
+    // Un número que no es lo mismo en las dos generaciones, en un Pokémon de la que no es la de la ROM, sale con el de la app.
+    item: (id, generation = own) => (id > 0 ? ((generation !== own && itemReused(id) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
   };
 }

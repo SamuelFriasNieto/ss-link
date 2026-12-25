@@ -14,7 +14,8 @@
   },
   "dependencies": {
     "@ss-link/core": "workspace:*",
-    "@ss-link/family-pokemon": "workspace:*"
+    "@ss-link/family-pokemon": "workspace:*",
+    "@ss-link/system-nds": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

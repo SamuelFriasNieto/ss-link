@@ -8,6 +8,7 @@ export * from './gen4/msg';
 export * from './gen4/party';
 export * from './gen4/pk4';
 export * from './gen4/text4';
+export * from './gen5/msg';
 export * from './gen5/party';
 export * from './gen5/pk5';
 export * from './gen5/text5';

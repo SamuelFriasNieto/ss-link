@@ -40,6 +40,18 @@ describe('useGameNames', () => {
     expect(result.current.item(1)).toBe('Master Ball');
   });
 
+  test('la generación de la ROM llega con los nombres, y si solo cambia ella también se nota', () => {
+    const { ch, answer } = channel();
+    const { result } = renderHook(() => useGameNames(ch as never));
+    const items = Array.from({ length: 200 }, (_, i) => `ROM ${i}`);
+    answer({ t: 'names', moves: null, abilities: null, items });
+    expect(result.current.item(137, 5)).toBe('Carta Inicial');
+    answer({ t: 'names', moves: null, abilities: null, items, generation: 5 });
+    expect(result.current.item(137, 5)).toBe('ROM 137');
+    answer({ t: 'names', moves: null, abilities: null, items: null, generation: 'x' }); // mal formado
+    expect(result.current.item(137, 5)).toBe('ROM 137');
+  });
+
   test('el eco de su petición y los mensajes mal formados no borran lo bueno', () => {
     const { ch, answer } = channel();
     const { result } = renderHook(() => useGameNames(ch as never));

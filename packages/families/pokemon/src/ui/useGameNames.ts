@@ -13,13 +13,14 @@ const KEYS = ['moves', 'abilities', 'items'] as const;
 
 const isList = (x: unknown): x is readonly string[] => Array.isArray(x) && x.every((s) => typeof s === 'string');
 
-/** Un `NamesMsg` (no su propia petición: trae alguna lista). Si alguna lista no es un array de strings ni null, se ignora entero. */
+/** Un `NamesMsg` (no su propia petición: trae alguna lista). Si alguna lista no es un array de strings ni null, o la generación no se conoce, se ignora entero. */
 function parse(m: unknown): Lists | null {
   if (typeof m !== 'object' || m === null) return null;
   const o = m as Record<string, unknown>;
   if (o.t !== 'names' || !KEYS.some((k) => k in o)) return null;
   if (KEYS.some((k) => k in o && o[k] !== null && !isList(o[k]))) return null;
-  return { moves: (o.moves as string[] | null) ?? null, abilities: (o.abilities as string[] | null) ?? null, items: (o.items as string[] | null) ?? null };
+  if (o.generation !== undefined && o.generation !== 4 && o.generation !== 5) return null;
+  return { generation: o.generation, moves: (o.moves as string[] | null) ?? null, abilities: (o.abilities as string[] | null) ?? null, items: (o.items as string[] | null) ?? null };
 }
 
 const sameList = (a: readonly string[] | null | undefined, b: readonly string[] | null | undefined) =>
@@ -44,7 +45,7 @@ const store = (() => {
     /** Una respuesta, pedida o no: si es distinta de la guardada, la sustituye. */
     accept(next: Lists) {
       pending = null;
-      if (KEYS.every((k) => sameList(current[k], next[k]))) return;
+      if (current.generation === next.generation && KEYS.every((k) => sameList(current[k], next[k]))) return;
       current = next;
       listeners.forEach((l) => l());
     },

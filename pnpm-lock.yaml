@@ -300,6 +300,9 @@ importers:
       '@ss-link/family-pokemon':
         specifier: workspace:*
         version: link:../../families/pokemon
+      '@ss-link/system-nds':
+        specifier: workspace:*
+        version: link:../../systems/nds
     devDependencies:
       '@types/node':
         specifier: ^26.6.11

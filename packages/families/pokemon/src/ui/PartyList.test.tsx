@@ -96,6 +96,14 @@ describe('un equipo', () => {
     expect(bar.value >= bar.high ? 'verde' : bar.value >= bar.low ? 'amarilla' : 'roja').toBe(color);
   });
 
+  test('con una ROM de la 5.ª, el objeto de uno de la 4.ª sigue siendo el suyo', () => {
+    const { ch, answer } = channel();
+    render(<PartyList mons={[{ ...gator, item: 137 }, { ...gator, nickname: 'Otro', generation: 5, item: 137 }]} channel={ch} />);
+    answer({ t: 'names', moves: null, abilities: null, items: null, generation: 5 } as never);
+    expect(within(cell('Gator')).getByText('Carta Hierba')).toBeTruthy();
+    expect(within(cell('Otro')).getByText('Carta Inicial')).toBeTruthy();
+  });
+
   test('sin objeto, o con uno que no se conoce, su sitio queda vacío', () => {
     render(<PartyList mons={[gator, { ...gator, nickname: 'Otro', item: 9999 }]} channel={quiet} />);
     for (const name of ['Gator', 'Otro']) expect(cell(name).querySelector('.mon-item')!.textContent).toBe('');

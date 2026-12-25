@@ -109,7 +109,7 @@ export function PartyList({
         const masked = unseen?.includes(i) ?? false;
         const card = masked ? null : cardOf(mon);
         const { generation } = mon;
-        const item = names.item(mon.item ?? 0, generation);
+        const item = names.item(mon.item ?? 0, generation ?? 4);
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
         const facts = [shows('level') && `Nv. ${mon.level}`, shows('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);

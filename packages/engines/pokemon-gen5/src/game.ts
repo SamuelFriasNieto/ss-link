@@ -23,4 +23,8 @@ export const program = {
   },
   /** La posición en vivo, en lo que señala `gamePointer`. */
   location: hex(bw.location, 'location'),
+  /** Los paquetes de la ROM. */
+  archives: bw.archives,
+  /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */
+  texts: bw.texts,
 };

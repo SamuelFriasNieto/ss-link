@@ -1,3 +1,5 @@
+import { program } from './game';
+
 // Ayudas de las herramientas de `tools/` (ADR 0003), con los mismos nombres que en los demás motores. Lo que falta se
 // declara aquí con su motivo, y la herramienta que lo usa lo dice en vez de fallar. Al hacer cada capacidad, se cambia su
 // motivo por la ayuda.
@@ -36,6 +38,9 @@ export const sceneChecks = story;
 export const storyProgram = story;
 
 export const setTeam = team;
+
+/** Pueblo Arcilla, la Ruta 1, un interior, la Ciudad Negra, el Bosque Blanco y una sala de conexión, que no tiene sitio. */
+export const mapSamples = () => ({ maps: program.maps, samples: [389, 317, 390, 0, 424, 150] });
 
 /** Los papeles de cada prueba: entrenadores, casillas, escenas y mapas de muestra. */
 export const testData = absent('los datos de prueba');

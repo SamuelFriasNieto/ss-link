@@ -4,7 +4,7 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
 import { identifyRom, isUnavailable, PortRegistry, ROM, startSession } from '@ss-link/core';
 import { plugins } from '../../apps/desktop/src/plugins';
-import { GAME_TEXT, abilityName, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
+import { GAME_TEXT, abilityName, generationOf, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { testing } from '../engines';
@@ -18,24 +18,24 @@ if (!romPath) {
   process.exit(1);
 }
 
-const LISTS: [NameKind, string, (id: number) => string | null][] = [
-  ['move', 'movimientos', moveName],
-  ['ability', 'habilidades', abilityName],
-  ['item', 'objetos', itemName],
-];
-
 async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const { maps, samples } = testing(id.match, 'testData').testData(id.match);
+  const { maps, samples } = testing(id.match, 'mapSamples').mapSamples(id.match);
+  const generation = generationOf(id.rom);
+  const lists: [NameKind, string, (n: number) => string | null][] = [
+    ['move', 'movimientos', moveName],
+    ['ability', 'habilidades', abilityName],
+    ['item', 'objetos', (n) => itemName(n, generation)],
+  ];
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const session = startSession(id, { ...plugins, features: [] }, ports);
   const text = session.ctx.capabilities.get(GAME_TEXT);
   if (isUnavailable(text)) throw new Error(text.reason);
   let failures = 0;
-  for (const [kind, label, app] of LISTS) {
+  for (const [kind, label, app] of lists) {
     const names = await text.names(kind);
     if (!names) {
       console.log(`${label}: no se pueden leer`);
