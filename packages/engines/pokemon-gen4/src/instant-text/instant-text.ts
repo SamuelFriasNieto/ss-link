@@ -2,8 +2,7 @@
 // cómo está el juego en vez de fiarse de lo que se hizo: un estado guardado o un reinicio lo cambian.
 import { type Memory, MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import type { InstantText } from '@ss-link/family-pokemon';
-import { CodeFinder, type Overlay } from '@ss-link/system-nds';
-import { type FreeArea, freeMemory } from '../overworld/game-call';
+import { CodeFinder, type FreeArea, freeMemory, type Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE, buildHook, DATA_AT, findText, MARK, type TextHook, type TextSite } from './code';
 
 /** Si el emulador no puede cambiar el código, cuántas llamadas se espera para volver a intentarlo: cada vez es una pausa. */

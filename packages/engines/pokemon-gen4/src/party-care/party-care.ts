@@ -2,7 +2,7 @@
 // `GameCaller` que los amigos del mapa, enganchado a la tarea del protagonista. Solo con el mapa en marcha y libre.
 import type { MemoryView } from '@ss-link/core';
 import { type CareBlock, isHealthy, monCare, type MonCare, type PartyCare, PK4_PARTY_SIZE } from '@ss-link/family-pokemon';
-import type { GameCall } from '../overworld/game-call';
+import type { GameCall } from '@ss-link/system-nds';
 import { CODE_PART } from '../overworld/game-code';
 import { findHealParty } from './heal-code';
 

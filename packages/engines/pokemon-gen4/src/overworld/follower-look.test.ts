@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import { CHECKS, fakeFieldOverlay, GET_ID } from '../test/fake-field-overlay';
 import { FakeGame, FREE } from '../test/fake-game';
-import { runThumb } from '../test/thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 import { buildLook, findChecks, FollowerLook, LOOK_SIZE, MARK } from './follower-look';
 
 const BLOCK = 0x023d0f00;

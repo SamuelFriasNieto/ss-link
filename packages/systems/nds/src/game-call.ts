@@ -2,7 +2,6 @@
 // libre van un trocito de código y un buzón con lo que hay que llamar. El código se engancha a una tarea del juego, que
 // lo ejecuta una vez dentro de su bucle normal: lo primero que hace es dejar la tarea como estaba, y al acabar sigue con
 // lo que la tarea tenía que hacer.
-import type { Game } from '../game';
 import type { Memory } from '@ss-link/core';
 
 export interface GameCall {
@@ -12,14 +11,19 @@ export interface GameCall {
   /** Solo se llama si, en ese momento, en esa dirección sigue habiendo ese valor. */
   onlyIf?: { address: number; value: number };
   /** Para lo que crea un personaje: en cuanto existe, recibe este número y estas marcas, antes de que el juego siga. */
-  tag?: { id: number; flags: number };
+  tag?: { id: number; flags: number; /** Las de la palabra siguiente, en los juegos que las reparten en dos. */ more?: number };
 }
 
 /**
  * Dónde apunta el sistema de la consola el principio y el final de la memoria que el juego no usa (`OS_GetMainArenaLo/Hi`).
  * Es del sistema de Nintendo: está en el mismo sitio en todos los juegos.
  */
-export type FreeArea = Pick<Game, 'freeFrom' | 'freeTo' | 'ram'>;
+export interface FreeArea {
+  freeFrom: number;
+  freeTo: number;
+  /** Entre qué direcciones puede estar. */
+  ram: { from: number; to: number };
+}
 
 /** Lo que ocupa `GameCaller`, al final de esa memoria: la marca, el código y el buzón. */
 export const CALLER_SIZE = 0x100;
@@ -29,8 +33,8 @@ const BOX_AT = 0x80;
 const MARK = 0x4b4c5353; // "SSLK"
 
 /** Los campos del buzón, en palabras. Si cambian, cambia el código. */
-const BOX = { func: 0, args: 1, ifAddress: 8, ifValue: 9, tagId: 10, tagFlags: 11, original: 12, result: 13, busy: 14 } as const;
-const BOX_WORDS = BOX.busy + 1;
+const BOX = { func: 0, args: 1, ifAddress: 8, ifValue: 9, tagId: 10, tagFlags: 11, original: 12, result: 13, busy: 14, tagMore: 15 } as const;
+const BOX_WORDS = BOX.tagMore + 1;
 const MAX_ARGS = 7;
 
 /** En una tarea (`SysTask`): la función que se ejecuta en cada fotograma. */
@@ -40,21 +44,22 @@ const TASK_FUNC = 20;
 const CODE = [
   0xb5f0, 0xb083,         // push {r4-r7, lr}; sub sp, #12
   0x1c04, 0x1c0d,         // r4 = tarea, r5 = sus datos
-  0x4e14,                 // r6 = buzón
+  0x4e16,                 // r6 = buzón
   0x6b30, 0x6160,         // tarea.func = original
   0x63b4,                 // buzón.ocupado = tarea
   0x6a30, 0x2800, 0xd003, // ¿hay condición?
   0x6800, 0x6a71, 0x4288, //   [ifAddress] == ifValue
-  0xd116,                 //   si no, al final
+  0xd11a,                 //   si no, al final
   0x6970, 0x69b1, 0x69f2, // args 4, 5 y 6, a la pila
   0x9000, 0x9101, 0x9202,
   0x6870, 0x68b1, 0x68f2, 0x6933, // args 0 a 3
   0x6837, 0x47b8,         // func(…)
   0x6370,                 // buzón.resultado = lo que contesta
-  0x2800, 0xd007,         // ¿ha creado algo?
-  0x6ab1, 0x2900, 0xd004, //   ¿hay que marcarlo?
+  0x2800, 0xd00b,         // ¿ha creado algo?
+  0x6ab1, 0x2900, 0xd008, //   ¿hay que marcarlo?
   0x6081,                 //   objeto.id = tagId
   0x6802, 0x6af1, 0x430a, 0x6002, // objeto.flags |= tagFlags
+  0x6842, 0x6bf1, 0x430a, 0x6042, // y las de la palabra siguiente
   0x6b33,                 // r3 = original
   0x2000, 0x63b0,         // buzón.ocupado = 0: desde aquí puede llegar otra llamada
   0x1c20, 0x1c29, 0x4798, // original(tarea, datos)
@@ -100,6 +105,7 @@ export class GameCaller {
     call.args.forEach((v, i) => (box[BOX.args + i] = v));
     if (call.onlyIf) [box[BOX.ifAddress], box[BOX.ifValue]] = [call.onlyIf.address, call.onlyIf.value];
     if (call.tag) [box[BOX.tagId], box[BOX.tagFlags]] = [call.tag.id, call.tag.flags];
+    box[BOX.tagMore] = call.tag?.more ?? 0;
     box[BOX.original] = original;
     this.write(base + BOX_AT, box);
     this.write(task + TASK_FUNC, [this.hook(base)]);

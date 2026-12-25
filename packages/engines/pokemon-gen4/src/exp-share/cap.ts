@@ -2,10 +2,9 @@ import { findAlternative } from '../patterns';
 import type { ExpProgram } from '../game';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
 import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
-import { assemble, CodeFinder, inRam, openNarc, romFiles, type Overlay } from '@ss-link/system-nds';
+import { assemble, CALLER_SIZE, CodeFinder, freeMemory, inRam, openNarc, type Overlay, romFiles } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE } from '../overworld/follower-look';
-import { CALLER_SIZE, freeMemory } from '../overworld/game-call';
 import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
 import { type Leaders, leadersOf } from './leaders';
 

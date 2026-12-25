@@ -1,11 +1,10 @@
 import { MemoryView, type Memory, type MemoryPart } from '@ss-link/core';
-import { narcFile, ndsRom } from '@ss-link/system-nds/testing';
+import { narcFile, ndsRom, runThumb } from '@ss-link/system-nds/testing';
 import { expect, test } from 'vitest';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE, MARK } from '../overworld/follower-look';
-import { CALLER_SIZE } from '../overworld/game-call';
+import { CALLER_SIZE } from '@ss-link/system-nds';
 import { BLOCK_SIZE as SHARE_SIZE } from './code';
-import { runThumb } from '../test/thumb';
 import { dataFor, hasExp } from '../game';
 import { capFor, clipCode, findCap, GameLevelCap } from './cap';
 import { leadersOf } from './leaders';

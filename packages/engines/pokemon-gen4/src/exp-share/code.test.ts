@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { BATTLE_BASE, fakeBattle, fakeDiamondBattle } from '../test/fake-battle';
-import { runThumb } from '../test/thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 import { benchExp, BLOCK_SIZE, buildHooks, DATA_AT, findSites, shareFactor } from './code';
 
 const BLOCK = 0x023d8e80;

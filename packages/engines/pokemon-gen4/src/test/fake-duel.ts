@@ -12,10 +12,10 @@ import { duoTables } from '../duo-battle/tables';
 import type { TrainerTeam } from '../duo-battle/trainers';
 import { type DuoProgram, game as hgss } from '../game';
 import type { Field } from '../overworld/field';
-import type { GameCaller } from '../overworld/game-call';
+import type { GameCaller } from '@ss-link/system-nds';
 import { FAKE_POINTERS, fakeBagOverlay, fakeBattleOverlay, fakeLayout, writeFakeCode, wildTaskAt, writeFakeWildCode } from './fake-code';
 import { wildOf } from '../wild/wild-encounters';
-import { runThumb } from './thumb';
+import { runThumb } from '@ss-link/system-nds/testing';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const STACK = 0x023ff000;

@@ -1,7 +1,6 @@
 import type { Emulator, EngineMatch, Memory } from '@ss-link/core';
-import { CodeFinder, fingerprint } from '@ss-link/system-nds';
+import { CodeFinder, fingerprint, GameCaller } from '@ss-link/system-nds';
 import { dataForMatch, hasDuo, hasMap, hasStory, type MapProgram, type StoryProgram } from '../game';
-import { GameCaller } from '../overworld/game-call';
 import type { CommandProgram } from './commands';
 import { watchField } from '../overworld/field-watch';
 import { testData } from './programs';

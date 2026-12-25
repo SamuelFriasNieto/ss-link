@@ -4,7 +4,7 @@ import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { SIZE as CAP_SIZE } from '../exp-share/cap';
 import { BLOCK_SIZE as SHARE_SIZE } from '../exp-share/code';
 import { game } from '../game';
-import { CALLER_SIZE } from '../overworld/game-call';
+import { CALLER_SIZE } from '@ss-link/system-nds';
 import { LOOK_SIZE } from '../overworld/follower-look';
 import { fakeText } from '../test/fake-text';
 import { BLOCK_SIZE, buildHook, DATA_AT, findText } from './code';

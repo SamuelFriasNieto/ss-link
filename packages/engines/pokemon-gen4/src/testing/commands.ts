@@ -1,6 +1,6 @@
 import { type CapabilityRegistry, type Emulator, isUnavailable, type Memory, type MemoryView } from '@ss-link/core';
 import { decodePartyPk4, monOrigin, moveName, PARTY, DUO_BATTLE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
-import { CodeFinder } from '@ss-link/system-nds';
+import { CALLER_SIZE, CodeFinder, freeMemory, GameCaller } from '@ss-link/system-nds';
 import { findBattlePointer } from '../battle';
 import { findAlternative } from '../patterns';
 import type { Game, StoryProgram, DuoProgram } from '../game';
@@ -9,7 +9,6 @@ import { flagsAt } from '../story/story';
 import { findBattleCode, findPokedexGetter } from '../duo-battle/functions';
 import { BLOCK_SIZE, BOX, BOX_AT, CALL, PARTY as TEAM } from '../duo-battle/program';
 import { readField } from '../overworld/field';
-import { CALLER_SIZE, freeMemory, GameCaller } from '../overworld/game-call';
 import { findGameCode } from '../overworld/game-code';
 
 export type TestOrder =

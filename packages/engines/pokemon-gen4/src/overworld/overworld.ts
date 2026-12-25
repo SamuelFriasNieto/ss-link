@@ -6,9 +6,8 @@ import { type Actor, type ActorLook, type ActorPace, type Facing, type Follower,
 import { type Field, FLAG, FOLLOW_MON_ID, giveOrder, idAddress, isIdle, type MapCharacter, setFlags } from './field';
 import { type FieldWatch, watchField } from './field-watch';
 import type { FollowerLook } from './follower-look';
-import { GameCaller } from './game-call';
+import { GameCaller, project, type Vec } from '@ss-link/system-nds';
 import type { Interaction } from './interaction';
-import { project, type Vec } from './screen';
 import { isHarmlessScript } from './script';
 import type { SurfMount } from './surf-mount';
 
