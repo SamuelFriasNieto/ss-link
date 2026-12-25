@@ -1,6 +1,7 @@
 export * from './ability';
 export * from './base-stats';
 export * from './capabilities';
+export * from './crc16';
 export * from './ev-yield';
 export * from './family';
 export * from './gen4/machines';
@@ -24,6 +25,7 @@ export * from './party-care';
 export * from './repel';
 export * from './species';
 export * from './sprites';
+export * from './story';
 export * from './types';
 export * from './wire';
 export * from './player-battle';

@@ -1,12 +1,13 @@
-// La historia de una partida (ADR 0030): qué jefes ha vencido y darle los que haya vencido otra.
+// La historia de una partida (ADR 0030): dónde está cada dato y cómo se escribe. Cuándo se da un jefe y qué cambia lo decide
+// `gameStory`, de la familia.
 // Es lo único del motor que escribe en la partida a propósito, para que se quede al guardar. Por eso solo escribe con el
 // mapa en marcha y libre, que es cuando el juego no está en una escena ni guardando.
 import type { StoryProgram } from '../game';
-import { EMULATOR, isUnavailable, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
-import { decodeText4, sameRun, type Story, type StoryBoss, type StoryGift, type StoryRun } from '@ss-link/family-pokemon';
+import { EMULATOR, MEMORY, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
+import { decodeText4, gameStory, type Story, type StoryRun, type StorySave } from '@ss-link/family-pokemon';
 import type { FieldWatch } from '../overworld/field-watch';
 import type { LocateBlock } from '../save-block';
-import type { Boss, Changes, Condition } from './bosses';
+import type { Changes } from './bosses';
 import { lastSaved } from './cartridge';
 import type { StoryTables } from './tables';
 
@@ -63,7 +64,7 @@ function layoutOf(program: StoryProgram, { bosses }: StoryTables) {
 type Layout = ReturnType<typeof layoutOf>;
 
 /** Una copia de la partida tal como está ahora en la memoria. Se cambia la copia, y `commit` lleva los cambios al juego. */
-class Save {
+class Save implements StorySave {
   private readonly before: Uint8Array;
   private readonly bytes: Uint8Array;
   private readonly dv: DataView;
@@ -72,6 +73,7 @@ class Save {
     view: MemoryView,
     readonly block: number,
     private readonly at: Layout,
+    private readonly write: (address: number, bytes: Uint8Array) => boolean = () => false,
   ) {
     this.before = view.bytes(block, at.size)?.slice() ?? new Uint8Array();
     this.bytes = this.before.slice();
@@ -84,10 +86,10 @@ class Save {
   private put16 = (offset: number, value: number) => this.dv.setUint16(offset, value, true);
 
   /** Escribe en el juego los trozos que han cambiado. */
-  commit(write: (address: number, bytes: Uint8Array) => boolean): void {
+  commit(): void {
     for (const [at, size] of this.at.parts) {
       const now = this.bytes.subarray(at, at + size);
-      if (now.some((x, i) => x !== this.before[at + i])) write(this.block + at, now.slice());
+      if (now.some((x, i) => x !== this.before[at + i])) this.write(this.block + at, now.slice());
     }
   }
 
@@ -123,7 +125,7 @@ class Save {
     this.put8(profile.at + offset, this.u8(profile.at + offset) | (1 << (bit & 7)));
   }
 
-  flag = (flag: number) => (this.u8(this.at.flags + (flag >> 3)) >> (flag & 7)) & 1;
+  flag = (flag: number) => ((this.u8(this.at.flags + (flag >> 3)) >> (flag & 7)) & 1) === 1;
   setFlag(flag: number, on = true): void {
     if (flag <= 0 || flag >= this.at.program.varsFlags.flags) return;
     const at = this.at.flags + (flag >> 3);
@@ -133,7 +135,7 @@ class Save {
 
   /** La marca de entrenador vencido. */
   beat = (trainer: number, on = true) => this.setFlag(this.trainerFlag(trainer), on);
-  hasBeaten = (trainer: number) => this.flag(this.trainerFlag(trainer)) === 1;
+  hasBeaten = (trainer: number) => this.flag(this.trainerFlag(trainer));
   private trainerFlag = (trainer: number) => this.at.program.trainerFlagBase + trainer;
 
   private varAt = (id: number) => this.at.program.varsFlags.at + 2 * (id - this.at.program.varsFlags.varBase);
@@ -166,15 +168,15 @@ class Save {
     else this.fill(this.at.program.keyPocket, [...this.pocket(this.at.program.keyPocket), { item, quantity: 1 }]);
   }
 
-  /** Suma una Ball a las que haya o la pone detrás, como el juego. False si no cabe. */
-  addBall(item: number): boolean {
+  /** Lo único que da un jefe sin que haga falta son Balls: se suman a las que haya o van detrás, como en el juego. */
+  addBonus(item: number, quantity: number): boolean {
     const { ballPocket } = this.at.program;
     if (!ballPocket) return false;
     const balls = this.pocket(ballPocket);
     const same = balls.find((s) => s.item === item);
-    if (same ? same.quantity >= BALLS_MAX : balls.length >= ballPocket.slots) return false;
-    if (same) same.quantity++;
-    else balls.push({ item, quantity: 1 });
+    if (same ? same.quantity + quantity > BALLS_MAX : balls.length >= ballPocket.slots) return false;
+    if (same) same.quantity += quantity;
+    else balls.push({ item, quantity });
     this.fill(ballPocket, balls);
     return true;
   }
@@ -209,12 +211,6 @@ class Save {
     if (items.some((s) => given.has(s.item))) this.fill(itemPocket, items.filter((s) => !given.has(s.item)));
   }
 
-  holds(c: Condition): boolean {
-    if ('badge' in c) return ((this.badges() >> c.badge) & 1) === 1;
-    if ('item' in c) return this.hasItem(c.item);
-    return 'flag' in c ? this.flag(c.flag) === 1 : this.variable(c.var) >= c.min;
-  }
-
   /** Mete una MT en su bolsillo como el juego: si ya hay, suma; si no, entra; y lo ordena por número. False si no cabe. */
   addTm(item: number): boolean {
     const { tmPocket } = this.at.program;
@@ -228,141 +224,40 @@ class Save {
   }
 }
 
-const bossOf = (b: Boss): StoryBoss => ({ key: b.key, name: b.name });
-
-/**
- * Cuenta como vencido en esta partida. Un líder, solo cuando tiene la medalla: Blanca y Débora la dan más tarde, y una
- * victoria a medias no debe llegar a la pareja (ni volver de ella adelantando la medalla).
- */
-const beatenIn = (save: Save, b: Boss) => save.holds(b.badge ? { badge: b.badge.bit } : b.done!);
-
-/** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
-const changesFor = (save: Save, b: Boss): Changes[] =>
-  [...(b.steps ?? []).filter((step) => !save.holds(step.unless) && (!step.when || save.holds(step.when))), b, b.editions?.[save.edition()!] ?? {}];
-const newItems = (save: Save, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasItem(item));
-
-/** ¿Se le puede dar ya? Los objetos clave y las MO tienen que caber: sin ellos, la historia se atascaría. */
-const readyIn = (save: Save, b: Boss, map: number | null) =>
-  save.bagLooksRight() &&
-  (b.ready ?? []).every((c) => save.holds(c)) && !(map !== null && b.awayFrom.includes(map)) && save.fitsItems(newItems(save, b).map((i) => i.item));
-
-function apply(save: Save, c: Changes): void {
-  for (const f of c.set ?? []) save.setFlag(f);
-  for (const f of c.clear ?? []) save.setFlag(f, false);
-  for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
-  for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
-  if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
-}
-
-/** Lo que falta por preparar de un jefe dado: la escena de la puerta de su sitio, si aún no se ha entrado en él. */
-const pendingIn = (save: Save, b: Boss) => (b.exit && beatenIn(save, b) && save.hasBeaten(b.exit.leader) ? b.exit : null);
-
-/** Le da a la partida lo que trae haber vencido al jefe, y dice qué. */
-function grant(save: Save, b: Boss): string[] {
-  const got: string[] = [];
-  if (b.badge) {
-    save.giveBadge(b.badge.bit);
-    got.push(`la ${b.badge.name}`);
-  }
-  for (const t of b.gym ?? []) save.beat(t);
-  if (b.exit) save.beat(b.exit.leader);
-  const items = newItems(save, b);
-  for (const c of changesFor(save, b)) apply(save, c);
-  for (const { item, name } of items) {
-    save.addItem(item);
-    got.push(name);
-  }
-  if (b.tm && !save.flag(b.tm.flag) && save.addTm(b.tm.item)) {
-    save.setFlag(b.tm.flag);
-    got.push(`la ${b.tm.name}`);
-  }
-  if (b.bonus && save.addBall(b.bonus.item)) got.push(b.bonus.name);
-  return got;
-}
-
 /**
  * `watch`: el mapa en marcha, compartido con los amigos del mapa; sin él (no hay memoria donde escribir) nunca se da nada.
  */
 export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory'>, locate: LocateBlock, program: StoryProgram, tables: StoryTables, watch: FieldWatch | null): Story {
   const layout = layoutOf(program, tables);
-  const trainersIn = (save: Save) => [...tables.trainers].filter(save.hasBeaten);
-  const bossesIn = (save: Save) => tables.bosses.filter((b) => beatenIn(save, b)).map(bossOf);
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
+  const write = (address: number, bytes: Uint8Array) => memory !== undefined && region !== undefined && memory.write(region, address, bytes);
 
-  /** La partida, y en qué mapa está el jugador. Si no se podrá escribir en ella, no se ofrece: emparejarse no serviría. */
-  const open = (): { save: Save; map: number | null } | Unavailable => {
-    // El vigilante solo sabe lo que ha mirado: sin pareja ni amigos en el mapa, nadie más lo haría, y no se sabría nunca
-    // si esta versión se reconoce, o se quedaría con la duda de un mapa a medio cargar.
-    watch?.read();
-    if (!watch || watch.unknown()) return unavailable('En esta versión del juego no se puede escribir en la partida');
-    const view = ctx.memory();
-    if (!view) return unavailable('No hay memoria del juego');
-    const block = locate(view);
-    if (typeof block !== 'number') return block;
-    const save = new Save(view, block, layout);
-    if (!save.fits() || !save.run()) return unavailable('La partida aún no ha empezado o no es de este juego');
-    return { save, map: view.u32(block + program.saveLayout.location) };
-  };
-
-  return {
-    run() {
-      const opened = open();
-      return isUnavailable(opened) ? opened : opened.save.run()!;
-    },
-    beaten() {
-      const opened = open();
-      return isUnavailable(opened) ? opened : bossesIn(opened.save);
-    },
-    trainers() {
-      const opened = open();
-      return isUnavailable(opened) ? opened : trainersIn(opened.save);
+  return gameStory(tables, {
+    // Si no se podrá escribir en la partida, no se ofrece: emparejarse no serviría.
+    open(): { save: Save; map: number | null } | Unavailable {
+      // El vigilante solo sabe lo que ha mirado: sin pareja ni amigos en el mapa, nadie más lo haría, y no se sabría nunca
+      // si esta versión se reconoce, o se quedaría con la duda de un mapa a medio cargar.
+      watch?.read();
+      if (!watch || watch.unknown()) return unavailable('En esta versión del juego no se puede escribir en la partida');
+      const view = ctx.memory();
+      if (!view) return unavailable('No hay memoria del juego');
+      const block = locate(view);
+      if (typeof block !== 'number') return block;
+      const save = new Save(view, block, layout, write);
+      if (!save.fits() || !save.run()) return unavailable('La partida aún no ha empezado o no es de este juego');
+      return { save, map: view.u32(block + program.saveLayout.location) };
     },
     saved() {
-      const opened = open();
-      if (isUnavailable(opened)) return opened;
       const sram = ctx.ports.get(EMULATOR)?.saveRam();
       if (!sram) return unavailable('No se puede leer la partida guardada');
       const view = lastSaved(sram, program);
-      const save = view && new Save(view, 0, layout);
-      const run = save?.run();
-      // Una partida nueva sin guardar: lo que hay en el cartucho es de otra.
-      if (!save || !run || !sameRun(run, opened.save.run()!)) return { beaten: [], trainers: [] };
-      return { beaten: bossesIn(save), trainers: trainersIn(save) };
+      return view && new Save(view, 0, layout);
     },
-    pending() {
-      const opened = open();
-      if (isUnavailable(opened)) return opened;
-      return tables.bosses.flatMap((b) => {
-        const exit = pendingIn(opened.save, b);
-        return exit ? [{ boss: bossOf(b), place: exit.place }] : [];
-      });
-    },
-    boss(key) {
-      const b = tables.bosses.find((x) => x.key === key);
-      return b ? bossOf(b) : null;
-    },
-    catchUp(keys, trainers = []) {
+    free() {
       const field = watch?.read();
-      if (!field || field.busy) return [];
-      const opened = open();
-      if (isUnavailable(opened) || !memory || region === undefined) return [];
-      const { save, map } = opened;
-      if (tables.repairBag) save.repairBag();
-      for (const t of trainers) if (tables.trainers.has(t)) save.beat(t);
-      const gifts: StoryGift[] = [];
-      for (const b of tables.bosses) {
-        if (!keys.includes(b.key) || beatenIn(save, b) || !readyIn(save, b, map)) continue;
-        gifts.push({ boss: bossOf(b), got: grant(save, b) });
-      }
-      for (const b of tables.bosses) {
-        const exit = pendingIn(save, b);
-        if (!exit || exit.map !== map) continue;
-        apply(save, exit);
-        save.beat(exit.leader, false);
-      }
-      save.commit((address, bytes) => memory.write(region, address, bytes));
-      return gifts;
+      return !!field && !field.busy;
     },
-  };
+    ...(tables.repairBag ? { repair: (save) => (save as Save).repairBag() } : {}),
+  });
 }
