@@ -15,6 +15,7 @@ import { partyCare } from './party-care';
 import { partyReader, pokedexReader, positionReader } from './readers';
 import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
+import { createStory } from './story/story';
 import { gameText } from './text';
 import { loadVersions } from './versions';
 import { wideView } from './wide-view';
@@ -28,10 +29,10 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE, STORY,
+  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE,
 ];
 
-/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la cura, el repelente, la panorámica y el texto instantáneo. */
+/** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la historia compartida, la cura, el repelente, la panorámica y el texto instantáneo. */
 export const gen5Engine: EnginePlugin = {
   kind: 'engine',
   games,
@@ -63,6 +64,8 @@ export const gen5Engine: EnginePlugin = {
       // Curar lo hace el juego (ADR 0063), por el mismo camino que los amigos. El repelente (ADR 0065) solo cambia datos.
       ctx.capabilities.provide(PARTY_CARE, !version ? unknown : game && live ? partyCare(ctx, game, version, live, romFile) : noGame, 'engine'),
       ctx.capabilities.provide(REPEL, !version ? unknown : game && live ? gameRepel(game, version, live, romFile) : noGame, 'engine'),
+      // La historia compartida (ADR 0030): lo único que escribe en la partida para que se quede.
+      ctx.capabilities.provide(STORY, !version ? unknown : live ? createStory(ctx, version, { read: live.field, unknown: live.unknown }) : noGame, 'engine'),
       // Más mundo a los lados (ADR 0064): solo cambia un dato de la cámara del mapa.
       ctx.capabilities.provide(WIDE_VIEW, !version ? unknown : game ? wideView(game.memory, game.region, version) : noGame, 'engine'),
       // El texto de golpe (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.

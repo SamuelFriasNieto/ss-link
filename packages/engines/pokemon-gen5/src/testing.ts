@@ -4,6 +4,7 @@ import { program } from './game';
 import { createOverworld as friendsMap } from './overworld/overworld';
 import { readField } from './overworld/field';
 import { saveAt } from './readers';
+import { versionOf } from './testing/travel';
 import { loadVersions } from './versions';
 
 // Ayudas de las herramientas de `tools/` (ADR 0003), con los mismos nombres que en los demás motores. Lo que falta se
@@ -13,7 +14,6 @@ const absent = (what: string) => ({ ausente: `todavía no están hechos ${what} 
 
 const battles = absent('los combates');
 const map = absent('los cambios en el mapa');
-const story = absent('la historia ni los guardados');
 
 export const allowTestTeam = battles;
 export const arriveAt = battles;
@@ -30,12 +30,6 @@ const PLAYER = 0xff;
 const [FIRST, LAST] = [232, 238];
 const ACTOR = { uid: 0x08, sprite: 0x0c, script: 0x14, x: 0x3c, z: 0x40, position: 0x44, task: 0x84 };
 const TILE = 0x10000;
-
-const versionOf = (match: EngineMatch) => {
-  const version = loadVersions().find((v) => v.id === match.versionId);
-  if (!version) throw new Error('No hay datos de ' + match.label);
-  return version;
-};
 
 /**
  * Los personajes que hay en la memoria con un número de esos. No usa el código del motor, para no repetir sus errores: busca
@@ -136,15 +130,8 @@ export const setRepel = map;
 export const travel = map;
 export const watchField = map;
 
-export const bossesNamed = story;
-export const compareSaves = story;
-export const halfIsValid = story;
-export const lastHalf = story;
-export const lastSaved = story;
-export const openBag = story;
-export const POCKET = story;
-export const sceneChecks = story;
-export const storyProgram = story;
+export const storyProgram = battles;
+export { savesTest, storyTest } from './testing/story-test';
 
 /** Las demás herramientas lo usan para combatir, con lo que falta. */
 export const setTeam = battles;

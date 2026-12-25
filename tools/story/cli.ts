@@ -2,11 +2,11 @@ import { runFrames } from '../frames';
 import { testing } from '../engines';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
-// Comprueba con el juego real (HeartGold, SoulSilver, Platino o Diamante) la historia compartida (ADR 0030): que a una partida se le pueden dar
+// Comprueba con el juego real (uno que tenga la historia) la historia compartida (ADR 0030): que a una partida se le pueden dar
 // jefes vencidos por otra, que el juego sigue bien después y que, al guardar y volver a abrirla, siguen ahí. También guarda
 // desde el mismo estado sin dar nada y dándolos, y saca la lista de lo que cambia: solo puede cambiar lo que dan.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story -- <rom> <copia.sav> [--rom-b <rom>] [jefe…] [--capturas <carpeta>] [--plan <plan.json>]
-// Sin jefes, da al primer líder. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
+// Sin jefes, da a uno que está al principio. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
 // igualmente una COPIA.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
@@ -17,9 +17,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
-import { findSaveButton, saveAgain, saveGame, showBag } from './save-game';
+import { findSaveButton, saveAgain, saveGame, showBag, toTheMap } from './save-game';
 
 /** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
 const LIST_ONLY = '--listar';
@@ -43,16 +42,7 @@ if (!savArg) {
 }
 const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
 
-const TO_THE_MAP: unknown = [
-  { wait: 400 },
-  { press: 'START', after: 120 },
-  { press: 'A', after: 120 },
-  { press: 'A', after: 120 },
-  { press: 'A', after: 200 },
-  { press: 'A', after: 300 },
-  { press: 'B', after: 60 },
-];
-const plan: PlanStep[] = parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : TO_THE_MAP);
+const plan: unknown = planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : undefined;
 
 const work = mkdtempSync(join(tmpdir(), 'sslink-historia-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
@@ -69,10 +59,8 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
-  const { bossesNamed, compareSaves, halfIsValid, openBag, POCKET, sceneChecks, storyProgram, testData, travel } = testing(
-    id.match, 'bossesNamed', 'compareSaves', 'halfIsValid', 'openBag', 'POCKET', 'sceneChecks', 'storyProgram', 'testData', 'travel',
-  );
-  const data = testData(id.match);
+  const data = testing(id.match, 'storyTest').storyTest(id.match);
+  const { copies, isValid } = testing(id.match, 'savesTest').savesTest(id.match);
   const storyBoss = required(data.storyBoss);
   if (partner) requireSameProgram(data.program, (await game(resolve(from, partner))).program);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -118,10 +106,7 @@ async function main(): Promise<void> {
     return { bosses: progress.beaten.map((b) => b.key), trainers: progress.trainers };
   };
 
-  for (const step of plan) {
-    if ('wait' in step) run(step.wait);
-    else if ('press' in step) press(step.press, step.frames, step.after);
-  }
+  toTheMap(emu, plan ?? data.toTheMap);
   const me = overworld.self();
   if (isUnavailable(me) || typeof me === 'string') throw new Error(`El plan no ha llegado al mapa: ${typeof me === 'string' ? me : me.reason}`);
   if (listOnly) {
@@ -138,14 +123,13 @@ async function main(): Promise<void> {
     `recién abierta, lo vencido es lo que hay guardado (${inSave().bosses.length} jefes y ${inSave().trainers.length} entrenadores)`,
   );
   const bosses = bossArgs.length ? bossArgs : [storyBoss.key];
-  const program = storyProgram(id.match);
   const outside = required(data.outside);
   if (me.mapId !== outside.map) {
-    travel(emu, program, outside);
+    data.travel(emu, outside);
     run(420);
   }
-  const { reset, resetTrainer } = sceneChecks(emu, program, data);
-  const { trainer } = required(data.roles.approaching);
+  const { reset, resetTrainer } = data.checks(emu);
+  const { trainer } = required(data.trainer);
   for (const boss of bosses) reset(boss);
   resetTrainer(trainer);
   const originallySaved = inSave().bosses;
@@ -179,7 +163,7 @@ async function main(): Promise<void> {
   const without = emu.saveRam()!.slice();
   emu.loadState(start);
   check(savedGiven && savedWithout, 'se guarda dos veces desde el mismo estado: sin dar nada y dando los jefes');
-  const changes = compareSaves(without, given, program, bossesNamed(program, missing));
+  const changes = data.compareSaves(without, given, missing);
   console.log(`      cambia en la partida guardada:${changes.map((c) => `\n        ${c.expected ? ' ' : '!'} ${c.what}`).join('')}`);
   check(changes.some((c) => c.expected) && changes.every((c) => c.expected), 'solo cambia lo que dan los jefes');
 
@@ -194,12 +178,13 @@ async function main(): Promise<void> {
   shot('1-dado');
 
   // La mochila, abierta en el juego y leída por donde dice él.
-  button = showBag(emu, button);
-  shot('1-mochila');
-  const bag = openBag(emu.read('main')!, program.tmPocket.slots);
-  check(bag !== null, 'la mochila se abre');
+  button = showBag(emu, button, data.bagTouch, (n) => shot(`1-mochila-${n}`));
+  if (!data.bagTouch) shot('1-mochila');
+  const bag = data.bag?.(emu);
+  if (data.bag) check(!!bag, 'la mochila se abre');
+  else console.log('      en este juego, lo que enseña la mochila se mira en las capturas 1-mochila');
   if (bag) {
-    const machines = bag(POCKET.machines);
+    const machines = bag.machines;
     const given = gifts.flatMap((g) => g.got).flatMap((x) => /^la MT(\d+)$/.exec(x)?.[1] ?? []).map((n) => 327 + Number(n));
     check(
       given.every((item) => machines.includes(item)),
@@ -208,9 +193,9 @@ async function main(): Promise<void> {
     const surf = gifts.some((g) => g.got.includes('la MO03 (Surf)'));
     if (surf) check(machines.includes(422), 'el juego enseña la MO03 en el bolsillo de las MT');
     const master = gifts.some((g) => g.got.includes('una Master Ball'));
-    if (master) check(bag(POCKET.balls).includes(1), `el juego enseña la Master Ball en su bolsillo (${bag(POCKET.balls).join(', ')})`);
+    if (master) check(bag.balls.includes(1), `el juego enseña la Master Ball en su bolsillo (${bag.balls.join(', ')})`);
     const isMachine = (item: number) => item >= 328 && item <= 427;
-    check(machines.every(isMachine) && !bag(POCKET.key).some(isMachine) && !bag(POCKET.items).some((item) => item >= 428), 'cada objeto está en el bolsillo que le toca');
+    check(machines.every(isMachine) && !bag.key.some(isMachine) && !bag.items.some((item) => item >= 428), 'cada objeto está en el bolsillo que le toca');
   }
   for (let i = 0; i < 3; i++) press(['B'], 6, 90);
 
@@ -226,7 +211,7 @@ async function main(): Promise<void> {
   shot('3-guardada');
   check(missing.every((b) => inSave().bosses.includes(b)), 'una vez guardada la partida, sí');
 
-  // Otra vez, con un entrenador más: el juego usa la otra mitad, y tiene que valer esa.
+  // Otra vez, con un entrenador más: si el juego alterna dos mitades usa la otra, y tiene que valer esa.
   const beatenTrainer = () => {
     const list = story.trainers();
     return !isUnavailable(list) && list.includes(trainer);
@@ -237,7 +222,7 @@ async function main(): Promise<void> {
   }
   check(!inSave().trainers.includes(trainer), 'otro entrenador, sin guardar, no está en el cartucho');
   check(saveGame(emu, saveAgain(button)) && inSave().trainers.includes(trainer) && missing.every((b) => inSave().bosses.includes(b)), 'guardada otra vez, se lee el último guardado');
-  check(program.halves.every((half) => halfIsValid(emu.saveRam()!, half, program)), 'las dos mitades del cartucho valen');
+  check(copies.every((copy) => isValid(emu.saveRam()!, copy)), 'las dos copias del cartucho valen');
 
   const copy = join(work, 'guardada.sav');
   writeFileSync(copy, emu.saveRam()!);

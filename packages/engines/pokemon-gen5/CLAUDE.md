@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen5
 
-Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Cambian el juego `overworld/`, que además ejecuta código en él, y, solo si se piden, la cura (la hace el juego), el repelente, la panorámica y el texto instantáneo; lo demás **solo lee** su memoria.
+Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). Cambian el juego `overworld/`, que además ejecuta código en él, la historia en pareja, que escribe en la partida, y, solo si se piden, la cura (la hace el juego), el repelente, la panorámica y el texto instantáneo; lo demás **solo lee** su memoria.
 
 Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus estructuras valen aquí (ADR 0008). Un motor no importa otro: lo que sea de la consola y sirva a los dos pasa a `system-nds`.
 
@@ -33,6 +33,11 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
   - Sin comprobar: con la C-Gear encendida, y donde hay dos suelos en la misma casilla.
 - `PARTY_CARE` (`party-care.ts`, ADR 0063): la función del juego que cura el equipo está en el código fijo (`0x0201BA50` en `IRAS`, `0x0201BA34` en `IRBS`). Se pide con el `GameCaller` del mapa: pásate siempre por `LiveMap.caller` (`overworld.live`), que espera a que se recoja lo que contesta el juego. Comprobado en los dos: 3 PS, un debilitado envenenado y los PP a 0 pasan a todo al máximo, y queda en el `.sav` al guardar.
 - `REPEL` (`repel.ts`, ADR 0065): la tabla de salvajes cargada está en lo que señala `gamePointer` `+0x1C`, en `+0x810`, igual que en la ROM salvo el bit `0x80` del byte del sitio, que dice que la hay. Los pasos del Repelente son el byte `+0x21B31` de la partida. Lo que se mueve al andar (`effect_encount.c`) usa las tasas 2 y 4, y solo aparece con la primera medalla. Comprobado en los dos juegos: con «todos», nadie en 90 pasos por la hierba ni en una mancha forzada; con «débiles», solo los de nivel igual o mayor; y un estado guardado con «todos» recupera las tasas en otra sesión. Sin comprobar jugando: la hierba oscura, Surf y la Ciudad Negra y el Bosque Blanco, que no tienen tabla en la ROM.
+- **La historia** (`story/`, ADR 0030 y 0053): `STORY`, con las reglas de `gameStory` (familia). Es la única parte que **escribe en la partida a propósito**:
+  - `story.ts`: dónde está cada cosa en la partida (`story` en `game.json`) y cómo la deja el juego. Escribe solo con el mapa en marcha y libre, el que vigila `overworld/`, y solo los trozos que cambian.
+  - `bosses.ts` y `trainers.ts`: dato del juego, sacado de sus guiones e idéntico en los dos. Cómo se leen, en la rama `research/issue-350` (`docs/research/bw-historia.md` y `tools/research/bw-scripts.ts`). Antes de tocar un jefe, lee su guion entero y lo que viene después.
+  - `cartridge.ts` (ADR 0043): el último guardado. 69 bloques, cada uno con su contador y su suma detrás, y un pie con todas; dos copias, en 0 y en `0x24000`.
+  - Un jefe nuevo o cambiado pide pasar `story` y `story-scenes` en los dos juegos (`src/testing/scenes.ts`). Para dar todos de una vez, pásalos **del último al primero**: cada uno prepara lo que pide el suyo.
 - `WIDE_VIEW` (`wide-view.ts`, ADR 0064): `gamePointer` señala el sistema del juego; en `+0x20` está el mapa en marcha (`fieldmap.c`; nulo en combates y pantallas enteras) y en el mapa, `+0xA4`, su cámara (`g3d_camera.c`): tipo, seno, coseno y, en `+0x0C`, la proporción. El mapa la aplica entera en cada fotograma, así que basta con escribir ese dato. Comprobado en ciudades, un interior, Ciudad Porcelana y el Puente Saeta de punta a punta, sin huecos a los lados.
 - `INSTANT_TEXT` (`instant-text.ts`, ADR 0068): tres órdenes de la tarea del texto (`printsys.c`, 0x0201CEFC en `IRAS`), que se buscan por huella en el ARM9. Comprobado con bocadillos, un cartel, el menú de guardar, un combate y estados guardados con la opción al revés. No usa memoria libre.
 - El código lleva los nombres de sus archivos fuente (`fieldmap.c`, `printsys.c`…), que se pasan al reservar memoria: buscar quién usa cada nombre lleva a sus funciones.
@@ -46,4 +51,6 @@ No hace falta tener partida: `tools/headless/plan-blanco-negro.json` la fabrica 
 
 `iconTest` es el equipo inventado con el que `tools/sprites` compara los iconos; el menú de equipo se abre tocando la pantalla. `tools/battle` y `tools/duo-battle` no valen para este motor. `friendsTest` es lo que `tools/overworld` necesita: el amigo aparece junto al cartel de la Ruta 1.
 
-Comprobado en `IRAS` e `IRBS`: `sprites` (24 iconos, píxel a píxel), `headless` (Ruta 1, Pueblo Arcilla, dentro del laboratorio, de vuelta y tras reiniciar), `states`, y una sala de Blanco con Negro. En `IRAS`, además, una sala con SoulSilver y la hora fija de la consola.
+`storyTest` y `savesTest` son lo que necesita `tools/story`. Llevan al jugador a cualquier mapa con el evento de los guiones (`testing/travel.ts`). La bolsa no se lee: mira las capturas `1-mochila`.
+
+Comprobado en `IRAS` e `IRBS`: `saves`, `story` con los 22 jefes, `sprites` (24 iconos, píxel a píxel), `headless` (Ruta 1, Pueblo Arcilla, dentro del laboratorio, de vuelta y tras reiniciar), `states`, y una sala de Blanco con Negro. En `IRAS`, además, una sala con SoulSilver y la hora fija de la consola.
