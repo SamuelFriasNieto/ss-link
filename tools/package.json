@@ -30,6 +30,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "koffi": "^3.4.1",
     "@ss-link/core": "workspace:*",
     "@ss-link/system-nds": "workspace:*",
     "@ss-link/engine-pokemon-gen4": "workspace:*",

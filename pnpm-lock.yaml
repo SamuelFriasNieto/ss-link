@@ -687,6 +687,9 @@ importers:
       '@ss-link/system-nds':
         specifier: workspace:*
         version: link:../packages/systems/nds
+      koffi:
+        specifier: ^3.4.1
+        version: 3.4.1
     devDependencies:
       '@types/node':
         specifier: ^26.6.11

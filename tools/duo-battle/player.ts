@@ -163,7 +163,9 @@ async function main(): Promise<void> {
       }
       case 'state':
         if (o.load) return emu.loadState(state!);
-        return (state = emu.saveState()) !== null;
+        state = emu.saveState();
+        if (state && o.file) writeFileSync(o.file, state);
+        return state !== null;
       case 'moves':
         return pair().moves().map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
       case 'learn': {

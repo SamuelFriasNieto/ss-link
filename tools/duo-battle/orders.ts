@@ -28,8 +28,8 @@ export type Order =
   | { op: 'share'; percent: number }
   /** Guarda la partida con el menú del juego. False si no se ha escrito nada. */
   | { op: 'save-game' }
-  /** Un estado de guardado, en memoria. */
-  | { op: 'state'; load: boolean }
+  /** Un estado de guardado, en memoria. Con `file`, al guardarlo también queda en ese archivo. */
+  | { op: 'state'; load: boolean; file?: string }
   | { op: 'learn'; instead: number | null }
   | { op: 'moves' }
   /** Lo que lee ahora la capacidad `BATTLE` del motor (ADR 0024). */
