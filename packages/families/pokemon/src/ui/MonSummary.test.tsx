@@ -42,6 +42,24 @@ describe('la cabecera', () => {
     expect(screen.getByText('Acero')).toBeTruthy();
   });
 
+  test('uno de Teselia: nombre, tipos y stats base', () => {
+    draw({ ...card, generation: 5, species: 643 });
+    expect(screen.getByText('Reshiram, Nv. 9')).toBeTruthy();
+    expect(screen.getByText('Dragón')).toBeTruthy();
+    expect(screen.getByText('Fuego')).toBeTruthy();
+    expect(cells('At. Esp.')).toContain('150');
+  });
+
+  test('los tipos y el objeto son los de su generación', () => {
+    const { rerender } = draw({ ...card, species: 479, form: 1, item: 137 }); // Rotom Calor
+    expect(screen.getByText('Fantasma')).toBeTruthy();
+    expect(fact('Lleva')).toBe('Carta Hierba');
+    rerender(<MonSummary mon={{ ...card, generation: 5, species: 479, form: 1, item: 137 }} name="Ulu" level={9} sprite={null} id="c" />);
+    expect(screen.queryByText('Fantasma')).toBeNull();
+    expect(screen.getByText('Fuego')).toBeTruthy();
+    expect(fact('Lleva')).toBe('Carta Inicial');
+  });
+
   test('con los tipos ocultos, ni nombre ni color', () => {
     const { container } = draw(card, ['types']);
     expect(screen.queryByText('Volador')).toBeNull();
@@ -83,7 +101,7 @@ describe('los datos', () => {
     draw(card);
     expect(fact('Al derrotarlo')).toBeNull();
     cleanup();
-    draw({ ...card, species: 600 }, [], { evYield: true });
+    draw({ ...card, species: 650 }, [], { evYield: true });
     expect(fact('Al derrotarlo')).toBeNull();
   });
 });

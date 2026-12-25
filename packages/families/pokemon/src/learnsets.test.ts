@@ -22,7 +22,7 @@ test('lo que no hay o falla se contesta también: nadie se queda esperando', asy
   }
 });
 
-test.each([{ species: 0, form: 0 }, { species: 494, form: 0 }, { species: 1.5, form: 0 }, { species: 1, form: -1 }, { species: 1, form: 'x' }])('una petición que no es de un Pokémon se contesta con null, sin leer nada: %o', async (bad) => {
+test.each([{ species: 0, form: 0 }, { species: 650, form: 0 }, { species: 1.5, form: 0 }, { species: 1, form: -1 }, { species: 1, form: 'x' }])('una petición que no es de un Pokémon se contesta con null, sin leer nada: %o', async (bad) => {
   const post = vi.fn();
   const of = vi.fn(async () => [ember]);
   await serveLearnset({ of }, { t: 'learnset', ...bad } as never, post);

@@ -44,6 +44,18 @@ describe('gameNames', () => {
     const items = ['', 'Master Ball'];
     expect(gameNames({ items }).item(1)).toBe('Master Ball');
   });
+
+  // 137 es una carta en la 4.ª generación y otra en la 5.ª: la lista de la ROM propia puede ser de cualquiera de las dos.
+  test('el objeto de un Pokémon de la 5.ª generación, con su nombre en ella aunque la ROM le dé otro', () => {
+    const items = Array.from({ length: 537 }, (_, i) => `ROM ${i}`);
+    const n = gameNames({ items });
+    expect(n.item(137)).toBe('ROM 137');
+    expect(n.item(137, 5)).toBe('Carta Inicial');
+    expect(n.item(234, 5)).toBe('ROM 234');
+    expect(n.item(571, 5)).toBe('Pluma Bella');
+    expect(n.item(571)).toBeNull();
+    expect(n.item(116, 5)).toBe('HidroROM'); // en la 4.ª no se usa, y la ROM lo llena con un relleno
+  });
 });
 
 describe('serveNames', () => {

@@ -43,7 +43,7 @@ export function MonSheet({ mon, hidden = [], names = gameNames(), evYield: gives
         of={[
           shows('nature') ? natureFact(mon.nature) : ['Naturaleza', null],
           ['Habilidad', shows('ability') && !!mon.ability && names.ability(mon.ability)],
-          gives ? evFact(mon.species, mon.form) : ['Al derrotarlo', null],
+          gives ? evFact(mon.species, mon.form, mon.generation) : ['Al derrotarlo', null],
         ]}
       />
       {shows('ivs') && (

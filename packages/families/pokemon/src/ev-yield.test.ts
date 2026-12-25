@@ -28,8 +28,12 @@ describe('puntos de esfuerzo que da una especie de Gen 4', () => {
 
   test('una especie que no es de Gen 4 no tiene', () => {
     expect(evYield(0)).toBeNull();
-    expect(evYield(494)).toBeNull();
+    expect(evYield(650)).toBeNull();
     expect(evYield(1.5)).toBeNull();
+  });
+
+  test('los de una especie de Teselia', () => {
+    expect(evYield(495)).toEqual(s(0, 0, 0, 0, 0, 1)); // Snivy
   });
 });
 

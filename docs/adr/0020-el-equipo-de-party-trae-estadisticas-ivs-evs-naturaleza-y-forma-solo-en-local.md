@@ -22,14 +22,14 @@ El ADR 0015 decidió que los IVs no viajan por la sala.
 
 ## Decisión
 
-- **`PartyMon` crece**, en `packages/families/pokemon/src/gen4/pk4.ts`, con estos campos:
+- **`PartyMon` crece**, en `packages/families/pokemon/src/mon.ts`, con estos campos:
   - `stats`, `ivs` y `evs`: un `StatSet` cada uno (`hp`, `atk`, `def`, `spa`, `spd`, `spe`). `stats.hp` es el máximo de PS, igual que `maxHp`.
-  - `nature`: un número de 0 a 24. En Gen 4 es el PID módulo 25. Va como campo, no se calcula del PID donde se usa, para que una generación que la guarda aparte encaje con el mismo tipo.
+  - `nature`: un número de 0 a 24. En Gen 4 es el PID módulo 25. Va como campo, no se calcula del PID donde se usa, para que una generación que la guarda aparte (la 5.ª) encaje con el mismo tipo.
   - `egg`: si es un huevo. Como en el juego, de un huevo no se enseñan datos.
   - `form`: la forma (0 es la normal). Deoxys, Giratina, Shaymin, Wormadam y Rotom tienen stats base propias en cada forma.
 
   `decodePartyPk4` los lee. `encodePartyPk4` los escribe (salvo la naturaleza, que sale del PID).
-- **Stats base de Gen 4 como dato de la familia:** `baseStats(species, form)` (`src/gen4/base-stats.ts`) lee `data/base-stats-gen4.json`, que genera `scripts/gen-base-stats.mjs` desde la tabla `personal_hgss` de PKHeX. Una forma sin stats propias da las de la especie.
+- **Stats base como dato de la familia:** `baseStats(species, form, generation)` (`src/base-stats.ts`) lee `data/base-stats-gen4.json` o `data/base-stats-gen5.json`, que genera `scripts/gen-base-stats.mjs` desde las tablas `personal_hgss` y `personal_bw` de PKHeX. Una forma sin stats propias da las de la especie.
 - **Naturalezas como dato de la familia:** `natureInfo(n)` (`src/nature.ts`) da el nombre en español y la estadística que sube y la que baja, o `null` en las dos si es neutra.
 - **Solo en local.** Los campos nuevos llegan a la interfaz por el puente de la ventana (`StatusMsg`). **No viajan por la sala:** `toWirePartyMon` sigue copiando solo los campos de `WirePartyMon` y un test lo comprueba. `WirePartyMon`, `WIRE_PROTOCOL` y `FriendState` no cambian.
 - **Ayuda para tests:** `@ss-link/family-pokemon/testing` exporta `partyMon(...)`, que completa un `PartyMon` con valores coherentes con un PK4. No es parte de la API de la app.

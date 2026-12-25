@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Sprite } from '../capabilities';
-import { baseStats, baseStatsTotal } from '../gen4/base-stats';
-import type { MonMove, StatSet } from '../gen4/pk4';
-import { speciesTypes } from '../gen4/types';
+import { baseStats, baseStatsTotal } from '../base-stats';
+import type { MonMove, StatSet } from '../mon';
+import { speciesTypes } from '../types';
 import type { MonField } from '../mon-fields';
 import { type GameNames, gameNames } from '../names';
 import { natureInfo } from '../nature';
@@ -15,7 +15,7 @@ import { MonBanner } from './MonBanner';
  * Lo que dibuja la tarjeta: la especie y el detalle (un `PartyMon` propio, o el `details` de un amigo). `moves`
  * solo los traen los Pokémon propios y los rivales: no viajan por la sala.
  */
-export type MonCard = WireMonDetails & { species: number; item?: number; moves?: readonly MonMove[] };
+export type MonCard = WireMonDetails & { generation?: 5; species: number; item?: number; moves?: readonly MonMove[] };
 
 /** Los nombres de la app, para quien no pasa los de la ROM. */
 const APP_NAMES = gameNames();
@@ -46,7 +46,7 @@ export interface MonHeadProps {
 
 export function MonHead({ mon, name, level, sprite, hidden }: MonHeadProps) {
   return (
-    <MonBanner types={hidden?.includes('types') ? [] : speciesTypes(mon.species, mon.form)} sprite={sprite}>
+    <MonBanner types={hidden?.includes('types') ? [] : speciesTypes(mon.species, mon.form, mon.generation)} sprite={sprite}>
       <p className="mon-card-title">{name}</p>
       <small>{[speciesName(mon.species), !hidden?.includes('level') && `Nv. ${level}`].filter(Boolean).join(', ')}</small>
     </MonBanner>
@@ -78,8 +78,8 @@ export function MonFacts({ mon, hidden, names = APP_NAMES, evYield = false }: Mo
         of={[
           shows('nature') ? natureFact(mon.nature) : ['Naturaleza', null],
           ['Habilidad', shows('ability') && !!mon.ability && names.ability(mon.ability)],
-          ['Lleva', shows('item') && names.item(mon.item ?? 0)],
-          evYield ? evFact(mon.species, mon.form) : ['Al derrotarlo', null],
+          ['Lleva', shows('item') && names.item(mon.item ?? 0, mon.generation)],
+          evYield ? evFact(mon.species, mon.form, mon.generation) : ['Al derrotarlo', null],
         ]}
       />
       <StatTable mon={mon} hidden={hidden} />
@@ -95,7 +95,7 @@ export function StatTable({ mon, hidden }: Pick<MonFactsProps, 'mon' | 'hidden'>
   if (!stats && !ivs && !evs) return null;
   const nature = shows('nature') ? natureInfo(mon.nature) : null;
   const rowClass = (stat: keyof StatSet) => (stat === nature?.up ? 'nat-up' : stat === nature?.down ? 'nat-down' : undefined);
-  const base = baseStats(mon.species, mon.form);
+  const base = baseStats(mon.species, mon.form, mon.generation);
   return (
     <table className="mon-card-table mono">
       <thead>

@@ -8,6 +8,7 @@ import {
   PARTY,
   PLAYER_BATTLE,
   FRIEND_INTERACTION,
+  generationOf,
   parseWirePartyMon,
   pokemonFamily,
   POSITION,
@@ -22,6 +23,7 @@ import {
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
   type LearnsetRequest,
+  type Generation,
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
@@ -64,6 +66,9 @@ function incompatibility(peer: RoomPeer): string | null {
  */
 const playsAnother = (peer: RoomPeer, gameId: string | undefined): boolean =>
   !!gameId && !!peer.game?.versionId && peer.game.versionId.replace(/-[^-]+$/, '') !== gameId;
+
+/** Lo mismo, por su equipo: también de los juegos sin versión reconocida, que son otros seguro si es de otra generación. */
+const ofAnotherGeneration = ({ party, party5 }: FriendState, mine: Generation): boolean => (mine === 5 ? !!party?.length : !!party5?.length);
 
 export const friendPanelLogic: FeaturePlugin = {
   kind: 'feature',
@@ -198,30 +203,35 @@ export const friendPanelLogic: FeaturePlugin = {
       if (found === ASKING && waited++ < WAIT_PLACE) return null;
       waited = 0;
       const place = found === ASKING ? null : found;
+      // Solo los que pasarían la validación de los demás: uno raro estropearía todo nuestro estado para ellos.
+      const mons = isUnavailable(party)
+        ? null
+        : party.mons
+            .slice(0, WIRE_PARTY_MAX)
+            .map((m) => parseWirePartyMon(toWirePartyMon(m)))
+            .filter((m): m is WirePartyMon => m !== null);
+      const gen5 = mons?.some((m) => m.generation === 5);
       return {
         v: FRIEND_STATE_VERSION,
         position: isUnavailable(position) ? null : { protocol: WIRE_PROTOCOL, world: position.world, mapId: position.mapId, x: position.x, y: position.y },
-        // Solo los que pasarían la validación de los demás: uno raro estropearía todo nuestro estado para ellos.
-        party: isUnavailable(party)
-          ? null
-          : party.mons
-              .slice(0, WIRE_PARTY_MAX)
-              .map((m) => parseWirePartyMon(toWirePartyMon(m)))
-              .filter((m): m is WirePartyMon => m !== null),
+        party: gen5 ? null : mons,
+        ...(mons && gen5 ? { party5: mons } : {}),
         ...(place === null ? {} : { place }),
       };
     };
 
+    const generation = generationOf(ctx.rom);
     const view = (peer: RoomPeer): FriendView => {
       const incompatible = incompatibility(peer);
       // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
       const pair = incompatible === null ? duo.view(peer.id) : null;
-      const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(playsAnother(peer, ctx.match?.gameId) ? { otherGame: true as const } : {}), ...(pair ? { duo: pair } : {}) };
-      const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       const got = received.get(peer.id);
+      const another = playsAnother(peer, ctx.match?.gameId) || (typeof got === 'object' && ofAnotherGeneration(got, generation));
+      const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(another ? { otherGame: true as const } : {}), ...(pair ? { duo: pair } : {}) };
+      const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
       if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
       if (got === UNREADABLE) return { ...base, party: { reason: UNREADABLE } };
-      return { ...base, ...(got.place ? { place: got.place } : {}), party: got.party ?? { reason: 'Su equipo no está disponible' } };
+      return { ...base, ...(got.place ? { place: got.place } : {}), party: got.party5 ?? got.party ?? { reason: 'Su equipo no está disponible' } };
     };
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */

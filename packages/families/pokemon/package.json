@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Familia Pokémon: capacidades comunes, códecs de Gen 4, formato de red, búsqueda genérica del equipo e interfaz común (tarjeta de un Pokémon).",
+  "description": "Familia Pokémon: capacidades comunes, códecs de Gen 4 y Gen 5, formato de red, búsqueda genérica del equipo e interfaz común (tarjeta de un Pokémon).",
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing.ts",

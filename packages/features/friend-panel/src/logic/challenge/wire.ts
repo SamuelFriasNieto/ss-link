@@ -1,5 +1,5 @@
 import { isRoomId, withoutHidden } from '@ss-link/core';
-import { type BattleOptions, type BattleResult, parseWirePokemon, type PlayerStatus, type WirePokemon, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
+import { type BattleOptions, type BattleResult, isWireFormat, parseWirePokemon, type PlayerStatus, type WirePokemon, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
 import { type DataMsg, MAX_DATA_CHARS, parseData } from '../duo/wire';
 
 export const CHALLENGE_CHANNEL = 'friend-panel.challenge';
@@ -36,17 +36,18 @@ export function optionsOf(x: unknown): BattleOptions | null {
 }
 
 function statusOf(x: unknown): PlayerStatus | null {
-  if (!record(x) || !token(x.rules) || x.format !== 'pk4' || !money(x.money) || !count(x.fighters) || x.fighters > WIRE_PARTY_MAX) return null;
+  if (!record(x) || !token(x.rules) || !isWireFormat(x.format) || !money(x.money) || !count(x.fighters) || x.fighters > WIRE_PARTY_MAX) return null;
   if (x.busy !== null && (typeof x.busy !== 'string' || !x.busy.length || x.busy.length > 80 || withoutHidden(x.busy) !== x.busy)) return null;
   return { rules: x.rules, format: x.format, money: x.money, fighters: x.fighters, busy: x.busy };
 }
 
+/** Todo el equipo, del mismo formato: un juego solo sabe leer el suyo. */
 export function teamOf(x: unknown): WirePokemon[] | null {
   if (!Array.isArray(x) || !x.length || x.length > WIRE_PARTY_MAX) return null;
   const team: WirePokemon[] = [];
   for (const raw of x) {
     const mon = parseWirePokemon(raw);
-    if (!mon) return null;
+    if (!mon || mon.format !== (team[0] ?? mon).format) return null;
     team.push(mon);
   }
   return team;

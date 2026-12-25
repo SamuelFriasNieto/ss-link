@@ -5,6 +5,8 @@ test('nombres de especies en español', () => {
   expect(speciesName(1)).toBe('Bulbasaur');
   expect(speciesName(152)).toBe('Chikorita');
   expect(speciesName(493)).toBe('Arceus');
+  expect(speciesName(495)).toBe('Snivy');
+  expect(speciesName(649)).toBe('Genesect');
 });
 
 test('especie desconocida', () => {

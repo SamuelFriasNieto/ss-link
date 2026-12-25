@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { PartyMon } from '../gen4/pk4';
-import { speciesTypes } from '../gen4/types';
+import type { PartyMon } from '../mon';
+import { speciesTypes } from '../types';
 import { hidesLearnset, type MonField } from '../mon-fields';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
@@ -21,7 +21,7 @@ if (typeof window !== 'undefined') window.addEventListener('mousemove', (e) => (
 function cardOf(mon: PartyMon | WirePartyMon): MonCard | null {
   if (mon.egg) return null;
   if ('stats' in mon) return mon;
-  return mon.details ? { species: mon.species, item: mon.item, ...mon.details } : null;
+  return mon.details ? { generation: mon.generation, species: mon.species, item: mon.item, ...mon.details } : null;
 }
 
 /**
@@ -108,7 +108,8 @@ export function PartyList({
       {mons.map((mon, i) => {
         const masked = unseen?.includes(i) ?? false;
         const card = masked ? null : cardOf(mon);
-        const item = names.item(mon.item ?? 0);
+        const { generation } = mon;
+        const item = names.item(mon.item ?? 0, generation);
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
         const facts = [shows('level') && `Nv. ${mon.level}`, shows('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
@@ -157,7 +158,7 @@ export function PartyList({
             </span>
             {!mon.egg && (
               <>
-                <TypeTags types={masked || !shows('types') ? [] : speciesTypes(look.species, look.form)} />
+                <TypeTags types={masked || !shows('types') ? [] : speciesTypes(look.species, look.form, generation)} />
                 <span className="mon-life">
                   {!masked && shows('hp') && (
                     <>

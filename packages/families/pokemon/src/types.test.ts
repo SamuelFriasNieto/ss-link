@@ -34,7 +34,22 @@ describe('tipos de cada especie en Gen 4', () => {
     expect(speciesTypes(493, 17)).toEqual(['dark']);
   });
 
-  test('una especie que no es de Gen 4 no los tiene', () => {
-    for (const species of [0, 494, 1.5]) expect(speciesTypes(species)).toEqual([]);
+  test('los de una especie de Teselia, sin decir la generación', () => {
+    expect(speciesTypes(495)).toEqual(['grass']); // Snivy
+    expect(speciesTypes(643)).toEqual(['dragon', 'fire']); // Reshiram
+    expect(speciesTypes(555, 1)).toEqual(['fire', 'psychic']); // Darmanitan modo Daruma
+    expect(speciesTypes(648, 1)).toEqual(['normal', 'fighting']); // Meloetta Danza
+  });
+
+  test('en la 5.ª generación cambian los de algunas formas', () => {
+    expect(speciesTypes(479, 1, 5)).toEqual(['electric', 'fire']); // Rotom Calor
+    expect(speciesTypes(479, 0, 5)).toEqual(['electric', 'ghost']);
+    expect(speciesTypes(493, 9, 5)).toEqual(['fire']); // Arceus: ya no hay «???»
+    expect(speciesTypes(493, 16, 5)).toEqual(['dark']);
+    expect(speciesTypes(35, 0, 5)).toEqual(['normal']); // aún sin Hada
+  });
+
+  test('una especie que no existe no los tiene', () => {
+    for (const species of [0, 650, 1.5]) expect(speciesTypes(species)).toEqual([]);
   });
 });

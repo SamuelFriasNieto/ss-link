@@ -1,7 +1,7 @@
 // Lo que aprende cada especie por nivel y los datos de esos movimientos, de la ROM (ADR 0066): las listas (`wotbl` de pret,
 // un archivo por especie), los datos (`waza_tbl`, 16 bytes por movimiento) y las descripciones, de los textos del juego.
 import type { RomReader } from '@ss-link/core';
-import { decodeMessages, type LearnedMove, type Learnsets, type MoveType } from '@ss-link/family-pokemon';
+import { decodeMessages, type LearnedMove, type Learnsets, MAX_SPECIES, type MoveType } from '@ss-link/family-pokemon';
 import { type Narc, openNarc, romFiles } from '@ss-link/system-nds';
 import type { Game } from '../game';
 
@@ -79,5 +79,6 @@ export function learnsetReader(rom: RomReader, { archives, textFiles }: Pick<Gam
     );
     return learned.filter((m) => m !== null);
   };
-  return { of: (species, form) => read(species, form).catch(() => null) };
+  // Detrás de las especies están las formas: una de la 5.ª generación (de un amigo) no puede salir como una de ellas.
+  return { of: async (species, form) => (species > MAX_SPECIES ? null : read(species, form).catch(() => null)) };
 }

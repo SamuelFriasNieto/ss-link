@@ -194,6 +194,46 @@ describe('friendPanelLogic: lo que se envía', () => {
   });
 });
 
+// ADR 0015: una app anterior descarta el estado entero si no entiende un Pokémon. Con `party` a null ve el resto.
+describe('friendPanelLogic: un equipo de la 5.ª generación', () => {
+  const snivy = partyMon({ generation: 5, pid: 9, species: 495, nickname: 'Snivy', level: 5, hp: 20, maxHp: 20 });
+  const { nature, form, stats, ivs, evs } = snivy;
+  const snivyWire = { generation: 5, pid: 9, species: 495, nickname: 'Snivy', level: 5, hp: 20, maxHp: 20, details: { nature, form, stats, ivs, evs } };
+
+  test('se manda aparte, y en el sitio de siempre va null', () => {
+    const s = setup();
+    s.mine.party = [snivy];
+    s.frames(10);
+    expect(s.sent).toEqual([{ to: '*', msg: { ...state(herePosition, null), party5: [snivyWire] } }]);
+  });
+
+  test('el de un amigo se enseña, y se avisa de que juega a otro juego', () => {
+    const s = setup();
+    s.setPeers([pablo]);
+    s.receive('p1', { ...state(null, null), party5: [snivyWire] });
+    expect(s.last().friends[0]).toMatchObject({ party: [snivyWire], otherGame: true });
+  });
+
+  test.each([
+    ['no es una lista', 'x'],
+    ['más de seis', Array(7).fill(snivyWire)],
+    ['uno que no cuadra', [{ ...snivyWire, species: 650 }]],
+    ['uno de la 4.ª generación', [chikoritaWire]],
+  ])('%s: no se entiende', (_why, party5) => {
+    const s = setup();
+    s.setPeers([pablo]);
+    s.receive('p1', { ...state(null, null), party5 });
+    expect(s.last().friends[0].party).toEqual({ reason: 'Ha enviado datos que no se entienden' });
+  });
+
+  test('uno de la 5.ª en el sitio de los de la 4.ª tampoco se entiende', () => {
+    const s = setup();
+    s.setPeers([pablo]);
+    s.receive('p1', state(null, [snivyWire]));
+    expect(s.last().friends[0].party).toEqual({ reason: 'Ha enviado datos que no se entienden' });
+  });
+});
+
 /** Deja que terminen las lecturas de la ROM que hay en marcha. */
 const settle = () => new Promise((r) => setTimeout(r, 0));
 

@@ -85,3 +85,8 @@ test.each(['heart-gold', 'soul-silver', 'platinum', 'diamond', 'pearl'])('%s dic
   expect(data.archives).toMatchObject({ learnsets: expect.any(String), moves: expect.any(String) });
   expect(data.textFiles!.moveInfo).toBe(data.textFiles!.move - 1);
 });
+
+// Detrás de las especies van las formas: el 496 es Deoxys Ataque.
+test('una especie de la 5.ª generación no tiene lista en estos juegos', async () => {
+  expect(await learnsetReader(romWith({ lists: { 496: list([5, 1]) } }), game).of(496, 0)).toBeNull();
+});

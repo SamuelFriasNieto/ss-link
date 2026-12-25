@@ -1,3 +1,5 @@
+import { encodePartyPk5, toWire } from '@ss-link/family-pokemon';
+import { partyMon } from '@ss-link/family-pokemon/testing';
 import { expect, it } from 'vitest';
 import { FAKE_POINTERS } from '../test/fake-code';
 import { FakeDuelGame, mon } from '../test/fake-duel';
@@ -39,6 +41,8 @@ it('reserva solo el mapa libre y descarta equipos inválidos o insuficientes', a
   const opts = { wager: 1000, exp: false, double: true };
   expect(player.prepare(1, opts, team.slice(0, 1))).toBe(false);
   expect(player.prepare(1, opts, [...team.slice(1), { ...team[0], data: 'mal' }])).toBe(false);
+  const snivy = toWire(encodePartyPk5(partyMon({ pid: 5, species: 495, nickname: 'S', level: 5, hp: 20, maxHp: 20 })), 'pk5');
+  expect(player.prepare(1, opts, [...team, snivy])).toBe(false); // de otra generación
   for (const wager of [-1, 0.5, 1001, NaN]) expect(player.prepare(1, { ...opts, wager }, team)).toBe(false);
   expect(player.prepare(1, opts, team)).toBe(true);
   player.cancel();
