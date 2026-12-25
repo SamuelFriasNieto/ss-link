@@ -44,10 +44,17 @@ const MAX_LEVEL = 100;
  * Las órdenes que dicen quién está en el campo, y dónde van en ellas el Pokémon del campo y el hueco de su equipo. Un salvaje
  * no sale de una Ball: tiene la suya, sin hueco (es el único de su equipo).
  */
-const ORDER = { wild: 2, showAtStart: 3, show: 4, faint: 26 } as const;
+export const ORDER = { wild: 2, showAtStart: 3, show: 4, faint: 26 } as const;
 const AT = { to: 0, battler: 1, order: 4, slot: 16 } as const;
 const TO_CLIENT = 1;
 
+/** La orden que da el retado en ese paquete, o null si no es una: a qué Pokémon del campo y, si es que salga, su hueco. */
+export function orderOf({ from, type, data }: GamePacket): { battler: number; order: number; slot?: number } | null {
+  if (from !== 0 || type !== PACKET.action || data[AT.to] !== TO_CLIENT) return null;
+  const [battler, order] = [data[AT.battler], data[AT.order]];
+  const shows = (order === ORDER.showAtStart || order === ORDER.show) && data.length >= AT.slot + 4;
+  return { battler, order, ...(shows ? { slot: data[AT.slot] } : {}) };
+}
 
 export class Gains {
   /** Hueco del equipo por puesto propio en el campo. */
@@ -84,11 +91,12 @@ export class Gains {
   /** Alguno de los que han salido lleva la Moneda Amuleto o el Incienso Duplo: el premio es el doble. */
   doublesPrize = (): boolean => [...this.sent].some((slot) => [ITEM.amuletCoin, ITEM.luckIncense].includes(this.team[slot]?.item));
 
-  see({ from, type, data }: GamePacket): void {
-    if (from !== 0 || type !== PACKET.action || data[AT.to] !== TO_CLIENT) return;
-    const [battler, order] = [data[AT.battler], data[AT.order]];
+  see(packet: GamePacket): void {
+    const seen = orderOf(packet);
+    if (!seen) return;
+    const { battler, order, slot } = seen;
     if (order === ORDER.wild) this.shown(battler, 0, true);
-    else if ((order === ORDER.showAtStart || order === ORDER.show) && data.length >= AT.slot + 4) this.shown(battler, data[AT.slot]);
+    else if (slot !== undefined) this.shown(battler, slot);
     else if (order === ORDER.faint) this.faints(battler);
   }
 

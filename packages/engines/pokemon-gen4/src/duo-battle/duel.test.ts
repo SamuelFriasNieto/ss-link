@@ -206,6 +206,85 @@ describe('el retado', () => {
   });
 });
 
+describe('un entrenador solo que agota un lado (#317)', () => {
+  const order = (battler: number, what: number, slot = 0) => {
+    const data = new Uint8Array(28);
+    [data[0], data[1], data[2], data[4], data[16]] = [1, battler, 24, what, slot];
+    return { from: 0, type: PACKET.action, data };
+  };
+  const FOUR = [90, 91, 92, 93].map((pid) => mon(pid, { species: 19 }));
+  const teams = () => [g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])];
+  /** El combate está cargado, con los equipos que ha repartido el retado. */
+  const loaded = () => {
+    g.w(FAKE_POINTERS.commands, 0x022e0000);
+    g.w(0x022e0000 + 8, 0x022e1000);
+    g.w(0x022e1000 + 0x68, ...ADDR.parties);
+    const team = (type: number, at: number) => ({ from: 0, type, data: g.bytes(at, PARTY.mons + PARTY.max * PARTY.mon) });
+    duel.exchange([team(31, ADDR.parties[1]), team(32, ADDR.parties[3]), order(1, 4), order(3, 4)]);
+  };
+  const second = () => duel.exchange([order(3, 26), order(3, 4, 1), order(3, 26)]);
+  const start = () => {
+    foes = FOUR;
+    challenged();
+    duel.fightTogether();
+    frames(30);
+    loaded();
+    expect(teams()).toEqual([[90, 91], [92, 93]]);
+  };
+
+  test('el que espera en el otro lado ocupa el sitio de un debilitado del suyo', () => {
+    start();
+    second();
+    expect(teams()).toEqual([[90, 92], [91, 93]]);
+  });
+
+  test('el juego del compañero hace lo mismo con las mismas órdenes', () => {
+    duel.join({ trainers: [20], names: ['Pegaso'] });
+    frames(30);
+    expect(duel.phase()).toBe('fighting');
+    g.setParty(ADDR.parties[1], FOUR.slice(0, 2));
+    g.setParty(ADDR.parties[3], FOUR.slice(2));
+    loaded();
+    second();
+    expect(teams()).toEqual([[90, 92], [91, 93]]);
+  });
+
+  test('un lado de uno crece, y el otro se queda sin él', () => {
+    foes = FOUR.slice(0, 3);
+    challenged();
+    duel.fightTogether();
+    frames(30);
+    loaded();
+    duel.exchange([order(3, 26)]);
+    expect(teams()).toEqual([[90], [92, 91]]);
+  });
+
+  test('con un Pokémon a medio descifrar, espera a que se lea', () => {
+    start();
+    const at = ADDR.parties[1] + PARTY.mons + PARTY.mon;
+    const whole = g.bytes(at, PARTY.mon);
+    g.put(at + 8, new Uint8Array(32));
+    second();
+    expect(teams()).toEqual([[90, 91], [92, 93]]);
+    g.put(at, whole);
+    frames(1);
+    expect(teams()).toEqual([[90, 92], [91, 93]]);
+  });
+
+  test('contra dos entrenadores, cada uno saca solo a los suyos', () => {
+    g.challenge(FOUR.slice(0, 2), 2, (s) => {
+      g.w(s + SETUP.trainerIds + 12, 20);
+      g.setParty(ADDR.parties[3], FOUR.slice(2));
+    });
+    frames(1);
+    duel.fightTogether();
+    frames(30);
+    loaded();
+    second();
+    expect(teams()).toEqual([[90, 91], [92, 93]]);
+  });
+});
+
 describe('con un acompañante de la historia', () => {
   /** Lance, a tu lado, contra Atenea y un recluta. */
   const LANCE = 675;

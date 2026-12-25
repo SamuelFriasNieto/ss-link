@@ -15,6 +15,7 @@ import { addBalls, refundsFor } from './bag';
 import { type CatchSites, catchPatches, findCatchSites, findRoomSite, roomPatch } from './catch';
 import { type Fighter, Gains, type Yield } from './gains';
 import { MAX_MONEY, prizeFor } from './prize';
+import { type Move, Relief } from './relief';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
 import { extras } from './difficulty';
@@ -188,6 +189,9 @@ export class Duel implements DuoBattle {
   /** La experiencia que se ha dejado al juego para cada uno, en el orden de `[...fought, ...joined]`. */
   private written: number[] = [];
   private prize = 0;
+  /** Contra un entrenador solo: quién cambia de lado, y los que faltan por mover. */
+  private relief: Relief | null = null;
+  private readonly moving: Move[] = [];
   private readonly toLearn: DuoMove[] = [];
   /** Lo que queda por hacer con el mapa libre. */
   private readonly chores: (() => Script)[] = [];
@@ -613,6 +617,8 @@ export class Duel implements DuoBattle {
     this.flying = [];
     this.standIn = new StandIn();
     this.pausedAt = null;
+    this.relief = null;
+    this.moving.length = 0;
     this.battlers = false;
     this.touchScreen = false;
     this.catching = false;
@@ -689,6 +695,7 @@ export class Duel implements DuoBattle {
         this.countRoom();
       }
       if (this.gone) this.answerAlone();
+      this.moveFoes();
       this.deliver();
     }
     this.flying.push(...this.outbox);
@@ -706,10 +713,43 @@ export class Duel implements DuoBattle {
       }
       this.standIn.see(p);
       this.gains?.see(p);
+      this.relieve(p);
       if (p.from === this.side) this.flying.shift(); // vuelven en el orden en que salieron
     }
     this.inbox.push(...packets);
     if (packets.length > 0) this.writeGains();
+  }
+
+  /** Un entrenador solo saca a los suyos en los dos lados (#317). Con dos, cada uno a los suyos. */
+  private relieve(p: GamePacket): void {
+    if (this.current?.trainers.length !== 1) return;
+    const move = (this.relief ??= new Relief()).see(p);
+    if (move) this.moving.push(move);
+    this.moveFoes();
+  }
+
+  /** El equipo de ese sitio del campo, en el combate en marcha. */
+  private teamAt(battler: number): number {
+    const battle = this.u32(this.u32(this.code!.commandsPointer) + COMMANDS_OWNER);
+    return this.u32(battle + this.deps.program.battleLayout.player + battler * 4);
+  }
+
+  /** Un Pokémon que el juego tenga a medio descifrar no se mueve: se vuelve a probar en el siguiente fotograma. */
+  private moveFoes(): void {
+    for (let m = this.moving[0]; m; m = this.moving[0]) {
+      const [from, to] = [this.teamAt(m.from), this.teamAt(m.to)];
+      const at = (party: number, slot: number) => party + PARTY.mons + slot * PARTY.mon;
+      // Quien pasa, y el debilitado que se queda en su sitio.
+      const comes = this.read(at(from, m.slot), PARTY.mon);
+      const goes = this.read(at(to, m.how === 'swap' ? m.at : 0), PARTY.mon);
+      if (!comes || !goes || !decodePartyPk4(comes) || !decodePartyPk4(goes)) return;
+      this.write(at(to, m.at), comes);
+      const adds = m.how === 'add';
+      if (adds) this.w32(to + PARTY.count, m.at + 1);
+      if (adds && m.slot === this.u32(from + PARTY.count) - 1) this.w32(from + PARTY.count, m.slot);
+      else this.write(at(from, m.slot), goes);
+      this.moving.shift();
+    }
   }
 
   /** El otro se ha ido: lo de este juego ya no sale, y se contesta aquí mismo. */
@@ -1167,8 +1207,7 @@ export class Duel implements DuoBattle {
 
   /** El rival de ese sitio del campo, del equipo que tiene el combate en marcha. */
   private foeAt(battler: number, slot: number): PartyMon | null {
-    const battle = this.u32(this.u32(this.code!.commandsPointer) + COMMANDS_OWNER);
-    return this.monsAt(this.u32(battle + this.deps.program.battleLayout.player + battler * 4))[slot] ?? null;
+    return this.monsAt(this.teamAt(battler))[slot] ?? null;
   }
 
   /** Deja al código del juego lo que le toca a cada uno. Lo reparte él, en cuanto acaba el combate. */
@@ -1553,7 +1592,7 @@ export class Duel implements DuoBattle {
     this.write(setup + this.deps.program.setup.trainers + 3 * TRAINER_SIZE, this.read(setup + this.deps.program.setup.trainers + TRAINER_SIZE, TRAINER_SIZE)!);
   }
 
-  /** Un entrenador solo reparte su equipo entre los dos lados. */
+  /** Un entrenador solo reparte su equipo entre los dos lados. Si uno se queda sin nadie, `Relief` le pasa a los del otro. */
   private split(setup: number, foes: number, others: number): void {
     const count = this.u32(foes + PARTY.count);
     if (count < 2 || count > PARTY.max) throw new GaveUp();

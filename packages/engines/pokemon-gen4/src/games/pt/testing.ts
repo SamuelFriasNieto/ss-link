@@ -196,6 +196,7 @@ export const pt: TestData = {
     approaching: { trainer: 4, map: 344, x: 201, y: 750, size: 2, walk: 'RIGHT' },
     // El joven Tristan, con un Starly.
     single: { trainer: 1 },
+    many: { trainer: 476 },
     // Cintia, en la Liga.
     defeat: { trainer: 267 },
     // Roco: Geodude, Onix y Cranidos, y de más, Aerodactyl, Nosepass y Larvitar.

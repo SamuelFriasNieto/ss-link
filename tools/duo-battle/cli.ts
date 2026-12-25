@@ -5,6 +5,7 @@
 //   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
+//     relevo: un entrenador solo con muchos Pokémon, al que se le vacía un lado (#317).
 //     salvaje, salvaje-huir y salvaje-perder: los salvajes en pareja (ADR 0050), andando por la hierba de la ruta donde está
 //       guardada la copia. El primero mira también que los dos ganen experiencia y, con un Chikorita delante, que evolucione.
 //     salvaje-capturar (y -lleno, con el equipo de B lleno): los dos con Master Balls. TAPS y TAPS_B son los toques de A y
@@ -341,7 +342,7 @@ async function saveAndReopen(room: Room, a: Player, b: Player, after: Save[]): P
 }
 
 /** Juega por los dos, sin pensar: luchar, el primer movimiento, y a quien se pueda. Si nada avanza, saca a otro. */
-async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>): Promise<boolean> {
+async function fight(room: Room, name: string, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>, target?: () => Point): Promise<boolean> {
   const fighting = () => [room.a, room.b].some((p) => p !== room.left && p.phase === 'fighting');
   // Los centros de los seis huecos del menú del equipo: la columna derecha está algo más abajo que la izquierda.
   const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
@@ -352,7 +353,9 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
     const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
     if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
     if (room.time - last < 400 || (room.left && i % 6 < 5)) {
-      for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) if (fighting()) await room.tap(p);
+      // El último toque es él mismo, por si le ha tocado un movimiento que lo pide.
+      const taps = target ? [[64, 45], [64, 45], target(), [64, 110], [190, 110]] : [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]];
+      for (const p of taps as Point[]) if (fighting()) await room.tap(p);
       // Sin el otro no se sabe si avanza: por si ha entrado en un menú, que puede tener otro encima.
       for (let n = 0; room.left && n < 3; n++) await room.press('B', 40);
     } else {
@@ -369,18 +372,60 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
 type Sides = { foes?: BattleSide[]; player?: BattleSide };
 
 /**
- * Quién ha ido saliendo al campo en cada bando, según `BATTLE`: los dos rivales y tu bando. Sin los ratos sin nadie: el
- * anfitrión no los marca si con ese acaba el combate.
+ * Quién ha ido saliendo al campo en cada bando, según `BATTLE`: los rivales (dos bandos si son dos entrenadores) y el tuyo.
+ * Solo quién entra: cuándo se queda un sitio vacío no lo ven los dos juegos a la vez.
  */
 class Appearances {
   readonly sides: string[][] = [[], [], []];
+  private readonly before: number[][] = [[], [], []];
   constructor(private readonly p: Player) {}
   async look(): Promise<void> {
     const { foes = [], player } = await this.p.ask<Sides>({ op: 'battle' });
     [foes[0], foes[1], player].forEach((side, i) => {
-      const now = side?.active.join() ?? '';
-      if (now && now !== this.sides[i].at(-1)) this.sides[i].push(now);
+      const now = side?.active ?? [];
+      this.sides[i].push(...now.filter((slot) => !this.before[i].includes(slot)).map(String));
+      if (now.length) this.before[i] = now;
     });
+  }
+}
+
+/** Contra un entrenador solo: su equipo es uno, y mientras le quede alguien esperando tiene dos en el campo (#317). */
+class ReliefWatch {
+  private first = '';
+  private last = '';
+  private teams = 0;
+  private moved = false;
+  /** Con un lado vacío y alguien esperando: cuántos quedaban en pie al empezar a estarlo, y cuántos han caído mientras. */
+  private standing: number | null = null;
+  private fell = 0;
+  /** A quién atacar: al del segundo lado (el de la izquierda) mientras haya alguien, para vaciarlo antes que el otro. */
+  target: Point = [64, 45];
+  constructor(private readonly p: Player) {}
+  async look(): Promise<void> {
+    const { foes = [] } = await this.p.ask<Sides>({ op: 'battle' });
+    const [team] = foes;
+    if (!team) return;
+    this.teams = Math.max(this.teams, foes.length);
+    const order = team.mons.map((m) => m.species).join();
+    this.first ||= order;
+    this.moved ||= order !== this.first;
+    const fighting = team.active.filter((slot) => team.mons[slot].hp > 0).length;
+    const second = team.active.some((slot) => slot >= Math.ceil(team.mons.length / 2) && team.mons[slot].hp > 0);
+    this.target = second ? [64, 45] : [190, 45];
+    const waiting = team.mons.filter((m, slot) => m.hp > 0 && !team.active.includes(slot)).length;
+    if (fighting < 2 && waiting > 0) {
+      this.standing ??= fighting + waiting;
+      this.fell = Math.max(this.fell, this.standing - fighting - waiting);
+    } else this.standing = null;
+    const now = team.mons.map((m, slot) => `${team.active.includes(slot) ? '*' : ''}${m.species}:${m.hp}`).join(' ');
+    if (now !== this.last) console.log(`      ${this.p.name}: ${now}`);
+    this.last = now;
+  }
+  check(who: string): void {
+    check(this.teams === 1, `${who} ve un solo equipo rival`);
+    check(this.moved, `${who}: alguno pasa de un lado al otro`);
+    // En el mismo turno puede caer también el del otro lado; otro más ya sería en el siguiente.
+    check(this.fell < 2, `${who}: el lado vacío se ocupa al acabar el turno (caen ${this.fell} mientras tanto, como mucho)`);
   }
 }
 
@@ -454,6 +499,14 @@ async function scenario(name: string): Promise<void> {
       await p.ask({ op: 'set', slot: 0, what: 163, value: 0 });
       await p.ask({ op: 'set', slot: 1, what: 163, value: 1 });
     }
+    if (name === 'relevo') {
+      // Nivel de sobra y los cuatro movimientos, Rayo Hielo (del 54 al 57, y sus PP del 58 al 61): cualquier toque ataca, y
+      // nadie es inmune.
+      for (const p of [a, b]) for (const slot of [0, 1]) {
+        await p.ask({ op: 'exp', slot, exp: 800_000 });
+        for (let i = 0; i < 4; i++) for (const [what, value] of [[54 + i, 58], [58 + i, 15]]) await p.ask({ op: 'set', slot, what, value });
+      }
+    }
     if (name === 'subir') await Promise.all([a, b].map((p) => p.ask({ op: 'exp', exp: CHIKORITA.almost })));
     if (name === 'tope-pareja') {
       for (const p of [a, b]) {
@@ -474,7 +527,7 @@ async function scenario(name: string): Promise<void> {
       }
     await Promise.all([a.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'unbeat', trainers: [SAGE.trainer] }), b.ask({ op: 'rename', money: 77777 })]);
     // Con la misma partida en los dos, el equipo de A también tiene los PID de B: `BATTLE` de B lo daría por suyo.
-    if (name === 'ganar') await b.ask({ op: 'repid' });
+    if (name === 'ganar' || name === 'relevo') await b.ask({ op: 'repid' });
     await a.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing: facingOf(walk) });
     const room = new Room(a, b);
     await room.step(420);
@@ -506,6 +559,7 @@ async function scenario(name: string): Promise<void> {
     if (name === 'perder') await a.ask({ op: 'foes', trainer: required(data.roles.defeat).trainer });
     if (name === 'uno') await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer });
     if (hard) await a.ask({ op: 'foes', trainer: required(data.roles.boss).trainer });
+    if (name === 'relevo') await a.ask({ op: 'foes', trainer: required(data.roles.many).trainer });
     const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
     const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
     const asked = a.challenge;
@@ -554,7 +608,8 @@ async function scenario(name: string): Promise<void> {
       check(!!seen?.player?.mons.length && seen.player.mons.every((m) => mine.has(m.pid)) && !!seen.foes?.length, `B ve el combate con su equipo y el rival: ${JSON.stringify(seen?.player?.mons.map((m) => m.pid) ?? seen)}`);
     }
     const appeared = [new Appearances(a), new Appearances(b)];
-    const look = () => Promise.all(appeared.map((x) => x.look())).then(() => undefined);
+    const reliefs = [new ReliefWatch(a), new ReliefWatch(b)];
+    const look = async () => void (await Promise.all((name === 'relevo' ? reliefs : appeared).map((x) => x.look())));
     if (name === 'ganar') {
       // B cambia a su segundo por su cuenta, mientras A elige: Pokémon, el segundo de la columna derecha, que es la suya, y
       // Cambiar (#315). Se repite hasta que salga: lo que tarda en poderse elegir depende del juego, y en Diamante los
@@ -567,12 +622,13 @@ async function scenario(name: string): Promise<void> {
         await look();
       }
     }
-    const done = await fight(room, name, undefined, name === 'ganar' ? look : undefined);
+    const done = await fight(room, name, undefined, name === 'ganar' || name === 'relevo' ? look : undefined, name === 'relevo' ? () => reliefs[0].target : undefined);
     if (name === 'ganar') {
       const [host, guest] = appeared.map((x) => x.sides);
       check(guest[0].length > 0 && JSON.stringify(guest.slice(0, 2)) === JSON.stringify(host.slice(0, 2)), `los dos ven salir a los mismos rivales: ${JSON.stringify([host.slice(0, 2), guest.slice(0, 2)])}`);
       check(guest[2].slice(0, 2).join() === '0,1', `B ve su propio cambio: ${JSON.stringify(guest[2])}`);
     }
+    if (name === 'relevo') reliefs.forEach((r, i) => r.check('AB'[i]));
     await room.shot(`${name}-acabado`);
     check(done, 'el combate acaba en los dos juegos');
     const won = !hard && name !== 'perder';

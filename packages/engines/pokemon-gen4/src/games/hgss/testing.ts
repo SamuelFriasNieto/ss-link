@@ -120,6 +120,7 @@ export const hgss = {
   roles: {
     approaching: { trainer: 51, map: 155, x: 20, y: 17, size: 3 },
     single: { trainer: 8 },
+    many: { trainer: 264 },
     defeat: { trainer: 260 },
     boss: { trainer: 20, hard: [16, 17, 396, 163], harder: [16, 17, 396, 163, 276, 198] },
     companion: COMPANIONS.guarida,

@@ -24,6 +24,9 @@ export const PACKET = {
   /** El primero de esos: la versión del combate de su juego, que solo sirve para elegir quién lo lleva (`takeIn`). */
   version: 24,
   firstFoes: 29,
+  /** De ellos, los dos equipos: el del primer lado y el del segundo. */
+  foesParty: 31,
+  othersParty: 32,
   lastOwn: 33,
   /**
    * Tipos reservados a ss-link (ADR 0050): van con los del juego, en el mismo orden, pero nunca llegan a él. El retado manda

@@ -20,6 +20,8 @@ import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type P
 export type BattleData = Pick<Game, 'battleLayout' | 'battleContext' | 'battlerData'>;
 /** Cada entrenador ocupa 0x34 bytes; su nombre, 8 caracteres de 16 bits desde +0x14. */
 const TRAINER = { size: 0x34, name: 0x14, chars: 8 } as const;
+/** El número de cada uno, de 16 bits, tanto antes de los entrenadores (HeartGold EU, Platino ES y Diamante ES). */
+const TRAINER_IDS = 12;
 /** Tipos de combate (`BATTLE_TYPE_*` de pret). */
 const TYPE = { trainer: 1, doubles: 2, multi: 8 } as const;
 /** Los combatientes: el jugador es el 0 (y su segundo en un doble, el 2); los rivales, el 1 y el 3. */
@@ -115,7 +117,15 @@ export function readBattle(data: BattleData, view: MemoryView, root: number, pla
   const both = (a: number, b: number, mons: PartyMon[]) => (type & TYPE.doubles ? [...new Set([...slot(a, mons), ...slot(b, mons)])] : slot(a, mons));
   const you = side(me, player, multi ? slot(me, player) : both(PLAYER, PLAYER2, player));
   const others = multi ? fullParty(view, pointerAt(view, root + battleLayout.others)) : null;
-  if (others) return { player: you, kind, foes: [side(FOE, opponent, slot(FOE, opponent)), side(FOE2, others, slot(FOE2, others))] };
+  if (others) {
+    const id = (battler: number) => view.u16(root + battleLayout.trainers - TRAINER_IDS + battler * 2);
+    const [first, second] = [slot(FOE, opponent), slot(FOE2, others)];
+    // Un entrenador solo contra una pareja: su equipo está repartido entre los dos lados, y pasan de uno a otro (#317).
+    if (kind === 'trainer' && id(FOE) && id(FOE) === id(FOE2)) {
+      return { player: you, kind, foes: [side(FOE, [...opponent, ...others], [...first, ...second.map((s) => opponent.length + s)])] };
+    }
+    return { player: you, kind, foes: [side(FOE, opponent, first), side(FOE2, others, second)] };
+  }
   return { player: you, kind, foes: [side(FOE, opponent, both(FOE, FOE2, opponent))] };
 }
 

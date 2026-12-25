@@ -47,6 +47,7 @@ const BATTLERS = 0x022cc4bc;
  * `mine`, el equipo de combate del jugador (+0x68), que el juego cambia durante el combate sin tocar el de la partida.
  * `partner`: el combate es el de tu pareja, como lo ve el invitado; su equipo va en +0x68 y `mine` en +0x70, con
  * capacidad 3 (HeartGold EU, `tools/duo-battle`).
+ * `ids`: el número de cada entrenador, 12 bytes antes de los entrenadores (HeartGold EU, Platino ES y Diamante ES).
  * `bars`: el hueco que enseña la barra de PS de cada combatiente, que en el juego del invitado es lo único al día (#315).
  */
 function ram({
@@ -62,6 +63,7 @@ function ram({
   mine = [chikorita],
   partner = null as ReturnType<typeof partyMon>[] | null,
   bars = null as number[] | null,
+  ids = [0, 0, 0, 0],
 } = {}) {
   const buf = new Uint8Array(MAIN.size);
   const dv = new DataView(buf.buffer);
@@ -77,6 +79,7 @@ function ram({
       dv.setUint32(at(ROOT + 0x34 + i * 4), BATTLERS + i * 0x240, true);
       buf[at(BATTLERS + i * 0x240 + 0x4e)] = slot;
     });
+    ids.forEach((id, i) => dv.setUint16(at(ROOT + 0xa0 + i * 2), id, true));
     names.forEach((name, i) => buf.set(new Uint8Array(encodeText4(name).buffer), at(ROOT + 0xac + i * 0x34 + 0x14)));
     dv.setUint32(at(ROOT + 0x68), PLAYER_PARTY, true);
     dv.setUint32(at(ROOT + 0x6c), ENEMY_PARTY, true);
@@ -223,6 +226,20 @@ describe('readBattle', () => {
       { trainer: 'NICO', active: [1], mons: [{ species: 69 }, { species: 69 }] },
       { trainer: 'EDMOND', active: [0], mons: [{ species: 161 }] },
     ]);
+  });
+
+  test('un entrenador solo contra una pareja, con el equipo en los dos lados: un bando con todos (#317)', () => {
+    const solo = {
+      type: TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi,
+      enemies: [bellsprout(1), bellsprout(2)],
+      others: [sentret, zubat],
+      names: ['', 'PEGASO', '', 'PEGASO'],
+      selected: [0, 1, 0, 1],
+      ids: [0, 20, 0, 20],
+    };
+    expect(readBattle(game, ram(solo), ROOT, pids)?.foes).toMatchObject([{ trainer: 'PEGASO', active: [1, 3], mons: [{ pid: 1 }, { pid: 2 }, { species: 161 }, { species: 41 }] }]);
+    // Dos reclutas se llaman igual, pero son dos.
+    expect(readBattle(game, ram({ ...solo, ids: [0, 20, 0, 21] }), ROOT, pids)?.foes).toHaveLength(2);
   });
 
   test('unos salvajes en pareja (sin el bit de entrenador): dos bandos, sin nombre', () => {

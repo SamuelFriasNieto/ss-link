@@ -68,6 +68,13 @@ describe('encounterPanelLogic', () => {
     expect(seenAlong([nico([0]), nico([1]), nico([0], [sentret, bellsprout])])).toEqual([[[0]], [[0, 1]], [[0]]]);
   });
 
+  test('si los mismos rivales cambian de sitio, cada uno sigue como estaba (#317)', () => {
+    const [a, b, c] = [bellsprout, sentret, hoothoot];
+    expect(seenAlong([nico([0], [a, b, c]), nico([2], [a, b, c]), nico([1], [c, b, a])])).toEqual([[[0]], [[0, 2]], [[0, 1, 2]]]);
+    // Los iguales no se distinguen: siguen desvelados tantos como había.
+    expect(seenAlong([nico([0], [a, a, b]), nico([2], [a, a, b]), nico([0], [b, a, a])])).toEqual([[[0]], [[0, 2]], [[0, 1]]]);
+  });
+
   test('una lectura suelta sin combate no lo borra; el final del combate sí', () => {
     const gone = unavailable('No hay combate');
     expect(seenAlong([nico([0]), nico([1]), gone, nico([1])])).toEqual([[[0]], [[0, 1]], null, [[0, 1]]]);
