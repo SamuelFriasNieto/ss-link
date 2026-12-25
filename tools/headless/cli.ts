@@ -6,7 +6,7 @@ import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, MAP_ITEMS, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { BATTLE, GAME_TEXT, INSTANT_TEXT, MAP_ITEMS, PARTY, POSITION } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -68,10 +68,17 @@ async function main() {
 
   let frames = 0;
   let shown: number | null = null;
+  /** Como la app, se pide en cada fotograma; null mientras el plan no lo nombre. */
+  let instantText: boolean | null = null;
   const run = (n: number) => {
     for (let i = 0; i < n; i++) {
       const view = wide === null ? undefined : session?.ctx.capabilities.get(WIDE_VIEW);
       shown = !view || isUnavailable(view) ? null : view.apply(wide);
+      if (instantText !== null) {
+        const text = session?.ctx.capabilities.get(INSTANT_TEXT);
+        const can = !text || isUnavailable(text) ? text : text.apply(instantText);
+        if (can !== true) throw new Error(`Sin texto instantáneo: ${can?.reason ?? 'sin motor'}`);
+      }
       emu.runFrame(i === n - 1); // solo se dibuja el último, como la app acelerada (ADR 0032)
     }
     frames += n;
@@ -98,6 +105,7 @@ async function main() {
       if (frame) png(join(outDir, `${step.shot}.png`), frame);
       console.log(`${step.shot}: ${game()} | ${await items()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
     }
+    else if ('instantText' in step) instantText = step.instantText;
     else if ('dump' in step) {
       const view = emu.read('main');
       if (view) writeFileSync(join(outDir, `${step.dump}.ram`), view.raw);

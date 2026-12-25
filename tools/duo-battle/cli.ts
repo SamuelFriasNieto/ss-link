@@ -27,6 +27,7 @@
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
 //     solo-app: como solo-niveles, pero con los ajustes pedidos al panel de amigos, como desde Ajustes → Partida (#121).
 //   --velocidad 4   como la app acelerada: el motor se entera de uno de cada 4 fotogramas. No va más deprisa: ya corre sin freno
+//   --texto A   quién juega con el texto instantáneo (ADR 0068): A, B o AB; por defecto, nadie
 //   --capturas <carpeta>   más lento: hay que dibujar            --huellas     solo dice qué funciones encuentra en la ROM A
 // Basta una partida pasada la introducción. Nunca se escribe en los .sav.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -49,6 +50,7 @@ const option = (name: string): string | undefined => {
   return at < 0 ? undefined : args.splice(at, 2)[1];
 };
 const [cases, delayText, shots, speedText] = [option('--casos'), option('--retraso'), option('--capturas'), option('--velocidad')];
+Player.instantText = option('--texto') ?? '';
 const onlyPrints = args.includes('--huellas') && args.splice(args.indexOf('--huellas'), 1).length > 0;
 const [romA, savA, romB = romA, savB = savA] = args.map((a) => resolve(from, a));
 if (!savA) {

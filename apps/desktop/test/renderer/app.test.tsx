@@ -344,10 +344,12 @@ test('Ajustes → Partida lleva los ajustes de las funcionalidades, si hay un ju
   fireEvent.click(screen.getByRole('tab', { name: 'Partida' }));
   expect(screen.getByText('Carga un juego para ver sus ajustes.')).toBeTruthy();
   const { engine } = engineArrives();
-  engine(sessionOf({ features: [{ id: 'exp-share', name: 'Experiencia para el resto del equipo', available: true }] }));
+  engine(sessionOf({ features: [{ id: 'exp-share', name: 'Experiencia para el resto del equipo', available: true }, { id: 'instant-text', name: 'Texto instantáneo', available: true }] }));
   expect(screen.queryByText('Carga un juego para ver sus ajustes.')).toBeNull();
   engine({ t: 'plugin', id: 'exp-share', msg: { percent: 80, reason: null } });
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
+  engine({ t: 'plugin', id: 'instant-text', msg: { on: true, reason: null } });
+  expect(screen.getByLabelText<HTMLInputElement>('Texto instantáneo').checked).toBe(true);
 });
 
 describe('dónde estás, lo primero de la columna', () => {
