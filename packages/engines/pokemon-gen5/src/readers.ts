@@ -4,10 +4,10 @@ import { MAX_SPECIES_GEN5, type PartyMon, type PartyReader, type Pokedex, type P
 import { program } from './game';
 import type { GameVersion } from './versions';
 
-const NO_MEMORY = 'No hay memoria del juego';
+export const NO_MEMORY = 'No hay memoria del juego';
 
 /** Lo que señala el puntero de `at`, o null si aún no señala nada. */
-function follow(view: MemoryView, at: number): number | null {
+export function follow(view: MemoryView, at: number): number | null {
   const to = view.u32(at);
   return to !== null && view.contains(to) ? to : null;
 }

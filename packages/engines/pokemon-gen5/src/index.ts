@@ -3,6 +3,7 @@ import {
   BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
   PLAYER_BATTLE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
+import { battleReader } from './battle';
 import { games } from './game';
 import { ENGINE_ID, identifyGen5 } from './identify';
 import { learnsetReader } from './learnsets';
@@ -18,7 +19,7 @@ const versions = loadVersions();
 
 /** Lo que los demás juegos de la familia ya hacen y este todavía no: se dice, en vez de callar que falta. */
 const NOT_YET: readonly Key<unknown>[] = [
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
   PLAYER_BATTLE, REPEL, STORY, WIDE_VIEW, WILD_ENCOUNTERS,
 ];
 
@@ -41,6 +42,7 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(PARTY, version ? partyReader(ctx, version) : scanParty(ctx), 'engine'),
       ctx.capabilities.provide(POSITION, version ? positionReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(POKEDEX, version ? pokedexReader(ctx, version) : unknown, 'engine'),
+      ctx.capabilities.provide(BATTLE, version ? battleReader(ctx, version) : unknown, 'engine'),
       // De la ROM: no depende de la versión.
       ctx.capabilities.provide(GAME_TEXT, romFile ? gameText(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(SPRITES, romFile ? spriteReader(romFile) : noRom, 'engine'),

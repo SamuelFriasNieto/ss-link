@@ -11,10 +11,31 @@ const TO_GAME = new Map([...FROM_GAME].map(([unit, ch]) => [ch, unit]));
 /** Medio carácter de los de dos palabras (que el juego no usa) o uno propio de su letra, que no está en ninguna otra. */
 const NOT_TEXT = /[\ud800-\uf8ff]/;
 
+/** Con lo que empieza un texto comprimido, como los nombres de los entrenadores: letras de 9 bits seguidas, y 0x1FF al acabar. */
+const PACKED = 0xf100;
+const PACKED_BITS = 9;
+const PACKED_END = 0x1ff;
+
+function unpack(units: Uint16Array): Uint16Array {
+  const text: number[] = [];
+  let bits = 0;
+  let held = 0;
+  for (const u of units.subarray(1)) {
+    bits |= u << held;
+    held += 16;
+    for (; held >= PACKED_BITS; held -= PACKED_BITS, bits >>>= PACKED_BITS) {
+      const letter = bits & PACKED_END;
+      if (letter === PACKED_END) return Uint16Array.from(text);
+      text.push(letter);
+    }
+  }
+  return Uint16Array.from(text);
+}
+
 /** Lo que no se puede enseñar sale como «?»: con un carácter oculto, los demás jugadores descartarían el Pokémon. */
 export function decodeText5(units: Uint16Array): string {
   let s = '';
-  for (const u of units) {
+  for (const u of units[0] === PACKED ? unpack(units) : units) {
     if (u === TERMINATOR || u === 0) break;
     const ch = FROM_GAME.get(u) ?? String.fromCharCode(u);
     s += NOT_TEXT.test(ch) || withoutHidden(ch) !== ch ? '?' : ch;
