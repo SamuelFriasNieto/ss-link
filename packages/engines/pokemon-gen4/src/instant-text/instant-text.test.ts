@@ -1,14 +1,19 @@
 import { isUnavailable, type Memory, type MemoryPart, MemoryView } from '@ss-link/core';
 import { beforeEach, expect, test } from 'vitest';
+import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
+import { SIZE as CAP_SIZE } from '../exp-share/cap';
+import { BLOCK_SIZE as SHARE_SIZE } from '../exp-share/code';
 import { game } from '../game';
+import { CALLER_SIZE } from '../overworld/game-call';
+import { LOOK_SIZE } from '../overworld/follower-look';
 import { fakeText } from '../test/fake-text';
 import { BLOCK_SIZE, buildHook, DATA_AT, findText } from './code';
-import { GameInstantText } from './instant-text';
+import { FROM_END, GameInstantText } from './instant-text';
 
 const RAM = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = fakeText();
 const site = findText(rom)!;
-const BLOCK = 0x023e0000 - 0x7c00;
+const BLOCK = 0x023e0000 - FROM_END;
 const hook = buildHook(site, BLOCK);
 
 let ram: Uint8Array;
@@ -52,6 +57,12 @@ beforeEach(() => {
   put(rom.base, rom.code);
   w32(0x023ffda0, 0x023c0100);
   w32(0x023ffdc4, 0x023e0000);
+});
+
+test('su sitio no pisa el de los demás bloques del motor', () => {
+  const above = [CALLER_SIZE, DUO_SIZE, SHARE_SIZE, LOOK_SIZE, CAP_SIZE].reduce((a, b) => a + b);
+  expect(FROM_END - BLOCK_SIZE).toBeGreaterThanOrEqual(above + 0x10); // el del tope se redondea a 16 bytes
+  expect(FROM_END).toBeLessThanOrEqual(0x8000 - 0x100); // el de hablar con los amigos
 });
 
 test('apagado no toca nada', async () => {

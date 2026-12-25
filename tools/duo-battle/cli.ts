@@ -50,7 +50,12 @@ const option = (name: string): string | undefined => {
   return at < 0 ? undefined : args.splice(at, 2)[1];
 };
 const [cases, delayText, shots, speedText] = [option('--casos'), option('--retraso'), option('--capturas'), option('--velocidad')];
-Player.instantText = option('--texto') ?? '';
+const typing = args.includes('--texto') ? (option('--texto') ?? '') : null;
+if (typing !== null && !/^(A|B|AB)$/.test(typing)) {
+  console.error('--texto tiene que ser A, B o AB');
+  process.exit(1);
+}
+Player.instantText = typing ?? '';
 const onlyPrints = args.includes('--huellas') && args.splice(args.indexOf('--huellas'), 1).length > 0;
 const [romA, savA, romB = romA, savB = savA] = args.map((a) => resolve(from, a));
 if (!savA) {

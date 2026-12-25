@@ -12,7 +12,7 @@ const RETRY_AFTER = 60;
  * Desde el final de la memoria libre. Por encima van el tope de nivel y los demás bloques del motor (0x7a20), y por
  * debajo, desde 0x8000, el de hablar con los amigos (`interaction.ts`).
  */
-const FROM_END = 0x7c00;
+export const FROM_END = 0x7c00;
 
 const NOT_HERE = 'Esta versión del juego no permite el texto instantáneo';
 const NO_ROOM = 'No queda sitio en la memoria del juego para el texto instantáneo';

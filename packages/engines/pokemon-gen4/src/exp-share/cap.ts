@@ -122,7 +122,7 @@ export function clipCode(base: number, table: number, getMon: number, stack: Sta
 
 const MARK = 0x5041434c;
 const TABLE = 0x60;
-const SIZE = 0x820;
+export const SIZE = 0x820;
 /**
  * `cmp r0, #100` y su salto, con otro nivel y contando también a quien lo pasa: `bne` pasa a `blo`, y `beq`, a `bhs`. En los
  * dos casos es la condición dos números más allá, con el mismo destino.
