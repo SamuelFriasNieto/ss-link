@@ -66,7 +66,7 @@ packages/
   systems/nds/               Nintendo DS: memory map, ROM header and its files
   families/pokemon/          what all Pokémon games share: capabilities, Gen 4 codecs, network format
   engines/pokemon-gen4/      HeartGold/SoulSilver, Platinum and Diamond/Pearl: code + versions/*.json (data for each version)
-  engines/pokemon-gen5/      Black/White, for now only what the app reads: team, position, Pokédex, names, icons, level-up moves, the current battle, wild Pokémon and map items
+  engines/pokemon-gen5/      Black/White, for now what the app reads (team, position, Pokédex, names, icons, level-up moves, the current battle, wild Pokémon and map items), widescreen and instant text
   features/status-panel/     your team, with the icons from your ROM (engine logic + React UI)
   features/friend-panel/     friends panel: the teams of the other players in the room, and your partner
   features/friends-on-map/   the other players in the room, walking around in your game
