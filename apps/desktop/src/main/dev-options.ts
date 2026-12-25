@@ -1,5 +1,5 @@
 // Opciones de desarrollo para las pruebas, con una copia de la app o con dos a la vez (tools/coop). La versión publicada las ignora.
-import { SPEEDS } from '../engine/protocol';
+import { RESOLUTIONS, SPEEDS } from '../engine/protocol';
 import { option } from './startup';
 
 /** La sala en la que entrar al abrir. Que el código y el nombre valgan lo comprueba la sala, que es quien sabe explicarlo. */
@@ -18,18 +18,22 @@ export interface DevOptions {
   muted: boolean;
   /** `--speed=5`: la velocidad del juego en esta sesión, sin guardarla en los ajustes. Null si falta o no es de `SPEEDS`. */
   speed: number | null;
+  /** `--resolution=2`: la del dibujado en esta sesión, por encima de la de los ajustes. Null si falta o no es de `RESOLUTIONS`. */
+  resolution: number | null;
 }
 
 export function devOptions(argv: readonly string[], { release }: { release: boolean }): DevOptions {
-  if (release) return { room: null, side: null, muted: false, speed: null };
+  if (release) return { room: null, side: null, muted: false, speed: null, resolution: null };
   const [code, ...name] = option(argv, 'room')?.split(':') ?? [];
   const side = option(argv, 'side');
   const speed = Number(option(argv, 'speed'));
+  const resolution = Number(option(argv, 'resolution'));
   return {
     room: code === undefined ? null : { code, name: name.join(':') },
     side: side === 'left' || side === 'right' ? side : null,
     muted: argv.includes('--muted'),
     speed: SPEEDS.includes(speed) ? speed : null,
+    resolution: RESOLUTIONS.includes(resolution) ? resolution : null,
   };
 }
 

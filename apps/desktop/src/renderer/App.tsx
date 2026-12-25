@@ -105,8 +105,8 @@ export function App() {
   const modal = settingsOpen || !!changing;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ controls, settingsOpen, shownWide, filter: settings.filter });
-  live.current = { controls, settingsOpen: modal, shownWide, filter: settings.filter };
+  const live = useRef({ controls, settingsOpen, shownWide, filter: settings.filter, resolution: settings.resolution });
+  live.current = { controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution };
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -148,7 +148,8 @@ export function App() {
     const camera = new Camera(() => {
       const main = mainScreen(screens.current);
       const canvas = canvases.current[main];
-      return canvas ? { canvas, ratio: live.current.shownWide ?? canvas.width / canvas.height } : null;
+      // Al tamaño de la consola aunque el juego vaya a más: la foto acaba en localStorage.
+      return canvas ? { canvas, ratio: live.current.shownWide ?? canvas.width / canvas.height, size: screens.current[main] } : null;
     });
     const last = new LastGameWatcher((id) => client.channel(id), camera);
     const subs = [
@@ -366,7 +367,7 @@ export function App() {
     setRoomForm(null);
     playing.current = null;
     try {
-      playing.current = await window.sslink.loadRom(path);
+      playing.current = await window.sslink.loadRom(path, live.current.resolution);
       setLastRom(path);
       game.current?.focus();
     } catch (err) {
@@ -506,7 +507,7 @@ export function App() {
                 </>
               ),
             },
-            { id: 'video', label: 'Vídeo', content: <VideoTab filter={settings.filter} wide={settings.wide} canWiden={session && session.canWiden} onChange={change} /> },
+            { id: 'video', label: 'Vídeo', content: <VideoTab resolution={settings.resolution} opened={session && session.resolution} filter={settings.filter} wide={settings.wide} canWiden={session && session.canWiden} onChange={change} /> },
             {
               id: 'controls',
               label: 'Controles',

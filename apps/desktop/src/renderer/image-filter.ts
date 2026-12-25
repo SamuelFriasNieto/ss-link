@@ -2,6 +2,7 @@
 // juego se queda como está, porque de él salen el táctil y la captura de la portada; los que necesitan la tarjeta gráfica
 // (WebGL) dibujan en otro que va encima (`GameView`). Si ella no puede, ese lienzo se esconde y se ve el del juego.
 import type { ScreenArea } from '@ss-link/core';
+import { scaled, scaleOf } from './screen';
 
 /** `smooth` lo hace el navegador al ampliar el lienzo del juego (`style.css`); los demás son los de `SHADERS`. */
 export type ImageFilter = 'smooth' | ShaderFilter;
@@ -13,12 +14,13 @@ void main() {
   gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
 }`;
 
-/** Lo común: `at` es un píxel del juego (fuera de la pantalla, el del borde), e `inGame()`, dónde cae este punto, con la y hacia abajo. */
+/** Lo común: `at` es un píxel de la imagen, que puede tener `scale` por cada uno de la consola (ADR 0070) (fuera de la pantalla, el del borde), e `inGame()`, dónde cae este punto, con la y hacia abajo. */
 const HEAD = `#version 300 es
 precision highp float;
 uniform highp sampler2D game;
 uniform vec2 gameSize;
 uniform vec2 shownSize;
+uniform float scale;
 out vec4 color;
 vec3 at(vec2 p) { return texelFetch(game, ivec2(clamp(p, vec2(0.0), gameSize - 1.0)), 0).rgb; }
 vec2 inGame() { return vec2(gl_FragCoord.x, shownSize.y - gl_FragCoord.y) * gameSize / shownSize; }
@@ -105,15 +107,16 @@ void main() {
  * lugar de mirar si cae o no: así, con una ampliación que no es entera, todas salen iguales.
  */
 const LCD = `${HEAD}
-const float GAP = 0.25;  // lo que ocupa la raya, en píxeles del juego
+const float GAP = 0.25;  // lo que ocupa la raya, en píxeles de la consola
 const float DARK = 0.35; // cuánto oscurece
 
 vec2 gapUntil(vec2 x) { return floor(x) * GAP + max(fract(x) - (1.0 - GAP), 0.0); }
 
 void main() {
   vec2 p = inGame();
-  vec2 dot_ = gameSize / shownSize;
-  vec2 gap = (gapUntil(p + dot_ * 0.5) - gapUntil(p - dot_ * 0.5)) / dot_;
+  vec2 cell = p / scale; // la rejilla es la de la consola, también a más resolución
+  vec2 dot_ = gameSize / shownSize / scale;
+  vec2 gap = (gapUntil(cell + dot_ * 0.5) - gapUntil(cell - dot_ * 0.5)) / dot_;
   vec2 light = 1.0 - DARK * gap;
   color = vec4(at(floor(p)) * light.x * light.y, 1.0);
 }`;
@@ -172,12 +175,12 @@ class Painter {
     canvas.addEventListener('webglcontextrestored', () => this.programs.clear());
   }
 
-  paint(image: ImageData, area: ScreenArea, filter: ShaderFilter): void {
+  paint(image: ImageData, area: ScreenArea, scale: number, filter: ShaderFilter): void {
     const { gl, canvas } = this;
     if (!gl || this.failed.has(filter) || gl.isContextLost()) return void (canvas.hidden = true);
     canvas.hidden = false; // antes de medirlo
     try {
-      this.draw(gl, image, area, filter);
+      this.draw(gl, image, area, scale, filter);
     } catch (err) {
       this.failed.add(filter);
       canvas.hidden = true;
@@ -185,7 +188,7 @@ class Painter {
     }
   }
 
-  private draw(gl: WebGL2RenderingContext, image: ImageData, { x, y, width, height }: ScreenArea, filter: ShaderFilter): void {
+  private draw(gl: WebGL2RenderingContext, image: ImageData, { x, y, width, height }: ScreenArea, scale: number, filter: ShaderFilter): void {
     const { canvas } = this;
     const shown = [canvas.clientWidth, canvas.clientHeight].map((n) => Math.max(1, Math.round(n * window.devicePixelRatio)));
     if (canvas.width !== shown[0]) canvas.width = shown[0]; // ponerlo, aunque sea igual, borra el lienzo
@@ -203,6 +206,7 @@ class Painter {
     gl.useProgram(program);
     gl.uniform2f(gl.getUniformLocation(program, 'gameSize'), width, height);
     gl.uniform2f(gl.getUniformLocation(program, 'shownSize'), shown[0], shown[1]);
+    gl.uniform1f(gl.getUniformLocation(program, 'scale'), scale);
     // De la imagen completa, solo el trozo de esta pantalla.
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, image.width);
     gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x);
@@ -216,11 +220,12 @@ const painters = new WeakMap<HTMLCanvasElement, Painter>();
 
 /** Pinta cada pantalla con su filtro, en los lienzos que van encima de los del juego. Los que aún no existen se dejan. */
 export function paintFiltered(image: ImageData, screens: ScreenArea[], canvases: (HTMLCanvasElement | null)[], filter: ShaderFilter): void {
+  const scale = scaleOf(image, screens);
   screens.forEach((s, i) => {
     const canvas = canvases[i];
     if (!canvas) return;
     let painter = painters.get(canvas);
     if (!painter) painters.set(canvas, (painter = new Painter(canvas)));
-    painter.paint(image, s, filter);
+    painter.paint(image, scaled(s, scale), scale, filter);
   });
 }

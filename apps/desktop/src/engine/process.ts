@@ -19,6 +19,8 @@ export interface EngineConfig {
   system: string;
   saves: string;
   storageRoot: string;
+  /** Una de `RESOLUTIONS`: se fija al arrancar el proceso (ADR 0070). */
+  resolution: number;
 }
 
 export interface HostLike {

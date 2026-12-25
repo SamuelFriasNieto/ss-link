@@ -16,7 +16,7 @@ pnpm build
 pnpm exec electron . --rom="F:/ruta/al/juego.nds" --speed=5 --press=2500:Enter,3500:KeyX --screenshot="$TEMP/ss-link/captura.png" --after=6000
 ```
 
-`--rom` carga la ROM al abrir; `--speed` pone el juego a una velocidad de Opciones (hasta 5) sin cambiar la guardada; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos, que son reales: a 5×, en cada segundo pasan cinco del juego; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
+`--rom` carga la ROM al abrir; `--speed` pone el juego a una velocidad de Opciones (hasta 5) sin cambiar la guardada; `--resolution=2` dibuja al doble de resolución (1, 2 o 3); `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos, que son reales: a 5×, en cada segundo pasan cinco del juego; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
 
 ## Dos jugadores en el mismo PC
 

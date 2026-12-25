@@ -72,6 +72,8 @@ export interface EngineHostDeps {
   schedule?: (tick: () => boolean) => () => void;
   /** El núcleo del emulador y su versión: se apunta en cada estado de guardado, para diagnosticar. */
   coreVersion?: string;
+  /** La resolución pedida y la que hay, con el juego ya cargado (ADR 0070). */
+  resolution?: () => { wanted: number; shown: number };
 }
 
 /**
@@ -277,6 +279,7 @@ export class EngineHost {
         keepsSound: this.pacing !== null,
         screens: plugins.systems.find((s) => s.id === id.rom.systemId)?.screens ?? [],
         canWiden: this.wideView !== null,
+        resolution: this.deps.resolution?.() ?? { wanted: 1, shown: 1 },
         savedAt,
         states: this.states(),
       });

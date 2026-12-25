@@ -1,8 +1,9 @@
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
 // captura imprime lo que lee el motor (mapa, casilla, equipo, combate y objetos del mapa), para comprobar una versión sin abrir la app.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2]
 // Con --panoramica pide 16:9 (ADR 0064) y en cada captura dice qué lleva la imagen: si la lleva, sale apretada a lo ancho.
+// Con --resolucion dibuja con OpenGL a tantas veces la de la consola (ADR 0070), y las capturas salen a ese tamaño.
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
@@ -18,11 +19,12 @@ import { describeBattle, describeGame, describeItems } from './report';
 const from = process.env.INIT_CWD ?? process.cwd();
 const [romPath, savPath, outDir, planPath] = process.argv
   .slice(2)
-  .filter((a) => a !== '--' && a !== '--panoramica')
+  .filter((a) => a !== '--' && a !== '--panoramica' && !a.startsWith('--resolucion='))
   .map((a) => resolve(from, a));
+const resolution = Number(process.argv.find((a) => a.startsWith('--resolucion='))?.split('=')[1] ?? 1);
 const wide = process.argv.includes('--panoramica') ? 16 / 9 : null;
-if (!planPath) {
-  console.error('Uso: pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica]');
+if (!planPath || !Number.isInteger(resolution) || resolution < 1) {
+  console.error('Uso: pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2]');
   process.exit(1);
 }
 
@@ -37,10 +39,11 @@ async function main() {
   const id = await identifyRom(rom, romPath, plugins);
   console.log(`ROM: ${id?.rom.header.gameCode ?? '?'} · ${id?.match ? `${id.match.label} (${id.match.level})` : 'sin motor'} · sha1 ${id?.rom.sha1 ?? '?'}`);
 
-  const emu = new LibretroEmulator(join(root, 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(join(root, 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap, { resolution });
   let frame: VideoFrame | null = null;
   emu.onVideo((f) => (frame = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);
+  if (emu.resolution !== resolution) throw new Error(`Este equipo no puede dibujar a ${resolution}×`);
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);

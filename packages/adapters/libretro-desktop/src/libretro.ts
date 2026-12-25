@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import koffi from 'koffi';
 import { CoreOptions } from './core-options';
-import { AUDIO_VIDEO, ENV, PIXEL_FORMAT } from './libretro-types';
+import type { HardwareRender } from './hidden-gl';
+import { AUDIO_VIDEO, ENV, MEMORY_SYSTEM_RAM, PIXEL_FORMAT } from './libretro-types';
 
 export interface CoreCallbacks {
   video(rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number): void;
@@ -96,6 +97,11 @@ export class LibretroCore {
   private pixelFormat: number = 0; // 0RGB1555 por defecto; el núcleo suele pedir XRGB8888
   private frame: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0);
   private drawing = true;
+  private silent = false;
+  /** Con OpenGL, tras cargar el juego y hasta el primer fotograma: ver `wake`. */
+  private asleep = false;
+  /** Lo que mide la imagen que el núcleo acaba de dibujar con OpenGL y falta por leer. */
+  private rendered: { width: number; height: number } | null = null;
   private romMem: any = null;
   private loaded = false;
   private alive = true;
@@ -105,6 +111,8 @@ export class LibretroCore {
     dirs: { system: string; save: string },
     private readonly cb: CoreCallbacks,
     readonly options = new CoreOptions(),
+    /** Para que el núcleo dibuje con OpenGL (ADR 0070). Sin él, por software. */
+    private readonly hardware: HardwareRender | null = null,
   ) {
     const lib = koffi.load(dllPath);
     const f = (decl: string) => lib.func(decl);
@@ -139,11 +147,11 @@ export class LibretroCore {
     this.fn.setEnvironment(reg((cmd: number, data: any) => this.environment(cmd, data), T.Env));
     this.fn.init();
     this.fn.setVideo(reg((d: any, w: number, h: number, pitch: number) => this.video(d, w, h, Number(pitch)), T.Video));
-    this.fn.setSample(reg((l: number, r: number) => this.cb.audio(Int16Array.of(l, r)), T.Sample));
+    this.fn.setSample(reg((l: number, r: number) => this.audio(Int16Array.of(l, r)), T.Sample));
     this.fn.setBatch(
       reg((d: any, frames: number) => {
         const n = Number(frames);
-        if (d && n > 0) this.cb.audio(koffi.decode(d, koffi.array('int16_t', n * 2, 'Typed')) as Int16Array);
+        if (d && n > 0) this.audio(koffi.decode(d, koffi.array('int16_t', n * 2, 'Typed')) as Int16Array);
         return n;
       }, T.Batch),
     );
@@ -171,6 +179,10 @@ export class LibretroCore {
     this.loaded = true;
     const av: any = {};
     this.fn.avInfo(av);
+    if (this.hardware?.active) {
+      this.hardware.start(av.geometry.base_width, av.geometry.base_height);
+      this.asleep = true;
+    }
     return {
       fps: av.timing.fps,
       sampleRate: av.timing.sample_rate,
@@ -179,14 +191,36 @@ export class LibretroCore {
     };
   }
 
+  /**
+   * Con OpenGL, el núcleo no arranca la consola hasta el primer fotograma, y entonces borra su RAM y le da la partida al
+   * cartucho. Quien vaya a tocar la consola antes necesita ese fotograma: se da aquí, sin imagen ni sonido. Nunca en
+   * `loadGame`, ni al escribir la partida: el juego arrancaría sin ella.
+   */
+  private wake(): void {
+    if (!this.asleep) return;
+    this.silent = true;
+    try {
+      this.runFrame(false);
+    } finally {
+      this.silent = false;
+    }
+  }
+
   /** Con `draw` a false no se prepara la imagen ni se avisa a `video`: el fotograma no se va a ver. */
   runFrame(draw = true): void {
+    this.asleep = false;
     this.drawing = draw;
     this.fn.run();
+    if (!this.rendered) return;
+    // Aquí y no en `video`: allí se está dentro de una llamada del núcleo (ver hidden-gl.ts).
+    const { width, height } = this.rendered;
+    this.rendered = null;
+    this.cb.video(this.hardware!.read(width, height), width, height);
   }
 
   /** Copia de una zona de memoria del núcleo, o de un trozo. 0 = guardado, 2 = RAM principal. Null si no hay o no cabe. */
   memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null {
+    if (id === MEMORY_SYSTEM_RAM) this.wake();
     const ptr = this.fn.memData(id);
     const size = Number(this.fn.memSize(id));
     if (!ptr || !size) return null;
@@ -196,6 +230,7 @@ export class LibretroCore {
 
   /** Escribe en una zona de memoria del núcleo, desde `offset`. Lo que no cabe se descarta. */
   writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean {
+    if (id === MEMORY_SYSTEM_RAM) this.wake();
     const ptr = this.fn.memData(id);
     const size = Number(this.fn.memSize(id));
     if (!ptr || offset >= size) return false;
@@ -206,6 +241,7 @@ export class LibretroCore {
   /** Estado de guardado del núcleo, o null si ahora no puede darlo. El tamaño se pide cada vez: solo vale con la ROM ya cargada. */
   serialize(): Uint8Array | null {
     if (!this.loaded) return null;
+    this.wake();
     const size = Number(this.fn.serializeSize());
     if (!size) return null;
     const mem = koffi.alloc('uint8_t', size);
@@ -219,6 +255,7 @@ export class LibretroCore {
   /** Vuelve a un estado de `serialize`. False si el núcleo lo rechaza. */
   unserialize(data: Uint8Array): boolean {
     if (!this.loaded || data.length === 0) return false;
+    this.wake();
     const mem = koffi.alloc('uint8_t', data.length);
     try {
       writeNative(mem, data);
@@ -230,9 +267,11 @@ export class LibretroCore {
 
   unload(): void {
     if (!this.alive) return;
+    this.hardware?.stop();
     if (this.loaded) this.fn.unloadGame();
     this.loaded = false;
     this.fn.deinit();
+    this.hardware?.dispose();
     if (this.romMem) koffi.free(this.romMem); // la copia de la ROM (128 MiB) ya no la usa nadie
     this.romMem = null;
     for (const p of this.registered) koffi.unregister(p);
@@ -264,14 +303,24 @@ export class LibretroCore {
         // El sonido siempre; la imagen, solo si el fotograma se va a ver. El núcleo propio deja de dibujar el 2D (ADR 0032).
         if (data) koffi.encode(data, 'int', AUDIO_VIDEO.AUDIO | (this.drawing ? AUDIO_VIDEO.VIDEO : 0));
         return !!data;
+      case ENV.SET_HW_RENDER:
+        return this.hardware?.accept(data) ?? false;
       default:
-        return false; // incluye SET_HW_RENDER: solo renderizado por software
+        return false;
     }
+  }
+
+  private audio(samples: Int16Array): void {
+    if (!this.silent) this.cb.audio(samples);
   }
 
   private video(data: any, width: number, height: number, pitch: number): void {
     if (!this.drawing) return; // copiarla y convertirla cuesta más de un 10 % del fotograma
     if (!data) return; // fotograma repetido: la pantalla mantiene el anterior
+    if (this.hardware?.active) {
+      this.rendered = { width, height };
+      return;
+    }
     const need = width * height * 4;
     if (this.frame.length !== need) this.frame = new Uint8ClampedArray(need);
     const src = readNative(data, pitch * height);

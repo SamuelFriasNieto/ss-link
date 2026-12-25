@@ -84,9 +84,17 @@ test('la cámara saca la imagen que se quedó, con su proporción, aunque la pan
   expect(cam.picture()).toEqual({ png: 'cueva 256x192', ratio: 4 / 3 });
 });
 
+test('a más resolución, la foto se guarda al tamaño de la consola: va a localStorage, que es pequeño', () => {
+  fakeCanvas();
+  const cam = new Camera(() => ({ canvas: screenOf('mapa', 512), ratio: 4 / 3, size: { width: 256, height: 192 } }));
+  expect(cam.picture()).toEqual({ png: 'mapa 256x192', ratio: 4 / 3 });
+  cam.keep();
+  expect(cam.picture()).toEqual({ png: 'mapa 256x192', ratio: 4 / 3 });
+});
+
 test('sin imagen guardada, la cámara saca la de ahora; sin pantalla, nada', () => {
   fakeCanvas();
-  expect(new Camera(() => ({ canvas: screenOf('ahora'), ratio: 4 / 3 })).picture()).toEqual({ png: 'ahora', ratio: 4 / 3 });
+  expect(new Camera(() => ({ canvas: screenOf('ahora'), ratio: 4 / 3 })).picture()).toEqual({ png: 'ahora 256x192', ratio: 4 / 3 });
   const none = new Camera(() => null);
   none.keep();
   expect(none.picture()).toBeNull();

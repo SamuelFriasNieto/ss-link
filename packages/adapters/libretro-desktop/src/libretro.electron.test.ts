@@ -74,6 +74,23 @@ test.skipIf(!existsSync(DLL))('con la variable TZ definida, al seguir otra vez a
   expect(out).toContain('vuelve=true');
 }, 40000);
 
+// Con OpenGL (ADR 0070) el núcleo y la app se llaman el uno al otro de formas que en Electron tumbaban el proceso a ratos.
+test.skipIf(!existsSync(DLL))('a más resolución que la consola funciona dentro de Electron', () => {
+  const out = runInElectron((TMP) => `
+    const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
+    const { polygonsRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
+    const emu = new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }], { resolution: 2 });
+    let size = '';
+    emu.onVideo((f) => (size = f.width + 'x' + f.height));
+    emu.load(polygonsRom(4), 'poligonos.nds');
+    for (let i = 0; i < 300; i++) emu.runFrame(i % 3 === 0);
+    process.stdout.write(' resolucion=' + emu.resolution + ' imagen=' + size);
+    emu.unload();
+  `);
+  // Sin OpenGL 4.3, a la de la consola: tampoco puede caerse.
+  expect(out).toMatch(/resolucion=2 imagen=512x768|resolucion=1 imagen=256x384/);
+}, 40000);
+
 /** Ejecuta un programa con el runtime de Electron y devuelve lo que escribe. `TMP`: una carpeta para el núcleo, que crea ahí la suya («melonDS DS»). */
 function runInElectron(program: (TMP: string) => string, env: Record<string, string> = {}): string {
   const TMP = mkdtempSync(join(tmpdir(), 'sslink-'));

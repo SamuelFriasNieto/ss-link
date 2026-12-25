@@ -17,13 +17,14 @@ separateCoreThreads(); // antes de cargar el núcleo, que crea el hilo que dibuj
 runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => {
   if (!existsSync(config.dll)) throw new Error(missingCoreMessage(config.dll, { release: __PRODUCT__ !== null }));
   const system = plugins.systems.find((s) => s.id === 'nds')!;
-  const emulator = new LibretroEmulator(config.dll, { system: config.system, save: config.saves }, system.memoryMap);
+  const emulator = new LibretroEmulator(config.dll, { system: config.system, save: config.saves }, system.memoryMap, { resolution: config.resolution });
   return new EngineHost({
     emulator,
     coreVersion: emulator.coreVersion(),
+    resolution: () => ({ wanted: config.resolution, shown: emulator.resolution }),
     storage: new FsStorage(config.storageRoot),
     plugins,
-    // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, asumible).
+    // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, y 3,5 al triple de resolución).
     post,
     readRom: async (path) => new Uint8Array(await readFile(path)),
     romReader: romFile,
