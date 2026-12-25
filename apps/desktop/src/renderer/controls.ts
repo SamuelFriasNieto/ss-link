@@ -39,7 +39,7 @@ export interface Controls {
   gamepad: Record<Action, number | null>;
 }
 
-/** Los de fábrica. En el mando, por posición, como en una DS: el A es el botón de la derecha. Documentados en el README. */
+/** Los de fábrica. En el mando, por posición, como en una DS: el A es el botón de la derecha. Documentados en docs/jugar.md. */
 export const DEFAULT_CONTROLS: Controls = {
   keyboard: {
     a: 'KeyX',

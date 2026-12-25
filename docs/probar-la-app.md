@@ -1,0 +1,47 @@
+# Probar la app mientras se desarrolla
+
+```bash
+pnpm --filter @ss-link/desktop start
+```
+
+(O abre la app instalada; las dos comparten partidas, así que no pueden estar abiertas a la vez.)
+
+## Sin hacer clic
+
+Opciones de desarrollo (útiles para probar sin hacer clic):
+
+```bash
+cd apps/desktop
+pnpm build
+pnpm exec electron . --rom="F:/ruta/al/juego.nds" --speed=5 --press=2500:Enter,3500:KeyX --screenshot="$TEMP/ss-link/captura.png" --after=6000
+```
+
+`--rom` carga la ROM al abrir; `--speed` pone el juego a una velocidad de Opciones (hasta 5) sin cambiar la guardada; `--press` pulsa teclas (`KeyboardEvent.code`) a esos milisegundos, que son reales: a 5×, en cada segundo pasan cinco del juego; `--screenshot` guarda una captura y el texto de la interfaz (`.txt`) tras `--after` milisegundos y cierra la app (guardando la partida). Si Windows no deja capturar la ventana, la captura es solo del canvas del juego.
+
+## Dos jugadores en el mismo PC
+
+El servidor de salas corre en Cloudflare y lo publica quien mantiene el proyecto (ver `apps/rooms-server/CLAUDE.md`); su dirección va en `apps/desktop/rooms.json`. Sin ella, la app funciona igual pero sin salas.
+
+Para probar con dos instancias en el mismo PC, con un servidor local y **sin tocar tu partida real**:
+
+```bash
+pnpm --filter @ss-link/tools coop
+```
+
+Compila la app, arranca un servidor de salas y abre dos ventanas, una en cada mitad de la pantalla, con el último juego que abriste y ya en la misma sala. La de la derecha va sin sonido. Al cerrar las dos, o con Ctrl+C, se guardan las partidas y se para todo.
+
+- Cada una tiene su partida, en `.pruebas/a` y `.pruebas/b`. La primera vez es una copia de la tuya, y después sigue donde la dejaste. `--reset` vuelve a copiarla y olvida la pareja.
+- `--rom=<rom>` abre otro juego, y `--rom-b=<rom>` uno distinto en la segunda copia, para probar una sala mixta. `--sav-a=<sav>` y `--sav-b=<sav>` dicen de qué partida parte cada una. Para probar la pareja, mejor dos distintas: si no, los dos jugadores son el mismo entrenador.
+- `--speed=5` acelera las dos copias, sin cambiar la velocidad guardada de cada una. Si el PC no llega, bajan solas.
+- El teclado solo llega a la ventana activa.
+
+Lo mismo, a mano:
+
+```bash
+pnpm --filter @ss-link/rooms-server dev                     # servidor local en ws://127.0.0.1:8787
+cd apps/desktop && pnpm build
+pnpm exec electron . --rooms-url=ws://127.0.0.1:8787 --data-dir=../../.pruebas/a
+pnpm exec electron . --rooms-url=ws://127.0.0.1:8787 --data-dir=../../.pruebas/b
+```
+
+`--data-dir` guarda partidas y ajustes en otra carpeta: copia ahí (`<carpeta>/saves/`) una **copia** de tu `.sav`, nunca el original. `--rooms-url` solo acepta un servidor local (`ws://localhost` o `ws://127.0.0.1`), y la app instalada lo ignora. Con la misma carpeta de datos no se pueden abrir dos: la segunda trae al frente la primera.
