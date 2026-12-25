@@ -19,7 +19,10 @@ interface Peer {
   /** A lo sumo un cierre por rival y sesión, independiente del motor y del reto en curso. */
   closed?: { owner: string; n: number; pipe: Acknowledgements };
   last: number;
-  sent?: string;
+  /** Lo último mandado: cuántos aptos, hasta dos, y todo lo demás. */
+  sent?: { fighters: number; rest: string };
+  /** Desde cuándo hay menos aptos de los que se le dijeron. */
+  fewerSince?: number;
 }
 
 interface Attempt {
@@ -32,6 +35,12 @@ interface Attempt {
   retryCopy?: () => void;
   step: 'reserving' | 'outgoing' | 'incoming' | 'accepted' | 'confirmed' | 'prepared' | 'starting' | 'fighting';
 }
+
+/**
+ * Lo que tiene que durar un equipo con menos aptos para avisar de él. Al andar, HG/SS reescribe un momento un Pokémon en
+ * cada paso, y mientras tanto no se puede leer: con uno o dos, serían dos mensajes por casilla a cada jugador de la sala.
+ */
+const FEWER_MS = 500;
 
 const need = (options?: BattleOptions) => options?.double ? 2 : 1;
 const enough = (status: PlayerStatus, options?: BattleOptions) => !status.busy && status.fighters >= need(options);
@@ -77,9 +86,15 @@ export class Challenges {
     const status = this.current && this.current.peer !== id ? { ...mine, busy } : mine;
     // Solo importa si puede jugar individual o doble. HG/SS puede estar leyendo
     // un Pokémon y alternar entre dos y tres aptos cada fotograma (40 mensajes/s por sala).
-    const json = JSON.stringify({ ...status, fighters: Math.min(2, status.fighters) });
-    if (peer.sent === json) return;
-    peer.sent = json;
+    const fighters = Math.min(2, status.fighters);
+    const rest = JSON.stringify({ ...status, fighters: 0 });
+    if (peer.sent?.rest === rest && fighters < peer.sent.fighters) {
+      peer.fewerSince ??= this.deps.now();
+      if (this.deps.now() - peer.fewerSince < FEWER_MS) return;
+    }
+    peer.fewerSince = undefined;
+    if (peer.sent?.rest === rest && peer.sent.fighters === fighters) return;
+    peer.sent = { fighters, rest };
     this.deps.send(id, { v: 1, t: 'ready', source: peer.session, you: id, revision: ++this.revision, status });
   }
 

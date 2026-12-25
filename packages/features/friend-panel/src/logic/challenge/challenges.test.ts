@@ -435,6 +435,29 @@ test('las lecturas transitorias del equipo no saturan la sala ni ocultan un bloq
   expect(mail[0]?.msg).toMatchObject({ status: { busy: 'Menú' } });
 });
 
+test.each([[2, 1], [1, 0]])('al andar, un equipo de %i que un momento parece de %i no manda nada', (all, fewer) => {
+  const { ana, bob, mail, frame, advance } = room();
+  ana.game.info.fighters = all;
+  for (let i = 0; i < 60; i++) frame();
+  for (let step = 0; step < 40; step++) {
+    ana.game.info.fighters = step % 2 ? all : fewer;
+    advance(130);
+    ana.panel.frame();
+  }
+  expect(mail).toEqual([]);
+  expect(bob.panel.reason('ana')).toBeNull();
+});
+
+test('si de verdad queda un Pokémon menos se avisa en menos de un segundo, y al recuperarlo, al momento', () => {
+  const { ana, bob, frame } = room();
+  ana.game.info.fighters = 0;
+  for (let i = 0; i < 60; i++) frame();
+  expect(bob.panel.reason('ana')).toBe('Faltan Pokémon para combatir');
+  ana.game.info.fighters = 2;
+  frame();
+  expect(bob.panel.reason('ana')).toBeNull();
+});
+
 test('si el equipo aún no se puede copiar se reintenta en los siguientes fotogramas de ambos juegos', () => {
   const { ana, bob, deliver, frame } = room();
   ana.game.reserve.mockReturnValueOnce(null);
