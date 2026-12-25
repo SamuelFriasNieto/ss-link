@@ -13,6 +13,12 @@ pnpm --filter @ss-link/rooms-server dev      # servidor local en ws://127.0.0.1:
 pnpm --filter @ss-link/desktop start -- --rooms-url=ws://127.0.0.1:8787
 ```
 
+## Cuánta gente cabe
+
+El tope del plan gratuito es de mensajes: [100.000 peticiones al día](https://developers.cloudflare.com/durable-objects/platform/pricing/), y 20 mensajes recibidos cuentan como una, así que unos dos millones entre todas las salas. Los que salen y los `ping` no cuentan. El tiempo tampoco, mientras el objeto pueda hibernar: no pongas en él temporizadores ni `accept()`.
+
+Medido el 25-12-2026 con dos juegos en una sala local, por jugador y segundo: quieto, casi nada; andando, 11 en SoulSilver y 7,5 en Platino; corriendo, 19 y 13,5. Corriendo sin parar, el tope da para unas 29 horas de jugador al día en SoulSilver y 40 en Platino, sumando a todos. Al pasarlo, las salas dejan de funcionar hasta las 00:00 UTC.
+
 ## Publicar en Cloudflare (lo hace el usuario)
 
 `wrangler` no se instala en el proyecto, por el espacio en disco: se ejecuta con `pnpm dlx` solo al publicar.
