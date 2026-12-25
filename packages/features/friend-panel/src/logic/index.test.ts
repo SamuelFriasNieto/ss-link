@@ -840,9 +840,9 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
   });
 });
 
-function readyRoom(talk: FriendInteraction | null = null) {
+function readyRoom(talk: FriendInteraction | null = null, gameId: string | null = null) {
   const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 500, busy: null };
-  const s = setup({ talk, player: {
+  const s = setup({ gameId, talk, player: {
     status: () => status, reserve: () => null, prepare: () => false, start() {}, cancel() {},
     exchange: () => [], surrender() {}, opponentLeft() {}, outcome: () => null,
   } });
@@ -863,6 +863,33 @@ test('Retar sin interacción respeta el saldo menor y el bloqueo posterior', () 
   expect(s.last().friends[0]?.challenge?.reason).toBe('Menú');
   s.ui({ t: 'challenge-send', id: 'p1', options: { wager: 0, exp: false, double: false } });
   expect(s.challengeSent.at(-1)?.msg).not.toMatchObject({ t: 'offer' });
+});
+
+describe('si cambia a otra generación con su diálogo abierto (#364), se cierra y se puede retar a otro', () => {
+  const gen5 = { ...pablo, game: { ...game, engineId: 'pokemon-gen5' } };
+  const ana = { ...pablo, id: 'p2', name: 'Ana' };
+
+  test('en las opciones de Retar', () => {
+    const s = readyRoom(null, 'soul-silver');
+    s.ui({ t: 'challenge-open', id: 'p1' });
+    s.setPeers([gen5, ana]);
+    expect(s.last().dialog).toBeUndefined();
+    s.ui({ t: 'challenge-open', id: 'p1' });
+    expect(s.last().dialog).toBeUndefined();
+    s.ui({ t: 'challenge-open', id: 'p2' });
+    expect(s.last().dialog).toEqual({ peer: 'p2', step: 'options' });
+  });
+
+  test('en el menú de hablar con él', () => {
+    const talk = { peer: null as string | null, listen: () => true, cancel() { this.peer = null; } };
+    const s = readyRoom(talk, 'soul-silver');
+    talk.peer = 'p1';
+    s.frames(10);
+    expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu' });
+    s.setPeers([gen5, ana]);
+    expect(s.last().dialog).toBeUndefined();
+    expect(talk.peer).toBeNull();
+  });
 });
 
 test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto', () => {

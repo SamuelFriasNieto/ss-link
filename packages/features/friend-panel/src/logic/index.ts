@@ -227,10 +227,16 @@ export const friendPanelLogic: FeaturePlugin = {
     };
 
     const generation = generationOf(ctx.rom);
+    /** Con él solo sirve el chat (#364): lo dice su anuncio o, si le falta el motor, su equipo. */
+    const onlyChat = (peer: RoomPeer): boolean => {
+      const why = incompatible(peer);
+      const got = received.get(peer.id);
+      return why === OTHER_GENERATION || (why === null && typeof got === 'object' && ofAnotherGeneration(got, generation));
+    };
     const view = (peer: RoomPeer): FriendView => {
       const why = incompatible(peer);
       const got = received.get(peer.id);
-      if (why === OTHER_GENERATION || (why === null && typeof got === 'object' && ofAnotherGeneration(got, generation)))
+      if (onlyChat(peer))
         return { id: peer.id, name: peer.name, game: peer.game?.label ?? null, otherGeneration: true, party: { reason: OTHER_GENERATION } };
       // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
       const pair = why === null ? duo.view(peer.id) : null;
@@ -244,6 +250,10 @@ export const friendPanelLogic: FeaturePlugin = {
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
     const publish = () => {
+      // Un diálogo con quien se ha ido, o ya solo tiene el chat, no se queda abierto: no dejaría retar a otro.
+      const canMeet = (id: string) => net.peers().some((p) => p.id === id && !onlyChat(p));
+      if (editing && !canMeet(editing)) editing = null;
+      if (talk?.peer && !canMeet(talk.peer)) talk.cancel();
       const battle = battles.panel();
       const awaits = battles.awaits();
       const pair = duo.panel();
@@ -264,8 +274,6 @@ export const friendPanelLogic: FeaturePlugin = {
     const subs = [
       net.onPeers((peers) => {
         challengePeers(peers);
-        if (editing && !peers.some(p => p.id === editing)) editing = null;
-        if (talk?.peer && !peers.some(p => p.id === talk.peer)) talk.cancel();
         const ids = new Set(peers.map((p) => p.id));
         for (const id of [...received.keys()]) if (!ids.has(id)) received.delete(id);
         for (const peer of peers) {
@@ -349,7 +357,7 @@ export const friendPanelLogic: FeaturePlugin = {
         if (n % READ_EVERY_FRAMES !== 0) return;
         if ((challenges || talk) && net.peers().length) {
           if (talk && !listening) listening = talk.listen();
-          if (talk?.peer && (challenges?.pending() || !net.peers().some(p => p.id === talk.peer))) talk.cancel();
+          if (talk?.peer && challenges?.pending()) talk.cancel();
           publish();
         }
         const next = readMine();
