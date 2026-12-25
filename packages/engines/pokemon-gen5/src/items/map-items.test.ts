@@ -129,6 +129,20 @@ describe('los regalados', () => {
     const scripts = scriptsOf([...give(CANDY), ...setFlag(145), ...TALK, ...give(CANDY), ...setFlag(145), ...END]);
     expect(await here(rom({ events: nothing, scripts }))).toHaveLength(1);
   });
+
+  // La MT82 del gimnasio de Ciudad Caolín: cada edición tiene su líder, con su marca, y la da el mismo guion.
+  test('el mismo, con una marca en cada camino, es uno solo, cogido con cualquiera de ellas', async () => {
+    const scripts = scriptsOf([...give(CANDY), ...setFlag(2425), ...TALK, ...give(CANDY), ...setFlag(2424), ...END]);
+    const taken = async (flags: number[]) => (await here(rom({ events: nothing, scripts }), { map: ROUTE, flags })).map((i) => i.taken);
+    expect(await taken([])).toEqual([false]);
+    expect(await taken([2425])).toEqual([true]);
+    expect(await taken([2424])).toEqual([true]);
+  });
+
+  test('el mismo, de dos personajes con marcas distintas, son dos', async () => {
+    const scripts = scriptsOf([...give(CANDY), ...setFlag(145), ...END], [...give(CANDY), ...setFlag(146), ...END]);
+    expect((await here(rom({ events: nothing, scripts }), { map: ROUTE, flags: [146] })).map((i) => i.taken)).toEqual([false, true]);
+  });
 });
 
 describe('cuándo se sabe', () => {

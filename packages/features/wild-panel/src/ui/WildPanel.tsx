@@ -178,7 +178,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
             ) : (
               found.length === 0 && (
                 <p className="muted">
-                  No sale en ninguna tabla de encuentros. Aquí no están los árboles, la Zona Safari, algunos enjambres, los regalos ni las evoluciones.
+                  No sale en ninguna tabla de encuentros. Aquí no están los árboles, la Zona Safari, el Bosque Blanco, algunos enjambres, los errantes, los regalos ni las evoluciones.
                 </p>
               )
             )}

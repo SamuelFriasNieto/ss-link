@@ -15,7 +15,20 @@ const GROUND = { from: 7000, to: 8000 };
 const HIDDEN = { from: 8000, to: 9000 };
 const within = (script: number, { from, to }: typeof GROUND) => script >= from && script < to;
 
-type RomItem = Omit<MapItem, 'taken'> & { flag: number };
+/** `flags`: se tiene en cuanto esté puesta alguna. `script`: el guion que da un regalo. */
+type RomItem = Omit<MapItem, 'taken'> & { flags: number[]; script?: number };
+
+/** El mismo, en dos carteles o por dos caminos del guion que lo da, es uno solo, aunque cada camino ponga su marca. */
+function merge(items: RomItem[]): RomItem[] {
+  const merged: RomItem[] = [];
+  for (const item of items) {
+    const sameOne = (o: RomItem) => (o.script !== undefined && o.script === item.script) || o.flags.some((f) => item.flags.includes(f));
+    const same = merged.find((o) => o.kind === item.kind && o.item === item.item && sameOne(o));
+    if (same) same.flags = [...new Set([...same.flags, ...item.flags])];
+    else merged.push({ ...item });
+  }
+  return merged;
+}
 const place = (event: MapEvent | undefined) => event?.at ?? { x: null, y: null };
 
 /** Con qué leer los objetos de un mapa, o null si la ROM no los tiene donde debe. */
@@ -41,16 +54,15 @@ async function openItems(rom: RomReader): Promise<((map: number) => Promise<RomI
     const items = [
       ...people.map((p): RomItem | null => {
         const given = within(p.script, GROUND) ? groundItem(ground, p.script - GROUND.from) : null;
-        return given && { kind: 'ball', ...given, ...place(p), flag: p.flag };
+        return given && { kind: 'ball', ...given, ...place(p), flags: [p.flag] };
       }),
       ...signs.map((s): RomItem | null => {
         const given = within(s.script, HIDDEN) ? hiddenItem(hidden, s.script - HIDDEN.from) : null;
-        return given && { kind: 'hidden', ...given, ...place(s) };
+        return given && { kind: 'hidden', item: given.item, count: given.count, ...place(s), flags: [given.flag] };
       }),
-      ...(own ? giftsIn(own, hides) : []).map(({ script, ...given }): RomItem => ({ kind: 'gift', ...given, ...place([...people, ...signs].find((e) => e.script === script)) })),
+      ...(own ? giftsIn(own, hides) : []).map(({ script, flag, ...given }): RomItem => ({ kind: 'gift', ...given, ...place([...people, ...signs].find((e) => e.script === script)), flags: [flag], script })),
     ].filter((i) => i !== null);
-    // El mismo, en dos carteles o por dos caminos del guion, es uno solo.
-    return items.filter((i, n) => items.findIndex((o) => o.kind === i.kind && o.item === i.item && o.flag === i.flag) === n);
+    return merge(items);
   };
 }
 
@@ -73,10 +85,10 @@ export function mapItems(ctx: SessionContext, rom: RomReader, version: GameVersi
       const items = known(map);
       if (!items) return unavailable(items === null ? 'No se pueden leer los objetos de este mapa' : 'Leyendo los objetos del mapa');
       const now: MapItem[] = [];
-      for (const { flag, ...item } of items) {
-        const taken = flagIn(view, version, flag);
-        if (taken === null) return unavailable('No se puede leer la partida');
-        now.push({ ...item, taken });
+      for (const { kind, item, count, x, y, flags } of items) {
+        const set = flags.map((flag) => flagIn(view, version, flag));
+        if (set.includes(null)) return unavailable('No se puede leer la partida');
+        now.push({ kind, item, count, x, y, taken: set.includes(true) });
       }
       return now;
     },
