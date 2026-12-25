@@ -47,8 +47,9 @@ export class MovingWindow {
     for (const part of this.el.children) part.setAttribute('aria-hidden', 'true');
   }
 
-  /** Ajusta el lienzo a lo que ocupa: de 2 a 4 píxeles por cada uno de la consola. */
-  fit(width: number): void {
+  /** Ajusta el lienzo a lo que ocupa: de 2 a 4 píxeles por cada uno de la consola. Al cambiarlo se borra: hay que pintarlo ya. */
+  private fit(): void {
+    const width = this.screen.clientWidth;
     if (!width) return;
     this.width = width;
     const k = clamp(Math.ceil((width * devicePixelRatio) / W), 2, 4);
@@ -131,6 +132,7 @@ export class MovingWindow {
    * ni el clip ni la foto.
    */
   paint(t: number, curtain: number | null, bubbles: readonly Bubble[]): boolean {
+    this.fit();
     const { clips, pen, k, scene, previous } = this;
     let painted: boolean;
     if (curtain !== null) {

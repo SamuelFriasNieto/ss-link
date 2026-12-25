@@ -17,6 +17,8 @@ const PATIENCE = 900;
 /** El primer emote que sale solo, cada cuánto salen los demás y cuánto se espera si quien mira acaba de mandar uno. */
 const [FIRST_EMOTE, EMOTE_EVERY, EMOTE_REST] = [2100, 5600, 9000];
 const ALONE: readonly EmoteId[] = ['heart', 'smile', 'exclamation', 'zzz', 'check'];
+/** Cuándo se queda quieta: si el sistema pide menos movimiento, o si la ventana es tan baja que los capítulos no caben. */
+export const CALM = '(prefers-reduced-motion: reduce), (max-height: 540px)';
 
 export function startLive(): void {
   const root = document.documentElement;
@@ -25,7 +27,6 @@ export function startLive(): void {
 
   const bar = $('.bar');
   const pair = $('.pair');
-  const hint = $('.hint');
   const strip = $('.games');
   const story = $('.story');
   const stage = $('.stage');
@@ -34,6 +35,10 @@ export function startLive(): void {
   const guide = $('.guide');
   const closing = $('.closing');
   const items = Array.from(document.querySelectorAll<HTMLElement>('.chapter'));
+  /** Lo que viene después de la historia. */
+  const after = [guide, $('.join'), $('.faq'), closing];
+  /** Lo de la portada que se desvanece al empezar a bajar. */
+  const fading = [$('.emotes'), $('.hint')];
   const narrow = matchMedia('(max-width: 799px)');
   const slots = { hero: each((side) => $(`.slot.${side}`, pair)), closing: each((side) => $(`.slot.${side}`, closing)) };
 
@@ -79,6 +84,8 @@ export function startLive(): void {
   let stopped = false;
   let place: Place | null = null;
   let chapter: Chapter | null = null;
+  /** De la historia en adelante, lo que se leía en el último fotograma y a qué altura de la pantalla ha de seguir si se queda quieta. */
+  let reading: { part: HTMLElement; top: number } | null = null;
   let enteredAt = 0;
   let cues = new Cues([]);
   /** Han contestado al aviso: no vuelve a salir hasta la siguiente vuelta del clip. */
@@ -133,17 +140,22 @@ export function startLive(): void {
 
   /* ---------- Capítulos ---------- */
 
-  function enter(next: Chapter, t: number): void {
-    const first = chapter === null;
-    chapter = next;
-    enteredAt = t;
+  /** Señala en la lista el capítulo de ahora, o ninguno. */
+  function mark(current: Chapter | null): void {
     for (const item of items) {
-      const on = item.dataset.chapter === next;
+      const on = item.dataset.chapter === current;
       item.classList.toggle('on', on);
       const link = $('h3 a', item);
       if (on) link.setAttribute('aria-current', 'step');
       else link.removeAttribute('aria-current');
     }
+  }
+
+  function enter(next: Chapter, t: number): void {
+    const first = chapter === null;
+    chapter = next;
+    enteredAt = t;
+    mark(next);
     cues = new Cues(CUES[next]);
     answered = false;
     hideNews();
@@ -270,11 +282,19 @@ export function startLive(): void {
       story: { top: storyBox.top, height: storyBox.height },
       closing: closingTop,
     });
+    const telling = scroll.place === 'board' && !scroll.past;
+    reading = telling ? { part: items[CHAPTERS.indexOf(scroll.chapter)], top: bar.offsetHeight } : null;
+    if (scroll.past) {
+      for (const part of after) {
+        const { top } = part.getBoundingClientRect();
+        if (top < viewport / 2) reading = { part, top };
+      }
+    }
     if (scroll.chapter !== chapter) enter(scroll.chapter, t);
     moveTo(scroll.place);
     items.forEach((item, i) => item.style.setProperty('--read', clamp(scroll.progress * items.length - i).toFixed(3)));
     const shown = clamp(1 - scroll.flight * 7);
-    for (const el of [$('.emotes'), hint]) {
+    for (const el of fading) {
       el.style.opacity = String(shown);
       el.style.visibility = shown ? '' : 'hidden';
     }
@@ -299,7 +319,7 @@ export function startLive(): void {
         curtains[side] = curtain(stripBox.top + stripBox.height / 2, r, frame, shift);
       }
       seen = ['towns', 'map'];
-    } else if (place === 'board' && !scroll.past) {
+    } else if (telling) {
       const targets = placeWindows(chapter!, { w: board.clientWidth, h: board.clientHeight }, frame, narrow.matches);
       for (const side of SIDES) {
         const w = windows[side];
@@ -331,7 +351,7 @@ export function startLive(): void {
     cards.rise(narrow.matches ? null : innerHeight);
   }
 
-  /** Se acabó el movimiento: queda la página quieta. */
+  /** Se acabó el movimiento: queda la página quieta. Así mide otra cosa, y al girar un móvil también: se deja a la vista lo que se leía. */
   function quit(): void {
     running = false;
     root.classList.remove('live', 'painted');
@@ -339,6 +359,9 @@ export function startLive(): void {
     reel.remove();
     light.hide();
     cards.rise(null);
+    mark(null);
+    for (const el of fading) el.removeAttribute('style');
+    if (reading) scrollBy({ top: reading.part.getBoundingClientRect().top - reading.top, behavior: 'instant' });
   }
 
   function loop(t: number): void {
@@ -352,19 +375,14 @@ export function startLive(): void {
     }
   }
 
-  const resized = new ResizeObserver((entries) => {
-    for (const { target, contentRect } of entries) for (const side of SIDES) if (windows[side].screen === target) windows[side].fit(contentRect.width);
-  });
+  const calm = matchMedia(CALM);
+  calm.addEventListener('change', () => running && calm.matches && quit());
   addEventListener('resize', () => running && measure());
   for (const type of ['click', 'keydown', 'touchend']) addEventListener(type, () => running && clips.touched(), { passive: true });
 
   clips.load('towns');
   moveTo('hero');
   measure();
-  for (const side of SIDES) {
-    windows[side].fit(windows[side].screen.clientWidth);
-    resized.observe(windows[side].screen);
-  }
   requestAnimationFrame((t) => {
     last = t;
     nextAlone = t + FIRST_EMOTE;

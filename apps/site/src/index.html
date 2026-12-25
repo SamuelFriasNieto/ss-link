@@ -25,11 +25,12 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <script>
-      // Antes de pintar: qué botón toca y si la página se mueve. Si site.js no llega a arrancar, se queda la página quieta.
+      // Antes de pintar: qué botón toca y si la página se mueve (la misma condición que CALM, en live/index.ts). Si site.js no
+      // llega a arrancar, se queda la página quieta.
       (function (root) {
         root.classList.add('js');
         root.dataset.system = /Windows NT/.test(navigator.userAgent) ? 'windows' : 'other';
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) root.classList.add('live');
+        if (!matchMedia('(prefers-reduced-motion: reduce), (max-height: 540px)').matches) root.classList.add('live');
         document.addEventListener('DOMContentLoaded', function () {
           if ('started' in root.dataset) return;
           root.classList.remove('js', 'live');

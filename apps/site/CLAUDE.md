@@ -9,14 +9,15 @@ La web pública (capa `app`, ADR 0068): una sola página estática, sin framewor
 El estado va en `<html>`, y `style.css` se guía por él:
 
 - `js`: hay JavaScript. `data-system` (`windows` u `other`): qué dice y qué hace el botón de descargar.
-- `live`: la página se mueve. La pone el programa del `<head>`, antes de pintar, si el sistema no pide menos movimiento.
+- `live`: la página se mueve. La pone el programa del `<head>`, antes de pintar, si el sistema no pide menos movimiento y los capítulos caben de alto. Esa condición es `CALM` (`live/index.ts`), que la sigue mirando después: está escrita en los dos sitios.
 - `data-started`: `site.js` ha arrancado. Si no aparece, el `<head>` quita lo anterior y queda la quieta.
-- `painted`: las dos ventanas que viajan (`.window.moving`) ya tienen algo pintado y tapan a las quietas, que siguen ahí para los lectores de pantalla.
+- `painted`: las dos ventanas que viajan (`.window.moving`) ya tienen algo pintado. Hasta entonces no se ven; después tapan a las quietas, que siguen ahí para los lectores de pantalla.
 
 Reglas, casi todas con su test:
 
-- Si algo falla mientras se mueve, `quit()` (`live/index.ts`) deja la quieta.
+- Si algo falla mientras se mueve, o si `CALM` empieza a cumplirse (un móvil que se gira), `quit()` (`live/index.ts`) deja la quieta por donde se iba leyendo.
 - Nada se mueve solo con «reducir movimiento» ni después de pulsar el botón de parar.
+- Lo escondido solo con `opacity` lo sigue leyendo un lector de pantalla. Así están, a propósito, las ventanas quietas y los textos de los capítulos; lo que la app enseña encima del juego se esconde con `visibility`.
 - No se pide nada a otros sitios ni se guarda nada del visitante.
 - Los textos se leen en los siete temas: contraste de 4,5 o más.
 - Un clip se pide al acercarse a su escena. La página entera no pasa de 5 MB.
@@ -41,4 +42,4 @@ pnpm --filter @ss-link/site build    # y abre dist/index.html
 pnpm --filter @ss-link/site test
 ```
 
-jsdom no coloca ni pinta: un cambio que se vea se mira en el navegador, en el móvil (360 px) y en el ordenador (1920), y también con «reducir movimiento». Los PR se titulan `chore(site): …`, para que no saquen una versión de la app (ADR 0017).
+Los tests montan la página de verdad (`test/dom.ts`), con sus estilos si hacen falta. Pero jsdom no coloca ni pinta: un cambio que se vea se mira en el navegador, en el móvil (360 px) y en el ordenador (1920), y también con «reducir movimiento». Los PR se titulan `chore(site): …`, para que no saquen una versión de la app (ADR 0017).

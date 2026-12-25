@@ -8,13 +8,13 @@ Para probar ss-link había que llegar al repositorio, buscar la última versión
 
 - **Enseña justo lo que no puede estar en el repositorio:** clips, fotos e iconos del juego (ADR 0035).
 - **La abre cualquiera, con el aparato que tenga.** Aunque falle el programa o no llegue un vídeo, hay que poder leerla y descargar.
-- **La app se publica al unir su PR de versión**, tras pasar los tests de todo el repositorio (ADR 0017). La web no puede ni sacar una versión de la app ni parar una.
+- **La app se publica al unir su PR de versión**, tras pasar los tests de todo el repositorio (ADR 0017). Un cambio en la web no puede sacar una versión de la app. Y los tests de la web se pasan también ahí: no pueden depender de internet, de un navegador ni de los clips, porque pararían la publicación.
 
 ## Decisión
 
 **`apps/site` (`@ss-link/site`) es HTML, CSS y TypeScript con esbuild, sin framework**, a partir del código del prototipo. Se llama `site` porque «web» es aquí la app en el navegador (ADR 0007).
 
-**La página quieta va primero y el movimiento, encima.** `index.html` está entero sin programa: los textos, una foto de cada escena con su descripción y la descarga. El programa pone encima las dos ventanas que viajan, y si no arranca, si falla a medias o si el sistema pide menos movimiento, queda la quieta. Los lectores de pantalla leen siempre la quieta.
+**La página quieta va primero y el movimiento, encima.** `index.html` está entero sin programa: los textos, una foto de cada escena con su descripción y la descarga. El programa pone encima las dos ventanas que viajan, y si no arranca, si falla a medias, si el sistema pide menos movimiento o si la ventana es tan baja que los capítulos no caben (un móvil apaisado), queda la quieta. Los lectores de pantalla leen siempre la quieta.
 
 **Un clip por escena, con los dos juegos juntos.** Cada ventana pinta su mitad en un lienzo. Así van siempre en el mismo instante y el móvil solo reproduce un vídeo.
 

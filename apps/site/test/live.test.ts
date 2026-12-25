@@ -2,20 +2,23 @@
 // La página en marcha, arrancada sobre el HTML de verdad: que cada cosa se encuentre, se mueva de sitio y, si algo falla, quede quieta.
 // jsdom no coloca ni pinta nada, así que las medidas, los lienzos y los vídeos son de mentira.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { startLive } from '../src/live';
-import { $, mountPage } from './dom';
+import { CALM, startLive } from '../src/live';
+import { $, mountPage, mountStyles } from './dom';
 
 const VIEWPORT = 800;
-/** Dónde empieza cada parte de la página y lo que mide de alto. */
-const LAYOUT: Record<string, [top: number, height: number]> = { pair: [330, 460], games: [900, 100], story: [1000, VIEWPORT * 4.4], guide: [4600, 900], cards: [5000, 500], closing: [7000, 600] };
+/** Dónde empieza cada parte de la página, por su clase o su id, y lo que mide de alto. */
+type Layout = Record<string, [top: number, height: number]>;
+const LAYOUT: Layout = { pair: [330, 460], games: [900, 100], story: [1000, VIEWPORT * 4.4], board: [1060, 680], guide: [4600, 900], cards: [5000, 500], join: [5500, 700], faq: [6200, 800], closing: [7000, 600] };
+let layout = LAYOUT;
+const boxOf = (el: Element) => Object.entries(layout).find(([name]) => el.id === name || el.classList.contains(name))?.[1];
 /** Cuánto hay que bajar para estar en mitad de un capítulo (0 a 3). */
 const inChapter = (i: number) => 1000 + VIEWPORT * 3.4 * ((i + 0.5) / 4);
 
 let now = 0;
 let frames: FrameRequestCallback[] = [];
 let drawn: string[] = [];
-/** De dónde sale lo que se pinta: una foto, un vídeo o, en el mosaico, un lienzo diminuto. */
-let sources: unknown[] = [];
+/** Cada imagen pintada: en qué lienzo y lo que medía entonces, de dónde sale (una foto, un vídeo o, en el mosaico, un lienzo diminuto) y los recortes. */
+let draws: { on: HTMLCanvasElement; width: number; image: Element; from: number[]; to: number[] }[] = [];
 let failing = false;
 const videos = () => vi.mocked(HTMLMediaElement.prototype.play).mock.instances as unknown as HTMLVideoElement[];
 
@@ -36,30 +39,38 @@ const photosArrive = () => {
   for (const img of document.querySelectorAll('img')) Object.defineProperties(img, { complete: { value: true, configurable: true }, naturalWidth: { value: 2048, configurable: true } });
 };
 const windowIn = (place: string) => document.querySelectorAll(`${place} .window.moving`).length;
+/** Lo que pinta la ventana de `side` en el fotograma siguiente. */
+const nextFrame = (side: string) => {
+  draws = [];
+  run(16);
+  return draws.filter((d) => d.on === $(`.window.moving.${side} canvas`));
+};
 
 beforeEach(() => {
   mountPage();
   document.documentElement.classList.add('js', 'live');
-  [now, frames, drawn, sources, failing] = [0, [], [], [], false];
+  [now, frames, drawn, draws, failing] = [0, [], [], [], false];
+  layout = LAYOUT;
   Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
 
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.stubGlobal('requestAnimationFrame', (f: FrameRequestCallback) => frames.push(f));
-  vi.stubGlobal('ResizeObserver', class { observe() {} });
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} }));
   vi.stubGlobal('scrollTo', vi.fn());
-  const pen = new Proxy({} as Record<string, unknown>, {
-    get: (of, name: string) =>
-      of[name] ??
-      ((...args: unknown[]) => {
-        if (name === 'drawImage' && failing) throw new Error('el lienzo se ha roto');
-        if (name === 'drawImage') sources.push(args[0]);
-        if (name === 'fillText') drawn.push(String(args[0]));
-        return { width: 10 };
-      }),
-    set: (of, name: string, value) => ((of[name] = value), true),
-  });
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as never);
+  vi.stubGlobal('scrollBy', ({ top }: { top: number }) => Object.defineProperty(window, 'scrollY', { value: scrollY + top, configurable: true }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
+    return new Proxy({} as Record<string, unknown>, {
+      get: (of, name: string) =>
+        of[name] ??
+        ((...args: unknown[]) => {
+          if (name === 'drawImage' && failing) throw new Error('el lienzo se ha roto');
+          if (name === 'drawImage') draws.push({ on: this, width: this.width, image: args[0] as Element, from: args.slice(1, 5) as number[], to: args.slice(5) as number[] });
+          if (name === 'fillText') drawn.push(String(args[0]));
+          return { width: 10 };
+        }),
+      set: (of, name: string, value) => ((of[name] = value), true),
+    }) as never;
+  } as never);
   const paused = new WeakMap<object, boolean>();
   vi.spyOn(HTMLMediaElement.prototype, 'paused', 'get').mockImplementation(function (this: object) {
     return paused.get(this) ?? true;
@@ -74,12 +85,12 @@ beforeEach(() => {
   Element.prototype.animate = vi.fn(() => ({}) as Animation);
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
     if (this.classList.contains('stage')) return VIEWPORT;
-    return Object.entries(LAYOUT).find(([name]) => this.classList.contains(name))?.[1][1] ?? 40;
+    return boxOf(this)?.[1] ?? 40;
   });
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(430);
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const [top, height] = Object.entries(LAYOUT).find(([name]) => this.classList.contains(name))?.[1] ?? [400, 300];
+    const [top, height] = boxOf(this) ?? [400, 300];
     return new DOMRect(100, top - window.scrollY, 500, height);
   });
 });
@@ -90,14 +101,20 @@ afterEach(() => {
 });
 
 describe('al entrar', () => {
-  test('las dos ventanas se ponen encima de las de la portada, pero no se ven hasta que tienen algo pintado', () => {
+  test('las dos ventanas se ponen encima de las de la portada, y hasta que tienen algo pintado se siguen viendo las quietas', () => {
+    const shown = () =>
+      Array.from(document.querySelectorAll('.pair .window'), (w) => {
+        const { visibility, opacity } = getComputedStyle(w);
+        return visibility === 'visible' && opacity === '1' ? [w.classList.contains('moving') ? 'la que viaja' : 'la quieta'] : [];
+      }).flat();
+    mountStyles();
     startLive();
     run();
     expect(windowIn('.pair')).toBe(2);
-    expect(document.documentElement.classList.contains('painted')).toBe(false);
+    expect(shown()).toEqual(['la quieta', 'la quieta']);
     photosArrive();
     run();
-    expect(document.documentElement.classList.contains('painted')).toBe(true);
+    expect(shown()).toEqual(['la que viaja', 'la que viaja']);
   });
 
   test('un lector de pantalla sigue leyendo las quietas, con su descripción, y no las que viajan', () => {
@@ -109,6 +126,18 @@ describe('al entrar', () => {
       expect(w.querySelector('.screen')!.getAttribute('aria-hidden')).toBe('true');
     }
     expect(document.querySelectorAll('.pair .window:not(.moving) img[alt^="La partida"]')).toHaveLength(2);
+  });
+
+  test('lo que la app enseña encima del juego solo se lee mientras está puesto', () => {
+    mountStyles();
+    startLive();
+    photosArrive();
+    const readable = () => ['.dialog', '.notice'].filter((part) => getComputedStyle($(`.window.moving ${part}`)).visibility === 'visible');
+    for (const [y, expected] of [[0, []], [inChapter(0), []], [inChapter(1), ['.dialog']], [inChapter(3), ['.notice']], [6500, []]] as const) {
+      scrollToY(y);
+      run(1000);
+      expect(readable(), `y = ${y}`).toEqual(expected);
+    }
   });
 
   test('solo se baja el clip de la portada; los de los capítulos, al empezar a bajar', () => {
@@ -123,11 +152,69 @@ describe('al entrar', () => {
   });
 });
 
+describe('lo que pinta cada ventana', () => {
+  // Las fotos de mentira miden 2048 de ancho: cuatro píxeles por cada uno de la consola. Los lienzos, dos.
+  const [TOP, BELOW] = [0, 4 * 192];
+
+  test('su mitad de la escena: Leo, la izquierda, y Ana, la derecha', () => {
+    startLive();
+    photosArrive();
+    expect(nextFrame('leo').map((d) => [d.from, d.to])).toEqual([[[0, TOP, 1024, 768], [0, 0, 512, 384]]]);
+    expect(nextFrame('ana').map((d) => [d.from, d.to])).toEqual([[[1024, TOP, 1024, 768], [0, 0, 512, 384]]]);
+  });
+
+  test('en el combate, también la pantalla de abajo', () => {
+    startLive();
+    photosArrive();
+    scrollToY(inChapter(2));
+    run(600);
+    expect(nextFrame('ana').map((d) => [d.from, d.to])).toEqual([
+      [[1024, TOP, 1024, 768], [0, 0, 512, 384]],
+      [[1024, BELOW, 1024, 768], [0, 384, 512, 384]],
+    ]);
+  });
+
+  test('mientras pasa la franja dorada, por encima sigue la portada y por debajo ya está el primer capítulo', () => {
+    startLive();
+    photosArrive();
+    scrollToY(580);
+    const [above, under, ...more] = nextFrame('leo');
+    expect(more).toEqual([]);
+    expect([above, under].map((d) => d.image.getAttribute('src'))).toEqual(['media/towns.webp', 'media/map.webp']);
+    expect(above.to[3]).toBeGreaterThan(50);
+    expect(under.to[1]).toBe(above.to[3]); // empieza donde acaba la otra
+    expect(under.to[1] + under.to[3]).toBe(384);
+  });
+
+  test('al entrar en un capítulo, su clip desde el principio; con el movimiento parado, su mejor momento', () => {
+    startLive();
+    photosArrive();
+    scrollToY(inChapter(0));
+    const clip = (id: string) => Object.defineProperty(document.querySelector<HTMLVideoElement>(`video[src="media/${id}.mp4"]`)!, 'currentTime', { value: 3.3, writable: true });
+    const challenge = clip('challenge');
+    scrollToY(inChapter(1));
+    expect(challenge.currentTime).toBe(0);
+    const battle = clip('battle');
+    $('.stop').click();
+    scrollToY(inChapter(2));
+    expect(battle.currentTime).toBe(0.8);
+  });
+
+  test('si cambia de tamaño, ajusta el lienzo y lo pinta en el mismo fotograma: recién cambiado está vacío y se vería negro', () => {
+    startLive();
+    photosArrive();
+    expect(nextFrame('leo')[0].width).toBe(2 * 256);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900);
+    expect(nextFrame('leo').map((d) => d.width)).toEqual([4 * 256]);
+    expect($<HTMLCanvasElement>('.window.moving.leo canvas').width).toBe(4 * 256);
+  });
+});
+
 describe('el mosaico y lo que falta', () => {
   const blocky = () => {
-    sources = [];
+    draws = [];
     run();
-    return sources.some((s) => s instanceof HTMLCanvasElement);
+    return draws.some((d) => d.image instanceof HTMLCanvasElement);
   };
 
   test('el mosaico tapa los cortes del clip, pero no se queda puesto en su foto ni al parar', () => {
@@ -336,16 +423,60 @@ describe('el botón de parar', () => {
   });
 });
 
-test('si algo falla mientras se mueve, se queda la página quieta', () => {
-  startLive();
-  photosArrive();
-  run();
-  failing = true;
-  expect(() => run()).toThrow('el lienzo se ha roto');
-  expect(document.documentElement.classList.contains('live')).toBe(false);
-  expect(document.documentElement.classList.contains('painted')).toBe(false);
-  expect(windowIn('body')).toBe(0);
-  failing = false;
-  expect(() => run()).not.toThrow(); // y no vuelve a intentarlo
-  expect(windowIn('body')).toBe(0);
+describe('vuelve a la página quieta', () => {
+  const expectQuiet = () => {
+    expect([...document.documentElement.classList]).toEqual(['js']);
+    expect(windowIn('body')).toBe(0);
+    expect(document.querySelectorAll('.chapter.on, [aria-current]')).toHaveLength(0);
+    expect(getComputedStyle($('.hint')).visibility).toBe('visible'); // en marcha se esconde al bajar
+    expect(() => run()).not.toThrow(); // y no vuelve a intentarlo
+    expect(windowIn('body')).toBe(0);
+  };
+  const topOf = (selector: string) => $(selector).getBoundingClientRect().top;
+  beforeEach(mountStyles);
+
+  test('si algo falla mientras se mueve, por el capítulo que se iba leyendo', () => {
+    startLive();
+    photosArrive();
+    scrollToY(inChapter(2));
+    failing = true;
+    expect(() => run()).toThrow('el lienzo se ha roto');
+    failing = false;
+    expectQuiet();
+    expect(topOf('#capitulo-3')).toBe($('.bar').offsetHeight);
+  });
+
+  describe('si un móvil se gira y los capítulos ya no caben, o si piden menos movimiento, sigue por donde se iba leyendo', () => {
+    /** Cuando la página se entera, el giro ya lo ha cambiado todo de sitio. */
+    const TURNED: Layout = {
+      ...{ story: [900, 4300], 'capitulo-1': [1000, 1000], 'capitulo-2': [2000, 1000], 'capitulo-3': [3000, 1000], 'capitulo-4': [4000, 1000] },
+      ...{ guide: [5200, 700], join: [5900, 500], faq: [6400, 600], closing: [7000, 500] },
+    };
+    const turnAt = (y: number) => {
+      const calm = Object.assign(new EventTarget(), { matches: false });
+      vi.stubGlobal('matchMedia', (query: string) => (query === CALM ? calm : { matches: false }));
+      startLive();
+      photosArrive();
+      scrollToY(y);
+      layout = TURNED;
+      calm.matches = true;
+      calm.dispatchEvent(new Event('change'));
+      expectQuiet();
+    };
+
+    test.each([1, 2, 3, 4])('el capítulo %i, justo debajo de la barra', (n) => {
+      turnAt(inChapter(n - 1));
+      expect(topOf(`#capitulo-${n}`)).toBe($('.bar').offsetHeight);
+    });
+
+    test.each(['guide', 'join', 'faq', 'closing'])('más abajo (%s), a la misma altura', (part) => {
+      turnAt(LAYOUT[part][0] + 120);
+      expect(topOf(`.${part}`)).toBe(-120);
+    });
+
+    test('antes de llegar a los capítulos, donde estaba', () => {
+      turnAt(200);
+      expect(scrollY).toBe(200);
+    });
+  });
 });

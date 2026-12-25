@@ -92,10 +92,13 @@ export interface ScrollState {
   past: boolean;
 }
 
+/** A cuántos píxeles de la historia se da el viaje por terminado: un enlace o el foco no siempre la dejan justo en su sitio. */
+const ARRIVED = 3;
+
 export function readScroll({ viewport, bar, pair, story, closing }: ScrollInput): ScrollState {
   // Aquí las ventanas dejan de subir con la página y empiezan a viajar: centradas o, si no caben, justo bajo la barra.
   const stop = Math.max(bar + 6, Math.min((viewport - pair.height) / 2, pair.start));
-  const flight = clamp((stop - pair.top) / (stop + story.top - pair.top));
+  const flight = story.top < ARRIVED ? 1 : clamp((stop - pair.top) / (stop + story.top - pair.top));
   const progress = clamp(-story.top / (story.height - viewport));
   const chapter = CHAPTERS[Math.min(CHAPTERS.length - 1, Math.floor(progress * CHAPTERS.length))];
   const past = story.top + story.height < 0;

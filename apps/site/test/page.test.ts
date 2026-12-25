@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 // La página tal como llega, sin programa: tiene que bastar por sí sola (la «página quieta» del ADR 0068).
 import { readFileSync } from 'node:fs';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import media from '../media.json';
+import { CALM } from '../src/live';
 import { EMOTES } from '../src/live/overlay';
 import { CHAPTERS, SCENE_IDS } from '../src/live/scenes';
 
@@ -146,13 +147,13 @@ test('en los buscadores y al compartir el enlace: título, descripción e imagen
 describe('antes de pintar (el programa del <head>)', () => {
   const script = page.querySelector('head script:not([src])')!.textContent!;
   /** Lo ejecuta con ese navegador y dice cómo queda la página al terminar de cargar. */
-  function run({ agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', calm = false, starts = true } = {}) {
+  function run({ agent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', matches = '', starts = true } = {}) {
     const root = document.documentElement;
     root.className = '';
     for (const k of Object.keys(root.dataset)) delete root.dataset[k];
     const ready: (() => void)[] = [];
     const doc = { documentElement: root, addEventListener: (type: string, f: () => void) => type === 'DOMContentLoaded' && ready.push(f) };
-    new Function('document', 'navigator', 'matchMedia', script)(doc, { userAgent: agent }, vi.fn(() => ({ matches: calm })));
+    new Function('document', 'navigator', 'matchMedia', script)(doc, { userAgent: agent }, (query: string) => ({ matches: query.split(', ').includes(matches) }));
     const before = { live: root.classList.contains('live'), system: root.dataset.system };
     if (starts) root.dataset.started = '';
     for (const f of ready) f();
@@ -166,9 +167,10 @@ describe('antes de pintar (el programa del <head>)', () => {
     }
   });
 
-  test('se mueve, salvo que el sistema pida «reducir movimiento»', () => {
+  test('se mueve, salvo que el sistema pida «reducir movimiento» o la ventana sea tan baja que los capítulos no quepan', () => {
     expect(run()).toMatchObject({ live: true, js: true });
-    expect(run({ calm: true })).toMatchObject({ live: false, js: true });
+    for (const matches of ['(prefers-reduced-motion: reduce)', '(max-height: 540px)']) expect(run({ matches }), matches).toMatchObject({ live: false, js: true });
+    expect(script).toContain(`matchMedia('${CALM}')`); // la que live/ sigue mirando después
   });
 
   test('si el programa no llega a arrancar, vuelve a la página quieta, con el botón de siempre', () => {

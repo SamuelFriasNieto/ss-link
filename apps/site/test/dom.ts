@@ -13,6 +13,13 @@ export function mountPage(): void {
   root.dataset.theme = 'night';
 }
 
+/** Pone también sus estilos, para mirar lo que de verdad se ve y se lee: jsdom no coloca nada, pero sabe qué está escondido. */
+export function mountStyles(): void {
+  const style = document.createElement('style');
+  style.textContent = readFileSync('src/style.css', 'utf8');
+  document.head.append(style);
+}
+
 export const $ = <E extends Element = HTMLElement>(selector: string): E => {
   const found = document.querySelector<E>(selector);
   if (!found) throw new Error(`No está en la página: ${selector}`);

@@ -82,10 +82,14 @@ describe('por dónde va quien lee', () => {
     expect(read(160).place).toBe('hero'); // suben con la página hasta quedar centradas
   });
 
-  test('después viajan, y llegan justo cuando los capítulos se quedan fijos', () => {
+  test('después viajan, y llegan cuando los capítulos se quedan fijos', () => {
     expect(read(400).place).toBe('flight');
-    expect(read(999).flight).toBeLessThan(1);
+    expect(read(990).flight).toBeLessThan(1);
     expect(read(1000)).toMatchObject({ place: 'board', flight: 1, progress: 0, chapter: 'map' });
+  });
+
+  test('a falta de un par de píxeles ya han llegado: «Qué hace» o el tabulador dejan ahí la página, y el capítulo no empezaría', () => {
+    for (const y of [998, 999.7, 999.9]) expect(read(y), String(y)).toMatchObject({ place: 'board', flight: 1 });
   });
 
   test('el viaje avanza sin saltos', () => {
