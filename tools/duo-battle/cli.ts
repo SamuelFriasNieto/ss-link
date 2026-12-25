@@ -1091,17 +1091,23 @@ async function sharing(name: string): Promise<void> {
     await p.ask({ op: 'set', slot: 3, what: IS_EGG, value: 1 });
     await p.ask({ op: 'set', slot: 4, what: HP, value: 0 });
 
+    const stopped = async () => void (shotsDir && (await p.ask({ op: 'shot', file: join(shotsDir, `${name}-parado.png`) })));
     const battle = async (title: string, percent: number, onStart?: () => Promise<void>): Promise<{ exp: number[]; evs: number[] }> => {
       const can = await p.ask({ op: 'share', percent });
       if (can !== true) check(false, `${title}: ${String(can)}`);
-      await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
       await p.ask({ op: 'travel', map: SAGE.map, x: SAGE.x, y: SAGE.y, facing });
+      // Ya lejos: delante de él, lo vería y empezaría el reto a la vez que el viaje.
+      await p.ask({ op: 'unbeat', trainers: [SAGE.trainer] });
       await p.run(420);
       const before = await p.ask<Save>({ op: 'save' });
       const inMap = async () => (await p.ask({ op: 'where' })) !== null;
       for (let i = 0; i < 60 && (await inMap()); i++) {
         await p.run(i < 4 ? 16 : 6, [i < 4 ? walk : 'A']);
         await p.run(20);
+      }
+      if (await inMap()) {
+        await stopped();
+        throw new Error(`El combate de reparto no ha empezado: ${title}`);
       }
       await p.run(60);
       await onStart?.();
@@ -1121,7 +1127,10 @@ async function sharing(name: string): Promise<void> {
         seen = state;
         if (shotsDir && i % 36 === 0) await p.ask({ op: 'shot', file: join(shotsDir, name + '-' + title.replace(/\W+/g, '-') + '-' + i + '.png') });
       }
-      if (!(await inMap())) throw new Error(`El combate de reparto no terminó: ${title}${read ? '' : ' (BATTLE no ha leído nunca al rival)'}`);
+      if (!(await inMap())) {
+        await stopped();
+        throw new Error(`El combate de reparto no terminó: ${title}${read ? '' : ' (BATTLE no ha leído nunca al rival)'}`);
+      }
       for (let i = 0; i < 30; i++) {
         await p.run(6, ['B']);
         await p.run(30);
@@ -1609,6 +1618,7 @@ async function throughTheRoom(name: string): Promise<void> {
 
 async function main(): Promise<void> {
   data = await game(romA);
+  if (data.toTheMap) Player.toTheMap = data.toTheMap;
   if (romA !== romB) requireSameProgram(data.program, (await game(romB)).program);
   if (onlyPrints) {
     const p = new Player('A', romA, savA, speed);

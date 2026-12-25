@@ -26,7 +26,7 @@ export interface ExpShareDeps {
 export class GameExpShare implements ExpShare {
   /** La parte que se reparte de verdad: 0 si está apagado o si en este juego no se puede. */
   percent = 0;
-  private sites: Site[] | 'reading' | null = 'reading';
+  private found: { from: number; sites: Site[] } | 'reading' | null = 'reading';
   private hooks: Hooks | null = null;
   private readonly code: CodeHooks;
   private bench = 0;
@@ -35,16 +35,19 @@ export class GameExpShare implements ExpShare {
   constructor(private readonly deps: ExpShareDeps) {
     this.code = new CodeHooks(deps.memory, deps.region, { mark: MARK, at: DATA_AT, size: DATA_SIZE });
     deps.battleCode().then(
-      (code) => (this.sites = code && findSites(code)),
-      () => (this.sites = null),
+      (code) => {
+        const sites = code && findSites(code);
+        this.found = sites && { from: code.base, sites };
+      },
+      () => (this.found = null),
     );
   }
 
   share(percent: number): true | Unavailable {
     this.percent = 0;
-    const { sites } = this;
-    if (sites === 'reading') return true; // es leer un archivo: aún no hay ni mapa
-    if (!sites) return unavailable(NOT_HERE);
+    const { found } = this;
+    if (found === 'reading') return true; // es leer un archivo: aún no hay ni mapa
+    if (!found) return unavailable(NOT_HERE);
     const base = this.place();
     const now = base === null ? null : this.code.look(base, BLOCK_SIZE);
     if (base === null || !now) return true; // el juego aún está arrancando
@@ -55,9 +58,9 @@ export class GameExpShare implements ExpShare {
       return true;
     }
     this.percent = percent;
-    if (this.hooks?.block.address !== base) this.hooks = buildHooks(sites, base);
+    if (this.hooks?.block.address !== base) this.hooks = buildHooks(found.sites, base);
     this.lookAtParty();
-    this.code.keep(sites, this.hooks, new Uint8Array(Uint32Array.of(this.bench, shareFactor(percent)).buffer));
+    this.code.keep(found, this.hooks, new Uint8Array(Uint32Array.of(this.bench, shareFactor(percent)).buffer));
     return true;
   }
 

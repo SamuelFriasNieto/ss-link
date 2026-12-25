@@ -4,6 +4,7 @@ import { program } from './game';
 import { createOverworld as friendsMap } from './overworld/overworld';
 import { readField } from './overworld/field';
 import { saveAt } from './readers';
+import { storyTest } from './testing/story-test';
 import { versionOf } from './testing/travel';
 import { loadVersions } from './versions';
 
@@ -11,6 +12,7 @@ import { loadVersions } from './versions';
 // declara aquí con su motivo, y la herramienta que lo usa lo dice en vez de fallar. Al hacer cada capacidad, se cambia su
 // motivo por la ayuda.
 const absent = (what: string) => ({ ausente: `todavía no están hechos ${what} de Blanco y Negro` });
+const pair = absent('los combates en pareja');
 
 const battles = absent('los combates');
 const map = absent('los cambios en el mapa');
@@ -168,10 +170,43 @@ export const iconTest = (match: EngineMatch) => ({
 });
 
 /** Pueblo Arcilla, la Ruta 1, un interior, la Ciudad Negra, el Bosque Blanco y una sala de conexión, que no tiene sitio. */
-export const mapSamples = () => ({ maps: program.maps, samples: [389, 317, 390, 0, 424, 150] });
+const SAMPLES = [389, 317, 390, 0, 424, 150];
+export const mapSamples = () => ({ maps: program.maps, samples: SAMPLES });
 
-/** Los papeles de cada prueba: entrenadores, casillas, escenas y mapas de muestra. */
-export const testData = absent('los datos de prueba');
+export { gameCommands } from './testing/commands';
+
+/** Los papeles de cada prueba: entrenadores, casillas y mapas de muestra. */
+export const testData = (match: EngineMatch) => {
+  const { toTheMap, saveTouch, outside, scenes, storyBoss } = storyTest(match);
+  return {
+    program: 'bw',
+    toTheMap,
+    saveTouch,
+    outside,
+    scenes,
+    storyBoss,
+    dialogue: { map: 317, x: 791, y: 726 },
+    ...mapSamples(),
+    VARS: program.story.vars.at,
+    FLAGS: program.save.flags,
+    NOWHERE: 0,
+    clear: 0,
+    linkRecord: absent('los retos entre amigos'),
+    grass: absent('los salvajes en pareja'),
+    roles: {
+      /** Bosque Azulejo: mira hacia arriba, con Cottonee y Petilil al 13. Cada uno da un punto de esfuerzo. */
+      approaching: { trainer: 501, map: 154, x: 590, y: 598, size: 2, walk: 'DOWN' as const },
+      single: pair,
+      many: pair,
+      defeat: pair,
+      boss: pair,
+      companion: pair,
+      secondCompanion: pair,
+      league: pair,
+      champion: pair,
+    },
+  };
+};
 /** Los números del programa que escriben o buscan las demás. */
-export const dataForMatch = testData;
-export const isComplete = testData;
+export const dataForMatch = absent('los datos de prueba');
+export const isComplete = dataForMatch;

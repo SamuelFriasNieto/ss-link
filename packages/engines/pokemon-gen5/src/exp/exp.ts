@@ -63,7 +63,7 @@ export class GameExp implements ExpShare, LevelCap {
       return true;
     }
     if (this.hooks?.block.address !== base) this.hooks = buildHooks(code, base);
-    keeper.keep(code.sites, this.hooks, data);
+    keeper.keep(code, this.hooks, data);
     return true;
   }
 

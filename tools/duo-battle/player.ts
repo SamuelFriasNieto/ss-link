@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const { commandProgram, testCommands, testData } = testing(id.match, 'commandProgram', 'testCommands', 'testData');
+  const { gameCommands, testData } = testing(id.match, 'gameCommands', 'testData');
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   const still = { x: 0, y: 0, pressed: false };
   const point = ([x, y]: [number, number]) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
 
-  const commands = testCommands(emu, capabilities, commandProgram(id.match));
+  const commands = gameCommands(emu, capabilities, id.match);
   const obey = (o: Order): unknown => {
     switch (o.op) {
       case 'status': return commands.status();

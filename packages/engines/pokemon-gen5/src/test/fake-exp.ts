@@ -1,10 +1,11 @@
 // El código del combate que reparte la experiencia, de mentira: las tres huellas a la distancia del juego, sus llamadas a
-// una función que no hace nada, y la que da la experiencia de un nivel.
+// una función que no hace nada, la que da la experiencia de un nivel y la que lee un dato de un Pokémon.
 import { callTo } from '@ss-link/system-nds';
 import { PRINTS } from '../exp/code';
 
 export const BATTLE_BASE = 0x021b60c0;
 export const LEVEL_EXP = 0x020185a0;
+export const GET_DATA = 0x02017e38;
 const CODE = 0x021cb200;
 
 export function fakeBattle(): { base: number; code: Uint8Array } {
@@ -23,5 +24,6 @@ export function fakeBattle(): { base: number; code: Uint8Array } {
   put(CODE + 0x10c, PRINTS.bench.print, 0x02018000);
   put(CODE + 0x1d0, PRINTS.clip.print, 0x02018000);
   put(0x021d698a, PRINTS.levelExp.print, LEVEL_EXP);
+  put(0x021cb648, PRINTS.getData.print, GET_DATA);
   return { base: BATTLE_BASE, code };
 }

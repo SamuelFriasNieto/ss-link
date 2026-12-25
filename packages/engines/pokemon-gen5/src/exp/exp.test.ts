@@ -14,6 +14,7 @@ const BLOCK = (FREE_TO - 0x100 - 0x80 - BLOCK_SIZE) & ~0xf;
 
 let fake: FakeMemory;
 let badges: number | null;
+const nextFrame = () => fake.w32(0x023ffc3c, fake.u32(0x023ffc3c) + 1); // los refrescos que cuenta la consola
 const loadBattle = () => fake.put(battle.base, battle.code);
 const hooked = () => code.sites.every((s, i) => fake.bytes(s.at, 4).join() === buildHooks(code, BLOCK).sites[i].bytes.join());
 const pristine = () => code.sites.every((s) => fake.bytes(s.at, 4).join() === s.game.join());
@@ -40,11 +41,16 @@ test('el reparto y el tope comparten el código, cada uno con su dato', async ()
   loadBattle();
   exp.apply(-4);
   exp.share(50);
+  expect(pristine()).toBe(true); // el juego puede estar aún descomprimiéndolo
+  nextFrame();
+  exp.apply(-4);
+  exp.share(50);
   expect(hooked()).toBe(true);
   expect(data()).toEqual(dataOf(50, 10));
   expect(fake.codeWrites).toBe(0); // el combate se acaba de cargar: sin pausa
   const { writes } = fake;
   for (let i = 0; i < 100; i++) {
+    nextFrame();
     exp.apply(-4);
     exp.share(50);
   }
@@ -56,6 +62,7 @@ test('apagar uno no apaga el otro, y apagados los dos el código no hace nada', 
   exp.share(100);
   loadBattle();
   exp.apply(0);
+  nextFrame();
   exp.share(100);
   expect(data()).toEqual(dataOf(100, 14));
   exp.share(0);
@@ -78,6 +85,7 @@ test('un estado guardado con las opciones puestas obedece a las de ahora', async
   const other = await open();
   loadBattle();
   other.share(100);
+  nextFrame();
   other.apply(0);
   expect(hooked()).toBe(true);
   const exp = await open();

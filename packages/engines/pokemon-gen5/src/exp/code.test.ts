@@ -1,12 +1,12 @@
 import { shareFactor } from '@ss-link/family-pokemon';
 import { runThumb } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
-import { fakeBattle, LEVEL_EXP } from '../test/fake-exp';
+import { fakeBattle, GET_DATA, LEVEL_EXP } from '../test/fake-exp';
 import { FakeMemory } from '../test/fake-memory';
 import { BLOCK_SIZE, buildHooks, DATA_AT, dataOf, findSites } from './code';
 
 const BLOCK = 0x023d8e80;
-const [TEAM, MONS, TABLE, STACK] = [0x022c0000, 0x022c1000, 0x022d0000, 0x023ff000];
+const [TEAM, MONS, PARTY, TABLE, STACK] = [0x022c0000, 0x022c1000, 0x022c8000, 0x022d0000, 0x023ff000];
 const battle = fakeBattle();
 const code = findSites(battle)!;
 
@@ -17,6 +17,7 @@ interface Mon {
   exp?: number;
   form?: number;
   gains?: number;
+  egg?: boolean;
 }
 
 /** El juego a mitad de la cuenta, con la tabla de lo que gana cada uno. */
@@ -28,6 +29,7 @@ function game(mons: Mon[], { percent = 0, cap = null as number | null, each = 30
   mons.forEach(({ hp = 20, level = 10, exp = 1000, form = 0, gains = 0 }, i) => {
     const at = MONS + i * 0x200;
     fake.w32(TEAM + i * 4, at);
+    fake.w32(at, PARTY + i * 0x100);
     fake.w32(at + 0x08, exp);
     fake.w32(at + 0x0c, 501 + i);
     fake.w32(at + 0x10, hp);
@@ -46,8 +48,15 @@ function game(mons: Mon[], { percent = 0, cap = null as number | null, each = 30
     const [high, low] = new Uint16Array(jump.bytes.slice().buffer);
     const target = jump.address + 4 + (((high << 21) >> 21) << 12) + ((low & 0x7ff) << 1);
     const levelExp = (q: Uint32Array) => (asked.push([q[0], q[1], q[2]]), q[2] ** 3 + q[1]); // una curva cualquiera
+    // La función del juego que lee un dato de un Pokémon del equipo: solo se le pregunta si es un huevo. No guarda r1-r3.
+    const getData = (q: Uint32Array) => {
+      expect([q[1], q[2]]).toEqual([0x4c, 0]);
+      const { egg } = mons[(q[0] - PARTY) / 0x100];
+      q.fill(0xdeadbeef, 1, 4);
+      return Number(egg ?? false);
+    };
     const load16 = (a: number) => (fake.u32(a & ~3) >>> ((a & 2) * 8)) & 0xffff;
-    runThumb({ r, load16, load32: fake.u32, store32: fake.w32, calls: new Map([[LEVEL_EXP, levelExp]]) }, target, 1000, [4, 6, 7]);
+    runThumb({ r, load16, load32: fake.u32, store32: fake.w32, calls: new Map([[LEVEL_EXP, levelExp], [GET_DATA, getData]]) }, target, 1000, [4, 6, 7]);
     expect([r[5], r[13]]).toEqual([TABLE, STACK]);
     return r;
   };
@@ -57,8 +66,8 @@ function game(mons: Mon[], { percent = 0, cap = null as number | null, each = 30
 }
 
 describe('findSites', () => {
-  test('encuentra los tres puntos y la función del nivel', () => {
-    expect(code.levelExp).toBe(LEVEL_EXP);
+  test('encuentra los tres puntos y las dos funciones que usa', () => {
+    expect([code.levelExp, code.getData]).toEqual([LEVEL_EXP, GET_DATA]);
     expect(code.sites.map((s) => s.name)).toEqual(['count', 'bench', 'clip']);
     for (const { at, game: bytes } of code.sites) expect(bytes).toEqual(battle.code.slice(at - battle.base, at - battle.base + 4));
   });
@@ -96,6 +105,12 @@ describe('los que no luchan', () => {
     expect(gains()).toEqual([300, 150, 0, 150]);
     expect(rest()).toEqual(new Array(4).fill(0x07070701));
     expect([r[0], r[6]]).toEqual([4, 0]); // lo que hacían las dos instrucciones del juego
+  });
+
+  test('un huevo no cobra', () => {
+    const { run, gains } = game([{ gains: 300 }, { egg: true }, {}], { percent: 50 });
+    run('bench');
+    expect(gains()).toEqual([300, 0, 150]);
   });
 
   test('al 100 %, lo mismo que ellos, y siempre al menos un punto', () => {

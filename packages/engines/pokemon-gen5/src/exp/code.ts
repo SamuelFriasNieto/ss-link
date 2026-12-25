@@ -10,7 +10,7 @@ import { SHARE_BITS, shareFactor } from '@ss-link/family-pokemon';
 import { assemble, callTo, CodeFinder, fingerprint, type Hooks, type HookSite, inRam, type Overlay } from '@ss-link/system-nds';
 
 /** Lo que ocupa el bloque: la marca, los dos datos y el código. */
-export const BLOCK_SIZE = 0xc0;
+export const BLOCK_SIZE = 0xe0;
 export const DATA_AT = 4;
 export const DATA_SIZE = 8;
 const CODE_AT = DATA_AT + DATA_SIZE;
@@ -26,6 +26,8 @@ export const PRINTS = {
   clip: { print: '.... .... 6020 1c70 0400 0c06 9807 4286 d3a5 9807 2400 2800 d914 270c 1c26', at: 9 },
   /** En la función que entrega: llama a la que da la experiencia de un nivel, `(especie, forma, nivel)`. */
   levelExp: { print: '68a8 6831 1c52 1847 4965 9007 0412 89a8 5c69 0c12 .... .... 4287 d200', at: 10 },
+  /** En la que apunta el esfuerzo: llama a la que lee un dato de un Pokémon del equipo, `(Pokémon, dato, 0)`. */
+  getData: { print: '9002 1c38 2197 2200 2400 .... .... 2800 d008', at: 5 },
 } as const;
 /** Cuánto hay del primer punto a cada uno: son de la misma función, y comparten su sitio en la pila. */
 const FROM_COUNT = { count: 0, bench: 0x118, clip: 0x1d4 } as const;
@@ -38,10 +40,12 @@ const POINTS = Object.keys(FROM_COUNT) as Point[];
  */
 const STACK = { team: 0x04, each: 0x18, count: 0x1c };
 const ROW = 12;
-/** Un combatiente. */
+/** Un combatiente: empieza por el puntero al Pokémon del equipo. */
 const MON = { exp: 0x08, species: 0x0c, hp: 0x10, level: 0x18, form: 0x141 };
-/** Lo que `clip` guarda en la pila. */
-const PUSHED = 8;
+/** El dato que dice si es un huevo: en la lista del equipo del combate van como los demás, y con sus PS. */
+const IS_EGG = 0x4c;
+/** Lo que cada parte guarda en la pila. */
+const PUSHED = { bench: 16, clip: 8 };
 
 // Se llega con `bl`: la función del juego ya ha guardado `lr`. Cada parte acaba con lo que hacían las dos instrucciones a las
 // que sustituye, y solo cambia registros que el juego no usa después.
@@ -57,41 +61,52 @@ count:
 count_out:
   lsls r0, r0, #16
   bx lr
-; A quien sigue en pie y no ha ganado nada, su parte.
+; A quien sigue en pie, no es un huevo y no ha ganado nada, su parte.
 bench:
   ldr r3, =factor
   ldr r3, [r3]
   cmp r3, #0
-  beq bench_out
-  ldr r0, [sp, #${STACK.each}]
-  muls r3, r0
-  lsrs r3, r3, #${SHARE_BITS}
   bne bench_start
-  movs r3, #1
-bench_start:
-  ldr r2, [sp, #${STACK.team}]
-  ldr r1, [sp, #${STACK.count}]
-  movs r6, r5
-bench_next:
-  cmp r1, #0
-  beq bench_out
-  ldr r0, [r6]
-  cmp r0, #0
-  bne bench_skip
-  ldr r0, [r2]
-  ldrh r0, [r0, #${MON.hp}]
-  cmp r0, #0
-  beq bench_skip
-  str r3, [r6]
-bench_skip:
-  adds r6, #${ROW}
-  adds r2, #4
-  subs r1, #1
-  b bench_next
-bench_out:
   ldr r0, [sp, #${STACK.count}]
   movs r6, #0
   bx lr
+bench_start:
+  push {r4, r5, r7, lr}
+  ldr r4, [sp, #${STACK.each + PUSHED.bench}]
+  muls r4, r3
+  lsrs r4, r4, #${SHARE_BITS}
+  bne bench_team
+  movs r4, #1
+bench_team:
+  ldr r6, [sp, #${STACK.team + PUSHED.bench}]
+  ldr r7, [sp, #${STACK.count + PUSHED.bench}]
+bench_next:
+  cmp r7, #0
+  beq bench_out
+  ldr r0, [r5]
+  cmp r0, #0
+  bne bench_skip
+  ldr r0, [r6]
+  ldrh r1, [r0, #${MON.hp}]
+  cmp r1, #0
+  beq bench_skip
+  ldr r0, [r0]
+  movs r1, #${IS_EGG}
+  movs r2, #0
+  ldr r3, =getData
+  blx r3
+  cmp r0, #0
+  bne bench_skip
+  str r4, [r5]
+bench_skip:
+  adds r5, #${ROW}
+  adds r6, #4
+  subs r7, #1
+  b bench_next
+bench_out:
+  ldr r0, [sp, #${STACK.count + PUSHED.bench}]
+  movs r6, #0
+  pop {r4, r5, r7, pc}
 ; Como mucho, lo que falta para el tope. A quien ya está en él, nada.
 clip:
   ldr r0, =cap
@@ -103,8 +118,8 @@ clip:
   bx lr
 clip_start:
   push {r5, lr}
-  ldr r6, [sp, #${STACK.team + PUSHED}]
-  ldr r7, [sp, #${STACK.count + PUSHED}]
+  ldr r6, [sp, #${STACK.team + PUSHED.clip}]
+  ldr r7, [sp, #${STACK.count + PUSHED.clip}]
 clip_next:
   cmp r7, #0
   beq clip_out
@@ -138,38 +153,46 @@ clip_skip:
   subs r7, #1
   b clip_next
 clip_out:
-  ldr r0, [sp, #${STACK.count + PUSHED}]
+  ldr r0, [sp, #${STACK.count + PUSHED.clip}]
   movs r4, #0
   pop {r5, pc}
 `;
 
 export interface ExpCode {
+  /** Dónde empieza el código del combate. */
+  from: number;
   sites: (HookSite & { name: Point })[];
   /** La función que da la experiencia de un nivel. */
   levelExp: number;
+  /** La que lee un dato de un Pokémon del equipo. */
+  getData: number;
 }
 
-/** Los tres puntos y la función en el código del combate, o null si algo no aparece justo una vez y en su sitio. */
+/** Los tres puntos y las dos funciones en el código del combate, o null si algo no aparece justo una vez y en su sitio. */
 export function findSites({ base, code }: Overlay): ExpCode | null {
   const finder = new CodeFinder(new MemoryView({ name: 'overlay', base, size: code.length }, code));
   const find = (name: keyof typeof PRINTS) => {
     const at = finder.only(fingerprint(PRINTS[name].print));
     return at === null ? null : at + PRINTS[name].at * 2;
   };
-  const [first, call] = [find('count'), find('levelExp')];
-  const levelExp = call === null ? null : finder.callAt(call);
-  if (first === null || levelExp === null || !inRam(levelExp)) return null;
+  const called = (name: 'levelExp' | 'getData') => {
+    const call = find(name);
+    const to = call === null ? null : finder.callAt(call);
+    return to === null || !inRam(to) ? null : to & ~1;
+  };
+  const [first, levelExp, getData] = [find('count'), called('levelExp'), called('getData')];
+  if (first === null || levelExp === null || getData === null) return null;
   if (!POINTS.every((name) => find(name) === first + FROM_COUNT[name])) return null;
   const sites = POINTS.map((name) => {
     const at = first + FROM_COUNT[name];
     return { name, at, game: code.slice(at - base, at - base + 4) };
   });
-  return { sites, levelExp: levelExp & ~1 };
+  return { from: base, sites, levelExp, getData };
 }
 
 /** El código para esta versión, colocado en `base` (múltiplo de 4). */
-export function buildHooks({ sites, levelExp }: ExpCode, base: number): Hooks {
-  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, { factor: base + DATA_AT, cap: base + DATA_AT + 4, form: MON.form, levelExp: levelExp | 1 });
+export function buildHooks({ sites, levelExp, getData }: ExpCode, base: number): Hooks {
+  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, { factor: base + DATA_AT, cap: base + DATA_AT + 4, form: MON.form, levelExp: levelExp | 1, getData: getData | 1 });
   if (CODE_AT + bytes.length > BLOCK_SIZE) throw new Error(`El código de la experiencia no cabe en su sitio: ocupa ${CODE_AT + bytes.length} bytes`);
   const block = new Uint8Array(BLOCK_SIZE);
   new DataView(block.buffer).setUint32(0, MARK, true);

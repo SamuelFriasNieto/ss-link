@@ -67,6 +67,8 @@ export interface TestData {
   NOWHERE: number;
   /** El primero de los cuatro récords de combates por conexión (`GameRecords`). */
   linkRecord: Role<{ first: number }>;
+  /** Los pasos para llegar del arranque al mapa, si no le valen los de siempre. */
+  toTheMap?: ({ wait: number } | { press: string; after: number })[];
   scenes: Role<SceneCase[]>;
   dialogue: Role<Tile>;
   outside: Role<Tile>;
