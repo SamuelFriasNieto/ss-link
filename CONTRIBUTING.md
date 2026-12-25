@@ -1,30 +1,32 @@
-# Colaborar en ss-link
+# Contributing to ss-link
 
-Gracias por pasarte. No hace falta conocer el proyecto, ni siempre saber programar.
+Thanks for stopping by. You don't need to know the project, or even how to code.
 
-## Sin programar
+**Write in English or Spanish, whichever you prefer:** issues, pull requests, code comments and test names. The internal docs and the existing comments are in Spanish, and so is the app for now. If something is unclear, just ask.
 
-- **Prueba tu juego** y [cuéntanos si va bien](https://github.com/SamuelFriasNieto/ss-link/issues/new?template=he-probado-mi-version.yml), también si va perfecto: solo hemos comprobado unas pocas versiones.
-- **Cuenta un fallo o una idea** con [uno de los formularios](https://github.com/SamuelFriasNieto/ss-link/issues/new/choose).
-- **Traduce la app.** El plan está en [#354](https://github.com/SamuelFriasNieto/ss-link/issues/354).
+## Without coding
 
-El repositorio es público. **No subas ni enlaces ROMs, partidas ni BIOS**, y no pidas dónde conseguirlas.
+- **Test your game** and [tell us whether it works](https://github.com/SamuelFriasNieto/ss-link/issues/new?template=he-probado-mi-version.yml), even if everything is perfect: we have only checked a few versions.
+- **Report a bug or suggest an idea** with [one of the forms](https://github.com/SamuelFriasNieto/ss-link/issues/new/choose).
+- **Translate the app.** The plan is in [#354](https://github.com/SamuelFriasNieto/ss-link/issues/354).
 
-## Con código
+The repository is public. **Don't upload or link to ROMs, saves or BIOS files**, and don't ask where to get them.
 
-1. Elige algo. Los issues con la etiqueta [`good first issue`](https://github.com/SamuelFriasNieto/ss-link/issues?q=is%3Aopen+label%3A%22good+first+issue%22) son pequeños y no piden conocer las tripas del juego. Comenta que lo coges, para que no lo hagan dos personas. Si es algo grande, acordadlo antes en el issue.
-2. Haz un *fork* y prepara el proyecto como dice [Puesta en marcha](README.md#puesta-en-marcha). Hace falta Windows 11, Node 24 y pnpm 10. Para trabajar en la web, además, `pnpm --filter @ss-link/site run fetch-media` baja sus clips.
-3. Una rama por cambio, con el test primero cuando haya lógica. Los nombres en el código van en inglés; los comentarios y los textos, en español.
-4. Al hacer commit se pasan solas las comprobaciones de lo que has tocado. Para pasarlas todas: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
-5. Abre el PR con la plantilla. El título lleva la forma `tipo(ámbito): descripción`, por ejemplo `fix(sala): el código se copia sin espacios`, porque de ahí salen las notas de cada versión. Si el cambio se ve, añade una captura.
+## With code
 
-El PR lo mira una persona antes de unirlo. Si se queda parado, pregunta sin miedo.
+1. Pick something. Issues labelled [`good first issue`](https://github.com/SamuelFriasNieto/ss-link/issues?q=is%3Aopen+label%3A%22good+first+issue%22) are small and don't require knowing how the game works inside. Leave a comment saying you're taking it, so two people don't do the same work. If it's something big, let's agree on it in the issue first.
+2. Fork the repository and set up the project as described in [Getting started](README.md#getting-started). You need Windows 11, Node 24 and pnpm 10. To work on the website, `pnpm --filter @ss-link/site run fetch-media` also downloads its clips.
+3. One branch per change, writing the test first when there is logic. Names in the code are in English. Texts shown in the app are in Spanish until it can be translated; if you don't speak it, write them in English and we'll translate them in the review.
+4. When you commit, the checks for what you touched run by themselves. To run them all: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
+5. Open the pull request with the template. The title must be in English and look like `type(scope): description`, for example `fix(desktop): copy the room code without spaces`, because the release notes are made from it. If the change is visible, add a screenshot.
 
-## Para orientarte
+A person looks at every pull request before merging it. If yours goes quiet, don't be shy about asking.
 
-- [Estructura](README.md#estructura): qué hay en cada carpeta.
-- [Probar la app](docs/probar-la-app.md): sin hacer clic, o con dos jugadores en el mismo PC.
-- [`CLAUDE.md`](CLAUDE.md): las reglas del proyecto. Está escrito para agentes de IA, pero vale para cualquiera: qué capa puede usar cuál y cómo se prueba. Cada paquete tiene el suyo, corto. Lo de las revisiones con agentes al publicar la rama solo se pide a quien usa Claude Code.
-- [`docs/adr/`](docs/adr): por qué las cosas son como son.
+## Finding your way around
 
-Al colaborar aceptas que tu código se publique con la licencia del proyecto, GPLv3.
+- [Project structure](README.md#project-structure): what is in each folder.
+- [Testing the app](docs/probar-la-app.md) (in Spanish): without clicking, or with two players on the same PC.
+- [`CLAUDE.md`](CLAUDE.md) (in Spanish): the rules of the project. It's written for AI agents but applies to everyone: which layer may use which, and how things are tested. Each package has its own short one. The agent reviews when pushing a branch are only required if you use Claude Code.
+- [`docs/adr/`](docs/adr) (in Spanish): why things are the way they are.
+
+By contributing you agree that your code is published under the project's license, GPLv3.

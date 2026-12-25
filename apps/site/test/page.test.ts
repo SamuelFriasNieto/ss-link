@@ -69,6 +69,7 @@ describe('la descarga y los enlaces', () => {
     for (const href of outside) expect(href.startsWith(REPO), href).toBe(true);
     expect(outside).toContain(REPO);
     expect(outside.filter((h) => h === `${REPO}#instalar`)).toHaveLength(2); // qué hacer si Windows no deja seguir
+    expect(readFileSync('../../README.md', 'utf8')).toContain('<a id="instalar"></a>'); // el README está en inglés: el ancla va a mano
   });
 
   test('las tres formas de ayudar llevan a algún sitio', () => {

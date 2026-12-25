@@ -1,7 +1,7 @@
 // Quién está en el campo de verdad en un combate, sacado de lo que pasa y no de un byte de la memoria: el Pokémon del rival
 // que pierde PS es el que está en el campo. Con eso se comprueba lo que lee el motor (`BattleSide.active`) y se busca en el
 // contexto del combate el byte que lo sigue. No sabe nada de ningún juego: vale para integrar otro de la 4.ª generación
-// (README, «Cómo encontrar direcciones»). Un entrenador que saca en orden no basta: el byte equivocado también acierta (#128).
+// (docs/herramientas.md, «Cómo encontrar direcciones»). Un entrenador que saca en orden no basta: el byte equivocado también acierta (#128).
 import { scan } from '../scan/scan';
 
 /** Una lectura del combate: los PS del equipo del rival, lo que dice el motor que está en el campo y el contexto entero. */

@@ -24,7 +24,7 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 
 ## Convenciones
 
-- Código e identificadores en inglés; comentarios, documentación, ADRs y textos de la interfaz en español.
+- Código e identificadores en inglés; comentarios, documentación, ADRs y textos de la interfaz en español. **Lo que ve el público va en inglés**: `README.md`, `CONTRIBUTING.md`, `docs/playing.md`, los formularios y la plantilla de `.github/`, los títulos de los PR (de ahí salen las notas de cada versión) y los issues para quien quiera colaborar (`good first issue`, `help wanted`). Quien viene de fuera puede escribir en inglés o en español, también los comentarios del código.
 - TypeScript estricto. Paquetes solo-fuente (ADR 0004): sus `exports` apuntan a `src/*.ts`.
 - **TDD**: escribe el test, **míralo fallar**, implementa lo mínimo, míralo pasar. Para un bug, primero el test que lo reproduce.
 - Nunca versiones ROMs, partidas, BIOS ni núcleos (`*.nds`, `*.sav`, `cores/`, `bios/`). Para pruebas con el juego real usa una **copia** del `.sav`.
@@ -51,7 +51,7 @@ pnpm --filter <paquete> test            # un paquete
 4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) ejecuta lint, typecheck, tests y build de lo afectado, uses Bash o PowerShell. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
 5. **Publica la rama (`git push -u origin <rama>`).** El `pre-push` mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el push.
 6. Si el informe marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla), haz commit y repite el push: la puerta pedirá una ronda de arreglos, que normalmente hace el `revisor-ligero`. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano. Decide esa persona: para aceptar los hallazgos pendientes, edita el último informe de `.claude/reviews/<rama>/` (`blocking: false` y una nota `Decisión humana: …`) y el siguiente cambio sigue el criterio normal; para revisar la rama entera desde cero, borra esa carpeta.
-7. Abre el PR con la plantilla y un **título en formato Conventional Commits** (`tipo(ámbito): descripción`, en español; la CI lo comprueba): los PR se unen con squash, así que el título es el commit en `main`, decide el número de la versión (`feat` sube el segundo, `fix` el tercero) y es la línea que leen los amigos en las notas. Copia el resumen de las revisiones y los hallazgos menores pendientes. Si el cambio se nota en el juego o en la app, pon en «Cómo se ha probado» **alguna captura de las pruebas** (ver abajo). La integración continua repite las comprobaciones y es la que decide. Unir a `main` no publica: release-please va acumulando los cambios en su **PR de versión**, y **unir ese PR publica la versión** para todos los que tienen la app instalada (ADR 0017). Unir, el PR de versión o cualquier otro, lo decide siempre el colaborador humano.
+7. Abre el PR con la plantilla y un **título en formato Conventional Commits** (`tipo(ámbito): descripción`, con la descripción en inglés; la CI comprueba la forma): los PR se unen con squash, así que el título es el commit en `main`, decide el número de la versión (`feat` sube el segundo, `fix` el tercero) y es la línea que leen los amigos en las notas. La descripción puede ir en español. Copia el resumen de las revisiones y los hallazgos menores pendientes. Si el cambio se nota en el juego o en la app, pon en «How it was tested» **alguna captura de las pruebas** (ver abajo). La integración continua repite las comprobaciones y es la que decide. Unir a `main` no publica: release-please va acumulando los cambios en su **PR de versión**, y **unir ese PR publica la versión** para todos los que tienen la app instalada (ADR 0017). Unir, el PR de versión o cualquier otro, lo decide siempre el colaborador humano.
 
 **Sin revisión**: solo docs/comentarios, formato, erratas, versiones de dependencias sin código, menos de ~20 líneas de código, o solo interfaz (componentes `.tsx` y estilos) por debajo de ~80 líneas, sin tocar contratos. **Revisión completa siempre**: puertos o capacidades del núcleo, formatos de red (si creas uno fuera de un `wire.ts`, añádelo a `tools/harness/classify.mjs`), el adaptador de la partida guardada, un paquete nuevo, o el propio harness aunque sea una línea o un `.md` (`tools/harness/`, `tools/layers/`, `tools/release/`, `release-please-config.json`, `.release-please-manifest.json`, `.claude/`, `.github/`, este `CLAUDE.md`, el `package.json` de la raíz, `eslint.config.mjs`, `tsconfig.base.json`). **Lo demás**: revisión ligera.
 
@@ -63,7 +63,7 @@ Si el cambio se nota en el juego o en la app, la descripción del PR enseña lo 
 
 1. Hazlas en una carpeta temporal **fuera del repositorio**: apunta ahí la carpeta de capturas de las herramientas de `tools/` y el `--screenshot` de la app.
 2. Súbelas a un gist secreto: `gh gist create` (sin `--public`: la imagen se ve igual en el PR) con un `.md` que diga de qué PR son, clónalo en la carpeta temporal, añade solo los `.png` que vas a enlazar y haz push.
-3. Enlázalas en «Cómo se ha probado» con `![qué se ve](https://gist.githubusercontent.com/<usuario>/<id>/raw/<archivo>.png)`.
+3. Enlázalas en «How it was tested» con `![qué se ve](https://gist.githubusercontent.com/<usuario>/<id>/raw/<archivo>.png)`.
 4. **Borra la carpeta temporal entera** (con las capturas que no hayas usado) y la copia del gist en cuanto estén subidas. Bórrala con su ruta literal o con `rm -rf "${C:?}"`, nunca con `rm … "$C"/*`: la comprobación de seguridad de Claude Code rechaza una variable seguida de un comodín (si viniera vacía sería `rm /*`) y pide permiso a una persona; sin nadie delante, el borrado falla.
 
 El repositorio es público, y un gist secreto solo no sale en las listas: quien vea el PR ve las capturas. Que no salga en ellas nada personal. Si el cambio no tiene nada que se vea, dilo en esa sección.
@@ -82,7 +82,7 @@ Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con 
 
 **Prueba siempre acelerado.** Las herramientas sin ventana ya corren sin freno (`--velocidad` de `duo-battle` no las acelera: imita cómo recibe los fotogramas el motor); la app y `coop` van a 1× si no les pasas `--speed=5`. Los tiempos de `--press` y `--after` son milisegundos reales, y a 5× en cada segundo pasan cinco del juego: acórtalos. Usa 1× solo si lo que compruebas depende del ritmo (sonido, fluidez, tiempos de red). `--capturas` obliga a `duo-battle` a dibujar y lo frena: pásalo solo si vas a mirar las capturas.
 
-Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. El README («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
+Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. `docs/herramientas.md` («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 
@@ -99,4 +99,4 @@ Lo demás (un campo opcional, cómo funciona una funcionalidad, el detalle de un
 
 ## Investigar la memoria de un juego
 
-`tools/` tiene un arranque sin ventana con volcados de RAM (que dice qué lee el motor en cada captura), una búsqueda de valores entre volcados y un buscador de cadenas de punteros estables. Ver "Cómo encontrar direcciones" en el README.
+`tools/` tiene un arranque sin ventana con volcados de RAM (que dice qué lee el motor en cada captura), una búsqueda de valores entre volcados y un buscador de cadenas de punteros estables. Ver "Cómo encontrar direcciones" en `docs/herramientas.md`.

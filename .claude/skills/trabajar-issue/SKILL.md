@@ -162,8 +162,8 @@ Las ROMs y las partidas: por defecto, si existe `C:\ss-agente\recursos\recursos.
 
 1. `git push -u origin <tipo>/issue-<n>`. Si la puerta pide revisión, lanza el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
 2. Con hallazgos críticos o importantes, arréglalos con un test que primero falle, haz commit y repite el push. **Tras dos rondas con hallazgos, para y explícaselo al propietario**: decide él (`CLAUDE.md`, paso 6 del flujo).
-3. Abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
-   - en «Qué cambia y por qué», `Closes #<n>`;
+3. Abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en inglés y en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
+   - en «What changes and why», `Closes #<n>`;
    - el resumen de las revisiones y los hallazgos menores pendientes;
    - las capturas, como dice «Capturas en el PR». Borra la carpeta temporal en cuanto estén subidas.
 4. Pon en la nota `Estado: PR abierto #<m>`.

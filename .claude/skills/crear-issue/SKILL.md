@@ -37,7 +37,7 @@ Para cuando lo sepas, o cuando veas que hace falta depurar o probar con el juego
 
 ## 4. Redáctalo
 
-En español, con el título concreto y sin prefijos como `feat:` o `[BUG]`: el tipo ya lo dice la etiqueta. Si afecta a una parte o a un juego concretos, empieza por ahí.
+En español (en inglés si es para quien quiera colaborar: `good first issue` o `help wanted`), con el título concreto y sin prefijos como `feat:` o `[BUG]`: el tipo ya lo dice la etiqueta. Si afecta a una parte o a un juego concretos, empieza por ahí.
 
 - Bug: lo que se ve mal. «Rival en combate: los Pokémon no se desvelan al salir con dificultad aumentada».
 - Mejora: lo que habrá. «Panel de salvajes: buscador por todos los mapas».
