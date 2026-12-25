@@ -25,6 +25,7 @@
         ".claude",
         ".github",
         "apps/rooms-server",
+        "apps/site",
         "docs",
         "tools/adr",
         "tools/battle",

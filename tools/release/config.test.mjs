@@ -39,7 +39,7 @@ describe('release-please', () => {
   });
 
   test('no cuentan los cambios que no llegan a la app', () => {
-    for (const path of ['docs', 'apps/rooms-server', '.claude', '.github']) expect(excluded).toContain(path);
+    for (const path of ['docs', 'apps/rooms-server', 'apps/site', '.claude', '.github']) expect(excluded).toContain(path);
   });
 
   test('de tools/ solo cuenta el núcleo fijado: una herramienta nueva hay que añadirla a exclude-paths', () => {

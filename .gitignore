@@ -2,6 +2,8 @@ node_modules/
 dist/
 cores/
 apps/desktop/installer/
+# los clips, las fotos y los iconos de la web salen del juego (ADR 0035): aquí solo está su lista, media.json
+apps/site/media/
 bios/
 .superpowers/
 melonDS DS/
