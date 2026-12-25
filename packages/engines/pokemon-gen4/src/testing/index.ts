@@ -1,5 +1,4 @@
 export * from './commands';
-export * from './bag';
 export { arriveAt } from './arrive';
 export { freeProbe } from './free-memory';
 export { dataForMatch, isComplete } from '../game';
@@ -8,9 +7,8 @@ export { installInteraction } from '../overworld/interaction';
 export { createOverworld } from '../overworld/overworld';
 export * from './friends-test';
 export * from './map';
-export * from './scenes';
 export * from './programs';
 export * from './team';
 export * from './icons';
-export type { TestData } from './data';
-export * from './save-diff';
+export type { SceneCase, TestData } from './data';
+export * from './story-test';

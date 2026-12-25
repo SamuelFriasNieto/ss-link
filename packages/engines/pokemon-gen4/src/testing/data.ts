@@ -5,6 +5,10 @@ interface Visit {
   map: number;
   x: number;
   y: number;
+  /** La altura, en casillas, en un juego que la pide para llegar. */
+  height?: number;
+  /** Antes pasa por este sitio: ahí se pone lo que esperaba a que entrara en él. */
+  first?: Tile;
   /** Antes entra en este sitio y sale por su puerta, hacia abajo: aparece en el mapa de la visita, y ya no se le lleva. */
   enter?: { map: number; x: number; y: number };
   /** Hacia dónde anda y cuántas casillas. */
@@ -23,7 +27,7 @@ interface Visit {
   /** Qué se pulsa para acabarla, si no es A (con A, César pide un Bonguri). */
   with?: 'B';
 }
-interface Case {
+export interface SceneCase {
   /** El jefe, o un nombre para un grupo de entrenadores corrientes (`trainers`). */
   boss: string;
   /** Entrenadores corrientes que se dan en vez de un jefe (ADR 0033): no se cuentan, solo dejan de retarte. */
@@ -38,7 +42,7 @@ interface Case {
 }
 
 export type Role<T> = T | { ausente: string };
-export type Tile = { map: number; x: number; y: number };
+export type Tile = { map: number; x: number; y: number; height?: number };
 /** `walk`: hacia dónde hay que andar para que te vea; hacia arriba si no se dice. */
 type Trainer = Tile & { trainer: number; size: number; walk?: Direction };
 type Companion = Tile & {
@@ -63,7 +67,7 @@ export interface TestData {
   NOWHERE: number;
   /** El primero de los cuatro récords de combates por conexión (`GameRecords`). */
   linkRecord: Role<{ first: number }>;
-  scenes: Role<Case[]>;
+  scenes: Role<SceneCase[]>;
   dialogue: Role<Tile>;
   outside: Role<Tile>;
   /** Una casilla con hierba alta tres más abajo, y cuatro a su izquierda: donde salen los salvajes en pareja. */

@@ -15,6 +15,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { png } from '../headless/png';
+import { toTheMap } from './save-game';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -34,8 +35,8 @@ async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const { openBag, POCKET, sceneChecks, storyProgram, testData, travel } = testing(id.match, 'openBag', 'POCKET', 'sceneChecks', 'storyProgram', 'testData', 'travel');
-  const CASES = required(testData(id.match).scenes);
+  const kit = testing(id.match, 'storyTest').storyTest(id.match);
+  const CASES = required(kit.scenes);
   const unknown = only.filter((b) => !CASES.some((c) => c.boss === b));
   if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${CASES.map((c) => c.boss).join(', ')}`);
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -68,10 +69,8 @@ async function main(): Promise<number> {
     if (shotsDir && image) png(join(shotsDir, `${name}.png`), image);
   };
 
-  run(400);
-  for (const [b, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) press(b, 6, after);
+  toTheMap(emu, kit.toTheMap);
 
-  const view = () => emu.read('main')!;
   const where = () => {
     const p = position.read();
     return isUnavailable(p) ? null : p;
@@ -79,13 +78,12 @@ async function main(): Promise<number> {
   const here = where();
   if (!here) throw new Error('El juego no ha llegado al mapa');
 
-  const program = storyProgram(id.match);
-  const { reset, resetTrainer, busy, people, setVar, setFlag, variable, edition, away } = sceneChecks(emu, program, testData(id.match));
+  const { reset, resetTrainer, busy, people, setVar, setFlag, variable, edition, away } = kit.checks(emu);
   const start = emu.saveState()!;
-  const goTo = (map: number, x: number, y: number): boolean => {
-    travel(emu, program, { map, x, y });
+  const goTo = (to: { map: number; x: number; y: number; height?: number }): boolean => {
+    kit.travel(emu, to);
     run(330);
-    return where()?.mapId === map;
+    return where()?.mapId === to.map;
   };
 
   /** Deja que el juego acabe lo que esté haciendo solo. Si no acaba, es una escena: espera a que pulses. */
@@ -136,7 +134,7 @@ async function main(): Promise<number> {
             run(6);
             emu.setInput({ buttons: 0, pointer: still });
             run(260);
-            const key = openBag(view(), program.tmPocket.slots)?.(POCKET.key) ?? [];
+            const key = kit.bag?.(emu)?.key ?? [];
             const game = edition();
             check(c.items.every((item) => key.includes(item[game])), `${c.boss}: el juego enseña sus objetos clave en la mochila (${key.join(', ')})`);
             for (let i = 0; i < 4; i++) press('B', 6, 90);
@@ -150,12 +148,16 @@ async function main(): Promise<number> {
           }
         };
         if (v.enter) {
-          const inside = goTo(v.enter.map, v.enter.x, v.enter.y);
+          const inside = goTo(v.enter);
           keepAsking();
           for (let i = 0; i < 8 && inside && where()?.mapId === v.enter.map; i++) press('DOWN', 16, 40);
           run(60);
         } else {
-          goTo(v.map, v.x, v.y);
+          if (v.first) {
+            goTo(v.first);
+            keepAsking();
+          }
+          goTo(v);
         }
         if (where()?.mapId !== v.map) {
           check(false, `${name}: no llega (${JSON.stringify(where())})`);

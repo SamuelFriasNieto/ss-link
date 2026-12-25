@@ -56,7 +56,7 @@ pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tool
 
 ## Comprobar la partida guardada
 
-`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS, Platino, Diamante y Perla. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.
+`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos copias del cartucho valen (ADR 0043). Sirve para HG/SS, Platino, Diamante, Perla, Blanco y Negro. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan. En Blanco y Negro, lo que enseña la bolsa se mira en las capturas `1-mochila`.
 
 ```bash
 pnpm --filter @ss-link/tools saves -- "ruta/a/la.rom.nds" copia.sav [--capturas carpeta]

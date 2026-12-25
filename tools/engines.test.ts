@@ -32,6 +32,15 @@ test('los mapas de muestra los tienen los dos motores', () => {
   }
 });
 
+test('la historia se prueba con lo mismo en los dos motores', () => {
+  const white = { ...match('pokemon-gen5', 'white'), versionId: 'white-es' } as EngineMatch;
+  for (const of of [match('pokemon-gen4'), white]) {
+    const { storyTest, savesTest } = testing(of, 'storyTest', 'savesTest');
+    expect(storyTest(of).scenes).not.toHaveLength(0);
+    expect(savesTest(of).copies).toHaveLength(2);
+  }
+});
+
 test('ninguna herramienta elige el motor a mano', () => {
   const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.includes('node_modules'));
   const direct = files.filter((f) => /from '@ss-link\/engine-/.test(readFileSync(join(__dirname, f), 'utf8')));
