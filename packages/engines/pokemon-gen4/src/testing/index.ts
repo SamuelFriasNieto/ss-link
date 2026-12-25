@@ -10,5 +10,6 @@ export * from './map';
 export * from './scenes';
 export * from './programs';
 export * from './team';
+export * from './icons';
 export type { TestData } from './data';
 export * from './save-diff';

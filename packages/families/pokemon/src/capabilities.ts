@@ -22,7 +22,7 @@ export interface BattleSide {
   trainer: string | null;
   /** Su equipo entero, en el orden del juego. */
   mons: PartyMon[];
-  /** Qué huecos de `mons` están ahora en el campo (uno, o dos en un doble de un solo entrenador); vacío si no se sabe. */
+  /** Qué huecos de `mons` están ahora en el campo (uno, dos en un doble de un solo entrenador, o tres en un triple o un rotatorio, donde el primero es el que lucha); vacío si no se sabe. */
   active: number[];
 }
 

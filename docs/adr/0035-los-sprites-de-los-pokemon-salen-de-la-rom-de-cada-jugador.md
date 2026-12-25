@@ -8,7 +8,7 @@ El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por e
 
 - **No está en la memoria del juego** salvo mientras lo enseña. Está en la ROM (`a/0/2/0`), y los plugins solo veían su cabecera (`RomInfo`).
 - **La app y su repositorio son públicos:** no pueden llevar dibujos de Nintendo.
-- **Del equipo de un amigo** viajan la especie y la forma, pero no si es un huevo, que tiene su propio icono. Los iconos no cambian por el sexo ni por ser variocolor.
+- **Del equipo de un amigo** viajan la especie y la forma, pero no si es un huevo, que tiene su propio icono. Los iconos no cambian por ser variocolor, ni por el sexo en la cuarta generación; en la quinta, sí los de tres especies (Unfezant, Frillish y Jellicent).
 
 ## Decisión
 
@@ -16,7 +16,7 @@ El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por e
 
 **`systems/nds` lee los formatos de la consola**, que no son de ningún juego: el sistema de archivos de la ROM, NARC, NCGR y NCLR. También a trozos: del paquete de los iconos, de medio mega, se leen su tabla, las paletas y 1 KB por icono.
 
-**La familia Pokémon gana la capacidad `SPRITES`** (`SpriteReader`), sin respaldo de familia: `icon(look)` da una imagen RGBA, o null si no la hay. `MonLook` es lo que decide un icono: especie, forma y si es un huevo. El motor de la 4.ª generación la ofrece con cualquier versión: los archivos están en el mismo sitio en todas las de un programa (`archives` en su `game.json`). Qué paleta lleva cada uno está en el código del juego, no en el paquete: es una tabla de números, copiada de pret.
+**La familia Pokémon gana la capacidad `SPRITES`** (`SpriteReader`), sin respaldo de familia: `icon(look)` da una imagen RGBA, o null si no la hay. `MonLook` es lo que decide un icono: especie, forma, si es un huevo y, solo en esas tres especies, si es hembra (`female`; sale del PID, que ya viajaba: el formato de red no cambia). El motor de la 4.ª generación la ofrece con cualquier versión: los archivos están en el mismo sitio en todas las de un programa (`archives` en su `game.json`). Qué paleta lleva cada uno está en el código del juego, no en el paquete: es una tabla de números, copiada de pret. El de la 5.ª generación también: el paquete es otro (`a/0/0/7`), con dos archivos por icono (el normal y el de la hembra), el de cada forma lo dice la ficha de su especie, y la tabla de paletas se ha sacado del código del juego.
 
 **Los pide la interfaz, no los manda la lógica.** La lista del equipo (`PartyList`) sabe cuáles le faltan y los pide por el canal de su funcionalidad (`SpriteRequest`); la lógica contesta cada uno una vez (`SpriteMsg`, con `serveSprites`). Así los píxeles no van con el equipo, que se manda diez veces por segundo, y una interfaz que se monta tarde no se queda sin ellos.
 
@@ -35,7 +35,7 @@ El usuario quiere ver en «Tu equipo» el dibujo de cada Pokémon. Empezó por e
 ## Consecuencias
 
 - En los tests y en el repositorio no entra nada sacado de una ROM: `@ss-link/system-nds/testing` construye ROMs de mentira.
-- `tools/sprites` lo comprueba con el juego real: saca todos los iconos y compara dieciocho, píxel a píxel, con el menú de equipo. Hay que pasarla al tocar `sprites/`. Se ha pasado con SoulSilver ES, con Platino ES y EN con Diamante ES y con Perla EN; el sitio de los archivos en HeartGold viene de `pret/pokeheartgold`. La ROM de Platino trae también los paquetes de Diamante y Perla, con casi el mismo nombre: los suyos empiezan por `pl_`.
+- `tools/sprites` lo comprueba con el juego real: saca todos los iconos y compara dieciocho, píxel a píxel, con el menú de equipo. Hay que pasarla al tocar `sprites/`. Se ha pasado con SoulSilver ES, con Platino ES y EN con Diamante ES y con Perla EN; el sitio de los archivos en HeartGold viene de `pret/pokeheartgold`. En Blanco y Negro ES compara veinticuatro, con hembras y formas de Teselia. La ROM de Platino trae también los paquetes de Diamante y Perla, con casi el mismo nombre: los suyos empiezan por `pl_`.
 - Una forma que la ROM no trae (Diamante no tiene las que añadió Platino, como Giratina Origen) sale con el icono normal de su especie.
 - Un variocolor sale con su icono normal, como en el menú del juego.
 - El icono va quieto: de sus dos fotogramas se usa el primero.

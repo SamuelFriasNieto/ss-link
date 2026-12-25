@@ -13,7 +13,7 @@ export function follow(view: MemoryView, at: number): number | null {
 }
 
 /** Dónde está la copia de la partida: tiene la forma del archivo, y es lo que el juego escribe al guardar. */
-function saveAt(view: MemoryView, version: GameVersion): number | null {
+export function saveAt(view: MemoryView, version: GameVersion): number | null {
   const control = follow(view, version.savePointer);
   return control === null ? null : follow(view, control + program.save.block);
 }
