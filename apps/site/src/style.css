@@ -581,9 +581,9 @@ html:not(.live) .emotes {
     0 0 0 1px color-mix(in srgb, var(--ink) 13%, transparent),
     0 calc(2.4 * var(--u)) calc(5 * var(--u)) calc(-1.6 * var(--u)) var(--shade);
 }
-/* Las dos que viajan salen cuando tienen algo pintado. Entonces dejan de verse las quietas de debajo, aunque un lector de pantalla
-   las sigue leyendo. */
-html:not(.painted) .slot > .moving {
+/* Las dos que viajan salen cuando tienen algo pintado, salvo en la mesa de los capítulos, donde no hay quietas que ver. Entonces
+   dejan de verse las quietas de debajo, aunque un lector de pantalla las sigue leyendo. */
+html:not(.painted) :is(.slot, #flight) > .moving {
   visibility: hidden;
 }
 .painted .slot > .window:not(.moving) {
@@ -630,27 +630,26 @@ html:not(.painted) .slot > .moving {
   transform: scale(1.009);
   transform-origin: 50% 25%;
 }
-/* Cada foto trae las dos partidas: la de Leo a la izquierda y la de Ana a la derecha. */
+/* Cada foto trae las dos partidas, la de Leo a la izquierda y la de Ana a la derecha, y cada ventana recorta la suya. */
 .screen img {
   position: absolute;
   top: 0;
   left: 0;
   display: block;
-  width: 200%;
-  max-width: none;
+  width: 100%;
   height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: 0 0;
+  color: var(--soft); /* lo que dice mientras no llega */
   transform: scale(1.009);
-  transform-origin: 25% 50%;
 }
 .ana .screen img {
-  left: -100%;
-  transform-origin: 75% 50%;
+  object-position: 100% 0;
 }
 .both .screen img {
-  transform-origin: 25% 25%;
-}
-.ana.both .screen img {
-  transform-origin: 75% 25%;
+  aspect-ratio: 2 / 3;
+  transform-origin: 50% 25%;
 }
 /* Lo que la app dibuja encima del juego, en la foto del primer capítulo. En marcha lo pinta live/overlay.ts. */
 .over {

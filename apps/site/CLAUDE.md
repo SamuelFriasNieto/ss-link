@@ -11,7 +11,7 @@ El estado va en `<html>`, y `style.css` se guía por él:
 - `js`: hay JavaScript. `data-system` (`windows` u `other`): qué dice y qué hace el botón de descargar.
 - `live`: la página se mueve. La pone el programa del `<head>`, antes de pintar, si el sistema no pide menos movimiento y los capítulos caben de alto. Esa condición es `CALM` (`live/index.ts`), que la sigue mirando después: está escrita en los dos sitios.
 - `data-started`: `site.js` ha arrancado. Si no aparece, el `<head>` quita lo anterior y queda la quieta.
-- `painted`: las dos ventanas que viajan (`.window.moving`) ya tienen algo pintado. Hasta entonces no se ven; después tapan a las quietas, que siguen ahí para los lectores de pantalla.
+- `painted`: las dos ventanas que viajan (`.window.moving`) ya tienen algo pintado. Hasta entonces no se ven, salvo en la mesa de los capítulos; después tapan a las quietas, que siguen ahí para los lectores de pantalla.
 
 Reglas, casi todas con su test:
 

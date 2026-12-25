@@ -103,7 +103,7 @@ afterEach(() => {
 describe('al entrar', () => {
   test('las dos ventanas se ponen encima de las de la portada, y hasta que tienen algo pintado se siguen viendo las quietas', () => {
     const shown = () =>
-      Array.from(document.querySelectorAll('.pair .window'), (w) => {
+      Array.from(document.querySelectorAll('#flight .window, .pair .window'), (w) => {
         const { visibility, opacity } = getComputedStyle(w);
         return visibility === 'visible' && opacity === '1' ? [w.classList.contains('moving') ? 'la que viaja' : 'la quieta'] : [];
       }).flat();
@@ -112,8 +112,13 @@ describe('al entrar', () => {
     run();
     expect(windowIn('.pair')).toBe(2);
     expect(shown()).toEqual(['la quieta', 'la quieta']);
+    scrollToY(500);
+    expect(windowIn('#flight')).toBe(2);
+    expect(shown()).toEqual(['la quieta', 'la quieta']); // con una conexión lenta se puede bajar antes de que llegue la foto
     photosArrive();
     run();
+    expect(shown()).toEqual(['la que viaja', 'la que viaja']);
+    scrollToY(0);
     expect(shown()).toEqual(['la que viaja', 'la que viaja']);
   });
 
