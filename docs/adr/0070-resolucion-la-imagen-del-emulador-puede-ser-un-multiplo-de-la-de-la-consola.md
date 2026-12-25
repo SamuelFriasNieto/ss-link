@@ -27,7 +27,7 @@ melonDS DS sabe dibujar los gráficos 3D a varias veces la resolución de la DS,
 ## Consecuencias
 
 - Solo mejora el 3D. Los textos, los menús y los personajes conservan sus píxeles.
-- Cada imagen pesa cuatro o nueve veces más. Si el PC no llega acelerado, la velocidad baja sola (ADR 0027).
+- Cada imagen pesa cuatro o nueve veces más. Si el PC no llega acelerado, la velocidad baja sola (ADR 0027). Con un Ryzen 5 3600 y una RTX 3060, en el mapa de Platino y pidiendo 5×: 4,5× por software, 5× al doble de resolución y 3,5× al triple.
 - `compute` reparte la pantalla en baldosas con un tope de trabajo: con más de unas 16 capas a pantalla completa, deja trozos sin pintar. Lo hace una ROM de prueba, no se ha visto en los juegos.
 - Los estados de guardado valen entre los dos dibujados.
 - Solo en Windows. Comprobado con una tarjeta NVIDIA; falta con AMD, Intel e integradas.
