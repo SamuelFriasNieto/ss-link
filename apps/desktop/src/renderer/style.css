@@ -122,6 +122,41 @@
   --on-accent: #ffffff;
 }
 
+[data-theme='high-contrast'] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #000000;
+  --well: #000000;
+  --line: #ffffff;
+  --border: #ffffff;
+  --control: #000000;
+  --control-hover: #262626;
+  --hover: #262626;
+  --text: #ffffff;
+  --muted: #ffffff;
+  --accent: #ffff00;
+  --on-accent: #000000;
+  --disabled: #ffffff;
+  --warn: #ffff00;
+  --iv: #00ffff;
+  --me: #8fb8ff;
+  --up: #ffb3b3;
+  --down: #99ccff;
+  --error-bg: #000000;
+  --error-text: #ffffff;
+  --info-bg: #000000;
+  --note-bg: #000000;
+  --note-text: #ffffff;
+  --picked: #8fb8ff;
+  --ball-red: #ff6666;
+  --ball-white: #ffffff;
+  --nurse: #ff66cc;
+  --nurse-glow: #ffffff;
+  --hp-good: #66ff66;
+  --hp-low: #ffff00;
+  --hp-danger: #ff9999;
+}
+
 /*
  * Los radios de las esquinas. Lo que va en la esquina de otro elemento no usa uno de estos: se calcula con el de fuera
  * menos lo que los separa, `calc(var(--radius-…) - 4px)`, y así las dos curvas son concéntricas. Si la separación es
