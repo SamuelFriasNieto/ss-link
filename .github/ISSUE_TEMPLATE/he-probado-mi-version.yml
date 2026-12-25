@@ -1,0 +1,50 @@
+name: He probado mi versión
+description: Cuéntanos si tu juego, en tu idioma, va bien. También si va perfecto.
+title: "Versión probada: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cada idioma y región de un juego es un poco distinto por dentro, y solo hemos comprobado unos pocos. Con esto sabemos cuál añadir. No adjuntes ROMs ni partidas.
+  - type: dropdown
+    id: game
+    attributes:
+      label: Juego
+      options:
+        - HeartGold
+        - SoulSilver
+        - Platino
+        - Diamante
+        - Perla
+        - Otro
+    validations:
+      required: true
+  - type: input
+    id: language
+    attributes:
+      label: Idioma y región
+      placeholder: Francés, Europa
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: El diagnóstico
+      description: En la app, Ajustes → Diagnóstico → Copiar, con el juego abierto. Dice cómo ha reconocido tu versión, y nada personal.
+      render: text
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: Qué has visto funcionar
+      options:
+        - label: El juego arranca y guarda
+        - label: Se ve tu equipo
+        - label: Se ven los salvajes y los objetos de donde estás
+        - label: Un amigo y tú os veis por el mapa
+        - label: Un combate en pareja
+  - type: textarea
+    id: notes
+    attributes:
+      label: Qué ha ido mal, o qué más quieres contar

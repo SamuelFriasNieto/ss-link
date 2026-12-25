@@ -1,0 +1,21 @@
+name: Una idea
+description: Algo que te gustaría que hiciera la app.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Qué te gustaría
+      description: Cuéntalo como lo verías al jugar.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Para qué
+      description: Qué echas de menos hoy, o cómo te las apañas sin ello.
+  - type: input
+    id: games
+    attributes:
+      label: En qué juegos
+      placeholder: Todos, o solo Platino
