@@ -22,7 +22,7 @@ const TARGET = ['chrome111', 'edge111', 'firefox113', 'safari16.4'];
  * Lo que sale del juego no está en git (ADR 0035): la página se construye igual sin ello, pero sin fotos ni clips. Devuelve los
  * archivos de la lista (media.json) que faltan.
  */
-export async function buildSite({ outDir = join(here, 'dist'), mediaDir = join(here, 'media') } = {}) {
+export async function buildSite({ outDir = join(here, 'dist'), mediaDir = join(here, 'media'), sourcemap = true } = {}) {
   rmSync(outDir, { recursive: true, force: true, maxRetries: 3 });
   for (const dir of ['fonts', 'media']) mkdirSync(join(outDir, dir), { recursive: true });
 
@@ -35,7 +35,7 @@ export async function buildSite({ outDir = join(here, 'dist'), mediaDir = join(h
     platform: 'browser',
     target: TARGET,
     minify: true,
-    sourcemap: true,
+    sourcemap,
     logLevel: 'warning',
   });
   for (const file of ['index.html', 'style.css', 'icon.svg']) copyFileSync(join(here, 'src', file), join(outDir, file));

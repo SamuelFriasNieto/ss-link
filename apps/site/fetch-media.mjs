@@ -20,6 +20,11 @@ export async function fetchMedia({ mediaDir = join(here, 'media'), fetch = globa
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const done = await fetchMedia();
-  console.log(done.length ? `Bajado a media/: ${done.join(', ')}.` : 'En media/ ya está todo.');
+  try {
+    const done = await fetchMedia();
+    console.log(done.length ? `Bajado a media/: ${done.join(', ')}.` : 'En media/ ya está todo.');
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }

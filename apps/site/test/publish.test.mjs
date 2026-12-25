@@ -17,13 +17,16 @@ afterEach(() => rmSync(mediaDir, { recursive: true, force: true }));
 test('sube a su proyecto la página entera, y después no deja nada', async () => {
   let seen;
   const upload = vi.fn((dir, project) => {
-    seen = { dir, project, files: readdirSync(dir), media: readdirSync(join(dir, 'media')).sort() };
+    seen = { dir, project, files: readdirSync(dir), media: readdirSync(join(dir, 'media')).sort(), js: readFileSync(join(dir, 'site.js'), 'utf8') };
   });
   await publish({ mediaDir, upload });
   expect(upload).toHaveBeenCalledTimes(1);
   expect(seen.project).toBe(PROJECT);
   expect(seen.files).toEqual(expect.arrayContaining(['index.html', 'site.js', 'style.css', 'fonts']));
   expect(seen.media).toEqual([...media].sort());
+  // el mapa del código lleva las carpetas del equipo de quien publica
+  expect(seen.files).not.toContain('site.js.map');
+  expect(seen.js).not.toContain('sourceMappingURL');
   expect(existsSync(seen.dir)).toBe(false);
 });
 

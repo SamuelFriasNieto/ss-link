@@ -28,7 +28,8 @@ function vercel(dir, project) {
 export async function publish({ mediaDir, upload = vercel } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ss-link-site-'));
   try {
-    const { missing } = await buildSite({ outDir: dir, mediaDir });
+    // sin el mapa del código, que lleva las carpetas del equipo de quien publica
+    const { missing } = await buildSite({ outDir: dir, mediaDir, sourcemap: false });
     if (missing.length) throw new Error(`No se publica: en media/ falta ${missing.join(', ')}.`);
     const bytes = weigh(dir);
     if (bytes > MAX_BYTES) throw new Error(`No se publica: pesa ${(bytes / 1e6).toFixed(1)} MB, y el tope son 5 MB.`);
