@@ -1,0 +1,60 @@
+{
+  "IRAS": {
+    "send": "0x0203D390",
+    "sendTo": "0x0203D3E0",
+    "idOf": "0x020395D4",
+    "connected": "0x020399D4",
+    "get": "0x02017E38",
+    "set": "0x02017E5C",
+    "recalc": "0x020185E0",
+    "levelExp": "0x020185A0",
+    "netCall": "0x020052F6",
+    "netMain": "0x0200F734",
+    "table": "0x021F0384",
+    "battleCode": [
+      "0x021B60C0",
+      "0x021F4000"
+    ],
+    "battleNet": "0x021F3B48",
+    "free": "0x023FFDA0",
+    "game": "0x02146208",
+    "save": "0x02146128",
+    "netError": "0x0214613C",
+    "create": "0x02013090",
+    "empty": "0x020130DC",
+    "multiAI": "0x02013810",
+    "recorder": "0x02013980",
+    "battleEvent": "0x0216E87C",
+    "trainerEvent": "0x0216E7C8",
+    "setEvent": "0x02012108"
+  },
+  "IRBS": {
+    "send": "0x0203D378",
+    "sendTo": "0x0203D3C8",
+    "idOf": "0x020395BC",
+    "connected": "0x020399BC",
+    "get": "0x02017E1C",
+    "set": "0x02017E40",
+    "recalc": "0x020185C4",
+    "levelExp": "0x02018584",
+    "netCall": "0x020052F6",
+    "netMain": "0x0200F734",
+    "table": "0x021F0384",
+    "battleCode": [
+      "0x021B60C0",
+      "0x021F4000"
+    ],
+    "battleNet": "0x021F3B48",
+    "free": "0x023FFDA0",
+    "game": "0x02146208",
+    "save": "0x02146128",
+    "netError": "0x0214613C",
+    "create": "0x02013090",
+    "empty": "0x020130DC",
+    "multiAI": "0x02013810",
+    "recorder": "0x02013980",
+    "battleEvent": "0x0216E87C",
+    "trainerEvent": "0x0216E7C8",
+    "setEvent": "0x02012108"
+  }
+}
