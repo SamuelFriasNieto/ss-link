@@ -35,6 +35,11 @@ const RESULT = { won: 1, lost: 2 };
 const EVENT = { parent: 0x00, func: 0x04, step: 0x08, data: 0x0c };
 const EVENT_DATA = { scripted: 0x14, staysOnLoss: 0x18 };
 const BATTLE_STEP = 4;
+/** De la pantalla en marcha, sus datos: en un combate, su módulo. */
+const SCREEN_DATA = 0x14;
+/** En el módulo del combate: su preparación, de quién es cada puesto, cuántos participan y cuántos son entrenadores del juego. */
+const MODULE = { setup: 0x00, seats: 0x428, players: 0x46b, trainers: 0x471 };
+const FOUR_SEATS = [0, 1, 2, 3];
 /** El montón en el que el juego crea sus combates. */
 const HEAP = 4;
 const PARTY = { max: 6, count: 4, mons: 8 };
@@ -97,6 +102,9 @@ export class Duel implements DuoBattle {
   private end: End | null = null;
   /** Hasta dónde ha llegado cada juego, y lo último que ha dicho este. */
   private synced: [number, number] = [0, 0];
+  private reached = 0;
+  /** Queda por decirle al combate que solo hay un entrenador enfrente. */
+  private oneFoe = false;
   private asked = 0;
   /** Las funciones de la conexión del juego están cambiadas. */
   private linked = false;
@@ -218,7 +226,11 @@ export class Duel implements DuoBattle {
       if (isOrder(p.type)) {
         const target = targetOf(p.type);
         if (target === null || target === this.side) this.inbox.push(p);
-      } else if (p.type === OURS.sync) this.synced[p.from] = readSync(p.data);
+      } else if (p.type === OURS.sync) {
+        this.synced[p.from] = readSync(p.data);
+        // Aquí, y no al final: detrás puede venir ya el siguiente punto del otro.
+        if (this.synced[0] === this.synced[1]) this.reached = this.synced[0];
+      }
       else if (p.type === OURS.hello && p.from !== this.side) this.hello = readHello(p.data);
       else if (p.type === OURS.end && this.side === 1) this.end = readEnd(p.data);
     }
@@ -238,13 +250,13 @@ export class Duel implements DuoBattle {
     const { handle } = this.program!;
     const asked = this.u16(handle + SYNC.asked);
     if (asked !== this.asked) this.outbox.push(syncPacket(this.side, (this.asked = asked)));
-    const [a, b] = this.synced;
-    if (a === b && a !== 0 && this.u16(handle + SYNC.reached) !== a) this.write(handle + SYNC.reached, Uint8Array.of(a & 0xff, a >> 8));
+    const { reached } = this;
+    if (reached !== 0 && this.u16(handle + SYNC.reached) !== reached) this.write(handle + SYNC.reached, Uint8Array.of(reached & 0xff, reached >> 8));
   }
 
   private deliver(): void {
     const { in: queue } = this.program!;
-    if (this.inbox.length === 0 || this.u32(queue) !== 0 || !this.listening()) return;
+    if (this.inbox.length === 0 || this.u32(queue) !== 0 || !this.listening() || !this.seated()) return;
     const bytes = takeIn(this.inbox, QUEUE_SIZE);
     this.write(queue + 4, bytes);
     this.w32(queue, bytes.length);
@@ -320,7 +332,7 @@ export class Duel implements DuoBattle {
     this.outbox = [];
     this.hello = this.end = null;
     this.synced = [0, 0];
-    this.asked = 0;
+    this.asked = this.reached = 0;
     this.settled = false;
     this.script = script;
   }
@@ -388,6 +400,7 @@ export class Duel implements DuoBattle {
       yield;
     }
     this.state = 'fighting';
+    yield; // quien lleva los paquetes lo ve ahora, y prepara por dónde mandarlos
     this.outbox.push(helloPacket(1, { ...this.deps.exp.mine(), scene: new Uint8Array(SETUP.sceneSize + SETUP.musicSize) }));
     const lead = yield* this.until(() => this.hello);
     yield* this.convert(this.box('setup'), this.current!.trainers, lead.scene, lead);
@@ -428,7 +441,8 @@ export class Duel implements DuoBattle {
     yield* this.call(code.recorder, [setup, HEAP]);
     this.write(setup + SETUP.scene, scene.subarray(0, SETUP.sceneSize));
     this.write(setup + SETUP.music, scene.subarray(SETUP.sceneSize));
-    if (trainers.length === 1) yield* this.split(setup, data, first);
+    this.oneFoe = trainers.length === 1;
+    if (this.oneFoe) yield* this.lend(setup, data, first);
     const mine = this.deps.exp.mine();
     const pair = this.side === 0 ? [mine, theirs] : [theirs, mine];
     this.box('share0', pair[0].share);
@@ -444,28 +458,40 @@ export class Duel implements DuoBattle {
     this.box('phase', PHASE.fight);
   }
 
-  /** Un entrenador solo reparte su equipo entre los dos lados. Al que solo lleva uno se le presta otro parecido. */
-  private *split(setup: number, data: number, trainer: number): Script {
-    const [here, there] = [1, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
-    const count = this.u32(here + PARTY.count);
-    if (!inRam(here) || !inRam(there) || count < 1 || count > PARTY.max) throw new GaveUp();
-    if (count === 1) {
-      const { code, teams } = this.ready();
-      const spare = spareFor(teams, trainer);
-      if (!spare) throw new GaveUp();
-      const load = (id: number) => this.call(code.loadTrainer, [setup, data, 3, setup + SETUP.parties + 3 * 4, id, HEAP]);
-      yield* load(spare.trainer);
-      const mon = this.read(there + PARTY.mons + spare.slot * PK5_PARTY_SIZE, PK5_PARTY_SIZE)?.slice();
-      yield* load(trainer);
-      if (!mon || !decodePartyPk5(mon)) throw new GaveUp();
-      this.write(there + PARTY.mons, mon);
-      this.w32(there + PARTY.count, 1);
-      return;
-    }
-    const kept = Math.ceil(count / 2);
-    this.write(there + PARTY.mons, this.read(here + PARTY.mons + kept * PK5_PARTY_SIZE, (count - kept) * PK5_PARTY_SIZE)!.slice());
-    this.w32(there + PARTY.count, count - kept);
-    this.w32(here + PARTY.count, kept);
+  /** Un entrenador solo lleva los dos puestos de su lado. Si no tiene más que un Pokémon, se le presta otro parecido. */
+  private *lend(setup: number, data: number, trainer: number): Script {
+    const [party, other] = [1, 3].map((i) => this.u32(setup + SETUP.parties + i * 4));
+    if (!inRam(party) || !inRam(other)) throw new GaveUp();
+    if (this.u32(party + PARTY.count) !== 1) return;
+    const { code, teams } = this.ready();
+    const spare = spareFor(teams, trainer);
+    if (!spare) throw new GaveUp();
+    const load = (id: number) => this.call(code.loadTrainer, [setup, data, 3, setup + SETUP.parties + 3 * 4, id, HEAP]);
+    yield* load(spare.trainer);
+    const mon = this.read(other + PARTY.mons + spare.slot * PK5_PARTY_SIZE, PK5_PARTY_SIZE)?.slice();
+    yield* load(trainer);
+    if (!mon || !decodePartyPk5(mon)) throw new GaveUp();
+    this.write(party + PARTY.mons + PK5_PARTY_SIZE, mon);
+    this.w32(party + PARTY.count, 2);
+  }
+
+  /**
+   * El combate por conexión da un puesto a cada uno de cuatro participantes. Contra un entrenador solo, los dos de enfrente son
+   * suyos: así saca a cualquiera de su equipo en cualquiera de los dos. Se dice cuando el juego ya ha repartido los puestos y aún
+   * no los ha mirado, porque antes espera algo del otro. True si ya se le puede entregar lo que llega.
+   */
+  private seated(): boolean {
+    if (!this.oneFoe) return true;
+    const screen = this.u32(this.u32(this.deps.gamePointer) + game.screen);
+    const module = inRam(screen) ? this.u32(screen + SCREEN_DATA) : 0;
+    if (!inRam(module) || this.u32(module + MODULE.setup) !== this.box('setup')) return false;
+    const seats = this.read(module + MODULE.seats, 4)?.join();
+    if (seats !== FOUR_SEATS.join()) return false;
+    this.write(module + MODULE.seats, Uint8Array.of(0, 1, 2, 1));
+    this.write(module + MODULE.players, Uint8Array.of(3));
+    this.write(module + MODULE.trainers, Uint8Array.of(1));
+    this.oneFoe = false;
+    return true;
   }
 
   /** Espera a que acabe el combate, reparte lo ganado antes de que el juego mire las evoluciones y espera al mapa. */

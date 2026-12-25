@@ -142,10 +142,9 @@ describe('en pareja', () => {
     expect(read(withSave(ram({ rule: 1, clients, names }), team).raw).player).toEqual({ trainer: null, mons: team, active: [0] });
   });
 
-  test('un entrenador solo, repartido entre los dos lados, es un equipo con dos en el campo', () => {
-    const made = withSave(ram({ rule: 1, clients, names: [undefined, 'Ana', undefined, 'Ana'] }), TEAM);
-    for (const i of [1, 3]) made.u32(new DataView(made.raw.buffer).getUint32(SETUP + 0x48 + i * 4 - BASE, true), 501);
-    expect(read(made.raw).foes).toEqual([{ trainer: 'Ana', mons: FOES, active: [0, 2] }]);
+  test('un entrenador solo lleva los dos puestos de enfrente', () => {
+    const alone = withSave(ram({ rule: 1, clients: [clients[0], side(FOES, 12), clients[2]], names: [undefined, 'Ana'] }), TEAM);
+    expect(read(alone.raw)).toMatchObject({ player: { active: [0] }, foes: [{ trainer: 'Ana', mons: FOES, active: [0, 1] }] });
   });
 });
 

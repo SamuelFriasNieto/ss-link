@@ -22,6 +22,7 @@
   },
   "location": "0x1C0",
   "field": "0x20",
+  "screen": "0x68",
   "fieldCamera": "0xA4",
   "data": "0x1C",
   "season": "0x1C4",

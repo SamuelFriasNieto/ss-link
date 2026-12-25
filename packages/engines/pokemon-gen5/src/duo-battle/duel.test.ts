@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { DuoGame, mon } from '../test/duo-game';
 import { DUO_CODE as C } from '../test/fake-duo';
 import { boxAt } from './program';
+import { syncPacket } from './wire';
 
 let a: DuoGame;
 let b: DuoGame;
@@ -77,17 +78,42 @@ describe('juntos', () => {
     expect(a.pairs.at(-1)).toBe(true);
   });
 
-  test('un entrenador solo reparte su equipo entre los dos lados', () => {
-    together(2);
-    for (const g of [a, b]) expect([g.side(1), g.side(3)].map((p) => p.map((m) => m.level))).toEqual([[11, 12], [13]]);
+  describe('contra un entrenador solo', () => {
+    const turn = { from: 0, type: 0, data: new Uint8Array(4) };
+
+    test('los dos puestos de enfrente son suyos, con su equipo entero', () => {
+      together(2);
+      for (const g of [a, b]) {
+        g.loadBattle();
+        g.frame([turn]);
+        expect(g.seats()).toEqual([0, 1, 2, 1, 3, 1]);
+        expect(g.side(1).map((m) => m.level)).toEqual([11, 12, 13]);
+        expect(g.fake.u32(g.base + 0x800 + 4 + 0x2000 + 4)).toBeGreaterThan(0); // y ya le llega lo del otro
+      }
+    });
+
+    test('mientras el juego no haya repartido los puestos, no se le entrega nada', () => {
+      together(2);
+      a.loadBattle();
+      a.fake.put(0x02265000 + 0x428, [0, 0, 0, 0]);
+      a.frame([turn]);
+      expect(a.fake.u32(a.base + 0x800 + 4 + 0x2000 + 4)).toBe(0);
+    });
+
+    test('si solo lleva un Pokémon, se le presta otro parecido', () => {
+      together(1);
+      for (const g of [a, b]) {
+        expect(g.side(1).map((m) => m.species)).toEqual([504, 519]);
+        expect(g.fake.u32(g.setup(0x48 + 4))).toBe(1);
+      }
+    });
   });
 
-  test('y si solo lleva uno, el otro lado es prestado', () => {
-    together(1);
-    for (const g of [a, b]) {
-      expect([g.side(1), g.side(3)].map((p) => p.map((m) => m.species))).toEqual([[504], [519]]);
-      expect(g.fake.u32(g.setup(0x48 + 12))).toBe(1); // sigue siendo él, aunque el Pokémon sea de otro
-    }
+  test('contra dos, cada uno lleva su puesto', () => {
+    together(3, 4);
+    a.loadBattle();
+    a.frame([{ from: 0, type: 0, data: new Uint8Array(4) }]);
+    expect(a.seats()).toEqual([0, 1, 2, 3, 4, 2]);
   });
 
   test('al ganar, cada uno cobra lo suyo y acaba con su equipo', () => {
@@ -147,6 +173,19 @@ describe('juntos', () => {
   });
 });
 
+describe('los puntos en los que un juego espera al otro', () => {
+  test('vale en cuanto han llegado los dos, aunque en el mismo mensaje venga ya el siguiente', () => {
+    together(3, 4);
+    const at = (game: DuoGame) => game.fake.bytes(game.base + 0x80 + 0x44, 1)[0];
+    b.frame([syncPacket(0, 1)]);
+    expect(at(b)).toBe(0);
+    b.frame([syncPacket(1, 1), syncPacket(0, 2)]);
+    expect(at(b)).toBe(1);
+    b.frame([syncPacket(1, 2)]);
+    expect(at(b)).toBe(2);
+  });
+});
+
 describe('si el otro se va', () => {
   test('a mitad: el retado vuelve a tener su combate y lo pelea a solas; el compañero, a su mapa', () => {
     together(3, 4);
@@ -194,6 +233,15 @@ describe('quien se une', () => {
       b.duel.join({ trainers, names: [] });
       expect(b.duel.phase()).toBe('idle');
     }
+  });
+
+  test('no manda nada hasta el fotograma siguiente a decir que lucha: quien lleva los paquetes lo mira entonces', () => {
+    b.duel.join({ trainers: [3, 4], names: [] });
+    let sent = b.frame();
+    for (let i = 0; i < 60 && b.duel.phase() !== 'fighting'; i++) sent = b.frame();
+    expect(b.duel.phase()).toBe('fighting');
+    expect(sent).toEqual([]);
+    expect(b.frame()).toHaveLength(1);
   });
 
   test('espera a que su mapa quede libre, y puede arrepentirse', () => {

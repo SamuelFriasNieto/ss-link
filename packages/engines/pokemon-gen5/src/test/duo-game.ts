@@ -19,6 +19,8 @@ const EVENT_DATA = 0x02260100;
 const SETUP = 0x02260200;
 const PARTIES = [0, 1, 2, 3].map((i) => 0x02261000 + i * 0x600);
 const TRAINERS = [0, 1, 2, 3].map((i) => 0x02263000 + i * 0x100);
+/** La pantalla en marcha y el módulo del combate. */
+const [SCREEN, MODULE] = [0x02264000, 0x02265000];
 const EXP_DATA = 0x023d0000;
 
 export const mon = (pid: number, level: number, more: Partial<PartyMon> = {}): PartyMon =>
@@ -105,6 +107,21 @@ export class DuoGame {
     this.set('phase', PHASE.held);
     this.start();
   }
+  /** El combate carga: reparte los puestos, y espera al otro. */
+  loadBattle(): void {
+    const { fake } = this;
+    fake.w32(GAME + program.screen, SCREEN);
+    fake.w32(SCREEN + 0x14, MODULE);
+    fake.w32(MODULE, SETUP);
+    fake.put(MODULE + 0x428, [0, 1, 2, 3]);
+    fake.put(MODULE + 0x46b, [4]);
+    fake.put(MODULE + 0x471, [2]);
+    fake.w32(EVENT + 8, 4);
+    fake.w32(C.battleNet, MODULE);
+    fake.w32(C.orders, 0x021d7001);
+  }
+  /** De quién es cada puesto, cuántos participan y cuántos son entrenadores del juego. */
+  seats = () => [...this.fake.bytes(MODULE + 0x428, 4), this.fake.bytes(MODULE + 0x46b, 1)[0], this.fake.bytes(MODULE + 0x471, 1)[0]];
   private start(): void {
     this.busy = true;
     this.fake.w32(EVENT + 4, this.fake.u32(C.event.at));

@@ -501,9 +501,10 @@ export class DuoBattles {
       // Lo que ya estaba en la fila va primero. Lo que el juego mande ahora lo guarda el motor: ya no sale.
       duel.exchange(b.inbox.splice(0));
       duel.partnerGone();
-      // El compañero que luchaba desde su propio combate retenido (ADR 0057) vuelve a tenerlo, y lo pelea a solas.
-      const partnerSays = b.beside ? `peleas a solas contra ${list(b.names)}.` : 'el combate no cuenta, y sigues donde estabas.';
-      this.deps.tell(b.side === 0 ? `${b.partnerName} se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.` : `${b.partnerName} se ha ido: ${partnerSays}`);
+      // Tiene el combate en su propio juego el retado, y el compañero que luchaba desde el suyo (ADR 0057).
+      const own = b.side === 0 || b.beside;
+      const after = b.side === 0 && duel.alone() ? 'el juego elige por sus Pokémon hasta que acabe el combate.' : own ? `peleas a solas contra ${list(b.names)}.` : 'el combate no cuenta, y sigues donde estabas.';
+      this.deps.tell(`${b.partnerName} se ha ido: ${after}`);
     } else this.alone();
     this.notify();
   }

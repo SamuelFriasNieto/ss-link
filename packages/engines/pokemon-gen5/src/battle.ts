@@ -55,12 +55,6 @@ function readFighter(view: MemoryView, at: number, before: (slot: number, pid: n
   return { slot, mon: { ...mon, level, hp, maxHp, stats: { ...mon.stats, hp: maxHp }, moves } };
 }
 
-/** Quién lleva ese bando, por su número. */
-const trainerId = (view: MemoryView, setup: number, side: number): number => {
-  const trainer = follow(view, setup + SETUP.trainers + side * 4);
-  return (trainer === null ? 0 : view.u32(trainer)) ?? 0;
-};
-
 /** El nombre del entrenador de ese bando, o null si no se lee. */
 function trainerName(view: MemoryView, setup: number, side: number): string | null {
   const trainer = follow(view, setup + SETUP.trainers + side * 4);
@@ -110,10 +104,7 @@ export function battleReader(ctx: Pick<SessionContext, 'memory'>, version: GameV
       const player = mate?.mons.some((m) => own.has(m.pid)) && !first?.mons.some((m) => own.has(m.pid)) ? mate : first;
       const foes = [read(FOE, FOE2), ...(count(FOE2) > 0 ? [read(FOE2, FOE)] : [])].filter((foe) => foe !== null);
       if (!player || foes.length < (count(FOE2) > 0 ? 2 : 1)) return unavailable(NO_BATTLE);
-      const [one, two] = foes;
-      // El mismo entrenador en los dos lados: es uno, con su equipo repartido.
-      const same = two && trainerId(view, setup, FOE) !== 0 && trainerId(view, setup, FOE) === trainerId(view, setup, FOE2);
-      return { kind, player, foes: same ? [{ ...one, mons: [...one.mons, ...two.mons], active: [...one.active, ...two.active.map((i) => i + one.mons.length)] }] : foes, source: 'engine' };
+      return { kind, player, foes, source: 'engine' };
     },
   };
 }

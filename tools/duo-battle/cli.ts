@@ -381,17 +381,13 @@ async function fight(room: Room, name: string, dropAt?: { time: number; who: Pla
 }
 
 /**
- * Lo mismo en un juego en el que A elige el primer movimiento y el primer blanco. A quien le ha caído el suyo tiene el menú
- * del equipo encima de él, y A no lo cierra: fuera del aviso y de su ficha, al siguiente de la lista y «Cambiar».
+ * Qué botón pulsa cada uno en un juego en el que A elige el primer movimiento y el primer blanco. A quien le ha caído el suyo
+ * tiene el menú del equipo encima de él, y A no lo cierra: fuera del aviso y de su ficha, al siguiente de la lista y «Cambiar».
  */
-async function fightWithButtons(room: Room, name: string, fighting: () => boolean, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>): Promise<boolean> {
+function buttonsOf(room: Room): (i: number) => Promise<{ keys: string[] }[]> {
   const plans: string[][] = [[], []];
   const down = [0, 0];
-  for (let i = 0; i < 3000 && fighting(); i++) {
-    if (i % 4 === 0) await watch?.();
-    if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
-    const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
-    if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
+  return async (i) => {
     if (i % 8 === 0) {
       for (const [n, p] of [room.a, room.b].entries()) {
         if (p === room.left || plans[n].length) continue;
@@ -401,8 +397,19 @@ async function fightWithButtons(room: Room, name: string, fighting: () => boolea
         if (down[n] > 2) plans[n] = ['B', '', 'B', '', 'B', '', down[n] % 3 ? 'RIGHT' : 'DOWN', '', 'A', '', 'A', ''];
       }
     }
-    const keys = (n: number) => ({ keys: [plans[n].shift() ?? 'A'].filter(Boolean) });
-    await room.step(4, keys(0), keys(1));
+    return plans.map((plan) => ({ keys: [plan.shift() ?? 'A'].filter(Boolean) }));
+  };
+}
+
+async function fightWithButtons(room: Room, name: string, fighting: () => boolean, dropAt?: { time: number; who: Player }, watch?: () => Promise<void>): Promise<boolean> {
+  const buttons = buttonsOf(room);
+  for (let i = 0; i < 3000 && fighting(); i++) {
+    if (i % 4 === 0) await watch?.();
+    if (dropAt && room.time > dropAt.time && !room.left) await room.drop(dropAt.who);
+    const last = Math.max(room.a.sent.at(-1) ?? 0, room.b.sent.at(-1) ?? 0);
+    if (room.time - last > (room.left ? 40_000 : NO_NEWS)) return false;
+    const [keysA, keysB] = await buttons(i);
+    await room.step(4, keysA, keysB);
     await room.step(20);
     if (i % 24 === 0) await room.shot(`${name}-${String(i).padStart(4, '0')}`);
   }
@@ -463,7 +470,8 @@ class ReliefWatch {
   }
   check(who: string): void {
     check(this.teams === 1, `${who} ve un solo equipo rival`);
-    check(this.moved, `${who}: alguno pasa de un lado al otro`);
+    // Donde el entrenador lleva los dos puestos, nadie cambia de lado.
+    if (!data.buttons) check(this.moved, `${who}: alguno pasa de un lado al otro`);
     // En el mismo turno puede caer también el del otro lado; otro más ya sería en el siguiente.
     check(this.fell < 2, `${who}: el lado vacío se ocupa al acabar el turno (caen ${this.fell} mientras tanto, como mucho)`);
   }
@@ -481,6 +489,7 @@ async function reopen(p: Player, rom: string, expected: Save) {
       await next.boot();
       const saved = await next.ask<Save>({ op: 'save' });
       check(JSON.stringify(saved) === JSON.stringify(expected), `${p.name} conserva su equipo, experiencia, esfuerzo y dinero al guardar y volver a abrir`);
+      if (JSON.stringify(saved) !== JSON.stringify(expected)) console.log(`      esperado: ${JSON.stringify(expected)}\n      guardado: ${JSON.stringify(saved)}`);
       if (shotsDir) await next.ask({ op: 'shot', file: join(shotsDir, `recarga-${p.name}.png`) });
     } finally {
       next.kill();
@@ -1245,11 +1254,18 @@ async function fightThroughTheRoom(room: Room, name: string, lose = false): Prom
   const slots: Point[] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
   const players = [room.a, room.b];
   const stall = new Stall(NO_NEWS);
+  const buttons = data.buttons && buttonsOf(room);
   let done = false;
   for (let i = 0; i < 260 && !done; i++) {
-    for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
-    if (lose) for (const p of [[236, 180], [236, 180], slots[i % slots.length], [128, 110]] as Point[]) await room.tap(p, p, 40);
-    await room.press('B', 30);
+    if (buttons) {
+      for (let n = 0; n < 16; n++) {
+        const [keysA, keysB] = await buttons(n);
+        await room.step(4, keysA, keysB);
+        await room.step(20);
+      }
+    } else for (const p of [[64, 45], [64, 45], [190, 45], [64, 45], [64, 110], [190, 110]] as Point[]) await room.tap(p);
+    if (lose && !buttons) for (const p of [[236, 180], [236, 180], slots[i % slots.length], [128, 110]] as Point[]) await room.tap(p, p, 40);
+    if (!buttons) await room.press('B', 30);
     done = players.every((p) => p.phase === 'idle');
     if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
     const sent = await Promise.all(players.map((p) => p.ask<{ packets: number }>({ op: 'panel' })));

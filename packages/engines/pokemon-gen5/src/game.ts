@@ -85,6 +85,8 @@ export const program = {
   location: hex(bw.location, 'location'),
   /** El puntero al mapa en marcha (`fieldmap.c`), en lo que señala `gamePointer`. Nulo si no lo hay. */
   field: hex(bw.field, 'field'),
+  /** Allí mismo, el puntero a la pantalla en marcha: el mapa, un combate… */
+  screen: hex(bw.screen, 'screen'),
   /** El puntero a la cámara, en el mapa en marcha. */
   fieldCamera: hex(bw.fieldCamera, 'fieldCamera'),
   /** En lo que señala `gamePointer`, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */

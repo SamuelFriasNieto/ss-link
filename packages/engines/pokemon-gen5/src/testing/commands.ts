@@ -176,11 +176,15 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'badges': return setBadges(o.bits as number);
       case 'flag': return flag(o.id as number, o.value as boolean | undefined);
       case 'rename': {
-        // Otra ficha, para que se note si las partidas se mezclan.
+        // Otra ficha, para que se note si las partidas se mezclan. El juego lleva una copia, que es la que guarda.
         const { name, trainerId } = program.story.profile;
-        const at = save() + name;
-        emu.write('main', at, Uint8Array.of(read(at, 1)[0] + 1));
-        write(save() + trainerId, 123456);
+        const size = trainerId - name + 4;
+        const was = Buffer.from(read(save() + name, size));
+        const ram = Buffer.from(read(0x02000000, 0x400000));
+        for (let i = ram.indexOf(was); i >= 0; i = ram.indexOf(was, i + 1)) {
+          emu.write('main', 0x02000000 + i, Uint8Array.of(was[0] + 1));
+          write(0x02000000 + i + size - 4, 123456);
+        }
         return write(save() + MONEY, o.money as number);
       }
       case 'repid': {
