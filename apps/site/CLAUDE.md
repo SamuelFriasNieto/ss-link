@@ -31,7 +31,7 @@ Reglas, casi todas con su test:
 
 ## Los clips no están en git
 
-Salen del juego (ADR 0035), así que van en `media/`, que git ignora; `media.json` es la lista. Los tiene quien mantiene el proyecto, con las tomas de las que salen y `media/LEEME.md`, que cuenta cómo se hacen. Sin ellos todo se construye y pasa los tests, pero las ventanas se quedan vacías.
+Salen del juego (ADR 0035), así que van en `media/`, que git ignora; `media.json` es la lista. Se bajan de la web ya publicada con `fetch-media`. Las tomas de las que salen y `media/LEEME.md`, que cuenta cómo se hacen, solo los tiene quien mantiene el proyecto. Sin los clips todo se construye y pasa los tests, pero las ventanas se quedan vacías.
 
 Cada escena (`live/scenes.ts`) es un clip y una foto con las dos partidas a la vez, Leo a la izquierda y Ana a la derecha. Si cambias un clip, ajusta los segundos de `scenes.ts` y `moments.ts`, y saca otra vez la foto del segundo `still`.
 
@@ -42,6 +42,10 @@ Hay escenas de SoulSilver y de Platino, y la portada alterna los dos: `games` di
 ```bash
 pnpm --filter @ss-link/site build    # y abre dist/index.html
 pnpm --filter @ss-link/site test
+pnpm --filter @ss-link/site run fetch-media    # baja de la web publicada lo que falte en media/, sin tocar lo que ya está
+pnpm --filter @ss-link/site run deploy         # la publica en Vercel; solo quien mantiene el proyecto, tras `pnpm dlx vercel@69 login`
 ```
+
+`deploy` (`publish.mjs`) construye la página en una carpeta temporal y se niega si falta algo de `media.json` o si pasa de 5 MB. Publica lo que tengas en el disco: hazlo desde `main` al día. Si sale mal, se vuelve a la publicación anterior desde el panel de Vercel. La dirección está en `publish.mjs`, `fetch-media.mjs` e `index.html`.
 
 Los tests montan la página de verdad (`test/dom.ts`), con sus estilos si hacen falta. Pero jsdom no coloca ni pinta: un cambio que se vea se mira en el navegador, en el móvil (360 px) y en el ordenador (1920), y también con «reducir movimiento». Los PR se titulan `chore(site): …`, para que no saquen una versión de la app (ADR 0017).

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // La página tal como llega, sin programa: tiene que bastar por sí sola (la «página quieta» del ADR 0069).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import media from '../media.json';
 import { CALM } from '../src/live';
@@ -74,7 +74,13 @@ describe('la descarga y los enlaces', () => {
   test('las tres formas de ayudar llevan a algún sitio', () => {
     const ways = all('.join li a');
     expect(ways.map((a) => text(a.querySelector('b')))).toEqual(['Prueba tu juego', 'Traduce la app', 'Escribe código']);
-    for (const a of ways) expect(a.getAttribute('href')).toMatch(/^https:/);
+    const [form, translate, code] = ways.map((a) => a.getAttribute('href')!);
+    // GitHub no avisa si el formulario no existe: abre un issue en blanco
+    const template = new URL(form).searchParams.get('template');
+    expect(form).toBe(`${REPO}/issues/new?template=${template}`);
+    expect(existsSync(`../../.github/ISSUE_TEMPLATE/${template}`), form).toBe(true);
+    expect(translate).toBe(`${REPO}/issues/354`);
+    expect(new URL(code).searchParams.get('q')).toBe('is:open label:"good first issue"');
   });
 
   test('cada enlace de dentro lleva a algo que existe', () => {

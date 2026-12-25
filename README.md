@@ -1,6 +1,8 @@
 # ss-link
 
-App de escritorio propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
+**Dos partidas. Un mismo mundo.** App de escritorio para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon HeartGold, SoulSilver, Platino, Diamante y Perla en DS, con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins, pensada para añadir juegos, consolas y funcionalidades sin tocar el núcleo.
+
+**[Mírala en acción y descárgala](https://ss-link-app.vercel.app/)**
 
 - **Hecho:** el juego corre en la app, con el motor en un proceso aparte y la interfaz aislada; unos iconos y su panel de opciones cambian la velocidad, el sonido, la hora del juego y la colocación de las pantallas, y ocultan la columna de la derecha; lo primero de la columna dice qué salvajes y qué objetos hay donde estás, o contra quién luchas; un panel muestra en directo tu equipo, con los iconos del propio juego; un aviso dice si algo del juego no va a funcionar y por qué; con las salas ves dónde están tus amigos y su equipo, y los ves andar por tu mapa; un instalador para Windows que se actualiza solo.
 
@@ -57,10 +59,7 @@ Las reglas de qué capa puede usar qué, y cómo se trabaja en el proyecto (con 
 
 ## Colaborar
 
-1. Una rama por cambio.
-2. Desarrolla con TDD siguiendo `CLAUDE.md`.
-3. Al hacer commit, el `pre-commit` de git comprueba lint (con las reglas de capas), tipos, tests y build de lo afectado. Al publicar la rama (`git push`), si lo hace Claude Code y el cambio no es minúsculo, el `pre-push` exige una revisión del agente `revisor-ligero` o, si toca contratos o el harness, del `revisor` (ADR 0034).
-4. Abre el PR con la plantilla. La integración continua (GitHub Actions, Windows) repite las comprobaciones y es la que decide.
+Cualquier ayuda vale: probar tu versión del juego, traducir o programar. Cómo empezar está en [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Jugar
 
