@@ -23,20 +23,27 @@ export interface SpriteMsg {
   sprite: Sprite | null;
 }
 
+/** Las especies con un icono para la hembra: Unfezant, Frillish y Jellicent. */
+const FEMALE_ICONS: readonly number[] = [521, 592, 593];
+/** De cada una de ellas, la mitad son hembra: las del byte bajo del PID por debajo de este número. */
+const HALF = 0x7f;
+
 /** Cómo se ve un Pokémon propio, o el de un amigo: lo que no diga (una versión anterior de la app) es lo normal. */
 export function lookOf(mon: PartyMon | WirePartyMon): MonLook {
   const form = 'form' in mon ? mon.form : (mon.details?.form ?? 0);
-  return { species: mon.species, form, egg: mon.egg === true };
+  const egg = mon.egg === true;
+  const female = !egg && FEMALE_ICONS.includes(mon.species) && (mon.pid & 0xff) < HALF;
+  return { species: mon.species, form, egg, ...(female ? { female } : {}) };
 }
 
-export const spriteKey = (l: MonLook): string => [l.species, l.form, l.egg ? 'e' : 'p'].join('.');
+export const spriteKey = (l: MonLook): string => [l.species, l.form, l.egg ? 'e' : l.female ? 'h' : 'p'].join('.');
 
 const within = (x: unknown, min: number, max: number) => Number.isInteger(x) && (x as number) >= min && (x as number) <= max;
 
 function isLook(x: unknown): x is MonLook {
   if (typeof x !== 'object' || x === null) return false;
   const l = x as Record<string, unknown>;
-  return within(l.species, 1, MAX_SPECIES_GEN5) && within(l.form, 0, FORM_MAX) && typeof l.egg === 'boolean';
+  return within(l.species, 1, MAX_SPECIES_GEN5) && within(l.form, 0, FORM_MAX) && typeof l.egg === 'boolean' && (l.female === undefined || l.female === true);
 }
 
 /** Contesta una petición de la interfaz. Lo que no hay o falla se contesta también (null): nadie se queda esperando. */

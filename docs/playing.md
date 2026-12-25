@@ -105,7 +105,7 @@ If you hide your opponent's level or moves in the settings, the list doesn't app
 - Wild battles with a partner, as in Platinum.
 - You can challenge Diamond or Pearl players to a battle (not in the Underground), but not Platinum players.
 
-**Pokémon Black and White.** For now, in the Spanish versions, you can play with the room, the chat, your team and your friends' teams (whatever game they play), save states, speed and the console clock. Pokémon still show up without their icon. The rest isn't done yet, and the side panel says so.
+**Pokémon Black and White.** For now, in the Spanish versions, you can play with the room, the chat, your team and your friends' teams (whatever game they play), save states, speed and the console clock. In a battle you see the wild Pokémon's card or, if you turn it on in **Ajustes → Partida**, the Trainer's team; not in battles against other people or in the Battle Subway. A Pokémon's card also shows the moves it learns by level. The rest isn't done yet, and the side panel says so.
 
 **Friends on the map.** In HeartGold, SoulSilver, Platinum, Diamond or Pearl, in any language the app recognizes, the other players in the room who are in your region walk around in your game like any other character. In HeartGold and SoulSilver their Pokémon follows them, Shiny ones included. You see them if they are on your map or, outdoors, up to 20 tiles away. You can walk through them. Everyone in the room is always visible: the only way into a room is with its code.
 

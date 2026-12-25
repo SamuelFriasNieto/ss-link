@@ -26,4 +26,4 @@ La familia Pokémon define **`LEARNSETS`**, sin respaldo de familia (ADR 0009): 
 
 ## Consecuencias
 
-Cualquier funcionalidad puede enseñar lo que aprende un Pokémon con saber su especie y su forma. No están las MT, los tutores ni los movimientos huevo: serían otras listas. Un juego de otra generación tendrá que buscar las suyas.
+Cualquier funcionalidad puede enseñar lo que aprende un Pokémon con saber su especie y su forma. No están las MT, los tutores ni los movimientos huevo: serían otras listas. En Blanco y Negro la lista de una forma la dice la ficha de su especie, y los datos de los movimientos están en otro paquete (`a/0/2/1`).

@@ -63,10 +63,10 @@ test('los juegos de los motores no comparten id ni prefijo', () => {
 });
 
 // Blanco y Negro solo leen por ahora: lo que no está hecho no se ofrece y dice por qué.
-test.each([['Blanco', 'IRAS'], ['Negro', 'IRBS']])('con %s están «Tu equipo» y los amigos, y lo demás dice por qué no', (_, code) => {
+test.each([['Blanco', 'IRAS'], ['Negro', 'IRBS']])('con %s están «Tu equipo», los amigos y el rival, y lo demás dice por qué no', (_, code) => {
   const session = sessionOf(code);
   const status = new Map(session.features.map((f) => [f.id, f]));
-  for (const id of ['status-panel', 'friend-panel']) expect(status.get(id)?.available, id).toBe(true);
-  for (const id of ['friends-on-map', 'encounter-panel', 'wild-panel', 'item-panel']) expect(status.get(id), id).toMatchObject({ available: false, reason: 'Todavía no está hecho para este juego' });
+  for (const id of ['status-panel', 'friend-panel', 'encounter-panel']) expect(status.get(id)?.available, id).toBe(true);
+  for (const id of ['friends-on-map', 'wild-panel', 'item-panel']) expect(status.get(id), id).toMatchObject({ available: false, reason: 'Todavía no está hecho para este juego' });
   session.dispose();
 });

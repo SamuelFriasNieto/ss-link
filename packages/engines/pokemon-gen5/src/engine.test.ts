@@ -27,7 +27,7 @@ describe('identificación (ADR 0008)', () => {
   });
 
   test('una dirección mal escrita en los datos de una versión no pasa', () => {
-    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208' };
+    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208', battlePointer: '0x021F6358' };
     expect(parseVersions([raw])[0]).toMatchObject({ sha1: 'abc', savePointer: 0x02146128 });
     expect(() => parseVersions([{ ...raw, gamePointer: '' }])).toThrow(/gamePointer/);
     expect(() => parseVersions([{ ...raw, savePointer: '0' }])).toThrow(/savePointer/);
@@ -138,8 +138,17 @@ describe('lo que no se sabe no se enseña', () => {
     expect(game.position()).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
   });
 
+  test('fuera de combate no hay combate, y en otro idioma se dice que no se sabe', () => {
+    const battle = (identity?: ReturnType<typeof rom>) => {
+      const cap = open(ram(), identity).capabilities.get(BATTLE);
+      return isUnavailable(cap) ? cap : cap.read();
+    };
+    expect(battle()).toEqual({ unavailable: true, reason: 'No hay combate' });
+    expect(battle(rom('0', 'IRAO'))).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+  });
+
   test('lo que aún no está hecho dice por qué', () => {
     const { capabilities } = open(ram());
-    for (const key of [BATTLE, OVERWORLD, STORY]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    for (const key of [OVERWORLD, STORY]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
   });
 });

@@ -31,16 +31,8 @@ mkdirSync(outDir, { recursive: true });
 const work = mkdtempSync(join(outDir, 'core-'));
 
 const look = (species: number, over: Partial<MonLook> = {}): MonLook => ({ species, form: 0, egg: false, ...over });
-const FORMS: [number, number][] = [[201, 28], [386, 4], [412, 3], [413, 3], [422, 2], [423, 2], [492, 2], [479, 6], [487, 2]];
-
-const mon = (species: number, over: Partial<PartyMon> = {}) =>
-  partyMon({ pid: 0x12000000 + species * 0x100 + 0xf0, species, nickname: 'PRUEBA', level: 20, hp: 50, maxHp: 50, ...over });
-/** Equipos con algo de cada: las tres paletas, formas y huevos. */
-const TEAMS: PartyMon[][] = [
-  [mon(152), mon(25), mon(249), mon(130), mon(201, { form: 27 }), mon(152, { egg: true })],
-  [mon(386, { form: 3 }), mon(412, { form: 2 }), mon(413, { form: 1 }), mon(422, { form: 1 }), mon(479, { form: 5 }), mon(490, { egg: true })],
-  [mon(157), mon(423, { form: 1 }), mon(492, { form: 1 }), mon(6), mon(23), mon(175)],
-];
+const mon = (over: Pick<PartyMon, 'species'> & Partial<PartyMon>) =>
+  partyMon({ pid: 0x12000000 + over.species * 0x100 + 0xf0, nickname: 'PRUEBA', level: 20, hp: 50, maxHp: 50, ...over });
 /** Los iconos se mueven: se mira un rato, hasta ver cada uno en su primer fotograma. */
 const LOOKS = 40;
 
@@ -65,8 +57,7 @@ async function main(): Promise<number> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
-  const { dataForMatch, setTeam } = testing(id.match, 'dataForMatch', 'setTeam');
-  const { saveLayout } = dataForMatch(id.match);
+  const { females, forms, setTeam, species: last, teams, touch } = testing(id.match, 'iconTest').iconTest(id.match);
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
@@ -80,10 +71,10 @@ async function main(): Promise<number> {
 
   let failures = 0;
   const all = (looks: MonLook[]) => Promise.all(looks.map((l) => sprites.icon(l)));
-  const species = Array.from({ length: 493 }, (_, i) => i + 1);
+  const species = Array.from({ length: last }, (_, i) => i + 1);
   for (const [name, looks, columns] of [
     ['especies', species.map((s) => look(s)), 25],
-    ['formas-y-huevos', [...FORMS.flatMap(([s, n]) => Array.from({ length: n }, (_, form) => look(s, { form }))), look(1, { egg: true }), look(490, { egg: true })], 14],
+    ['formas-y-huevos', [...forms.flatMap(([s, n]) => Array.from({ length: n }, (_, form) => look(s, { form }))), ...females.map((s) => look(s, { female: true })), look(1, { egg: true }), look(490, { egg: true })], 14],
   ] as const) {
     const found = await all([...looks]);
     const missing = looks.filter((_, i) => !found[i]);
@@ -104,16 +95,28 @@ async function main(): Promise<number> {
     emu.setInput({ buttons: 0, pointer: idle });
     run(after);
   };
+  const tap = ([x, y]: [number, number], after: number) => {
+    // El puntero de libretro recorre las dos pantallas juntas, una encima de otra.
+    emu.setInput({ buttons: 0, pointer: { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true } });
+    run(6);
+    emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+    run(after);
+  };
   emu.load(rom, romPath);
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
   run(400);
   for (const [b, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) press(b, after);
+  if (touch) run(300); // el cartel con el nombre del mapa: hasta que se va, el menú no se abre
 
-  for (const [t, team] of TEAMS.entries()) {
-    setTeam(emu, team, saveLayout);
-    press('X', 60); // menú: la Pokédex, y debajo el equipo. La segunda vez el cursor ya está en él.
-    if (t === 0 && pokedex) press('DOWN', 20);
-    press('A', 150);
+  for (const [t, team] of teams.map((t) => t.map(mon)).entries()) {
+    setTeam(emu, team);
+    press('X', 60);
+    if (touch) tap(touch, 200);
+    else {
+      // La Pokédex, y debajo el equipo. La segunda vez el cursor ya está en él.
+      if (t === 0 && pokedex) press('DOWN', 20);
+      press('A', 150);
+    }
     const best = team.map(() => Infinity);
     const icons = await Promise.all(team.map((m) => sprites.icon(lookOf(m))));
     if (frame) png(join(outDir, `equipo-${t + 1}.png`), frame);

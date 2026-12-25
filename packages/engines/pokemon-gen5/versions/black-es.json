@@ -6,5 +6,6 @@
   "language": "es",
   "gameId": "black",
   "savePointer": "0x02146128",
-  "gamePointer": "0x02146208"
+  "gamePointer": "0x02146208",
+  "battlePointer": "0x021F6358"
 }

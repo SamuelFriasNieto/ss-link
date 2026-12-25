@@ -29,7 +29,7 @@ export const ndsSystem: SystemPlugin = {
   soundPacing: (rom) => soundPacing(rom),
 };
 
-export { ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } from './files';
+export { drawTiles, ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } from './files';
 export { openOverlay, type Overlay } from './overlays';
 export { openArm9 } from './arm9';
 export { CodeFinder, fingerprint, inRam, RAM, type Fingerprint } from './code-finder';

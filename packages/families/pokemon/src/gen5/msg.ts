@@ -9,7 +9,7 @@ const TERMINATOR = 0xffff;
 
 /**
  * Los textos de la primera sección, en su orden (las listas solo tienen esa); null si no es un archivo de textos o no
- * cuadra. No deshace los comprimidos (los que empiezan por 0xF100, como los nombres de los entrenadores) ni rellena huecos.
+ * cuadra. No rellena huecos.
  */
 export function decodeMessages5(bytes: Uint8Array): string[] | null {
   if (bytes.length < HEADER + 4) return null;

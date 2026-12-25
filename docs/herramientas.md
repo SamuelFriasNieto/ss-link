@@ -98,7 +98,7 @@ node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copia
 
 ## Comprobar los iconos de los Pokémon
 
-Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara dieciocho, píxel a píxel, con el menú de equipo del juego, con formas y huevos. Las hojas llevan dibujos del juego: no las subas al repositorio.
+Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara unos cuantos (dieciocho en la 4.ª generación, veinticuatro en Blanco y Negro), píxel a píxel, con el menú de equipo del juego, con formas y huevos. Cuáles y cómo se abre el menú lo dice cada motor (`iconTest`, en su `testing`). Las hojas llevan dibujos del juego: no las subas al repositorio.
 
 ```bash
 pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida [--sin-pokedex]   # si la partida aún no tiene la Pokédex

@@ -125,6 +125,26 @@ export function ncgr(bytes: Uint8Array): Uint8Array | null {
   return fourBits && !byRows && at + size <= bytes.length ? bytes.subarray(at, at + size) : null;
 }
 
+const TILE = 8;
+const TILE_BYTES = (TILE * TILE) / 2;
+
+/**
+ * Pinta en RGBA una imagen de ese tamaño con las primeras de esas baldosas (`ncgr`), por filas, y una paleta de 16 colores.
+ * El color 0 es el fondo: transparente. Null si faltan baldosas o colores.
+ */
+export function drawTiles(tiles: Uint8Array, colors: readonly (readonly [number, number, number])[], width: number, height: number): Uint8Array | null {
+  if (tiles.length < (width * height) / 2 || colors.length !== 16) return null;
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const tile = Math.floor(y / TILE) * (width / TILE) + Math.floor(x / TILE);
+      const inTile = (y % TILE) * TILE + (x % TILE);
+      const color = (tiles[tile * TILE_BYTES + (inTile >> 1)] >> ((inTile & 1) * 4)) & 0xf;
+      if (color) rgba.set([...colors[color], 255], (y * width + x) * 4);
+    }
+  return rgba;
+}
+
 /** Una paleta NCLR, como colores RGB de 8 bits. Null si no lo es. */
 export function nclr(bytes: Uint8Array): [number, number, number][] | null {
   if (bytes.length < 0x28 || magic(bytes, 0) !== 'RLCN' || magic(bytes, 0x10) !== 'TTLP') return null;

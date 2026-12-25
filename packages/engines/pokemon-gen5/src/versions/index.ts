@@ -15,15 +15,20 @@ export interface GameVersion {
   savePointer: number;
   /** Dirección fija con el puntero a los datos del juego en marcha. Nulo en el título y en la introducción. */
   gamePointer: number;
+  /** Dirección fija con el puntero al combate en marcha. Es del trozo de código 93: fuera de un combate puede haber cualquier cosa. */
+  battlePointer: number;
 }
 
-type VersionJson = Omit<GameVersion, 'savePointer' | 'gamePointer'> & { savePointer: string; gamePointer: string };
+const POINTERS = ['savePointer', 'gamePointer', 'battlePointer'] as const;
+type Pointer = (typeof POINTERS)[number];
+type VersionJson = Omit<GameVersion, Pointer> & Record<Pointer, string>;
 
 /** Convierte los JSON en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
     if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
-    return { ...v, sha1: v.sha1.toLowerCase(), savePointer: hex(v.savePointer, `${v.id}.savePointer`), gamePointer: hex(v.gamePointer, `${v.id}.gamePointer`) };
+    const pointers = Object.fromEntries(POINTERS.map((p) => [p, hex(v[p], `${v.id}.${p}`)])) as Record<Pointer, number>;
+    return { ...v, ...pointers, sha1: v.sha1.toLowerCase() };
   });
 }
 

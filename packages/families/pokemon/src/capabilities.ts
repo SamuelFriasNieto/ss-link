@@ -22,7 +22,7 @@ export interface BattleSide {
   trainer: string | null;
   /** Su equipo entero, en el orden del juego. */
   mons: PartyMon[];
-  /** Qué huecos de `mons` están ahora en el campo (uno, o dos en un doble de un solo entrenador); vacío si no se sabe. */
+  /** Qué huecos de `mons` están ahora en el campo (uno, dos en un doble de un solo entrenador, o tres en un triple o un rotatorio, donde el primero es el que lucha); vacío si no se sabe. */
   active: number[];
 }
 
@@ -357,6 +357,8 @@ export interface MonLook {
   species: number;
   form: number;
   egg: boolean;
+  /** Solo si es hembra y su especie tiene un icono distinto para ellas (`lookOf`). */
+  female?: true;
 }
 
 /** Una imagen RGBA por filas, transparente donde no hay Pokémon. */
