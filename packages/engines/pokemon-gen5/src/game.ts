@@ -45,8 +45,8 @@ export const program = {
     effects: hex(bw.map.effects, 'map.effects'),
     camera: hex(bw.fieldCamera, 'fieldCamera'),
     kind: hex(bw.map.kind, 'map.kind'),
-    /** Los botones que se acaban de pulsar. No está en nada: su sitio es fijo. */
-    pressed: hex(bw.map.pressed, 'map.pressed'),
+    /** Los botones que se están pulsando. No está en nada: su sitio es fijo. */
+    held: hex(bw.map.held, 'map.held'),
     /** Dónde apunta el sistema de la consola el principio y el final de la memoria que el juego no usa. */
     freeFrom: hex(bw.map.freeFrom, 'map.freeFrom'),
     freeTo: hex(bw.map.freeTo, 'map.freeTo'),

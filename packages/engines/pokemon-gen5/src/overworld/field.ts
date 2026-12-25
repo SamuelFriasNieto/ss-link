@@ -50,8 +50,8 @@ export interface Field {
   /** El evento en marcha (0 si no lo hay) y dónde se apunta. */
   event: number;
   eventAt: number;
-  /** Los botones que se acaban de pulsar. */
-  pressed: number;
+  /** Los botones que se están pulsando. */
+  held: number;
   map: number;
   /** Hay un evento en marcha: un menú, un diálogo, una puerta, un combate que empieza… */
   busy: boolean;
@@ -130,7 +130,7 @@ export function readField(memory: Memory, region: string, gamePointer: number): 
     heap: u32(running) & 0xffff,
     event,
     eventAt,
-    pressed: u32(program.map.pressed) & 0xffff,
+    held: u32(program.map.held) & 0xffff,
     map,
     busy: event !== 0,
     offGrid: u32(u32(running + program.map.kind)) !== 0,

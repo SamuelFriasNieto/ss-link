@@ -157,6 +157,85 @@ describe('hablar con un amigo', () => {
   });
 });
 
+/** Con el juego acelerado, la app solo mira un fotograma de cada cinco: el guion vacío dura menos. */
+const PHASES = [0, 1, 2, 3, 4];
+const fast = (phase: number, speed = 5, frames = 100) => {
+  game.pressA(speed + 1);
+  for (let i = 0; i < frames; i++) {
+    if (i % speed === phase) overworld.show(friends);
+    game.tick();
+  }
+};
+
+describe('con el juego acelerado', () => {
+  test.each([5, 10].flatMap((speed) => Array.from({ length: speed }, (_, phase) => [speed, phase])))('a %i×, se habla con él caiga donde caiga el aviso (%i)', (speed, phase) => {
+    put();
+    overworld.talk.listen();
+    fast(phase, speed);
+    expect(overworld.talk.peer).toBe('ana');
+    expect(busy()).toBe(true);
+    overworld.talk.cancel();
+    run(10);
+    expect(busy()).toBe(false);
+  });
+
+  test.each(PHASES)('y con el del juego que hay debajo (%i)', (phase) => {
+    put();
+    game.put({ uid: 9, sprite: 40, x: 786, z: 725, script: 5 });
+    overworld.talk.listen();
+    fast(phase);
+    expect(game.said).toEqual([{ script: 0, uid: 232 }, { script: 5, uid: 9 }]);
+    expect(overworld.talk.peer).toBeNull();
+  });
+
+  test('sin tenerlo delante, la A no abre nada', () => {
+    put({ y: 726 });
+    overworld.talk.listen();
+    fast(0);
+    expect(overworld.talk.peer).toBeNull();
+    expect(busy()).toBe(false);
+  });
+
+  test('a mitad de un paso, tampoco', () => {
+    put();
+    overworld.talk.listen();
+    game.w(game.player.at + 0x44, 787.8 * 0x10000);
+    fast(0);
+    expect(overworld.talk.peer).toBeNull();
+  });
+
+  test('la A que cierra un diálogo no abre otro', () => {
+    put();
+    overworld.talk.listen();
+    game.event(true);
+    run(2);
+    game.w16(program.map.held, 1);
+    game.event(false);
+    run(20);
+    expect(overworld.talk.peer).toBeNull();
+  });
+});
+
+test('lo que contesta el juego solo se pone en marcha si es el evento que se le ha pedido', () => {
+  put();
+  overworld.talk.listen();
+  game.talkGives = () => game.player.at; // como si un estado cargado trajera la respuesta de otra llamada
+  fast(1);
+  expect(busy()).toBe(false);
+});
+
+test('mientras acaba el guion de quien se ha ido, quien llega no se queda con su personaje', () => {
+  put();
+  overworld.talk.listen();
+  pressA();
+  friends = new Map([['eva', { ...ana, x: 780 }]]);
+  overworld.show(friends);
+  expect(game.friends).toHaveLength(1);
+  expect(overworld.where().friends.has('eva')).toBe(false);
+  run(30);
+  expect(game.friends).toMatchObject([{ uid: 233, x: 780 }]);
+});
+
 describe('hablar donde no hay casillas', () => {
   const exact = (x: number, y: number, height = 0): Partial<Actor> => ({ mapId: CITY, outdoors: false, x: x >> 4, y: y >> 4, exact: { x, y, height } });
   beforeEach(() => {
@@ -178,6 +257,13 @@ describe('hablar donde no hay casillas', () => {
     overworld.talk.cancel();
     run(10);
     expect(busy()).toBe(false);
+  });
+
+  test.each(PHASES)('y con el juego acelerado (%i)', (phase) => {
+    put(exact(1066, 952), 20);
+    overworld.talk.listen();
+    fast(phase);
+    expect(overworld.talk.peer).toBe('ana');
   });
 
   test.each([

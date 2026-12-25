@@ -22,6 +22,8 @@ const STACK = 0x027e3000;
 export const CODE = { create: 0x0216ce10, remove: 0x0216cedc, mount: 0x021acaf8, draw: 0x021acf98, place: 0x021acc70, drop: 0x021ac114, talk: 0x02158728 };
 const SCRIPT = 0x0215889c;
 const EVENT = 0x02290000;
+/** El que abre un guion a la mitad, un momento. Mientras, es el que está en marcha, y dice de quién es. */
+const CHILD = 0x02291000;
 const HEAP = 0x15;
 const UPDATE = 0x0216d358;
 export const FREE = { from: 0x023b47b0, to: 0x023e0000 };
@@ -62,10 +64,14 @@ export class FakeMap {
   /** Lo que ha dibujado el juego: cada Pokémon de Surf, y si antes se ha puesto el modelo en su sitio. */
   drawn: { effect: number; placed: boolean }[] = [];
   created = 0;
+  /** Lo que contesta la función que crea el evento de hablar. */
+  talkGives = (event: number) => event;
   /** Los guiones que han acabado: cuál y de quién. */
   said: { script: number; uid: number }[] = [];
   /** Lo que ve el juego al mirar los botones, un fotograma después. */
   private aPressed = 0;
+  /** Los fotogramas que sigue con la A pulsada. */
+  private aHeld = 0;
 
   constructor() {
     const version = loadVersions()[0];
@@ -127,14 +133,16 @@ export class FakeMap {
   event = (on: boolean) => this.w(GAME + program.map.event, on ? 0x02290000 : 0);
 
   /** Alguien pulsa A. El juego busca delante, y donde no hay casillas no ve a los nuestros. */
-  pressA(): void {
-    this.w16(program.map.pressed, 1);
+  pressA(frames = 6): void {
+    this.w16(program.map.held, 1);
     this.aPressed = 2;
+    this.aHeld = frames;
   }
 
   private lookAhead(): void {
-    const { x, z, facing, marks } = this.player;
-    if (this.r(GAME + program.map.event) || marks & 0x2000) return;
+    const { x, z, facing, marks, position } = this.player;
+    const walking = position[0] !== x + 0.5 || position[2] !== z + 0.5;
+    if (this.r(GAME + program.map.event) || marks & 0x2000 || walking) return;
     const [dx, dz] = [[0, -1], [0, 1], [-1, 0], [1, 0]][facing];
     const who = this.actors.find((a) => a.uid !== 0xff && a.x === x + dx && a.z === z + dz && a.height === this.player.height);
     if (who) this.w(GAME + program.map.event, this.talk(who.script, who.at));
@@ -155,11 +163,16 @@ export class FakeMap {
   /** El evento en marcha, un fotograma. Devuelve 1 al acabar. */
   private runEvent(): void {
     const event = this.r(GAME + program.map.event);
+    if (event === CHILD) return this.w(GAME + program.map.event, this.r(CHILD));
     if (event !== EVENT || this.r(EVENT + 0x80) !== 0x3643f) return;
     const r = this.run(event, this.r(event + 4), event + 8, [[SCRIPT, () => {
       const actor = this.r(EVENT + 0x88);
       if (!(this.r(actor) & 1)) throw new Error('habla alguien que ya no está');
       this.w(EVENT + 8, this.r(EVENT + 8) + 1);
+      if (this.r(EVENT + 8) === 2) {
+        this.w(CHILD, EVENT);
+        this.w(GAME + program.map.event, CHILD);
+      }
       if (this.r(EVENT + 8) < 4) return 0;
       this.said.push({ script: this.r(EVENT + 0x84), uid: this.r16(actor + 8) });
       return 1;
@@ -256,7 +269,7 @@ export class FakeMap {
     }],
     [CODE.talk, (r) => {
       if (r[0] !== GAME || r[3] !== HEAP) throw new Error('no es el juego o no es su montón');
-      return this.talk(r[1], r[2]);
+      return this.talkGives(this.talk(r[1], r[2]));
     }],
     [CODE.place, (r) => void (this.placed = r[0])],
     [CODE.draw, (r) => void this.drawn.push({ effect: r[0], placed: this.placed === r[0] })],
@@ -286,7 +299,7 @@ export class FakeMap {
       if (!this.r(GAME + program.map.running)) return;
       for (const { at } of this.actors) this.run(this.r(at + 0x84), this.r(this.r(at + 0x84) + 0x14), at, [[UPDATE, (r) => this.obey(r[1])]]);
       if (this.aPressed && --this.aPressed === 0) this.lookAhead();
-      else if (this.aPressed) this.w16(program.map.pressed, 0);
+      if (this.aHeld && --this.aHeld === 0) this.w16(program.map.held, 0);
       this.runEvent();
       // Mover un Pokémon de Surf escribe en su personaje, aunque ya no esté: el hueco puede ser de otro.
       for (const actor of this.mounts) if (!(this.r(actor) & 1) || ![3, 6].includes(this.r16(actor + 0x0c))) throw new Error('un Pokémon de Surf sin nadie encima');

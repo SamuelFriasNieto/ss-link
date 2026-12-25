@@ -151,13 +151,14 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
   /** Desde que hay este mapa, el jugador ha podido moverse: el juego ya ha acabado de montarlo. */
   let settled = false;
 
-  const numbered = (friends: ReadonlyMap<string, Actor>): Map<number, Actor> => {
+  /** `taken`: el número de con quien habla el juego, que no se da a otro aunque su dueño se haya ido. */
+  const numbered = (friends: ReadonlyMap<string, Actor>, taken: number | undefined): Map<number, Actor> => {
     for (const player of [...ids.keys()]) if (!friends.has(player)) ids.delete(player);
     const out = new Map<number, Actor>();
     for (const [player, actor] of friends) {
       if (!ids.has(player)) {
         const used = new Set(ids.values());
-        const free = Array.from({ length: MAX_FRIENDS }, (_, i) => FIRST_ID + i).find((id) => !used.has(id));
+        const free = Array.from({ length: MAX_FRIENDS }, (_, i) => FIRST_ID + i).find((id) => !used.has(id) && id !== taken);
         if (free === undefined) continue;
         ids.set(player, free);
       }
@@ -238,7 +239,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, version: Gam
       if (talker && player !== undefined && player !== null && listening && friends.has(player) && talk.hold(f, talker, isOurs)) peer = player;
       else if (talker?.held) talk.release();
       talk.open(f, talker, isOurs, listening, code.talk);
-      const wanted = new Map([...numbered(friends)].filter(([, a]) => inSight(f, a, outdoors)));
+      const wanted = new Map([...numbered(friends, talker?.character.uid)].filter(([, a]) => inSight(f, a, outdoors)));
 
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
