@@ -12,6 +12,12 @@ const METHODS: Record<WildMethod, string> = {
   'old-rod': 'Caña Vieja',
   'good-rod': 'Caña Buena',
   'super-rod': 'Supercaña',
+  'dark-grass': 'Hierba oscura',
+  'shaking-grass': 'Hierba que se mueve',
+  'dust-cloud': 'Nube de polvo',
+  'bridge-shadow': 'Sombra en el puente',
+  'rippling-surf': 'Surf en las ondas',
+  'rippling-rod': 'Supercaña en las ondas',
 };
 const PERIODS: Record<WildPeriod, string> = {
   morning: 'Mañana',
@@ -50,7 +56,9 @@ const hitWhere = ({ method, variant, periods }: Hit): string =>
 /** Cada fila, para saber cuál está abierta: otro sitio u otro método es otra fila. */
 const rowKey = (place: string | null, { method, variant, active }: Pick<WildGroup, 'method' | 'variant' | 'active'>, species: number) =>
   [place, method, variant, active, species].join('/');
-const chanceOf = ([min, max]: Hit['chance']) => (min === max ? `${max} %` : `${min}–${max} %`);
+/** Con decimales solo si los tiene: un enjambre deja a los demás en fracciones. */
+const percent = (chance: number) => chance.toLocaleString('es');
+const chanceOf = ([min, max]: Hit['chance']) => `${min === max ? '' : `${percent(min)}–`}${percent(max)} %`;
 
 /**
  * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio, el buscador y las especies del primer método con sus
@@ -130,7 +138,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
             {mark(m.species)}
             <TypeTags types={speciesTypes(m.species)} />
             <span className="mon-level">{levels(m)}</span>
-            <span className="wild-chance">{`${m.chance} %`}</span>
+            <span className="wild-chance">{`${percent(m.chance)} %`}</span>
             {more(key, m.species, m.min, itemsText(m.items))}
           </li>
         );
@@ -170,7 +178,7 @@ export function WildPanel({ channel, shows }: { channel: UiChannel<WildPanelMess
             ) : (
               found.length === 0 && (
                 <p className="muted">
-                  No sale en ninguna tabla de encuentros. Aquí no están los árboles, la Zona Safari, algunos enjambres, los regalos ni las evoluciones.
+                  No sale en ninguna tabla de encuentros. Aquí no están los árboles, la Zona Safari, el Bosque Blanco, algunos enjambres, los errantes, los regalos ni las evoluciones.
                 </p>
               )
             )}

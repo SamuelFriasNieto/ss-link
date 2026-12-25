@@ -46,3 +46,18 @@ export function romStore(rom: RomReader): RomStore {
   };
   return store;
 }
+
+/**
+ * Lo de cada mapa, leído la primera vez que se pide: `undefined` mientras tanto, null si no se puede leer. Un fallo de
+ * lectura no dice que no lo haya: se vuelve a pedir.
+ */
+export function perMap<T>(load: (map: number) => Promise<T | null>): (map: number) => T | null | undefined {
+  const known = new Map<number, T | null | undefined>();
+  return (map) => {
+    if (!known.has(map)) {
+      known.set(map, undefined);
+      load(map).then((value) => known.set(map, value), () => known.delete(map));
+    }
+    return known.get(map);
+  };
+}

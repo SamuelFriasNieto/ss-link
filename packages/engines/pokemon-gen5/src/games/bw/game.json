@@ -1,9 +1,13 @@
 {
   "world": "unova",
   "maps": 427,
-  "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600" },
+  "save": { "block": "0x98", "party": "0x18E00", "pokedex": "0x21600", "flags": "0x2037C", "outbreak": "0x21B30" },
   "location": "0x1C0",
-  "archives": { "messages": "a/0/0/2", "zones": "a/0/1/2", "icons": "a/0/0/7", "species": "a/0/1/6", "learnsets": "a/0/1/8", "moves": "a/0/2/1" },
+  "data": "0x1C",
+  "season": "0x1C4",
+  "outbreaks": { "flag": 2400, "min": 15, "max": 55, "chance": 40 },
+  "archives": { "messages": "a/0/0/2", "zones": "a/0/1/2", "icons": "a/0/0/7", "species": "a/0/1/6", "learnsets": "a/0/1/8", "moves": "a/0/2/1", "encounters": "a/1/2/6", "events": "a/1/2/5", "scripts": "a/0/5/7" },
+  "items": { "ground": 864, "hidden": 865, "give": [2801, 2802, 2805, 2806, 2807, 2814], "flags": 2912 },
   "texts": {
     "move": { "file": 203, "count": 560 },
     "ability": { "file": 182, "count": 165 },
