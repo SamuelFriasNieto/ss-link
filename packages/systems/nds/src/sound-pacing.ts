@@ -275,6 +275,8 @@ const directCode = (): number[] => [
 /**
  * Lo que sustituye a la orden de cambiar el temporizador de unos canales: lo multiplica por el ritmo y lo escribe en el
  * chip él mismo, en vez de llamar a la función que lo hace. El salto del final se queda como está.
+ * Vale para muestras: una onda cuadrada o un ruido puestos a mano no van frenados, y aquí cambiarían de tono. No se ha
+ * visto que el juego lo haga.
  */
 const retuneCode = (): number[] => [
   // [sp, #0x24] = qué canales, un bit cada uno, [sp, #0x28] = temporizador
