@@ -15,5 +15,10 @@ describe('en plena forma: nada que curar', () => {
   test('envenenado, no', () => expect(isHealthy({ ...fine, status: 8 }, base)).toBe(false));
   test('con un PP gastado, no', () => expect(isHealthy({ ...fine, moves: [fine.moves[0], { id: 75, pp: 34, ppUps: 2 }] }, base)).toBe(false));
   test('si no se saben los PP de un movimiento, no se puede decir que sí', () => expect(isHealthy(fine, () => null)).toBe(false));
+  test('pide los PP base de todos sus movimientos aunque ya se sepa que no: si hay que leerlos, que estén tras la cura', () => {
+    const asked: number[] = [];
+    isHealthy({ ...fine, hp: 1 }, (id) => (asked.push(id), null));
+    expect(asked).toEqual([33, 75]);
+  });
   test('un huevo no se cura: siempre lo está', () => expect(isHealthy({ ...fine, egg: true, hp: 0 }, () => null)).toBe(true));
 });

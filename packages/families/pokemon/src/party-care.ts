@@ -34,11 +34,10 @@ export const maxPp = (base: number, ppUps: number): number => base + Math.floor(
  */
 export function isHealthy(mon: MonCare, basePp: (move: number) => number | null): boolean {
   if (mon.egg) return true;
+  // Todos, y antes de mirar nada más: hay motores que los leen de la ROM al pedirlos, y así ya están tras la cura.
+  const base = mon.moves.map((m) => basePp(m.id));
   if (mon.hp !== mon.maxHp || mon.status !== 0) return false;
-  return mon.moves.every((m) => {
-    const base = basePp(m.id);
-    return base !== null && m.pp >= maxPp(base, m.ppUps);
-  });
+  return mon.moves.every(({ pp, ppUps }, i) => base[i] !== null && pp >= maxPp(base[i], ppUps));
 }
 
 const PARTY_COUNT = 4;
