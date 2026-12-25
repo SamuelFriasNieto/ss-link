@@ -47,6 +47,9 @@ describe('la descarga y los enlaces', () => {
     const buttons = all('[data-download]');
     expect(buttons.map((b) => text(b.querySelector('.windows')))).toEqual(['Descargar', 'Descargar para Windows', 'Descargar para Windows']);
     expect(buttons.map((b) => text(b.querySelector('.other')))).toEqual(['Enviar al PC', 'Envíamelo al PC', 'Envíamelo al PC']);
+    // El que baja el instalador, con el logotipo de Windows, que un lector de pantalla se salta; el que lo manda al PC, sin él.
+    expect(buttons.map((b) => b.querySelector('.windows svg')?.getAttribute('aria-hidden'))).toEqual(['true', 'true', 'true']);
+    expect(buttons.flatMap((b) => [...b.querySelectorAll('.other svg')])).toEqual([]);
     for (const b of buttons) expect([b.tagName, b.getAttribute('href')]).toEqual(['A', INSTALLER]);
   });
 

@@ -253,6 +253,14 @@ h2 {
 [data-system='other'] .other {
   display: inline;
 }
+/* El logotipo de Windows, en los botones que bajan el instalador. */
+.windows svg {
+  width: 0.86em;
+  height: 0.86em;
+  margin-right: 0.5em;
+  vertical-align: -0.08em;
+  fill: currentColor;
+}
 .live-only {
   display: none;
 }
@@ -1501,6 +1509,7 @@ html:not(.js) .themes > * {
 }
 .dialog.big div > * {
   padding: calc(1.05 * var(--u)) calc(1.8 * var(--u));
+  white-space: nowrap;
 }
 .dialog.big div > :last-child {
   background: var(--brand);
