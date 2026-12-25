@@ -18,7 +18,7 @@ Investigación del issue #346. Comprobado el 2026-12-25 con las ROMs de España,
 | Sitio | Qué es |
 | --- | --- |
 | `+0x1C` (u16) | número de los datos de su primera forma; 0, no tiene propios |
-| `+0x1E` (u16) | número del icono de su primera forma |
+| `+0x1E` (u16) | puesto de su primera forma entre los iconos de formas (`n` = 652 + puesto); el 0 es un puesto de verdad, el de Unown |
 | `+0x20` (u8) | cuántas formas |
 | `+0x21`, bit `0x80` | todas las formas llevan el mismo icono |
 
@@ -28,7 +28,7 @@ Las listas por nivel están en `a/0/1/8`, una por ficha de datos (también las d
 
 ### Textos comprimidos
 
-Los nombres de entrenador (archivo 190 de `a/0/0/2`) empiezan por `0xF100`: siguen letras de 9 bits, empaquetadas de 15 en 15 bits por unidad, y acaban en `0x1FF`. En la memoria del combate el nombre llega igual, comprimido.
+Los nombres de entrenador (archivo 190 de `a/0/0/2`) empiezan por `0xF100`: siguen letras de 9 bits seguidas, desde el bit bajo y usando los 16 bits de cada unidad, y acaban en `0x1FF`. En la memoria del combate el nombre llega igual, comprimido.
 
 ## El combate en la memoria
 
