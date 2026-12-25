@@ -26,7 +26,7 @@ const WILD: WildCode = { fn: { wildTask: 0x02050c18, walkEncounter: 0x02050b08, 
 describe('el código de cada programa', () => {
   test('el de HG/SS no cambia: el que lleva un estado guardado se reconoce por su huella', () => {
     // Si cambias el código a propósito, pon aquí las nuevas.
-    expect([buildProgram(code, BASE, game, WILD).stamp, buildProgram(code, BASE, game).stamp]).toEqual([1684945714, 672016170]);
+    expect([buildProgram(code, BASE, game, WILD).stamp, buildProgram(code, BASE, game).stamp]).toEqual([2118792550, 3496145766]);
   });
 
   test('en Platino, cada campo va donde lo tiene su combate', () => {
@@ -116,7 +116,13 @@ class Machine {
             return next.room ? next.move : 0xffff;
           }),
           game('syncUpdate', () => void this.log.push('sync')),
-          game('copyParty', (a) => void this.put(a[1], this.bytes(a[0], PARTY.mons + PARTY.max * PARTY.mon))),
+          game('copyParty', (a) => {
+            this.put(a[1], this.bytes(a[0], PARTY.mons + PARTY.max * PARTY.mon));
+            for (let at = PARTY.mons; at < PARTY.mons + PARTY.max * PARTY.mon; at += PARTY.mon) {
+              const stats = this.stats.get(a[0] + at);
+              if (stats) this.stats.set(a[1] + at, new Map(stats));
+            }
+          }),
           game('freeEncounter', (a) => void this.log.push(`free ${a[0].toString(16)}`)),
           game('jumpTask', (a) => void this.log.push(`jump ${a[0].toString(16)} ${a[1] === (fn.blackout | 1) ? 'blackout' : '?'}`)),
           game('encounterTask', () => (this.log.push('game'), 0)),
@@ -449,6 +455,37 @@ describe('cerrar el combate', () => {
     after(1, 2);
     expect(m.log).toEqual(['game']);
     expect(m.mons(SAVE_PARTY)[0]).toEqual([1, 77]);
+  });
+
+  describe('ganar sin nadie en pie: el primero se queda con 1 PS antes de volver al mapa, que en HG/SS se cuelga si no', () => {
+    /** Los PS con los que acaba cada uno en la partida (null, un huevo), y con cuáles los copia el juego a ella. */
+    const closing = (side: number, result: number, before: (number | null)[]) => {
+      before.forEach((hp, i) => m.stats.set(SAVE_PARTY + PARTY.mons + i * PARTY.mon, new Map([[MON.isEgg, hp === null ? 1 : 0], [game.monData.hp, hp ?? 0]])));
+      after(side, result);
+      return [SAVE_PARTY, PARTIES[0]].map((party) => before.map((_, i) => m.stats.get(party + PARTY.mons + i * PARTY.mon)?.get(game.monData.hp)));
+    };
+    const both = (hp: number[]) => [hp, hp];
+
+    test.each([
+      ['el retado gana', 0, 1],
+      ['el compañero gana', 1, 1],
+      ['se captura', 0, 4],
+      ['se huye', 1, 5],
+    ])('%s', (_what, side, result) => {
+      expect(closing(side, result, [0, 0, 0, 0, 0, 0])).toEqual(both([1, 0, 0, 0, 0, 0]));
+    });
+
+    test('un huevo no vale: el primero que no lo sea', () => {
+      expect(closing(0, 1, [null, 0, 0, null, 0, 0])).toEqual(both([0, 1, 0, 0, 0, 0]));
+    });
+
+    test('con alguien en pie, aunque sea el último y no haya luchado, no cambia nada', () => {
+      expect(closing(0, 1, [0, 0, 0, 0, 0, 7])).toEqual(both([0, 0, 0, 0, 0, 7]));
+    });
+
+    test.each([['perder', 2], ['empatar', 3]])('%s: al Centro Pokémon, como están', (_what, result) => {
+      expect(closing(0, result, [0, 0, 0, 0, 0, 0])).toEqual(both([0, 0, 0, 0, 0, 0]));
+    });
   });
 
   test('un Pokémon que no estaba en la partida no entra en ella', () => {

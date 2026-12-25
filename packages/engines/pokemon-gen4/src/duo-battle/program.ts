@@ -128,7 +128,7 @@ const NOT_OURS = ~(TYPE.trainer | TYPE.doubles | TYPE.tag) >>> 0;
 export const TEAM = 3;
 export const GAIN = { size: 12, exp: 0, evs: 4 } as const;
 /** Los datos de un Pokémon (`MON_DATA_*`) que son iguales en todos los juegos. Los demás, en los datos de cada programa (`monData`). */
-export const MON = { exp: 8, firstEv: 13, firstPpUp: 62 } as const;
+export const MON = { exp: 8, firstEv: 13, firstPpUp: 62, isEgg: 76 } as const;
 const NO_ROOM = 0xffff;
 
 /** Lo que el juego no cuenta como ganar (`IsBattleResultWin`): capturar y huir sí lo son. */
@@ -761,6 +761,56 @@ close_merge:
   ldr r1, [r5, ${word(BOX.party)}]
   ldr r3, =merge
   adds r3, #1
+  blx r3
+; Si se gana sin nadie en pie, el primero que no sea un huevo se queda con 1 PS: no hay quien lo lleve al Centro Pokémon.
+; Tiene que ser aquí: HG/SS se cuelga al volver al mapa si no encuentra a nadie en pie que siga al jugador.
+; r4: el Pokémon; r6: los que quedan por mirar. Pila: el primero que no es un huevo.
+  ldr r0, [r7, #${setup.result}]
+  cmp r0, #${LOST}
+  beq close_restore
+  cmp r0, #${DRAW}
+  beq close_restore
+  ldr r4, [r5, ${word(BOX.party)}]
+  ldr r6, [r4, #${PARTY.count}]
+  cmp r6, #${PARTY.max}
+  bhi close_restore
+  adds r4, #${PARTY.mons}
+  movs r0, #0
+  str r0, [sp]
+close_up:
+  cmp r6, #0
+  beq close_up_first
+  subs r6, #1
+  movs r0, r4
+  movs r1, #${MON.isEgg}
+  movs r2, #0
+  ldr r3, =getMon
+  blx r3
+  cmp r0, #0
+  bne close_up_next
+  movs r0, r4
+  movs r1, #${monData.hp}
+  movs r2, #0
+  ldr r3, =getMon
+  blx r3
+  cmp r0, #0
+  bne close_restore
+  ldr r0, [sp]
+  cmp r0, #0
+  bne close_up_next
+  str r4, [sp]
+close_up_next:
+  adds r4, #${PARTY.mon}
+  b close_up
+close_up_first:
+  ldr r0, [sp]
+  cmp r0, #0
+  beq close_restore
+  movs r1, #1
+  str r1, [sp]
+  movs r1, #${monData.hp}
+  add r2, sp, #0
+  ldr r3, =setMon
   blx r3
 close_restore:
   ldr r0, [r5, ${word(BOX.party)}]
