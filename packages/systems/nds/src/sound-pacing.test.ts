@@ -18,6 +18,10 @@ const TONE_CALL_AT = 0x3d0;
 const PSG_AT = 0x400;
 const DECAY_AT = 0x4c0;
 const PSG_CALL_AT = 0x4e0;
+/** La orden que pone una muestra en un canal sin pasar por el programa de sonido, a qué función llama y a dónde sigue. */
+const DIRECT_AT = 0x640;
+const PCM_AT = 0x6d0;
+const DIRECT_END = 0x6e0;
 const MASTER_PAN = 0x03806aec;
 /** Los datos de los canales: la atenuación, y por canal el paneo y el volumen que pidió el juego. */
 const CHANNELS = 0x03806eac;
@@ -33,6 +37,7 @@ function form(
   timer: { words: number; pitchTable: number },
   square: { words: number; decay: number; masterPan: number; channels: number; volumes: number; pans: number },
   { beat, bits, beforeSquare }: { beat: number[]; bits: number; beforeSquare: number[] },
+  direct = false,
 ) {
   const timerWords = Array.from({ length: timer.words }, (_, i) => (0xe0800000 + i * 0x1003) >>> 0);
   timerWords[timer.pitchTable] = call(TIMER_AT + timer.pitchTable * 4, PITCH_TABLE_AT);
@@ -49,6 +54,7 @@ function form(
     beat: { code: beat.slice(0, 5), send: beat.indexOf(SEND) },
     bits,
     beforeSquare,
+    ...(direct && { direct: { head: directWords.slice(0, 4), words: 32, hash: fingerprint(directWords, [30, 31]) } }),
   };
   /** Quien pide el tono de un canal y le quita los dos últimos bits si es de onda cuadrada. */
   const toneCallWords = (channelIn: ChannelRegister) => [call(TONE_CALL_AT, TIMER_AT), LOAD_TYPE[channelIn], 0xe3510001, bits, 0x00000001];
@@ -61,10 +67,12 @@ function form(
     [PSG_AT, psgWords],
     // Quien pone a sonar un canal de onda cuadrada, y quien lo hace porque el juego lo pide a mano.
     [PSG_CALL_AT, [...beforeSquare, call(PSG_CALL_AT + 12, PSG_AT), 0, call(PSG_CALL_AT + 20, PSG_AT)]],
+    [DIRECT_AT, directWords], // todos los juegos la tienen; solo se cambia en los que dicen cuál es
   ];
   return { known, driver, timerWords, beatWords: beat, toneCallWords, timerSize: timer.words, squareSize: square.words };
 }
 type Form = ReturnType<typeof form>;
+const directWords = [...Array.from({ length: 30 }, (_, i) => (0xe0600000 + i * 0x3007) >>> 0), call(DIRECT_AT + 120, PCM_AT), branch(0xea000000, DIRECT_AT + 124, DIRECT_END)];
 const startWords = [LOADED_AT + BEAT_AT, 0xaa8, ALARM];
 
 /** La de HeartGold, SoulSilver y Platino. */
@@ -84,6 +92,7 @@ const LATEST = form(
   { words: 70, pitchTable: 15 },
   { words: 43, decay: 23, masterPan: 38, channels: 39, volumes: 40, pans: 41 },
   { beat: [0xe59f000c, 0xe59fc00c, 0xe3a01001, 0xe3a02000, 0xe12fff1c, QUEUE, SEND], bits: 0x059f10c4, beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443] },
+  true,
 );
 const FORMS: [string, Form][] = [['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER], ['Blanco y Negro', LATEST]];
 const { known, driver: DRIVER, timerWords, beatWords } = LATER;
@@ -269,6 +278,56 @@ describe.each(FORMS)('soundPacing: el compás (%s)', (_form, f) => {
   });
 });
 
+// Los gritos de Blanco y Negro (#380): el juego los pone en un canal con su temporizador ya calculado.
+describe('soundPacing: las muestras que el juego pone a mano', () => {
+  /** Da la orden de tocar una muestra, y devuelve con qué se llama a la función que la pone en el canal. */
+  function play(factor: number | null, timer: number, { channel = 15, data = 0x02140540, length = 0x16ef, volume = 0x78, shift = 1, loopStart = 0x1234, pan = 0x40, loop = 2, format = 1 } = {}) {
+    const { cpu, ram } = patched(LATEST, factor);
+    const stack = 0x0380fe00;
+    [(channel | (timer << 16)) >>> 0, data, (length | (shift << 22) | (volume << 24)) >>> 0, (loopStart | (pan << 16) | (format << 24) | (loop << 26)) >>> 0].forEach((v, i) => ram.set(stack + 0x24 + i * 4, v));
+    cpu.r[13] = stack;
+    [cpu.r[4], cpu.r[10]] = [0x44, 0xaa]; // lo que el gestor de órdenes guarda de una a otra
+    let got: number[] = [];
+    let ended = false;
+    cpu.calls.set(LOADED_AT + PCM_AT, (r) => (got = [...r.slice(0, 4), ...[0, 4, 8, 12, 16, 20].map((o) => cpu.load(stack + o))]));
+    cpu.calls.set(LOADED_AT + DIRECT_END, (r) => {
+      ended = true;
+      r[14] = 0xfffffffc; // aquí acaba la orden
+    });
+    runArm(cpu, LOADED_AT + DIRECT_AT);
+    expect([ended, cpu.r[4], cpu.r[10], cpu.r[13]]).toEqual([true, 0x44, 0xaa, stack]);
+    const [ch, from, fmt, rep, start, len, vol, div, time, side] = got;
+    return { timer: time, rest: { channel: ch, data: from, format: fmt, loop: rep, loopStart: start, length: len, volume: vol, shift: div, pan: side } };
+  }
+
+  test.each([[null, 1523], [1, 1523], [0.5, 761], [2.5, 3807], [4, 6092], [5, 7615]])('con ritmo %s, un grito de 11 kHz va con el temporizador %i', (factor, timer) => {
+    expect(play(factor, 1523).timer).toBe(timer);
+  });
+
+  test('si no cabe en 16 bits, se queda en el más lento', () => {
+    expect(play(5, 0x4000).timer).toBe(0xffff);
+    expect(play(1, 0xffff).timer).toBe(0xffff);
+  });
+
+  test('lo demás llega como lo pidió el juego', () => {
+    const one = { channel: 15, data: 0x02140540, length: 0x16ef, volume: 0x78, shift: 1, loopStart: 0x1234, pan: 0x40, loop: 2, format: 1 };
+    const other = { channel: 4, data: 0x07ffffff, length: 0x3fffff, volume: 0x7f, shift: 3, loopStart: 0xffff, pan: 0x7f, loop: 1, format: 2 };
+    for (const factor of [null, 1, 4]) for (const asked of [one, other]) expect(play(factor, 1523, asked).rest).toEqual(asked);
+  });
+
+  test('si no se reconoce la orden, el resto del sonido se frena igual', () => {
+    const changed = [...LATEST.driver, [DIRECT_AT + 40, [0]] as [number, number[]]];
+    const patches = soundPacing(romWith(changed), [LATEST.known])!.patches;
+    const all = soundPacing(romWith(LATEST.driver), [LATEST.known])!.patches;
+    expect(patches).toEqual(all.filter((p) => p.offset !== ARM7_AT + DIRECT_AT));
+    expect(patches).toHaveLength(all.length - 1);
+  });
+
+  test.each([['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER]])('en %s no se toca: ahí los gritos ya van a su ritmo', (_form, f) => {
+    expect(soundPacing(romWith(f.driver), [f.known])!.patches.map((p) => p.offset)).not.toContain(ARM7_AT + DIRECT_AT);
+  });
+});
+
 describe('soundPacing: solo toca lo que reconoce', () => {
   test.each(FORMS)('los cambios caen dentro de las funciones reconocidas y no pisan nada más (%s)', (_form, f) => {
     const before = romWith(f.driver);
@@ -282,6 +341,7 @@ describe('soundPacing: solo toca lo que reconoce', () => {
       [TONE_CALL_AT + 16, 1],
       [PSG_AT, f.squareSize],
       [PSG_CALL_AT + 12, 1],
+      ...(f.known.direct ? [[DIRECT_AT, 30]] : []),
     ];
     for (const i of changed) expect(places.some(([at, words]) => i >= at && i < at + words * 4), i.toString(16)).toBe(true);
   });
