@@ -28,7 +28,10 @@ export function gameText(rom: RomReader): GameText {
     const narc = (await romFiles(rom)).open(archive);
     return (narc && (await (await openNarc(narc))?.file(file))) ?? null;
   };
-  /** Otro idioma podría llevar cada lista en otro archivo: con otro número de textos, no es la que se busca. */
+  /**
+   * Otro idioma podría llevar cada lista en otro archivo: con otro número de textos, no es la que se busca. No lo descarta
+   * todo: las descripciones tienen los mismos que los nombres.
+   */
   const list = (name: List) =>
     once(name, async () => {
       const { file, count } = program.texts[name];
