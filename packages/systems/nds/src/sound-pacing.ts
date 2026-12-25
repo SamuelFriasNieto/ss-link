@@ -49,11 +49,14 @@ export interface KnownDriver {
 const timerVaries = ({ pitchTable }: KnownDriver['timer']) => [pitchTable];
 const squareVaries = ({ decay, masterPan, channels, volumes, pans }: KnownDriver['square']) => [decay, masterPan, channels, volumes, pans];
 
+/** La onda cuadrada, igual en los juegos de 2008 en adelante. */
+const LATER_SQUARE: KnownDriver['square'] = { head: [0xe92d40f8, 0xe59f408c, 0xe1a07001, 0xe594c000], words: 43, decay: 23, masterPan: 38, channels: 39, volumes: 40, pans: 41, hash: 0xff592525 };
+
 const DRIVERS: KnownDriver[] = [
   // HeartGold, SoulSilver y Platino.
   {
     timer: { head: [0xe92d4070, 0xe1a05000, 0xe2610000, 0xe3a04000], words: 71, pitchTable: 14, hash: 0x232fae04 },
-    square: { head: [0xe92d40f8, 0xe59f408c, 0xe1a07001, 0xe594c000], words: 43, decay: 23, masterPan: 38, channels: 39, volumes: 40, pans: 41, hash: 0xff592525 },
+    square: LATER_SQUARE,
     beat: { code: [0xe59fc00c, 0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe12fff1c], send: 5 },
     bits: 0x059f10d8,
     beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443],
@@ -65,6 +68,14 @@ const DRIVERS: KnownDriver[] = [
     beat: { code: [0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe59fc004, 0xe12fff1c], send: 6 },
     bits: 0x059f10dc,
     beforeSquare: [0xe5991044, 0xe20320ff, 0xe1a03443],
+  },
+  // Blanco y Negro (#348). El temporizador ocupa justo lo que el código nuevo, contando su dato del final.
+  {
+    timer: { head: [0xe92d4070, 0xe3a04000, 0xe1a06000, 0xe2610000], words: 70, pitchTable: 15, hash: 0x8c5c4c6f },
+    square: LATER_SQUARE,
+    beat: { code: [0xe59f000c, 0xe59fc00c, 0xe3a01001, 0xe3a02000, 0xe12fff1c], send: 6 },
+    bits: 0x059f10c4,
+    beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443],
   },
 ];
 
