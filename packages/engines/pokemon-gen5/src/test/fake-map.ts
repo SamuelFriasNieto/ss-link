@@ -144,7 +144,7 @@ export class FakeMap {
     const walking = position[0] !== x + 0.5 || position[2] !== z + 0.5;
     if (this.r(GAME + program.map.event) || marks & 0x2000 || walking) return;
     const [dx, dz] = [[0, -1], [0, 1], [-1, 0], [1, 0]][facing];
-    const who = this.actors.find((a) => a.uid !== 0xff && a.x === x + dx && a.z === z + dz && a.height === this.player.height);
+    const who = this.actors.find((a) => a.uid !== 0xff && a.x === x + dx && a.z === z + dz && a.position[1] === position[1]);
     if (who) this.w(GAME + program.map.event, this.talk(who.script, who.at));
   }
 

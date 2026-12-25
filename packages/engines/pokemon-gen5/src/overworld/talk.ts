@@ -41,17 +41,18 @@ export interface Talker {
 
 /** ¿Lo tiene delante? En raíles, el juego guarda hacia dónde miras según la cámara, no según el mapa. */
 function isAhead({ offGrid, camera, player }: Field, c: MapCharacter): boolean {
+  const [x, y, z] = c.position;
+  const [px, py, pz] = player.position;
+  if (Math.abs(y - py) >= AHEAD.height) return false;
   if (!offGrid) {
     const [dx, dz] = TILES[player.facing];
-    const still = player.position[0] === (player.x + 0.5) * TILE && player.position[2] === (player.z + 0.5) * TILE;
-    return still && c.x === player.x + dx && c.z === player.z + dz && c.height === player.height;
+    const still = px === (player.x + 0.5) * TILE && pz === (player.z + 0.5) * TILE;
+    return still && c.x === player.x + dx && c.z === player.z + dz;
   }
-  const [x, y, z] = c.position;
   if (!camera) return false;
-  const [px, py, pz] = player.position;
   const [fx, fz] = [camera.target[0] - camera.position[0], camera.target[2] - camera.position[2]];
   const length = Math.hypot(fx, fz);
-  if (length === 0 || Math.abs(y - py) >= AHEAD.height) return false;
+  if (length === 0) return false;
   const [dx, dz] = [x - px, z - pz];
   const right = (dz * fx - dx * fz) / length;
   const deep = (dx * fx + dz * fz) / length;

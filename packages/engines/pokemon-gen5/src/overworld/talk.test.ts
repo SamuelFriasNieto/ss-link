@@ -196,6 +196,14 @@ describe('con el juego acelerado', () => {
     expect(busy()).toBe(false);
   });
 
+  test('ni a otra altura: cuenta dónde está, no lo que diga su casilla', () => {
+    put();
+    overworld.talk.listen();
+    game.w(game.friends[0].at + 0x48, 2 * 0x10000);
+    fast(0);
+    expect(overworld.talk.peer).toBeNull();
+  });
+
   test('a mitad de un paso, tampoco', () => {
     put();
     overworld.talk.listen();
