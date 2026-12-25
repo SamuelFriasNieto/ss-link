@@ -1,8 +1,10 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MemoryView, PortRegistry, type CoreEvents, type SessionContext } from '@ss-link/core';
-import { BATTLE, encodePartyPk5, OVERWORLD, PARTY, PK5_PARTY_SIZE, POKEDEX, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
+import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type SessionContext } from '@ss-link/core';
+import { BATTLE, encodePartyPk5, INSTANT_TEXT, OVERWORLD, PARTY, PK5_PARTY_SIZE, POKEDEX, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
+import { fakeRom } from './test/fake-rom';
+import { FakeMemory } from './test/fake-memory';
 import { loadVersions, parseVersions } from './versions';
 
 const WHITE = '2e0eb8546fd022af29f132858661d0d538dd4d06';
@@ -66,11 +68,11 @@ function ram({ mons = [tepig], at, dex = {} }: { mons?: PartyMon[]; at?: { map: 
   return raw;
 }
 
-function open(raw: Uint8Array | null, identity = rom(WHITE, 'IRAS')) {
+function open(raw: Uint8Array | null, identity = rom(WHITE, 'IRAS'), ports = new PortRegistry()) {
   const match = gen5Engine.identify(identity)!;
   const capabilities = new CapabilityRegistry();
   const ctx: SessionContext = {
-    rom: identity, match, capabilities, ports: new PortRegistry(), events: new EventBus<CoreEvents>(),
+    rom: identity, match, capabilities, ports, events: new EventBus<CoreEvents>(),
     memory: () => raw && new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw),
   };
   gen5Engine.activate(ctx, match);
@@ -145,6 +147,19 @@ describe('lo que no se sabe no se enseña', () => {
     };
     expect(battle()).toEqual({ unavailable: true, reason: 'No hay combate' });
     expect(battle(rom('0', 'IRAO'))).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+  });
+
+  test('la panorámica y el texto instantáneo cambian el juego: con el emulador delante; la cámara, solo si se sabe dónde está', () => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeMemory().memory);
+    ports.set(ROM, fakeRom({}).reader);
+    const here = open(ram(), undefined, ports).capabilities;
+    for (const key of [WIDE_VIEW, INSTANT_TEXT]) expect(isUnavailable(here.get<unknown>(key)), key.id).toBe(false);
+    const other = open(ram(), rom('0', 'IRAO'), ports).capabilities;
+    expect(other.get(WIDE_VIEW)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+    expect(isUnavailable(other.get(INSTANT_TEXT))).toBe(false); // su código se busca en la ROM
+    const without = open(ram()).capabilities;
+    for (const key of [WIDE_VIEW, INSTANT_TEXT]) expect(isUnavailable(without.get<unknown>(key)), key.id).toBe(true);
   });
 
   test('lo que aún no está hecho dice por qué', () => {

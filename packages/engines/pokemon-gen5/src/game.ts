@@ -23,6 +23,10 @@ export const program = {
   },
   /** La posición en vivo, en lo que señala `gamePointer`. */
   location: hex(bw.location, 'location'),
+  /** El puntero al mapa en marcha (`fieldmap.c`), en lo que señala `gamePointer`. Nulo si no lo hay. */
+  field: hex(bw.field, 'field'),
+  /** El puntero a la cámara, en el mapa en marcha. */
+  fieldCamera: hex(bw.fieldCamera, 'fieldCamera'),
   /** Los paquetes de la ROM. */
   archives: bw.archives,
   /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */
