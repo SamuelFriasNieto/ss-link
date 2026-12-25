@@ -78,7 +78,7 @@ export function MonFacts({ mon, hidden, names = APP_NAMES, evYield = false }: Mo
         of={[
           shows('nature') ? natureFact(mon.nature) : ['Naturaleza', null],
           ['Habilidad', shows('ability') && !!mon.ability && names.ability(mon.ability)],
-          ['Lleva', shows('item') && names.item(mon.item ?? 0, mon.generation)],
+          ['Lleva', shows('item') && names.item(mon.item ?? 0, mon.generation ?? 4)],
           evYield ? evFact(mon.species, mon.form, mon.generation) : ['Al derrotarlo', null],
         ]}
       />

@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen5
 
-Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core` y `family-pokemon`; de `system-nds` cuando haga falta). **Solo lee** la memoria del juego.
+Motor Pokémon (5.ª generación): Blanco y Negro (capa `engine`: depende de `core`, `family-pokemon` y `system-nds`). **Solo lee** la memoria del juego.
 
 Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus estructuras valen aquí (ADR 0008). Un motor no importa otro: lo que sea de la consola y sirva a los dos pasa a `system-nds`.
 
@@ -13,6 +13,7 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
 - `POSITION`: en `gamePointer` `+0x1C0`, el mapa (u32), X, **altura** y Z, en coma fija con la casilla en los 16 bits altos. La copia de la partida lleva lo mismo en `+0x19580`, pero solo cambia al guardar. En la familia, `x` es X e `y` es Z; la altura no se dice. El mundo es `unova`. Sin comprobar: los puentes y sitios donde no se anda por casillas.
 - `PARTY`: en `+0x18E00` de la copia (`readParty5`).
 - `POKEDEX`: en `+0x21600`: el número mágico, lo capturado en `+0x08` y lo visto en cuatro listas desde `+0x5C` (por sexo y variocolor). Se dan por vistas las de cualquiera de las cuatro.
+- `GAME_TEXT` (`text.ts`, ADR 0042), de la ROM, con o sin datos de la versión. Los textos están en `a/0/0/2`: movimientos en el archivo 203, habilidades en el 182, objetos en el 54 y sitios en el 89 (`texts` en `game.json`, con cuántos lleva cada uno: con otro número da null). El sitio de cada mapa, en `a/0/1/2`: 48 bytes por mapa, el sitio en el byte `+0x1A`; el 0 es que no tiene (las salas de conexión: 150, 151 y 422). Todo es idéntico en `IRAS` e `IRBS`. Otros textos que harán falta: especies 70, tipos de entrenador 191 y nombres de entrenador 190 (comprimidos: `decodeMessages5` no los lee).
 - **Lo demás no está hecho** y se declara en `NOT_YET` (`index.ts`): así la app dice por qué falta. Al hacer una capacidad, quítala de ahí.
 
 ## Pruebas con el juego

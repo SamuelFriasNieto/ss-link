@@ -10,3 +10,9 @@ export function testData(match: EngineMatch) {
   if (!data) throw new Error('No hay datos de prueba para ' + match.label);
   return data;
 }
+
+/** Cuántos mapas tiene el juego, y unos cuantos de muestra. */
+export function mapSamples(match: EngineMatch): { maps: number; samples: number[] } {
+  const { maps, samples } = testData(match);
+  return { maps, samples };
+}

@@ -23,6 +23,15 @@ test('Blanco y Negro dicen qué les falta para cada prueba', () => {
   expect(() => testing(white, 'testData')).toThrow(/Blanco y Negro/);
 });
 
+test('los mapas de muestra los tienen los dos motores', () => {
+  for (const [engine, game, maps] of [['pokemon-gen4', 'platinum', 593], ['pokemon-gen5', 'white', 427]] as const) {
+    const of = match(engine, game);
+    const found = testing(of, 'mapSamples').mapSamples(of);
+    expect(found.maps).toBe(maps);
+    expect(found.samples.length).toBeGreaterThan(0);
+  }
+});
+
 test('ninguna herramienta elige el motor a mano', () => {
   const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.includes('node_modules'));
   const direct = files.filter((f) => /from '@ss-link\/engine-/.test(readFileSync(join(__dirname, f), 'utf8')));

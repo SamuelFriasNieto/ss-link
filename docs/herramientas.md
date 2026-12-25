@@ -106,7 +106,7 @@ pnpm --filter @ss-link/tools sprites -- "ruta/a/la.rom.nds" copia.sav salida [--
 
 ## Comprobar los nombres del juego
 
-Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros, y cuántos mapas (540 en HG/SS, 593 en Platino, 559 en Diamante y Perla) tienen sitio (#135), con el de unos cuantos:
+Los nombres de movimientos, habilidades y objetos salen de los textos de la ROM de cada jugador (ADR 0042). `tools/names` los lee y cuenta cuántos difieren de las listas de la app, con los diez primeros, y cuántos mapas (540 en HG/SS, 593 en Platino, 559 en Diamante y Perla, 427 en Blanco y Negro) tienen sitio (#135), con el de unos cuantos:
 
 ```bash
 pnpm --filter @ss-link/tools names -- "ruta/a/la.rom.nds"
