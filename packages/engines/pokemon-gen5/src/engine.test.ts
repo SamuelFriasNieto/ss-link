@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type SessionContext } from '@ss-link/core';
-import { BATTLE, encodePartyPk5, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, type PartyMon } from '@ss-link/family-pokemon';
+import { BATTLE, encodePartyPk5, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
@@ -166,6 +166,14 @@ describe('lo que no se sabe no se enseña', () => {
   test('hablar con un amigo, solo si se conoce el mapa de esa versión', () => {
     expect(isUnavailable(open(ram()).capabilities.get(FRIEND_INTERACTION))).toBe(false);
     expect(open(ram(), rom('0', 'IRAO')).capabilities.get(FRIEND_INTERACTION)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+  });
+
+  test('la historia, con el juego en marcha y solo si se conoce la versión', () => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeMemory().memory);
+    expect(isUnavailable(open(ram(), undefined, ports).capabilities.get(STORY))).toBe(false);
+    expect(open(ram(), rom('0', 'IRAO'), ports).capabilities.get(STORY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+    expect(open(ram()).capabilities.get(STORY)).toMatchObject({ unavailable: true });
   });
 
   test('lo que aún no está hecho dice por qué', () => {
