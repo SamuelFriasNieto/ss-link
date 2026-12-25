@@ -8,7 +8,6 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame } from '@ss-link/core';
-import { dataForMatch, setTeam } from '@ss-link/engine-pokemon-gen4/testing';
 import { lookOf, type MonLook, type PartyMon, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -16,6 +15,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { png } from '../headless/png';
 import type { Button } from '../headless/plan';
+import { testing } from '../engines';
+import { exitCode } from '../game';
 import { findSprite } from './compare';
 
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -64,6 +65,7 @@ async function main(): Promise<number> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
+  const { dataForMatch, setTeam } = testing(id.match, 'dataForMatch', 'setTeam');
   const { saveLayout } = dataForMatch(id.match);
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
@@ -145,7 +147,6 @@ main()
     process.exitCode = failures ? 1 : 0;
   })
   .catch((err) => {
-    console.error(err);
-    process.exitCode = 1;
+    process.exitCode = exitCode(err);
   })
   .finally(() => rmSync(work, { recursive: true, force: true }));

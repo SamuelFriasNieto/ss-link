@@ -1,0 +1,10 @@
+{
+  "id": "black-es",
+  "label": "Pokémon Edición Negra (España)",
+  "sha1": "ba75914b99e1558f217ed082fbac9e86f2021a30",
+  "gameCode": "IRBS",
+  "language": "es",
+  "gameId": "black",
+  "savePointer": "0x02146128",
+  "gamePointer": "0x02146208"
+}

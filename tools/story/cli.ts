@@ -1,4 +1,5 @@
 import { runFrames } from '../frames';
+import { testing } from '../engines';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con el juego real (HeartGold, SoulSilver, Platino o Diamante) la historia compartida (ADR 0030): que a una partida se le pueden dar
@@ -19,7 +20,6 @@ import { join, resolve } from 'node:path';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
 import { findSaveButton, saveAgain, saveGame, showBag } from './save-game';
-import { openBag, POCKET } from '@ss-link/engine-pokemon-gen4/testing';
 
 /** Con esto delante, solo abre la partida y dice qué jefes tiene vencidos. */
 const LIST_ONLY = '--listar';
@@ -42,7 +42,6 @@ if (!savArg) {
   process.exit(1);
 }
 const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
-import { bossesNamed, compareSaves, halfIsValid, sceneChecks, storyProgram, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 
 const TO_THE_MAP: unknown = [
   { wait: 400 },
@@ -70,6 +69,9 @@ async function main(): Promise<void> {
   const id = await identifyRom(rom, romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
+  const { bossesNamed, compareSaves, halfIsValid, openBag, POCKET, sceneChecks, storyProgram, testData, travel } = testing(
+    id.match, 'bossesNamed', 'compareSaves', 'halfIsValid', 'openBag', 'POCKET', 'sceneChecks', 'storyProgram', 'testData', 'travel',
+  );
   const data = testData(id.match);
   const storyBoss = required(data.storyBoss);
   if (partner) requireSameProgram(data.program, (await game(resolve(from, partner))).program);

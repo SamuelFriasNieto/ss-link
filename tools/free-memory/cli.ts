@@ -1,4 +1,4 @@
-// Comprueba con un juego real de la 4.ª generación que se le puede pedir una función y que no usa la memoria que declara
+// Comprueba con un juego real que se le puede pedir una función y que no usa la memoria que declara
 // libre, donde va nuestro código (ADR 0028). Llena esa memoria con marcas y mira si siguen tras andar, abrir los menús,
 // guardar, un combate y un cambio de mapa. Sirve aunque el motor aún no ofrezca nada que escriba en ese juego.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools free-memory -- <rom> <copia.sav> [--casos menus,guardar,combate] [--capturas <carpeta>]
@@ -6,14 +6,14 @@
 // copia de la partida.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, type VideoFrame } from '@ss-link/core';
-import { freeProbe, mapProgram, testData, travel } from '@ss-link/engine-pokemon-gen4/testing';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { testing } from '../engines';
 import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
-import { required } from '../game';
+import { exitCode, required } from '../game';
 import { png } from '../headless/png';
 
 type Button = keyof typeof JOYPAD;
@@ -46,6 +46,7 @@ const hex = (n: number) => `0x${n.toString(16)}`;
 async function run(name: Case, rom: Uint8Array): Promise<void> {
   const id = await identifyRom(rom, romPath, { ...appPlugins, features: [] });
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
+  const { freeProbe, mapProgram, testData, travel } = testing(id.match, 'freeProbe', 'mapProgram', 'testData', 'travel');
   const [program, data] = [mapProgram(id.match), testData(id.match)];
   console.log(`\n== ${name} · ${id.match.label}`);
   const work = mkdtempSync(join(tmpdir(), 'sslink-libre-'));
@@ -159,6 +160,5 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+  process.exit(exitCode(err));
 });

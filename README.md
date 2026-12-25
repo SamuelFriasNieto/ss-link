@@ -12,7 +12,7 @@
 - **La guía va incluida.** Qué salvajes y objetos hay donde estás, qué va a aprender cada Pokémon y contra quién luchas.
 - **Y lo de un buen emulador:** velocidad de 0,5× a 5×, estados de guardado, mando, panorámica y siete temas.
 
-Funciona con Pokémon HeartGold, SoulSilver, Platino, Diamante y Perla. Necesitas tu propia ROM: aquí no hay ninguna, ni te diremos dónde conseguirla. Es un proyecto de fans, sin relación con Nintendo, Game Freak ni The Pokémon Company.
+Funciona con Pokémon HeartGold, SoulSilver, Platino, Diamante y Perla, y empieza a funcionar con Blanco y Negro. Necesitas tu propia ROM: aquí no hay ninguna, ni te diremos dónde conseguirla. Es un proyecto de fans, sin relación con Nintendo, Game Freak ni The Pokémon Company.
 
 ## Instalar
 
@@ -58,6 +58,7 @@ packages/
   systems/nds/               Nintendo DS: mapa de memoria, cabecera de ROM y sus archivos
   families/pokemon/          lo común a los Pokémon: capacidades, códecs Gen 4, formato de red
   engines/pokemon-gen4/      HeartGold/SoulSilver, Platino y Diamante/Perla: código + versions/*.json (datos de cada versión)
+  engines/pokemon-gen5/      Blanco/Negro, de momento solo el equipo, la posición y la Pokédex
   features/status-panel/     «Tu equipo», con los iconos de tu ROM (logic en el motor + ui React)
   features/friend-panel/     panel de amigos: equipo de los demás jugadores de la sala, y la pareja
   features/friends-on-map/   los demás jugadores de la sala, andando por tu juego
@@ -115,6 +116,15 @@ Contra Pegaso con `Harder`, tu primer Pokémon, reforzado solo en la memoria, tu
 Usa copias de partidas pasadas la introducción. Las herramientas preparan en memoria el equipo, la posición y el progreso que necesitan. En `duo-battle` las dos ROMs deben ser del mismo programa. En `story` y `overworld` se simula al compañero y se puede comprobar la compatibilidad con otra ROM usando `--rom-b <rom>`. Para comprobar las escenas de historia, ejecuta `pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav>`.
 
 En Platino, Diamante y Perla, `battle` cambia su propia copia de la partida para continuar delante de un entrenador de la Ruta 203, y no admite `--dificultad`, `--buscar` ni `--exp`.
+
+Cada herramienta usa las ayudas del motor que reconoce la ROM (`tools/engines.ts`). Si ese motor aún no tiene las que necesita, dice «No disponible en este juego» y por qué, y no cuenta como fallo.
+
+De Blanco y Negro se puede fabricar una partida desde un cartucho vacío (512 KiB a `0xFF`), en unos minutos y con el mismo plan para los dos. La deja en `partida.sav`, en la Ruta 1, con un Tepig y la hierba delante:
+
+```bash
+node -e "require('fs').writeFileSync('vacia.sav', Buffer.alloc(524288, 255))"   # fuera del repositorio
+pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tools/headless/plan-blanco-negro.json
+```
 
 ## Comprobar la partida guardada
 

@@ -1,12 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { identifyRom } from '@ss-link/core';
-import { dataForMatch, testData } from '@ss-link/engine-pokemon-gen4/testing';
 import { plugins } from '../apps/desktop/src/plugins';
+import { helper, testing, UnavailableTest } from './engines';
+
+export { UnavailableTest };
 
 export async function game(path: string) {
   const identity = await identifyRom(new Uint8Array(readFileSync(path)), path, plugins);
   if (!identity?.match) throw new Error('Ningún motor reconoce la ROM');
-  return { ...testData(identity.match), battleContext: dataForMatch(identity.match).battleContext };
+  const { match } = identity;
+  const dataForMatch = helper(match, 'dataForMatch');
+  return { ...testing(match, 'testData').testData(match), battleContext: 'ausente' in dataForMatch ? undefined : dataForMatch(match).battleContext };
 }
 
 export function requireSameProgram(first: string, second: string) {
@@ -17,11 +21,19 @@ export function missingRole(roles: object[]) {
   for (const role of roles) if ('ausente' in role) return String(role.ausente);
 }
 
-export class UnavailableTest extends Error {}
-
 export function required<T extends object>(role: T | { ausente: string }): T {
   if ('ausente' in role) throw new UnavailableTest(role.ausente);
   return role;
+}
+
+/** Cómo acaba una herramienta que no ha podido seguir: lo que el juego no tiene se dice y no es un fallo. */
+export function exitCode(err: unknown): 0 | 1 {
+  if (err instanceof UnavailableTest) {
+    console.log('No disponible en este juego:', err.message);
+    return 0;
+  }
+  console.error(err);
+  return 1;
 }
 
 /** Con una sola copia, el compañero simulado juega con el mismo programa. */

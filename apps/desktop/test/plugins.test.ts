@@ -1,5 +1,6 @@
 import { isRoomId, MEMORY, NETWORK, PortRegistry, ROM, ROOM_LIMITS, startSession, UI_BRIDGE } from '@ss-link/core';
-import { loadVersions } from '@ss-link/engine-pokemon-gen4';
+import { loadVersions as loadGen4 } from '@ss-link/engine-pokemon-gen4';
+import { loadVersions as loadGen5 } from '@ss-link/engine-pokemon-gen5';
 import { expect, test } from 'vitest';
 import { plugins } from '../src/plugins';
 import { gameWarnings } from '../src/renderer/game-warning';
@@ -12,7 +13,7 @@ test('los ids de sistemas, familias, motores, versiones y funcionalidades caben 
     ...plugins.families.map((p) => p.id),
     ...plugins.engines.map((p) => p.id),
     ...plugins.features.map((p) => p.id),
-    ...loadVersions().map((v) => v.id),
+    ...[...loadGen4(), ...loadGen5()].map((v) => v.id),
   ];
   for (const id of ids) expect(isRoomId(id), id).toBe(true);
   expect(plugins.features.length).toBeLessThanOrEqual(ROOM_LIMITS.features);
@@ -51,5 +52,21 @@ test.each([['Diamante', 'ADAS'], ['Perla', 'APAE']])('con %s, todas las funciona
   const session = sessionOf(code);
   expect(session.features.map((f) => f.id)).toContain('friends-on-map');
   expect(gameWarnings({ level: 'exact', features: session.features })).toEqual([]);
+  session.dispose();
+});
+
+// ADR 0062: el selector y la biblioteca guardan estos ids.
+test('los juegos de los motores no comparten id ni prefijo', () => {
+  const games = plugins.engines.flatMap((e) => e.games);
+  expect(games.map((g) => g.id)).toEqual(expect.arrayContaining(['white', 'black']));
+  for (const list of [games.map((g) => g.id), games.flatMap((g) => g.prefixes)]) expect(new Set(list).size).toBe(list.length);
+});
+
+// Blanco y Negro solo leen por ahora: lo que no está hecho no se ofrece y dice por qué.
+test.each([['Blanco', 'IRAS'], ['Negro', 'IRBS']])('con %s están «Tu equipo» y los amigos, y lo demás dice por qué no', (_, code) => {
+  const session = sessionOf(code);
+  const status = new Map(session.features.map((f) => [f.id, f]));
+  for (const id of ['status-panel', 'friend-panel']) expect(status.get(id)?.available, id).toBe(true);
+  for (const id of ['friends-on-map', 'encounter-panel', 'wild-panel', 'item-panel']) expect(status.get(id), id).toMatchObject({ available: false, reason: 'Todavía no está hecho para este juego' });
   session.dispose();
 });

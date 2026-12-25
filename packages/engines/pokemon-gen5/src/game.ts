@@ -1,0 +1,26 @@
+import type { EngineGame } from '@ss-link/core';
+import bw from './games/bw/game.json';
+import { hex } from './num';
+
+const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
+/** Los juegos del motor. Los dos son el mismo programa (ADR 0008). */
+export const games: readonly EngineGame[] = [
+  { id: 'black', name: 'Pokémon Negro', prefixes: ['IRB'], coverUrl: covers + '9/94/latest/20260102105725/Pokémon_Edición_Negra.png' },
+  { id: 'white', name: 'Pokémon Blanco', prefixes: ['IRA'], coverUrl: covers + '9/99/latest/20260102105819/Pokémon_Edición_Blanca.png' },
+];
+
+/** Los datos del programa de Blanco y Negro. */
+export const program = {
+  world: bw.world,
+  /** Cuántos mapas tiene (`a/0/1/2`). */
+  maps: bw.maps,
+  save: {
+    /** El puntero a la copia de la partida, en lo que señala `savePointer`. */
+    block: hex(bw.save.block, 'save.block'),
+    /** Dentro de la copia, que tiene la forma del archivo. */
+    party: hex(bw.save.party, 'save.party'),
+    pokedex: hex(bw.save.pokedex, 'save.pokedex'),
+  },
+  /** La posición en vivo, en lo que señala `gamePointer`. */
+  location: hex(bw.location, 'location'),
+};
