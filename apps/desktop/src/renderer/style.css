@@ -536,6 +536,16 @@ main > :first-child {
   background: #000;
 }
 
+#game > canvas.smooth {
+  image-rendering: auto;
+}
+
+/* La imagen con filtro (`image-filter.ts`), encima del lienzo del juego, que es el que recibe el toque. */
+#game > canvas.filtered {
+  background: transparent; /* hasta que se pinta, se ve el de debajo */
+  pointer-events: none;
+}
+
 #game .wide-sides {
   /* El hueco de la panorámica (ADR 0064): se ve a los lados cuando la imagen va en 4:3. */
   position: absolute;
@@ -2576,13 +2586,17 @@ button.person-name:focus-visible::after {
   color: inherit;
 }
 
-.wide-view {
+.video {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.wide-view legend {
+.video + .video {
+  margin-top: 24px;
+}
+
+.video legend {
   padding: 0;
   font-size: 17px;
   font-weight: 800;

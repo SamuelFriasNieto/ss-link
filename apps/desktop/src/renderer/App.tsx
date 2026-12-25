@@ -18,6 +18,7 @@ import { GamepadReader } from './gamepad';
 import { GameView } from './GameView';
 import { Here } from './Here';
 import { HomeRoom, type RoomForm } from './HomeRoom';
+import { isShader, paintFiltered } from './image-filter';
 import { Input } from './input';
 import { Camera, LastGameWatcher, saveLastGame } from './last-game';
 import { noticeIn, useNotices } from './notices';
@@ -56,6 +57,8 @@ const FRIENDS_ON_MAP = 'friends-on-map';
 export function App() {
   const game = useRef<HTMLDivElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
+  /** Los de la imagen con filtro, encima de los otros. */
+  const filtered = useRef<(HTMLCanvasElement | null)[]>([]);
   const screens = useRef<SessionInfo['screens']>([]);
   const audio = useRef<Audio | null>(null);
   /** El error que se ve es de un guardado: el siguiente que salga bien lo quita. */
@@ -102,8 +105,8 @@ export function App() {
   const modal = settingsOpen || !!changing;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ controls, settingsOpen, shownWide });
-  live.current = { controls, settingsOpen: modal, shownWide };
+  const live = useRef({ controls, settingsOpen, shownWide, filter: settings.filter });
+  live.current = { controls, settingsOpen: modal, shownWide, filter: settings.filter };
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -191,7 +194,15 @@ export function App() {
       const image = images.next();
       // En este mismo refresco: si la imagen y su tamaño no cambiaran a la vez, se vería un salto.
       if (image) flushSync(() => setShownWide(image.wide));
-      if (image) showFrame(image, (rgba, width, height) => paintScreens(new ImageData(rgba, width, height), screens.current, canvases.current), ack);
+      if (image) {
+        const paint = (rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number) => {
+          const data = new ImageData(rgba, width, height);
+          paintScreens(data, screens.current, canvases.current);
+          const { filter } = live.current;
+          if (isShader(filter)) paintFiltered(data, screens.current, filtered.current, filter);
+        };
+        showFrame(image, paint, ack);
+      }
       client.send({ t: 'refresh', at }); // después de confirmar: si no, el motor contaría esa imagen como pendiente
     };
     next = requestAnimationFrame(refresh);
@@ -393,10 +404,12 @@ export function App() {
             size={settings.size}
             wide={session?.canWiden && settings.wide ? WIDE_RATIOS[settings.wide] : null}
             shownWide={shownWide}
+            filter={settings.filter}
             notices={notices}
             error={error}
             box={game}
             canvases={canvases}
+            filtered={filtered}
             over={overGame}
           />
         )}
@@ -493,7 +506,7 @@ export function App() {
                 </>
               ),
             },
-            { id: 'video', label: 'Vídeo', content: <VideoTab wide={settings.wide} canWiden={session && session.canWiden} onPick={(wide) => change({ wide })} /> },
+            { id: 'video', label: 'Vídeo', content: <VideoTab filter={settings.filter} wide={settings.wide} canWiden={session && session.canWiden} onChange={change} /> },
             {
               id: 'controls',
               label: 'Controles',

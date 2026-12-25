@@ -213,7 +213,7 @@ function run(): void {
       } catch {
         // Windows no deja capturar una ventana que no está a la vista: se guardan las pantallas del juego, una bajo otra.
         const dataUrl = await inWindow(`(() => {
-          const screens = [...document.querySelectorAll('#game > canvas')];
+          const screens = [...document.querySelectorAll('#game > canvas:not(.filtered)')];
           const all = document.createElement('canvas');
           all.width = Math.max(1, ...screens.map((c) => c.width));
           all.height = screens.reduce((h, c) => h + c.height, 0) || 1;

@@ -1,6 +1,7 @@
 // El hueco del juego: un lienzo por pantalla, colocados según la disposición elegida (ADR 0022).
 import type { PlacedScreen, ScreenArea } from '@ss-link/core';
 import { useEffect, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { isShader, type ImageFilter } from './image-filter';
 import type { Notice } from './notices';
 import { fitInside, mainScreen, placeScreens, type Arrangement, type Box } from './screen-layout';
 
@@ -16,16 +17,19 @@ export interface GameViewProps {
   wide: number | null;
   /** La proporción que lleva la imagen de ahora; null: la suya. */
   shownWide: number | null;
+  filter: ImageFilter | null;
   notices: Notice[];
   /** Solo a pantalla completa: fuera ya sale arriba. */
   error: string | null;
   box: RefObject<HTMLDivElement | null>;
   canvases: RefObject<(HTMLCanvasElement | null)[]>;
+  /** Los de la imagen con filtro, si el elegido los usa: uno encima de cada pantalla. */
+  filtered: RefObject<(HTMLCanvasElement | null)[]>;
   /** Lo que se dibuja encima de las pantallas (ADR 0048), sabiendo dónde está cada una y cuánto mide el hueco. */
   over?: (screens: PlacedScreen[], size: { width: number; height: number }) => ReactNode;
 }
 
-export function GameView({ screens, status, arrangement, size, wide, shownWide, notices, error, box, canvases, over }: GameViewProps) {
+export function GameView({ screens, status, arrangement, size, wide, shownWide, filter, notices, error, box, canvases, filtered, over }: GameViewProps) {
   const [space, setSpace] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setSpace({ width: e.contentRect.width, height: e.contentRect.height }));
@@ -52,6 +56,7 @@ export function GameView({ screens, status, arrangement, size, wide, shownWide, 
       {screens.map((s, i) => (
         <canvas
           key={i}
+          className={filter === 'smooth' ? 'smooth' : undefined}
           ref={(c) => {
             canvases.current[i] = c;
           }}
@@ -60,6 +65,17 @@ export function GameView({ screens, status, arrangement, size, wide, shownWide, 
           style={boxes[i]}
         />
       ))}
+      {isShader(filter) &&
+        screens.map((_, i) => (
+          <canvas
+            key={i}
+            className="filtered"
+            ref={(c) => {
+              filtered.current[i] = c;
+            }}
+            style={boxes[i]}
+          />
+        ))}
       {over && screens.length > 0 && over(screens.map((area, i) => ({ area, ...boxes[i] })), space)}
       {full && error && <p className="alert">{error}</p>}
       <div className="notices" role="status">
