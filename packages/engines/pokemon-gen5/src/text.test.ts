@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, PortRegistry, ROM, type CoreEvents, type RomReader } from '@ss-link/core';
-import { GAME_TEXT } from '@ss-link/family-pokemon';
+import { GAME_TEXT, LEARNSETS, SPRITES } from '@ss-link/family-pokemon';
 import { encodeMessages5 } from '@ss-link/family-pokemon/testing';
 import { narcFile, ndsRom } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
@@ -111,6 +111,12 @@ describe('GAME_TEXT', () => {
   });
 
   test('donde no se puede leer la ROM, dice por qué', () => {
-    expect(activate('IRAS').text).toEqual({ unavailable: true, reason: expect.stringContaining('ROM') });
+    const { capabilities } = activate('IRAS');
+    for (const key of [GAME_TEXT, SPRITES, LEARNSETS]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: expect.stringContaining('ROM') });
+  });
+
+  test.each(['IRBS', 'IRAO'])('los iconos y los movimientos por nivel también se ofrecen en %s', (code) => {
+    const { capabilities } = activate(code, rom().reader);
+    for (const key of [SPRITES, LEARNSETS]) expect(isUnavailable(capabilities.get<unknown>(key) as object), key.id).toBe(false);
   });
 });

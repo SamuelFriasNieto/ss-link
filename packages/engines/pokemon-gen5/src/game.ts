@@ -27,4 +27,10 @@ export const program = {
   archives: bw.archives,
   /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */
   texts: bw.texts,
+  icons: {
+    /** La paleta (0 a 2) de cada icono: las especies, los dos huevos y las formas. Es una tabla del código del juego. */
+    palettes: bw.icons.palettes,
+    /** La de la hembra, donde es otra. */
+    female: bw.icons.female as Readonly<Record<number, number | undefined>>,
+  },
 };

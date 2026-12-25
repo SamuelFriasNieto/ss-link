@@ -357,6 +357,8 @@ export interface MonLook {
   species: number;
   form: number;
   egg: boolean;
+  /** Solo si es hembra y su especie tiene un icono distinto para ellas (`lookOf`). */
+  female?: true;
 }
 
 /** Una imagen RGBA por filas, transparente donde no hay Pokémon. */

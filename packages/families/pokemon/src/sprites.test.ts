@@ -24,8 +24,17 @@ describe('cómo se ve un Pokémon', () => {
     expect(lookOf({ pid: 1, species: 25, nickname: 'PIKACHU', level: 5, hp: 20, maxHp: 20 })).toEqual(look({ species: 25 }));
   });
 
+  // Unfezant, Frillish y Jellicent: la mitad son hembra, y lo dice el byte bajo del PID.
+  test.each([521, 592, 593])('la hembra de la especie %i tiene su icono, también la de un amigo', (species) => {
+    const female = { ...mon, generation: 5 as const, species, form: 0, pid: 0xffffff7e };
+    expect(lookOf(female)).toEqual({ species, form: 0, egg: false, female: true });
+    expect(lookOf(toWirePartyMon(female))).toEqual(lookOf(female));
+    expect(lookOf({ ...female, pid: 0x7f })).toEqual({ species, form: 0, egg: false });
+    expect(lookOf({ ...female, egg: true })).toEqual({ species, form: 0, egg: true });
+  });
+
   test('dos que se ven distinto tienen claves distintas', () => {
-    const looks = [look(), look({ species: 153 }), look({ form: 1 }), look({ egg: true })];
+    const looks = [look(), look({ species: 153 }), look({ form: 1 }), look({ egg: true }), look({ female: true })];
     expect(new Set(looks.map(spriteKey)).size).toBe(looks.length);
     expect(spriteKey(look())).toBe(spriteKey(look()));
   });

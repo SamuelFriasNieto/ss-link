@@ -1,6 +1,6 @@
 import type { RomReader } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
-import { ncgr, nclr, openNarc, romFiles } from './files';
+import { drawTiles, ncgr, nclr, openNarc, romFiles } from './files';
 import { narcFile, ncgrFile, nclrFile, ndsRom } from './testing';
 
 /** Una ROM en memoria como puerto `ROM`, que cuenta cuántos bytes se leen. */
@@ -66,6 +66,24 @@ describe('openNarc', () => {
     expect(await openNarc(reader(ncgrFile(new Uint8Array(32))).read)).toBeNull();
     const cut = narcFile([new Uint8Array([1, 2, 3, 4])]);
     expect(await openNarc(reader(cut.slice(0, 0x1e)).read)).toBeNull();
+  });
+});
+
+describe('drawTiles', () => {
+  const colors = Array.from({ length: 16 }, (_, i): [number, number, number] => [i, i, i]);
+
+  test('cada píxel, de su baldosa; el color 0 es transparente', () => {
+    const tiles = new Uint8Array(4 * 32);
+    tiles[3 * 32 + 2 * 4 + 2] = 0x50; // baldosa 3 (abajo a la derecha), fila 2, columna 5
+    const rgba = drawTiles(tiles, colors, 16, 16)!;
+    const at = ((8 + 2) * 16 + 8 + 5) * 4;
+    expect([...rgba.subarray(at, at + 4)]).toEqual([5, 5, 5, 255]);
+    expect(rgba.filter((v) => v !== 0)).toHaveLength(4);
+  });
+
+  test('sin baldosas o colores de sobra, null', () => {
+    expect(drawTiles(new Uint8Array(127), colors, 16, 16)).toBeNull();
+    expect(drawTiles(new Uint8Array(128), colors.slice(1), 16, 16)).toBeNull();
   });
 });
 
