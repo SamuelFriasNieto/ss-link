@@ -22,6 +22,8 @@ const PSG_CALL_AT = 0x4e0;
 const DIRECT_AT = 0x640;
 const PCM_AT = 0x6d0;
 const DIRECT_END = 0x6e0;
+/** La orden que cambia el temporizador de canales que ya suenan. */
+const RETUNE_AT = 0x700;
 const MASTER_PAN = 0x03806aec;
 /** Los datos de los canales: la atenuación, y por canal el paneo y el volumen que pidió el juego. */
 const CHANNELS = 0x03806eac;
@@ -54,7 +56,7 @@ function form(
     beat: { code: beat.slice(0, 5), send: beat.indexOf(SEND) },
     bits,
     beforeSquare,
-    ...(direct && { direct: { head: directWords.slice(0, 4), words: 32, hash: fingerprint(directWords, [30, 31]) } }),
+    ...(direct && { direct: { head: directWords.slice(0, 4), words: 32, hash: fingerprint(directWords, [30, 31]) }, retune: { head: retuneWords.slice(0, 4), words: 16, hash: fingerprint(retuneWords, []) } }),
   };
   /** Quien pide el tono de un canal y le quita los dos últimos bits si es de onda cuadrada. */
   const toneCallWords = (channelIn: ChannelRegister) => [call(TONE_CALL_AT, TIMER_AT), LOAD_TYPE[channelIn], 0xe3510001, bits, 0x00000001];
@@ -68,11 +70,13 @@ function form(
     // Quien pone a sonar un canal de onda cuadrada, y quien lo hace porque el juego lo pide a mano.
     [PSG_CALL_AT, [...beforeSquare, call(PSG_CALL_AT + 12, PSG_AT), 0, call(PSG_CALL_AT + 20, PSG_AT)]],
     [DIRECT_AT, directWords], // todos los juegos la tienen; solo se cambia en los que dicen cuál es
+    [RETUNE_AT, retuneWords],
   ];
   return { known, driver, timerWords, beatWords: beat, toneCallWords, timerSize: timer.words, squareSize: square.words };
 }
 type Form = ReturnType<typeof form>;
 const directWords = [...Array.from({ length: 30 }, (_, i) => (0xe0600000 + i * 0x3007) >>> 0), call(DIRECT_AT + 120, PCM_AT), branch(0xea000000, DIRECT_AT + 124, DIRECT_END)];
+const retuneWords = [...Array.from({ length: 15 }, (_, i) => (0xe0c00000 + i * 0x5003) >>> 0), branch(0xea000000, RETUNE_AT + 60, DIRECT_END)];
 const startWords = [LOADED_AT + BEAT_AT, 0xaa8, ALARM];
 
 /** La de HeartGold, SoulSilver y Platino. */
@@ -315,16 +319,49 @@ describe('soundPacing: las muestras que el juego pone a mano', () => {
     for (const factor of [null, 1, 4]) for (const asked of [one, other]) expect(play(factor, 1523, asked).rest).toEqual(asked);
   });
 
-  test('si no se reconoce la orden, el resto del sonido se frena igual', () => {
-    const changed = [...LATEST.driver, [DIRECT_AT + 40, [0]] as [number, number[]]];
+  /** Da la orden de cambiar el temporizador de los canales de `mask`: lo que se escribe en el chip, por canal. */
+  function retune(factor: number | null, mask: number, timer: number) {
+    const { cpu, ram } = patched(LATEST, factor);
+    const stack = 0x0380fe00;
+    ram.set(stack + 0x24, mask);
+    ram.set(stack + 0x28, timer);
+    for (let i = 0; i < 32; i++) ram.set(0x04000408 + i * 16, 0xabcd1111); // el principio del bucle va en la misma palabra
+    cpu.r[13] = stack;
+    [cpu.r[4], cpu.r[10]] = [0x44, 0xaa];
+    cpu.calls.set(LOADED_AT + DIRECT_END, (r) => void (r[14] = 0xfffffffc));
+    runArm(cpu, LOADED_AT + RETUNE_AT);
+    expect([cpu.r[4], cpu.r[10], cpu.r[13]]).toEqual([0x44, 0xaa, stack]);
+    return Array.from({ length: 32 }, (_, i) => (ram.get(0x04000408 + i * 16)! >>> 0));
+  }
+  const chip = (changed: number[], timer: number) => Array.from({ length: 32 }, (_, i) => (changed.includes(i) ? (0xabcd0000 | ((0x10000 - timer) & 0xffff)) >>> 0 : 0xabcd1111));
+
+  // En combate, el juego ajusta el tono del grito cuando ya suena.
+  test.each([[null, 1047], [1, 1047], [0.5, 523], [2.5, 2617], [4, 4188], [5, 5235]])('con ritmo %s, al cambiar de tono un grito que ya suena va con el temporizador %i', (factor, timer) => {
+    expect(retune(factor, 0x8000, 0x417)).toEqual(chip([15], timer));
+  });
+
+  test('cambia solo los canales que se piden, sin salirse de los 16', () => {
+    expect(retune(4, 0x2805, 0x417)).toEqual(chip([0, 2, 11, 13], 4188));
+    expect(retune(4, 0, 0x417)).toEqual(chip([], 0));
+    expect(retune(4, 0xffff8000, 0x417)).toEqual(chip([15], 4188));
+  });
+
+  test('y tampoco se pasa de lento', () => {
+    expect(retune(5, 0x8000, 0x4000)).toEqual(chip([15], 0xffff));
+  });
+
+  test.each([['de poner la muestra', DIRECT_AT + 40], ['de cambiar su tono', RETUNE_AT + 40]])('si no se reconoce la orden %s, no se toca ninguna de las dos y el resto del sonido se frena igual', (_name, at) => {
+    const changed = [...LATEST.driver, [at, [0]] as [number, number[]]];
     const patches = soundPacing(romWith(changed), [LATEST.known])!.patches;
     const all = soundPacing(romWith(LATEST.driver), [LATEST.known])!.patches;
-    expect(patches).toEqual(all.filter((p) => p.offset !== ARM7_AT + DIRECT_AT));
-    expect(patches).toHaveLength(all.length - 1);
+    expect(patches).toEqual(all.filter((p) => ![DIRECT_AT, RETUNE_AT].includes(p.offset - ARM7_AT)));
+    expect(patches).toHaveLength(all.length - 2);
   });
 
   test.each([['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER]])('en %s no se toca: ahí los gritos ya van a su ritmo', (_form, f) => {
-    expect(soundPacing(romWith(f.driver), [f.known])!.patches.map((p) => p.offset)).not.toContain(ARM7_AT + DIRECT_AT);
+    const touched = soundPacing(romWith(f.driver), [f.known])!.patches.map((p) => p.offset - ARM7_AT);
+    expect(touched).not.toContain(DIRECT_AT);
+    expect(touched).not.toContain(RETUNE_AT);
   });
 });
 
@@ -341,7 +378,7 @@ describe('soundPacing: solo toca lo que reconoce', () => {
       [TONE_CALL_AT + 16, 1],
       [PSG_AT, f.squareSize],
       [PSG_CALL_AT + 12, 1],
-      ...(f.known.direct ? [[DIRECT_AT, 30]] : []),
+      ...(f.known.direct ? [[DIRECT_AT, 30], [RETUNE_AT, 15]] : []),
     ];
     for (const i of changed) expect(places.some(([at, words]) => i >= at && i < at + words * 4), i.toString(16)).toBe(true);
   });

@@ -81,6 +81,7 @@ export function runArm(cpu: Cpu, start: number): void {
       else if ((w & 0x0e500000) === 0x04500000) r[rd] = loadPart((reg(rn) + offset(w)) >>> 0, 8);
       else if ((w & 0x0e500000) === 0x04400000) storePart((reg(rn) + offset(w)) >>> 0, r[rd], 8);
       else if ((w & 0x0e5000f0) === 0x004000b0) storePart((reg(rn) + (((w >> 4) & 0xf0) | (w & 15))) >>> 0, r[rd], 16);
+      else if ((w & 0x0e5000f0) === 0x005000b0) r[rd] = loadPart((reg(rn) + (((w >> 4) & 0xf0) | (w & 15))) >>> 0, 16);
       else if ((w & 0x0fff0000) === 0x092d0000) {
         const list = [...Array(16).keys()].filter((i) => w & (1 << i));
         r[13] -= list.length * 4;

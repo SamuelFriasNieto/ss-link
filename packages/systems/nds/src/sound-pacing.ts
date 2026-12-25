@@ -10,7 +10,7 @@
 // Por eso aquí tocan la misma onda como una muestra de 32 pasos, con un temporizador cuatro veces más corto.
 //
 // Los gritos de Blanco y Negro no son notas del programa: el juego los pone en un canal con su temporizador ya calculado,
-// así que ahí se frena esa orden (#380).
+// y en combate se lo cambia cuando ya suenan. Ahí se frenan esas dos órdenes (#380).
 import type { RomPatch, SoundPacing } from '@ss-link/core';
 
 /**
@@ -53,6 +53,8 @@ export interface KnownDriver {
    * frenarla. Acaba en dos saltos (`DIRECT_CODE`): a quien la pone en el canal y al final de la orden.
    */
   direct?: KnownFunction;
+  /** La orden con la que cambia el temporizador de canales que ya suenan. Va siempre con `direct`: con una sola, el grito cambiaría de velocidad a medias. */
+  retune?: KnownFunction;
 }
 const DIRECT_CODE = 30;
 const directVaries = [DIRECT_CODE, DIRECT_CODE + 1];
@@ -87,6 +89,7 @@ const DRIVERS: KnownDriver[] = [
     bits: 0x059f10c4,
     beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443],
     direct: { head: [0xe59d3030, 0xe59d0024, 0xe1a01803, 0xe59d202c], words: 32, hash: 0x413cefe9 },
+    retune: { head: [0xe59d6028, 0xe59d5024, 0xe3a07000, 0xea000006], words: 16, hash: 0x708e1199 },
   },
 ];
 
@@ -269,6 +272,29 @@ const directCode = (): number[] => [
   0xe2033003, // and r3, r3, #3        repetición
 ];
 
+/**
+ * Lo que sustituye a la orden de cambiar el temporizador de unos canales: lo multiplica por el ritmo y lo escribe en el
+ * chip él mismo, en vez de llamar a la función que lo hace. El salto del final se queda como está.
+ */
+const retuneCode = (): number[] => [
+  // [sp, #0x24] = qué canales, un bit cada uno, [sp, #0x28] = temporizador
+  0xe59d1028, // ldr r1, [sp, #0x28]
+  0xe1dd52b4, // ldrh r5, [sp, #0x24]
+  0xe3a0c509, // mov ip, #0x2400000
+  0xe51cc810, // ldr ip, [ip, #-0x810] ritmo (`PACE_ADDRESS`)
+  0xe35c0000, // cmp ip, #0
+  0x1001019c, // mulne r1, ip, r1      sin ritmo escrito, 1×
+  0x11a01421, // lsrne r1, r1, #8
+  0xe2711801, // rsbs r1, r1, #0x10000 el chip cuenta hacia arriba
+  0xd3a01001, // movle r1, #1          el más lento
+  0xe3a00301, // mov r0, #0x4000000
+  0xe2800b01, // add r0, r0, #0x400
+  0xe1b050a5, // lsrs r5, r5, #1
+  0x21c010b8, // strhhs r1, [r0, #8]
+  0xe2800010, // add r0, r0, #0x10
+  0x1afffffb, // bne -3
+];
+
 /** Un salto de `from` a `to`, en bytes. */
 function branch(op: number, from: number, to: number): number {
   return (op | (((to - from - 8) >> 2) & 0xffffff)) >>> 0;
@@ -353,8 +379,9 @@ function pacingOf({ at, code }: { at: number; code: Uint32Array }, known: KnownD
   const channels = code[square + known.square.channels];
   if (code[square + known.square.pans] !== channels + 4 || code[square + known.square.volumes] !== channels + 0x14) return null;
 
-  // Sin ella, el resto del sonido se frena igual.
+  // Sin ellas, el resto del sonido se frena igual.
   const direct = known.direct ? findFunction(code, known.direct, directVaries) : null;
+  const retune = known.retune ? findFunction(code, known.retune, []) : null;
   const put = (where: number, words: number[]): RomPatch => ({ offset: at + where * 4, bytes: bytesOf(words) });
   const moved = { code: known.beat.code[0], data: code[beat.at + known.beat.code.length] };
   return {
@@ -364,7 +391,7 @@ function pacingOf({ at, code }: { at: number; code: Uint32Array }, known: KnownD
       put(square, squareCode({ decay: decay * 4, channels, masterPan: code[square + known.square.masterPan], waves: beat.loadedAt + (timer + WAVES) * 4 }, square * 4)),
       put(squareCall, [branch(CALL, squareCall * 4, (square + SQUARE_CODE) * 4)]),
       put(toneCall + AFTER_TONE_WORDS, [NOTHING]), // con 32 pasos por ciclo, esos dos bits ya se notarían
-      ...(direct === null ? [] : [put(direct, directCode())]),
+      ...(direct === null || retune === null ? [] : [put(direct, directCode()), put(retune, retuneCode())]),
     ],
     pace: (slowdown) => ({ region: 'main', address: PACE_ADDRESS, bytes: bytesOf([Math.round(slowdown * PACE_ONE)]) }),
   };
