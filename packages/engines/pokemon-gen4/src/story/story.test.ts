@@ -687,18 +687,18 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
     expect(s.flag(521)).toBe(1); // y ya no está allí
   });
 
-  test('cada jefe, al darse, queda vencido: si no, se daría sin parar', () => {
-    for (const version of [7, 8])
-      for (const b of BOSSES) {
-        const s = ready({ version, map: 200 });
-        for (const r of b.ready ?? []) {
-          if ('flag' in r) s.setFlag(r.flag);
-          else if ('var' in r) s.setVar(r.var, r.min);
-        }
-        expect(s.story.catchUp([b.key]).map((g) => g.boss.key), b.key).toEqual([b.key]);
-        expect(keys(s), b.key).toContain(b.key);
-        expect(s.story.catchUp([b.key]), b.key).toEqual([]);
+  // Uno por juego y jefe: montar todas las partidas en un solo test se pasaba de tiempo en la CI.
+  describe.each([7, 8])('cada jefe, al darse, queda vencido: si no, se daría sin parar (juego %i)', (version) => {
+    test.each(BOSSES.map((b) => [b.key, b] as const))('%s', (key, b) => {
+      const s = ready({ version, map: 200 });
+      for (const r of b.ready ?? []) {
+        if ('flag' in r) s.setFlag(r.flag);
+        else if ('var' in r) s.setVar(r.var, r.min);
       }
+      expect(s.story.catchUp([key]).map((g) => g.boss.key)).toEqual([key]);
+      expect(keys(s)).toContain(key);
+      expect(s.story.catchUp([key])).toEqual([]);
+    });
   });
 });
 
