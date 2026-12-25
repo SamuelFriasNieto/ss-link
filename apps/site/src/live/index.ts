@@ -5,9 +5,9 @@ import { Clips } from './clips';
 import { curtain, type Frame, flightRect, HERO_CROP, type Place, placeWindows, readScroll } from './layout';
 import { Light } from './light';
 import { clamp } from './math';
-import { ACCEPTED, Cues, CUES, dialogAt, noticeAt, seenIn, type Spot, type Stage } from './moments';
+import { ACCEPTED, Cues, CUES, DARK, dialogAt, noticeAt, seenIn, type Spot, type Stage } from './moments';
 import { type Bubble, type EmoteId, REPLIES } from './overlay';
-import { type Chapter, CHAPTERS, SCENE_IDS, SCENES, SIDES, type SceneId, type Side } from './scenes';
+import { type Chapter, CHAPTERS, gameAt, SCENE_IDS, SCENES, SIDES, type SceneId, type Side } from './scenes';
 import { burst, spark } from './sparks';
 import { rest, springTo } from './spring';
 import { MovingWindow } from './window';
@@ -210,7 +210,7 @@ export function startLive(): void {
     answered = true;
     const moving = clips.moves('challenge') && !stopped;
     if (moving) clips.seek('challenge', ACCEPTED);
-    setTimeout(() => chapter === 'challenge' && goTo('battle'), moving ? 1300 : 0);
+    setTimeout(() => chapter === 'challenge' && goTo('battle'), moving ? (DARK - ACCEPTED) * 1000 : 0);
   });
 
   /* ---------- Emotes ---------- */
@@ -230,8 +230,9 @@ export function startLive(): void {
   function send(from: Side, emote: EmoteId): void {
     const to = from === 'leo' ? 'ana' : 'leo';
     const button = place === 'hero' ? buttonOf(emote) : undefined;
+    const game = gameAt(SCENES.towns, clips.time('towns'));
     say(from, emote);
-    spark(onPage(seenIn(from, from)), onPage(seenIn(to, from)), from === 'leo' ? 'gold' : 'silver', pixel(), button && middleOf(button));
+    spark(onPage(seenIn(game, from, from)), onPage(seenIn(game, to, from)), from === 'leo' ? 'gold' : 'silver', pixel(), button && middleOf(button));
     if (!button) return;
     button.classList.add('lit');
     setTimeout(() => button.classList.remove('lit'), 900);

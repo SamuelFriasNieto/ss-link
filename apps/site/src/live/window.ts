@@ -6,7 +6,7 @@ import { clamp } from './math';
 import { TOGETHER } from './moments';
 import { mosaicAt, transition } from './mosaic';
 import { type Bubble, bubbleSize, drawBubble, drawFollow } from './overlay';
-import { SCENES, SCREEN, type SceneId, type Side } from './scenes';
+import { gameAt, SCENES, SCREEN, type SceneId, type Side } from './scenes';
 import type { Motion } from './spring';
 
 const { width: W, height: H } = SCREEN;
@@ -25,6 +25,8 @@ export class MovingWindow {
   previous: SceneId | null = null;
   private changedAt = -Infinity;
   private flashedAt = -Infinity;
+  /** El rótulo que dice de qué juego es. */
+  private readonly label: HTMLElement;
   private readonly canvas = document.createElement('canvas');
   private readonly pen = this.canvas.getContext('2d', { alpha: false })!;
   /** El lienzo diminuto del que sale el mosaico. */
@@ -43,6 +45,7 @@ export class MovingWindow {
     this.el.classList.add('moving');
     this.screen = this.el.querySelector<HTMLElement>('.screen')!;
     this.screen.replaceChildren(this.canvas);
+    this.label = this.el.querySelector<HTMLElement>('figcaption span')!;
     // Lo que se lee son las quietas, que siguen en su sitio con su descripción.
     for (const part of this.el.children) part.setAttribute('aria-hidden', 'true');
   }
@@ -135,18 +138,24 @@ export class MovingWindow {
     this.fit();
     const { clips, pen, k, scene, previous } = this;
     let painted: boolean;
+    /** La escena que se ve, o la que más. */
+    let main: SceneId;
     if (curtain !== null) {
       const y = Math.round(clamp(curtain, 0, H));
+      main = y > H / 2 ? 'towns' : 'map';
       painted = this.draw('towns', 0, y) && this.draw('map', y, H);
     } else {
       const change = previous && transition(t - this.changedAt);
       const block = change ? change.block : clips.playing(scene) ? mosaicAt(SCENES[scene], clips.time(scene)) : 1;
-      painted = this.draw(change?.old ? previous! : scene, 0, H, block);
+      main = change?.old ? previous! : scene;
+      painted = this.draw(main, 0, H, block);
       // La pantalla de abajo solo está en el combate: se ve ya mientras la ventana crece y sigue mientras encoge.
       const lower = SCENES[scene].screens === 2 ? scene : previous && SCENES[previous].screens === 2 && t - this.changedAt < SHRINK ? previous : null;
       if (lower) this.draw(lower, H, 2 * H, block);
     }
     if (!painted) return false; // sin nada debajo que lo borre, lo de encima se amontonaría
+    const game = gameAt(SCENES[main], clips.time(main));
+    if (this.label.textContent !== game) this.label.textContent = game;
 
     const map = scene === 'map';
     if ((scene === 'towns' || map) && (!map || clips.time('map') > TOGETHER)) {
@@ -154,10 +163,10 @@ export class MovingWindow {
       for (const b of bubbles) {
         const size = bubbleSize(t - b.at, b.side === this.side);
         if (size === null) continue;
-        drawBubble(pen, k, this.side, b, size);
+        drawBubble(pen, k, game, this.side, b, size);
         over.add(b.side);
       }
-      if (map && this.side === 'leo' && curtain === null && !this.changing(t)) drawFollow(pen, k, (W * k) / this.width, over.has('ana'));
+      if (map && this.side === 'leo' && curtain === null && !this.changing(t)) drawFollow(pen, k, (W * k) / this.width, game, over.has('ana'));
     }
 
     const flash = (t - this.flashedAt) / FLASH;

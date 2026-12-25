@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest';
 import media from '../media.json';
 import { CALM } from '../src/live';
 import { EMOTES } from '../src/live/overlay';
-import { CHAPTERS, SCENE_IDS } from '../src/live/scenes';
+import { CHAPTERS, gameAt, SCENE_IDS, SCENES, type SceneId } from '../src/live/scenes';
 
 const SITE = 'https://ss-link-app.vercel.app/';
 const REPO = 'https://github.com/SamuelFriasNieto/ss-link';
@@ -101,6 +101,23 @@ describe('se lee entera sin moverse', () => {
     expect(photos).toHaveLength(10);
     for (const img of photos) expect(img.getAttribute('alt')!.length, img.outerHTML).toBeGreaterThan(30);
     for (const img of all('img')) expect(img.hasAttribute('alt'), img.outerHTML).toBe(true);
+  });
+
+  test('el rótulo de cada ventana dice de qué juego es su foto', () => {
+    const labels = (from: ParentNode) => all('.window figcaption span', from).map(text);
+    const game = (id: SceneId) => gameAt(SCENES[id], SCENES[id].still);
+    for (const part of all('.pair, .closing')) expect(labels(part)).toEqual([game('towns'), game('towns')]);
+    for (const c of all('.chapter')) expect(labels(c), c.id).toEqual([game(c.dataset.chapter as SceneId), game(c.dataset.chapter as SceneId)]);
+  });
+
+  test('lo que la app enseña encima del juego se cuenta, con sus mismas palabras, en la descripción de la foto', () => {
+    const shown = all('.chapter :is(.dialog b, .dialog p:first-of-type, .notice, .follow)');
+    expect(shown).toHaveLength(4);
+    for (const part of shown) expect(part.closest('.window')!.querySelector('img')!.alt).toContain(text(part).replace(/\.$/, ''));
+  });
+
+  test('no promete en todos los juegos lo que solo hacen HeartGold y SoulSilver: que un Pokémon te siga', () => {
+    expect(text(page.querySelector('#capitulo-1 .words'))).toContain('en HeartGold y SoulSilver, con su Pokémon detrás');
   });
 
   test('cada tarjeta de la guía se cuenta con palabras, en lugar de leer sus números sueltos', () => {

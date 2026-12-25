@@ -1,8 +1,8 @@
 // Los bocadillos que se dibujan encima del juego, y el mosaico con el que cambia de escena.
 import { describe, expect, test } from 'vitest';
-import { bubbleSize, CROSSING, EMOTES, REPLIES } from '../src/live/overlay';
+import { bubbleSize, CROSSING, drawBubble, EMOTES, REPLIES } from '../src/live/overlay';
 import { mosaicAt, transition } from '../src/live/mosaic';
-import { SCENES } from '../src/live/scenes';
+import { type Game, SCENES, type Side } from '../src/live/scenes';
 
 describe('los emotes', () => {
   test('son los ocho de la app, en el orden de sus teclas', () => {
@@ -28,15 +28,37 @@ describe('un bocadillo', () => {
     expect(bubbleSize(1940, true)).toBeCloseTo(0.5);
     expect(bubbleSize(2001, true)).toBeNull();
   });
+
+  test('sale encima de quien lo manda: en Platino, a un amigo que va dos casillas más abajo se le ve algo más lejos que en SoulSilver', () => {
+    /** Dónde apoya, en píxeles de la consola, el bocadillo de `who` en la partida de `side`. */
+    const foot = (game: Game, side: Side, who: Side) => {
+      let at = [0, 0];
+      const pen = new Proxy({} as Record<string, unknown>, {
+        get: (_, name) => (name === 'translate' ? (x: number, y: number) => (at = [x, y]) : () => ({ width: 10 })),
+        set: () => true,
+      });
+      drawBubble(pen as unknown as CanvasRenderingContext2D, 1, game, side, { side: who, emote: 'heart', at: 0 }, 1);
+      return at;
+    };
+    for (const game of ['SoulSilver', 'Platino'] as const) {
+      const [own, friend] = [foot(game, 'leo', 'leo'), foot(game, 'leo', 'ana')];
+      expect(own).toEqual([129, 75.5]); // cada uno va siempre en el centro de su pantalla
+      expect(friend[0]).toBeGreaterThan(own[0]);
+      expect(friend[1]).toBeGreaterThan(own[1] + 20);
+      expect(foot(game, 'ana', 'leo')[1]).toBeLessThan(foot(game, 'ana', 'ana')[1] - 20);
+    }
+    expect(foot('Platino', 'leo', 'ana')[1]).toBeGreaterThan(foot('SoulSilver', 'leo', 'ana')[1]);
+    expect(foot('Platino', 'ana', 'leo')[1]).toBeLessThan(foot('SoulSilver', 'ana', 'leo')[1]);
+  });
 });
 
 describe('el mosaico', () => {
   test('tapa cada corte del clip de la portada, y entre corte y corte no hay', () => {
-    for (const cut of SCENES.towns.cuts!) {
+    for (const cut of SCENES.towns.cuts) {
       expect(mosaicAt(SCENES.towns, cut)).toBeCloseTo(14);
       expect(mosaicAt(SCENES.towns, cut + 0.17)).toBe(1);
     }
-    expect(mosaicAt(SCENES.towns, 3)).toBe(1);
+    expect(mosaicAt(SCENES.towns, 2.3)).toBe(1);
     expect(mosaicAt(SCENES.map, 0)).toBe(1); // los demás no cortan
   });
 

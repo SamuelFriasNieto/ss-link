@@ -1,6 +1,6 @@
 // Lo que pasa en cada capítulo, al ritmo de su clip.
 import { describe, expect, test } from 'vitest';
-import { Cues, CUES, dialogAt, noticeAt, type Stage } from '../src/live/moments';
+import { ACCEPTED, Cues, CUES, DARK, dialogAt, noticeAt, type Stage } from '../src/live/moments';
 import { SCENES, type Chapter } from '../src/live/scenes';
 
 /** Pasa un clip entero a 30 fotogramas por segundo y apunta qué se ve y cuándo. */
@@ -25,17 +25,17 @@ function play(chapter: Chapter, seconds: number, from = 0) {
 describe('los momentos', () => {
   test('en el primero se cruzan dos chispas, cada uno aparece en el juego del otro y se saludan', () => {
     expect(play('map', 6)).toEqual([
-      '2.4 chispa leo→ana gold',
-      '2.4 chispa ana→leo silver',
-      '2.9 estallido ana gold',
-      '2.9 estallido leo silver',
-      '3.6 ana smile',
-      '4.4 leo heart',
+      '1.9 chispa leo→ana gold',
+      '2.0 chispa ana→leo silver',
+      '2.3 estallido ana gold',
+      '2.4 estallido leo silver',
+      '3.1 ana smile',
+      '3.9 leo heart',
     ]);
   });
 
   test('en el segundo, el reto cruza de Leo a Ana', () => {
-    expect(play('challenge', 9)).toEqual(['3.0 chispa leo→ana gold']);
+    expect(play('challenge', 9)).toEqual(['4.0 chispa leo→ana gold']);
   });
 
   test('en el cuarto, la medalla salta de Ana a Leo', () => {
@@ -43,7 +43,7 @@ describe('los momentos', () => {
   });
 
   test('si el clip salta más allá de un momento, ese ya no toca', () => {
-    expect(play('map', 1, 4.6)).toEqual(['4.6 leo heart']);
+    expect(play('map', 1, 4.1)).toEqual(['4.1 leo heart']);
   });
 });
 
@@ -66,10 +66,15 @@ describe('Cues', () => {
 
 describe('lo que la app enseña encima', () => {
   test('el aviso sale tras la chispa y, si nadie lo toca, «Unirme» se pulsa solo', () => {
-    expect(dialogAt(3)).toBe('hidden');
-    expect(dialogAt(4)).toBe('shown');
-    expect(dialogAt(7.4)).toBe('pressed');
-    expect(dialogAt(7.7)).toBe('hidden');
+    expect(dialogAt(4)).toBe('hidden');
+    expect(dialogAt(5)).toBe('shown');
+    expect(dialogAt(8.5)).toBe('pressed');
+    expect(dialogAt(8.7)).toBe('hidden');
+  });
+
+  test('cuando alguien acepta, el clip sigue donde ya no hay aviso, y al combate se pasa después', () => {
+    expect(dialogAt(ACCEPTED)).toBe('hidden');
+    expect(DARK).toBeGreaterThan(ACCEPTED);
   });
 
   test('la notificación sale cuando llega la medalla', () => {

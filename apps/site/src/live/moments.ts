@@ -1,6 +1,6 @@
 // Lo que pasa en cada capítulo, al ritmo de su clip: los tiempos son segundos del vídeo, para que casen con lo que se ve.
 import type { EmoteId } from './overlay';
-import type { Chapter, Side } from './scenes';
+import { type Chapter, type Game, SCENES, type Side } from './scenes';
 
 /** Un punto de la pantalla de una de las dos partidas, en píxeles de la consola. */
 export interface Spot {
@@ -19,13 +19,15 @@ export interface Stage {
 }
 export type Cue = (stage: Stage) => void;
 
-/** Dónde está cada uno (la segunda clave) en la pantalla de cada partida (la primera). */
-export const PLAYERS: Record<Side, Record<Side, readonly [number, number]>> = {
-  leo: { leo: [129, 79.5], ana: [144, 104.8] },
-  ana: { leo: [111, 55.8], ana: [129, 79.5] },
+/** En cada juego, dónde está la cabeza de cada uno (la segunda clave) en la pantalla de cada partida (la primera). */
+export const PLAYERS: Record<Game, Record<Side, Record<Side, Spot['at']>>> = {
+  SoulSilver: { leo: { leo: [129, 79.5], ana: [144, 104.8] }, ana: { leo: [111, 55.8], ana: [129, 79.5] } },
+  Platino: { leo: { leo: [129, 79.5], ana: [142, 107.5] }, ana: { leo: [110, 52], ana: [128, 79.5] } },
 };
 /** `who`, tal como se le ve en la partida de `side`. */
-export const seenIn = (side: Side, who: Side): Spot => ({ side, at: PLAYERS[side][who] });
+export const seenIn = (game: Game, side: Side, who: Side): Spot => ({ side, at: PLAYERS[game][side][who] });
+const inMap = (side: Side, who: Side) => seenIn(SCENES.map.games[0], side, who);
+const inChallenge = (side: Side, who: Side) => seenIn(SCENES.challenge.games[0], side, who);
 
 /** La medalla: donde la recibe Ana y donde le sale a Leo. */
 const WON: Spot = { side: 'ana', at: [128, 116] };
@@ -33,12 +35,14 @@ const SHARED: Spot = { side: 'leo', at: [97, 92] };
 
 export const CUES: Record<Chapter, readonly (readonly [at: number, cue: Cue])[]> = {
   map: [
-    [2.4, (s) => (s.spark(seenIn('leo', 'leo'), seenIn('ana', 'leo'), 'gold'), s.spark(seenIn('ana', 'ana'), seenIn('leo', 'ana'), 'silver'))],
-    [2.9, (s) => (s.burst(seenIn('ana', 'leo'), 'gold'), s.burst(seenIn('leo', 'ana'), 'silver'))],
-    [3.6, (s) => s.bubble('ana', 'smile')],
-    [4.4, (s) => s.bubble('leo', 'heart')],
+    [1.85, (s) => s.spark(inMap('leo', 'leo'), inMap('ana', 'leo'), 'gold')],
+    [1.95, (s) => s.spark(inMap('ana', 'ana'), inMap('leo', 'ana'), 'silver')],
+    [2.27, (s) => s.burst(inMap('ana', 'leo'), 'gold')],
+    [2.37, (s) => s.burst(inMap('leo', 'ana'), 'silver')],
+    [3.05, (s) => s.bubble('ana', 'smile')],
+    [3.85, (s) => s.bubble('leo', 'heart')],
   ],
-  challenge: [[3, (s) => s.spark(seenIn('leo', 'leo'), seenIn('ana', 'ana'), 'gold')]],
+  challenge: [[3.95, (s) => s.spark(inChallenge('leo', 'leo'), inChallenge('ana', 'ana'), 'gold')]],
   battle: [],
   medal: [
     [1.5, (s) => s.spark(WON, SHARED, 'gold')],
@@ -47,14 +51,16 @@ export const CUES: Record<Chapter, readonly (readonly [at: number, cue: Cue])[]>
 };
 
 /** En el primer capítulo, desde cuándo se ven los dos: antes, cada uno está solo en su partida. */
-export const TOGETHER = 2.95;
-/** Desde dónde sigue el clip del reto cuando alguien acepta. */
-export const ACCEPTED = 7.8;
+export const TOGETHER = 2.4;
+/** Desde dónde sigue el clip del reto cuando alguien acepta: sale la Poké Ball que lleva al combate. */
+export const ACCEPTED = 8.87;
+/** Y desde cuándo está ya todo negro: ahí se pasa al combate. */
+export const DARK = 9.55;
 
 /** El aviso del combate en pareja. Si nadie lo toca, «Unirme» se pulsa solo. */
 export function dialogAt(time: number): 'hidden' | 'shown' | 'pressed' {
-  if (time <= 3.5 || time >= 7.6) return 'hidden';
-  return time > 7.35 ? 'pressed' : 'shown';
+  if (time <= 4.45 || time >= 8.65) return 'hidden';
+  return time > 8.4 ? 'pressed' : 'shown';
 }
 
 /** ¿Se ve la notificación de la medalla? */

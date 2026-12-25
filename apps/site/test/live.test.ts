@@ -3,6 +3,8 @@
 // jsdom no coloca ni pinta nada, así que las medidas, los lienzos y los vídeos son de mentira.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { CALM, startLive } from '../src/live';
+import { ACCEPTED, DARK } from '../src/live/moments';
+import { CHAPTERS, gameAt, SCENES } from '../src/live/scenes';
 import { $, mountPage, mountStyles } from './dom';
 
 const VIEWPORT = 800;
@@ -38,6 +40,13 @@ const scrollToY = (y: number) => {
 const photosArrive = () => {
   for (const img of document.querySelectorAll('img')) Object.defineProperties(img, { complete: { value: true, configurable: true }, naturalWidth: { value: 2048, configurable: true } });
 };
+/** Como si ese clip ya hubiera llegado y fuera por el segundo `time`. */
+const clipAt = (id: string, time: number) =>
+  Object.defineProperties(document.querySelector<HTMLVideoElement>(`video[src="media/${id}.mp4"]`)!, {
+    readyState: { value: 4 },
+    videoWidth: { value: 1024 },
+    currentTime: { value: time, writable: true },
+  });
 const windowIn = (place: string) => document.querySelectorAll(`${place} .window.moving`).length;
 /** Lo que pinta la ventana de `side` en el fotograma siguiente. */
 const nextFrame = (side: string) => {
@@ -226,8 +235,7 @@ describe('el mosaico y lo que falta', () => {
     startLive();
     photosArrive();
     expect(blocky()).toBe(false); // la foto es del segundo 0, y ahí hay un corte
-    const towns = videos()[0];
-    Object.defineProperties(towns, { readyState: { value: 4 }, videoWidth: { value: 1024 }, currentTime: { value: 6.8 } });
+    clipAt('towns', SCENES.towns.cuts[1]);
     expect(blocky()).toBe(true);
     $('.stop').click();
     run();
@@ -238,6 +246,57 @@ describe('el mosaico y lo que falta', () => {
     startLive();
     run(2500);
     expect(drawn).toEqual([]);
+  });
+});
+
+describe('el rótulo de cada ventana', () => {
+  const labels = () => ['leo', 'ana'].map((side) => $(`.window.moving.${side} figcaption span`).textContent);
+
+  test('dice de qué juego es lo que se ve, también cuando el clip pasa de uno a otro', () => {
+    startLive();
+    photosArrive();
+    run();
+    expect(labels()).toEqual(['SoulSilver', 'SoulSilver']);
+    const [olivo, corazon] = SCENES.towns.cuts;
+    const towns = clipAt('towns', corazon + 1);
+    run();
+    expect(labels()).toEqual(['Platino', 'Platino']);
+    towns.currentTime = olivo + 1;
+    run();
+    expect(labels()).toEqual(['SoulSilver', 'SoulSilver']);
+    for (const [i, id] of CHAPTERS.entries()) {
+      scrollToY(inChapter(i));
+      run(600);
+      const game = gameAt(SCENES[id], 0);
+      expect(labels(), id).toEqual([game, game]);
+    }
+  });
+
+  test('al pasar de capítulo cambia con la imagen, a mitad del mosaico', () => {
+    startLive();
+    photosArrive();
+    scrollToY(inChapter(0));
+    scrollToY(inChapter(1));
+    expect(labels()).toEqual(['SoulSilver', 'SoulSilver']);
+    run(200);
+    expect(labels()).toEqual(['Platino', 'Platino']);
+  });
+
+  test('de camino, es el de lo que más se ve: cambia cuando la franja dorada va por la mitad', () => {
+    startLive();
+    photosArrive();
+    run();
+    const towns = clipAt('towns', SCENES.towns.cuts[1] + 1); // Platino por encima de la franja y SoulSilver por debajo
+    const seen = new Set<string | null>();
+    for (let y = 200; y < 1000; y += 10) {
+      scrollToY(y);
+      const [first] = nextFrame('leo');
+      if (windowIn('#flight') !== 2) continue;
+      const above = first.image === towns ? first.to[3] : 0;
+      expect(labels()[0], `y = ${y}`).toBe(above > 192 ? 'Platino' : 'SoulSilver');
+      seen.add(labels()[0]);
+    }
+    expect(seen.size).toBe(2);
   });
 });
 
@@ -310,6 +369,20 @@ describe('al bajar', () => {
     const { top } = vi.mocked(window.scrollTo).mock.calls[0][0 as never] as ScrollToOptions;
     scrollToY(top!);
     expect($('.chapter.on').id).toBe('capitulo-3');
+  });
+
+  test('con el clip en marcha, «Unirme» lo lleva a la Poké Ball, y al combate se pasa con la pantalla ya negra', () => {
+    startLive();
+    photosArrive();
+    scrollToY(inChapter(1));
+    const clip = clipAt('challenge', SCENES.challenge.still);
+    run();
+    document.querySelectorAll<HTMLButtonElement>('.board .dialog button')[1].click();
+    expect(clip.currentTime).toBe(ACCEPTED);
+    vi.advanceTimersByTime((DARK - ACCEPTED) * 1000 - 20);
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(40);
+    expect(window.scrollTo).toHaveBeenCalled();
   });
 
   test('cogido con el teclado, el clip espera a que contesten; después sigue, aunque el navegador deje el foco en lo escondido', () => {

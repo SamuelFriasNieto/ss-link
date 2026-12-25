@@ -2,7 +2,7 @@
 // packages/features/friends-on-map/src/ui/draw.ts; no se importan de allí para que un cambio en la app no pueda romper la web.
 import { clamp } from './math';
 import { PLAYERS } from './moments';
-import type { Side } from './scenes';
+import type { Game, Side } from './scenes';
 
 /** Los emotes de la app, en el orden de sus teclas (1 a 8). `\ufe0e`: que salgan como letra y no como emoji de color. */
 export const EMOTES = {
@@ -52,8 +52,8 @@ export function bubbleSize(age: number, own: boolean): number | null {
 }
 
 /** El bocadillo de quien manda el emote, en la partida de `side`. `k`: píxeles del lienzo por píxel de la consola. */
-export function drawBubble(c: CanvasRenderingContext2D, k: number, side: Side, { side: who, emote }: Bubble, size: number): void {
-  const [x, y] = PLAYERS[side][who];
+export function drawBubble(c: CanvasRenderingContext2D, k: number, game: Game, side: Side, { side: who, emote }: Bubble, size: number): void {
+  const [x, y] = PLAYERS[game][side][who];
   const glyph = EMOTES[emote];
   c.save();
   c.translate(x * k, (y - 4) * k);
@@ -76,8 +76,8 @@ export function drawBubble(c: CanvasRenderingContext2D, k: number, side: Side, {
 }
 
 /** En la partida de Leo, la flecha encima de Ana y la etiqueta que dice a cuánto está. `z`: píxeles del lienzo por píxel de la página. */
-export function drawFollow(c: CanvasRenderingContext2D, k: number, z: number, aboveBubble: boolean): void {
-  const [x, y] = PLAYERS.leo.ana;
+export function drawFollow(c: CanvasRenderingContext2D, k: number, z: number, game: Game, aboveBubble: boolean): void {
+  const [x, y] = PLAYERS[game].leo.ana;
   const s = 5 * k;
   c.save();
   c.translate(x * k, (y - (aboveBubble ? 24 : 6)) * k);
