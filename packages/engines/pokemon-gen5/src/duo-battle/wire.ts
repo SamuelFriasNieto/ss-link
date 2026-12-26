@@ -32,6 +32,8 @@ export const OURS = {
   prize: 0xf2,
   /** Un salvaje que ha capturado el compañero, tal como queda (ADR 0050). Del retado, antes del final. */
   caught: 0xf3,
+  /** Una Ball que ha lanzado el compañero (ADR 0050). Del retado: la copia del combate del compañero no siempre la gasta. */
+  spent: 0xf4,
 } as const;
 const HELLO_SIZE = 0x1c;
 /** Dos entrenadores al nivel 100: por cuatro veces lo que da su clase, que es un byte. */
@@ -80,6 +82,7 @@ export function isSafe({ from, type, data }: DuoPacket): boolean {
   if (type === OURS.end) return from === 0 && data.length === END_SIZE;
   if (type === OURS.prize) return from === 1 && data.length === 4 && readPrize(data) <= MAX_PRIZE;
   if (type === OURS.caught) return from === 0 && data.length === PK5_PARTY_SIZE && isMon(data);
+  if (type === OURS.spent) return from === 0 && data.length === 2 && isBall(readSpent(data));
   if (!Number.isInteger(type) || type < 0 || type >> 4 > 2 || orderOf(type) > ORDER.reply) return false;
   const order = orderOf(type);
   if (from !== 0 && FROM_LEAD.includes(order)) return false;
@@ -144,6 +147,12 @@ export function prizePacket(prize: number): DuoPacket {
 export const readPrize = (data: Uint8Array): number => view(data).getUint32(0, true);
 
 export const caughtPacket = (mon: Uint8Array): DuoPacket => ({ from: 0, type: OURS.caught, data: mon.slice() });
+
+/** Las Poké Balls del juego: las de siempre, las de Bonguri y la Ball Ensueño. */
+const BALLS = [[1, 16], [492, 500], [576, 576]] as const;
+const isBall = (item: number): boolean => BALLS.some(([from, to]) => item >= from && item <= to);
+export const spentPacket = (item: number): DuoPacket => ({ from: 0, type: OURS.spent, data: Uint8Array.of(item & 0xff, item >> 8) });
+export const readSpent = (data: Uint8Array): number => data[0] | (data[1] << 8);
 
 export const syncPacket = (from: number, point: number): DuoPacket => ({ from, type: OURS.sync, data: Uint8Array.of(point & 0xff, point >> 8) });
 export const readSync = (data: Uint8Array): number => data[0] | (data[1] << 8);

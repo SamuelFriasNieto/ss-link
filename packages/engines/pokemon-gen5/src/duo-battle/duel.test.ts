@@ -1,6 +1,6 @@
 import type { DuoPacket } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { DuoGame, mon } from '../test/duo-game';
+import { BAG, DuoGame, mon } from '../test/duo-game';
 import { DUO_CODE as C } from '../test/fake-duo';
 import { boxAt, PHASE } from './program';
 import { syncPacket } from './wire';
@@ -622,11 +622,40 @@ describe('los salvajes en pareja', () => {
     expect(a.box('caught')).toBe(0);
   });
 
-  test('solo quien decide cambia las llamadas de la captura', () => {
+  const spent = (game: DuoGame) => game.calls.filter((c) => c.func === C.removeItem).map((c) => c.args.slice(0, 3));
+
+  test('cada Ball que lanza el compañero la gasta su juego, capture o no', () => {
     joined();
-    const site = ({ fake }: DuoGame) => fake.u32(C.catches.foe.at & ~3);
-    expect(site(a)).not.toBe(0);
-    expect(site(b)).toBe(0);
+    a.throws(2);
+    run(5);
+    expect([spent(a), spent(b), b.duel.phase()]).toEqual([[], [[BAG, 4, 1]], 'fighting']);
+    a.throws(2);
+    run(5);
+    expect(spent(b)).toHaveLength(2);
+  });
+
+  test('la del retado la gasta el juego, y el compañero no se entera', () => {
+    joined();
+    a.throws(0);
+    run(5);
+    expect([spent(a), spent(b)]).toEqual([[], []]);
+  });
+
+  test('la que acaba el combate también se gasta, aunque el combate del compañero ya haya acabado', () => {
+    joined();
+    b.finish(1, [], 0);
+    run(3);
+    a.catches(2, 1);
+    a.finish(5, [], 0);
+    run(40);
+    expect([spent(b), b.duel.outcome()!.caught]).toEqual([[[BAG, 4, 1]], ['M900']]);
+  });
+
+  test('solo quien decide apunta las capturas; el juego del compañero no gasta la Ball por su cuenta', () => {
+    joined();
+    const site = ({ fake }: DuoGame, name: 'thrown' | 'caught' | 'foe') => fake.u32(C.catches[name].at & ~3) !== 0;
+    expect([site(a, 'thrown'), site(a, 'caught'), site(a, 'foe')]).toEqual([true, true, true]);
+    expect([site(b, 'thrown'), site(b, 'caught'), site(b, 'foe')]).toEqual([true, false, false]);
   });
 
   test('si la pareja se va, el retado sigue con el suyo a solas', () => {

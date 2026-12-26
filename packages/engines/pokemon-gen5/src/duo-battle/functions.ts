@@ -72,6 +72,8 @@ export const BATTLE = {
 } as const;
 /** De cada huella de una captura a la llamada que se cambia. */
 const CATCH_CALLS = { thrown: 0x0a, caught: 0x0a, foe: 0x0c } as const;
+/** De la que gasta lo que usa un jugador, si es el de esa consola, a su llamada a quitarlo de la bolsa. */
+const REMOVE_CALL = 0x22;
 /** En `giveExp`, las llamadas que se repiten para los dos jugadores. */
 const GAIN_CALLS = { idOfMon: 0x08, sideOf: 0x0c, teamOf: 0x1e, count: 0x2e } as const;
 
@@ -96,6 +98,8 @@ export interface DuoCode extends Record<Fixed, number>, Record<keyof typeof GAIN
   wild: { at: number; func: number };
   /** Lo que se cambia para que cada uno pueda capturar. */
   catches: Record<keyof typeof CATCH_CALLS, CallSite>;
+  /** `(bolsa, objeto, cuántos, montón)`: los quita de la bolsa. */
+  removeItem: number;
   /** La tabla de las órdenes del combate por conexión, y el puntero a lo suyo, nulo hasta que puede recibirlas. */
   orders: number;
   battleNet: number;
@@ -133,10 +137,12 @@ export function findDuoCode(fixed: Overlay, events: Overlay, battle: Overlay): D
     const at = only(fight, BATTLE[name]);
     return [name, { at: (at ?? 0) + CATCH_CALLS[name], to: at === null ? null : fight.callAt(at + CATCH_CALLS[name]) }] as const;
   });
+  const spend = catches[0][1].to;
+  const removeItem = spend === null ? null : fight.callAt(spend + REMOVE_CALL);
   const gains = Object.entries(GAIN_CALLS).map(([name, at]) => [name, fight.callAt(giveExp + at)] as const);
   const [orders, battleNet] = [wordAt(battle, first | 1), fight.pointerAt(first + 2)];
   if (netMain === null || !inRam(func) || !(func & 1) || gains.some(([, at]) => at === null) || fight.callAt(call + 4) !== giveExp || orders === null || battleNet === null) return null;
-  if (wildEvent === null || !inRam(wildFunc) || !(wildFunc & 1) || catches.some(([, { to }]) => to === null)) return null;
+  if (wildEvent === null || !inRam(wildFunc) || !(wildFunc & 1) || catches.some(([, { to }]) => to === null) || removeItem === null) return null;
   const fixedAt = Object.fromEntries(plain) as Record<Fixed, number>;
   return {
     ...(Object.fromEntries([...plain, ...gains]) as Record<Fixed | keyof typeof GAIN_CALLS, number>),
@@ -149,6 +155,7 @@ export function findDuoCode(fixed: Overlay, events: Overlay, battle: Overlay): D
     wildEvent,
     wild: { at: wildEvent + WILD_FUNC, func: wildFunc },
     catches: Object.fromEntries(catches) as DuoCode['catches'],
+    removeItem,
     orders,
     battleNet,
   };

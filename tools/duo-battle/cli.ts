@@ -12,6 +12,10 @@
 //     salvaje-capturar (y -lleno, con el equipo de B lleno): los dos con Master Balls. TAPS y TAPS_B son los toques de A y
 //       de B («x,y x,y…»); para que cada uno capture a uno: TAPS="40,175 190,45 64,45 100,170 64,45" y el de B con 190,45 al
 //       final. Con --capturas, además, guarda en el juego y vuelve a abrir las dos partidas. salvaje-guardar: solo eso.
+//       En Blanco y Negro todo va con los botones, y solo captura uno: salvaje-capturar (A), -b (B), -segundo (B, al que queda
+//       cuando ya ha caído otro) y -lleno.
+//     salvaje-anular, salvaje-corte y salvaje-corte-a (Blanco y Negro): los salvajes que esperan se anulan sin combate; y la
+//       pareja, o quien los ha encontrado, se va en pleno combate.
 //     sala-salvaje y sala-salvaje-lejos: lo mismo por el panel y la sala, con la pareja al lado o en otro mapa.
 //     sala-salvaje-repelente y sala-salvaje-radar: con la pareja al lado, pero con un Repelente puesto (B) o el Pokéradar en
 //       marcha (A, solo en los juegos de Sinnoh): cada encuentro es el de siempre, a solas.
@@ -150,6 +154,9 @@ async function prepare(p: Player, name: string) {
     await p.ask({ op: 'run', frames: 420, engine: false });
   }
 }
+/** Hacia la hierba desde donde empiezan los salvajes en pareja, y de vuelta. */
+const toGrass = () => required(data.grass).walk ?? 'DOWN';
+const fromGrass = () => (toGrass() === 'UP' ? 'DOWN' : 'UP');
 /** A una Chikorita le falta un punto para el nivel 17, en el que quiere aprender Reflejo y además evoluciona. */
 const CHIKORITA = { almost: 3119, level: 17, evolved: 153, move: 'Reflejo' };
 /**
@@ -182,6 +189,8 @@ async function wildScenario(name: string): Promise<void> {
     }
     // Con PP en el primer movimiento (58), que es el que eligen las pruebas: en la copia puede estar gastado.
     for (const p of [a, b]) await p.ask({ op: 'set', slot: 0, what: 58, value: 20 });
+    // Uno cae y el otro queda para la Ball: B, con Gruñido, no hace daño.
+    if (name === 'salvaje-capturar-segundo') for (const [what, value] of [[54, 45], [58, 40]]) await b.ask({ op: 'set', slot: 0, what, value });
     if (name === 'salvaje') {
       // Hoja Afilada de primer movimiento (54, y sus PP en el 58), que da a los dos salvajes, y a un punto del nivel 17.
       for (const p of [a, b]) {
@@ -206,20 +215,45 @@ async function wildScenario(name: string): Promise<void> {
     const startB = await b.ask<{ map: number; x: number; z: number }>({ op: 'where' });
     await Promise.all([a.ask({ op: 'expect', partner: true, wild: true }), b.ask({ op: 'expect', partner: true, wild: true })]);
     await room.step(90);
-    // A la hierba de abajo, y de un lado a otro hasta que sale algo.
-    for (let i = 0; i < 3 && !a.challenge; i++) await room.step(16, { keys: ['DOWN'] }, {});
+    // A la hierba, y de un lado a otro hasta que sale algo.
+    for (let i = 0; i < 3 && !a.challenge; i++) await room.step(16, { keys: [toGrass()] }, {});
     for (let i = 0; i < 200 && !a.challenge; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
     check(a.challenge?.wild !== undefined, `sale un salvaje y espera a la pareja: ${JSON.stringify(a.challenge)}`);
     await room.shot(`${name}-espera`);
     if (!a.challenge) return;
+    const spot = (p: Player) => p.ask<{ map: number; x: number; z: number; busy: boolean } | null>({ op: 'where' });
+    if (name === 'salvaje-anular') {
+      // La pareja ha encontrado los suyos a la vez: los de A se van sin combate, y A puede entrar en los de ella o andar.
+      const was = await spot(a);
+      await a.ask({ op: 'drop' });
+      await room.step(60);
+      const is = await spot(a);
+      check(a.phase === 'idle' && is?.busy === false && is.x === was?.x && is.z === was.z, `A vuelve a estar libre, sin combate (${a.phase}, ${JSON.stringify(is)})`);
+      for (let i = 0; i < 400 && !(a.challenge as unknown); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      check(a.phase === 'challenged', 'y le puede salir otro');
+      return;
+    }
+    if (name.startsWith('salvaje-corte')) {
+      const gone = name === 'salvaje-corte' ? b : a;
+      await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
+      await room.step(1200);
+      check(a.phase === 'fighting' && b.phase === 'fighting', 'el combate está en marcha');
+      await room.drop(gone);
+      await room.step(900);
+      await room.shot(name);
+      if (gone === b) check(a.phase === 'busy' && a.outcome?.result === 'void', `A sigue con el suyo a solas (${a.phase}, ${a.outcome?.result})`);
+      else check(b.phase === 'idle' && JSON.stringify(await spot(b)) === JSON.stringify({ ...startB, busy: false }), `B vuelve a donde estaba (${b.phase}, ${JSON.stringify(await spot(b))})`);
+      return;
+    }
     const parts = () => Promise.all([a, b].map((p) => p.ask<number[][] | null>({ op: 'parts' })));
-    const partsBefore = name.startsWith('salvaje-capturar') ? await parts() : [];
+    const partsBefore = name.startsWith('salvaje-capturar') && !data.buttons ? await parts() : [];
     await Promise.all([a.ask({ op: 'together' }), b.ask({ op: 'join', challenge: a.challenge })]);
     await room.step(60);
     check(a.phase === 'fighting' && b.phase === 'fighting', `el combate empieza en los dos (${a.phase}, ${b.phase})`);
     await room.step(600);
     await room.shot(`${name}-entrada`);
     let done: boolean;
+    if (data.buttons && name.startsWith('salvaje-capturar')) return await catchWithButtons(room, name, before);
     if (name.startsWith('salvaje-capturar')) {
       await room.step(1500);
       let pidB: number | null = null;
@@ -279,10 +313,18 @@ async function wildScenario(name: string): Promise<void> {
       console.log(`      A: ${a.phase} ${JSON.stringify(a.outcome)} · B: ${b.phase} ${JSON.stringify(b.outcome)}`);
       return;
     }
-    if (name === 'salvaje-huir') {
+    if (name.startsWith('salvaje-huir')) {
       // Huir, en la pantalla táctil, y decir que sí a abandonar.
-      for (let i = 0; i < 40 && [a, b].some((p) => p.phase === 'fighting'); i++) {
+      for (let i = 0; i < (data.buttons ? 200 : 40) && [a, b].some((p) => p.phase === 'fighting'); i++) {
         // B lucha: el primer movimiento, y al primer blanco.
+        if (data.buttons?.flee) {
+          const [run, stay] = name === 'salvaje-huir' ? [a, b] : [b, a];
+          const flee = { touch: data.buttons.flee };
+          await room.step(6, run === a ? flee : { keys: ['A'] }, stay === a ? { keys: ['A'] } : flee);
+          await room.step(30);
+          if (i % 4 === 0) await room.shot(`${name}-${String(i).padStart(2, '0')}`);
+          continue;
+        }
         await room.tap([128, 170], [64, 45]);
         await room.shot(`${name}-huir-${String(i).padStart(2, '0')}`);
         await room.tap([64, 110], i % 2 ? [190, 45] : [64, 45]);
@@ -314,8 +356,8 @@ async function wildScenario(name: string): Promise<void> {
     if (name === 'salvaje-perder') check(whereB !== null && whereB.map !== startB.map, `B está en el Centro Pokémon (${JSON.stringify(whereB)})`);
     else check(whereB?.map === startB.map && whereB.x === startB.x && whereB.z === startB.z, `B sigue donde estaba (${JSON.stringify(whereB)})`);
     const was = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
-    // A ha bajado a la hierba y B no: cada uno, hacia donde seguro que hay sitio. Del mostrador del Centro, hacia abajo.
-    await room.step(40, { keys: [name === 'salvaje-perder' ? 'DOWN' : 'UP'] }, { keys: ['DOWN'] });
+    // A está en la hierba y B no: cada uno, hacia donde seguro que hay sitio. Del mostrador del Centro, hacia abajo.
+    await room.step(40, { keys: [name === 'salvaje-perder' ? 'DOWN' : fromGrass()] }, { keys: ['DOWN'] });
     await room.step(40);
     const is = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
     check(is.every((m, i) => m !== null && (m.x !== was[i]?.x || m.z !== was[i]?.z)), `los dos pueden andar (${JSON.stringify([was, is])})`);
@@ -324,6 +366,85 @@ async function wildScenario(name: string): Promise<void> {
     a.kill();
     b.kill();
   }
+}
+
+/**
+ * Las capturas donde se combate con los botones: quien no lanza elige su primer movimiento, y la Ball, que va antes, acaba el
+ * combate. `-b` y `-lleno`: la lanza B. `-segundo`: cuando queda uno, que es el del otro puesto.
+ */
+async function catchWithButtons(room: Room, name: string, before: Save[]): Promise<void> {
+  const { a, b } = room;
+  const thrower = name === 'salvaje-capturar' ? a : b;
+  const other = thrower === a ? b : a;
+  const taps = data.buttons?.ball ?? [];
+  const foesOf = async (p: Player) => ((await p.ask<Sides>({ op: 'battle' })).foes ?? []).flatMap((f) => f.mons).map((m) => ({ species: m.species, level: m.level, hp: m.hp }));
+  const boxes = await Promise.all([a, b].map((p) => p.ask<number[][]>({ op: 'parts' })));
+  /** Lo que lleva en los primeros huecos: puede lanzar una de otra clase. */
+  const count = async (p: Player) => { const dv = new DataView(Uint8Array.from(await p.ask<number[]>({ op: 'balls' })).buffer); return [0, 1, 2, 3].reduce((sum, n) => sum + dv.getUint16(n * 4 + 2, true), 0); };
+  const had = [await count(a), await count(b)];
+  let met: Awaited<ReturnType<typeof foesOf>> = [];
+  let last = met;
+  let thrown = false;
+  for (let i = 0; i < 500 && [a, b].some((p) => p.phase === 'fighting'); i++) {
+    if (room.time - Math.max(a.sent.at(-1) ?? 0, b.sent.at(-1) ?? 0) > NO_NEWS / 2) break;
+    if (!thrown) {
+      const [mine, theirs] = await Promise.all([foesOf(a), foesOf(b)]);
+      if (!met.length && mine.length && theirs.length) {
+        met = mine;
+        check(JSON.stringify(mine) === JSON.stringify(theirs) && mine.length === 2, `los dos ven los mismos salvajes (${JSON.stringify([mine, theirs])})`);
+      }
+      if (mine.length) last = mine.filter((m) => m.hp > 0);
+      thrown = (await count(thrower)) < had[thrower === a ? 0 : 1];
+    }
+    const wait = name.endsWith('-segundo') && last.length !== 1;
+    if (thrown || wait || !met.length) {
+      const move = { keys: [thrown ? 'B' : 'A'] };
+      // A, contra el del otro puesto: luchar, el primer movimiento y él.
+      const first: Point[] = [[128, 60], [64, 48], [64, 48]];
+      await room.step(6, wait && !thrown ? { touch: first[i % 3] } : move, move);
+      await room.step(20);
+    } else {
+      // Por si el toque anterior ha caído en otro menú.
+      await room.step(6, { keys: [thrower === a ? 'B' : 'A'] }, { keys: [thrower === b ? 'B' : 'A'] });
+      await room.step(40);
+      for (const touch of taps) {
+        const [ball, move] = [{ touch }, { keys: ['A'] }];
+        await room.step(6, thrower === a ? ball : move, thrower === a ? move : ball);
+        await room.step(60);
+        await room.shot(`${name}-bolsa-${taps.indexOf(touch)}`);
+      }
+    }
+    if (i % 12 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
+  }
+  await room.shot(`${name}-acabado`);
+  check([a, b].every((p) => p.phase !== 'fighting'), 'el combate acaba en los dos juegos');
+  if ([a, b].some((p) => p.phase === 'fighting')) return;
+  for (let i = 0; i < 30; i++) await room.press('B', 40);
+  await room.step(300);
+  await room.shot(`${name}-fin`);
+  const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+  check([a, b].every((p) => p.outcome?.result === 'won'), `los dos lo acaban igual: ${JSON.stringify(a.outcome)}, ${JSON.stringify(b.outcome)}`);
+  check(thrower.outcome?.caught?.length === 1 && !other.outcome?.caught, `lo captura ${thrower.name}, y solo él`);
+  const balls = await Promise.all([count(a), count(b)]);
+  check(balls.every((n, i) => n === had[i] - ([a, b][i] === thrower ? 1 : 0)), `solo se gasta la Ball de quien la lanza (${had.join(', ')} → ${balls.join(', ')})`);
+  for (const [i, p] of [a, b].entries()) {
+    const [was, is] = [before[i].mons, after[i].mons];
+    const more = p === thrower && was.length < 6 ? 1 : 0;
+    check(was.every((m, n) => m.pid === is[n]?.pid) && is.length === was.length + more && after[i].run === before[i].run, `${p.name} conserva lo suyo (${was.length} → ${is.length})`);
+    const box = await p.ask<number[][]>({ op: 'parts' });
+    const sent = box.filter((mon, n) => mon.join() !== boxes[i][n].join()).length;
+    check(sent === (p === thrower && !more ? 1 : 0), `${p.name}: a la caja van ${sent}`);
+    const got = more ? is.at(-1)! : null;
+    if (got) check(last.some((m) => m.species === got.species && m.level === got.level) && after[i].run.endsWith(` ${got.ot}`), `${p.name} se queda con uno de los que quedaban: ${got.species} nv${got.level}, OT ${got.ot} de «${after[i].run}» (${JSON.stringify(last)})`);
+  }
+  const was = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+  await room.step(40, { keys: [fromGrass()] }, { keys: ['DOWN'] });
+  await room.step(40);
+  const is = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
+  check(is.every((m, i) => m !== null && (m.x !== was[i]?.x || m.z !== was[i]?.z)), 'los dos pueden andar');
+  const saved = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
+  await reopen(a, romA, saved[0]);
+  await reopen(b, romB, saved[1]);
 }
 
 /** Guardar en el juego (menú, «Guardar», sí) y volver a abrir cada partida en otro proceso: el equipo tiene que ser el mismo. */
@@ -1683,7 +1804,7 @@ async function throughTheRoom(name: string): Promise<void> {
       if (name === 'sala-salvaje-repelente') await b.ask({ op: 'repel', steps: 250 });
       if (name === 'sala-salvaje-radar') await a.ask({ op: 'radar', on: true });
       await room.step(60);
-      for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
+      for (let i = 0; i < 3; i++) await room.step(16, { keys: [toGrass()] }, {});
       for (let i = 0; i < 400 && a.phase !== 'busy'; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
       check(a.phase === 'busy' && b.phase === 'idle', `A tiene su combate a solas (${a.phase}, ${b.phase})`);
       await room.step(900);
@@ -1692,12 +1813,17 @@ async function throughTheRoom(name: string): Promise<void> {
     }
     if (name === 'sala-salvaje') {
       // Los salvajes en pareja (ADR 0050): B, al lado de A en la misma ruta; A anda por la hierba de abajo, y B entra solo.
-      for (let i = 0; i < 3; i++) await room.step(16, { keys: ['DOWN'] }, {});
+      for (let i = 0; i < 3; i++) await room.step(16, { keys: [toGrass()] }, {});
       for (let i = 0; i < 400 && !(a.phase === 'fighting' && b.phase === 'fighting'); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
       check(a.phase === 'fighting' && b.phase === 'fighting', 'sale un salvaje y B entra sin que nadie le pregunte');
       await room.step(1500);
       await room.shot(`${name}-combate`);
-      for (let i = 0; i < 40 && [a, b].some((p) => p.phase !== 'idle'); i++) {
+      for (let i = 0; i < (data.buttons ? 200 : 40) && [a, b].some((p) => p.phase !== 'idle'); i++) {
+        if (data.buttons?.flee) {
+          await room.step(6, { touch: data.buttons.flee }, { keys: ['A'] });
+          await room.step(30);
+          continue;
+        }
         await room.tap([128, 170], [64, 45]);
         await room.tap([64, 110], i % 2 ? [190, 45] : [64, 45]);
         if (i % 4 === 0) await room.shot(`${name}-huir-${String(i).padStart(2, '0')}`);
@@ -1709,7 +1835,7 @@ async function throughTheRoom(name: string): Promise<void> {
       const after = await Promise.all([a.ask<Save>({ op: 'save' }), b.ask<Save>({ op: 'save' })]);
       check([0, 1].every((i) => after[i].run === before[i].run && after[i].mons.length === before[i].mons.length), 'cada partida sigue siendo la suya');
       const where = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
-      await room.step(40, { keys: ['UP'] }, { keys: ['DOWN'] }); // A ha bajado a la hierba, y B no
+      await room.step(40, { keys: [fromGrass()] }, { keys: ['DOWN'] }); // A está en la hierba, y B no
       await room.step(40);
       const moved = await Promise.all([a, b].map((p) => p.ask<{ x: number; z: number } | null>({ op: 'where' })));
       check(moved.every((m, i) => m !== null && (m.x !== where[i]?.x || m.z !== where[i]?.z)), 'los dos pueden andar');

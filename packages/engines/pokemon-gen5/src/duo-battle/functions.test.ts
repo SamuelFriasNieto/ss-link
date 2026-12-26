@@ -25,6 +25,7 @@ function rom() {
   const battle = part(0x021b60c0, 0x40000, [[C.giveExp.to, BATTLE.giveExp], [C.giveExp.at - 4, BATTLE.giveExpCall], [FIRST, BATTLE.firstOrder],
     [C.catches.thrown.at - 0x0a, BATTLE.thrown], [C.catches.caught.at - 0x0a, BATTLE.caught], [C.catches.foe.at - 0x0c, BATTLE.foe]]);
   for (const { at, to } of Object.values(C.catches)) battle.call(at, to);
+  battle.call(C.catches.thrown.to + 0x22, C.removeItem);
   battle.call(C.giveExp.at, C.giveExp.to);
   battle.call(C.giveExp.to + 0x08, C.idOfMon);
   battle.call(C.giveExp.to + 0x0c, C.sideOf);
@@ -62,9 +63,10 @@ describe('las funciones de los combates en pareja', () => {
   });
 
   test('sin las de los salvajes, ninguna: los dos juegos tienen que poder lo mismo', () => {
-    const [wild, caught] = [rom(), rom()];
+    const [wild, caught, spent] = [rom(), rom(), rom()];
+    spent.battle.word((C.catches.thrown.to + 0x22) & ~3, 0);
     wild.events.word(C.wild.at, 0);
     caught.battle.word(C.catches.foe.at & ~3, 0);
-    expect([find(wild), find(caught)]).toEqual([null, null]);
+    expect([find(wild), find(caught), find(spent)]).toEqual([null, null, null]);
   });
 });

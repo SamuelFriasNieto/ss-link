@@ -20,7 +20,7 @@ import { isSpecies } from '../species';
 import { LOADED, TABLE } from '../wild/table';
 import { spareFor, type TrainerTeam } from './trainers';
 import { secondWild } from './wild';
-import { caughtPacket, type End, endPacket, type Gain, type Hello, helloPacket, isOrder, isSafe, OURS, PARTY_SIZE, prizePacket, readEnd, readHello, readOut, readPrize, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
+import { caughtPacket, type End, endPacket, type Gain, type Hello, helloPacket, isOrder, isSafe, OURS, PARTY_SIZE, prizePacket, readEnd, readHello, readOut, readPrize, readSpent, readSync, spentPacket, sumGains, syncPacket, takeIn, targetOf } from './wire';
 
 /** Cuánto espera el compañero a que su mapa quede libre. */
 const JOIN_MS = 60_000;
@@ -35,7 +35,7 @@ const CHECK_MS = 1000;
 const SILENCE_MS = 3000;
 
 /** De la preparación de un combate. */
-const SETUP = { type: 0x00, rule: 0x04, scene: 0x08, sceneSize: 16, music: 0x18, musicSize: 4, parties: 0x24, trainers: 0x48, prize: 0x88, result: 0x8c, caughtSlot: 0x90 };
+const SETUP = { type: 0x00, rule: 0x04, scene: 0x08, sceneSize: 16, music: 0x18, musicSize: 4, parties: 0x24, trainers: 0x48, bag: 0x60, prize: 0x88, result: 0x8c, caughtSlot: 0x90 };
 /** La clase de combate: uno de salvajes. */
 const WILD_TYPE = 0;
 /** Cuántos luchan a la vez por lado: 1, 2, 3, o 3 en rotación. */
@@ -119,6 +119,9 @@ export class Duel implements DuoBattle {
   /** El segundo de los salvajes retenidos, y el que ha capturado el compañero. */
   private second: { species: number; level: number; form: number } | null = null;
   private caughtMon: Uint8Array | null = null;
+  /** Quién ha lanzado la última Ball; y, en el juego del compañero, las suyas que aún no se han gastado. */
+  private thrower = 0;
+  private spent: number[] = [];
   private checked = { at: -Infinity, able: false };
 
   /** `solo`: a solas, pero antes se le ponen los ajustes. */
@@ -333,6 +336,7 @@ export class Duel implements DuoBattle {
       else if (p.type === OURS.hello && p.from !== this.side) this.hello = readHello(p.data);
       else if (p.type === OURS.prize) this.prize = readPrize(p.data);
       else if (p.type === OURS.caught && this.side === 1) this.caughtMon = p.data;
+      else if (p.type === OURS.spent && this.side === 1) this.spent.push(readSpent(p.data));
       else if (p.type === OURS.end && this.side === 1) this.end = readEnd(p.data);
     }
   }
@@ -435,6 +439,8 @@ export class Duel implements DuoBattle {
     this.outbox = [];
     this.hello = this.end = null;
     this.caughtMon = null;
+    this.thrower = 0;
+    this.spent = [];
     this.synced = [0, 0];
     this.asked = this.reached = 0;
     this.settled = this.seated = this.raised = false;
@@ -776,8 +782,10 @@ export class Duel implements DuoBattle {
       if (this.box('phase') !== PHASE.fight) throw new GaveUp(); // se ha cargado un estado de antes
       this.deps.exp.inPair({ site: { at: site.address, game: site.bytes }, jump: program.gains });
       this.watchCatches();
+      yield* this.spend();
       yield;
     }
+    this.watchThrows();
     this.deps.exp.inPair(null);
     const setup = this.box('setup');
     const party = this.u32(setup + SETUP.parties);
@@ -794,6 +802,7 @@ export class Duel implements DuoBattle {
       end = { won, gains: gains(0) };
     } else {
       end = yield* this.until(() => this.end, END_MS);
+      yield* this.spend();
       if (!wild || !end.won) this.w32(setup + SETUP.result, end.won ? RESULT.won : RESULT.lost);
       if (wild && end.won) caught = this.keepCaught(setup, wild);
       // Su juego no sabía que había perdido, y le tenía preparado el premio: con el signo cambiado, lo que se pierde.
@@ -825,12 +834,32 @@ export class Duel implements DuoBattle {
     this.finish(end.won ? 'won' : 'lost', prize, exp, name ? [name] : undefined);
   }
 
-  /** Con salvajes, quien decide apunta quién captura a quién. El código del combate se carga con él. */
+  /**
+   * Con salvajes, quien decide apunta quién captura a quién, y el juego del compañero no gasta sus Balls: lo hace `spend`. El código
+   * del combate se carga con él.
+   */
   private watchCatches(): void {
-    if (this.side !== 0 || !this.current?.wild) return;
-    const { catches } = this.program!;
+    if (!this.current?.wild) return;
+    this.watchThrows();
+    const { catches: all, unspent } = this.program!;
+    const catches = this.side === 0 ? all : [unspent];
     const loaded = catches.every((piece) => this.read(piece.address, piece.bytes.length)?.join() === this.ready().original(piece).bytes.join());
     if (loaded) this.deps.memory.writeCode(this.deps.region, catches);
+  }
+
+  /** En el juego de quien decide: si acaba de lanzarse una Ball, de quién es. La del compañero se le dice. */
+  private watchThrows(): void {
+    const thrown = this.side === 0 ? this.box('thrower') : 0;
+    if (!thrown) return;
+    this.box('thrower', 0);
+    this.thrower = thrown & 0xff;
+    if (this.thrower === PARTNER_SEAT) this.outbox.push(spentPacket(thrown >>> 8));
+  }
+
+  /** En el del compañero, gasta las Balls que ha lanzado. */
+  private *spend(): Script {
+    const bag = this.spent.length ? this.u32(this.box('setup') + SETUP.bag) : 0;
+    while (this.spent.length) yield* this.call(this.code().removeItem, [bag, this.spent.shift()!, 1, HEAP]);
   }
 
   /**
@@ -840,7 +869,7 @@ export class Duel implements DuoBattle {
   private sendCaught(setup: number): Uint8Array | null {
     const mon = this.read(this.foeParty(setup, 0) + PARTY.mons, PK5_PARTY_SIZE)?.slice();
     if (!mon || !decodePartyPk5(mon)) return null;
-    if (this.box('thrower') !== PARTNER_SEAT) return mon;
+    if (this.thrower !== PARTNER_SEAT) return mon;
     this.outbox.push(caughtPacket(mon));
     this.w32(setup + SETUP.result, RESULT.won);
     return null;

@@ -265,9 +265,16 @@ describe('las capturas', () => {
     const g = start();
     g.call(g.thrown, 7, 2, 4);
     g.call(g.caught, 7, 3);
-    expect([g.box('thrower'), g.box('caught')]).toEqual([2, 3]);
+    expect([g.box('thrower'), g.box('caught')]).toEqual([2 | (4 << 8), 3]);
     expect(g.seen.map((s) => s.slice(0, 2))).toEqual([[7, 2], [7, 3]]);
     expect(g.seen[0][2]).toBe(4);
+  });
+
+  test('en el juego del compañero, lanzarla no gasta nada', () => {
+    const g = start();
+    expect(g.program.unspent.address).toBe(DUO_CODE.catches.thrown.at);
+    g.call(target(g.program.unspent), 7, 2, 4);
+    expect([g.seen, g.box('thrower')]).toEqual([[], 0]);
   });
 
   test('el equipo que se guarda es el del capturado', () => {

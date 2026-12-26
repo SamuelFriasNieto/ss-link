@@ -23,6 +23,7 @@ const TRAINERS = [0, 1, 2, 3].map((i) => 0x02263000 + i * 0x100);
 /** La pantalla en marcha y el módulo del combate. */
 const [SCREEN, MODULE] = [0x02264000, 0x02265000];
 const EXP_DATA = 0x023d0000;
+export const BAG = 0x0221c000;
 
 export const mon = (pid: number, level: number, more: Partial<PartyMon> = {}): PartyMon =>
   partyMon({ generation: 5, pid, species: 498, level, nickname: `M${pid}`, hp: 20, maxHp: 50, ...more });
@@ -161,9 +162,11 @@ export class DuoGame {
     this.fake.w32(SETUP + 0x24 + i * 4, PARTIES[i]);
     this.party(PARTIES[i], mons);
   }
+  /** Lanza una Ball: el código lo apunta. */
+  throws = (thrower: 0 | 2, item = 4) => this.set('thrower', thrower | (item << 8));
   /** Se captura a uno: el juego deja en el equipo de enfrente el suyo. */
   catches(thrower: 0 | 2, from: 1 | 3): void {
-    this.set('thrower', thrower);
+    this.throws(thrower);
     this.set('caught', from);
     this.fake.put(PARTIES[1], this.fake.bytes(PARTIES[from], 8 + PK5_PARTY_SIZE));
     this.fake.put(SETUP + 0x90, [0]);
@@ -264,6 +267,7 @@ export class DuoGame {
       case C.fillDuo:
         this.fake.w32(SETUP + 0x24, PARTIES[0]);
         this.party(PARTIES[0], this.saved());
+        this.fake.w32(SETUP + 0x60, BAG);
         this.foes(1, a[5]);
         this.foes(3, a[6]);
         return 0;

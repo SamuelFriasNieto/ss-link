@@ -130,6 +130,8 @@ async function main(): Promise<void> {
         if (!two.fightBeside) throw new UnavailableTest('Sin compañero retenido');
         return two.fightBeside(o.challenge);
       }
+      case 'drop':
+        return pair().drop?.();
       case 'gone':
         return pair().partnerGone();
       case 'available': {

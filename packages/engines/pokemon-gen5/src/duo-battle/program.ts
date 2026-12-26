@@ -41,7 +41,7 @@ const FIELDS = [
   'read',
   /** Lo mismo que `armed`, para los salvajes; y el evento retenido es de uno. */
   'armedWild', 'wild',
-  /** El puesto de quien ha lanzado la última Ball, y el del capturado: 0, ninguno. */
+  /** Quién ha lanzado la última Ball, su puesto en el primer byte y cuál es en los otros, hasta que la app lo lee; y el puesto del capturado. 0, ninguno. */
   'thrower', 'caught',
 ] as const;
 export type Field = (typeof FIELDS)[number];
@@ -393,12 +393,19 @@ wild_fight:
 not_opened:
   add sp, #4
   pop {r4, r5, r6, r7, pc}
-; Con salvajes, en el juego de quien decide: (combate, puesto, objeto), quién ha lanzado la Ball.
+; Con salvajes, en el juego de quien decide: (combate, puesto, objeto), quién ha lanzado qué Ball.
 thrown:
+  push {r2}
+  lsls r2, r2, #8
+  orrs r2, r1
   ldr r3, =box
-  str r1, [r3, ${box('thrower')}]
+  str r2, [r3, ${box('thrower')}]
+  pop {r2}
   ldr r3, =gameThrown
   bx r3
+; En el del compañero no gasta nada: se lo dice quien decide.
+unspent:
+  bx lr
 ; (combate, su puesto): a quién se captura.
 caught:
   ldr r3, =box
@@ -551,6 +558,8 @@ export interface Program {
   gains: MemoryPiece;
   /** Con salvajes, en el juego de quien decide: lo que apunta quién captura a quién. */
   catches: MemoryPiece[];
+  /** Y en el del compañero, que su copia del combate no gaste la Ball: puede no llegar a jugar ese turno. */
+  unspent: MemoryPiece;
 }
 
 const words = (...values: number[]) => new Uint8Array(Uint32Array.from(values.map((v) => v >>> 0)).buffer);
@@ -592,6 +601,7 @@ export function buildProgram(code: DuoCode, base: number, expData: number): Prog
     ],
     gains: { address: code.giveExp.at, bytes: callTo(code.giveExp.at, labels.gains) },
     catches: (['thrown', 'caught', 'foe'] as const).map((name) => ({ address: code.catches[name].at, bytes: callTo(code.catches[name].at, labels[name]) })),
+    unspent: { address: code.catches.thrown.at, bytes: callTo(code.catches.thrown.at, labels.unspent) },
   };
 }
 

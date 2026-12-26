@@ -2,7 +2,7 @@ import { encodePartyPk5, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { FIRST_ORDER, HEADER, LOG_ENTRY, ROW, ROW_SLOT, TO_ALL } from './program';
-import { caughtPacket, type End, endPacket, helloPacket, isSafe, prizePacket, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
+import { caughtPacket, type End, endPacket, helloPacket, isSafe, prizePacket, readEnd, readHello, readOut, readSpent, readSync, spentPacket, sumGains, syncPacket, takeIn, targetOf } from './wire';
 
 const bytes = (length: number, set: Record<number, number> = {}) => Object.entries(set).reduce((b, [at, v]) => ((b[Number(at)] = v), b), new Uint8Array(length));
 const packet = (type: number, data: Uint8Array, from = 0) => ({ from, type, data });
@@ -36,6 +36,12 @@ describe('lo que llega del otro', () => {
     const mon = party(1, 0).slice(8, 8 + PK5_PARTY_SIZE);
     const sent = caughtPacket(mon);
     expect([isSafe(sent), isSafe({ ...sent, from: 1 }), isSafe({ ...sent, data: mon.slice(1) }), isSafe({ ...sent, data: bytes(PK5_PARTY_SIZE) })]).toEqual([true, false, false, false]);
+  });
+
+  test('lo que se gasta es una Ball, y lo dice quien decide', () => {
+    for (const ball of [1, 4, 16, 492, 500, 576]) expect([isSafe(spentPacket(ball)), readSpent(spentPacket(ball).data)], `${ball}`).toEqual([true, ball]);
+    for (const other of [0, 17, 50, 491, 501, 577]) expect(isSafe(spentPacket(other)), `${other}`).toBe(false);
+    expect([isSafe({ ...spentPacket(4), from: 1 }), isSafe({ ...spentPacket(4), data: bytes(3) })]).toEqual([false, false]);
   });
 
   test('solo quien decide manda los rivales y lo que hay que hacer', () => {
