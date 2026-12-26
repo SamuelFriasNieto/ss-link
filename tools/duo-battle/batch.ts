@@ -59,7 +59,8 @@ export async function takeSlot(ports: readonly number[] = SLOT_PORTS, onWait: ()
 }
 
 export interface BatchDeps {
-  slot(): Promise<() => void>;
+  /** `own`: cuántos casos de esta tanda están en marcha. Con alguno, esperar no quiere decir que haya otra sesión. */
+  slot(own: number): Promise<() => void>;
   run(name: string): Promise<CaseResult>;
   say(text: string): void;
 }
@@ -68,15 +69,21 @@ export interface BatchDeps {
 export async function runBatch(cases: readonly string[], { slot, run, say }: BatchDeps): Promise<boolean> {
   const results = new Map<string, CaseResult>();
   const started: Promise<void>[] = [];
+  let running = 0;
   for (const name of longestFirst(cases)) {
-    const release = await slot(); // de uno en uno, para que empiecen en este orden
+    const release = await slot(running); // de uno en uno, para que empiecen en este orden
+    running++;
+    say(`Empieza ${name}`);
     started.push(
       run(name)
         .then((result) => {
           results.set(name, result);
           say(result.output.trimEnd());
         })
-        .finally(release),
+        .finally(() => {
+          running--;
+          release();
+        }),
     );
   }
   await Promise.all(started);

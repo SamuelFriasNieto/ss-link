@@ -1906,7 +1906,7 @@ async function main(): Promise<void> {
     return;
   }
   const names = [...new Set((cases ?? 'ganar,perder,solo,sala').split(','))];
-  const slot = () => takeSlot(undefined, () => console.log('Esperando hueco: hay otras pruebas de duo-battle en marcha en este PC'));
+  const slot = (own = 0) => takeSlot(undefined, () => own || console.log('Esperando hueco: hay otras pruebas de duo-battle en marcha en este PC'));
   if (process.env[IN_BATCH]) process.on('disconnect', () => process.exit(1)); // han matado la tanda: este caso sobra
   else if (names.length > 1 && !ISOLATED) {
     const ok = await runBatch(names, { slot, say: (text) => console.log(text), run: (name) => forkCase(__filename, caseArgs(name)) });
