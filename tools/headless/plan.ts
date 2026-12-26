@@ -1,5 +1,5 @@
 // Plan de pulsaciones para el arranque sin ventana (tools/headless/cli.ts).
-import { type Condition, parseCondition } from '../playing/until';
+import { type Condition, parseCondition } from './until';
 
 export const BUTTONS = ['B', 'Y', 'SELECT', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'X', 'L', 'R'] as const;
 export type Button = (typeof BUTTONS)[number];

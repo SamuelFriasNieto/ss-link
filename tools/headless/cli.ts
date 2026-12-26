@@ -12,7 +12,7 @@ import { BATTLE, GAME_TEXT, INSTANT_TEXT, MAP_ITEMS, PARTY, POSITION } from '@ss
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readGame, runUntil } from '../playing/until';
+import { readGame, runUntil } from './until';
 import { parsePlan } from './plan';
 import { png } from './png';
 import { describeBattle, describeGame, describeItems } from './report';
