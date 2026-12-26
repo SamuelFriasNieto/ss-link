@@ -136,7 +136,9 @@ Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejec
 node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar
 ```
 
-**Cuánto se prueba.** Los casos que toque el cambio, todos en un idioma. En los demás idiomas del mismo juego, dos: uno directo y otro por la sala (por ejemplo, `liga` y `sala-liga`). Si cambian las direcciones o las huellas de una versión, todos también en ella. Cada caso tarda de 1 a 4 minutos, y `sala-liga-campeon`, unos 8: lanza varios a la vez, los largos primero. Un combate que deja de avanzar se corta solo, con una captura `-parado`.
+**Varios casos, en una sola orden.** `--casos ganar,perder,sala` los corre a la vez, los largos primero, y no hace falta lanzarlos por separado. Cuántos van a la vez depende del procesador (uno por cada tres hilos) y el límite es de todo el PC: si otra sesión está probando, dice «Esperando hueco» y espera. Cada caso se escribe entero al acabar, y el final es un resumen con la orden para repetir solo los que han fallado. Con `--capturas`, cada caso deja las suyas en su carpeta. Con `isolated.js` van seguidos.
+
+**Cuánto se prueba.** Los casos que toque el cambio, todos en un idioma. En los demás idiomas del mismo juego, dos: uno directo y otro por la sala (por ejemplo, `liga` y `sala-liga`). Si cambian las direcciones o las huellas de una versión, todos también en ella. Mientras arreglas algo, solo el caso afectado; la tanda entera, una vez, al final. Cada caso tarda de 1 a 4 minutos, y `sala-liga-campeon`, unos 8. Un combate que deja de avanzar se corta solo, con una captura `-parado`.
 
 ## Comprobar los iconos de los Pokémon
 

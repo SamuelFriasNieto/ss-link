@@ -2,7 +2,8 @@
 // el motor de la app. A un jugador lo reta un entrenador de verdad, el otro se une desde donde esté, y se mira que los dos
 // acaben igual, que cada partida siga siendo la suya y que se pueda seguir jugando.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-battle -- <rom A> <copia A.sav> [<rom B> <copia B.sav>] [opciones]
-//   --casos ganar,perder,solo   cuáles (por defecto, todos)     --retraso 6   fotogramas que tarda cada paquete
+//   --casos ganar,perder,solo   cuáles (por defecto, ganar, perder, solo y sala)     --retraso 6   fotogramas que tarda cada paquete
+//     Varios van a la vez (batch.ts), con sus capturas en una carpeta por caso.
 //     sala y sala-corte: con el panel de amigos y el servidor de salas de verdad; en el segundo, B pierde la conexión 8 segundos (sala-corte-15: 15).
 //     uno-caido y uno-caido-b (y salvaje-caido): se gana con el equipo entero de A, o de B, debilitado, y vuelve al mapa con 1 PS (#337).
 //     También: uno (contra un solo Pokémon), subir (experiencia, un movimiento sin hueco y evolucionar), se-va-b y se-va-a (en pleno combate), o con los fotogramas que tarda en irse: se-va-a-120.
@@ -47,6 +48,7 @@ import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import { exitCode, game, required, requireSameProgram, UnavailableTest } from '../game';
 import type { TestData } from '../engines';
 import type { FriendPanelMsg } from '../../packages/features/friend-panel/src/messages';
+import { forkCase, IN_BATCH, NOT_AVAILABLE, runBatch, takeSlot } from './batch';
 import { battleButton } from '../battle/field';
 import type { WirePacket } from './orders';
 import { Player, type Point, type Save } from './remote';
@@ -1878,6 +1880,18 @@ async function throughTheRoom(name: string): Promise<void> {
   }
 }
 
+/** Con `isolated.js` no se pueden abrir procesos con tuberías: los casos van seguidos. */
+const ISOLATED = process.execArgv.some((a) => a.includes('isolated'));
+
+/** Las mismas opciones, para un solo caso. Las capturas, en su carpeta: algunas se llaman igual en todos. */
+const caseArgs = (name: string) => [
+  ...[romA, savA, romB, savB, '--casos', name],
+  ...(delayText ? ['--retraso', delayText] : []),
+  ...(speedText ? ['--velocidad', speedText] : []),
+  ...(typing ? ['--texto', typing] : []),
+  ...(shotsDir ? ['--capturas', join(shotsDir, name)] : []),
+];
+
 async function main(): Promise<void> {
   data = await game(romA);
   if (data.toTheMap) Player.toTheMap = data.toTheMap;
@@ -1891,8 +1905,16 @@ async function main(): Promise<void> {
     p.kill();
     return;
   }
+  const names = [...new Set((cases ?? 'ganar,perder,solo,sala').split(','))];
+  const slot = (own = 0) => takeSlot(undefined, () => own || console.log('Esperando hueco: hay otras pruebas de duo-battle en marcha en este PC'));
+  if (process.env[IN_BATCH]) process.on('disconnect', () => process.exit(1)); // han matado la tanda: este caso sobra
+  else if (names.length > 1 && !ISOLATED) {
+    const ok = await runBatch(names, { slot, say: (text) => console.log(text), run: (name) => forkCase(__filename, caseArgs(name)) });
+    if (!ok) failures++;
+    return;
+  } else await slot();
   const skipped: string[] = [];
-  for (const name of (cases ?? 'ganar,perder,solo,sala').split(',')) {
+  for (const name of names) {
     try {
       await (name.startsWith('solo-') ? soloScenario(name) : isFinal(name) ? championThroughTheRoom(name) : name.startsWith('sala-liga') ? leagueThroughTheRoom(name) : name.startsWith('sala') ? throughTheRoom(name) : name.startsWith('salvaje') ? wildScenario(name) : name.startsWith('acompanante-') ? companionScenario(name) : name.startsWith('liga') ? leagueScenario(name) : name === 'reparto' || name === 'tope' ? sharing(name) : scenario(name));
     } catch (error) {
@@ -1900,7 +1922,7 @@ async function main(): Promise<void> {
       skipped.push(name + ': ' + error.message);
     }
   }
-  if (skipped.length) console.log('No disponible en este juego:', skipped.join(', '));
+  if (skipped.length) console.log(NOT_AVAILABLE, skipped.join(', '));
   console.log(failures ? `\n${failures} comprobaciones han fallado` : '\nTodo bien');
 }
 
