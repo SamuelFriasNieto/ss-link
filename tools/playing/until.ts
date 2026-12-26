@@ -83,13 +83,18 @@ function holds(c: Condition, now: Reading, start: Reading): boolean {
 /** Juega hasta que se cumple la condición. Si no llega, falla: quien llama enseña entonces dónde se ha quedado. */
 export async function runUntil({ condition, keys, frames, after, max }: UntilStep, playing: Playing): Promise<void> {
   const name = `until "${describe(condition)}"`;
-  const start = await playing.read();
+  let start = await playing.read();
   if (condition.kind === 'other-map' && !start.place) throw new Error(`${name}: no se sabe en qué mapa se está; espera antes a "map"`);
+  let spent = 0;
+  if (condition.kind === 'battle-end')
+    for (; start.battle === false && spent < Math.min(HOLD_END, max); spent += LOOK_EVERY) {
+      await playing.run(LOOK_EVERY, []);
+      start = await playing.read();
+    }
   if (condition.kind === 'battle-end' && start.battle === false) throw new Error(`${name}: ahora no hay ningún combate; espera antes a "battle"`);
 
   const hold = condition.kind === 'battle-end' ? HOLD_END : HOLD;
   let now = start;
-  let spent = 0;
   let turn = 0;
   /** Desde cuándo se cumple, o null. */
   let since: number | null = null;

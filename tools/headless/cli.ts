@@ -34,7 +34,13 @@ const root = resolve(__dirname, '..', '..');
 const plan = parsePlan(JSON.parse(readFileSync(planPath, 'utf8')), { until: true });
 mkdirSync(outDir, { recursive: true });
 const work = mkdtempSync(join(outDir, 'core-'));
-process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+process.on('exit', () => {
+  try {
+    rmSync(work, { recursive: true, force: true });
+  } catch {
+    // Al salir por un fallo, el núcleo puede tener aún algo abierto: lo que importa es el mensaje de ese fallo.
+  }
+});
 
 async function main() {
   const rom = new Uint8Array(readFileSync(romPath));

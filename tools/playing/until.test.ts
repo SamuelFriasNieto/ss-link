@@ -89,6 +89,12 @@ describe('runUntil', () => {
     expect(g.frame()).toBeGreaterThan(300);
   });
 
+  test('si el combate no se lee justo al empezar, espera un poco antes de decir que no lo hay', async () => {
+    const g = game({ 0: reading(), 40: reading({ battle: true }), 300: reading() });
+    await runUntil(until('battle-end'), g.io);
+    expect(g.frame()).toBeGreaterThan(300);
+  });
+
   test('sin combate, no hay fin que esperar', async () => {
     await expect(runUntil(until('battle-end'), game({ 0: reading() }).io)).rejects.toThrow(/combate/);
   });
