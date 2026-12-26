@@ -59,6 +59,28 @@ Lo que tarda el juego en llegar a un sitio cambia con la partida y el idioma, y 
 
 El primer paso del ejemplo entra en cualquier partida ya empezada, así que no hace falta calcular el arranque. Las demás herramientas que admiten un plan no conocen `until` y lo rechazan.
 
+## Probar la app
+
+`tools/app` abre la app con su ventana y la deja abierta entre órdenes: si algo no sale, se corrige y se sigue desde ahí, sin volver a arrancar.
+
+```bash
+pnpm --filter @ss-link/tools app open --rom=<rom> --sav=<partida> --shots=<carpeta temporal>   # abre y entra en la partida
+pnpm --filter @ss-link/tools app do until:battle/LEFT,RIGHT/5000 shot:combate
+pnpm --filter @ss-link/tools app do click:Curar wait:200 text
+pnpm --filter @ss-link/tools app close
+```
+
+- **Dos copias en una sala**: `open … --two` (o `--rom-b` y `--sav-b`, si la segunda juega a otra cosa). Después, `do a`, `do b` o `do ab`, que las mueve a la vez. Sin decirlo, la primera.
+- **Jugar**: `until:<condición>[/<teclas>[/<máx>]]`, con las condiciones de arriba; `press:<teclas>[/<fotogramas>[/<pausa>]]`; `touch:<x>,<y>`, en la pantalla de abajo, y `wait:<fotogramas>`. Todo son **fotogramas del juego**: aunque el PC vaya cargado y el juego a tirones, cada tecla cae en su sitio.
+- **La ventana**: `click:<texto del botón>` (si no está, dice cuáles hay), `text` (todo el texto), `shot:<nombre>` y `js:<expresión>`.
+- **Cada orden acaba diciendo** mapa, equipo, combate, velocidad real y el texto de la ventana. Si una acción falla, para ahí, deja una captura `parado` y termina con error, pero la app sigue abierta.
+- Entre órdenes el juego sigue andando: no lo dejes a mitad de algo que no espere.
+- Juega con **copias**, que se borran al cerrar, con las capturas si no hay `--shots`. Sin órdenes durante 15 minutos se cierra sola. Hay una por copia del repositorio, así que dos worktrees no se molestan.
+- Las ventanas tapadas se siguen pintando, así que las capturas son siempre de ahora.
+- `--new` empieza sin partida y `--no-enter` se queda en el título.
+
+Lo hace el motor de la app con la orden `drive`, que la versión publicada ignora.
+
 ## Partidas para las pruebas
 
 Usa copias de partidas pasadas la introducción. Las herramientas preparan en memoria el equipo, la posición y el progreso que necesitan. En `duo-battle` las dos ROMs deben ser del mismo programa. En `story` y `overworld` se simula al compañero y se puede comprobar la compatibilidad con otra ROM usando `--rom-b <rom>`. Para comprobar las escenas de historia, ejecuta `pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav>`.

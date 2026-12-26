@@ -1,31 +1,21 @@
 // Abre dos copias de la app en este PC, ya juntas en una sala local, para probar lo que se hace con amigos.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools coop [--rom=<rom>] [--rom-b=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--speed=5] [--reset]
 // Cada copia juega con su propia partida, en .pruebas/a y .pruebas/b: la tuya solo se lee, para copiarla.
-import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
+import { askToClose, buildApp, desktop, electronPath, root } from './launch';
 import { instanceArgs, lastRom, parseArgs, preparePlayer, romOf, saveFile, type CoopOptions } from './setup';
 
 const USAGE = 'Uso: pnpm --filter @ss-link/tools coop [--rom=<rom>] [--rom-b=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--speed=5] [--reset]';
-const root = resolve(__dirname, '..', '..');
-const desktop = join(root, 'apps', 'desktop');
 /** La carpeta de datos de la app de verdad. De aquí solo se lee. */
 const appData = join(process.env.APPDATA ?? join(homedir(), '.config'), 'ss-link');
 
-/** Pide cerrar la ventana, como si se pulsara la X: así el motor guarda la partida antes de salir. */
-function askToClose(child: ChildProcess): void {
-  if (child.exitCode !== null || child.pid === undefined) return;
-  if (process.platform === 'win32') execFile('taskkill', ['/PID', String(child.pid)], () => {}); // sin /F: solo lo pide
-  else child.kill('SIGTERM');
-}
-
 function openApp(player: 'A' | 'B', args: string[]): { child: ChildProcess; closed: Promise<void> } {
-  const electron = createRequire(join(desktop, 'package.json'))('electron') as unknown as string; // en Node, la ruta del ejecutable
-  const child = spawn(electron, [desktop, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(electronPath(), [desktop, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
   for (const stream of [child.stdout, child.stderr]) createInterface({ input: stream }).on('line', (line) => line.trim() && console.log(`[${player}] ${line}`));
   const closed = new Promise<void>((done) => {
     child.on('error', (err) => {
@@ -59,9 +49,7 @@ async function main(options: CoopOptions): Promise<void> {
     return { player, dataDir, rom };
   });
 
-  console.log('Compilando la app…');
-  const built = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'build.mjs'], { cwd: desktop, stdio: 'inherit' });
-  if (built.status !== 0) throw new Error('La app no compila');
+  buildApp();
 
   const server = await startLocalServer();
   console.log(`[salas] Servidor local en ${server.url}. Cierra las dos ventanas o pulsa Ctrl+C para acabar.`);
