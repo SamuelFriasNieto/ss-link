@@ -16,7 +16,7 @@ export type TestOrder =
   | { op: 'record'; offset?: number }
   | { op: 'info' | 'details' }
   | { op: 'opponents' | 'where' | 'tasks' | 'save' | 'code' }
-  | { op: 'travel'; map: number; x: number; y: number; facing: number }
+  | { op: 'travel'; map: number; x: number; y: number; height?: number; facing: number }
   | { op: 'unbeat' | 'beaten'; trainers: number[] }
   | { op: 'badges'; bits: number }
   | { op: 'rename'; money: number }

@@ -59,6 +59,10 @@ type Companion = Tile & {
   /** Los rivales de un combate suelto que hay en la misma escena antes del de acompañante. */
   first?: readonly number[];
 };
+/** Un miembro de la Liga. `early`: su marca se pone antes del combate. */
+type Seat = Tile & { height?: number; who: string; seat: string };
+/** `next`: los que retan después sin volver a mandar al jugador. `variables` y `flags`: las que hay que poner para que rete, y para que no haya personajes de otro momento. `hall`: el Salón de la Fama, si se pasa por él. `stops`: por qué la prueba acaba con el combate. */
+type Champion = Seat & { hall?: number; next?: { seat: string; who: string }[]; variables?: [id: number, value: number][]; flags?: number[]; cleared?: boolean; stops?: string };
 export interface TestData {
   program: string;
   /**
@@ -100,8 +104,10 @@ export interface TestData {
     companion: Role<Companion>;
     secondCompanion: Role<Companion>;
     /** Donde empieza la escena de la sala, que lleva al jugador hasta el miembro. `who`: su nombre en español. */
-    league: Role<Tile & { who: string; seat: string; flag: number; door: number }>;
+    league: Role<Seat & { flag: number; door?: number; early?: boolean }>;
     /** Abajo del sitio en el que reta: se llega andando hacia arriba. */
-    champion: Role<Tile & { who: string; seat: string; hall: number }>;
+    champion: Role<Champion>;
+    /** El de las veces siguientes, si es otro. */
+    laterChampion?: Role<Champion>;
   };
 }

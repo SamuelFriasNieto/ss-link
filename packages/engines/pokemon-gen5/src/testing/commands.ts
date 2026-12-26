@@ -2,14 +2,14 @@
 // llevar al jugador ante un entrenador y mirar qué ha quedado en la partida. El equipo se cambia en la memoria, sin llamar al
 // juego. Lo de los combates en pareja aún no está.
 import { type CapabilityRegistry, type Emulator, type EngineMatch, isUnavailable, type Memory } from '@ss-link/core';
-import { baseStats, decodePartyPk5, editPartyPk5, encodePartyPk5, MON_AT, moveName, type PartyMon, PK5_PARTY_SIZE, STORY } from '@ss-link/family-pokemon';
+import { baseStats, decodePartyPk5, DUO_BATTLE, editPartyPk5, encodePartyPk5, MON_AT, moveName, type PartyMon, PK5_PARTY_SIZE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, GameCaller } from '@ss-link/system-nds';
 import { blockAt } from '../duo-battle/duel';
 import { FIXED } from '../duo-battle/functions';
 import { boxAt } from '../duo-battle/program';
 import { program } from '../game';
 import { saveAt } from '../readers';
-import { fieldOf, travelTo, versionOf } from './travel';
+import { fieldOf, type Place, travelTo, versionOf } from './travel';
 
 type Order = { op: string; [key: string]: unknown };
 
@@ -218,11 +218,18 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
             return [mon.species, mon.level, mon.moves[0]?.id];
           });
         });
+      /** Si es el compañero que lucha desde su propio combate (ADR 0057): el que se une desde el mapa no tiene guion. */
+      case 'scripted': {
+        const block = blockAt(word)!;
+        const { side } = capabilities.get(DUO_BATTLE) as unknown as { side: number };
+        return side === 1 && word(word(block + boxAt('data')) + 0x14) !== 0 ? 1 : 0;
+      }
+      case 'friends': return field()?.characters.filter((c) => c.uid >= 232 && c.uid <= 238).map((c) => ({ id: c.uid, x: c.x, z: c.z })) ?? null;
       /** El escenario y la música. */
       case 'intro': return Buffer.from(read(setup() + 8, 20)).toString('hex');
       case 'travel': {
-        const { map, x, y, facing } = o as unknown as { map: number; x: number; y: number; facing: number };
-        if (!travelTo(emu, gamePointer, { map, x, y, facing })) throw new Error('El jugador no ha llegado al otro mapa');
+        const { map, x, y, height, facing } = o as unknown as Place;
+        if (!travelTo(emu, gamePointer, { map, x, y, height, facing })) throw new Error('El jugador no ha llegado al otro mapa');
         return null;
       }
       case 'where': {

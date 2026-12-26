@@ -411,3 +411,75 @@ describe('la dificultad (ADR 0047)', () => {
     expect([a.duel.challenge(), a.box('phase')]).toEqual([null, 2]);
   });
 });
+
+describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
+  const beside = () => {
+    a.challenge(228);
+    b.challenge(563);
+    run(2);
+    const lead = a.duel.challenge()!;
+    a.duel.fightTogether(); // lo que llega antes a un juego que aún no lucha se pierde: en la app, espera a que este esté listo
+    b.duel.fightBeside(lead);
+    run(60);
+  };
+
+  test('el reto dice quién es, y si la partida ya la ha ganado', () => {
+    b.at(140, [2400]);
+    a.challenge(228);
+    b.challenge(563);
+    run(1);
+    expect(a.duel.challenge()).toEqual({ trainers: [228], names: ['T228'], seat: 'league-shauntal' });
+    expect(b.duel.challenge()).toEqual({ trainers: [563], names: ['T563'], seat: 'league-shauntal', cleared: true });
+  });
+
+  test('los que quedan por delante salen de la partida', () => {
+    expect(a.duel.ahead()).toEqual([]);
+    a.at(140, [2410, 2411, 2412], { 0x40b6: 5 });
+    expect(a.duel.ahead()).toEqual(['league-shauntal', 'league-ghetsis']);
+  });
+
+  test('el compañero lucha desde su propio combate, contra los del retado, y lo que decide su guion no se toca', () => {
+    beside();
+    for (const game of [a, b]) {
+      expect(game.duel.phase()).toBe('fighting');
+      expect(game.box('phase')).toBe(3);
+      expect(game.side(1).map((m) => m.level)).toEqual([48, 48]);
+    }
+    expect(b.calls.some((c) => c.func === C.trainerEvent)).toBe(false);
+    expect(b.calls.find((c) => c.func === C.fillDuo)!.args[4]).toBe(2);
+    expect(b.fake.u32(0x02260100 + 0x14)).toBe(1); // al perder decide su guion
+    a.finish(1, [[2, 0, 100]]);
+    b.finish(2);
+    run(40);
+    expect(b.setup(0x8c)).toBe(1);
+    expect(b.duel.outcome()).toMatchObject({ result: 'won', trainers: [228], exp: [{ exp: 100 }] });
+  });
+
+  test('si el retado se va, antes o a mitad, su combate vuelve a como estaba y lo pelea a solas', () => {
+    a.challenge(228);
+    b.challenge(563);
+    run(2);
+    b.duel.fightBeside(a.duel.challenge()!);
+    run(3);
+    b.duel.partnerGone();
+    b.frame();
+    expect(b.box('phase')).toBe(2);
+    expect(b.side(1).map((m) => m.level)).toEqual([71, 71]);
+    expect(b.duel.outcome()!.result).toBe('void');
+  });
+
+  test('a mitad del combate, también', () => {
+    beside();
+    b.duel.partnerGone();
+    b.frame();
+    expect(b.box('phase')).toBe(2);
+    expect(b.side(1).map((m) => m.level)).toEqual([71, 71]);
+  });
+
+  test('un combate que no se puede cargar no se acepta', () => {
+    b.challenge(563);
+    run(1);
+    b.duel.fightBeside({ trainers: [9999], names: [''], seat: 'league-shauntal' });
+    expect(b.duel.phase()).toBe('challenged');
+  });
+});

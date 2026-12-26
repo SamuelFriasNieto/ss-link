@@ -9,10 +9,12 @@ import { CALLER_SIZE, freeMemory, inRam } from '@ss-link/system-nds';
 import { BLOCK_SIZE as EXP_SIZE } from '../exp/code';
 import type { PairHook } from '../exp/exp';
 import { program as game } from '../game';
+import { LEAGUE } from '../games/bw/league';
 import type { Field as MapField } from '../overworld/field';
 import { ROOM_SIZE } from '../overworld/room';
 import { BOSSES, extrasFor, type Previous } from './difficulty';
 import type { DuoCode } from './functions';
+import { aheadOf, type Progress, seatOf } from './league';
 import { BLOCK_SIZE, buildProgram, type Field, LOG_ENTRY, LOG_MAX, MARK, MAX_ARGS, PATIENCE, PHASE, type Program, QUEUE_SIZE, ROW, STAMP_AT, SYNC } from './program';
 import { spareFor, type TrainerTeam } from './trainers';
 import { type End, endPacket, type Gain, type Hello, helloPacket, isOrder, isSafe, OURS, PARTY_SIZE, prizePacket, readEnd, readHello, readOut, readPrize, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
@@ -191,12 +193,39 @@ export class Duel implements DuoBattle {
     this.begin('fighting', 0, this.asChallenged(settings, partnerLevel));
   }
 
+  /** Los dos ante el mismo miembro de la Liga (ADR 0057): decide el juego de la pareja, y este lucha desde su propio combate. */
+  fightBeside(lead: DuoChallenge): void {
+    if (this.state !== 'challenged' || !this.held() || !this.canLoad(lead)) return;
+    this.current = lead;
+    this.begin('joining', 1, this.asBeside());
+  }
+
+  ahead(): string[] {
+    const progress = this.progress();
+    return progress ? aheadOf(LEAGUE, progress) : [];
+  }
+
+  /** Cómo va la partida en la Liga, o null si no la hay. */
+  private progress(): Progress | null {
+    const [save, live] = [this.deps.save(), this.u32(this.deps.gamePointer)];
+    if (save === null || !inRam(live)) return null;
+    const { at, first } = game.story.vars;
+    return {
+      map: this.u32(live + game.location),
+      busy: this.deps.field()?.busy !== false,
+      flag: (id) => ((this.u32(save + game.save.flags + (id >> 5) * 4) >>> (id & 31)) & 1) === 1,
+      variable: (id) => this.u16(save + at + 2 * (id - first)),
+    };
+  }
+
+  /** Lo manda el otro: un número fuera de la tabla haría que el juego leyera fuera de su archivo. */
+  private canLoad({ wild, trainers }: DuoChallenge): boolean {
+    const teams = typeof this.rom === 'object' ? this.rom?.teams : null;
+    return !wild && !!teams && trainers.length >= 1 && trainers.length <= 2 && trainers.every((t) => (teams[t]?.mons.length ?? 0) > 0);
+  }
+
   join(challenge: DuoChallenge): void {
-    if (this.state !== 'idle' || this.available() !== true || this.inBattle() || typeof this.rom !== 'object' || !this.rom) return;
-    // Lo manda el otro: un número fuera de la tabla haría que el juego leyera fuera de su archivo.
-    const { teams } = this.rom;
-    const { trainers } = challenge;
-    if (challenge.wild || trainers.length < 1 || trainers.length > 2 || !trainers.every((t) => (teams[t]?.mons.length ?? 0) > 0)) return;
+    if (this.state !== 'idle' || this.available() !== true || this.inBattle() || !this.canLoad(challenge)) return;
     this.current = challenge;
     this.begin('joining', 1, this.asPartner());
   }
@@ -382,7 +411,7 @@ export class Duel implements DuoBattle {
   }
 
   /**
-   * Se vuelve al momento de antes: el compañero, a su mapa; el retado, a tener su combate retenido, y lo pelea a solas. Si aún
+   * Se vuelve al momento de antes: quien se unió, a su mapa; quien tenía su combate retenido, a tenerlo, y lo pelea a solas. Si aún
    * no se había llegado a ese momento, no hay nada que deshacer.
    */
   private giveUp(): void {
@@ -393,7 +422,7 @@ export class Duel implements DuoBattle {
     this.lost = false;
     this.linked = false;
     const { current } = this;
-    const waiting = this.side === 0 && this.held();
+    const waiting = this.held();
     if (this.program && !(waiting && this.soloActive())) this.box('phase', waiting ? PHASE.alone : PHASE.idle);
     this.finish('void');
     if (!waiting || !this.soloActive()) return;
@@ -408,7 +437,9 @@ export class Duel implements DuoBattle {
     const { teams, names } = this.ready();
     // En un triple o en un rotatorio no hay sitio para otro jugador. Y los que el juego deja perder, los primeros, son de uno.
     if (this.u32(setup + SETUP.rule) > RULE.double || this.u32(this.box('data') + EVENT_DATA.staysOnLoss) !== 0 || trainers.length === 0 || !trainers.every((id) => teams[id]?.mons.length)) return void this.box('phase', PHASE.alone);
-    this.current = { trainers, names: trainers.map((id) => names[id] ?? '') };
+    const seat = seatOf(LEAGUE, trainers);
+    const shared = seat && { seat, ...(this.progress()?.flag(LEAGUE.cleared) ? { cleared: true } : {}) };
+    this.current = { trainers, names: trainers.map((id) => names[id] ?? ''), ...shared };
     this.state = 'challenged';
   }
 
@@ -497,6 +528,18 @@ export class Duel implements DuoBattle {
       if (this.now() > giveUpAt) throw new GaveUp();
       yield;
     }
+    yield* this.follows();
+  }
+
+  /** El compañero que también esperaba ante ese miembro de la Liga: su propio combate, y su guion sigue con lo que pase. */
+  private *asBeside(): Script {
+    this.wayBack = this.deps.memory.checkpoint();
+    if (!this.wayBack) throw new GaveUp();
+    yield* this.follows();
+  }
+
+  /** El combate retenido del compañero pasa a ser el del retado. */
+  private *follows(): Script {
     this.state = 'fighting';
     yield; // quien lleva los paquetes lo ve ahora, y prepara por dónde mandarlos
     this.outbox.push(helloPacket(1, { ...this.deps.exp.mine(), scene: new Uint8Array(SETUP.sceneSize + SETUP.musicSize) }));

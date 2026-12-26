@@ -134,8 +134,8 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 const isReason = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80 && withoutHidden(x) === x;
 const isBattleId = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}$/.test(x);
 const isSeat = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]{1,16}$/.test(x);
-/** Como mucho, los cinco de la Liga. */
-const MAX_AHEAD = 5;
+/** Como mucho, los de la Liga: en Blanco y Negro, el Alto Mando, N y Ghechis. */
+const MAX_AHEAD = 6;
 const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x10000;
 const isPacket = (x: unknown): x is WirePacket =>
   Array.isArray(x) && x.length === 3 && (x[0] === 0 || x[0] === 1) && isCount(x[1]) && x[1] < 0x100 && typeof x[2] === 'string' && x[2].length <= Math.ceil(MAX_PACKET_BYTES / 3) * 4 && BASE64.test(x[2]);

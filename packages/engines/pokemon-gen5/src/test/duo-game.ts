@@ -29,6 +29,9 @@ export const team = (trainerClass: number, ...levels: number[]): TrainerTeam => 
 /** Los entrenadores que hay: el 1, con uno; el 2, con tres; el 3 y el 4, con dos; el 5, de la clase del 1, para prestar; y dos combates de N, que es un jefe. */
 export const TEAMS: (TrainerTeam | null)[] = [null, team(1, 10), team(2, 11, 12, 13), team(3, 9, 9), team(3, 8, 8), { trainerClass: 1, moves: false, mons: [{ species: 519, level: 10, form: 0 }] }];
 TEAMS[64] = { trainerClass: 6, moves: true, mons: [{ species: 509, level: 7, form: 0 }] };
+/** Anís, la de siempre y la de la revancha. */
+TEAMS[228] = team(5, 48, 48);
+TEAMS[563] = team(5, 71, 71);
 TEAMS[65] = { trainerClass: 6, moves: false, mons: [519, 535, 643].map((species) => ({ species, level: 13, form: 0 })) };
 /** Los que evolucionan de otro. */
 const PREVIOUS = new Map([[535, { species: 534, level: 12 }]]);
@@ -106,6 +109,16 @@ export class DuoGame {
     this.fake.w32(EVENT_DATA + 8, SETUP);
     this.foes(1, first);
     this.foes(3, second);
+  }
+
+  /** Dónde está la partida, con esas marcas y variables. */
+  at(map: number, flags: number[] = [], variables: Record<number, number> = {}): void {
+    this.fake.w32(GAME + program.location, map);
+    for (const id of flags) {
+      const byte = SAVE + program.save.flags + (id >> 3);
+      this.fake.put(byte, [this.fake.bytes(byte, 1)[0] | (1 << (id & 7))]);
+    }
+    for (const [id, value] of Object.entries(variables)) this.fake.put(SAVE + program.story.vars.at + 2 * (Number(id) - program.story.vars.first), [value, 0]);
   }
 
   /** Un entrenador, o dos, retan al jugador: el código retiene el combate. */

@@ -12,7 +12,6 @@ import { loadVersions } from './versions';
 // declara aquí con su motivo, y la herramienta que lo usa lo dice en vez de fallar. Al hacer cada capacidad, se cambia su
 // motivo por la ayuda.
 const absent = (what: string) => ({ ausente: `todavía no están hechos ${what} de Blanco y Negro` });
-const pair = absent('los combates en pareja');
 
 const battles = absent('los combates');
 const map = absent('los cambios en el mapa');
@@ -191,7 +190,7 @@ export const testData = (match: EngineMatch) => {
     VARS: program.story.vars.at,
     FLAGS: program.save.flags,
     NOWHERE: 0,
-    clear: 0,
+    clear: 2400,
     linkRecord: absent('los retos entre amigos'),
     grass: absent('los salvajes en pareja'),
     roles: {
@@ -205,8 +204,12 @@ export const testData = (match: EngineMatch) => {
       /** Cheren, en la Ruta 5, donde antes lucha contra ti, y en la Cueva Manantial, donde antes hay un recluta suelto. */
       companion: { map: 329, x: 373, y: 438, walk: 'LEFT', facing: 2, variable: 0x4093, value: 1, won: 2, before: [], flags: [], clear: [566, 567, 568], trainers: [401, 402], first: [91] },
       secondCompanion: { map: 324, x: 26, y: 5, walk: 'LEFT', facing: 2, variable: 0x4095, value: 3, won: 4, lost: 2, before: [], flags: [], clear: [574], trainers: [62, 63], first: [294] },
-      league: pair,
-      champion: pair,
+      /** Anís, que ya habla al llegar delante de ella. Su marca se pone al hablarle, y la borra la entrada de la Liga. */
+      league: { map: 140, x: 15, y: 9, height: 14, who: 'Anís', seat: 'league-shauntal', flag: 2409, early: true },
+      /** El final de la primera vez: N reta al subir por su sala, y después, Ghechis. */
+      champion: { map: 278, x: 16, y: 44, who: 'N', seat: 'league-n', next: [{ seat: 'league-ghetsis', who: 'Ghechis' }], variables: [[0x40b6, 3], [0x40a2, 1]] as [number, number][] },
+      /** Mirto, con la Liga ya ganada. */
+      laterChampion: { map: 144, x: 16, y: 13, who: 'Mirto', seat: 'league-alder', cleared: true, flags: [595, 596, 600], stops: 'en la partida fabricada, el juego no pasa de la plataforma del Salón, tampoco sin la app', variables: [[0x40a2, 3]] as [number, number][] },
     },
   };
 };
