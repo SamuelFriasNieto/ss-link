@@ -201,6 +201,7 @@ async function main(): Promise<void> {
       default: return commands.obey(o);
     }
   };
+  process.on('disconnect', () => process.exit(0)); // quien lo mueve ya no está
   process.on('message', ({ id: n, order }: { id: number; order: Order }) => {
     let answer: Answer;
     try {
