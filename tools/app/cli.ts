@@ -151,9 +151,8 @@ async function ready(port: number): Promise<void> {
 }
 
 /** Quita lo que dejara una que se quedó sin su proceso: primero cierra sus ventanas, que tienen la carpeta en uso. */
-async function clearLost(): Promise<boolean> {
-  const lost = lostSession(files);
-  for (const { port } of lost?.players ?? [])
+async function clearLost(): Promise<void> {
+  for (const { port } of lostSession(files)?.players ?? [])
     try {
       const window = await AppWindow.connect(port);
       await window.quit().catch(() => undefined); // se cierra sin llegar a contestar
@@ -166,11 +165,11 @@ async function clearLost(): Promise<boolean> {
   } catch (err) {
     throw new Error(`Una app que se cerró mal sigue usando ${files.dir}: cierra su ventana y repite`, { cause: err });
   }
-  return lost !== null;
 }
 
 async function close(): Promise<void> {
-  if (await (openSession(files) ? false : clearLost())) {
+  if (lostSession(files)) {
+    await clearLost();
     console.log('La app se había quedado sin su proceso: cerrada, y sus copias borradas');
     return;
   }
