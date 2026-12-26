@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.10.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* **desktop:** image filters in Ajustes › Vídeo (smooth, xBRZ and LCD) ([#371](https://github.com/SamuelFriasNieto/ss-link/issues/371)) ([ba1dfe4](https://github.com/SamuelFriasNieto/ss-link/commit/ba1dfe4caf19e2c32bb361f934344e1f153db2af))
+* **desktop:** sharper 3D graphics, with a 2x or 3x resolution option in Ajustes › Vídeo ([#378](https://github.com/SamuelFriasNieto/ss-link/issues/378)) ([f291315](https://github.com/SamuelFriasNieto/ss-link/commit/f2913155edec40f1721485f24dfc32d11fe63ad7))
+* **friend-panel:** with a friend on another generation, show only their game and that you can chat ([#383](https://github.com/SamuelFriasNieto/ss-link/issues/383)) ([e441800](https://github.com/SamuelFriasNieto/ss-link/commit/e441800d85f77bc52bc5f43b367069aa77fc5ecf))
+* **instant-text:** opción para que los textos del juego salgan al instante ([6ce3031](https://github.com/SamuelFriasNieto/ss-link/commit/6ce3031bd4ced72d2d84562ff6df849707009271))
+* **instant-text:** opción para que los textos del juego salgan al instante ([faaa84b](https://github.com/SamuelFriasNieto/ss-link/commit/faaa84b9e671ef9853a805c7e5bf7f0692f3bf9d))
+* **pokemon-gen4:** en pareja, un entrenador solo ocupa el lado vacío con los que le quedan ([af30f50](https://github.com/SamuelFriasNieto/ss-link/commit/af30f50127aa940e521991a6d8112993514ae4fd))
+* **pokemon-gen4:** en pareja, un entrenador solo ocupa el lado vacío con los que le quedan ([e091603](https://github.com/SamuelFriasNieto/ss-link/commit/e091603ddeba1e8d7a1630a1c930b0ffe58e10e1))
+* **pokemon-gen5:** battle trainers and the League with your partner in Black and White ([#386](https://github.com/SamuelFriasNieto/ss-link/issues/386)) ([eb034cd](https://github.com/SamuelFriasNieto/ss-link/commit/eb034cdefab75cb3bad199f9562e4bdb463f6f8b))
+* **pokemon-gen5:** Black and White get normal-speed sound, wide view and instant text ([#368](https://github.com/SamuelFriasNieto/ss-link/issues/368)) ([bd3f973](https://github.com/SamuelFriasNieto/ss-link/commit/bd3f9731e326b9151b4083ef118ccb5dd212484c))
+* **pokemon-gen5:** Black and White show Pokémon icons, level-up moves and the current battle ([#366](https://github.com/SamuelFriasNieto/ss-link/issues/366)) ([d8f2dc8](https://github.com/SamuelFriasNieto/ss-link/commit/d8f2dc8f2707565eee53b0223808f926243dbe8e))
+* **pokemon-gen5:** Black and White show the game's own names and where each friend is ([#365](https://github.com/SamuelFriasNieto/ss-link/issues/365)) ([5140936](https://github.com/SamuelFriasNieto/ss-link/commit/51409365fe767c7588244940be9f14b8000c48fb))
+* **pokemon-gen5:** Black and White show wild Pokémon by season and the items on each map ([#367](https://github.com/SamuelFriasNieto/ss-link/issues/367)) ([cc37085](https://github.com/SamuelFriasNieto/ss-link/commit/cc3708503c3475482cea5ca37a47bec8de45ab4a))
+* **pokemon-gen5:** Blanco y Negro, con el equipo, la posición y la Pokédex ([#363](https://github.com/SamuelFriasNieto/ss-link/issues/363)) ([dad8afd](https://github.com/SamuelFriasNieto/ss-link/commit/dad8afde2c3fd8643cfdebc6b8796841634332f3))
+* **pokemon-gen5:** friends on the map in Black and White ([#372](https://github.com/SamuelFriasNieto/ss-link/issues/372)) ([bb53b7b](https://github.com/SamuelFriasNieto/ss-link/commit/bb53b7b38674781b4d6ab5df1e269a8461fff8a1))
+* **pokemon-gen5:** heal your team and constant Repel in Black and White ([#377](https://github.com/SamuelFriasNieto/ss-link/issues/377)) ([e3c290d](https://github.com/SamuelFriasNieto/ss-link/commit/e3c290d2cf2c69019b7189904f220853f31f9c30))
+* **pokemon-gen5:** share experience with the rest of the team and level cap in Black and White ([#385](https://github.com/SamuelFriasNieto/ss-link/issues/385)) ([98bec83](https://github.com/SamuelFriasNieto/ss-link/commit/98bec8319acc7a9293c349f72877b9ffd6064072))
+* **pokemon-gen5:** shared story in Black and White ([#382](https://github.com/SamuelFriasNieto/ss-link/issues/382)) ([cadb78d](https://github.com/SamuelFriasNieto/ss-link/commit/cadb78da0cb733aaf789e601b76f9e719185db8f))
+* **pokemon-gen5:** talk to a friend on the map in Black and White ([#376](https://github.com/SamuelFriasNieto/ss-link/issues/376)) ([e6357fe](https://github.com/SamuelFriasNieto/ss-link/commit/e6357fe0e0f74d0a3855d03ed6a1ed4d85d9d21f))
+* **pokemon-gen5:** wild battles with your partner in Black and White ([#387](https://github.com/SamuelFriasNieto/ss-link/issues/387)) ([4b57ed4](https://github.com/SamuelFriasNieto/ss-link/commit/4b57ed4865f219e77f69148f5644a8a499bba660))
+* **pokemon:** la familia admite la 5.ª generación ([#353](https://github.com/SamuelFriasNieto/ss-link/issues/353)) ([a218168](https://github.com/SamuelFriasNieto/ss-link/commit/a218168c2061e8960d1a8066873a717d8f243dd8))
+* **tools:** drive the desktop app from the terminal without restarting it ([#389](https://github.com/SamuelFriasNieto/ss-link/issues/389)) ([#390](https://github.com/SamuelFriasNieto/ss-link/issues/390)) ([e3cf6f0](https://github.com/SamuelFriasNieto/ss-link/commit/e3cf6f02ef504c73e431789515cbb6e629547400))
+
+
+### Bug fixes
+
+* **amigos:** andar con uno o dos Pokémon ya no llena la sala de mensajes ([872d115](https://github.com/SamuelFriasNieto/ss-link/commit/872d115f5c623efbaf39e5efa424bfead1fb8a7d))
+* **amigos:** andar con uno o dos Pokémon ya no llena la sala de mensajes ([67d90fd](https://github.com/SamuelFriasNieto/ss-link/commit/67d90fd11d8f861f3848f4976cdbb2f63f815544))
+* **duo-battle:** ganar en pareja sin nadie en pie ya no deja el juego en negro ([46de8fe](https://github.com/SamuelFriasNieto/ss-link/commit/46de8fe6dd8c8398dc9ec99a73e0f2954333f351))
+* **duo-battle:** ganar en pareja sin nadie en pie ya no deja el juego en negro ([4d3edf0](https://github.com/SamuelFriasNieto/ss-link/commit/4d3edf067c1673efcd59084b20a7411c3bc77b3f))
+* **nds:** keep Pokémon cries at normal speed in Black and White ([#381](https://github.com/SamuelFriasNieto/ss-link/issues/381)) ([ca56165](https://github.com/SamuelFriasNieto/ss-link/commit/ca56165a08a3360a849c855242a355aeef711bd1))
+
 ## [0.9.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 
