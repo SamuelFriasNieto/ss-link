@@ -622,6 +622,17 @@ describe('los salvajes en pareja', () => {
     expect(a.box('caught')).toBe(0);
   });
 
+  test('el resultado es el del retado, aunque la copia del compañero diga otra cosa', () => {
+    for (const other of [0, 2, 5] as const) {
+      joined();
+      a.finish(1, [], 0);
+      b.finish(other, [], 0);
+      run(40);
+      const { result, caught } = b.duel.outcome()!;
+      expect([b.setup(0x8c), result, caught], `${other}`).toEqual([1, 'won', undefined]);
+    }
+  });
+
   const spent = (game: DuoGame) => game.calls.filter((c) => c.func === C.removeItem).map((c) => c.args.slice(0, 3));
 
   test('cada Ball que lanza el compañero la gasta su juego, capture o no', () => {

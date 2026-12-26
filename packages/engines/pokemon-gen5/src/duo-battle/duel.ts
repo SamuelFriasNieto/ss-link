@@ -40,7 +40,7 @@ const SETUP = { type: 0x00, rule: 0x04, scene: 0x08, sceneSize: 16, music: 0x18,
 const WILD_TYPE = 0;
 /** Cuántos luchan a la vez por lado: 1, 2, 3, o 3 en rotación. */
 const RULE = { single: 0, double: 1 };
-const RESULT = { none: 0, won: 1, lost: 2, caught: 5 };
+const RESULT = { none: 0, won: 1, lost: 2, fled: 3, caught: 5 };
 /** Un evento: el que lo ha abierto, su función, su paso y sus datos; y en los de un combate, si al perder decide el guion. */
 const EVENT = { parent: 0x00, func: 0x04, step: 0x08, data: 0x0c };
 const EVENT_DATA = { setup: 0x08, scripted: 0x14, staysOnLoss: 0x18 };
@@ -202,7 +202,7 @@ export class Duel implements DuoBattle {
 
   fightAlone(): void {
     if (this.state !== 'challenged') return;
-    if (this.soloActive() && this.held()) return this.toughen();
+    if (this.soloActive() && this.held() && !this.current?.wild) return this.toughen();
     this.box('phase', PHASE.alone);
     this.reset();
   }
@@ -803,7 +803,9 @@ export class Duel implements DuoBattle {
     } else {
       end = yield* this.until(() => this.end, END_MS);
       yield* this.spend();
-      if (!wild || !end.won) this.w32(setup + SETUP.result, end.won ? RESULT.won : RESULT.lost);
+      // Lo que diga su copia del combate no vale, y menos una captura o una derrota que no ha habido. Huir sí acaba distinto que ganar.
+      const fled = wild && end.won && this.u32(setup + SETUP.result) === RESULT.fled;
+      if (!fled) this.w32(setup + SETUP.result, end.won ? RESULT.won : RESULT.lost);
       if (wild && end.won) caught = this.keepCaught(setup, wild);
       // Su juego no sabía que había perdido, y le tenía preparado el premio: con el signo cambiado, lo que se pierde.
       if (!end.won) this.w32(setup + SETUP.prize, -this.loss());
