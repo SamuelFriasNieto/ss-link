@@ -39,6 +39,26 @@ Contra Pegaso con `Harder`, tu primer Pokémon, reforzado solo en la memoria, tu
 
 **Hace falta un rival que no saque en orden.** Con el sabio Nico (tres Pokémon, en orden) aciertan muchos bytes que no son: `+0x21AB` pasó esa prueba y luego se quedaba en el segundo (#128). Para otro juego hace falta, además, un motor que sepa encontrar el combate (`findBattlePointer`) y su guion para llegar a un entrenador.
 
+## Esperar en vez de contar fotogramas
+
+Lo que tarda el juego en llegar a un sitio cambia con la partida y el idioma, y una pulsación de más acaba en otro menú. En un plan de `headless`, `until` juega hasta que se cumple una condición, según lo que lee el motor:
+
+```json
+[
+  {"until": "map", "press": "A"},
+  {"until": "battle", "press": "LEFT,RIGHT", "max": 5000},
+  {"until": "battle-end", "press": "A", "max": 15000},
+  {"until": "map", "press": "B"},
+  {"shot": "fin"}
+]
+```
+
+- **Condiciones**: `map` (el personaje está en el mapa y responde: sin diálogos, menús ni puertas), `map:33` (en ese mapa), `other-map` (en uno distinto del de ahora), `at:33,120,45` (mapa y casilla), `battle` y `battle-end`.
+- **`press`** es opcional y se repite mientras espera. La coma alterna (`LEFT,RIGHT`, para pasear por la hierba) y `+` pulsa a la vez (`B+LEFT`). En cuanto se cumple la condición deja de pulsar. `frames` (6, o 24 al andar) y `after` (20) son lo que dura cada pulsación y su pausa.
+- **`max`** (3600, un minuto de juego) corta la espera: la herramienta falla y deja una captura `parado-<paso>` con lo que lee el motor.
+
+El primer paso del ejemplo entra en cualquier partida ya empezada, así que no hace falta calcular el arranque. Las demás herramientas que admiten un plan no conocen `until` y lo rechazan.
+
 ## Partidas para las pruebas
 
 Usa copias de partidas pasadas la introducción. Las herramientas preparan en memoria el equipo, la posición y el progreso que necesitan. En `duo-battle` las dos ROMs deben ser del mismo programa. En `story` y `overworld` se simula al compañero y se puede comprobar la compatibilidad con otra ROM usando `--rom-b <rom>`. Para comprobar las escenas de historia, ejecuta `pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav>`.

@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'vitest';
+import { parseCondition, type Reading, runUntil } from './until';
+
+const reading = (r: Partial<Reading> = {}): Reading => ({ free: false, battle: false, place: null, ...r });
+const at = (mapId: number, x = 0, y = 0) => ({ mapId, x, y });
+
+/** Un juego de mentira: `states[fotograma]` dice desde cuándo se lee cada cosa. Apunta lo que se pulsa. */
+function game(states: Record<number, Reading>) {
+  let frame = 0;
+  let holding = '';
+  const pressed: { frame: number; buttons: string[] }[] = [];
+  const io = {
+    read: () => states[Math.max(...Object.keys(states).map(Number).filter((f) => f <= frame))],
+    run(frames: number, buttons: string[]) {
+      if (buttons.length && buttons.join() !== holding) pressed.push({ frame, buttons });
+      holding = buttons.join();
+      frame += frames;
+    },
+  };
+  return { io, pressed, frame: () => frame };
+}
+const until = (condition: string, max = 1000, keys: string[][] = []) => ({ condition: parseCondition(condition), keys, frames: 6, after: 20, max });
+
+describe('parseCondition', () => {
+  test('entiende cada condición', () => {
+    expect(parseCondition('map')).toEqual({ kind: 'map' });
+    expect(parseCondition('battle')).toEqual({ kind: 'battle' });
+    expect(parseCondition('battle-end')).toEqual({ kind: 'battle-end' });
+    expect(parseCondition('other-map')).toEqual({ kind: 'other-map' });
+    expect(parseCondition('map:33')).toEqual({ kind: 'map', mapId: 33 });
+    expect(parseCondition('at:33,120,45')).toEqual({ kind: 'at', mapId: 33, x: 120, y: 45 });
+  });
+
+  test('rechaza lo que no conoce, diciendo lo que vale', () => {
+    for (const bad of ['mapa', 'map:', 'map:x', 'at:1,2', 'at:1,2,3,4', '', 'battle:3']) expect(() => parseCondition(bad), bad).toThrow(/battle-end/);
+  });
+});
+
+describe('runUntil', () => {
+  test('pulsa hasta que el personaje responde, y ahí deja de pulsar', async () => {
+    const g = game({ 0: reading(), 200: reading({ free: true, place: at(1) }) });
+    await runUntil(until('map', 1000, [['A']]), g.io);
+    expect(g.pressed.length).toBeGreaterThan(3);
+    expect(g.pressed.every((p) => p.frame < 200)).toBe(true);
+    expect(g.frame()).toBeLessThan(280);
+  });
+
+  test('un momento suelto no cuenta: tiene que mantenerse', async () => {
+    const g = game({ 0: reading(), 40: reading({ free: true, place: at(1) }), 50: reading(), 300: reading({ free: true, place: at(1) }) });
+    await runUntil(until('map'), g.io);
+    expect(g.frame()).toBeGreaterThan(300);
+  });
+
+  test('alterna las teclas', async () => {
+    const g = game({ 0: reading({ free: true, place: at(1) }), 150: reading({ battle: true }) });
+    await runUntil(until('battle', 1000, [['LEFT'], ['RIGHT']]), g.io);
+    expect(g.pressed.slice(0, 4).map((p) => p.buttons[0])).toEqual(['LEFT', 'RIGHT', 'LEFT', 'RIGHT']);
+  });
+
+  test('si no llega, para en el máximo y dice qué esperaba', async () => {
+    const g = game({ 0: reading() });
+    await expect(runUntil(until('battle', 500), g.io)).rejects.toThrow(/battle.*500/);
+    expect(g.frame()).toBe(500);
+  });
+
+  test('otro mapa: distinto del de partida, y con el personaje libre', async () => {
+    const g = game({ 0: reading({ free: true, place: at(1) }), 100: reading({ place: at(2) }), 200: reading({ free: true, place: at(2) }) });
+    await runUntil(until('other-map'), g.io);
+    expect(g.frame()).toBeGreaterThan(200);
+  });
+
+  test('sin saber en qué mapa se está, no se puede esperar a otro', async () => {
+    await expect(runUntil(until('other-map'), game({ 0: reading() }).io)).rejects.toThrow(/mapa/);
+  });
+
+  test('un mapa y una casilla concretos', async () => {
+    const steps = { 0: reading({ free: true, place: at(1, 5, 5) }), 60: reading({ free: true, place: at(2, 5, 5) }), 200: reading({ free: true, place: at(2, 6, 5) }) };
+    const map = game(steps);
+    await runUntil(until('map:2'), map.io);
+    expect(map.frame()).toBeLessThan(200);
+    const tile = game(steps);
+    await runUntil(until('at:2,6,5'), tile.io);
+    expect(tile.frame()).toBeGreaterThan(200);
+  });
+
+  test('el fin del combate aguanta los huecos de lectura', async () => {
+    const g = game({ 0: reading({ battle: true }), 60: reading(), 90: reading({ battle: true }), 300: reading() });
+    await runUntil(until('battle-end'), g.io);
+    expect(g.frame()).toBeGreaterThan(300);
+  });
+
+  test('sin combate, no hay fin que esperar', async () => {
+    await expect(runUntil(until('battle-end'), game({ 0: reading() }).io)).rejects.toThrow(/combate/);
+  });
+
+  test('lo que el motor no sabe leer se dice enseguida, sin gastar el máximo', async () => {
+    const g = game({ 0: reading({ free: { reason: 'sin motor' }, battle: { reason: 'sin motor' } }) });
+    await expect(runUntil(until('map'), g.io)).rejects.toThrow(/sin motor/);
+    await expect(runUntil(until('battle'), g.io)).rejects.toThrow(/sin motor/);
+    expect(g.frame()).toBe(0);
+  });
+});
