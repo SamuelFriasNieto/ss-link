@@ -5,9 +5,8 @@ import { identifyRom, type VideoFrame } from '@ss-link/core';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { assemble, ndsSystem } from '@ss-link/system-nds';
 import { crypt, shuffle } from '../../packages/families/pokemon/src/pk45';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { testing } from '../engines';
 import { png } from '../headless/png';
@@ -169,9 +168,7 @@ export interface Step {
   frames: number;
 }
 
-const [romPath, savPath] = process.argv.slice(2);
-const work = mkdtempSync(join(tmpdir(), 'sslink-bw-'));
-process.on('exit', () => rmSync(work, { recursive: true, force: true }));
+const [romPath, savPath, work] = process.argv.slice(2);
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 const raw = (h: string) => new Uint8Array(Buffer.from(h, 'hex'));
 const words = (...v: number[]) => new Uint8Array(Uint32Array.from(v.map((x) => x >>> 0)).buffer);

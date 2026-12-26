@@ -1,4 +1,4 @@
-// Prototipo de investigación (docs/research/bw-combates.md): dos juegos, uno por proceso, en el combate de conexión de dos
+// Prototipo de investigación (docs/research/bw-combates.md, en la rama research/issue-351): dos juegos, uno por proceso, en el combate de conexión de dos
 // consolas contra dos entrenadores de Blanco y Negro, con el conector de bw-link-game.ts en lugar de la red del juego.
 // Uso: pnpm --filter @ss-link/tools exec tsx research/bw-link-battle.ts <romA> <savA> <romB> <savB> <carpeta-capturas> [opciones]
 // --caso=normal|historia|repartido|perder|irse · --entrenadores=56,498 · --nivel=20 · --equipo=2 (cuántos lleva cada uno)
@@ -7,7 +7,8 @@
 //   --bolsa=4:3,1:1 (objeto:cuántos) · --un-ps · --juntos (los dos en un equipo: no vale) · --mano=900 --a=1160:128.172 --b=1160:A (lo que
 //   hace cada uno desde ese fotograma, una tecla o un toque) · --sigue=2700 (vuelve a pulsar solo) --tecla=B
 import { type ChildProcess, fork } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Order, Places, Step } from './bw-link-game';
 
@@ -48,6 +49,7 @@ const WILD = option('salvajes', '504:5,506:6').split(',').map((w) => w.split(':'
 const ALL = 0xff;
 
 class Game {
+  private readonly work = mkdtempSync(join(tmpdir(), 'sslink-bw-'));
   private readonly child: ChildProcess;
   private next = 0;
   private readonly wait = new Map<number, { ok(v: never): void; no(e: Error): void }>();
@@ -67,7 +69,7 @@ class Game {
   step!: Step;
   inbox: string[] = [];
   constructor(readonly name: string, readonly id: number, rom: string, sav: string) {
-    this.child = fork(join(__dirname, 'bw-link-game.ts'), [rom, sav], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.BW_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
+    this.child = fork(join(__dirname, 'bw-link-game.ts'), [rom, sav, this.work], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.BW_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
     this.ready = new Promise((ok, no) => this.wait.set(0, { ok: ok as never, no }));
     this.child.on('message', (a: { id: number; result?: unknown; error?: string }) => {
       const w = this.wait.get(a.id);
@@ -93,7 +95,15 @@ class Game {
     return this.ask({ op: 'write', at, hex: b.toString('hex') });
   };
   shot = (name: string) => this.ask({ op: 'shot', file: join(shots, `${name}-${this.name}.png`) });
-  kill = () => this.child.kill();
+  /** Lo cierra y borra su carpeta, que hasta que sale tiene abierta. */
+  kill = async () => {
+    if (this.child.exitCode === null && this.child.signalCode === null) {
+      const gone = new Promise((ok) => this.child.once('exit', ok));
+      this.child.kill();
+      await gone;
+    }
+    rmSync(this.work, { recursive: true, force: true });
+  };
 }
 
 const saved = async (g: Game) => g.u32((await g.u32(g.places.save)) + 0x98);
@@ -382,7 +392,7 @@ async function main() {
     for (const g of games) console.log(`${g.name}: equipo después ${JSON.stringify(await g.ask({ op: 'party' }))}`);
     console.log(Object.fromEntries(log));
   } finally {
-    games.forEach((g) => g.kill());
+    await Promise.all(games.map((g) => g.kill()));
   }
 }
 void main().then(() => process.exit(), (e: Error) => (console.error(e.message), process.exit(1)));
