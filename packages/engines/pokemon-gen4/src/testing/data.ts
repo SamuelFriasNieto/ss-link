@@ -49,11 +49,15 @@ type Companion = Tile & {
   walk: string; facing: number;
   /** Lo que cambia el guion al ganar, de `value` a `won`: una variable o, si no la hay, una marca. */
   variable?: number; flag?: number; value: number; won: number;
+  /** Cómo la deja al perder, si la cambia. */
+  lost?: number;
   before: readonly (readonly number[])[]; flags: readonly number[]; trainers: readonly number[];
   /** Las marcas que hay que quitar para que la escena salte. */
   clear?: readonly number[];
   /** En qué mapa acaba el guion al ganar, si no es el mismo. */
   ends?: number;
+  /** Los rivales de un combate suelto que hay en la misma escena antes del de acompañante. */
+  first?: readonly number[];
 };
 export interface TestData {
   program: string;
@@ -87,7 +91,8 @@ export interface TestData {
   clear: number;
   roles: {
     approaching: Role<Trainer>;
-    single: Role<{ trainer: number }>;
+    /** `second`: otro igual de flojo, donde dos puestos con el mismo cuentan como uno. */
+    single: Role<{ trainer: number; second?: number }>;
     /** Cinco Pokémon o más. */
     many: Role<{ trainer: number }>;
     defeat: Role<{ trainer: number }>;

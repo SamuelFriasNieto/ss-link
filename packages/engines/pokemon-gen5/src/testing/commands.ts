@@ -175,6 +175,12 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       // Sin medallas, uno de otro entrenador no obedece por encima del nivel 10.
       case 'badges': return setBadges(o.bits as number);
       case 'flag': return flag(o.id as number, o.value as boolean | undefined);
+      case 'variable': {
+        const { at, first } = program.story.vars;
+        const variable = save() + at + ((o.id as number) - first) * 2;
+        if (o.value !== undefined) emu.write('main', variable, new Uint8Array(Uint16Array.of(o.value as number).buffer));
+        return new DataView(read(variable, 2).buffer).getUint16(0, true);
+      }
       case 'rename': {
         // Otra ficha, para que se note si las partidas se mezclan. El juego lleva una copia, que es la que guarda.
         const { name, trainerId } = program.story.profile;
@@ -192,11 +198,11 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return mons.forEach((raw, i) => emu.write('main', monAt(i), edit(raw, (data) => data.setUint32(MON_AT.pid, 0x14000000 + i, true))));
       }
       case 'foes': {
-        // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el del otro lado.
+        // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el otro, si son dos.
         const load = new CodeFinder(emu.read('main', { address: 0x02004000, length: 0xa0000 })!).only(fingerprint(FIXED.loadTrainer));
         if (load === null) throw new Error('No encuentro la función que carga un entrenador');
         const [at, data] = [setup(), word(word(gamePointer) + program.data)];
-        for (const [i, id] of [[1, o.trainer], [3, o.second]] as [number, number | undefined][]) if (id !== undefined) call(load, [at, data, i, at + 0x24 + i * 4, id, 4]);
+        for (const [i, id] of [[1, o.trainer], [3, o.second]] as [number, number | undefined][]) if (id !== undefined && word(at + 0x48 + i * 4) !== 0) call(load, [at, data, i, at + 0x24 + i * 4, id, 4]);
         return null;
       }
       case 'opponents':

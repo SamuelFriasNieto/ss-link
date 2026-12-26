@@ -67,7 +67,35 @@ test('sin pareja no se retiene nada', () => {
   expect(a.box('armed')).toBe(1);
 });
 
+test('un estado de mitad de un combate que ya no se lleva no impide retener el siguiente', () => {
+  a.set('phase', 4);
+  a.frame();
+  expect(a.box('phase')).toBe(0);
+});
+
 describe('juntos', () => {
+  test('al perder, el evento del compañero pasa a ser el de volver al Centro: el combate ya ha acabado', () => {
+    together(3, 4);
+    b.whitesOut = true;
+    a.finish(2);
+    b.finish(2);
+    run(20);
+    expect([b.busy, b.duel.phase(), b.duel.outcome()?.result, b.box('phase')]).toEqual([true, 'idle', 'lost', 0]);
+  });
+
+  test('la escena que sigue hablando puede traer otro combate, y también se retiene', () => {
+    together(3, 4);
+    a.talks = true;
+    a.finish(1);
+    b.finish(1);
+    run(20);
+    expect([a.duel.phase(), a.duel.outcome()?.result, b.duel.phase(), b.duel.outcome()?.result]).toEqual(['idle', 'won', 'idle', 'won']);
+    expect([a.busy, a.box('armed'), a.box('phase')]).toEqual([true, 1, 0]);
+    a.challenge(2);
+    run(2);
+    expect(a.duel.challenge()?.trainers).toEqual([2]);
+  });
+
   test('cada juego hace el mismo combate, desde su lado, con el escenario del retado', () => {
     together(3, 4);
     expect([a.duel.phase(), b.duel.phase()]).toEqual(['fighting', 'fighting']);

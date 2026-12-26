@@ -197,12 +197,13 @@ export const testData = (match: EngineMatch) => {
     roles: {
       /** Bosque Azulejo: mira hacia arriba, con Cottonee y Petilil al 13. Cada uno da un punto de esfuerzo. */
       approaching: { trainer: 501, map: 154, x: 590, y: 598, size: 2, walk: 'DOWN' as const },
-      single: { trainer: 1 },
+      single: { trainer: 1, second: 2 },
       many: { trainer: 361 },
       defeat: { trainer: 407 },
       boss: pair,
-      companion: pair,
-      secondCompanion: pair,
+      /** Cheren, en la Ruta 5, donde antes lucha contra ti, y en la Cueva Manantial, donde antes hay un recluta suelto. */
+      companion: { map: 329, x: 373, y: 438, walk: 'LEFT', facing: 2, variable: 0x4093, value: 1, won: 2, before: [], flags: [], clear: [566, 567, 568], trainers: [401, 402], first: [91] },
+      secondCompanion: { map: 324, x: 26, y: 5, walk: 'LEFT', facing: 2, variable: 0x4095, value: 3, won: 4, lost: 2, before: [], flags: [], clear: [574], trainers: [62, 63], first: [294] },
       league: pair,
       champion: pair,
     },

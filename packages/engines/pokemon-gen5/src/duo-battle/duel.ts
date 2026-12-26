@@ -209,6 +209,8 @@ export class Duel implements DuoBattle {
     // Un estado cargado mientras se esperaba a la pareja: el combate retenido ya no está, y el reto no vale.
     if (this.state === 'challenged' && !this.held()) this.reset();
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
+    // Y uno de mitad de un combate deja puesto un paso que ya no lleva nadie.
+    else if (this.state === 'idle' && this.box('phase') >= PHASE.fight) this.box('phase', PHASE.idle);
     if (!this.script && this.chores.length > 0 && this.state === 'idle' && this.deps.field()?.busy === false) this.script = this.chores.shift()!();
     if (this.script) this.advance(this.script);
     if (this.linked) {
@@ -533,7 +535,10 @@ export class Duel implements DuoBattle {
     this.linked = false;
     this.deps.memory.writeCode(this.deps.region, program.link(this.side).map((piece) => this.ready().original(piece)));
     this.box('settled', 1);
-    while (this.deps.field()?.busy !== false) yield;
+    // No se espera a que el mapa quede libre: la escena del retado puede traer otro combate, y también se retiene.
+    // Al perder sin guion, el evento no acaba: se convierte en el que lleva al Centro Pokémon.
+    const event = this.box('event');
+    while (this.box('phase') === PHASE.fight && this.u32(event + EVENT.func) === program.event && this.deps.field()?.busy !== false) yield;
     this.box('phase', PHASE.idle);
     this.box('settling', 0);
     this.wayBack = null;

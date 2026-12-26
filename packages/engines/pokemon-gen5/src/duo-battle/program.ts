@@ -13,7 +13,7 @@ export const ROW = 12;
 export const TABLE_SIZE = 6 * ROW;
 const LOG_ENTRY = 4 + TABLE_SIZE;
 
-export const PHASE = { idle: 0, held: 1, alone: 2, fight: 3 } as const;
+export const PHASE = { idle: 0, held: 1, alone: 2, fight: 3, over: 4 } as const;
 /** Los fotogramas que el juego espera a la app antes de seguir él solo. La app los renueva. */
 export const PATIENCE = 120;
 /** El paso de un evento de combate en el que el juego mira las evoluciones. */
@@ -287,6 +287,18 @@ go:
   movs r2, r6
   ldr r3, =eventFunc
   blx r3
+; Ha acabado el combate en pareja: la escena puede seguir, y traer otro.
+  cmp r0, #0
+  beq goes_on
+  ldr r1, [r7, ${box('event')}]
+  cmp r1, r4
+  bne goes_on
+  ldr r1, [r7, ${box('phase')}]
+  cmp r1, #${PHASE.fight}
+  bne goes_on
+  movs r1, #${PHASE.over}
+  str r1, [r7, ${box('phase')}]
+goes_on:
   add sp, #4
   pop {r4, r5, r6, r7, pc}
 ; En lugar de dar la experiencia de un rival caído, (combate, caído): apunta lo que gana cada uno de los dos jugadores.

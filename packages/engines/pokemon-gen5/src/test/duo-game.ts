@@ -34,6 +34,10 @@ export class DuoGame {
   readonly duel: Duel;
   now = 0;
   busy = false;
+  /** Tras el combate, el guion de la escena sigue. */
+  talks = false;
+  /** Al perder, su evento se convierte en otro. */
+  whitesOut = false;
   /** Lo que se ha pedido al juego, por su función. */
   readonly calls: { func: number; args: number[] }[] = [];
   readonly pairs: boolean[] = [];
@@ -155,10 +159,12 @@ export class DuoGame {
         this.set('result', this.run(func & ~1, args));
         this.set('func', 0);
       }
-      if (this.box('settled') && this.busy) {
+      if (this.box('settled') && this.whitesOut) this.fake.w32(EVENT + 4, 0x02011235);
+      else if (this.box('settled') && this.box('phase') === PHASE.fight) {
         this.fake.put(SAVE + program.save.party, this.fake.bytes(PARTIES[0], 8 + 6 * PK5_PARTY_SIZE));
         this.fake.w32(GAME + program.map.event, 0);
-        this.busy = false;
+        this.set('phase', PHASE.over);
+        this.busy = this.talks;
       }
     }
     return this.duel.exchange(received);

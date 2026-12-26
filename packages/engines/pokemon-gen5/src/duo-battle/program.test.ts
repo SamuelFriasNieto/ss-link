@@ -145,14 +145,22 @@ describe('el evento de un combate de entrenador', () => {
     expect([g.calls.length, g.box('settling')]).toEqual([1, 1]);
     g.box('settled', 1);
     expect(g.run(1)).toBe(1);
-    expect([g.calls.length, g.func()]).toEqual([2, g.program.event]);
+    expect([g.calls.length, g.func(), g.box('phase')]).toEqual([2, g.program.event, PHASE.over]);
+  });
+
+  test('mientras el del juego sigue, el combate no ha acabado', () => {
+    const g = start(1);
+    g.box('event', EVENT);
+    g.box('phase', PHASE.fight);
+    g.run(0);
+    expect(g.box('phase')).toBe(PHASE.fight);
   });
 
   test('otro evento con lo nuestro a medias no lo toca', () => {
     const g = start();
     g.box('event', EVENT + 0x40);
     g.box('phase', PHASE.fight);
-    g.run();
+    g.run(1);
     expect([g.calls.length, g.func(), g.box('phase')]).toEqual([1, event.func, PHASE.fight]);
   });
 });
