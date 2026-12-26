@@ -2,6 +2,7 @@
 // lleva la conexión de las dos consolas por la app en vez de por la radio, y apunta la experiencia de los dos en vez de darla.
 import { assemble, callTo, type Overlay } from '@ss-link/system-nds';
 import type { MemoryPiece } from '@ss-link/core';
+import { program as game } from '../game';
 import type { DuoCode } from './functions';
 
 export const MARK = 0x4f554435; // "5DUO"
@@ -15,11 +16,15 @@ export const TABLE_SIZE = 6 * ROW;
 export const ROW_SLOT = 11;
 const LOG_ENTRY = 4 + TABLE_SIZE;
 
-export const PHASE = { idle: 0, held: 1, alone: 2, fight: 3, over: 4 } as const;
+export const PHASE = { idle: 0, held: 1, alone: 2, fight: 3, over: 4, drop: 5 } as const;
 /** Los fotogramas que el juego espera a la app antes de seguir él solo. La app los renueva. */
 export const PATIENCE = 120;
 /** El paso de un evento de combate en el que el juego mira las evoluciones. */
 export const EVOLVE_STEP = 4;
+/** El último paso del evento de un salvaje: solo recoge lo suyo y acaba. */
+export const WILD_LAST_STEP = 3;
+/** El puesto del segundo salvaje. */
+const SECOND_FOE = 3;
 
 /** El buzón, en palabras. */
 const FIELDS = [
@@ -34,6 +39,10 @@ const FIELDS = [
   'logged',
   /** Hasta dónde ha leído la app la cola de salida. Solo la vacía el juego: la app puede mirar a mitad de un mensaje. */
   'read',
+  /** Lo mismo que `armed`, para los salvajes; y el evento retenido es de uno. */
+  'armedWild', 'wild',
+  /** El puesto de quien ha lanzado la última Ball, y el del capturado: 0, ninguno. */
+  'thrower', 'caught',
 ] as const;
 export type Field = (typeof FIELDS)[number];
 const word = (name: Field) => FIELDS.indexOf(name) * 4;
@@ -250,10 +259,13 @@ begin:
   ldr r0, [r5]
   cmp r0, #0
   bne let_go
+  ldr r0, [r6, #8]
+  movs r1, #0
+hold:
+  str r0, [r7, ${box('setup')}]
+  str r1, [r7, ${box('wild')}]
   str r4, [r7, ${box('event')}]
   str r6, [r7, ${box('data')}]
-  ldr r0, [r6, #8]
-  str r0, [r7, ${box('setup')}]
   movs r0, #${PATIENCE}
   str r0, [r7, ${box('patience')}]
   movs r0, #${PHASE.held}
@@ -305,6 +317,106 @@ go:
 goes_on:
   add sp, #4
   pop {r4, r5, r6, r7, pc}
+; La función del evento de un salvaje, (evento, &paso, datos). El combate va en otro evento, que abre este.
+wild:
+  push {r4, r5, r6, r7, lr}
+  sub sp, #4
+  movs r4, r0
+  movs r5, r1
+  movs r6, r2
+  ldr r7, =box
+  ldr r0, [r7, ${box('phase')}]
+  cmp r0, #${PHASE.idle}
+  beq wild_begin
+  ldr r1, [r7, ${box('event')}]
+  cmp r1, r4
+  bne wild_go
+  cmp r0, #${PHASE.fight}
+  beq wild_fight
+  cmp r0, #${PHASE.drop}
+  beq wild_drop
+  cmp r0, #${PHASE.held}
+  bne wild_release
+  ldr r0, [r7, ${box('patience')}]
+  cmp r0, #0
+  beq wild_release
+  subs r0, #1
+  str r0, [r7, ${box('patience')}]
+  b wait
+wild_begin:
+  ldr r0, [r7, ${box('armedWild')}]
+  cmp r0, #0
+  beq wild_go
+  ldr r0, [r5]
+  cmp r0, #0
+  bne wild_go
+  ldr r0, [r6, #4]
+  movs r1, #1
+  b hold
+; Anulado: sin combate, la preparación la libera este, y solo queda el último paso.
+wild_drop:
+  ldr r0, [r6, #4]
+  ldr r3, =freeSetup
+  blx r3
+  movs r0, #${WILD_LAST_STEP}
+  str r0, [r5]
+wild_release:
+  movs r0, #${PHASE.idle}
+  str r0, [r7, ${box('phase')}]
+wild_go:
+  ldr r3, =wildFunc
+  str r3, [r4, #4]
+  movs r0, r4
+  movs r1, r5
+  movs r2, r6
+  blx r3
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+; En pareja: el evento que acaba de abrir es el del combate, y pasa a ser el nuestro.
+wild_fight:
+  ldr r3, =wildFunc
+  str r3, [r4, #4]
+  movs r0, r4
+  movs r1, r5
+  movs r2, r6
+  blx r3
+  ldr r1, [r6, #0]
+  ldr r1, [r1, #${game.map.event}]
+  cmp r1, r4
+  beq not_opened
+  str r1, [r7, ${box('event')}]
+  ldr r2, =event
+  adds r2, #1
+  str r2, [r1, #4]
+  ldr r2, [r1, #12]
+  str r2, [r7, ${box('data')}]
+not_opened:
+  add sp, #4
+  pop {r4, r5, r6, r7, pc}
+; Con salvajes, en el juego de quien decide: (combate, puesto, objeto), quién ha lanzado la Ball.
+thrown:
+  ldr r3, =box
+  str r1, [r3, ${box('thrower')}]
+  ldr r3, =gameThrown
+  bx r3
+; (combate, su puesto): a quién se captura.
+caught:
+  ldr r3, =box
+  str r1, [r3, ${box('caught')}]
+  ldr r3, =gameCaught
+  bx r3
+; (combate, puesto propio, 0): de quién es el equipo de enfrente que se guarda. Tiene que ser el del capturado.
+foe:
+  ldr r3, =box
+  ldr r3, [r3, ${box('caught')}]
+  cmp r3, #${SECOND_FOE}
+  bne first_foe
+  movs r0, #${SECOND_FOE}
+  bx lr
+first_foe:
+  ldr r3, =gameFoe
+  bx r3
+.pool
 ; En lugar de dar la experiencia de un rival caído, (combate, caído): apunta lo que gana cada uno de los dos jugadores.
 gains:
   push {r4, r5, r6, r7, lr}
@@ -426,16 +538,19 @@ export interface Program {
   log: number;
   out: number;
   in: number;
-  /** La envoltura del evento, con el bit de Thumb. */
+  /** Las envolturas del evento de un combate y del de un salvaje, con el bit de Thumb. */
   event: number;
+  wild: number;
   /** El bloque sin lo que cambia: la marca y el código. */
   pieces: MemoryPiece[];
   /** Lo que está puesto siempre: la llamada del bucle principal. Y la función de los eventos, solo con el mapa en marcha. */
   loop: MemoryPiece;
-  events: MemoryPiece;
+  events: MemoryPiece[];
   /** Mientras dura un combate: las funciones de la conexión. */
   link(id: 0 | 1): MemoryPiece[];
   gains: MemoryPiece;
+  /** Con salvajes, en el juego de quien decide: lo que apunta quién captura a quién. */
+  catches: MemoryPiece[];
 }
 
 const words = (...values: number[]) => new Uint8Array(Uint32Array.from(values.map((v) => v >>> 0)).buffer);
@@ -450,6 +565,8 @@ export function buildProgram(code: DuoCode, base: number, expData: number): Prog
   const { bytes, labels } = assemble(SOURCE, base + CODE_AT, {
     ...at, expData, queueSize: QUEUE_SIZE, netMain: code.netCall.to | 1, firstOrder: FIRST_ORDER, orders: code.orders, eventFunc: code.event.func,
     giveExp: code.giveExp.to | 1, idOfMon: code.idOfMon | 1, sideOf: code.sideOf | 1, teamOf: code.teamOf | 1, count: code.count | 1, gainTable: GAIN_TABLE,
+    wildFunc: code.wild.func, freeSetup: code.freeSetup | 1,
+    gameThrown: code.catches.thrown.to | 1, gameCaught: code.catches.caught.to | 1, gameFoe: code.catches.foe.to | 1,
   });
   if (CODE_AT + bytes.length > BLOCK_SIZE) throw new Error(`El código de los combates en pareja no cabe en su sitio: ocupa ${bytes.length} bytes`);
   const stamp = bytes.reduce((sum, b) => (Math.imul(sum, 31) + b) >>> 0, 0);
@@ -463,9 +580,10 @@ export function buildProgram(code: DuoCode, base: number, expData: number): Prog
     out: at.out,
     in: at.in,
     event: labels.event | 1,
+    wild: labels.wild | 1,
     pieces: [{ address: base, bytes: words(MARK, stamp) }, { address: base + CODE_AT, bytes }],
     loop: { address: code.netCall.at, bytes: callTo(code.netCall.at, labels.pump) },
-    events: { address: code.event.at, bytes: words(labels.event | 1) },
+    events: [{ address: code.event.at, bytes: words(labels.event | 1) }, { address: code.wild.at, bytes: words(labels.wild | 1) }],
     link: (id) => [
       { address: code.send, bytes: farJump(labels.send | 1) },
       { address: code.sendTo, bytes: farJump(labels.send_to | 1) },
@@ -473,6 +591,7 @@ export function buildProgram(code: DuoCode, base: number, expData: number): Prog
       { address: code.connected, bytes: answer(2) },
     ],
     gains: { address: code.giveExp.at, bytes: callTo(code.giveExp.at, labels.gains) },
+    catches: (['thrown', 'caught', 'foe'] as const).map((name) => ({ address: code.catches[name].at, bytes: callTo(code.catches[name].at, labels[name]) })),
   };
 }
 

@@ -9,6 +9,7 @@ import { program } from '../game';
 import type { Field as MapField } from '../overworld/field';
 import { DUO_CODE as C } from './fake-duo';
 import { FakeMemory } from './fake-memory';
+import { wildTable } from './wild-table';
 
 const GAME_POINTER = 0x02146208;
 const GAME = 0x02250000;
@@ -53,6 +54,10 @@ export class DuoGame {
   /** Lo que se ha pedido al juego, por su función. */
   readonly calls: { func: number; args: number[] }[] = [];
   readonly pairs: boolean[] = [];
+  /** Un repelente constante. */
+  noWild = false;
+  /** Los eventos que han acabado sin combate. */
+  dropped = 0;
   /** Lo que aprende un Pokémon a un nivel y no le cabe. */
   learns: Record<number, number> = {};
   private shown = new Set<string>();
@@ -64,6 +69,10 @@ export class DuoGame {
     fake.w32(GAME_POINTER, GAME);
     fake.w32(GAME + program.data, DATA);
     fake.w32(C.event.at, C.event.func);
+    fake.w32(C.wild.at, C.wild.func);
+    const table = wildTable({ grass: [[504, 5, 7], [506, 5, 8]] });
+    table[7] |= 0x80;
+    fake.put(DATA + program.wildTable, table);
     this.party(SAVE + program.save.party, party);
     let id = 0;
     // El punto de retorno: la memoria entera.
@@ -73,7 +82,7 @@ export class DuoGame {
     };
     const field = { game: GAME, at: 0x02270000 } as MapField;
     this.duel = new Duel({
-      memory: fake.memory, region: 'main', gamePointer: GAME_POINTER, save: () => SAVE, badges: () => 1, now: () => this.now,
+      memory: fake.memory, region: 'main', gamePointer: GAME_POINTER, save: () => SAVE, badges: () => 1, now: () => this.now, noWild: () => this.noWild, random: () => 0.3,
       field: () => ({ ...field, busy: this.busy }),
       code: async () => ({ code: C, original: (p: MemoryPiece) => ({ address: p.address, bytes: new Uint8Array(p.bytes.length) }) }),
       previous: async () => PREVIOUS, teams: async () => teams, names: async () => Array.from(teams, (_, i) => `T${i}`),
@@ -133,6 +142,32 @@ export class DuoGame {
     this.set('phase', PHASE.held);
     this.start();
   }
+  /** Sale un salvaje, y el código retiene el combate. */
+  encounter(species: number, level: number, { rule = 0, scripted = 0 } = {}): void {
+    const { fake } = this;
+    fake.w32(EVENT + 0x0c, EVENT_DATA);
+    [GAME, SETUP, scripted, 3].forEach((v, i) => fake.w32(EVENT_DATA + i * 4, v));
+    fake.w32(SETUP + 4, rule);
+    fake.put(SETUP + 8, Array.from({ length: 20 }, (_, i) => i + 1));
+    this.wilds(1, mon(900, level, { species }));
+    this.set('event', EVENT);
+    this.set('data', EVENT_DATA);
+    this.set('setup', SETUP);
+    this.set('wild', 1);
+    this.set('phase', PHASE.held);
+    this.start(C.wild.at);
+  }
+  private wilds(i: number, ...mons: PartyMon[]): void {
+    this.fake.w32(SETUP + 0x24 + i * 4, PARTIES[i]);
+    this.party(PARTIES[i], mons);
+  }
+  /** Se captura a uno: el juego deja en el equipo de enfrente el suyo. */
+  catches(thrower: 0 | 2, from: 1 | 3): void {
+    this.set('thrower', thrower);
+    this.set('caught', from);
+    this.fake.put(PARTIES[1], this.fake.bytes(PARTIES[from], 8 + PK5_PARTY_SIZE));
+    this.fake.put(SETUP + 0x90, [0]);
+  }
   /** Alguien lucha a su lado. */
   companion = () => this.fake.w32(SETUP + 0x24 + 8, PARTIES[2]);
   /** El combate carga: reparte los puestos, y espera al otro. */
@@ -151,14 +186,14 @@ export class DuoGame {
   }
   /** De quién es cada puesto, cuántos participan y cuántos son entrenadores del juego. */
   seats = () => [...this.fake.bytes(MODULE + 0x428, 4), this.fake.bytes(MODULE + 0x46b, 1)[0], this.fake.bytes(MODULE + 0x471, 1)[0]];
-  private start(): void {
+  private start(from = C.event.at): void {
     this.busy = true;
-    this.fake.w32(EVENT + 4, this.fake.u32(C.event.at));
+    this.fake.w32(EVENT + 4, this.fake.u32(from));
     this.fake.w32(GAME + program.map.event, EVENT);
   }
 
   /** El combate acaba con ese resultado, y con esos puntos apuntados: de quién, qué hueco y cuántos. */
-  finish(result: 1 | 2, log: [who: number, slot: number, exp: number, evs?: number[]][] = [], prize = 500): void {
+  finish(result: 0 | 1 | 2 | 3 | 5, log: [who: number, slot: number, exp: number, evs?: number[]][] = [], prize = 500): void {
     const { fake } = this;
     fake.w32(SETUP + 0x88, prize);
     fake.w32(SETUP + 0x8c, result);
@@ -187,6 +222,14 @@ export class DuoGame {
         this.set('result', this.run(func & ~1, args));
         this.set('func', 0);
       }
+      // El de un salvaje abre el del combate, que pasa a ser el nuestro; y anulado, acaba.
+      if (this.box('wild') && this.box('phase') === PHASE.fight) this.fake.w32(EVENT + 4, this.fake.u32(C.event.at));
+      if (this.box('phase') === PHASE.drop && this.busy) {
+        this.dropped++;
+        this.fake.w32(GAME + program.map.event, 0);
+        this.set('phase', PHASE.idle);
+        this.busy = false;
+      }
       if (this.box('settled') && this.whitesOut) this.fake.w32(EVENT + 4, 0x02011235);
       else if (this.box('settled') && this.box('phase') === PHASE.fight) {
         this.fake.put(SAVE + program.save.party, this.fake.bytes(PARTIES[0], 8 + 6 * PK5_PARTY_SIZE));
@@ -206,8 +249,17 @@ export class DuoGame {
       case C.trainerEvent:
         this.prepare(a[4], a[5]);
         return EVENT;
+      case C.createSetup:
+        return SETUP;
+      case C.wildEvent:
+        this.fake.w32(EVENT + 0x0c, EVENT_DATA);
+        [a[0], a[2], a[3], a[4]].forEach((v, i) => this.fake.w32(EVENT_DATA + i * 4, v));
+        return EVENT;
+      case C.setMon:
+        this.edit(a[0], (d) => d.setUint8(MON_AT.form, a[2] << 3));
+        return 0;
       case C.startEvent:
-        this.start();
+        this.start(this.box('wild') ? C.wild.at : C.event.at);
         return 0;
       case C.fillDuo:
         this.fake.w32(SETUP + 0x24, PARTIES[0]);

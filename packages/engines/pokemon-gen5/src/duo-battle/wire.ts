@@ -30,6 +30,8 @@ export const OURS = {
   end: 0xf1,
   /** El premio del combate tal como es en el juego, del compañero: el retado puede haber subido a los rivales (ADR 0047). */
   prize: 0xf2,
+  /** Un salvaje que ha capturado el compañero, tal como queda (ADR 0050). Del retado, antes del final. */
+  caught: 0xf3,
 } as const;
 const HELLO_SIZE = 0x1c;
 /** Dos entrenadores al nivel 100: por cuatro veces lo que da su clase, que es un byte. */
@@ -59,6 +61,7 @@ export interface Gain {
   evs: number[];
 }
 export interface End {
+  /** Con salvajes, huir y capturar también. */
   won: boolean;
   gains: Gain[];
 }
@@ -76,6 +79,7 @@ export function isSafe({ from, type, data }: DuoPacket): boolean {
   if (type === OURS.hello) return data.length === HELLO_SIZE && helloFits(readHello(data));
   if (type === OURS.end) return from === 0 && data.length === END_SIZE;
   if (type === OURS.prize) return from === 1 && data.length === 4 && readPrize(data) <= MAX_PRIZE;
+  if (type === OURS.caught) return from === 0 && data.length === PK5_PARTY_SIZE && isMon(data);
   if (!Number.isInteger(type) || type < 0 || type >> 4 > 2 || orderOf(type) > ORDER.reply) return false;
   const order = orderOf(type);
   if (from !== 0 && FROM_LEAD.includes(order)) return false;
@@ -93,10 +97,11 @@ const PARTY_AT: Readonly<Record<number, number>> = { [ORDER.party]: 0, [ORDER.fo
 function hasParty(data: Uint8Array, at: number): boolean {
   const count = view(data).getUint32(at + PARTY.count, true);
   if (count < 1 || count > PARTY.max) return false;
-  return Array.from({ length: count }, (_, i) => at + PARTY.mons + i * PK5_PARTY_SIZE).every((from) => {
-    const mon = decodePartyPk5(data.subarray(from, from + PK5_PARTY_SIZE));
-    return mon !== null && mon.level >= 1 && mon.level <= 100;
-  });
+  return Array.from({ length: count }, (_, i) => at + PARTY.mons + i * PK5_PARTY_SIZE).every((from) => isMon(data.subarray(from, from + PK5_PARTY_SIZE)));
+}
+function isMon(raw: Uint8Array): boolean {
+  const mon = decodePartyPk5(raw);
+  return mon !== null && mon.level >= 1 && mon.level <= 100;
 }
 
 const helloFits = ({ cap, share }: Hello) => cap <= 100 && share <= 0x10000;
@@ -137,6 +142,8 @@ export function prizePacket(prize: number): DuoPacket {
   return { from: 1, type: OURS.prize, data };
 }
 export const readPrize = (data: Uint8Array): number => view(data).getUint32(0, true);
+
+export const caughtPacket = (mon: Uint8Array): DuoPacket => ({ from: 0, type: OURS.caught, data: mon.slice() });
 
 export const syncPacket = (from: number, point: number): DuoPacket => ({ from, type: OURS.sync, data: Uint8Array.of(point & 0xff, point >> 8) });
 export const readSync = (data: Uint8Array): number => data[0] | (data[1] << 8);

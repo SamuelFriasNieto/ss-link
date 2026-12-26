@@ -9,6 +9,12 @@ const EXP = 0x023d8e84;
 const [STACK, EVENT, STEP, DATA, SETUP] = [0x023ff000, 0x022c0000, 0x022c0100, 0x022c0200, 0x022c1000];
 const { event, giveExp, netCall } = DUO_CODE;
 
+/** A dónde salta un `bl`. */
+const target = ({ address, bytes }: { address: number; bytes: Uint8Array }) => {
+  const [high, low] = new Uint16Array(bytes.slice().buffer);
+  return address + 4 + (((high << 21) >> 21) << 12) + ((low & 0x7ff) << 1);
+};
+
 type Call = (r: Uint32Array) => number | void;
 function game() {
   const fake = new FakeMemory();
@@ -24,11 +30,6 @@ function game() {
     return r[0];
   };
   const box = (name: keyof typeof program.box, value?: number) => (value === undefined ? fake.u32(program.box[name]) : (fake.w32(program.box[name], value), value));
-  /** A dónde salta un `bl`. */
-  const target = ({ address, bytes }: { address: number; bytes: Uint8Array }) => {
-    const [high, low] = new Uint16Array(bytes.slice().buffer);
-    return address + 4 + (((high << 21) >> 21) << 12) + ((low & 0x7ff) << 1);
-  };
   const jumps = program.link(0).map(({ bytes }) => new Uint32Array(bytes.slice().buffer)[2]);
   return { fake, program, run, box, pump: target(program.loop), gains: target(program.gains), send: jumps[0], sendTo: jumps[1] };
 }
@@ -117,6 +118,14 @@ describe('el evento de un combate de entrenador', () => {
     expect([g.calls.length, g.func(), g.box('phase')]).toEqual([1, event.func, PHASE.idle]);
   });
 
+  test('el retenido no es el de un salvaje', () => {
+    const g = start();
+    g.box('armed', 1);
+    g.box('wild', 1);
+    g.run();
+    expect(g.box('wild')).toBe(0);
+  });
+
   test('si la app no contesta, se suelta solo', () => {
     const g = start();
     g.box('armed', 1);
@@ -162,6 +171,114 @@ describe('el evento de un combate de entrenador', () => {
     g.box('phase', PHASE.fight);
     g.run(1);
     expect([g.calls.length, g.func(), g.box('phase')]).toEqual([1, event.func, PHASE.fight]);
+  });
+});
+
+describe('el evento de un salvaje', () => {
+  const [OPENED, OPENED_DATA, GAME] = [0x022c0300, 0x022c0400, 0x022c0800];
+  const { wild, freeSetup } = DUO_CODE;
+  const start = (step = 0) => {
+    const g = game();
+    g.fake.w32(EVENT + 4, g.program.wild);
+    g.fake.w32(STEP, step);
+    g.fake.w32(DATA, GAME);
+    g.fake.w32(DATA + 4, SETUP);
+    g.fake.w32(GAME + 0x18, EVENT);
+    const calls: number[][] = [];
+    /** El del juego: en su primer paso abre el del combate. */
+    const run = () => g.run(g.program.wild, [EVENT, STEP, DATA], [
+      [wild.func, (r) => {
+        calls.push([r[0], r[1], r[2]]);
+        if (g.fake.u32(STEP) !== 0) return 1;
+        g.fake.w32(OPENED, EVENT);
+        g.fake.w32(OPENED + 12, OPENED_DATA);
+        g.fake.w32(GAME + 0x18, OPENED);
+        g.fake.w32(STEP, 1);
+        return 0;
+      }],
+      [freeSetup, (r) => void calls.push([r[0]])],
+    ]);
+    return { ...g, run, calls, func: () => g.fake.u32(EVENT + 4) };
+  };
+
+  test('solo se retiene si la pareja está cerca, y no con lo de los entrenadores', () => {
+    const g = start();
+    g.box('armed', 1);
+    g.run();
+    expect([g.calls, g.func(), g.box('phase')]).toEqual([[[EVENT, STEP, DATA]], wild.func, PHASE.idle]);
+  });
+
+  test('armado, espera con su preparación; y a solas, sigue el del juego', () => {
+    const g = start();
+    g.box('armedWild', 1);
+    expect([g.run(), g.run()]).toEqual([0, 0]);
+    expect([g.calls, g.box('phase'), g.box('event'), g.box('setup'), g.box('data'), g.box('wild')]).toEqual([[], PHASE.held, EVENT, SETUP, DATA, 1]);
+    g.box('phase', PHASE.alone);
+    g.run();
+    expect([g.calls.length, g.func(), g.box('phase')]).toEqual([1, wild.func, PHASE.idle]);
+  });
+
+  test('si la app no contesta, se suelta solo', () => {
+    const g = start();
+    g.box('armedWild', 1);
+    for (let i = 0; i <= PATIENCE; i++) g.run();
+    expect(g.calls).toEqual([]);
+    g.run();
+    expect([g.calls.length, g.func(), g.box('phase')]).toEqual([1, wild.func, PHASE.idle]);
+  });
+
+  test('en pareja, el combate que abre pasa a ser el nuestro, y el de fuera vuelve a ser del juego', () => {
+    const g = start();
+    g.box('armedWild', 1);
+    g.run();
+    g.box('phase', PHASE.fight);
+    expect(g.run()).toBe(0);
+    expect([g.func(), g.fake.u32(OPENED + 4), g.box('event'), g.box('data'), g.box('setup')]).toEqual([wild.func, g.program.event, OPENED, OPENED_DATA, SETUP]);
+  });
+
+  test('anulado, libera lo suyo y acaba sin combate', () => {
+    const g = start();
+    g.box('armedWild', 1);
+    g.run();
+    g.box('phase', PHASE.drop);
+    expect(g.run()).toBe(1);
+    expect([g.calls, g.fake.u32(STEP), g.box('phase'), g.func()]).toEqual([[[SETUP], [EVENT, STEP, DATA]], 3, PHASE.idle, wild.func]);
+  });
+});
+
+describe('las capturas', () => {
+  const start = () => {
+    const g = game();
+    const [thrown, caught, foe] = g.program.catches.map(target);
+    const seen: number[][] = [];
+    const { catches } = DUO_CODE;
+    const note = (r: Uint32Array): number => (seen.push([r[0], r[1], r[2]]), 1);
+    const run = (at: number, ...args: number[]) => g.run(at, args, [[catches.thrown.to, note], [catches.caught.to, note], [catches.foe.to, note]]);
+    return { ...g, call: run, thrown, caught, foe, seen };
+  };
+
+  test('van en sus tres llamadas', () => {
+    expect(game().program.catches.map((p) => p.address)).toEqual(Object.values(DUO_CODE.catches).map((c) => c.at));
+  });
+
+  test('apuntan quién lanza y a quién se captura, y sigue lo del juego', () => {
+    const g = start();
+    g.call(g.thrown, 7, 2, 4);
+    g.call(g.caught, 7, 3);
+    expect([g.box('thrower'), g.box('caught')]).toEqual([2, 3]);
+    expect(g.seen.map((s) => s.slice(0, 2))).toEqual([[7, 2], [7, 3]]);
+    expect(g.seen[0][2]).toBe(4);
+  });
+
+  test('el equipo que se guarda es el del capturado', () => {
+    const g = start();
+    expect(g.call(g.foe, 7, 0, 0)).toBe(1);
+    g.box('caught', 1);
+    expect(g.call(g.foe, 7, 0, 0)).toBe(1);
+    expect(g.seen).toEqual([[7, 0, 0], [7, 0, 0]]);
+    g.box('caught', 3);
+    expect(g.call(g.foe, 7, 0, 0)).toBe(3);
+    expect(g.seen).toHaveLength(2);
   });
 });
 
@@ -246,6 +363,6 @@ test('nada se pisa dentro del bloque', () => {
   const { program } = game();
   const last = program.pieces[1];
   expect(last.address + last.bytes.length).toBeLessThanOrEqual(BASE + BLOCK_SIZE);
-  const spots = [program.box.read + 4, program.handle, program.handle + 0x200, program.slots, program.slots + 0x40, program.log, program.log + LOG_MAX * LOG_ENTRY, program.out, program.out + 4 + QUEUE_SIZE, program.in, program.in + 4 + QUEUE_SIZE, last.address];
+  const spots = [program.box.caught + 4, program.handle, program.handle + 0x200, program.slots, program.slots + 0x40, program.log, program.log + LOG_MAX * LOG_ENTRY, program.out, program.out + 4 + QUEUE_SIZE, program.in, program.in + 4 + QUEUE_SIZE, last.address];
   expect(spots).toEqual([...spots].sort((a, b) => a - b));
 });

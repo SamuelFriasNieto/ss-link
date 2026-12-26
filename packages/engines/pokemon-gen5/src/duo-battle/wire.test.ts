@@ -2,7 +2,7 @@ import { encodePartyPk5, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { FIRST_ORDER, HEADER, LOG_ENTRY, ROW, ROW_SLOT, TO_ALL } from './program';
-import { type End, endPacket, helloPacket, isSafe, prizePacket, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
+import { caughtPacket, type End, endPacket, helloPacket, isSafe, prizePacket, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
 
 const bytes = (length: number, set: Record<number, number> = {}) => Object.entries(set).reduce((b, [at, v]) => ((b[Number(at)] = v), b), new Uint8Array(length));
 const packet = (type: number, data: Uint8Array, from = 0) => ({ from, type, data });
@@ -30,6 +30,12 @@ describe('lo que llega del otro', () => {
     const broken = party(2, 0);
     broken[8 + PK5_PARTY_SIZE + 0x20] ^= 1;
     expect(isSafe(packet(2, broken))).toBe(false);
+  });
+
+  test('un capturado llega entero, y solo de quien decide', () => {
+    const mon = party(1, 0).slice(8, 8 + PK5_PARTY_SIZE);
+    const sent = caughtPacket(mon);
+    expect([isSafe(sent), isSafe({ ...sent, from: 1 }), isSafe({ ...sent, data: mon.slice(1) }), isSafe({ ...sent, data: bytes(PK5_PARTY_SIZE) })]).toEqual([true, false, false, false]);
   });
 
   test('solo quien decide manda los rivales y lo que hay que hacer', () => {
