@@ -1,11 +1,15 @@
-// Lo que `tools/duo-battle` pide a un juego de Blanco y Negro en los casos a solas (`reparto` y `tope`): preparar el equipo,
+// Lo que `tools/duo-battle` pide a un juego de Blanco y Negro: preparar el equipo,
 // llevar al jugador ante un entrenador y mirar qué ha quedado en la partida. El equipo se cambia en la memoria, sin llamar al
-// juego. Lo de los combates en pareja aún no está.
+// juego.
 import { type CapabilityRegistry, type Emulator, type EngineMatch, isUnavailable, type Memory } from '@ss-link/core';
-import { baseStats, decodePartyPk5, editPartyPk5, encodePartyPk5, MON_AT, moveName, type PartyMon, PK5_PARTY_SIZE, STORY } from '@ss-link/family-pokemon';
+import { baseStats, decodePartyPk5, DUO_BATTLE, editPartyPk5, encodePartyPk5, MON_AT, moveName, type PartyMon, PK5_PARTY_SIZE, STORY } from '@ss-link/family-pokemon';
+import { CodeFinder, fingerprint, GameCaller } from '@ss-link/system-nds';
+import { blockAt } from '../duo-battle/duel';
+import { FIXED } from '../duo-battle/functions';
+import { boxAt } from '../duo-battle/program';
 import { program } from '../game';
 import { saveAt } from '../readers';
-import { fieldOf, travelTo, versionOf } from './travel';
+import { fieldOf, type Place, travelTo, versionOf } from './travel';
 
 type Order = { op: string; [key: string]: unknown };
 
@@ -28,12 +32,14 @@ function statsAt(species: number, level: number): PartyMon['stats'] {
 const AERIAL_ACE = { id: 332, pp: 20 };
 /** Ya no evolucionan, y su ataque acierta siempre. */
 const [PIDGEOT, FERALIGATR] = [18, 160];
-function testMon(species: number, pid: number, exp: number): Uint8Array {
+/** Los que evolucionan en los casos `subir` y `reparto-pareja`. */
+const [CHIKORITA, TOTODILE] = [152, 158];
+function testMon(species: number, pid: number, exp: number, moves = [AERIAL_ACE]): Uint8Array {
   const level = levelFor(exp);
   const stats = statsAt(species, level);
   return withExp(encodePartyPk5({
     generation: 5, pid, species, level, nickname: 'PRUEBA', hp: stats.hp, maxHp: stats.hp, nature: 0, form: 0, egg: false, item: 0, ability: 1,
-    moves: [AERIAL_ACE], stats, ivs: flat(IV), evs: flat(0),
+    moves, stats, ivs: flat(IV), evs: flat(0),
   }), exp);
 }
 
@@ -72,8 +78,8 @@ export function setField(raw: Uint8Array, what: number, value: number): Uint8Arr
     const half = (at: number) => data.setUint16(at, value, true);
     switch (what) {
       case 6: return half(MON_AT.item);
-      case 54: return half(MON_AT.moves);
-      case 58: return data.setUint8(MON_AT.pp, value);
+      case 54: case 55: case 56: case 57: return data.setUint16(MON_AT.moves + (what - 54) * 2, value, true);
+      case 58: case 59: case 60: case 61: return data.setUint8(MON_AT.pp + what - 58, value);
       case 76: return data.setUint32(MON_AT.ivs, (value ? data.getUint32(MON_AT.ivs, true) | EGG : data.getUint32(MON_AT.ivs, true) & ~EGG) >>> 0, true);
       case 163: return half(MON_AT.hp);
       case 165: return half(MON_AT.stats);
@@ -110,6 +116,35 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   const field = () => fieldOf(emu, gamePointer);
   const setBadges = (bits: number) => emu.write('main', save() + program.story.badges, Uint8Array.of(bits));
 
+  const word = (at: number) => new DataView(read(at, 4).buffer).getUint32(0, true);
+  const write = (at: number, value: number) => emu.write('main', at, new Uint8Array(Uint32Array.of(value).buffer));
+  /** La preparación del combate en pareja, desde que se retiene hasta que acaba. */
+  const setup = () => {
+    const block = blockAt(word);
+    const at = block === null ? 0 : word(block + boxAt('setup'));
+    if (!at) throw new Error('No hay ningún combate esperando');
+    return at;
+  };
+  const trainerAt = (side: number) => {
+    const at = word(setup() + 0x48 + side * 4);
+    return at ? word(at) : 0;
+  };
+  const flagAt = (id: number) => ({ at: save() + program.save.flags + (id >> 3), bit: 1 << (id & 7) });
+  const flag = (id: number, value?: boolean) => {
+    const { at, bit } = flagAt(id);
+    const now = read(at, 1)[0];
+    if (value !== undefined) emu.write('main', at, Uint8Array.of(value ? now | bit : now & ~bit));
+    return now & bit ? 1 : 0;
+  };
+  const call = (func: number, args: number[]) => {
+    const live = field();
+    if (!live) throw new Error('No hay mapa en marcha');
+    const caller = new GameCaller(emu, 'main', program.map);
+    if (!caller.start(live.playerTask, { func, args })) throw new Error('El juego no admite ahora una llamada');
+    for (let i = 0; i < 60 && caller.running(); i++) emu.runFrame(false);
+    return caller.result();
+  };
+
   const obey = (order: object): unknown => {
     const o = order as Order;
     const slot = (o.slot as number | undefined) ?? 0;
@@ -118,7 +153,11 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         // Con el reparto, todos al 40, con margen hasta el siguiente, y con las medallas para que obedezcan.
         const mons = o.sharing
           ? Array.from({ length: PARTY.max }, (_, i) => testMon(i % 2 ? FERALIGATR : PIDGEOT, 0x12000000 + i, expAt(40)))
-          : [testMon(PIDGEOT, 0x12000000, 756), testMon(FERALIGATR, 0x12000001, 1985)];
+          : [
+              // Con los cuatro huecos llenos, para que lo que aprenda no le quepa.
+              o.evolution ? testMon(CHIKORITA, 0x12000000, 756, [AERIAL_ACE, { id: 33, pp: 35 }, { id: 45, pp: 40 }, { id: 39, pp: 30 }]) : testMon(PIDGEOT, 0x12000000, 756),
+              testMon(TOTODILE, 0x12000001, 1985),
+            ];
         setCount(mons.length);
         mons.forEach((raw, i) => emu.write('main', monAt(i), raw));
         if (o.sharing) setBadges(255);
@@ -134,15 +173,63 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'set': return change(slot, (raw) => setField(raw, o.what as number, o.value as number));
       case 'code': return {};
       case 'unbeat':
-        for (const trainer of o.trainers as number[]) {
-          const flag = program.story.trainerFlag + trainer;
-          const at = save() + program.save.flags + (flag >> 3);
-          emu.write('main', at, Uint8Array.of(read(at, 1)[0] & ~(1 << (flag & 7))));
-        }
+        for (const trainer of o.trainers as number[]) flag(program.story.trainerFlag + trainer, false);
         return null;
+      case 'beaten': return (o.trainers as number[]).map((t) => flag(program.story.trainerFlag + t));
+      // Sin medallas, uno de otro entrenador no obedece por encima del nivel 10.
+      case 'badges': return setBadges(o.bits as number);
+      case 'flag': return flag(o.id as number, o.value as boolean | undefined);
+      case 'variable': {
+        const { at, first } = program.story.vars;
+        const variable = save() + at + ((o.id as number) - first) * 2;
+        if (o.value !== undefined) emu.write('main', variable, new Uint8Array(Uint16Array.of(o.value as number).buffer));
+        return new DataView(read(variable, 2).buffer).getUint16(0, true);
+      }
+      case 'rename': {
+        // Otra ficha, para que se note si las partidas se mezclan. El juego lleva una copia, que es la que guarda.
+        const { name, trainerId } = program.story.profile;
+        const size = trainerId - name + 4;
+        const was = Buffer.from(read(save() + name, size));
+        const ram = Buffer.from(read(0x02000000, 0x400000));
+        for (let i = ram.indexOf(was); i >= 0; i = ram.indexOf(was, i + 1)) {
+          emu.write('main', 0x02000000 + i, Uint8Array.of(was[0] + 1));
+          write(0x02000000 + i + size - 4, 123456);
+        }
+        return write(save() + MONEY, o.money as number);
+      }
+      case 'repid': {
+        const mons = team();
+        return mons.forEach((raw, i) => emu.write('main', monAt(i), edit(raw, (data) => data.setUint32(MON_AT.pid, 0x14000000 + i, true))));
+      }
+      case 'foes': {
+        // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el otro, si son dos.
+        const load = new CodeFinder(emu.read('main', { address: 0x02004000, length: 0xa0000 })!).only(fingerprint(FIXED.loadTrainer));
+        if (load === null) throw new Error('No encuentro la función que carga un entrenador');
+        const [at, data] = [setup(), word(word(gamePointer) + program.data)];
+        for (const [i, id] of [[1, o.trainer], [3, o.second]] as [number, number | undefined][]) if (id !== undefined && word(at + 0x48 + i * 4) !== 0) call(load, [at, data, i, at + 0x24 + i * 4, id, 4]);
+        return null;
+      }
+      case 'opponents':
+        // Contra uno solo, el tercer puesto lleva una copia de su equipo que no se usa.
+        return [1, 3].filter((side, i) => i === 0 || trainerAt(side) !== trainerAt(1)).flatMap((side) => {
+          const party = word(setup() + 0x24 + side * 4);
+          return Array.from({ length: Math.min(6, party ? word(party + PARTY.count) : 0) }, (_, i) => {
+            const mon = decodePartyPk5(read(party + PARTY.mons + i * PK5_PARTY_SIZE, PK5_PARTY_SIZE))!;
+            return [mon.species, mon.level, mon.moves[0]?.id];
+          });
+        });
+      /** Si es el compañero que lucha desde su propio combate (ADR 0057): el que se une desde el mapa no tiene guion. */
+      case 'scripted': {
+        const block = blockAt(word)!;
+        const { side } = capabilities.get(DUO_BATTLE) as unknown as { side: number };
+        return side === 1 && word(word(block + boxAt('data')) + 0x14) !== 0 ? 1 : 0;
+      }
+      case 'friends': return field()?.characters.filter((c) => c.uid >= 232 && c.uid <= 238).map((c) => ({ id: c.uid, x: c.x, z: c.z })) ?? null;
+      /** El escenario y la música. */
+      case 'intro': return Buffer.from(read(setup() + 8, 20)).toString('hex');
       case 'travel': {
-        const { map, x, y, facing } = o as unknown as { map: number; x: number; y: number; facing: number };
-        if (!travelTo(emu, gamePointer, { map, x, y, facing })) throw new Error('El jugador no ha llegado al otro mapa');
+        const { map, x, y, height, facing } = o as unknown as Place;
+        if (!travelTo(emu, gamePointer, { map, x, y, height, facing })) throw new Error('El jugador no ha llegado al otro mapa');
         return null;
       }
       case 'where': {

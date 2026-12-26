@@ -23,7 +23,7 @@ test('Blanco y Negro dicen qué les falta para cada prueba', () => {
   expect(() => testing(white, 'dataForMatch')).toThrow(/Blanco y Negro/);
   const { roles } = testing(white, 'testData').testData({ ...white, versionId: 'white-es' });
   expect(roles.approaching).toMatchObject({ trainer: 501 });
-  expect(roles.single).toEqual({ ausente: expect.stringMatching(/pareja.*Blanco y Negro/) });
+  expect(roles.single).toMatchObject({ trainer: 1 });
 });
 
 test('los mapas de muestra los tienen los dos motores', () => {

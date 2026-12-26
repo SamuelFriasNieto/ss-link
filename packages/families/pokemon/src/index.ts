@@ -2,6 +2,7 @@ export * from './ability';
 export * from './base-stats';
 export * from './capabilities';
 export * from './crc16';
+export * from './difficulty';
 export * from './ev-yield';
 export * from './exp';
 export * from './family';

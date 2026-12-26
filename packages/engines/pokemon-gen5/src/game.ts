@@ -85,6 +85,8 @@ export const program = {
   location: hex(bw.location, 'location'),
   /** El puntero al mapa en marcha (`fieldmap.c`), en lo que señala `gamePointer`. Nulo si no lo hay. */
   field: hex(bw.field, 'field'),
+  /** Allí mismo, el puntero a la pantalla en marcha: el mapa, un combate… */
+  screen: hex(bw.screen, 'screen'),
   /** El puntero a la cámara, en el mapa en marcha. */
   fieldCamera: hex(bw.fieldCamera, 'fieldCamera'),
   /** En lo que señala `gamePointer`, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
@@ -94,6 +96,8 @@ export const program = {
   wildTable: hex(bw.wildTable, 'wildTable'),
   /** El trozo de código que lleva el combate. */
   battleOverlay: bw.battleOverlay,
+  /** El que lleva los eventos del mapa, y entre ellos el que empieza un combate. */
+  eventOverlay: bw.eventOverlay,
   /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
   map: {
     event: hex(bw.map.event, 'map.event'),

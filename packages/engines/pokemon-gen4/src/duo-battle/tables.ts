@@ -1,4 +1,5 @@
 // Las tablas de los combates en pareja de cada programa.
+import { bossSources, type Sources } from '@ss-link/family-pokemon';
 import type { Program } from '../game';
 import * as dpBosses from '../games/dp/difficulty';
 import dpData from '../games/dp/game.json';
@@ -12,7 +13,6 @@ import ptData from '../games/pt/game.json';
 import { LEAGUE as ptLeague } from '../games/pt/league';
 import * as pt from '../games/pt/prize';
 import * as hgss from '../tables';
-import { bossSources, type Sources } from './difficulty';
 import type { League } from './league';
 import type { Prizes } from './prize';
 

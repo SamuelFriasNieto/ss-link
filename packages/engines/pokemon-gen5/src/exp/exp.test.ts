@@ -1,4 +1,5 @@
 import { isUnavailable } from '@ss-link/core';
+import { shareFactor } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { program } from '../game';
 import { fakeBattle } from '../test/fake-exp';
@@ -103,6 +104,37 @@ test('el tope sigue a las medallas, y sin partida no se aplica', async () => {
   expect([0, 1, 3, 7, 15, 31, 63, 127, 255].map((bits) => (cap(bits) as { limit: number }).limit)).toEqual([14, 20, 23, 27, 31, 35, 39, 43, 54]);
   expect(cap(255)).toMatchObject({ leader: 'Ghechis' });
   expect(cap(null)).toMatchObject({ limit: null });
+});
+
+describe('en un combate en pareja', () => {
+  const SITE = 0x021c525c;
+  const hook = { site: { at: SITE, game: Uint8Array.of(0, 0, 0, 0) }, jump: { address: SITE, bytes: Uint8Array.of(1, 2, 3, 4) } };
+
+  test('pone su salto con los del reparto aunque no se pida nada, y al acabar todo sigue como en el juego', async () => {
+    const exp = await open();
+    loadBattle();
+    exp.inPair(hook);
+    nextFrame();
+    exp.inPair(hook);
+    expect(hooked()).toBe(true);
+    expect([...fake.bytes(SITE, 4)]).toEqual([1, 2, 3, 4]);
+    expect(data()).toEqual(dataOf(0, null));
+    exp.inPair(null);
+    loadBattle(); // el siguiente combate carga su código otra vez
+    nextFrame();
+    exp.share(0);
+    expect(pristine()).toBe(true);
+    expect([...fake.bytes(SITE, 4)]).toEqual([0, 0, 0, 0]);
+  });
+
+  test('dice al otro el reparto y el tope de esta partida', async () => {
+    const exp = await open();
+    exp.share(50);
+    exp.apply(-4);
+    expect(exp.mine()).toEqual({ share: shareFactor(50), cap: 10 });
+    expect(exp.dataAt()).toBe(BLOCK + DATA_AT);
+    expect(exp.missing()).toBe(false);
+  });
 });
 
 describe('donde no se puede', () => {

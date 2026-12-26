@@ -5,7 +5,7 @@ import { patches } from '../patterns';
 import { type DuoProgram, hasWildDuo, type WildDuoProgram } from '../game';
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
-import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
+import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, extras, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
 import { CALLER_SIZE, CodeFinder, freeMemory, type GameCaller, inRam, type Overlay } from '@ss-link/system-nds';
 import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
@@ -17,7 +17,6 @@ import { MAX_MONEY, prizeFor } from './prize';
 import { type Move, Relief } from './relief';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
-import { extras } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
 import { secondWild, type Wild, type WildSlots } from './wild';
 import { aheadOf, seatOf } from './league';
@@ -1530,7 +1529,7 @@ export class Duel implements DuoBattle {
     if (!this.previous || !sources?.has(id)) return;
     let count = this.u32(party + PARTY.count);
     if (count !== this.teams[id]?.mons.length) return;
-    for (const { species, level } of extras(sources, this.teams, this.previous, id, difficulty, capacity)) {
+    for (const { species, level } of extras(sources, this.teams, this.previous, id, difficulty, capacity, (species) => species >= 1 && species <= MAX_SPECIES)) {
       if (count >= capacity || level < 1 || level > 100) throw new GaveUp();
       const at = party + PARTY.mons + count * PARTY.mon;
       // IV de 15 en las seis estadísticas y personalidad estable para cada hueco.

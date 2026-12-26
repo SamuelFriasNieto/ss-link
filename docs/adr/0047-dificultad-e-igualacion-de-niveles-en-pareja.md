@@ -38,6 +38,10 @@ Los añadidos salen de los equipos posteriores del mismo personaje. Un jefe cuyo
 especies (en Platino, el Alto Mando, Cintia y Saturno), o que no tiene otros (en Diamante, los líderes, el Alto Mando y
 Cintia), no gana ninguno: solo se ajustan sus niveles.
 
+En Blanco y Negro la regla es la misma (`games/bw/difficulty.ts`): ganan Pokémon Cheren, Bel, N y, en la revancha, el Alto Mando;
+los líderes, Ghechis, Mirto y Cintia solo tienen un equipo. Reshiram y Zekrom nunca salen de más. El premio de antes de subir lo
+manda el juego del compañero, que no sube a los rivales (`OURS.prize`).
+
 ### A solas (#119)
 
 Los mismos ajustes valen para los combates de entrenador que acaban a solas, con o sin pareja. `DUO_BATTLE` tiene el
@@ -47,7 +51,7 @@ sea null), el motor retiene los combates de entrenador también sin pareja, y `f
 aplica antes de soltarlo. Así, todo camino que acaba a solas (la pareja dice que no, no contesta, está ocupada o no hay
 pareja) recibe la dificultad sin tocarlo.
 
-En HG/SS, Platino y Diamante, `asAlone` amplía en la copia reversible del combate (hasta 6 con un entrenador, 3 por equipo con dos) y sube
+En HG/SS, Platino, Diamante, Blanco y Negro, `asAlone` amplía en la copia reversible del combate (hasta 6 con un entrenador, 3 por equipo con dos) y sube
 los niveles al más alto del equipo, sin huevos, más el desfase. No reparte ni conecta. Ante un fallo, el combate vuelve a
 como estaba y se pelea como en el juego. Los combates con acompañante, los salvajes y la Torre Batalla quedan como en el
 juego. El premio lo calcula el juego con el nivel del último Pokémon del entrenador, así que a solas se gana más: se

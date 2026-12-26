@@ -2,10 +2,11 @@
 // delante, y la de quien lo enseña. Se lee esta: es lo que se ve en la pantalla. De cada bando guarda sus Pokémon en el
 // orden del campo (al salir uno, cambia su sitio con el que se va), y cada uno recuerda su puesto en el equipo.
 // Comprobado en `IRAS` y en `IRBS` con un salvaje y con un entrenador de seis Pokémon que no saca en orden; en `IRAS`,
-// además, en doble, triple y rotatorio. Sin comprobar: con un compañero o con dos rivales.
+// además, en doble, triple y rotatorio; y en pareja, en los dos juegos, contra uno y contra dos entrenadores.
 import { type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodePartyPk5, decodeText5, type PartyMon, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
-import { follow, NO_MEMORY } from './readers';
+import { program } from './game';
+import { follow, NO_MEMORY, saveAt } from './readers';
 import type { GameVersion } from './versions';
 
 /** El módulo del combate. `self`: la copia que se ve empieza por un puntero a él, que deja de cuadrar al acabar. */
@@ -64,7 +65,7 @@ function trainerName(view: MemoryView, setup: number, side: number): string | nu
   return name && !name.includes('?') ? name : null;
 }
 
-export function battleReader(ctx: Pick<SessionContext, 'memory'>, version: Pick<GameVersion, 'battlePointer'>): BattleReader {
+export function battleReader(ctx: Pick<SessionContext, 'memory'>, version: GameVersion): BattleReader {
   let before = new Map<number, PartyMon>();
   return {
     read() {
@@ -94,11 +95,16 @@ export function battleReader(ctx: Pick<SessionContext, 'memory'>, version: Pick<
         const team = [...fighters].sort((a, b) => a.slot - b.slot);
         // Dos entrenadores en el mismo lado llevan uno cada uno.
         const out = fighters.slice(0, count(partner) > 0 ? 1 : onField).filter((f) => f.mon.hp > 0);
-        return { trainer: kind === 'trainer' && side !== PLAYER ? trainerName(view, setup, side) : null, mons: team.map((f) => f.mon), active: out.map((f) => team.indexOf(f)) };
+        return { trainer: kind === 'trainer' && side % 2 === FOE ? trainerName(view, setup, side) : null, mons: team.map((f) => f.mon), active: out.map((f) => team.indexOf(f)) };
       };
-      const player = read(PLAYER, ALLY);
-      const foes = [read(FOE, FOE2), ...(count(FOE2) > 0 ? [read(FOE2, FOE)] : [])];
-      return player && foes.every((foe) => foe !== null) ? { kind, player, foes, source: 'engine' } : unavailable(NO_BATTLE);
+      // En pareja, los dos juegos tienen al retado en el primer puesto: el tuyo es el que lleva a los de tu partida.
+      const save = saveAt(view, version);
+      const own = new Set(save === null ? [] : Array.from({ length: SIDE.max }, (_, i) => view.u32(save + program.save.party + 8 + i * PK5_PARTY_SIZE)));
+      const [first, mate] = [read(PLAYER, ALLY), count(ALLY) > 0 ? read(ALLY, PLAYER) : null];
+      const player = mate?.mons.some((m) => own.has(m.pid)) && !first?.mons.some((m) => own.has(m.pid)) ? mate : first;
+      const foes = [read(FOE, FOE2), ...(count(FOE2) > 0 ? [read(FOE2, FOE)] : [])].filter((foe) => foe !== null);
+      if (!player || foes.length < (count(FOE2) > 0 ? 2 : 1)) return unavailable(NO_BATTLE);
+      return { kind, player, foes, source: 'engine' };
     },
   };
 }

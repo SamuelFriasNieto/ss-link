@@ -58,7 +58,12 @@ class FakeDuel implements DuoBattle {
   /** Sin ella, como un motor que no sabe qué le queda por delante. */
   ahead?: () => string[];
   cancel = () => this.go('deja de esperar', 'idle');
-  partnerGone = () => void this.log.push('se ha ido');
+  /** Sin él, como un motor que al irse el otro vuelve a antes del combate. */
+  standIn = true;
+  partnerGone = () => {
+    this.log.push('se ha ido');
+    this.gave = this.standIn;
+  };
   exchange = (received: readonly DuoPacket[]) => {
     this.dropping = false;
     this.got.push(...received.map((p) => `${p.from}:${p.data[0]}`));
@@ -295,10 +300,17 @@ describe('el combate', () => {
     room.connected = false;
     room.run(LOST_MS + 100);
     expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
-    expect(ana.news.at(-1)).toContain('Samuel se ha ido');
+    expect(ana.news.at(-1)).toBe('Samuel se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.');
     ana.duel.finish(won);
     room.run(100);
     expect(ana.news.at(-1)).toContain('Roque');
+  });
+
+  test('en un juego que no sigue sin él, el retado vuelve a antes del combate, y se le dice', () => {
+    ana.duel.standIn = false;
+    room.connected = false;
+    room.run(LOST_MS + 100);
+    expect(ana.news.at(-1)).toBe('Samuel se ha ido: peleas a solas contra Roque.');
   });
 
   test('si el que no vuelve es el retado, el combate del compañero no cuenta', () => {
