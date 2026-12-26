@@ -32,11 +32,18 @@ const alive = (pid: number) => {
   }
 };
 
-/** La que está abierta, o null. Si se cerró de mala manera, tampoco vale. */
+const written = (files: SessionFiles) => (existsSync(files.session) ? (JSON.parse(readFileSync(files.session, 'utf8')) as AppSession) : null);
+
+/** La que está abierta, o null. */
 export function openSession(files: SessionFiles): AppSession | null {
-  if (!existsSync(files.session)) return null;
-  const session = JSON.parse(readFileSync(files.session, 'utf8')) as AppSession;
-  return alive(session.pid) ? session : null;
+  const session = written(files);
+  return session && alive(session.pid) ? session : null;
+}
+
+/** La que se quedó sin quien la vigile (alguien cerró su proceso): sus ventanas pueden seguir abiertas. */
+export function lostSession(files: SessionFiles): AppSession | null {
+  const session = written(files);
+  return session && !alive(session.pid) ? session : null;
 }
 
 /** Apunta que se está usando. */

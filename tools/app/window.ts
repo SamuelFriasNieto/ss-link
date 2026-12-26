@@ -79,6 +79,11 @@ export class AppWindow {
     return answer as Answer;
   }
 
+  /** Cierra la app entera, como con la X: antes guarda la partida. */
+  async quit(): Promise<void> {
+    await this.evaluate('window.close()');
+  }
+
   async click(text: string): Promise<void> {
     // `__name` lo mete tsx en las funciones, y en la ventana no existe.
     const problem = await this.evaluate(`(() => { const __name = (f) => f; return (${clickIn.toString()})(${JSON.stringify(text)}); })()`);

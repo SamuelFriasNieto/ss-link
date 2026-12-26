@@ -28,6 +28,8 @@ export function exposeDrive(client: Pick<EngineClient, 'send' | 'on'>): Disposab
   return {
     dispose() {
       sub.dispose();
+      waiting.forEach((done, id) => done({ t: 'driven', id, error: 'El juego se ha cerrado con la orden a medias' }));
+      waiting.clear();
       if (window.sslinkDrive === drive) delete window.sslinkDrive;
     },
   };

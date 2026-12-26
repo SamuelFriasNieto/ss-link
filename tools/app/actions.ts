@@ -84,6 +84,9 @@ export function parseOpen(argv: readonly string[], from: string): OpenOptions {
   if (!rom) throw new Error('Falta --rom=<rom>');
   const sav = paths['--sav'] ?? null;
   if (!sav && !flags.has('--new')) throw new Error('Falta --sav=<partida> (se copia: la tuya solo se lee). Para empezar de cero, --new');
+  if (sav && flags.has('--new')) throw new Error('--new empieza sin partida: quita --sav, o quita --new');
+  const other = paths['--rom-b'] !== undefined && paths['--rom-b'] !== rom;
+  if (sav && other && !paths['--sav-b']) throw new Error('Falta --sav-b: la partida de --sav es del otro juego');
   return {
     rom,
     romB: paths['--rom-b'] ?? rom,

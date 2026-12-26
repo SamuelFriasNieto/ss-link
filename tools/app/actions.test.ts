@@ -45,9 +45,14 @@ describe('parseOpen', () => {
     expect(other.romB).toMatch(/k\.nds$/);
   });
 
+  test('la partida de un juego no vale para otro', () => {
+    expect(() => parseOpen(['--rom=j.nds', '--sav=p.sav', '--rom-b=k.nds'], 'C:/x')).toThrow(/--sav-b/);
+  });
+
   test('sin partida hay que decir que es a propósito', () => {
     expect(() => parseOpen(['--rom=j.nds'], 'C:/x')).toThrow(/--sav/);
     expect(() => parseOpen(['--sav=p.sav'], 'C:/x')).toThrow(/--rom/);
+    expect(() => parseOpen(['--rom=j.nds', '--sav=p.sav', '--new'], 'C:/x')).toThrow(/--new/);
     expect(() => parseOpen(['--rom=j.nds', '--sav=p.sav', '--speed=9'], 'C:/x')).toThrow(/speed/);
     expect(() => parseOpen(['--rom=j.nds', '--sav=p.sav', '--otra'], 'C:/x')).toThrow(/otra/);
   });

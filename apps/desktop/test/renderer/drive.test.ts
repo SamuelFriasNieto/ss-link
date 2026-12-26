@@ -24,6 +24,13 @@ test('cada orden espera a su respuesta', async () => {
   expect(await second).toMatchObject({ error: 'no' });
 });
 
+test('si el motor se va con una orden a medias, quien espera se entera', async () => {
+  const drive = exposeDrive(client().engine);
+  const pending = window.sslinkDrive!(3, state);
+  drive.dispose();
+  expect(await pending).toMatchObject({ error: expect.stringMatching(/juego/) });
+});
+
 test('al cambiar de motor se quita solo la suya', () => {
   const old = exposeDrive(client().engine);
   const fresh = exposeDrive(client().engine);

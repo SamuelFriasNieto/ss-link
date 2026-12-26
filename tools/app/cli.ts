@@ -14,7 +14,7 @@ import { describeBattle, describeGame } from '../headless/report';
 import { inputState } from '../headless/input';
 import { runUntil, type UntilStep } from '../headless/until';
 import { DO_USAGE, parseDo, parseOpen, type Action, type PlayerName } from './actions';
-import { askClose, openSession, sessionFiles, touchSession, type AppSession, type ServeOptions } from './session';
+import { askClose, lostSession, openSession, sessionFiles, touchSession, type AppSession, type ServeOptions } from './session';
 import { AppWindow, type Answer } from './window';
 
 const USAGE = `Uso: app open --rom=<rom> --sav=<partida> [--two] [--rom-b=<rom>] [--sav-b=<partida>] [--speed=5] [--shots=<carpeta>] [--no-enter | --new]
@@ -29,6 +29,10 @@ const FALLS_SHORT = 0.95;
 const TEXT_SHOWN = 500;
 /** Lo que se deja a la ventana y al motor tras un clic. */
 const AFTER_CLICK = 10;
+/** Las esperas largas van por partes: una orden sola podría tardar más de lo que se espera a la ventana. */
+const WAIT_PART = 600;
+/** Cada cuánto se apunta que la app se está usando, mientras dura una orden. */
+const TOUCH_EVERY_MS = 60_000;
 
 const times = (n: number) => `${n.toFixed(1).replace(/\.0$/, '').replace('.', ',')}×`;
 const speedOf = ({ real, chosen }: Answer['speed']) =>
@@ -53,7 +57,7 @@ const until = (window: AppWindow, step: UntilStep) =>
 
 async function act(name: PlayerName, window: AppWindow, shots: string, action: Action): Promise<void> {
   if ('until' in action) await until(window, { ...action, condition: action.until });
-  else if ('wait' in action) await window.play(action.wait, NOTHING);
+  else if ('wait' in action) for (let left = action.wait; left > 0; left -= WAIT_PART) await window.play(Math.min(left, WAIT_PART), NOTHING);
   else if ('press' in action || 'touch' in action) {
     await window.play(action.frames, 'press' in action ? inputState(action.press) : inputState([], action.touch));
     await window.play(action.after, NOTHING);
@@ -88,7 +92,9 @@ async function perform(session: AppSession, name: PlayerName, actions: Action[])
 
 async function everyone(session: AppSession, names: PlayerName[], actions: Action[]): Promise<void> {
   touchSession(files);
+  const using = setInterval(() => touchSession(files), TOUCH_EVERY_MS);
   const results = await Promise.allSettled(names.map((name) => perform(session, name, actions)));
+  clearInterval(using);
   touchSession(files);
   for (const r of results)
     if (r.status === 'rejected') {
@@ -102,7 +108,7 @@ async function open(argv: string[]): Promise<void> {
   if (openSession(files)) throw new Error('Ya hay una app abierta de esta copia del repositorio: úsala con `app do`, o ciérrala con `app close`');
   for (const file of [o.rom, o.romB, o.sav, o.savB]) if (file && !existsSync(file)) throw new Error(`No existe ${file}`);
   buildApp();
-  rmSync(files.dir, { recursive: true, force: true }); // lo que dejara una que se cerró mal
+  await clearLost();
   mkdirSync(files.dir, { recursive: true });
   const names: PlayerName[] = o.two ? ['A', 'B'] : ['A'];
   for (const name of names) {
@@ -144,7 +150,30 @@ async function ready(port: number): Promise<void> {
   }
 }
 
+/** Quita lo que dejara una que se quedó sin su proceso: primero cierra sus ventanas, que tienen la carpeta en uso. */
+async function clearLost(): Promise<boolean> {
+  const lost = lostSession(files);
+  for (const { port } of lost?.players ?? [])
+    try {
+      const window = await AppWindow.connect(port);
+      await window.quit().catch(() => undefined); // se cierra sin llegar a contestar
+      window.close();
+    } catch {
+      // Esa ventana ya no estaba.
+    }
+  try {
+    rmSync(files.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+  } catch (err) {
+    throw new Error(`Una app que se cerró mal sigue usando ${files.dir}: cierra su ventana y repite`, { cause: err });
+  }
+  return lost !== null;
+}
+
 async function close(): Promise<void> {
+  if (await (openSession(files) ? false : clearLost())) {
+    console.log('La app se había quedado sin su proceso: cerrada, y sus copias borradas');
+    return;
+  }
   if (!openSession(files)) {
     console.log('No hay ninguna app abierta');
     return;
