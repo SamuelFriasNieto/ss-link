@@ -6,16 +6,18 @@ import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Con --resolucion dibuja con OpenGL a tantas veces la de la consola (ADR 0070), y las capturas salen a ese tamaño.
 // Un paso `until` juega hasta llegar a un punto (docs/herramientas.md, «Esperar en vez de contar fotogramas»).
 // Nunca le pases tu .sav original: usa una copia.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
-import { BATTLE, GAME_TEXT, INSTANT_TEXT, MAP_ITEMS, PARTY, POSITION } from '@ss-link/family-pokemon';
+import { GAME_TEXT, INSTANT_TEXT, MAP_ITEMS } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { readGame, runUntil } from '../playing/until';
+import { readGame } from '../../apps/desktop/src/engine/reading';
+import { inputState } from './input';
 import { parsePlan } from './plan';
 import { png } from './png';
 import { describeBattle, describeGame, describeItems } from './report';
+import { runUntil } from './until';
 
 // pnpm deja pasar el separador "--" y ejecuta el script desde tools/: las rutas relativas son respecto a donde se lanzó.
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -60,11 +62,8 @@ async function main() {
   const session = id ? startSession(id, plugins, ports) : null;
   /** Lo que lee el motor ahora mismo (o la familia, si el motor no sabe). */
   const game = () => {
-    const position = session?.ctx.capabilities.get(POSITION);
-    const party = session?.ctx.capabilities.get(PARTY);
-    const battle = session?.ctx.capabilities.get(BATTLE);
-    const read = <T,>(cap: { read(): T } | { unavailable: true; reason: string } | undefined) => (cap === undefined ? null : 'read' in cap ? cap.read() : cap);
-    return `${describeGame(read(position), read(party))} | ${describeBattle(read(battle))}`;
+    const read = session && readGame(session);
+    return `${describeGame(read?.position ?? null, read?.party ?? null)} | ${describeBattle(read?.battle ?? null)}`;
   };
 
   const text = session?.ctx.capabilities.get(GAME_TEXT);
@@ -95,8 +94,7 @@ async function main() {
     }
     frames += n;
   };
-  const hold = (buttons: string[]) =>
-    emu.setInput({ buttons: buttons.reduce((m, b) => m | (1 << JOYPAD[b as keyof typeof JOYPAD]), 0), pointer: { x: 0, y: 0, pressed: false } });
+  const hold = (buttons: string[]) => emu.setInput(inputState(buttons));
   const shoot = async (name: string) => {
     if (frame) png(join(outDir, `${name}.png`), frame);
     console.log(`${name}: ${game()} | ${await items()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
@@ -109,7 +107,7 @@ async function main() {
         await runUntil(
           { ...step, condition: step.until },
           {
-            read: () => readGame(session),
+            read: () => readGame(session).now,
             run(n, buttons) {
               hold(buttons);
               run(n);
@@ -129,9 +127,7 @@ async function main() {
       hold([]);
       run(step.after);
     } else if ('touch' in step) {
-      const [x, y] = step.touch;
-      // El puntero de libretro recorre las dos pantallas juntas, una encima de otra.
-      emu.setInput({ buttons: 0, pointer: { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true } });
+      emu.setInput(inputState([], step.touch));
       run(step.frames);
       hold([]);
       run(step.after);

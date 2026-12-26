@@ -1,0 +1,48 @@
+// La app que queda abierta entre una orden y la siguiente: una por copia del repositorio, para que dos agentes en
+// worktrees distintos no se pisen.
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { OpenOptions, PlayerName } from './actions';
+
+/** Sin órdenes durante este tiempo, la app se cierra sola. */
+export const IDLE_MS = 15 * 60_000;
+
+export interface AppSession {
+  /** El proceso que la vigila (serve.ts). */
+  pid: number;
+  players: { name: PlayerName; port: number }[];
+  shots: string;
+}
+
+export function sessionFiles(root: string) {
+  const dir = join(tmpdir(), 'ss-link-app', createHash('sha1').update(root.toLowerCase()).digest('hex').slice(0, 10));
+  return { dir, session: join(dir, 'session.json'), options: join(dir, 'options.json'), close: join(dir, 'cerrar'), log: join(dir, 'app.log'), dataDir: (p: PlayerName) => join(dir, p.toLowerCase()) };
+}
+export type SessionFiles = ReturnType<typeof sessionFiles>;
+export type ServeOptions = Pick<OpenOptions, 'rom' | 'romB' | 'two' | 'speed'> & { shots: string };
+
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** La que está abierta, o null. Si se cerró de mala manera, tampoco vale. */
+export function openSession(files: SessionFiles): AppSession | null {
+  if (!existsSync(files.session)) return null;
+  const session = JSON.parse(readFileSync(files.session, 'utf8')) as AppSession;
+  return alive(session.pid) ? session : null;
+}
+
+/** Apunta que se está usando. */
+export function touchSession(files: SessionFiles): void {
+  const now = new Date();
+  if (existsSync(files.session)) utimesSync(files.session, now, now);
+}
+
+export const askClose = (files: SessionFiles) => writeFileSync(files.close, '');

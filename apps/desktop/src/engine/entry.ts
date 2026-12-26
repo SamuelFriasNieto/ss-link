@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { plugins } from '../plugins';
 import { EngineHost } from './host';
+import { readGame } from './reading';
 import { missingCoreMessage } from './missing-core';
 import { romFile } from './rom-file';
 import { runEngineProcess, type ParentLike } from './process';
@@ -28,6 +29,7 @@ runEngineProcess(process.parentPort as unknown as ParentLike, (config, post) => 
     post,
     readRom: async (path) => new Uint8Array(await readFile(path)),
     romReader: romFile,
+    probe: __PRODUCT__ === null ? readGame : undefined,
   });
 });
 

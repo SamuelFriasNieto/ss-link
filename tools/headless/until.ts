@@ -1,22 +1,8 @@
 // Esperar a que el juego esté en un punto (en el mapa, en un combate…) en vez de contar fotogramas a ciegas: lo que tarda en
 // llegar cambia con la partida, el idioma y la velocidad, y una pulsación de más acaba en otro menú.
-import { isUnavailable, type Session, type Unavailable } from '@ss-link/core';
-import { BATTLE, PARTY_CARE, POSITION } from '@ss-link/family-pokemon';
+import type { Place, Reading } from '../../apps/desktop/src/engine/reading';
 
-export interface Place {
-  mapId: number;
-  x: number;
-  y: number;
-}
-/** Lo que no se puede saber en este juego, con su motivo. */
-type Unknown = { reason: string };
-
-export interface Reading {
-  /** El personaje está en el mapa y responde: ni combate, ni diálogo, ni menú, ni puerta. */
-  free: boolean | Unknown;
-  battle: boolean | Unknown;
-  place: Place | null;
-}
+export type { Reading };
 
 export type Condition =
   | { kind: 'map'; mapId?: number }
@@ -113,25 +99,12 @@ export async function runUntil({ condition, keys, frames, after, max }: UntilSte
       [held, rest] = [frames, after];
       turn++;
     }
-    const part = Math.min(LOOK_EVERY, held || rest || LOOK_EVERY, max - spent);
+    // Una pulsación va entera: partida en trozos, la app soltaría la tecla entre uno y otro.
+    const part = Math.min(held || rest || LOOK_EVERY, held ? Infinity : LOOK_EVERY, max - spent);
     await playing.run(part, held ? keys[(turn - 1) % keys.length] : []);
     if (held) held -= part;
     else if (rest) rest -= part;
     spent += part;
     now = await playing.read();
   }
-}
-
-/** Lo que lee el motor ahora. Vale para cualquier juego con motor, sin ventana o en la app. */
-export function readGame(session: Pick<Session, 'ctx'>): Reading {
-  const unknown = (u: Unavailable): Unknown => ({ reason: u.reason });
-  const [care, battle, position] = [session.ctx.capabilities.get(PARTY_CARE), session.ctx.capabilities.get(BATTLE), session.ctx.capabilities.get(POSITION)];
-  // El motor ya sabe si el personaje responde: solo entonces deja curar el equipo (ADR 0063).
-  const blocked = isUnavailable(care) ? null : care.blocked();
-  const place = isUnavailable(position) ? null : position.read();
-  return {
-    free: isUnavailable(care) ? unknown(care) : blocked !== 'battle' && blocked !== 'not-on-field',
-    battle: isUnavailable(battle) ? unknown(battle) : !isUnavailable(battle.read()),
-    place: place && !isUnavailable(place) ? { mapId: place.mapId, x: place.x, y: place.y } : null,
-  };
 }

@@ -8,6 +8,7 @@ import { Audio } from './audio';
 import { ControlsTab } from './ControlsTab';
 import { emoteOf, loadControls, saveControls } from './controls';
 import { debugInfo, DEV_VERSION } from './debug-info';
+import { exposeDrive } from './drive';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
@@ -154,6 +155,7 @@ export function App() {
     const last = new LastGameWatcher((id) => client.channel(id), camera);
     const subs = [
       last,
+      ...(DEV_VERSION === null ? [] : [exposeDrive(client)]),
       client.on('av', (m) => sound.start(m.av.sampleRate)),
       client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
       client.on('frame', (m) => images.push(m)),
