@@ -4,6 +4,7 @@ import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2]
 // Con --panoramica pide 16:9 (ADR 0064) y en cada captura dice qué lleva la imagen: si la lleva, sale apretada a lo ancho.
 // Con --resolucion dibuja con OpenGL a tantas veces la de la consola (ADR 0070), y las capturas salen a ese tamaño.
+// Un paso `until` juega hasta llegar a un punto (docs/herramientas.md, «Esperar en vez de contar fotogramas»).
 // Nunca le pases tu .sav original: usa una copia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, startSession, WIDE_VIEW, type VideoFrame } from '@ss-link/core';
@@ -14,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { parsePlan } from './plan';
 import { png } from './png';
 import { describeBattle, describeGame, describeItems } from './report';
+import { readGame, runUntil } from './until';
 
 // pnpm deja pasar el separador "--" y ejecuta el script desde tools/: las rutas relativas son respecto a donde se lanzó.
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -29,9 +31,16 @@ if (!planPath || !Number.isInteger(resolution) || resolution < 1) {
 }
 
 const root = resolve(__dirname, '..', '..');
-const plan = parsePlan(JSON.parse(readFileSync(planPath, 'utf8')));
+const plan = parsePlan(JSON.parse(readFileSync(planPath, 'utf8')), { until: true });
 mkdirSync(outDir, { recursive: true });
 const work = mkdtempSync(join(outDir, 'core-'));
+process.on('exit', () => {
+  try {
+    rmSync(work, { recursive: true, force: true });
+  } catch {
+    // Al salir por un fallo, el núcleo puede tener aún algo abierto: lo que importa es el mensaje de ese fallo.
+  }
+});
 
 async function main() {
   const rom = new Uint8Array(readFileSync(romPath));
@@ -86,28 +95,50 @@ async function main() {
     }
     frames += n;
   };
-  for (const step of plan) {
-    if ('wait' in step) run(step.wait);
+  const hold = (buttons: string[]) =>
+    emu.setInput({ buttons: buttons.reduce((m, b) => m | (1 << JOYPAD[b as keyof typeof JOYPAD]), 0), pointer: { x: 0, y: 0, pressed: false } });
+  const shoot = async (name: string) => {
+    if (frame) png(join(outDir, `${name}.png`), frame);
+    console.log(`${name}: ${game()} | ${await items()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
+  };
+  for (const [i, step] of plan.entries()) {
+    if ('until' in step) {
+      if (!session) throw new Error(`paso ${i + 1}: sin motor para esta ROM no se puede esperar con "until"`);
+      const before = frames;
+      try {
+        await runUntil(
+          { ...step, condition: step.until },
+          {
+            read: () => readGame(session),
+            run(n, buttons) {
+              hold(buttons);
+              run(n);
+            },
+          },
+        );
+      } catch (err) {
+        await shoot(`parado-${i + 1}`);
+        throw new Error(`paso ${i + 1}: ${(err as Error).message}. Mira parado-${i + 1}.png`, { cause: err });
+      }
+      hold([]);
+      console.log(`paso ${i + 1}: ${JSON.stringify(step.until)} tras ${frames - before} fotogramas`);
+    } else if ('wait' in step) run(step.wait);
     else if ('press' in step) {
-      const buttons = step.press.reduce((m, b) => m | (1 << JOYPAD[b]), 0);
-      emu.setInput({ buttons, pointer: { x: 0, y: 0, pressed: false } });
+      hold(step.press);
       run(step.frames);
-      emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+      hold([]);
       run(step.after);
     } else if ('touch' in step) {
       const [x, y] = step.touch;
       // El puntero de libretro recorre las dos pantallas juntas, una encima de otra.
       emu.setInput({ buttons: 0, pointer: { x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true } });
       run(step.frames);
-      emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+      hold([]);
       run(step.after);
     } else if ('save' in step) {
       const saved = emu.saveRam();
       if (saved) writeFileSync(join(outDir, `${step.save}.sav`), saved);
-    } else if ('shot' in step) {
-      if (frame) png(join(outDir, `${step.shot}.png`), frame);
-      console.log(`${step.shot}: ${game()} | ${await items()}${wide === null ? '' : ` | imagen ${shown === null ? 'normal' : 'panorámica'}`}`);
-    }
+    } else if ('shot' in step) await shoot(step.shot);
     else if ('instantText' in step) instantText = step.instantText;
     else if ('dump' in step) {
       const view = emu.read('main');
@@ -117,10 +148,9 @@ async function main() {
   console.log(`fotogramas: ${frames} · RAM: ${emu.read('main')?.size ?? 0} bytes`);
   session?.dispose();
   emu.unload();
-  rmSync(work, { recursive: true, force: true });
 }
 
-main().catch((err) => {
-  console.error(err);
+main().catch((err: Error) => {
+  console.error(err.cause ? err.message : err);
   process.exit(1);
 });
