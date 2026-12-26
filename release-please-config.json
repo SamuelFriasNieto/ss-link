@@ -28,6 +28,7 @@
         "apps/site",
         "docs",
         "tools/adr",
+        "tools/app",
         "tools/battle",
         "tools/coop",
         "tools/duo-battle",

@@ -51,6 +51,13 @@ describe('runUntil', () => {
     expect(g.frame()).toBeGreaterThan(300);
   });
 
+  test('cada pulsación va entera: en la app, entre dos órdenes el juego sigue y se soltaría a medias', async () => {
+    const runs: [number, string][] = [];
+    const io = { read: () => reading(), run: (frames: number, buttons: string[]) => void runs.push([frames, buttons.join()]) };
+    await expect(runUntil({ ...until('map', 52, [['A']]), frames: 24, after: 10 }, io)).rejects.toThrow();
+    expect(runs).toEqual([[24, 'A'], [5, ''], [5, ''], [18, 'A']]);
+  });
+
   test('alterna las teclas', async () => {
     const g = game({ 0: reading({ free: true, place: at(1) }), 150: reading({ battle: true }) });
     await runUntil(until('battle', 1000, [['LEFT'], ['RIGHT']]), g.io);
