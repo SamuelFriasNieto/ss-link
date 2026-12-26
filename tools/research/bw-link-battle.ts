@@ -3,6 +3,9 @@
 // Uso: pnpm --filter @ss-link/tools exec tsx research/bw-link-battle.ts <romA> <savA> <romB> <savB> <carpeta-capturas> [opciones]
 // --caso=normal|historia|repartido|perder|irse · --entrenadores=56,498 · --nivel=20 · --equipo=2 (cuántos lleva cada uno)
 // --fotogramas=30000 (el límite) · --cada=1200 (entre capturas) · --paso=2 (fotogramas entre entregas)
+// --caso=salvaje (docs/research/bw-salvajes-en-pareja.md): --salvajes=504:5,506:6 (especie:nivel) · --encuentro (uno de verdad, retenido)
+//   --bolsa=4:3,1:1 (objeto:cuántos) · --un-ps · --juntos (los dos en un equipo: no vale) · --mano=900 --a=1160:128.172 --b=1160:A (lo que
+//   hace cada uno desde ese fotograma, una tecla o un toque) · --sigue=2700 (vuelve a pulsar solo) --tecla=B
 import { type ChildProcess, fork } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -138,8 +141,31 @@ async function sit(g: Game): Promise<boolean> {
   return true;
 }
 
+/** El evento de un salvaje: dónde está su función, para que la dé otra al crearlo, y cuál es la del combate que lleva dentro. */
+const WILD_EVENT = { literal: 0x0216e7c4, func: 0x0216e63d, battle: 0x0216eb49 };
+
+/** A anda por la hierba hasta que sale un salvaje de verdad. Se retiene como hace la app: el evento contesta 0 hasta nueva orden. */
+async function meet(g: Game): Promise<{ event: number; mon: string; place: string; music: string }> {
+  const wait = g.at.spare;
+  await g.ask({ op: 'code', pieces: [{ address: wait, hex: '00207047' }, { address: WILD_EVENT.literal, hex: Buffer.from(Uint32Array.of(wait | 1).buffer).toString('hex') }] });
+  for (let i = 0; i < 400; i++) {
+    const { event } = await g.ask<Step>({ op: 'step', frames: 16, keys: [i < 6 ? 'UP' : Math.floor(i / 4) % 2 ? 'LEFT' : 'RIGHT'] });
+    if (!event || (await g.u32(event + 4)) !== (wait | 1)) continue;
+    await g.ask({ op: 'code', pieces: [{ address: WILD_EVENT.literal, hex: Buffer.from(Uint32Array.of(WILD_EVENT.func).buffer).toString('hex') }] });
+    await g.ask({ op: 'step', frames: 180 });
+    g.setup = await g.u32((await g.u32(event + 0xc)) + 4);
+    const party = await g.u32(g.setup + 0x28);
+    console.log(`${g.name}: encuentro ${i} retenido 180 fotogramas, ${JSON.stringify(await g.ask({ op: 'party', at: party }))}, preparación ${(await g.read(g.setup, 0x48)).toString('hex').replace(/(.{8})/g, '$1 ')}`);
+    await g.shot('retenido');
+    return { event, mon: (await g.read(party + 8, 220)).toString('hex'), place: (await g.read(g.setup + 8, 16)).toString('hex'), music: (await g.read(g.setup + 0x18, 4)).toString('hex') };
+  }
+  throw new Error('No ha salido ningún salvaje');
+}
+/** Con `--encuentro`, el salvaje de A, que B recibe tal cual. */
+let met: Awaited<ReturnType<typeof meet>> | undefined;
+
 async function start(g: Game) {
-  await g.ask({ op: 'install', id: g.id }).then((at) => (g.at = at as never));
+  if (!g.at) await g.ask({ op: 'install', id: g.id }).then((at) => (g.at = at as never));
   const game = await g.u32(g.places.game);
   for (const [i, [item, many]] of bag.entries()) await g.write32((await saved(g)) + 0x18400 + i * 4, item | (many << 16));
   console.log(`${g.name}: ${await kept(g)}`);
@@ -163,6 +189,7 @@ async function start(g: Game) {
     await g.shot('retenido');
     g.release = () => g.write32(story + 4, func);
   }
+  if (met && g.id === 0) await g.call(g.places.empty, g.setup);
   const S = (g.setup ||= await g.call(g.places.create, 4));
   await g.call(g.places.multiAI, S, data, g.at.handle, 1, g.id * 2, scene.startsWith('salvaje') ? 0 : trainers[0], scene.startsWith('salvaje') ? 0 : trainers[1], 4);
   await g.call(g.places.recorder, S, 4);
@@ -172,6 +199,11 @@ async function start(g: Game) {
       const party = await g.u32(S + 0x28 + (together ? 0 : i * 8));
       await g.call(g.places.createMon, party + 8 + (together ? i * 220 : 0), species, level, 0, 0, 0, 0, 0);
       await g.write32(party + 4, together ? i + 1 : 1);
+    }
+    if (met) {
+      await g.ask({ op: 'write', at: (await g.u32(S + 0x28)) + 8, hex: met.mon });
+      await g.ask({ op: 'write', at: S + 8, hex: met.place });
+      await g.ask({ op: 'write', at: S + 0x18, hex: met.music });
     }
     await g.write32(S, 0);
   }
@@ -190,6 +222,13 @@ async function start(g: Game) {
     await g.ask({ op: 'write', at: S + 8, hex: place.place });
     await g.ask({ op: 'write', at: S + 0x18, hex: place.music });
     await g.release!();
+    return;
+  }
+  if (met) {
+    // A sigue con el evento que tenía; B crea el mismo, que trae la vuelta al mapa y la derrota del juego.
+    const event = g.id === 0 ? met.event : await g.call(g.places.wildEvent, game, field, S, 0, 0);
+    if (g.id === 0) await g.write32(event + 4, WILD_EVENT.func);
+    else await g.call(g.places.setEvent, game, event);
     return;
   }
   const event = await g.call(g.places.battleEvent, game, field, S, 0);
@@ -219,8 +258,12 @@ async function main() {
     games.forEach((g, i) => (g.places = ready[i].places));
     console.log(ready.map((r) => r.label).join(' + '));
     console.time('hasta el mapa');
-    console.log(await Promise.all(games.map((g) => g.ask({ op: 'boot', species: team(g.id, Number(option('nivel', '20')), scene === 'perder' ? 1 : undefined) }))));
+    console.log(await Promise.all(games.map((g) => g.ask({ op: 'boot', species: team(g.id, Number(option('nivel', '20')), scene === 'perder' || all.includes('--un-ps') ? 1 : undefined) }))));
     console.timeEnd('hasta el mapa');
+    if (all.includes('--encuentro')) {
+      await a.ask({ op: 'install', id: 0 }).then((at) => (a.at = at as never));
+      met = await meet(a);
+    }
     await Promise.all(games.map(start));
     let synced: number | undefined;
     const log = new Map<string, number>();
@@ -282,6 +325,8 @@ async function main() {
         // final: hasta entonces el juego lo vuelve a escribir. Es lo que hace «settling» en el motor.
         for (const [i, g] of games.entries()) {
           if (!seated[i] || !steps[i].event) continue;
+          for (let e = steps[i].event; !g.battle && e; e = await g.u32(e)) if ((await g.u32(e + 4)) === WILD_EVENT.battle) g.battle = e;
+          if (!g.battle) continue;
           if (!g.held && (await g.u32(g.battle + 8)) === IN_BATTLE) {
             g.held = { event: g.battle, func: await g.u32(g.battle + 4) };
             const [wait, flag] = [g.at.spare + 0x20, g.at.spare + 0x58];
