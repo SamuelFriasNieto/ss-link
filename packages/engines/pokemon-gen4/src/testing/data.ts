@@ -80,15 +80,15 @@ export interface TestData {
   scenes: Role<SceneCase[]>;
   dialogue: Role<Tile>;
   outside: Role<Tile>;
-  /** Una casilla con hierba alta tres más abajo, y cuatro a su izquierda: donde salen los salvajes en pareja. */
-  grass: Role<Tile>;
+  /** Una casilla con hierba alta tres más abajo, o hacia `walk`, y cuatro a su izquierda: donde salen los salvajes en pareja. */
+  grass: Role<Tile & { walk?: 'UP' }>;
   /** Dónde se toca «Guardar» en la pantalla de abajo; sin ello, está en un menú que se abre con X. */
   saveTouch?: { x: number; y: number };
   /**
    * Un juego en el que los combates se juegan con los botones. `swap`: los toques con los que uno saca a su segundo Pokémon
-   * desde el menú del combate.
+   * desde el menú del combate. `ball`: los que lanzan la primera Ball de la mochila, y `flee`, el que huye.
    */
-  buttons?: { swap: [number, number][] };
+  buttons?: { swap: [number, number][]; ball?: [number, number][]; flee?: [number, number] };
   maps: number;
   samples: number[];
   storyBoss: Role<{ key: string }>;

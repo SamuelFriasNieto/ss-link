@@ -57,7 +57,9 @@ export const gen5Engine: EnginePlugin = {
     const exp = !version ? unknown : !romFile ? noRom : game ? new GameExp({ ...game, battleCode: () => openOverlay(romFile, program.battleOverlay), badges: badgesReader(game, version) }) : noGame;
     const live = 'live' in overworld ? overworld.live : null;
     const save = game && version ? () => saveIn(memoryReader(game.memory, game.region).u32, version) : () => null;
-    const duel = !version ? unknown : !romFile ? noRom : !game || !live || !(exp instanceof GameExp) ? noGame : new Duel({ ...game, gamePointer: version.gamePointer, badges: badgesReader(game, version), field: live.field, save, exp, ...romDuelData(romFile) });
+    const repel = !version ? unknown : game && live ? gameRepel(game, version, live, romFile) : noGame;
+    const noWild = () => 'blocksAll' in repel && repel.blocksAll();
+    const duel = !version ? unknown : !romFile ? noRom : !game || !live || !(exp instanceof GameExp) ? noGame : new Duel({ ...game, gamePointer: version.gamePointer, badges: badgesReader(game, version), field: live.field, save, exp, noWild, ...romDuelData(romFile) });
     const provided = [
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
@@ -68,7 +70,7 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(BATTLE, version ? battleReader(ctx, version) : unknown, 'engine'),
       // Curar lo hace el juego (ADR 0063), por el mismo camino que los amigos. El repelente (ADR 0065) solo cambia datos.
       ctx.capabilities.provide(PARTY_CARE, !version ? unknown : game && live ? partyCare(ctx, game, version, live, romFile) : noGame, 'engine'),
-      ctx.capabilities.provide(REPEL, !version ? unknown : game && live ? gameRepel(game, version, live, romFile) : noGame, 'engine'),
+      ctx.capabilities.provide(REPEL, repel, 'engine'),
       // La historia compartida (ADR 0030): lo único que escribe en la partida para que se quede.
       ctx.capabilities.provide(STORY, !version ? unknown : live ? createStory(ctx, version, { read: live.field, unknown: live.unknown }) : noGame, 'engine'),
       // Más mundo a los lados (ADR 0064): solo cambia un dato de la cámara del mapa.

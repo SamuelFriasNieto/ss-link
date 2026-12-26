@@ -15,7 +15,7 @@ export const FIXED = {
   connected: '4038 e92d .... .... 0000 e350 5000 e3a0',
   /** El bucle principal: su tercera llamada es la que atiende la conexión. */
   loop: `b508 ${'.... '.repeat(14)}bd08 b508 .... .... 2800`,
-  /** `(Pokémon, dato, 0)`. */
+  /** `(Pokémon, dato, 0)`. Y, detrás, `(Pokémon, dato, valor)`: cambia uno. */
   getMon: 'b570 1c05 1c0c 1c16 .... .... 1c28 1c21 1c32 .... .... 1c04 1c28 .... .... 1c20 bd70 0000 b570 1c05',
   /** `(Pokémon)`: su nivel y sus estadísticas, según su experiencia. */
   calcStats: 'b538 1c05 .... .... 1c04 1c28 .... .... 1c02 1c28',
@@ -29,6 +29,8 @@ export const FIXED = {
   createMon: 'b570 b086 1c0e 990a',
   /** `(Pokémon)`: los movimientos de su nivel, en lugar de los que tenga. */
   initMoves: 'b5f8 b086 1c06 .... .... 9001',
+  /** `(montón)`: una preparación nueva. Y, detrás, `(preparación)`: la libera con todo lo suyo. */
+  createSetup: 'b518 b081 2131 9100 4b05 21f0 2200 .... .... 1c04 .... .... 1c20 b001 bd18 46c0 .... .... b510 1c04 .... .... 1c20 .... .... bd10',
   /** `(preparación)`: la vacía. */
   emptySetup: 'b570 1c06 2400 00a0 1835 6a68',
   /** `(preparación, datos, conexión, 1, puesto, entrenador, entrenador, montón)`: dos consolas contra dos entrenadores. */
@@ -40,6 +42,10 @@ export const FIXED = {
   /** `(juego, evento)`: lo pone en marcha. */
   startEvent: '6181 4770 6a00 4770',
 } as const;
+/** De `getMon` a la que cambia un dato. */
+const SET_MON = 0x24;
+/** De `createSetup` a la que la libera. */
+const FREE_SETUP = 0x24;
 /** Del bucle principal a la llamada que atiende la conexión. */
 const NET_CALL = 0x0a;
 
@@ -47,26 +53,53 @@ const NET_CALL = 0x0a;
 export const TRAINER_EVENT = 'b5f8 b088 9203 1c0d';
 /** De ahí a la constante con la función del evento. */
 const EVENT_FUNC = 0xb0;
+/** `(juego, mapa, preparación, 0 andando | 1 de guion, entrada)`: el evento de un salvaje, que abre dentro el del combate. */
+export const WILD_EVENT = 'b5f8 1c14 1c0f 1c1e 4a10 1c05 2100 2310';
+const WILD_FUNC = 0x4c;
 
 export const BATTLE = {
   /** La función que da la experiencia de un rival caído, y la llamada que la usa. */
   giveExp: 'b570 1c0c 1c05 1c20 .... .... .... .... 2801 d114',
   giveExpCall: '1c28 1c39 .... .... 2800 d001 2001 9001 0622 19a8',
+  /** Donde se gasta una Ball: `(combate, puesto, objeto)`. */
+  thrown: '2800 d004 6868 990d 1c22 .... .... b011 2000 bdf0',
+  /** Donde se apunta a quién se captura: `(combate, su puesto)`. */
+  caught: '6c60 .... .... 1c01 68e0 .... .... 490c 1c20',
+  /** Donde se guarda el equipo de enfrente al acabar: `(combate, puesto propio, 0)`, y contesta el puesto. */
+  foe: '2800 d117 494c 1c28 5c69 2200 .... .... 0600 261b 0e04 0136',
   /** Quien atiende la primera orden de la conexión del combate. La tabla de todas empieza por ella. */
   firstOrder: 'b478 .... 0043 680d .... 186e 1c74 5ce1 2900 d129',
 } as const;
+/** De cada huella de una captura a la llamada que se cambia. */
+const CATCH_CALLS = { thrown: 0x0a, caught: 0x0a, foe: 0x0c } as const;
+/** De la que gasta lo que usa un jugador, si es el de esa consola, a su llamada a quitarlo de la bolsa. */
+const REMOVE_CALL = 0x22;
 /** En `giveExp`, las llamadas que se repiten para los dos jugadores. */
 const GAIN_CALLS = { idOfMon: 0x08, sideOf: 0x0c, teamOf: 0x1e, count: 0x2e } as const;
 
 export type Fixed = Exclude<keyof typeof FIXED, 'loop'>;
+/** Una llamada del juego que se cambia, y a quién llama. */
+export interface CallSite {
+  at: number;
+  to: number;
+}
 export interface DuoCode extends Record<Fixed, number>, Record<keyof typeof GAIN_CALLS, number> {
   /** La llamada del bucle principal que se cambia, y a quién llama. */
-  netCall: { at: number; to: number };
+  netCall: CallSite;
   trainerEvent: number;
   /** Dónde está la función de un evento de combate, y cuál es. */
   event: { at: number; func: number };
   /** Dónde se da la experiencia. */
-  giveExp: { at: number; to: number };
+  giveExp: CallSite;
+  setMon: number;
+  freeSetup: number;
+  /** El evento de un salvaje, dónde está su función y cuál es. */
+  wildEvent: number;
+  wild: { at: number; func: number };
+  /** Lo que se cambia para que cada uno pueda capturar. */
+  catches: Record<keyof typeof CATCH_CALLS, CallSite>;
+  /** `(bolsa, objeto, cuántos, montón)`: los quita de la bolsa. */
+  removeItem: number;
   /** La tabla de las órdenes del combate por conexión, y el puntero a lo suyo, nulo hasta que puede recibirlas. */
   orders: number;
   battleNet: number;
@@ -96,16 +129,33 @@ export function findDuoCode(fixed: Overlay, events: Overlay, battle: Overlay): D
   if (plain.some(([, at]) => at === null) || loopAt === null || trainerEvent === null || giveExp === null || call === null || first === null) return null;
   const netMain = main.callAt(loopAt + NET_CALL);
   const literal = trainerEvent + EVENT_FUNC;
-  const func = literal + 4 <= events.base + events.code.length ? new DataView(events.code.buffer, events.code.byteOffset).getUint32(literal - events.base, true) : 0;
+  const funcAt = (at: number) => (at + 4 <= events.base + events.code.length ? new DataView(events.code.buffer, events.code.byteOffset).getUint32(at - events.base, true) : 0);
+  const func = funcAt(literal);
+  const wildEvent = only(map, WILD_EVENT);
+  const wildFunc = wildEvent === null ? 0 : funcAt(wildEvent + WILD_FUNC);
+  const catches = (Object.keys(CATCH_CALLS) as (keyof typeof CATCH_CALLS)[]).map((name) => {
+    const at = only(fight, BATTLE[name]);
+    return [name, { at: (at ?? 0) + CATCH_CALLS[name], to: at === null ? null : fight.callAt(at + CATCH_CALLS[name]) }] as const;
+  });
+  const spend = catches[0][1].to;
+  const removeItem = spend === null ? null : fight.callAt(spend + REMOVE_CALL);
   const gains = Object.entries(GAIN_CALLS).map(([name, at]) => [name, fight.callAt(giveExp + at)] as const);
   const [orders, battleNet] = [wordAt(battle, first | 1), fight.pointerAt(first + 2)];
   if (netMain === null || !inRam(func) || !(func & 1) || gains.some(([, at]) => at === null) || fight.callAt(call + 4) !== giveExp || orders === null || battleNet === null) return null;
+  if (wildEvent === null || !inRam(wildFunc) || !(wildFunc & 1) || catches.some(([, { to }]) => to === null) || removeItem === null) return null;
+  const fixedAt = Object.fromEntries(plain) as Record<Fixed, number>;
   return {
     ...(Object.fromEntries([...plain, ...gains]) as Record<Fixed | keyof typeof GAIN_CALLS, number>),
     netCall: { at: loopAt + NET_CALL, to: netMain },
     trainerEvent,
     event: { at: literal, func },
     giveExp: { at: call + 4, to: giveExp },
+    setMon: fixedAt.getMon + SET_MON,
+    freeSetup: fixedAt.createSetup + FREE_SETUP,
+    wildEvent,
+    wild: { at: wildEvent + WILD_FUNC, func: wildFunc },
+    catches: Object.fromEntries(catches) as DuoCode['catches'],
+    removeItem,
     orders,
     battleNet,
   };

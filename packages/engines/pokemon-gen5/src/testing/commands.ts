@@ -91,6 +91,10 @@ export function setField(raw: Uint8Array, what: number, value: number): Uint8Arr
 
 /** El dinero, delante de las medallas. */
 const MONEY = 0x21200;
+/** El primer bolsillo de la mochila, donde van las Balls: objeto y cuántos, 4 bytes por hueco. */
+const BALLS = 0x18400;
+/** La primera caja: 30 Pokémon de 136 bytes. */
+const BOX = { at: 0x400, count: 30, mon: 136 };
 const PARTY = { count: 4, mons: 8, max: 6 };
 
 export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityRegistry, match: EngineMatch) {
@@ -172,6 +176,12 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'exp': return change(slot, (raw) => grown(raw, o.exp as number));
       case 'set': return change(slot, (raw) => setField(raw, o.what as number, o.value as number));
       case 'code': return {};
+      case 'balls':
+        if (o.give !== undefined) emu.write('main', save() + BALLS, new Uint8Array(Uint16Array.of(o.give as number, 5).buffer));
+        return [...read(save() + BALLS, 16)];
+      /** La primera caja, Pokémon a Pokémon. */
+      case 'parts': return Array.from({ length: BOX.count }, (_, i) => [...read(save() + BOX.at + i * BOX.mon, BOX.mon)]);
+      case 'repel': return emu.write('main', save() + program.save.repel, Uint8Array.of(o.steps as number));
       case 'unbeat':
         for (const trainer of o.trainers as number[]) flag(program.story.trainerFlag + trainer, false);
         return null;

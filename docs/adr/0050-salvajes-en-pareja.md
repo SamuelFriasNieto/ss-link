@@ -32,9 +32,14 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
   - Si no contesta en 3 s, a solas.
   - Si se cruzan dos, vale la de número de combate menor: el otro anula sus salvajes (`drop`) y entra en los de la pareja.
 - **Lo propio de ss-link durante el combate va dentro de `data`,** como paquetes con tipos reservados (`0xF0` a `0xFF`, que el juego no usa). Todos los manda el retado:
+  En los juegos de DS de 4.ª generación:
   - `0xF0`: un Pokémon que ha capturado el compañero (236 bytes), en cuanto lo captura.
   - `0xF1`: una Ball que ha lanzado el compañero (su objeto, 2 bytes): el juego del retado la resta de su propia mochila, y la del compañero no.
   - `0xF2`: una Ball del compañero que se le devuelve sin lanzarse, porque su blanco ya estaba capturado.
+
+  En Blanco y Negro, que ya usaban de `0xF0` a `0xF2` para lo suyo (ADR 0057):
+  - `0xF3`: el salvaje que ha capturado el compañero (220 bytes), antes del final del combate.
+  - `0xF4`: una Ball que ha lanzado el compañero (su objeto, 2 bytes). Su juego la gasta al recibirlo, y no por su cuenta.
 - Van en la misma fila que los del juego: los ordena el retado, se confirman y se repiten tras un corte como los demás, y nunca llegan al juego (`takeIn` los salta).
 - `isSafe` los comprueba como a los del juego: tamaño exacto, que vengan del retado, un objeto posible y, el Pokémon, que se descifre entero.
 - El blanco de cada Ball no viaja: lo elige cada uno en el menú de blanco del propio juego, que el retado manda como cualquier otro menú del combate.
@@ -59,4 +64,10 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
   - La red de seguridad del cierre no cambia: se comprueba antes de añadir nada.
 - Para capturar, el código de combate (trozo 12; en Platino, el 16; en Diamante, el 11) y la mochila (trozo 8; en Platino, el 13; en Diamante, el 9) se cambian solo mientras dura un combate de salvajes en pareja, como `FRONTIER_CHECKS` (ADR 0038). Los demás combates no se tocan.
 - En Platino y Diamante, con el Pokéradar en marcha los salvajes son a solas: la tarea del juego cuida su cadena en pasos que retener o soltar el encuentro se saltaría.
-- `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje`, `sala-salvaje-lejos`, `sala-salvaje-repelente` y `sala-salvaje-radar` (solo en Platino y Diamante).
+- **En Blanco y Negro** el juego ya deja capturar en un combate doble, y se usa tal cual:
+  - Una sola captura acaba el combate para los dos. Con los dos salvajes en pie se puede lanzar la Ball, y va al primero.
+  - El segundo salvaje sale de la misma tabla de la zona que el primero, sin objeto. Si el primero no está en la tabla (enjambres y errantes), es a solas.
+  - Son a solas la hierba oscura, que ya trae dos, y los salvajes de un guion.
+  - Lo del compañero lo acaba su propio juego, como si lo hubiera capturado él: el mote, la Pokédex y la caja si no le cabe.
+  - El juego del compañero lleva detrás una copia del combate que puede separarse de la del retado, que es la que se ve. En ella un turno puede no jugarse, y la Ball no se gastaba: por eso lo dice el retado (`0xF4`).
+- `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje`, `sala-salvaje-lejos`, `sala-salvaje-repelente` y `sala-salvaje-radar` (solo en Platino y Diamante); y, en Blanco y Negro, además, `salvaje-capturar-b`, `salvaje-capturar-segundo`, `salvaje-anular`, `salvaje-corte` y `salvaje-corte-a`.

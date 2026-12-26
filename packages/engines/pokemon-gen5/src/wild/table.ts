@@ -4,6 +4,8 @@ import { isSpecies } from '../species';
 
 /** Una tabla: siete tasas, qué clase de sitio es y, detrás, los huecos de cada método, de 4 bytes. */
 export const TABLE = { size: 0xe8, place: 7, slots: 8 };
+/** En la memoria, el byte del sitio lleva además si hay una tabla cargada. */
+export const LOADED = 0x80;
 const SEASONS = 4;
 
 /** Lo que sale cada hueco, en tanto por ciento. */
@@ -13,19 +15,23 @@ const ROD = [40, 40, 15, 4, 1];
 /** Lo que se mueve al andar es otra cosa según el sitio: la hierba, el polvo de una cueva o la sombra de un puente. */
 const MOVING: readonly WildMethod[] = ['shaking-grass', 'dust-cloud', 'bridge-shadow'];
 /** En el orden de la tabla. La única caña de estos juegos es la Supercaña. */
-const METHODS: readonly [method: WildMethod | null, chances: readonly number[]][] = [
+export const METHODS: readonly [method: WildMethod | null, chances: readonly number[]][] = [
   ['grass', WALK], ['dark-grass', WALK], [null, WALK],
   ['surf', SURF], ['rippling-surf', SURF],
   ['super-rod', ROD], ['rippling-rod', ROD],
 ];
 
-/** Un hueco: la especie en 11 bits, con su forma encima, y sus niveles. Null si no cuadra. */
+/** Un hueco: la especie en 11 bits, con su forma encima, y sus niveles. */
+export const readSlot = (view: DataView, at: number) => {
+  const mon = view.getUint16(at, true);
+  return { species: mon & 0x7ff, form: mon >> 11, min: view.getUint8(at + 2), max: view.getUint8(at + 3) };
+};
+
+/** Lo que sale con un método. Null si no cuadra. */
 function group(method: WildMethod, view: DataView, from: number, chances: readonly number[]): WildGroup | null {
   const mons = new Map<number, WildMon>();
   for (const [i, chance] of chances.entries()) {
-    const at = from + i * 4;
-    const species = view.getUint16(at, true) & 0x7ff;
-    const [min, max] = [view.getUint8(at + 2), view.getUint8(at + 3)];
+    const { species, min, max } = readSlot(view, from + i * 4);
     if (!isSpecies(species) || min < 1 || max > 100 || min > max) return null;
     const seen = mons.get(species);
     if (seen) Object.assign(seen, { min: Math.min(seen.min, min), max: Math.max(seen.max, max), chance: seen.chance + chance });

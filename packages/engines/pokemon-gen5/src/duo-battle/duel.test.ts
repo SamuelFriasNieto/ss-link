@@ -1,8 +1,8 @@
 import type { DuoPacket } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { DuoGame, mon } from '../test/duo-game';
+import { BAG, DuoGame, mon } from '../test/duo-game';
 import { DUO_CODE as C } from '../test/fake-duo';
-import { boxAt } from './program';
+import { boxAt, PHASE } from './program';
 import { syncPacket } from './wire';
 
 let a: DuoGame;
@@ -492,5 +492,189 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
     run(1);
     b.duel.fightBeside({ trainers: [9999], names: [''], seat: 'league-shauntal' });
     expect(b.duel.phase()).toBe('challenged');
+  });
+});
+
+describe('los salvajes en pareja', () => {
+  const near = async () => {
+    for (const game of [a, b]) game.duel.expect(true, true);
+    run(2);
+  };
+  beforeEach(near);
+  const joined = () => {
+    a.encounter(506, 6);
+    run(2);
+    b.duel.join(a.duel.challenge()!);
+    a.duel.fightTogether();
+    run(60);
+    for (const game of [a, b]) game.loadBattle();
+    run(3);
+  };
+
+  test('solo se retienen con la pareja cerca', () => {
+    expect([a.box('armed'), a.box('armedWild')]).toEqual([1, 1]);
+    a.duel.expect(true);
+    a.frame();
+    expect([a.box('armed'), a.box('armedWild')]).toEqual([1, 0]);
+    a.duel.expect(false, true);
+    a.frame();
+    expect(a.box('armedWild')).toBe(0);
+  });
+
+  test('sale uno: espera, con el segundo de la tabla de la zona', () => {
+    a.encounter(506, 6);
+    a.frame();
+    expect(a.duel.phase()).toBe('challenged');
+    expect(a.duel.challenge()).toEqual({ trainers: [], names: [], wild: { species: [506, 506], transition: 3, music: 0x1211 } });
+    a.duel.fightAlone();
+    expect(a.box('phase')).toBe(PHASE.alone);
+  });
+
+  test('a solas, los de un guion, la hierba oscura y los que no son de la tabla', () => {
+    for (const [species, more] of [[506, { scripted: 1 }], [506, { rule: 1 }], [641, {}]] as const) {
+      a.encounter(species, 6, more);
+      a.frame();
+      expect([a.duel.challenge(), a.box('phase')]).toEqual([null, PHASE.alone]);
+      a.set('phase', 0);
+    }
+  });
+
+  test('puede unirse si está libre y sin Repelente', () => {
+    expect(b.duel.wildReady()).toBe(true);
+    b.noWild = true;
+    expect(b.duel.wildReady()).toBe(false);
+    b.noWild = false;
+    b.fake.put(0x0221bb6c + 0x21b31, [100]);
+    expect(b.duel.wildReady()).toBe(false);
+    b.fake.put(0x0221bb6c + 0x21b31, [0]);
+    b.busy = true;
+    expect(b.duel.wildReady()).toBe(false);
+  });
+
+  test('se anulan sin combate, y se puede entrar en los de la pareja', () => {
+    a.encounter(506, 6);
+    a.frame();
+    a.duel.drop();
+    expect([a.duel.phase(), a.dropped]).toEqual(['idle', 0]);
+    run(3);
+    expect([a.dropped, a.busy, a.box('phase')]).toEqual([1, false, PHASE.idle]);
+  });
+
+  test('un salvaje que no existe no se acepta', () => {
+    for (const species of [[506, 9999], [506]]) b.duel.join({ trainers: [], names: [], wild: { species, transition: 0, music: 0 } });
+    expect(b.duel.phase()).toBe('idle');
+  });
+
+  test('los dos llegan al mismo combate, con un salvaje en cada equipo de enfrente', () => {
+    joined();
+    for (const game of [a, b]) {
+      expect(game.duel.phase()).toBe('fighting');
+      expect([game.setup(0), game.side(1).map((m) => m.species), game.side(3).map((m) => m.species)]).toEqual([0, [506], [506]]);
+      expect(game.seats()).toEqual([0, 1, 2, 3, 4, 2]);
+    }
+    expect([a.side(1)[0].pid, a.side(1)[0].level]).toEqual([900, 6]);
+    // El segundo, con los IV y el PID al azar del juego.
+    expect(a.calls.filter((c) => c.func === C.createMon).at(-1)!.args.slice(1)).toEqual([506, 6, expect.any(Number), 0, 0xffffffff, 0, 0xffffffff]);
+    expect(b.calls.find((c) => c.func === C.wildEvent)!.args.slice(3, 5)).toEqual([0, 3]);
+  });
+
+  test('al ganar, cada uno cobra su experiencia; huir también es acabarlo bien', () => {
+    joined();
+    a.finish(1, [[0, 0, 100], [2, 0, 40]], 0);
+    b.finish(1, [], 0);
+    run(40);
+    expect(a.duel.outcome()).toMatchObject({ result: 'won', trainers: [], exp: [{ exp: 100 }] });
+    expect(b.duel.outcome()).toMatchObject({ result: 'won', exp: [{ exp: 40 }] });
+    joined();
+    for (const game of [a, b]) game.finish(3, [], 0);
+    run(40);
+    expect([a, b].map((g) => [g.setup(0x8c), g.duel.outcome()!.result])).toEqual([[3, 'won'], [3, 'won']]);
+  });
+
+  test('la derrota del retado llega al compañero, que creía haber ganado', () => {
+    joined();
+    a.finish(0, [], 0);
+    b.finish(1, [], 0);
+    run(40);
+    expect([a, b].map((g) => g.duel.outcome()!.result)).toEqual(['lost', 'lost']);
+    expect(b.setup(0x8c)).toBe(2);
+  });
+
+  test('lo que captura el retado es suyo, y el compañero solo gana', () => {
+    joined();
+    a.catches(0, 3);
+    a.finish(5, [], 0);
+    b.finish(1, [], 0);
+    run(40);
+    expect([a.setup(0x8c), b.setup(0x8c)]).toEqual([5, 1]);
+    expect([a.duel.outcome()!.caught, b.duel.outcome()!.caught]).toEqual([[a.side(1)[0].nickname], undefined]);
+  });
+
+  test('lo que captura el compañero acaba en su juego, y no en el del retado', () => {
+    joined();
+    a.catches(2, 1);
+    a.finish(5, [], 0);
+    b.finish(1, [], 0);
+    run(40);
+    expect([a.setup(0x8c), b.setup(0x8c)]).toEqual([1, 5]);
+    expect(b.side(1)[0].pid).toBe(900);
+    expect([a.duel.outcome()!.caught, b.duel.outcome()!.caught]).toEqual([undefined, ['M900']]);
+    expect(a.box('caught')).toBe(0);
+  });
+
+  test('el resultado es el del retado, aunque la copia del compañero diga otra cosa', () => {
+    for (const other of [0, 2, 5] as const) {
+      joined();
+      a.finish(1, [], 0);
+      b.finish(other, [], 0);
+      run(40);
+      const { result, caught } = b.duel.outcome()!;
+      expect([b.setup(0x8c), result, caught], `${other}`).toEqual([1, 'won', undefined]);
+    }
+  });
+
+  const spent = (game: DuoGame) => game.calls.filter((c) => c.func === C.removeItem).map((c) => c.args.slice(0, 3));
+
+  test('cada Ball que lanza el compañero la gasta su juego, capture o no', () => {
+    joined();
+    a.throws(2);
+    run(5);
+    expect([spent(a), spent(b), b.duel.phase()]).toEqual([[], [[BAG, 4, 1]], 'fighting']);
+    a.throws(2);
+    run(5);
+    expect(spent(b)).toHaveLength(2);
+  });
+
+  test('la del retado la gasta el juego, y el compañero no se entera', () => {
+    joined();
+    a.throws(0);
+    run(5);
+    expect([spent(a), spent(b)]).toEqual([[], []]);
+  });
+
+  test('la que acaba el combate también se gasta, aunque el combate del compañero ya haya acabado', () => {
+    joined();
+    b.finish(1, [], 0);
+    run(3);
+    a.catches(2, 1);
+    a.finish(5, [], 0);
+    run(40);
+    expect([spent(b), b.duel.outcome()!.caught]).toEqual([[[BAG, 4, 1]], ['M900']]);
+  });
+
+  test('solo quien decide apunta las capturas; el juego del compañero no gasta la Ball por su cuenta', () => {
+    joined();
+    const site = ({ fake }: DuoGame, name: 'thrown' | 'caught' | 'foe') => fake.u32(C.catches[name].at & ~3) !== 0;
+    expect([site(a, 'thrown'), site(a, 'caught'), site(a, 'foe')]).toEqual([true, true, true]);
+    expect([site(b, 'thrown'), site(b, 'caught'), site(b, 'foe')]).toEqual([true, false, false]);
+  });
+
+  test('si la pareja se va, el retado sigue con el suyo a solas', () => {
+    joined();
+    a.duel.partnerGone();
+    a.frame();
+    expect(a.box('phase')).toBe(PHASE.alone);
+    expect(a.side(1).map((m) => m.pid)).toEqual([900]);
+    expect(a.duel.outcome()!.result).toBe('void');
   });
 });

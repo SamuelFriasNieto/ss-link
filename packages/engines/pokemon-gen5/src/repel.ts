@@ -6,11 +6,8 @@ import type { LiveMap } from './overworld/overworld';
 import { memoryReader, saveIn } from './readers';
 import { perMap, romStore } from './rom-files';
 import type { GameVersion } from './versions';
-import { TABLE } from './wild/table';
+import { LOADED, TABLE } from './wild/table';
 import { openZones } from './zones';
-
-/** En la memoria, el byte del sitio lleva además si hay una tabla cargada. */
-const LOADED = 0x80;
 
 const SHAPE = {
   size: TABLE.size,

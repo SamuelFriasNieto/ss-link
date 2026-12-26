@@ -17,7 +17,8 @@ export function romDuelData(rom: RomReader): Pick<DuelDeps, 'code' | 'teams' | '
       if (!code) return null;
       /** Lo que tiene el juego en ese sitio. Los trozos se solapan: se sabe en cuál está por quién lo pide. */
       const original = ({ address, bytes }: MemoryPiece): MemoryPiece => {
-        const { base, code: raw } = address === code.giveExp.at ? battle : address === code.event.at ? events : fixed;
+        const inBattle = [code.giveExp, ...Object.values(code.catches)].some(({ at }) => at === address);
+        const { base, code: raw } = inBattle ? battle : address === code.event.at || address === code.wild.at ? events : fixed;
         return { address, bytes: raw.slice(address - base, address - base + bytes.length) };
       };
       return { code, original };

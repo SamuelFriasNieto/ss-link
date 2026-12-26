@@ -181,7 +181,11 @@ export const testData = (match: EngineMatch) => {
     program: 'bw',
     toTheMap,
     saveTouch,
-    buttons: { swap: [[229, 168], [190, 40], [128, 110]] as [number, number][] },
+    buttons: {
+      swap: [[229, 168], [190, 40], [128, 110]] as [number, number][],
+      ball: [[40, 168], [192, 32], [64, 22], [60, 176]] as [number, number][],
+      flee: [128, 172] as [number, number],
+    },
     outside,
     scenes,
     storyBoss,
@@ -192,7 +196,7 @@ export const testData = (match: EngineMatch) => {
     NOWHERE: 0,
     clear: 2400,
     linkRecord: absent('los retos entre amigos'),
-    grass: absent('los salvajes en pareja'),
+    grass: { map: 317, x: 787, y: 725, walk: 'UP' as const },
     roles: {
       /** Bosque Azulejo: mira hacia arriba, con Cottonee y Petilil al 13. Cada uno da un punto de esfuerzo. */
       approaching: { trainer: 501, map: 154, x: 590, y: 598, size: 2, walk: 'DOWN' as const },
