@@ -22,6 +22,14 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 **Ninguna dirección del juego está escrita.** Las funciones se buscan por su huella, y los datos se leen del código encontrado. Si una no aparece exactamente una vez, en esa versión no hay combates en pareja y no se toca nada. `versions/*.json` no cambia, y un test (`packages/engines/pokemon-gen4/src/testing/one-code.test.ts`) impide que el código mire qué versión es. Como las direcciones van dentro del código, este se ensambla al arrancar (`thumb-asm.ts`, del sistema `nds`, que también guarda la búsqueda por huella: sirven a cualquier juego de DS).
 
+**En Blanco y Negro** (`engines/pokemon-gen5/src/duo-battle/`, #351) la idea es la misma y casi todo lo demás es otro código:
+
+- **La conexión** son cuatro funciones que se sustituyen mientras dura el combate (las dos que mandan, quién es cada uno y cuántos hay), y los puntos en los que un juego espera al otro, que se le contestan cuando han llegado los dos.
+- **Un entrenador solo ocupa los dos puestos de su lado:** en este modo el juego admite que dos puestos sean del mismo participante, y busca relevo en el equipo entero. No hace falta repartirlo ni el relevo de la 4.ª generación.
+- **El combate del compañero** es un evento de entrenador que crea su propio juego. El que está retenido se convierte en su sitio, sin otro.
+- **La experiencia** la calcula el juego, pero solo en el del retado y mal. Se apunta lo que calcula con la parte y el tope de cada uno (ADR 0044 y 0056) y se reparte en los dos al acabar, antes de que cada juego mire las evoluciones.
+- **Si cualquiera de los dos se va a mitad, los dos vuelven a antes del combate** (ADR 0039), y el retado lo pelea a solas. Nadie contesta por el que falta, como sí se hace en la 4.ª generación: el juego del retado espera lo de los dos en cada paso, y contestar por el otro es otro combate que mantener. Cuesta repetir el combate.
+
 ## Alternativas consideradas
 
 - **Un combate con acompañante en cada juego,** pasando solo lo que elige cada uno: son dos combates calculados por separado, y una diferencia cualquiera daría resultados distintos.

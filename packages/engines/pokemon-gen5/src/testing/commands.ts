@@ -1,6 +1,6 @@
-// Lo que `tools/duo-battle` pide a un juego de Blanco y Negro en los casos a solas (`reparto` y `tope`): preparar el equipo,
+// Lo que `tools/duo-battle` pide a un juego de Blanco y Negro: preparar el equipo,
 // llevar al jugador ante un entrenador y mirar qué ha quedado en la partida. El equipo se cambia en la memoria, sin llamar al
-// juego. Lo de los combates en pareja aún no está.
+// juego.
 import { type CapabilityRegistry, type Emulator, type EngineMatch, isUnavailable, type Memory } from '@ss-link/core';
 import { baseStats, decodePartyPk5, DUO_BATTLE, editPartyPk5, encodePartyPk5, MON_AT, moveName, type PartyMon, PK5_PARTY_SIZE, STORY } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, GameCaller } from '@ss-link/system-nds';

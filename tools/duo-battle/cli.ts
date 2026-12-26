@@ -17,13 +17,16 @@
 //       marcha (A, solo en los juegos de Sinnoh): cada encuentro es el de siempre, a solas.
 //     acompanante-guarida y acompanante-dragon (y con -perder o -solo): el compañero ocupa el sitio de Lance o del rival.
 //       En Platino y Diamante, acompanante-jubileo y acompanante-segundo: los reclutas de Ciudad Jubileo y los de Ciudad Rocavelo.
-//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino y Diamante, Alecrán), cada uno en su juego, y un
+//       En Blanco y Negro, acompanante-ruta5 y acompanante-manantial: Cheren, en dos escenas.
+//     uno-subido: como uno, con el rival por encima de su nivel: el premio es el de siempre.
+//     liga (y -perder, -solo, -corte, -veterano): los dos ante Mento (en Platino y Diamante, Alecrán; en Blanco y Negro, Anís), cada uno en su juego, y un
 //       solo combate (ADR 0057).
 //     sala-liga y sala-liga-veterano: lo mismo por el panel y la sala, que deciden quién es el compañero retenido.
 //     sala-liga-espera, sala-liga-desde-aqui, sala-liga-fuera (y -fuera-perder): esperar a la pareja que viene por la Liga y
 //       unirse desde fuera, sin que avance su Liga.
-//     sala-liga-campeon (y -otra, donde el último es otro tras la primera vez): los dos ganan juntos a Lance o a Cintia, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
+//     sala-liga-campeon: los dos ganan juntos a Lance, a Cintia o a N y Ghechis, viéndose en el mapa, y cada juego sigue solo: el Salón de la Fama, que
 //       guarda, los créditos y el reinicio. Mira la partida guardada (en otro proceso) y que la pareja siga tras el reinicio.
+//     sala-liga-campeon-otra: donde el último es otro tras la primera vez (Mirto).
 //     reparto y tope son a solas.
 //     reparto, tope, sus variantes en pareja y Hard y Harder preparan el equipo en memoria.
 //     solo-hard, solo-harder, solo-niveles y solo-normal: la dificultad a solas, sin pareja (#119), con un solo juego.
