@@ -1,7 +1,7 @@
 import { encodePartyPk5, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
-import { FIRST_ORDER, HEADER, LOG_ENTRY, ROW, TO_ALL } from './program';
+import { FIRST_ORDER, HEADER, LOG_ENTRY, ROW, ROW_SLOT, TO_ALL } from './program';
 import { type End, endPacket, helloPacket, isSafe, prizePacket, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
 
 const bytes = (length: number, set: Record<number, number> = {}) => Object.entries(set).reduce((b, [at, v]) => ((b[Number(at)] = v), b), new Uint8Array(length));
@@ -83,16 +83,17 @@ describe('las colas del juego', () => {
   });
 });
 
-test('lo ganado se suma por jugador', () => {
+test('lo ganado se suma por jugador y por Pokémon, esté en el sitio que esté', () => {
   const log = new Uint8Array(LOG_ENTRY * 3);
   const dv = new DataView(log.buffer);
-  [[0, 100], [2, 50], [0, 11]].forEach(([who, exp], i) => {
+  [[0, 100, 1], [2, 50, 13], [0, 11, 3]].forEach(([who, exp, slot], i) => {
     dv.setUint32(i * LOG_ENTRY, who, true);
     dv.setUint32(i * LOG_ENTRY + 4 + ROW, exp, true);
     log[i * LOG_ENTRY + 4 + ROW + 5 + 3] = 2;
+    log[i * LOG_ENTRY + 4 + ROW + ROW_SLOT] = slot;
   });
   const nothing = { exp: 0, evs: [0, 0, 0, 0, 0, 0] };
-  expect(sumGains(log, 3, 0, LOG_ENTRY, ROW)).toEqual([nothing, { exp: 111, evs: [0, 0, 0, 4, 0, 0] }, nothing, nothing, nothing, nothing]);
+  expect(sumGains(log, 3, 0, LOG_ENTRY, ROW)).toEqual([nothing, { exp: 100, evs: [0, 0, 0, 2, 0, 0] }, nothing, { exp: 11, evs: [0, 0, 0, 2, 0, 0] }, nothing, nothing]);
   expect(sumGains(log, 3, 2, LOG_ENTRY, ROW)[1].exp).toBe(50);
   expect(sumGains(log, 1, 2, LOG_ENTRY, ROW)[1].exp).toBe(0);
 });

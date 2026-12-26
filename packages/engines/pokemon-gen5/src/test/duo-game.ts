@@ -162,11 +162,14 @@ export class DuoGame {
     const { fake } = this;
     fake.w32(SETUP + 0x88, prize);
     fake.w32(SETUP + 0x8c, result);
+    // Cada fila va en el sitio del campo, que no es el puesto en el equipo: lo dice su último byte, contando seis por lado.
     log.forEach(([who, slot, exp, evs = []], i) => {
       const at = this.base + 0x300 + i * 76;
       fake.w32(at, who);
-      fake.w32(at + 4 + slot * 12, exp);
-      fake.put(at + 4 + slot * 12 + 5, evs);
+      const row = at + 4 + ((slot + 1) % 6) * 12;
+      fake.w32(row, exp);
+      fake.put(row + 5, evs);
+      fake.put(row + 11, [who * 6 + slot]);
     });
     this.set('logged', log.length);
     this.set('settling', 1);

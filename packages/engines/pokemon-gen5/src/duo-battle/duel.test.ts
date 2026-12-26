@@ -159,6 +159,17 @@ describe('juntos', () => {
     expect(a.duel.outcome()).toBeNull();
   });
 
+  test('el compañero espera lo suyo aunque el juego del retado tarde minutos en acabar', () => {
+    together(3, 4);
+    b.finish(1);
+    run(10);
+    b.now += 120_000;
+    run(10);
+    a.finish(1, [[2, 0, 250]]);
+    run(80);
+    expect(b.duel.outcome()).toMatchObject({ result: 'won', exp: [{ name: 'M3', exp: 250, level: 9 }] });
+  });
+
   test('nadie pasa de su tope, aunque el del otro sea mayor', () => {
     together(3, 4);
     a.finish(1, [[0, 0, 50_000], [2, 0, 50_000]]);

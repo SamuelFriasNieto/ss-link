@@ -1,7 +1,7 @@
 // Los paquetes de un combate en pareja de Blanco y Negro (ADR 0038): los del juego, tal cual, y los de ss-link, que van con
 // ellos en el mismo orden y nunca llegan al juego.
 import { decodePartyPk5, type DuoPacket, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
-import { FIRST_ORDER, HEADER, LOG_MAX, TO_ALL } from './program';
+import { FIRST_ORDER, HEADER, LOG_MAX, ROW_SLOT, TO_ALL } from './program';
 
 /** Las órdenes del combate por conexión del juego, contadas desde la primera. */
 export const ORDER = {
@@ -178,16 +178,17 @@ export function takeIn(packets: DuoPacket[], room: number): Uint8Array {
   return all;
 }
 
-/** Suma lo apuntado durante el combate para un jugador (0, el retado; 2, el compañero). */
+/** Suma lo apuntado durante el combate para un jugador (0, el retado; 2, el compañero), por el puesto en su equipo. */
 export function sumGains(log: Uint8Array, count: number, player: 0 | 2, entry: number, row: number): Gain[] {
   const v = view(log);
   const gains = Array.from({ length: TEAM }, (): Gain => ({ exp: 0, evs: [0, 0, 0, 0, 0, 0] }));
   for (let i = 0; i < Math.min(count, LOG_MAX); i++) {
     if (v.getUint32(i * entry, true) !== player) continue;
-    gains.forEach((g, slot) => {
-      const at = i * entry + 4 + slot * row;
+    gains.forEach((_, place) => {
+      const at = i * entry + 4 + place * row;
+      const g = gains[log[at + ROW_SLOT] % TEAM];
       g.exp += v.getUint32(at, true);
-      g.evs.forEach((_, k) => (g.evs[k] += log[at + 5 + k]));
+      g.evs.forEach((__, k) => (g.evs[k] += log[at + 5 + k]));
     });
   }
   return gains;

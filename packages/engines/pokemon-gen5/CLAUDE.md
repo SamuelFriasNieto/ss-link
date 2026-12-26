@@ -49,7 +49,7 @@ Es otro motor que `pokemon-gen4` porque es otro programa: ni sus huellas ni sus 
   - `hold`: qué se retiene. A solas quedan los triples, los rotatorios y los que el juego deja perder (los del cuarto con Bel y Cheren).
   - `convert` hace del combate retenido uno de dos consolas; quien decide es el puesto 0 y el compañero, el 2. Un compañero de la historia (Cheren) se queda fuera, y su sitio lo ocupa la pareja.
   - `sit`: los puestos. Contra uno solo, los dos rivales son del mismo participante, y el juego releva de su equipo entero.
-  - `untilBack`: lo ganado se apunta durante el combate (`program.log`) y se reparte al acabar, antes de las evoluciones. `keepOneUp` deja a uno con 1 PS si se gana sin nadie en pie.
+  - `untilBack`: lo ganado se apunta durante el combate (`program.log`), con el puesto en el equipo de quien lo gana (el orden del campo cambia al salir otro), y se reparte al acabar, antes de las evoluciones. `keepOneUp` deja a uno con 1 PS si se gana sin nadie en pie.
   - `PHASE.over`: la escena puede traer otro combate sin pasar por el mapa libre. Al perder sin guion, el evento del combate pasa a ser el que lleva al Centro Pokémon: no esperes a que acabe.
   - Si alguien se va, `giveUp` vuelve al punto de antes. El compañero de la Liga y el retado vuelven a tener su combate retenido, y lo pelean a solas.
   - `difficulty.ts` y `league.ts` son las reglas; los datos, los de `games/bw/`. El Alto Mando no lleva orden, y su marca se pone antes de pelear.

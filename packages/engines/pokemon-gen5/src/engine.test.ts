@@ -191,6 +191,6 @@ describe('lo que no se sabe no se enseña', () => {
 
   test('lo que aún no está hecho dice por qué', () => {
     const { capabilities } = open(ram());
-    for (const key of [PLAYER_BATTLE]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+    expect(capabilities.get<unknown>(PLAYER_BATTLE)).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
   });
 });

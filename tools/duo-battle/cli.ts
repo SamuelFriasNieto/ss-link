@@ -742,6 +742,11 @@ async function scenario(name: string): Promise<void> {
     if (fallen !== null) checkStood([a, b][fallen], after[fallen]);
     if (won) check([0, 1].every((i) => (i === fallen || after[i].mons.some((m, n) => m.exp > before[i].mons[n].exp)) && after[i].money > before[i].money), 'los dos ganan experiencia y dinero');
     [a, b].forEach((p, i) => check(told(p.outcome) === real(before[i], after[i]), `${p.name}: lo que cuenta (${told(p.outcome)}) es lo que gana cada uno (${real(before[i], after[i])})`));
+    if (name === 'ganar' && data.buttons) {
+      // Los dos de B han estado contra los mismos rivales: en estos juegos cobra más el de menos nivel (#351).
+      const [exp, levels] = [gained(before[1], after[1]), before[1].mons.map((m) => m.level)];
+      check(exp[0] > 0 && exp[1] > 0 && (levels[0] < levels[1] ? exp[0] > exp[1] : exp[0] < exp[1]), `B: tras el cambio cobra más el de menos nivel (niveles ${levels.slice(0, 2)}: ${exp.slice(0, 2)})`);
+    }
     if (name === 'subir') {
       check(after.every((s) => s.mons[0].level === CHIKORITA.level && s.mons[0].species === CHIKORITA.evolved), 'los dos suben de nivel y evolucionan');
       for (const p of [a, b]) {
@@ -1554,17 +1559,18 @@ async function championThroughTheRoom(name: string): Promise<void> {
       for (const [n, p] of players.entries()) {
         const t = track[n];
         const at = await p.ask<{ map: number } | null>({ op: 'where' });
-        if (at?.map === HALL_OF_FAME && !t.hall) {
+        const inHall = HALL_OF_FAME !== undefined && at?.map === HALL_OF_FAME;
+        if (inHall && !t.hall) {
           t.hall = true;
           await room.shot(`${name}-salon`);
         }
-        if (at?.map === HALL_OF_FAME) t.seenInHall = Math.max(t.seenInHall, (await friends(p))?.length ?? 0);
+        if (inHall) t.seenInHall = Math.max(t.seenInHall, (await friends(p))?.length ?? 0);
         if (!t.saved && (await p.ask<number>({ op: 'saved' })) !== first[n]) {
           t.saved = true;
           console.log(`      ${p.name}: la partida se guarda (vuelta ${i})`);
         }
         if (t.saved && !at) t.reset = true; // sin mapa: los créditos, el título…
-        if (t.reset && at && at.map !== HALL_OF_FAME && !t.back) {
+        if (t.reset && at && !inHall && !t.back) {
           t.back = true;
           t.map = at.map;
           t.sav = join(work, `${p.name}.sav`);

@@ -2,7 +2,7 @@ import { runThumb } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
 import { DUO_CODE } from '../test/fake-duo';
 import { FakeMemory } from '../test/fake-memory';
-import { BLOCK_SIZE, buildProgram, EVOLVE_STEP, FIRST_ORDER, HEADER, LOG_ENTRY, LOG_MAX, PATIENCE, PHASE, QUEUE_SIZE, TO_ALL } from './program';
+import { BLOCK_SIZE, buildProgram, EVOLVE_STEP, FIRST_ORDER, HEADER, LOG_ENTRY, LOG_MAX, PATIENCE, PHASE, QUEUE_SIZE, ROW, ROW_SLOT, TO_ALL } from './program';
 
 const BASE = 0x023d0000;
 const EXP = 0x023d8e84;
@@ -168,6 +168,9 @@ describe('el evento de un combate de entrenador', () => {
 describe('la experiencia', () => {
   const [CTX, MAIN, FALLEN, TEAMS] = [0x022a0000, 0x02290000, 0x02280000, 0x02270000];
   const [MINE, THEIRS] = [0x02260000, 0x02260100];
+  /** El equipo de ese lado en el combate: cada puesto, un Pokémon con su puesto en el equipo, que cuenta seis por lado. */
+  const teamAt = (who: number) => TEAMS + who * 0x40;
+  const MONS = 0x02250000;
   const start = (side = 1) => {
     const g = game();
     g.fake.w32(CTX + 4, MAIN);
@@ -180,19 +183,28 @@ describe('la experiencia', () => {
     g.box('share2', 6);
     g.box('cap2', 20);
     g.box('phase', PHASE.fight);
+    /** Quién está en cada sitio del campo, por su puesto en el equipo. */
+    const field = (who: number, slots: number[]) => Array.from({ length: 6 }, (_, i) => {
+      const mon = MONS + (who * 6 + i) * 0x40;
+      g.fake.w32(teamAt(who) + i * 4, i < slots.length ? mon : 0);
+      if (i < slots.length) g.fake.put(mon + 0x19, [who * 6 + slots[i]]);
+    });
+    field(0, [0, 1, 2, 3, 4, 5]);
+    field(2, [0, 1]);
     const asked: number[][] = [];
     const run = () => g.run(g.gains, [CTX, FALLEN], [
       [giveExp.to, () => 55],
       [DUO_CODE.idOfMon, () => 12],
       [DUO_CODE.sideOf, (r) => (expect(r[0]).toBe(12), side)],
-      [DUO_CODE.teamOf, (r) => r[0] + r[1]],
+      [DUO_CODE.teamOf, (r) => (expect(r[0]).toBe(TEAMS), teamAt(r[1]))],
       [DUO_CODE.count, (r) => {
-        asked.push([r[1] - TEAMS, r[2], g.fake.u32(MAIN + 0xc0), g.fake.u32(EXP), g.fake.u32(EXP + 4)]);
-        for (let i = 0; i < 18; i++) g.fake.w32(r[3] + i * 4, (r[1] - TEAMS) * 100 + i);
+        const who = (r[1] - TEAMS) / 0x40;
+        asked.push([who, r[2], g.fake.u32(MAIN + 0xc0), g.fake.u32(EXP), g.fake.u32(EXP + 4)]);
+        for (let i = 0; i < 18; i++) g.fake.w32(r[3] + i * 4, who * 100 + i);
         r.fill(0xdeadbeef, 0, 4);
       }],
     ]);
-    return { ...g, run, asked };
+    return { ...g, run, asked, field };
   };
 
   test('cuenta la de los dos, cada uno con su ficha, su reparto y su tope, y no da ninguna', () => {
@@ -200,9 +212,18 @@ describe('la experiencia', () => {
     expect(g.run()).toBe(0);
     expect(g.asked).toEqual([[0, FALLEN, MINE, 5, 14], [2, FALLEN, THEIRS, 6, 20]]);
     expect(g.box('logged')).toBe(2);
-    expect([0, 4, 72].map((o) => g.fake.u32(g.program.log + o))).toEqual([0, 0, 17]);
-    expect([0, 4, 72].map((o) => g.fake.u32(g.program.log + LOG_ENTRY + o))).toEqual([2, 200, 217]);
+    expect([0, 4, 64].map((o) => g.fake.u32(g.program.log + o))).toEqual([0, 0, 15]);
+    expect([0, 4, 64].map((o) => g.fake.u32(g.program.log + LOG_ENTRY + o))).toEqual([2, 200, 215]);
     expect([g.fake.u32(MAIN + 0xc0), g.fake.u32(EXP), g.fake.u32(EXP + 4)]).toEqual([MINE, 5, 14]);
+  });
+
+  test('apunta de quién es cada fila, que cambia de sitio al salir otro', () => {
+    const g = start();
+    g.run();
+    g.field(2, [1, 0]);
+    g.run();
+    const whose = (entry: number) => Array.from({ length: 6 }, (_, row) => g.fake.bytes(g.program.log + entry * LOG_ENTRY + 4 + row * ROW + ROW_SLOT, 1)[0]);
+    expect([whose(0), whose(1).slice(0, 2), whose(3).slice(0, 2)]).toEqual([[0, 1, 2, 3, 4, 5], [12, 13], [13, 12]]);
   });
 
   test('un caído de este lado no da nada, y con el sitio lleno no se escribe fuera', () => {

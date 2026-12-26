@@ -11,6 +11,8 @@ export const LOG_MAX = 16;
 /** Una tabla de lo que gana cada uno del equipo: seis filas de 12 bytes, y delante de quién es. */
 export const ROW = 12;
 export const TABLE_SIZE = 6 * ROW;
+/** El último byte de cada fila, que el juego deja libre: el puesto en el equipo de quien la gana, contando seis por lado. */
+export const ROW_SLOT = 11;
 const LOG_ENTRY = 4 + TABLE_SIZE;
 
 export const PHASE = { idle: 0, held: 1, alone: 2, fight: 3, over: 4 } as const;
@@ -56,6 +58,8 @@ const SYNC = { reached: 0x44, asked: 0x46 };
 const PROFILES = 0x34;
 const MAIN_PROFILE = 0xc0;
 const GAIN_TABLE = 0x1b08;
+/** De un combatiente, su puesto (`battle.ts`). */
+const FIGHTER_SLOT = 0x19;
 /** Cabecera de un paquete en las colas: para quién o de quién, qué orden y cuántos bytes. */
 export const HEADER = 8;
 export const TO_ALL = 0xff;
@@ -304,7 +308,7 @@ goes_on:
 ; En lugar de dar la experiencia de un rival caído, (combate, caído): apunta lo que gana cada uno de los dos jugadores.
 gains:
   push {r4, r5, r6, r7, lr}
-  sub sp, #4
+  sub sp, #12
   movs r4, r0
   movs r5, r1
   ldr r7, =box
@@ -314,7 +318,7 @@ gains:
   movs r0, r4
   ldr r3, =giveExp
   blx r3
-  add sp, #4
+  add sp, #12
   pop {r4, r5, r6, r7, pc}
 ours:
   movs r0, r5
@@ -335,6 +339,7 @@ each:
   movs r1, r6
   ldr r3, =teamOf
   blx r3
+  str r0, [sp, #4]
   movs r1, r0
   movs r0, r4
   movs r2, r5
@@ -363,6 +368,19 @@ keep:
   adds r3, #4
   cmp r3, #${TABLE_SIZE}
   blo keep
+; Las filas van como el equipo en el campo, que cambia de orden al salir otro: en cada una, el puesto de quien la gana.
+  ldr r2, [sp, #4]
+  movs r3, #20
+whose:
+  ldr r0, [r2, r3]
+  cmp r0, #0
+  beq nobody
+  ldrb r0, [r0, #${FIGHTER_SLOT}]
+  strb r0, [r1, #${ROW_SLOT - 8}]
+nobody:
+  subs r1, #${ROW}
+  subs r3, #4
+  bpl whose
 restore:
   cmp r6, #0
   bne both
@@ -393,7 +411,7 @@ both:
   str r0, [r2, #4]
 none:
   movs r0, #0
-  add sp, #4
+  add sp, #12
   pop {r4, r5, r6, r7, pc}
 `;
 

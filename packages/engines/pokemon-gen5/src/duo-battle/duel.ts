@@ -24,6 +24,8 @@ const JOIN_MS = 60_000;
 /** Cuánto puede tardar el juego en hacer algo que se le pide, y cuánto el otro en contestar antes de empezar. */
 const CALL_MS = 10_000;
 const HELLO_MS = 30_000;
+/** Lo que espera el compañero a que acabe también el juego del retado. Si la pareja se va, lo dice `partnerGone`. */
+const END_MS = 10 * 60_000;
 /** Cada cuánto se mira si queda alguien que pueda luchar: descifrar el equipo cuesta. */
 const CHECK_MS = 1000;
 /** Si el código no late en este tiempo, con el mapa en marcha, es que ya no está. */
@@ -675,7 +677,7 @@ export class Duel implements DuoBattle {
       this.outbox.push(endPacket({ won, gains: gains(2) }));
       end = { won, gains: gains(0) };
     } else {
-      end = yield* this.until(() => this.end);
+      end = yield* this.until(() => this.end, END_MS);
       this.w32(setup + SETUP.result, end.won ? RESULT.won : RESULT.lost);
       // Su juego no sabía que había perdido, y le tenía preparado el premio: con el signo cambiado, lo que se pierde.
       if (!end.won) this.w32(setup + SETUP.prize, -this.loss());
