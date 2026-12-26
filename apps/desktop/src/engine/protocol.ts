@@ -48,12 +48,17 @@ export type FromWindow =
   | { t: 'clock'; time: DayTime | null }
   /** Enseñar más mundo a los lados (ADR 0064), o null para la imagen de siempre. */
   | { t: 'wide'; ratio: WideRatio | null }
+  /**
+   * Solo en desarrollo (`tools/app`): juega esos fotogramas del juego con eso pulsado, suelta y contesta con `driven`. Se
+   * cuentan aquí, así que da igual a qué velocidad vaya. Con 0 solo lee.
+   */
+  | { t: 'drive'; id: number; frames: number; state: InputState }
   | { t: 'plugin'; id: string; msg: unknown }
   /** La sala que lleva la ventana (ADR 0013): quién hay y lo que llega. El motor lo vuelve a validar. */
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, clock: true, wide: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, clock: true, wide: true, drive: true, plugin: true, room: true, net: true };
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;
@@ -65,6 +70,9 @@ export type FromEngine =
   | { t: 'audio'; samples: ArrayBuffer }
   /** Una vez por segundo: a qué velocidad va de verdad el juego (puede no llegar a la elegida). */
   | { t: 'speed'; real: number }
+  /** La respuesta a `drive`: el fotograma del juego, la última velocidad medida y la elegida, y lo que lee el motor. */
+  | { t: 'driven'; id: number; frame: number; speed: { real: number | null; chosen: number }; game: unknown }
+  | { t: 'driven'; id: number; error: string }
   /**
    * `hello`: el anuncio de juego que la ventana manda a la sala. `keepsSound`: con este juego, el sonido se puede quedar
    * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay. `states`: los huecos de

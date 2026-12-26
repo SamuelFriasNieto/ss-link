@@ -22,6 +22,7 @@ import {
   type SoundPacing,
   type Storage,
   type WideView,
+  type InputState,
 } from '@ss-link/core';
 import { DUO_BATTLE } from '@ss-link/family-pokemon';
 import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
@@ -74,6 +75,8 @@ export interface EngineHostDeps {
   coreVersion?: string;
   /** La resolución pedida y la que hay, con el juego ya cargado (ADR 0070). */
   resolution?: () => { wanted: number; shown: number };
+  /** Lo que lee el motor, para manejar el juego en las pruebas (`drive`). Sin esto, como en la versión publicada, esa orden no hace nada. */
+  probe?: (session: Session) => unknown;
 }
 
 /**
@@ -166,6 +169,11 @@ export class EngineHost {
   private wide: number | null = null;
   private drawnWide: number | null = null;
   private stopped = false;
+  /** Lo último que ha pulsado la ventana, y la orden `drive` en marcha: mientras dura, manda ella. */
+  private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
+  private driving: { id: number; left: number } | null = null;
+  private emulated = 0;
+  private lastReal: number | null = null;
   /** Un proceso, una ROM (ADR 0005): una segunda carga podría guardar la partida en el archivo de la primera. */
   private loadRequested = false;
   /** Imágenes enviadas que la ventana aún no ha confirmado, y cuándo se envió la última. */
@@ -188,7 +196,12 @@ export class EngineHost {
 
   async handle(m: ToEngine): Promise<void> {
     if (m.t === 'load') return this.load(m.romPath, m.binding);
-    if (m.t === 'input') return this.deps.emulator.setInput(m.state);
+    if (m.t === 'input') {
+      this.input = m.state;
+      if (!this.driving) this.deps.emulator.setInput(m.state);
+      return;
+    }
+    if (m.t === 'drive') return this.drive(m);
     if (m.t === 'frame-ack') {
       this.unconfirmed = Math.max(0, this.unconfirmed - 1);
       return;
@@ -197,6 +210,7 @@ export class EngineHost {
     if (m.t === 'playback') {
       if (SPEEDS.includes(m.speed) && m.speed !== this.chosen) {
         this.chosen = m.speed;
+        this.lastReal = null;
         this.governor.choose(m.speed);
         // La velocidad real se mide desde aquí: mezclada con la de antes, no diría nada.
         this.measuredAt = this.now();
@@ -503,6 +517,24 @@ export class EngineHost {
     this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, at);
   }
 
+  /** Las pruebas juegan contando fotogramas del juego: con el reloj, si el PC va lento, cada tecla caería en otro sitio. */
+  private drive({ id, frames, state }: Extract<ToEngine, { t: 'drive' }>): void {
+    if (!this.deps.probe) return;
+    const fail = (error: string) => this.deps.post({ t: 'driven', id, error });
+    if (!this.session) return fail('No hay ningún juego en marcha');
+    if (!Number.isInteger(frames) || frames < 0) return fail(`No son fotogramas: ${frames}`);
+    if (this.driving) return fail('Hay otra orden en marcha');
+    if (frames === 0) return this.driven(this.session, id);
+    this.driving = { id, left: frames };
+    this.deps.emulator.setInput(state);
+  }
+
+  private driven(session: Session, id: number): void {
+    if (this.driving) this.deps.emulator.setInput(this.input);
+    this.driving = null;
+    this.deps.post({ t: 'driven', id, frame: this.emulated, speed: { real: this.lastReal, chosen: this.chosen }, game: this.deps.probe?.(session) });
+  }
+
   private framesPerMs(): number {
     return (this.fps / 1000) * this.governor.target;
   }
@@ -537,6 +569,8 @@ export class EngineHost {
       this.deps.emulator.runFrame(draw);
       this.owed -= 1;
       n++;
+      this.emulated++;
+      if (this.driving && --this.driving.left === 0) this.driven(this.session, this.driving.id);
       this.tick(this.session, speed);
       const cost = this.now() - started;
       this.frameMs = this.frameMs === 0 ? cost : this.frameMs + (cost - this.frameMs) * 0.2;
@@ -592,7 +626,8 @@ export class EngineHost {
   private reportSpeed(t: number): void {
     const ms = t - this.measuredAt;
     if (ms < REPORT_SPEED_EVERY_MS) return;
-    this.deps.post({ t: 'speed', real: (this.measuredFrames * 1000) / this.fps / ms });
+    this.lastReal = (this.measuredFrames * 1000) / this.fps / ms;
+    this.deps.post({ t: 'speed', real: this.lastReal });
     this.measuredAt = t;
     this.measuredFrames = 0;
   }

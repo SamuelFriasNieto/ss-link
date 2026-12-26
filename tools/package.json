@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "states": "tsx states/cli.ts",
     "overworld": "tsx overworld/cli.ts",
+    "app": "tsx app/cli.ts",
     "coop": "tsx coop/cli.ts",
     "story": "tsx story/cli.ts",
     "saves": "tsx story/saves.ts",
