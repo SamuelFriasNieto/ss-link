@@ -2,7 +2,7 @@ import { encodePartyPk5, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { FIRST_ORDER, HEADER, LOG_ENTRY, ROW, TO_ALL } from './program';
-import { type End, endPacket, helloPacket, isSafe, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
+import { type End, endPacket, helloPacket, isSafe, prizePacket, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
 
 const bytes = (length: number, set: Record<number, number> = {}) => Object.entries(set).reduce((b, [at, v]) => ((b[Number(at)] = v), b), new Uint8Array(length));
 const packet = (type: number, data: Uint8Array, from = 0) => ({ from, type, data });
@@ -49,6 +49,7 @@ describe('lo que llega del otro', () => {
     expect(isSafe(helloPacket(1, { share: 0x8000, cap: 101, scene: bytes(20) }))).toBe(false);
     expect(isSafe(helloPacket(1, { share: 0x10001, cap: 14, scene: bytes(20) }))).toBe(false);
     expect(isSafe(syncPacket(1, 0x201))).toBe(true);
+    expect([isSafe(prizePacket(5760)), isSafe({ ...prizePacket(5760), from: 0 }), isSafe(prizePacket(300_000))]).toEqual([true, false, false]);
     const end = endPacket({ won: true, gains: [] });
     expect([isSafe(end), isSafe({ ...end, from: 1 })]).toEqual([true, false]);
   });

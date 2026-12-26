@@ -28,8 +28,12 @@ export const OURS = {
   hello: 0xf0,
   /** El combate ha acabado: el resultado y lo que gana cada uno del equipo del compañero. Del retado. */
   end: 0xf1,
+  /** El premio del combate tal como es en el juego, del compañero: el retado puede haber subido a los rivales (ADR 0047). */
+  prize: 0xf2,
 } as const;
 const HELLO_SIZE = 0x1c;
+/** Dos entrenadores al nivel 100: por cuatro veces lo que da su clase, que es un byte. */
+const MAX_PRIZE = 2 * 100 * 4 * 255;
 const TEAM = 6;
 const GAIN_SIZE = 4 + 6 * 2;
 const END_SIZE = 4 + TEAM * GAIN_SIZE;
@@ -71,6 +75,7 @@ export function isSafe({ from, type, data }: DuoPacket): boolean {
   if (type === OURS.sync) return data.length === 2;
   if (type === OURS.hello) return data.length === HELLO_SIZE && helloFits(readHello(data));
   if (type === OURS.end) return from === 0 && data.length === END_SIZE;
+  if (type === OURS.prize) return from === 1 && data.length === 4 && readPrize(data) <= MAX_PRIZE;
   if (!Number.isInteger(type) || type < 0 || type >> 4 > 2 || orderOf(type) > ORDER.reply) return false;
   const order = orderOf(type);
   if (from !== 0 && FROM_LEAD.includes(order)) return false;
@@ -125,6 +130,13 @@ export function readEnd(data: Uint8Array): End {
   }));
   return { won: data[0] === 1, gains };
 }
+
+export function prizePacket(prize: number): DuoPacket {
+  const data = new Uint8Array(4);
+  view(data).setUint32(0, prize, true);
+  return { from: 1, type: OURS.prize, data };
+}
+export const readPrize = (data: Uint8Array): number => view(data).getUint32(0, true);
 
 export const syncPacket = (from: number, point: number): DuoPacket => ({ from, type: OURS.sync, data: Uint8Array.of(point & 0xff, point >> 8) });
 export const readSync = (data: Uint8Array): number => data[0] | (data[1] << 8);

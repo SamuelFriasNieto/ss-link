@@ -25,9 +25,13 @@ const EXP_DATA = 0x023d0000;
 
 export const mon = (pid: number, level: number, more: Partial<PartyMon> = {}): PartyMon =>
   partyMon({ generation: 5, pid, species: 498, level, nickname: `M${pid}`, hp: 20, maxHp: 50, ...more });
-export const team = (trainerClass: number, ...levels: number[]): TrainerTeam => ({ trainerClass, mons: levels.map((level, i) => ({ species: 504 + i, level, form: 0 })) });
-/** Los entrenadores que hay: el 1, con uno; el 2, con tres; el 3 y el 4, con dos; el 5, de la clase del 1, para prestar. */
-export const TEAMS = [null, team(1, 10), team(2, 11, 12, 13), team(3, 9, 9), team(3, 8, 8), { trainerClass: 1, mons: [{ species: 519, level: 10, form: 0 }] }];
+export const team = (trainerClass: number, ...levels: number[]): TrainerTeam => ({ trainerClass, moves: false, mons: levels.map((level, i) => ({ species: 504 + i, level, form: 0 })) });
+/** Los entrenadores que hay: el 1, con uno; el 2, con tres; el 3 y el 4, con dos; el 5, de la clase del 1, para prestar; y dos combates de N, que es un jefe. */
+export const TEAMS: (TrainerTeam | null)[] = [null, team(1, 10), team(2, 11, 12, 13), team(3, 9, 9), team(3, 8, 8), { trainerClass: 1, moves: false, mons: [{ species: 519, level: 10, form: 0 }] }];
+TEAMS[64] = { trainerClass: 6, moves: true, mons: [{ species: 509, level: 7, form: 0 }] };
+TEAMS[65] = { trainerClass: 6, moves: false, mons: [519, 535, 643].map((species) => ({ species, level: 13, form: 0 })) };
+/** Los que evolucionan de otro. */
+const PREVIOUS = new Map([[535, { species: 534, level: 12 }]]);
 
 export class DuoGame {
   readonly fake = new FakeMemory();
@@ -38,6 +42,11 @@ export class DuoGame {
   talks = false;
   /** Al perder, su evento se convierte en otro. */
   whitesOut = false;
+  /** El premio que calcula al cargar el combate, y el que tiene ahora. */
+  basePrize = 500;
+  prize = () => this.fake.u32(MODULE + 0x430);
+  /** Una función que no acaba nunca. */
+  stuck = 0;
   /** Lo que se ha pedido al juego, por su función. */
   readonly calls: { func: number; args: number[] }[] = [];
   readonly pairs: boolean[] = [];
@@ -64,7 +73,7 @@ export class DuoGame {
       memory: fake.memory, region: 'main', gamePointer: GAME_POINTER, save: () => SAVE, badges: () => 1, now: () => this.now,
       field: () => ({ ...field, busy: this.busy }),
       code: async () => ({ code: C, original: (p: MemoryPiece) => ({ address: p.address, bytes: new Uint8Array(p.bytes.length) }) }),
-      teams: async () => teams, names: async () => teams.map((_, i) => `T${i}`),
+      previous: async () => PREVIOUS, teams: async () => teams, names: async () => Array.from(teams, (_, i) => `T${i}`),
       exp: { inPair: (hook) => void this.pairs.push(hook !== null), mine: () => this.mine, dataAt: () => EXP_DATA, missing: () => false },
     });
   }
@@ -111,6 +120,8 @@ export class DuoGame {
     this.set('phase', PHASE.held);
     this.start();
   }
+  /** Alguien lucha a su lado. */
+  companion = () => this.fake.w32(SETUP + 0x24 + 8, PARTIES[2]);
   /** El combate carga: reparte los puestos, y espera al otro. */
   loadBattle(): void {
     const { fake } = this;
@@ -120,6 +131,7 @@ export class DuoGame {
     fake.put(MODULE + 0x428, [0, 1, 2, 3]);
     fake.put(MODULE + 0x46b, [4]);
     fake.put(MODULE + 0x471, [2]);
+    fake.w32(MODULE + 0x430, this.basePrize);
     fake.w32(EVENT + 8, 4);
     fake.w32(C.battleNet, MODULE);
     fake.w32(C.orders, 0x021d7001);
@@ -153,7 +165,7 @@ export class DuoGame {
     if (this.fake.u32(this.base) !== 0) {
       this.set('beats', this.box('beats') + 1);
       const func = this.box('func');
-      if (func) {
+      if (func && (func & ~1) !== this.stuck) {
         const args = (['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'] as const).map((a) => this.box(a));
         this.calls.push({ func: func & ~1, args });
         this.set('result', this.run(func & ~1, args));
@@ -189,6 +201,12 @@ export class DuoGame {
         return 0;
       case C.loadTrainer:
         this.foes(a[2], a[4]);
+        return 0;
+      case C.createMon:
+        this.fake.put(a[0], encodePartyPk5(mon(a[6], a[2], { species: a[1], moves: [{ id: 1, pp: 5 }] })));
+        return 0;
+      case C.initMoves:
+        this.edit(a[0], (d) => d.setUint16(MON_AT.moves, 1, true));
         return 0;
       case C.levelExp:
         return a[2] ** 3;

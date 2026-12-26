@@ -11,6 +11,8 @@ export interface TrainerMon {
 }
 export interface TrainerTeam {
   trainerClass: number;
+  /** Sus Pokémon llevan movimientos propios, y no los de su nivel. */
+  moves: boolean;
   mons: TrainerMon[];
 }
 
@@ -27,7 +29,7 @@ export function parseTeam(data: Uint8Array, team: Uint8Array): TrainerTeam | nul
     const at = i * size;
     return { species: dv.getUint16(at + MON.species, true), level: dv.getUint16(at + MON.level, true), form: dv.getUint16(at + MON.form, true) };
   });
-  return { trainerClass: data[1], mons };
+  return { trainerClass: data[1], moves: (data[0] & 1) !== 0, mons };
 }
 
 /** Los de todos, por su número, o null si la ROM no los tiene donde debe. */

@@ -5,7 +5,7 @@ import { GameCaller, openArm9, openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
-import { loadPrevious } from './duo-battle/difficulty';
+import { loadPrevious } from './duo-battle/evolutions';
 import { duoTables } from './duo-battle/tables';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';

@@ -3,7 +3,7 @@
 // (generadores) que avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 import { type Memory, type MemoryPiece, type Unavailable, unavailable } from '@ss-link/core';
 import {
-  decodePartyPk5, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, editPartyPk5, MON_AT, type PartyMon, PK5_PARTY_SIZE,
+  decodePartyPk5, type DuoBattle, type DuoChallenge, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type DuoSettings, editPartyPk5, MON_AT, type PartyMon, PK5_PARTY_SIZE,
 } from '@ss-link/family-pokemon';
 import { CALLER_SIZE, freeMemory, inRam } from '@ss-link/system-nds';
 import { BLOCK_SIZE as EXP_SIZE } from '../exp/code';
@@ -11,10 +11,11 @@ import type { PairHook } from '../exp/exp';
 import { program as game } from '../game';
 import type { Field as MapField } from '../overworld/field';
 import { ROOM_SIZE } from '../overworld/room';
+import { BOSSES, extrasFor, type Previous } from './difficulty';
 import type { DuoCode } from './functions';
 import { BLOCK_SIZE, buildProgram, type Field, LOG_ENTRY, LOG_MAX, MARK, MAX_ARGS, PATIENCE, PHASE, type Program, QUEUE_SIZE, ROW, STAMP_AT, SYNC } from './program';
 import { spareFor, type TrainerTeam } from './trainers';
-import { type End, endPacket, type Gain, type Hello, helloPacket, isOrder, isSafe, OURS, PARTY_SIZE, readEnd, readHello, readOut, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
+import { type End, endPacket, type Gain, type Hello, helloPacket, isOrder, isSafe, OURS, PARTY_SIZE, prizePacket, readEnd, readHello, readOut, readPrize, readSync, sumGains, syncPacket, takeIn, targetOf } from './wire';
 
 /** Cuánto espera el compañero a que su mapa quede libre. */
 const JOIN_MS = 60_000;
@@ -37,9 +38,11 @@ const EVENT_DATA = { scripted: 0x14, staysOnLoss: 0x18 };
 const BATTLE_STEP = 4;
 /** De la pantalla en marcha, sus datos: en un combate, su módulo. */
 const SCREEN_DATA = 0x14;
-/** En el módulo del combate: su preparación, de quién es cada puesto, cuántos participan y cuántos son entrenadores del juego. */
-const MODULE = { setup: 0x00, seats: 0x428, players: 0x46b, trainers: 0x471 };
+/** En el módulo del combate: su preparación, de quién es cada puesto, el premio sin lo que lo multiplica, cuántos participan y cuántos son entrenadores del juego. */
+const MODULE = { setup: 0x00, seats: 0x428, prize: 0x430, players: 0x46b, trainers: 0x471 };
 const FOUR_SEATS = [0, 1, 2, 3];
+/** De los Pokémon de más: 15 en cada IV, y de dónde salen sus PID. */
+const EXTRA = { ivs: 0x1ef7bdef, pid: 0x40000000 };
 /** El montón en el que el juego crea sus combates. */
 const HEAP = 4;
 const PARTY = { max: 6, count: 4, mons: 8 };
@@ -66,6 +69,8 @@ export interface DuelDeps {
   code(): Promise<{ code: DuoCode; original(piece: MemoryPiece): MemoryPiece } | null>;
   teams(): Promise<readonly (TrainerTeam | null)[] | null>;
   names(): Promise<readonly string[] | null>;
+  /** De quién evoluciona cada especie, para los Pokémon de más de los jefes. */
+  previous(): Promise<Previous | null>;
   /** El reparto y el tope de esta partida (`exp/`). */
   exp: { inPair(hook: PairHook | null): void; mine(): { share: number; cap: number }; dataAt(): number | null; missing(): boolean };
   now?: () => number;
@@ -85,14 +90,18 @@ export function blockAt(u32: (address: number) => number): number | null {
 
 export class Duel implements DuoBattle {
   private readonly now: () => number;
-  private rom: { code: DuoCode; original(piece: MemoryPiece): MemoryPiece; teams: readonly (TrainerTeam | null)[]; names: readonly string[] } | 'reading' | 'none' | null = null;
+  private rom:
+    | { code: DuoCode; original(piece: MemoryPiece): MemoryPiece; teams: readonly (TrainerTeam | null)[]; names: readonly string[]; previous: Previous }
+    | 'reading' | 'none' | null = null;
   private program: Program | null = null;
   private started = false;
   private heard = { beats: 0, at: -Infinity };
   private partner = false;
   private checked = { at: -Infinity, able: false };
 
-  private state: DuoPhase = 'idle';
+  /** `solo`: a solas, pero antes se le ponen los ajustes. */
+  private state: DuoPhase | 'solo' = 'idle';
+  private solo: DuoSettings | null = null;
   private current: DuoChallenge | null = null;
   private script: Script | null = null;
   private side: 0 | 1 = 0;
@@ -103,8 +112,13 @@ export class Duel implements DuoBattle {
   /** Hasta dónde ha llegado cada juego, y lo último que ha dicho este. */
   private synced: [number, number] = [0, 0];
   private reached = 0;
-  /** Queda por decirle al combate que solo hay un entrenador enfrente. */
+  /** Solo hay un entrenador enfrente. */
   private oneFoe = false;
+  /** El combate ya ha repartido los puestos, y se le puede entregar lo que llega. */
+  private seated = false;
+  /** El premio que tiene que dar el combate, si aquí se ha subido a los rivales y ya lo ha dicho el compañero. */
+  private raised = false;
+  private prize: number | null = null;
   private asked = 0;
   /** Las funciones de la conexión del juego están cambiadas. */
   private linked = false;
@@ -136,7 +150,15 @@ export class Duel implements DuoBattle {
     if (partner) this.load();
   }
 
-  phase = (): DuoPhase => (this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
+  soloSettings(settings: DuoSettings | null): void {
+    this.solo = settings;
+    if (this.soloActive()) this.load();
+  }
+
+  /** Si los ajustes a solas cambian algo: solo entonces se retienen los combates sin pareja. */
+  private soloActive = (): boolean => this.solo !== null && (this.solo.difficulty !== 'Normal' || this.solo.bosses !== null || this.solo.trainers !== null);
+
+  phase = (): DuoPhase => (this.state === 'solo' ? 'fighting' : this.state === 'idle' && this.inBattle() ? 'busy' : this.state);
   challenge = (): DuoChallenge | null => (this.state === 'challenged' ? this.current : null);
   /** Aquí nadie sigue sin el otro: se vuelve a antes del combate. */
   alone = (): boolean => false;
@@ -154,13 +176,19 @@ export class Duel implements DuoBattle {
 
   fightAlone(): void {
     if (this.state !== 'challenged') return;
+    if (this.soloActive() && this.held()) return this.toughen();
     this.box('phase', PHASE.alone);
     this.reset();
   }
 
-  fightTogether(): void {
+  private toughen(): void {
+    this.state = 'solo';
+    this.script = this.asAlone(this.solo!);
+  }
+
+  fightTogether(settings?: DuoSettings, partnerLevel?: number): void {
     if (this.state !== 'challenged' || !this.held()) return;
-    this.begin('fighting', 0, this.asChallenged());
+    this.begin('fighting', 0, this.asChallenged(settings, partnerLevel));
   }
 
   join(challenge: DuoChallenge): void {
@@ -204,10 +232,10 @@ export class Duel implements DuoBattle {
     this.keepAlive();
     if (!this.program || !this.started) return [];
     if (this.now() - this.checked.at >= CHECK_MS) this.checked = { at: this.now(), able: this.available() === true };
-    this.box('armed', this.partner && this.state === 'idle' && this.checked.able ? 1 : 0);
+    this.box('armed', (this.partner || this.soloActive()) && this.state === 'idle' && this.checked.able ? 1 : 0);
     if (this.box('phase') === PHASE.held || this.box('settling')) this.box('patience', PATIENCE);
     // Un estado cargado mientras se esperaba a la pareja: el combate retenido ya no está, y el reto no vale.
-    if (this.state === 'challenged' && !this.held()) this.reset();
+    if ((this.state === 'challenged' || this.state === 'solo') && !this.held()) this.reset();
     if (this.state === 'idle' && this.box('phase') === PHASE.held) this.hold();
     // Y uno de mitad de un combate deja puesto un paso que ya no lleva nadie.
     else if (this.state === 'idle' && this.box('phase') >= PHASE.fight) this.box('phase', PHASE.idle);
@@ -216,6 +244,7 @@ export class Duel implements DuoBattle {
     if (this.linked) {
       this.collect();
       this.follow();
+      this.keepPrize();
       this.deliver();
     }
     return this.outbox.splice(0);
@@ -234,6 +263,7 @@ export class Duel implements DuoBattle {
         if (this.synced[0] === this.synced[1]) this.reached = this.synced[0];
       }
       else if (p.type === OURS.hello && p.from !== this.side) this.hello = readHello(p.data);
+      else if (p.type === OURS.prize) this.prize = readPrize(p.data);
       else if (p.type === OURS.end && this.side === 1) this.end = readEnd(p.data);
     }
   }
@@ -258,7 +288,7 @@ export class Duel implements DuoBattle {
 
   private deliver(): void {
     const { in: queue } = this.program!;
-    if (this.inbox.length === 0 || this.u32(queue) !== 0 || !this.listening() || !this.seated()) return;
+    if (!this.listening() || !this.sit() || this.inbox.length === 0 || this.u32(queue) !== 0) return;
     const bytes = takeIn(this.inbox, QUEUE_SIZE);
     this.write(queue + 4, bytes);
     this.w32(queue, bytes.length);
@@ -277,8 +307,8 @@ export class Duel implements DuoBattle {
   private load(): void {
     if (this.rom) return;
     this.rom = 'reading';
-    Promise.all([this.deps.code(), this.deps.teams(), this.deps.names()]).then(
-      ([code, teams, names]) => (this.rom = code && teams && names ? { ...code, teams, names } : 'none'),
+    Promise.all([this.deps.code(), this.deps.teams(), this.deps.names(), this.deps.previous()]).then(
+      ([code, teams, names, previous]) => (this.rom = code && teams && names && previous ? { ...code, teams, names, previous } : 'none'),
       () => (this.rom = 'none'),
     );
   }
@@ -297,9 +327,10 @@ export class Duel implements DuoBattle {
     this.started = false;
     if (this.state !== 'idle') {
       this.linked = false;
-      this.finish('void');
+      if (this.state === 'solo') this.reset();
+      else this.finish('void');
     }
-    if (!field || field.busy || !this.partner) return;
+    if (!field || field.busy || !(this.partner || this.soloActive())) return;
     this.program = this.install(rom.code);
     if (!this.program) return;
     this.started = true;
@@ -335,7 +366,8 @@ export class Duel implements DuoBattle {
     this.hello = this.end = null;
     this.synced = [0, 0];
     this.asked = this.reached = 0;
-    this.settled = false;
+    this.settled = this.seated = this.raised = false;
+    this.prize = null;
     this.script = script;
   }
 
@@ -360,8 +392,13 @@ export class Duel implements DuoBattle {
     }
     this.lost = false;
     this.linked = false;
-    if (this.program) this.box('phase', this.side === 0 && this.box('phase') === PHASE.held ? PHASE.alone : PHASE.idle);
+    const { current } = this;
+    const waiting = this.side === 0 && this.held();
+    if (this.program && !(waiting && this.soloActive())) this.box('phase', waiting ? PHASE.alone : PHASE.idle);
     this.finish('void');
+    if (!waiting || !this.soloActive()) return;
+    this.current = current;
+    this.toughen();
   }
 
   /** Un entrenador ha retado al jugador, y el combate espera. */
@@ -369,13 +406,70 @@ export class Duel implements DuoBattle {
     const setup = this.box('setup');
     const trainers = this.trainersOf(setup);
     const { teams, names } = this.ready();
-    // En un triple o en un rotatorio no hay sitio para otro jugador.
-    if (this.u32(setup + SETUP.rule) > RULE.double || trainers.length === 0 || !trainers.every((id) => teams[id]?.mons.length)) return void this.box('phase', PHASE.alone);
+    // En un triple o en un rotatorio no hay sitio para otro jugador. Y los que el juego deja perder, los primeros, son de uno.
+    if (this.u32(setup + SETUP.rule) > RULE.double || this.u32(this.box('data') + EVENT_DATA.staysOnLoss) !== 0 || trainers.length === 0 || !trainers.every((id) => teams[id]?.mons.length)) return void this.box('phase', PHASE.alone);
     this.current = { trainers, names: trainers.map((id) => names[id] ?? '') };
     this.state = 'challenged';
   }
 
-  private *asChallenged(): Script {
+  /**
+   * A solas, con los ajustes (#119): el rival crece y sube de nivel, y sigue el combate del juego. Con acompañante, como en el
+   * juego. Si algo falla, su equipo vuelve a como estaba.
+   */
+  private *asAlone(settings: DuoSettings): Script {
+    const setup = this.box('setup');
+    if (this.u32(setup + SETUP.parties + 2 * 4) === 0) {
+      const foes = [1, 3].flatMap((i) => {
+        const [party, id] = [this.u32(setup + SETUP.parties + i * 4), this.trainerAt(setup, i)];
+        return inRam(party) && id !== 0 ? [{ party, id, was: this.read(party, PARTY_SIZE)?.slice() }] : [];
+      });
+      const level = this.fighterLevel();
+      try {
+        for (const { party, id } of foes) yield* this.grow(party, id, settings, foes.length > 1 ? 3 : 6);
+        for (const { party, id } of foes) yield* this.raise(party, id, settings, level);
+      } catch (err) {
+        if (!(err instanceof GaveUp)) throw err;
+        for (const { party, was } of foes) if (was) this.write(party, was);
+      }
+    }
+    this.box('phase', PHASE.alone);
+    this.reset();
+  }
+
+  /** Los Pokémon de más de un jefe, sin objeto, con IV medios y un PID suyo. Solo se cuentan cuando están enteros. */
+  private *grow(party: number, id: number, settings: DuoSettings, capacity: 3 | 6): Script {
+    const { code, teams, previous } = this.ready();
+    let count = this.u32(party + PARTY.count);
+    if (count !== teams[id]?.mons.length) return;
+    for (const { species, level } of extrasFor(teams, previous, id, settings.difficulty, capacity)) {
+      const at = party + PARTY.mons + count * PK5_PARTY_SIZE;
+      yield* this.call(code.createMon, [at, species, level, 0, -1, EXTRA.ivs, EXTRA.pid + id * 8 + count, 0]);
+      const mon = this.monAt(at);
+      if (mon?.species !== species || mon.level !== level) throw new GaveUp();
+      this.w32(party + PARTY.count, ++count);
+    }
+  }
+
+  /** Sube a los que no llegan, sin cambiar de especie. Los movimientos propios de un entrenador se conservan. */
+  private *raise(party: number, id: number, settings: DuoSettings, level: number | undefined): Script {
+    const { code, teams } = this.ready();
+    const offset = BOSSES.has(id) ? settings.bosses : settings.trainers;
+    if (offset === null || level === undefined) return;
+    const goal = Math.max(1, Math.min(MAX_LEVEL, level + offset));
+    const own = teams[id]?.moves ? teams[id].mons.length : 0;
+    for (let slot = 0; slot < Math.min(this.u32(party + PARTY.count), PARTY.max); slot++) {
+      const at = party + PARTY.mons + slot * PK5_PARTY_SIZE;
+      const mon = this.monAt(at);
+      if (!mon) throw new GaveUp();
+      if (mon.level >= goal) continue;
+      const exp = yield* this.call(code.levelExp, [mon.species, mon.form, goal]);
+      this.edit(at, (data) => data.setUint32(MON_AT.exp, exp, true));
+      yield* this.call(code.calcStats, [at]);
+      if (slot >= own) yield* this.call(code.initMoves, [at]);
+    }
+  }
+
+  private *asChallenged(settings?: DuoSettings, partnerLevel?: number): Script {
     this.wayBack = this.deps.memory.checkpoint();
     if (!this.wayBack) throw new GaveUp();
     const setup = this.box('setup');
@@ -383,7 +477,9 @@ export class Duel implements DuoBattle {
     // Primero saluda el compañero, cuando ya puede oír: lo que le llega antes de unirse se pierde.
     const theirs = yield* this.until(() => this.hello, JOIN_MS);
     this.outbox.push(helloPacket(0, { ...this.deps.exp.mine(), scene }));
-    yield* this.convert(setup, this.trainersOf(setup), scene, theirs);
+    const mine = this.fighterLevel();
+    const level = mine && partnerLevel && Math.min(mine, partnerLevel);
+    yield* this.convert(setup, this.trainersOf(setup), scene, theirs, settings && { settings, level: level || undefined });
     yield* this.untilBack();
   }
 
@@ -429,8 +525,8 @@ export class Duel implements DuoBattle {
     return true;
   }
 
-  /** El combate retenido pasa a ser uno de dos consolas contra dos entrenadores. */
-  private *convert(setup: number, trainers: readonly number[], scene: Uint8Array, theirs: Hello): Script {
+  /** El combate retenido pasa a ser uno de dos consolas contra dos entrenadores. `harder`: en el retado, que manda el equipo de enfrente. */
+  private *convert(setup: number, trainers: readonly number[], scene: Uint8Array, theirs: Hello, harder?: { settings: DuoSettings; level?: number }): Script {
     const { code } = this.ready();
     const program = this.program!;
     const data = this.u32(this.u32(this.deps.gamePointer) + game.data);
@@ -444,7 +540,11 @@ export class Duel implements DuoBattle {
     this.write(setup + SETUP.scene, scene.subarray(0, SETUP.sceneSize));
     this.write(setup + SETUP.music, scene.subarray(SETUP.sceneSize));
     this.oneFoe = trainers.length === 1;
+    this.raised = harder !== undefined;
+    const foes = trainers.map((id, i) => ({ id, party: this.u32(setup + SETUP.parties + (1 + 2 * i) * 4) }));
+    if (harder) for (const { party, id } of foes) yield* this.grow(party, id, harder.settings, this.oneFoe ? 6 : 3);
     if (this.oneFoe) yield* this.lend(setup, data, first);
+    if (harder) for (const { party, id } of foes) yield* this.raise(party, id, harder.settings, harder.level);
     const mine = this.deps.exp.mine();
     const pair = this.side === 0 ? [mine, theirs] : [theirs, mine];
     this.box('share0', pair[0].share);
@@ -477,23 +577,39 @@ export class Duel implements DuoBattle {
     this.w32(party + PARTY.count, 2);
   }
 
+  /** El módulo del combate cargado, o null. */
+  private module(): number | null {
+    const screen = this.u32(this.u32(this.deps.gamePointer) + game.screen);
+    const module = inRam(screen) ? this.u32(screen + SCREEN_DATA) : 0;
+    return inRam(module) && this.u32(module + MODULE.setup) === this.box('setup') ? module : null;
+  }
+
   /**
    * El combate por conexión da un puesto a cada uno de cuatro participantes. Contra un entrenador solo, los dos de enfrente son
    * suyos: así saca a cualquiera de su equipo en cualquiera de los dos. Se dice cuando el juego ya ha repartido los puestos y aún
    * no los ha mirado, porque antes espera algo del otro. True si ya se le puede entregar lo que llega.
    */
-  private seated(): boolean {
-    if (!this.oneFoe) return true;
-    const screen = this.u32(this.u32(this.deps.gamePointer) + game.screen);
-    const module = inRam(screen) ? this.u32(screen + SCREEN_DATA) : 0;
-    if (!inRam(module) || this.u32(module + MODULE.setup) !== this.box('setup')) return false;
-    const seats = this.read(module + MODULE.seats, 4)?.join();
-    if (seats !== FOUR_SEATS.join()) return false;
-    this.write(module + MODULE.seats, Uint8Array.of(0, 1, 2, 1));
-    this.write(module + MODULE.players, Uint8Array.of(3));
-    this.write(module + MODULE.trainers, Uint8Array.of(1));
-    this.oneFoe = false;
-    return true;
+  private sit(): boolean {
+    if (this.seated) return true;
+    const module = this.module();
+    if (module === null || this.read(module + MODULE.seats, 4)?.join() !== FOUR_SEATS.join()) return false;
+    if (this.oneFoe) {
+      this.write(module + MODULE.seats, Uint8Array.of(0, 1, 2, 1));
+      this.write(module + MODULE.players, Uint8Array.of(3));
+      this.write(module + MODULE.trainers, Uint8Array.of(1));
+    }
+    // El suyo sale de los rivales de siempre: los subidos solo están en el juego del retado.
+    if (this.side === 1) this.outbox.push(prizePacket(this.u32(module + MODULE.prize)));
+    return (this.seated = true);
+  }
+
+  /** El premio de siempre, en el combate del retado. El juego aún no ha mirado lo que lo multiplica. */
+  private keepPrize(): void {
+    if (!this.raised || this.prize === null || !this.seated) return;
+    const module = this.module();
+    if (module === null) return;
+    this.w32(module + MODULE.prize, this.prize);
+    this.raised = false;
   }
 
   /** Espera a que acabe el combate, reparte lo ganado antes de que el juego mire las evoluciones y espera al mapa. */

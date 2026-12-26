@@ -632,10 +632,10 @@ async function scenario(name: string): Promise<void> {
       return;
     }
     if (name === 'perder') await a.ask({ op: 'foes', trainer: required(data.roles.defeat).trainer });
-    if (name.startsWith('uno')) await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer });
+    if (name.startsWith('uno') && name !== 'uno-subido') await a.ask({ op: 'foes', trainer: required(data.roles.single).trainer });
     if (hard) await a.ask({ op: 'foes', trainer: required(data.roles.boss).trainer });
     if (name === 'relevo') await a.ask({ op: 'foes', trainer: required(data.roles.many).trainer });
-    const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : undefined;
+    const settings = hard ? { difficulty: name, bosses: 1, trainers: null } as const : name === 'uno-subido' ? { difficulty: 'Normal', bosses: null, trainers: 4 } as const : undefined;
     const level = Math.max(...before[1].mons.filter(m => !m.egg && m.hp > 0).slice(0, 3).map(m => m.level));
     const asked = a.challenge;
     await Promise.all([a.ask({ op: 'together', settings, level }), b.ask({ op: 'join', challenge: asked })]);

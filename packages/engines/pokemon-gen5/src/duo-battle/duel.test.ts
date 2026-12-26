@@ -302,3 +302,112 @@ describe('el código dentro del juego', () => {
     expect(other.fake.u32(other.base + boxAt('armed'))).toBe(0);
   });
 });
+
+describe('la dificultad (ADR 0047)', () => {
+  const hard = { difficulty: 'Hard', bosses: 2, trainers: null } as const;
+  const levels = (game: DuoGame, side = 1) => game.side(side).map((m) => [m.species, m.level]);
+  const agree = (settings: Parameters<DuoGame['duel']['fightTogether']>[0], ...trainers: [number, number?]) => {
+    a.challenge(...trainers);
+    run(2);
+    b.duel.join(a.duel.challenge()!);
+    a.duel.fightTogether(settings, b.duel.fighterLevel());
+    run(90);
+  };
+
+  test('juntos, el jefe del retado gana Pokémon y todos suben al nivel de la pareja', () => {
+    agree(hard, 64);
+    // El más alto de cada uno: 10 y 8. El menor, más 2.
+    expect(levels(a)).toEqual([[509, 10], [519, 10], [534, 10]]);
+    // El suyo conserva sus movimientos; los de más llevan los de su nivel nuevo.
+    expect(a.side(1).map((m) => m.moves[0]?.id === 1)).toEqual([false, true, true]);
+    expect([a.duel.phase(), b.duel.phase()]).toEqual(['fighting', 'fighting']);
+  });
+
+  test('el premio es el del juego, aunque los rivales suban', () => {
+    agree(hard, 64);
+    a.basePrize = 900;
+    for (const g of [a, b]) g.loadBattle();
+    run(4);
+    expect([a.prize(), b.prize()]).toEqual([500, 500]);
+  });
+
+  test('un entrenador corriente no gana ninguno, y sigue su propio ajuste', () => {
+    agree({ difficulty: 'Harder', bosses: null, trainers: 4 }, 3, 4);
+    expect([levels(a, 1), levels(a, 3)]).toEqual([[[504, 12], [505, 12]], [[504, 12], [505, 12]]]);
+  });
+
+  test('a nadie se le baja, y sin el nivel del otro no se igualan', () => {
+    a.challenge(2);
+    run(2);
+    b.duel.join(a.duel.challenge()!);
+    a.duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 5 });
+    run(90);
+    expect(levels(a).map(([, level]) => level)).toEqual([11, 12, 13]);
+  });
+
+  describe('a solas', () => {
+    beforeEach(() => {
+      a.duel.expect(false);
+      a.duel.soloSettings(hard);
+      a.now += 1000;
+      a.frame();
+    });
+    const alone = () => {
+      a.duel.fightAlone();
+      for (let i = 0; i < 60; i++) a.frame();
+    };
+
+    test('también se retiene sin pareja, y sigue el combate del juego con el equipo cambiado', () => {
+      expect(a.box('armed')).toBe(1);
+      a.challenge(64);
+      a.frame();
+      a.duel.fightAlone();
+      a.frame();
+      expect(a.duel.phase()).toBe('fighting');
+      for (let i = 0; i < 60; i++) a.frame();
+      expect(levels(a)).toEqual([[509, 12], [519, 12], [534, 12]]);
+      expect([a.box('phase'), a.duel.phase(), a.duel.outcome()]).toEqual([2, 'busy', null]);
+    });
+
+    test('con los ajustes del juego no se retiene', () => {
+      a.duel.soloSettings({ difficulty: 'Normal', bosses: null, trainers: null });
+      a.frame();
+      expect(a.box('armed')).toBe(0);
+    });
+
+    test('con acompañante, el combate se queda como en el juego', () => {
+      a.challenge(64);
+      a.companion();
+      a.frame();
+      alone();
+      expect([levels(a), a.box('phase')]).toEqual([[[509, 7]], 2]);
+    });
+
+    test('si algo falla, el equipo vuelve a estar como estaba', () => {
+      a.challenge(64);
+      a.frame();
+      a.stuck = C.levelExp;
+      alone();
+      a.now += 20_000;
+      a.frame();
+      expect([levels(a), a.box('phase')]).toEqual([[[509, 7]], 2]);
+    });
+  });
+
+  test('si el compañero se va a mitad, el combate que se pelea a solas lleva los ajustes de a solas', () => {
+    a.duel.soloSettings({ difficulty: 'Normal', bosses: 5, trainers: null });
+    agree(hard, 64);
+    a.duel.partnerGone();
+    expect(a.duel.outcome()?.result).toBe('void');
+    for (let i = 0; i < 60; i++) a.frame();
+    expect(levels(a)).toEqual([[509, 15]]);
+    expect(a.box('phase')).toBe(2);
+  });
+
+  test('los que el juego deja perder se pelean a solas', () => {
+    a.challenge(64);
+    a.fake.w32(a.box('data') + 0x18, 1);
+    a.frame();
+    expect([a.duel.challenge(), a.box('phase')]).toEqual([null, 2]);
+  });
+});

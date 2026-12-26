@@ -25,6 +25,10 @@ export const FIXED = {
   levelMove: 'b5f8 b08a 9001 483c',
   /** `(Pokémon, movimiento, hueco)`. */
   setMove: 'b5f8 1c17 1c0d 1c39',
+  /** `(Pokémon, especie, nivel, 0, -1, IV, PID, 0)`: uno nuevo, con los movimientos de su nivel. */
+  createMon: 'b570 b086 1c0e 990a',
+  /** `(Pokémon)`: los movimientos de su nivel, en lugar de los que tenga. */
+  initMoves: 'b5f8 b086 1c06 .... .... 9001',
   /** `(preparación)`: la vacía. */
   emptySetup: 'b570 1c06 2400 00a0 1835 6a68',
   /** `(preparación, datos, conexión, 1, puesto, entrenador, entrenador, montón)`: dos consolas contra dos entrenadores. */

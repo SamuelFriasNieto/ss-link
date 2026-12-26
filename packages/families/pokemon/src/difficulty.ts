@@ -1,7 +1,9 @@
-import type { RomReader } from '@ss-link/core';
-import { type DuoSettings, MAX_SPECIES } from '@ss-link/family-pokemon';
-import { openNarc, romFiles } from '@ss-link/system-nds';
-import type { TrainerTeam } from './trainers';
+// La dificultad de los combates de entrenador (ADR 0047), igual en todas las generaciones: de quién salen los Pokémon de más
+// de cada jefe, y a qué forma bajan para el nivel que tiene. Los jefes y los equipos los pone cada motor.
+import type { DuoSettings } from './capabilities';
+
+type Mon = { species: number; level: number };
+type Team = { mons: readonly Mon[] };
 
 /** Los jefes, cada uno con los entrenadores de los que salen sus Pokémon de más, en orden (ADR 0047). */
 export type Sources = ReadonlyMap<number, readonly number[]>;
@@ -20,40 +22,39 @@ export function bossSources(data: {
   return table;
 }
 
-type Mon = TrainerTeam['mons'][number];
 const OTHER_THRESHOLD = 30;
 
-// EvoMethod, igual en HG/SS y en Platino. Solo estos métodos guardan un nivel en el segundo campo.
-const BY_LEVEL = new Set([4, 8, 9, 10, 11, 12, 13, 14, 22, 23]);
-
-export async function loadPrevious(rom: RomReader, path: string) {
-  const file = (await romFiles(rom)).open(path);
-  const archive = file && await openNarc(file);
-  if (!archive) return null;
+/**
+ * De quién sale cada especie y a qué nivel, de la tabla de evoluciones de la ROM: siete por especie, de seis bytes (método,
+ * dato y en quién). `byLevel`: los métodos en los que el dato es un nivel; en los demás se da por hecho el 30.
+ */
+export async function previousOf(file: (species: number) => Promise<Uint8Array | null>, maxSpecies: number, byLevel: ReadonlySet<number>): Promise<Map<number, Mon> | null> {
   const previous = new Map<number, Mon>();
-  for (let species = 1; species <= MAX_SPECIES; species++) {
-    const bytes = await archive.file(species);
+  for (let species = 1; species <= maxSpecies; species++) {
+    const bytes = await file(species);
     if (!bytes || bytes.length < 42) return null;
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
     for (let offset = 0; offset < 42; offset += 6) {
       const method = view.getUint16(offset, true);
       if (!method) continue;
       const next = view.getUint16(offset + 4, true);
-      const level = BY_LEVEL.has(method) ? view.getUint16(offset + 2, true) : OTHER_THRESHOLD;
-      if (!next || next > MAX_SPECIES || !level || level > 100) return null;
+      const level = byLevel.has(method) ? view.getUint16(offset + 2, true) : OTHER_THRESHOLD;
+      if (!next || next > maxSpecies || !level || level > 100) return null;
       previous.set(next, { species, level });
     }
   }
   return previous;
 }
 
+/** Los Pokémon de más de un jefe. `allowed`: si esa especie existe en el juego y puede salir de más. */
 export function extras(
   sources: Sources,
-  teams: readonly (TrainerTeam | null)[],
+  teams: readonly (Team | null)[],
   previous: ReadonlyMap<number, Mon>,
   trainer: number,
   difficulty: DuoSettings['difficulty'],
   capacity: 3 | 6,
+  allowed: (species: number) => boolean,
 ): Mon[] {
   const order = sources.get(trainer);
   const own = teams[trainer]?.mons;
@@ -72,7 +73,7 @@ export function extras(
         path.add(species);
         species = step.species;
       }
-      if (!species || species > MAX_SPECIES || seen.has(species)) continue;
+      if (!allowed(species) || seen.has(species)) continue;
       seen.add(species);
       added.push({ species, level });
     }

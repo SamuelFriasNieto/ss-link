@@ -125,6 +125,10 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     if (!at) throw new Error('No hay ningún combate esperando');
     return at;
   };
+  const trainerAt = (side: number) => {
+    const at = word(setup() + 0x48 + side * 4);
+    return at ? word(at) : 0;
+  };
   const flagAt = (id: number) => ({ at: save() + program.save.flags + (id >> 3), bit: 1 << (id & 7) });
   const flag = (id: number, value?: boolean) => {
     const { at, bit } = flagAt(id);
@@ -206,7 +210,8 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         return null;
       }
       case 'opponents':
-        return [1, 3].flatMap((side) => {
+        // Contra uno solo, el tercer puesto lleva una copia de su equipo que no se usa.
+        return [1, 3].filter((side, i) => i === 0 || trainerAt(side) !== trainerAt(1)).flatMap((side) => {
           const party = word(setup() + 0x24 + side * 4);
           return Array.from({ length: Math.min(6, party ? word(party + PARTY.count) : 0) }, (_, i) => {
             const mon = decodePartyPk5(read(party + PARTY.mons + i * PK5_PARTY_SIZE, PK5_PARTY_SIZE))!;
