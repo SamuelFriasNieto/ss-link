@@ -10,7 +10,7 @@
 - **Battle together.** When a trainer challenges your partner, you can jump in and fight the battle as a team. You can also battle each other.
 - **Share the story.** The badges your partner wins arrive in your save too.
 - **The guide is built in.** Which wild Pokémon and items are nearby, what each Pokémon will learn, and who you are up against.
-- **Plus what you expect from a good emulator:** speed from 0.5× to 5×, save states, controller support, widescreen and seven themes.
+- **Plus what you expect from a good emulator:** speed from 0.5× to 5×, save states, controller support, widescreen and eight themes.
 
 It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond and Pearl, and is starting to work with Black and White. You need your own ROM: there are none here, and we won't tell you where to get one. This is a fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
 
