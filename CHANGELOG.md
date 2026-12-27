@@ -1,5 +1,35 @@
 # Changelog
 
+## [0.11.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.10.0...v0.11.0) (2026-12-27)
+
+
+### Features
+
+* **3ds:** game time and 2x or 3x resolution for 3DS games ([#441](https://github.com/SamuelFriasNieto/ss-link/issues/441)) ([f5dae71](https://github.com/SamuelFriasNieto/ss-link/commit/f5dae71792b93bc9b49b7913156dc7ebc5c52b9f))
+* **3ds:** keep 3DS saves safe, with the same backups as DS games ([#431](https://github.com/SamuelFriasNieto/ss-link/issues/431)) ([77ae95c](https://github.com/SamuelFriasNieto/ss-link/commit/77ae95c798e45bf4fa0473ad57abdcd59eb0c4ad))
+* **3ds:** our own 3DS emulator core, with Vulkan and access to the game memory ([#418](https://github.com/SamuelFriasNieto/ss-link/issues/418)) ([d1ec73b](https://github.com/SamuelFriasNieto/ss-link/commit/d1ec73b7d847c6c402c83870cf9e3e773687ac95))
+* **3ds:** play Pokémon X and Y, with names and icons from your ROM ([#443](https://github.com/SamuelFriasNieto/ss-link/issues/443)) ([d36279d](https://github.com/SamuelFriasNieto/ss-link/commit/d36279d208423779bdf4280c07a85cf49e6aa80b))
+* **3ds:** recognise the 3DS and run it on its own emulator core ([#424](https://github.com/SamuelFriasNieto/ss-link/issues/424)) ([f8d0dc4](https://github.com/SamuelFriasNieto/ss-link/commit/f8d0dc4ec12b49f23a0fced88d1c170050d06ad2))
+* **3ds:** screens, touch, stick and buttons of the 3DS in the app ([#434](https://github.com/SamuelFriasNieto/ss-link/issues/434)) ([2e5ffb6](https://github.com/SamuelFriasNieto/ss-link/commit/2e5ffb678e46bd2c48696ecbc3abf4c8f785a3e6))
+* **3ds:** set the 3DS clock from ss-link and run faster when frames are skipped ([#438](https://github.com/SamuelFriasNieto/ss-link/issues/438)) ([ef60544](https://github.com/SamuelFriasNieto/ss-link/commit/ef60544b57a4827f7146bde21baddc1b4dbc98d5))
+* **core:** identify and load 2 GB ROMs without reading them whole ([#417](https://github.com/SamuelFriasNieto/ss-link/issues/417)) ([1f63f1a](https://github.com/SamuelFriasNieto/ss-link/commit/1f63f1ab8f7c4332d39a52093a5dce777bcf808a))
+* **desktop:** move the texts of the window to one typed file per language ([#437](https://github.com/SamuelFriasNieto/ss-link/issues/437)) ([0afb175](https://github.com/SamuelFriasNieto/ss-link/commit/0afb175aaf30870de09a7cccc3025e2bb3348531))
+* **pokemon-gen6:** read the team and position in Pokémon X and Y ([#442](https://github.com/SamuelFriasNieto/ss-link/issues/442)) ([2df797a](https://github.com/SamuelFriasNieto/ss-link/commit/2df797aa2f87abf80558da0d522ea246c5ea4e53))
+* **pokemon:** add Kalos data, Fairy typing and Gen 6 party sharing ([#435](https://github.com/SamuelFriasNieto/ss-link/issues/435)) ([57e42e3](https://github.com/SamuelFriasNieto/ss-link/commit/57e42e346b0bed11051903edb7e2e0b9c3450d64))
+* **pokemon:** read Pokémon X and Y parties in PK6 format ([#433](https://github.com/SamuelFriasNieto/ss-link/issues/433)) ([06c7ade](https://github.com/SamuelFriasNieto/ss-link/commit/06c7ade6387bf5dd60f2bddaec6346be6c75f69a))
+* **pokemon:** write engine, console and room messages in the app language ([#439](https://github.com/SamuelFriasNieto/ss-link/issues/439)) ([432b750](https://github.com/SamuelFriasNieto/ss-link/commit/432b750522c4927f000f0eceee9495ff6165bd7b))
+* **rematch:** battle beaten Trainers and Gym Leaders again in Black and White ([#423](https://github.com/SamuelFriasNieto/ss-link/issues/423)) ([ffc5917](https://github.com/SamuelFriasNieto/ss-link/commit/ffc59179c0e1a4a2c088679cfcd96c1c23cdd9e9))
+* **rematch:** battle Trainers and Gym Leaders you have already beaten again ([#402](https://github.com/SamuelFriasNieto/ss-link/issues/402)) ([e17dcc2](https://github.com/SamuelFriasNieto/ss-link/commit/e17dcc2bd0f9a965fc85b52cd4673b90dc221722))
+* **tools:** fetch-core also downloads the pinned 3DS core ([#421](https://github.com/SamuelFriasNieto/ss-link/issues/421)) ([b598de8](https://github.com/SamuelFriasNieto/ss-link/commit/b598de812dcdad2fbc79a625cbd5e19152099f1c))
+* **tools:** one command to run every check a change needs, with the real game ([#399](https://github.com/SamuelFriasNieto/ss-link/issues/399)) ([700d79d](https://github.com/SamuelFriasNieto/ss-link/commit/700d79d839b40d4a7dae95ac6a520725f678724c))
+
+
+### Bug fixes
+
+* **pokemon-gen5:** both rival Pokémon fight, and not each other, in duo battles ([#422](https://github.com/SamuelFriasNieto/ss-link/issues/422)) ([7489e63](https://github.com/SamuelFriasNieto/ss-link/commit/7489e635dac8aa4cfcefaeb25e69dedfa0cb2779))
+* **pokemon-gen5:** lend lone Trainers a Pokémon that fits their level ([#420](https://github.com/SamuelFriasNieto/ss-link/issues/420)) ([16bfd57](https://github.com/SamuelFriasNieto/ss-link/commit/16bfd57f7d83d1a0edfd9ded1f614d776e6d1d9c)), refs [#415](https://github.com/SamuelFriasNieto/ss-link/issues/415)
+* **pokemon-gen5:** list the gifts a Black and White character gives only once ([#419](https://github.com/SamuelFriasNieto/ss-link/issues/419)) ([6eb3a8f](https://github.com/SamuelFriasNieto/ss-link/commit/6eb3a8fbc1d7abaee54308bbb4497896ff412496)), refs [#416](https://github.com/SamuelFriasNieto/ss-link/issues/416)
+
 ## [0.10.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.9.0...v0.10.0) (2026-12-26)
 
 
