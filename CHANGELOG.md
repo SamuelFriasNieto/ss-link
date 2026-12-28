@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.12.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.11.0...v0.12.0) (2026-12-28)
+
+
+### Features
+
+* **3ds:** call the game's own functions and get memory for our code ([#462](https://github.com/SamuelFriasNieto/ss-link/issues/462)) ([90fdc17](https://github.com/SamuelFriasNieto/ss-link/commit/90fdc173783b5ac78745b3dfcded8a067c714564))
+* **3ds:** find and assemble ARM code, and keep hooks in the modules a game loads ([#460](https://github.com/SamuelFriasNieto/ss-link/issues/460)) ([973cd24](https://github.com/SamuelFriasNieto/ss-link/commit/973cd242e195f938c2b2c57c8f16fb1dc41b7604))
+* **3ds:** write to the game's memory and go back to an earlier moment ([#457](https://github.com/SamuelFriasNieto/ss-link/issues/457)) ([e696930](https://github.com/SamuelFriasNieto/ss-link/commit/e696930b218e910a35c438792ff184370ed02cb4))
+* **pokemon-gen6:** battle trainers with a partner in Pokémon X and Y ([#472](https://github.com/SamuelFriasNieto/ss-link/issues/472)) ([2cb3334](https://github.com/SamuelFriasNieto/ss-link/commit/2cb3334a418046b5a00a597ead2803886dc29b0c))
+* **pokemon-gen6:** beat the Pokémon League with a partner in Pokémon X and Y ([#477](https://github.com/SamuelFriasNieto/ss-link/issues/477)) ([51c62c1](https://github.com/SamuelFriasNieto/ss-link/commit/51c62c122d7f5efb5003b3d465b8e18fbd155300))
+* **pokemon-gen6:** difficulty and level matching in Pokémon X and Y ([#473](https://github.com/SamuelFriasNieto/ss-link/issues/473)) ([0b17df2](https://github.com/SamuelFriasNieto/ss-link/commit/0b17df2039bef834730d7cd48a4069f7ca626b2a))
+* **pokemon-gen6:** experience for the rest of the team and the level cap in Pokémon X and Y ([#471](https://github.com/SamuelFriasNieto/ss-link/issues/471)) ([506efa3](https://github.com/SamuelFriasNieto/ss-link/commit/506efa30756b37076fe186404eb0db09050dc99d))
+* **pokemon-gen6:** heal your team, constant Repel and instant text in Pokémon X and Y ([#468](https://github.com/SamuelFriasNieto/ss-link/issues/468)) ([448cf47](https://github.com/SamuelFriasNieto/ss-link/commit/448cf470f5e2be6cfb77ab94d4a6b10f27835aa5))
+* **pokemon-gen6:** play the story as partners in Pokémon X and Y ([#470](https://github.com/SamuelFriasNieto/ss-link/issues/470)) ([0fadcf9](https://github.com/SamuelFriasNieto/ss-link/commit/0fadcf9f8672205314314d779f25bb4139376544))
+* **pokemon-gen6:** see friends surfing, riding and in Lumiose City, and talk to them in Pokémon X and Y ([#467](https://github.com/SamuelFriasNieto/ss-link/issues/467)) ([2aee1e9](https://github.com/SamuelFriasNieto/ss-link/commit/2aee1e9f314e6979c30ce8464ff1d3de5f8ca061))
+* **pokemon-gen6:** see your friends on the map in Pokémon X and Y ([#465](https://github.com/SamuelFriasNieto/ss-link/issues/465)) ([47f3c5c](https://github.com/SamuelFriasNieto/ss-link/commit/47f3c5cc7fa095d1ef84078e18c1a520fa7e2f50))
+* **pokemon-gen6:** show map items and Pokémon in bushes, shadows and trash cans in Pokémon X and Y ([#466](https://github.com/SamuelFriasNieto/ss-link/issues/466)) ([d812c12](https://github.com/SamuelFriasNieto/ss-link/commit/d812c12663df63af7f56444a1c6567590e7ebb3f))
+* **pokemon-gen6:** show the Pokédex, level-up moves and live battles in Pokémon X and Y ([#461](https://github.com/SamuelFriasNieto/ss-link/issues/461)) ([c3decae](https://github.com/SamuelFriasNieto/ss-link/commit/c3decae5cf508db0d97565fbda018afbe8f85527))
+* **pokemon-gen6:** show wild Pokémon and search for them in Pokémon X and Y ([#464](https://github.com/SamuelFriasNieto/ss-link/issues/464)) ([84e07bb](https://github.com/SamuelFriasNieto/ss-link/commit/84e07bb7765c115b1428e2cb355bf67c0e9ccb09))
+* **tools:** support Pokémon X and Y in headless test plans ([#459](https://github.com/SamuelFriasNieto/ss-link/issues/459)) ([513f538](https://github.com/SamuelFriasNieto/ss-link/commit/513f538936b63411f417a8bb4ce6b92da18d5995))
+
+
+### Bug fixes
+
+* **pokemon-gen6:** recover X and Y saves that freeze after saving in Lumiose City ([#463](https://github.com/SamuelFriasNieto/ss-link/issues/463)) ([9a0f7f5](https://github.com/SamuelFriasNieto/ss-link/commit/9a0f7f51e37d70cb13e79b409b740de0a280021e))
+
 ## [0.11.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.10.0...v0.11.0) (2026-12-27)
 
 
