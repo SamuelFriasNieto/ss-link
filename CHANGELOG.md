@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.12.0...v0.13.0) (2026-12-28)
+
+
+### Features
+
+* **desktop:** count which games are played, anonymously ([#500](https://github.com/SamuelFriasNieto/ss-link/issues/500)) ([7212c8f](https://github.com/SamuelFriasNieto/ss-link/commit/7212c8f75f6092d01dbe402e8b6daf3bd5249537))
+* **desktop:** use the app in English and choose its language in Settings ([#497](https://github.com/SamuelFriasNieto/ss-link/issues/497)) ([e3a4a9a](https://github.com/SamuelFriasNieto/ss-link/commit/e3a4a9a43f66646753d728b75afe6b2cae9073f7))
+
+
+### Bug fixes
+
+* **desktop:** accept the app in any of its languages when checking the installer ([#499](https://github.com/SamuelFriasNieto/ss-link/issues/499)) ([a9b9510](https://github.com/SamuelFriasNieto/ss-link/commit/a9b95100a04b86dd62d81805dd2295ee26ff4f6c))
+
 ## [0.12.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.11.0...v0.12.0) (2026-12-28)
 
 
