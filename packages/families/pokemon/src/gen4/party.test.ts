@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { MemoryView } from '@ss-link/core';
 import { findParties, readParty } from './party';
 import { emptyPartyPk4, encodePartyPk4, PK4_PARTY_SIZE } from './pk4';
+import { crypt } from '../pk45';
 import { partyMon } from '../testing';
 const RAM_BASE = 0x02000000;
 const region = (size: number) => ({ name: 'main', base: RAM_BASE, size });
@@ -23,6 +24,19 @@ function ramWithParty(opts: { corruptSecond?: boolean; headerOnly?: boolean } = 
   return new MemoryView(region(buf.length), buf);
 }
 
+const SECOND = PARTY_AT - RAM_BASE + 8 + PK4_PARTY_SIZE;
+/** El segundo del equipo, con esos trozos de sus bytes ya descifrados: el juego lo hace en su sitio, primero la zona de combate y luego los bloques, y lo cierra en el mismo orden. */
+function ramOpening(...open: [from: number, to: number][]): MemoryView {
+  const view = ramWithParty();
+  const raw = view.raw.subarray(SECOND, SECOND + PK4_PARTY_SIZE);
+  const plain = raw.slice();
+  const dv = new DataView(plain.buffer);
+  crypt(plain, 0x08, 0x88, dv.getUint16(6, true));
+  crypt(plain, 0x88, PK4_PARTY_SIZE, dv.getUint32(0, true));
+  for (const [from, to] of open) raw.set(plain.subarray(from, to), from);
+  return view;
+}
+
 describe('readParty', () => {
   test('lee los Pokémon del equipo', () => {
     expect(readParty(ramWithParty(), PARTY_AT)!.map((m) => m.species)).toEqual([155, 16]);
@@ -32,7 +46,7 @@ describe('readParty', () => {
     expect(readParty(ramWithParty({ corruptSecond: true }), PARTY_AT)!.map((m) => m.species)).toEqual([155]);
   });
 
-  // El juego descifra un Pokémon en su sitio, lo usa y lo vuelve a cifrar. Con seis en el equipo, en torno al 40 % de
+  // El juego descifra un Pokémon en su sitio, lo usa y lo vuelve a cifrar. Con seis en el equipo, la mitad de
   // los fotogramas acaba con uno a medias: sin esto, desaparecería del panel un momento sí y otro no.
   describe('un Pokémon que el juego tiene a medio descifrar', () => {
     const half = ramWithParty({ corruptSecond: true });
@@ -41,6 +55,26 @@ describe('readParty', () => {
       const before = readParty(ramWithParty(), PARTY_AT)!;
       expect(readParty(half, PARTY_AT, before)).toEqual(before);
       expect(readParty(half, PARTY_AT, [...before].reverse())).toEqual(before); // aunque los hayan cambiado de orden
+    });
+
+    // Con seis en HeartGold, el juego acaba uno de cada dos fotogramas con uno a medias, siempre alternos: quien lee cada
+    // seis puede caer siempre en el malo, y sin una lectura anterior faltaría hasta que cambiase el ritmo (#379).
+    test.each<[string, [number, number][]]>([
+      ['abriéndolo', [[0x88, PK4_PARTY_SIZE], [0x08, 0x30]]],
+      ['abierto del todo', [[0x08, PK4_PARTY_SIZE]]],
+      ['cerrándolo', [[0x30, 0x88]]],
+      ['cerrándolo, en la última palabra', [[0x86, 0x88]]],
+    ])('se recompone sin haberlo visto antes: %s', (_, open) => {
+      expect(readParty(ramOpening(...open), PARTY_AT)).toEqual(readParty(ramWithParty(), PARTY_AT));
+    });
+
+    test('recompuesto, vale lo de ahora y no lo de la lectura anterior', () => {
+      const before = readParty(ramWithParty(), PARTY_AT)!.map((m) => ({ ...m, hp: 1 }));
+      expect(readParty(ramOpening([0x30, 0x88]), PARTY_AT, before)![1].hp).toBe(12);
+    });
+
+    test('con la zona de combate a medias no se adivina: no tiene suma que lo compruebe', () => {
+      expect(readParty(ramOpening([0x08, 0x88], [0x8c, PK4_PARTY_SIZE]), PARTY_AT)!.map((m) => m.species)).toEqual([155]);
     });
 
     test('si no se conoce, se omite', () => {
