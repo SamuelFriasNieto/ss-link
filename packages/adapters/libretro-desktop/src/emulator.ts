@@ -141,18 +141,20 @@ export class LibretroEmulator implements Emulator, Memory {
     return this.loaded ? this.save.write(data) : false;
   }
 
-  /** El estado del núcleo, sellado: melonDS no comprueba lo que se le da a cargar. */
+  /** El estado del núcleo, con la partida si él no la repone, y sellado: melonDS no comprueba lo que se le da a cargar. */
   saveState(): Uint8Array | null {
     const state = this.loaded ? this.core.serialize() : null;
-    return state && seal(state);
+    return state && seal(this.save.addToState?.(state) ?? state);
   }
 
   /** Un estado dañado no llega al núcleo, que podría aceptarlo o quedarse colgado. */
   loadState(data: Uint8Array): boolean {
-    const state = this.loaded ? unseal(data) : null;
-    if (!state) return false;
+    const whole = this.loaded ? unseal(data) : null;
+    if (!whole) return false;
+    const parts = this.save.fromState ? this.save.fromState(whole) : { state: whole, restore: () => true };
+    if (!parts) return false;
     this.memory?.changed();
-    return this.core.unserialize(state);
+    return this.core.unserialize(parts.state) && parts.restore();
   }
 
   setClockHour(hour: number | null): void {

@@ -40,6 +40,7 @@ El usuario quiere guardado rápido: 4 huecos de estados y deshacer la última ca
 
 - Tras cargar un estado y guardar dentro del juego, la partida guardada sigue la línea del estado, como en una consola. El guardado anterior queda en la copia de seguridad.
 - Si se carga un estado y se cierra sin guardar, el `.sav` queda como estaba.
+- **En la GBA, el estado de mGBA no repone la partida del cartucho** al cargarlo: el juego se quedaría con la memoria de un momento y la partida de otro. El adaptador la añade detrás, dentro del mismo sello, y la repone (`mgba-save.ts`). No se usa la copia que mGBA mete en su estado: su formato es suyo, y puede faltar si aún no sabe qué memoria lleva el cartucho. Los 16 bytes que otro emulador haya puesto detrás de la partida no van en el estado: se quedan los que hay.
 - En la 3DS el estado no lleva la partida guardada, sino la ruta de su archivo (ADR 0074). Cargarlo no la toca, y el siguiente guardado del juego la escribe entera.
 - Cualquier adaptador nuevo del emulador (la web, ADR 0007) tiene que implementar `saveState` y `loadState`, o devolver null y false.
 - Los plugins no reciben aviso de una carga: leen la memoria en cada `frame`. Si alguno llegara a guardar datos del juego entre lecturas, necesitará un evento nuevo, con su ADR.

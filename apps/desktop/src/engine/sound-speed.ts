@@ -1,10 +1,14 @@
 // El sonido cuando el juego no va a 1× (ADR 0021): a la ventana siempre le llega un flujo a ritmo normal.
 
-/** Trozo de sonido que se conserva entero, cuánto se funde con el siguiente y cuánto se busca el mejor empalme. */
-const SEGMENT = 1300; // ~40 ms
-const OVERLAP = 330; // ~10 ms
-const SEEK = 400; // ~12 ms
-const STEP = SEGMENT - OVERLAP;
+/**
+ * Trozo de sonido que se conserva entero, cuánto se funde con el siguiente y cuánto se busca el mejor empalme, en
+ * segundos: la GBA da el doble de muestras que la DS. Con menos búsqueda, un tono grave no cabe entero y no encaja.
+ */
+const SEGMENT = 0.04;
+const OVERLAP = 0.01;
+const SEEK = 0.0125;
+/** Al buscar el empalme se mira una muestra de cada tantas: las que caen en este tiempo. */
+const PROBE = 1 / 16_000;
 
 /** Cola de muestras estéreo intercaladas. */
 class Fifo {
@@ -75,10 +79,24 @@ class Resampler {
  */
 class TimeStretch {
   private readonly input = new Fifo();
+  // En muestras.
+  private readonly segment: number;
+  private readonly overlap: number;
+  private readonly seek: number;
+  private readonly step: number;
+  private readonly probe: number;
   /** El final del último trozo, que se funde con el principio del siguiente. */
   private tail: Int16Array | null = null;
   /** Muestras que aún hay que saltarse, con su fracción. */
   private skip = 0;
+
+  constructor(sampleRate: number) {
+    this.segment = Math.round(SEGMENT * sampleRate);
+    this.overlap = Math.round(OVERLAP * sampleRate);
+    this.seek = Math.round(SEEK * sampleRate);
+    this.step = this.segment - this.overlap;
+    this.probe = Math.max(1, Math.round(PROBE * sampleRate));
+  }
 
   process(stereo: Int16Array, speed: number): Int16Array {
     this.input.push(stereo);
@@ -87,16 +105,16 @@ class TimeStretch {
       const jump = Math.min(Math.floor(this.skip), this.input.frames);
       this.input.drop(jump);
       this.skip -= jump;
-      if (this.skip >= 1 || this.input.frames < SEEK + SEGMENT) break;
+      if (this.skip >= 1 || this.input.frames < this.seek + this.segment) break;
       const at = this.tail ? this.bestJoin(this.tail) : 0;
-      const part = this.input.slice(at, at + STEP);
-      if (this.tail) crossfade(this.tail, part);
+      const part = this.input.slice(at, at + this.step);
+      if (this.tail) crossfade(this.tail, part, this.overlap);
       parts.push(part);
-      this.tail = this.input.slice(at + STEP, at + SEGMENT);
-      this.skip += STEP * speed;
+      this.tail = this.input.slice(at + this.step, at + this.segment);
+      this.skip += this.step * speed;
     }
-    const out = new Int16Array(parts.length * STEP * 2);
-    parts.forEach((p, i) => out.set(p, i * STEP * 2));
+    const out = new Int16Array(parts.length * this.step * 2);
+    parts.forEach((p, i) => out.set(p, i * this.step * 2));
     return out;
   }
 
@@ -105,10 +123,10 @@ class TimeStretch {
     const src = this.input.raw;
     let best = 0;
     let bestScore = -Infinity;
-    for (let at = 0; at < SEEK; at += 2) {
+    for (let at = 0; at < this.seek; at += this.probe) {
       let dot = 0;
       let energy = 1;
-      for (let i = 0; i < OVERLAP; i += 2) {
+      for (let i = 0; i < this.overlap; i += this.probe) {
         const b = src[(at + i) * 2] + src[(at + i) * 2 + 1];
         dot += (tail[i * 2] + tail[i * 2 + 1]) * b;
         energy += b * b;
@@ -120,9 +138,9 @@ class TimeStretch {
   }
 }
 
-function crossfade(tail: Int16Array, part: Int16Array): void {
-  for (let i = 0; i < OVERLAP; i++) {
-    const t = i / OVERLAP;
+function crossfade(tail: Int16Array, part: Int16Array, overlap: number): void {
+  for (let i = 0; i < overlap; i++) {
+    const t = i / overlap;
     for (let c = 0; c < 2; c++) part[i * 2 + c] = tail[i * 2 + c] * (1 - t) + part[i * 2 + c] * t;
   }
 }
@@ -132,11 +150,13 @@ export class SoundSpeed {
   private resampler: Resampler | null = null;
   private stretch: TimeStretch | null = null;
 
+  constructor(private readonly sampleRate: number) {}
+
   /** `slowed`: la consola ya ha frenado el sonido por esa misma velocidad, así que basta con acelerarlo. */
   process(stereo: Int16Array, speed: number, slowed: boolean): Int16Array {
     if (speed === 1 || !slowed) this.resampler = null;
     if (speed === 1 || slowed) this.stretch = null;
     if (speed === 1) return stereo;
-    return slowed ? (this.resampler ??= new Resampler()).process(stereo, speed) : (this.stretch ??= new TimeStretch()).process(stereo, speed);
+    return slowed ? (this.resampler ??= new Resampler()).process(stereo, speed) : (this.stretch ??= new TimeStretch(this.sampleRate)).process(stereo, speed);
   }
 }

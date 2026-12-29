@@ -23,10 +23,11 @@ export class FakeEmulator implements Emulator, Memory {
   rom: Uint8Array | null = null;
   /** El archivo que le han dicho que cargue. */
   path: string | null = null;
+  sampleRate = 32768;
   load(rom: Uint8Array | null, path: string): AvInfo {
     this.rom = rom && rom.slice();
     this.path = path;
-    return { fps: 60, sampleRate: 32768, width: 256, height: 384 };
+    return { fps: 60, sampleRate: this.sampleRate, width: 256, height: 384 };
   }
   /** Los fotogramas que se han pedido con imagen. */
   drawn: number[] = [];

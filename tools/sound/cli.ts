@@ -30,7 +30,6 @@ function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds
   for (const p of pacing?.patches ?? []) rom.set(p.bytes, p.offset);
 
   const emu = new LibretroEmulator(join(root, 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
-  const sound = new SoundSpeed();
   const parts: Int16Array[] = [];
   let recording = false;
   let now = 1;
@@ -39,6 +38,7 @@ function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds
     if (recording) parts.push(out.slice());
   });
   const av = emu.load(rom, romPath);
+  const sound = new SoundSpeed(av.sampleRate);
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
   const run = (frames: number) => {
     for (let i = 0; i < frames; i++) {
