@@ -2,7 +2,7 @@
 import type { Game } from './live/scenes';
 
 const es = {
-  share: 'Pokémon de DS con amigos, por internet. Para el PC.',
+  share: 'Pokémon de DS y 3DS con amigos, por internet. Para el PC.',
   copied: 'Enlace copiado. Ábrelo en el PC.',
   openOnPc: (address: string) => `Abre ${address} en el PC.`,
   /** La etiqueta de «Seguir», con las mismas palabras que la quieta (`.follow`). */
@@ -14,7 +14,7 @@ const es = {
 export type Texts = typeof es;
 
 const en: Texts = {
-  share: 'DS Pokémon games with friends, over the internet. For PC.',
+  share: 'DS and 3DS Pokémon games with friends, over the internet. For PC.',
   copied: 'Link copied. Open it on your PC.',
   openOnPc: (address) => `Open ${address} on your PC.`,
   follow: 'Ana · 2 tiles',

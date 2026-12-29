@@ -18,9 +18,10 @@ const INSTALLER = `${REPO}/releases/latest/download/ss-link-Setup.exe`;
 /** Lo que dice cada página. */
 const WORDS = {
   en: {
-    games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl'],
+    games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl', 'Black', 'White', 'X and Y'],
     otherLanguage: 'another language',
     tested: 'in Spanish or English',
+    onlySpanish: 'Black and White only work in Spanish',
     download: ['Download', 'Download for Windows', 'Download for Windows'],
     send: ['Send to PC', 'Send it to my PC', 'Send it to my PC'],
     anyway: 'Download the installer anyway',
@@ -32,14 +33,15 @@ const WORDS = {
     followers: 'in HeartGold and SoulSilver, with their Pokémon behind them',
     fans: 'Fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company. No games included.',
     emotes: ['Exclamation', 'Question', 'Heart', 'Smile', 'No', 'Yes', 'Dots', 'Sleepy'],
-    title: 'ss-link: play your DS Pokémon games with friends online',
+    title: 'ss-link: play your DS and 3DS Pokémon games with friends online',
     description: /^Everyone plays their own game.*for Windows\.$/,
     locale: 'en_US',
   },
   es: {
-    games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla'],
+    games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla', 'Blanco', 'Negro', 'X e Y'],
     otherLanguage: 'otro idioma',
     tested: 'en español o en inglés',
+    onlySpanish: 'Blanco y Negro solo funcionan en español',
     download: ['Descargar', 'Descargar para Windows', 'Descargar para Windows'],
     send: ['Enviar al PC', 'Envíamelo al PC', 'Envíamelo al PC'],
     anyway: 'Bajar el instalador de todas formas',
@@ -51,7 +53,7 @@ const WORDS = {
     followers: 'en HeartGold y SoulSilver, con su Pokémon detrás',
     fans: 'Proyecto de fans, sin relación con Nintendo, Game Freak ni The Pokémon Company. No incluye ningún juego.',
     emotes: ['Exclamación', 'Pregunta', 'Corazón', 'Sonrisa', 'No', 'Sí', 'Puntos', 'Sueño'],
-    title: 'ss-link: juega a tu Pokémon de DS con amigos por internet',
+    title: 'ss-link: juega a tu Pokémon de DS o 3DS con amigos por internet',
     description: /^Cada uno juega su partida.*para Windows\.$/,
     locale: 'es_ES',
   },
@@ -110,6 +112,7 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
     expect(all('.games li').map(text)).toEqual(is.games);
     const answer = all('.faq details').find((d) => text(d).includes(is.otherLanguage))!;
     expect(text(answer)).toContain(is.tested);
+    expect(text(answer)).toContain(is.onlySpanish);
   });
 
   describe('la descarga y los enlaces', () => {

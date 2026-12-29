@@ -53,7 +53,7 @@ describe('en lo demás', () => {
     const click = setup('other', { share });
     expect(click('.intro [data-download]')).toBe(false);
     await settle();
-    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'DS Pokémon games with friends, over the internet. For PC.', url: SITE });
+    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'DS and 3DS Pokémon games with friends, over the internet. For PC.', url: SITE });
     expect(showModal).not.toHaveBeenCalled();
     expect($('#toast').textContent).toBe('');
   });
@@ -93,7 +93,7 @@ describe('en lo demás', () => {
     const share = vi.fn(async () => {});
     setup('other', { share })('.intro [data-download]');
     await settle();
-    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'Pokémon de DS con amigos, por internet. Para el PC.', url: `${SITE}es/` });
+    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'Pokémon de DS y 3DS con amigos, por internet. Para el PC.', url: `${SITE}es/` });
 
     mountPage('es');
     setup('other', {})('.bar [data-download]');

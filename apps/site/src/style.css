@@ -722,7 +722,7 @@ html:not(.painted) :is(.slot, #flight) > .moving {
 }
 .games .wrap {
   display: flex;
-  gap: calc(2 * var(--u));
+  gap: calc(1.6 * var(--u));
   align-items: baseline;
   justify-content: space-between;
   padding: calc(1.7 * var(--u)) 0 calc(1.8 * var(--u));
@@ -738,7 +738,7 @@ html:not(.painted) :is(.slot, #flight) > .moving {
   list-style: none;
 }
 .games em {
-  font-size: calc(2.8 * var(--u));
+  font-size: calc(2.4 * var(--u)); /* caben todos en una línea, también en español y con la ventana de 800 px */
   line-height: 1.05;
 }
 
