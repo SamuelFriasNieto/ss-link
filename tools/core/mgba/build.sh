@@ -6,7 +6,7 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=/dev/null
-source <(tr -d '\r' < "$here/source.env")
+eval "$(tr -d '\r' < "$here/source.env")"
 version="${MGBA_VERSION}-sslink.${SSLINK_BUILD}"
 work="${1:-$(cygpath -u "${LOCALAPPDATA:-/tmp}")/sslink-core-gba}"
 # La carpeta se vacía entera: solo si no existe o la creó este script (lleva su marca). Nunca una que tenga otras cosas.
