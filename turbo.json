@@ -3,7 +3,7 @@
   "concurrency": "4",
   "globalDependencies": ["tsconfig.base.json"],
   "globalEnv": ["SSLINK_RUNTIME"],
-  "globalPassThroughEnv": ["CI"],
+  "globalPassThroughEnv": ["CI", "PSModulePath", "PSModuleAnalysisCachePath"],
   "tasks": {
     "transit": { "dependsOn": ["^transit"] },
     "typecheck": { "dependsOn": ["transit"], "outputLogs": "errors-only" },

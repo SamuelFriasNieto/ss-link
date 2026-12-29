@@ -90,6 +90,11 @@ test('las variables que leen los tests les llegan: Turborepo quita las que no es
   expect(tasks['@ss-link/adapter-libretro-desktop#test'].env).toEqual(['SSLINK_3DS_PROGRAM', 'SSLINK_NO_VULKAN']);
 });
 
+test('PowerShell recibe su caché de módulos: sin ella, en la CI cada llamada tarda más de un minuto', () => {
+  const { globalPassThroughEnv } = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8'));
+  expect(globalPassThroughEnv).toEqual(expect.arrayContaining(['PSModulePath', 'PSModuleAnalysisCachePath']));
+});
+
 test('Turborepo va sin telemetría y sin compartir la caché entre versiones de Node', () => {
   const env = turboEnv({ PATH: 'x' });
   expect(env).toMatchObject({ PATH: 'x', TURBO_TELEMETRY_DISABLED: '1' });
