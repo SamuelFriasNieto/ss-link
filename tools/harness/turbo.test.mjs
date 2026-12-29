@@ -87,6 +87,13 @@ test('Turborepo va sin telemetría y sin compartir la caché entre versiones de 
   expect(JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8')).globalEnv).toContain('SSLINK_RUNTIME');
 });
 
+// `isTTY` es undefined, no false, cuando la salida va a otro programa
+test('sin terminal, sin colores: Turborepo los fuerza, y `pnpm ready` no encontraría el error entre ellos', () => {
+  expect(turboEnv({}, undefined).NO_COLOR).toBe('1');
+  expect(turboEnv({}, true).NO_COLOR).toBeUndefined();
+  expect(turboEnv({ FORCE_COLOR: '1' }, undefined).NO_COLOR).toBeUndefined();
+});
+
 test('las órdenes de la raíz pasan por el lanzador', () => {
   const { scripts } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   for (const task of ['typecheck', 'test', 'build']) expect(scripts[task]).toBe(`node tools/harness/turbo.mjs ${task}`);
