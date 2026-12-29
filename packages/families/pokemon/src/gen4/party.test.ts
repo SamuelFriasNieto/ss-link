@@ -9,7 +9,9 @@ const region = (size: number) => ({ name: 'main', base: RAM_BASE, size });
 
 const PARTY_AT = 0x02001000;
 
-function ramWithParty(opts: { corruptSecond?: boolean; headerOnly?: boolean } = {}): MemoryView {
+const PIDGEY = partyMon({ pid: 0x2222, species: 16, nickname: 'Pidgey', level: 3, hp: 12, maxHp: 12 });
+
+function ramWithParty(opts: { corruptSecond?: boolean; headerOnly?: boolean; second?: typeof PIDGEY } = {}): MemoryView {
   const buf = new Uint8Array(0x10000);
   const dv = new DataView(buf.buffer);
   const off = PARTY_AT - RAM_BASE;
@@ -17,7 +19,7 @@ function ramWithParty(opts: { corruptSecond?: boolean; headerOnly?: boolean } = 
   dv.setUint32(off + 4, 2, true);
   if (!opts.headerOnly) {
     buf.set(encodePartyPk4(partyMon({ pid: 0x1111, species: 155, nickname: 'Fuego', level: 5, hp: 18, maxHp: 20 })), off + 8);
-    const second = encodePartyPk4(partyMon({ pid: 0x2222, species: 16, nickname: 'Pidgey', level: 3, hp: 12, maxHp: 12 }));
+    const second = encodePartyPk4(opts.second ?? PIDGEY);
     if (opts.corruptSecond) second[0x20] ^= 0xff;
     buf.set(second, off + 8 + PK4_PARTY_SIZE);
   }
@@ -26,8 +28,8 @@ function ramWithParty(opts: { corruptSecond?: boolean; headerOnly?: boolean } = 
 
 const SECOND = PARTY_AT - RAM_BASE + 8 + PK4_PARTY_SIZE;
 /** El segundo del equipo, con esos trozos de sus bytes ya descifrados: el juego lo hace en su sitio, primero la zona de combate y luego los bloques, y lo cierra en el mismo orden. */
-function ramOpening(...open: [from: number, to: number][]): MemoryView {
-  const view = ramWithParty();
+function ramOpening(open: [from: number, to: number][], second = PIDGEY): MemoryView {
+  const view = ramWithParty({ second });
   const raw = view.raw.subarray(SECOND, SECOND + PK4_PARTY_SIZE);
   const plain = raw.slice();
   const dv = new DataView(plain.buffer);
@@ -65,16 +67,24 @@ describe('readParty', () => {
       ['cerrándolo', [[0x30, 0x88]]],
       ['cerrándolo, en la última palabra', [[0x86, 0x88]]],
     ])('se recompone sin haberlo visto antes: %s', (_, open) => {
-      expect(readParty(ramOpening(...open), PARTY_AT)).toEqual(readParty(ramWithParty(), PARTY_AT));
+      expect(readParty(ramOpening(open), PARTY_AT)).toEqual(readParty(ramWithParty(), PARTY_AT));
     });
 
     test('recompuesto, vale lo de ahora y no lo de la lectura anterior', () => {
       const before = readParty(ramWithParty(), PARTY_AT)!.map((m) => ({ ...m, hp: 1 }));
-      expect(readParty(ramOpening([0x30, 0x88]), PARTY_AT, before)![1].hp).toBe(12);
+      expect(readParty(ramOpening([[0x30, 0x88]]), PARTY_AT, before)![1].hp).toBe(12);
     });
 
     test('con la zona de combate a medias no se adivina: no tiene suma que lo compruebe', () => {
-      expect(readParty(ramOpening([0x08, 0x88], [0x8c, PK4_PARTY_SIZE]), PARTY_AT)!.map((m) => m.species)).toEqual([155]);
+      expect(readParty(ramOpening([[0x08, 0x88], [0x8c, PK4_PARTY_SIZE]]), PARTY_AT)!.map((m) => m.species)).toEqual([155]);
+    });
+
+    test('si la suma cuadra con dos cortes distintos no se adivina', () => {
+      // Buscado a propósito: con lo descifrado hasta 0x22, la suma también cuadra con el corte en 0x1a.
+      const twoCuts = { ...PIDGEY, pid: 0x18222, nature: 0x18222 % 25, item: 14 };
+      const open: [number, number][] = [[0x88, PK4_PARTY_SIZE], [0x08, 0x22]];
+      expect(readParty(ramOpening(open, twoCuts), PARTY_AT)!.map((m) => m.species)).toEqual([155]);
+      expect(readParty(ramOpening(open, { ...twoCuts, item: 15 }), PARTY_AT)!.map((m) => m.species)).toEqual([155, 16]); // con otra suma, sí
     });
 
     test('si no se conoce, se omite', () => {
