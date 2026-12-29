@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
+import type { Locale } from '@ss-link/core';
 import koffi from 'koffi';
 import { CoreOptions } from './core-options';
 import type { HardwareRender } from './hidden-gl';
 import { AUDIO_VIDEO, ENV, MEMORY_SYSTEM_RAM, PIXEL_FORMAT } from './libretro-types';
+import { whyNot } from './cannot-load';
 
 export interface CoreCallbacks {
   video(rgba: Uint8ClampedArray<ArrayBuffer>, width: number, height: number): void;
@@ -91,6 +93,8 @@ function cString(s: string): any {
 /** Anfitrión libretro: carga la DLL del núcleo, le da los callbacks y expone una API pequeña. */
 export class LibretroCore {
   private readonly fn: Record<string, (...args: any[]) => any>;
+  /** Una función de la DLL por su declaración en C: las que un núcleo propio añade a las de libretro. */
+  readonly func: (declaration: string) => (...args: any[]) => any;
   private readonly registered: bigint[] = [];
   private readonly systemDir: any;
   private readonly saveDir: any;
@@ -102,6 +106,8 @@ export class LibretroCore {
   private asleep = false;
   /** Lo que mide la imagen que el núcleo acaba de dibujar con OpenGL y falta por leer. */
   private rendered: { width: number; height: number } | null = null;
+  /** Lo último que el núcleo ha querido decir al jugador. */
+  private message: string | null = null;
   private romMem: any = null;
   private loaded = false;
   private alive = true;
@@ -115,7 +121,7 @@ export class LibretroCore {
     private readonly hardware: HardwareRender | null = null,
   ) {
     const lib = koffi.load(dllPath);
-    const f = (decl: string) => lib.func(decl);
+    const f = (this.func = (decl: string) => lib.func(decl));
     this.fn = {
       setEnvironment: f('void retro_set_environment(retro_environment_t *cb)'),
       setVideo: f('void retro_set_video_refresh(retro_video_refresh_t *cb)'),
@@ -165,7 +171,8 @@ export class LibretroCore {
     return { name: info.library_name, version: info.library_version, needFullpath: !!info.need_fullpath };
   }
 
-  loadGame(romPath: string, data?: Uint8Array): AvInfo {
+  /** `locale`: el idioma del motivo si la ROM no carga, que lo lee el jugador (ADR 0075). */
+  loadGame(romPath: string, data?: Uint8Array, locale: Locale = 'es'): AvInfo {
     const { needFullpath } = this.systemInfo();
     const game: any = { path: romPath, data: null, size: 0, meta: null };
     if (!needFullpath) {
@@ -175,7 +182,7 @@ export class LibretroCore {
       game.data = this.romMem;
       game.size = rom.length;
     }
-    if (!this.fn.loadGame(game)) throw new Error(`El núcleo no pudo cargar la ROM: ${romPath}`);
+    if (!this.fn.loadGame(game)) throw new Error(whyNot(romPath, this.message, locale));
     this.loaded = true;
     const av: any = {};
     this.fn.avInfo(av);
@@ -284,6 +291,11 @@ export class LibretroCore {
       case ENV.GET_CAN_DUPE:
         if (data) koffi.encode(data, 'bool', true);
         return !!data;
+      case ENV.SET_MESSAGE: {
+        const text = data && koffi.decode(data, 'void *');
+        if (text) this.message = koffi.decode(text, 'char', -1);
+        return !!text;
+      }
       case ENV.GET_SYSTEM_DIRECTORY:
         if (data) koffi.encode(data, 'void *', this.systemDir);
         return !!data;
@@ -327,14 +339,14 @@ export class LibretroCore {
     const src = readNative(data, pitch * height);
     const out = this.frame;
     if (this.pixelFormat === PIXEL_FORMAT.XRGB8888) {
+      // De cuatro en cuatro bytes: a triple resolución son 1,7 millones de píxeles por imagen.
+      const from = new Uint32Array(src.buffer, src.byteOffset, (pitch * height) >> 2);
+      const to = new Uint32Array(out.buffer);
+      const stride = pitch >> 2;
       for (let y = 0; y < height; y++) {
-        let s = y * pitch;
-        let o = y * width * 4;
-        for (let x = 0; x < width; x++, s += 4, o += 4) {
-          out[o] = src[s + 2];
-          out[o + 1] = src[s + 1];
-          out[o + 2] = src[s];
-          out[o + 3] = 255;
+        for (let s = y * stride, o = y * width, end = o + width; o < end; s++, o++) {
+          const c = from[s];
+          to[o] = 0xff000000 | (c & 0xff00) | ((c & 0xff) << 16) | ((c >>> 16) & 0xff);
         }
       }
     } else {

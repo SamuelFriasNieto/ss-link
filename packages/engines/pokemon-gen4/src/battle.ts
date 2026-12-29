@@ -10,6 +10,7 @@
 import type { Game } from './game';
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
+import { texts } from './texts';
 
 /**
  * Dónde está cada cosa, en los datos del programa. Dentro del contexto del combate (`battleLayout.context`): `selected`,
@@ -29,8 +30,6 @@ const PLAYER = 0;
 const PLAYER2 = 2;
 const FOE = 1;
 const FOE2 = 3;
-
-export const NO_BATTLE = 'No hay combate';
 
 /** Recorrer los 4 MiB de memoria cuesta varios milisegundos: no se repite en cada lectura (como en save-block.ts). */
 const RETRY_MS = 5000;
@@ -192,14 +191,15 @@ export interface BattleLocator {
  * la ROM solo coincide por código (sus datos pueden no ser los suyos), la búsqueda después. Recuerda tu bando de la
  * última lectura, para el Pokémon que el juego tenga a medio descifrar.
  */
-export function battleReader(ctx: Pick<SessionContext, 'memory'>, party: PartyReader, locators: BattleLocator[]): BattleReader {
+export function battleReader(ctx: Pick<SessionContext, 'memory' | 'locale'>, party: PartyReader, locators: BattleLocator[]): BattleReader {
+  const t = texts[ctx.locale];
   let before: PartyMon[] = [];
   return {
     read() {
       const view = ctx.memory();
-      if (!view) return unavailable('No hay memoria del juego');
+      if (!view) return unavailable(t.noMemory);
       const own = party.read();
-      if (isUnavailable(own)) return unavailable(NO_BATTLE);
+      if (isUnavailable(own)) return unavailable(t.noBattle);
       const pids = new Set(own.mons.map((m) => m.pid));
       for (const { locate, source } of locators) {
         const battle = locate(view, pids, before);
@@ -209,7 +209,7 @@ export function battleReader(ctx: Pick<SessionContext, 'memory'>, party: PartyRe
         }
       }
       before = [];
-      return unavailable(NO_BATTLE);
+      return unavailable(t.noBattle);
     },
   };
 }

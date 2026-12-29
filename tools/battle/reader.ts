@@ -2,7 +2,7 @@
 // al jugador con funciones del juego (`tools/duo-battle/player.ts`), abre una copia de la partida que continúa delante
 // del entrenador (`arriveAt`). La partida que se le pasa no cambia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, isUnavailable, MEMORY, PortRegistry, startSession, type VideoFrame } from '@ss-link/core';
+import { identifyRom, isUnavailable, MEMORY, PortRegistry, startSession, type VideoFrame, romBytes } from '@ss-link/core';
 import { BATTLE, PARTY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -30,7 +30,7 @@ export class Reader {
   static async open(romPath: string, savPath: string, to: Arrival): Promise<Reader> {
     const rom = new Uint8Array(readFileSync(romPath));
     const plugins = { ...appPlugins, features: [] };
-    const id = await identifyRom(rom, romPath, plugins);
+    const id = await identifyRom(romBytes(rom), romPath, plugins);
     if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
     const { arriveAt, dataForMatch } = testing(id.match, 'arriveAt', 'dataForMatch');
     const work = mkdtempSync(join(tmpdir(), 'sslink-battle-'));

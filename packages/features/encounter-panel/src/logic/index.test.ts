@@ -19,7 +19,7 @@ function ctx() {
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, bridge);
   const events = new EventBus<CoreEvents>();
-  const c: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPKE' }, systemId: 'nds' }, match: null, capabilities: new CapabilityRegistry(), ports, events, memory: () => null };
+  const c: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPKE' }, systemId: 'nds' }, match: null, capabilities: new CapabilityRegistry(), ports, events, memory: () => null };
   let count = 0;
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', ++count);

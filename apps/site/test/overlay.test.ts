@@ -40,15 +40,15 @@ describe('un bocadillo', () => {
       drawBubble(pen as unknown as CanvasRenderingContext2D, 1, game, side, { side: who, emote: 'heart', at: 0 }, 1);
       return at;
     };
-    for (const game of ['SoulSilver', 'Platino'] as const) {
+    for (const game of ['SoulSilver', 'Platinum'] as const) {
       const [own, friend] = [foot(game, 'leo', 'leo'), foot(game, 'leo', 'ana')];
       expect(own).toEqual([129, 75.5]); // cada uno va siempre en el centro de su pantalla
       expect(friend[0]).toBeGreaterThan(own[0]);
       expect(friend[1]).toBeGreaterThan(own[1] + 20);
       expect(foot(game, 'ana', 'leo')[1]).toBeLessThan(foot(game, 'ana', 'ana')[1] - 20);
     }
-    expect(foot('Platino', 'leo', 'ana')[1]).toBeGreaterThan(foot('SoulSilver', 'leo', 'ana')[1]);
-    expect(foot('Platino', 'ana', 'leo')[1]).toBeLessThan(foot('SoulSilver', 'ana', 'leo')[1]);
+    expect(foot('Platinum', 'leo', 'ana')[1]).toBeGreaterThan(foot('SoulSilver', 'leo', 'ana')[1]);
+    expect(foot('Platinum', 'ana', 'leo')[1]).toBeLessThan(foot('SoulSilver', 'ana', 'leo')[1]);
   });
 });
 

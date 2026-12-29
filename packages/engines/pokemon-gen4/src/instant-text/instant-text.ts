@@ -4,6 +4,7 @@ import { type Memory, MemoryView, type Unavailable, unavailable } from '@ss-link
 import type { InstantText } from '@ss-link/family-pokemon';
 import { CodeFinder, type FreeArea, freeMemory, type Overlay } from '@ss-link/system-nds';
 import { BLOCK_SIZE, buildHook, DATA_AT, findText, MARK, type TextHook, type TextSite } from './code';
+import type { Texts } from '../texts';
 
 /** Si el emulador no puede cambiar el código, cuántas llamadas se espera para volver a intentarlo: cada vez es una pausa. */
 const RETRY_AFTER = 60;
@@ -13,15 +14,13 @@ const RETRY_AFTER = 60;
  */
 export const FROM_END = 0x7c00;
 
-const NOT_HERE = 'Esta versión del juego no permite el texto instantáneo';
-const NO_ROOM = 'No queda sitio en la memoria del juego para el texto instantáneo';
-
 export interface InstantTextDeps {
   program: FreeArea;
   memory: Memory;
   region: string;
   /** El código principal de esta ROM, o null si no se puede leer. */
   code(): Promise<Overlay | null>;
+  texts: Texts;
 }
 
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -42,7 +41,7 @@ export class GameInstantText implements InstantText {
   apply(on: boolean): true | Unavailable {
     const { site } = this;
     if (site === 'reading') return true; // es leer un archivo: aún no hay ni textos
-    if (!site) return unavailable(NOT_HERE);
+    if (!site) return unavailable(this.deps.texts.noInstantText);
     const now = this.read(site.at, site.game.length);
     if (!now) return true;
     const untouched = same(now, site.game);
@@ -65,7 +64,7 @@ export class GameInstantText implements InstantText {
       return true;
     }
     if (!on) return this.writeCode([{ address: site.at, bytes: site.game }]), true;
-    if (this.word(base) !== MARK && block.some((b) => b !== 0)) return unavailable(NO_ROOM);
+    if (this.word(base) !== MARK && block.some((b) => b !== 0)) return unavailable(this.deps.texts.noInstantTextRoom);
     const bytes = hook.block.bytes.slice();
     bytes.set(data(true), DATA_AT);
     this.writeCode([{ address: base, bytes }, hook.site]);

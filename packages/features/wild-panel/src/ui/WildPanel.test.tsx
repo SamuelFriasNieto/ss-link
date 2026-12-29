@@ -36,7 +36,7 @@ const ROUTE: Extract<WildPanelMessage, { groups: unknown }> = {
 
 test('el sitio y la franja, y cada especie del primer método con sus tipos, sus niveles y su probabilidad; los demás métodos, plegados', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send(ROUTE);
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Ruta 29');
   expect(screen.getByText('Mañana')).toBeTruthy();
@@ -50,9 +50,35 @@ test('el sitio y la franja, y cada especie del primer método con sus tipos, sus
   expect(within(screen.getByRole('list', { name: 'Caña Vieja' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['MagikarpAguaNv. 10100 %']);
 });
 
+test('los tipos y los puntos de esfuerzo, los de la generación del juego', () => {
+  const { ch, send } = channel();
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
+  send({ ...ROUTE, groups: [{ method: 'grass', mons: [183, 684].map((species) => ({ species, min: 5, max: 5, chance: 50, items: [] })) }] });
+  const rows = () => within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem').map((r) => r.textContent);
+  expect(rows()[0]).toBe('MarillAguaNv. 550 %');
+  send({ t: 'names', moves: null, abilities: null, items: null, generation: 6 });
+  expect(rows()).toEqual(['MarillAguaHadaNv. 550 %', 'SwirlixHadaNv. 550 %']);
+});
+
+test('las hordas dicen cuántas veces salen en lugar de uno solo', () => {
+  const { ch, send } = channel();
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
+  const mons = [{ species: 316, min: 5, max: 5, chance: 60, items: [] }];
+  send({ ...ROUTE, groups: [...ROUTE.groups, { method: 'horde', rate: 5, mons }, { method: 'yellow-flowers', mons }] });
+  expect(screen.getAllByRole('button').map((h) => h.textContent)).toEqual(['Caña Vieja', 'Hordas (5 %)', 'Flores amarillas']);
+});
+
+test('los cubos de basura dicen cuántas veces traen un Pokémon y, si solo es un día, cuál', () => {
+  const { ch, send } = channel();
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
+  const mons = [{ species: 569, min: 46, max: 50, chance: 100, items: [] }];
+  send({ ...ROUTE, groups: [...ROUTE.groups, { method: 'trash-can', rate: 40, mons }, { method: 'trash-can', rate: 40, weekday: 4, mons }] });
+  expect(screen.getAllByRole('button').map((h) => h.textContent)).toEqual(['Caña Vieja', 'Cubos de basura (40 %)', 'Cubos de basura · Los jueves (40 %)']);
+});
+
 test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si es hoy', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   const mons = [{ species: 104, min: 4, max: 4, chance: 40, items: [] }];
   send({
     ...ROUTE,
@@ -75,7 +101,7 @@ test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si e
 
 test('la Poké Ball de cada especie: llena si está capturada, hueca si solo se ha visto, y nada si ni eso o sin Pokédex', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   const marks = () =>
     within(screen.getByRole('list', { name: 'Hierba' }))
       .getAllByRole('listitem')
@@ -90,28 +116,28 @@ test('la Poké Ball de cada especie: llena si está capturada, hueca si solo se 
 
 test('pide los sprites de las especies', () => {
   const { ch, asked, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send(ROUTE);
   expect(asked).toContainEqual({ t: 'sprites', looks: [{ species: 16, form: 0, egg: false }, { species: 161, form: 0, egg: false }, { species: 129, form: 0, egg: false }] });
 });
 
 test('sin sitio ni franja, solo el título', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send({ ...ROUTE, place: null, period: null });
   expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Salvajes');
 });
 
 test('un mapa sin salvajes lo dice', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send({ place: 'Pueblo Primavera', period: null, groups: [], dex: null });
   expect(screen.getByText('Aquí no salen Pokémon salvajes.')).toBeTruthy();
 });
 
 test('los métodos y las estaciones de Blanco y Negro, y una probabilidad con decimales', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send({
     place: 'Ruta 6', period: 'winter', dex: null,
     groups: (['dark-grass', 'shaking-grass', 'dust-cloud', 'bridge-shadow', 'rippling-surf', 'rippling-rod'] as const).map((method) => ({ method, mons: [{ species: 585, min: 22, max: 24, chance: 0.6, items: [] }] })),
@@ -122,14 +148,14 @@ test('los métodos y las estaciones de Blanco y Negro, y una probabilidad con de
 
 test('un método que no conoce sale como «Otros»', () => {
   const { ch, send } = channel();
-  render(<WildPanel channel={ch} shows={() => undefined} />);
+  render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send({ place: null, period: null, dex: null, groups: [{ method: 'honey-tree' as never, mons: [{ species: 16, min: 2, max: 2, chance: 100, items: [] }] }] });
   expect(screen.getByRole('list', { name: 'Otros' })).toBeTruthy();
 });
 
 test('sin salvajes que enseñar (aún no hay mapa), no enseña nada', () => {
   const { ch, send } = channel();
-  const { container } = render(<WildPanel channel={ch} shows={() => undefined} />);
+  const { container } = render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   expect(container.textContent).toBe('');
   send({ reason: 'No hay mapa en marcha' });
   expect(container.textContent).toBe('');
@@ -143,7 +169,7 @@ describe('los datos de una especie, al pulsarla', () => {
   beforeEach(resetEvYieldsForTests);
   const open = (name: string) => {
     const c = channel();
-    render(<WildPanel channel={c.ch} shows={() => undefined} />);
+    render(<WildPanel locale="es" channel={c.ch} shows={() => undefined} />);
     c.send(ROUTE);
     click(row(name));
     return c;
@@ -186,7 +212,7 @@ describe('el buscador', () => {
   };
   const open = () => {
     const c = channel();
-    render(<WildPanel channel={c.ch} shows={() => undefined} />);
+    render(<WildPanel locale="es" channel={c.ch} shows={() => undefined} />);
     c.send({ ...ROUTE, search: true } as WildPanelMessage);
     const type = (value: string) => fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar en todos los mapas' }), { target: { value } });
     return { ...c, type };
@@ -231,7 +257,7 @@ describe('el buscador', () => {
   test('mientras se busca, solo se ve lo encontrado; al borrarlo vuelve lo demás', () => {
     const shown: string[] = [];
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} shows={(what) => void shown.push(what)} />);
+    render(<WildPanel locale="es" channel={ch} shows={(what) => void shown.push(what)} />);
     send({ ...ROUTE, search: true });
     const type = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
     expect(shown.at(-1)).toBe('some');
@@ -243,7 +269,7 @@ describe('el buscador', () => {
 
   test('solo si el motor sabe buscar', () => {
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} shows={() => undefined} />);
+    render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
     send(ROUTE);
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
@@ -290,7 +316,7 @@ describe('lo que aprende cada especie', () => {
   const moves = () => screen.getByRole('button', { name: 'Movimientos que aprende' });
   const open = () => {
     const c = channel();
-    render(<WildPanel channel={c.ch} shows={() => undefined} />);
+    render(<WildPanel locale="es" channel={c.ch} shows={() => undefined} />);
     c.send(ROUTE);
     click(row('Pidgey'));
     return c;
@@ -309,7 +335,7 @@ describe('lo que aprende cada especie', () => {
 
   test('con el teclado, Intro abre la especie sin que llegue al juego', () => {
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} shows={() => undefined} />);
+    render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
     send(ROUTE);
     act(() => row('Pidgey').focus());
     expect(fireEvent.keyDown(row('Pidgey'), { key: 'Enter' })).toBe(false);
@@ -326,11 +352,69 @@ describe('lo que aprende cada especie', () => {
 
   test('también en los resultados del buscador', () => {
     const { ch, send } = channel();
-    render(<WildPanel channel={ch} shows={() => undefined} />);
+    render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
     send({ ...ROUTE, search: true });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'pidgey' } });
     send({ t: 'areas', areas: [{ place: 'Ruta 30', groups: ROUTE.groups }] });
     click(row('Pidgey'));
     expect(moves()).toBeTruthy();
+  });
+});
+
+describe('en inglés', () => {
+  const open = () => {
+    const c = channel();
+    render(<WildPanel locale="en" channel={c.ch} shows={() => undefined} />);
+    return c;
+  };
+
+  test('los métodos, la franja, los niveles y las probabilidades salen en inglés', () => {
+    const { send } = open();
+    const mons = [{ species: 16, min: 2, max: 3, chance: 12.5, items: [{ item: 155, chance: 5 }] }];
+    send({
+      ...ROUTE,
+      place: null,
+      groups: [
+        { method: 'grass', mons },
+        { method: 'old-rod', mons },
+        { method: 'grass', variant: 'swarm', active: true, mons },
+        { method: 'grass', variant: 'poke-radar', active: false, mons },
+        { method: 'honey-tree' as never, mons },
+      ],
+    });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Wild Pokémon');
+    expect(screen.getByText('Morning')).toBeTruthy();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Old Rod', 'Grass · Swarm (today)', 'Grass · Poké Radar (not today)', 'Other']);
+    expect([row('Pidgey').querySelector('.mon-level')!.textContent, row('Pidgey').querySelector('.wild-chance')!.textContent]).toEqual(['Lv. 2–3', '12.5%']);
+    expect(row('Pidgey').title).toBe('Click to see its details');
+    click(row('Pidgey'));
+    expect(document.querySelector('.mon-more .fact')!.textContent).toMatch(/^May hold.*, 5%$/);
+    expect(screen.getByRole('button', { name: 'Moves it learns' })).toBeTruthy();
+    send({ ...ROUTE, groups: [] });
+    expect(screen.getByText('No wild Pokémon appear here.')).toBeTruthy();
+  });
+
+  test('el buscador sale en inglés', () => {
+    const { send } = open();
+    send({ ...ROUTE, search: true });
+    const box = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search every map' });
+    expect([box.placeholder, box.title]).toEqual(['Search for a Pokémon or item', 'Searches every map in the game']);
+    const type = (value: string) => fireEvent.change(box, { target: { value } });
+    type('p');
+    expect(screen.getByText('Type at least two letters.')).toBeTruthy();
+    type('pidgey');
+    expect(screen.getByText('Reading the maps…')).toBeTruthy();
+    const area = (place: string | null, chance: number) => ({ place, groups: [{ method: 'surf' as const, mons: [{ species: 16, min: 2, max: 2, chance, items: [] }] }] });
+    send({ t: 'areas', areas: [area('Ruta 29', 5), area(null, 5), area(null, 7.5)] });
+    expect(screen.getByText('In 2 places')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Pidgey' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ruta 29You are hereSurfLv. 25%', 'Unnamed placeSurfLv. 25–7.5%']);
+    send({ t: 'areas', areas: [area('Ruta 29', 5)] });
+    expect(screen.getByText('In 1 place')).toBeTruthy();
+    send({ t: 'areas', areas: Array.from({ length: 42 }, (_, i) => area(`Route ${i}`, 5)) });
+    expect(screen.getByText('And 2 more places: type more to narrow it down.')).toBeTruthy();
+    type('mewtwo');
+    expect(screen.getByText(/^Not in any encounter table/)).toBeTruthy();
+    send({ t: 'areas', areas: null });
+    expect(screen.getByText("Can't read the wild Pokémon from the ROM.")).toBeTruthy();
   });
 });

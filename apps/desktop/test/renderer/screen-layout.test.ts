@@ -133,3 +133,40 @@ describe('panorámica (ADR 0064)', () => {
     expect(fitInside({ left: 0, top: 0, width: 512, height: 384 }, 2)).toEqual({ left: 0, top: 64, width: 512, height: 256 });
   });
 });
+
+describe('dos pantallas de distinto tamaño (3DS)', () => {
+  const N3DS = [
+    { x: 0, y: 0, width: 400, height: 240, touch: false },
+    { x: 40, y: 240, width: 320, height: 240, touch: true },
+  ];
+  const on3ds = (a: Arrangement, width: number, height: number) => placeScreens({ width, height }, N3DS, a, 100);
+
+  test('apiladas a partes iguales, los píxeles de las dos miden lo mismo y la táctil queda centrada, como en la consola', () => {
+    const [top, touch] = on3ds(stacked, 1000, 960);
+    expect(top).toEqual({ left: 100, top: 0, width: 800, height: 480 });
+    expect(touch).toEqual({ left: 180, top: 480, width: 640, height: 480 });
+  });
+
+  test('lado a lado a partes iguales, llenan el ancho con la misma altura', () => {
+    const [top, touch] = on3ds(side, 1440, 900);
+    expect(top).toEqual({ left: 0, top: 210, width: 800, height: 480 });
+    expect(touch).toEqual({ left: 800, top: 210, width: 640, height: 480 });
+  });
+
+  test.each(PRESETS)('$id: ninguna se deforma, se sale ni pisa a la otra', (p) => {
+    for (const [width, height] of [[1000, 800], [400, 1200], [1800, 300]]) {
+      for (const split of [25, p.split, 75]) {
+        const boxes = on3ds({ ...p, split }, width, height);
+        boxes.forEach((box, i) => {
+          expect(box.left).toBeGreaterThanOrEqual(0);
+          expect(box.top).toBeGreaterThanOrEqual(0);
+          expect(right(box)).toBeLessThanOrEqual(width);
+          expect(bottom(box)).toBeLessThanOrEqual(height);
+          expect(Math.abs(box.width - (box.height * N3DS[i].width) / N3DS[i].height)).toBeLessThanOrEqual(2.5);
+        });
+        const [first, second] = p.swapped ? [boxes[1], boxes[0]] : boxes;
+        expect(p.direction === 'side' ? right(first) : bottom(first)).toBe(p.direction === 'side' ? second.left : second.top);
+      }
+    }
+  });
+});

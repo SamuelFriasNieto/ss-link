@@ -9,7 +9,7 @@ const api = { onUpdateReady: (cb: (v: string) => void) => void (ready = cb), ope
 beforeEach(() => {
   cleanup();
   vi.clearAllMocks();
-  render(<UpdateBar api={api} />);
+  render(<UpdateBar locale="es" api={api} />);
 });
 
 test('sin versión nueva no se ve nada', () => {

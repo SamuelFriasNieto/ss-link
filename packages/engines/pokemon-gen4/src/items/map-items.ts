@@ -9,6 +9,7 @@ import { mapHeaders } from '../text/places';
 import { type MapEvent, parseEvents } from './events';
 import { findHiddenItems } from './hidden-items';
 import { type Gift, giftsIn, groundItem } from './scripts';
+import type { Texts } from '../texts';
 
 /** El archivo de eventos en la cabecera de un mapa (`MapHeader` de pret). El de guiones cambia: `scriptsColumn`. */
 const EVENTS_COLUMN = 16;
@@ -92,10 +93,11 @@ export interface ItemsSources {
   /** El principio del bloque de la partida, o null si no se sabe. */
   block(): number | null;
   read(address: number, length: number): Uint8Array | null;
+  texts: Texts;
 }
 
 /** La capacidad, con los datos de un programa, o null si le faltan. */
-export function mapItemsOf(program: Program, { rom, map, block, read }: ItemsSources): MapItems | null {
+export function mapItemsOf(program: Program, { rom, map, block, read, texts }: ItemsSources): MapItems | null {
   if (!hasItems(program)) return null;
   let opened: ReturnType<typeof openItems> | null = null;
   /** Los de cada mapa: `undefined` mientras se leen, null si no se pueden leer. */
@@ -117,12 +119,12 @@ export function mapItemsOf(program: Program, { rom, map, block, read }: ItemsSou
   return {
     here() {
       const at = map();
-      if (at === null) return unavailable('No hay mapa en marcha');
+      if (at === null) return unavailable(texts.noMap);
       const items = itemsOf(at);
-      if (!items) return unavailable(items === null ? 'No se pueden leer los objetos de este mapa' : 'Leyendo los objetos del mapa');
+      if (!items) return unavailable(items === null ? texts.noItems : texts.readingItems);
       const save = block();
       const bits = save === null ? null : read(save + flagsFrom, program.varsFlags.flags / 8);
-      if (!bits) return unavailable('No se puede leer la partida');
+      if (!bits) return unavailable(texts.unreadableSave);
       return items.map(({ flags, ...item }) => ({ ...item, taken: flags.some((f) => ((bits[f >> 3] >> (f & 7)) & 1) === 1) }));
     },
   };

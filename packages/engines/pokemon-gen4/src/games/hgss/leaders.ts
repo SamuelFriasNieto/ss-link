@@ -1,6 +1,8 @@
 // Máximos de los primeros combates (#60). En Kanto, por nivel, con Lance en la octava medalla.
-export const LEADERS: readonly [string, number][] = [
-  ['Pegaso', 13], ['Antón', 17], ['Blanca', 19], ['Morti', 25], ['Aníbal', 31], ['Yasmina', 35],
-  ['Fredo', 34], ['Débora', 41], ['Lance', 50], ['Teniente Surge', 53], ['Brock', 54], ['Misty', 54],
-  ['Sabrina', 55], ['Erika', 56], ['Blaine', 59], ['Azul', 60], ['Rojo', 88],
+import type { LeaderTable } from '../../exp-share/leaders';
+
+export const LEADERS: LeaderTable = [
+  ['falkner', 13], ['bugsy', 17], ['whitney', 19], ['morty', 25], ['chuck', 31], ['jasmine', 35],
+  ['pryce', 34], ['clair', 41], ['lance', 50], ['ltSurge', 53], ['brock', 54], ['misty', 54],
+  ['sabrina', 55], ['erika', 56], ['blaine', 59], ['blue', 60], ['red', 88],
 ];

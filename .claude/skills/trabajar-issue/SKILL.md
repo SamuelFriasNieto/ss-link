@@ -154,20 +154,20 @@ Pon la rama al día con `main` (paso 4) y vuelve a leer lo que haya cambiado de 
 
 ## 7. Pruébalo con el juego real
 
-Si el cambio se nota en el juego o en la app, sigue «Pruebas con el juego real» de `CLAUDE.md`: siempre con copias de las partidas, en una carpeta temporal fuera del repositorio. Apunta esa carpeta en la nota, para borrarla aunque la sesión se corte.
+`pnpm ready` corre las comprobaciones y las pruebas con el juego que tocan (paso 8). Mira antes con `pnpm ready --plan` cuáles son. Para lo que no cubra, y si el cambio se nota en el juego o en la app, sigue «Pruebas con el juego real» de `CLAUDE.md`: siempre con copias de las partidas, en una carpeta temporal fuera del repositorio. Apunta esa carpeta en la nota, para borrarla aunque la sesión se corte.
 
-Las ROMs y las partidas: por defecto, si existe `C:\ss-agente\recursos\recursos.json`, úsalas desde ahí, solo para leerlas y copiarlas. Si no existe, pregúntale al propietario dónde están.
+Las ROMs y las partidas son las mismas que usa `pnpm ready` (docs/herramientas.md, «Todo lo que pide un cambio, en una orden»), solo para leerlas y copiarlas. Si faltan y existe `C:\ss-agente\recursos\recursos.json`, úsalas desde ahí. Si tampoco, pregúntale al propietario dónde están.
 
 ## 8. Publica, revisión y PR
 
-1. `git push -u origin <tipo>/issue-<n>`. Si la puerta pide revisión, lanza el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
+1. Lanza `pnpm ready` en segundo plano y, sin esperarlo, `git push -u origin <tipo>/issue-<n>`. Si la puerta pide revisión, lanza el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
 2. Con hallazgos críticos o importantes, arréglalos con un test que primero falle, haz commit y repite el push. **Tras dos rondas con hallazgos, para y explícaselo al propietario**: decide él (`CLAUDE.md`, paso 6 del flujo).
-3. Abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en inglés y en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
+3. Cuando `pnpm ready` haya acabado bien, abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en inglés y en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
    - en «What changes and why», `Closes #<n>`;
    - el resumen de las revisiones y los hallazgos menores pendientes;
    - las capturas, como dice «Capturas en el PR». Borra la carpeta temporal en cuanto estén subidas.
 4. Pon en la nota `Estado: PR abierto #<m>`.
-5. Dale al propietario el enlace del PR. **No lo unas tú**: siempre lo decide él, y lo que se une acaba en la siguiente versión de la app (ADR 0017).
+5. Dale al propietario el enlace del PR, sin esperar a la CI: deja `gh pr checks <m> --watch --fail-fast` en segundo plano y vuelve solo si falla. **No lo unas tú**: siempre lo decide él, y lo que se une acaba en la siguiente versión de la app (ADR 0017).
 
 **Deja el worktree y la asignación** hasta que se cierre el issue: la asignación evita que otra sesión lo coja. El worktree guarda los informes de revisión, y la puerta los necesita si hay que arreglar algo del PR. Para un arreglo pedido en el PR o una CI en rojo, invoca otra vez la skill con el mismo issue. Retoma en el worktree. Si el PR se cierra sin unirse, el issue sigue abierto y asignado: pregúntale al propietario si quitas la asignación (`gh issue edit <n> --remove-assignee @me`).
 

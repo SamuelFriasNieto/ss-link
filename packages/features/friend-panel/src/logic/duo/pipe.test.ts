@@ -143,3 +143,11 @@ test('401 paquetes cortos salen en dos mensajes válidos, ordenados y confirmado
   expect(a.drained()).toBe(true);
   expect(b.drained()).toBe(true);
 });
+
+test('cabe el equipo entero de un rival de la 6.ª generación, con su puesto delante, y llega', () => {
+  const team = { from: 0, type: 4, data: new Uint8Array(4 + 6 * 260) };
+  expect(a.push([team])).toBe(true);
+  wait(200);
+  expect(toB.map(parseData)).not.toContain(null);
+  expect(arrive()[0]).toEqual([team]);
+});

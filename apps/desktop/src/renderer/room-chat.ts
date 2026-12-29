@@ -3,6 +3,7 @@
 // mensaje, y la hora es la local al recibirlo. El texto se muestra siempre como texto, nunca como HTML.
 import type { RoomClient, RoomState } from '@ss-link/adapter-network-websocket';
 import type { Disposable, RoomPeer } from '@ss-link/core';
+import { texts } from '../texts';
 
 export const CHAT_CHANNEL = 'app.chat';
 /** Caracteres (puntos de código) de un mensaje. */
@@ -23,7 +24,9 @@ export type SendResult = 'ok' | 'empty' | 'off' | 'too-fast';
 export type ChatRoom = Pick<RoomClient, 'state' | 'peers' | 'onState' | 'onPeers' | 'onMessage' | 'send'>;
 
 export type ChatLine =
-  | { id: number; kind: 'msg'; at: Date; name: string; text: string; mine: boolean; failed: boolean }
+  /** Los propios no llevan nombre: la ventana pone «Tú» en su idioma. */
+  | { id: number; kind: 'msg'; at: Date; text: string; mine: true; failed: boolean }
+  | { id: number; kind: 'msg'; at: Date; name: string; text: string; mine: false; failed: boolean }
   | { id: number; kind: 'joined' | 'left'; at: Date; name: string };
 
 /** `off`: fuera de una sala. `paused`: entrando o reconectando (se ven los mensajes, no se envía). `live`: dentro. */
@@ -64,8 +67,8 @@ const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /** Cómo se compara un nombre para saber si se repite: sin mayúsculas, tildes ni espacios en los extremos. */
 const nameKey = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
-/** Los propios mensajes salen como «Tú»: quien se llame así siempre lleva marca. */
-const RESERVED = new Set([nameKey('Tú')]);
+/** Los propios mensajes salen como «Tú»: quien se llame así, en cualquiera de los idiomas, siempre lleva marca. */
+const RESERVED = new Set(Object.values(texts).map((t) => nameKey(t.chat.you)));
 
 /**
  * El nombre con que se muestra un jugador. Si se repite en la sala (o es «Tú»), lleva detrás un trozo de su id, que
@@ -129,7 +132,7 @@ export class RoomChat implements Disposable {
     if (this.sentAt.length >= CHAT_BURST) return 'too-fast';
     this.sentAt.push(now);
     const ok = this.room.send('*', CHAT_CHANNEL, { v: 1, text });
-    this.push({ kind: 'msg', name: 'Tú', text, mine: true, failed: !ok });
+    this.push({ kind: 'msg', text, mine: true, failed: !ok });
     return 'ok';
   }
 

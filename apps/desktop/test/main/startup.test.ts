@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { corePath, squirrelEvent, startApp, type StartupDeps } from '../../src/main/startup';
+import { coresDir, squirrelEvent, startApp, type StartupDeps } from '../../src/main/startup';
 
 /** Apunta lo que hace el arranque, en orden. */
 function setup(over: Partial<StartupDeps> = {}) {
@@ -84,8 +84,8 @@ test('los avisos de Squirrel solo valen como primer argumento', () => {
   expect(squirrelEvent(['ss-link.exe'])).toBeNull();
 });
 
-test('el núcleo: en los recursos de la app instalada, o en cores/ del repositorio', () => {
+test('los núcleos: en los recursos de la app instalada, o en cores/ del repositorio', () => {
   const norm = (p: string) => p.replace(/\\/g, '/');
-  expect(norm(corePath({ packaged: true, resources: 'C:/app/resources', appPath: 'C:/app/resources/app.asar' }))).toBe('C:/app/resources/cores/melondsds_libretro.dll');
-  expect(norm(corePath({ packaged: false, resources: 'C:/electron/resources', appPath: 'C:/repo/apps/desktop' }))).toBe('C:/repo/cores/melondsds_libretro.dll');
+  expect(norm(coresDir({ packaged: true, resources: 'C:/app/resources', appPath: 'C:/app/resources/app.asar' }))).toBe('C:/app/resources/cores');
+  expect(norm(coresDir({ packaged: false, resources: 'C:/electron/resources', appPath: 'C:/repo/apps/desktop' }))).toBe('C:/repo/cores');
 });

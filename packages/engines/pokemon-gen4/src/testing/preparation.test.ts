@@ -88,6 +88,27 @@ test.each([
   expect(ram[beaten]).toBe(0xff & ~(1 << ((1360 + trainer) & 7)));
 });
 
+test.each([[false, 250], [true, 0]])('al preparar la partida, el Repelente no depende de lo que le quede: con salvajes (%s), %i pasos', (wild, steps) => {
+  const [block, left] = [0x02270000, 0x68b4 + 0x65];
+  const ram = new Uint8Array(0x400000);
+  const dv = new DataView(ram.buffer);
+  dv.setUint32(0x111880, block, true);
+  [6, 1, 0x12345678].forEach((n, i) => dv.setUint32(block - 0x02000000 + 0xa0 + i * 4, n, true));
+  ram[block - 0x02000000 + left] = 3; // se acabaría andando hacia el entrenador
+  const emu = {
+    read: () => new MemoryView({ name: 'main', base: 0x02000000, size: ram.length }, ram),
+    write: (_region: string, at: number, bytes: Uint8Array) => (ram.set(bytes, at - 0x02000000), true),
+  } as unknown as Emulator & Memory;
+  const capabilities = { get: () => ({ read: () => ({ mons: [{ pid: 0x12345678 }] }) }) } as unknown as CapabilityRegistry;
+  vi.spyOn(teams, 'setTeam').mockImplementation(() => {});
+  try {
+    expect(() => testCommands(emu, capabilities, hgssProgram).obey({ op: 'prepare', evolution: false, wild })).toThrow(); // lo que sigue llama a funciones del juego
+  } finally {
+    vi.restoreAllMocks();
+  }
+  expect(ram[block - 0x02000000 + left]).toBe(steps);
+});
+
 test('los datos de un Pokémon van con el número de cada programa', () => {
   const diamond = { monData: { hp: 162 } };
   expect([6, 58, 76, 163, 165].map((what) => monField(diamond, what))).toEqual([6, 58, 76, 162, 164]);

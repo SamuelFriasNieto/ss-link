@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import { BATTLE_BASE, fakeBattle, fakeDiamondBattle } from '../test/fake-battle';
 import { runThumb } from '@ss-link/system-nds/testing';
-import { benchExp, BLOCK_SIZE, buildHooks, DATA_AT, findSites, shareFactor } from './code';
+import { shareFactor } from '@ss-link/family-pokemon';
+import { BLOCK_SIZE, buildHooks, DATA_AT, findSites } from './code';
 
 const BLOCK = 0x023d8e80;
 const [DATA, CTX, STACK] = [0x022c0000, 0x022d0000, 0x023ff000];
@@ -75,8 +76,4 @@ describe.each([['HG/SS y Platino', fakeBattle, 0x33], ['Diamante', fakeDiamondBa
       }
     });
   });
-});
-
-test.each([[300, 50, 150], [301, 50, 150], [1000, 70, 700], [1, 50, 1], [300, 100, 300], [0, 50, 0], [300, 0, 0]])('de %i, el %i %% son %i', (exp, percent, expected) => {
-  expect(benchExp(exp, percent)).toBe(expected);
 });

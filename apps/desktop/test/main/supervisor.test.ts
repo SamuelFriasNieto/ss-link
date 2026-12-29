@@ -33,6 +33,7 @@ function setup() {
     },
     (e) => events.push(e),
     (child) => connected.push(child as FakeChild),
+    () => 'es',
   );
   return { sup, children, events, connected };
 }
@@ -164,7 +165,7 @@ test('el plazo de cierre solo comienza al cerrar, incluso con un cambio en curso
   vi.useFakeTimers();
   try {
     const { sup, children } = setup();
-    const closing = new Closing((changing) => sup.stop(40, changing));
+    const closing = new Closing((changing) => sup.stop(40, changing), () => 'es');
     await sup.load('a.nds');
     const change = closing.changeGame();
     await vi.advanceTimersByTimeAsync(80);

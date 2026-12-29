@@ -24,14 +24,14 @@ function show(entries: RomRow[] = []) {
     path: vi.fn(async () => row.path),
   };
   const play = vi.fn();
-  render(<Selector api={api} play={play} />);
+  render(<Selector locale="es" api={api} play={play} />);
   return { api, play };
 }
 const click = async (text: string) => fireEvent.click(await screen.findByText(text));
 
 test('primera vez, abrir archivo y jugar', async () => {
   const { play } = show();
-  await click('Abrir archivo .nds');
+  await click('Abrir una ROM');
   await waitFor(() => expect(play).toHaveBeenCalledWith(row.path));
 });
 test('última ROM, idioma, elegir otra copia de igual nombre y quitar con confirmación', async () => {
@@ -47,6 +47,11 @@ test('última ROM, idioma, elegir otra copia de igual nombre y quitar con confir
   expect(api.remove).not.toHaveBeenCalled();
   await click('Quitar');
   expect(api.remove).toHaveBeenCalledWith('a');
+});
+test('una ROM de 3DS lleva todos los idiomas: la región no dice cuál', async () => {
+  show([row, { ...row, id: 'b', path: '/b/Y.3ds', name: 'Y.3ds', code: 'EK2A' }]);
+  await click('Cambiar de ROM');
+  expect(screen.getAllByText(/Varios idiomas/).length).toBeGreaterThan(0);
 });
 test('una ROM movida se localiza por su id', async () => {
   const { api } = show([{ ...row, missing: true }]);
@@ -73,7 +78,7 @@ test('versión no verificada se puede cancelar', async () => {
 test('una ROM desconocida se explica y no se carga', async () => {
   const { api, play } = show();
   vi.mocked(api.preview).mockRejectedValue(Error("Error invoking remote method 'preview-rom': Error: Juego no compatible"));
-  await click('Abrir archivo .nds');
+  await click('Abrir una ROM');
   expect(await screen.findByText('Juego no compatible')).toBeTruthy();
   expect(play).not.toHaveBeenCalled();
 });

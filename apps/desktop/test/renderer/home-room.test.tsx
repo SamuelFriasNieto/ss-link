@@ -12,7 +12,7 @@ const buttons = (state: RoomState, names: string[] = []) => {
   const none = () => ({ dispose() {} });
   const peers = names.map((name, i) => ({ id: `p${i}`, name, hello: null }) as unknown as RoomPeer);
   const room: RoomView = { state, peers, onState: none, onPeers: none, join() {}, leave() {} };
-  render(<HomeRoom room={room} open={null} onOpen={() => {}} />);
+  render(<HomeRoom locale="es" room={room} open={null} onOpen={() => {}} />);
   return screen.getAllByRole('button').map((b) => b.textContent);
 };
 const inside = { s: 'in', code: 'K7QX2M', self: 'yo' } as unknown as RoomState;

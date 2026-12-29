@@ -1,6 +1,9 @@
 // Lo último que se ha guardado dentro del juego, leído de la memoria de guardado del cartucho (ADR 0043). Solo se lee.
 import type { Game } from '../game';
 import { MemoryView } from '@ss-link/core';
+import { crc16 } from '@ss-link/family-pokemon';
+
+export { crc16 };
 
 /**
  * El cartucho tiene dos mitades, y el juego guarda cada vez en la que no es la última: si se corta, queda la otra. Cada
@@ -10,18 +13,6 @@ import { MemoryView } from '@ss-link/core';
  * cajas, así que las dos mitades pueden tener el mismo. Dónde va cada cosa lo dicen los datos del juego.
  */
 export type Cartridge = Pick<Game, 'halves' | 'cartridgeSize' | 'footer'>;
-
-/** CRC-16/CCITT, el que usa el juego. */
-const CRC_TABLE = Uint16Array.from({ length: 256 }, (_, byte) => {
-  let crc = byte << 8;
-  for (let i = 0; i < 8; i++) crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
-  return crc;
-});
-export function crc16(bytes: Uint8Array): number {
-  let crc = 0xffff;
-  for (const byte of bytes) crc = ((crc << 8) & 0xffff) ^ CRC_TABLE[(crc >> 8) ^ byte];
-  return crc;
-}
 
 /** ¿Hay en esa mitad un guardado entero? Uno a medio escribir no cuadra con su CRC. */
 export function halfIsValid(sram: Uint8Array, at: number, { cartridgeSize, footer }: Cartridge): boolean {

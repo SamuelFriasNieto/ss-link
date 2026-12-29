@@ -1,18 +1,9 @@
+import type { Locale } from '@ss-link/core';
 import type { ReactNode } from 'react';
 import { evYield, evYieldSentence } from '../ev-yield';
 import type { Generation } from '../generation';
-import type { StatSet } from '../mon';
 import { natureInfo } from '../nature';
-
-/** Las filas en el orden de la pantalla de datos del juego. */
-export const STAT_ROWS: readonly { stat: keyof StatSet; label: string }[] = [
-  { stat: 'hp', label: 'PS' },
-  { stat: 'atk', label: 'Ataque' },
-  { stat: 'def', label: 'Defensa' },
-  { stat: 'spa', label: 'At. Esp.' },
-  { stat: 'spd', label: 'Def. Esp.' },
-  { stat: 'spe', label: 'Velocidad' },
-];
+import { texts } from '../texts';
 
 type Fact = readonly [label: string, value: ReactNode];
 
@@ -33,30 +24,30 @@ export function Facts({ of }: { of: readonly Fact[] }) {
 }
 
 /** Los puntos de esfuerzo que da una especie, para `Facts`. */
-export function evFact(species: number, form = 0, generation?: Generation): readonly [string, string] {
+export function evFact(locale: Locale, species: number, form = 0, generation?: Generation): readonly [string, string] {
   const evs = evYield(species, form, generation);
-  return ['Al derrotarlo', evs ? evYieldSentence(evs) : ''];
+  return [texts[locale].facts.evYield, evs ? evYieldSentence(evs, locale) : ''];
 }
 
 /** La naturaleza, para `Facts`: como en el juego, en rojo la estadística que sube y en azul la que baja. */
-export function natureFact(id: number): Fact {
-  const nature = natureInfo(id);
-  const labelOf = (stat: string | null) => STAT_ROWS.find((r) => r.stat === stat)?.label;
+export function natureFact(locale: Locale, id: number): Fact {
+  const t = texts[locale];
+  const nature = natureInfo(id, locale);
   return [
-    'Naturaleza',
+    t.facts.nature,
     nature ? (
       <>
         {nature.name}
-        {nature.up ? (
+        {nature.up && nature.down ? (
           <small>
-            <span className="nat-up">{` +${labelOf(nature.up)}`}</span> <span className="nat-down">{`−${labelOf(nature.down)}`}</span>
+            <span className="nat-up">{` +${t.stats[nature.up]}`}</span> <span className="nat-down">{`−${t.stats[nature.down]}`}</span>
           </small>
         ) : (
-          <small className="muted"> neutra</small>
+          <small className="muted">{` ${t.neutralNature}`}</small>
         )}
       </>
     ) : (
-      'Desconocida'
+      t.unknownNature
     ),
   ];
 }

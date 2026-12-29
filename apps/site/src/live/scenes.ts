@@ -8,8 +8,8 @@ export type Side = (typeof SIDES)[number];
 /** Lo que mide una pantalla de la consola, en sus píxeles. Las dos pantallas van una encima de la otra. */
 export const SCREEN = { width: 256, height: 192 };
 
-/** Los juegos de los que hay clips, con el nombre que lleva su ventana. */
-export type Game = 'SoulSilver' | 'Platino';
+/** Los juegos de los que hay clips. El nombre que lleva su ventana, en texts.ts. */
+export type Game = 'SoulSilver' | 'Platinum';
 
 export interface Scene {
   /** Cuántas pantallas de la consola trae: solo la de arriba, o las dos. */
@@ -24,10 +24,10 @@ export interface Scene {
 
 export const SCENES = {
   /** La portada y el cierre: Ciudad Olivo, Ciudad Corazón, Ciudad Iris, el puerto de Ciudad Puntaneva, Ciudad Trigal y Pueblo Aromaflor. */
-  towns: { screens: 1, still: 0, games: ['SoulSilver', 'Platino', 'SoulSilver', 'Platino', 'SoulSilver', 'Platino'], cuts: [0, 4.6, 9.2, 13.7, 17, 20.8, 25.4] },
+  towns: { screens: 1, still: 0, games: ['SoulSilver', 'Platinum', 'SoulSilver', 'Platinum', 'SoulSilver', 'Platinum'], cuts: [0, 4.6, 9.2, 13.7, 17, 20.8, 25.4] },
   map: { screens: 1, still: 4, games: ['SoulSilver'] },
-  challenge: { screens: 1, still: 6, games: ['Platino'] },
-  battle: { screens: 2, still: 0.8, games: ['Platino'] },
+  challenge: { screens: 1, still: 6, games: ['Platinum'] },
+  battle: { screens: 2, still: 0.8, games: ['Platinum'] },
   medal: { screens: 1, still: 4.5, games: ['SoulSilver'] },
 } as const satisfies Record<string, Scene>;
 

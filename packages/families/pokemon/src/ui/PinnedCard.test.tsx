@@ -26,7 +26,7 @@ function setup(mons: PartyMon[] = [quilava, geodude, egg], more: Partial<Compone
   const ch = { post: (m: { t: string }) => void posted.push(m), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) };
   const list = (m: PartyMon[], now = more) => (
     <>
-      <PartyList mons={m} channel={ch} learnsets={ch} {...now} />
+      <PartyList locale="es" mons={m} channel={ch} learnsets={ch} {...now} />
       <button>fuera</button>
     </>
   );
@@ -59,7 +59,7 @@ describe('fijar la tarjeta', () => {
   });
 
   test('sin `learnsets`, el clic no la fija ni se anuncia', () => {
-    render(<PartyList mons={[quilava]} channel={{ post: () => {}, on: () => ({ dispose: () => {} }) }} />);
+    render(<PartyList locale="es" mons={[quilava]} channel={{ post: () => {}, on: () => ({ dispose: () => {} }) }} />);
     fireEvent.mouseEnter(row('Brasa'));
     click(row('Brasa'));
     expect(pinned()).toBeNull();

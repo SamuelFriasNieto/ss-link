@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { EventBus } from './events';
 import { defineKey } from './keys';
 import { PortRegistry } from './ports';
+import { romBytes } from './rom-bytes';
 import { sha1Hex } from './sha1';
 
 describe('PortRegistry', () => {
@@ -35,6 +36,18 @@ describe('EventBus', () => {
     bus.on('frame', (n) => seen.push(n));
     bus.emit('frame', 7);
     expect(seen).toEqual([7]);
+  });
+});
+
+describe('romBytes', () => {
+  test('da los trozos y la huella de una ROM que ya está en memoria', async () => {
+    const bytes = new TextEncoder().encode('abc');
+    const rom = romBytes(bytes);
+    expect([...(await rom.read(1, 10))]).toEqual([98, 99]);
+    expect(await rom.read(5, 2)).toHaveLength(0);
+    expect(await rom.sha1()).toBe('a9993e364706816aba3e25717850c26c9cd0d89d');
+    (await rom.read(0, 1))[0] = 0; // es una copia: quien la lee no cambia la ROM
+    expect(bytes[0]).toBe(97);
   });
 });
 

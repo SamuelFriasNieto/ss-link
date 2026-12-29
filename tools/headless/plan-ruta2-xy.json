@@ -1,0 +1,14 @@
+[
+  {"until":"position","press":"A","after":30},
+  {"wait":240},
+  {"shot":"mapa"},
+  {"press":"A","after":120},
+  {"press":"X","after":90},
+  {"shot":"menu"},
+  {"touch":[235,60],"after":600},
+  {"shot":"pokedex"},
+  {"press":"B","after":360},
+  {"shot":"volver"},
+  {"touch":[80,120],"after":460},
+  {"shot":"bolas"}
+]

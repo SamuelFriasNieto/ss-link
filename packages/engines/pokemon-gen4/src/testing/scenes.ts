@@ -2,6 +2,7 @@ import type { Memory } from '@ss-link/core';
 import type { MapProgram, StoryProgram } from '../game';
 import { watchField } from '../overworld/field-watch';
 import { storyTables } from '../story/tables';
+import { texts } from '../texts';
 
 /** `layout`: las posiciones de los datos de prueba, escritas aparte de las del motor para no repetir sus errores. */
 export function sceneChecks(emu: Memory, program: MapProgram & StoryProgram, layout: { VARS: number; FLAGS: number; NOWHERE: number }) {
@@ -38,7 +39,7 @@ export function sceneChecks(emu: Memory, program: MapProgram & StoryProgram, lay
   };
   /** Deshace en RAM la condición de victoria y prepara los requisitos de la entrega. */
   const reset = (key: string) => {
-    const boss = storyTables(program)?.bosses.find(b => b.key === key);
+    const boss = storyTables(program, texts.es)?.bosses.find(b => b.key === key);
     if (!boss) return;
     const badge = (bit: number, on: boolean) => setBit(block() + profile.at + badges[bit >> 3], bit & 7, on);
     if (boss.badge) badge(boss.badge.bit, false);

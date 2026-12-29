@@ -1,9 +1,11 @@
+import type { Locale } from '@ss-link/core';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PartyMon } from '../mon';
 import { speciesTypes } from '../types';
 import { hidesLearnset, type MonField } from '../mon-fields';
 import { speciesName } from '../species';
 import { lookOf } from '../sprites';
+import { texts } from '../texts';
 import type { WirePartyMon } from '../wire';
 import { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 import { type MonCard, MonSummary } from './MonSummary';
@@ -28,8 +30,8 @@ function cardOf(mon: PartyMon | WirePartyMon): MonCard | null {
  * La barra de PS. Los colores salen de sus límites, como en el juego: verde con más de la mitad, amarilla con más de un
  * quinto, roja con el resto. Un valor justo en el límite cuenta como los de arriba: por eso el +1.
  */
-export function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
-  const text = `PS ${hp} de ${maxHp}`;
+export function Hp({ locale, hp, maxHp }: { locale: Locale; hp: number; maxHp: number }) {
+  const text = texts[locale].hpBar(hp, maxHp);
   return <meter className="hp" aria-label={text} min={0} max={maxHp} low={Math.floor(maxHp / 5) + 1} high={Math.floor(maxHp / 2) + 1} optimum={maxHp} value={hp} />;
 }
 
@@ -45,6 +47,7 @@ export function Hp({ hp, maxHp }: { hp: number; maxHp: number }) {
  * Todo el texto va como texto: los motes nunca se interpretan como HTML.
  */
 export function PartyList({
+  locale,
   mons,
   channel,
   hidden,
@@ -54,6 +57,7 @@ export function PartyList({
   learnsets,
   learnsetNote,
 }: {
+  locale: Locale;
   mons: readonly (PartyMon | WirePartyMon)[];
   channel: SpriteChannel;
   /** Lo que no se enseña de ninguno (ver `MON_FIELDS`). Sin ella, todo. */
@@ -69,6 +73,7 @@ export function PartyList({
   /** Un aviso encima de lo que aprende cada uno: que la lista sale de otro juego. */
   learnsetNote?: string;
 }) {
+  const t = texts[locale];
   const [hovered, setHovered] = useState<number | null>(null);
   /** La fila que se ha puesto bajo el ratón quieto: su tarjeta sale cuando se mueva. */
   const waiting = useRef<number | null>(null);
@@ -112,7 +117,7 @@ export function PartyList({
         const item = names.item(mon.item ?? 0, generation ?? 4);
         const shown = open === i && card !== null;
         const cardId = `${baseId}-mon-${i}`;
-        const facts = [shows('level') && `Nv. ${mon.level}`, shows('hp') && `PS ${mon.hp}/${mon.maxHp}`].filter(Boolean);
+        const facts = [shows('level') && t.level(mon.level), shows('hp') && t.hp(mon.hp, mon.maxHp)].filter(Boolean);
         const look = lookOf(mon);
         const fainted = !masked && !mon.egg && shows('hp') && mon.hp === 0;
         const title = [`${mon.nickname} (${speciesName(mon.species)})`, ...facts].join(' · ');
@@ -153,16 +158,16 @@ export function PartyList({
             )}
             {/* Lo que se oculte deja su celda vacía: si no, la rejilla correría el resto. */}
             <span className="mon-who">
-              <span className="mon-name">{masked ? '???' : mon.egg ? 'Huevo' : mon.nickname}</span>
-              {!mon.egg && <span className="mon-level">{!masked && shows('level') ? `Nv. ${mon.level}` : null}</span>}
+              <span className="mon-name">{masked ? '???' : mon.egg ? t.egg : mon.nickname}</span>
+              {!mon.egg && <span className="mon-level">{!masked && shows('level') ? t.level(mon.level) : null}</span>}
             </span>
             {!mon.egg && (
               <>
-                <TypeTags types={masked || !shows('types') ? [] : speciesTypes(look.species, look.form, generation)} />
+                <TypeTags locale={locale} types={masked || !shows('types') ? [] : speciesTypes(look.species, look.form, generation)} />
                 <span className="mon-life">
                   {!masked && shows('hp') && (
                     <>
-                      <Hp hp={mon.hp} maxHp={mon.maxHp} />
+                      <Hp locale={locale} hp={mon.hp} maxHp={mon.maxHp} />
                       <span className="mon-hp">{`${mon.hp}/${mon.maxHp}`}</span>
                     </>
                   )}
@@ -172,9 +177,9 @@ export function PartyList({
                 </span>
               </>
             )}
-            {shown && <MonSummary mon={card} name={mon.nickname} level={mon.level} sprite={spriteOf(look)} id={cardId} hidden={hidden} names={names} evYield={evYield} hint={canPin(i) ? 'Clic: ver movimientos' : undefined} />}
+            {shown && <MonSummary locale={locale} mon={card} name={mon.nickname} level={mon.level} sprite={spriteOf(look)} id={cardId} hidden={hidden} names={names} evYield={evYield} hint={canPin(i) ? t.card.pinHint : undefined} />}
             {i === pinnedAt && card && learnsets && (
-              <PinnedCard mon={card} name={mon.nickname} sprite={spriteOf(look)} title={title} level={mon.level} learnsets={learnsets} note={learnsetNote} onClose={close} hidden={hidden} names={names} evYield={evYield} />
+              <PinnedCard locale={locale} mon={card} name={mon.nickname} sprite={spriteOf(look)} title={title} level={mon.level} learnsets={learnsets} note={learnsetNote} onClose={close} hidden={hidden} names={names} evYield={evYield} />
             )}
           </li>
         );

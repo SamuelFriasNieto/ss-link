@@ -1,4 +1,5 @@
 // El repelente constante en la 4.ª generación (ADR 0065): dónde está cada dato que cambia el de la familia.
+import type { Locale } from '@ss-link/core';
 import { GameRepel as FamilyRepel } from '@ss-link/family-pokemon';
 import type { RepelProgram } from '../game';
 import { ENCOUNTERS, TABLE } from '../wild/encounters';
@@ -20,6 +21,7 @@ function levelsAt(from: number, count: number, step: number): number[] {
 type Read = (address: number, length: number) => Uint8Array | null;
 
 export interface RepelDeps {
+  locale: Locale;
   read: Read;
   write(address: number, bytes: Uint8Array): boolean;
   /** El mapa en marcha, ya comprobado, o null. `busy`: hay una tarea del mapa (un menú, un diálogo, guardar…). */
@@ -44,8 +46,9 @@ export function repelSteps({ repel, wildSpecial }: Pick<RepelProgram, 'repel' | 
 
 export class GameRepel extends FamilyRepel {
   constructor(program: RepelProgram, deps: RepelDeps) {
-    const { read, write, unknown } = deps;
+    const { locale, read, write, unknown } = deps;
     super(SHAPES[program.wildTable as keyof typeof SHAPES], {
+      locale,
       read,
       write,
       unknown,

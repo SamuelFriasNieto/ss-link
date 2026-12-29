@@ -1,5 +1,18 @@
-import { expect, test } from 'vitest';
-import { requireSameProgram, missingRole, required, UnavailableTest, partnerPath } from './game';
+import { cartridge } from '@ss-link/system-3ds/testing';
+import * as files from '../apps/desktop/src/engine/rom-file';
+import { romBytes } from '@ss-link/core';
+import { expect, test, vi } from 'vitest';
+import { game, requireSameProgram, missingRole, required, UnavailableTest, partnerPath } from './game';
+
+test('battle identifica la ROM por fragmentos aunque no quepa en un buffer de Node', async () => {
+  const file = vi.spyOn(files, 'romFile').mockReturnValue(romBytes(cartridge({ productCode: 'CTR-P-EKJA' })));
+  try {
+    await expect(game('x.3ds', 'testCommands')).rejects.toThrow(/combate.*X e Y/);
+    expect(file).toHaveBeenCalledWith('x.3ds');
+  } finally {
+    file.mockRestore();
+  }
+});
 
 test('admite versiones del mismo programa y explica las mezclas', () => {
   expect(() => requireSameProgram('a', 'a')).not.toThrow();

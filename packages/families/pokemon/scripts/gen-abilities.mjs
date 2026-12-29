@@ -1,9 +1,9 @@
-// Genera data/abilities-es.json (habilidades 1-164, hasta la 5.ª generación, en español) desde los CSV de PokeAPI.
+// Genera data/abilities-es.json (habilidades 1-188, hasta la 6.ª generación, en español) desde los CSV de PokeAPI.
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/ability_names.csv';
 const ES = '7';
-const MAX = 164;
+const MAX = 188;
 
 const csv = await (await fetch(URL)).text();
 const names = new Array(MAX + 1).fill('');

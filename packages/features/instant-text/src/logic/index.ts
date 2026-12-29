@@ -3,6 +3,7 @@
 import { type FeaturePlugin, isUnavailable, STORAGE, UI_BRIDGE } from '@ss-link/core';
 import { INSTANT_TEXT } from '@ss-link/family-pokemon';
 import type { InstantTextMsg, InstantTextRequest } from '../messages';
+import { texts } from '../texts';
 
 export const INSTANT_TEXT_ID = 'instant-text';
 /** Es del jugador, no de la partida: vale para todas. */
@@ -29,7 +30,7 @@ export const instantTextLogic: FeaturePlugin = {
     const engine = ctx.capabilities.get(INSTANT_TEXT);
     /** Null hasta que se elige, o se lee lo guardado. */
     let on: boolean | null = null;
-    let reason = isUnavailable(engine) ? 'Este juego no permite el texto instantáneo' : null;
+    let reason = isUnavailable(engine) ? texts[ctx.locale].unsupported : null;
     const post = () => ui.post({ on: on ?? false, reason });
 
     // Ajustes solo existe mientras está abierta: lo elegido lo guarda quien lo usa.

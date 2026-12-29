@@ -1,8 +1,12 @@
+import type { Locale } from '@ss-link/core';
 import type { BattleOptions, BattleResult, PlayerBattle, PlayerStatus, WirePokemon } from '@ss-link/family-pokemon';
+import { texts } from '../../texts';
+import { isMine } from '../language';
 import { type Acknowledgements, Fight } from './fight';
 import { type Action, type ChallengeMsg, optionsOf, parseChallenge, type Route, teamOf } from './wire';
 
 interface Deps {
+  locale: Locale;
   game: PlayerBattle;
   name(id: string): string;
   send(to: string, msg: ChallengeMsg): void;
@@ -59,7 +63,11 @@ export class Challenges {
   private revision = 0;
   private serial = 0;
 
-  constructor(private readonly deps: Deps) {}
+  private readonly t;
+
+  constructor(private readonly deps: Deps) {
+    this.t = texts[deps.locale].challenge.reasons;
+  }
 
   peers(players: { id: string; game: string }[]): void {
     for (const [id, peer] of this.known) {
@@ -77,12 +85,12 @@ export class Challenges {
 
   private status(): PlayerStatus {
     const s = this.deps.game.status();
-    return this.deps.duoBusy() ? { ...s, busy: 'En combate en pareja' } : s;
+    return this.deps.duoBusy() ? { ...s, busy: this.t.duo } : s;
   }
 
   private announce(id: string, peer: Peer, mine: PlayerStatus): void {
     const rival = this.current?.step === 'fighting' ? this.deps.name(this.current.peer) : null;
-    const busy = rival ? 'En combate con ' + rival : 'Ocupado con otro reto';
+    const busy = rival ? this.t.fighting(rival) : this.t.otherChallenge;
     const status = this.current && this.current.peer !== id ? { ...mine, busy } : mine;
     // Solo importa si puede jugar individual o doble. HG/SS puede estar leyendo
     // un Pokémon y alternar entre dos y tres aptos cada fotograma (40 mensajes/s por sala).
@@ -95,7 +103,7 @@ export class Challenges {
     peer.fewerSince = undefined;
     if (peer.sent?.rest === rest && peer.sent.fighters === fighters) return;
     peer.sent = { fighters, rest };
-    this.deps.send(id, { v: 1, t: 'ready', source: peer.session, you: id, revision: ++this.revision, status });
+    this.deps.send(id, { v: 1, t: 'ready', source: peer.session, you: id, revision: ++this.revision, status, ...(status.busy ? { lang: this.deps.locale } : {}) });
   }
 
   private hello(id: string, peer: Peer, msg: Ready): void {
@@ -140,14 +148,16 @@ export class Challenges {
   }
 
   reason(id: string, options?: BattleOptions): string | null {
-    if (this.current) return 'Ya hay un reto';
-    const theirs = this.known.get(id)?.hello?.status;
+    if (this.current) return this.t.pending;
+    const hello = this.known.get(id)?.hello;
+    const theirs = hello?.status;
     const mine = this.status();
-    if (!theirs || theirs.rules !== mine.rules || theirs.format !== mine.format) return 'Juego incompatible o sin anuncio';
-    if (mine.busy || theirs.busy) return mine.busy ?? theirs.busy;
-    if (!enough(mine, options) || !enough(theirs, options)) return 'Faltan Pokémon para combatir';
+    if (!theirs || theirs.rules !== mine.rules || theirs.format !== mine.format) return this.t.incompatible;
+    if (mine.busy) return mine.busy;
+    if (theirs.busy) return isMine(hello?.lang, this.deps.locale) ? theirs.busy : this.t.busy(this.deps.name(id));
+    if (!enough(mine, options) || !enough(theirs, options)) return this.t.fewPokemon;
     const max = Math.min(mine.money, theirs.money);
-    if (options && !validWager(options.wager, max)) return 'Apuesta no disponible';
+    if (options && !validWager(options.wager, max)) return this.t.badWager;
     return null;
   }
 

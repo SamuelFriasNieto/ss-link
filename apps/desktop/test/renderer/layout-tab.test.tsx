@@ -12,7 +12,7 @@ function show(over: Partial<Settings> = {}) {
   function Host() {
     const [settings, set] = useState<Settings>({ ...DEFAULTS, ...over });
     latest = settings;
-    return <LayoutTab settings={settings} onChange={(patch) => set((s) => ({ ...s, ...patch }))} />;
+    return <LayoutTab locale="es" settings={settings} onChange={(patch) => set((s) => ({ ...s, ...patch }))} />;
   }
   render(<Host />);
   return () => latest;

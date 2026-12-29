@@ -21,6 +21,8 @@ beforeEach(() => {
     catalog: async () => ({games:[],entries:[]}), preview: async () => null,
       accept: async () => null, remove: async () => {}, path: async () => '',
     },
+    language: { choice: null, locale: 'es' },
+    setLanguage: async () => ({ choice: null, locale: 'es' }),
     changeGame: async () => {},
     loadRom: async () => 'rom-1',
     onEngineCrashed: (cb) => void (crashed = cb),
@@ -28,6 +30,7 @@ beforeEach(() => {
     appInfo: async () => ({ version: '0.3.0', roomsUrl: null, joinRoom: null, speed: devSpeed }),
     onUpdateReady: () => {},
     openUpdateNews: async () => {},
+    openDiscord: async () => {},
     restartToUpdate: async () => {},
   };
   window.sslink = api;
@@ -246,6 +249,21 @@ describe('pantallas', () => {
     press('KeyX');
     expect(first.sent('input')).toEqual([]);
     expect(second.sent('input')).toHaveLength(1);
+  });
+
+  test('con una consola con joystick, sus teclas y su táctil llegan al motor', async () => {
+    const e = await playing(
+      sessionOf({
+        stick: true,
+        screens: [
+          { x: 0, y: 0, width: 400, height: 240, touch: false },
+          { x: 40, y: 240, width: 320, height: 240, touch: true },
+        ],
+      }),
+    );
+    press('KeyI');
+    expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 0, stick: { x: 0, y: -0x7fff } } });
+    expect(canvases().map((c) => [c.width, c.height])).toEqual([[400, 240], [320, 240]]);
   });
 
   test('una consola de una pantalla no ofrece disposiciones', async () => {
@@ -591,6 +609,27 @@ describe('controles', () => {
     expect(panel).not.toContain('F:/');
   });
 
+  test('con un diálogo de una funcionalidad, el mando no llega al juego', async () => {
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'Mando', buttons, axes: [0, 0, 0, 0] }] });
+    const dialog = document.createElement('div');
+    dialog.className = 'modal';
+    dialog.dataset.pad = '';
+    try {
+      const { refresh } = fakeScreen();
+      const e = await playing();
+      document.body.append(dialog);
+      act(() => refresh());
+      const before = e.sent('input').length;
+      buttons[1] = { pressed: true, value: 1 };
+      act(() => refresh());
+      expect(e.sent('input')).toHaveLength(before);
+    } finally {
+      dialog.remove();
+      delete (navigator as { getGamepads?: unknown }).getGamepads;
+    }
+  });
+
   test('el mando llega al juego, y sus atajos a la app', async () => {
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
     Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ id: 'Mando', buttons, axes: [0, 0, 0, 0] }] });
@@ -675,6 +714,14 @@ describe('panorámica (ADR 0064)', () => {
     expect(sides()).toBeNull();
     expect(box(canvases()[0])).toEqual(['244px', '0px', '512px', '384px']);
     expect(screen.getByText('Este juego no la admite.')).toBeTruthy();
+  });
+
+  test('en una consola que ya tiene la pantalla ancha, se dice que no hace falta', async () => {
+    await playing(sessionOf({ screens: [{ x: 0, y: 0, width: 400, height: 240, touch: false }, { x: 40, y: 240, width: 320, height: 240, touch: true }] }));
+    pickWide('16:9');
+    expect(sides()).toBeNull();
+    expect(screen.queryByText('Este juego no la admite.')).toBeNull();
+    expect(screen.getByText('Este juego ya se ve en panorámica: no hace falta.')).toBeTruthy();
   });
 });
 

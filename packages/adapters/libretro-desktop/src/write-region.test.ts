@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { offsetInRegion } from './emulator';
+import { offsetInRegion } from './game-memory';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 

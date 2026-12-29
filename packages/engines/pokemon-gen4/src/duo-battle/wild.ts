@@ -1,4 +1,4 @@
-// El segundo salvaje de los salvajes en pareja (ADR 0050, decisión de #61): como LinkCable, de la tabla de encuentros del
+// El segundo salvaje de los salvajes en pareja (ADR 0050, decisión de #61): sale de la tabla de encuentros del
 // mapa que el juego tiene cargada, del grupo del primero y con sus probabilidades. No sigue Sincronía, Gran Encanto, Imán,
 // Electricidad Estática ni los sonidos de la radio. La forma de la tabla es de cada juego (`encounters.ts` y
 // `sinnoh-table.ts`): aquí llegan ya sus huecos.

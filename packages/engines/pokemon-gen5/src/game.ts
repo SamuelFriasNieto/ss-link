@@ -10,6 +10,8 @@ export const games: readonly EngineGame[] = [
   { id: 'white', name: 'Pokémon Blanco', prefixes: ['IRA'], coverUrl: covers + '9/99/latest/20260102105819/Pokémon_Edición_Blanca.png' },
 ];
 
+const pocket = (p: { at: string; slots: number }) => ({ at: hex(p.at, 'story.bag'), slots: p.slots });
+
 /** Los datos del programa de Blanco y Negro. */
 export const program = {
   world: bw.world,
@@ -27,11 +29,65 @@ export const program = {
     outbreak: hex(bw.save.outbreak, 'save.outbreak'),
     /** Los pasos que le quedan al Repelente. */
     repel: hex(bw.save.repel, 'save.repel'),
+    money: hex(bw.save.money, 'save.money'),
+    /** Lo que ocupa sin el pie, que es solo del cartucho. */
+    size: hex(bw.cartridge.footer.at, 'cartridge.footer.at'),
+  },
+  /** Las dos copias de la partida en el cartucho: el pie de cada una y los bloques que se leen, con su puesto en la tabla de sumas. */
+  cartridge: {
+    copies: [0, hex(bw.cartridge.second, 'cartridge.second')],
+    copySize: hex(bw.cartridge.copySize, 'cartridge.copySize'),
+    footer: {
+      at: hex(bw.cartridge.footer.at, 'cartridge.footer.at'),
+      sums: hex(bw.cartridge.footer.sums, 'cartridge.footer.sums'),
+      count: hex(bw.cartridge.footer.count, 'cartridge.footer.count'),
+      length: hex(bw.cartridge.footer.length, 'cartridge.footer.length'),
+      crc: hex(bw.cartridge.footer.crc, 'cartridge.footer.crc'),
+    },
+    blocks: bw.cartridge.blocks.map((b) => ({ index: b.index, at: hex(b.at, 'cartridge.blocks'), size: hex(b.size, 'cartridge.blocks') })),
+  },
+  /** La historia: dónde está cada dato dentro de la partida. */
+  story: {
+    /** Cuál es, para la red: las dos ediciones, la misma. */
+    id: bw.story.id,
+    /** Qué número lleva la partida de cada edición. */
+    editions: bw.story.editions as Readonly<Record<number, string | undefined>>,
+    /** La marca de vencido de un entrenador es esta más su número. */
+    trainerFlag: bw.story.trainerFlag,
+    badges: hex(bw.story.badges, 'story.badges'),
+    profile: {
+      name: hex(bw.story.profile.name, 'story.profile.name'),
+      nameChars: bw.story.profile.nameChars,
+      trainerId: hex(bw.story.profile.trainerId, 'story.profile.trainerId'),
+      edition: hex(bw.story.profile.edition, 'story.profile.edition'),
+    },
+    /** De la tarjeta de entrenador: la fecha de cada medalla, cuándo fue la última y cuánto brilla cada una. */
+    card: {
+      at: hex(bw.story.card.at, 'story.card.at'),
+      size: bw.story.card.size,
+      dates: hex(bw.story.card.dates, 'story.card.dates'),
+      last: hex(bw.story.card.last, 'story.card.last'),
+      shine: hex(bw.story.card.shine, 'story.card.shine'),
+      newShine: bw.story.card.newShine,
+    },
+    /** Las variables llegan hasta las marcas (`save.flags`). */
+    vars: { at: hex(bw.story.vars.at, 'story.vars.at'), first: bw.story.vars.first },
+    /** Los bolsillos. Cada hueco: el objeto y cuántos hay. */
+    bag: {
+      at: hex(bw.story.bag.items.at, 'story.bag.items'),
+      items: pocket(bw.story.bag.items),
+      key: pocket(bw.story.bag.key),
+      machines: pocket(bw.story.bag.machines),
+      medicine: pocket(bw.story.bag.medicine),
+      berries: pocket(bw.story.bag.berries),
+    },
   },
   /** La posición en vivo, en lo que señala `gamePointer`. */
   location: hex(bw.location, 'location'),
   /** El puntero al mapa en marcha (`fieldmap.c`), en lo que señala `gamePointer`. Nulo si no lo hay. */
   field: hex(bw.field, 'field'),
+  /** Allí mismo, el puntero a la pantalla en marcha: el mapa, un combate… */
+  screen: hex(bw.screen, 'screen'),
   /** El puntero a la cámara, en el mapa en marcha. */
   fieldCamera: hex(bw.fieldCamera, 'fieldCamera'),
   /** En lo que señala `gamePointer`, el puntero a los datos de la partida en marcha; en ellos, la estación (0, primavera). */
@@ -39,6 +95,10 @@ export const program = {
   season: hex(bw.season, 'season'),
   /** También en ellos: la tabla de salvajes del mapa, como en la ROM. */
   wildTable: hex(bw.wildTable, 'wildTable'),
+  /** El trozo de código que lleva el combate. */
+  battleOverlay: bw.battleOverlay,
+  /** El que lleva los eventos del mapa, y entre ellos el que empieza un combate. */
+  eventOverlay: bw.eventOverlay,
   /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
   map: {
     event: hex(bw.map.event, 'map.event'),
@@ -62,7 +122,7 @@ export const program = {
   outbreaks: bw.outbreaks,
   /** Los paquetes de la ROM. */
   archives: bw.archives,
-  /** Los archivos de guiones de los objetos del suelo y de los ocultos, los guiones comunes que dan uno y cuántas marcas hay. */
+  /** Los archivos de guiones de los objetos del suelo y de los ocultos, los guiones comunes que dan uno, el que además lo apunta con la marca que recibe (`giveOnce`) y cuántas marcas hay. */
   items: bw.items,
   /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */
   texts: bw.texts,

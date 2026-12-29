@@ -1,16 +1,13 @@
 // El repelente constante en Blanco y Negro (ADR 0065): dónde está cada dato que cambia el de la familia.
-import type { Memory, RomReader } from '@ss-link/core';
+import type { Locale, Memory, RomReader } from '@ss-link/core';
 import { GameRepel } from '@ss-link/family-pokemon';
 import { program } from './game';
 import type { LiveMap } from './overworld/overworld';
 import { memoryReader, saveIn } from './readers';
 import { perMap, romStore } from './rom-files';
 import type { GameVersion } from './versions';
-import { TABLE } from './wild/table';
+import { LOADED, TABLE } from './wild/table';
 import { openZones } from './zones';
-
-/** En la memoria, el byte del sitio lleva además si hay una tabla cargada. */
-const LOADED = 0x80;
 
 const SHAPE = {
   size: TABLE.size,
@@ -20,7 +17,7 @@ const SHAPE = {
   same: Array.from({ length: TABLE.size - TABLE.slots }, (_, i) => TABLE.slots + i),
 };
 
-export function gameRepel({ memory, region }: { memory: Memory; region: string }, version: GameVersion, live: LiveMap, rom: RomReader | undefined): GameRepel {
+export function gameRepel(locale: Locale, { memory, region }: { memory: Memory; region: string }, version: GameVersion, live: LiveMap, rom: RomReader | undefined): GameRepel {
   const { bytes, u32 } = memoryReader(memory, region);
   const store = rom && romStore(rom);
   /** Las de un mapa: una, o una por estación. En las dos ROM, dos estaciones con los mismos huecos tienen las mismas tasas: basta con comparar los huecos. */
@@ -30,6 +27,7 @@ export function gameRepel({ memory, region }: { memory: Memory; region: string }
     return file ? Array.from({ length: Math.floor(file.length / TABLE.size) }, (_, i) => file.subarray(i * TABLE.size, (i + 1) * TABLE.size)) : null;
   });
   return new GameRepel(SHAPE, {
+    locale,
     read: bytes,
     write: (address, data) => memory.write(region, address, data),
     unknown: live.unknown,

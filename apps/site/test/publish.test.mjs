@@ -22,7 +22,7 @@ test('sube a su proyecto la página entera, y después no deja nada', async () =
   await publish({ mediaDir, upload });
   expect(upload).toHaveBeenCalledTimes(1);
   expect(seen.project).toBe(PROJECT);
-  expect(seen.files).toEqual(expect.arrayContaining(['index.html', 'site.js', 'style.css', 'fonts']));
+  expect(seen.files).toEqual(expect.arrayContaining(['index.html', 'es', 'site.js', 'style.css', 'fonts']));
   expect(seen.media).toEqual([...media].sort());
   // el mapa del código lleva las carpetas del equipo de quien publica
   expect(seen.files).not.toContain('site.js.map');
@@ -32,6 +32,7 @@ test('sube a su proyecto la página entera, y después no deja nada', async () =
 
 test('la dirección de la página es la del proyecto al que se sube', () => {
   expect(readFileSync('src/index.html', 'utf8')).toContain(`<link rel="canonical" href="https://${PROJECT}.vercel.app/">`);
+  expect(readFileSync('src/es/index.html', 'utf8')).toContain(`<link rel="canonical" href="https://${PROJECT}.vercel.app/es/">`);
 });
 
 test('si falta un archivo, no publica y dice cuál', async () => {

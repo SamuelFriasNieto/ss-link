@@ -4,8 +4,7 @@
 // mientras pinte letras. Lo demás lo sigue haciendo el juego con la última respuesta.
 // El bloque lee un dato: a cero, hace lo mismo que el original.
 import { MemoryView, type MemoryPiece } from '@ss-link/core';
-import { assemble, CodeFinder, type Overlay } from '@ss-link/system-nds';
-import { callTo } from '../exp-share/code';
+import { assemble, callTo, CodeFinder, type Overlay } from '@ss-link/system-nds';
 import { type Alternative, findAlternative } from '../patterns';
 
 export const BLOCK_SIZE = 0x80;

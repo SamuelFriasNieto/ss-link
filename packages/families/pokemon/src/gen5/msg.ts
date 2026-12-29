@@ -8,16 +8,16 @@ const ENTRY = 8;
 const TERMINATOR = 0xffff;
 
 /**
- * Los textos de la primera sección, en su orden (las listas solo tienen esa); null si no es un archivo de textos o no
- * cuadra. No rellena huecos.
+ * Las letras de cada texto de la primera sección, en su orden (las listas solo tienen esa); null si no es un archivo de textos
+ * o no cuadra. `end`: con lo que acaba cada uno, que es lo que cambia en la 6.ª generación.
  */
-export function decodeMessages5(bytes: Uint8Array): string[] | null {
+export function readMessages(bytes: Uint8Array, end: number): Uint16Array[] | null {
   if (bytes.length < HEADER + 4) return null;
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const count = dv.getUint16(2, true);
   const section = dv.getUint32(HEADER, true);
   if (dv.getUint16(0, true) === 0 || section + 4 + count * ENTRY > bytes.length) return null;
-  const texts: string[] = [];
+  const texts: Uint16Array[] = [];
   for (let i = 0; i < count; i++) {
     const entry = section + 4 + i * ENTRY;
     const at = section + dv.getUint32(entry, true);
@@ -30,8 +30,11 @@ export function decodeMessages5(bytes: Uint8Array): string[] | null {
       key = ((key << 3) | (key >>> 13)) & 0xffff;
     }
     // Cada texto acaba en su marca: si no sale, la clave no es esta y lo demás sería basura.
-    if (units[length - 1] !== TERMINATOR) return null;
-    texts.push(decodeText5(units));
+    if (units[length - 1] !== end) return null;
+    texts.push(units);
   }
   return texts;
 }
+
+/** Los textos de un archivo; null si no lo es o no cuadra. No rellena huecos. */
+export const decodeMessages5 = (bytes: Uint8Array): string[] | null => readMessages(bytes, TERMINATOR)?.map(decodeText5) ?? null;

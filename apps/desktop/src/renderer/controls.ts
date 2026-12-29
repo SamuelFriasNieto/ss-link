@@ -1,21 +1,25 @@
-// Qué tecla y qué botón del mando hacen cada cosa: los botones de la DS y los atajos de la app. Se recuerda entre
+// Qué tecla y qué botón del mando hacen cada cosa: los botones de la consola y los atajos de la app. Se recuerda entre
 // sesiones, para todos los juegos.
 
 /** Botones libretro (bit de `InputState.buttons`). */
 export const JOYPAD = { B: 0, Y: 1, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, X: 9, L: 10, R: 11 } as const;
 
-export const DS_BUTTONS = ['a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'up', 'down', 'left', 'right'] as const;
+/** Los de la DS, que son también los de la 3DS. */
+export const CONSOLE_BUTTONS = ['a', 'b', 'x', 'y', 'l', 'r', 'start', 'select', 'up', 'down', 'left', 'right'] as const;
 /** Los emotes de los amigos en el mapa (ADR 0048), del 1 al 8. En el mando van con el stick derecho, en `gamepad.ts`. */
 export const EMOTE_SHORTCUTS = ['emote1', 'emote2', 'emote3', 'emote4', 'emote5', 'emote6', 'emote7', 'emote8'] as const;
 export const APP_SHORTCUTS = ['slower', 'faster', 'swap', ...EMOTE_SHORTCUTS] as const;
-export type DsButton = (typeof DS_BUTTONS)[number];
+export type ConsoleButton = (typeof CONSOLE_BUTTONS)[number];
+/** El joystick de la consola que lo tenga, con teclas (ADR 0076). En el mando es siempre el stick izquierdo. */
+export const STICK_DIRECTIONS = ['stickUp', 'stickDown', 'stickLeft', 'stickRight'] as const;
 export type AppShortcut = (typeof APP_SHORTCUTS)[number];
+export type StickDirection = (typeof STICK_DIRECTIONS)[number];
 export type EmoteShortcut = (typeof EMOTE_SHORTCUTS)[number];
-export type Action = DsButton | AppShortcut;
+export type Action = ConsoleButton | AppShortcut | StickDirection;
 /** En el orden de Ajustes → Controles. Si al leer dos acciones comparten tecla, se la queda la primera. */
-export const ACTIONS: readonly Action[] = [...DS_BUTTONS, ...APP_SHORTCUTS];
+export const ACTIONS: readonly Action[] = [...CONSOLE_BUTTONS, ...APP_SHORTCUTS, ...STICK_DIRECTIONS];
 
-export const BUTTON_BIT: Record<DsButton, number> = {
+export const BUTTON_BIT: Record<ConsoleButton, number> = {
   a: JOYPAD.A,
   b: JOYPAD.B,
   x: JOYPAD.X,
@@ -58,6 +62,10 @@ export const DEFAULT_CONTROLS: Controls = {
     faster: 'Period',
     swap: 'KeyE',
     ...(Object.fromEntries(EMOTE_SHORTCUTS.map((e, i) => [e, `Digit${i + 1}`])) as Record<EmoteShortcut, string>),
+    stickUp: 'KeyI',
+    stickDown: 'KeyK',
+    stickLeft: 'KeyJ',
+    stickRight: 'KeyL',
   },
   gamepad: {
     a: 1,
@@ -76,6 +84,10 @@ export const DEFAULT_CONTROLS: Controls = {
     faster: 7,
     swap: 11,
     ...(Object.fromEntries(EMOTE_SHORTCUTS.map((e) => [e, null])) as Record<EmoteShortcut, null>),
+    stickUp: null,
+    stickDown: null,
+    stickLeft: null,
+    stickRight: null,
   },
 };
 
@@ -137,7 +149,7 @@ export function saveControls(store: Pick<Storage, 'setItem'>, controls: Controls
   }
 }
 
-/** Tecla o botón → bit libretro, solo de los botones de la DS que tienen algo asignado. */
-export function dsBits<C extends string | number>(map: Record<Action, C | null>): Map<C, number> {
-  return new Map(DS_BUTTONS.flatMap((b) => (map[b] === null ? [] : [[map[b] as C, BUTTON_BIT[b]] as [C, number]])));
+/** Tecla o botón → bit libretro, solo de los botones de la consola que tienen algo asignado. */
+export function buttonBits<C extends string | number>(map: Record<Action, C | null>): Map<C, number> {
+  return new Map(CONSOLE_BUTTONS.flatMap((b) => (map[b] === null ? [] : [[map[b] as C, BUTTON_BIT[b]] as [C, number]])));
 }

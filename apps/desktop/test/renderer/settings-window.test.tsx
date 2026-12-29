@@ -8,7 +8,7 @@ afterEach(cleanup);
 function show(start?: string) {
   const onClose = vi.fn();
   render(
-    <SettingsWindow
+    <SettingsWindow locale="es"
       tabs={[
         { id: 'one', label: 'Una', content: <p>contenido uno</p> },
         { id: 'two', label: 'Dos', content: <p>contenido dos</p> },

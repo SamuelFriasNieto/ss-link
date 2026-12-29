@@ -2,7 +2,7 @@
 // los vuelve a pedir si se monta otra vez), y la lógica contesta cada uno una sola vez: los píxeles no van con el equipo.
 import { isUnavailable, type Unavailable } from '@ss-link/core';
 import type { MonLook, Sprite, SpriteReader } from './capabilities';
-import { MAX_SPECIES_GEN5 } from './gen5/pk5';
+import { MAX_SPECIES_GEN6 } from './gen6/pk6';
 import type { PartyMon } from './mon';
 import type { WirePartyMon } from './wire';
 
@@ -23,16 +23,18 @@ export interface SpriteMsg {
   sprite: Sprite | null;
 }
 
-/** Las especies con un icono para la hembra: Unfezant, Frillish y Jellicent. */
-const FEMALE_ICONS: readonly number[] = [521, 592, 593];
-/** De cada una de ellas, la mitad son hembra: las del byte bajo del PID por debajo de este número. */
+/** Las especies con un icono para la hembra: Unfezant, Frillish, Jellicent y, en la 6.ª generación, Pyroar. */
+const FEMALE_ICONS: readonly number[] = [521, 592, 593, 668];
+/** De cada una de las tres primeras, la mitad son hembra: las del byte bajo del PID por debajo de este número. */
 const HALF = 0x7f;
 
 /** Cómo se ve un Pokémon propio, o el de un amigo: lo que no diga (una versión anterior de la app) es lo normal. */
 export function lookOf(mon: PartyMon | WirePartyMon): MonLook {
   const form = 'form' in mon ? mon.form : (mon.details?.form ?? 0);
   const egg = mon.egg === true;
-  const female = !egg && FEMALE_ICONS.includes(mon.species) && (mon.pid & 0xff) < HALF;
+  // En la 6.ª generación el PID no lo dice, y el de un amigo tampoco: sale con el normal.
+  const isFemale = mon.generation === 6 ? 'female' in mon && mon.female === true : (mon.pid & 0xff) < HALF;
+  const female = !egg && FEMALE_ICONS.includes(mon.species) && isFemale;
   return { species: mon.species, form, egg, ...(female ? { female } : {}) };
 }
 
@@ -43,7 +45,7 @@ const within = (x: unknown, min: number, max: number) => Number.isInteger(x) && 
 function isLook(x: unknown): x is MonLook {
   if (typeof x !== 'object' || x === null) return false;
   const l = x as Record<string, unknown>;
-  return within(l.species, 1, MAX_SPECIES_GEN5) && within(l.form, 0, FORM_MAX) && typeof l.egg === 'boolean' && (l.female === undefined || l.female === true);
+  return within(l.species, 1, MAX_SPECIES_GEN6) && within(l.form, 0, FORM_MAX) && typeof l.egg === 'boolean' && (l.female === undefined || l.female === true);
 }
 
 /** Contesta una petición de la interfaz. Lo que no hay o falla se contesta también (null): nadie se queda esperando. */

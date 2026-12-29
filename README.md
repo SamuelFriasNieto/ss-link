@@ -4,7 +4,7 @@
 
 [![Two ss-link windows, Leo's and Ana's, showing the same moment in both games](https://ss-link-app.vercel.app/media/share.jpg)](https://ss-link-app.vercel.app/)
 
-**[See it in action](https://ss-link-app.vercel.app/)** · **[Download for Windows](https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe)** · **[How to play](docs/playing.md)**
+**[See it in action](https://ss-link-app.vercel.app/)** · **[Download for Windows](https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe)** · **[How to play](docs/playing.md)** · **[Discord](https://ss-link-app.vercel.app/discord)**
 
 - **See each other on the map.** Join the same room with a code, up to eight players, and your friends walk around in your game.
 - **Battle together.** When a trainer challenges your partner, you can jump in and fight the battle as a team. You can also battle each other.
@@ -12,15 +12,15 @@
 - **The guide is built in.** Which wild Pokémon and items are nearby, what each Pokémon will learn, and who you are up against.
 - **Plus what you expect from a good emulator:** speed from 0.5× to 5×, save states, controller support, widescreen and eight themes.
 
-It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond and Pearl, and is starting to work with Black and White. You need your own ROM: there are none here, and we won't tell you where to get one. This is a fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
+It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond and Pearl, and with the Spanish versions of Black and White. **Pokémon X and Y** (3DS) are just starting: you can play, save and share a room where you see each other on the map, with each other's team and location, play the story as partners, battle trainers together, heal your team, keep wild Pokémon away and get instant text, and [the rest is on its way](docs/playing.md#pokemon-x-and-y). You need your own ROM: there are none here, and we won't tell you where to get one. This is a fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
 
-**The app and the website are only in Spanish for now.** We want to translate them, and [you can help](https://github.com/SamuelFriasNieto/ss-link/issues/354). Your game can be in another language.
+**The app and the website are in English and Spanish.** The app follows your system's language, and you can change it in **Settings → Appearance**. If you'd like to add another one, [you can help](CONTRIBUTING.md). Your game can be in a different language.
 
 <a id="instalar"></a>
 
 ## Install
 
-For 64-bit Windows 10 or 11. All you need is your own ROM.
+For 64-bit Windows 10 or 11. All you need is your own ROM. Pokémon X and Y also need a graphics card, or integrated graphics, with Vulkan 1.1 and up-to-date drivers.
 
 1. Download `ss-link-Setup.exe` from the [latest release](https://github.com/SamuelFriasNieto/ss-link/releases/latest) and open it.
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed: click **More info → Run anyway**.
@@ -31,6 +31,14 @@ If Windows blocks it without giving you that option, you have *Smart App Control
 **New versions** download by themselves. When one is ready, the app tells you and uses it the next time you open it, or right away with **Reiniciar ahora** (restart now). Save inside the game first: anything not saved there is lost, just like turning off the console.
 
 **Uninstalling** (Settings → Apps) removes the app but keeps your saves in `%APPDATA%\ss-link\`. Some app files may be left in `%LOCALAPPDATA%\sslink\`; you can delete that folder, there are no saves in it.
+
+## What the app sends
+
+Each time you open a game, the installed app sends an anonymous notice to [PostHog](https://posthog.com), on servers in the EU, so we know how many people play and which games. It says which game it is, the app version and whether it's the first one that day. It has no name and no identifier that could tell one player from another, your IP address isn't stored, and nothing from your ROM or your save is sent. The rooms server only reports how many players and rooms there are and how busy it is, never codes, names or messages. There is no setting to turn this off. An app you build yourself sends nothing.
+
+## Found a bug?
+
+ss-link is in open beta, so expect some. Tell us on [Discord](https://ss-link-app.vercel.app/discord) or with [a GitHub form](https://github.com/SamuelFriasNieto/ss-link/issues/new/choose), and include what **Settings → Diagnostics → Copy** gives you. Don't share ROMs or saves.
 
 ## Contribute
 
@@ -48,7 +56,7 @@ Every bit helps: testing your version of the game, translating or coding. [`CONT
 ```bash
 npm i -g pnpm      # once, if you don't have pnpm
 pnpm install       # also installs the git pre-commit and pre-push hooks
-pnpm fetch-core    # downloads the melonDS DS core to cores/ (pinned version, ADR 0016). To build your own: tools/core/melonds/LEEME.md
+pnpm fetch-core    # downloads the emulator cores (melonDS DS and Azahar) to cores/ (pinned versions, ADR 0016). To build your own: tools/core/*/LEEME.md
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
@@ -58,25 +66,29 @@ To open the app: `pnpm --filter @ss-link/desktop start`. To test it without clic
 
 ## Project structure
 
-It's an Electron app with a hexagonal, plugin-based architecture: games, consoles and features can be added without touching the core. The emulator is melonDS DS, a libretro core.
+It's an Electron app with a hexagonal, plugin-based architecture: games, consoles and features can be added without touching the core. The emulators are libretro cores: melonDS DS for the DS and Azahar for the 3DS.
 
 ```
 packages/
   core/                      the core: ports, capabilities, events, session (knows nothing about games)
   systems/nds/               Nintendo DS: memory map, ROM header and its files
+  systems/3ds/               Nintendo 3DS: screens, memory, ROM header and its files
   families/pokemon/          what all Pokémon games share: capabilities, Gen 4 codecs, network format
   engines/pokemon-gen4/      HeartGold/SoulSilver, Platinum and Diamond/Pearl: code + versions/*.json (data for each version)
-  engines/pokemon-gen5/      Black/White: friends on the map, and what the app reads: team, position, Pokédex, names, icons, level-up moves, the current battle, wild Pokémon and map items; widescreen and instant text
+  engines/pokemon-gen5/      Black/White: friends on the map, the shared story, battles with a partner and against each other, experience sharing and the level cap, and what the app reads: team, position, Pokédex, names, icons, level-up moves, the current battle, wild Pokémon and map items; widescreen and instant text
+  engines/pokemon-gen6/      X/Y: your live team and position, names, icons, wild Pokémon, map items, friends on the map, shared story, trainer battles with a partner, healing, Repel and instant text
   features/status-panel/     your team, with the icons from your ROM (engine logic + React UI)
   features/friend-panel/     friends panel: the teams of the other players in the room, and your partner
   features/friends-on-map/   the other players in the room, walking around in your game
   features/exp-share/        experience for the Pokémon that don't battle
   features/instant-text/     game messages shown at once instead of letter by letter
+  features/rematch/          battle Trainers and Gym Leaders you have already beaten again
   adapters/                  libretro-desktop, storage-fs, ui-bridge-electron, network-websocket (rooms)
 apps/desktop/                the Electron app (composition root: src/plugins.ts)
 apps/rooms-server/           rooms server: Cloudflare (Workers + Durable Objects) and local Node
 apps/site/                   the public website: one static page, no framework
 tools/                       layer rules, harness gate, pinned core, next release number, ADRs, two copies of the app for multiplayer testing, memory research
+videos/                      videos for social media, made with Remotion (own dependencies, not part of the app)
 docs/adr/                    architecture decisions
 ```
 

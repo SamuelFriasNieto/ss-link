@@ -1,5 +1,7 @@
 // Preload de la ventana (aislada, sin Node): solo expone lo mínimo y reenvía el canal del motor.
+import type { Locale } from '@ss-link/core';
 import { contextBridge, ipcRenderer } from 'electron';
+import type { LanguageState } from '../locale';
 
 export interface RomRow {
   id: string;
@@ -24,6 +26,10 @@ export interface LibraryApi {
 
 export interface SslinkApi {
   library: LibraryApi;
+  /** El idioma al abrir la ventana (ADR 0075). */
+  language: LanguageState;
+  /** Elige el idioma (null: como el sistema), y lo recuerda. */
+  setLanguage(choice: Locale | null): Promise<LanguageState>;
   changeGame(): Promise<void>;
   /** Abre el juego a esa resolución (una de `RESOLUTIONS`). Devuelve su id en la biblioteca. */
   loadRom(path: string, resolution: number): Promise<string>;
@@ -35,6 +41,8 @@ export interface SslinkApi {
   onUpdateReady(cb: (version: string) => void): void;
   /** Abre en el navegador la página de la versión lista (la dirección la pone el proceso principal). */
   openUpdateNews(): Promise<void>;
+  /** Abre en el navegador la invitación al Discord, donde se cuentan los fallos. */
+  openDiscord(): Promise<void>;
   /** Guarda la partida, cierra y abre la versión nueva. Con un juego abierto, antes pregunta. */
   restartToUpdate(): Promise<void>;
 }
@@ -48,6 +56,8 @@ const api: SslinkApi = {
     remove: (id) => ipcRenderer.invoke('remove-rom', id),
     path: (id) => ipcRenderer.invoke('library-path', id),
   },
+  language: ipcRenderer.sendSync('language'),
+  setLanguage: (choice) => ipcRenderer.invoke('set-language', choice),
   changeGame: () => ipcRenderer.invoke('change-game'),
   loadRom: (path, resolution) => ipcRenderer.invoke('load-rom', path, resolution),
   onEngineCrashed: (cb) => void ipcRenderer.on('engine-crashed', (_e, code: number) => cb(code)),
@@ -55,6 +65,7 @@ const api: SslinkApi = {
   appInfo: () => ipcRenderer.invoke('app-info'),
   onUpdateReady: (cb) => void ipcRenderer.on('update-ready', (_e, version: string) => cb(version)),
   openUpdateNews: () => ipcRenderer.invoke('update-news'),
+  openDiscord: () => ipcRenderer.invoke('open-discord'),
   restartToUpdate: () => ipcRenderer.invoke('update-restart'),
 };
 

@@ -16,16 +16,18 @@ Ahí, **apagar es poner a cero el dato que lee el bloque**, como en el reparto d
 
 **En la 5.ª generación no hace falta bloque.** La tarea del texto ya sabe pintar varias letras por fotograma, y dentro de esa vuelta respeta el botón, las pausas y los avisos. Se cambian tres órdenes suyas: las dos que leen cuántas letras tocan (ahora, 255) y la que apunta la espera tras cada letra (ahora, nada). Apagar es devolver las del juego. No gasta memoria libre, así que tampoco dice cuál lo está en esos juegos.
 
+**En la 6.ª generación tampoco.** X e Y ya saben repetir letras en un mismo fotograma, y esa vuelta se para con el botón y las pausas. Se cambian dos órdenes: la que mira si ha pasado la espera (ahora, siempre) y la que lee cuántas letras tocan (ahora, 255). Los carteles ya salían de golpe.
+
 **Se pone con `writeCode`** (ADR 0037), porque es código fijo que el juego ya ha ejecutado: una pausa al encenderlo, o al cargar un estado que no lo traiga. En cada fotograma solo se mira que siga ahí.
 
-**La función se busca por su huella en la ROM**, sin datos de la versión. En la 4.ª generación hay dos, porque la estructura del texto cambia en Diamante y Perla.
+**La función se busca por su huella en la ROM**, sin datos de la versión; en la 6.ª generación, en la memoria, porque en la ROM el programa va comprimido. En la 4.ª generación hay dos, porque la estructura del texto cambia en Diamante y Perla.
 
 ## Alternativas consideradas
 
 - **Poner la velocidad del texto en las opciones de la partida:** sigue siendo letra a letra, y acabaría en el `.sav`.
 - **Quitar solo la espera entre letras:** es la velocidad «rápida».
 - **Usar el modo del juego que pinta de golpe** (`TEXT_SPEED_INSTANT`): no crea la tarea del texto, así que no espera al botón ni respeta las pausas.
-- **Cambiar los saltos de `RunTextPrinter` sin bloque propio** en la 4.ª generación, como LinkCable: no necesita memoria libre, pero por cómo quedan los saltos se perderían los avisos que lanzan sonidos, y copia la ventana a la pantalla con cada letra.
+- **Cambiar los saltos de `RunTextPrinter` sin bloque propio** en la 4.ª generación: no necesita memoria libre, pero por cómo quedan los saltos se perderían los avisos que lanzan sonidos, y copia la ventana a la pantalla con cada letra.
 
 ## Consecuencias
 

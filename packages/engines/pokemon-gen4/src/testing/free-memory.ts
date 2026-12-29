@@ -6,6 +6,7 @@ import { watchField } from '../overworld/field-watch';
 import { CODE_PART } from '../overworld/game-code';
 import { CALLER_SIZE, freeMemory, GameCaller } from '@ss-link/system-nds';
 import { searchBlock } from '../save-block';
+import { texts } from '../texts';
 
 /** `MapObject_GetID`: contesta el número de un personaje. Solo lee, y son dos órdenes que salen muchas veces: vale cualquiera. */
 const GET_ID = 0x47706880; // ldr r0, [r0, #8]; bx lr
@@ -40,7 +41,7 @@ export function freeProbe(memory: Memory, region: string, program: MapProgram, f
     unbeat(trainer: number) {
       const { varsFlags, trainerFlagBase, saveLayout } = program;
       const view = memory.read(region);
-      const block = view && searchBlock(saveLayout)(view);
+      const block = view && searchBlock(saveLayout, texts.es)(view);
       if (typeof block !== 'number' || !varsFlags || trainerFlagBase === undefined) throw new Error('No se encuentra la partida');
       const flag = trainerFlagBase + trainer;
       const at = block + varsFlags.at + varsFlags.vars * 2 + (flag >> 3);

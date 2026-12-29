@@ -1,0 +1,151 @@
+# El núcleo de 3DS (ADR 0073): Azahar con los parches de tools/core/azahar. Funciona como core.yml, el de melonDS DS: en un
+# PR que lo toque se compila y se prueba, sin publicar nada; al unirlo a main se publica su release, si esa versión aún no
+# existe. Nada lo usa hasta que tools/core/pinned-core.mjs apunte a ella, en otro cambio.
+name: Núcleo de 3DS
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/core-azahar.yml
+      - tools/core/azahar/**
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/core-azahar.yml
+      - tools/core/azahar/**
+
+permissions:
+  contents: read
+
+# De una en una: dos uniones seguidas no compiten por crear la misma release.
+concurrency:
+  group: nucleo-3ds-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+# Las acciones van fijadas por commit, no por etiqueta: el núcleo acaba en los PC de los amigos.
+jobs:
+  build:
+    name: Compilar y probar el de 3DS
+    runs-on: windows-latest
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # para comparar con la rama de destino
+
+      - name: Versión
+        id: version
+        run: |
+          source <(tr -d '\r' < tools/core/azahar/source.env)
+          echo "version=azahar-${AZAHAR_VERSION}-sslink.${SSLINK_BUILD}" >> "$GITHUB_OUTPUT"
+
+      # Una release publicada no se cambia: si el PR cambia el núcleo y esa versión ya existe, al unirlo no se publicaría
+      # nada y la app seguiría con el núcleo de antes sin que nadie lo notara.
+      - name: El núcleo cambiado lleva versión nueva
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: core-${{ steps.version.outputs.version }}
+        run: |
+          changed=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" -- tools/core/azahar/patches tools/core/azahar/source.env tools/core/azahar/build.sh)
+          if [ -n "$changed" ] && gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::error::$TAG ya está publicada y este PR cambia el núcleo: sube SSLINK_BUILD en tools/core/azahar/source.env."
+            exit 1
+          fi
+
+      - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2.32.0
+        id: msys2
+        with:
+          msystem: MINGW64
+          update: true
+          # Los dos últimos son solo para probarlo: un Vulkan por software (lavapipe) y quien lo carga (vulkan-1.dll).
+          install: >-
+            patch mingw-w64-x86_64-toolchain mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja
+            mingw-w64-ucrt-x86_64-mesa mingw-w64-ucrt-x86_64-vulkan-loader
+
+      - name: Compilar
+        shell: msys2 {0}
+        run: tools/core/azahar/build.sh "$(cygpath -u "$RUNNER_TEMP")/az"
+
+      # Lo que se vaya a publicar no depende de si las pruebas de después salen bien: así se puede bajar y mirar.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: nucleo-3ds
+          path: ${{ runner.temp }}/az/out/
+          if-no-files-found: error
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Dependencias
+        run: pnpm install --frozen-lockfile
+
+      # Un programa libre de 3DS que dibuja con la tarjeta gráfica: aquí no puede haber juegos. Solo se baja para probar.
+      - name: Programa de prueba
+        run: |
+          mkdir -p cores "$RUNNER_TEMP/hb"
+          cp "$RUNNER_TEMP/az/pkg/azahar_libretro.dll" cores/
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/hb.zip" https://github.com/devkitPro/3ds-hbmenu/releases/download/v2.4.4/3ds-hbmenu-v2.4.4.zip
+          echo "091cffa29d5289c111f98df83f9ca9b3bdbfafa907c0f24042afa035b63838da  $RUNNER_TEMP/hb.zip" | sha256sum -c -
+          "$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$RUNNER_TEMP/hb.zip")" -C "$(cygpath -w "$RUNNER_TEMP/hb")"
+          echo "SSLINK_3DS_PROGRAM=$(cygpath -m "$RUNNER_TEMP/hb/boot.3dsx")" >> "$GITHUB_ENV"
+
+      # Primero sin Vulkan: el servidor no tiene. Después, con el de por software.
+      - name: Sin Vulkan, lo dice y no se cierra
+        env:
+          SSLINK_NO_VULKAN: 1
+        run: pnpm --filter @ss-link/adapter-libretro-desktop exec vitest run src/azahar.test.ts
+
+      # En el registro y no con VK_DRIVER_FILES: el servidor corre como administrador, y así Vulkan no hace caso a esa
+      # variable.
+      - name: Vulkan por software
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        shell: pwsh
+        run: |
+          $ucrt = Join-Path $env:MSYS2_ROOT 'ucrt64'
+          $key = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name (Join-Path $ucrt 'share\vulkan\icd.d\lvp_icd.x86_64.json') -Value 0 -PropertyType DWord | Out-Null
+          Join-Path $ucrt 'bin' >> $env:GITHUB_PATH
+
+      - name: Con Vulkan, imagen y memoria
+        run: pnpm --filter @ss-link/adapter-libretro-desktop exec vitest run src/azahar.test.ts
+
+  publish:
+    name: Publicar el de 3DS
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: core-${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: nucleo-3ds
+          path: nucleo
+
+      # Una versión publicada no se cambia nunca: pinned-core.mjs fija su huella. Para otro núcleo, sube SSLINK_BUILD.
+      # --latest=false: la «última release» es la de la app, la que busca release.yml para las actualizaciones.
+      - name: Release del núcleo
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$TAG ya está publicada: no se toca."
+            exit 0
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
+            --title "Núcleo de 3DS ${{ needs.build.outputs.version }}" \
+            --notes "Núcleo de 3DS de ss-link (ADR 0073): Azahar con los parches de tools/core/azahar. Código y cambios en FUENTES.txt, dentro del zip." \
+            nucleo/*

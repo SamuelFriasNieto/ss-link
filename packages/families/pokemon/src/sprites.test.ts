@@ -24,6 +24,17 @@ describe('cómo se ve un Pokémon', () => {
     expect(lookOf({ pid: 1, species: 25, nickname: 'PIKACHU', level: 5, hp: 20, maxHp: 20 })).toEqual(look({ species: 25 }));
   });
 
+  // En la 6.ª generación el sexo es un dato suyo: el PID ya no lo dice. Pyroar se suma a las tres de la 5.ª.
+  test('en la 6.ª generación, lo que diga el Pokémon; el de un amigo no lo dice, y lleva el normal', () => {
+    const pyroar = { ...mon, generation: 6 as const, species: 668, form: 0, pid: 0x7e };
+    expect(lookOf(pyroar)).toEqual({ species: 668, form: 0, egg: false });
+    expect(lookOf({ ...pyroar, female: true as const })).toEqual({ species: 668, form: 0, egg: false, female: true });
+    expect(lookOf({ ...pyroar, female: true as const, egg: true })).toEqual({ species: 668, form: 0, egg: true });
+    expect(lookOf({ ...pyroar, species: 25, female: true as const })).toEqual({ species: 25, form: 0, egg: false });
+    expect(lookOf({ ...pyroar, species: 521 })).toEqual({ species: 521, form: 0, egg: false });
+    expect(lookOf(toWirePartyMon({ ...pyroar, species: 521, female: true }))).toEqual({ species: 521, form: 0, egg: false });
+  });
+
   // Unfezant, Frillish y Jellicent: la mitad son hembra, y lo dice el byte bajo del PID.
   test.each([521, 592, 593])('la hembra de la especie %i tiene su icono, también la de un amigo', (species) => {
     const female = { ...mon, generation: 5 as const, species, form: 0, pid: 0xffffff7e };
@@ -72,6 +83,7 @@ describe('serveSprites', () => {
 
   test('lo que no se entiende no se contesta, y una lista desmedida se corta', async () => {
     const reader: SpriteReader = { icon: async () => image(1) };
+    expect(await ask(reader, [look({ species: 721 }), look({ species: 722 })])).toHaveLength(1);
     expect(await ask(reader, 'todos')).toEqual([]);
     expect(await ask(reader, [null, { species: 'x' }, look({ species: 0 }), look({ form: -1 })])).toEqual([]);
     const many = Array.from({ length: MAX_SPRITE_LOOKS + 5 }, (_, i) => look({ species: 1 + i }));

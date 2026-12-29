@@ -1,4 +1,4 @@
-import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type Unavailable } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type Locale, type SessionContext, type Unavailable } from '@ss-link/core';
 import { REPEL, type RepelMode } from '@ss-link/family-pokemon';
 import { beforeEach, expect, test } from 'vitest';
 import type { RepelMsg, RepelRequest } from '../messages';
@@ -7,7 +7,7 @@ import { repelLogic } from './index';
 let can: true | Unavailable;
 beforeEach(() => void (can = true));
 
-function open({ offered = true } = {}) {
+function open({ offered = true, locale = 'es' as Locale } = {}) {
   const posted: RepelMsg[] = [];
   const asked: RepelMode[] = [];
   let ask: (m: RepelRequest) => void = () => {};
@@ -16,7 +16,7 @@ function open({ offered = true } = {}) {
   const capabilities = new CapabilityRegistry();
   if (offered) capabilities.provide(REPEL, { apply: (mode) => (asked.push(mode), can) }, 'engine');
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = { locale, rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
   const active = repelLogic.activate(ctx);
   return { posted, asked, ask: (m: unknown) => ask(m as RepelRequest), frame: () => events.emit('frame', 1), active };
 }
@@ -68,4 +68,10 @@ test('al cerrarse deja de pedirlo', () => {
   s.active.dispose();
   s.frame();
   expect(s.asked).toEqual([]);
+});
+
+test('en inglés, el motivo sale en inglés', () => {
+  const s = open({ offered: false, locale: 'en' });
+  s.frame();
+  expect(s.posted).toEqual([{ mode: 'off', reason: "This game doesn't support the constant Repel" }]);
 });

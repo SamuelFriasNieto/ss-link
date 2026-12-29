@@ -1,5 +1,5 @@
 import type { Disposable } from '@ss-link/core';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import type { MonLook, Sprite } from '../capabilities';
 import type { NamesRequest } from '../names';
 import { spriteKey, type SpriteMsg, type SpriteRequest } from '../sprites';
@@ -64,6 +64,7 @@ export function MonSprite({ sprite, centered = false }: { sprite: Sprite | null;
   useEffect(() => {
     if (sprite) canvas.current?.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(sprite.rgba), sprite.width, sprite.height), 0, 0);
   }, [sprite]);
-  const style = useMemo(() => (sprite && centered ? { translate: toCenter(sprite) } : undefined), [sprite, centered]);
-  return <span className="mon-sprite">{sprite && <canvas ref={canvas} width={sprite.width} height={sprite.height} style={style} aria-hidden="true" />}</span>;
+  // Lo que mide: el tamaño de cada punto lo pone el hueco (`--dot`, en el CSS).
+  const style = useMemo(() => sprite && ({ '--sprite-width': sprite.width, '--sprite-height': sprite.height, ...(centered && { translate: toCenter(sprite) }) } as CSSProperties), [sprite, centered]);
+  return <span className="mon-sprite">{sprite && <canvas ref={canvas} width={sprite.width} height={sprite.height} style={style ?? undefined} aria-hidden="true" />}</span>;
 }

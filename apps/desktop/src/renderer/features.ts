@@ -1,5 +1,5 @@
 // Interfaces de las funcionalidades (src/ui de cada plugin), por id; la lógica está en ../plugins.ts.
-import type { PlacedScreen, UiChannel } from '@ss-link/core';
+import type { Locale, PlacedScreen, UiChannel } from '@ss-link/core';
 import { EncounterPanel, EncounterSettingsTab } from '@ss-link/feature-encounter-panel/ui';
 import { ExpShare } from '@ss-link/feature-exp-share/ui';
 import { BattleSettings, FriendPanel, type FriendPanelProps } from '@ss-link/feature-friend-panel/ui';
@@ -10,13 +10,15 @@ import type { ComponentType } from 'react';
 import { ItemPanel } from '@ss-link/feature-item-panel/ui';
 import { placeIn, WildPanel } from '@ss-link/feature-wild-panel/ui';
 import { Repel } from '@ss-link/feature-repel/ui';
+import { RematchQuestion, RematchSetting } from '@ss-link/feature-rematch/ui';
 import { InstantText } from '@ss-link/feature-instant-text/ui';
 
-export type FeatureUi = ComponentType<{ channel: UiChannel<never> }>;
+/** Todas reciben el idioma de la app (ADR 0075). */
+export type FeatureUi = ComponentType<{ channel: UiChannel<never>; locale: Locale }>;
 /** La que va en «Dónde estás»: además de pintar lo suyo, dice cuánto enseña (ADR 0022). */
-export type HereUi = ComponentType<{ channel: UiChannel<never>; shows(what: Shows): void }>;
+export type HereUi = ComponentType<{ channel: UiChannel<never>; locale: Locale; shows(what: Shows): void }>;
 /** Lo que una funcionalidad dibuja encima del juego (ADR 0048): sabe dónde se ve cada pantalla y cuánto mide el hueco. */
-export type OverGameUi = ComponentType<{ channel: UiChannel<never>; screens: PlacedScreen[]; width: number; height: number }>;
+export type OverGameUi = ComponentType<{ channel: UiChannel<never>; locale: Locale; screens: PlacedScreen[]; width: number; height: number }>;
 
 /** Las que tienen un panel propio en la columna (`COLUMN`). Hoy, ninguna: van en «Dónde estás» o en la sala. */
 export const features: Record<string, FeatureUi> = {
@@ -28,7 +30,7 @@ export const features: Record<string, FeatureUi> = {
  */
 export const COLUMN: readonly string[] = ['here', 'room'];
 
-type AnyChannel = { channel: UiChannel<never> };
+type AnyChannel = { channel: UiChannel<never>; locale: Locale };
 /**
  * Lo que pone cada una en la sala, donde cada persona sale una vez (ADR 0022): a ti, a los demás y, entre lo que se puede
  * hacer con uno de ellos al abrirlo, lo suyo. Quién hay lo dice la sala.
@@ -47,6 +49,7 @@ export const IN_SETTINGS: Record<string, FeatureUi> = {
   'friend-panel': BattleSettings as FeatureUi,
   'exp-share': ExpShare as FeatureUi,
   'instant-text': InstantText as FeatureUi,
+  rematch: RematchSetting as FeatureUi,
   'encounter-panel': EncounterSettingsTab as FeatureUi,
 };
 
@@ -68,4 +71,5 @@ export const ON_COVER = {
 /** Encima del juego, dentro de su hueco (también a pantalla completa), por id: lo que dibujan las funcionalidades (ADR 0048). */
 export const OVER_GAME: Readonly<Record<string, OverGameUi>> = {
   'friends-on-map': FriendsOnMapOverlay as OverGameUi,
+  rematch: RematchQuestion as OverGameUi,
 };

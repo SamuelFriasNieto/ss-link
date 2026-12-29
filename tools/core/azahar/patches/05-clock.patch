@@ -1,0 +1,109 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index 86105cb..97b3ed7 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -48,6 +48,7 @@
+ #include "core/hle/kernel/kernel.h"
+ #include "core/hle/kernel/memory.h"
+ #include "core/hle/kernel/process.h"
++#include "core/hle/kernel/shared_page.h" // ss-link
+ #include "core/loader/loader.h"
+ #include "core/memory.h"
+ 
+@@ -818,4 +819,14 @@ RETRO_API u32 sslink_regions(u32* out, u32 max) {
+     }
+     return count;
+ }
++
++/// Sets the clock of the console, in milliseconds since the year 2000 (local time). False if there is no game. A state
++/// does not carry it: after loading one, it has to be set again.
++RETRO_API bool sslink_set_clock(u64 milliseconds) {
++    auto& system = Core::System::GetInstance();
++    if (!system.IsPoweredOn())
++        return false;
++    system.Kernel().GetSharedPageHandler().SetSystemTimeSince2000(milliseconds);
++    return true;
++}
+ }
+diff --git a/src/core/hle/kernel/shared_page.cpp b/src/core/hle/kernel/shared_page.cpp
+index c6353be..df09a1e 100644
+--- a/src/core/hle/kernel/shared_page.cpp
++++ b/src/core/hle/kernel/shared_page.cpp
+@@ -2,6 +2,7 @@
+ // Licensed under GPLv3 or any later version
+ // Refer to the LICENSE.txt file included.
+ 
++#include <algorithm>
+ #include <chrono>
+ #include <cstring>
+ #include <boost/serialization/base_object.hpp>
+@@ -95,7 +96,19 @@ Handler::Handler(Core::Timing& timing, u64 override_init_time) : timing(timing)
+     SetWifiState(WifiState::Internet);
+ }
+ 
++void Handler::SetSystemTimeSince2000(u64 milliseconds) {
++    const auto on = std::chrono::duration_cast<std::chrono::milliseconds>(timing.GetGlobalTimeUs());
++    chosen_offset = static_cast<s64>(milliseconds) - on.count();
++    PublishTime();
++}
++
+ u64 Handler::GetSystemTimeSince2000() const {
++    if (chosen_offset) { // ss-link
++        const auto on =
++            std::chrono::duration_cast<std::chrono::milliseconds>(timing.GetGlobalTimeUs());
++        return static_cast<u64>(std::max<s64>(*chosen_offset + on.count(), 0));
++    }
++
+     std::chrono::milliseconds now =
+         init_time + std::chrono::duration_cast<std::chrono::milliseconds>(timing.GetGlobalTimeUs());
+ 
+@@ -125,7 +138,7 @@ u64 Handler::GetSystemTimeSince1900() const {
+     return 3155673600000ULL + GetSystemTimeSince2000();
+ }
+ 
+-void Handler::UpdateTimeCallback(std::uintptr_t user_data, int cycles_late) {
++void Handler::PublishTime() {
+     DateTime& date_time =
+         shared_page.date_time_counter % 2 ? shared_page.date_time_0 : shared_page.date_time_1;
+ 
+@@ -135,6 +148,10 @@ void Handler::UpdateTimeCallback(std::uintptr_t user_data, int cycles_late) {
+     date_time.tick_offset = 0;
+ 
+     ++shared_page.date_time_counter;
++}
++
++void Handler::UpdateTimeCallback(std::uintptr_t user_data, int cycles_late) {
++    PublishTime();
+ 
+     // system time is updated hourly
+     timing.ScheduleEvent(msToCycles(60 * 60 * 1000) - cycles_late, update_time_event);
+diff --git a/src/core/hle/kernel/shared_page.h b/src/core/hle/kernel/shared_page.h
+index 2a762dd..f7a519e 100644
+--- a/src/core/hle/kernel/shared_page.h
++++ b/src/core/hle/kernel/shared_page.h
+@@ -13,6 +13,7 @@
+ #include <chrono>
+ #include <ctime>
+ #include <memory>
++#include <optional>
+ #include <boost/serialization/export.hpp>
+ #include "common/bit_field.h"
+ #include "common/common_funcs.h"
+@@ -131,11 +132,17 @@ public:
+     /// Gets the system time in milliseconds since the year 1900.
+     u64 GetSystemTimeSince1900() const;
+ 
++    /// ss-link: sets the clock of the console, in milliseconds since the year 2000. It runs on from there.
++    void SetSystemTimeSince2000(u64 milliseconds);
++
+ private:
+     void UpdateTimeCallback(std::uintptr_t user_data, int cycles_late);
++    void PublishTime(); // ss-link
+     Core::Timing& timing;
+     Core::TimingEventType* update_time_event;
+     std::chrono::seconds init_time;
++    /// ss-link: what SetSystemTimeSince2000 adds to the time the console has been on
++    std::optional<s64> chosen_offset;
+ 
+     SharedPageDef shared_page;
+ 

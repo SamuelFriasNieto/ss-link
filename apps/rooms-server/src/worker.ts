@@ -4,6 +4,9 @@
 import { isRoomCode, type RefuseReason } from '@ss-link/adapter-network-websocket';
 import { parseRoomPeer } from '@ss-link/core';
 import { refuse, RoomLogic, type Conn, type PeerState } from './room';
+import { census, sendStats, tellCensus, type StatsEnv, type Stub } from './stats';
+
+export { CensusObject } from './stats';
 
 /** Lo que usamos de un WebSocket de Cloudflare aceptado con hibernación. */
 export interface HibernatableSocket {
@@ -18,6 +21,8 @@ export interface RoomObjectState {
   acceptWebSocket(ws: HibernatableSocket): void;
   getWebSockets(): HibernatableSocket[];
   setWebSocketAutoResponse?(pair: unknown): void;
+  id?: { toString(): string };
+  waitUntil?(work: Promise<unknown>): void;
 }
 
 interface Env {
@@ -48,9 +53,13 @@ const upgrade = (client: WorkerSocket) => new Response(null, { status: 101, webS
 export class RoomObject {
   private readonly conns = new WeakMap<HibernatableSocket, Conn>();
   private readonly logic: RoomLogic;
+  /** Siempre el mismo enlace mientras funcione: Cloudflare solo guarda el orden de los avisos dentro de uno. */
+  private census: Stub | null = null;
 
-  /** Cloudflare pasa también el entorno; la sala no lo necesita. */
-  constructor(private readonly state: RoomObjectState) {
+  constructor(
+    private readonly state: RoomObjectState,
+    private readonly env: StatsEnv = {},
+  ) {
     this.logic = new RoomLogic(() => this.state.getWebSockets().map((ws) => this.conn(ws)));
     // Los ping se responden sin despertar al objeto: no gastan peticiones del plan gratuito.
     if (typeof WebSocketRequestResponsePair !== 'undefined') {
@@ -58,7 +67,9 @@ export class RoomObject {
     }
   }
 
+  /** Una conexión nueva o, si no es un WebSocket, el censo que pregunta cuánta gente hay (el Worker no deja pasar otra cosa). */
   async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade') !== 'websocket') return Response.json({ players: this.players() });
     const pair = new WebSocketPair();
     this.accept(pair[1], new URL(request.url).searchParams.get('v'));
     return upgrade(pair[0]);
@@ -71,7 +82,10 @@ export class RoomObject {
   }
 
   webSocketMessage(ws: HibernatableSocket, message: string | ArrayBuffer): void {
-    this.logic.message(this.conn(ws), message);
+    const conn = this.conn(ws);
+    const before = conn.peer !== null;
+    this.logic.message(conn, message);
+    if (!before && conn.peer !== null) this.tellPlayers();
   }
 
   /** Cloudflare pasa también el código, el motivo y si fue limpio: da igual por qué se fue. */
@@ -85,6 +99,7 @@ export class RoomObject {
 
   private gone(ws: HibernatableSocket): void {
     const conn = this.conn(ws);
+    const before = conn.peer !== null;
     this.logic.close(conn);
     try {
       // Si Cloudflare aún lo lista, no cuenta para el límite ni puede volver a presentarse con un mensaje tardío.
@@ -93,6 +108,20 @@ export class RoomObject {
     } catch {
       // ya estaba cerrado
     }
+    if (before) this.tellPlayers();
+  }
+
+  private players(): number {
+    return this.state.getWebSockets().filter((ws) => this.conn(ws).peer !== null).length;
+  }
+
+  /** Para las estadísticas (stats.ts): la sala no espera a que llegue ni le importa si falla. */
+  private tellPlayers(): void {
+    if (!this.env.POSTHOG_KEY || !this.state.id) return;
+    const room = this.state.id.toString();
+    const tell = async () => tellCensus((this.census ??= census(this.env)), room, this.players());
+    const told = tell().catch(() => void (this.census = null));
+    this.state.waitUntil?.(told);
   }
 
   /**
@@ -140,4 +169,7 @@ export default {
     }
     return env.ROOMS.get(env.ROOMS.idFromName(r.room)).fetch(request);
   },
+
+  /** Cada 5 minutos (`crons`, en wrangler.toml). */
+  scheduled: (event: { scheduledTime: number }, env: StatsEnv): Promise<void> => sendStats(env, (url, init) => fetch(url, init), event.scheduledTime),
 };

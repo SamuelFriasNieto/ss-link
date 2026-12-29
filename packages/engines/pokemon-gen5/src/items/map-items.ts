@@ -3,12 +3,13 @@
 import { type RomReader, type SessionContext, unavailable } from '@ss-link/core';
 import type { MapItem, MapItems } from '@ss-link/family-pokemon';
 import { program } from '../game';
-import { flagIn, mapAt, NO_MEMORY } from '../readers';
+import { flagIn, mapAt } from '../readers';
 import { perMap, romStore } from '../rom-files';
 import type { GameVersion } from '../versions';
 import { openZones } from '../zones';
 import { type MapEvent, parseEvents } from './events';
 import { giftsIn, groundItem, hiddenItem } from './scripts';
+import { texts } from '../texts';
 
 /** Los guiones comunes de cada objeto del suelo y de cada oculto. */
 const GROUND = { from: 7000, to: 8000 };
@@ -68,6 +69,7 @@ async function openItems(rom: RomReader): Promise<((map: number) => Promise<RomI
 
 /** Sin `version` (otro idioma) no se sabe en qué mapa está el jugador. */
 export function mapItems(ctx: SessionContext, rom: RomReader, version: GameVersion | undefined): MapItems {
+  const t = texts[ctx.locale];
   let opened: ReturnType<typeof openItems> | null = null;
   const known = perMap(async (map) => {
     const open = (opened ??= openItems(rom));
@@ -77,17 +79,17 @@ export function mapItems(ctx: SessionContext, rom: RomReader, version: GameVersi
   });
   return {
     here() {
-      if (!version) return unavailable('No se sabe leer en esta versión del juego');
+      if (!version) return unavailable(t.cannotRead);
       const view = ctx.memory();
-      if (!view) return unavailable(NO_MEMORY);
+      if (!view) return unavailable(t.noMemory);
       const map = mapAt(view, version);
-      if (map === null) return unavailable('No hay mapa en marcha');
+      if (map === null) return unavailable(t.noMap);
       const items = known(map);
-      if (!items) return unavailable(items === null ? 'No se pueden leer los objetos de este mapa' : 'Leyendo los objetos del mapa');
+      if (!items) return unavailable(items === null ? t.noItems : t.readingItems);
       const now: MapItem[] = [];
       for (const { kind, item, count, x, y, flags } of items) {
         const set = flags.map((flag) => flagIn(view, version, flag));
-        if (set.includes(null)) return unavailable('No se puede leer la partida');
+        if (set.includes(null)) return unavailable(t.unreadableSave);
         now.push({ kind, item, count, x, y, taken: set.includes(true) });
       }
       return now;

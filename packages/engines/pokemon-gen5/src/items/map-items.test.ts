@@ -31,6 +31,8 @@ function scriptsOf(...scripts: number[][]): Uint8Array {
 }
 const GIVE = 2805;
 const give = (item: number, count = 1, how = GIVE) => u16(0x2a, 0x8000, item, 0x2a, 0x8001, count, 0x1c, how, 0x0a, 0x8001, 0x0a, 0x8000);
+/** Lo que un personaje da una sola vez: el guion común recibe la marca, la mira y la pone. */
+const giveOnce = (item: number, flag: number, count = 1) => u16(0x2a, 0x8000, item, 0x2a, 0x8001, count, 0x2a, 0x8002, flag, 0x2a, 0x8003, 0, 0x2a, 0x8004, 1, 0x2a, 0x8005, 1, 0xcc, 0x8006, 0x1c, 2800);
 const setFlag = (flag: number) => u16(0x23, flag);
 const clearFlag = (flag: number) => u16(0x24, flag);
 /** Una orden cualquiera de tres bytes: las siguientes ya no caen en par. */
@@ -118,6 +120,19 @@ describe('los regalados', () => {
     const scripts = scriptsOf([...give(LETTER), ...setFlag(320), ...setFlag(318), ...END], [...TALK, ...clearFlag(320), ...END]);
     expect(await here(rom({ events: nothing, scripts }), { map: ROUTE, flags: [320] })).toMatchObject([{ item: LETTER, taken: false }]);
     expect(await here(rom({ events: nothing, scripts }), { map: ROUTE, flags: [318] })).toMatchObject([{ taken: true }]);
+  });
+
+  // La Poké Ball de Pueblo Terracota (#416).
+  test('el que recibe su marca antes de darlo, con ella, aunque después se ponga otra', async () => {
+    const scripts = scriptsOf([...giveOnce(CANDY, 109, 3), ...setFlag(118), ...END]);
+    const reader = () => rom({ events: eventsOf([], [person({ script: 1, x: 4, z: 6 })]), scripts });
+    expect(await here(reader(), { map: ROUTE, flags: [118] })).toEqual([{ kind: 'gift', item: CANDY, count: 3, taken: false, x: 4, y: 6 }]);
+    expect(await here(reader(), { map: ROUTE, flags: [109] })).toMatchObject([{ taken: true }]);
+  });
+
+  test('si su marca no vale o el objeto lo dice una variable, no sale, ni se queda con la marca de después', async () => {
+    const scripts = scriptsOf([...giveOnce(CANDY, 565), ...setFlag(118), ...END], [...giveOnce(0x802a, 110), ...setFlag(119), ...END]);
+    expect(await here(rom({ events: nothing, scripts, others: [person({ script: 1, flag: 565 })] }))).toEqual([]);
   });
 
   test('cada regalo, con la suya: la del siguiente no le vale', async () => {

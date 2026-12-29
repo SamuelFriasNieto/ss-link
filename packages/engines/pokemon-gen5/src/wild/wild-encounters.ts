@@ -3,11 +3,12 @@
 import { type RomReader, type SessionContext, unavailable } from '@ss-link/core';
 import type { WildArea, WildAreaGroup, WildEncounters, WildGroup, WildItem, WildMon, WildPeriod } from '@ss-link/family-pokemon';
 import { program } from '../game';
-import { flagIn, follow, mapAt, NO_MEMORY, saveAt } from '../readers';
+import { flagIn, follow, mapAt, saveAt } from '../readers';
 import { perMap, romStore, type RomStore } from '../rom-files';
 import type { GameVersion } from '../versions';
 import { openZones, type Zone } from '../zones';
 import { byChance, parseTables } from './table';
+import { texts } from '../texts';
 
 const SEASONS: readonly WildPeriod[] = ['spring', 'summer', 'autumn', 'winter'];
 /** Lo que lleva un salvaje, en los datos de su especie: lo normal, lo raro y lo que solo sale en la hierba oscura. */
@@ -71,6 +72,7 @@ function anytime({ tables, swarm }: MapWild): WildAreaGroup[] {
 
 /** Sin `version` (otro idioma) no se sabe qué mapa es el del jugador ni qué enjambres hay, pero sí se puede buscar. */
 export function wildEncounters(ctx: SessionContext, rom: RomReader, version: GameVersion | undefined): WildEncounters {
+  const t = texts[ctx.locale];
   const store = romStore(rom);
   const load = reader(store, new Map(version?.outbreaks));
   const known = perMap(async (map) => {
@@ -79,17 +81,17 @@ export function wildEncounters(ctx: SessionContext, rom: RomReader, version: Gam
   });
   return {
     here() {
-      if (!version) return unavailable('No se sabe leer en esta versión del juego');
+      if (!version) return unavailable(t.cannotRead);
       const view = ctx.memory();
-      if (!view) return unavailable(NO_MEMORY);
+      if (!view) return unavailable(t.noMemory);
       const map = mapAt(view, version);
-      if (map === null) return unavailable('No hay mapa en marcha');
+      if (map === null) return unavailable(t.noMap);
       const wild = known(map);
-      if (!wild) return unavailable(wild === null ? 'No se pueden leer los salvajes de este mapa' : 'Leyendo los salvajes del mapa');
+      if (!wild) return unavailable(wild === null ? t.noWild : t.readingWild);
       const { tables, swarm } = wild;
       const data = follow(view, follow(view, version.gamePointer)! + program.data);
       const season = data === null ? undefined : view.bytes(data + program.season, 1)?.[0];
-      if (season === undefined || season >= SEASONS.length) return unavailable('No se sabe en qué estación está el juego');
+      if (season === undefined || season >= SEASONS.length) return unavailable(t.noSeason);
       const groups = tables[season % tables.length];
       const period = tables.every((t) => same(t, tables[0])) ? null : SEASONS[season];
       if (!swarm) return { period, groups };

@@ -1,0 +1,26 @@
+import { MemoryView } from '@ss-link/core';
+import { expect, test } from 'vitest';
+import { ADDRESSES, FakeDuo, mon } from '../test/fake-duo';
+import { BLOCK } from '../test/fake-map';
+import { findDuoCode, oneFoePieces } from './functions';
+
+const program = (game: FakeDuo) => game.memory.read('main', { address: 0x0010_0000, length: BLOCK - 0x0010_0000 })!;
+const view = (words: number[]) => new MemoryView({ name: 'main', base: 0x70_0000, size: words.length * 4 }, new Uint8Array(Uint32Array.from(words).buffer));
+
+test('todas las funciones, por su huella, y la clase del evento', () => {
+  const game = new FakeDuo([mon({ pid: 1, level: 5 })]);
+  expect(findDuoCode(program(game))).toMatchObject({ net: ADDRESSES.net, ...ADDRESSES.game, eventClass: ADDRESSES.eventClass, stepSlot: ADDRESSES.eventClass + 0x10 });
+});
+
+test('si falta una, ninguna', () => {
+  const game = new FakeDuo([mon({ pid: 1, level: 5 })]);
+  game.w32(ADDRESSES.net.waited + 8, 0);
+  expect(findDuoCode(program(game))).toBeNull();
+});
+
+test('de un combate que no es el que se conoce no se cambia nada', () => {
+  const seats = [0xe3a03003, 0xe5c417ee, 0xe5c437ef, 0xe5d0104a];
+  expect(oneFoePieces(view(seats), false)).toEqual([{ address: 0x70_0000, bytes: Uint8Array.of(0x01, 0x30, 0xa0, 0xe3) }]);
+  expect(oneFoePieces(view(seats), true)).toBeNull();
+  expect(oneFoePieces(view([1, 2, 3, 4]), false)).toBeNull();
+});

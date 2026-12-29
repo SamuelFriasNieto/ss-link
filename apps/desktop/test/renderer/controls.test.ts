@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { assign, DEFAULT_CONTROLS, dsBits, emoteOf, EMOTE_SHORTCUTS, JOYPAD, loadControls, saveControls, type Controls } from '../../src/renderer/controls';
+import { assign, DEFAULT_CONTROLS, buttonBits, emoteOf, EMOTE_SHORTCUTS, JOYPAD, loadControls, saveControls, type Controls } from '../../src/renderer/controls';
 
 const KEY = 'sslink.controls';
 const store = (saved: unknown) => ({ getItem: (k: string) => (k === KEY ? (typeof saved === 'string' ? saved : JSON.stringify(saved)) : null) });
@@ -27,6 +27,19 @@ describe('valores de fábrica', () => {
     expect(controls.keyboard.a).toBe('Digit1');
     expect(controls.keyboard.emote1).toBeNull();
     expect(controls.keyboard.emote2).toBe('Digit2');
+  });
+});
+
+describe('el joystick de la consola', () => {
+  test('de fábrica, I J K L; en el mando es el stick izquierdo, sin botones', () => {
+    expect(DEFAULT_CONTROLS.keyboard).toMatchObject({ stickUp: 'KeyI', stickLeft: 'KeyJ', stickDown: 'KeyK', stickRight: 'KeyL' });
+    expect(DEFAULT_CONTROLS.gamepad).toMatchObject({ stickUp: null, stickLeft: null, stickDown: null, stickRight: null });
+  });
+
+  test('a quien ya usaba una de esas teclas, para un botón o para un atajo, se le respeta', () => {
+    const before = { ...DEFAULT_CONTROLS.keyboard, stickUp: undefined, stickDown: undefined, stickLeft: undefined, stickRight: undefined }; // lo guardado antes de que existiera
+    const { keyboard } = loadControls(store({ keyboard: { ...before, a: 'KeyI', swap: 'KeyK' } }));
+    expect(keyboard).toMatchObject({ a: 'KeyI', swap: 'KeyK', stickUp: null, stickDown: null, stickLeft: 'KeyJ', stickRight: 'KeyL' });
   });
 });
 
@@ -106,11 +119,11 @@ describe('loadControls', () => {
   });
 });
 
-test('dsBits: código → bit libretro, solo de los botones de la DS y sin los que no tienen nada', () => {
-  const bits = dsBits(assign(DEFAULT_CONTROLS, 'keyboard', 'y', null).controls.keyboard);
+test('buttonBits: código → bit libretro, solo de los botones de la consola y sin los que no tienen nada', () => {
+  const bits = buttonBits(assign(DEFAULT_CONTROLS, 'keyboard', 'y', null).controls.keyboard);
   expect(bits.get('KeyX')).toBe(JOYPAD.A);
   expect(bits.get('ArrowUp')).toBe(JOYPAD.UP);
   expect(bits.has('Period')).toBe(false); // atajo, no botón
   expect(bits.has('KeyA')).toBe(false); // Y sin asignar
-  expect(dsBits(DEFAULT_CONTROLS.gamepad).get(1)).toBe(JOYPAD.A);
+  expect(buttonBits(DEFAULT_CONTROLS.gamepad).get(1)).toBe(JOYPAD.A);
 });

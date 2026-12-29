@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
 import { MON_FIELDS, parseHiddenFields } from './mon-fields';
+import { texts } from './texts';
 
 test('los datos que se pueden ocultar, en el orden de las casillas y con su nombre', () => {
-  expect(MON_FIELDS.map((f) => [f.id, f.label])).toEqual([
+  expect(MON_FIELDS.map((id) => [id, texts.es.monFields[id]])).toEqual([
     ['level', 'Nivel'],
     ['item', 'Objeto'],
     ['hp', 'PS'],

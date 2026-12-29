@@ -1,5 +1,7 @@
+import type { Locale } from '@ss-link/core';
 import { randomUUID } from 'node:crypto';
 import { parse } from 'node:path';
+import { texts, type Texts } from '../texts';
 
 interface Rom {
   path: string;
@@ -39,7 +41,15 @@ const fresh = (rom: Rom, save: string): Entry => ({
 });
 
 export class RomLibrary {
-  constructor(private readonly store: LibraryStore) {}
+  constructor(
+    private readonly store: LibraryStore,
+    private readonly locale: () => Locale,
+  ) {}
+
+  /** Los textos, también para `LibrarySession`: el idioma puede cambiar con la app abierta. */
+  get t(): Texts['library'] {
+    return texts[this.locale()].library;
+  }
 
   async migrate(last?: string): Promise<void> {
     const previous = this.store.read();
@@ -63,7 +73,7 @@ export class RomLibrary {
 
   private entries(): Entry[] {
     const entries = this.store.read();
-    if (!entries) throw Error('Falta la lista de ROMs');
+    if (!entries) throw Error(this.t.noList);
     return entries;
   }
 
@@ -81,7 +91,7 @@ export class RomLibrary {
 
   async preview(path: string) {
     const rom = await this.store.inspect(path);
-    if (!rom.game) throw Error('Este juego no es compatible. Elige una ROM de la lista.');
+    if (!rom.game) throw Error(this.t.unsupported);
     return rom;
   }
 
@@ -98,31 +108,32 @@ export class RomLibrary {
   async locate(id: string, path: string, expected?: string): Promise<Entry | null> {
     const entries = this.entries();
     const old = entries.find((e) => e.id === id && !e.removed);
-    if (!old || this.store.exists(old.path)) throw Error('Solo se puede localizar una ROM ausente');
-    if (entries.some((e) => !e.removed && key(e.path) === key(path))) throw Error('Esa ruta ya pertenece a otra ROM');
+    if (!old || this.store.exists(old.path)) throw Error(this.t.notMissing);
+    if (entries.some((e) => !e.removed && key(e.path) === key(path))) throw Error(this.t.pathTaken);
     const rom = await this.store.inspect(path);
-    if (expected && rom.sha1 !== expected) throw Error('El archivo ha cambiado');
+    if (expected && rom.sha1 !== expected) throw Error(this.t.fileChanged);
     if (rom.sha1 === old.sha1) return this.select(entries, { ...old, ...rom });
-    if ((await this.store.ask('La huella es distinta. Se conserva la ROM anterior.', ['Añadir como nueva'])) !== 0) return null;
+    if ((await this.store.ask(this.t.differentRom, [this.t.addAsNew])) !== 0) return null;
     return this.add(path, false, rom.sha1);
   }
 
   async add(path: string, cli = false, expected?: string): Promise<Entry | null> {
     const entries = this.entries();
     const rom = await this.store.inspect(path);
-    if (expected && rom.sha1 !== expected) throw Error('El archivo ha cambiado');
+    if (expected && rom.sha1 !== expected) throw Error(this.t.fileChanged);
     const active = entries.find((e) => !e.removed && key(e.path) === key(path));
     if (active) {
-      if (active.sha1 !== rom.sha1) throw Error('La ROM en esta ruta ha cambiado. Elige otro archivo para proteger la partida.');
+      if (active.sha1 !== rom.sha1) throw Error(this.t.romChanged);
       return this.select(entries, { ...active, ...rom });
     }
 
     const saves = this.store.saves();
     const occupied = new Set(entries.map((e) => key(e.save)));
     const disk = new Map([...saves.keys()].map((name) => [key(name), name]));
+    const { t } = this;
     const label = (name: string) => {
       const time = saves.get(disk.get(key(name)) ?? name);
-      return name + '.sav (' + (time === undefined ? 'sin archivo' : new Date(time).toLocaleString('es-ES')) + ')';
+      return name + '.sav (' + (time === undefined ? t.noFile : new Date(time).toLocaleString(this.locale())) + ')';
     };
     const matches = entries.filter((e) => e.sha1 === rom.sha1);
     const copies = matches.filter((e) => !e.removed && this.store.exists(e.path));
@@ -135,16 +146,16 @@ export class RomLibrary {
     if (!cli && (matches.length || reserved)) {
       const recover = [...missing, ...removed];
       const message = copies.length
-        ? 'Ya tienes esta ROM: ' + copies[0].path
+        ? t.alreadyHave(copies[0].path)
         : reserved
-          ? 'Hay una partida de antes, ' + label(reserved) + '. ¿Usarla con esta ROM?'
-          : '¿Qué partida quieres recuperar?';
+          ? t.oldSave(label(reserved))
+          : t.whichSave;
       const choices = [
-        ...copies.map((e) => 'Usar ' + e.path),
-        ...missing.map((e) => 'Localizar ROM: ' + label(e.save)),
-        ...removed.map((e) => 'Recuperar ' + label(e.save)),
-        ...(reserved ? ['Usar ' + label(reserved)] : []),
-        copies.length ? 'Añadir copia con partida nueva' : 'Partida nueva',
+        ...copies.map((e) => t.use(e.path)),
+        ...missing.map((e) => t.locate(label(e.save))),
+        ...removed.map((e) => t.recover(label(e.save))),
+        ...(reserved ? [t.use(label(reserved))] : []),
+        copies.length ? t.copyWithNewSave : t.newSave,
       ];
       const i = await this.store.ask(message, choices, choices.length === 2 ? 0 : -1);
       if (i < 0) return null;
@@ -193,7 +204,7 @@ export class LibrarySession {
   path(id: string) {
     return this.run(async () => {
       const entry = this.library.list().find((e) => e.id === id);
-      if (!entry || entry.missing || !entry.game) throw Error('No se encuentra la ROM elegida');
+      if (!entry || entry.missing || !entry.game) throw Error(this.library.t.notFound);
       return entry.path;
     });
   }
@@ -217,7 +228,7 @@ export class LibrarySession {
     return this.run(async () => {
       const rom = this.pending;
       this.pending = undefined;
-      if (!rom) throw Error('Elige una ROM primero');
+      if (!rom) throw Error(this.library.t.chooseFirst);
       return id ? this.library.locate(id, rom.path, rom.sha1) : this.library.add(rom.path, false, rom.sha1);
     });
   }
@@ -225,9 +236,9 @@ export class LibrarySession {
   load(path: string, cli = false) {
     return this.run(async () => {
       const active = this.library.list().find((e) => key(e.path) === key(path));
-      if (!cli && !active?.game) throw Error('Vuelve a elegir la ROM en el selector');
+      if (!cli && !active?.game) throw Error(this.library.t.chooseAgain);
       const entry = await this.library.add(path, cli, active?.sha1);
-      if (!entry) throw Error('Carga cancelada');
+      if (!entry) throw Error(this.library.t.loadCancelled);
       return entry;
     });
   }

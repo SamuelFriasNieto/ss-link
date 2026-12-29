@@ -16,6 +16,8 @@ Para probar ss-link había que llegar al repositorio, buscar la última versión
 
 **La página quieta va primero y el movimiento, encima.** `index.html` está entero sin programa: los textos, una foto de cada escena con su descripción y la descarga. El programa pone encima las dos ventanas que viajan, y si no arranca, si falla a medias, si el sistema pide menos movimiento o si la ventana es tan baja que los capítulos no caben (un móvil apaisado), queda la quieta. Los lectores de pantalla leen siempre la quieta.
 
+**Una página por idioma, cada una con su dirección:** inglés en `/` y español en `/es/` (#480). Un enlace normal lleva de una a otra: funciona sin programa y no hay nada que recordar del visitante. Son dos HTML escritos enteros, y un test comprueba que tienen las mismas partes. Los clips son los mismos.
+
 **Un clip por escena, con los dos juegos juntos.** Cada ventana pinta su mitad en un lienzo. Así van siempre en el mismo instante y el móvil solo reproduce un vídeo.
 
 **Lo que sale del juego va en `apps/site/media/`, que git ignora.** En el repositorio está solo la lista (`media.json`). Sin esos archivos, la página se construye y pasa los tests, también en la integración continua.
@@ -31,6 +33,8 @@ Para probar ss-link había que llegar al repositorio, buscar la última versión
 ## Alternativas consideradas
 
 - **React, como en la app, o un generador como Astro:** ayudan con muchas páginas o mucho estado. Aquí serían una dependencia más que tener al día.
+- **Elegir el idioma por el del navegador:** pide programa o un servidor que redirija, y quien quiera el otro tendría que elegirlo en cada visita o dejar algo guardado.
+- **Una plantilla con los textos aparte, como en la app (ADR 0075):** con dos idiomas ahorra poco, y la página dejaría de ser un HTML que se lee y se publica sin tocar. Con un tercero habría que volver a pensarlo.
 - **Rehacer el prototipo desde cero:** costaba más y arriesgaba lo que había gustado.
 - **Usar en la guía los paneles de la app:** un cambio en ellos podría romper la web, y la web, la publicación de la app.
 - **Guardar los clips en el repositorio:** repartiría imágenes de Nintendo con el código, y se quedarían en su historial.

@@ -2,8 +2,9 @@ import { describe, expect, test } from 'vitest';
 import { defineKey, isUnavailable } from './keys';
 import { MemoryView } from './memory';
 import type { EngineMatch, EnginePlugin, FamilyPlugin, FeaturePlugin, Plugins, RomInfo, SystemPlugin } from './plugin';
-import { MEMORY, PortRegistry, type Memory } from './ports';
-import { identifyRom, startSession } from './session';
+import { MEMORY, PortRegistry, type Memory, type RomFile } from './ports';
+import { romBytes } from './rom-bytes';
+import { identifyRom, startSession, systemFor } from './session';
 
 const CAP = defineKey<{ value: number }>('test.cap');
 const MAIN = { name: 'main', base: 0x02000000, size: 16 };
@@ -15,7 +16,10 @@ const system: SystemPlugin = {
   extensions: ['.rom'],
   screens: [],
   memoryMap: [MAIN],
-  readHeader: (rom) => (rom[0] === 0x53 ? { title: 'T', gameCode: String.fromCharCode(...rom.subarray(1, 5)) } : null),
+  readHeader: async (rom) => {
+    const head = await rom.read(0, 5);
+    return head[0] === 0x53 ? { title: 'T', gameCode: String.fromCharCode(...head.subarray(1, 5)) } : null;
+  },
 };
 
 function engine(id: string, level: EngineMatch['level'] | null, log: string[] = []): EnginePlugin {
@@ -62,22 +66,69 @@ function feature(id: string, requires: FeaturePlugin['requires'], log: string[] 
 const rom = Uint8Array.of(0x53, ...[...'ABCD'].map((c) => c.charCodeAt(0)), 0, 0, 0);
 const plugins = (over: Partial<Plugins> = {}): Plugins => ({ systems: [system], families: [family()], engines: [], features: [], ...over });
 
+describe('systemFor', () => {
+  test('la consola de un archivo, por su extensión', () => {
+    const other = { ...system, id: 'otro', extensions: ['.uno', '.dos'] };
+    const all = plugins({ systems: [system, other] });
+    expect(systemFor('C:\\roms\\Juego.DOS', all)).toBe(other);
+    expect(systemFor('/roms/juego.rom', all)).toBe(system);
+    expect(systemFor('/roms/juego.zip', all)).toBeNull();
+    expect(systemFor('/roms.rom/juego', all)).toBeNull();
+  });
+});
+
 describe('identifyRom', () => {
+  test('si la ROM es de la consola pero no sirve, se sabe por qué', async () => {
+    const strict = { ...system, readHeader: () => Promise.reject(new Error('Esta ROM está cifrada')) };
+    await expect(identifyRom(romBytes(rom), 'a.rom', plugins({ systems: [strict] }))).rejects.toThrow('Esta ROM está cifrada');
+  });
+
+  test('la consola escribe el motivo en el idioma pedido; si no, en español', async () => {
+    const strict: SystemPlugin = { ...system, readHeader: (_rom, locale) => Promise.reject(new Error(locale)) };
+    const all = plugins({ systems: [strict] });
+    await expect(identifyRom(romBytes(rom), 'a.rom', all, 'en')).rejects.toThrow('en');
+    await expect(identifyRom(romBytes(rom), 'a.rom', all)).rejects.toThrow('es');
+  });
+
   test('el motor con la mejor coincidencia gana: exacta > código > prefijo', async () => {
-    const id = await identifyRom(rom, 'C:\\juegos\\a.ROM', plugins({ engines: [engine('p', 'prefix'), engine('e', 'exact'), engine('c', 'code')] }));
+    const id = await identifyRom(romBytes(rom), 'C:\\juegos\\a.ROM', plugins({ engines: [engine('p', 'prefix'), engine('e', 'exact'), engine('c', 'code')] }));
     expect(id?.match).toMatchObject({ level: 'exact', engineId: 'e' });
     expect(id?.rom).toMatchObject({ systemId: 'sys', header: { gameCode: 'ABCD' } });
     expect(id?.rom.sha1).toMatch(/^[0-9a-f]{40}$/);
   });
 
   test('sin motor que la reconozca, la sesión sigue identificada por su sistema', async () => {
-    const id = await identifyRom(rom, 'a.rom', plugins({ engines: [engine('x', null)] }));
+    const id = await identifyRom(romBytes(rom), 'a.rom', plugins({ engines: [engine('x', null)] }));
     expect(id).toMatchObject({ match: null, rom: { systemId: 'sys' } });
   });
 
   test('si ningún sistema la reconoce, null', async () => {
-    expect(await identifyRom(rom, 'a.gba', plugins())).toBeNull();
-    expect(await identifyRom(Uint8Array.of(0, 0, 0), 'a.rom', plugins())).toBeNull();
+    expect(await identifyRom(romBytes(rom), 'a.gba', plugins())).toBeNull();
+    expect(await identifyRom(romBytes(Uint8Array.of(0, 0, 0)), 'a.rom', plugins())).toBeNull();
+  });
+
+  /** Un archivo de 3 GB que no cabe en memoria: falla si alguien lo pide de una vez. */
+  const huge = (first: number) => {
+    const asked = { hashes: 0 };
+    const file: RomFile = {
+      read: async (offset, length) => {
+        if (length > 1 << 20) throw new Error('no cabe en memoria');
+        return offset === 0 ? Uint8Array.of(first, ...rom.subarray(1, length)) : new Uint8Array(length);
+      },
+      sha1: async () => (asked.hashes++, 'f'.repeat(40)),
+    };
+    return { file, asked };
+  };
+
+  test('un archivo enorme se identifica sin leerlo entero: la huella la da el archivo', async () => {
+    const id = await identifyRom(huge(0x53).file, 'a.rom', plugins({ engines: [engine('e', 'exact')] }));
+    expect(id).toMatchObject({ rom: { sha1: 'f'.repeat(40), header: { gameCode: 'ABCD' } }, match: { level: 'exact' } });
+  });
+
+  test('sin una cabecera que valga, no se calcula la huella, que puede tardar', async () => {
+    const { file, asked } = huge(0);
+    expect(await identifyRom(file, 'a.rom', plugins())).toBeNull();
+    expect(asked.hashes).toBe(0);
   });
 });
 
@@ -100,7 +151,7 @@ describe('startSession', () => {
     const log: string[] = [];
     const s = startSession(identity(null), plugins({ features: [feature('f', [CAP], log), feature('g', [], log)] }), new PortRegistry());
     expect(s.features).toEqual([
-      { id: 'f', name: 'F', available: false, reason: 'Ningún plugin ofrece test.cap' },
+      { id: 'f', name: 'F', available: false, reason: 'No se puede en este juego' },
       { id: 'g', name: 'G', available: true },
     ]);
     expect(log).toEqual(['feature:g']);
@@ -157,6 +208,16 @@ describe('puertos y fallos de los plugins', () => {
     const [status] = startSession(identity, plugins({ features: [f] }), new PortRegistry()).features;
     expect(status.available).toBe(false);
     expect(status.reason).toMatch(/feature\.discord/);
+  });
+
+  // ADR 0075: los plugins escriben sus textos en el idioma de la sesión.
+  test('la sesión lleva el idioma del jugador, y los motivos del núcleo van en él', () => {
+    const broken: FeaturePlugin = { ...feature('rota', []), activate: () => { throw new Error('boom'); } };
+    const all = plugins({ features: [{ ...feature('d', []), requiresPorts: [DISCORD] }, feature('f', [CAP]), broken] });
+    const s = startSession(identity, all, new PortRegistry(), 'en');
+    expect(s.ctx.locale).toBe('en');
+    expect(s.features.map((f) => f.reason)).toEqual(['Needs feature.discord, which is not available on this platform', 'Not possible in this game', 'Failed to start: boom']);
+    expect(startSession(identity, plugins(), new PortRegistry()).ctx.locale).toBe('es');
   });
 
   test('una funcionalidad que falla al activarse queda no disponible y no impide cargar la ROM', () => {

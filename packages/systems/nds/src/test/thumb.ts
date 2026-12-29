@@ -67,6 +67,13 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
       [r[1], r[2], r[3]] = [0xbad00001, 0xbad00002, 0xbad00003]; // una función puede dejar cualquier cosa en ellos
       return back;
     };
+    /** Saltar a una función sin llamarla, con `bx` o sacando su dirección de la pila: quien vuelve es ella. */
+    const jump = (target: number) => {
+      const back = r[LR];
+      const after = call(target, (back & ~1) >>> 0);
+      r[LR] = back;
+      return after;
+    };
     switch (w >> 12) {
       case 0x0: { // lsls, lsrs rd, rs, #imm
         if (w >> 11 === 0) {
@@ -108,11 +115,8 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
         else if (w >> 6 === 0b0100001101) set(d, Math.imul(r[d], r[s]));
         else if ((w & 0xff87) === 0x4780) next = call(r[(w >> 3) & 15], pc + 2);
         else if (w === 0x4770) next = (r[LR] & ~1) >>> 0; // bx lr
-        else if ((w & 0xff87) === 0x4700) { // bx a una función: quien vuelve es ella
-          const back = r[LR];
-          next = call(r[(w >> 3) & 15], (back & ~1) >>> 0);
-          r[LR] = back;
-        } else if (w !== 0x46c0) throw unknown();
+        else if ((w & 0xff87) === 0x4700) next = jump(r[(w >> 3) & 15]);
+        else if (w !== 0x46c0) throw unknown();
         break;
       case 0x5: { // con el desplazamiento en un registro
         const a = (r[s] + r[m]) >>> 0;
@@ -149,8 +153,9 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
           const extra = (w & 0x100) !== 0;
           if (w & 0x800) {
             list.forEach((i, k) => (r[i] = cpu.load32(r[SP] + k * 4)));
-            if (extra) next = (cpu.load32(r[SP] + list.length * 4) & ~1) >>> 0;
+            const to = extra ? cpu.load32(r[SP] + list.length * 4) : 0;
             r[SP] += (list.length + (extra ? 1 : 0)) * 4;
+            if (extra) next = cpu.calls.has(to & ~1) ? jump(to) : (to & ~1) >>> 0;
           } else {
             r[SP] -= (list.length + (extra ? 1 : 0)) * 4;
             list.forEach((i, k) => cpu.store32(r[SP] + k * 4, r[i]));

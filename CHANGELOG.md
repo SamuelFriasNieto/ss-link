@@ -1,5 +1,119 @@
 # Changelog
 
+## [0.14.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.13.0...v0.14.0) (2026-12-29)
+
+
+### Features
+
+* **desktop:** report bugs on Discord from the app and the website ([#501](https://github.com/SamuelFriasNieto/ss-link/issues/501)) ([b97e0eb](https://github.com/SamuelFriasNieto/ss-link/commit/b97e0eb3a66e6ec150d18885a6acf7d1af85b39c))
+
+## [0.13.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.12.0...v0.13.0) (2026-12-28)
+
+
+### Features
+
+* **desktop:** count which games are played, anonymously ([#500](https://github.com/SamuelFriasNieto/ss-link/issues/500)) ([7212c8f](https://github.com/SamuelFriasNieto/ss-link/commit/7212c8f75f6092d01dbe402e8b6daf3bd5249537))
+* **desktop:** use the app in English and choose its language in Settings ([#497](https://github.com/SamuelFriasNieto/ss-link/issues/497)) ([e3a4a9a](https://github.com/SamuelFriasNieto/ss-link/commit/e3a4a9a43f66646753d728b75afe6b2cae9073f7))
+
+
+### Bug fixes
+
+* **desktop:** accept the app in any of its languages when checking the installer ([#499](https://github.com/SamuelFriasNieto/ss-link/issues/499)) ([a9b9510](https://github.com/SamuelFriasNieto/ss-link/commit/a9b95100a04b86dd62d81805dd2295ee26ff4f6c))
+
+## [0.12.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.11.0...v0.12.0) (2026-12-28)
+
+
+### Features
+
+* **3ds:** call the game's own functions and get memory for our code ([#462](https://github.com/SamuelFriasNieto/ss-link/issues/462)) ([90fdc17](https://github.com/SamuelFriasNieto/ss-link/commit/90fdc173783b5ac78745b3dfcded8a067c714564))
+* **3ds:** find and assemble ARM code, and keep hooks in the modules a game loads ([#460](https://github.com/SamuelFriasNieto/ss-link/issues/460)) ([973cd24](https://github.com/SamuelFriasNieto/ss-link/commit/973cd242e195f938c2b2c57c8f16fb1dc41b7604))
+* **3ds:** write to the game's memory and go back to an earlier moment ([#457](https://github.com/SamuelFriasNieto/ss-link/issues/457)) ([e696930](https://github.com/SamuelFriasNieto/ss-link/commit/e696930b218e910a35c438792ff184370ed02cb4))
+* **pokemon-gen6:** battle trainers with a partner in Pokémon X and Y ([#472](https://github.com/SamuelFriasNieto/ss-link/issues/472)) ([2cb3334](https://github.com/SamuelFriasNieto/ss-link/commit/2cb3334a418046b5a00a597ead2803886dc29b0c))
+* **pokemon-gen6:** beat the Pokémon League with a partner in Pokémon X and Y ([#477](https://github.com/SamuelFriasNieto/ss-link/issues/477)) ([51c62c1](https://github.com/SamuelFriasNieto/ss-link/commit/51c62c122d7f5efb5003b3d465b8e18fbd155300))
+* **pokemon-gen6:** difficulty and level matching in Pokémon X and Y ([#473](https://github.com/SamuelFriasNieto/ss-link/issues/473)) ([0b17df2](https://github.com/SamuelFriasNieto/ss-link/commit/0b17df2039bef834730d7cd48a4069f7ca626b2a))
+* **pokemon-gen6:** experience for the rest of the team and the level cap in Pokémon X and Y ([#471](https://github.com/SamuelFriasNieto/ss-link/issues/471)) ([506efa3](https://github.com/SamuelFriasNieto/ss-link/commit/506efa30756b37076fe186404eb0db09050dc99d))
+* **pokemon-gen6:** heal your team, constant Repel and instant text in Pokémon X and Y ([#468](https://github.com/SamuelFriasNieto/ss-link/issues/468)) ([448cf47](https://github.com/SamuelFriasNieto/ss-link/commit/448cf470f5e2be6cfb77ab94d4a6b10f27835aa5))
+* **pokemon-gen6:** play the story as partners in Pokémon X and Y ([#470](https://github.com/SamuelFriasNieto/ss-link/issues/470)) ([0fadcf9](https://github.com/SamuelFriasNieto/ss-link/commit/0fadcf9f8672205314314d779f25bb4139376544))
+* **pokemon-gen6:** see friends surfing, riding and in Lumiose City, and talk to them in Pokémon X and Y ([#467](https://github.com/SamuelFriasNieto/ss-link/issues/467)) ([2aee1e9](https://github.com/SamuelFriasNieto/ss-link/commit/2aee1e9f314e6979c30ce8464ff1d3de5f8ca061))
+* **pokemon-gen6:** see your friends on the map in Pokémon X and Y ([#465](https://github.com/SamuelFriasNieto/ss-link/issues/465)) ([47f3c5c](https://github.com/SamuelFriasNieto/ss-link/commit/47f3c5cc7fa095d1ef84078e18c1a520fa7e2f50))
+* **pokemon-gen6:** show map items and Pokémon in bushes, shadows and trash cans in Pokémon X and Y ([#466](https://github.com/SamuelFriasNieto/ss-link/issues/466)) ([d812c12](https://github.com/SamuelFriasNieto/ss-link/commit/d812c12663df63af7f56444a1c6567590e7ebb3f))
+* **pokemon-gen6:** show the Pokédex, level-up moves and live battles in Pokémon X and Y ([#461](https://github.com/SamuelFriasNieto/ss-link/issues/461)) ([c3decae](https://github.com/SamuelFriasNieto/ss-link/commit/c3decae5cf508db0d97565fbda018afbe8f85527))
+* **pokemon-gen6:** show wild Pokémon and search for them in Pokémon X and Y ([#464](https://github.com/SamuelFriasNieto/ss-link/issues/464)) ([84e07bb](https://github.com/SamuelFriasNieto/ss-link/commit/84e07bb7765c115b1428e2cb355bf67c0e9ccb09))
+* **tools:** support Pokémon X and Y in headless test plans ([#459](https://github.com/SamuelFriasNieto/ss-link/issues/459)) ([513f538](https://github.com/SamuelFriasNieto/ss-link/commit/513f538936b63411f417a8bb4ce6b92da18d5995))
+
+
+### Bug fixes
+
+* **pokemon-gen6:** recover X and Y saves that freeze after saving in Lumiose City ([#463](https://github.com/SamuelFriasNieto/ss-link/issues/463)) ([9a0f7f5](https://github.com/SamuelFriasNieto/ss-link/commit/9a0f7f51e37d70cb13e79b409b740de0a280021e))
+
+## [0.11.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.10.0...v0.11.0) (2026-12-27)
+
+
+### Features
+
+* **3ds:** game time and 2x or 3x resolution for 3DS games ([#441](https://github.com/SamuelFriasNieto/ss-link/issues/441)) ([f5dae71](https://github.com/SamuelFriasNieto/ss-link/commit/f5dae71792b93bc9b49b7913156dc7ebc5c52b9f))
+* **3ds:** keep 3DS saves safe, with the same backups as DS games ([#431](https://github.com/SamuelFriasNieto/ss-link/issues/431)) ([77ae95c](https://github.com/SamuelFriasNieto/ss-link/commit/77ae95c798e45bf4fa0473ad57abdcd59eb0c4ad))
+* **3ds:** our own 3DS emulator core, with Vulkan and access to the game memory ([#418](https://github.com/SamuelFriasNieto/ss-link/issues/418)) ([d1ec73b](https://github.com/SamuelFriasNieto/ss-link/commit/d1ec73b7d847c6c402c83870cf9e3e773687ac95))
+* **3ds:** play Pokémon X and Y, with names and icons from your ROM ([#443](https://github.com/SamuelFriasNieto/ss-link/issues/443)) ([d36279d](https://github.com/SamuelFriasNieto/ss-link/commit/d36279d208423779bdf4280c07a85cf49e6aa80b))
+* **3ds:** recognise the 3DS and run it on its own emulator core ([#424](https://github.com/SamuelFriasNieto/ss-link/issues/424)) ([f8d0dc4](https://github.com/SamuelFriasNieto/ss-link/commit/f8d0dc4ec12b49f23a0fced88d1c170050d06ad2))
+* **3ds:** screens, touch, stick and buttons of the 3DS in the app ([#434](https://github.com/SamuelFriasNieto/ss-link/issues/434)) ([2e5ffb6](https://github.com/SamuelFriasNieto/ss-link/commit/2e5ffb678e46bd2c48696ecbc3abf4c8f785a3e6))
+* **3ds:** set the 3DS clock from ss-link and run faster when frames are skipped ([#438](https://github.com/SamuelFriasNieto/ss-link/issues/438)) ([ef60544](https://github.com/SamuelFriasNieto/ss-link/commit/ef60544b57a4827f7146bde21baddc1b4dbc98d5))
+* **core:** identify and load 2 GB ROMs without reading them whole ([#417](https://github.com/SamuelFriasNieto/ss-link/issues/417)) ([1f63f1a](https://github.com/SamuelFriasNieto/ss-link/commit/1f63f1ab8f7c4332d39a52093a5dce777bcf808a))
+* **desktop:** move the texts of the window to one typed file per language ([#437](https://github.com/SamuelFriasNieto/ss-link/issues/437)) ([0afb175](https://github.com/SamuelFriasNieto/ss-link/commit/0afb175aaf30870de09a7cccc3025e2bb3348531))
+* **pokemon-gen6:** read the team and position in Pokémon X and Y ([#442](https://github.com/SamuelFriasNieto/ss-link/issues/442)) ([2df797a](https://github.com/SamuelFriasNieto/ss-link/commit/2df797aa2f87abf80558da0d522ea246c5ea4e53))
+* **pokemon:** add Kalos data, Fairy typing and Gen 6 party sharing ([#435](https://github.com/SamuelFriasNieto/ss-link/issues/435)) ([57e42e3](https://github.com/SamuelFriasNieto/ss-link/commit/57e42e346b0bed11051903edb7e2e0b9c3450d64))
+* **pokemon:** read Pokémon X and Y parties in PK6 format ([#433](https://github.com/SamuelFriasNieto/ss-link/issues/433)) ([06c7ade](https://github.com/SamuelFriasNieto/ss-link/commit/06c7ade6387bf5dd60f2bddaec6346be6c75f69a))
+* **pokemon:** write engine, console and room messages in the app language ([#439](https://github.com/SamuelFriasNieto/ss-link/issues/439)) ([432b750](https://github.com/SamuelFriasNieto/ss-link/commit/432b750522c4927f000f0eceee9495ff6165bd7b))
+* **rematch:** battle beaten Trainers and Gym Leaders again in Black and White ([#423](https://github.com/SamuelFriasNieto/ss-link/issues/423)) ([ffc5917](https://github.com/SamuelFriasNieto/ss-link/commit/ffc59179c0e1a4a2c088679cfcd96c1c23cdd9e9))
+* **rematch:** battle Trainers and Gym Leaders you have already beaten again ([#402](https://github.com/SamuelFriasNieto/ss-link/issues/402)) ([e17dcc2](https://github.com/SamuelFriasNieto/ss-link/commit/e17dcc2bd0f9a965fc85b52cd4673b90dc221722))
+* **tools:** fetch-core also downloads the pinned 3DS core ([#421](https://github.com/SamuelFriasNieto/ss-link/issues/421)) ([b598de8](https://github.com/SamuelFriasNieto/ss-link/commit/b598de812dcdad2fbc79a625cbd5e19152099f1c))
+* **tools:** one command to run every check a change needs, with the real game ([#399](https://github.com/SamuelFriasNieto/ss-link/issues/399)) ([700d79d](https://github.com/SamuelFriasNieto/ss-link/commit/700d79d839b40d4a7dae95ac6a520725f678724c))
+
+
+### Bug fixes
+
+* **pokemon-gen5:** both rival Pokémon fight, and not each other, in duo battles ([#422](https://github.com/SamuelFriasNieto/ss-link/issues/422)) ([7489e63](https://github.com/SamuelFriasNieto/ss-link/commit/7489e635dac8aa4cfcefaeb25e69dedfa0cb2779))
+* **pokemon-gen5:** lend lone Trainers a Pokémon that fits their level ([#420](https://github.com/SamuelFriasNieto/ss-link/issues/420)) ([16bfd57](https://github.com/SamuelFriasNieto/ss-link/commit/16bfd57f7d83d1a0edfd9ded1f614d776e6d1d9c)), refs [#415](https://github.com/SamuelFriasNieto/ss-link/issues/415)
+* **pokemon-gen5:** list the gifts a Black and White character gives only once ([#419](https://github.com/SamuelFriasNieto/ss-link/issues/419)) ([6eb3a8f](https://github.com/SamuelFriasNieto/ss-link/commit/6eb3a8fbc1d7abaee54308bbb4497896ff412496)), refs [#416](https://github.com/SamuelFriasNieto/ss-link/issues/416)
+
+## [0.10.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.9.0...v0.10.0) (2026-12-26)
+
+
+### Features
+
+* **desktop:** image filters in Ajustes › Vídeo (smooth, xBRZ and LCD) ([#371](https://github.com/SamuelFriasNieto/ss-link/issues/371)) ([ba1dfe4](https://github.com/SamuelFriasNieto/ss-link/commit/ba1dfe4caf19e2c32bb361f934344e1f153db2af))
+* **desktop:** sharper 3D graphics, with a 2x or 3x resolution option in Ajustes › Vídeo ([#378](https://github.com/SamuelFriasNieto/ss-link/issues/378)) ([f291315](https://github.com/SamuelFriasNieto/ss-link/commit/f2913155edec40f1721485f24dfc32d11fe63ad7))
+* **friend-panel:** with a friend on another generation, show only their game and that you can chat ([#383](https://github.com/SamuelFriasNieto/ss-link/issues/383)) ([e441800](https://github.com/SamuelFriasNieto/ss-link/commit/e441800d85f77bc52bc5f43b367069aa77fc5ecf))
+* **instant-text:** opción para que los textos del juego salgan al instante ([6ce3031](https://github.com/SamuelFriasNieto/ss-link/commit/6ce3031bd4ced72d2d84562ff6df849707009271))
+* **instant-text:** opción para que los textos del juego salgan al instante ([faaa84b](https://github.com/SamuelFriasNieto/ss-link/commit/faaa84b9e671ef9853a805c7e5bf7f0692f3bf9d))
+* **pokemon-gen4:** en pareja, un entrenador solo ocupa el lado vacío con los que le quedan ([af30f50](https://github.com/SamuelFriasNieto/ss-link/commit/af30f50127aa940e521991a6d8112993514ae4fd))
+* **pokemon-gen4:** en pareja, un entrenador solo ocupa el lado vacío con los que le quedan ([e091603](https://github.com/SamuelFriasNieto/ss-link/commit/e091603ddeba1e8d7a1630a1c930b0ffe58e10e1))
+* **pokemon-gen5:** battle trainers and the League with your partner in Black and White ([#386](https://github.com/SamuelFriasNieto/ss-link/issues/386)) ([eb034cd](https://github.com/SamuelFriasNieto/ss-link/commit/eb034cdefab75cb3bad199f9562e4bdb463f6f8b))
+* **pokemon-gen5:** Black and White get normal-speed sound, wide view and instant text ([#368](https://github.com/SamuelFriasNieto/ss-link/issues/368)) ([bd3f973](https://github.com/SamuelFriasNieto/ss-link/commit/bd3f9731e326b9151b4083ef118ccb5dd212484c))
+* **pokemon-gen5:** Black and White show Pokémon icons, level-up moves and the current battle ([#366](https://github.com/SamuelFriasNieto/ss-link/issues/366)) ([d8f2dc8](https://github.com/SamuelFriasNieto/ss-link/commit/d8f2dc8f2707565eee53b0223808f926243dbe8e))
+* **pokemon-gen5:** Black and White show the game's own names and where each friend is ([#365](https://github.com/SamuelFriasNieto/ss-link/issues/365)) ([5140936](https://github.com/SamuelFriasNieto/ss-link/commit/51409365fe767c7588244940be9f14b8000c48fb))
+* **pokemon-gen5:** Black and White show wild Pokémon by season and the items on each map ([#367](https://github.com/SamuelFriasNieto/ss-link/issues/367)) ([cc37085](https://github.com/SamuelFriasNieto/ss-link/commit/cc3708503c3475482cea5ca37a47bec8de45ab4a))
+* **pokemon-gen5:** Blanco y Negro, con el equipo, la posición y la Pokédex ([#363](https://github.com/SamuelFriasNieto/ss-link/issues/363)) ([dad8afd](https://github.com/SamuelFriasNieto/ss-link/commit/dad8afde2c3fd8643cfdebc6b8796841634332f3))
+* **pokemon-gen5:** challenge other players in Black and White ([#393](https://github.com/SamuelFriasNieto/ss-link/issues/393)) ([5c86d73](https://github.com/SamuelFriasNieto/ss-link/commit/5c86d73cfcdeb3edd1810919fb769033cb63253d))
+* **pokemon-gen5:** friends on the map in Black and White ([#372](https://github.com/SamuelFriasNieto/ss-link/issues/372)) ([bb53b7b](https://github.com/SamuelFriasNieto/ss-link/commit/bb53b7b38674781b4d6ab5df1e269a8461fff8a1))
+* **pokemon-gen5:** heal your team and constant Repel in Black and White ([#377](https://github.com/SamuelFriasNieto/ss-link/issues/377)) ([e3c290d](https://github.com/SamuelFriasNieto/ss-link/commit/e3c290d2cf2c69019b7189904f220853f31f9c30))
+* **pokemon-gen5:** share experience with the rest of the team and level cap in Black and White ([#385](https://github.com/SamuelFriasNieto/ss-link/issues/385)) ([98bec83](https://github.com/SamuelFriasNieto/ss-link/commit/98bec8319acc7a9293c349f72877b9ffd6064072))
+* **pokemon-gen5:** shared story in Black and White ([#382](https://github.com/SamuelFriasNieto/ss-link/issues/382)) ([cadb78d](https://github.com/SamuelFriasNieto/ss-link/commit/cadb78da0cb733aaf789e601b76f9e719185db8f))
+* **pokemon-gen5:** talk to a friend on the map in Black and White ([#376](https://github.com/SamuelFriasNieto/ss-link/issues/376)) ([e6357fe](https://github.com/SamuelFriasNieto/ss-link/commit/e6357fe0e0f74d0a3855d03ed6a1ed4d85d9d21f))
+* **pokemon-gen5:** wild battles with your partner in Black and White ([#387](https://github.com/SamuelFriasNieto/ss-link/issues/387)) ([4b57ed4](https://github.com/SamuelFriasNieto/ss-link/commit/4b57ed4865f219e77f69148f5644a8a499bba660))
+* **pokemon:** la familia admite la 5.ª generación ([#353](https://github.com/SamuelFriasNieto/ss-link/issues/353)) ([a218168](https://github.com/SamuelFriasNieto/ss-link/commit/a218168c2061e8960d1a8066873a717d8f243dd8))
+* **tools:** drive the desktop app from the terminal without restarting it ([#389](https://github.com/SamuelFriasNieto/ss-link/issues/389)) ([#390](https://github.com/SamuelFriasNieto/ss-link/issues/390)) ([e3cf6f0](https://github.com/SamuelFriasNieto/ss-link/commit/e3cf6f02ef504c73e431789515cbb6e629547400))
+
+
+### Bug fixes
+
+* **amigos:** andar con uno o dos Pokémon ya no llena la sala de mensajes ([872d115](https://github.com/SamuelFriasNieto/ss-link/commit/872d115f5c623efbaf39e5efa424bfead1fb8a7d))
+* **amigos:** andar con uno o dos Pokémon ya no llena la sala de mensajes ([67d90fd](https://github.com/SamuelFriasNieto/ss-link/commit/67d90fd11d8f861f3848f4976cdbb2f63f815544))
+* **duo-battle:** ganar en pareja sin nadie en pie ya no deja el juego en negro ([46de8fe](https://github.com/SamuelFriasNieto/ss-link/commit/46de8fe6dd8c8398dc9ec99a73e0f2954333f351))
+* **duo-battle:** ganar en pareja sin nadie en pie ya no deja el juego en negro ([4d3edf0](https://github.com/SamuelFriasNieto/ss-link/commit/4d3edf067c1673efcd59084b20a7411c3bc77b3f))
+* **duo-battle:** learn the chosen move even while the game is using that Pokémon ([#394](https://github.com/SamuelFriasNieto/ss-link/issues/394)) ([d725711](https://github.com/SamuelFriasNieto/ss-link/commit/d725711a9f51dfee83d0ee1f0897d933d00052f3))
+* **nds:** keep Pokémon cries at normal speed in Black and White ([#381](https://github.com/SamuelFriasNieto/ss-link/issues/381)) ([ca56165](https://github.com/SamuelFriasNieto/ss-link/commit/ca56165a08a3360a849c855242a355aeef711bd1))
+
 ## [0.9.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.8.0...v0.9.0) (2026-12-24)
 
 

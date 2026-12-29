@@ -1,4 +1,4 @@
-// Construye la página en dist/, lista para abrirla con doble clic o publicarla tal cual: el HTML y los estilos se copian sin tocar,
+// Construye la página, en sus dos idiomas, en dist/, lista para abrirla con doble clic o publicarla tal cual: el HTML y los estilos se copian sin tocar,
 // y el programa lo junta esbuild.
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -24,7 +24,7 @@ const TARGET = ['chrome111', 'edge111', 'firefox113', 'safari16.4'];
  */
 export async function buildSite({ outDir = join(here, 'dist'), mediaDir = join(here, 'media'), sourcemap = true } = {}) {
   rmSync(outDir, { recursive: true, force: true, maxRetries: 3 });
-  for (const dir of ['fonts', 'media']) mkdirSync(join(outDir, dir), { recursive: true });
+  for (const dir of ['es', 'fonts', 'media']) mkdirSync(join(outDir, dir), { recursive: true });
 
   await build({
     absWorkingDir: here,
@@ -38,7 +38,7 @@ export async function buildSite({ outDir = join(here, 'dist'), mediaDir = join(h
     sourcemap,
     logLevel: 'warning',
   });
-  for (const file of ['index.html', 'style.css', 'icon.svg']) copyFileSync(join(here, 'src', file), join(outDir, file));
+  for (const file of ['index.html', 'es/index.html', 'style.css', 'icon.svg', 'vercel.json']) copyFileSync(join(here, 'src', file), join(outDir, file));
   for (const [name, file] of Object.entries(FONTS)) {
     const font = resolve(`${name}/files/${file}`);
     copyFileSync(font, join(outDir, 'fonts', file));

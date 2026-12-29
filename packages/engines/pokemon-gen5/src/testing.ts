@@ -4,6 +4,8 @@ import { program } from './game';
 import { createOverworld as friendsMap } from './overworld/overworld';
 import { readField } from './overworld/field';
 import { saveAt } from './readers';
+import { storyTest } from './testing/story-test';
+import { versionOf } from './testing/travel';
 import { loadVersions } from './versions';
 
 // Ayudas de las herramientas de `tools/` (ADR 0003), con los mismos nombres que en los demás motores. Lo que falta se
@@ -13,7 +15,6 @@ const absent = (what: string) => ({ ausente: `todavía no están hechos ${what} 
 
 const battles = absent('los combates');
 const map = absent('los cambios en el mapa');
-const story = absent('la historia ni los guardados');
 
 export const allowTestTeam = battles;
 export const arriveAt = battles;
@@ -30,12 +31,6 @@ const PLAYER = 0xff;
 const [FIRST, LAST] = [232, 238];
 const ACTOR = { uid: 0x08, sprite: 0x0c, script: 0x14, x: 0x3c, z: 0x40, position: 0x44, task: 0x84 };
 const TILE = 0x10000;
-
-const versionOf = (match: EngineMatch) => {
-  const version = loadVersions().find((v) => v.id === match.versionId);
-  if (!version) throw new Error('No hay datos de ' + match.label);
-  return version;
-};
 
 /**
  * Los personajes que hay en la memoria con un número de esos. No usa el código del motor, para no repetir sus errores: busca
@@ -85,7 +80,7 @@ export function friendsTest(match: EngineMatch) {
     },
     /** Hablar con un amigo (ADR 0058), con un mapa solo para eso. */
     interaction(emu: Emulator & Memory, ports: PortRegistry) {
-      const overworld = friendsMap({ ports }, versionOf(match), () => true);
+      const overworld = friendsMap({ ports, locale: 'es' }, versionOf(match), () => true);
       const read = () => {
         const field = readField(emu, 'main', gamePointer);
         if (typeof field === 'string') throw new Error('No hay mapa en marcha');
@@ -136,15 +131,8 @@ export const setRepel = map;
 export const travel = map;
 export const watchField = map;
 
-export const bossesNamed = story;
-export const compareSaves = story;
-export const halfIsValid = story;
-export const lastHalf = story;
-export const lastSaved = story;
-export const openBag = story;
-export const POCKET = story;
-export const sceneChecks = story;
-export const storyProgram = story;
+export const storyProgram = battles;
+export { savesTest, storyTest } from './testing/story-test';
 
 /** Las demás herramientas lo usan para combatir, con lo que falta. */
 export const setTeam = battles;
@@ -181,10 +169,55 @@ export const iconTest = (match: EngineMatch) => ({
 });
 
 /** Pueblo Arcilla, la Ruta 1, un interior, la Ciudad Negra, el Bosque Blanco y una sala de conexión, que no tiene sitio. */
-export const mapSamples = () => ({ maps: program.maps, samples: [389, 317, 390, 0, 424, 150] });
+const SAMPLES = [389, 317, 390, 0, 424, 150];
+export const mapSamples = () => ({ maps: program.maps, samples: SAMPLES });
 
-/** Los papeles de cada prueba: entrenadores, casillas, escenas y mapas de muestra. */
-export const testData = absent('los datos de prueba');
+export { gameCommands } from './testing/commands';
+export { rematchTest } from './testing/rematch-test';
+
+/** Los papeles de cada prueba: entrenadores, casillas y mapas de muestra. */
+export const testData = (match: EngineMatch) => {
+  const { toTheMap, saveTouch, outside, scenes, storyBoss } = storyTest(match);
+  return {
+    program: 'bw',
+    toTheMap,
+    saveTouch,
+    buttons: {
+      swap: [[229, 168], [190, 40], [128, 110]] as [number, number][],
+      ball: [[40, 168], [192, 32], [64, 22], [60, 176]] as [number, number][],
+      flee: [128, 172] as [number, number],
+    },
+    outside,
+    scenes,
+    storyBoss,
+    dialogue: { map: 317, x: 791, y: 726 },
+    ...mapSamples(),
+    VARS: program.story.vars.at,
+    FLAGS: program.save.flags,
+    NOWHERE: 0,
+    clear: 2400,
+    linkRecord: absent('los retos entre amigos'),
+    grass: { map: 317, x: 787, y: 725, walk: 'UP' as const },
+    roles: {
+      /** Bosque Azulejo: mira hacia arriba, con Cottonee y Petilil al 13. Cada uno da un punto de esfuerzo. */
+      approaching: { trainer: 501, map: 154, x: 590, y: 598, size: 2, walk: 'DOWN' as const },
+      single: { trainer: 1, second: 2 },
+      many: { trainer: 361 },
+      defeat: { trainer: 407 },
+      /** Cheren, en la Ruta 3: de más, los de sus combates siguientes. */
+      boss: { trainer: 56, hard: [498, 509, 519, 511], harder: [498, 509, 519, 511, 524, 610] },
+      /** Cheren, en la Ruta 5, donde antes lucha contra ti, y en la Cueva Manantial, donde antes hay un recluta suelto. */
+      companion: { map: 329, x: 373, y: 438, walk: 'LEFT', facing: 2, variable: 0x4093, value: 1, won: 2, before: [], flags: [], clear: [566, 567, 568], trainers: [401, 402], first: [91] },
+      secondCompanion: { map: 324, x: 26, y: 5, walk: 'LEFT', facing: 2, variable: 0x4095, value: 3, won: 4, lost: 2, before: [], flags: [], clear: [574], trainers: [62, 63], first: [294] },
+      /** Anís, que ya habla al llegar delante de ella. Su marca se pone al hablarle, y la borra la entrada de la Liga. */
+      league: { map: 140, x: 15, y: 9, height: 14, who: 'Anís', seat: 'league-shauntal', flag: 2409, early: true },
+      /** El final de la primera vez: N reta al subir por su sala, y después, Ghechis. */
+      champion: { map: 278, x: 16, y: 44, who: 'N', seat: 'league-n', next: [{ seat: 'league-ghetsis', who: 'Ghechis' }], variables: [[0x40b6, 3], [0x40a2, 1]] as [number, number][] },
+      /** Mirto, con la Liga ya ganada. */
+      laterChampion: { map: 144, x: 16, y: 13, who: 'Mirto', seat: 'league-alder', cleared: true, flags: [595, 596, 600], stops: 'en la partida fabricada, el juego no pasa de la plataforma del Salón, tampoco sin la app', variables: [[0x40a2, 3]] as [number, number][] },
+    },
+  };
+};
 /** Los números del programa que escriben o buscan las demás. */
-export const dataForMatch = testData;
-export const isComplete = testData;
+export const dataForMatch = absent('los datos de prueba');
+export const isComplete = dataForMatch;

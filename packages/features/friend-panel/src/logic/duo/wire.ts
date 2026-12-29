@@ -2,6 +2,7 @@
 // no entiende en el del panel. Lo que llega de otro jugador se valida entero o se descarta entero.
 import { withoutHidden } from '@ss-link/core';
 import { type DuoIntro, type DuoWild, type DuoSettings, parseStoryKeys, parseTrainerNumbers, parseWireRun, type WireRun } from '@ss-link/family-pokemon';
+import { isLanguage } from '../language';
 
 export const DUO_CHANNEL = 'friend-panel.duo';
 export const DUO_VERSION = 1;
@@ -106,9 +107,10 @@ export type BattleMsg =
    * Puedo unirme a tus combates (o no, y por qué, si no es pasajero), y en cuál estoy. Se manda al aparecer la pareja y cada
    * vez que cambia. `wild`: puedo unirme ya a unos salvajes tuyos (ADR 0050). `ahead`: los rivales compartidos (`seat`) que
    * mi partida aún tiene por delante sin salir de donde está, como los miembros de la Liga que me quedan (ADR 0057); si te
-   * reta uno de ellos, espérame. No va si está vacío. Una app anterior no manda ninguno de los dos.
+   * reta uno de ellos, espérame. No va si está vacío. Una app anterior no manda ninguno de los dos. `lang`: en qué idioma
+   * está `why`; sin él, en español (ADR 0075).
    */
-  | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null; why?: string; wild?: true; ahead?: string[] }
+  | { v: typeof BATTLE_VERSION; t: 'ready'; able: boolean; battle: string | null; why?: string; lang?: string; wild?: true; ahead?: string[] }
   /**
    * Me ha retado un entrenador: ¿te unes? Con el escenario de mi combate, para que el tuyo sea igual. Con `wild`, son unos
    * salvajes, sin entrenadores, y no se pregunta (ADR 0050). Con `seat`, el contrario reta a cada uno en su juego, y `cleared`
@@ -124,8 +126,8 @@ export type BattleMsg =
   /** Paquetes del juego, en orden (`DataMsg`). */
   | { v: typeof BATTLE_VERSION; t: 'data'; battle: string; n: number; ack: number; p: WirePacket[] };
 
-/** Lo que cabe: un mensaje entero de la sala son 16 KiB (ADR 0014). */
-export const MAX_PACKET_BYTES = 1500;
+/** Lo que cabe: un mensaje entero de la sala son 16 KiB (ADR 0014). El paquete más grande es el equipo de un rival en X e Y, 1564 bytes; una app anterior admite 1500, y no tiene esos combates. */
+export const MAX_PACKET_BYTES = 1600;
 export const MAX_DATA_CHARS = 12 * 1024;
 export const MAX_PACKETS = 400;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -134,8 +136,8 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 const isReason = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80 && withoutHidden(x) === x;
 const isBattleId = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9]{1,16}$/.test(x);
 const isSeat = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]{1,16}$/.test(x);
-/** Como mucho, los cinco de la Liga. */
-const MAX_AHEAD = 5;
+/** Como mucho, los de la Liga: en Blanco y Negro, el Alto Mando, N y Ghechis. */
+const MAX_AHEAD = 6;
 const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x10000;
 const isPacket = (x: unknown): x is WirePacket =>
   Array.isArray(x) && x.length === 3 && (x[0] === 0 || x[0] === 1) && isCount(x[1]) && x[1] < 0x100 && typeof x[2] === 'string' && x[2].length <= Math.ceil(MAX_PACKET_BYTES / 3) * 4 && BASE64.test(x[2]);
@@ -164,11 +166,12 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
   if (x.t === 'ready') {
     if (typeof x.able !== 'boolean' || !(x.battle === null || isBattleId(x.battle))) return null;
     if (x.why !== undefined && !isReason(x.why)) return null;
+    if (x.lang !== undefined && !isLanguage(x.lang)) return null;
     if (x.wild !== undefined && typeof x.wild !== 'boolean') return null;
     const { ahead } = x;
     if (ahead !== undefined && !(Array.isArray(ahead) && ahead.length <= MAX_AHEAD && ahead.every(isSeat))) return null;
     const seats = ahead && ahead.length > 0 ? { ahead: [...ahead] as string[] } : {};
-    return { v, t: 'ready', able: x.able, battle: x.battle, ...(x.why === undefined ? {} : { why: x.why }), ...(x.wild === true ? { wild: true as const } : {}), ...seats };
+    return { v, t: 'ready', able: x.able, battle: x.battle, ...(x.why === undefined ? {} : { why: x.why }), ...(x.lang === undefined ? {} : { lang: x.lang }), ...(x.wild === true ? { wild: true as const } : {}), ...seats };
   }
   if (!isBattleId(x.battle)) return null;
   const battle = x.battle;

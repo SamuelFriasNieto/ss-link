@@ -3,8 +3,11 @@
 import type { EngineMatch } from '@ss-link/core';
 import * as gen4 from '@ss-link/engine-pokemon-gen4/testing';
 import * as gen5 from '@ss-link/engine-pokemon-gen5/testing';
+import * as gen6 from '@ss-link/engine-pokemon-gen6/testing';
 
 export type { TestData, TestOrder } from '@ss-link/engine-pokemon-gen4/testing';
+/** Solo de X e Y: para `n3ds`, `saves` y el mapa de `overworld`, que no sirven para otro motor. */
+export { allowMegaXY, bossesXY, brokenStreet, challengeXY, compareSaves, duoReadyXY, editTeamXY, expShareItemXY, fillTeamXY, friendsInXY, moneyXY, type Moment, onlyHordesXY, progressXY, savedOnStreet, type SaveChange, scenesXY, trashLists, trainerIdXY, weakenFoesXY } from '@ss-link/engine-pokemon-gen6/testing';
 
 /** Lo que una herramienta no puede probar en un juego. No es un fallo. */
 export class UnavailableTest extends Error {}
@@ -19,6 +22,7 @@ type Kit = { [K in keyof Helpers]: Helpers[K] | Absent };
 const KITS: Record<string, Kit | undefined> = {
   'pokemon-gen4': gen4,
   'pokemon-gen5': gen5,
+  'pokemon-gen6': gen6,
 };
 
 /** Una ayuda del motor de este juego, o por qué no la tiene. */

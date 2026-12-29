@@ -50,6 +50,9 @@ importers:
       '@ss-link/engine-pokemon-gen5':
         specifier: workspace:*
         version: link:../../packages/engines/pokemon-gen5
+      '@ss-link/engine-pokemon-gen6':
+        specifier: workspace:*
+        version: link:../../packages/engines/pokemon-gen6
       '@ss-link/family-pokemon':
         specifier: workspace:*
         version: link:../../packages/families/pokemon
@@ -71,6 +74,9 @@ importers:
       '@ss-link/feature-item-panel':
         specifier: workspace:*
         version: link:../../packages/features/item-panel
+      '@ss-link/feature-rematch':
+        specifier: workspace:*
+        version: link:../../packages/features/rematch
       '@ss-link/feature-repel':
         specifier: workspace:*
         version: link:../../packages/features/repel
@@ -80,6 +86,9 @@ importers:
       '@ss-link/feature-wild-panel':
         specifier: workspace:*
         version: link:../../packages/features/wild-panel
+      '@ss-link/system-3ds':
+        specifier: workspace:*
+        version: link:../../packages/systems/3ds
       '@ss-link/system-nds':
         specifier: workspace:*
         version: link:../../packages/systems/nds
@@ -303,6 +312,28 @@ importers:
       '@ss-link/system-nds':
         specifier: workspace:*
         version: link:../../systems/nds
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
+  packages/engines/pokemon-gen6:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@ss-link/family-pokemon':
+        specifier: workspace:*
+        version: link:../../families/pokemon
+      '@ss-link/system-3ds':
+        specifier: workspace:*
+        version: link:../../systems/3ds
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -549,6 +580,40 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
+  packages/features/rematch:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+      '@ss-link/family-pokemon':
+        specifier: workspace:*
+        version: link:../../families/pokemon
+    devDependencies:
+      '@testing-library/dom':
+        specifier: ^10.4.1
+        version: 10.4.2
+      '@testing-library/react':
+        specifier: ^16.3.0
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@types/react':
+        specifier: ^19.2.7
+        version: 19.3.3
+      jsdom:
+        specifier: ^29.1.1
+        version: 29.1.1
+      react:
+        specifier: ^19.2.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
   packages/features/repel:
     dependencies:
       '@ss-link/core':
@@ -651,6 +716,19 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
 
+  packages/systems/3ds:
+    dependencies:
+      '@ss-link/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@29.1.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15))
+
   packages/systems/nds:
     dependencies:
       '@ss-link/core':
@@ -681,9 +759,15 @@ importers:
       '@ss-link/engine-pokemon-gen5':
         specifier: workspace:*
         version: link:../packages/engines/pokemon-gen5
+      '@ss-link/engine-pokemon-gen6':
+        specifier: workspace:*
+        version: link:../packages/engines/pokemon-gen6
       '@ss-link/family-pokemon':
         specifier: workspace:*
         version: link:../packages/families/pokemon
+      '@ss-link/system-3ds':
+        specifier: workspace:*
+        version: link:../packages/systems/3ds
       '@ss-link/system-nds':
         specifier: workspace:*
         version: link:../packages/systems/nds

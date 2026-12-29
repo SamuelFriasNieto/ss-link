@@ -1,0 +1,56 @@
+// Cómo se lanza cada prueba de `choose.ts`.
+import { join } from 'node:path';
+import { isCase } from '../duo-battle/cases';
+
+export interface Launch {
+  cli: string;
+  args: string[];
+}
+
+/** Las herramientas que valen tal cual para probar un cambio: acaban solas y dicen si algo ha ido mal. */
+const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: string, ...args: string[]]> = {
+  'aids-xy': (rom, sav, out) => ['n3ds/aids.ts', rom, sav, out],
+  'battle-xy': (rom, sav, out) => ['battle/cli.ts', rom, sav, '--capturas', out],
+  battle: (rom, sav) => ['battle/cli.ts', rom, sav],
+  n3ds: (rom, sav, out) => ['n3ds/cli.ts', rom, sav, out],
+  // En dos partes, para que corran a la vez.
+  'reparto-xy': (rom, sav, out) => ['n3ds/exp.ts', rom, sav, out, '--casos=reparto'],
+  'tope-xy': (rom, sav, out) => ['n3ds/exp.ts', rom, sav, out, '--casos=tope'],
+  // Los combates en pareja, con el mismo juego en los dos lados. En partes, para que corran a la vez.
+  'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
+  'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega'],
+  'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
+  'dificultad-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
+  'liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=liga,liga-veterano,liga-corte'],
+  'sala-liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-liga,sala-liga-desde-aqui'],
+  names: (rom) => ['names/cli.ts', rom],
+  overworld: (rom, sav) => ['overworld/cli.ts', rom, sav, '--dialogo', '--interaccion'],
+  'overworld-xy': (rom, sav, out) => ['overworld/cli.ts', rom, sav, out],
+  // En dos partes, para que corran a la vez.
+  revancha: (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'ganar,no,sin-app'],
+  'revancha-mas': (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos'],
+  saves: (rom, sav) => ['story/saves.ts', rom, sav],
+  'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],
+  sprites: (rom, sav, out) => ['sprites/cli.ts', rom, sav, out],
+  states: (rom, sav) => ['states/cli.ts', rom, sav],
+  story: (rom, sav) => ['story/cli.ts', rom, sav],
+  wild: (rom) => ['wild/cli.ts', rom],
+  // `ganar`, con el texto instantáneo.
+  texto: (rom, sav) => ['duo-battle/cli.ts', rom, sav, '--casos', 'ganar', '--texto', 'A'],
+};
+
+export const codeOf = (id: string) => id.slice(0, id.indexOf(':'));
+const nameOf = (id: string) => id.slice(id.indexOf(':') + 1);
+
+/** La consola de esa prueba, como la llama su sistema. */
+export const systemOf = (id: string) => (nameOf(id) === 'n3ds' || nameOf(id).endsWith('-xy') ? '3ds' : 'nds');
+
+/** Si esa prueba existe: una de estas herramientas o un caso de `duo-battle`. */
+export const exists = (id: string): boolean => Object.hasOwn(TOOLS, nameOf(id)) || isCase(nameOf(id));
+
+/** `out`: una carpeta temporal, para lo que esa prueba deje. */
+export function launch(id: string, rom: string, sav: string, out: string): Launch {
+  const name = nameOf(id);
+  const [cli, ...args] = Object.hasOwn(TOOLS, name) ? TOOLS[name](rom, sav, out) : ['duo-battle/cli.ts', rom, sav, '--casos', name];
+  return { cli: join(__dirname, '..', cli), args };
+}

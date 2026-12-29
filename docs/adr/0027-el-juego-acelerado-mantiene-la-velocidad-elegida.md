@@ -5,7 +5,7 @@
 
 ## Contexto
 
-Con 4× elegido, el juego bajaba solo a 3× o menos mientras se jugaba, aunque el PC pudiera con 4×. El usuario lo compara con LinkCable, donde la velocidad no cambia. Medido en la app con un Ryzen 5 5600X, una pantalla de 170 Hz y SoulSilver España en Pueblo Primavera (a 4× hay 4,18 ms por fotograma):
+Con 4× elegido, el juego bajaba solo a 3× o menos mientras se jugaba, aunque el PC pudiera con 4×. El usuario espera que la velocidad elegida no cambie. Medido en la app con un Ryzen 5 5600X, una pantalla de 170 Hz y SoulSilver España en Pueblo Primavera (a 4× hay 4,18 ms por fotograma):
 
 - **Los dos hilos del núcleo compartían a ratos un núcleo físico.** melonDS usa uno para la consola y otro para dibujar el 3D. Según dónde los pusiera Windows, la misma escena costaba 2,5 ms o 3,5 ms por fotograma, en tramos de varios segundos.
 - **Se preparaban imágenes que nadie ve.** El adaptador copiaba y convertía la de cada fotograma (0,34 ms), y a la ventana se le mandaban hasta 170 por segundo (0,4 ms cada una).
@@ -24,7 +24,7 @@ Precisa los ADR 0021 (velocidad del juego) y 0023: cambia cuándo se baja y se s
 
 ## Alternativas consideradas
 
-- **Cambiar al núcleo de LinkCable,** un DeSmuME modificado que se salta también el dibujo del 3D en los fotogramas que no se ven. Es GPL-2.0 o posterior, así que se podría. Se descarta por ahora: el núcleo actual da para unas 6,6× en la escena medida, así que no era lo que frenaba. El cambio obligaría a compilar y mantener un emulador propio, y a rehacer el sonido a 1× (ADR 0021) y la hora (ADR 0026). Los estados de guardado (ADR 0025) que ya tienen los jugadores no servirían. LinkCable también baja a una velocidad entera cuando el PC no llega. No se ha podido comparar la velocidad de los dos. Si algún día hace falta llamar a funciones del juego, como hace LinkCable, habría que volver a mirarlo; cabría como otro adaptador de `Emulator`.
+- **Cambiar a un DeSmuME modificado** que se salte también el dibujo del 3D en los fotogramas que no se ven. DeSmuME es GPL-2.0 o posterior, así que se podría. Se descarta por ahora: el núcleo actual da para unas 6,6× en la escena medida, así que no era lo que frenaba. El cambio obligaría a compilar y mantener un emulador propio, y a rehacer el sonido a 1× (ADR 0021) y la hora (ADR 0026). Los estados de guardado (ADR 0025) que ya tienen los jugadores no servirían. Si algún día hace falta llamar a funciones del juego, habría que volver a mirarlo; cabría como otro adaptador de `Emulator`.
 - **Fijar los hilos con la afinidad del proceso:** con el PC tranquilo da lo mismo, pero es una obligación para Windows y no una preferencia. Con el PC cargado, los resultados fueron muy irregulares.
 - **Subir la prioridad del proceso:** no se notó ninguna mejora.
 - **Bajar solo a velocidades enteras,** para que cada imagen avance lo mismo: era lo que había. A 60 Hz, con 2,5× unas imágenes avanzan 2 fotogramas y otras 3, pero siempre alternas, como al elegir 2,5×. Se nota mucho menos que caer de 2× a 1×.

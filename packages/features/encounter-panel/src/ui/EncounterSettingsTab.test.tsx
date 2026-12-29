@@ -19,7 +19,7 @@ const settings = () => renderHook(() => useEncounterSettings()).result;
 
 describe('pestaña de qué se ve del rival', () => {
   test('de fábrica: los salvajes se ven con todo y los entrenadores no, con sus casillas apagadas', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     expect(screen.getByRole('heading', { name: 'Rival en combate' })).toBeTruthy();
     const wild = group('Salvajes');
     expect(box(wild, 'Verlos').checked).toBe(true);
@@ -33,30 +33,30 @@ describe('pestaña de qué se ve del rival', () => {
   });
 
   test('«Verlos» enciende los entrenadores y se guarda', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     fireEvent.click(box(group('Entrenadores'), 'Verlos'));
     expect(box(group('Entrenadores'), 'IVs').disabled).toBe(false);
     expect(settings().current[0].trainer.show).toBe(true);
   });
 
   test('una casilla oculta ese dato solo en su grupo', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     fireEvent.click(box(group('Salvajes'), 'EVs'));
     expect(settings().current[0]).toEqual({ ...DEFAULT_SETTINGS, wild: { show: true, hidden: ['evs'] } });
   });
 
   test('«Desmarcar todo» y «Marcar todo» cambian los datos pero no tocan «Ocultar»', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     const trainer = group('Entrenadores');
     fireEvent.click(box(trainer, 'Verlos'));
     fireEvent.click(within(trainer).getByRole('button', { name: 'Desmarcar todo' }));
-    expect(settings().current[0].trainer).toEqual({ show: true, hidden: MON_FIELDS.map((f) => f.id), hideUnseen: true });
+    expect(settings().current[0].trainer).toEqual({ show: true, hidden: [...MON_FIELDS], hideUnseen: true });
     fireEvent.click(within(trainer).getByRole('button', { name: 'Marcar todo' }));
     expect(settings().current[0].trainer).toEqual({ show: true, hidden: [], hideUnseen: true });
   });
 
   test('«Ocultar los que aún no han salido» se desmarca', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     const trainer = group('Entrenadores');
     fireEvent.click(box(trainer, 'Verlos'));
     fireEvent.click(box(trainer, 'Ocultar los que aún no han salido'));
@@ -64,7 +64,7 @@ describe('pestaña de qué se ve del rival', () => {
   });
 
   test('un cambio hecho en otro sitio se ve en la pestaña', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     const s = settings();
     act(() => s.current[1]({ ...DEFAULT_SETTINGS, wild: { show: false, hidden: [] } }));
     expect(box(group('Salvajes'), 'Verlos').checked).toBe(false);
@@ -76,7 +76,7 @@ describe('los puntos de esfuerzo', () => {
   const evBox = () => screen.getByRole('checkbox', { name: /puntos de esfuerzo/ }) as HTMLInputElement;
 
   test('de fábrica, marcada; al desmarcarla se apagan en toda la ventana', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     expect(evBox().checked).toBe(true);
     fireEvent.click(evBox());
     expect(evBox().checked).toBe(false);
@@ -84,8 +84,26 @@ describe('los puntos de esfuerzo', () => {
   });
 
   test('no depende de «Verlos»: también vale para el panel de salvajes', () => {
-    render(<EncounterSettingsTab />);
+    render(<EncounterSettingsTab locale="es" />);
     fireEvent.click(box(group('Salvajes'), 'Verlos'));
     expect(evBox().disabled).toBe(false);
   });
+});
+
+test('los grupos de casillas dicen de quién son', () => {
+  render(<EncounterSettingsTab locale="es" />);
+  expect(group('Datos de salvajes')).toBeTruthy();
+  expect(group('Datos de entrenadores')).toBeTruthy();
+});
+
+test('en inglés, los títulos, las casillas y los botones salen en inglés', () => {
+  render(<EncounterSettingsTab locale="en" />);
+  expect(screen.getByRole('heading').textContent).toBe('Opponent in battle');
+  for (const [name, fields] of [['Wild Pokémon', 'Wild Pokémon details'], ['Trainers', 'Trainer details']]) {
+    expect(box(group(name), 'Show them')).toBeTruthy();
+    expect(within(group(name)).getByRole('group', { name: fields })).toBeTruthy();
+    expect(within(group(name)).getAllByRole('button').map((b) => b.textContent)).toEqual(['Select all', 'Clear all']);
+  }
+  expect(box(group('Trainers'), "Hide the ones that haven't appeared yet")).toBeTruthy();
+  expect(screen.getByRole('checkbox', { name: 'Show the EVs you get for defeating it (for wild Pokémon too)' })).toBeTruthy();
 });

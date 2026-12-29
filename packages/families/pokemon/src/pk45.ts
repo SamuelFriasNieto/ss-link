@@ -19,7 +19,7 @@ function orderFor(pid: number): string {
   return ORDERS[((pid & 0x3e000) >>> 13) % 24];
 }
 
-/** XOR con el generador lineal congruente de las dos generaciones, sobre u16 little-endian, en el sitio. */
+/** XOR con el generador lineal congruente de las generaciones 4 a 6, sobre u16 little-endian, en el sitio. */
 export function crypt(buf: Uint8Array, start: number, end: number, seed: number): void {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let s = seed >>> 0;
@@ -29,26 +29,26 @@ export function crypt(buf: Uint8Array, start: number, end: number, seed: number)
   }
 }
 
-export function checksum(buf: Uint8Array): number {
+export function checksum(buf: Uint8Array, end = BLOCKS_END): number {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let sum = 0;
-  for (let i = BLOCKS_START; i < BLOCKS_END; i += 2) sum = (sum + dv.getUint16(i, true)) & 0xffff;
+  for (let i = BLOCKS_START; i < end; i += 2) sum = (sum + dv.getUint16(i, true)) & 0xffff;
   return sum;
 }
 
 /** Reordena los bloques: de guardado a ABCD (`toPlain`) o de ABCD a guardado. */
-export function shuffle(buf: Uint8Array, pid: number, toPlain: boolean): void {
-  const order = orderFor(pid);
-  const src = buf.slice(BLOCKS_START, BLOCKS_END);
+export function shuffle(buf: Uint8Array, key: number, toPlain: boolean, size = BLOCK_SIZE): void {
+  const order = orderFor(key);
+  const src = buf.slice(BLOCKS_START, BLOCKS_START + 4 * size);
   for (let pos = 0; pos < 4; pos++) {
     const letter = order.charCodeAt(pos) - 65; // 'A' = 0
     const [from, to] = toPlain ? [pos, letter] : [letter, pos];
-    buf.set(src.subarray(from * BLOCK_SIZE, (from + 1) * BLOCK_SIZE), BLOCKS_START + to * BLOCK_SIZE);
+    buf.set(src.subarray(from * size, (from + 1) * size), BLOCKS_START + to * size);
   }
 }
 
 /** Orden de las estadísticas en los EVs, los IVs y la zona de combate. */
-const STAT_ORDER = ['hp', 'atk', 'def', 'spe', 'spa', 'spd'] as const satisfies readonly (keyof StatSet)[];
+export const STAT_ORDER = ['hp', 'atk', 'def', 'spe', 'spa', 'spd'] as const satisfies readonly (keyof StatSet)[];
 export const MOVE_SLOTS = 4;
 /** Dónde va cada dato, con los bloques ya descifrados y en orden: igual en las dos generaciones. */
 export const OFF = {
@@ -181,12 +181,17 @@ export function sealMon(mon: CommonMon, size: number, nickname: Uint16Array, mor
   dv.setUint32(OFF.ivs, ivWord >>> 0, true);
   dv.setUint8(OFF.form, (mon.form << FORM_SHIFT) & 0xff);
   more?.(dv);
+  return closeMon(buf);
+}
 
-  const sum = checksum(buf);
+/** Cifra, en su sitio, un Pokémon con los datos ya puestos: su suma de comprobación, el orden de sus bloques y las dos partes. */
+export function closeMon(buf: Uint8Array): Uint8Array {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.length);
+  const [pid, sum] = [dv.getUint32(OFF.pid, true), checksum(buf)];
   dv.setUint16(OFF.checksum, sum, true);
-  shuffle(buf, mon.pid, false);
+  shuffle(buf, pid, false);
   crypt(buf, BLOCKS_START, BLOCKS_END, sum);
-  crypt(buf, BLOCKS_END, size, mon.pid);
+  crypt(buf, BLOCKS_END, buf.length, pid);
   return buf;
 }
 

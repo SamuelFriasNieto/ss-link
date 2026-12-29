@@ -22,7 +22,7 @@ export type Cue = (stage: Stage) => void;
 /** En cada juego, dónde está la cabeza de cada uno (la segunda clave) en la pantalla de cada partida (la primera). */
 export const PLAYERS: Record<Game, Record<Side, Record<Side, Spot['at']>>> = {
   SoulSilver: { leo: { leo: [129, 79.5], ana: [144, 104.8] }, ana: { leo: [111, 55.8], ana: [129, 79.5] } },
-  Platino: { leo: { leo: [129, 79.5], ana: [142, 107.5] }, ana: { leo: [110, 52], ana: [128, 79.5] } },
+  Platinum: { leo: { leo: [129, 79.5], ana: [142, 107.5] }, ana: { leo: [110, 52], ana: [128, 79.5] } },
 };
 /** `who`, tal como se le ve en la partida de `side`. */
 export const seenIn = (game: Game, side: Side, who: Side): Spot => ({ side, at: PLAYERS[game][side][who] });

@@ -3,6 +3,7 @@
 import { type FeaturePlugin, isUnavailable, STORAGE, UI_BRIDGE } from '@ss-link/core';
 import { EXP_SHARE, LEVEL_CAP, PARTY } from '@ss-link/family-pokemon';
 import { type ExpShareMsg, type ExpShareRequest, PERCENTS } from '../messages';
+import { texts } from '../texts';
 
 export const EXP_SHARE_ID = 'exp-share';
 /** Es del jugador, no de la partida: vale para todas. */
@@ -28,12 +29,13 @@ export const expShareLogic: FeaturePlugin = {
   requires: [], // sin EXP_SHARE manda el motivo en vez de desactivarse
   requiresPorts: [UI_BRIDGE],
   activate(ctx) {
+    const t = texts[ctx.locale];
     const ui = ctx.ports.get(UI_BRIDGE)!.channel<ExpShareMsg | ExpShareRequest>(EXP_SHARE_ID);
     const storage = ctx.ports.get(STORAGE);
     const engine = ctx.capabilities.get(EXP_SHARE);
     /** Null hasta que se elige, o se lee lo guardado. */
     let percent: number | null = null;
-    let reason = isUnavailable(engine) ? 'Este juego no permite repartir la experiencia' : null;
+    let reason = isUnavailable(engine) ? t.unsupported : null;
 
     const rule = ctx.capabilities.get(LEVEL_CAP);
     const party = ctx.capabilities.get(PARTY);
@@ -64,7 +66,7 @@ export const expShareLogic: FeaturePlugin = {
           failure = info.reason;
           cap = { ...cap, offset: offset ?? null, limit: null };
           previous.clear();
-          post(notify ? { notice: `No se pudo aplicar el tope de nivel. ${failure}`, failed: true } : undefined);
+          post(notify ? { notice: t.capFailed(failure), failed: true } : undefined);
         }
         return;
       }
@@ -83,7 +85,7 @@ export const expShareLogic: FeaturePlugin = {
         if (egg) continue;
         if (level === limit && (previous.get(pid) ?? limit) < limit) {
           announced = true;
-          post({ notice: `${nickname} ha llegado al tope de nivel (Nv. ${limit})` });
+          post({ notice: t.capReached(nickname, limit) });
           break;
         }
         previous.set(pid, level);

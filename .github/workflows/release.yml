@@ -128,6 +128,8 @@ jobs:
           fi
 
       - name: Instalador
+        env:
+          POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }} # estadísticas de uso (ADR 0079); va dentro de la app, así que no es secreta
         run: |
           args=(--version="$VERSION")
           if [ -n "$(ls previous)" ]; then args+=(--previous="$GITHUB_WORKSPACE/previous"); fi

@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import type { MonField } from '../mon-fields';
 import { gameNames } from '../names';
-import { STAT_ROWS } from './Facts';
+import { STAT_ORDER } from '../mon';
 import { type MonCard, MonSummary } from './MonSummary';
 
 afterEach(cleanup);
@@ -16,7 +16,7 @@ const card: MonCard = {
   ivs: { hp: 31, atk: 0, def: 10, spa: 20, spd: 5, spe: 31 },
   evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 8 },
 };
-const draw = (mon: MonCard, hidden?: MonField[], more: { evYield?: boolean } = {}) => render(<MonSummary mon={mon} name="Ulu" level={9} sprite={null} id="c" hidden={hidden} {...more} />);
+const draw = (mon: MonCard, hidden?: MonField[], more: { evYield?: boolean } = {}) => render(<MonSummary locale="es" mon={mon} name="Ulu" level={9} sprite={null} id="c" hidden={hidden} {...more} />);
 /** Un dato de la lista: su valor, o null si no sale. */
 const fact = (name: string) => screen.queryByText(name, { selector: 'dt' })?.nextElementSibling?.textContent ?? null;
 const headers = () => screen.queryAllByRole('columnheader').map((h) => h.textContent);
@@ -55,14 +55,14 @@ describe('la cabecera', () => {
     const { rerender } = draw({ ...card, species: 479, form: 1, item: 137 }); // Rotom Calor
     expect(screen.getByText('Fantasma')).toBeTruthy();
     expect(fact('Lleva')).toBe('Carta Hierba');
-    rerender(<MonSummary mon={{ ...card, generation: 5, species: 479, form: 1, item: 137 }} name="Ulu" level={9} sprite={null} id="c" />);
+    rerender(<MonSummary locale="es" mon={{ ...card, generation: 5, species: 479, form: 1, item: 137 }} name="Ulu" level={9} sprite={null} id="c" />);
     expect(screen.queryByText('Fantasma')).toBeNull();
     expect(screen.getByText('Fuego')).toBeTruthy();
     expect(fact('Lleva')).toBe('Carta Inicial');
   });
 
   test('con una ROM de la 5.ª, el objeto de uno de la 4.ª sigue siendo el suyo', () => {
-    render(<MonSummary mon={{ ...card, item: 137 }} name="Ulu" level={9} sprite={null} id="c" names={gameNames({ generation: 5 })} />);
+    render(<MonSummary locale="es" mon={{ ...card, item: 137 }} name="Ulu" level={9} sprite={null} id="c" names={gameNames({ generation: 5 })} />);
     expect(fact('Lleva')).toBe('Carta Hierba');
   });
 
@@ -91,8 +91,8 @@ describe('los datos', () => {
     draw({ ...card, ability: 51, item: 249 });
     expect([fact('Habilidad'), fact('Lleva')]).toEqual(['Vista Lince', 'Carbón']);
     cleanup();
-    const names = { move: (id: number) => `Mov${id}`, ability: (id: number) => `Hab${id}`, item: () => null };
-    render(<MonSummary mon={{ ...card, ability: 51, moves: [{ id: 33, pp: 35 }] }} name="Ulu" level={9} sprite={null} id="c" names={names} />);
+    const names = { generation: 6 as const, move: (id: number) => `Mov${id}`, ability: (id: number) => `Hab${id}`, item: () => null };
+    render(<MonSummary locale="es" mon={{ ...card, ability: 51, moves: [{ id: 33, pp: 35 }] }} name="Ulu" level={9} sprite={null} id="c" names={names} />);
     expect(fact('Habilidad')).toBe('Hab51');
     expect(screen.getByText('Mov33')).toBeTruthy();
     cleanup();
@@ -123,8 +123,8 @@ describe('la tabla', () => {
   test('la barra de cada fila es la de su IV, sobre 31; con los IVs ocultos no hay barras', () => {
     const { container } = draw(card);
     const bars = () => Array.from(container.querySelectorAll('meter'));
-    expect(bars().map((m) => [m.max, m.value])).toEqual(STAT_ROWS.map(({ stat }) => [31, card.ivs[stat]]));
-    expect(bars().map((m) => m.closest('td')!.textContent)).toEqual(STAT_ROWS.map(({ stat }) => String(card.ivs[stat])));
+    expect(bars().map((m) => [m.max, m.value])).toEqual(STAT_ORDER.map((stat) => [31, card.ivs[stat]]));
+    expect(bars().map((m) => m.closest('td')!.textContent)).toEqual(STAT_ORDER.map((stat) => String(card.ivs[stat])));
     cleanup();
     expect(draw(card, ['ivs']).container.querySelector('meter')).toBeNull();
   });
@@ -178,4 +178,20 @@ describe('qué datos se ocultan', () => {
     draw(full, ['stats', 'ivs', 'evs']);
     expect(screen.queryByRole('table')).toBeNull();
   });
+});
+
+test('Sylveon muestra el color de Hada, su nombre y sus estadísticas de Kalos', () => {
+  draw({ ...card, generation: 6, species: 700 }, [], { evYield: true });
+  expect(screen.getByText('Sylveon, Nv. 9')).toBeTruthy();
+  expect(screen.getByText('Hada')).toBeTruthy();
+  expect(document.querySelector('.mon-banner-color.type-fairy')).toBeTruthy();
+  expect(cells('At. Esp.')).toContain('110');
+  expect(fact('Al derrotarlo')).toBe('2 PE de Def. Esp.');
+});
+
+test('Mega-Charizard X tiene tipo Dragón, Ataque 130 y Garra Dura', () => {
+  draw({ ...card, generation: 6, species: 6, form: 1, ability: 181 });
+  expect(screen.getByText('Dragón')).toBeTruthy();
+  expect(cells('Ataque')).toContain('130');
+  expect(fact('Habilidad')).toBe('Garra Dura');
 });

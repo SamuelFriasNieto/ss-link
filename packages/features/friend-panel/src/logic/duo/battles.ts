@@ -4,8 +4,12 @@
 //
 // El retado pone el orden: lo suyo y lo que le llega del compañero va a los dos juegos en la misma fila. Por eso, si el
 // compañero se va, al retado no le falta nada.
+import type { Locale } from '@ss-link/core';
 import type { DuoBattle, DuoChallenge, DuoIntro, DuoOutcome, DuoPacket, DuoSettings, DuoWild } from '@ss-link/family-pokemon';
 import type { DuoBattlePanel } from '../../messages';
+import { texts } from '../../texts';
+import type { Texts } from '../../texts/es';
+import { isMine } from '../language';
 import { Pipe } from './pipe';
 import { BATTLE_VERSION, type BattleMsg, parseBattleMsg } from './wire';
 
@@ -19,6 +23,7 @@ export const LOST_MS = 20_000;
 const ABLE_EVERY_MS = 1000;
 
 export interface BattlesDeps {
+  locale: Locale;
   /** Los combates en pareja del juego cargado, o null si no los tiene. */
   duel: () => DuoBattle | null;
   settings: () => DuoSettings;
@@ -75,31 +80,27 @@ interface Battle {
   alone: boolean;
 }
 
-const list = (items: string[]) => items.filter(Boolean).join(' y ');
-
 /** Lo que ha ganado cada uno y quién sube de nivel. Sin la experiencia (otro motor), solo quién sube. */
-function gainsOf(levels: DuoOutcome['levels'], exp: DuoOutcome['exp']): string {
-  if (!exp) return levels.map((l) => ` ${l.name} sube al nivel ${l.level}.`).join('');
-  return exp.map(({ name, exp: points, level }) => ` ${name} gana ${points} puntos de experiencia${level === undefined ? '' : ` y sube al nivel ${level}`}.`).join('');
+function gainsOf(t: Texts['battle'], levels: DuoOutcome['levels'], exp: DuoOutcome['exp']): string {
+  if (!exp) return levels.map((l) => t.levels(l.name, l.level)).join('');
+  return exp.map(({ name, exp: points, level }) => t.gains(name, points, level)).join('');
 }
 
-function newsOf({ result, names, trainers, prize, levels, exp, caught = [] }: DuoOutcome): string | null {
-  const who = list(names) || (trainers.length === 0 ? 'los salvajes' : 'el entrenador');
+function newsOf(t: Texts['battle'], { result, names, trainers, prize, levels, exp, caught = [] }: DuoOutcome): string | null {
   if (result === 'void') return null;
-  const ups = gainsOf(levels, exp);
-  if (result === 'lost') return `Habéis perdido contra ${who}.${ups}`;
+  const ups = gainsOf(t, levels, exp);
+  if (result === 'lost') return t.lost(names, trainers.length === 0, ups);
   if (trainers.length === 0) {
-    const got = caught.length > 0 ? `Has capturado a ${list(caught)}.` : '';
-    const text = `${got}${ups}`.trim();
-    return text ? `${text} Guarda la partida para conservarlo.` : null;
+    const news = `${caught.length > 0 ? t.caught(caught) : ''}${ups}`.trim();
+    return news ? t.save(news) : null;
   }
-  return `¡Habéis vencido a ${who}! Ganas ${prize} Pokécuartos.${ups} Guarda la partida para conservarlo.`;
+  return t.won(names, prize, ups);
 }
 
 export class DuoBattles {
   private battle: Battle | null = null;
   /** Lo último que ha dicho la pareja de sí misma. */
-  private them: { id: string; able: boolean; battle: string | null; why?: string; wild?: true; ahead?: string[] } | null = null;
+  private them: { id: string; able: boolean; battle: string | null; why?: string; lang?: string; wild?: true; ahead?: string[] } | null = null;
   /** Si este juego puede luchar y, con `ahead`, los contrarios compartidos que le quedan por delante (ADR 0057). */
   private able: { at: number; yes: boolean; why?: string; ahead: string[] } = { at: -Infinity, yes: false, ahead: [] };
   /** La última invitación rechazada por estar ocupado: a las repetidas no se contesta otra vez. */
@@ -117,9 +118,11 @@ export class DuoBattles {
   private shown = '';
   private readonly listeners = new Set<() => void>();
   private readonly now: () => number;
+  private readonly t: Texts['battle'];
 
   constructor(private readonly deps: BattlesDeps) {
     this.now = deps.now ?? (() => Date.now());
+    this.t = texts[deps.locale].battle;
   }
 
   onChange(cb: () => void): { dispose(): void } {
@@ -131,7 +134,8 @@ export class DuoBattles {
   reason(): string | null {
     if (this.able.why) return this.able.why;
     const partner = this.deps.partner();
-    return partner && this.them?.id === partner.id && !this.them.able && this.them.why ? `${partner.name}: ${this.them.why}` : null;
+    if (!partner || this.them?.id !== partner.id || this.them.able || !this.them.why) return null;
+    return isMine(this.them.lang, this.deps.locale) ? this.t.partnerWhy(partner.name, this.them.why) : this.t.partnerCannot(partner.name);
   }
 
   occupied(): boolean {
@@ -210,7 +214,7 @@ export class DuoBattles {
     } else {
       const wild = this.able.yes && this.deps.joinWild?.get() !== false && duel.wildReady?.() === true;
       const ahead = this.able.ahead.length > 0 ? { ahead: this.able.ahead } : {};
-      const mine: BattleMsg = { v: BATTLE_VERSION, t: 'ready', able: this.able.yes, battle: this.battle?.id ?? null, ...(this.able.why ? { why: this.able.why } : {}), ...(wild ? { wild: true as const } : {}), ...ahead };
+      const mine: BattleMsg = { v: BATTLE_VERSION, t: 'ready', able: this.able.yes, battle: this.battle?.id ?? null, ...(this.able.why ? { why: this.able.why, lang: this.deps.locale } : {}), ...(wild ? { wild: true as const } : {}), ...ahead };
       const told = partner.id + JSON.stringify(mine);
       if (told !== this.told) {
         const back = !this.told.startsWith(partner.id);
@@ -330,7 +334,7 @@ export class DuoBattles {
         this.told = '';
         this.battle?.pipe?.resend();
       }
-      this.them = { id: from, able: msg.able, battle: msg.battle, ...(msg.why ? { why: msg.why } : {}), ...(msg.wild ? { wild: true as const } : {}), ...(msg.ahead ? { ahead: msg.ahead } : {}) };
+      this.them = { id: from, able: msg.able, battle: msg.battle, ...(msg.why ? { why: msg.why } : {}), ...(msg.lang ? { lang: msg.lang } : {}), ...(msg.wild ? { wild: true as const } : {}), ...(msg.ahead ? { ahead: msg.ahead } : {}) };
       // Está en la sala, pero ya no en este combate: ha cerrado la app o ha cargado otra partida.
       const b = this.battle;
       if (b && (b.step === 'fighting' || b.step === 'closing') && msg.battle !== b.id) this.lost(duel);
@@ -501,9 +505,10 @@ export class DuoBattles {
       // Lo que ya estaba en la fila va primero. Lo que el juego mande ahora lo guarda el motor: ya no sale.
       duel.exchange(b.inbox.splice(0));
       duel.partnerGone();
-      // El compañero que luchaba desde su propio combate retenido (ADR 0057) vuelve a tenerlo, y lo pelea a solas.
-      const partnerSays = b.beside ? `peleas a solas contra ${list(b.names)}.` : 'el combate no cuenta, y sigues donde estabas.';
-      this.deps.tell(b.side === 0 ? `${b.partnerName} se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.` : `${b.partnerName} se ha ido: ${partnerSays}`);
+      // Tiene el combate en su propio juego el retado, y el compañero que luchaba desde el suyo (ADR 0057).
+      const own = b.side === 0 || b.beside;
+      const { leftGamePlays, leftAlone, leftVoid } = this.t;
+      this.deps.tell(b.side === 0 && duel.alone() ? leftGamePlays(b.partnerName) : own ? leftAlone(b.partnerName, b.names) : leftVoid(b.partnerName));
     } else this.alone();
     this.notify();
   }
@@ -524,7 +529,7 @@ export class DuoBattles {
     }
     const outcome = duel.outcome();
     if (!b || !outcome) return;
-    const news = newsOf(outcome);
+    const news = newsOf(this.t, outcome);
     if (news) this.deps.tell(news);
     if (outcome.result === 'void') this.toPartner({ v: BATTLE_VERSION, t: 'over', battle: b.id });
     // Al compañero aún le faltan los últimos paquetes del retado.

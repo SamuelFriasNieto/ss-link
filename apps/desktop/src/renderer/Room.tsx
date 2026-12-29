@@ -1,10 +1,11 @@
 // Interfaz de la sala (ADR 0013): existe sin juego cargado, así que vive en la app y no en una funcionalidad.
 // Todo el texto que viene de otros jugadores (nombres, juegos) va como texto, nunca como HTML.
 import { newRoomCode, normalizeRoomCode, type RoomClient, type RoomState } from '@ss-link/adapter-network-websocket';
-import type { RoomPeer } from '@ss-link/core';
+import type { Locale, RoomPeer } from '@ss-link/core';
 import type { RoomPerson } from '@ss-link/feature-friend-panel/ui';
 import { Person } from '@ss-link/family-pokemon/ui';
 import { type ReactNode, useEffect, useState } from 'react';
+import { lookup, texts, versionName } from '../texts';
 
 export type RoomView = Pick<RoomClient, 'state' | 'peers' | 'onState' | 'onPeers' | 'join' | 'leave'>;
 type Store = { getItem(key: string): string | null; setItem(key: string, value: string): void };
@@ -19,31 +20,23 @@ export function enterRoom(room: Pick<RoomView, 'join'>, store: Store, code: stri
   store.setItem(ROOM_KEY, normalizeRoomCode(code));
 }
 
-const REFUSED: Record<string, string> = {
-  'client-too-old': 'Tu versión de ss-link es demasiado antigua para el servidor de salas: actualiza la app.',
-  'server-too-old': 'El servidor de salas es más antiguo que tu app: hay que actualizarlo.',
-  'room-full': 'La sala está llena (caben 8 jugadores).',
-  'bad-code': 'El código de sala no es válido.',
-  'bad-name': 'El servidor no acepta ese nombre.',
-  'bad-message': 'El servidor no ha entendido a la app (¿versiones distintas?).',
-};
-const refusedText = (reason: string) => REFUSED[reason] ?? `El servidor de salas no te deja entrar (${reason}).`;
-
-function status(s: RoomState): string {
+function status(s: RoomState, locale: Locale): string {
+  const t = texts[locale].room;
   switch (s.s) {
     case 'connecting':
-      return `Conectando a la sala ${s.code}…`;
+      return t.connecting(s.code);
     case 'reconnecting':
-      return `Se ha perdido la conexión. Reintentando en ${Math.round(s.retryInMs / 1000)} s…`;
+      return t.reconnecting(Math.round(s.retryInMs / 1000));
     case 'refused':
-      return refusedText(s.reason);
+      return lookup(t.refused, s.reason) ?? t.refusedOther(s.reason);
     default:
       return '';
   }
 }
 
 /** El código, que se copia al pulsarlo. */
-function Code({ code }: { code: string }) {
+function Code({ code, locale }: { code: string; locale: Locale }) {
+  const t = texts[locale].room;
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -52,8 +45,8 @@ function Code({ code }: { code: string }) {
   }, [copied]);
   const copy = () => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {});
   return (
-    <button type="button" className="room-code" aria-label={copied ? 'Copiado' : `Copiar el código ${code}`} title="Copiar el código" onClick={copy}>
-      {copied ? 'Copiado' : <>Código <span>{code}</span></>}
+    <button type="button" className="room-code" aria-label={copied ? t.copied : t.copyThisCode(code)} title={t.copyCode} onClick={copy}>
+      {copied ? t.copied : <>{t.code} <span>{code}</span></>}
     </button>
   );
 }
@@ -78,6 +71,7 @@ const ROOMY = 4;
 
 export interface RoomPanelProps {
   room: RoomView | null;
+  locale: Locale;
   appVersion: string;
   store: Store;
   /** A qué juegas, para tu fila si no la pinta `you`. */
@@ -93,7 +87,8 @@ export interface RoomPanelProps {
 }
 
 /** La tarjeta de la sala: cada persona una vez, tú la primera, y el chat (ADR 0022). Quién hay lo dice la sala. */
-export function RoomPanel({ room, appVersion, store, game, you, friends, form = 'both', chat }: RoomPanelProps) {
+export function RoomPanel({ room, locale, appVersion, store, game, you, friends, form = 'both', chat }: RoomPanelProps) {
+  const t = texts[locale].room;
   const { state, peers } = useRoom(room);
   const [name, setName] = useState(() => store.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState(() => store.getItem(ROOM_KEY) ?? '');
@@ -115,43 +110,43 @@ export function RoomPanel({ room, appVersion, store, game, you, friends, form = 
   const people = (inside ? peers : []).map((p): RoomPerson => ({
     id: p.id,
     name: p.name,
-    game: p.game?.label ?? null,
-    ...(p.appVersion !== appVersion && { note: `Otra versión de la app (${p.appVersion})` }),
+    game: p.game && versionName(p.game, locale),
+    ...(p.appVersion !== appVersion && { note: t.otherVersion(p.appVersion) }),
   }));
   const compact = people.length + 1 > ROOMY;
   return (
     <>
       <header className="room-head">
-        <h2>Sala</h2>
-        {inside && <Code code={state.code} />}
-        {room && !outside && <button onClick={() => room.leave()}>Salir</button>}
+        <h2>{t.title}</h2>
+        {inside && <Code code={state.code} locale={locale} />}
+        {room && !outside && <button onClick={() => room.leave()}>{t.leave}</button>}
       </header>
       <div className="people">
-        {you ? you(compact) : inside && <Person name="Tú" where={game ?? 'Sin juego'} compact={compact} />}
-        {friends ? friends(people, compact) : people.map((p) => <Person key={p.id} name={p.name} where={p.game ?? 'Sin juego'} note={p.note} compact={compact} />)}
+        {you ? you(compact) : inside && <Person locale={locale} name={t.you} where={game ?? t.noGame} compact={compact} />}
+        {friends ? friends(people, compact) : people.map((p) => <Person locale={locale} key={p.id} name={p.name} where={p.game ?? t.noGame} note={p.note} compact={compact} />)}
       </div>
-      {!room && <p className="muted">Servidor de salas sin configurar: la app funciona igual, pero sin jugar con amigos.</p>}
+      {!room && <p className="muted">{t.noServer}</p>}
       {room && outside && form && (
         <div key={form} className={`room-form ${form}`}>
           <label className="room-name">
-            Tu nombre
+            {t.yourName}
             <input autoFocus={form !== 'both' && !(form === 'join' && name)} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          {form !== 'join' && <button className="primary" onClick={() => enter(newRoomCode())}>Crear sala</button>}
+          {form !== 'join' && <button className="primary" onClick={() => enter(newRoomCode())}>{t.create}</button>}
           {form !== 'create' && (
             <>
               <label>
-                Código de sala
+                {t.roomCode}
                 <input autoFocus={form === 'join' && !!name} value={code} maxLength={9} onChange={(e) => setCode(e.target.value)} />
               </label>
-              <button className={form === 'join' ? 'primary' : undefined} onClick={() => enter(code)}>Unirse</button>
+              <button className={form === 'join' ? 'primary' : undefined} onClick={() => enter(code)}>{t.join}</button>
             </>
           )}
         </div>
       )}
-      {status(state) && <p className={state.s === 'refused' ? 'error' : 'muted'}>{status(state)}</p>}
+      {status(state, locale) && <p className={state.s === 'refused' ? 'error' : 'muted'}>{status(state, locale)}</p>}
       {error && <p className="error">{error}</p>}
-      {inside && !peers.length && <p className="muted">Aún no hay nadie más. Pásale el código a tu amigo.</p>}
+      {inside && !peers.length && <p className="muted">{t.nobody}</p>}
       {chat}
     </>
   );

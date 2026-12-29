@@ -6,6 +6,7 @@ Funcionalidad "Rival en combate" (capa `feature`: depende de `core` y `family-po
   - **Lo desvelado** (`seen.ts`, `Seen`): a cada bando le añade `seen`, los huecos de su equipo que han estado en el campo en este combate. En un salvaje, todos.
   - **Si cambian de sitio** (un entrenador solo contra una pareja, #317), lo desvelado sigue a cada Pokémon.
   - **Cuándo empieza de cero:** con otros rivales (otros PID, especies o niveles), o tras tres lecturas seguidas sin combate. Una lectura suelta sin combate puede ser una lectura a medias, y no lo borra.
+- `src/texts`: lo que lee el jugador, en cada idioma (ADR 0075). La interfaz lo elige con su propiedad `locale`.
 - `src/ui` (`./ui`, corre en la ventana): `EncounterPanel` y `EncounterSettingsTab`.
   - **Los ajustes** (`settings.ts`, `useEncounterSettings`): qué se ve de salvajes y de entrenadores, con «Verlos», lo oculto (`hidden: MonField[]`, se guarda lo oculto, no lo visible) y, en entrenadores, `hideUnseen`. Son del panel, no de la app: los guarda la ventana en `localStorage` (`sslink.encounter`), los valida dato a dato al leerlos, y el panel y la pestaña los comparten al momento. De fábrica, los salvajes con todo y los entrenadores sin ver, con «Ocultar» marcada.
   - `EncounterSettingsTab`: su pestaña, que la app pone en Ajustes → Partida (`IN_SETTINGS`). Lleva también la casilla de los puntos de esfuerzo (`useEvYields` de la familia), fuera de los grupos porque vale para salvajes, entrenadores y el panel de salvajes.

@@ -4,25 +4,33 @@ import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import type { Locale } from '@ss-link/core';
 import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
 import { cover } from './covers';
 import { Closing } from './closing';
+import { Language } from './language';
 import { devOptions, half, pressMs } from './dev-options';
-import { plugins } from '../plugins';
+import { DISCORD_URL } from './links';
+import { plugins, romExtensions } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
 import { pickRoomsUrl } from './rooms-url';
+import type { EngineConfig } from '../engine/process';
 import { RESOLUTIONS } from '../engine/protocol';
+import { texts, type Texts } from '../texts';
 import { lockNavigation } from './secure';
 import { squirrelShortcuts } from './shortcuts';
-import { corePath, option, startApp } from './startup';
+import { coresDir, option, startApp } from './startup';
 import { EngineSupervisor, type ChildLike } from './supervisor';
 import { Updates } from './updates';
+import { Usage } from './usage';
 
 /** Qué app es la versión publicada; null en desarrollo. Lo pone build.mjs al compilar. */
 declare const __PRODUCT__: Product | null;
+/** La clave de las estadísticas (ADR 0079); null salvo en la versión que publica GitHub. */
+declare const __POSTHOG_KEY__: string | null;
 const product = __PRODUCT__;
 const release = product !== null;
 
@@ -39,7 +47,15 @@ if (!release && arg('resolution') !== undefined && dev.resolution === null) cons
 
 const configPath = () => join(app.getPath('userData'), 'config.json');
 
-function readConfig(): { lastRom?: string } {
+interface Config {
+  lastRom?: string;
+  /** El idioma elegido (ADR 0075); null o nada: como el sistema. */
+  language?: string | null;
+  /** El último día que se envió el aviso de uso (ADR 0079). */
+  usageDay?: string;
+}
+
+function readConfig(): Config {
   try {
     return JSON.parse(readFileSync(configPath(), 'utf8'));
   } catch {
@@ -47,20 +63,21 @@ function readConfig(): { lastRom?: string } {
   }
 }
 
-function writeConfig(c: { lastRom?: string }): void {
+function writeConfig(c: Config): void {
   mkdirSync(dirname(configPath()), { recursive: true });
   writeFileSync(configPath(), JSON.stringify(c, null, 2));
 }
 
 /** Configuración que necesita el proceso del motor. */
-const engineConfig = (resolution: number) => ({
+const engineConfig = (resolution: number, locale: Locale) => ({
   t: 'config',
-  dll: corePath({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
+  cores: coresDir({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
   system: join(app.getPath('userData'), 'system'),
   saves: join(app.getPath('userData'), 'saves'),
   storageRoot: app.getPath('userData'),
   resolution,
-});
+  locale,
+}) satisfies EngineConfig & { t: 'config' };
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -89,6 +106,17 @@ let mainWindow: BrowserWindow | null = null;
 function run(): void {
   const win = (mainWindow = createWindow());
 
+  const language = new Language({
+    saved: readConfig().language,
+    system: () => app.getPreferredSystemLanguages(),
+    save: (choice) => writeConfig({ ...readConfig(), language: choice }),
+  });
+  const locale = () => language.locale;
+  const t = () => texts[language.locale];
+  // Síncrono: la ventana lo pide una vez, antes de pintar nada.
+  ipcMain.on('language', (e) => void (e.returnValue = language.state));
+  ipcMain.handle('set-language', (_, choice: unknown) => language.choose(choice));
+
   /** La que pide la ventana con cada juego: vale para el proceso que arranca con él (ADR 0070). */
   let resolution = 1;
   const supervisor = new EngineSupervisor(
@@ -96,10 +124,11 @@ function run(): void {
     (e) => win.webContents.send('engine-crashed', e.code),
     (child) => {
       const { port1, port2 } = new MessageChannelMain();
-      child.postMessage(engineConfig(resolution));
+      child.postMessage(engineConfig(resolution, language.locale));
       (child as unknown as Electron.UtilityProcess).postMessage({ t: 'port' }, [port1]);
       win.webContents.postMessage('engine-port', null, [port2]);
     },
+    locale,
   );
 
   // La ventana solo puede cargar ROMs que haya entregado la app (diálogo, última ROM, `--rom`).
@@ -110,32 +139,41 @@ function run(): void {
     const { response } = await dialog.showMessageBox(win, {
       type: 'question',
       message,
-      buttons: [...choices, 'Cancelar'],
+      buttons: [...choices, t().cancel],
       cancelId,
       defaultId: defaultId < 0 ? cancelId : defaultId,
       noLink: true,
     });
     return response === cancelId ? -1 : response;
-  });
+  }, locale);
   const session = new LibrarySession(library, readConfig().lastRom);
   const choose = async (last?: string) => {
     const res = await dialog.showOpenDialog(win, {
-      title: 'Elige tu ROM',
+      title: t().library.chooseRom,
       defaultPath: last ? dirname(last) : undefined,
-      filters: [{ name: 'ROM de Nintendo DS', extensions: ['nds'] }],
+      filters: [{ name: t().library.rom, extensions: romExtensions(plugins) }],
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
     return res.filePaths[0];
   };
+  const usage = new Usage({
+    key: __POSTHOG_KEY__,
+    version: app.getVersion(),
+    send: fetch,
+    lastDay: () => readConfig().usageDay,
+    remember: (usageDay) => writeConfig({ ...readConfig(), usageDay }),
+  });
   const roms = new RomAccess({
+    locale,
     rememberLastRom: (lastRom) => writeConfig({ ...readConfig(), lastRom }),
     exists: existsSync,
     load: async (romPath) => {
       const cli = romPath === autoload;
       autoload = undefined;
-      const { id, save, sha1 } = await session.load(resolve(romPath), cli);
+      const { id, save, sha1, game } = await session.load(resolve(romPath), cli);
       await supervisor.load(romPath, { save, sha1 });
+      void usage.started(game); // sin esperar: el juego arranca igual
       return id;
     },
   });
@@ -176,8 +214,9 @@ function run(): void {
   });
 
   // Cerrar la ventana: primero el motor guarda la partida y para; después se cierra.
-  const closing = new Closing((changing) => supervisor.stop(3000, changing));
+  const closing = new Closing((changing) => supervisor.stop(3000, changing), locale);
   ipcMain.handle('change-game', () => closing.changeGame());
+  ipcMain.handle('open-discord', () => shell.openExternal(DISCORD_URL));
   win.on('close', (e) => {
     if (closing.done) return;
     e.preventDefault();
@@ -193,7 +232,7 @@ function run(): void {
       if (url) void shell.openExternal(url);
     });
     ipcMain.handle('update-restart', () =>
-      updates.restart({ playing: () => supervisor.running, confirm: () => confirmRestart(win), shutdown: () => closing.shutdown() }),
+      updates.restart({ playing: () => supervisor.running, confirm: () => confirmRestart(win, t()), shutdown: () => closing.shutdown() }),
     );
     updates.start();
   }
@@ -242,13 +281,13 @@ function run(): void {
   }
 }
 
-async function confirmRestart(win: BrowserWindow): Promise<boolean> {
+async function confirmRestart(win: BrowserWindow, t: Texts): Promise<boolean> {
   const { response } = await dialog.showMessageBox(win, {
     type: 'question',
     title: 'ss-link',
-    message: '¿Reiniciar para usar la versión nueva?',
-    detail: 'Se cerrará el juego. Lo que no hayas guardado dentro del juego se pierde.',
-    buttons: ['Reiniciar ahora', 'Cancelar'],
+    message: t.update.question,
+    detail: t.update.detail,
+    buttons: [t.restartNow, t.cancel],
     defaultId: 1, // Enter es Start: no debe reiniciar sin querer
     cancelId: 1,
     noLink: true,

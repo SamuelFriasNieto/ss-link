@@ -9,6 +9,7 @@ import {
   peerHello,
   PortRegistry,
   ROM,
+  SAVE_REPAIR,
   STORAGE,
   startSession,
   UI_BRIDGE,
@@ -17,11 +18,15 @@ import {
   type Emulator,
   type Memory,
   type Plugins,
-  type RomReader,
+  type RomFile,
+  type SaveRepair,
   type Session,
   type SoundPacing,
   type Storage,
+  type SystemPlugin,
   type WideView,
+  type InputState,
+  type Locale,
 } from '@ss-link/core';
 import { DUO_BATTLE } from '@ss-link/family-pokemon';
 import { createNetworkProxy } from '@ss-link/adapter-network-websocket';
@@ -30,6 +35,7 @@ import { FrameMailbox } from './frame-mailbox';
 import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
 import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type FromEngine, type SaveBinding, type ToEngine } from './protocol';
+import { texts, type Texts } from '../texts';
 import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
@@ -64,9 +70,12 @@ export interface EngineHostDeps {
   storage: Storage;
   plugins: Plugins;
   post: (m: FromEngine, transfer?: Transferable[]) => void;
+  /** Los bytes de la ROM, para cambiarlos antes de cargarla. Solo se piden si la consola lo necesita (ADR 0072). */
   readRom: (path: string) => Promise<Uint8Array>;
-  /** La ROM para los plugins, a trozos (puerto `ROM`, ADR 0035). */
-  romReader: (path: string) => RomReader;
+  /** La ROM a trozos: para identificarla (ADR 0072) y para los plugins (puerto `ROM`, ADR 0035). */
+  romFile: (path: string) => RomFile;
+  /** El idioma de los avisos y motivos de los plugins (ADR 0075). */
+  locale: Locale;
   now?: () => number;
   /** Arranca el bucle llamando a `tick` a menudo, y enseguida si responde que aún le queda trabajo; devuelve cómo pararlo. */
   schedule?: (tick: () => boolean) => () => void;
@@ -74,6 +83,8 @@ export interface EngineHostDeps {
   coreVersion?: string;
   /** La resolución pedida y la que hay, con el juego ya cargado (ADR 0070). */
   resolution?: () => { wanted: number; shown: number };
+  /** Lo que lee el motor, para manejar el juego en las pruebas (`drive`). Sin esto, como en la versión publicada, esa orden no hace nada. */
+  probe?: (session: Session) => unknown;
 }
 
 /**
@@ -102,7 +113,6 @@ function validStateOrder(m: StateOrder): { action: 'save' | 'load'; slot: number
   if (m.action !== 'save' && m.action !== 'load') return null;
   return Number.isInteger(m.slot) && m.slot >= 1 && m.slot <= STATE_SLOTS ? { action: m.action, slot: m.slot } : null;
 }
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err)) || 'error sin mensaje';
 
 export class EngineHost {
   private readonly mailbox = new FrameMailbox();
@@ -165,7 +175,15 @@ export class EngineHost {
   private wideView: WideView | null = null;
   private wide: number | null = null;
   private drawnWide: number | null = null;
+  /** Quien sabe reparar la partida si el juego se atasca al cargarla (ADR 0077), y si lo está. */
+  private saveRepair: SaveRepair | null = null;
+  private stuck = false;
   private stopped = false;
+  /** Lo último que ha pulsado la ventana, y la orden `drive` en marcha: mientras dura, manda ella. */
+  private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
+  private driving: { id: number; left: number } | null = null;
+  private emulated = 0;
+  private lastReal: number | null = null;
   /** Un proceso, una ROM (ADR 0005): una segunda carga podría guardar la partida en el archivo de la primera. */
   private loadRequested = false;
   /** Imágenes enviadas que la ventana aún no ha confirmado, y cuándo se envió la última. */
@@ -175,7 +193,10 @@ export class EngineHost {
   private imageAt = -Infinity;
   private readonly now: () => number;
 
+  private readonly t: Texts['engine'];
+
   constructor(private readonly deps: EngineHostDeps) {
+    this.t = texts[deps.locale].engine;
     this.now = deps.now ?? (() => performance.now());
     deps.emulator.onVideo((f) => this.mailbox.put(f));
     deps.emulator.onAudio((s) => {
@@ -188,7 +209,12 @@ export class EngineHost {
 
   async handle(m: ToEngine): Promise<void> {
     if (m.t === 'load') return this.load(m.romPath, m.binding);
-    if (m.t === 'input') return this.deps.emulator.setInput(m.state);
+    if (m.t === 'input') {
+      this.input = m.state;
+      if (!this.driving) this.deps.emulator.setInput(m.state);
+      return;
+    }
+    if (m.t === 'drive') return this.drive(m);
     if (m.t === 'frame-ack') {
       this.unconfirmed = Math.max(0, this.unconfirmed - 1);
       return;
@@ -197,6 +223,7 @@ export class EngineHost {
     if (m.t === 'playback') {
       if (SPEEDS.includes(m.speed) && m.speed !== this.chosen) {
         this.chosen = m.speed;
+        this.lastReal = null;
         this.governor.choose(m.speed);
         // La velocidad real se mide desde aquí: mezclada con la de antes, no diría nada.
         this.measuredAt = this.now();
@@ -217,6 +244,7 @@ export class EngineHost {
       return;
     }
     if (m.t === 'state') return this.stateOrder(m);
+    if (m.t === 'repair') return this.repairOrder();
     if (m.t === 'plugin' || m.t === 'room' || m.t === 'net') {
       for (const cb of this.pluginListeners) cb(m); // cada adaptador se queda con los suyos
       return;
@@ -224,20 +252,26 @@ export class EngineHost {
     if (m.t === 'stop') return this.stop();
   }
 
+  private readonly why = (err: unknown): string => (err instanceof Error ? err.message : String(err)) || this.t.noMessage;
+
   private async load(romPath: string, binding?: SaveBinding): Promise<void> {
     const { emulator, storage, plugins, post } = this.deps;
     if (this.loadRequested) {
-      return post({ t: 'error', message: 'Este proceso ya cargó una ROM: cada ROM necesita un proceso del motor nuevo' });
+      return post({ t: 'error', message: this.t.alreadyLoaded });
     }
     this.loadRequested = true;
     try {
-      const rom = await this.deps.readRom(romPath);
-      const id = await identifyRom(rom, romPath, plugins);
-      if (!id) return post({ t: 'error', message: 'Ningún sistema reconoce esta ROM' });
+      const file = this.deps.romFile(romPath);
+      const id = await identifyRom(file, romPath, plugins, this.deps.locale);
+      if (!id) return post({ t: 'error', message: this.t.unknownRom });
 
       if (this.stopped) return;
-      if (binding && binding.sha1 !== id.rom.sha1) return post({ t: 'error', message: 'La ROM ha cambiado desde que se eligió' });
-      this.pacing = this.prepareSound(rom, id.rom.systemId); // ya identificada: estos cambios no cuentan en su huella
+      if (binding && binding.sha1 !== id.rom.sha1) return post({ t: 'error', message: this.t.romChanged });
+      const system = plugins.systems.find((s) => s.id === id.rom.systemId);
+      // Solo se lee entera para cambiarla (ADR 0072): `readFile` no admite 2 GB. Si no, el emulador abre el archivo por su cuenta.
+      const rom = system?.soundPacing ? await this.deps.readRom(romPath) : null;
+      if (this.stopped) return;
+      this.pacing = rom && system ? this.prepareSound(rom, system) : null; // ya identificada: estos cambios no cuentan en su huella
       const av = emulator.load(rom, romPath);
       this.fps = av.fps;
       const save = binding?.save ?? romName(romPath);
@@ -249,7 +283,7 @@ export class EngineHost {
       this.slots = await this.stateTimes();
       if (this.stopped) return;
       if (saved && !emulator.writeSaveRam(saved)) {
-        return post({ t: 'error', message: 'El núcleo no aceptó la partida guardada; no se carga para no sobrescribirla' });
+        return post({ t: 'error', message: this.t.saveRejected });
       }
       this.lastSaved = emulator.saveRam();
       this.pendingBackup = this.onDisk = saved;
@@ -260,24 +294,29 @@ export class EngineHost {
       ports.set(EMULATOR, emulator);
       ports.set(MEMORY, emulator);
       ports.set(STORAGE, storage);
-      ports.set(ROM, this.deps.romReader(romPath));
+      ports.set(ROM, file);
       const toWindow = { postMessage: (msg: unknown) => post(msg as FromEngine), on: (cb: (m: unknown) => void) => this.listen(cb) };
       ports.set(UI_BRIDGE, createUiBridge(toWindow));
       ports.set(NETWORK, createNetworkProxy(toWindow)); // la sala la lleva la ventana (ADR 0013)
-      this.session = startSession(id, plugins, ports);
+      this.session = startSession(id, plugins, ports, this.deps.locale);
       const wideView = this.session.ctx.capabilities.get(WIDE_VIEW);
       this.wideView = isUnavailable(wideView) ? null : wideView;
+      const saveRepair = this.session.ctx.capabilities.get(SAVE_REPAIR);
+      this.saveRepair = isUnavailable(saveRepair) ? null : saveRepair;
 
       post({ t: 'av', av });
       post({
         t: 'session',
         label: id.match?.label ?? id.rom.header.title,
+        gameId: id.match?.gameId ?? null,
+        locale: this.deps.locale,
         level: id.match?.level ?? null,
         gameCode: id.rom.header.gameCode,
         features: this.session.features,
         hello: peerHello(id, plugins, this.session.features),
         keepsSound: this.pacing !== null,
-        screens: plugins.systems.find((s) => s.id === id.rom.systemId)?.screens ?? [],
+        screens: system?.screens ?? [],
+        stick: system?.stick ?? false,
         canWiden: this.wideView !== null,
         resolution: this.deps.resolution?.() ?? { wanted: 1, shown: 1 },
         savedAt,
@@ -288,7 +327,7 @@ export class EngineHost {
       this.owed = 0;
       this.cancelLoop = (this.deps.schedule ?? everyTick)(() => this.step());
     } catch (err) {
-      post({ t: 'error', message: `No se pudo cargar la ROM: ${message(err)}` });
+      post({ t: 'error', message: this.t.loadFailed(this.why(err)) });
     }
   }
 
@@ -331,7 +370,7 @@ export class EngineHost {
     const order = validStateOrder(m);
     if (!order) return Promise.resolve();
     const run = this.stateOrders.then(() => {
-      if (!this.session || this.stopped) return;
+      if (!this.session || this.stopped || !this.key) return; // sin clave, la partida ya está reparada y este juego se cierra
       switch (order.action) {
         case 'save':
           return this.saveState(order.slot);
@@ -343,6 +382,40 @@ export class EngineHost {
     });
     this.stateOrders = run.catch((err) => console.error('Error en una orden de estados:', err));
     return run;
+  }
+
+  /** Reparar la partida. Va en la cola de los estados: cargar uno a la vez dejaría en el disco la partida equivocada. */
+  private repairOrder(): Promise<void> {
+    const run = this.stateOrders.then(() => this.repairSave());
+    this.stateOrders = run.catch((err) => console.error('Error al reparar la partida:', err));
+    return run;
+  }
+
+  /**
+   * Cambia el `.sav` del disco por el reparado, con el original copiado antes en `.sav.reparada.bak`. Va aparte para no
+   * pisar `.sav.bak`, que es de una sesión anterior. El juego en marcha tiene la de antes: si sale bien, ya no avanza ni guarda.
+   */
+  private async repairSave(): Promise<void> {
+    if (!this.session || this.stopped || !this.key) return;
+    const failed = (text: string) => this.deps.post({ t: 'repaired', ok: false, text });
+    if (!this.saveRepair?.stuck()) return failed(this.t.repair.notStuck);
+    this.settling = true;
+    try {
+      await this.saving; // detrás de las escrituras que ya estén en cola
+      const original = await this.deps.storage.get(this.key);
+      const fixed = original && this.saveRepair.repair(original);
+      if (!fixed) {
+        this.settling = false;
+        return failed(this.t.repair.unknown);
+      }
+      await this.deps.storage.put(`${this.key}.reparada.bak`, original);
+      await this.deps.storage.put(this.key, fixed);
+    } catch (err) {
+      this.settling = false;
+      return failed(this.t.repair.failed(this.why(err)));
+    }
+    this.key = ''; // sin clave no se guarda nada
+    this.deps.post({ t: 'repaired', ok: true });
   }
 
   private stateDone(ok: boolean, text: string): void {
@@ -357,17 +430,17 @@ export class EngineHost {
 
   private async saveState(slot: number): Promise<void> {
     // Un estado así no se podría cargar: el otro juego del combate no estaría (ADR 0038).
-    if (this.inDuoBattle()) return this.stateDone(false, 'No se puede guardar un estado en mitad de un combate en pareja');
+    if (this.inDuoBattle()) return this.stateDone(false, this.t.states.saveInDuo);
     const data = this.deps.emulator.saveState(); // entre dos tandas de fotogramas: nunca a mitad de una
-    if (!data) return this.stateDone(false, 'No se puede guardar un estado ahora');
+    if (!data) return this.stateDone(false, this.t.states.cannotSave);
     try {
       await this.deps.storage.put(this.stateKey(slot), packState({ rom: this.romSha1, core: this.deps.coreVersion ?? '' }, data));
     } catch (err) {
-      return this.stateDone(false, `No se pudo guardar el estado ${slot}: ${message(err)}`);
+      return this.stateDone(false, this.t.states.saveFailed(slot, this.why(err)));
     }
     this.slots[slot - 1] = Date.now();
     this.deps.post({ t: 'states', ...this.states() });
-    this.stateDone(true, `Estado ${slot} guardado`);
+    this.stateDone(true, this.t.states.saved(slot));
   }
 
   private async loadState(slot: number): Promise<void> {
@@ -375,50 +448,50 @@ export class EngineHost {
     try {
       file = await this.deps.storage.get(this.stateKey(slot));
     } catch (err) {
-      return this.stateDone(false, `No se pudo leer el estado ${slot}: ${message(err)}`);
+      return this.stateDone(false, this.t.states.readFailed(slot, this.why(err)));
     }
-    if (!file) return this.stateDone(false, `El hueco ${slot} está vacío`);
+    if (!file) return this.stateDone(false, this.t.states.empty(slot));
     const state = unpackState(file);
-    if (!state) return this.stateDone(false, `El estado ${slot} no se entiende: el archivo está dañado`);
-    if (state.meta.rom !== this.romSha1) return this.stateDone(false, `El estado ${slot} es de otra ROM`);
-    await this.withSaveWritten(`No se cargó el estado ${slot}`, () => {
+    if (!state) return this.stateDone(false, this.t.states.damaged(slot));
+    if (state.meta.rom !== this.romSha1) return this.stateDone(false, this.t.states.otherRom(slot));
+    await this.withSaveWritten((why) => this.t.states.notLoaded(slot, why), () => {
       const before = this.deps.emulator.saveState();
-      if (!before) return this.stateDone(false, 'No se puede cargar un estado ahora');
+      if (!before) return this.stateDone(false, this.t.states.cannotLoad);
       // Cargar en mitad de un combate en pareja es irse de él, y no se puede volver: el otro ya no estaría.
       const leaving = this.inDuoBattle();
       if (!this.restore(state.data)) {
         this.deps.emulator.loadState(before); // por si el emulador se quedó a medias
-        return this.stateDone(false, `No se pudo cargar el estado ${slot}: el emulador no lo acepta`);
+        return this.stateDone(false, this.t.states.loadRejected(slot));
       }
       this.undo = leaving ? null : before;
       this.deps.post({ t: 'states', ...this.states() });
-      this.stateDone(true, leaving ? `Estado ${slot} cargado: el combate en pareja no cuenta, y esta carga no se puede deshacer` : `Estado ${slot} cargado`);
+      this.stateDone(true, leaving ? this.t.states.loadedLeavingDuo(slot) : this.t.states.loaded(slot));
     });
   }
 
   private async undoLoad(): Promise<void> {
     const before = this.undo;
-    if (!before) return this.stateDone(false, 'No hay ninguna carga que deshacer');
-    await this.withSaveWritten('No se deshizo la carga', () => {
-      if (!this.restore(before)) return this.stateDone(false, 'No se pudo deshacer la carga: el emulador no la acepta');
+    if (!before) return this.stateDone(false, this.t.states.nothingToUndo);
+    await this.withSaveWritten((why) => this.t.states.notUndone(why), () => {
+      if (!this.restore(before)) return this.stateDone(false, this.t.states.undoRejected);
       this.undo = null;
       this.deps.post({ t: 'states', ...this.states() });
-      this.stateDone(true, 'Carga deshecha');
+      this.stateDone(true, this.t.states.undone);
     });
   }
 
   /**
    * Carga (`load`) con la partida ya escrita: antes lleva al disco lo que el juego haya guardado y aún no se haya
    * escrito (el guardado periódico tarda hasta 5 s), porque después de cargar ya no se escribiría. Mientras, el juego no
-   * avanza, así que no puede volver a guardar a medias. Si esa escritura falla, no carga y lo avisa con `why`; si
+   * avanza, así que no puede volver a guardar a medias. Si esa escritura falla, no carga y lo avisa con `failed`; si
    * entretanto se ha parado el motor, tampoco carga.
    */
-  private async withSaveWritten(why: string, load: () => void): Promise<void> {
+  private async withSaveWritten(failed: (why: string) => string, load: () => void): Promise<void> {
     this.settling = true;
     try {
       // Va detrás de las escrituras que ya estén en cola, y con el juego parado no se añade ninguna.
-      const failure = await this.flushSave().then(() => null, message);
-      if (failure !== null) return this.stateDone(false, `${why}: antes había que escribir la partida guardada y no se pudo (${failure})`);
+      const failure = await this.flushSave().then(() => null, this.why);
+      if (failure !== null) return this.stateDone(false, failed(failure));
       if (this.session && !this.stopped) load();
     } finally {
       this.settling = false;
@@ -440,9 +513,9 @@ export class EngineHost {
   }
 
   /** Prepara la copia de la ROM para poder llevar el sonido a su ritmo. Si algo falla, el juego va como siempre. */
-  private prepareSound(rom: Uint8Array, systemId: string): SoundPacing | null {
+  private prepareSound(rom: Uint8Array, system: SystemPlugin): SoundPacing | null {
     try {
-      const pacing = this.deps.plugins.systems.find((s) => s.id === systemId)?.soundPacing?.(rom) ?? null;
+      const pacing = system.soundPacing?.(rom) ?? null;
       const patches = pacing?.patches ?? [];
       const outside = patches.find((p) => p.offset < 0 || p.offset + p.bytes.length > rom.length);
       if (outside) throw new Error(`cambio fuera de la ROM, en ${outside.offset}`); // todos o ninguno: nunca a medias
@@ -503,6 +576,24 @@ export class EngineHost {
     this.advance(regular && Math.abs(due - whole) < whole * ALMOST_WHOLE ? whole : due, t, at);
   }
 
+  /** Las pruebas juegan contando fotogramas del juego: con el reloj, si el PC va lento, cada tecla caería en otro sitio. */
+  private drive({ id, frames, state }: Extract<ToEngine, { t: 'drive' }>): void {
+    if (!this.deps.probe) return;
+    const fail = (error: string) => this.deps.post({ t: 'driven', id, error });
+    if (!this.session) return fail('No hay ningún juego en marcha');
+    if (!Number.isInteger(frames) || frames < 0) return fail(`No son fotogramas: ${frames}`);
+    if (this.driving) return fail('Hay otra orden en marcha');
+    if (frames === 0) return this.driven(this.session, id);
+    this.driving = { id, left: frames };
+    this.deps.emulator.setInput(state);
+  }
+
+  private driven(session: Session, id: number): void {
+    if (this.driving) this.deps.emulator.setInput(this.input);
+    this.driving = null;
+    this.deps.post({ t: 'driven', id, frame: this.emulated, speed: { real: this.lastReal, chosen: this.chosen }, game: this.deps.probe?.(session) });
+  }
+
   private framesPerMs(): number {
     return (this.fps / 1000) * this.governor.target;
   }
@@ -537,6 +628,8 @@ export class EngineHost {
       this.deps.emulator.runFrame(draw);
       this.owed -= 1;
       n++;
+      this.emulated++;
+      if (this.driving && --this.driving.left === 0) this.driven(this.session, this.driving.id);
       this.tick(this.session, speed);
       const cost = this.now() - started;
       this.frameMs = this.frameMs === 0 ? cost : this.frameMs + (cost - this.frameMs) * 0.2;
@@ -547,7 +640,7 @@ export class EngineHost {
     this.reportSpeed(t);
     if (t - this.savedAt >= SAVE_EVERY_MS) {
       this.savedAt = t;
-      this.flushSave().catch((err) => this.deps.post({ t: 'error', message: `No se pudo guardar la partida: ${message(err)}`, saving: true }));
+      this.flushSave().catch((err) => this.deps.post({ t: 'error', message: this.t.saveFailed(this.why(err)), saving: true }));
     }
     if (imageDue && this.sendFrame(t) && refreshAt !== null) this.imageAt = refreshAt;
     if (n > 0) this.measure(n, t);
@@ -569,6 +662,10 @@ export class EngineHost {
     if (this.tickAcc < 1 - 1e-9) return; // 1/3 + 1/3 + 1/3 no llega a 1 por el redondeo
     this.tickAcc = Math.max(0, this.tickAcc - 1);
     session.ctx.events.emit('frame', ++this.ticks);
+    const stuck = this.saveRepair?.stuck() ?? false;
+    if (stuck === this.stuck) return;
+    this.stuck = stuck;
+    this.deps.post({ t: 'stuck', about: stuck ? this.saveRepair!.about : null });
   }
 
   /** Apunta la tanda que empezó en `t`. Cada medio segundo, el regulador mira si el juego está llegando a su velocidad. */
@@ -592,7 +689,8 @@ export class EngineHost {
   private reportSpeed(t: number): void {
     const ms = t - this.measuredAt;
     if (ms < REPORT_SPEED_EVERY_MS) return;
-    this.deps.post({ t: 'speed', real: (this.measuredFrames * 1000) / this.fps / ms });
+    this.lastReal = (this.measuredFrames * 1000) / this.fps / ms;
+    this.deps.post({ t: 'speed', real: this.lastReal });
     this.measuredAt = t;
     this.measuredFrames = 0;
   }
@@ -643,8 +741,7 @@ export class EngineHost {
       await this.deps.storage.put(`${this.key}.bak`, this.pendingBackup);
     } catch (err) {
       throw new Error(
-        `no se pudo hacer la copia de seguridad (${message(err)}); la partida guardada no se ha tocado. ` +
-          'Libera espacio o cierra el programa que tenga abierto el .sav.bak; se reintenta en unos segundos',
+        this.t.backupFailed(this.why(err)),
         { cause: err },
       );
     }
@@ -658,8 +755,7 @@ export class EngineHost {
       await this.deps.storage.put(`${this.key}.estado.bak`, this.beforeStateBackup);
     } catch (err) {
       throw new Error(
-        `no se pudo hacer la copia de seguridad de antes del estado (${message(err)}); la partida guardada no se ha tocado. ` +
-          'Libera espacio o cierra el programa que tenga abierto el .sav.estado.bak; se reintenta en unos segundos',
+        this.t.stateBackupFailed(this.why(err)),
         { cause: err },
       );
     }
@@ -669,7 +765,7 @@ export class EngineHost {
   /** Al cambiar, congela los fotogramas pero conserva el bucle hasta confirmar la escritura. */
   async stop(changing = false): Promise<void> {
     const checkBattle = () => {
-      if (changing && this.inDuoBattle()) throw Error('No puedes cambiar de juego durante un combate en pareja.');
+      if (changing && this.inDuoBattle()) throw Error(this.t.duoBattle);
     };
     checkBattle();
     this.stopped = true;
@@ -678,7 +774,7 @@ export class EngineHost {
       try {
         await this.flushSave();
       } catch (err) {
-        const reason = `No se pudo guardar la partida: ${message(err)}`;
+        const reason = this.t.saveFailed(this.why(err));
         if (changing) throw Error(reason, { cause: err });
         this.deps.post({ t: 'error', message: reason });
       }

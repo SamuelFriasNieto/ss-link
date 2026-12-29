@@ -1,0 +1,175 @@
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { describe, expect, test } from 'vitest';
+import { ALL, choose, WIDE } from './choose';
+import { exists, systemOf } from './tests';
+
+const gen4 = 'packages/engines/pokemon-gen4/src/';
+const gen5 = 'packages/engines/pokemon-gen5/src/';
+const tests = (...files: string[]) => choose(files).tests;
+
+describe('las pruebas que tocan', () => {
+  test('el reparto de experiencia, con sus casos, y uno en otro juego del mismo motor', () => {
+    expect(tests(gen4 + 'exp-share/cap.ts')).toEqual(expect.arrayContaining(['IPGS:reparto', 'IPGS:tope', 'CPUS:tope']));
+    expect(tests(gen4 + 'exp-share/cap.ts')).not.toContain('IPGS:sala-liga');
+  });
+
+  test('un motor no prueba los juegos del otro', () => {
+    expect(tests(gen5 + 'exp/exp.ts').every((t) => t.startsWith('IRBS:'))).toBe(true);
+    expect(tests(gen4 + 'story/story.ts').some((t) => t.startsWith('IRBS:'))).toBe(false);
+  });
+
+  test('lo de un solo juego, en ese juego', () => {
+    for (const [dir, code] of [['hgss', 'IPGS'], ['pt', 'CPUS'], ['dp', 'ADAS']])
+      expect(new Set(tests(`${gen4}games/${dir}/game.json`).map((t) => t.split(':')[0]))).toEqual(new Set([code]));
+    expect(tests('packages/engines/pokemon-gen4/versions/platinum-en.json').every((t) => t.startsWith('CPUS:'))).toBe(true);
+  });
+
+  test('lo que usan los dos motores, en los dos', () => {
+    const codes = new Set(tests('packages/systems/nds/src/code-hooks.ts').map((t) => t.split(':')[0]));
+    expect([...codes]).toEqual(expect.arrayContaining(['IPGS', 'IRBS']));
+  });
+
+  test('el combate de Kalos se comprueba en ambas ROMs con el núcleo de 3DS', () => {
+    for (const id of ['EKJA:battle-xy', 'EK2A:battle-xy']) {
+      expect(tests('packages/engines/pokemon-gen6/src/battle.ts')).toContain(id);
+      expect(tests('tools/battle/xy.ts')).toContain(id);
+      expect(systemOf(id)).toBe('3ds');
+    }
+  });
+
+  test('los amigos en el mapa de Kalos se comprueban en X y en Y', () => {
+    for (const id of ['EKJA:overworld-xy', 'EK2A:overworld-xy']) {
+      for (const file of ['packages/engines/pokemon-gen6/src/overworld/field.ts', 'packages/engines/pokemon-gen6/src/game.ts', 'packages/engines/pokemon-gen6/versions/x-eu.json', 'packages/systems/3ds/src/heap.ts', 'packages/engines/pokemon-gen6/src/rom-files.ts', 'packages/systems/3ds/src/game-call.ts', 'packages/systems/3ds/src/code-hooks.ts', 'tools/overworld/xy.ts']) expect(tests(file), file).toContain(id);
+      expect(systemOf(id)).toBe('3ds');
+    }
+    expect(tests('packages/features/friends-on-map/src/logic/index.ts')).toContain('EK2A:overworld-xy');
+    expect(tests('tools/overworld/cli.ts')).toEqual(['IPGS:overworld', 'EK2A:overworld-xy']);
+  });
+
+  test('la experiencia de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
+    const both = ['EK2A:reparto-xy', 'EK2A:tope-xy', 'EKJA:reparto-xy', 'EKJA:tope-xy'];
+    for (const file of ['packages/engines/pokemon-gen6/src/exp/code.ts', 'tools/n3ds/exp.ts']) expect(tests(file), file).toEqual(both);
+    for (const file of ['packages/systems/3ds/src/code-hooks.ts', 'packages/engines/pokemon-gen6/src/game.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(['EK2A:tope-xy', 'EKJA:tope-xy']));
+    expect(tests('packages/families/pokemon/src/exp.ts')).toContain('EK2A:reparto-xy');
+    for (const id of both) {
+      expect(systemOf(id)).toBe('3ds');
+      expect(exists(id)).toBe(true);
+    }
+  });
+
+  test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
+    const both = ['EK2A', 'EKJA'].flatMap((code) => ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map((name) => `${code}:${name}`));
+    for (const file of ['packages/engines/pokemon-gen6/src/duo-battle/duel.ts', 'tools/duo-battle/xy.ts', 'tools/duo-battle/xy-game.ts', 'tools/duo-battle/xy-room.ts']) expect(tests(file), file).toEqual(both);
+    expect(tests('packages/systems/3ds/src/own-memory.ts')).toEqual(expect.arrayContaining(['EK2A:pareja-xy', 'EKJA:pareja-xy']));
+    for (const id of both) {
+      expect(systemOf(id)).toBe('3ds');
+      expect(exists(id)).toBe(true);
+    }
+  });
+
+  test('las ayudas de Kalos se comprueban en X y en Y', () => {
+    for (const id of ['EKJA:aids-xy', 'EK2A:aids-xy']) {
+      for (const file of ['party-care', 'repel', 'instant-text', 'map-file', 'game', 'readers', 'overworld/field']) expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toContain(id);
+      expect(tests('packages/systems/3ds/src/arm-finder.ts')).toContain(id);
+      expect(tests('tools/n3ds/aids.ts')).toContain(id);
+      expect(systemOf(id)).toBe('3ds');
+    }
+    for (const file of ['map-file', 'wild/table', 'wild/special']) expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toEqual(['EK2A:n3ds', 'EK2A:aids-xy', 'EKJA:n3ds', 'EKJA:aids-xy']);
+    for (const file of ['party-care', 'repel']) expect(tests(`packages/families/pokemon/src/${file}.ts`), file).toEqual(expect.arrayContaining(['CPUS:ganar', 'EK2A:aids-xy', 'EKJA:aids-xy']));
+  });
+
+  test('la partida de Kalos se comprueba en X y en Y', () => {
+    for (const id of ['EKJA:story-xy', 'EK2A:story-xy']) {
+      for (const file of ['story/story', 'story/trainers', 'save-file', 'game', 'readers']) expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toContain(id);
+      expect(tests('packages/families/pokemon/src/story/story.ts')).toContain(id);
+      expect(tests('tools/story/xy.ts')).toContain(id);
+      expect(tests('tools/story/cli.ts')).toEqual(expect.arrayContaining([id, 'IPGS:story']));
+      expect(systemOf(id)).toBe('3ds');
+    }
+    expect(tests('packages/engines/pokemon-gen6/src/story/story.ts')).toEqual(['EK2A:story-xy', 'EKJA:story-xy']);
+    expect(tests('tools/story/saves.ts')).toEqual(['IPGS:saves']);
+  });
+
+  test('la 3DS, en X y en Y, sin las pruebas de DS', () => {
+    for (const file of ['packages/systems/3ds/src/index.ts', 'packages/engines/pokemon-gen6/src/text.ts', 'packages/families/pokemon/src/gen6/party.ts']) {
+      expect(tests(file), file).toEqual(['EK2A:n3ds', 'EKJA:n3ds']);
+    }
+    expect(tests('packages/adapters/libretro-desktop/src/azahar-save.ts')).toContain('EK2A:n3ds');
+  });
+
+  test('la revancha, en un juego de cada programa, y sus líderes sin pasar por lo demás de su juego', () => {
+    const got = ['IPGS', 'CPUS', 'ADAS'].flatMap((code) => [`${code}:revancha`, `${code}:revancha-mas`]);
+    expect(tests(gen4 + 'rematch/script.ts')).toEqual(got);
+    expect(tests(gen4 + 'games/pt/rematch.ts')).toEqual(got);
+    expect(tests(gen4 + 'testing/rematch-test.ts')).toEqual(got);
+    for (const file of ['rematch/script.ts', 'games/bw/rematch.ts', 'testing/rematch-test.ts']) expect(tests(gen5 + file)).toEqual(['IRBS:revancha', 'IRBS:revancha-mas']);
+  });
+
+  test('los textos de la 5.ª, que también usa la 6.ª, en las dos', () => {
+    for (const file of ['msg.ts', 'text5.ts']) expect(tests('packages/families/pokemon/src/gen5/' + file)).toEqual(expect.arrayContaining(['IRBS:names', 'EK2A:n3ds']));
+  });
+
+  test('una herramienta de pruebas se prueba a sí misma', () => {
+    expect(tests('tools/sprites/compare.ts')).toEqual(['IPGS:sprites', 'EK2A:n3ds']);
+    expect(tests('tools/n3ds/cli.ts')).toEqual(['EK2A:n3ds']);
+  });
+
+  test('varias veces la misma prueba, una', () => {
+    const got = tests(gen4 + 'exp-share/cap.ts', gen4 + 'exp-share/code.ts');
+    expect(got).toEqual([...new Set(got)]);
+  });
+});
+
+test('cambiar el núcleo del emulador lo prueba todo, y avisa de que hay que descargarlo antes', () => {
+  for (const file of ['tools/core/pinned-core.mjs', 'tools/core/melonds/algo.patch', 'scripts/fetch-core.mjs']) {
+    const { tests: got, look } = choose([file]);
+    expect(got).toEqual(expect.arrayContaining([...WIDE, 'IPGS:states']));
+    expect(look.join()).toContain('fetch-core');
+  }
+});
+
+test('la partida fija de Diamante no llega a tumbar al primer rival en `battle`: se avisa en vez de pedirla', () => {
+  expect(tests(gen4 + 'games/dp/game.json')).not.toContain('ADAS:battle');
+  const { tests: got, look } = choose([gen4 + 'battle.ts']);
+  expect(got).toEqual(['IPGS:battle']);
+  expect(look.join()).toContain('Diamante');
+});
+
+test('todas las pruebas de las reglas existen', () => {
+  expect(ALL.length).toBeGreaterThan(50);
+  expect(ALL.filter((id) => !exists(id))).toEqual([]);
+  expect(exists('IPGS:noexiste')).toBe(false);
+});
+
+describe('lo que no cambia el juego no lo prueba', () => {
+  test.each([
+    'docs/herramientas.md', 'README.md', gen4 + 'exp-share/cap.test.ts', gen4 + 'test/fake-text.ts', 'packages/engines/pokemon-gen4/CLAUDE.md',
+    'apps/site/src/index.html', 'tools/harness/gate.mjs', 'tools/ready/choose.ts', '.github/workflows/ci.yml', 'tools/release/next.mjs',
+  ])('%s', (file) => {
+    expect(choose([file])).toEqual({ tests: [], look: [] });
+  });
+});
+
+test('lo que se ve en la app no lo prueba nadie por el agente: se le dice que lo mire', () => {
+  const { tests: none, look } = choose(['apps/desktop/src/renderer/Chat.tsx', 'packages/features/item-panel/src/ui/ItemPanel.tsx']);
+  expect(none).toEqual([]);
+  expect(look).toHaveLength(1);
+  expect(look[0]).toContain('app');
+});
+
+test('ante la duda, de más: código que ninguna regla conoce pasa las pruebas generales', () => {
+  expect(tests('packages/engines/pokemon-gen9/src/algo.ts')).toEqual([...WIDE]);
+  expect(tests('packages/engines/pokemon-gen4/src/algo-nuevo.ts').length).toBeGreaterThan(0);
+});
+
+test('ningún archivo de código del motor, la consola o el emulador se queda sin prueba ni aviso', () => {
+  const root = join(__dirname, '..', '..');
+  const files = execFileSync('git', ['ls-files', 'packages/engines', 'packages/systems', 'packages/core', 'packages/adapters', 'packages/families', 'packages/features', 'apps/desktop/src', 'apps/rooms-server/src'], { cwd: root, encoding: 'utf8' })
+    .split('\n').filter((f) => /\/(src|versions)\/.*\.(tsx?|json)$/.test(f) && !/\.test\.|\/test\/|testing\.ts$/.test(f));
+  expect(files.length).toBeGreaterThan(200);
+  expect(files.filter((f) => {
+    const got = choose([f]);
+    return !got.tests.length && !got.look.length;
+  })).toEqual([]);
+});

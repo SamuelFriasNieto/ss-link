@@ -24,9 +24,9 @@ function setup() {
   const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: (m) => void asked.push(m), on: (c) => (listeners.add(c), { dispose: () => void listeners.delete(c) }) };
   const view = render(
     <>
-      <FollowButton channel={channel} id="p1" />
-      <FollowButton channel={channel} id="p2" />
-      <FriendsOnMapOverlay channel={channel} screens={[]} width={0} height={0} />
+      <FollowButton locale="es" channel={channel} id="p1" />
+      <FollowButton locale="es" channel={channel} id="p2" />
+      <FriendsOnMapOverlay locale="es" channel={channel} screens={[]} width={0} height={0} />
     </>,
   );
   const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name: `Seguir a ${name}` });
@@ -60,6 +60,17 @@ describe('FollowButton: seguir a un amigo (ADR 0048)', () => {
     expect(button('Ana').querySelector('circle')?.getAttribute('fill')).toBe(COLORS[1]);
     fireEvent.click(button('Leo'));
     expect(followed()).toEqual(['p1']);
+  });
+
+  test('en inglés', () => {
+    const send = new Set<(m: FriendsOnMapMsg) => void>();
+    render(<FollowButton locale="en" channel={{ post: () => {}, on: (c) => (send.add(c), { dispose: () => void send.delete(c) }) }} id="p1" />);
+    act(() => send.forEach((cb) => cb(msg([ana]))));
+    const button = screen.getByRole('button', { name: 'Follow Ana' });
+    expect(button.textContent).toBe('Follow');
+    fireEvent.click(button);
+    expect(button.textContent).toContain('Following');
+    fireEvent.click(button);
   });
 
   test('quien se va de la sala deja de seguirse, aunque no se vea su botón', () => {

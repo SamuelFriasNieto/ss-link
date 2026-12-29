@@ -1,14 +1,8 @@
+import type { Locale } from '@ss-link/core';
 import type { CareBlock } from '@ss-link/family-pokemon';
 import { useEffect, useState } from 'react';
 import type { HealResultMsg } from '../messages';
-
-/** Por qué no se puede curar ahora, al pasar el ratón por el botón. */
-const BLOCKED: Record<Exclude<CareBlock, 'unsupported'>, string> = {
-  battle: 'No se puede durante un combate',
-  'not-on-field': 'Sal al mapa para curar',
-  healthy: 'Tu equipo ya está en plena forma',
-};
-const READY = 'Curar el equipo como en un Centro Pokémon: todos los PS, sin estados y los PP al máximo';
+import { texts } from '../texts';
 
 /** El cartel del Centro Pokémon, dibujado aquí: media Poké Ball roja con una cruz blanca encima. */
 function CenterMark() {
@@ -27,7 +21,8 @@ function CenterMark() {
  * queda, desactivado, con el motivo al pasar el ratón). `result` es la última respuesta de la lógica: cierra el «Curando…» (cómo
  * ha ido lo cuenta la app, como notificación).
  */
-export function HealButton({ care, result, onHeal }: { care: CareBlock | null; result: HealResultMsg | null; onHeal(): void }) {
+export function HealButton({ locale, care, result, onHeal }: { locale: Locale; care: CareBlock | null; result: HealResultMsg | null; onHeal(): void }) {
+  const t = texts[locale].heal;
   const [healing, setHealing] = useState(false);
 
   useEffect(() => {
@@ -47,13 +42,13 @@ export function HealButton({ care, result, onHeal }: { care: CareBlock | null; r
       type="button"
       className={`heal-button${healing ? ' healing' : ''}`}
       aria-disabled={off}
-      aria-label="Curar el equipo"
+      aria-label={t.label}
       aria-busy={healing}
-      title={care === null ? READY : BLOCKED[care]}
+      title={care === null ? t.ready : t.blocked[care]}
       onClick={pulse}
     >
       <CenterMark />
-      <span>{healing ? 'Curando…' : 'Curar'}</span>
+      <span>{healing ? t.healing : t.button}</span>
     </button>
   );
 }

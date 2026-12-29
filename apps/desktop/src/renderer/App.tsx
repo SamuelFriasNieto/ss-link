@@ -4,14 +4,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { SPEEDS, WIDE_RATIOS, type FromEngine } from '../engine/protocol';
 import type { SslinkApi } from '../preload/preload';
+import { sessionName, texts } from '../texts';
 import { Audio } from './audio';
 import { ControlsTab } from './ControlsTab';
 import { emoteOf, loadControls, saveControls } from './controls';
 import { debugInfo, DEV_VERSION } from './debug-info';
+import { exposeDrive } from './drive';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
 import { COLUMN, features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
+import { DialogPad } from './dialog-pad';
 import { FrameQueue } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
@@ -23,6 +26,7 @@ import { Input } from './input';
 import { Camera, LastGameWatcher, saveLastGame } from './last-game';
 import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
+import { LanguageTab } from './LanguageTab';
 import { LayoutTab } from './LayoutTab';
 import { enterRoom } from './Room';
 import { RoomCard } from './RoomCard';
@@ -55,6 +59,9 @@ const FEATURES = [...new Set([...[featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].f
 const FRIENDS_ON_MAP = 'friends-on-map';
 
 export function App() {
+  const [language, setLanguage] = useState(window.sslink.language);
+  const { locale } = language;
+  const t = texts[locale];
   const game = useRef<HTMLDivElement>(null);
   const canvases = useRef<(HTMLCanvasElement | null)[]>([]);
   /** Los de la imagen con filtro, encima de los otros. */
@@ -102,11 +109,13 @@ export function App() {
   const [controls, setControls] = useState(() => loadControls(window.localStorage));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [changing, setChanging] = useState<'confirm' | 'saving' | null>(null);
-  const modal = settingsOpen || !!changing;
+  /** El juego se ha atascado al cargar la partida (ADR 0077): qué ha pasado, si se está reparando y por qué no se ha podido. */
+  const [stuck, setStuck] = useState<{ about: string; working: boolean; failed?: string } | null>(null);
+  const modal = settingsOpen || !!changing || !!stuck;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ controls, settingsOpen, shownWide, filter: settings.filter, resolution: settings.resolution });
-  live.current = { controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution };
+  const live = useRef({ t, locale, controls, settingsOpen, shownWide, filter: settings.filter, resolution: settings.resolution });
+  live.current = { t, locale, controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution };
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -118,8 +127,9 @@ export function App() {
     };
     window.addEventListener('message', onPort);
     window.sslink.onEngineCrashed((code) => {
-      setError(`El motor se ha cerrado inesperadamente (código ${code}). Puedes volver a cargar la ROM.`);
+      setError(live.current.t.app.crashed(code));
       setChanging(null);
+      setStuck(null);
       setStatus('');
       setClient(null); // ese motor ya no existe: la sala deja de anunciar su juego
       setSession(null);
@@ -128,7 +138,14 @@ export function App() {
 
     void window.sslink.appInfo().then(({ version, roomsUrl, joinRoom, speed }) => {
       setDevSpeed(speed);
-      const client = roomsUrl ? new RoomClient({ serverUrl: roomsUrl, appVersion: version }) : null;
+      const client = roomsUrl ? new RoomClient({
+        serverUrl: roomsUrl,
+        appVersion: version,
+        // La sala sobrevive a un cambio de idioma: lo lee cada vez.
+        get locale() {
+          return live.current.locale;
+        },
+      }) : null;
       try {
         if (client && joinRoom) enterRoom(client, window.localStorage, joinRoom.code, joinRoom.name);
       } catch (err) {
@@ -154,6 +171,7 @@ export function App() {
     const last = new LastGameWatcher((id) => client.channel(id), camera);
     const subs = [
       last,
+      ...(DEV_VERSION === null ? [] : [exposeDrive(client)]),
       client.on('av', (m) => sound.start(m.av.sampleRate)),
       client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
       client.on('frame', (m) => images.push(m)),
@@ -168,6 +186,8 @@ export function App() {
         saveFailed.current = false;
         if (playing.current) saveLastGame(window.localStorage, playing.current, last.at(m.at));
       }),
+      client.on('stuck', ({ about }) => setStuck(about === null ? null : { about, working: false })),
+      client.on('repaired', (m) => (m.ok ? void reopen() : setStuck((s) => s && { ...s, working: false, failed: m.text }))),
       client.on('states', ({ slots, canUndo }) => setSession((s) => s && { ...s, states: { slots, canUndo } })),
       ...FEATURES.map((id) =>
         client.channel<unknown>(id).on((m) => {
@@ -227,12 +247,16 @@ export function App() {
     return () => touch.dispose();
   }, [input, session?.screens]);
 
+  useEffect(() => input?.setStick(!!session?.stick), [input, session?.stick]);
+
   // Los controles: se recuerdan y llegan al teclado del juego y a los atajos. Con la ventana abierta, el juego no recibe nada.
   useEffect(() => saveControls(window.localStorage, controls), [controls]);
   useEffect(() => input?.setKeys(controls.keyboard), [input, controls.keyboard]);
   useEffect(() => shortcutKeys.current?.setKeys(controls.keyboard), [controls.keyboard]);
   useEffect(() => input?.setSuspended(modal), [input, modal]);
   useEffect(() => shortcutKeys.current?.setSuspended(modal), [modal]);
+
+  useEffect(() => void (document.documentElement.lang = locale), [locale]);
 
   // Los ajustes: se recuerdan, y cada uno llega a quien le toca.
   useEffect(() => saveSettings(window.localStorage, saved), [saved]);
@@ -278,7 +302,7 @@ export function App() {
     const speed = SPEEDS[SPEEDS.indexOf(settings.speed) + (shortcut === 'faster' ? 1 : -1)] ?? settings.speed;
     change({ speed });
     // Con la ventana normal ya se ve en el icono de Opciones.
-    if (document.fullscreenElement) notify(times(speed), { ms: SPEED_NOTICE_MS, kind: 'speed' });
+    if (document.fullscreenElement) notify(times(speed, locale), { ms: SPEED_NOTICE_MS, kind: 'speed' });
   };
   useEffect(() => {
     const sub = listenShortcuts(window, (s) => shortcuts.current(s), live.current.controls.keyboard);
@@ -294,12 +318,14 @@ export function App() {
   useEffect(() => {
     if (typeof navigator.getGamepads !== 'function') return;
     const reader = new GamepadReader(() => navigator.getGamepads(), live.current.controls);
+    const dialogs = new DialogPad(document);
     let next = 0;
     const poll = () => {
       next = requestAnimationFrame(poll);
       reader.setControls(live.current.controls);
       const read = reader.poll();
-      inputNow.current?.setPad(read.buttons);
+      const { buttons, stick } = dialogs.filter(read, performance.now());
+      inputNow.current?.setPad(buttons, stick);
       read.shortcuts.forEach((s) => shortcuts.current(s));
       read.pressed.forEach((b) => padPress.current.forEach((cb) => cb(b)));
       setPadName(read.name);
@@ -320,7 +346,7 @@ export function App() {
       for (const line of c.lines) {
         if (line.id <= seen) continue;
         seen = line.id;
-        if (line.kind !== 'msg') notify(`${line.name} ${line.kind === 'joined' ? 'ha entrado en la sala' : 'ha salido de la sala'}`);
+        if (line.kind !== 'msg') notify(live.current.t.app[line.kind](line.name));
       }
     });
     return () => {
@@ -338,17 +364,18 @@ export function App() {
   }, [room, client]);
 
   function requestGame() {
-    if (saveFailed.current) return setError('No se pudo guardar la partida. Espera al siguiente guardado antes de cambiar de juego.');
+    if (saveFailed.current) return setError(t.app.waitForSave);
     setChanging('confirm');
   }
 
   async function changeGame() {
     setChanging('saving');
     try {
-      if (saveFailed.current) throw Error('No se pudo guardar la partida.');
+      if (saveFailed.current) throw Error(t.app.saveFailed);
       await window.sslink.changeGame();
       setSession(null);
       setClient(null);
+      setStuck(null);
       clearNotices();
       setError(null);
     } catch (err) {
@@ -358,12 +385,23 @@ export function App() {
     }
   }
 
+  /** Vuelve a abrir el mismo juego, con la partida que hay ahora en el disco. */
+  async function reopen() {
+    const id = playing.current;
+    setStuck(null);
+    try {
+      if (id) await load(await window.sslink.library.path(id)); // el proceso principal cierra antes el que hay
+    } catch (err) {
+      setError(romError(err));
+    }
+  }
+
   async function load(path: string | null) {
     if (!path) return;
     setError(null);
     saveFailed.current = false;
     setSession(null);
-    setStatus('Cargando…');
+    setStatus(live.current.t.app.loading);
     setRoomForm(null);
     playing.current = null;
     try {
@@ -372,32 +410,33 @@ export function App() {
       game.current?.focus();
     } catch (err) {
       setStatus('');
-      setError(`No se pudo cargar: ${romError(err)}`);
+      setError(live.current.t.app.loadFailed(romError(err)));
     }
   }
 
-  const featureUi = (id: string, Ui = featureUis[id]) => <Ui key={id} channel={client!.channel(id)} />;
-  const warnings = session ? gameWarnings({ ...session, now: featureNow }) : [];
+  const featureUi = (id: string, Ui = featureUis[id]) => <Ui key={id} channel={client!.channel(id)} locale={locale} />;
+  const gameLabel = session && sessionName(session, locale);
+  const warnings = session ? gameWarnings({ ...session, now: featureNow, locale }) : [];
   const overGame = (screens: PlacedScreen[], size: { width: number; height: number }) => (
     <>
       {Object.entries(OVER_GAME)
         .filter(([id]) => available(id))
         .map(([id, Ui]) => (
-          <Ui key={id} channel={client!.channel(id)} screens={screens} width={size.width} height={size.height} />
+          <Ui key={id} channel={client!.channel(id)} locale={locale} screens={screens} width={size.width} height={size.height} />
         ))}
     </>
   );
 
   return (
     <>
-      <UpdateBar api={window.sslink} inert={modal} />
+      <UpdateBar locale={locale} api={window.sslink} inert={modal} />
       {error && (
         <p className="error" inert={modal}>
           {error}
         </p>
       )}
       <main inert={modal} className={home ? 'home' : settings.column ? undefined : 'no-column'}>
-        {home ? <Selector api={window.sslink.library} play={load} /> : (
+        {home ? <Selector locale={locale} api={window.sslink.library} play={load} /> : (
           <GameView
             screens={session?.screens ?? []}
             status={status}
@@ -415,8 +454,9 @@ export function App() {
           />
         )}
         <Toolbar
-          game={session && { label: session.label, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
-          home={home && (room?.client ? <HomeRoom room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
+          locale={locale}
+          game={session && { label: gameLabel!, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
+          home={home && (room?.client ? <HomeRoom locale={locale} room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
           settings={settings}
           onChange={change}
@@ -451,7 +491,7 @@ export function App() {
                     focusGame={() => game.current?.focus()}
                     render={(id, shows) => {
                       const Ui = IN_HERE[id];
-                      return <Ui channel={client!.channel(id)} shows={shows} />;
+                      return <Ui channel={client!.channel(id)} locale={locale} shows={shows} />;
                     }}
                   />
                 )
@@ -463,9 +503,10 @@ export function App() {
                   <RoomCard
                     key="room"
                     room={room.client}
+                    locale={locale}
                     appVersion={room.version}
                     chat={chat}
-                    game={session?.label ?? null}
+                    game={gameLabel}
                     channel={(id) => (available(id) ? client!.channel(id) : null)}
                     hidden={settings.hiddenPanels}
                     off={!!off && !home}
@@ -482,40 +523,60 @@ export function App() {
       </main>
       {changing && (
         <div className="modal-backdrop">
-          <div className="modal" role="dialog" aria-modal="true" aria-label="Cambiar de juego"
+          <div className="modal" role="dialog" aria-modal="true" aria-label={t.changeGame.label}
             onKeyDown={e => { if (changing === 'confirm' && e.key === 'Escape') setChanging(null); }}>
-            <strong>¿Cambiar de juego?</strong>
-            <p>Guarda dentro del juego antes de salir. Perderás el progreso sin guardar. La sala y el chat seguirán abiertos.</p>
-            <button autoFocus disabled={changing === 'saving'} onClick={() => setChanging(null)}>Cancelar</button>
-            <button className="primary" disabled={changing === 'saving'} onClick={changeGame}>{changing === 'saving' ? 'Guardando…' : 'Volver al selector'}</button>
+            <strong>{t.changeGame.title}</strong>
+            <p>{t.changeGame.detail}</p>
+            <button autoFocus disabled={changing === 'saving'} onClick={() => setChanging(null)}>{t.cancel}</button>
+            <button className="primary" disabled={changing === 'saving'} onClick={changeGame}>{changing === 'saving' ? t.changeGame.saving : t.changeGame.confirm}</button>
+          </div>
+        </div>
+      )}
+      {stuck && (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true" aria-label={t.repair.title}
+            onKeyDown={(e) => { if (e.key === 'Escape' && !stuck.working) setStuck(null); }}>
+            <strong>{t.repair.title}</strong>
+            <p>{stuck.about}</p>
+            <p>{t.repair.detail}</p>
+            {stuck.failed && <p className="error">{stuck.failed}</p>}
+            <button autoFocus disabled={stuck.working} onClick={() => setStuck(null)}>{t.repair.later}</button>
+            <button className="primary" disabled={stuck.working} onClick={() => {
+              setStuck({ about: stuck.about, working: true });
+              client?.send({ t: 'repair' });
+            }}>{stuck.working ? t.repair.working : t.repair.confirm}</button>
           </div>
         </div>
       )}
       {settingsOpen && (
         <SettingsWindow
+          locale={locale}
           start={session ? 'game' : 'look'}
           tabs={[
-            { id: 'game', label: 'Partida', content: <GameTab loaded={!!session}>{Object.keys(IN_SETTINGS).filter(available).map((id) => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
+            { id: 'game', label: t.settings.tabs.game, content: <GameTab locale={locale} loaded={!!session}>{Object.keys(IN_SETTINGS).filter(available).map((id) => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
             {
               id: 'look',
-              label: 'Aspecto',
+              label: t.settings.tabs.look,
               content: (
                 <>
-                  <h3>Tema</h3>
-                  <ThemeTab theme={settings.theme} onPick={(theme) => change({ theme })} />
-                  <LayoutTab settings={settings} onChange={change} />
+                  <LanguageTab language={language} playing={session && session.locale} onPick={(choice) => void window.sslink.setLanguage(choice).then(setLanguage, (err) => setError(romError(err)))} />
+                  <h3>{t.look.theme}</h3>
+                  <ThemeTab locale={locale} theme={settings.theme} onPick={(theme) => change({ theme })} />
+                  <LayoutTab locale={locale} settings={settings} onChange={change} />
                 </>
               ),
             },
-            { id: 'video', label: 'Vídeo', content: <VideoTab resolution={settings.resolution} opened={session && session.resolution} filter={settings.filter} wide={settings.wide} canWiden={session && session.canWiden} onChange={change} /> },
+            { id: 'video', label: t.settings.tabs.video, content: <VideoTab locale={locale} resolution={settings.resolution} opened={session && session.resolution} filter={settings.filter} wide={settings.wide} canWiden={session && session.canWiden} screens={session?.screens ?? []} onChange={change} /> },
             {
               id: 'controls',
-              label: 'Controles',
+              label: t.settings.tabs.controls,
               content: (
                 <ControlsTab
+                  locale={locale}
                   controls={controls}
                   onChange={setControls}
                   padName={padName}
+                  stick={!!session?.stick}
                   onPadPress={(cb) => {
                     padPress.current.add(cb);
                     return { dispose: () => padPress.current.delete(cb) };
@@ -525,9 +586,9 @@ export function App() {
             },
             {
               id: 'debug',
-              label: 'Diagnóstico',
+              label: t.settings.tabs.debug,
               apart: true,
-              content: <DebugTab info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName })} />,
+              content: <DebugTab onReport={() => void window.sslink.openDiscord()} locale={locale} info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName, locale })} />,
             },
           ]}
           onClose={() => {

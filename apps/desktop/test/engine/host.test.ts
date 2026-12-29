@@ -36,6 +36,14 @@ describe('EngineHost', () => {
     });
   });
 
+  test('los plugins saben en qué idioma escribir sus textos (ADR 0075)', async () => {
+    let locale = '';
+    const reader: FeaturePlugin = { kind: 'feature', id: 'f', name: 'F', requires: [], activate: (ctx) => ((locale = ctx.locale), { dispose: () => {} }) };
+    const { host } = setup({ features: [reader], locale: 'en' });
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(locale).toBe('en');
+  });
+
   // Los plugins leen de la ROM lo que el juego no tiene en memoria, como los sprites (ADR 0035).
   test('los plugins pueden leer la ROM cargada, a trozos', async () => {
     let read: number[] = [];
@@ -62,6 +70,35 @@ describe('EngineHost', () => {
     storage.data.set('saves/juego.sav', Uint8Array.of(7, 7, 7));
     await host.handle({ t: 'load', romPath: PATH });
     expect(emulator.written[0]).toEqual(Uint8Array.of(7, 7, 7));
+  });
+
+  test('si la consola no cambia nada en la ROM, no se lee entera: el emulador abre el archivo', async () => {
+    const s = setup({ system: { soundPacing: undefined } });
+    await s.host.handle({ t: 'load', romPath: PATH });
+    expect(s.wholeReads()).toBe(0);
+    expect(s.emulator).toMatchObject({ rom: null, path: PATH });
+    expect(s.posted.find((m) => m.t === 'session')).toMatchObject({ gameCode: 'IPGS', keepsSound: false });
+  });
+
+  test('si llega stop mientras se lee la ROM entera, no se carga', async () => {
+    const s = setup();
+    const { deps } = s.host as unknown as { deps: { readRom: () => Promise<Uint8Array> } };
+    const readRom = deps.readRom;
+    deps.readRom = async () => {
+      await s.host.stop();
+      return readRom();
+    };
+    await s.host.handle({ t: 'load', romPath: PATH });
+    expect(s.wholeReads()).toBe(1);
+    expect(s.emulator.path).toBeNull();
+    expect(s.posted.some((m) => m.t === 'session')).toBe(false);
+  });
+
+  test('si el archivo no es el que se eligió, no arranca', async () => {
+    const s = setup();
+    await s.host.handle({ t: 'load', romPath: PATH, binding: { save: 'juego', sha1: '0'.repeat(40) } });
+    expect(s.emulator.path).toBeNull();
+    expect(s.posted).toEqual([{ t: 'error', message: 'La ROM ha cambiado desde que se eligió' }]);
   });
 
   test('una ROM que no reconoce ningún sistema da un error y no arranca', async () => {
@@ -156,7 +193,7 @@ describe('EngineHost', () => {
   test('la sesión lleva las pantallas de la consola', async () => {
     const { host, posted } = setup();
     await host.handle({ t: 'load', romPath: PATH });
-    expect(posted.find((m) => m.t === 'session')).toMatchObject({ screens: [{ y: 0, touch: false }, { y: 192, touch: true }] });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ screens: [{ y: 0, touch: false }, { y: 192, touch: true }], stick: false });
   });
 
   test('la sesión dice qué resolución se ha pedido y cuál hay, vista con el juego ya cargado (ADR 0070)', async () => {

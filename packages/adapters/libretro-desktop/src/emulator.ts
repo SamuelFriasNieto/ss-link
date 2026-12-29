@@ -1,28 +1,29 @@
-import type { AvInfo, Emulator, InputState, Memory, MemoryPart, MemoryPiece, MemoryRegion, VideoFrame } from '@ss-link/core';
-import { MemoryView } from '@ss-link/core';
-import { CoreClock, msvcrtZone, SYNCED_CLOCK } from './core-clock';
+import type { AvInfo, Emulator, InputState, Locale, Memory, MemoryPart, MemoryPiece, MemoryRegion, VideoFrame } from '@ss-link/core';
+import type { MemoryView } from '@ss-link/core';
+import type { ConsoleClock } from './core-clock';
 import { CoreOptions } from './core-options';
+import { type CoreProfile, MELONDS } from './core-profiles';
+import type { GameMemory } from './game-memory';
+import type { GameSave } from './game-save';
 import { HiddenGl, type HardwareRender } from './hidden-gl';
 import { LibretroCore } from './libretro';
-import { DEVICE_JOYPAD, DEVICE_POINTER, MEMORY_SAVE_RAM, MEMORY_SYSTEM_RAM, POINTER } from './libretro-types';
+import { ANALOG, DEVICE_ANALOG, DEVICE_JOYPAD, DEVICE_POINTER, POINTER } from './libretro-types';
 import { seal, unseal } from './state-seal';
 
 /** Valor de entrada que pide el núcleo libretro, a partir del estado de los mandos. */
-export function inputValue(state: InputState, port: number, device: number, id: number): number {
+export function inputValue(state: InputState, port: number, device: number, index: number, id: number): number {
   if (port !== 0) return 0;
   if (device === DEVICE_JOYPAD) return (state.buttons >> id) & 1;
+  if (device === DEVICE_ANALOG && index === ANALOG.LEFT) {
+    if (id === ANALOG.X) return state.stick?.x ?? 0;
+    if (id === ANALOG.Y) return state.stick?.y ?? 0;
+  }
   if (device === DEVICE_POINTER) {
     if (id === POINTER.X) return state.pointer.x;
     if (id === POINTER.Y) return state.pointer.y;
     if (id === POINTER.PRESSED) return state.pointer.pressed ? 1 : 0;
   }
   return 0;
-}
-
-/** Dónde caen dentro de la región `length` bytes, o null si no cabe entera. */
-export function offsetInRegion(region: MemoryRegion, address: number, length: number): number | null {
-  const offset = address - region.base;
-  return Number.isInteger(offset) && offset >= 0 && offset + length <= region.size ? offset : null;
 }
 
 export interface VideoOptions {
@@ -32,9 +33,14 @@ export interface VideoOptions {
   openGl?: () => HardwareRender;
 }
 
-/** Null, y el juego se dibuja por software, si no hace falta OpenGL o este equipo no puede. */
-function hardwareFor({ resolution = 1, openGl = () => new HiddenGl() }: VideoOptions): HardwareRender | null {
-  if (resolution === 1) return null;
+export interface EmulatorOptions extends VideoOptions {
+  /** El idioma de lo que lee el jugador (ADR 0075). Sin él, español. */
+  locale?: Locale;
+}
+
+/** Null si no hace falta OpenGL, el núcleo no lo usa o este equipo no puede: entonces, a la resolución de la consola. */
+function hardwareFor({ hiddenGl }: CoreProfile, { resolution = 1, openGl = () => new HiddenGl() }: VideoOptions): HardwareRender | null {
+  if (resolution === 1 || !hiddenGl) return null;
   try {
     return openGl();
   } catch (err) {
@@ -46,41 +52,41 @@ function hardwareFor({ resolution = 1, openGl = () => new HiddenGl() }: VideoOpt
 /**
  * Puertos Emulator y Memory sobre un núcleo libretro de escritorio (DLL con koffi).
  * Un proceso, una ROM (ADR 0005): tras `unload()` no se vuelve a cargar.
- * Solo se lee y se escribe la región principal del sistema (`retro_get_memory_data(SYSTEM_RAM)`).
+ * Solo se lee y se escribe la región principal del sistema. Lo que cambia de un núcleo a otro está en su `CoreProfile`.
  */
 export class LibretroEmulator implements Emulator, Memory {
   private readonly core: LibretroCore;
   private readonly hardware: HardwareRender | null;
-  private readonly clock = new CoreClock(msvcrtZone());
+  private readonly clock: ConsoleClock;
+  private readonly memory: GameMemory | null;
+  private readonly save: GameSave;
   private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
   private videoCb: (f: VideoFrame) => void = () => {};
   private audioCb: (s: Int16Array) => void = () => {};
   private loaded = false;
-  /**
-   * La última copia de la región entera, mientras el juego no cambie: varias funcionalidades la leen en el mismo
-   * fotograma, y son 4 MB cada vez. Todo lo que cambie la memoria del juego tiene que soltarla.
-   */
-  private whole: MemoryView | null = null;
   private alive = true;
 
   constructor(
     dllPath: string,
     dirs: { system: string; save: string },
     private readonly memoryMap: MemoryRegion[],
-    private readonly video: VideoOptions = {},
+    private readonly options: EmulatorOptions = {},
+    private readonly profile: CoreProfile = MELONDS,
   ) {
-    this.hardware = hardwareFor(video); // antes que el núcleo (ver hidden-gl.ts)
-    const drawing: Record<string, string> = this.hardware ? { melonds_render_mode: 'compute', melonds_opengl_resolution: String(video.resolution) } : {};
+    this.hardware = hardwareFor(profile, options); // antes que el núcleo (ver hidden-gl.ts)
     this.core = new LibretroCore(dllPath, dirs, {
       video: (rgba, width, height) => this.videoCb({ rgba, width, height }),
       audio: (samples) => this.audioCb(samples),
-      input: (port, device, _index, id) => inputValue(this.input, port, device, id),
-    }, new CoreOptions({ ...SYNCED_CLOCK, ...drawing }), this.hardware);
+      input: (port, device, index, id) => inputValue(this.input, port, device, index, id),
+    }, new CoreOptions(profile.options(this.hardware || !profile.hiddenGl ? (options.resolution ?? 1) : 1)), this.hardware);
+    this.clock = profile.clock(this.core);
+    this.memory = memoryMap[0] ? profile.memory(this.core, memoryMap[0]) : null;
+    this.save = profile.save(this.core, dirs.save);
   }
 
   /** Cuántas veces la resolución de la consola tiene la imagen de verdad: 1 si este equipo no puede con la pedida. Vale con el juego cargado. */
   get resolution(): number {
-    return this.hardware?.active ? (this.video.resolution ?? 1) : 1;
+    return this.hardware?.active || !this.profile.hiddenGl ? (this.options.resolution ?? 1) : 1;
   }
 
   /** Nombre y versión del núcleo («melonDS DS 1.4.0»): va en cada estado de guardado, para diagnosticar. */
@@ -89,9 +95,10 @@ export class LibretroEmulator implements Emulator, Memory {
     return `${name} ${version}`;
   }
 
-  load(rom: Uint8Array, path: string): AvInfo {
+  load(rom: Uint8Array | null, path: string): AvInfo {
     if (!this.alive) throw new Error('El emulador ya se descargó: cada ROM necesita un proceso nuevo');
-    const av = this.core.loadGame(path, rom);
+    this.save.start(path);
+    const av = this.core.loadGame(path, rom ?? undefined, this.options.locale);
     this.loaded = true;
     return av;
   }
@@ -100,7 +107,8 @@ export class LibretroEmulator implements Emulator, Memory {
     if (!this.loaded) return;
     this.clock.update();
     this.core.runFrame(draw);
-    this.whole = null;
+    this.save.advanced();
+    this.memory?.changed();
   }
 
   setInput(state: InputState): void {
@@ -116,11 +124,11 @@ export class LibretroEmulator implements Emulator, Memory {
   }
 
   saveRam(): Uint8Array | null {
-    return this.loaded ? this.core.memory(MEMORY_SAVE_RAM) : null;
+    return this.loaded ? this.save.read() : null;
   }
 
   writeSaveRam(data: Uint8Array): boolean {
-    return this.loaded ? this.core.writeMemory(MEMORY_SAVE_RAM, data) : false;
+    return this.loaded ? this.save.write(data) : false;
   }
 
   /** El estado del núcleo, sellado: melonDS no comprueba lo que se le da a cargar. */
@@ -132,7 +140,9 @@ export class LibretroEmulator implements Emulator, Memory {
   /** Un estado dañado no llega al núcleo, que podría aceptarlo o quedarse colgado. */
   loadState(data: Uint8Array): boolean {
     const state = this.loaded ? unseal(data) : null;
-    return state !== null && this.restore(state);
+    if (!state) return false;
+    this.memory?.changed();
+    return this.core.unserialize(state);
   }
 
   setClockHour(hour: number | null): void {
@@ -148,62 +158,36 @@ export class LibretroEmulator implements Emulator, Memory {
   }
 
   read(name: string, part?: MemoryPart): MemoryView | null {
-    const region = this.memoryMap[0];
-    if (!this.loaded || !region || region.name !== name) return null;
-    if (!part) {
-      if (!this.whole) {
-        const bytes = this.core.memory(MEMORY_SYSTEM_RAM);
-        this.whole = bytes && new MemoryView(region, bytes);
-      }
-      return this.whole;
-    }
-    const offset = offsetInRegion(region, part.address, part.length);
-    const bytes = offset === null ? null : this.core.memory(MEMORY_SYSTEM_RAM, { offset, length: part.length });
-    return bytes ? new MemoryView({ name, base: part.address, size: part.length }, bytes) : null;
+    return this.region(name)?.read(part) ?? null;
   }
 
   write(name: string, address: number, bytes: Uint8Array): boolean {
-    const region = this.memoryMap[0];
-    if (!this.loaded || !region || region.name !== name) return false;
-    const offset = offsetInRegion(region, address, bytes.length);
-    if (offset === null) return false;
-    this.whole = null; // no se cambia: quien ya la tenga conserva lo que leyó
-    return this.core.writeMemory(MEMORY_SYSTEM_RAM, bytes, offset);
+    return this.region(name)?.write(address, bytes) ?? false;
   }
 
-  /**
-   * melonDS traduce el código del juego y guarda la traducción. Escribir desde fuera no la tira, pero cargar un estado sí:
-   * se escribe, se guarda un estado y se vuelve a él al momento (unos 55 ms).
-   */
   writeCode(name: string, pieces: readonly MemoryPiece[]): boolean {
-    const before: MemoryPiece[] = [];
-    for (const { address, bytes } of pieces) {
-      const now = this.read(name, { address, length: bytes.length });
-      if (!now) return false;
-      before.push({ address, bytes: now.raw });
-    }
-    for (const { address, bytes } of pieces) this.write(name, address, bytes);
-    const state = this.core.serialize();
-    if (state && this.restore(state)) return true;
-    for (const { address, bytes } of before.reverse()) this.write(name, address, bytes);
-    return false;
+    return this.region(name)?.writeCode(pieces) ?? false;
   }
 
   checkpoint(): { back(): boolean } | null {
-    const state = this.loaded ? this.core.serialize() : null;
-    return state && { back: () => this.restore(state) };
+    return this.loaded ? (this.memory?.checkpoint() ?? null) : null;
   }
 
-  private restore(state: Uint8Array): boolean {
-    this.whole = null;
-    return this.core.unserialize(state);
+  /** Lo que el juego tiene en uso ahora mismo, para volcarlo: en una consola con huecos, la región entera no se puede leer. */
+  zones(): MemoryPart[] {
+    return this.loaded ? (this.memory?.zones() ?? []) : [];
+  }
+
+  /** La memoria del juego, si está cargado y la región se llama así. */
+  private region(name: string): GameMemory | null {
+    return this.loaded && this.memoryMap[0]?.name === name ? this.memory : null;
   }
 
   unload(): void {
     if (!this.alive) return;
     this.alive = false;
     this.loaded = false;
-    this.whole = null;
+    this.memory?.changed();
     this.core.unload();
     this.clock.release();
   }

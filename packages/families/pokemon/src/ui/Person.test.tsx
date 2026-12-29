@@ -12,7 +12,7 @@ const minis = () => Array.from(document.querySelectorAll('.mini-mon'));
 
 test('el nombre, el sitio y el equipo en miniatura, con los PS de cada uno', () => {
   const ch = channel();
-  render(<Person name="Ana" where="Ciudad Malva" mons={mons} active={[1]} channel={ch} />);
+  render(<Person locale="es" name="Ana" where="Ciudad Malva" mons={mons} active={[1]} channel={ch} />);
   expect(screen.getByText('Ana')).toBeTruthy();
   expect(screen.getByText('Ciudad Malva')).toBeTruthy();
   expect(minis().map((m) => m.getAttribute('title'))).toEqual(['Fuego, Nv. 7', 'Pidgey, Nv. 5']);
@@ -22,19 +22,19 @@ test('el nombre, el sitio y el equipo en miniatura, con los PS de cada uno', () 
 });
 
 test('de un huevo no se dicen ni el nivel ni los PS', () => {
-  render(<Person name="Ana" mons={[{ ...mons[0], egg: true }]} channel={channel()} />);
+  render(<Person locale="es" name="Ana" mons={[{ ...mons[0], egg: true }]} channel={channel()} />);
   expect(minis()[0].getAttribute('title')).toBe('Huevo');
   expect(screen.queryByRole('meter')).toBeNull();
 });
 
 test('sin equipo, su inicial; y si no hay nada que abrir, no es un botón', () => {
-  const { container } = render(<Person name="ana" where="Sin juego" />);
+  const { container } = render(<Person locale="es" name="ana" where="Sin juego" />);
   expect(container.querySelector('.person-face')!.textContent).toBe('A');
   expect(screen.queryByRole('button')).toBeNull();
 });
 
 test('en una línea, sin las miniaturas', () => {
-  render(<Person name="Ana" where="Ciudad Malva" mons={mons} channel={channel()} compact />);
+  render(<Person locale="es" name="Ana" where="Ciudad Malva" mons={mons} channel={channel()} compact />);
   expect(minis()).toHaveLength(0);
   expect(screen.getByText('Ciudad Malva')).toBeTruthy();
 });
@@ -42,7 +42,7 @@ test('en una línea, sin las miniaturas', () => {
 test('al pulsar su nombre avisa; abierto, enseña lo de dentro en vez de las miniaturas', () => {
   const toggle = vi.fn();
   const row = (open: boolean) => (
-    <Person name="Ana" mons={mons} channel={channel()} open={open} onToggle={toggle} below={<p>siempre</p>}>
+    <Person locale="es" name="Ana" mons={mons} channel={channel()} open={open} onToggle={toggle} below={<p>siempre</p>}>
       <p>dentro</p>
     </Person>
   );
@@ -63,7 +63,7 @@ test('al pulsar su nombre avisa; abierto, enseña lo de dentro en vez de las min
 test('al abrirse se desplaza hasta verse entera: puede ser la última de la lista', () => {
   const scroll = vi.fn();
   Element.prototype.scrollIntoView = scroll;
-  const row = (open: boolean) => <Person name="Ana" open={open} onToggle={() => {}} />;
+  const row = (open: boolean) => <Person locale="es" name="Ana" open={open} onToggle={() => {}} />;
   const { rerender } = render(row(false));
   expect(scroll).not.toHaveBeenCalled();
   rerender(row(true));

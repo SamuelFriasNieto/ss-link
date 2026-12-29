@@ -1,4 +1,4 @@
-import type { RomHeader, SystemPlugin } from '@ss-link/core';
+import type { RomHeader, RomReader, SystemPlugin } from '@ss-link/core';
 import { soundPacing } from './sound-pacing';
 
 const HEADER_SIZE = 0x200;
@@ -7,11 +7,12 @@ const GAME_CODE = /^[A-Z0-9]{4}$/;
 const ascii = (bytes: Uint8Array) => String.fromCharCode(...bytes).replace(/\0+$/, '').trim();
 
 /** Cabecera de una ROM de DS: título en 0x00–0x0B y código del juego en 0x0C–0x0F. */
-function readHeader(rom: Uint8Array): RomHeader | null {
-  if (rom.length < HEADER_SIZE) return null;
-  const gameCode = String.fromCharCode(...rom.subarray(0x0c, 0x10));
+async function readHeader(rom: RomReader): Promise<RomHeader | null> {
+  const header = await rom.read(0, HEADER_SIZE);
+  if (header.length < HEADER_SIZE) return null;
+  const gameCode = String.fromCharCode(...header.subarray(0x0c, 0x10));
   if (!GAME_CODE.test(gameCode)) return null;
-  return { title: ascii(rom.subarray(0x00, 0x0c)), gameCode };
+  return { title: ascii(header.subarray(0x00, 0x0c)), gameCode };
 }
 
 /** Nintendo DS: 4 MiB de RAM principal desde 0x02000000. */
@@ -33,6 +34,7 @@ export { drawTiles, ncgr, nclr, openNarc, romFiles, type Narc, type RomFiles } f
 export { openOverlay, type Overlay } from './overlays';
 export { openArm9 } from './arm9';
 export { CodeFinder, fingerprint, inRam, RAM, type Fingerprint } from './code-finder';
-export { assemble, type Assembled } from './thumb-asm';
+export { assemble, type Assembled, callTo } from './thumb-asm';
+export { CodeHooks, type HookedCode, type Hooks, type HookSite } from './code-hooks';
 export { CALLER_SIZE, type FreeArea, freeMemory, type GameCall, GameCaller } from './game-call';
 export { type Camera, project, SCREEN, type Vec } from './camera';

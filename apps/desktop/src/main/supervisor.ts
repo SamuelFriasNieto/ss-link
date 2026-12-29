@@ -1,6 +1,8 @@
 // Supervisa el proceso del motor (ADR 0005): uno por ROM, aviso si cae, parada ordenada al cerrar.
 
+import type { Locale } from '@ss-link/core';
 import type { SaveBinding } from '../engine/protocol';
+import { texts } from '../texts';
 
 /** Lo que usamos de un `UtilityProcess` de Electron (inyectable para los tests). */
 export interface ChildLike {
@@ -27,6 +29,7 @@ export class EngineSupervisor {
     private readonly onEvent: (e: SupervisorEvent) => void,
     /** Conecta el proceso nuevo con la ventana (canal de mensajes) antes de pedirle que cargue. */
     private readonly connect: (child: ChildLike) => void,
+    private readonly locale: () => Locale,
   ) {}
 
   /** ¿Hay un juego abierto? */
@@ -42,10 +45,11 @@ export class EngineSupervisor {
    * sin forzar su salida. Si rechaza el cambio sigue en marcha.
    */
   load(romPath: string, binding?: SaveBinding): Promise<void> {
+    const t = texts[this.locale()].library;
     const run = this.queue.then(async () => {
-      if (this.stopping) throw Error('Ya se está cerrando el juego');
+      if (this.stopping) throw Error(t.closingGame);
       await this.stop(undefined, true);
-      if (this.closing) throw Error('Se está cerrando la aplicación');
+      if (this.closing) throw Error(t.closingApp);
       const child = this.spawn();
       this.child = child;
       child.on('message', (m) => {
@@ -54,7 +58,7 @@ export class EngineSupervisor {
         else if (m && typeof m === 'object' && 't' in m && m.t === 'blocked' && 'message' in m) this.reply?.(String(m.message));
       });
       child.on('exit', (code: number) => {
-        if (this.child === child) this.reply?.('Se cerró el motor');
+        if (this.child === child) this.reply?.(t.engineClosed);
         if (this.child === child) this.child = null;
         if (!this.expected.has(child)) this.onEvent({ t: 'engine-crashed', code });
       });

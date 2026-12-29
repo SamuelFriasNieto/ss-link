@@ -42,7 +42,7 @@ const photosArrive = () => {
 };
 /** Como si ese clip ya hubiera llegado y fuera por el segundo `time`. */
 const clipAt = (id: string, time: number) =>
-  Object.defineProperties(document.querySelector<HTMLVideoElement>(`video[src="media/${id}.mp4"]`)!, {
+  Object.defineProperties(document.querySelector<HTMLVideoElement>(`video[src$="media/${id}.mp4"]`)!, {
     readyState: { value: 4 },
     videoWidth: { value: 1024 },
     currentTime: { value: time, writable: true },
@@ -139,7 +139,7 @@ describe('al entrar', () => {
       expect(w.querySelector('figcaption')!.getAttribute('aria-hidden')).toBe('true');
       expect(w.querySelector('.screen')!.getAttribute('aria-hidden')).toBe('true');
     }
-    expect(document.querySelectorAll('.pair .window:not(.moving) img[alt^="La partida"]')).toHaveLength(2);
+    expect(document.querySelectorAll('.pair .window:not(.moving) img[alt*="Ana"]')).toHaveLength(2);
   });
 
   test('lo que la app enseña encima del juego solo se lee mientras está puesto', () => {
@@ -249,6 +249,27 @@ describe('el mosaico y lo que falta', () => {
   });
 });
 
+test.each([
+  ['en', 'media/', 'Platinum', 'Ana · 2 tiles', 'Ana replies: Heart'],
+  ['es', '../media/', 'Platino', 'Ana · 2 casillas', 'Ana contesta: Corazón'],
+] as const)('la página en «%s» encuentra sus clips y habla en su idioma', (lang, media, platinum, follow, reply) => {
+  mountPage(lang);
+  document.documentElement.classList.add('js', 'live');
+  startLive();
+  photosArrive();
+  run();
+  expect(document.querySelector(`video[src="${media}towns.mp4"]`)).not.toBeNull();
+  $('[data-emote=heart]').click();
+  vi.advanceTimersByTime(1300);
+  expect($('#reply').textContent).toBe(reply);
+  clipAt('towns', SCENES.towns.cuts[1] + 1);
+  run();
+  expect($('.window.moving.leo figcaption span').textContent).toBe(platinum);
+  scrollToY(inChapter(0));
+  run(3000);
+  expect(drawn).toContain(follow);
+});
+
 describe('el rótulo de cada ventana', () => {
   const labels = () => ['leo', 'ana'].map((side) => $(`.window.moving.${side} figcaption span`).textContent);
 
@@ -260,7 +281,7 @@ describe('el rótulo de cada ventana', () => {
     const [olivo, corazon] = SCENES.towns.cuts;
     const towns = clipAt('towns', corazon + 1);
     run();
-    expect(labels()).toEqual(['Platino', 'Platino']);
+    expect(labels()).toEqual(['Platinum', 'Platinum']);
     towns.currentTime = olivo + 1;
     run();
     expect(labels()).toEqual(['SoulSilver', 'SoulSilver']);
@@ -279,7 +300,7 @@ describe('el rótulo de cada ventana', () => {
     scrollToY(inChapter(1));
     expect(labels()).toEqual(['SoulSilver', 'SoulSilver']);
     run(200);
-    expect(labels()).toEqual(['Platino', 'Platino']);
+    expect(labels()).toEqual(['Platinum', 'Platinum']);
   });
 
   test('de camino, es el de lo que más se ve: cambia cuando la franja dorada va por la mitad', () => {
@@ -293,7 +314,7 @@ describe('el rótulo de cada ventana', () => {
       const [first] = nextFrame('leo');
       if (windowIn('#flight') !== 2) continue;
       const above = first.image === towns ? first.to[3] : 0;
-      expect(labels()[0], `y = ${y}`).toBe(above > 192 ? 'Platino' : 'SoulSilver');
+      expect(labels()[0], `y = ${y}`).toBe(above > 192 ? 'Platinum' : 'SoulSilver');
       seen.add(labels()[0]);
     }
     expect(seen.size).toBe(2);
@@ -325,30 +346,30 @@ describe('al bajar', () => {
     startLive();
     run();
     const click = new MouseEvent('click', { bubbles: true, cancelable: true });
-    $('#capitulo-3 a').dispatchEvent(click);
+    $('#chapter-3 a').dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
     const { top } = vi.mocked(window.scrollTo).mock.calls[0][0 as never] as ScrollToOptions;
     scrollToY(top!);
-    expect($('.chapter.on').id).toBe('capitulo-3');
+    expect($('.chapter.on').id).toBe('chapter-3');
   });
 
   test('en una pantalla estrecha solo se ve un capítulo: al llegar con el teclado al título de otro, la página va a él', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {} }));
     startLive();
     scrollToY(inChapter(0));
-    $('#capitulo-1 a').focus();
+    $('#chapter-1 a').focus();
     expect(window.scrollTo).not.toHaveBeenCalled(); // es el que ya se ve
-    $('#capitulo-2 a').focus();
+    $('#chapter-2 a').focus();
     run();
     const { top } = vi.mocked(window.scrollTo).mock.calls[0][0 as never] as ScrollToOptions;
     scrollToY(top!);
-    expect($('.chapter.on').id).toBe('capitulo-2');
+    expect($('.chapter.on').id).toBe('chapter-2');
   });
 
   test('en una ancha se ven los cuatro títulos: pasar por ellos con el teclado no mueve la página', () => {
     startLive();
     scrollToY(inChapter(0));
-    $('#capitulo-2 a').focus();
+    $('#chapter-2 a').focus();
     run();
     expect(window.scrollTo).not.toHaveBeenCalled();
   });
@@ -361,14 +382,14 @@ describe('al bajar', () => {
     run(1000);
     expect($('.board .dialog').classList.contains('on')).toBe(true);
     const [no, join] = document.querySelectorAll<HTMLButtonElement>('.board .dialog button');
-    expect([no.textContent, join.textContent]).toEqual(['Ahora no', 'Unirme']);
+    expect([no.textContent, join.textContent]).toEqual(['Not now', 'Join']);
     join.click();
     run();
     vi.advanceTimersByTime(1500);
     expect($('.board .dialog').classList.contains('on')).toBe(false);
     const { top } = vi.mocked(window.scrollTo).mock.calls[0][0 as never] as ScrollToOptions;
     scrollToY(top!);
-    expect($('.chapter.on').id).toBe('capitulo-3');
+    expect($('.chapter.on').id).toBe('chapter-3');
   });
 
   test('con el clip en marcha, «Unirme» lo lleva a la Poké Ball, y al combate se pasa con la pantalla ya negra', () => {
@@ -426,7 +447,7 @@ describe('los emotes', () => {
     expect(drawn).toContain('♥\ufe0e');
     expect($('#reply').textContent).toBe('');
     vi.advanceTimersByTime(1300);
-    expect($('#reply').textContent).toBe('Ana contesta: Corazón');
+    expect($('#reply').textContent).toBe('Ana replies: Heart');
 
     drawn = [];
     press('2');
@@ -521,13 +542,13 @@ describe('vuelve a la página quieta', () => {
     expect(() => run()).toThrow('el lienzo se ha roto');
     failing = false;
     expectQuiet();
-    expect(topOf('#capitulo-3')).toBe($('.bar').offsetHeight);
+    expect(topOf('#chapter-3')).toBe($('.bar').offsetHeight);
   });
 
   describe('si un móvil se gira y los capítulos ya no caben, o si piden menos movimiento, sigue por donde se iba leyendo', () => {
     /** Cuando la página se entera, el giro ya lo ha cambiado todo de sitio. */
     const TURNED: Layout = {
-      ...{ story: [900, 4300], 'capitulo-1': [1000, 1000], 'capitulo-2': [2000, 1000], 'capitulo-3': [3000, 1000], 'capitulo-4': [4000, 1000] },
+      ...{ story: [900, 4300], 'chapter-1': [1000, 1000], 'chapter-2': [2000, 1000], 'chapter-3': [3000, 1000], 'chapter-4': [4000, 1000] },
       ...{ guide: [5200, 700], join: [5900, 500], faq: [6400, 600], closing: [7000, 500] },
     };
     const turnAt = (y: number) => {
@@ -544,7 +565,7 @@ describe('vuelve a la página quieta', () => {
 
     test.each([1, 2, 3, 4])('el capítulo %i, justo debajo de la barra', (n) => {
       turnAt(inChapter(n - 1));
-      expect(topOf(`#capitulo-${n}`)).toBe($('.bar').offsetHeight);
+      expect(topOf(`#chapter-${n}`)).toBe($('.bar').offsetHeight);
     });
 
     test.each(['guide', 'join', 'faq', 'closing'])('más abajo (%s), a la misma altura', (part) => {

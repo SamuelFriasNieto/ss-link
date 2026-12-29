@@ -18,27 +18,29 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
 - **`WirePartyMon`:** el equipo viaja como un resumen con lo que se muestra: `pid`, `species`, `nickname`, `level`, `hp` y `maxHp`.
   - `parseWirePartyMon` lo valida y se queda solo con esos campos:
     - `pid` de 32 bits sin signo;
-    - especie entre 1 y 493, o hasta 649 si es de la 5.ª generación;
+    - especie de 1 a 493 en cuarta, 649 en quinta y 721 en sexta generación;
     - nivel entre 1 y 100;
     - PS máximos entre 1 y 999, y PS entre 0 y el máximo;
     - mote de 1 a 12 caracteres, sin caracteres ocultos.
   - Un equipo tiene como mucho `WIRE_PARTY_MAX` (6).
-  - **`generation: 5`**, solo en los de la 5.ª generación: sin él, el Pokémon es de la 4.ª, y sus mensajes son los de siempre byte a byte. Dice qué límites valen (especie, objeto) y con qué datos se enseña: Rotom y Arceus tienen otros tipos en algunas formas, y unos pocos números de objeto son otra cosa.
-  - El Pokémon completo (`WirePokemon`) lo usan los combates entre jugadores (ADR 0059). `format` dice cuál es: `pk4` (236 bytes) o `pk5` (220). Un equipo va todo en el mismo formato, y un motor rechaza el que no es el suyo.
+  - **`generation`** vale 5 o 6. Si falta, el Pokémon es de cuarta generación. Los mensajes de las dos generaciones de DS se conservan byte a byte. Dice qué límites valen (especie, objeto) y con qué datos se enseña: Rotom y Arceus tienen otros tipos en algunas formas, y unos pocos números de objeto son otra cosa.
+  - El Pokémon completo (`WirePokemon`) lo usan los combates entre jugadores (ADR 0059). `format` dice cuál es: `pk4` (236 bytes), `pk5` (220) o `pk6` (260). En X e Y los topes de objeto, habilidad y movimiento son 717, 188 y 617. Un equipo va todo en el mismo formato, y un motor rechaza el que no es el suyo.
 - **`POSITION` devuelve también `world`**, el mundo cuyos mapas comparten numeración.
   - Es dato del motor o de la versión, nunca de una funcionalidad.
-  - El motor HG/SS da `johto` para todos sus mapas, Kanto incluido, como hace LinkCable con HeartGold y SoulSilver.
+  - El motor HG/SS da `johto` para todos sus mapas, Kanto incluido.
   - Blanco y Negro dan `unova`. Sus mapas tienen altura: `x` e `y` son las dos coordenadas del plano. La altura no viaja con la posición; sí con el personaje del mapa, si hace falta (`exact`, ADR 0029).
+  - X e Y dan `kalos`; el plano es X y Z, y la altura tampoco viaja.
 - **`parseWirePosition`** valida la posición que llega:
   - el protocolo de la familia;
   - el mundo, como un id de la sala (`isRoomId`);
   - mapa y coordenadas enteros entre 0 y 65535.
-- **Versión:** el formato de la familia sigue en `WIRE_PROTOCOL = 1`, porque aún no había viajado nada por la red. Va en el anuncio de juego (`familyWire`, ADR 0013).
-- **Lo que viaja por el canal del panel de amigos** es `FriendState` (`v: 1`, en `packages/features/friend-panel/src/logic/state.ts`): `WirePosition | null` y `WirePartyMon[] | null`. Un equipo de la 5.ª generación va en `party5`, opcional, y entonces `party` es null. Cada funcionalidad versiona sus propios mensajes (ADR 0013). Quien envía solo manda los Pokémon que pasan `parseWirePartyMon`, y quien recibe valida el estado entero.
+- **Versión:** el formato de la familia sigue en `WIRE_PROTOCOL = 1`, porque basta con añadir un campo opcional por generación. Va en el anuncio de juego (`familyWire`, ADR 0013).
+- **Lo que viaja por el canal del panel de amigos** es `FriendState` (`v: 1`, en `packages/features/friend-panel/src/logic/state.ts`): `WirePosition | null` y `WirePartyMon[] | null`. Un equipo de la 5.ª generación va en `party5`, opcional, y entonces `party` es null. En X e Y se manda `party6` con `party` a null y sin `party5`. El receptor rechaza un estado que mezcle `party6` con otro equipo. Cada funcionalidad versiona sus propios mensajes (ADR 0013). Quien envía solo manda los Pokémon que pasan `parseWirePartyMon`, y quien recibe valida el estado entero.
 - **Qué ve una app anterior a la 5.ª generación** (hasta la 0.9) cuando alguien de la sala juega a Blanco o Negro:
   - en el panel de amigos, a esa persona, su juego y dónde está, y «Su equipo no está disponible»;
   - no puede retarla: no entiende su anuncio de combate (`format: 'pk5'`) y lo descarta, así que sale «Juego incompatible o sin anuncio». Tampoco podría una app nueva: son juegos distintos;
-  - quien juega a Blanco o Negro ve el equipo de los demás como siempre.
+- **Una app anterior a X e Y** ignora `party6`. Si reconoce que los motores son distintos (#364), enseña el aviso de solo chat. Si no puede distinguirlos, conserva el juego y ve el equipo como no disponible. Un anuncio de reto con `pk6` se descarta en las versiones que desconocen el formato.
+- **Entre generaciones distintas el equipo no se enseña** (#364): los iconos y los nombres salen de la ROM de cada uno (ADR 0035 y 0042), y una de la 4.ª generación no tiene los Pokémon de Teselia. El panel de amigos da el nombre, el juego y el aviso de que solo queda el chat. Entrar en la sala no se impide: es de la app, no del juego (ADR 0013). Cada generación lee su propio equipo.
 
 ## Alternativas consideradas
 

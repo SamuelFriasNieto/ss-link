@@ -58,7 +58,12 @@ class FakeDuel implements DuoBattle {
   /** Sin ella, como un motor que no sabe qué le queda por delante. */
   ahead?: () => string[];
   cancel = () => this.go('deja de esperar', 'idle');
-  partnerGone = () => void this.log.push('se ha ido');
+  /** Sin él, como un motor que al irse el otro vuelve a antes del combate. */
+  standIn = true;
+  partnerGone = () => {
+    this.log.push('se ha ido');
+    this.gave = this.standIn;
+  };
   exchange = (received: readonly DuoPacket[]) => {
     this.dropping = false;
     this.got.push(...received.map((p) => `${p.from}:${p.data[0]}`));
@@ -121,7 +126,7 @@ class Side {
   open = true;
   battles: DuoBattles;
   constructor(room: Room, me: 'ana' | 'samuel', other: 'ana' | 'samuel', name: string) {
-    this.battles = new DuoBattles({
+    this.battles = new DuoBattles({ locale: 'es',
       duel: () => this.duel,
       settings: () => ({ difficulty: 'Hard', trainers: 0, bosses: null }),
       partner: () => (room.connected ? { id: room.ids[other], name } : null),
@@ -295,10 +300,17 @@ describe('el combate', () => {
     room.connected = false;
     room.run(LOST_MS + 100);
     expect(ana.duel.log).toEqual(['juntos', 'se ha ido']);
-    expect(ana.news.at(-1)).toContain('Samuel se ha ido');
+    expect(ana.news.at(-1)).toBe('Samuel se ha ido: el juego elige por sus Pokémon hasta que acabe el combate.');
     ana.duel.finish(won);
     room.run(100);
     expect(ana.news.at(-1)).toContain('Roque');
+  });
+
+  test('en un juego que no sigue sin él, el retado vuelve a antes del combate, y se le dice', () => {
+    ana.duel.standIn = false;
+    room.connected = false;
+    room.run(LOST_MS + 100);
+    expect(ana.news.at(-1)).toBe('Samuel se ha ido: peleas a solas contra Roque.');
   });
 
   test('si el que no vuelve es el retado, el combate del compañero no cuenta', () => {
@@ -398,7 +410,7 @@ test('un movimiento sin hueco se pregunta, y la respuesta va al juego', () => {
 
 test('sin un juego que lo permita no se manda nada', () => {
   const sent: BattleMsg[] = [];
-  const battles = new DuoBattles({ duel: () => null,
+  const battles = new DuoBattles({ locale: 'es', duel: () => null,
     settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }), partner: () => ({ id: 'x', name: 'X' }), send: (_to, m) => void sent.push(m), always: { get: () => false, set: () => {} }, tell: () => {} });
   battles.frame();
   battles.receive('x', { v: 1, t: 'invite', battle: 'ab', trainers: [1], names: [] });
@@ -697,7 +709,7 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
 
   test('la invitación lleva el miembro y si se ha ganado la Liga', () => {
     const sent: BattleMsg[] = [];
-    const battles = new DuoBattles({
+    const battles = new DuoBattles({ locale: 'es',
       duel: () => ana.duel,
       settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
       partner: () => ({ id: 's1', name: 'Samuel' }),
@@ -724,7 +736,7 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
 
   test('cuenta a la pareja los miembros que le quedan, y nada si no le queda ninguno', () => {
     const sent: BattleMsg[] = [];
-    const battles = new DuoBattles({
+    const battles = new DuoBattles({ locale: 'es',
       duel: () => samuel.duel,
       settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
       partner: () => ({ id: 'a1', name: 'Ana' }),

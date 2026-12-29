@@ -4,6 +4,7 @@ import { UnavailableTest } from '../game';
 import { type ChildProcess, fork } from 'node:child_process';
 import { join } from 'node:path';
 import type { DuoChallenge, DuoOutcome, DuoPhase } from '@ss-link/family-pokemon';
+import type { TestData } from '../engines';
 import type { Answer, Order, WirePacket } from './orders';
 
 export type Point = [number, number];
@@ -24,6 +25,10 @@ export class Player {
   static draws = true;
   /** Los nombres de quienes juegan con el texto instantáneo (ADR 0068): «A», «B» o «AB». */
   static instantText = '';
+  /** Los pasos del arranque al mapa. Los cambia quien prueba un juego con otra entrada (`TestData.toTheMap`). */
+  static toTheMap: NonNullable<TestData['toTheMap']> = [
+    { wait: 400 }, { press: 'START', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 200 }, { press: 'A', after: 300 }, { press: 'B', after: 60 },
+  ];
   private readonly child: ChildProcess;
   private next = 0;
   private readonly waiting = new Map<number, { ok(v: unknown): void; no(e: Error): void }>();
@@ -65,10 +70,9 @@ export class Player {
   }
 
   async boot(): Promise<void> {
-    await this.ask({ op: 'run', frames: 400, engine: false });
-    for (const [key, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) {
-      await this.ask({ op: 'run', frames: 6, keys: [key], engine: false });
-      await this.ask({ op: 'run', frames: after, engine: false });
+    for (const step of Player.toTheMap) {
+      if ('press' in step) await this.ask({ op: 'run', frames: 6, keys: [step.press], engine: false });
+      await this.ask({ op: 'run', frames: 'press' in step ? step.after : step.wait, engine: false });
     }
   }
   kill = () => this.child.kill();

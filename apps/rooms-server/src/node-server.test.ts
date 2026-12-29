@@ -25,7 +25,7 @@ async function until(cond: () => boolean): Promise<void> {
 let server: LocalServer;
 const clients: RoomClient[] = [];
 const client = () => {
-  const c = new RoomClient({ serverUrl: server.url, appVersion: '0.2.0' });
+  const c = new RoomClient({ serverUrl: server.url, appVersion: '0.2.0', locale: 'es' });
   clients.push(c);
   return c;
 };

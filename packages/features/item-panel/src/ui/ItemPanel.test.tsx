@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { UiChannel } from '@ss-link/core';
+import type { Locale, UiChannel } from '@ss-link/core';
 import type { MapItem } from '@ss-link/family-pokemon';
 import { resetGameNamesForTests } from '@ss-link/family-pokemon/ui/testing';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -16,13 +16,13 @@ afterEach(() => {
 const at = (x: number, y: number) => ({ x, y });
 const item = (over: Partial<MapItem>): MapItem => ({ kind: 'ball', item: 17, count: 1, taken: false, x: 10, y: 10, ...over });
 
-function show(items: MapItem[], player: { x: number; y: number } | null = at(10, 10), place: string | null = 'Ruta 32', unfold = true) {
+function show(items: MapItem[], player: { x: number; y: number } | null = at(10, 10), place: string | null = 'Ruta 32', unfold = true, locale: Locale = 'es') {
   const listeners = new Set<(m: ItemPanelMessage) => void>();
   const channel: UiChannel<ItemPanelMessage> = { post: () => undefined, on: (cb) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) };
-  const { container } = render(<ItemPanel channel={channel} shows={() => undefined} />);
+  const { container } = render(<ItemPanel locale={locale} channel={channel} shows={() => undefined} />);
   const send = (m: ItemPanelMessage) => act(() => listeners.forEach((l) => l(m)));
   send({ items, place, at: player });
-  const all = screen.queryByRole('button', { name: /Todos los objetos/ });
+  const all = screen.queryByRole('button', { name: /Todos los objetos|All items/ });
   const near = () => Array.from(container.querySelectorAll('.near-item'), (e) => e.textContent);
   if (all && unfold) fireEvent.click(all);
   return { send, container, near };
@@ -39,6 +39,13 @@ test('un grupo por clase con los que quedan, el nombre del juego y a cuántos pa
   expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['En el suelo · quedan 2 de 3', 'Regalos · quedan 1 de 1']);
   expect(rows('En el suelo')).toEqual(['Poción7 pasos arriba a la derecha', 'MT05: Rugido10 pasos a la izquierda', 'Poké Ballcogido']);
   expect(rows('Regalos')).toEqual(['Piedra Lunar ×2regalo']);
+});
+
+test('el movimiento de una MT es el de su generación', () => {
+  const { send } = show([item({ item: 336 })]); // la MT09
+  expect(rows('En el suelo')).toEqual(['MT09: Semilladoraaquí']);
+  send({ t: 'names', moves: null, abilities: null, items: null, generation: 6 });
+  expect(rows('En el suelo')).toEqual(['MT09: Carga Tóxicaaquí']);
 });
 
 test('primero los que quedan y, de ellos, el más cercano; los que no se sabe dónde están, al final', () => {
@@ -98,4 +105,20 @@ test('a la vista, los dos más cercanos de los que quedan, sin decir qué es un 
   send({ items: [item({ taken: true })], place: 'Pueblo', at: at(10, 10) });
   expect(near()).toEqual([]);
   expect(screen.getByRole('button', { name: 'Todos los objetos: quedan 0 de 1' })).toBeTruthy();
+});
+
+test('en inglés, los grupos, lo que queda y hacia dónde salen en inglés', () => {
+  const { near } = show(
+    [item({ x: 14, y: 7 }), item({ x: 11 }), item({ taken: true }), item({ kind: 'hidden', x: 10, y: 10 }), item({ kind: 'gift', x: null, y: null }), item({ kind: 'trade' as never, x: null, y: null })],
+    at(10, 10),
+    'Route 32',
+    true,
+    'en',
+  );
+  expect(near()).toEqual(['Hidden itemhere', expect.stringMatching(/1 step to the right$/)]);
+  expect(screen.getByRole('button', { name: 'All items: 5 of 6 left' })).toBeTruthy();
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['On the ground · 2 of 3 left', 'Hidden · 1 of 1 left', 'Gifts · 1 of 1 left', 'Other · 1 of 1 left']);
+  expect(rows('On the ground').slice(1)).toEqual([expect.stringMatching(/7 steps up and to the right$/), expect.stringMatching(/taken$/)]);
+  expect(rows('Gifts')[0]).toMatch(/gift$/);
+  expect(screen.getByRole('checkbox', { name: 'Name hidden items' })).toBeTruthy();
 });

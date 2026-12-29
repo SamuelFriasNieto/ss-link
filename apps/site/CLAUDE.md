@@ -1,10 +1,12 @@
 # @ss-link/site
 
-La web pública (capa `app`, ADR 0069): una sola página estática, sin framework. No importa nada de la app ni de los paquetes. Lo que se le parece (colores, bocadillos, tarjetas, lista de juegos) es una copia: si cambia allí, se pasa a mano.
+La web pública (capa `app`, ADR 0069): una sola página estática, en inglés y en español, sin framework. No importa nada de la app ni de los paquetes. Lo que se le parece (colores, bocadillos, tarjetas, lista de juegos) es una copia: si cambia allí, se pasa a mano.
 
 ## La página quieta y lo que se mueve
 
-`src/index.html` y `src/style.css` son la página, y se publican sin tocar. **Tiene que bastar sin programa**: textos, una foto por escena con su descripción y la descarga. Lo nuevo se escribe ahí primero, y `live/` lo mueve después.
+`src/index.html`, `src/es/index.html` y `src/style.css` son la página, y se publican sin tocar. **Tiene que bastar sin programa**: textos, una foto por escena con su descripción y la descarga. Lo nuevo se escribe ahí primero, y `live/` lo mueve después.
+
+**Son dos páginas iguales, una por idioma:** la portada, en inglés, y `es/`. Lo que cambies en una, cámbialo en la otra: un test compara sus etiquetas. Lo que solo hace falta en una lleva `data-only` (hoy, en la inglesa, los avisos de que la app y los clips están en español: se quitan cuando dejen de ser verdad). Los términos del juego llevan su nombre oficial en cada idioma, y lo que imita a la app, las palabras de sus `texts/`. Lo poco que dicen los programas está en `src/texts.ts`. Lo compartido se pide desde `es/` con `../`.
 
 El estado va en `<html>`, y `style.css` se guía por él:
 
@@ -24,10 +26,15 @@ Reglas, casi todas con su test:
 
 ## Dónde está cada cosa
 
+- `src/texts.ts`: lo que dicen los programas, en el idioma de `<html lang>`.
 - `src/main.ts`: arranca los temas (`themes.ts`), la descarga (`download.ts`) y, si se mueve, `live/`.
 - `src/live/index.ts`: junta todo en cada fotograma. La lógica va aparte y sin DOM: dónde va cada ventana (`layout.ts`, `spring.ts`), qué pasa en cada segundo de cada clip (`moments.ts`) y el mosaico (`mosaic.ts`).
 - `src/live/window.ts` pinta cada ventana con lo que da `clips.ts` (el clip o, mientras no llega, su foto) y encima lo de la app (`overlay.ts`). `sparks.ts` y `light.ts` son las chispas y la luz de detrás.
 - `build.mjs`: deja la página en `dist/`. Se abre con doble clic, sin servidor.
+
+## La invitación al Discord
+
+`/discord` es una redirección de `src/vercel.json`. La usan la web, el README y las apps ya instaladas: si la invitación cambia, se cambia ahí y se vuelve a publicar la web. No quites esa dirección.
 
 ## Los clips no están en git
 
@@ -46,6 +53,6 @@ pnpm --filter @ss-link/site run fetch-media    # baja de la web publicada lo que
 pnpm --filter @ss-link/site run deploy         # la publica en Vercel; solo quien mantiene el proyecto, tras `pnpm dlx vercel@69 login`
 ```
 
-`deploy` (`publish.mjs`) construye la página en una carpeta temporal y se niega si falta algo de `media.json` o si pasa de 5 MB. Publica lo que tengas en el disco: hazlo desde `main` al día. Si sale mal, se vuelve a la publicación anterior desde el panel de Vercel. La dirección está en `publish.mjs`, `fetch-media.mjs` e `index.html`.
+`deploy` (`publish.mjs`) construye la página en una carpeta temporal y se niega si falta algo de `media.json` o si pasa de 5 MB. Publica lo que tengas en el disco: hazlo desde `main` al día. Si sale mal, se vuelve a la publicación anterior desde el panel de Vercel. La dirección está en `publish.mjs`, `fetch-media.mjs` y los dos `index.html`.
 
 Los tests montan la página de verdad (`test/dom.ts`), con sus estilos si hacen falta. Pero jsdom no coloca ni pinta: un cambio que se vea se mira en el navegador, en el móvil (360 px) y en el ordenador (1920), y también con «reducir movimiento». Los PR se titulan `chore(site): …`, para que no saquen una versión de la app (ADR 0017).

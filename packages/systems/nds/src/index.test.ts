@@ -1,3 +1,4 @@
+import { romBytes } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { ndsSystem } from './index';
 
@@ -21,16 +22,20 @@ describe('ndsSystem', () => {
     ]);
   });
 
-  test('lee el título y el código del juego de la cabecera', () => {
-    expect(ndsSystem.readHeader(header('POKEMON SS', 'IPGS'))).toEqual({ title: 'POKEMON SS', gameCode: 'IPGS' });
+  test('lee el título y el código del juego de la cabecera, y no lee nada más', async () => {
+    const rom = romBytes(header('POKEMON SS', 'IPGS'));
+    const reads: number[][] = [];
+    const spied = { read: (offset: number, length: number) => (reads.push([offset, length]), rom.read(offset, length)) };
+    expect(await ndsSystem.readHeader(spied, 'es')).toEqual({ title: 'POKEMON SS', gameCode: 'IPGS' });
+    expect(reads).toEqual([[0, 0x200]]);
   });
 
   test('dice cómo llevar el sonido a su ritmo, si reconoce el programa de sonido del juego', () => {
     expect(ndsSystem.soundPacing?.(header('POKEMON SS', 'IPGS'))).toBeNull();
   });
 
-  test('una cabecera demasiado corta o sin código válido no es una ROM de DS', () => {
-    expect(ndsSystem.readHeader(new Uint8Array(8))).toBeNull();
-    expect(ndsSystem.readHeader(new Uint8Array(0x200))).toBeNull();
+  test('una cabecera demasiado corta o sin código válido no es una ROM de DS', async () => {
+    expect(await ndsSystem.readHeader(romBytes(new Uint8Array(8)), 'es')).toBeNull();
+    expect(await ndsSystem.readHeader(romBytes(new Uint8Array(0x200)), 'es')).toBeNull();
   });
 });

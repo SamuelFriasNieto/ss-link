@@ -127,6 +127,53 @@ describe('el retado', () => {
     expect(done).toEqual([[ADDR.party + 8, 62 + 2, 0], [ADDR.party + 8, 45, 2]]);
   });
 
+  /** El juego deja el primer Pokémon de la partida a medio descifrar: el PID sigue, lo demás no cuadra. Devuelve cómo dejarlo entero. */
+  const scramble = () => {
+    const whole = g.bytes(ADDR.party + PARTY.mons, PARTY.mon).slice();
+    g.put(ADDR.party + PARTY.mons + 8, new Uint8Array(32));
+    return () => g.put(ADDR.party + PARTY.mons, whole);
+  };
+  /** Como `end`, con el combate ganado, un movimiento sin hueco y el primero a medio descifrar al volver al mapa. */
+  const endScrambled = () => {
+    fight();
+    g.w(BLOCK_ADDR + 0x6b80, 1, 45);
+    g.w(ADDR.setup + SETUP.result, 1);
+    frames(1);
+    g.runTask(3);
+    return scramble();
+  };
+
+  // Comprobado con HeartGold EU: en el mapa, uno del equipo está a medio descifrar en uno de cada dos fotogramas.
+  test('un movimiento nuevo se aprende aunque el juego tenga a ese Pokémon a medio descifrar', () => {
+    fight();
+    g.w(BLOCK_ADDR + 0x6b80, 1, 45);
+    end(1);
+    frames(10);
+    g.field = { ...g.field, busy: false };
+    const done: number[][] = [];
+    g.hooks.set('setMove', (a) => done.push([a[0], a[1], a[2]]));
+    scramble();
+    duel.learn(1, 45, 2);
+    frames(10);
+    expect(done).toEqual([[ADDR.party + PARTY.mons, 45, 2]]);
+  });
+
+  test('con uno a medio descifrar al volver, espera a leerlo para preguntar por su movimiento', () => {
+    const mend = endScrambled();
+    frames(5);
+    expect(duel.outcome()).toBeNull();
+    mend();
+    frames(2);
+    expect(duel.outcome()?.result).toBe('won');
+    expect(duel.moves()).toMatchObject([{ pid: 1, move: 45 }]);
+  });
+
+  test('si no se llega a leer, el combate acaba igual', () => {
+    endScrambled();
+    frames(80);
+    expect(duel.outcome()?.result).toBe('won');
+  });
+
   test('si al volver la ficha no es la suya, vuelve a como estaba y no cobra', () => {
     fight();
     g.hooks.set('copyParty', () => g.put(ADDR.profile, [0x2b, 0x01, 0x2c, 0x01])); // otro nombre

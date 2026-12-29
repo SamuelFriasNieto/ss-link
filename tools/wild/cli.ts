@@ -1,7 +1,7 @@
 // Dónde salen unas especies en una ROM, por las tablas de todos los mapas (`WILD_ENCOUNTERS.all`, ADR 0060), para
 // contrastarlo con pret. Sin especies, solo cuántos mapas tienen salvajes y cuántos no tienen nombre.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools wild -- <rom> [número de especie…]
-import { identifyRom, isUnavailable, MEMORY, type Memory, PortRegistry, ROM, startSession } from '@ss-link/core';
+import { identifyRom, isUnavailable, MEMORY, type Memory, PortRegistry, ROM, startSession, romBytes } from '@ss-link/core';
 import { GAME_TEXT, speciesName, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const romPath = resolve(process.env.INIT_CWD ?? process.cwd(), romArg);
 
 async function main(): Promise<void> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, plugins);
+  const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });

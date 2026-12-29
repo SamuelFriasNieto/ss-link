@@ -71,7 +71,7 @@ export function friendsTest(match: EngineMatch): FriendsTest {
         const { player, characters } = watch.read()!;
         return characters.find((c) => c.id < 232 && c.x === player.x && c.z === player.z - 1) ?? null;
       };
-      return { overworld: createOverworld({ ports }, program, { shared: watch, talk }), talk, read, above, lift: () => void mapChecks(emu).lift(read().friend) };
+      return { overworld: createOverworld({ ports, locale: 'es' }, program, { shared: watch, talk }), talk, read, above, lift: () => void mapChecks(emu).lift(read().friend) };
     },
     checks: mapChecks,
   };

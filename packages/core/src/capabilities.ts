@@ -1,4 +1,6 @@
 import { type Disposable, type Key, type Unavailable, isUnavailable, unavailable } from './keys';
+import type { Locale } from './locale';
+import { texts } from './texts';
 
 export type CapabilitySource = 'engine' | 'family';
 
@@ -9,6 +11,9 @@ export type CapabilitySource = 'engine' | 'family';
  */
 export class CapabilityRegistry {
   private readonly providers = new Map<string, Partial<Record<CapabilitySource, unknown>>>();
+
+  /** `locale`: el idioma del motivo cuando nadie ofrece una capacidad (ADR 0075). */
+  constructor(private readonly locale: Locale = 'es') {}
 
   provide<T>(key: Key<T>, impl: T | Unavailable, source: CapabilitySource): Disposable {
     const entry = this.providers.get(key.id) ?? {};
@@ -29,6 +34,6 @@ export class CapabilityRegistry {
   get<T>(key: Key<T>): T | Unavailable {
     const entry = this.providers.get(key.id) ?? {};
     const candidates = [entry.engine, entry.family].filter((c) => c !== undefined) as (T | Unavailable)[];
-    return candidates.find((c) => !isUnavailable(c)) ?? candidates[0] ?? unavailable(`Ningún plugin ofrece ${key.id}`);
+    return candidates.find((c) => !isUnavailable(c)) ?? candidates[0] ?? unavailable(texts[this.locale].noPlugin);
   }
 }

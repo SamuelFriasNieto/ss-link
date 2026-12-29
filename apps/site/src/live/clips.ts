@@ -28,7 +28,8 @@ export class Clips {
     this.photos[id].loading = 'eager';
     const video = this.videos[id];
     video.preload = 'auto';
-    video.src = `media/${id}.mp4`;
+    // junto a su foto: cada página llega a media/ desde su carpeta
+    video.src = this.photos[id].getAttribute('src')!.replace(/[^/]+$/, `${id}.mp4`);
     video.load();
   }
 

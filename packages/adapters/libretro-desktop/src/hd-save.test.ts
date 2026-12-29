@@ -38,4 +38,4 @@ test.skipIf(!existsSync(DLL))('la partida escrita al cargar es la que ve el jueg
     emu.unload();
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 60_000); // compila sus shaders

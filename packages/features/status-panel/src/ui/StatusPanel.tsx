@@ -1,8 +1,9 @@
-import type { UiChannel } from '@ss-link/core';
+import type { Locale, UiChannel } from '@ss-link/core';
 import type { PartyMon } from '@ss-link/family-pokemon';
 import { PartyList, Person } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { HealResultMsg, StatusMsg, StatusPanelMessage } from '../messages';
+import { texts } from '../texts';
 import { HealButton } from './HealButton';
 
 /** El equipo que trae un mensaje del canal, si trae uno: para enseñarlo sin el juego (la portada). */
@@ -20,7 +21,8 @@ export const freeIn = (m: unknown): boolean => typeof m === 'object' && m !== nu
  * teclado) sale su tarjeta, salvo si es un huevo, y con un clic se queda fija, con lo que aprende por nivel (ADR 0066).
  * Todo el texto va como texto.
  */
-export function StatusPanel({ channel, compact }: { channel: UiChannel<StatusPanelMessage>; compact?: boolean }) {
+export function StatusPanel({ channel, locale, compact }: { channel: UiChannel<StatusPanelMessage>; locale: Locale; compact?: boolean }) {
+  const t = texts[locale];
   const [msg, setMsg] = useState<StatusMsg | null>(null);
   const [healed, setHealed] = useState<HealResultMsg | null>(null);
   const [open, setOpen] = useState(false);
@@ -36,18 +38,19 @@ export function StatusPanel({ channel, compact }: { channel: UiChannel<StatusPan
   const team = party && 'mons' in party ? party : null;
   return (
     <Person
-      name="Tú"
-      where={!party ? 'Esperando datos del juego…' : 'reason' in party ? party.reason : undefined}
+      locale={locale}
+      name={t.you}
+      where={!party ? t.waiting : 'reason' in party ? party.reason : undefined}
       mons={team?.mons}
       active={team?.active}
       channel={channel}
       compact={compact}
-      action={msg?.care !== undefined && <HealButton care={msg.care} result={healed} onHeal={() => channel.post({ t: 'heal' })} />}
+      action={msg?.care !== undefined && <HealButton locale={locale} care={msg.care} result={healed} onHeal={() => channel.post({ t: 'heal' })} />}
       open={open && !!team}
       onToggle={team ? () => setOpen(!open) : undefined}
     >
-      {team && <PartyList mons={team.mons} channel={channel} active={team.active} learnsets={channel} />}
-      {team?.source === 'scan' && <p className="muted">equipo encontrado automáticamente</p>}
+      {team && <PartyList locale={locale} mons={team.mons} channel={channel} active={team.active} learnsets={channel} />}
+      {team?.source === 'scan' && <p className="muted">{t.foundByScan}</p>}
     </Person>
   );
 }

@@ -43,6 +43,11 @@ describe('parsePlan', () => {
     expect(() => parsePlan([{ save: '../fuera' }])).toThrow(/paso 1.*save/);
   });
 
+  test('el toque se mide en la pantalla táctil de la consola', () => {
+    expect(parsePlan([{ touch: [319, 239] }], { until: true, touchScreen: [320, 240] })).toEqual([{ touch: [319, 239], frames: 6, after: 0 }]);
+    expect(() => parsePlan([{ touch: [320, 0] }], { until: true, touchScreen: [320, 240] })).toThrow(/320 × 240/);
+  });
+
   test('enciende y apaga el texto instantáneo', () => {
     expect(parsePlan([{ instantText: true }, { instantText: false }])).toEqual([{ instantText: true }, { instantText: false }]);
     expect(() => parsePlan([{ instantText: 1 }])).toThrow(/paso 1.*instantText/);
@@ -51,5 +56,26 @@ describe('parsePlan', () => {
   test('un paso que no es un objeto dice qué paso es', () => {
     expect(() => parsePlan([{ wait: 1 }, null])).toThrow(/paso 2/);
     expect(() => parsePlan([5])).toThrow(/paso 1/);
+  });
+
+  test('espera a una condición, pulsando o no mientras tanto', () => {
+    expect(parsePlan([{ until: 'map', press: 'A' }, { until: 'battle', press: 'LEFT,B+RIGHT', frames: 10, after: 4, max: 5000 }, { until: 'battle-end' }], { until: true })).toEqual([
+      { until: { kind: 'map' }, keys: [['A']], frames: 6, after: 20, max: 3600 },
+      { until: { kind: 'battle' }, keys: [['LEFT'], ['B', 'RIGHT']], frames: 10, after: 4, max: 5000 },
+      { until: { kind: 'battle-end' }, keys: [], frames: 6, after: 20, max: 3600 },
+    ]);
+  });
+
+  test('para andar, la tecla dura un paso: un toque corto solo gira al personaje', () => {
+    expect(parsePlan([{ until: 'battle', press: 'LEFT,RIGHT' }], { until: true })).toEqual([{ until: { kind: 'battle' }, keys: [['LEFT'], ['RIGHT']], frames: 24, after: 20, max: 3600 }]);
+  });
+
+  test('rechaza una espera mal escrita', () => {
+    for (const bad of [{ until: 'mapa' }, { until: 3 }, { until: 'map', press: 'TURBO' }, { until: 'map', press: 'A,' }, { until: 'map', max: 0 }, { until: 'map', maximo: 5 }, { press: 'A', max: 5 }])
+      expect(() => parsePlan([bad], { until: true }), JSON.stringify(bad)).toThrow(/paso 1/);
+  });
+
+  test('una herramienta que no sabe esperar rechaza el paso, en vez de saltárselo', () => {
+    expect(() => parsePlan([{ until: 'map' }])).toThrow(/paso 1.*until/);
   });
 });

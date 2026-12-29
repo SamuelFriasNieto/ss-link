@@ -8,6 +8,6 @@ test('el nombre en español de los movimientos hasta la quinta generación', () 
   expect(moveName(559)).toBe('Rayo Fusión');
 });
 
-test.each([0, 560, -1, 1.5])('%s no es un movimiento', (id) => {
+test.each([0, 618, -1, 1.5])('%s no es un movimiento', (id) => {
   expect(moveName(id)).toBeNull();
 });

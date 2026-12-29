@@ -10,6 +10,9 @@ export interface StatSet {
   spe: number;
 }
 
+/** Las estadísticas, en el orden de la pantalla de datos del juego. */
+export const STAT_ORDER = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const satisfies readonly (keyof StatSet)[];
+
 /** Un movimiento que sabe un Pokémon, por su número (ver `moveName`), con los PP que le quedan. */
 export interface MonMove {
   id: number;
@@ -18,7 +21,7 @@ export interface MonMove {
 
 export interface PartyMon {
   /** De qué generación es el juego que lo lleva, si no es la 4.ª: algunas formas tienen otros tipos (ver `speciesTypes`). */
-  generation?: 5;
+  generation?: 5 | 6;
   pid: number;
   species: number;
   nickname: string;
@@ -29,7 +32,9 @@ export interface PartyMon {
   form: number;
   /** Un huevo: el juego no enseña sus datos. */
   egg: boolean;
-  /** Naturaleza, de 0 a 24 (en Gen 4, el PID módulo 25; en Gen 5, un dato suyo). Ver `natureInfo`. */
+  /** Si es hembra. Solo en la 6.ª generación, donde el PID no lo dice; solo local: no viaja por la sala. */
+  female?: true;
+  /** Naturaleza, de 0 a 24 (en Gen 4, el PID módulo 25; desde Gen 5, un dato suyo). Ver `natureInfo`. */
   nature: number;
   /** Habilidad (por su número, el mismo en todas las generaciones; 0 si no tiene). Ver `abilityName`. */
   ability: number;

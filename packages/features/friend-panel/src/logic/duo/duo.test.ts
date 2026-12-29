@@ -70,7 +70,7 @@ function room() {
   const add = (id: string, name: string, run: StoryRun | null, storage = new MemoryStorage()): Player => {
     const story = new FakeStory(run);
     const notices: string[] = [];
-    const duo = new Duo({
+    const duo = new Duo({ locale: 'es',
       story: () => story,
       storage,
       notify: (text) => void notices.push(text),
@@ -362,7 +362,7 @@ describe('nadie se empareja sin pedirlo o aceptarlo', () => {
   test('si no se puede leer la pareja guardada, la ventana también se entera de que ya se puede emparejar', async () => {
     const storage = new MemoryStorage();
     storage.get = () => Promise.reject(new Error('disco'));
-    const duo = new Duo({ story: () => new FakeStory(lira), storage, send: () => {}, notify: () => {} });
+    const duo = new Duo({ locale: 'es', story: () => new FakeStory(lira), storage, send: () => {}, notify: () => {} });
     duo.peers([{ id: 'b', name: 'Bea' }]);
     duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: null, beaten: [] });
     let seen: unknown;

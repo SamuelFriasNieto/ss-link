@@ -2,7 +2,7 @@
 // cuántos hay, cuántos difieren (y los diez primeros) y cuántos huecos la app no nombra. Y el sitio de cada mapa (#135):
 // cuántos mapas tienen nombre, y el de unos cuantos.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools names -- <rom>
-import { identifyRom, isUnavailable, PortRegistry, ROM, startSession } from '@ss-link/core';
+import { identifyRom, isUnavailable, PortRegistry, ROM, startSession, romBytes } from '@ss-link/core';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { GAME_TEXT, abilityName, generationOf, itemName, moveName, type NameKind } from '@ss-link/family-pokemon';
 import { readFileSync } from 'node:fs';
@@ -20,7 +20,7 @@ if (!romPath) {
 
 async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, plugins);
+  const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const { maps, samples } = testing(id.match, 'mapSamples').mapSamples(id.match);
   const generation = generationOf(id.rom);

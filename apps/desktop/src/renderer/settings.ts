@@ -69,7 +69,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   resolution: (v) => RESOLUTIONS.includes(v as number),
   filter: (v) => v === null || isFilter(v),
   column: isFlag,
-  theme: (v) => THEMES.some((t) => t.id === v),
+  theme: (v) => THEMES.some((id) => id === v),
   hiddenPanels: isNames,
 };
 

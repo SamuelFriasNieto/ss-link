@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { dataFor, game as program } from '../game';
 import { ENCOUNTERS } from './encounters';
 import { johtoTable, wildEncounters, wildOf, type WildDeps } from './wild-encounters';
+import { texts } from '../texts';
 
 const FIELD = 0x02280000;
 const EVENTS = 0x022a4000;
@@ -29,7 +30,7 @@ function game({ events = EVENTS, species = [PIDGEY, SENTRET] } = {}) {
 }
 
 const at = (deps: Pick<WildDeps, 'field' | 'read' | 'items' | 'original'>) =>
-  wildEncounters({ ...deps, events: program.field.events, encounters: program.eventsEncounters, table: johtoTable(() => 12) });
+  wildEncounters({ ...deps, texts: texts.es, events: program.field.events, encounters: program.eventsEncounters, table: johtoTable(() => 12) });
 
 describe('wildEncounters', () => {
   test('los salvajes de la tabla que el juego tiene cargada, con los objetos que pueden llevar', () => {
@@ -97,6 +98,7 @@ test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera
     [wildSpecial!.archive]: narcFile([...Array(8).fill(new Uint8Array(4)), words(16, 1), words(32, 1), words(32, SENTRET)]),
   });
   const { encounters: wild, slots } = wildOf(platinum, {
+    texts: texts.es,
     memory: { read: () => view } as unknown as Memory,
     region: 'main',
     rom: { read: async (offset, length) => rom.slice(offset, offset + length) },
@@ -113,7 +115,7 @@ test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera
 });
 
 describe('all', () => {
-  const sources = { memory: { read: () => null } as unknown as Memory, region: 'main', field: () => null, block: () => null, hour: () => 12 };
+  const sources = { texts: texts.es, memory: { read: () => null } as unknown as Memory, region: 'main', field: () => null, block: () => null, hour: () => 12 };
 
   test('un fallo de lectura es null y se reintenta; lo leído no se vuelve a leer', async () => {
     const empty = ndsRom({ otro: new Uint8Array(4) });

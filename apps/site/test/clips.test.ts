@@ -26,7 +26,7 @@ const all = <T>(make: (id: SceneId) => T) => Object.fromEntries(SCENE_IDS.map((i
 
 function setup() {
   const videos = all(() => new FakeVideo());
-  const photos = all(() => ({ complete: true, naturalWidth: 2048, loading: 'lazy' }));
+  const photos = all((id) => ({ getAttribute: () => `media/${id}.webp`, complete: true, naturalWidth: 2048, loading: 'lazy' }));
   const clips = new Clips(videos as unknown as Record<SceneId, HTMLVideoElement>, photos as unknown as Record<SceneId, HTMLImageElement>);
   return { clips, videos, photos };
 }

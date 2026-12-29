@@ -22,7 +22,7 @@ export interface BattleSide {
   trainer: string | null;
   /** Su equipo entero, en el orden del juego. */
   mons: PartyMon[];
-  /** Qué huecos de `mons` están ahora en el campo (uno, dos en un doble de un solo entrenador, o tres en un triple o un rotatorio, donde el primero es el que lucha); vacío si no se sabe. */
+  /** Qué huecos de `mons` están ahora en el campo (uno, dos en un doble de un solo entrenador, o tres en un triple o un rotatorio, donde el primero es el que lucha, o hasta cinco salvajes en una horda); vacío si no se sabe. */
   active: number[];
 }
 
@@ -42,8 +42,11 @@ export interface BattleReader {
 
 export type Facing = 'up' | 'down' | 'left' | 'right';
 export type ActorLook = 'boy' | 'girl';
-/** `surf`: en el agua, con Surf. Una app anterior no lo conoce y lo toma por «no me dibujes» (ADR 0029). */
-export type ActorPace = 'walk' | 'run' | 'bike' | 'surf';
+/**
+ * `surf`: en el agua, con Surf. `skate`: en patines. `ride`: montado en un Pokémon que anda. A una app que no conoce uno,
+ * le dice «no me dibujes» (ADR 0029).
+ */
+export type ActorPace = 'walk' | 'run' | 'bike' | 'surf' | 'skate' | 'ride';
 
 /** Un jugador tal como se ve en el mapa del juego (ADR 0028). */
 export interface Actor {
@@ -54,6 +57,8 @@ export interface Actor {
   y: number;
   /** Está en el mapa grande de exteriores, donde las coordenadas siguen de una zona a la de al lado. */
   outdoors: boolean;
+  /** En un juego con varios mapas grandes de exteriores, en cuál: entre dos distintos, las coordenadas no siguen. */
+  area?: number;
   facing: Facing;
   look: ActorLook;
   pace: ActorPace;
@@ -364,6 +369,25 @@ export interface InstantText {
   apply(on: boolean): true | Unavailable;
 }
 
+/** Quien espera a que se le conteste si se vuelve a combatir contra él. */
+export interface RematchAsk {
+  /** Su número en el juego. */
+  trainer: number;
+  /** Es un líder de gimnasio. */
+  leader: boolean;
+}
+
+/** Volver a combatir contra un entrenador ya vencido al hablarle (ADR 0071). */
+export interface Rematch {
+  /**
+   * Se llama en cada fotograma con lo elegido, también apagado. Encendido, un vencido al que se habla espera después de su
+   * frase, y aquí se dice quién es; null si no espera nadie. Si se deja de llamar, o se apaga, el juego sigue solo.
+   */
+  update(on: boolean): RematchAsk | null | Unavailable;
+  /** Contesta a quien espera: combatir, o que el juego siga como siempre. Sin nadie esperando no hace nada. */
+  answer(yes: boolean): void;
+}
+
 /** Cómo se ve un Pokémon (ADR 0035): lo que decide su sprite. */
 export interface MonLook {
   species: number;
@@ -401,6 +425,7 @@ export const DUO_BATTLE = defineKey<DuoBattle>('pokemon.duo-battle');
 export const EXP_SHARE = defineKey<ExpShare>('pokemon.exp-share');
 /** La ofrece cada motor que sepa hacerlo con su juego: no hay respaldo genérico de familia. */
 export const INSTANT_TEXT = defineKey<InstantText>('pokemon.instant-text');
+export const REMATCH = defineKey<Rematch>('pokemon.rematch');
 /** Sin respaldo de familia: cada motor sabe dónde están los sprites en su ROM. */
 export const SPRITES = defineKey<SpriteReader>('pokemon.sprites');
 
@@ -410,7 +435,10 @@ export type NameKind = 'move' | 'ability' | 'item';
 export interface GameText {
   /** De qué generación es la ROM (sin ella, la 4.ª): unos pocos números de objeto no son lo mismo en las dos. */
   generation?: Generation;
-  /** Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. */
+  /**
+   * Los nombres del juego, por número, tal como los escribe la ROM (ADR 0042). Null si no se pueden leer. Puede tardar en
+   * contestar: si la ROM trae varios idiomas, hasta que el juego carga la partida, que es la que dice cuál.
+   */
   names(kind: NameKind): Promise<readonly string[] | null>;
   /**
    * El nombre del sitio (ciudad, ruta o edificio) de ese mapa, el de `POSITION`, tal como lo escribe la ROM, o null si no
@@ -425,7 +453,7 @@ export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
 /** El tipo de un movimiento. `unknown`: el «???» de Maldición, o uno que el motor no conozca. */
 export type MoveType =
   | 'normal' | 'fighting' | 'flying' | 'poison' | 'ground' | 'rock' | 'bug' | 'ghost' | 'steel' | 'unknown'
-  | 'fire' | 'water' | 'grass' | 'electric' | 'psychic' | 'ice' | 'dragon' | 'dark';
+  | 'fire' | 'water' | 'grass' | 'electric' | 'psychic' | 'ice' | 'dragon' | 'dark' | 'fairy';
 
 /** Un movimiento que una especie aprende al llegar a un nivel, con sus datos (ADR 0066). Su nombre está en `GAME_TEXT`. */
 export interface LearnedMove {
@@ -479,11 +507,15 @@ export type WildPeriod = 'morning' | 'day' | 'night' | 'spring' | 'summer' | 'au
  * Cómo se encuentra un grupo de salvajes (ADR 0060). Lista cerrada que crece con cada juego: quien la enseñe debe tener un
  * nombre genérico para un método que no conozca. Los de la segunda línea son de Blanco y Negro: la hierba oscura, donde pueden
  * salir de dos en dos, y los sitios que aparecen un momento (la hierba que se mueve, el polvo de las cuevas, la sombra de
- * los puentes y las ondas del agua, con Surf o con la caña).
+ * los puentes y las ondas del agua, con Surf o con la caña). Los de la tercera, de X e Y: las flores de cada color, el terreno
+ * difícil (hierba alta, pantano, arena o nieve), las hordas y, fuera de las tablas, los que están al acecho en un arbusto, en el
+ * techo o en el cielo, y los de los cubos de basura.
  */
 export type WildMethod =
   | 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod'
-  | 'dark-grass' | 'shaking-grass' | 'dust-cloud' | 'bridge-shadow' | 'rippling-surf' | 'rippling-rod';
+  | 'dark-grass' | 'shaking-grass' | 'dust-cloud' | 'bridge-shadow' | 'rippling-surf' | 'rippling-rod'
+  | 'yellow-flowers' | 'purple-flowers' | 'red-flowers' | 'rough-terrain' | 'horde'
+  | 'bush' | 'ceiling' | 'sky-shadow' | 'trash-can';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
 export interface WildItem {
@@ -497,7 +529,7 @@ export interface WildMon {
   species: number;
   min: number;
   max: number;
-  /** Probabilidad, en tanto por ciento, de que salga en este grupo. */
+  /** Probabilidad, en tanto por ciento, de que salga en este grupo. En una horda salen varios a la vez: pueden sumar más de 100. */
   chance: number;
   /** Vacío si no lleva ninguno o aún no se sabe. */
   items: WildItem[];
@@ -518,6 +550,13 @@ export interface WildGroup {
   variant?: WildVariant;
   /** Solo con `variant`, si se sabe: está pasando ahora en la partida. */
   active?: boolean;
+  /**
+   * Solo si no sale siempre con ese método: cuántas veces, en tanto por ciento. Una horda sale en lugar de otro grupo; un cubo
+   * de basura, si no trae un Pokémon, trae un objeto.
+   */
+  rate?: number;
+  /** Solo si únicamente sale un día de la semana: 0 es domingo, como en `Date`. Lo de los demás días va en su propio grupo. */
+  weekday?: number;
   /** De más a menos probable. */
   mons: WildMon[];
 }

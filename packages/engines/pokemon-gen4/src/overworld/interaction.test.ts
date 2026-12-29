@@ -109,7 +109,7 @@ test.each([
   ports.set(MEMORY, game.memory);
   const match = { engineId: 'pokemon-gen4', gameId, level: 'prefix' as const, versionId: null, label: gameId };
   const engine = gen4Engine.activate({
-    ports, capabilities, match, events: new EventBus<CoreEvents>(),
+    ports, capabilities, match, locale: 'es', events: new EventBus<CoreEvents>(),
     rom: { sha1: 'x', header: { title: 'T', gameCode }, systemId: 'nds' },
     memory: (region, part) => game.memory.read(region ?? 'main', part),
   }, match);

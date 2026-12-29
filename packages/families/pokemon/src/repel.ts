@@ -1,11 +1,11 @@
 // El repelente constante (ADR 0065), igual en todos los motores: solo cambia datos, nunca código. Se mira en cada fotograma
 // cómo está el juego en vez de fiarse de lo que se hizo, porque un estado guardado puede traerlo de otra manera.
-import { type Unavailable, unavailable } from '@ss-link/core';
+import { type Locale, type Unavailable, unavailable } from '@ss-link/core';
 import type { Repel, RepelMode } from './capabilities';
+import { texts } from './texts';
 
 /** Los pasos que se dejan puestos: con uno, el siguiente saca el aviso de que se ha acabado. */
 const STEPS = 2;
-const NOT_HERE = 'Esta versión del juego no permite el repelente constante';
 
 /** La tabla de salvajes que el juego tiene cargada. */
 export interface WildTableShape {
@@ -18,6 +18,8 @@ export interface WildTableShape {
 }
 
 export interface GameRepelDeps {
+  /** En qué idioma se dice por qué no se puede. */
+  locale: Locale;
   read(address: number, length: number): Uint8Array | null;
   write(address: number, bytes: Uint8Array): boolean;
   /**
@@ -50,7 +52,7 @@ export class GameRepel implements Repel {
 
   apply(mode: RepelMode): true | Unavailable {
     this.mode = 'off';
-    if (this.game.unknown()) return unavailable(NOT_HERE);
+    if (this.game.unknown()) return unavailable(texts[this.game.locale].noRepel);
     this.mode = mode;
     const field = this.game.field();
     if (!field) return true;

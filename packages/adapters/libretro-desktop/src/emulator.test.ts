@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import { inputValue, LibretroEmulator } from './emulator';
-import { DEVICE_JOYPAD, DEVICE_POINTER, JOYPAD, POINTER } from './libretro-types';
+import { ANALOG, DEVICE_ANALOG, DEVICE_JOYPAD, DEVICE_POINTER, JOYPAD, POINTER } from './libretro-types';
 import { idleRom } from './test-rom';
 
 const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
@@ -13,20 +13,32 @@ describe('inputValue', () => {
   const state = { buttons: (1 << JOYPAD.A) | (1 << JOYPAD.START), pointer: { x: 100, y: -200, pressed: true } };
 
   test('los botones salen de la máscara de bits', () => {
-    expect(inputValue(state, 0, DEVICE_JOYPAD, JOYPAD.A)).toBe(1);
-    expect(inputValue(state, 0, DEVICE_JOYPAD, JOYPAD.START)).toBe(1);
-    expect(inputValue(state, 0, DEVICE_JOYPAD, JOYPAD.B)).toBe(0);
+    expect(inputValue(state, 0, DEVICE_JOYPAD, 0, JOYPAD.A)).toBe(1);
+    expect(inputValue(state, 0, DEVICE_JOYPAD, 0, JOYPAD.START)).toBe(1);
+    expect(inputValue(state, 0, DEVICE_JOYPAD, 0, JOYPAD.B)).toBe(0);
   });
 
   test('el puntero da coordenadas y si está pulsado', () => {
-    expect(inputValue(state, 0, DEVICE_POINTER, POINTER.X)).toBe(100);
-    expect(inputValue(state, 0, DEVICE_POINTER, POINTER.Y)).toBe(-200);
-    expect(inputValue(state, 0, DEVICE_POINTER, POINTER.PRESSED)).toBe(1);
+    expect(inputValue(state, 0, DEVICE_POINTER, 0, POINTER.X)).toBe(100);
+    expect(inputValue(state, 0, DEVICE_POINTER, 0, POINTER.Y)).toBe(-200);
+    expect(inputValue(state, 0, DEVICE_POINTER, 0, POINTER.PRESSED)).toBe(1);
+  });
+
+  test('el joystick de la consola es el mando analógico izquierdo; el derecho está suelto', () => {
+    const pushed = { ...state, stick: { x: 0x7fff, y: -300 } };
+    expect(inputValue(pushed, 0, DEVICE_ANALOG, ANALOG.LEFT, ANALOG.X)).toBe(0x7fff);
+    expect(inputValue(pushed, 0, DEVICE_ANALOG, ANALOG.LEFT, ANALOG.Y)).toBe(-300);
+    expect(inputValue(pushed, 0, DEVICE_ANALOG, ANALOG.RIGHT, ANALOG.X)).toBe(0);
+    expect(inputValue(pushed, 1, DEVICE_ANALOG, ANALOG.LEFT, ANALOG.X)).toBe(0);
+  });
+
+  test('sin joystick, está suelto', () => {
+    expect(inputValue(state, 0, DEVICE_ANALOG, ANALOG.LEFT, ANALOG.X)).toBe(0);
   });
 
   test('otros puertos y dispositivos no reciben nada', () => {
-    expect(inputValue(state, 1, DEVICE_JOYPAD, JOYPAD.A)).toBe(0);
-    expect(inputValue(state, 0, 99, 0)).toBe(0);
+    expect(inputValue(state, 1, DEVICE_JOYPAD, 0, JOYPAD.A)).toBe(0);
+    expect(inputValue(state, 0, 99, 0, 0)).toBe(0);
   });
 });
 

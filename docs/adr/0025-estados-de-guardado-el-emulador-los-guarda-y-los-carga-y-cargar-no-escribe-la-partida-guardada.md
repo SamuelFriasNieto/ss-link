@@ -4,10 +4,10 @@
 
 ## Contexto
 
-El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y deshacer la última carga.
+El usuario quiere guardado rápido: 4 huecos de estados y deshacer la última carga.
 
 - **El estado lleva dentro la memoria de guardado.** En melonDS DS 1.4.0, el estado incluye la memoria de guardado del cartucho, y al cargarlo melonDS la escribe entera en el búfer de `retro_get_memory_data(SAVE_RAM)` (`CartRetail::DoSavestate`). Ese búfer es el que el anfitrión copia cada 5 s en el `.sav`. Sin hacer nada, cargar un estado devolvería el `.sav` a ese momento.
-- **LinkCable repone la memoria de guardado que había antes de cargar.** Con melonDS DS no se puede: ese búfer es una copia, y el cartucho solo lo lee al arrancar.
+- **La memoria de guardado que había antes de cargar no se puede reponer con melonDS DS:** ese búfer es una copia, y el cartucho solo lo lee al arrancar.
 - **Aunque se pudiera, en HeartGold y SoulSilver descuadraría el siguiente guardado.** El juego apunta en su RAM con qué número guardó, en qué mitad del archivo y qué cajas del PC han cambiado (`src/save.c` de pret/pokeheartgold). Con la RAM del estado y el archivo de después, el siguiente guardado escribiría con un número atrasado o solo parte de las cajas.
 - **melonDS DS no comprueba el contenido de un estado.** Solo mira el tamaño y la versión de su formato. Con uno dañado del tamaño correcto lo acepta o se queda colgado dentro de `retro_unserialize`, y el estado de otra ROM del mismo tamaño también lo acepta. Un archivo así es realista: tras un corte de luz, el disco puede dejarlo con el final a ceros.
 
@@ -31,8 +31,8 @@ El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y desh
 
 ## Alternativas consideradas
 
-- **Reponer la memoria de guardado de antes, como LinkCable:** no se puede en melonDS DS y descuadraría el siguiente guardado de HG/SS (ver Contexto).
-- **Dejar que el estado traiga su partida guardada al disco:** nunca se descuadra, pero cargar y cerrar sin guardar perdería el último guardado del juego, justo lo que LinkCable promete que no pasa.
+- **Reponer la memoria de guardado de antes:** no se puede en melonDS DS y descuadraría el siguiente guardado de HG/SS (ver Contexto).
+- **Dejar que el estado traiga su partida guardada al disco:** nunca se descuadra, pero cargar y cerrar sin guardar perdería el último guardado del juego, justo lo que no debe pasar.
 - **Los estados como funcionalidad:** solo existirían con juego cargado, y para mandar sobre el emulador y el guardado del `.sav` necesitarían puertos que ninguna funcionalidad debe tener.
 - **Exigir la misma versión del núcleo:** cada actualización del núcleo, que llega sola a las apps instaladas (ADR 0017), dejaría inservibles los estados de todos.
 
@@ -40,6 +40,7 @@ El usuario quiere guardado rápido como en LinkCable: 4 huecos de estados y desh
 
 - Tras cargar un estado y guardar dentro del juego, la partida guardada sigue la línea del estado, como en una consola. El guardado anterior queda en la copia de seguridad.
 - Si se carga un estado y se cierra sin guardar, el `.sav` queda como estaba.
+- En la 3DS el estado no lleva la partida guardada, sino la ruta de su archivo (ADR 0074). Cargarlo no la toca, y el siguiente guardado del juego la escribe entera.
 - Cualquier adaptador nuevo del emulador (la web, ADR 0007) tiene que implementar `saveState` y `loadState`, o devolver null y false.
 - Los plugins no reciben aviso de una carga: leen la memoria en cada `frame`. Si alguno llegara a guardar datos del juego entre lecturas, necesitará un evento nuevo, con su ADR.
 - Cuando existan intercambios o combates por la sala, habrá que decidir si los estados se bloquean mientras duran.

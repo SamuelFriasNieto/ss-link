@@ -1,4 +1,4 @@
-import type { PlacedScreen, UiChannel } from '@ss-link/core';
+import type { Locale, PlacedScreen, UiChannel } from '@ss-link/core';
 import { useEffect, useRef } from 'react';
 import type { FriendsOnMapMsg, FriendsOnMapRequest } from '../messages';
 import { drawOverlay } from './draw';
@@ -9,6 +9,7 @@ import { planOverlay } from './plan';
 const MAP_SCREEN = { width: 256, height: 192 };
 
 export interface OverlayProps {
+  locale: Locale;
   channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest>;
   /** Dónde se ve cada pantalla de la consola dentro del hueco del juego. */
   screens: PlacedScreen[];
@@ -21,7 +22,7 @@ export interface OverlayProps {
  * Encima del juego (ADR 0048): los emotes sobre quien los manda, y por cada amigo seguido su etiqueta y su flecha. Un
  * lienzo que cubre el hueco del juego, también a pantalla completa; no recibe el ratón, así que el táctil sigue llegando.
  */
-export function FriendsOnMapOverlay({ channel, screens, width, height }: OverlayProps) {
+export function FriendsOnMapOverlay({ locale, channel, screens, width, height }: OverlayProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const last = useRef<FriendsOnMapMsg | null>(null);
   const followed = useFollowed();
@@ -32,7 +33,7 @@ export function FriendsOnMapOverlay({ channel, screens, width, height }: Overlay
     const pen = canvas.current?.getContext('2d');
     if (!pen) return;
     const map = screens[0]?.area ?? MAP_SCREEN;
-    const plan = last.current ? planOverlay(last.current, followed, map) : { bubbles: [], labels: [], arrows: [] };
+    const plan = last.current ? planOverlay(locale, last.current, followed, map) : { bubbles: [], labels: [], arrows: [] };
     drawOverlay(pen, plan, screens, ratio, { width, height });
   };
 
@@ -46,7 +47,7 @@ export function FriendsOnMapOverlay({ channel, screens, width, height }: Overlay
     channel.post({ ready: true });
     return () => sub.dispose();
   }, [channel]);
-  useEffect(() => draw.current(), [followed, screens, width, height, ratio]);
+  useEffect(() => draw.current(), [followed, screens, width, height, ratio, locale]);
 
   // Sin tamaño (la ventana aún no se ve), nada: un lienzo de 0 px no se puede copiar en una captura.
   const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)];

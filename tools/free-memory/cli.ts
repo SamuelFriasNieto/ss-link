@@ -4,8 +4,10 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools free-memory -- <rom> <copia.sav> [--casos menus,guardar,combate] [--capturas <carpeta>]
 // El combate es contra el primer entrenador de los datos de prueba; el cambio de mapa, el de llegar hasta él. Usa siempre una
 // copia de la partida.
+// Con una ROM de 3DS, la partida es su archivo `main` y se prueba todo seguido (`n3ds.ts`).
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, type VideoFrame } from '@ss-link/core';
+import { identifyRom, type VideoFrame, romBytes } from '@ss-link/core';
+import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +17,7 @@ import { runFrames } from '../frames';
 import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
 import { exitCode, required } from '../game';
 import { png } from '../headless/png';
+import { freeMemory3ds } from './n3ds';
 
 type Button = keyof typeof JOYPAD;
 const CASES = ['menus', 'guardar', 'combate'] as const;
@@ -44,7 +47,7 @@ const check = (ok: boolean, what: string) => {
 const hex = (n: number) => `0x${n.toString(16)}`;
 
 async function run(name: Case, rom: Uint8Array): Promise<void> {
-  const id = await identifyRom(rom, romPath, { ...appPlugins, features: [] });
+  const id = await identifyRom(romBytes(rom), romPath, { ...appPlugins, features: [] });
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const { freeProbe, mapProgram, testData, travel } = testing(id.match, 'freeProbe', 'mapProgram', 'testData', 'travel');
   const [program, data] = [mapProgram(id.match), testData(id.match)];
@@ -153,8 +156,11 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
 }
 
 async function main() {
-  const rom = new Uint8Array(readFileSync(romPath));
-  for (const name of cases) await run(name, rom);
+  if (n3dsSystem.extensions.some((e) => romPath.toLowerCase().endsWith(e))) await freeMemory3ds(romPath, savPath, folder, check);
+  else {
+    const rom = new Uint8Array(readFileSync(romPath));
+    for (const name of cases) await run(name, rom);
+  }
   console.log(failed ? '\nHay algo mal' : '\nTodo bien');
   process.exit(failed ? 1 : 0);
 }

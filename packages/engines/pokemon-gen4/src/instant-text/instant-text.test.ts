@@ -9,6 +9,7 @@ import { LOOK_SIZE } from '../overworld/follower-look';
 import { fakeText } from '../test/fake-text';
 import { BLOCK_SIZE, buildHook, DATA_AT, findText } from './code';
 import { FROM_END, GameInstantText } from './instant-text';
+import { texts } from '../texts';
 
 const RAM = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = fakeText();
@@ -36,7 +37,7 @@ const memory = {
 } as Memory;
 
 const open = async (code: () => Promise<typeof rom | null> = async () => rom) => {
-  const text = new GameInstantText({ program: game, memory, region: 'main', code });
+  const text = new GameInstantText({ texts: texts.es, program: game, memory, region: 'main', code });
   text.apply(false);
   for (let i = 0; i < 4; i++) await Promise.resolve();
   return text;

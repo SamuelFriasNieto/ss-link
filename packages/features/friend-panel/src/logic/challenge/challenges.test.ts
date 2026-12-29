@@ -26,7 +26,7 @@ function room() {
   function add(id: string) {
     const game = new Game();
     const duo = { busy: false };
-    const panel = new Challenges({
+    const panel = new Challenges({ locale: 'es',
       game, name: id => id.toUpperCase(), now: () => now, duoBusy: () => duo.busy,
       send: (to, msg) => mail.push({ from: id, to, msg: structuredClone(msg) }),
     });

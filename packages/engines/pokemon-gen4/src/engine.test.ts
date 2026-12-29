@@ -183,6 +183,7 @@ function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS'
       checkpoint: () => null,
     });
   const ctx: SessionContext = {
+    locale: 'es',
     rom: rom(SS_ES_SHA1, gameCode),
     match,
     capabilities: new CapabilityRegistry(),
@@ -714,7 +715,7 @@ describe('BATTLE', () => {
   }
 
   const battleOf = (match: EngineMatch, view: MemoryView) => {
-    const ctx: SessionContext = { rom: rom(HG, 'IPKE'), match, capabilities: new CapabilityRegistry(), ports: new PortRegistry(), events: new EventBus<CoreEvents>(), memory: () => view };
+    const ctx: SessionContext = { locale: 'es', rom: rom(HG, 'IPKE'), match, capabilities: new CapabilityRegistry(), ports: new PortRegistry(), events: new EventBus<CoreEvents>(), memory: () => view };
     gen4Engine.activate(ctx, match);
     return ctx.capabilities.get(BATTLE);
   };
@@ -746,6 +747,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
     const ctx: SessionContext = {
+      locale: 'es',
       rom: rom('x', 'IPGX'),
       match: null,
       capabilities: new CapabilityRegistry(),
@@ -776,6 +778,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
 
   test('sin memoria no dice dónde sale nadie', () => {
     const ctx: SessionContext = {
+      locale: 'es',
       rom: rom('x', 'IPGX'),
       match: null,
       capabilities: new CapabilityRegistry(),
@@ -792,6 +795,7 @@ describe('el mapa (OVERWORLD, ADR 0028)', () => {
 describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () => {
   const activate = (ports: PortRegistry, versionId: string | null, gameId = 'soul-silver') => {
     const ctx: SessionContext = {
+      locale: 'es',
       rom: rom('x', 'IPGX'),
       match: null,
       capabilities: new CapabilityRegistry(),
@@ -836,7 +840,7 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
 
 describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => {
   const activateAll = (ports: PortRegistry, versionId: string | null, gameId = 'soul-silver') => {
-    const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    const ctx: SessionContext = { locale: 'es', rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
     gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId, level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
     return ctx.capabilities;
   };
@@ -859,6 +863,8 @@ describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => 
     const at = () => game.ram.slice(BATTLE_BASE - MAIN.base, BATTLE_BASE - MAIN.base + fakeBattle.bytes.length);
     expect(share.share(50)).toBe(true);
     game.ram.set(fakeBattle.bytes, BATTLE_BASE - MAIN.base);
+    share.share(50);
+    game.ram[0x023ffc3c - MAIN.base]++; // otro fotograma
     expect(share.share(50)).toBe(true);
     expect(at()).not.toEqual(fakeBattle.bytes);
   });
@@ -890,7 +896,7 @@ describe('el texto instantáneo (INSTANT_TEXT, ADR 0068)', () => {
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
     if (file) ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
-    const ctx: SessionContext = { rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    const ctx: SessionContext = { locale: 'es', rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
     gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId, level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
     return { game, text: ctx.capabilities.get(INSTANT_TEXT) };
   };

@@ -358,6 +358,13 @@ h2 {
 .bar nav a:hover {
   color: var(--ink);
 }
+.lang {
+  padding: 12px 0;
+  color: var(--soft);
+}
+.lang:hover {
+  color: var(--ink);
+}
 .logo {
   font-family: 'Geist Pixel', monospace;
   font-size: calc(2.3 * var(--u));
@@ -1712,9 +1719,12 @@ footer {
   .logo {
     font-size: 23px;
   }
+  .lang {
+    margin-left: auto;
+  }
   .stop {
     width: 44px;
-    margin: 0 -14px 0 auto;
+    margin: 0 -14px;
   }
   .button.small {
     padding: 10px 14px;

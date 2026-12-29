@@ -1,13 +1,12 @@
-import type { UiChannel } from '@ss-link/core';
+import type { Locale, UiChannel } from '@ss-link/core';
 import { machineMove, type MapItem, type MapItemKind } from '@ss-link/family-pokemon';
 import { Fold, type Shows, useGameNames, useShows } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { ItemPanelMessage, ItemsMsg } from '../messages';
+import { type Texts, texts } from '../texts';
 
-/** En el orden en que se enseñan. */
-const KINDS: Record<MapItemKind, string> = { ball: 'En el suelo', hidden: 'Ocultos', gift: 'Regalos' };
-/** Una clase de un juego que esta versión de la app aún no conoce (ADR 0067). */
-const OTHER = 'Otros';
+/** En el orden en que se enseñan. Las que no están (de un juego que esta versión aún no conoce, ADR 0067) van juntas, al final. */
+const KINDS = Object.keys({ ball: 0, hidden: 0, gift: 0 } satisfies Record<MapItemKind, 0>) as MapItemKind[];
 
 /** Dónde se recuerda si se dice qué es cada oculto. De fábrica no, para no destripar. */
 export const NAME_HIDDEN_STORAGE_KEY = 'sslink.nameHidden';
@@ -30,15 +29,15 @@ type At = { x: number; y: number };
 const steps = (item: MapItem, at: At | null) => (at && item.x !== null && item.y !== null ? Math.abs(item.x - at.x) + Math.abs(item.y - at.y) : null);
 
 /** Desde la derecha y en el sentido del reloj: en el mapa, la `y` crece hacia abajo. */
-const WAYS = ['a la derecha', 'abajo a la derecha', 'abajo', 'abajo a la izquierda', 'a la izquierda', 'arriba a la izquierda', 'arriba', 'arriba a la derecha'];
-function whereIs(item: MapItem, at: At | null): string {
-  if (item.taken) return 'cogido';
-  if (item.x === null || item.y === null) return item.kind === 'gift' ? 'regalo' : '';
+const WAYS = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'] as const;
+function whereIs(t: Texts, item: MapItem, at: At | null): string {
+  if (item.taken) return t.taken;
+  if (item.x === null || item.y === null) return item.kind === 'gift' ? t.gift : '';
   const n = steps(item, at);
   if (at === null || n === null) return '';
-  if (n === 0) return 'aquí';
+  if (n === 0) return t.here;
   const turn = Math.round(Math.atan2(item.y - at.y, item.x - at.x) / (Math.PI / 4));
-  return `${n} ${n === 1 ? 'paso' : 'pasos'} ${WAYS[(turn + 8) % 8]}`;
+  return t.steps(n, t.ways[WAYS[(turn + 8) % 8]]);
 }
 
 /** Cuántos se ven sin abrir nada. */
@@ -53,7 +52,8 @@ const inOrder = (items: MapItem[], at: At | null) =>
  * cuántos pasos están, y los que ya tiene tachados. A la vista, solo los más cercanos de los que quedan; la lista entera, plegada. Sin objetos en el mapa, no
  * pinta nada.
  */
-export function ItemPanel({ channel, shows }: { channel: UiChannel<ItemPanelMessage>; shows(what: Shows): void }) {
+export function ItemPanel({ channel, locale, shows }: { channel: UiChannel<ItemPanelMessage>; locale: Locale; shows(what: Shows): void }) {
+  const t = texts[locale];
   const [msg, setMsg] = useState<ItemsMsg | null>(null);
   const names = useGameNames(channel);
   const [nameHidden, setNameHidden] = useState(loadNameHidden);
@@ -68,14 +68,13 @@ export function ItemPanel({ channel, shows }: { channel: UiChannel<ItemPanelMess
   if (!msg || 'reason' in msg || msg.items.length === 0) return null;
   const { items, at } = msg;
   const nameOf = ({ item, count }: MapItem): string => {
-    const move = machineMove(item);
+    const move = machineMove(item, names.generation);
     const moveName = move === null ? null : names.move(move);
     return `${names.item(item) ?? `#${item}`}${moveName ? `: ${moveName}` : ''}${count > 1 ? ` ×${count}` : ''}`;
   };
-  const known = Object.keys(KINDS) as MapItemKind[];
   const groups = [
-    ...known.map((kind) => ({ name: KINDS[kind], own: items.filter((i) => i.kind === kind) })),
-    { name: OTHER, own: items.filter((i) => !known.includes(i.kind)) },
+    ...KINDS.map((kind) => ({ name: t.kinds[kind], own: items.filter((i) => i.kind === kind) })),
+    { name: t.otherKind, own: items.filter((i) => !KINDS.includes(i.kind)) },
   ].filter((g) => g.own.length > 0);
   const hiddenName = (i: MapItem) => i.kind === 'hidden' && !i.taken && !nameHidden;
   const left = inOrder(items, at).filter((i) => !i.taken);
@@ -84,12 +83,12 @@ export function ItemPanel({ channel, shows }: { channel: UiChannel<ItemPanelMess
     <>
       {groups.map(({ name, own }) => (
         <section key={name} className="item-group">
-          <h3>{`${name} · quedan ${own.filter((i) => !i.taken).length} de ${own.length}`}</h3>
+          <h3>{t.groupLeft(name, own.filter((i) => !i.taken).length, own.length)}</h3>
           <ul className="item-list" aria-label={name}>
             {inOrder(own, at).map((i, n) => (
               <li key={n} className={i.taken ? 'map-item taken' : 'map-item'}>
                 <span className="mon-name">{hiddenName(i) ? '???' : nameOf(i)}</span>
-                <span className="map-item-where">{whereIs(i, at)}</span>
+                <span className="map-item-where">{whereIs(t, i, at)}</span>
               </li>
             ))}
           </ul>
@@ -105,7 +104,7 @@ export function ItemPanel({ channel, shows }: { channel: UiChannel<ItemPanelMess
               saveNameHidden(e.target.checked);
             }}
           />
-          Nombrar ocultos
+          {t.nameHidden}
         </label>
       )}
     </>
@@ -114,11 +113,11 @@ export function ItemPanel({ channel, shows }: { channel: UiChannel<ItemPanelMess
     <>
       {near.map((i, n) => (
         <p key={n} className="near-item">
-          <b>{hiddenName(i) ? 'Objeto oculto' : nameOf(i)}</b>
-          <span>{whereIs(i, at)}</span>
+          <b>{hiddenName(i) ? t.hiddenItem : nameOf(i)}</b>
+          <span>{whereIs(t, i, at)}</span>
         </p>
       ))}
-      <Fold title={`Todos los objetos: quedan ${left.length} de ${items.length}`}>{details}</Fold>
+      <Fold title={t.allItems(left.length, items.length)}>{details}</Fold>
     </>
   );
 }

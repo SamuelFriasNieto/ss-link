@@ -1,7 +1,7 @@
 import type { WildMon } from '@ss-link/family-pokemon';
 import { describe, expect, test } from 'vitest';
 import type { NamedArea } from '../messages';
-import { searchAreas } from './search';
+import { bySpecies, searchAreas } from './search';
 
 const mon = (species: number, chance: number, more: Partial<WildMon> = {}): WildMon => ({ species, min: 3, max: 3, chance, items: [], ...more });
 const [PIDGEY, HOOTHOOT, CLEFAIRY, MR_MIME] = [16, 163, 35, 122];
@@ -44,6 +44,19 @@ describe('searchAreas', () => {
       ['Safari', [[20, 20, [50, 50]]]],
       ['Mt. Moon', [[8, 12, [10, 25]]]],
     ]);
+  });
+
+  test('una horda dice cuántas veces sale, y cuenta para el orden: un 60 % de pocas es menos que un 10 % de siempre', () => {
+    const hordes: NamedArea = { place: 'Ruta 5', groups: [{ method: 'horde', rate: 10, mons: [mon(PIDGEY, 60)] }] };
+    const grass: NamedArea = { place: 'Ruta 2', groups: [{ method: 'grass', mons: [mon(PIDGEY, 10)] }] };
+    const found = search([hordes, grass], 'pidgey');
+    expect(found.map((p) => [p.place, p.hits[0].rate])).toEqual([['Ruta 2', undefined], ['Ruta 5', 10]]);
+    expect(bySpecies(found, null)[0].places.map((p) => p.place)).toEqual(['Ruta 2', 'Ruta 5']);
+  });
+
+  test('lo que solo sale un día va aparte de lo de siempre, y dice cuál', () => {
+    const cans: NamedArea = { place: 'Aldea', groups: [{ method: 'trash-can', rate: 40, mons: [mon(PIDGEY, 100)] }, { method: 'trash-can', rate: 40, weekday: 4, mons: [mon(PIDGEY, 50)] }] };
+    expect(search([cans], 'pidgey')[0].hits.map((h) => [h.weekday, h.chance, h.periods])).toEqual([[undefined, [100, 100], null], [4, [50, 50], null]]);
   });
 
   test('por objeto, los que lo llevan', () => {

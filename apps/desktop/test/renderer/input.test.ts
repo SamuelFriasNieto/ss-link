@@ -3,6 +3,7 @@ import type { InputState } from '@ss-link/core';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { assign, DEFAULT_CONTROLS } from '../../src/renderer/controls';
 import { Input, JOYPAD } from '../../src/renderer/input';
+import { STICK_AT_REST } from '../../src/renderer/stick';
 
 // Las pantallas de DS: la táctil es la mitad de abajo de la imagen.
 const TOUCH = { x: 0, y: 192, width: 256, height: 192, touch: true };
@@ -128,7 +129,7 @@ describe('teclas asignables y mando', () => {
   });
 
   test('el mando y el teclado se suman', () => {
-    input.setPad(1 << JOYPAD.B);
+    input.setPad(1 << JOYPAD.B, STICK_AT_REST);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
     expect(input.state.buttons).toBe((1 << JOYPAD.A) | (1 << JOYPAD.B));
     window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyX' }));
@@ -136,28 +137,111 @@ describe('teclas asignables y mando', () => {
   });
 
   test('el mando solo avisa cuando cambia el resultado', () => {
-    input.setPad(1 << JOYPAD.B);
-    input.setPad(1 << JOYPAD.B);
+    input.setPad(1 << JOYPAD.B, STICK_AT_REST);
+    input.setPad(1 << JOYPAD.B, STICK_AT_REST);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyZ' })); // B, que ya estaba
     expect(changes.map((s) => s.buttons)).toEqual([1 << JOYPAD.B]);
   });
 
   test('perder el foco suelta el teclado, no el mando', () => {
-    input.setPad(1 << JOYPAD.B);
+    input.setPad(1 << JOYPAD.B, STICK_AT_REST);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
     window.dispatchEvent(new Event('blur'));
     expect(input.state.buttons).toBe(1 << JOYPAD.B);
   });
 
   test('suspendido (ventana Ajustes abierta), el juego no recibe nada; al volver, solo lo que siga pulsado en el mando', () => {
-    input.setPad(1 << JOYPAD.B);
+    input.setPad(1 << JOYPAD.B, STICK_AT_REST);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyX' }));
     input.setSuspended(true);
     expect(input.state.buttons).toBe(0);
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyS' }));
-    input.setPad(1 << JOYPAD.Y);
+    input.setPad(1 << JOYPAD.Y, STICK_AT_REST);
     expect(input.state.buttons).toBe(0);
     input.setSuspended(false);
     expect(input.state.buttons).toBe(1 << JOYPAD.Y);
+  });
+});
+
+describe('el stick izquierdo en una consola sin joystick (DS)', () => {
+  test('hace de cruceta desde la mitad de su recorrido', () => {
+    input.setPad(0, { x: 0.4, y: -0.4 });
+    expect(input.state.buttons).toBe(0);
+    input.setPad(0, { x: 0.6, y: -0.9 });
+    expect(input.state.buttons).toBe((1 << JOYPAD.RIGHT) | (1 << JOYPAD.UP));
+    input.setPad(1 << JOYPAD.A, { x: -0.7, y: 0.7 });
+    expect(input.state.buttons).toBe((1 << JOYPAD.A) | (1 << JOYPAD.LEFT) | (1 << JOYPAD.DOWN));
+  });
+
+  test('ni el estado lleva joystick ni las teclas del joystick hacen nada', () => {
+    const e = new KeyboardEvent('keydown', { code: 'KeyI', cancelable: true });
+    window.dispatchEvent(e);
+    expect(changes).toEqual([]);
+    expect(e.defaultPrevented).toBe(false);
+    expect(input.state).not.toHaveProperty('stick');
+  });
+});
+
+describe('una consola con joystick (3DS)', () => {
+  const key = (type: string, code: string) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+  beforeEach(() => input.setStick(true));
+
+  test('el stick izquierdo es el joystick, gradual, y no la cruceta', () => {
+    input.setPad(0, { x: 0.5, y: -1 });
+    expect(input.state).toMatchObject({ buttons: 0, stick: { x: Math.round(0.5 * 0x7fff), y: -0x7fff } });
+    input.setPad(0, STICK_AT_REST);
+    expect(input.state.stick).toEqual({ x: 0, y: 0 });
+    expect(changes).toHaveLength(2);
+  });
+
+  test('un eje que se pasa de su tope no se sale del rango', () => {
+    input.setPad(0, { x: 1.01, y: -1.01 });
+    expect(input.state.stick).toEqual({ x: 0x7fff, y: -0x7fff });
+  });
+
+  test('las teclas lo empujan del todo; en diagonal, sin salirse de su círculo', () => {
+    key('keydown', 'KeyI');
+    expect(input.state).toMatchObject({ buttons: 0, stick: { x: 0, y: -0x7fff } });
+    key('keydown', 'KeyL');
+    expect(Math.hypot(input.state.stick!.x, input.state.stick!.y)).toBeCloseTo(0x7fff, -1);
+    key('keyup', 'KeyI');
+    expect(input.state.stick).toEqual({ x: 0x7fff, y: 0 });
+  });
+
+  test('dos teclas contrarias se anulan', () => {
+    key('keydown', 'KeyJ');
+    key('keydown', 'KeyL');
+    expect(input.state.stick).toEqual({ x: 0, y: 0 });
+  });
+
+  test('las flechas siguen siendo la cruceta', () => {
+    key('keydown', 'ArrowUp');
+    expect(input.state).toMatchObject({ buttons: 1 << JOYPAD.UP, stick: { x: 0, y: 0 } });
+  });
+
+  test('con las teclas pulsadas, un stick que no se toca no molesta', () => {
+    key('keydown', 'KeyI');
+    input.setPad(0, { x: 0.03, y: 0.02 });
+    expect(input.state.stick).toEqual({ x: 0, y: -0x7fff });
+  });
+
+  test('al pasar a una consola sin joystick se avisa, aunque esté poco empujado', () => {
+    input.setPad(0, { x: 0.3, y: 0 });
+    input.setStick(false);
+    expect(changes.at(-1)).not.toHaveProperty('stick');
+  });
+
+  test('se suelta al perder el foco, al abrir Ajustes y al pasar a una consola sin joystick', () => {
+    key('keydown', 'KeyI');
+    window.dispatchEvent(new Event('blur'));
+    expect(input.state.stick).toEqual({ x: 0, y: 0 });
+    input.setPad(0, { x: 1, y: 0 });
+    input.setSuspended(true);
+    expect(input.state.stick).toEqual({ x: 0, y: 0 });
+    input.setSuspended(false);
+    expect(input.state.stick).toEqual({ x: 0x7fff, y: 0 });
+    input.setStick(false);
+    expect(input.state).not.toHaveProperty('stick');
+    expect(input.state.buttons).toBe(1 << JOYPAD.RIGHT);
   });
 });

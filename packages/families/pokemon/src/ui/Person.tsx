@@ -1,6 +1,8 @@
+import type { Locale } from '@ss-link/core';
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { PartyMon } from '../mon';
 import { lookOf } from '../sprites';
+import { texts } from '../texts';
 import type { WirePartyMon } from '../wire';
 import { MonSprite, type SpriteChannel, useSprites } from './MonSprite';
 import { Hp } from './PartyList';
@@ -8,6 +10,7 @@ import { Hp } from './PartyList';
 const SILENT: SpriteChannel = { post() {}, on: () => ({ dispose() {} }) };
 
 export interface PersonProps {
+  locale: Locale;
   name: string;
   /** Junto al nombre: qué es para ti («tu pareja»). */
   tag?: string;
@@ -37,7 +40,8 @@ export interface PersonProps {
  * Una persona de la sala (ADR 0022), tú o un amigo: la cara (su primer Pokémon), el nombre, el sitio y el equipo en
  * miniatura con sus PS. Al pulsarla se abre debajo lo demás, y las miniaturas se van: el equipo no sale dos veces.
  */
-export function Person({ name, tag, where, note, mons = [], active, channel = SILENT, compact = false, action, below, open = false, onToggle, children }: PersonProps) {
+export function Person({ locale, name, tag, where, note, mons = [], active, channel = SILENT, compact = false, action, below, open = false, onToggle, children }: PersonProps) {
+  const t = texts[locale];
   const spriteOf = useSprites(channel, mons.map(lookOf));
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -70,10 +74,10 @@ export function Person({ name, tag, where, note, mons = [], active, channel = SI
               <span
                 key={`${mon.pid}-${i}`}
                 className={`mini-mon${!mon.egg && mon.hp === 0 ? ' fainted' : ''}${active?.includes(i) ? ' active' : ''}`}
-                title={mon.egg ? 'Huevo' : `${mon.nickname}, Nv. ${mon.level}`}
+                title={mon.egg ? t.egg : `${mon.nickname}, ${t.level(mon.level)}`}
               >
                 <MonSprite sprite={spriteOf(lookOf(mon))} />
-                {!mon.egg && <Hp hp={mon.hp} maxHp={mon.maxHp} />}
+                {!mon.egg && <Hp locale={locale} hp={mon.hp} maxHp={mon.maxHp} />}
               </span>
             ))}
           </span>

@@ -1,6 +1,6 @@
 // Curar el equipo en Blanco y Negro (ADR 0063): la función del juego que lo hace y de dónde salen los datos.
 import { isUnavailable, type Memory, type RomReader, type SessionContext } from '@ss-link/core';
-import { BATTLE, GamePartyCare, monCare5, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
+import { BATTLE, GamePartyCare, monCare5, PK5_PARTY_SIZE, readTeam } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint } from '@ss-link/system-nds';
 import { program } from './game';
 import type { LiveMap } from './overworld/overworld';
@@ -20,18 +20,17 @@ export function partyCare(ctx: SessionContext, { memory, region }: { memory: Mem
   const store = rom && romStore(rom);
   const basePp = perMap(async (move) => (await store?.file(program.archives.moves, move))?.[PP] ?? null);
   return new GamePartyCare({
-    read: (address, length) => memory.read(region, { address, length }),
     field: live.field,
     caller: live.caller,
     findHeal() {
       const code = memory.read(region, STATIC_CODE);
       return code ? new CodeFinder(code).only(HEAL) : undefined;
     },
-    mon: { size: PK5_PARTY_SIZE, care: monCare5 },
     party() {
       const save = saveIn(u32, version);
       return save === null ? null : save + program.save.party;
     },
+    team: (party) => readTeam((address, length) => memory.read(region, { address, length }), party, { size: PK5_PARTY_SIZE, care: monCare5 }),
     fighting() {
       const battle = ctx.capabilities.get(BATTLE);
       return !isUnavailable(battle) && !isUnavailable(battle.read());

@@ -10,7 +10,7 @@ const system: SystemPlugin = {
   extensions: ['.rom'],
   screens: [],
   memoryMap: [],
-  readHeader: () => null,
+  readHeader: async () => null,
 };
 
 const family = (id: string, wireVersion?: number, applies = true): FamilyPlugin => ({

@@ -7,7 +7,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // `--sin-pokedex`: la partida aún no la tiene, y el equipo es lo primero del menú.
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame } from '@ss-link/core';
+import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame, romBytes } from '@ss-link/core';
 import { lookOf, type MonLook, type PartyMon, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -54,7 +54,7 @@ function sheet(file: string, sprites: (Sprite | null)[], columns: number): void 
 
 async function main(): Promise<number> {
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, plugins);
+  const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
   const { females, forms, setTeam, species: last, teams, touch } = testing(id.match, 'iconTest').iconTest(id.match);
@@ -65,7 +65,7 @@ async function main(): Promise<number> {
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
-  engine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const sprites = capabilities.get(SPRITES);
   if (isUnavailable(sprites)) throw new Error(sprites.reason);
 

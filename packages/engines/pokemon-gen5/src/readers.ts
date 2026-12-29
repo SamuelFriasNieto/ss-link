@@ -3,8 +3,7 @@ import { type Memory, type MemoryView, type SessionContext, unavailable, type Un
 import { MAX_SPECIES_GEN5, type PartyMon, type PartyReader, type Pokedex, type PositionReader, readParty5 } from '@ss-link/family-pokemon';
 import { program } from './game';
 import type { GameVersion } from './versions';
-
-export const NO_MEMORY = 'No hay memoria del juego';
+import { texts } from './texts';
 
 /** Lo que señala el puntero de `at`, o null si aún no señala nada. */
 export function follow(view: MemoryView, at: number): number | null {
@@ -33,6 +32,15 @@ export function saveIn(u32: (address: number) => number | null, version: GameVer
   return control === null ? null : u32(control + program.save.block);
 }
 
+/** Las medallas de la partida, un bit cada una, o null si no hay partida. */
+export function badgesReader({ memory, region }: { memory: Memory; region: string }, version: GameVersion): () => number | null {
+  const { bytes, u32 } = memoryReader(memory, region);
+  return () => {
+    const save = saveIn(u32, version);
+    return save === null ? null : (bytes(save + program.story.badges, 1)?.[0] ?? null);
+  };
+}
+
 /** El mapa en marcha, o null si no lo hay (el título, la introducción). */
 export function mapAt(view: MemoryView, version: GameVersion): number | null {
   const game = follow(view, version.gamePointer);
@@ -48,16 +56,17 @@ export function flagIn(view: MemoryView, version: GameVersion, flag: number): bo
 }
 
 export function partyReader(ctx: SessionContext, version: GameVersion): PartyReader {
+  const t = texts[ctx.locale];
   let before: PartyMon[] = [];
   return {
     read() {
       const view = ctx.memory();
-      if (!view) return unavailable(NO_MEMORY);
+      if (!view) return unavailable(t.noMemory);
       const save = saveAt(view, version);
-      if (save === null) return unavailable('No se encuentra la partida');
+      if (save === null) return unavailable(t.noSaveFound);
       const mons = readParty5(view, save + program.save.party, before);
       before = mons ?? [];
-      return mons?.length ? { mons, source: 'engine' } : unavailable('Todavía no hay equipo');
+      return mons?.length ? { mons, source: 'engine' } : unavailable(t.noParty);
     },
   };
 }
@@ -71,17 +80,18 @@ const s32 = (view: MemoryView, at: number) => (view.u32(at) ?? -1) | 0;
  * la familia una casilla son dos números, y aquí el plano del mapa es X y Z.
  */
 export function positionReader(ctx: SessionContext, version: GameVersion): PositionReader {
+  const t = texts[ctx.locale];
   return {
     read() {
       const view = ctx.memory();
-      if (!view) return unavailable(NO_MEMORY);
+      if (!view) return unavailable(t.noMemory);
       const game = follow(view, version.gamePointer);
-      if (game === null) return unavailable('La partida aún no ha empezado (¿estás en la pantalla de título?)');
+      if (game === null) return unavailable(t.notStarted);
       const at = game + program.location;
       const mapId = s32(view, at);
       const [x, y] = [s32(view, at + 4) >> TILE, s32(view, at + 12) >> TILE];
       const plausible = mapId >= 0 && mapId < program.maps && x >= 0 && y >= 0;
-      return plausible ? { world: program.world, mapId, x, y } : unavailable('Los datos de posición no son válidos para esta versión');
+      return plausible ? { world: program.world, mapId, x, y } : unavailable(t.badPosition);
     },
   };
 }
@@ -91,17 +101,18 @@ const DEX = { magic: 0xbeefcafe, caught: 0x08, seen: 0x5c, flags: 0x54, seenList
 const DEX_SIZE = DEX.seen + DEX.flags * DEX.seenLists;
 
 export function pokedexReader(ctx: SessionContext, version: GameVersion): Pokedex {
+  const t = texts[ctx.locale];
   const read = (): { caught: Set<number>; seen: Set<number> } | Unavailable => {
     const view = ctx.memory();
-    if (!view) return unavailable(NO_MEMORY);
+    if (!view) return unavailable(t.noMemory);
     const save = saveAt(view, version);
     const at = save === null ? null : save + program.save.pokedex;
     const data = at !== null && view.u32(at) === DEX.magic ? view.bytes(at, DEX_SIZE) : null;
-    if (!data) return unavailable('No se encuentra la Pokédex en la partida');
+    if (!data) return unavailable(t.noDex);
     const list = (from: number) => Array.from({ length: MAX_SPECIES_GEN5 }, (_, i) => i + 1).filter((s) => data[from + ((s - 1) >> 3)] & (1 << ((s - 1) & 7)));
     const caught = new Set(list(DEX.caught));
     const seen = new Set(Array.from({ length: DEX.seenLists }, (_, i) => list(DEX.seen + i * DEX.flags)).flat());
-    return [...caught].every((s) => seen.has(s)) ? { caught, seen } : unavailable('La Pokédex de la partida no cuadra');
+    return [...caught].every((s) => seen.has(s)) ? { caught, seen } : unavailable(t.dexMismatch);
   };
   const part = (which: 'caught' | 'seen') => {
     const dex = read();

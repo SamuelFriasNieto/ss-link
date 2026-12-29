@@ -1,0 +1,12 @@
+diff --git a/src/common/file_util.cpp b/src/common/file_util.cpp
+index 0fb50ed..93a0653 100644
+--- a/src/common/file_util.cpp
++++ b/src/common/file_util.cpp
+@@ -47,6 +47,7 @@ typedef struct _stat64 file_stat_t;
+ #define fstat _fstat64
+ #elif defined(HAVE_LIBRETRO)
+ typedef struct _stat64 file_stat_t;
++#define fstat _fstat64 // ss-link: the fstat of MinGW rejects files of 2 GiB and up
+ #else
+ typedef struct stat file_stat_t;
+ #endif

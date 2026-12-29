@@ -21,7 +21,7 @@ function setup({ place = true, pokedex, all }: { all?: () => Promise<WildArea[] 
   const dex = typeof pokedex === 'object' ? { ...pokedex } : null;
   if (pokedex === 'unavailable') capabilities.provide(POKEDEX, { caught: () => unavailable('sin partida'), seen: () => unavailable('sin partida') }, 'engine');
   else if (dex) capabilities.provide(POKEDEX, { caught: () => new Set(dex.caught), seen: () => new Set(dex.seen) }, 'engine');
-  const ctx: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
   const active = wildPanelLogic.activate(ctx);
   const frames = async (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', i + 1);

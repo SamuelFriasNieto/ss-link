@@ -1,13 +1,21 @@
 // La página de verdad, montada en el documento de mentira de jsdom.
 import { readFileSync } from 'node:fs';
 
-/** Pone la página en `document`, sin ejecutar sus programas, y dice qué selector encuentra. */
-export function mountPage(): void {
-  const page = new DOMParser().parseFromString(readFileSync('src/index.html', 'utf8'), 'text/html');
+/** La página de cada idioma. */
+export const PAGES = { en: 'src/index.html', es: 'src/es/index.html' } as const;
+export type Lang = keyof typeof PAGES;
+export const LANGS = Object.keys(PAGES) as Lang[];
+
+export const readPage = (lang: Lang): Document => new DOMParser().parseFromString(readFileSync(PAGES[lang], 'utf8'), 'text/html');
+
+/** Pone la página en `document`, sin ejecutar sus programas. */
+export function mountPage(lang: Lang = 'en'): void {
+  const page = readPage(lang);
   for (const s of page.querySelectorAll('script')) s.remove();
   document.head.replaceChildren(...Array.from(page.head.childNodes));
   document.body.replaceChildren(...Array.from(page.body.childNodes));
   const root = document.documentElement;
+  root.lang = page.documentElement.lang;
   root.className = '';
   for (const k of Object.keys(root.dataset)) delete root.dataset[k];
   root.dataset.theme = 'night';

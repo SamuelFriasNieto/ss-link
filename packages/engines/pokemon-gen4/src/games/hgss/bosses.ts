@@ -1,17 +1,16 @@
 // Los jefes de HeartGold/SoulSilver y lo que el juego hace al vencerlos (ADR 0030 y 0053). Es dato del juego, igual en
-// todas sus versiones: sale de los guiones de github.com/pret/pokeheartgold (los nombres de cada número van al lado) y se
-// contrastó con lo que hace LinkCable. Va en el orden de la historia, que es en el que se dan.
+// todas sus versiones: sale de los guiones de github.com/pret/pokeheartgold (los nombres de cada número van al lado).
+// Va en el orden de la historia, que es en el que se dan.
 
-import type { Boss } from '../../story/bosses';
+import type { BossTable } from '../../story/bosses';
 
 // prettier-ignore
-export const BOSSES: readonly Boss[] = [
+export const BOSSES: readonly BossTable[] = [
   {
     key: 'gym-falkner',
-    name: 'Pegaso',
     ready: [{ var: 16648 /* SCENE_ELMS_LAB: Elm ya tiene el Huevo Misterioso */, min: 4 }],
-    badge: { bit: 0, name: 'Medalla Céfiro' },
-    tm: { item: 378, flag: 115, name: 'MT51' },
+    badge: { bit: 0, name: 'zephyr' },
+    tm: { item: 378, flag: 115 /* MT51 */ },
     gym: [29 /* BIRD_KEEPER_GS_ROD */, 50 /* BIRD_KEEPER_GS_ABE */],
     set: [402 /* FLAG_UNK_192 */, 244 /* FLAG_UNK_0F4 */, 403 /* FLAG_HIDE_WIFI_CLUB_CLOSED_LADY */],
     clear: [741 /* FLAG_HIDE_NEW_BARK_FRIENDS_ROOM_FRIEND */],
@@ -20,7 +19,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'rocket-well',
-    name: 'Protón en el Pozo Slowpoke',
     done: { flag: 123 /* BEAT_AZALEA_ROCKETS */ },
     ready: [{ var: 16512 /* UNK_4080 */, min: 1 }],
     set: [123 /* BEAT_AZALEA_ROCKETS */, 415 /* UNK_19F: quien corta el paso al pozo */, 119 /* UNK_077: César ya fue al pozo */, 425 /* UNK_1A9 */, 426 /* UNK_1AA */, 469 /* UNK_1D5 */, 428 /* UNK_1AC */],
@@ -30,15 +28,13 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-bugsy',
-    name: 'Antón',
-    badge: { bit: 1, name: 'Medalla Colmena' },
-    tm: { item: 416, flag: 127, name: 'MT89' },
+    badge: { bit: 1, name: 'hive' },
+    tm: { item: 416, flag: 127 /* MT89 */ },
     gym: [68 /* BUG_CATCHER_AL */, 67 /* BUG_CATCHER_BENNY */, 69 /* BUG_CATCHER_JOSH */, 10 /* TWINS_AMY_AND_MIMI */],
     awayFrom: [],
   },
   {
     key: 'rival-azalea',
-    name: 'vuestro rival en Pueblo Azalea',
     done: { var: 16501 /* UNK_4075 */, min: 2 },
     ready: [{ var: 16501 /* UNK_4075 */, min: 1 }],
     vars: [[16501 /* UNK_4075 */, 2]],
@@ -46,9 +42,8 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-whitney',
-    name: 'Blanca',
-    badge: { bit: 2, name: 'Medalla Planicie' },
-    tm: { item: 372, flag: 133, name: 'MT45' },
+    badge: { bit: 2, name: 'plain' },
+    tm: { item: 372, flag: 133 /* MT45 */ },
     gym: [22 /* LASS_CARRIE */, 71 /* LASS_CATHY */, 5 /* BEAUTY_VICTORIA */, 70 /* BEAUTY_SAMANTHA */],
     set: [548 /* FLAG_HIDE_PARK_SOUTH_GATE_POKEATHLON_ENTHUSIASTS_LOCKED */, 2456 /* FLAG_UNK_998 */],
     clear: [547 /* FLAG_HIDE_PARK_SOUTH_GATE_POKEATHLON_ENTHUSIASTS_UNLOCKED */, 132 /* FLAG_UNK_084 */],
@@ -57,7 +52,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'rival-burned-tower',
-    name: 'vuestro rival en la Torre Quemada',
     done: { var: 16550 /* UNK_40A6 */, min: 1 },
     set: [454 /* HIDE_BURNED_TOWER_1F_RIVAL */],
     vars: [[16550 /* UNK_40A6 */, 1]],
@@ -65,18 +59,16 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-morty',
-    name: 'Morti',
-    badge: { bit: 3, name: 'Medalla Niebla' },
-    tm: { item: 357, flag: 166, name: 'MT30' },
+    badge: { bit: 3, name: 'fog' },
+    tm: { item: 357, flag: 166 /* MT30 */ },
     set: [2456 /* FLAG_UNK_998 */],
     add: [16692 /* VAR_MIDGAME_BADGES */],
     awayFrom: [],
   },
   {
     key: 'gym-chuck',
-    name: 'Aníbal',
-    badge: { bit: 4, name: 'Medalla Tormenta' },
-    tm: { item: 328, flag: 186, name: 'MT01' },
+    badge: { bit: 4, name: 'storm' },
+    tm: { item: 328, flag: 186 /* MT01 */ },
     gym: [156 /* BLACK_BELT_YOSHI */, 157 /* BLACK_BELT_LAO */, 251 /* BLACK_BELT_NOB */, 159 /* BLACK_BELT_LUNG */],
     vars: [[16662, 1] /* VAR_UNK_4116 */],
     add: [16692 /* VAR_MIDGAME_BADGES */],
@@ -85,16 +77,14 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-jasmine',
-    name: 'Yasmina',
-    badge: { bit: 5, name: 'Medalla Mineral' },
-    tm: { item: 350, flag: 194, name: 'MT23' },
+    badge: { bit: 5, name: 'mineral' },
+    tm: { item: 350, flag: 194 /* MT23 */ },
     add: [16692 /* VAR_MIDGAME_BADGES */],
     then: { if: [16692, 3], set: [16503, 1] } /* VAR_MIDGAME_BADGES == 3 → VAR_SCENE_ROCKET_TAKEOVER */,
     awayFrom: [],
   },
   {
     key: 'rocket-hideout',
-    name: 'Atenea en la guarida de Pueblo Caoba',
     done: { var: 16556 /* UNK_40AC */, min: 9 },
     ready: [{ var: 16552 /* UNK_40A8 */, min: 1 }],
     set: [504 /* HIDE_MAHOGANY_SHOP_LANCE */, 486 /* HIDE_ROCKET_HIDEOUT_B3F_LANCE */, 509 /* HIDE_ROCKET_HIDEOUT_B3F_RIVAL */, 640 /* HIDE_ROCKET_HIDEOUT_B3F_GIOVANNI */, 500 /* HIDE_ROCKET_HIDEOUT_B3F_PETREL */, 586 /* HIDE_ROCKET_HIDEOUT_B3F_MURKROW_1 */, 588 /* HIDE_ROCKET_HIDEOUT_B3F_MURKROW_2 */, 587 /* HIDE_ROCKET_HIDEOUT_B2F_MURKROW_1 */, 589 /* HIDE_ROCKET_HIDEOUT_B2F_MURKROW_2 */, 594 /* HIDE_ROCKET_HIDEOUT_B2F_MURKROW_3 */, 211 /* UNK_0D3 */, 499 /* HIDE_ROCKET_HIDEOUT_B2F_ARIANA */, 498 /* HIDE_MAHOGANY_SHOP_SHADY_SALESMAN */, 488 /* UNK_1E8 */, 2456 /* UNK_998 */],
@@ -104,9 +94,8 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-pryce',
-    name: 'Fredo',
-    badge: { bit: 6, name: 'Medalla Glaciar' },
-    tm: { item: 334, flag: 210, name: 'MT07' },
+    badge: { bit: 6, name: 'glacier' },
+    tm: { item: 334, flag: 210 /* MT07 */ },
     gym: [482 /* BOARDER_DEANDRE */, 484 /* BOARDER_GERARDO */, 481 /* SKIER_JILL */, 480 /* SKIER_DIANA */, 483 /* BOARDER_PATTON */],
     add: [16692 /* VAR_MIDGAME_BADGES */],
     then: { if: [16692, 3], set: [16503, 1] } /* VAR_MIDGAME_BADGES == 3 → VAR_SCENE_ROCKET_TAKEOVER */,
@@ -114,14 +103,12 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'rival-goldenrod-tunnel',
-    name: 'vuestro rival en el Túnel Trigal',
     done: { var: 16544 /* UNK_40A0 */, min: 1 },
     vars: [[16544 /* UNK_40A0 */, 1]],
     awayFrom: [201 /* GOLDENROD_TUNNEL_B2F */],
   },
   {
     key: 'rocket-radio-tower',
-    name: 'Atlas en la Torre Radio',
     done: { var: 16503 /* SCENE_ROCKET_TAKEOVER */, min: 5 },
     ready: [{ var: 16503 /* SCENE_ROCKET_TAKEOVER */, min: 4 }],
     steps: [
@@ -129,12 +116,12 @@ export const BOSSES: readonly Boss[] = [
         unless: { var: 16615 /* UNK_40E7 */, min: 2 },
         clear: [567 /* HIDE_UNDERGROUND_KIMONO_GIRL */],
         vars: [[16615 /* UNK_40E7 */, 2]],
-        items: [{ item: 476 /* BASEMENT_KEY */, name: 'la Llave Sótano' }],
+        items: [{ item: 476 /* BASEMENT_KEY */, name: 'basementKey' }],
       },
       {
         unless: { flag: 449 /* UNK_1C1: el director ya no está en el almacén */ },
         set: [449 /* UNK_1C1 */],
-        items: [{ item: 475 /* CARD_KEY */, name: 'la Llave Magnética' }],
+        items: [{ item: 475 /* CARD_KEY */, name: 'cardKey' }],
       },
     ],
     set: [198 /* BEAT_RADIO_TOWER_ROCKETS */, 711 /* HIDE_RADIO_TOWER_5F_PETREL_REVEALED */, 512 /* HIDE_BLACKTHORN_GYM_GUARD_INFRONT */, 2456 /* UNK_998 */, 2429 /* UNK_97D */],
@@ -144,21 +131,20 @@ export const BOSSES: readonly Boss[] = [
     editions: {
       hg: {
         set: [147 /* UNK_093 */],
-        items: [{ item: 483 /* RAINBOW_WING */, name: 'el Ala Arcoíris' }],
+        items: [{ item: 483 /* RAINBOW_WING */, name: 'rainbowWing' }],
       },
       ss: {
         set: [148 /* UNK_094 */],
-        items: [{ item: 482 /* SILVER_WING */, name: 'el Ala Plateada' }],
+        items: [{ item: 482 /* SILVER_WING */, name: 'silverWing' }],
       },
     },
     awayFrom: [112 /* GOLDENROD_RADIO_TOWER_1F */, 186 /* GOLDENROD_RADIO_TOWER_2F */, 187 /* GOLDENROD_RADIO_TOWER_3F */, 188 /* GOLDENROD_RADIO_TOWER_4F */, 189 /* GOLDENROD_RADIO_TOWER_5F */, 190 /* GOLDENROD_RADIO_TOWER_OBSERVATION_DECK */, 447 /* GOLDENROD_RADIO_TOWER_ELEVATOR */, 118 /* GOLDENROD_TUNNEL_1F */, 199 /* GOLDENROD_TUNNEL_B1F */],
   },
   {
     key: 'gym-clair',
-    name: 'Débora',
     ready: [{ flag: 198 /* BEAT_RADIO_TOWER_ROCKETS */ }, { var: 16652 /* UNK_410C: en el teatro ya han dado la MO03, Surf */, min: 3 }],
-    badge: { bit: 7, name: 'Medalla Dragón' },
-    tm: { item: 386, flag: 218, name: 'MT59' },
+    badge: { bit: 7, name: 'rising' },
+    tm: { item: 386, flag: 218 /* MT59 */ },
     gym: [110 /* ACE_TRAINER_M_PAULO */, 112 /* ACE_TRAINER_M_CODY */, 111 /* ACE_TRAINER_M_MIKE */, 119 /* ACE_TRAINER_F_FRAN */, 117 /* ACE_TRAINER_F_LOLA */],
     set: [521 /* FLAG_HIDE_VICTORY_ROAD_CLAIR (ya no espera en la guarida) */, 209 /* FLAG_UNK_0D1 */, 514 /* FLAG_HIDE_BLACKTHORN_DEN_GUARD_INFRONT */, 2456 /* FLAG_UNK_998 */, 234 /* FLAG_UNK_0EA */, 741 /* FLAG_HIDE_NEW_BARK_FRIENDS_ROOM_FRIEND */],
     clear: [515 /* FLAG_HIDE_BLACKTHRON_DEN_GUARD_ASIDE */, 422 /* FLAG_HIDE_ELMS_LAB_FRIEND */],
@@ -167,7 +153,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'kimono-girls',
-    name: 'las chicas kimono',
     done: { var: 16652 /* UNK_410C */, min: 6 },
     ready: [{ var: 16652 /* UNK_410C */, min: 4 }],
     set: [572 /* HIDE_DANCE_STUDIO_KIMONO_GIRLS */, 576 /* HIDE_DANCE_STUDIO_LITTLE_GIRL */],
@@ -176,19 +161,18 @@ export const BOSSES: readonly Boss[] = [
       hg: {
         set: [259 /* UNK_103 */],
         clear: [580 /* HIDE_BELL_TOWER_SUMMIT_KIMONO_GIRLS */],
-        items: [{ item: 474 /* CLEAR_BELL */, name: 'la Campana Clara' }],
+        items: [{ item: 474 /* CLEAR_BELL */, name: 'clearBell' }],
       },
       ss: {
         set: [260 /* UNK_104 */],
         clear: [581 /* HIDE_WHIRL_ISLANDS_BOTTOM_KIMONO_GIRLS */],
-        items: [{ item: 503 /* TIDAL_BELL */, name: 'la Campana Oleaje' }],
+        items: [{ item: 503 /* TIDAL_BELL */, name: 'tidalBell' }],
       },
     },
     awayFrom: [86 /* ECRUTEAK_DANCE_THEATER */, 244 /* WHIRL_ISLANDS_B3F_LUGIA_CAVE */, 340 /* BELL_TOWER_ROOF */],
   },
   {
     key: 'rival-victory-road',
-    name: 'vuestro rival en la Calle Victoria',
     done: { var: 16581 /* UNK_40C5 */, min: 1 },
     set: [522 /* HIDE_VICTORY_ROAD_RIVAL */],
     vars: [[16581 /* UNK_40C5 */, 1]],
@@ -196,10 +180,9 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-lt-surge',
-    name: 'Lt. Surge',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 10, name: 'Medalla Trueno' },
-    tm: { item: 361, flag: 385, name: 'MT34' },
+    badge: { bit: 10, name: 'thunder' },
+    tm: { item: 361, flag: 385 /* MT34 */ },
     gym: [232 /* GUITARIST_VINCENT */, 337 /* GENTLEMAN_GREGORY */, 396 /* JUGGLER_HORTON */],
     set: [794 /* FLAG_HIDE_VERMILION_GYM_STOPS */],
     add: [16693 /* VAR_UNK_4135 */],
@@ -207,10 +190,9 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-sabrina',
-    name: 'Sabrina',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 13, name: 'Medalla Pantano' },
-    tm: { item: 375, flag: 386, name: 'MT48' },
+    badge: { bit: 13, name: 'marsh' },
+    tm: { item: 375, flag: 386 /* MT48 */ },
     gym: [230 /* PSYCHIC_M_FRANKLIN */, 415 /* PSYCHIC_M_JARED */, 368 /* MEDIUM_REBECCA */, 369 /* MEDIUM_DARCY */],
     set: [2456 /* FLAG_UNK_998 */],
     add: [16693 /* VAR_UNK_4135 */],
@@ -218,7 +200,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-misty',
-    name: 'Misty',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
     steps: [
       {
@@ -228,45 +209,41 @@ export const BOSSES: readonly Boss[] = [
         vars: [[16521 /* SCENE_ROUTE_25 */, 1]],
       },
     ],
-    badge: { bit: 9, name: 'Medalla Cascada' },
-    tm: { item: 330, flag: 384, name: 'MT03' },
+    badge: { bit: 9, name: 'cascade' },
+    tm: { item: 330, flag: 384 /* MT03 */ },
     gym: [297 /* SWIMMER_F_DIANA */, 298 /* SWIMMER_F_BRIANA */, 678 /* SWIMMER_F_JOY */, 676 /* SAILOR_PARKER */, 677 /* SAILOR_EDDIE */],
     add: [16693 /* VAR_UNK_4135 */],
     awayFrom: [29 /* ROUTE_25 */],
   },
   {
     key: 'gym-erika',
-    name: 'Erika',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 11, name: 'Medalla Arcoíris' },
-    tm: { item: 346, flag: 292, name: 'MT19' },
+    badge: { bit: 11, name: 'rainbow' },
+    tm: { item: 346, flag: 292 /* MT19 */ },
     gym: [326 /* TWINS_JO_AND_ZOE */, 356 /* LASS_MICHELLE */, 336 /* PICNICKER_TANYA */, 346 /* BEAUTY_JULIA */],
     add: [16693 /* VAR_UNK_4135 */],
     awayFrom: [],
   },
   {
     key: 'gym-janine',
-    name: 'Sachiko',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 12, name: 'Medalla Alma' },
-    tm: { item: 411, flag: 301, name: 'MT84' },
+    badge: { bit: 12, name: 'soul' },
+    tm: { item: 411, flag: 301 /* MT84 */ },
     gym: [83 /* PICNICKER_CINDY */, 84 /* CAMPER_BARRY */, 136 /* LASS_LINDA */, 183 /* LASS_ALICE */],
     add: [16693 /* VAR_UNK_4135 */],
     awayFrom: [],
   },
   {
     key: 'gym-brock',
-    name: 'Brock',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 8, name: 'Medalla Roca' },
-    tm: { item: 407, flag: 383, name: 'MT80' },
+    badge: { bit: 8, name: 'boulder' },
+    tm: { item: 407, flag: 383 /* MT80 */ },
     gym: [308 /* CAMPER_JERRY */, 685 /* HIKER_EDWIN */],
     add: [16693 /* VAR_UNK_4135 */],
     awayFrom: [],
   },
   {
     key: 'rival-mt-moon',
-    name: 'vuestro rival en el Mt. Moon',
     done: { var: 16629 /* UNK_40F5 */, min: 1 },
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
     set: [604 /* UNK_25C */, 227 /* UNK_0E3 */],
@@ -276,10 +253,9 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-blaine',
-    name: 'Blaine',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 14, name: 'Medalla Volcán' },
-    tm: { item: 377, flag: 381, name: 'MT50' },
+    badge: { bit: 14, name: 'volcano' },
+    tm: { item: 377, flag: 381 /* MT50 */ },
     set: [613 /* FLAG_UNK_265 */, 665 /* FLAG_HIDE_ROUTE_19_WORKMEN_CLOSED */, 319 /* FLAG_UNK_13F */, 320 /* FLAG_UNK_140 */, 316 /* FLAG_UNK_13C */],
     clear: [666 /* FLAG_HIDE_ROUTE_19_WORKMEN_OPEN */],
     add: [16693 /* VAR_UNK_4135 */],
@@ -287,10 +263,9 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-blue',
-    name: 'Azul',
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
-    badge: { bit: 15, name: 'Medalla Tierra' },
-    tm: { item: 419, flag: 382, name: 'MT92' },
+    badge: { bit: 15, name: 'earth' },
+    tm: { item: 419, flag: 382 /* MT92 */ },
     gym: [681 /* ACE_TRAINER_M_ARABELLA */, 683 /* ACE_TRAINER_F_SALMA */, 682 /* ACE_TRAINER_M_BONITA */, 684 /* DOUBLE_TEAM_ELAN_AND_IDA */],
     set: [2456 /* FLAG_UNK_998 */, 2431 /* FLAG_UNK_97F */, 783 /* FLAG_HIDE_CERULEAN_CITY_MAN_OUTSIDE_CAVE */],
     clear: [663 /* FLAG_HIDE_ROUTE_10_ZAPDOS */],
@@ -300,7 +275,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'red',
-    name: 'Rojo',
     done: { var: 16637 /* UNK_40FD */, min: 1 },
     ready: [{ flag: 2404 /* GAME_CLEAR */ }],
     set: [607 /* UNK_25F */],

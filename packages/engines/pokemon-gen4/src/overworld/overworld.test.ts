@@ -21,7 +21,7 @@ const start = (slots?: number, options?: ConstructorParameters<typeof FakeGame>[
   ports.set(MEMORY, game.memory);
   const monLook = new FollowerLook({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
   const surf = new SurfMount({ memory: game.memory, region: 'main', fieldCode: async () => game.fieldOverlay });
-  const overworld = createOverworld({ ports }, program, { monLook, surf });
+  const overworld = createOverworld({ locale: 'es', ports }, program, { monLook, surf });
   /** Pasan `frames` fotogramas con esos amigos en la sala. Devuelve a quién se ve al final. */
   const play = (frames: number, friends: Record<string, Actor> = {}) => {
     let seen: string[] = [];
@@ -501,7 +501,7 @@ describe('show: el Pokémon que sigue a cada amigo (ADR 0049)', () => {
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
     const look = { keep: vi.fn(() => null) };
-    const overworld = createOverworld({ ports }, hgss, { monLook: look });
+    const overworld = createOverworld({ locale: 'es', ports }, hgss, { monLook: look });
     overworld.show(new Map([['ana', ana]]));
     expect(look.keep).not.toHaveBeenCalled();
     overworld.show(new Map([['ana', withMon]]));
@@ -832,7 +832,7 @@ describe('si algo no cuadra, no se escribe nada', () => {
   });
 
   test('sin memoria no está disponible', () => {
-    const overworld = createOverworld({ ports: new PortRegistry() }, hgss);
+    const overworld = createOverworld({ locale: 'es', ports: new PortRegistry() }, hgss);
     expect(isUnavailable(overworld.self())).toBe(true);
     expect(overworld.show(new Map([['ana', ana]]))).toEqual([]);
   });
@@ -845,7 +845,7 @@ test('al hablar se queda mirando al jugador aunque se mueva en remoto y al irse 
   ports.set(MEMORY, game.memory);
   let active = false;
   const talk = { current: () => active ? game.friends[0]?.id ?? null : null, cancel: vi.fn(() => { active = false; }), peer: null as string | null };
-  const map = createOverworld({ ports }, hgss, { talk });
+  const map = createOverworld({ locale: 'es', ports }, hgss, { talk });
   const play = (name: string, actor: Actor) => {
     for (let i = 0; i < 20; i++) {
       map.show(new Map([[name, actor]]));

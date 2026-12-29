@@ -21,14 +21,14 @@ export const SPLIT = { min: 25, max: 75 } as const;
 export const SIZE = { min: 50, max: 100 } as const;
 
 export const PRESETS = [
-  { id: 'stacked', label: 'Apiladas', direction: 'stacked', split: 50, swapped: false },
-  { id: 'stacked-top', label: 'Apiladas, arriba mayor', direction: 'stacked', split: 65, swapped: false },
-  { id: 'stacked-touch', label: 'Apiladas, táctil mayor', direction: 'stacked', split: 35, swapped: false },
-  { id: 'side', label: 'Lado a lado', direction: 'side', split: 50, swapped: false },
-  { id: 'side-top', label: 'Lado a lado, arriba mayor', direction: 'side', split: 65, swapped: false },
-  { id: 'side-touch', label: 'Lado a lado, táctil mayor', direction: 'side', split: 35, swapped: false },
-  { id: 'side-swapped', label: 'Lado a lado, táctil a la izquierda', direction: 'side', split: 50, swapped: true },
-] as const satisfies readonly (Arrangement & { id: string; label: string })[];
+  { id: 'stacked', direction: 'stacked', split: 50, swapped: false },
+  { id: 'stacked-top', direction: 'stacked', split: 65, swapped: false },
+  { id: 'stacked-touch', direction: 'stacked', split: 35, swapped: false },
+  { id: 'side', direction: 'side', split: 50, swapped: false },
+  { id: 'side-top', direction: 'side', split: 65, swapped: false },
+  { id: 'side-touch', direction: 'side', split: 35, swapped: false },
+  { id: 'side-swapped', direction: 'side', split: 50, swapped: true },
+] as const satisfies readonly (Arrangement & { id: string })[];
 
 export type PresetId = (typeof PRESETS)[number]['id'];
 

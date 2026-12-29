@@ -2,8 +2,9 @@
 import type { CapabilityRegistry } from './capabilities';
 import type { EventBus } from './events';
 import type { Disposable, Key } from './keys';
+import type { Locale } from './locale';
 import type { MemoryPart, MemoryRegion, MemoryView } from './memory';
-import type { PortRegistry } from './ports';
+import type { PortRegistry, RomReader } from './ports';
 
 export interface RomHeader {
   title: string;
@@ -50,6 +51,8 @@ export type CoreEvents = {
 export interface SessionContext {
   rom: RomInfo;
   match: EngineMatch | null;
+  /** El idioma de los textos para el jugador: avisos y motivos (ADR 0075). No cambia durante la sesión. */
+  locale: Locale;
   capabilities: CapabilityRegistry;
   ports: PortRegistry;
   events: EventBus<CoreEvents>;
@@ -98,11 +101,21 @@ export interface SystemPlugin {
   name: string;
   /** Extensiones de archivo en minúsculas, con punto. */
   extensions: string[];
+  /** Una región puede tener huecos: leer un trozo que el juego no usa da null, y leerla entera también (ADR 0074). */
   memoryMap: MemoryRegion[];
   /** Sus pantallas, empezando por la principal. Cómo se colocan lo decide la app. */
   screens: ScreenArea[];
-  readHeader(rom: Uint8Array): RomHeader | null;
-  /** Null si no se reconoce cómo genera el sonido este juego. Sin este método, la consola no lo permite. */
+  /** Tiene un joystick, aparte de la cruceta (ADR 0076). Sin él, el del mando hace de cruceta. */
+  stick?: boolean;
+  /**
+   * Null si no es una ROM de esta consola. Si lo es pero no se puede jugar (está cifrada), falla con un mensaje para el
+   * jugador, en el idioma `locale`: aún no hay sesión de la que leerlo (ADR 0074 y 0075). Lee solo los bytes de la cabecera: el archivo puede ocupar 2 GB (ADR 0072).
+   */
+  readHeader(rom: RomReader, locale: Locale): Promise<RomHeader | null>;
+  /**
+   * Null si no se reconoce cómo genera el sonido este juego. Sin este método, la consola no lo permite, y la app no lee
+   * la ROM entera: solo hace falta para aplicar estos cambios (ADR 0072).
+   */
   soundPacing?(rom: Uint8Array): SoundPacing | null;
 }
 

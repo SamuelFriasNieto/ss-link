@@ -76,7 +76,7 @@ export function drawBubble(c: CanvasRenderingContext2D, k: number, game: Game, s
 }
 
 /** En la partida de Leo, la flecha encima de Ana y la etiqueta que dice a cuánto está. `z`: píxeles del lienzo por píxel de la página. */
-export function drawFollow(c: CanvasRenderingContext2D, k: number, z: number, game: Game, aboveBubble: boolean): void {
+export function drawFollow(c: CanvasRenderingContext2D, k: number, z: number, game: Game, text: string, aboveBubble: boolean): void {
   const [x, y] = PLAYERS[game].leo.ana;
   const s = 5 * k;
   c.save();
@@ -95,7 +95,6 @@ export function drawFollow(c: CanvasRenderingContext2D, k: number, z: number, ga
   c.stroke();
   c.restore();
 
-  const text = 'Ana · 2 casillas';
   c.font = `${13 * z}px Figtree, sans-serif`;
   c.textAlign = 'left';
   c.textBaseline = 'middle';

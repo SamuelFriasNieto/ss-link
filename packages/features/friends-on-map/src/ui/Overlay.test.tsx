@@ -18,7 +18,7 @@ function setup() {
   let cb: (m: FriendsOnMapMsg | FriendsOnMapRequest) => void = () => {};
   const asked: unknown[] = [];
   const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: (m) => void asked.push(m), on: (c) => ((cb = c), { dispose() {} }) };
-  const view = render(<FriendsOnMapOverlay channel={channel} screens={[top]} width={600} height={400} />);
+  const view = render(<FriendsOnMapOverlay locale="es" channel={channel} screens={[top]} width={600} height={400} />);
   return { asked, view, send: (m: FriendsOnMapMsg) => act(() => cb(m)) };
 }
 
@@ -34,7 +34,7 @@ describe('FriendsOnMapOverlay: lo que se dibuja encima del juego (ADR 0048)', ()
 
   test('mientras el hueco del juego no tiene tamaño (la ventana aún no se ve), no hay lienzo: uno de 0 px no se puede copiar', () => {
     const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: () => {}, on: () => ({ dispose() {} }) };
-    const view = render(<FriendsOnMapOverlay channel={channel} screens={[top]} width={0} height={400} />);
+    const view = render(<FriendsOnMapOverlay locale="es" channel={channel} screens={[top]} width={0} height={400} />);
     expect(view.container.querySelector('canvas')).toBeNull();
   });
 

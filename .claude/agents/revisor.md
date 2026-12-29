@@ -19,6 +19,8 @@ El mensaje que te lanza incluye `base=<…> tree=<…> round=<n> report=<ruta>`.
 
 Solo lectura: no modifiques el repositorio, el índice ni las ramas. Lo único que escribes es tu informe.
 
+**No corras `pnpm ready` ni tandas de pruebas con el juego**: las corre a la vez quien hace el cambio, y dos tandas se frenan entre sí. Si un hallazgo depende de una prueba, corre solo esa y una vez; si aun así no queda claro, escríbelo como «sin confirmar».
+
 ## Qué comprobar
 
 - **Corrección**: errores de lógica, casos límite, valores nulos, datos de entrada inesperados (ROMs desconocidas, memoria vacía, punteros fuera de rango, mensajes corruptos), fugas de recursos.

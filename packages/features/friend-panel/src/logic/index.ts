@@ -23,10 +23,11 @@ import {
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
   type LearnsetRequest,
-  type Generation,
   type WirePartyMon,
 } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg, FriendView } from '../messages';
+import { texts } from '../texts';
+import type { Texts } from '../texts/es';
 import { Challenges } from './challenge/challenges';
 import { CHALLENGE_CHANNEL } from './challenge/wire';
 import { DuoBattles } from './duo/battles';
@@ -44,19 +45,24 @@ const DUO_EVERY_FRAMES = 30;
 /** En cuál de ellos: así no coincide con los demás paneles (ver `apps/desktop/CLAUDE.md`). */
 const DUO_AT = 22;
 
-const UNREADABLE = 'Ha enviado datos que no se entienden';
+/** En vez del estado de un amigo, que ha mandado algo que no se entiende. */
+const UNREADABLE = Symbol('unreadable');
 /** El nombre del sitio de un mapa que se está leyendo de la ROM (#135). */
 const ASKING = Symbol('asking');
 /** Cuántas lecturas se espera como mucho al nombre del sitio de un mapa nuevo antes de mandar sin él (~1 s). */
 const WAIT_PLACE = 6;
 
-/** Por qué no se puede trabajar con ese jugador, o null si se puede (ADR 0013). */
-function incompatibility(peer: RoomPeer): string | null {
+/**
+ * Por qué no se puede trabajar con ese jugador, o null si se puede (ADR 0013). Hay un motor por generación (ADR 0008): si el
+ * suyo no es `engineId`, el propio, juega a otra. Si falta alguno de los dos, solo se sabe por su equipo.
+ */
+function incompatibility(peer: RoomPeer, engineId: string | undefined, t: Texts['reasons']): string | null {
   const game = peer.game;
-  if (!game) return 'Sin juego cargado';
-  if (!game.features.includes(FRIEND_PANEL_ID)) return 'Su app no tiene el panel de amigos';
-  if (game.familyId === null || game.familyId !== pokemonFamily.id) return 'Juega a un juego de otra familia';
-  if (game.familyWire !== WIRE_PROTOCOL) return `Usa otro formato de datos de Pokémon (versión ${game.familyWire ?? 'desconocida'})`;
+  if (!game) return t.noGame;
+  if (game.familyId === pokemonFamily.id && engineId && game.engineId && game.engineId !== engineId) return t.otherGeneration;
+  if (!game.features.includes(FRIEND_PANEL_ID)) return t.noPanel;
+  if (game.familyId === null || game.familyId !== pokemonFamily.id) return t.otherFamily;
+  if (game.familyWire !== WIRE_PROTOCOL) return t.otherWire(game.familyWire);
   return null;
 }
 
@@ -67,8 +73,9 @@ function incompatibility(peer: RoomPeer): string | null {
 const playsAnother = (peer: RoomPeer, gameId: string | undefined): boolean =>
   !!gameId && !!peer.game?.versionId && peer.game.versionId.replace(/-[^-]+$/, '') !== gameId;
 
-/** Lo mismo, por su equipo: también de los juegos sin versión reconocida, que son otros seguro si es de otra generación. */
-const ofAnotherGeneration = ({ party, party5 }: FriendState, mine: Generation): boolean => (mine === 5 ? !!party?.length : !!party5?.length);
+/** Si su equipo es de otra generación: así se sabe de los juegos que ningún motor reconoce. */
+const ofAnotherGeneration = ({ party, party5, party6 }: FriendState, mine: ReturnType<typeof generationOf>): boolean =>
+  (mine !== 4 && !!party?.length) || (mine !== 5 && !!party5?.length) || (mine !== 6 && party6 !== undefined);
 
 export const friendPanelLogic: FeaturePlugin = {
   kind: 'feature',
@@ -77,12 +84,16 @@ export const friendPanelLogic: FeaturePlugin = {
   requires: [], // muestra los motivos en vez de desactivarse
   requiresPorts: [UI_BRIDGE, NETWORK],
   activate(ctx) {
+    const { locale } = ctx;
+    const t = texts[locale];
+    const incompatible = (peer: RoomPeer) => incompatibility(peer, ctx.match?.engineId, t.reasons);
     const ui = ctx.ports.get(UI_BRIDGE)!.channel<FriendPanelMessage>(FRIEND_PANEL_ID);
     const net = ctx.ports.get(NETWORK)!;
     const channel = net.channel(FRIEND_PANEL_ID);
     const duoChannel = net.channel(DUO_CHANNEL);
     const notify = (notice: string) => ui.post({ notice });
     const duo = new Duo({
+      locale,
       notify,
       story: () => {
         const story = ctx.capabilities.get(STORY);
@@ -110,6 +121,7 @@ export const friendPanelLogic: FeaturePlugin = {
     const soloSettings = () => (duo.paired === null ? null : duo.paired ? duo.settings : solo.settings);
     let challenges: Challenges | null = null;
     const battles = new DuoBattles({
+      locale,
       reserved: () => challenges?.reserved() ?? false,
       settings: () => duo.settings,
       solo: soloSettings,
@@ -134,8 +146,9 @@ export const friendPanelLogic: FeaturePlugin = {
     const challengeChannel = net.channel(CHALLENGE_CHANNEL);
     if (!isUnavailable(player)) {
       challenges = new Challenges({
+        locale,
         game: player,
-        name: id => net.peers().find(p => p.id === id)?.name ?? 'otro jugador',
+        name: id => net.peers().find(p => p.id === id)?.name ?? t.otherPlayer,
         send: (to, msg) => challengeChannel.send(to, msg),
         duoBusy: () => battles.occupied(),
         now: Date.now,
@@ -159,7 +172,7 @@ export const friendPanelLogic: FeaturePlugin = {
       return undefined;
     };
     const challengePeers = (peers: RoomPeer[]) => challenges?.peers(
-      peers.filter(p => incompatibility(p) === null).map(p => ({ id: p.id, game: JSON.stringify(p.game) })),
+      peers.filter(p => incompatible(p) === null).map(p => ({ id: p.id, game: JSON.stringify(p.game) })),
     );
 
     let mine: FriendState | null = null;
@@ -210,32 +223,45 @@ export const friendPanelLogic: FeaturePlugin = {
             .slice(0, WIRE_PARTY_MAX)
             .map((m) => parseWirePartyMon(toWirePartyMon(m)))
             .filter((m): m is WirePartyMon => m !== null);
-      const gen5 = mons?.some((m) => m.generation === 5);
+      const gen = mons?.[0]?.generation ?? (mons?.length === 0 && generation === 6 ? 6 : 4);
       return {
         v: FRIEND_STATE_VERSION,
         position: isUnavailable(position) ? null : { protocol: WIRE_PROTOCOL, world: position.world, mapId: position.mapId, x: position.x, y: position.y },
-        party: gen5 ? null : mons,
-        ...(mons && gen5 ? { party5: mons } : {}),
+        party: gen === 4 ? mons : null,
+        ...(mons && gen === 5 ? { party5: mons } : {}),
+        ...(mons && gen === 6 ? { party6: mons } : {}),
         ...(place === null ? {} : { place }),
       };
     };
 
     const generation = generationOf(ctx.rom);
-    const view = (peer: RoomPeer): FriendView => {
-      const incompatible = incompatibility(peer);
-      // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
-      const pair = incompatible === null ? duo.view(peer.id) : null;
+    /** Con él solo sirve el chat (#364): lo dice su anuncio o, si le falta el motor, su equipo. */
+    const onlyChat = (peer: RoomPeer): boolean => {
+      const why = incompatible(peer);
       const got = received.get(peer.id);
-      const another = playsAnother(peer, ctx.match?.gameId) || (typeof got === 'object' && ofAnotherGeneration(got, generation));
+      return why === t.reasons.otherGeneration || (why === null && typeof got === 'object' && ofAnotherGeneration(got, generation));
+    };
+    const view = (peer: RoomPeer): FriendView => {
+      const why = incompatible(peer);
+      const got = received.get(peer.id);
+      if (onlyChat(peer))
+        return { id: peer.id, name: peer.name, game: peer.game?.label ?? null, otherGeneration: true, party: { reason: t.reasons.otherGeneration } };
+      // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
+      const pair = why === null ? duo.view(peer.id) : null;
+      const another = playsAnother(peer, ctx.match?.gameId);
       const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(another ? { otherGame: true as const } : {}), ...(pair ? { duo: pair } : {}) };
-      const reason = incompatible ?? (received.has(peer.id) ? null : 'Aún no ha enviado datos');
+      const reason = why ?? (received.has(peer.id) ? null : t.reasons.nothingYet);
       if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
-      if (got === UNREADABLE) return { ...base, party: { reason: UNREADABLE } };
-      return { ...base, ...(got.place ? { place: got.place } : {}), party: got.party5 ?? got.party ?? { reason: 'Su equipo no está disponible' } };
+      if (got === UNREADABLE) return { ...base, party: { reason: t.reasons.unreadable } };
+      return { ...base, ...(got.place ? { place: got.place } : {}), party: got.party6 ?? got.party5 ?? got.party ?? { reason: t.reasons.noParty } };
     };
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
     const publish = () => {
+      // Un diálogo con quien se ha ido, o ya solo tiene el chat, no se queda abierto: no dejaría retar a otro.
+      const canMeet = (id: string) => net.peers().some((p) => p.id === id && !onlyChat(p));
+      if (editing && !canMeet(editing)) editing = null;
+      if (talk?.peer && !canMeet(talk.peer)) talk.cancel();
       const battle = battles.panel();
       const awaits = battles.awaits();
       const pair = duo.panel();
@@ -256,12 +282,10 @@ export const friendPanelLogic: FeaturePlugin = {
     const subs = [
       net.onPeers((peers) => {
         challengePeers(peers);
-        if (editing && !peers.some(p => p.id === editing)) editing = null;
-        if (talk?.peer && !peers.some(p => p.id === talk.peer)) talk.cancel();
         const ids = new Set(peers.map((p) => p.id));
         for (const id of [...received.keys()]) if (!ids.has(id)) received.delete(id);
         for (const peer of peers) {
-          if (incompatibility(peer) !== null) {
+          if (incompatible(peer) !== null) {
             greeted.delete(peer.id); // si luego carga un juego compatible, se le vuelve a mandar
             received.delete(peer.id); // y no se enseñan sus datos viejos con su juego nuevo
             continue;
@@ -271,7 +295,7 @@ export const friendPanelLogic: FeaturePlugin = {
           if (mine) channel.send(peer.id, mine);
         }
         for (const id of [...greeted]) if (!ids.has(id)) greeted.delete(id);
-        duo.peers(peers.filter((p) => incompatibility(p) === null).map(({ id, name }) => ({ id, name })));
+        duo.peers(peers.filter((p) => incompatible(p) === null).map(({ id, name }) => ({ id, name })));
         publish();
       }),
       ui.on((m) => {
@@ -326,6 +350,8 @@ export const friendPanelLogic: FeaturePlugin = {
       battleChannel.on((from, msg) => battles.receive(from, msg)),
       battles.onChange(publish),
       channel.on((from, msg) => {
+        // Lo de otra generación no se guarda: si vuelve a un juego de esta, no debe salir su equipo del otro.
+        if (net.peers().some((p) => p.id === from && incompatible(p) === t.reasons.otherGeneration)) return;
         received.set(from, parseFriendState(msg) ?? UNREADABLE);
         publish();
       }),
@@ -339,7 +365,7 @@ export const friendPanelLogic: FeaturePlugin = {
         if (n % READ_EVERY_FRAMES !== 0) return;
         if ((challenges || talk) && net.peers().length) {
           if (talk && !listening) listening = talk.listen();
-          if (talk?.peer && (challenges?.pending() || !net.peers().some(p => p.id === talk.peer))) talk.cancel();
+          if (talk?.peer && challenges?.pending()) talk.cancel();
           publish();
         }
         const next = readMine();

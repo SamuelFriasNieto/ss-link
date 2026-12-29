@@ -7,7 +7,7 @@
 
 ## Contexto
 
-Como en LinkCable, jugadores con juegos o versiones distintos de la misma familia deben poder compartir sala.
+Los jugadores con juegos o versiones distintos de la misma familia deben poder compartir sala.
 
 ## Decisión
 

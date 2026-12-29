@@ -6,6 +6,7 @@ function setup(opts: { files?: string[]; rememberFails?: boolean } = {}) {
   const loaded: string[] = [];
   const remembered: string[] = [];
   const roms = new RomAccess({
+    locale: () => 'es',
     rememberLastRom: (p) => {
       if (opts.rememberFails) throw new Error('disco lleno');
       remembered.push(p);

@@ -52,7 +52,7 @@ function fakeEngine() {
   return { engine, got, emit: (m: FromEngine) => cbs.get(m.t)?.forEach((cb) => cb(m)) };
 }
 
-const session: FromEngine = { t: 'session', label: 'SoulSilver', level: 'exact', gameCode: 'IPGS', features: [], hello, keepsSound: true, canWiden: false, resolution: { wanted: 1, shown: 1 }, screens: [], savedAt: null, states: { slots: [null, null, null, null], canUndo: false } };
+const session: FromEngine = { t: 'session', label: 'SoulSilver', gameId: 'soul-silver', locale: 'es', level: 'exact', gameCode: 'IPGS', features: [], hello, keepsSound: true, canWiden: false, resolution: { wanted: 1, shown: 1 }, screens: [], stick: false, savedAt: null, states: { slots: [null, null, null, null], canUndo: false } };
 
 describe('linkRoomToEngine', () => {
   test('al arrancar la sesión, anuncia el juego a la sala y pasa al motor quién hay', () => {
@@ -114,4 +114,14 @@ describe('linkRoomToEngine', () => {
     expect(e.got).toEqual([{ t: 'room', peers: [pablo] }]);
     expect(r.sent).toEqual([]);
   });
+});
+
+test('el motor recibe a qué juega cada amigo en su propio idioma, y la sala anuncia el tuyo sin tocar', () => {
+  const r = fakeRoom();
+  const e = fakeEngine();
+  linkRoomToEngine(r.room, e.engine);
+  e.emit({ ...session, locale: 'en' });
+  r.peers([{ ...pablo, game: { ...hello, label: 'Pokémon Edición Plata SoulSilver (España)' } }]);
+  expect(e.got.at(-1)).toMatchObject({ t: 'room', peers: [{ id: 'p1', game: { versionId: 'soul-silver-es', label: 'Pokémon SoulSilver (Spain)' } }] });
+  expect(r.games).toEqual([hello]);
 });

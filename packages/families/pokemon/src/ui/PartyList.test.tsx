@@ -71,7 +71,7 @@ const card = () => within(screen.getByRole('tooltip'));
 
 describe('un equipo', () => {
   test('cada Pokémon es una fila con su mote, su nivel, el objeto que lleva y sus PS, en barra y en número', () => {
-    render(<PartyList mons={[{ ...gator, item: 249 }]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[{ ...gator, item: 249 }]} channel={quiet} />);
     expect(within(cell('Gator')).getByText('Nv. 50')).toBeTruthy();
     expect(within(cell('Gator')).getByText('Carbón').title).toBe('Carbón'); // si no cabe, se lee al pasar el ratón
     expect(within(cell('Gator')).getByText('100/231')).toBeTruthy();
@@ -90,7 +90,7 @@ describe('un equipo', () => {
     [27, 55, 'amarilla'],
     [1, 1, 'verde'], // Shedinja
   ])('con %i de %i PS, la barra es %s', (hp, maxHp, color) => {
-    render(<PartyList mons={[{ ...gator, hp, maxHp }]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[{ ...gator, hp, maxHp }]} channel={quiet} />);
     const bar = screen.getByRole<HTMLMeterElement>('meter');
     expect(bar.optimum).toBe(maxHp);
     expect(bar.value >= bar.high ? 'verde' : bar.value >= bar.low ? 'amarilla' : 'roja').toBe(color);
@@ -98,19 +98,19 @@ describe('un equipo', () => {
 
   test('con una ROM de la 5.ª, el objeto de uno de la 4.ª sigue siendo el suyo', () => {
     const { ch, answer } = channel();
-    render(<PartyList mons={[{ ...gator, item: 137 }, { ...gator, nickname: 'Otro', generation: 5, item: 137 }]} channel={ch} />);
+    render(<PartyList locale="es" mons={[{ ...gator, item: 137 }, { ...gator, nickname: 'Otro', generation: 5, item: 137 }]} channel={ch} />);
     answer({ t: 'names', moves: null, abilities: null, items: null, generation: 5 } as never);
     expect(within(cell('Gator')).getByText('Carta Hierba')).toBeTruthy();
     expect(within(cell('Otro')).getByText('Carta Inicial')).toBeTruthy();
   });
 
   test('sin objeto, o con uno que no se conoce, su sitio queda vacío', () => {
-    render(<PartyList mons={[gator, { ...gator, nickname: 'Otro', item: 9999 }]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[gator, { ...gator, nickname: 'Otro', item: 9999 }]} channel={quiet} />);
     for (const name of ['Gator', 'Otro']) expect(cell(name).querySelector('.mon-item')!.textContent).toBe('');
   });
 
   test('al pasar el ratón sale su tarjeta, con mote, especie y nivel arriba', () => {
-    render(<PartyList mons={[gator]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[gator]} channel={quiet} />);
     hover('Gator');
     expect(card().getByText('Gator')).toBeTruthy();
     expect(card().getByText('Feraligatr, Nv. 50')).toBeTruthy();
@@ -119,7 +119,7 @@ describe('un equipo', () => {
 
   // Al abrir a alguien en la sala, la lista aparece debajo del ratón: el navegador avisa, pero nadie lo ha movido.
   test('si es la lista la que se pone bajo el ratón, la tarjeta espera a que se mueva', () => {
-    render(<PartyList mons={[gator]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[gator]} channel={quiet} />);
     const item = screen.getByRole('listitem');
     fireEvent.mouseMove(document.body, { clientX: 5, clientY: 5 });
     fireEvent.mouseEnter(item, { clientX: 5, clientY: 5 });
@@ -129,7 +129,7 @@ describe('un equipo', () => {
   });
 
   test('al cerrar la tarjeta fija, mover el ratón dentro de la fila no saca la otra', () => {
-    render(<PartyList mons={[gator]} channel={quiet} learnsets={quiet as never} />);
+    render(<PartyList locale="es" mons={[gator]} channel={quiet} learnsets={quiet as never} />);
     const item = screen.getByRole('listitem');
     fireEvent.mouseEnter(item, { clientX: 50, clientY: 50 });
     fireEvent.click(item);
@@ -139,7 +139,7 @@ describe('un equipo', () => {
   });
 
   test('un huevo pone «Huevo», sin nivel, sin objeto, sin PS y sin tarjeta', () => {
-    render(<PartyList mons={[{ ...egg, item: 249 }]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[{ ...egg, item: 249 }]} channel={quiet} />);
     hover('Huevo');
     fireEvent.focus(cell('Huevo'));
     expect(screen.queryByRole('tooltip')).toBeNull();
@@ -148,7 +148,7 @@ describe('un equipo', () => {
   });
 
   test('el equipo de un amigo se ve igual que el propio', () => {
-    render(<PartyList mons={[toWirePartyMon({ ...gator, item: 234 }), toWirePartyMon(egg)]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[toWirePartyMon({ ...gator, item: 234 }), toWirePartyMon(egg)]} channel={quiet} />);
     expect(cell('Huevo')).toBeTruthy();
     expect(within(cell('Gator')).getByText('Restos')).toBeTruthy();
     hover('Gator');
@@ -158,7 +158,7 @@ describe('un equipo', () => {
   test('de un amigo con una versión anterior de la app no hay tarjeta, pero sí qué Pokémon es', () => {
     const old = toWirePartyMon(gator);
     delete old.details;
-    render(<PartyList mons={[old]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[old]} channel={quiet} />);
     hover('Gator');
     expect(screen.queryByRole('tooltip')).toBeNull();
     expect(cell('Gator').title).toBe('Gator (Feraligatr) · Nv. 50 · PS 100/231');
@@ -169,23 +169,23 @@ describe('los tipos', () => {
   const types = (name: string) => Array.from(cell(name).querySelectorAll('.type-tag'), (t) => [t.textContent, t.className]);
 
   test('van en la fila, uno o dos, con su nombre y su color; también los de un amigo, con los de su forma', () => {
-    render(<PartyList mons={[gator, toWirePartyMon({ ...gator, species: 413, form: 1, nickname: 'Arena' })]} channel={quiet} />);
+    render(<PartyList locale="es" mons={[gator, toWirePartyMon({ ...gator, species: 413, form: 1, nickname: 'Arena' })]} channel={quiet} />);
     expect(types('Gator')).toEqual([['Agua', 'type-tag type-water']]);
     expect(types('Arena')).toEqual([['Bicho', 'type-tag type-bug'], ['Tierra', 'type-tag type-ground']]);
   });
 
   test('ni un huevo ni uno sin desvelar los dicen, ni salen si se han ocultado', () => {
-    const { rerender } = render(<PartyList mons={[egg, gator]} channel={quiet} unseen={[1]} />);
+    const { rerender } = render(<PartyList locale="es" mons={[egg, gator]} channel={quiet} unseen={[1]} />);
     expect(document.querySelector('.type-tag')).toBeNull();
-    rerender(<PartyList mons={[gator]} channel={quiet} hidden={['types']} />);
+    rerender(<PartyList locale="es" mons={[gator]} channel={quiet} hidden={['types']} />);
     expect(document.querySelector('.type-tag')).toBeNull();
   });
 });
 
 test('uno debilitado se distingue, salvo si sus PS están ocultos', () => {
-  const { rerender } = render(<PartyList mons={[{ ...gator, hp: 0 }]} channel={quiet} />);
+  const { rerender } = render(<PartyList locale="es" mons={[{ ...gator, hp: 0 }]} channel={quiet} />);
   expect(cell('Gator').className).toContain('fainted');
-  rerender(<PartyList mons={[{ ...gator, hp: 0 }]} channel={quiet} hidden={['hp']} />);
+  rerender(<PartyList locale="es" mons={[{ ...gator, hp: 0 }]} channel={quiet} hidden={['hp']} />);
   expect(cell('Gator').className).not.toContain('fainted');
 });
 
@@ -193,14 +193,14 @@ describe('los nombres de la ROM (ADR 0042)', () => {
   const armed = partyMon({ ...gator, item: 1, moves: [{ id: 33, pp: 35 }], ability: 51 });
   test('al montarse pide los nombres, una vez', () => {
     const { ch, all } = channel();
-    const { rerender } = render(<PartyList mons={[gator]} channel={ch} />);
-    rerender(<PartyList mons={[gator, egg]} channel={ch} />);
+    const { rerender } = render(<PartyList locale="es" mons={[gator]} channel={ch} />);
+    rerender(<PartyList locale="es" mons={[gator, egg]} channel={ch} />);
     expect(all.filter((m) => m.t === 'names')).toEqual([{ t: 'names' }]);
   });
 
   test('el objeto sale con el nombre de la ROM cuando llega', () => {
     const { ch, answer } = channel();
-    render(<PartyList mons={[armed]} channel={ch} />);
+    render(<PartyList locale="es" mons={[armed]} channel={ch} />);
     expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe(itemName(1));
     answer({ t: 'names', moves: null, abilities: null, items: ['', 'Objeto de la ROM'] });
     expect(cell('Gator').querySelector('.mon-item')?.textContent).toBe('Objeto de la ROM');
@@ -208,7 +208,7 @@ describe('los nombres de la ROM (ADR 0042)', () => {
 
   test('la tarjeta usa el nombre de movimiento de la ROM', () => {
     const { ch, answer } = channel();
-    render(<PartyList mons={[armed]} channel={ch} />);
+    render(<PartyList locale="es" mons={[armed]} channel={ch} />);
     const moves = Array.from({ length: 40 }, () => '');
     moves[33] = 'Embestida ROM';
     answer({ t: 'names', moves, abilities: null, items: null });
@@ -220,7 +220,7 @@ describe('los nombres de la ROM (ADR 0042)', () => {
 describe('los sprites (ADR 0035)', () => {
   test('pide los que le faltan, cada uno una vez, y los pinta cuando llegan', () => {
     const { ch, asked, answer } = channel();
-    const { rerender } = render(<PartyList mons={[gator, { ...gator, pid: 9, nickname: 'Otro' }]} channel={ch} />);
+    const { rerender } = render(<PartyList locale="es" mons={[gator, { ...gator, pid: 9, nickname: 'Otro' }]} channel={ch} />);
     expect(asked).toEqual([{ t: 'sprites', looks: [lookOf(gator)] }]); // dos iguales, un sprite
     expect(document.querySelector('canvas')).toBeNull();
 
@@ -232,20 +232,20 @@ describe('los sprites (ADR 0035)', () => {
     expect(cell('Gator').querySelector('canvas')).toBeTruthy();
 
     // El equipo llega otra vez cada poco: ni se vuelve a pedir ni se vuelve a pintar.
-    rerender(<PartyList mons={[{ ...gator, hp: 99 }]} channel={ch} />);
+    rerender(<PartyList locale="es" mons={[{ ...gator, hp: 99 }]} channel={ch} />);
     expect(asked).toHaveLength(1);
     expect(painted).toHaveLength(2);
-    rerender(<PartyList mons={[gator, egg]} channel={ch} />);
+    rerender(<PartyList locale="es" mons={[gator, egg]} channel={ch} />);
     expect(asked[1]).toEqual({ t: 'sprites', looks: [lookOf(egg)] });
   });
 
   // La especie y la forma de un amigo las dice él: guardarlo todo crecería sin límite.
   test('solo guarda los de quien está en el equipo: si vuelve, lo pide otra vez', () => {
     const { ch, asked, answer } = channel();
-    const { rerender } = render(<PartyList mons={[gator]} channel={ch} />);
+    const { rerender } = render(<PartyList locale="es" mons={[gator]} channel={ch} />);
     answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
-    rerender(<PartyList mons={[egg]} channel={ch} />);
-    rerender(<PartyList mons={[gator]} channel={ch} />);
+    rerender(<PartyList locale="es" mons={[egg]} channel={ch} />);
+    rerender(<PartyList locale="es" mons={[gator]} channel={ch} />);
     expect(document.querySelector('canvas')).toBeNull();
     expect(asked.map((r) => r.looks)).toEqual([[lookOf(gator)], [lookOf(egg)], [lookOf(gator)]]);
     answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: image(7) });
@@ -254,7 +254,7 @@ describe('los sprites (ADR 0035)', () => {
 
   test('si no hay sprite, la celda sale igual, sin imagen', () => {
     const { ch, answer } = channel();
-    render(<PartyList mons={[gator]} channel={ch} />);
+    render(<PartyList locale="es" mons={[gator]} channel={ch} />);
     answer({ t: 'sprite', key: spriteKey(lookOf(gator)), sprite: null });
     expect(document.querySelector('canvas')).toBeNull();
     expect(within(cell('Gator')).getByText('Nv. 50')).toBeTruthy();
@@ -262,7 +262,7 @@ describe('los sprites (ADR 0035)', () => {
 
   test('no hace caso de los demás mensajes de la funcionalidad, y al desmontarse deja de escuchar', () => {
     const { ch, answer, listeners } = channel();
-    const { unmount } = render(<PartyList mons={[gator]} channel={ch} />);
+    const { unmount } = render(<PartyList locale="es" mons={[gator]} channel={ch} />);
     answer({ party: { reason: 'x' } });
     expect(document.querySelector('canvas')).toBeNull();
     unmount();
@@ -276,7 +276,7 @@ describe('qué se enseña de cada uno', () => {
   const mons = [first, second];
 
   test('sin nivel, objeto ni PS en `hidden`, la fila no los lleva (las celdas quedan vacías)', () => {
-    const { container } = render(<PartyList mons={mons} channel={quiet} hidden={['level', 'item', 'hp']} />);
+    const { container } = render(<PartyList locale="es" mons={mons} channel={quiet} hidden={['level', 'item', 'hp']} />);
     expect(container.querySelector('.mon-level')?.textContent).toBe('');
     expect(container.querySelector('.mon-item')?.textContent).toBe('');
     expect(container.querySelector('meter')).toBeNull();
@@ -286,14 +286,14 @@ describe('qué se enseña de cada uno', () => {
   });
 
   test('la tarjeta recibe lo oculto', () => {
-    render(<PartyList mons={mons} channel={quiet} hidden={['moves']} />);
+    render(<PartyList locale="es" mons={mons} channel={quiet} hidden={['moves']} />);
     fireEvent.mouseEnter(screen.getAllByRole('listitem')[0]);
     expect(screen.getByRole('tooltip')).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Movimientos' })).toBeNull();
   });
 
   test('los que están en el campo van marcados', () => {
-    render(<PartyList mons={mons} channel={quiet} active={[1]} />);
+    render(<PartyList locale="es" mons={mons} channel={quiet} active={[1]} />);
     const rows = screen.getAllByRole('listitem');
     expect(rows[1].className).toContain('active');
     expect(rows[1].getAttribute('aria-current')).toBe('true');
@@ -302,7 +302,7 @@ describe('qué se enseña de cada uno', () => {
 
   test('uno sin desvelar es «?», sin nombre, nivel, objeto, PS, título ni tarjeta, y no se pide su icono', () => {
     const { ch, asked } = channel();
-    const { container } = render(<PartyList mons={mons} channel={ch} unseen={[0]} />);
+    const { container } = render(<PartyList locale="es" mons={mons} channel={ch} unseen={[0]} />);
     const row = screen.getAllByRole('listitem')[0];
     expect(within(row).getByText('???')).toBeTruthy();
     expect(row.querySelector('.mon-unknown')?.textContent).toBe('?');
@@ -322,10 +322,10 @@ describe('qué se enseña de cada uno', () => {
 
 describe('los puntos de esfuerzo en la tarjeta', () => {
   test('con `evYield`, la tarjeta los lleva; sin él, no', () => {
-    const { rerender } = render(<PartyList mons={[gator]} channel={quiet} evYield />);
+    const { rerender } = render(<PartyList locale="es" mons={[gator]} channel={quiet} evYield />);
     hover('Gator');
     expect(card().getByText('2 PE de Ataque y 1 de Defensa')).toBeTruthy();
-    rerender(<PartyList mons={[gator]} channel={quiet} />);
+    rerender(<PartyList locale="es" mons={[gator]} channel={quiet} />);
     expect(card().queryByText('Al derrotarlo')).toBeNull();
   });
 });

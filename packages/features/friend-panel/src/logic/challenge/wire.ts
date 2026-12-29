@@ -1,6 +1,7 @@
 import { isRoomId, withoutHidden } from '@ss-link/core';
 import { type BattleOptions, type BattleResult, isWireFormat, parseWirePokemon, type PlayerStatus, type WirePokemon, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
 import { type DataMsg, MAX_DATA_CHARS, parseData } from '../duo/wire';
+import { isLanguage } from '../language';
 
 export const CHALLENGE_CHANNEL = 'friend-panel.challenge';
 
@@ -21,7 +22,8 @@ export type Action =
   | { t: 'result'; result: BattleResult };
 
 export type ChallengeMsg = { v: 1 } & (
-  | { t: 'ready'; source: string; you: string; revision: number; status: PlayerStatus }
+  /** `lang`: en qué idioma está `status.busy`; sin él, en español (ADR 0075). Una app anterior no lo manda, y lo ignora. */
+  | { t: 'ready'; source: string; you: string; revision: number; status: PlayerStatus; lang?: string }
   | (Route & Action)
 );
 
@@ -58,7 +60,8 @@ export function parseChallenge(x: unknown): ChallengeMsg | null {
   const { source, target, owner, n, t } = x;
   if (t === 'ready') {
     const status = statusOf(x.status);
-    return status && isRoomId(x.you) && count(x.revision) ? { v: 1, t, source, you: x.you, revision: x.revision, status } : null;
+    if (x.lang !== undefined && !isLanguage(x.lang)) return null;
+    return status && isRoomId(x.you) && count(x.revision) ? { v: 1, t, source, you: x.you, revision: x.revision, status, ...(x.lang === undefined ? {} : { lang: x.lang }) } : null;
   }
   if (!token(target) || source === target || (owner !== source && owner !== target) || !count(n) || !n) return null;
   const route = { v: 1, source, target, owner, n } as const;

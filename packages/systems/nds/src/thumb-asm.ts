@@ -142,3 +142,9 @@ export function assemble(source: string, origin: number, symbols: Record<string,
   }
   return { bytes: new Uint8Array(Uint16Array.from(out).buffer), labels };
 }
+
+/** `bl`: llama a `to` desde `at`. */
+export function callTo(at: number, to: number): Uint8Array {
+  const offset = (to - (at + 4)) >> 1;
+  return new Uint8Array(Uint16Array.of(0xf000 | ((offset >> 11) & 0x7ff), 0xf800 | (offset & 0x7ff)).buffer);
+}

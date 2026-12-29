@@ -1,13 +1,6 @@
+import type { Locale } from '@ss-link/core';
 import type { StatSet } from './mon';
-
-/** Nombres en español de las 25 naturalezas, en el orden de los juegos (el número de la naturaleza). */
-const NAMES = [
-  'Fuerte', 'Huraña', 'Audaz', 'Firme', 'Pícara',
-  'Osada', 'Dócil', 'Plácida', 'Agitada', 'Floja',
-  'Miedosa', 'Activa', 'Seria', 'Alegre', 'Ingenua',
-  'Modesta', 'Afable', 'Mansa', 'Tímida', 'Alocada',
-  'Serena', 'Amable', 'Grosera', 'Cauta', 'Rara',
-];
+import { texts } from './texts';
 
 /** La naturaleza n sube la estadística n / 5 y baja la n % 5, en este orden. Si coinciden, es neutra. */
 const AFFECTED = ['atk', 'def', 'spe', 'spa', 'spd'] as const satisfies readonly (keyof StatSet)[];
@@ -23,9 +16,10 @@ export interface NatureInfo {
 }
 
 /** Nombre y efecto de la naturaleza `n` (0-24), o null si no existe. Es igual en todas las generaciones. */
-export function natureInfo(n: number): NatureInfo | null {
-  if (!Number.isInteger(n) || n < 0 || n >= NAMES.length) return null;
+export function natureInfo(n: number, locale: Locale): NatureInfo | null {
+  const names = texts[locale].natures;
+  if (!Number.isInteger(n) || n < 0 || n >= names.length) return null;
   const up = AFFECTED[Math.floor(n / AFFECTED.length)];
   const down = AFFECTED[n % AFFECTED.length];
-  return up === down ? { name: NAMES[n], up: null, down: null } : { name: NAMES[n], up, down };
+  return up === down ? { name: names[n], up: null, down: null } : { name: names[n], up, down };
 }

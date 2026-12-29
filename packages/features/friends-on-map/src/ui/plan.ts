@@ -1,6 +1,8 @@
 // Qué se dibuja encima del juego (ADR 0048), sin dibujarlo: los emotes, una etiqueta por amigo seguido y su flecha. Todo
 // en píxeles de la pantalla de la consola; quien lo dibuja lo lleva al tamaño de la ventana.
+import type { Locale } from '@ss-link/core';
 import type { Emote, FriendsOnMapMsg, MapFriend } from '../messages';
+import { texts } from '../texts';
 
 /** Un color por amigo seguido, por orden de seguirlo. Se leen sobre el juego, de día y de noche. */
 export const COLORS = ['#ff5a5f', '#3fa7ff', '#ffc531', '#4cd18a', '#c77dff', '#ff8f3f', '#3fe0d0'] as const;
@@ -40,16 +42,17 @@ export interface OverlayPlan {
 const NAME_MAX = 15;
 
 /** «Ana · 11 casillas», «Ana · en otro mapa», «Ana · juega a HeartGold». */
-export function labelOf({ name: full, where }: MapFriend): string {
+export function labelOf({ name: full, where }: MapFriend, locale: Locale): string {
+  const t = texts[locale].where;
   const chars = Array.from(full);
   const name = chars.length > NAME_MAX ? `${chars.slice(0, NAME_MAX).join('')}…` : full;
   switch (where.kind) {
     case 'near':
-      return where.tiles === 0 ? `${name} · aquí` : `${name} · ${where.tiles} ${where.tiles === 1 ? 'casilla' : 'casillas'}`;
+      return `${name} · ${where.tiles === 0 ? t.here : t.tiles(where.tiles)}`;
     case 'map':
-      return `${name} · en otro mapa`;
+      return `${name} · ${t.otherMap}`;
     case 'game':
-      return `${name} · juega a ${where.game}`;
+      return `${name} · ${t.playing(where.game)}`;
     case 'unknown':
       return name;
   }
@@ -66,7 +69,7 @@ function onEdge(angle: number, { width, height }: { width: number; height: numbe
 }
 
 /** `followed`: los ids de los amigos seguidos, en el orden en que se siguieron. `screen`: el tamaño de la pantalla del mapa. */
-export function planOverlay(msg: FriendsOnMapMsg, followed: readonly string[], screen: { width: number; height: number }): OverlayPlan {
+export function planOverlay(locale: Locale, msg: FriendsOnMapMsg, followed: readonly string[], screen: { width: number; height: number }): OverlayPlan {
   const { spots, emotes } = msg;
   const bubbles: Bubble[] = [];
   if (spots) {
@@ -84,7 +87,7 @@ export function planOverlay(msg: FriendsOnMapMsg, followed: readonly string[], s
     const friend = friends.get(id);
     if (!friend) continue;
     const color = COLORS[labels.length % COLORS.length];
-    labels.push({ text: labelOf(friend), color });
+    labels.push({ text: labelOf(friend, locale), color });
     if (!spots) continue;
     const spot = spots.friends[id];
     if (spot && inside(spot, screen)) {

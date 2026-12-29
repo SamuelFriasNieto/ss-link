@@ -1,6 +1,7 @@
-import type { UiChannel } from '@ss-link/core';
+import type { Locale, UiChannel } from '@ss-link/core';
 import { useEffect, useState } from 'react';
 import type { FriendsOnMapMsg, FriendsOnMapRequest } from '../messages';
+import { texts } from '../texts';
 import { toggleFollow, useFollowed } from './follow';
 import { COLORS } from './plan';
 
@@ -8,7 +9,8 @@ import { COLORS } from './plan';
  * «Seguir» a un amigo de la sala (ADR 0048): sale su etiqueta arriba del juego y una flecha hacia él. La app lo pone entre
  * lo que se puede hacer con cada persona. Si con ese amigo no se puede, no sale.
  */
-export function FollowButton({ channel, id }: { channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest>; id: string }) {
+export function FollowButton({ locale, channel, id }: { locale: Locale; channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest>; id: string }) {
+  const t = texts[locale].follow;
   const [name, setName] = useState<string | null>(null);
   const at = useFollowed().indexOf(id);
 
@@ -25,8 +27,8 @@ export function FollowButton({ channel, id }: { channel: UiChannel<FriendsOnMapM
     <button
       type="button"
       aria-pressed={at >= 0}
-      aria-label={`Seguir a ${name}`}
-      title="Una etiqueta y una flecha encima del juego te dicen dónde está"
+      aria-label={t.label(name)}
+      title={t.title}
       onClick={() => toggleFollow(id)}
     >
       {at >= 0 ? (
@@ -34,10 +36,10 @@ export function FollowButton({ channel, id }: { channel: UiChannel<FriendsOnMapM
           <svg className="follow-dot" viewBox="0 0 8 8" aria-hidden="true">
             <circle cx="4" cy="4" r="4" fill={COLORS[at % COLORS.length]} />
           </svg>{' '}
-          Siguiendo
+          {t.following}
         </>
       ) : (
-        'Seguir'
+        t.button
       )}
     </button>
   );

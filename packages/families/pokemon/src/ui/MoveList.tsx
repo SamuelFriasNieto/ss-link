@@ -1,8 +1,9 @@
-import type { Disposable } from '@ss-link/core';
+import type { Disposable, Locale } from '@ss-link/core';
 import { useEffect, useRef, useState } from 'react';
 import type { LearnedMove } from '../capabilities';
 import type { LearnsetMsg, LearnsetRequest } from '../learnsets';
 import type { GameNames } from '../names';
+import { texts } from '../texts';
 import { TypeTag } from './TypeTag';
 
 /** El canal de una funcionalidad, visto por quien solo pide por él lo que aprende un Pokémon (ADR 0066). */
@@ -10,8 +11,6 @@ export interface LearnsetChannel {
   post(m: LearnsetRequest): void;
   on(cb: (m: unknown) => void): Disposable;
 }
-
-const CATEGORIES: Record<LearnedMove['category'], string> = { physical: 'Físico', special: 'Especial', status: 'Estado' };
 
 const isLearnset = (m: unknown): m is LearnsetMsg => {
   if (typeof m !== 'object' || m === null) return false;
@@ -42,13 +41,15 @@ export function useLearnset(channel: LearnsetChannel, species: number, form: num
  * botón, los anteriores. Con `whole`, todos juntos y por orden, con los que le quedan marcados. Al pulsar uno salen sus
  * datos. Todo el texto va como texto.
  */
-export function MoveList({ channel, species, form, level, names, whole = false }: { channel: LearnsetChannel; species: number; form: number; level: number; names: GameNames; whole?: boolean }) {
+export function MoveList({ locale, channel, species, form, level, names, whole = false }: { locale: Locale; channel: LearnsetChannel; species: number; form: number; level: number; names: GameNames; whole?: boolean }) {
+  const t = texts[locale].moves;
+  const levelOf = texts[locale].level;
   const moves = useLearnset(channel, species, form);
   const [showOld, setShowOld] = useState(false);
   /** El desplegado, por su sitio en la lista; null, ninguno. Mientras no se elige, el siguiente por aprender. */
   const [chosen, setChosen] = useState<number | null>();
-  if (moves === undefined) return <p className="muted">Leyendo los movimientos…</p>;
-  if (moves === null) return <p className="muted">No se pueden leer los movimientos de este juego.</p>;
+  if (moves === undefined) return <p className="muted">{t.reading}</p>;
+  if (moves === null) return <p className="muted">{t.unreadable}</p>;
   const all = moves.map((move, i) => ({ move, i }));
   const next = all.filter(({ move }) => move.level > level);
   const old = all.filter(({ move }) => move.level <= level);
@@ -56,21 +57,21 @@ export function MoveList({ channel, species, form, level, names, whole = false }
   const row = ({ move, i }: (typeof all)[number]) => (
     <li key={i}>
       <button type="button" className="learn-move" aria-expanded={open === i} onClick={() => setChosen(open === i ? null : i)}>
-        <span className="learn-level">{`Nv. ${move.level}`}</span>
+        <span className="learn-level">{levelOf(move.level)}</span>
         <span className="learn-name">
           {names.move(move.id)}
-          {whole && move.level > level && <span className="learn-ahead" role="img" aria-label="Por aprender" />}
+          {whole && move.level > level && <span className="learn-ahead" role="img" aria-label={t.ahead} />}
         </span>
-        <TypeTag type={move.type} />
+        <TypeTag locale={locale} type={move.type} />
       </button>
       {open === i && (
         <div className="learn-detail">
           <dl className="learn-facts">
             {[
-              ['Categoría', CATEGORIES[move.category]],
-              ['Potencia', move.power ?? '—'],
-              ['Precisión', move.accuracy ?? '—'],
-              ['PP', move.pp],
+              [t.detail.category, t.categories[move.category]],
+              [t.detail.power, move.power ?? '—'],
+              [t.detail.accuracy, move.accuracy ?? '—'],
+              [t.detail.pp, move.pp],
             ].map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
@@ -83,12 +84,12 @@ export function MoveList({ channel, species, form, level, names, whole = false }
       )}
     </li>
   );
-  const none = <p className="muted">Ya no aprende más movimientos por nivel.</p>;
+  const none = <p className="muted">{t.noMore}</p>;
   if (whole)
     return (
       <>
-        {next.length > 0 ? <p className="muted">{`Marcados, los que aprende después del Nv. ${level}.`}</p> : none}
-        <ul className="learn-list" aria-label="Movimientos por nivel">
+        {next.length > 0 ? <p className="muted">{t.marked(level)}</p> : none}
+        <ul className="learn-list" aria-label={t.byLevel}>
           {all.map(row)}
         </ul>
       </>
@@ -96,7 +97,7 @@ export function MoveList({ channel, species, form, level, names, whole = false }
   return (
     <>
       {next.length > 0 ? (
-        <ul className="learn-list" aria-label="Por aprender">
+        <ul className="learn-list" aria-label={t.ahead}>
           {next.map(row)}
         </ul>
       ) : (
@@ -104,11 +105,11 @@ export function MoveList({ channel, species, form, level, names, whole = false }
       )}
       {old.length > 0 && (
         <button type="button" className="learn-old" aria-expanded={showOld} onClick={() => setShowOld(!showOld)}>
-          {showOld ? 'Ocultar los anteriores' : `Ver los anteriores (${old.length})`}
+          {showOld ? t.hideOld : t.showOld(old.length)}
         </button>
       )}
       {showOld && (
-        <ul className="learn-list" aria-label="Anteriores">
+        <ul className="learn-list" aria-label={t.old}>
           {old.map(row)}
         </ul>
       )}

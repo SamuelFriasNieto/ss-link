@@ -39,11 +39,11 @@ describe('puntos de esfuerzo que da una especie de Gen 4', () => {
 
 describe('el texto de los puntos de esfuerzo', () => {
   test('solo las estadísticas que dan, en el orden del juego', () => {
-    expect(evYieldSentence(s(0, 2, 1, 0, 0, 0))).toBe('2 PE de Ataque y 1 de Defensa');
-    expect(evYieldSentence(s(1, 0, 0, 0, 0, 0))).toBe('1 PE de PS');
+    expect(evYieldSentence(s(0, 2, 1, 0, 0, 0), 'es')).toBe('2 PE de Ataque y 1 de Defensa');
+    expect(evYieldSentence(s(1, 0, 0, 0, 0, 0), 'es')).toBe('1 PE de PS');
   });
 
   test('sin ninguno, vacío', () => {
-    expect(evYieldSentence(s(0, 0, 0, 0, 0, 0))).toBe('');
+    expect(evYieldSentence(s(0, 0, 0, 0, 0, 0), 'es')).toBe('');
   });
 });

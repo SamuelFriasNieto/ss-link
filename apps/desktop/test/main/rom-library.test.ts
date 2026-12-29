@@ -1,3 +1,4 @@
+import type { Locale } from '@ss-link/core';
 import { expect, test } from 'vitest';
 import { LibrarySession, RomLibrary, type Entry } from '../../src/main/rom-library';
 
@@ -5,11 +6,12 @@ const a = '/uno/Juego.nds';
 const b = '/dos/Juego.nds';
 const c = '/tres/Juego.nds';
 
-function setup(last?: string) {
+function setup(last?: string, locale: Locale = 'es') {
   let disk: Entry[] | undefined;
   const files = new Set([a, b, c]);
   const saves = new Map<string, number>();
   const questions: string[][] = [];
+  const messages: string[] = [];
   const answers: number[] = [];
   const store = {
     read: () => disk,
@@ -20,13 +22,14 @@ function setup(last?: string) {
     inspect: async (path: string) => ({ path, sha1: 'a'.repeat(40), game: 'Plata', version: 'es' }),
     saves: () => saves,
     stateAndBackupNames: () => [],
-    ask: async (_message: string, choices: string[]) => {
+    ask: async (message: string, choices: string[]) => {
+      messages.push(message);
       questions.push(choices);
       return answers.shift() ?? -1;
     },
   };
-  const lib = new RomLibrary(store);
-  return { lib, store, files, saves, questions, answers, start: () => lib.migrate(last) };
+  const lib = new RomLibrary(store, () => locale);
+  return { lib, store, files, saves, messages, questions, answers, start: () => lib.migrate(last) };
 }
 
 test('migra una sola vez sin adoptar otras partidas', async () => {
@@ -204,4 +207,18 @@ test('la lista dice cuándo se guardó cada partida', async () => {
   expect(s.lib.list()[0].savedAt).toBeNull();
   s.saves.set('Juego', 77);
   expect(s.lib.list()[0].savedAt).toBe(77);
+});
+
+test('pregunta en el idioma de la app, con la fecha también', async () => {
+  const at = new Date(2026, 11, 13, 18, 5).getTime();
+  const [es, en] = [setup(undefined, 'es'), setup(undefined, 'en')];
+  for (const s of [es, en]) {
+    s.saves.set('Juego', at);
+    await s.start();
+    await s.lib.add(a);
+  }
+  expect(es.messages).toEqual(['Hay una partida de antes, Juego.sav (13/12/2026, 18:05:00). ¿Usarla con esta ROM?']);
+  expect(en.messages[0]).toMatch(/^There is a save from before, Juego\.sav \(12\/13\/2026, 6:05:00\sPM\)\. Use it with this ROM\?$/);
+  expect(en.questions[0]).toEqual([expect.stringMatching(/^Use Juego\.sav/), 'New save']);
+  await expect(en.lib.locate('x', a)).rejects.toThrow('Only a missing ROM can be located');
 });

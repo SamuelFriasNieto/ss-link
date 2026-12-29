@@ -67,7 +67,7 @@ test('de un líder con escena pendiente se espera su marca, y no lo que se retie
 
 test('la MO que da un jefe se espera en el bolsillo de las MT, y la Ball, en el suyo', () => {
   const program = dataFor('platinum') as StoryProgram;
-  const gives: Boss = { key: 'x', name: 'X', awayFrom: [], items: [{ item: 422, name: 'MO03' }], bonus: { item: 1, name: 'una Master Ball' } };
+  const gives: Boss = { key: 'x', name: 'X', awayFrom: [], items: [{ item: 422, name: 'MO03' }], bonus: [{ item: 1, name: 'una Master Ball' }] };
   const { footer, cartridgeSize } = program;
   const pt = (tm: number, balls: number) => {
     const sram = new Uint8Array(0x80000);

@@ -4,6 +4,7 @@ import type { Program, StoryProgram } from '../game';
 import type { Boss } from '../story/bosses';
 import { lastHalf } from '../story/cartridge';
 import { storyTables } from '../story/tables';
+import { texts } from '../texts';
 
 export { halfIsValid, lastHalf, lastSaved } from '../story/cartridge';
 export interface SaveChange {
@@ -28,7 +29,7 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   const badges = new Set(bosses.flatMap((x) => (x.badge ? [x.badge.bit] : [])));
   const items = parts.flatMap((c) => (c.items ?? []).map((i) => i.item));
   const tms = new Set([...items, ...bosses.flatMap((x) => (x.tm ? [x.tm.item] : []))]);
-  const balls = new Set(bosses.flatMap((x) => (x.bonus ? [x.bonus.item] : [])));
+  const balls = new Set(bosses.flatMap((x) => (x.bonus ?? []).map((g) => g.item)));
 
   /** Los bytes que ya se han mirado por lo que significan. */
   const known = new Set<number>();
@@ -93,4 +94,4 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
 
 const sameBytes = (a: Uint8Array, b: Uint8Array, from: number, size: number) => a.subarray(from, from + size).every((x, i) => x === b[from + i]);
 
-export const bossesNamed = (program: Program, names: readonly string[]) => (storyTables(program)?.bosses ?? []).filter((b) => names.includes(b.key));
+export const bossesNamed = (program: Program, names: readonly string[]) => (storyTables(program, texts.es)?.bosses ?? []).filter((b) => names.includes(b.key));

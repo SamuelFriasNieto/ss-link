@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { dataFor } from '../game';
 import { BLOCK, sinnohStory, trainerFlag } from '../test/sinnoh-story';
 import { storyTables } from './tables';
+import { texts } from '../texts';
 
 const program = dataFor('diamond');
-const tables = storyTables(program)!;
+const tables = storyTables(program, texts.es)!;
 
 // Las posiciones, escritas aparte de los datos para no repetir sus errores.
 const LAYOUT = { party: 0x2a4, profile: 0x278, vars: 0xfb0, keyItems: 0xacc, tms: 0xb94, balls: 0xef4, location: 0x144c };
@@ -24,7 +25,7 @@ afterEach(() => void vi.useRealTimers());
 
 test('su historia es la de Diamante y Perla: no se empareja con la de Platino, aunque compartan mundo', () => {
   expect(start().story.run()).toEqual({ story: 'dp', name: 'MAYA', trainerId: 0x374cacc9 });
-  expect(storyTables(dataFor('platinum'))).not.toBe(tables);
+  expect(storyTables(dataFor('platinum'), texts.es)).not.toEqual(tables);
   expect(isUnavailable(start({ version: 12 }).story.run())).toBe(true);
 });
 
@@ -243,7 +244,7 @@ describe('la escena de la puerta del gimnasio', () => {
 
 describe('los entrenadores corrientes', () => {
   test('son 403: los de Platino y las dos del gimnasio de Fantina que allí no están', () => {
-    const platinum = storyTables(dataFor('platinum'))!.trainers;
+    const platinum = storyTables(dataFor('platinum'), texts.es)!.trainers;
     expect(tables.trainers.size).toBe(403);
     expect([...tables.trainers].filter((t) => !platinum.has(t))).toEqual([266, 330]);
     for (const leader of [ROARK, GARDENIA, MAYLENE, WAKE, FANTINA, BYRON, CANDICE, VOLKNER]) expect(tables.trainers.has(leader), String(leader)).toBe(false);

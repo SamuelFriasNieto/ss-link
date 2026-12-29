@@ -83,7 +83,7 @@ function setup(already: RoomPeer[] = [], { onScreen = true } = {}) {
   if (onScreen) capabilities.provide(ON_SCREEN, { where: () => spots.now }, 'engine');
 
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
   const active = friendsOnMapLogic.activate(ctx);
   let n = 0;
   return {
@@ -383,6 +383,12 @@ describe('lo que sabe la interfaz', () => {
 
     test('en otro mapa del mismo juego', () => {
       expect(whereIs(ana, { ...her, mapId: 70, outdoors: false })?.[0].where).toEqual({ kind: 'map' });
+    });
+
+    test('en exteriores que no comparten coordenadas, es otro mapa', () => {
+      const [mine, hers] = [{ ...me, area: 1 }, { ...her, mapId: 67, area: 2 }];
+      expect(whereIs(ana, hers, mine)?.[0].where).toEqual({ kind: 'map' });
+      expect(whereIs(ana, { ...hers, area: 1 }, mine)?.[0].where).toMatchObject({ kind: 'near' });
     });
 
     test('en otro mundo, o con otro juego: cuál', () => {

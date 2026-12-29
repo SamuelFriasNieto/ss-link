@@ -27,6 +27,12 @@ test('centrado: solo puntos enteros, para que no se vea borroso', () => {
   expect(moved(sprite([0, 5], [7, 7]))).toBe('0% -25%');
 });
 
+test('dice cuánto mide el dibujo, para que no se deforme: los de 3DS no son cuadrados', () => {
+  const { container } = render(<MonSprite sprite={{ width: 40, height: 30, rgba: new Uint8Array(40 * 30 * 4) }} />);
+  const { style } = container.querySelector('canvas')!;
+  expect([style.getPropertyValue('--sprite-width'), style.getPropertyValue('--sprite-height')]).toEqual(['40', '30']);
+});
+
 test('sin pedirlo, o si está vacío, no se mueve', () => {
   expect(moved(sprite([2, 4], [5, 7]), false)).toBe('');
   expect(moved(sprite())).toBe('0% 0%');

@@ -1,0 +1,17 @@
+{
+  "id": "x-eu",
+  "label": "Pokémon X (Europa)",
+  "sha1": "1b83db12df1dde35922719a59b30bd58c75e1e65",
+  "gameCode": "EKJA",
+  "gameId": "x",
+  "number": 24,
+  "gamePointer": "0x005E9E90",
+  "modulesPointer": "0x005D0E88",
+  "gameDataClass": "0x0059AE00",
+  "pokemonClass": "0x00598A50",
+  "characterClass": "0x005996A8",
+  "loopSite": "0x00106730",
+  "loopStep": "0x0015F860",
+  "hiddenItems": "0x00544114",
+  "trashLists": "0x005449EC"
+}

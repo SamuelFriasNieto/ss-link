@@ -54,7 +54,7 @@ export async function startApp(d: StartupDeps): Promise<void> {
   d.open();
 }
 
-/** Dónde está el núcleo: en los recursos de la app instalada o, en desarrollo, en cores/ (raíz del repositorio). */
-export function corePath(at: { packaged: boolean; resources: string; appPath: string }): string {
-  return join(at.packaged ? at.resources : join(at.appPath, '..', '..'), 'cores', 'melondsds_libretro.dll');
+/** Dónde están los núcleos de los emuladores: en los recursos de la app instalada o, en desarrollo, en cores/ (raíz del repositorio). */
+export function coresDir(at: { packaged: boolean; resources: string; appPath: string }): string {
+  return join(at.packaged ? at.resources : join(at.appPath, '..', '..'), 'cores');
 }

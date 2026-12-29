@@ -1,0 +1,122 @@
+// Lo que lee el jugador, en español: de aquí sale la forma de los demás idiomas (ADR 0075).
+/** Los jefes de la historia en pareja: cómo se llaman, y lo que dan, por su clave. */
+export interface StoryTexts {
+  bosses: Record<
+    | 'gym-viola' | 'tierno-route-5' | 'gym-grant' | 'korrina-geosenge' | 'rival-tower-of-mastery'
+    | 'gym-korrina' | 'rival-coumarine' | 'gym-ramos' | 'aliana-power-plant' | 'gym-clemont'
+    | 'rival-route-14' | 'gym-valerie' | 'poke-ball-factory' | 'mable-frost-cavern' | 'rival-anistar'
+    | 'gym-olympia' | 'lysandre-labs' | 'aliana-labs' | 'celosia-bryony-labs' | 'mable-labs'
+    | 'xerosic-labs' | 'lysandre-hideout' | 'sycamore-couriway' | 'friends-route-19' | 'gym-wulfric'
+    | 'rival-victory-road',
+    string
+  >;
+  badges: Record<'bug' | 'cliff' | 'rumble' | 'plant' | 'voltage' | 'fairy' | 'psychic' | 'iceberg', string>;
+  items: Record<'honey' | 'fullRestores' | 'masterBall' | 'bigNugget' | 'elevatorKey' | 'waterfall' | 'maxRevives', string>;
+  places: Record<'prismTower' | 'laverreGym' | 'anistarGym' | 'snowbelleGym', string>;
+  tm(number: string): string;
+}
+
+export interface Texts {
+  noMemory: string;
+  cannotRead: string;
+  notStarted: string;
+  noParty: string;
+  noBattle: string;
+  noMap: string;
+  noRom: string;
+  noWild: string;
+  readingWild: string;
+  noItems: string;
+  readingItems: string;
+  notYet: string;
+  noInstantText: string;
+  noExp: string;
+  noExpRoom: string;
+  noDuo: string;
+  noneAble: string;
+  /** A quién se espera con cada número de medallas (ADR 0056). */
+  leaders: Record<'viola' | 'grant' | 'korrina' | 'ramos' | 'clemont' | 'valerie' | 'olympia' | 'wulfric' | 'diantha', string>;
+  alreadyWide: string;
+  lumioseStuck: string;
+  story: StoryTexts;
+}
+
+export const es: Texts = {
+  noMemory: 'La memoria del juego no está disponible',
+  cannotRead: 'No se sabe leer esta versión del juego',
+  notStarted: 'La partida aún no ha empezado (¿estás en la pantalla de título?)',
+  noParty: 'Todavía no hay equipo',
+  noBattle: 'No hay combate en curso',
+  noMap: 'Aún no has entrado en el mapa',
+  noRom: 'No se puede leer la ROM',
+  noWild: 'No se pueden leer los salvajes de este mapa',
+  readingWild: 'Leyendo los salvajes del mapa',
+  noItems: 'No se pueden leer los objetos de este mapa',
+  readingItems: 'Leyendo los objetos del mapa',
+  notYet: 'Todavía no se puede en Pokémon X e Y',
+  noInstantText: 'Esta versión del juego no permite el texto instantáneo',
+  noExp: 'Esta versión del juego no permite cambiar la experiencia',
+  noExpRoom: 'No queda sitio en la memoria del juego para cambiar la experiencia',
+  noDuo: 'Esta versión del juego no permite los combates en pareja',
+  noneAble: 'No te queda ningún Pokémon que pueda luchar',
+  leaders: { viola: 'Violeta', grant: 'Lino', korrina: 'Corelia', ramos: 'Amaro', clemont: 'Lem', valerie: 'Valeria', olympia: 'Ástrid', wulfric: 'Édel', diantha: 'Dianta' },
+  alreadyWide: 'Pokémon X e Y ya se ven en panorámica',
+  lumioseStuck:
+    'Es un fallo conocido de Pokémon X e Y 1.0 al guardar en las calles de Ciudad Luminalia. Tu partida no se ha perdido: puedes seguir dentro de un edificio de esa misma calle, con tu equipo y todo lo demás como estaba.',
+  story: {
+    bosses: {
+      'gym-viola': 'Violeta',
+      'tierno-route-5': 'Beni en la Ruta 5',
+      'gym-grant': 'Lino',
+      'korrina-geosenge': 'Corelia en Pueblo Crómlech',
+      'rival-tower-of-mastery': 'vuestro rival en la Torre Maestra',
+      'gym-korrina': 'Corelia',
+      'rival-coumarine': 'vuestro rival en Ciudad Témpera',
+      'gym-ramos': 'Amaro',
+      'aliana-power-plant': 'Amapola en la Central de Kalos',
+      'gym-clemont': 'Lem',
+      'rival-route-14': 'vuestro rival en la Ruta 14',
+      'gym-valerie': 'Valeria',
+      'poke-ball-factory': 'Caléndula y Begonia en la Fábrica de Poké Balls',
+      'mable-frost-cavern': 'Melia en la Gruta Helada',
+      'rival-anistar': 'vuestro rival en Ciudad Fluxus',
+      'gym-olympia': 'Ástrid',
+      'lysandre-labs': 'Lysson en los Laboratorios Lysson',
+      'aliana-labs': 'Amapola en los Laboratorios Lysson',
+      'celosia-bryony-labs': 'Caléndula y Begonia en los Laboratorios Lysson',
+      'mable-labs': 'Melia en los Laboratorios Lysson',
+      'xerosic-labs': 'Xero en los Laboratorios Lysson',
+      'lysandre-hideout': 'Lysson en la Guarida Team Flare',
+      'sycamore-couriway': 'el profesor Ciprés en Pueblo Mosaico',
+      'friends-route-19': 'Xana, Beni y Trovato en la Ruta 19',
+      'gym-wulfric': 'Édel',
+      'rival-victory-road': 'vuestro rival en la Calle Victoria',
+    },
+    badges: {
+      bug: 'Medalla Insecto',
+      cliff: 'Medalla Muro',
+      rumble: 'Medalla Lid',
+      plant: 'Medalla Hoja',
+      voltage: 'Medalla Voltaje',
+      fairy: 'Medalla Hada',
+      psychic: 'Medalla Psique',
+      iceberg: 'Medalla Iceberg',
+    },
+    items: {
+      honey: '3 Mieles',
+      fullRestores: '2 Restaurar Todo',
+      masterBall: 'una Master Ball',
+      bigNugget: 'una Maxipepita',
+      elevatorKey: 'la Llave Ascensor',
+      waterfall: 'la MO05 (Cascada)',
+      maxRevives: '2 Revivir Máximo',
+    },
+    places: {
+      prismTower: 'la Torre Prisma',
+      laverreGym: 'el gimnasio de Ciudad Romantis',
+      anistarGym: 'el gimnasio de Ciudad Fluxus',
+      snowbelleGym: 'el gimnasio de Ciudad Fractal',
+    },
+    tm: (number) => `MT${number}`,
+  },
+};

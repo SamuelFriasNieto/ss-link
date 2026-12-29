@@ -4,7 +4,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type VideoFrame } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type VideoFrame, romBytes } from '@ss-link/core';
 import { moveName, BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, INSTANT_TEXT, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,9 +30,9 @@ async function main(): Promise<void> {
   const work = mkdtempSync(join(tmpdir(), 'sslink-duo-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, plugins);
+  const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
-  const { commandProgram, testCommands, testData } = testing(id.match, 'commandProgram', 'testCommands', 'testData');
+  const { gameCommands, testData } = testing(id.match, 'gameCommands', 'testData');
   const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
   ports.set(MEMORY, emu);
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
-  const ctx = { ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part) };
+  const ctx = { ...id, match: id.match, locale: 'es' as const, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part) };
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
   engine.activate(ctx, id.match);
@@ -70,7 +70,7 @@ async function main(): Promise<void> {
   const still = { x: 0, y: 0, pressed: false };
   const point = ([x, y]: [number, number]) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
 
-  const commands = testCommands(emu, capabilities, commandProgram(id.match));
+  const commands = gameCommands(emu, capabilities, id.match);
   const obey = (o: Order): unknown => {
     switch (o.op) {
       case 'status': return commands.status();
@@ -130,6 +130,8 @@ async function main(): Promise<void> {
         if (!two.fightBeside) throw new UnavailableTest('Sin compañero retenido');
         return two.fightBeside(o.challenge);
       }
+      case 'drop':
+        return pair().drop?.();
       case 'gone':
         return pair().partnerGone();
       case 'available': {
@@ -199,6 +201,7 @@ async function main(): Promise<void> {
       default: return commands.obey(o);
     }
   };
+  process.on('disconnect', () => process.exit(0)); // quien lo mueve ya no está
   process.on('message', ({ id: n, order }: { id: number; order: Order }) => {
     let answer: Answer;
     try {

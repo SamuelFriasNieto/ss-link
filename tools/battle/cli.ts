@@ -9,8 +9,12 @@
 // que cambia mientras `PARTY` sigue como antes de empezar, y que al acabar `PARTY` tiene lo mismo. Usa el jugador de
 // `tools/duo-battle`. Con `--dificultad Hard|Harder`, el combate pasa por la retención de los combates a solas (#119);
 // sin ella, el juego pelea como siempre. Nunca se escribe en el .sav.
+// En X e Y: battle -- <rom> <copia.sav> [--caso salvaje|horda|entrenador] [--capturas <carpeta>]
 // Uso (desde la raíz): pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard|Harder] [--buscar] [--exp <n>] [--capturas <carpeta>]
-import { isUnavailable, type Unavailable } from '@ss-link/core';
+import { plugins } from '../../apps/desktop/src/plugins';
+import { n3dsSystem } from '@ss-link/system-3ds';
+import { battleXY } from './xy';
+import { systemFor, isUnavailable, type Unavailable } from '@ss-link/core';
 import type { BattleSide, DuoSettings, PartyMon } from '@ss-link/family-pokemon';
 import { resolve } from 'node:path';
 import { game, missingRole, required, UnavailableTest } from '../game';
@@ -29,6 +33,7 @@ const option = (name: string) => {
   const at = args.indexOf(name);
   return at >= 0 ? args.splice(at, 2)[1] : null;
 };
+const scenario = option('--caso');
 const difficulty = option('--dificultad');
 const search = args.includes('--buscar');
 if (search) args.splice(args.indexOf('--buscar'), 1);
@@ -66,7 +71,12 @@ const shown = (mons: PartyMon[]) => mons.map((m) => `${m.nickname} Nv. ${m.level
 type Playing = Pick<Player, 'run' | 'ask' | 'boot' | 'challenge'>;
 
 async function main() {
-  const { roles, continueFlag, battleContext } = await game(rom);
+  if (systemFor(rom, plugins) === n3dsSystem) {
+    if (difficulty || search || exp !== null) throw new Error('Las opciones de DS no se admiten en 3DS');
+    return battleXY(rom, sav, scenario ?? 'salvaje', shots);
+  }
+  if (scenario !== null) throw new Error('--caso es para los combates de X e Y');
+  const { roles, continueFlag, battleContext } = await game(rom, 'testCommands');
   const reason = missingRole(difficulty ? [roles.approaching, roles.boss] : [roles.approaching]);
   if (reason) return console.log('No disponible en este juego:', reason);
   const SAGE = required(roles.approaching);

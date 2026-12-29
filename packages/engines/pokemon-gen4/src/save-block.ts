@@ -3,11 +3,10 @@
 import { type MemoryView, unavailable, type Unavailable } from '@ss-link/core';
 import { findParties, PARTY_CAPACITY } from '@ss-link/family-pokemon';
 import type { SaveLayout } from './versions';
+import type { Texts } from './texts';
 
 /** La dirección del bloque en este momento, o por qué no se sabe. */
 export type LocateBlock = (view: MemoryView) => number | Unavailable;
-
-export const NO_BLOCK = 'No se encuentra el bloque de la partida (¿estás en la pantalla de título?)';
 
 /** Recorrer los 4 MiB de memoria cuesta varios milisegundos: no se repite en cada lectura. */
 const RETRY_MS = 5000;
@@ -19,9 +18,9 @@ const follow = (view: MemoryView, pointer: number): number | null => {
 
 /** Versión conocida: el puntero está en sus datos. */
 export const blockAt =
-  (pointer: number): LocateBlock =>
+  (pointer: number, texts: Pick<Texts, 'noBlock'>): LocateBlock =>
   (view) =>
-    follow(view, pointer) ?? unavailable(NO_BLOCK);
+    follow(view, pointer) ?? unavailable(texts.noBlock);
 
 /**
  * Busca el puntero al bloque de la partida sin datos de la versión (ADR 0018). El equipo se reconoce en la memoria por
@@ -40,7 +39,7 @@ export function findBlockPointer(view: MemoryView, layout: SaveLayout): number |
 }
 
 /** Versión sin datos: encuentra el puntero una vez y lo sigue como si fuera conocido; si deja de valer, lo busca otra vez. */
-export function searchBlock(layout: SaveLayout): LocateBlock {
+export function searchBlock(layout: SaveLayout, texts: Pick<Texts, 'noBlock'>): LocateBlock {
   let pointer: number | null = null;
   let lastSearch = -Infinity;
   const current = (view: MemoryView): number | null => {
@@ -52,9 +51,9 @@ export function searchBlock(layout: SaveLayout): LocateBlock {
     const block = current(view);
     if (block !== null) return block;
     const now = Date.now();
-    if (now - lastSearch < RETRY_MS) return unavailable(NO_BLOCK);
+    if (now - lastSearch < RETRY_MS) return unavailable(texts.noBlock);
     lastSearch = now;
     pointer = findBlockPointer(view, layout);
-    return current(view) ?? unavailable(NO_BLOCK);
+    return current(view) ?? unavailable(texts.noBlock);
   };
 }

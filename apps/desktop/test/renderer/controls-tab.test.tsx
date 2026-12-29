@@ -10,7 +10,7 @@ import { SettingsWindow } from '../../src/renderer/SettingsWindow';
 afterEach(cleanup);
 
 /** La pestaña dentro de la ventana Ajustes, con estado de verdad, y un mando de mentira al que se le pueden pulsar botones. */
-function show({ padName = null as string | null } = {}) {
+function show({ padName = null as string | null, stick = false } = {}) {
   const listeners = new Set<(b: number) => void>();
   const onClose = vi.fn();
   let latest: Controls = DEFAULT_CONTROLS;
@@ -18,17 +18,18 @@ function show({ padName = null as string | null } = {}) {
     const [controls, setControls] = useState(DEFAULT_CONTROLS);
     latest = controls;
     return (
-      <SettingsWindow
+      <SettingsWindow locale="es"
         onClose={onClose}
         tabs={[
           {
             id: 'controls',
             label: 'Controles',
             content: (
-              <ControlsTab
+              <ControlsTab locale="es"
                 controls={controls}
                 onChange={setControls}
                 padName={padName}
+                stick={stick}
                 onPadPress={(cb) => {
                   listeners.add(cb);
                   return { dispose: () => listeners.delete(cb) };
@@ -54,7 +55,7 @@ const key = (code: string, type = 'keydown') => act(() => void window.dispatchEv
 
 describe('nombres', () => {
   test('teclas legibles; si no se conoce, el código', () => {
-    expect([keyLabel('ArrowUp'), keyLabel('KeyX'), keyLabel('Digit5'), keyLabel('ShiftRight'), keyLabel('Comma'), keyLabel('IntlRo'), keyLabel(null)]).toEqual([
+    expect([keyLabel('ArrowUp', 'es'), keyLabel('KeyX', 'es'), keyLabel('Digit5', 'es'), keyLabel('ShiftRight', 'es'), keyLabel('Comma', 'es'), keyLabel('IntlRo', 'es'), keyLabel(null, 'es')]).toEqual([
       'Flecha arriba',
       'X',
       '5',
@@ -66,7 +67,7 @@ describe('nombres', () => {
   });
 
   test('botones del mando por su posición, con las letras de Xbox y PlayStation', () => {
-    expect([buttonLabel(0), buttonLabel(1), buttonLabel(7), buttonLabel(12), buttonLabel(20), buttonLabel(null)]).toEqual([
+    expect([buttonLabel(0, 'es'), buttonLabel(1, 'es'), buttonLabel(7, 'es'), buttonLabel(12, 'es'), buttonLabel(20, 'es'), buttonLabel(null, 'es')]).toEqual([
       'Abajo (A / ✕)',
       'Derecha (B / ○)',
       'RT',
@@ -86,6 +87,18 @@ describe('pestaña Controles', () => {
     expect(cell('Acelerar, teclado: .')).toBeTruthy();
     expect(screen.getByText('Atajos')).toBeTruthy();
     expect(screen.getByText('Mando: Xbox Controller')).toBeTruthy();
+  });
+
+  test('las direcciones del joystick, solo con una consola que lo tenga; en el mando es el stick izquierdo', () => {
+    show();
+    expect(screen.queryByText('Joystick arriba')).toBeNull();
+    cleanup();
+    const w = show({ stick: true });
+    expect(cell('Joystick arriba, teclado: I')).toBeTruthy();
+    expect(screen.getAllByText('Stick izquierdo')).toHaveLength(4);
+    fireEvent.click(cell('Joystick arriba, teclado: I'));
+    key('KeyT');
+    expect(w.controls().keyboard.stickUp).toBe('KeyT');
   });
 
   test('sin mando, explica cómo hacer que aparezca', () => {

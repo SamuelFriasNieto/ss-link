@@ -3,6 +3,7 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
 import { REPEL, type RepelMode } from '@ss-link/family-pokemon';
 import type { RepelMsg, RepelRequest } from '../messages';
+import { texts } from '../texts';
 
 export const REPEL_ID = 'repel';
 const MODES: readonly unknown[] = ['off', 'weak', 'all'] satisfies RepelMode[];
@@ -18,7 +19,7 @@ export const repelLogic: FeaturePlugin = {
     const ui = ctx.ports.get(UI_BRIDGE)!.channel<RepelMsg | RepelRequest>(REPEL_ID);
     const engine = ctx.capabilities.get(REPEL);
     let mode: RepelMode = 'off';
-    let reason = isUnavailable(engine) ? 'Este juego no permite el repelente constante' : null;
+    let reason = isUnavailable(engine) ? texts[ctx.locale].unsupported : null;
     /** La barra puede venir de otra partida: el primer fotograma dice cómo empieza esta. */
     let told = false;
     const post = () => {

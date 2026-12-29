@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildSite } from './build.mjs';
 
-/** El proyecto de Vercel, que da la dirección: https://ss-link-app.vercel.app. Si cambia, cambia también en index.html y fetch-media.mjs. */
+/** El proyecto de Vercel, que da la dirección: https://ss-link-app.vercel.app. Si cambia, cambia también en los dos index.html y en fetch-media.mjs. */
 export const PROJECT = 'ss-link-app';
 
 /** El plan gratuito tiene un tope al mes, y al pasarlo la web puede quedar en pausa (ADR 0069). */

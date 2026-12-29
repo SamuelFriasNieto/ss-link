@@ -1,20 +1,30 @@
 import type { Disposable, InputState, ScreenArea } from '@ss-link/core';
-import { DEFAULT_CONTROLS, dsBits, JOYPAD, type Controls } from './controls';
+import { buttonBits, DEFAULT_CONTROLS, JOYPAD, STICK_DIRECTIONS, type Controls, type StickDirection } from './controls';
+import { crossOf, STICK_AT_REST, type Stick } from './stick';
 
 /** Botones libretro (bit de `InputState.buttons`). */
 export { JOYPAD };
 
 const RANGE = 0x7fff;
+const PUSH: Record<StickDirection, Stick> = { stickUp: { x: 0, y: -1 }, stickDown: { x: 0, y: 1 }, stickLeft: { x: -1, y: 0 }, stickRight: { x: 1, y: 0 } };
 const TYPING = ['INPUT', 'SELECT', 'TEXTAREA'];
 
 /** ¿Va esta tecla a un control de la ventana (escribir un nombre, mover un deslizador) y no al juego? */
 export const isTyping = (e: Event) => TYPING.includes((e.target as HTMLElement | null)?.tagName ?? '');
 
+/** Al rango libretro. Un eje puede pasarse un poco de 1. */
+const toRange = ({ x, y }: Stick): Stick => ({ x: axis(x), y: axis(y) });
+const axis = (v: number) => Math.round(Math.min(1, Math.max(-1, v)) * RANGE) || 0;
+
 /** Traduce el teclado, el mando y el ratón (sobre el lienzo táctil) a un `InputState`, y avisa de cada cambio. */
 export class Input {
   private buttons = 0;
+  /** Null si la consola no tiene joystick: el juego no se entera de que existe. */
+  private stick: Stick | null = null;
   private keyButtons = 0;
+  private keyDirections = new Set<StickDirection>();
   private padButtons = 0;
+  private padStick = STICK_AT_REST;
   private suspended = false;
   private keys: Map<string, number>;
   private pointer = { x: 0, y: 0, pressed: false };
@@ -23,36 +33,46 @@ export class Input {
   constructor(
     private readonly target: EventTarget,
     private readonly onChange: (s: InputState) => void,
-    keyboard: Controls['keyboard'] = DEFAULT_CONTROLS.keyboard,
+    private keyboard: Controls['keyboard'] = DEFAULT_CONTROLS.keyboard,
   ) {
-    this.keys = dsBits(keyboard);
+    this.keys = buttonBits(keyboard);
     const { signal } = this.listening;
     target.addEventListener('keydown', (e) => this.key(e as KeyboardEvent, true), { signal });
     target.addEventListener('keyup', (e) => this.key(e as KeyboardEvent, false), { signal });
-    target.addEventListener('blur', () => this.setKeyButtons(0), { signal });
+    target.addEventListener('blur', () => this.releaseKeys(), { signal });
   }
 
   get state(): InputState {
-    return { buttons: this.buttons, pointer: { ...this.pointer } };
+    return { buttons: this.buttons, pointer: { ...this.pointer }, ...(this.stick && { stick: toRange(this.stick) }) };
   }
 
   /** Otras teclas (ventana Ajustes). Las que estaban pulsadas se sueltan: con otra asignación, ya no significan lo mismo. */
   setKeys(keyboard: Controls['keyboard']): void {
-    this.keys = dsBits(keyboard);
-    this.setKeyButtons(0);
+    this.keyboard = keyboard;
+    this.keys = buttonBits(keyboard);
+    this.releaseKeys();
   }
 
-  /** Lo que tiene pulsado el mando, como máscara libretro. */
-  setPad(buttons: number): void {
+  /** ¿Tiene joystick la consola (ADR 0076)? Sin él, el stick izquierdo del mando es otra cruceta y sus teclas no hacen nada. */
+  setStick(on: boolean): void {
+    if (on === (this.stick !== null)) return;
+    this.stick = on ? STICK_AT_REST : null;
+    this.releaseKeys();
+    if (!on) this.changed(); // aunque nada se mueva: el último estado llevaba `stick`
+  }
+
+  /** Lo que tiene pulsado el mando: los botones, como máscara libretro, y el stick izquierdo. */
+  setPad(buttons: number, stick: Stick): void {
     this.padButtons = buttons;
+    this.padStick = stick;
     this.update();
   }
 
   /** Mientras la ventana Ajustes está abierta, el juego no recibe nada, y el teclado que se pulse entonces no cuenta. */
   setSuspended(on: boolean): void {
     this.suspended = on;
-    if (on) this.keyButtons = 0;
-    this.update();
+    if (on) this.releaseKeys();
+    else this.update();
   }
 
   /** `canvas` enseña la pantalla táctil: `area` es su sitio dentro de la imagen completa, que mide `frame`. */
@@ -96,25 +116,42 @@ export class Input {
     this.onChange(this.state);
   }
 
-  private setKeyButtons(b: number): void {
-    this.keyButtons = b;
+  private releaseKeys(): void {
+    this.keyButtons = 0;
+    this.keyDirections.clear();
     this.update();
+  }
+
+  /** Las teclas, si empujan hacia algún lado; si no, el mando, que suelto casi nunca marca cero. */
+  private pushed(): Stick {
+    if (this.suspended) return STICK_AT_REST;
+    if (this.keyDirections.size === 0) return this.padStick;
+    let [x, y] = [0, 0];
+    for (const d of this.keyDirections) [x, y] = [x + PUSH[d].x, y + PUSH[d].y];
+    const length = Math.hypot(x, y) || 1; // en diagonal no llega más lejos que en recto, como el de verdad
+    return { x: x / length, y: y / length };
   }
 
   /** El juego recibe la suma de teclado y mando; solo se avisa si cambia. */
   private update(): void {
-    const b = this.suspended ? 0 : this.keyButtons | this.padButtons;
-    if (b === this.buttons) return;
+    const pushed = this.pushed();
+    const stick = this.stick && pushed;
+    const b = this.suspended ? 0 : this.keyButtons | this.padButtons | (stick ? 0 : crossOf(pushed));
+    if (b === this.buttons && stick?.x === this.stick?.x && stick?.y === this.stick?.y) return;
     this.buttons = b;
+    this.stick = stick;
     this.changed();
   }
 
   private key(e: KeyboardEvent, down: boolean): void {
     const b = this.keys.get(e.code);
-    if (b === undefined || this.suspended) return;
+    const direction = this.stick && STICK_DIRECTIONS.find((d) => this.keyboard[d] === e.code);
+    if ((b === undefined && !direction) || this.suspended) return;
     if (down && isTyping(e)) return;
     e.preventDefault?.();
-    this.setKeyButtons(down ? this.keyButtons | (1 << b) : this.keyButtons & ~(1 << b));
+    if (b !== undefined) this.keyButtons = down ? this.keyButtons | (1 << b) : this.keyButtons & ~(1 << b);
+    if (direction) this.keyDirections[down ? 'add' : 'delete'](direction);
+    this.update();
   }
 
   /** Coordenadas del ratón → píxel de la pantalla táctil → rango libretro -0x7FFF..0x7FFF sobre la imagen completa. */

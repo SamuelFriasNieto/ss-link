@@ -26,13 +26,15 @@ function describe() {
  */
 export async function buildApp({ outDir = join(here, 'dist'), product = null } = {}) {
   const release = product !== null;
+  // Sin ella la app no envía estadísticas (ADR 0079). La pone release.yml: así no las ensucian ni el desarrollo ni las copias.
+  const posthogKey = (release && process.env.POSTHOG_KEY) || null;
   const common = {
     bundle: true,
     sourcemap: !release,
     minify: release,
     logLevel: 'warning',
     absWorkingDir: here,
-    define: { __PRODUCT__: JSON.stringify(product), __DEV_VERSION__: JSON.stringify(release ? null : devVersion(describe())), ...(release && { 'process.env.NODE_ENV': '"production"' }) },
+    define: { __PRODUCT__: JSON.stringify(product), __POSTHOG_KEY__: JSON.stringify(posthogKey), __DEV_VERSION__: JSON.stringify(release ? null : devVersion(describe())), ...(release && { 'process.env.NODE_ENV': '"production"' }) },
   };
   const node = { ...common, platform: 'node', format: 'cjs' };
   const out = (name) => join(outDir, name);

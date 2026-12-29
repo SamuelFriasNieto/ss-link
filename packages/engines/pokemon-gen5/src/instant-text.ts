@@ -6,11 +6,10 @@
 import { type Memory, type MemoryPiece, MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import type { InstantText } from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, type Overlay } from '@ss-link/system-nds';
+import type { Texts } from './texts';
 
 /** Si el emulador no puede cambiar el código, cuántas llamadas se espera para volver a intentarlo: cada vez es una pausa. */
 const RETRY_AFTER = 60;
-const NOT_HERE = 'Esta versión del juego no permite el texto instantáneo';
-
 /** Donde la tarea lee cuántas letras tocan: las del texto acelerado con un botón y las de siempre. */
 const COUNT = fingerprint('0708 0fc0 d001 7f6c e000 7eec 1c28 3022');
 /** Donde, pintada una letra, apunta cuánto falta para la siguiente. */
@@ -41,6 +40,7 @@ export function findText({ base, code }: Overlay): Change[] | null {
 export interface InstantTextDeps {
   memory: Memory;
   region: string;
+  texts: Texts;
   /** El código principal de esta ROM, o null si no se puede leer. */
   code(): Promise<Overlay | null>;
 }
@@ -59,7 +59,7 @@ export class GameInstantText implements InstantText {
   apply(on: boolean): true | Unavailable {
     const { changes } = this;
     if (changes === 'reading') return true; // es leer un archivo: aún no hay ni textos
-    if (!changes) return unavailable(NOT_HERE);
+    if (!changes) return unavailable(this.deps.texts.noInstantText);
     const { memory, region } = this.deps;
     const pieces: MemoryPiece[] = [];
     for (const { address, game, instant } of changes) {

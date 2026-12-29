@@ -1,6 +1,6 @@
 # ss-link
 
-App de escritorio (y, algún día, web) para jugar a juegos de consola con amigos por internet, al estilo de LinkCable. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins.
+App de escritorio (y, algún día, web) para jugar a juegos de consola con amigos por internet, cada uno desde su casa. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins.
 
 - Decisiones: `docs/adr/` (léelas antes de cambiar algo de arquitectura)
 
@@ -24,7 +24,7 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 
 ## Convenciones
 
-- Código e identificadores en inglés; comentarios, documentación, ADRs y textos de la interfaz en español. **Lo que ve el público va en inglés**: `README.md`, `CONTRIBUTING.md`, `docs/playing.md`, los formularios y la plantilla de `.github/`, los títulos de los PR (de ahí salen las notas de cada versión) y los issues para quien quiera colaborar (`good first issue`, `help wanted`). Quien viene de fuera puede escribir en inglés o en español, también los comentarios del código.
+- Código e identificadores en inglés; comentarios, documentación, ADRs y textos de la interfaz en español. En un paquete con `src/texts/`, lo que lee el jugador va ahí, en todos los idiomas (ADR 0075). **Lo que ve el público va en inglés**: `README.md`, `CONTRIBUTING.md`, `docs/playing.md`, los formularios y la plantilla de `.github/`, los títulos de los PR (de ahí salen las notas de cada versión) y los issues para quien quiera colaborar (`good first issue`, `help wanted`). Quien viene de fuera puede escribir en inglés o en español, también los comentarios del código.
 - TypeScript estricto. Paquetes solo-fuente (ADR 0004): sus `exports` apuntan a `src/*.ts`.
 - **TDD**: escribe el test, **míralo fallar**, implementa lo mínimo, míralo pasar. Para un bug, primero el test que lo reproduce.
 - Nunca versiones ROMs, partidas, BIOS ni núcleos (`*.nds`, `*.sav`, `cores/`, `bios/`). Para pruebas con el juego real usa una **copia** del `.sav`.
@@ -34,11 +34,12 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 
 ```bash
 pnpm install          # dependencias (instala también los ganchos pre-commit y pre-push de git)
-pnpm fetch-core       # descarga el núcleo melonDS DS a cores/
+pnpm fetch-core       # descarga los núcleos (melonDS DS y Azahar) a cores/
 pnpm lint             # ESLint + reglas de capas
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm ready            # todo lo anterior a la vez, y las pruebas con el juego que tocan por lo que has cambiado
 pnpm --filter @ss-link/desktop start   # la app
 pnpm --filter <paquete> test            # un paquete
 ```
@@ -49,9 +50,9 @@ pnpm --filter <paquete> test            # un paquete
 2. **Diseño a la medida del cambio.** Si no toca contratos (puertos, capacidades, formato de red, la partida guardada) ni el harness y cabe en una sesión, acuerda el diseño en la conversación y ponte a programar, sin documento ni plan. Lo grande o de contrato se diseña por escrito en el issue (o en un comentario suyo) y se acuerda allí. Los diseños y planes no van al repositorio, aunque una skill los escriba en `docs/superpowers/` (está ignorado): lo que siga valiendo al terminar pasa al ADR, al `CLAUDE.md` del paquete o al código. Si la tarea no cabe en una sesión (500k tokens de contexto; el cálculo está en `.claude/skills/trabajar-issue/tamano.md`), divídela en issues y haz el primero.
 3. Desarrolla con TDD siguiendo estas reglas.
 4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) ejecuta lint, typecheck, tests y build de lo afectado, uses Bash o PowerShell. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
-5. **Publica la rama (`git push -u origin <rama>`).** El `pre-push` mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el push.
+5. **Con el cambio terminado y en un commit, lanza `pnpm ready` en segundo plano y, sin esperarlo, publica la rama (`git push -u origin <rama>`)**: las pruebas y la revisión no dependen una de otra. Abre el PR cuando acaben las dos. Lee los archivos del disco: no los edites mientras corre. Si `ready` falla, mientras lo arreglas repite solo lo que dice (`--only …`), y al final pásalo entero una vez; también si arreglas código por la revisión. El `pre-push` mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y repite el push.
 6. Si el informe marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla), haz commit y repite el push: la puerta pedirá una ronda de arreglos, que normalmente hace el `revisor-ligero`. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano. Decide esa persona: para aceptar los hallazgos pendientes, edita el último informe de `.claude/reviews/<rama>/` (`blocking: false` y una nota `Decisión humana: …`) y el siguiente cambio sigue el criterio normal; para revisar la rama entera desde cero, borra esa carpeta.
-7. Abre el PR con la plantilla y un **título en formato Conventional Commits** (`tipo(ámbito): descripción`, con la descripción en inglés; la CI comprueba la forma): los PR se unen con squash, así que el título es el commit en `main`, decide el número de la versión (`feat` sube el segundo, `fix` el tercero) y es la línea que leen los amigos en las notas. La descripción puede ir en español. Copia el resumen de las revisiones y los hallazgos menores pendientes. Si el cambio se nota en el juego o en la app, pon en «How it was tested» **alguna captura de las pruebas** (ver abajo). La integración continua repite las comprobaciones y es la que decide. Unir a `main` no publica: release-please va acumulando los cambios en su **PR de versión**, y **unir ese PR publica la versión** para todos los que tienen la app instalada (ADR 0017). Unir, el PR de versión o cualquier otro, lo decide siempre el colaborador humano.
+7. Abre el PR con la plantilla y un **título en formato Conventional Commits** (`tipo(ámbito): descripción`, con la descripción en inglés; la CI comprueba la forma): los PR se unen con squash, así que el título es el commit en `main`, decide el número de la versión (`feat` sube el segundo, `fix` el tercero) y es la línea que leen los amigos en las notas. La descripción puede ir en español. Copia el resumen de las revisiones y los hallazgos menores pendientes. Si el cambio se nota en el juego o en la app, pon en «How it was tested» **alguna captura de las pruebas** (ver abajo). La integración continua repite las comprobaciones y es la que decide: no la esperes. Deja `gh pr checks <número> --watch --fail-fast` en segundo plano, da el trabajo por entregado y vuelve solo si falla. Unir a `main` no publica: release-please va acumulando los cambios en su **PR de versión**, y **unir ese PR publica la versión** para todos los que tienen la app instalada (ADR 0017). Unir, el PR de versión o cualquier otro, lo decide siempre el colaborador humano.
 
 **Sin revisión**: solo docs/comentarios, formato, erratas, versiones de dependencias sin código, menos de ~20 líneas de código, o solo interfaz (componentes `.tsx` y estilos) por debajo de ~80 líneas, sin tocar contratos. **Revisión completa siempre**: puertos o capacidades del núcleo, formatos de red (si creas uno fuera de un `wire.ts`, añádelo a `tools/harness/classify.mjs`), el adaptador de la partida guardada, un paquete nuevo, o el propio harness aunque sea una línea o un `.md` (`tools/harness/`, `tools/layers/`, `tools/release/`, `release-please-config.json`, `.release-please-manifest.json`, `.claude/`, `.github/`, este `CLAUDE.md`, el `package.json` de la raíz, `eslint.config.mjs`, `tsconfig.base.json`). **Lo demás**: revisión ligera.
 
@@ -72,15 +73,19 @@ El repositorio es público, y un gist secreto solo no sale en las listas: quien 
 
 Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con tests. Usa **siempre copias** de las partidas en una carpeta temporal **fuera del repositorio**, que también es donde van las capturas y los volcados. Bórrala al terminar.
 
+**Empieza por `pnpm ready`**: elige las pruebas por los archivos cambiados, usa partidas que no cambian y te dice qué tienes que mirar tú (`--plan` lo enseña sin correr nada). Lo de esta tabla es para lo que él no cubre: mirar algo mientras desarrollas, la interfaz, o un caso concreto.
+
 | Qué compruebas | Herramienta |
 | --- | --- |
 | Mapa, casilla y equipo que lee el motor, sin ventana | `pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <salida> <plan.json>` (plan de pulsaciones: `tools/headless/plan-ejemplo.json`) |
 | Combates en pareja y reparto de experiencia, dos juegos con el motor de la app | `pnpm --filter @ss-link/tools duo-battle -- <rom> <copia.sav> [--casos …] [--capturas <carpeta>]` |
 | Lo que lee `BATTLE` en un combate de entrenador: bando, nombre y quién está en el campo, y tu bando frente a `PARTY` hasta el final | `pnpm --filter @ss-link/tools battle -- <rom> <copia.sav> [--dificultad Hard\|Harder] [--exp <n>] [--capturas <carpeta>]` |
-| La interfaz y lo que se hace con amigos: dos copias de la app en una sala local | `pnpm --filter @ss-link/tools coop --rom=<rom> --sav-a=<sav> --sav-b=<sav> --speed=5` (solo lee las partidas, para copiarlas) |
-| La interfaz de una sola app, sin hacer clic | en `apps/desktop`, tras `pnpm build`: `pnpm exec electron . --data-dir=<temporal> --rom=<rom> --speed=5 --press=… --screenshot=<temporal>/captura.png --after=<ms>`, con la copia del `.sav` en `<temporal>/saves/` |
+| La interfaz y lo que se hace con amigos: la app con su ventana, abierta entre órdenes, con una copia o dos en una sala | `pnpm --filter @ss-link/tools app open --rom=<rom> --sav=<sav> --shots=<temporal> [--two]`, luego `app do …` y al final `app close` (solo lee las partidas, para copiarlas) |
+| Lo mismo, para jugar a mano | `pnpm --filter @ss-link/tools coop --rom=<rom> --sav-a=<sav> --sav-b=<sav> --speed=5` |
 
-**Prueba siempre acelerado.** Las herramientas sin ventana ya corren sin freno (`--velocidad` de `duo-battle` no las acelera: imita cómo recibe los fotogramas el motor); la app y `coop` van a 1× si no les pasas `--speed=5`. Los tiempos de `--press` y `--after` son milisegundos reales, y a 5× en cada segundo pasan cinco del juego: acórtalos. Usa 1× solo si lo que compruebas depende del ritmo (sonido, fluidez, tiempos de red). `--capturas` obliga a `duo-battle` a dibujar y lo frena: pásalo solo si vas a mirar las capturas.
+**No pulses a ciegas.** Para llegar a un punto del juego usa `until` (`{"until": "map", "press": "A"}` en un plan de `headless`, `until:map/A` en `app`), no tiempos calculados: si no llega, para con una captura que dice dónde está. No escribas otro controlador de la ventana ni uses `--press`, que cuenta milisegundos reales y se descuadra en cuanto el PC va cargado. Si basta con leer el juego, hazlo sin ventana: va mucho más deprisa.
+
+**Prueba siempre acelerado.** Las herramientas sin ventana ya corren sin freno (`--velocidad` de `duo-battle` no las acelera: imita cómo recibe los fotogramas el motor); `app` va a 5×, y `coop` y la app abierta a mano, a 1× si no les pasas `--speed=5`. Usa 1× solo si lo que compruebas depende del ritmo (sonido, fluidez, tiempos de red). `--capturas` obliga a `duo-battle` a dibujar y lo frena: pásalo solo si vas a mirar las capturas.
 
 Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. `docs/herramientas.md` («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
 

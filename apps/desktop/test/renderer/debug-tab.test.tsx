@@ -10,13 +10,13 @@ afterEach(() => {
   delete (navigator as { clipboard?: unknown }).clipboard;
 });
 
-const nothing = { version: '0.3.0', session: null, speed: 1, realSpeed: null, padName: null };
+const nothing = { locale: 'es' as const, version: '0.3.0', session: null, speed: 1, realSpeed: null, padName: null };
 const game = sessionOf({
   level: 'code',
   features: [
     { id: 'status-panel', name: 'Tu equipo', available: true },
     { id: 'friends-on-map', name: 'Amigos en el mapa', available: false, reason: 'No hay mapa' },
-    { id: 'friend-panel', name: 'Amigos', available: false },
+    { id: 'friend-panel', name: 'Panel de amigos', available: false },
   ],
   hello: { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-gen4', versionId: 'soulsilver-es', label: 'SoulSilver', familyWire: 1, features: [] },
 });
@@ -44,7 +44,7 @@ describe('debugInfo', () => {
       ['Resolución', '1×'],
       ['Tu equipo', 'Funciona'],
       ['Amigos en el mapa', 'No disponible: No hay mapa'],
-      ['Amigos', 'No disponible'],
+      ['Panel de amigos', 'No disponible'],
       ['Mando', 'Xbox Controller'],
     ]);
   });
@@ -75,7 +75,7 @@ describe('pestaña Diagnóstico', () => {
   test('enseña la información y la copia como texto, una línea por dato', async () => {
     const writeText = vi.fn(async () => {});
     clipboard(writeText);
-    render(<DebugTab info={debugInfo(nothing)} />);
+    render(<DebugTab onReport={() => {}} locale="es" info={debugInfo(nothing)} />);
     expect(screen.getByText('Versión de la app').nextSibling!.textContent).toBe('0.3.0');
     await copy();
     expect(writeText).toHaveBeenCalledWith('Versión de la app: 0.3.0\nJuego: Ninguno\nMando: Ninguno');
@@ -84,8 +84,33 @@ describe('pestaña Diagnóstico', () => {
 
   test('si no se puede copiar, lo dice', async () => {
     clipboard(async () => Promise.reject(new Error('no')));
-    render(<DebugTab info={debugInfo(nothing)} />);
+    render(<DebugTab onReport={() => {}} locale="es" info={debugInfo(nothing)} />);
     await copy();
     expect(screen.getByRole('status').textContent).toBe('No se ha podido copiar');
   });
+});
+
+test.each([
+  ['es', /qué juego es, la versión de la app y si es el primero del día/],
+  ['en', /which game it is, the app version and whether it's the first one that day/],
+] as const)('cuenta qué envía la app (%s)', (locale, text) => {
+  render(<DebugTab onReport={() => {}} locale={locale} info={[]} />);
+  expect(screen.getByText(text)).toBeTruthy();
+});
+
+test.each([
+  ['es', 'Avisar de un fallo en Discord'],
+  ['en', 'Report a bug on Discord'],
+] as const)('lleva a donde se cuentan los fallos (%s)', (locale, name) => {
+  const onReport = vi.fn();
+  render(<DebugTab locale={locale} info={[]} onReport={onReport} />);
+  fireEvent.click(screen.getByRole('button', { name }));
+  expect(onReport).toHaveBeenCalledOnce();
+});
+
+test('los botones van antes que la lista: con un juego abierto no cabe entera, y debajo no se verían', () => {
+  render(<DebugTab onReport={() => {}} locale="es" info={debugInfo(nothing)} />);
+  for (const button of screen.getAllByRole('button')) {
+    expect(button.compareDocumentPosition(screen.getByText('Versión de la app')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
 });

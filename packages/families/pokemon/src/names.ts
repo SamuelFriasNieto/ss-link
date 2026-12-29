@@ -32,6 +32,8 @@ export async function serveNames(text: GameText | Unavailable, post: (m: NamesMs
 
 /** Cómo se llama cada cosa: los de la ROM, o las listas de la app, o `#número`. */
 export interface GameNames {
+  /** La del juego de la ROM: la 4.ª mientras no se sepa. */
+  readonly generation: Generation;
   move(id: number): string;
   ability(id: number): string;
   /** Null si no lleva objeto (0) o no se conoce, como `itemName`. `generation`, la del Pokémon que lo lleva; sin ella, es un objeto del juego de la ROM. */
@@ -46,9 +48,10 @@ const fromRom = (list: readonly string[] | null | undefined, id: number): string
 export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {
   const own = rom.generation ?? 4;
   return {
+    generation: own,
     move: (id) => fromRom(rom.moves, id) ?? moveName(id) ?? `#${id}`,
     ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id) ?? `#${id}`,
     // Un número que no es lo mismo en las dos generaciones, en un Pokémon de la que no es la de la ROM, sale con el de la app.
-    item: (id, generation = own) => (id > 0 ? ((generation !== own && itemReused(id) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
+    item: (id, generation = own) => (id > 0 ? ((generation !== own && (own === 6 || generation === 6 || itemReused(id)) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
   };
 }

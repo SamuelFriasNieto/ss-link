@@ -18,7 +18,7 @@ function setup() {
   capabilities.provide(MAP_ITEMS, { here: () => state.here }, 'engine');
   capabilities.provide(POSITION, { read: () => (state.mapId === null ? unavailable('Sin partida') : { world: 'johto', mapId: state.mapId, x: state.x, y: state.y }) }, 'engine');
   capabilities.provide(GAME_TEXT, { names: async () => null, place: async (id: number) => (id === 36 ? 'Ruta 32' : null) }, 'engine');
-  const ctx: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
   const active = itemPanelLogic.activate(ctx);
   const frames = async (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', i + 1);

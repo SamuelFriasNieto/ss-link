@@ -9,7 +9,7 @@ describe('abilityName', () => {
     expect(abilityName(164)).toBe('Terravoltaje');
   });
 
-  test.each([0, -1, 165, 1.5])('lo que no es una habilidad (%s): null', (id) => {
+  test.each([0, -1, 189, 1.5])('lo que no es una habilidad (%s): null', (id) => {
     expect(abilityName(id)).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
 // La ventana Ajustes: las secciones a la izquierda, y lo que haya en la elegida. Es de la app: se abre también sin juego.
+import type { Locale } from '@ss-link/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { texts } from '../texts';
 
 export interface SettingsTab {
   id: string;
@@ -10,7 +12,8 @@ export interface SettingsTab {
   apart?: boolean;
 }
 
-export function SettingsWindow({ tabs, start, onClose }: { tabs: readonly SettingsTab[]; /** En cuál se abre; si no, en la primera. */ start?: string; onClose(): void }) {
+export function SettingsWindow({ tabs, locale, start, onClose }: { tabs: readonly SettingsTab[]; locale: Locale; /** En cuál se abre; si no, en la primera. */ start?: string; onClose(): void }) {
+  const t = texts[locale].settings;
   const [at, setAt] = useState(() => Math.max(0, tabs.findIndex((t) => t.id === start)));
   const dialog = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -44,15 +47,15 @@ export function SettingsWindow({ tabs, start, onClose }: { tabs: readonly Settin
     <div className="modal-backdrop">
       <div className="modal settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabIndex={-1} ref={dialog}>
         <nav>
-          <h2 id="settings-title">Ajustes</h2>
-          <div className="tabs" role="tablist" aria-orientation="vertical" aria-label="Ajustes" onKeyDown={move}>
-            {tabs.map((t, i) => (
+          <h2 id="settings-title">{t.title}</h2>
+          <div className="tabs" role="tablist" aria-orientation="vertical" aria-label={t.title} onKeyDown={move}>
+            {tabs.map((tab, i) => (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
                 role="tab"
-                id={`settings-tab-${t.id}`}
-                className={t.apart ? 'apart' : undefined}
+                id={`settings-tab-${tab.id}`}
+                className={tab.apart ? 'apart' : undefined}
                 aria-selected={i === at}
                 aria-controls={i === at ? 'settings-panel' : undefined}
                 tabIndex={i === at ? 0 : -1}
@@ -61,7 +64,7 @@ export function SettingsWindow({ tabs, start, onClose }: { tabs: readonly Settin
                 }}
                 onClick={() => setAt(i)}
               >
-                {t.label}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -69,11 +72,11 @@ export function SettingsWindow({ tabs, start, onClose }: { tabs: readonly Settin
         <header>
           <strong aria-hidden="true">{label}</strong>
           <button type="button" title="Esc" onClick={onClose}>
-            Cerrar
+            {t.close}
           </button>
         </header>
         <div key={id} className="panel" role="tabpanel" id="settings-panel" aria-labelledby={`settings-tab-${id}`}>
-          {content ?? <p className="muted">Todavía no hay ajustes aquí.</p>}
+          {content ?? <p className="muted">{t.empty}</p>}
         </div>
       </div>
     </div>

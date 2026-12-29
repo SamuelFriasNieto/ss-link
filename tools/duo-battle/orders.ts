@@ -16,7 +16,8 @@ export type Order =
   | { op: 'expect'; partner: boolean; wild?: boolean }
   /** Como `foes`, en cuanto el próximo combate espere: por la sala puede empezar antes de que dé tiempo a pedirlo. */
   | { op: 'next-foes'; trainer: number; second?: number }
-  | { op: 'alone' | 'gone' | 'available' }
+  /** `drop`: anular los salvajes que esperan (ADR 0050). */
+  | { op: 'alone' | 'gone' | 'available' | 'drop' }
   | { op: 'together'; settings?: DuoSettings; level?: number }
   /** Los ajustes de los combates que acaban a solas (#119). */
   | { op: 'solo'; settings: DuoSettings | null }

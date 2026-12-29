@@ -11,7 +11,7 @@ Tras publicar la velocidad variable (ADR 0021), el usuario notó el juego a tiro
 - **Sonido:** la cola entre el motor y los altavoces no tenía un tamaño fijado. Cada tirón la dejaba más llena, hasta 285 ms: a 4×, más de un segundo de juego.
 - **Efectos graves:** frenar un canal alarga su temporizador, que es de 16 bits. Los de onda cuadrada ya lo tienen largo y desde 2,5× no cabía: un golpe de 78 Hz sonaba a 128 a 4×.
 
-LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva el emulador y manteniendo la cola en una reserva fija. El tercero no lo tiene porque usa un emulador modificado que frena el chip de sonido entero.
+Los dos primeros se resuelven dejando que el refresco de la pantalla mueva el emulador y manteniendo la cola en una reserva fija. El tercero solo se evita del todo con un emulador modificado que frene el chip de sonido entero.
 
 ## Decisión
 
@@ -27,7 +27,7 @@ LinkCable resuelve los dos primeros dejando que el refresco de la pantalla mueva
 - **Afinar el bucle por tiempo** (temporizadores más precisos, esperas activas): seguiría sin coincidir con la pantalla, y gasta un núcleo del procesador.
 - **Que el sonido marque el ritmo:** asegura que no falte, pero la imagen iría a destiempo de la pantalla.
 - **Más reserva de sonido:** aguanta tirones más largos, pero es justo el retraso que se oía.
-- **Compilar un melonDS DS que frene el chip de sonido,** como LinkCable: quitaría el límite del temporizador del todo, a cambio de mantener una versión propia del emulador.
+- **Compilar un melonDS DS que frene el chip de sonido:** quitaría el límite del temporizador del todo, a cambio de mantener una versión propia del emulador.
 
 ## Consecuencias
 

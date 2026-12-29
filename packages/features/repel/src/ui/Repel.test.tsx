@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Locale } from '@ss-link/core';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import type { RepelMsg, RepelRequest } from '../messages';
@@ -7,12 +8,12 @@ import { Repel } from './Repel';
 
 afterEach(cleanup);
 
-function open() {
+function open(locale: Locale = 'es') {
   const shown: string[] = [];
   const sent: unknown[] = [];
   let hear: (m: RepelMsg | RepelRequest) => void = () => {};
-  render(<Repel channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} shows={(what) => void shown.push(what)} />);
-  const select = () => screen.getByLabelText<HTMLSelectElement>('Repelente');
+  render(<Repel locale={locale} channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} shows={(what) => void shown.push(what)} />);
+  const select = () => screen.getByLabelText<HTMLSelectElement>(locale === 'en' ? 'Repel' : 'Repelente');
   return { shown, sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
 }
 
@@ -47,4 +48,12 @@ test('si no se puede, dice por qué y no deja elegir', () => {
   s.hear({ mode: 'off', reason: 'Este juego no permite el repelente constante' });
   expect(s.select().disabled).toBe(true);
   expect(s.box().title).toBe('Este juego no permite el repelente constante');
+});
+
+test('en inglés, el nombre, los modos y la ayuda salen en inglés', () => {
+  const s = open('en');
+  s.hear({ mode: 'off', reason: null });
+  expect(s.box().querySelector('span')!.textContent).toBe('Repel');
+  expect(Array.from(s.select().options, (o) => o.textContent)).toEqual(['Off', 'Weak', 'All']);
+  expect(s.box().title).toMatch(/^Constant Repel\nWeak: .*\nAll: /);
 });

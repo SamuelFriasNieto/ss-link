@@ -49,12 +49,12 @@ const whole = ({ screen, x, y }: ScreenSpot): ScreenSpot => ({ screen, x: Math.r
 const compatible = ({ game }: RoomPeer) =>
   game !== null && game.features.includes(FRIENDS_ON_MAP_ID) && game.familyId === pokemonFamily.id && game.familyWire === WIRE_PROTOCOL;
 
-/** Dónde está `them` respecto a `me`. En exteriores, las casillas siguen de una zona a otra. */
+/** Dónde está `them` respecto a `me`. En exteriores, las casillas siguen de una zona a otra, si son los mismos exteriores. */
 function whereabouts(peer: RoomPeer, them: Actor | null, me: Actor | null): Whereabouts {
   if (!compatible(peer)) return peer.game ? { kind: 'game', game: peer.game.label } : { kind: 'unknown' };
   if (!them || !me) return { kind: 'unknown' };
   if (them.world !== me.world) return { kind: 'game', game: peer.game!.label };
-  if (them.mapId !== me.mapId && !(them.outdoors && me.outdoors)) return { kind: 'map' };
+  if (them.mapId !== me.mapId && !(them.outdoors && me.outdoors && them.area === me.area)) return { kind: 'map' };
   const [dx, dy] = [them.x - me.x, them.y - me.y];
   return { kind: 'near', tiles: Math.abs(dx) + Math.abs(dy), dx, dy };
 }

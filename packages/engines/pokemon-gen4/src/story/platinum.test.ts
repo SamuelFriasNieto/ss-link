@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { dataFor, game as hgss } from '../game';
 import { BLOCK, sinnohStory, trainerFlag } from '../test/sinnoh-story';
 import { storyTables } from './tables';
+import { texts } from '../texts';
 
 const program = dataFor('platinum');
-const tables = storyTables(program)!;
+const tables = storyTables(program, texts.es)!;
 
 // Las posiciones, escritas aparte de los datos para no repetir sus errores.
 const LAYOUT = { party: 0xac, profile: 0x7c, vars: 0xdc0, keyItems: 0x8d8, tms: 0x9a0, balls: 0xd00, location: 0x1294 };
@@ -24,7 +25,7 @@ afterEach(() => void vi.useRealTimers());
 
 test('su historia no es la de HeartGold/SoulSilver: no se pueden emparejar', () => {
   expect(start().story.run()).toEqual({ story: 'pt', name: 'MAYA', trainerId: 0x374cacc9 });
-  expect(storyTables(hgss)).not.toBe(tables);
+  expect(storyTables(hgss, texts.es)).not.toEqual(tables);
   expect(isUnavailable(start({ version: 8 }).story.run())).toBe(true);
 });
 

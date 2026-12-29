@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { identifyRom } from '@ss-link/core';
+import { identifyRom, type Locale } from '@ss-link/core';
+import { romFile } from '../engine/rom-file';
 import { plugins } from '../plugins';
+import { texts, type Texts } from '../texts';
 import { RomLibrary, type Entry, type LibraryStore } from './rom-library';
 
-function validate(data: unknown): Entry[] {
+function validate(data: unknown, t: Texts['library']): Entry[] {
   const ids = new Set<string>();
   const names = new Set<string>();
   const paths = new Set<string>();
   const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
-  if (!Array.isArray(data)) throw Error('Lista de ROMs dañada');
+  if (!Array.isArray(data)) throw Error(t.damagedList);
   for (const e of data) {
     if (
       !e ||
@@ -30,7 +31,7 @@ function validate(data: unknown): Entry[] {
       !/^[a-f0-9]{40}$/.test(e.sha1) ||
       typeof e.removed !== 'boolean'
     )
-      throw Error('Entrada dañada en rom-library.json');
+      throw Error(t.damagedEntry);
     ids.add(e.id);
     names.add(key(e.save));
     if (!e.removed) paths.add(key(e.path));
@@ -51,7 +52,8 @@ function list(dir: string): string[] {
   }
 }
 
-export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibrary {
+export function desktopLibrary(root: string, ask: LibraryStore['ask'], locale: () => Locale): RomLibrary {
+  const t = () => texts[locale()].library;
   const file = join(root, 'rom-library.json');
   const saves = join(root, 'saves');
   return new RomLibrary({
@@ -59,7 +61,7 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
     exists: existsSync,
     read() {
       try {
-        return validate(JSON.parse(readFileSync(file, 'utf8')));
+        return validate(JSON.parse(readFileSync(file, 'utf8')), t());
       } catch (err) {
         if (missing(err)) return undefined;
         throw err;
@@ -68,11 +70,11 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
     write(entries) {
       const temp = file + '.' + randomUUID() + '.tmp';
       try {
-        writeFileSync(temp, JSON.stringify(validate(entries), null, 2), { flag: 'wx', flush: true });
+        writeFileSync(temp, JSON.stringify(validate(entries, t()), null, 2), { flag: 'wx', flush: true });
         renameSync(temp, file);
       } catch (err) {
         rmSync(temp, { force: true });
-        throw Error('No se pudo guardar rom-library.json: ' + String(err), { cause: err });
+        throw Error(t().listNotSaved(String(err)), { cause: err });
       }
     },
     saves() {
@@ -85,7 +87,7 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
     stateAndBackupNames() {
       const names = list(join(root, 'states'));
       for (const file of list(saves)) {
-        const backup = /^(.+)\.sav(?:\.estado)?\.bak$/i.exec(file);
+        const backup = /^(.+)\.sav(?:\.estado|\.reparada)?\.bak$/i.exec(file);
         if (backup) names.push(backup[1]);
       }
       return names;
@@ -102,8 +104,8 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
       return { ...entry, game: game ?? null, code, verified: match?.level === 'exact' };
     },
     async inspect(path) {
-      const id = await identifyRom(await readFile(path), path, plugins);
-      if (!id) throw Error('Ningún sistema reconoce esta ROM');
+      const id = await identifyRom(romFile(path), path, plugins, locale());
+      if (!id) throw Error(texts[locale()].engine.unknownRom);
       return {
         path,
         code: id.rom.header.gameCode,
@@ -113,5 +115,5 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask']): RomLibra
         version: id.match?.versionId ?? null,
       };
     },
-  });
+  }, locale);
 }

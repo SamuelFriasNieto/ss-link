@@ -36,8 +36,20 @@ export function msvcrtZone(): ZoneOfTheCore {
   };
 }
 
+/** La hora de la consola, a partir de la del PC (ADR 0026). Cada núcleo la recibe a su manera. */
+export interface ConsoleClock {
+  /** De 0 a 23, o null para seguir al PC. Se aplica en el siguiente `update`. */
+  setHour(hour: number | null): void;
+  /** La hora que tiene ahora la consola: la elegida, o la del PC. */
+  currentHour(): number;
+  /** Antes de cada fotograma, con el juego cargado. */
+  update(): void;
+  /** El núcleo se descarga: todo queda como estaba. */
+  release(): void;
+}
+
 /** Deja fija la hora que lee el núcleo, con la fecha, los minutos y los segundos del PC. */
-export class CoreClock {
+export class CoreClock implements ConsoleClock {
   private hour: number | null = null;
   /** Lo último que se le ha puesto al núcleo; null: la zona del PC. */
   private applied: number | null = null;
@@ -47,12 +59,10 @@ export class CoreClock {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** De 0 a 23, o null para seguir al PC. Se aplica en el siguiente `update`. */
   setHour(hour: number | null): void {
     this.hour = hour;
   }
 
-  /** La hora que tiene ahora la consola: la elegida, o la del PC. */
   currentHour(): number {
     return this.hour ?? this.now().getHours();
   }
@@ -69,7 +79,6 @@ export class CoreClock {
     this.applied = west;
   }
 
-  /** El núcleo se descarga: todo queda como estaba. */
   release(): void {
     if (this.applied !== null) this.zone.restore();
     this.applied = null;
@@ -79,4 +88,36 @@ export class CoreClock {
 /** La zona en la que ahora mismo es la hora `hour`, en la fecha del PC. */
 function secondsWest(now: Date, hour: number): number {
   return now.getTimezoneOffset() * 60 - (hour - now.getHours()) * 3600;
+}
+
+/** El reloj de Azahar cuenta desde aquí, en hora local. */
+const YEAR_2000 = Date.UTC(2000, 0, 1);
+
+/**
+ * El de Azahar (ADR 0073), que se pone directamente. En cada fotograma, porque entre uno y otro corre con el juego:
+ * acelerado se adelantaría, y un estado de guardado no lo lleva.
+ */
+export class AzaharClock implements ConsoleClock {
+  private hour: number | null = null;
+
+  constructor(
+    /** Milisegundos desde el año 2000, en hora local. */
+    private readonly set: (milliseconds: number) => void,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  setHour(hour: number | null): void {
+    this.hour = hour;
+  }
+
+  currentHour(): number {
+    return this.hour ?? this.now().getHours();
+  }
+
+  update(): void {
+    const n = this.now();
+    this.set(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate(), this.hour ?? n.getHours(), n.getMinutes(), n.getSeconds(), n.getMilliseconds()) - YEAR_2000);
+  }
+
+  release(): void {}
 }

@@ -16,6 +16,7 @@ import type { GameCaller } from '@ss-link/system-nds';
 import { FAKE_POINTERS, fakeBagOverlay, fakeBattleOverlay, fakeLayout, writeFakeCode, wildTaskAt, writeFakeWildCode } from './fake-code';
 import { wildOf } from '../wild/wild-encounters';
 import { runThumb } from '@ss-link/system-nds/testing';
+import { texts } from '../texts';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const STACK = 0x023ff000;
@@ -124,6 +125,7 @@ export class FakeDuelGame {
     return {
       program: this.program,
       tables: duoTables(this.program)!,
+      texts: texts.es,
       memory: this.memory,
       region: 'main',
       watch: { read: () => (this.field ? (this.field as Field) : null), code: () => ({ create: 0, remove: 0, fieldPointer: ADDR.fieldPointer, follower: null }), unknown: () => false },
@@ -140,7 +142,7 @@ export class FakeDuelGame {
       teams: async () => teams,
       battleCode: async () => fakeBattleOverlay({ form: this.form }),
       bagCode: async () => fakeBagOverlay(),
-      slots: wildOf(this.program, { memory: this.memory, region: 'main', rom: undefined, field: () => null, block: () => null, hour: () => 12 })?.slots,
+      slots: wildOf(this.program, { texts: texts.es, memory: this.memory, region: 'main', rom: undefined, field: () => null, block: () => null, hour: () => 12 })?.slots,
       now,
     };
   }

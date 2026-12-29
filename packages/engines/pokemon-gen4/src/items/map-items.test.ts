@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { dataFor, type Program, type StoryProgram } from '../game';
 import { flagsAt } from '../story/story';
 import { mapItemsOf } from './map-items';
+import { texts } from '../texts';
 
 const LOAD = 0x02000000;
 const TABLE_AT = 0x80;
@@ -97,6 +98,7 @@ describe.each([
     };
     const BLOCK = 0x02200000;
     const cap = mapItemsOf(game, {
+      texts: texts.es,
       rom,
       map: () => state.map,
       block: () => BLOCK,
@@ -243,5 +245,5 @@ describe.each([
 });
 
 test('un programa sin esos datos no la ofrece', () => {
-  expect(mapItemsOf({ ...dataFor('platinum'), mapItems: undefined }, { rom: { read: async () => new Uint8Array() }, map: () => 1, block: () => 1, read: () => null })).toBeNull();
+  expect(mapItemsOf({ ...dataFor('platinum'), mapItems: undefined }, { texts: texts.es, rom: { read: async () => new Uint8Array() }, map: () => 1, block: () => 1, read: () => null })).toBeNull();
 });

@@ -177,7 +177,7 @@ describe('un Pokémon de la 5.ª generación en el resumen', () => {
     expect(parseWirePartyMon({ ...w, item: 627 })).not.toHaveProperty('item');
   });
 
-  test.each([4, 6, '5', null])('una generación que no se conoce (%j) no se da por buena', (generation) => {
+  test.each([4, 7, '5', null])('una generación que no se conoce (%j) no se da por buena', (generation) => {
     expect(parseWirePartyMon({ ...toWirePartyMon(chikorita), generation })).toBeNull();
   });
 });
@@ -222,6 +222,22 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
   test('con Surf, el paso es `surf` (ADR 0029): una app anterior lo toma por «no me dibujes»', () => {
     const surfing: Actor = { ...actor, pace: 'surf' };
     expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor(surfing))))).toEqual({ protocol: 1, ...surfing });
+  });
+
+  test.each(['skate', 'ride'] as const)('en patines y montado, el paso es `%s`', (pace) => {
+    expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor({ ...actor, pace }))))).toEqual({ protocol: 1, ...actor, pace });
+  });
+
+  describe('con la zona de coordenadas, en los juegos con varios exteriores (ADR 0029)', () => {
+    test('viaja y se entiende al otro lado; sin ella, el mensaje es el de siempre', () => {
+      expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor({ ...actor, area: 0 }))))).toEqual({ protocol: 1, ...actor, area: 0 });
+      expect(toWireActor(actor)).not.toHaveProperty('area');
+      expect(parseWireActor(toWireActor(actor))).not.toHaveProperty('area');
+    });
+
+    test.each([-1, 1.5, 65536, 'x', null])('con %j se descarta entero: se le vería donde no está', (area) => {
+      expect(parseWireActor({ ...toWireActor(actor), area })).toBeNull();
+    });
   });
 
   test('solo con los campos conocidos', () => {

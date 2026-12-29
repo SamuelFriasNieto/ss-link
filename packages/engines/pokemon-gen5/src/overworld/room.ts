@@ -6,7 +6,7 @@ import { CALLER_SIZE, type FreeArea, freeMemory } from '@ss-link/system-nds';
 import type { GameCode } from './game-code';
 
 const MARK = 0x354c5353; // "SSL5"
-const SIZE = 0x80;
+export const ROOM_SIZE = 0x80;
 /** De la espera: los fotogramas que le quedan y, detrás, la función del evento a la que vuelve. */
 const COUNT_AT = 0x04;
 const HEADER_AT = 0x10;
@@ -52,7 +52,7 @@ export class Room {
 
   private place(): number | null {
     const free = freeMemory(this.u32, this.area);
-    const at = free && (free.to - CALLER_SIZE - SIZE) & ~3;
+    const at = free && (free.to - CALLER_SIZE - ROOM_SIZE) & ~3;
     return free && at !== null && at >= free.from ? at : null;
   }
 
@@ -66,7 +66,7 @@ export class Room {
   private base(): number | null {
     const at = this.place();
     if (at === null) return null;
-    const now = this.memory.read(this.region, { address: at, length: SIZE });
+    const now = this.memory.read(this.region, { address: at, length: ROOM_SIZE });
     if (!now) return null;
     if (now.u32(at) === MARK) return at;
     if (now.raw.some((b) => b !== 0)) return null;

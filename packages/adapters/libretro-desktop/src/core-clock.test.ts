@@ -1,6 +1,6 @@
 // La cuenta del reloj (ADR 0026), sin el núcleo: con él se comprueba en clock-hour.test.ts.
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { CoreClock, type ZoneOfTheCore } from './core-clock';
+import { AzaharClock, CoreClock, type ZoneOfTheCore } from './core-clock';
 
 /** La zona horaria que lee el núcleo, de mentira: null es la del PC. */
 class FakeZone implements ZoneOfTheCore {
@@ -101,6 +101,37 @@ describe('CoreClock', () => {
     expect(zone.writes).toBe(1);
     at('2026-12-13T10:00:00Z');
     expect(zone.writes).toBe(2);
+  });
+});
+
+describe('AzaharClock', () => {
+  let now: string;
+  let set: string[];
+  let clock: AzaharClock;
+  beforeEach(() => {
+    set = [];
+    clock = new AzaharClock((ms) => set.push(new Date(ms + Date.UTC(2000, 0, 1)).toISOString()), () => new Date(now));
+  });
+  const at = (utc: string) => {
+    now = utc;
+    clock.update();
+    return set.at(-1);
+  };
+
+  test('sigue a la hora local del PC en cada fotograma: acelerado, la consola se adelantaría', () => {
+    expect(at('2026-12-13T09:15:30.250Z')).toBe('2026-12-13T10:15:30.250Z');
+    expect(at('2026-12-13T09:15:30.260Z')).toBe('2026-12-13T10:15:30.260Z');
+    expect(at('2026-07-13T09:15:30.000Z')).toBe('2026-07-13T11:15:30.000Z');
+    expect(clock.currentHour()).toBe(11);
+  });
+
+  test('la hora elegida sustituye a la del PC, con su fecha, y se puede volver', () => {
+    clock.setHour(22);
+    expect(at('2026-12-13T09:59:59.000Z')).toBe('2026-12-13T22:59:59.000Z');
+    expect(at('2026-12-13T23:00:00.000Z')).toBe('2026-12-14T22:00:00.000Z');
+    expect(clock.currentHour()).toBe(22);
+    clock.setHour(null);
+    expect(at('2026-12-13T09:15:30.000Z')).toBe('2026-12-13T10:15:30.000Z');
   });
 });
 

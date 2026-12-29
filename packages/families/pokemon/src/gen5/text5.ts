@@ -33,12 +33,13 @@ function unpack(units: Uint16Array): Uint16Array {
 }
 
 /** Lo que no se puede enseñar sale como «?»: con un carácter oculto, los demás jugadores descartarían el Pokémon. */
+export const visible = (ch: string) => (NOT_TEXT.test(ch) || withoutHidden(ch) !== ch ? '?' : ch);
+
 export function decodeText5(units: Uint16Array): string {
   let s = '';
   for (const u of units[0] === PACKED ? unpack(units) : units) {
     if (u === TERMINATOR || u === 0) break;
-    const ch = FROM_GAME.get(u) ?? String.fromCharCode(u);
-    s += NOT_TEXT.test(ch) || withoutHidden(ch) !== ch ? '?' : ch;
+    s += visible(FROM_GAME.get(u) ?? String.fromCharCode(u));
   }
   return s;
 }

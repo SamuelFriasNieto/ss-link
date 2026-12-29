@@ -5,7 +5,7 @@ function setup() {
   let finish!: () => void;
   let fail!: (err: Error) => void;
   const stop = vi.fn(() => new Promise<void>((res, rej) => ([finish, fail] = [res, rej])));
-  return { stop, closing: new Closing(stop), finish: () => finish(), fail: () => fail(new Error('el motor no responde')) };
+  return { stop, closing: new Closing(stop, () => 'es'), finish: () => finish(), fail: () => fail(new Error('el motor no responde')) };
 }
 
 test('la ventana no puede cerrarse hasta que el motor ha guardado y parado', async () => {
@@ -40,7 +40,7 @@ test('un cambio rechazado no cierra la ventana ni impide cerrar después', async
   const stop = vi.fn(async (changing?: boolean) => {
     if (changing) throw Error('combate');
   });
-  const closing = new Closing(stop);
+  const closing = new Closing(stop, () => 'es');
   await expect(closing.changeGame()).rejects.toThrow('combate');
   expect(closing.done).toBe(false);
   await closing.shutdown();

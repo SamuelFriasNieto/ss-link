@@ -4,7 +4,7 @@
 
 ## Contexto
 
-En #56 se decidió que, como en LinkCable, los emotes (8, con las teclas 1 a 8 o el stick derecho) y la flecha hacia un amigo seguido **los dibuja la app encima de la imagen del juego**, no el juego. Así no se llama a ninguna función del juego, varios jugadores pueden tener un emote a la vez y sirve igual para otros juegos (issue #76).
+En #56 se decidió que los emotes (8, con las teclas 1 a 8 o el stick derecho) y la flecha hacia un amigo seguido **los dibuja la app encima de la imagen del juego**, no el juego. Así no se llama a ninguna función del juego, varios jugadores pueden tener un emote a la vez y sirve igual para otros juegos (issue #76).
 
 Para eso la app tiene que saber dónde sale cada personaje en la pantalla. HeartGold y SoulSilver dibujan el mapa en 3D, con una cámara inclinada que cambia según el mapa. Las funcionalidades solo pintaban en la columna.
 

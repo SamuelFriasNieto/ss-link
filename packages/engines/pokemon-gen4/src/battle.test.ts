@@ -2,7 +2,7 @@ import { isUnavailable, MemoryView, unavailable } from '@ss-link/core';
 import { encodePartyPk4, encodeText4, type PartyReader } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { battleReader, battleVia, findBattlePointer, NO_BATTLE, readBattle, searchBattle } from './battle';
+import { battleReader, battleVia, findBattlePointer, readBattle, searchBattle } from './battle';
 import { game } from './game';
 
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
@@ -335,7 +335,7 @@ describe('localizar el combate', () => {
 
 describe('battleReader', () => {
   const party = (ok = true): PartyReader => ({ read: () => (ok ? { mons: [chikorita], source: 'engine' } : unavailable('x')) });
-  const ctx = (view: MemoryView | null) => ({ memory: () => view }) as never;
+  const ctx = (view: MemoryView | null) => ({ locale: 'es', memory: () => view }) as never;
 
   test('un salvaje: su tarjeta completa', () => {
     const r = battleReader(ctx(ram()), party(), [{ locate: battleVia(game, POINTER), source: 'engine' }]).read();
@@ -348,7 +348,7 @@ describe('battleReader', () => {
 
   test('sin combate, con motivo (y nunca la copia vieja)', () => {
     const r = battleReader(ctx(ram({ inBattle: false, stale: true })), party(), [{ locate: battleVia(game, POINTER), source: 'engine' }]).read();
-    expect(r).toEqual({ unavailable: true, reason: NO_BATTLE });
+    expect(r).toEqual({ unavailable: true, reason: 'No hay combate' });
   });
 
   test('un entrenador también se da, con su equipo entero', () => {

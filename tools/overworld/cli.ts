@@ -1,4 +1,5 @@
 import { testing } from '../engines';
+import { COUNT_ONLY, countXY, overworldXY } from './xy';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Comprueba con un juego real los amigos en el mapa (ADR 0028): que el amigo aparece, anda, corre y va en
@@ -7,10 +8,12 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [--rom-b <rom>] [carpeta-de-capturas] [plan.json] [--casilla mapa,x,y] [--dialogo] [--interaccion]
 // Lo del Pokémon que sigue, solo en los juegos que lo tienen. --casilla: empieza ahí en vez de en el sitio de siempre.
 // --dialogo lleva al jugador delante de un personaje. Con --interaccion también se comprueba la prioridad al hablar.
+// En X e Y (`xy.ts`): overworld -- <rom> <copia del archivo main> [carpeta-de-capturas]
 // Usa siempre una copia de la partida.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type VideoFrame } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
 import { type Actor, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
+import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,8 +22,6 @@ import { join, resolve } from 'node:path';
 import { parsePlan, type PlanStep } from '../headless/plan';
 import { png } from '../headless/png';
 
-/** Con esto delante, solo abre la partida y dice cuántos amigos hay en ella. */
-const COUNT_ONLY = '--contar';
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
 
@@ -61,8 +62,13 @@ const check = (ok: boolean, what: string) => {
 };
 
 async function main(): Promise<void> {
+  if (systemFor(romPath, plugins) === n3dsSystem) {
+    if (countOnly) return countXY(romPath, savPath);
+    failed = !(await overworldXY(romPath, savPath, shotsDir || null));
+    return;
+  }
   const rom = new Uint8Array(readFileSync(romPath));
-  const id = await identifyRom(rom, romPath, plugins);
+  const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
 
   const kit = testing(id.match, 'friendsTest').friendsTest(id.match);
@@ -81,7 +87,7 @@ async function main(): Promise<void> {
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
-  engine.activate({ ...id, match: id.match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
   const normal = capabilities.get(OVERWORLD);
   if (isUnavailable(normal)) throw new Error(normal.reason);
   let overworld = normal;

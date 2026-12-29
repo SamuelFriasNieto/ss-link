@@ -8,13 +8,12 @@
 // No están (ADR 0053): los reclutas con guion propio, la Liga y las revanchas. Tampoco existen los combates de Platino con
 // Helio en Pueblo Caelestis, con Lectro y Fausto en la Zona de Combate ni con Venus y Ceres en la Montaña Dura.
 
-import type { Boss } from '../../story/bosses';
+import type { BossTable } from '../../story/bosses';
 
 // prettier-ignore
-export const BOSSES: readonly Boss[] = [
+export const BOSSES: readonly BossTable[] = [
   {
     key: 'rival-route-203',
-    name: 'vuestro rival en la Ruta 203',
     done: { var: 16520 /* ROUTE_203_RIVAL_STATE */, min: 1 },
     set: [409 /* HIDE_ROUTE_203_RIVAL */],
     vars: [[16520 /* ROUTE_203_RIVAL_STATE */, 1]],
@@ -22,15 +21,14 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-roark',
-    name: 'Roco',
     ready: [{ var: 16503 /* JUBILIFE_CITY_STATE */, min: 2 }],
     // Vuelve de la mina, y el rival deja de tapar la puerta del gimnasio.
     steps: [{
       unless: { flag: 122 /* ROARK_RETURNED_TO_OREBURGH_GYM */ },
       set: [122 /* ROARK_RETURNED_TO_OREBURGH_GYM */, 424 /* HIDE_OREBURGH_MINE_B2F_ROARK */, 410 /* HIDE_OREBURGH_CITY_RIVAL */],
     }],
-    badge: { bit: 0, name: 'Medalla Lignito' },
-    tm: { item: 403, flag: 117, name: 'MT76' },
+    badge: { bit: 0, name: 'coal' },
+    tm: { item: 403, flag: 117 /* MT76 */ },
     gym: [244 /* YOUNGSTER_JONATHON */, 245 /* YOUNGSTER_DARIUS */],
     set: [605 /* HIDE_POKECENTER_BASEMENT_BLOCKADE */, 438 /* HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN */],
     clear: [408 /* HIDE_JUBILIFE_CITY_COUNTERPART */, 443 /* HIDE_JUBILIFE_ROWAN */, 442 /* HIDE_JUBILIFE_GALACTIC_GRUNTS */],
@@ -39,7 +37,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'mars-windworks',
-    name: 'Venus en el Valle Eólico',
     done: { var: 16521 /* VALLEY_WINDWORKS_STATE */, min: 2 },
     // La niña de la Ruta 205: su escena es la única que quita a los reclutas de Pueblo Aromaflor.
     ready: [{ var: 16521 /* VALLEY_WINDWORKS_STATE */, min: 1 }],
@@ -54,21 +51,19 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-gardenia',
-    name: 'Gardenia',
     // Espera ante su gimnasio, tapando la entrada.
     steps: [{
       unless: { flag: 575 /* HIDE_ETERNA_CITY_GYM_GARDENIA */ },
       set: [575 /* HIDE_ETERNA_CITY_GYM_GARDENIA */],
     }],
-    badge: { bit: 1, name: 'Medalla Bosque' },
-    tm: { item: 413, flag: 116, name: 'MT86' },
+    badge: { bit: 1, name: 'forest' },
+    tm: { item: 413, flag: 116 /* MT86 */ },
     gym: [259 /* AROMA_LADY_JENNA */, 260 /* AROMA_LADY_ANGELA */, 324 /* LASS_CAROLINE */, 348 /* BEAUTY_LINDSAY */],
     clear: [416 /* la quita su guion, pero ningún personaje depende de ella */],
     awayFrom: [65 /* ETERNA_CITY */, 67 /* ETERNA_CITY_GYM */],
   },
   {
     key: 'jupiter-eterna',
-    name: 'Ceres en Ciudad Vetusta',
     done: { flag: 129 /* TEAM_GALACTIC_LEFT_ETERNA_BUILDING */ },
     // Cintia ya ha dado Corte. Aquí Ceres no toca su variable, como sí hace en Platino.
     ready: [{ var: 16506 /* ETERNA_CITY_STATE */, min: 1 }],
@@ -78,7 +73,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'rival-hearthome',
-    name: 'vuestro rival en Ciudad Corazón',
     done: { var: 16507 /* ROUTE_209_GATE_TO_HEARTHOME_CITY_STATE */, min: 2 },
     // La visita a la sala de concursos, que es la que lo trae.
     ready: [{ var: 16507 /* ROUTE_209_GATE_TO_HEARTHOME_CITY_STATE */, min: 1 }],
@@ -88,13 +82,12 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-maylene',
-    name: 'Brega',
-    badge: { bit: 2, name: 'Medalla Adoquín' },
-    tm: { item: 387, flag: 157, name: 'MT60' },
+    badge: { bit: 2, name: 'cobble' },
+    tm: { item: 387, flag: 157 /* MT60 */ },
     gym: [309 /* BLACK_BELT_COLBY */, 310 /* BLACK_BELT_DARREN */, 311 /* BLACK_BELT_RAFAEL */, 312 /* BLACK_BELT_JEFFERY */],
     exit: {
       map: 133 /* VEILSTONE_CITY_GYM */,
-      place: 'el gimnasio de Ciudad Rocavelo',
+      place: 'veilstoneGym',
       leader: 317 /* LEADER_MAYLENE */,
       clear: [454 /* HIDE_VEILSTONE_COUNTERPART */],
       vars: [[16509 /* VEILSTONE_WAREHOUSE_GUARDS_FIGHTABLE */, 1], [16666 /* VEILSTONE_CITY_COUNTERPART_NEEDS_HELP_STATE */, 1]],
@@ -103,9 +96,8 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-wake',
-    name: 'Mananti',
-    badge: { bit: 3, name: 'Medalla Ciénaga' },
-    tm: { item: 382, flag: 156, name: 'MT55' },
+    badge: { bit: 3, name: 'fen' },
+    tm: { item: 382, flag: 156 /* MT55 */ },
     gym: [293 /* FISHERMAN_ERICK */, 339 /* SAILOR_DAMIAN */, 401 /* FISHERMAN_WALTER */, 483 /* SAILOR_SAMSON */, 497 /* TUBER_JACKY */, 498 /* TUBER_CAITLYN */],
     // No la lee ningún guion: a diferencia de Platino, nada salta al salir de su gimnasio.
     vars: [[16508 /* PASTORIA_CITY_STATE */, 1]],
@@ -113,7 +105,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'rival-pastoria',
-    name: 'vuestro rival en Ciudad Pradera',
     done: { flag: 259 /* TALKED_TO_PASTORIA_CITY_GRUNT_M */ },
     // El recluta ya ha huido hacia el este.
     ready: [{ flag: 258 /* PASTORIA_CITY_GRUNT_M_MOVED_EAST */ }],
@@ -122,15 +113,14 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-fantina',
-    name: 'Fantina',
     // La MO03 de las ruinas de Pueblo Caelestis: antes, su gimnasio está cerrado.
     ready: [{ flag: 2445 /* la MO03, recibida */ }],
-    badge: { bit: 4, name: 'Medalla Reliquia' },
-    tm: { item: 392, flag: 125, name: 'MT65' },
+    badge: { bit: 4, name: 'relic' },
+    tm: { item: 392, flag: 125 /* MT65 */ },
     gym: [266 /* CAMPER_DREW */, 280 /* ACE_ALLEN */, 284 /* ACE_CATHERINE */, 325 /* LASS_MOLLY */, 330 /* PICNICKER_CHEYENNE */, 340 /* SCHOOL_KID_CHANCE */, 343 /* SCHOOL_KID_MACKENZIE */, 357 /* YOUNGSTER_DONNY */],
     exit: {
       map: 88 /* HEARTHOME_CITY_GYM_ENTRANCE_ROOM */,
-      place: 'el gimnasio de Ciudad Corazón',
+      place: 'hearthomeGym',
       leader: 318 /* LEADER_FANTINA */,
       clear: [456 /* Cintia, ante el gimnasio */],
       vars: [[16593 /* HAS_ENTERED_HEARTHOME_GYM_BEFORE */, 1]],
@@ -139,7 +129,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'rival-canalave',
-    name: 'vuestro rival en Ciudad Canal',
     done: { var: 16504 /* CANALAVE_CITY_STATE */, min: 1 },
     set: [464 /* HIDE_CANALAVE_CITY_RIVAL_BRIDGE */],
     vars: [[16504 /* CANALAVE_CITY_STATE */, 1]],
@@ -147,14 +136,13 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-byron',
-    name: 'Acerón',
     ready: [{ var: 16504 /* CANALAVE_CITY_STATE */, min: 1 }],
-    badge: { bit: 5, name: 'Medalla Mina' },
-    tm: { item: 418, flag: 146, name: 'MT91' },
+    badge: { bit: 5, name: 'mine' },
+    tm: { item: 418, flag: 146 /* MT91 */ },
     gym: [232 /* BLACK_BELT_DAVID */, 256 /* WORKER_JACKSON */, 257 /* WORKER_GARY */, 279 /* ACE_CESAR */, 283 /* ACE_BREANNA */, 314 /* BLACK_BELT_RICKY */, 367 /* WORKER_GERARDO */],
     exit: {
       map: 35 /* CANALAVE_CITY_GYM */,
-      place: 'el gimnasio de Ciudad Canal',
+      place: 'canalaveGym',
       leader: 250 /* LEADER_BYRON */,
       set: [438 /* HIDE_SANDGEM_TOWN_LAB_PROF_ROWAN */],
       clear: [464 /* HIDE_CANALAVE_CITY_RIVAL_BRIDGE */, 468 /* HIDE_CANALAVE_LIBRARY_COUNTERPART */, 469 /* HIDE_CANALAVE_LIBRARY_ROWAN */, 470 /* HIDE_CANALAVE_LIBRARY_RIVAL */],
@@ -164,7 +152,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'saturn-valor',
-    name: 'Saturno en el Lago Valor',
     done: { flag: 318 /* DEFEATED_COMMANDER_SATURN_VALOR_CAVERN */ },
     // La explosión, y lo que se habla al salir de la biblioteca.
     ready: [{ var: 16504 /* CANALAVE_CITY_STATE */, min: 5 }],
@@ -173,7 +160,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'mars-verity',
-    name: 'Venus en el Lago Veraz',
     done: { flag: 186 /* TEAM_GALACTIC_LEFT_LAKE_VERITY */ },
     ready: [{ flag: 318 /* DEFEATED_COMMANDER_SATURN_VALOR_CAVERN */ }],
     // Al entrar en el lago, Serbal pide ayuda contra ella.
@@ -188,29 +174,26 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-candice',
-    name: 'Inverna',
     // El almacén de Ciudad Rocavelo, de donde quita a los reclutas de la puerta.
     ready: [{ flag: 257 /* el almacén de Rocavelo, hecho */ }],
-    badge: { bit: 6, name: 'Medalla Carámbano' },
-    tm: { item: 399, flag: 158, name: 'MT72' },
+    badge: { bit: 6, name: 'icicle' },
+    tm: { item: 399, flag: 158 /* MT72 */ },
     gym: [268 /* ACE_SERGIO */, 269 /* ACE_ISAIAH */, 270 /* ACE_SAVANNAH */, 271 /* ACE_ALICIA */, 827 /* ACE_ANTON */, 828 /* ACE_BRENNA */],
     set: [477 /* HIDE_VEILSTONE_GALACTIC_GRUNTS */],
     awayFrom: [132 /* VEILSTONE_CITY */],
   },
   {
     key: 'cyrus-hq',
-    name: 'Helio en la Base Galaxia',
     done: { var: 16598 /* GALACTIC_HQ_4F_STATE */, min: 1 },
     // El Lago Agudeza: su escena trae al recluta con la llave de la base.
     ready: [{ var: 16595 /* LAKE_ACUITY_STATE */, min: 2 }],
     set: [476 /* HIDE_GALACTIC_HQ_4F_CYRUS */],
     vars: [[16598 /* GALACTIC_HQ_4F_STATE */, 1]],
-    bonus: { item: 1 /* MASTER_BALL */, name: 'una Master Ball' },
+    bonus: [{ item: 1 /* MASTER_BALL */, name: 'masterBall' }],
     awayFrom: [308 /* GALACTIC_HQ_4F */],
   },
   {
     key: 'saturn-hq',
-    name: 'Saturno en la Base Galaxia',
     done: { flag: 2429 /* FREED_GALACTIC_HQ_POKEMON */ },
     // Antes, abriría el Monte Corona a quien no ha pasado por los lagos. Cuenta con el botón: sin pulsarlo no se sale de la sala.
     ready: [{ var: 16595 /* LAKE_ACUITY_STATE */, min: 2 }],
@@ -220,7 +203,6 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'cyrus-spear-pillar',
-    name: 'Helio en la Columna Lanza',
     done: { var: 16536 /* SPEAR_PILLAR_STATE */, min: 3 },
     // Los dos reclutas de la entrada, que cada uno vence en su partida.
     ready: [{ var: 16536 /* SPEAR_PILLAR_STATE */, min: 1 }],
@@ -232,21 +214,19 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     key: 'gym-volkner',
-    name: 'Lectro',
     ready: [{ var: 16510 /* SUNYSHORE_CITY_STATE */, min: 1 }],
     // Vuelve del faro, y Fausto deja de tapar la puerta del gimnasio.
     steps: [{
       unless: { flag: 354 /* VOLKNER_RETURNED_TO_GYM */ },
       set: [354 /* VOLKNER_RETURNED_TO_GYM */, 671 /* HIDE_VISTA_LIGHTHOUSE_VOLKNER */, 599 /* HIDE_SUNYSHORE_CITY_FLINT */],
     }],
-    badge: { bit: 7, name: 'Medalla Faro' },
-    tm: { item: 384, flag: 182, name: 'MT57' },
+    badge: { bit: 7, name: 'beacon' },
+    tm: { item: 384, flag: 182 /* MT57 */ },
     gym: [281 /* ACE_ZACHERY */, 285 /* ACE_DESTINY */, 301 /* GUITARIST_JERRY */, 302 /* GUITARIST_PRESTON */, 303 /* GUITARIST_LONNIE */, 331 /* POKE_KID_MEGHAN */, 341 /* SCHOOL_KID_FORREST */, 344 /* SCHOOL_KID_TIERA */],
     awayFrom: [150 /* SUNYSHORE_CITY */, 164 /* VISTA_LIGHTHOUSE */],
   },
   {
     key: 'rival-league',
-    name: 'vuestro rival en la Liga Pokémon',
     done: { var: 16623 /* RIVAL_BEAT_SUNYSHORE_GYM */, min: 1 },
     set: [571 /* HIDE_POKEMON_LEAGUE_NORTH_POKECENTER_1F_RIVAL */],
     vars: [[16623 /* RIVAL_BEAT_SUNYSHORE_GYM */, 1]],

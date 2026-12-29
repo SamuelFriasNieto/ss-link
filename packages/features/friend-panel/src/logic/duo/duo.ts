@@ -6,12 +6,13 @@
 // falte. Como viaja el estado y no los avisos, aguanta que el otro no esté, los estados de guardado y las partidas
 // cargadas otra vez. La pareja se guarda en este PC por cada partida, con lo último que se sabe que tiene guardado: lo que
 // no guardó, al salir se pierde, y no debe volver desde aquí (ADR 0043).
-import { isUnavailable, type Storage } from '@ss-link/core';
-import { parseWireRun, sameRun, type DuoSettings, type Story, type StoryGift, type StoryRun, type WireRun } from '@ss-link/family-pokemon';
+import { isUnavailable, type Locale, type Storage } from '@ss-link/core';
+import { parseWireRun, sameRun, type DuoSettings, type Story, type StoryRun, type WireRun } from '@ss-link/family-pokemon';
 import type { DuoPanel, DuoView } from '../../messages';
+import { texts } from '../../texts';
 import { type DuoMsg, type DuoProgress, DUO_VERSION, parseDuoMsg, parseProgress, parseEdit, parseSettings, MAX_EDIT_TIME, type SettingsEdit } from './wire';
 
-/** Lo que dura una petición sin contestar (como en LinkCable). */
+/** Lo que dura una petición sin contestar. */
 export const ASK_MS = 60_000;
 /**
  * Tras emparejarse, cuánto se tarda en creer que el otro ha deshecho la pareja porque su estado no la nombra: hasta que
@@ -22,6 +23,7 @@ const GRACE_MS = 10_000;
 const LATE_MS = 10_000;
 
 export interface DuoDeps {
+  locale: Locale;
   /** La historia de la partida cargada, o null si el juego no la ofrece. */
   story: () => Story | null;
   send: (to: string, msg: DuoMsg) => void;
@@ -78,16 +80,6 @@ const union = (a: DuoProgress, b: DuoProgress): DuoProgress => ({
   trainers: [...new Set([...a.trainers, ...b.trainers])].sort((x, y) => x - y),
 });
 
-/** «a», «a y b», «a, b y c». */
-const list = (items: string[]) => (items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} y ${items.at(-1)}`);
-
-function newsOf(name: string, gifts: StoryGift[]): string {
-  const bosses = list(gifts.map((g) => g.boss.name)).replace(/ y /, ' y a ');
-  const got = gifts.flatMap((g) => g.got);
-  const what = got.length ? `tienes ${list(got)}` : 'ya cuenta también en tu partida';
-  return `${name} ha vencido a ${bosses}: ${what}. Guarda la partida para conservarlo.`;
-}
-
 function parseRecord(bytes: Uint8Array | null): DuoRecord | null {
   if (!bytes) return null;
   try {
@@ -128,7 +120,11 @@ export class Duo {
   private sent = '';
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly deps: DuoDeps) {}
+  private readonly t;
+
+  constructor(private readonly deps: DuoDeps) {
+    this.t = texts[deps.locale].duo;
+  }
 
   /** Avisa cada vez que cambia algo que enseña la interfaz. */
   onChange(cb: () => void): { dispose(): void } {
@@ -140,7 +136,7 @@ export class Duo {
     for (const cb of this.listeners) cb();
   }
 
-  private name = (id: string) => this.names.get(id) ?? 'Tu amigo';
+  private name = (id: string) => this.names.get(id) ?? texts[this.deps.locale].someone;
 
   /** Los demás jugadores de la sala con los que se puede hablar. */
   peers(list: { id: string; name: string }[]): void {
@@ -179,7 +175,7 @@ export class Duo {
         this.answered(from, msg.yes, msg.taken);
         break;
       case 'end':
-        if (this.record && this.isPartner(from)) this.drop(`${this.name(from)} ha deshecho la pareja`);
+        if (this.record && this.isPartner(from)) this.drop(this.t.ended(this.name(from)));
         break;
     }
     this.changed();
@@ -207,7 +203,7 @@ export class Duo {
     if (this.asking && now > this.asking.until) {
       const { id } = this.asking;
       this.deps.send(id, { v: DUO_VERSION, t: 'cancel' });
-      this.deps.notify(`${this.name(id)} no ha aceptado`);
+      this.deps.notify(this.t.declined(this.name(id)));
       this.asking = null;
       this.changed();
     }
@@ -232,7 +228,7 @@ export class Duo {
       const key = `${this.recordOf}\n${place}`;
       if (this.toldPlaces.has(key)) continue;
       this.toldPlaces.add(key);
-      this.deps.notify(`Para seguir la historia, entra en ${place} y vuelve a salir.`);
+      this.deps.notify(this.t.goTo(place));
     }
     this.changed();
   }
@@ -397,7 +393,7 @@ export class Duo {
     if (old && (old.at > next.at || (old.at === next.at && JSON.stringify(old) >= JSON.stringify(next)))) return;
     this.record.settings = next;
     this.save();
-    this.deps.notify(partner.name + ' ha cambiado los ajustes del próximo combate en pareja.');
+    this.deps.notify(this.t.settingsChanged(partner.name));
     this.changed();
   }
 
@@ -479,7 +475,7 @@ export class Duo {
       else this.deps.send(from, { v: DUO_VERSION, t: 'end' });
       return;
     }
-    if (wasAsking) this.deps.notify(taken ? `${this.name(from)} ya tiene pareja en su partida` : `${this.name(from)} no ha aceptado`);
+    if (wasAsking) this.deps.notify(taken ? this.t.taken(this.name(from)) : this.t.declined(this.name(from)));
   }
 
   /** Apunta lo que esta partida ha deshecho al volver atrás: se salió sin guardar, o se cargó un estado (ADR 0043). */
@@ -518,7 +514,7 @@ export class Duo {
       if (!theirs.partner || !sameRun(theirs.partner, run)) {
         // Su estado no te nombra: ha deshecho la pareja sin que estuvieras.
         if (now - this.pairedAt > GRACE_MS) {
-          this.drop(`${this.name(here)} ha deshecho la pareja`);
+          this.drop(this.t.ended(this.name(here)));
           this.changed();
         }
         return;
@@ -528,7 +524,8 @@ export class Duo {
     const { beaten, trainers } = this.wanted(record, theirs);
     const gifts = story.catchUp(beaten, trainers);
     if (gifts.length) {
-      this.deps.notify(newsOf(here ? this.name(here) : record.name, gifts));
+      const name = here ? this.name(here) : record.name;
+      this.deps.notify(this.t.news(name, gifts.map((g) => g.boss.name), gifts.flatMap((g) => g.got)));
     }
   }
 }

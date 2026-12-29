@@ -4,6 +4,7 @@ import { findParties, readParty } from './gen4/party';
 import { findParties5, readParty5 } from './gen5/party';
 import { generationOf } from './generation';
 import type { PartyMon } from './mon';
+import { texts } from './texts';
 import { WIRE_PROTOCOL } from './wire';
 
 const RETRY_MS = 2000;
@@ -16,6 +17,7 @@ const RETRY_MS = 2000;
  * que no es salen mal el mote y la naturaleza.
  */
 export function scanParty(ctx: SessionContext): PartyReader {
+  const t = texts[ctx.locale];
   const gen5 = generationOf(ctx.rom) === 5;
   const find = gen5 ? findParties5 : findParties;
   const readAt = gen5 ? readParty5 : readParty;
@@ -25,7 +27,7 @@ export function scanParty(ctx: SessionContext): PartyReader {
   return {
     read() {
       const view = ctx.memory();
-      if (!view) return unavailable('No hay memoria del juego');
+      if (!view) return unavailable(t.noMemory);
       let mons = addr === null ? null : readAt(view, addr, before);
       if (!mons?.length) {
         addr = null;
@@ -37,7 +39,7 @@ export function scanParty(ctx: SessionContext): PartyReader {
         }
       }
       before = mons ?? [];
-      return mons?.length ? { mons, source: 'scan' } : unavailable('No se encuentra el equipo en la memoria');
+      return mons?.length ? { mons, source: 'scan' } : unavailable(t.noParty);
     },
   };
 }

@@ -11,7 +11,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CORE, ensureCore } from '../../../tools/core/pinned-core.mjs';
+import { CORES, ensureCore } from '../../../tools/core/pinned-core.mjs';
 import { buildApp } from '../build.mjs';
 import { forbiddenFiles, interfaceProblem, notices, previousFiles, releaseVersion, versionProblem } from '../src/build/installer.ts';
 import { PRODUCT, TEST_PRODUCT } from '../src/build/product.ts';
@@ -38,6 +38,8 @@ mkdirSync(out, { recursive: true });
 
 // 1. Una carpeta solo con lo que necesita la app. koffi es lo único que esbuild no puede empaquetar.
 const stage = join(work, 'app');
+// `::warning::` sale destacado en GitHub Actions: sin la clave, la versión se publicaría sin estadísticas y nadie lo vería.
+if (!process.env.POSTHOG_KEY) console.log('::warning::Sin POSTHOG_KEY: esta app no enviará estadísticas (docs/estadisticas.md)');
 await buildApp({ outDir: join(stage, 'dist'), product });
 writeFileSync(
   join(stage, 'package.json'),
@@ -50,15 +52,21 @@ for (const [from, name] of [[koffi, 'koffi'], [koffiNative, '@koromix/koffi-win3
   for (const file of readdirSync(from, { recursive: true })) if (RUNTIME.test(file)) cpSync(join(from, file), join(stage, 'node_modules', name, file));
 }
 
-// 2. Fuera del paquete de la app: el núcleo y las licencias.
+// 2. Fuera del paquete de la app: los núcleos y las licencias.
 const cores = join(work, 'cores');
 const licenses = join(work, 'licenses');
-await ensureCore({ dir: join(root, 'cores') });
-cpSync(join(root, 'cores', 'melondsds_libretro.dll'), join(cores, 'melondsds_libretro.dll'));
+const packed = [];
+for (const core of CORES) {
+  await ensureCore({ dir: join(root, 'cores'), core });
+  const names = Object.keys(core.files);
+  const [dll, license] = [names.find((f) => f.endsWith('.dll')), names.find((f) => f.endsWith('-LICENSE.txt'))];
+  cpSync(join(root, 'cores', dll), join(cores, dll));
+  packed.push({ name: core.name, version: core.version, source: core.source, dll, license });
+}
 const electron = packageDir('electron');
 for (const [name, from] of Object.entries({
   'ss-link-LICENSE.txt': join(root, 'LICENSE'),
-  'melondsds-LICENSE.txt': join(root, 'cores', 'melondsds-LICENSE.txt'),
+  ...Object.fromEntries(packed.map(({ license }) => [license, join(root, 'cores', license)])),
   'koffi-LICENSE.txt': join(koffi, 'LICENSE.txt'),
   'squirrel-LICENSE.txt': join(here, 'assets', 'squirrel-LICENSE.txt'),
   'react-LICENSE.txt': join(packageDir('react'), 'LICENSE'),
@@ -68,7 +76,7 @@ for (const [name, from] of Object.entries({
 })) {
   cpSync(from, join(licenses, name));
 }
-writeFileSync(join(licenses, 'LEEME.txt'), notices({ version, repoUrl: product.repoUrl, core: { version: CORE.version, source: CORE.source } }));
+writeFileSync(join(licenses, 'LEEME.txt'), notices({ version, repoUrl: product.repoUrl, cores: packed }));
 
 // 3. La app con Electron. El ejecutable (250 MB) sale idéntico en todas las versiones con el mismo Electron, y así las
 // actualizaciones solo bajan lo que cambia: por eso no lleva nuestra versión, sino la de Electron, y el asar se hace
@@ -96,7 +104,7 @@ cpSync(join(stage, 'package.json'), join(resources, 'app', 'package.json'));
 await createPackageWithOptions(join(resources, 'app'), join(resources, 'app.asar'), { unpack: '**/*.node' });
 rmSync(join(resources, 'app'), { recursive: true });
 
-// 4. Antes de repartirla: que no lleve nada privado, que diga su versión, que cargue el núcleo y que abra su ventana.
+// 4. Antes de repartirla: que no lleve nada privado, que diga su versión, que cargue los núcleos y que abra su ventana.
 const files = [
   ...readdirSync(appDir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(appDir, join(f.parentPath, f.name))),
   ...listPackage(join(resources, 'app.asar'), { isPack: false }),
@@ -110,11 +118,13 @@ if (wrongVersion) throw new Error(`La app empaquetada ${wrongVersion}`);
 const probe = `
   const { join } = require('node:path');
   const koffi = require(join(process.resourcesPath, 'app.asar', 'node_modules', 'koffi'));
-  const core = koffi.load(join(process.resourcesPath, 'cores', 'melondsds_libretro.dll'));
-  console.log('api', core.func('unsigned int retro_api_version()')());
+  for (const dll of ${JSON.stringify(packed.map(({ dll }) => dll))}) {
+    const core = koffi.load(join(process.resourcesPath, 'cores', dll));
+    console.log(dll, 'api', core.func('unsigned int retro_api_version()')());
+  }
 `;
 const api = execFileSync(join(appDir, exe), ['-e', probe], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, encoding: 'utf8', timeout: 60_000 });
-if (!/^api 1\s*$/m.test(api)) throw new Error(`La app empaquetada no carga el núcleo: ${api}`);
+for (const { dll } of packed) if (!api.includes(`${dll} api 1`)) throw new Error(`La app empaquetada no carga ${dll}: ${api}`);
 const shot = join(work, 'ventana.png');
 execFileSync(join(appDir, exe), [`--data-dir=${join(work, 'datos')}`, `--screenshot=${shot}`, '--after=5000'], { stdio: 'ignore', timeout: 60_000 });
 const problem = existsSync(`${shot}.txt`) ? interfaceProblem(readFileSync(`${shot}.txt`, 'utf8')) : 'no abre su ventana';

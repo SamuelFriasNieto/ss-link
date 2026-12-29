@@ -1,7 +1,9 @@
 // La portada (ADR 0022): el último juego a toda la ventana, con lo que se recuerda de su partida, y las carátulas de los demás.
+import type { Locale } from '@ss-link/core';
 import { Hp, MonSprite } from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { LibraryApi, RomRow } from '../preload/preload';
+import { gameName, lookup, texts } from '../texts';
 import { ago } from './ago';
 import { fromBase64, loadLastGame, type LastMon, type Picture } from './last-game';
 import { romError } from './rom-error';
@@ -15,20 +17,8 @@ interface Prompt {
   confirm: () => Promise<void>;
 }
 
-const languages: Record<string, string> = {
-  S: 'Español',
-  E: 'Inglés',
-  P: 'Inglés',
-  J: 'Japonés',
-  D: 'Alemán',
-  F: 'Francés',
-  I: 'Italiano',
-  K: 'Coreano',
-};
-const language = (rom: RomRow) => languages[rom.code?.[3] ?? ''] ?? 'Idioma desconocido';
 /** Todos se llaman «Pokémon …»: en grande sobra. */
 const short = (game: Game) => game.name.replace(/^Pokémon /, '');
-const saved = (rom: RomRow) => (rom.savedAt === null ? 'Sin guardar' : `Guardado ${ago(rom.savedAt, Date.now())}`);
 
 /** Un PNG en un lienzo, que se queda escondido hasta que está: la ventana no deja imágenes `data:` (CSP). */
 function usePng(png: () => Promise<Uint8Array | null>, key: string, size: (image: ImageBitmap) => { width: number; height: number }) {
@@ -82,18 +72,22 @@ function Backdrop({ picture }: { picture: Picture }) {
   );
 }
 
-const Team = ({ team }: { team: LastMon[] }) => (
+const Team = ({ team, locale }: { team: LastMon[]; locale: Locale }) => (
   <div className="minis">
     {team.map((mon, i) => (
-      <span key={i} className={`mini-mon${!mon.egg && mon.hp === 0 ? ' fainted' : ''}`} title={mon.egg ? 'Huevo' : mon.name}>
+      <span key={i} className={`mini-mon${!mon.egg && mon.hp === 0 ? ' fainted' : ''}`} title={mon.egg ? texts[locale].home.egg : mon.name}>
         <MonSprite sprite={mon.sprite} />
-        {!mon.egg && <Hp hp={mon.hp} maxHp={mon.maxHp} />}
+        {!mon.egg && <Hp locale={locale} hp={mon.hp} maxHp={mon.maxHp} />}
       </span>
     ))}
   </div>
 );
 
-export function Selector({ api, play }: { api: LibraryApi; play: (path: string) => void }) {
+export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: string) => void; locale: Locale }) {
+  const t = texts[locale].home;
+  const { save } = texts[locale];
+  const language = (rom: RomRow) => lookup(t.languages, rom.code?.[3] ?? '') ?? t.unknownLanguage;
+  const saved = (rom: RomRow) => (rom.savedAt === null ? save.never : save.saved(ago(rom.savedAt, Date.now(), locale)));
   const [catalog, setCatalog] = useState<Catalog>({ games: [], entries: [] });
   /** Hasta que llega la biblioteca no se sabe si hay partidas: no se enseña «Empieza a jugar» a quien ya tiene. */
   const [loaded, setLoaded] = useState(false);
@@ -104,7 +98,8 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
   const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { games, entries } = catalog;
+  const { entries } = catalog;
+  const games = catalog.games.map((g) => ({ ...g, name: gameName(g, locale) }));
   const rows = (game: Game) => entries.filter((e) => e.game === game.id);
   const chosen = (game: Game) => rows(game).find((r) => r.id === selected[game.id]) ?? rows(game).at(-1);
   // La biblioteca va por orden de uso, con la última al final. Sin ROM, el orden de siempre.
@@ -142,9 +137,9 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
   function verify(verified: boolean | undefined, name: string, confirm: Prompt['confirm']) {
     if (verified) return confirm();
     setPrompt({
-      title: 'Versión no verificada',
-      detail: name + ' · Algunas funciones podrían fallar con esta versión.',
-      label: 'Usar de todos modos',
+      title: t.unverified.title,
+      detail: t.unverified.detail(name),
+      label: t.unverified.confirm,
       confirm,
     });
   }
@@ -153,7 +148,7 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
     const preview = await api.preview();
     if (!preview) return;
     const game = games.find((g) => g.id === preview.game);
-    if (!game) throw Error('Juego no compatible');
+    if (!game) throw Error(t.unsupported);
     const accept = async () => {
       const id = await api.accept(locate?.id);
       if (!id) return;
@@ -168,9 +163,9 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
     };
     if (target && game.id !== target.id) {
       setPrompt({
-        title: 'Esta ROM es de ' + game.name,
-        detail: preview.name + ' · Has elegido ' + target.name + '. ¿Quieres añadirla al juego correcto?',
-        label: 'Añadir a ' + game.name,
+        title: t.otherGame.title(game.name),
+        detail: t.otherGame.detail(preview.name, target.name),
+        label: t.otherGame.confirm(game.name),
         confirm: check,
       });
     } else await check();
@@ -183,9 +178,9 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
         <h1>{short(game)}</h1>
         <p>
           {rom.missing
-            ? 'No se encuentra ' + rom.name
+            ? t.cannotFind(rom.name)
             : last?.place
-              ? `${last.place}, ${saved(rom).toLowerCase()}`
+              ? save.at(last.place, saved(rom))
               : saved(rom)}
         </p>
         {several && (
@@ -193,11 +188,11 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
             {language(rom)} · {rom.name}
           </p>
         )}
-        {!!last?.team.length && <Team team={last.team} />}
+        {!!last?.team.length && <Team team={last.team} locale={locale} />}
         <div className="game-actions">
           {rom.missing ? (
             <button className="primary" onClick={() => run(() => pick(game, rom))}>
-              Localizar ROM
+              {t.locate}
             </button>
           ) : (
             <button
@@ -208,10 +203,10 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
                 })
               }
             >
-              {rom.savedAt === null ? 'Jugar' : 'Seguir jugando'}
+              {rom.savedAt === null ? t.play : t.keepPlaying}
             </button>
           )}
-          <button onClick={() => setManaging(true)}>Cambiar de ROM</button>
+          <button onClick={() => setManaging(true)}>{t.changeRom}</button>
         </div>
       </>
     );
@@ -220,8 +215,8 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
   function library(game: Game, current: RomRow) {
     return (
       <div className="home-panel">
-        <h2>Mis ROMs de {short(game)}</h2>
-        <p className="muted">Elige el archivo que quieres usar. Cada ROM conserva su partida.</p>
+        <h2>{t.myRoms(short(game))}</h2>
+        <p className="muted">{t.myRomsDetail}</p>
         {rows(game).map((r) => (
           <button
             key={r.id}
@@ -235,20 +230,20 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
           >
             <strong>
               {language(r)} · {r.name}
-              {r.missing ? ' · No encontrada' : ''}
+              {r.missing ? ` · ${t.notFound}` : ''}
             </strong>
             <span>{r.path}</span>
           </button>
         ))}
         <div className="game-actions">
-          <button onClick={() => setManaging(false)}>Volver</button>
-          <button onClick={() => run(() => pick(game))}>Añadir otra ROM</button>
+          <button onClick={() => setManaging(false)}>{t.back}</button>
+          <button onClick={() => run(() => pick(game))}>{t.addAnother}</button>
           <button
             onClick={() =>
               setPrompt({
-                title: '¿Quitar del selector?',
-                detail: current.path + ' · Se conservarán el archivo y la partida.',
-                label: 'Quitar',
+                title: t.remove.title,
+                detail: t.remove.detail(current.path),
+                label: t.remove.confirm,
                 confirm: async () => {
                   await api.remove(current.id);
                   setManaging(false);
@@ -257,7 +252,7 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
               })
             }
           >
-            Quitar la ROM seleccionada
+            {t.removeSelected}
           </button>
         </div>
       </div>
@@ -289,23 +284,23 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
                     <button className="primary" onClick={() => run(prompt.confirm)}>
                       {prompt.label}
                     </button>
-                    <button onClick={() => setPrompt(null)}>Cancelar</button>
+                    <button onClick={() => setPrompt(null)}>{texts[locale].cancel}</button>
                   </div>
                 </div>
               ) : shown && rom ? (
                 managing ? library(shown, rom) : hero(shown, rom)
               ) : (
                 <>
-                  <h1>Empieza a jugar</h1>
-                  <p>Abre una ROM de tu equipo o elige un juego de la lista.</p>
+                  <h1>{t.start}</h1>
+                  <p>{t.startDetail}</p>
                   <div className="game-actions">
                     <button className="primary" onClick={() => run(() => pick())}>
-                      Abrir archivo .nds
+                      {t.open}
                     </button>
                   </div>
                 </>
               )}
-              {busy && <p role="status">Comprobando la ROM…</p>}
+              {busy && <p role="status">{t.checking}</p>}
             </div>
             <div className="shelf">
               {sorted
@@ -326,7 +321,7 @@ export function Selector({ api, play }: { api: LibraryApi; play: (path: string) 
                     >
                       <Cover game={g} api={api} />
                       <strong>{short(g)}</strong>
-                      <small>{!mine ? 'Añadir ROM' : mine.missing ? 'No se encuentra la ROM' : saved(mine)}</small>
+                      <small>{!mine ? t.addRom : mine.missing ? t.romMissing : saved(mine)}</small>
                     </button>
                   );
                 })}

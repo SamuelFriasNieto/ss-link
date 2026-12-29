@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { setUpThemes, THEMES } from '../src/themes';
 import { $, mountPage } from './dom';
 
-beforeEach(mountPage);
+beforeEach(() => mountPage());
 const pressed = () => Array.from(document.querySelectorAll<HTMLElement>('.themes button[aria-pressed=true]'), (b) => b.dataset.pick);
 
 test('hay un botón por tema, y elegir uno cambia la página entera', () => {

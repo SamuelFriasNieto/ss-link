@@ -12,7 +12,11 @@ La familia Pokémon define dos capacidades sin respaldo (ADR 0009). **FRIEND_INT
 
 En Blanco y Negro no se cambia código del juego. Al pulsar A ante un amigo, el juego abre el evento de su guion, que está vacío; el motor cambia en ese evento la función por una espera nuestra, con la misma caducidad. Al soltarla vuelve la suya, que acaba el evento. Si el amigo está encima de un personaje del juego, o donde no se anda por casillas (allí el juego no encuentra a los nuestros), el motor abre el evento que toca con la función del propio juego.
 
+En X e Y tampoco. Con el guion vacío que llevan los nuestros el juego no abre ningún evento, así que, si con esa A no ha abierto ninguno suyo, el motor pone en marcha uno propio, que solo espera y tiene la misma caducidad. Quién está delante lo mira el motor, también en las calles de Luminalia. Si un amigo está encima de un personaje del juego, puede que se abra el menú del amigo.
+
 **PLAYER_BATTLE** declara compatibilidad, disponibilidad, saldo y número de Pokémon aptos. El motor reserva el mapa y proporciona el equipo entero. Comprueba el equipo rival y prepara un puesto y unas opciones antes de arrancar. Hasta entonces se puede cancelar sin liquidar. El motor valida los paquetes, resuelve la salida y la rendición y publica su propio resultado tras restaurar la partida.
+
+En Blanco y Negro, lo que se reserva es ya un combate entre consolas del propio juego, retenido antes de empezar: el mapa queda quieto, y al preparar se rellena con el puesto y la regla acordados. Los dos juegos calculan el combate por su cuenta, pero **vale lo que dice el del puesto 0**: el resultado y todo lo ganado viajan juntos en su último paquete, y con eso liquida cada uno su partida. Si cada cual liquidara con lo suyo, una apuesta podría cobrarse dos veces. En un combate así el juego no da experiencia: con ella pedida, se le hace calcularla, se apunta y se reparte al volver, sobre el equipo de antes.
 
 ## Alternativas consideradas
 
@@ -22,4 +26,4 @@ En Blanco y Negro no se cambia código del juego. Al pulsar A ante un amigo, el 
 
 ## Consecuencias
 
-El motor puede ofrecer cada capacidad por separado. Sin consumidor, pulsar A conserva el comportamiento habitual. Blanco y Negro registran la interacción, sin PLAYER_BATTLE. HG/SS, Platino y Diamante registran la interacción y, con acceso a la ROM, también PLAYER_BATTLE. Solo se puede retar a quien juega al mismo programa (`rules`), en cualquier idioma. Donde no se ofrece, el panel abre el menú igual, con «Combate» apagado y el motivo que da el motor, y no lo esconde para que hablar con un amigo responda siempre lo mismo. Los combates individuales y dobles comparten el conector de los combates en pareja.
+El motor puede ofrecer cada capacidad por separado. Sin consumidor, pulsar A conserva el comportamiento habitual. HG/SS, Platino, Diamante, Blanco y Negro registran la interacción y, con acceso a la ROM, también PLAYER_BATTLE; X e Y, de momento, solo la interacción. Solo se puede retar a quien juega al mismo programa (`rules`), en cualquier idioma; Blanco y Negro son el mismo. Donde no se ofrece, el panel abre el menú igual, con «Combate» apagado y el motivo que da el motor, y no lo esconde para que hablar con un amigo responda siempre lo mismo. Los combates individuales y dobles comparten el conector de los combates en pareja.

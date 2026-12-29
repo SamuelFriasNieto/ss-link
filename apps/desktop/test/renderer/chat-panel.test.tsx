@@ -38,17 +38,17 @@ describe('ChatPanel', () => {
   test('fuera de una sala no se muestra', () => {
     const chat = new FakeChat();
     chat.status = 'off';
-    const { container } = render(<ChatPanel chat={chat} />);
+    const { container } = render(<ChatPanel locale="es" chat={chat} />);
     expect(container.innerHTML).toBe('');
   });
 
   test('cada mensaje lleva la hora (HH:MM), quién lo ha puesto y el texto, como texto', () => {
     const chat = new FakeChat();
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     chat.set({
       lines: [
         { id: 1, kind: 'msg', at, name: 'Ana', text: '<b>hola</b> 👋', mine: false, failed: false },
-        { id: 2, kind: 'msg', at, name: 'Tú', text: 'qué tal', mine: true, failed: false },
+        { id: 2, kind: 'msg', at, text: 'qué tal', mine: true, failed: false },
       ],
     });
     const items = screen.getAllByRole('listitem');
@@ -62,21 +62,21 @@ describe('ChatPanel', () => {
     chat.lines = [
       { id: 1, kind: 'joined', at, name: 'Pablo' },
       { id: 2, kind: 'left', at, name: 'Ana' },
-      { id: 3, kind: 'msg', at, name: 'Tú', text: 'hola', mine: true, failed: true },
+      { id: 3, kind: 'msg', at, text: 'hola', mine: true, failed: true },
     ];
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(items).toEqual(['09:05 · Pablo ha entrado', '09:05 · Ana ha salido', '09:05Tú: hola (no enviado)']);
   });
 
   test('sin mensajes, invita a escribir', () => {
-    render(<ChatPanel chat={new FakeChat()} />);
+    render(<ChatPanel locale="es" chat={new FakeChat()} />);
     expect(screen.getByText('Aún no hay mensajes.')).toBeTruthy();
   });
 
   test('Intro envía y vacía el campo', () => {
     const chat = new FakeChat();
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     fireEvent.change(input(), { target: { value: 'hola 🎮' } });
     fireEvent.keyDown(input(), { key: 'Enter' });
     expect(chat.sent).toEqual(['hola 🎮']);
@@ -85,7 +85,7 @@ describe('ChatPanel', () => {
 
   test('el botón Enviar también envía', () => {
     const chat = new FakeChat();
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     fireEvent.change(input(), { target: { value: 'hola' } });
     fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
     expect(chat.sent).toEqual(['hola']);
@@ -94,7 +94,7 @@ describe('ChatPanel', () => {
   test('si no se ha podido apuntar (texto vacío), el campo se queda como estaba', () => {
     const chat = new FakeChat();
     chat.result = 'empty';
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     fireEvent.change(input(), { target: { value: '   ' } });
     fireEvent.keyDown(input(), { key: 'Enter' });
     expect(input().value).toBe('   ');
@@ -104,7 +104,7 @@ describe('ChatPanel', () => {
     const chat = new FakeChat();
     chat.status = 'paused';
     chat.lines = [{ id: 1, kind: 'msg', at, name: 'Ana', text: 'hola', mine: false, failed: false }];
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
     expect(input().disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enviar' }).disabled).toBe(true);
@@ -112,7 +112,7 @@ describe('ChatPanel', () => {
 
   test('el selector inserta el emoticono donde está el cursor y se cierra', () => {
     const chat = new FakeChat();
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     fireEvent.change(input(), { target: { value: 'hola amigo' } });
     input().setSelectionRange(4, 4);
     fireEvent.click(screen.getByRole('button', { name: 'Emoticonos' }));
@@ -124,7 +124,7 @@ describe('ChatPanel', () => {
   });
 
   test('el selector se cierra con Esc', () => {
-    render(<ChatPanel chat={new FakeChat()} />);
+    render(<ChatPanel locale="es" chat={new FakeChat()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Emoticonos' }));
     fireEvent.keyDown(screen.getByRole('group', { name: 'Emoticonos' }), { key: 'Escape' });
     expect(screen.queryByRole('group', { name: 'Emoticonos' })).toBeNull();
@@ -136,14 +136,14 @@ describe('ChatPanel', () => {
   });
 
   test(`el campo recorta por caracteres, no por unidades UTF-16: caben ${CHAT_MAX_CHARS} emojis`, () => {
-    render(<ChatPanel chat={new FakeChat()} />);
+    render(<ChatPanel locale="es" chat={new FakeChat()} />);
     expect(input().maxLength).toBe(-1);
     fireEvent.change(input(), { target: { value: '😀'.repeat(CHAT_MAX_CHARS + 2) } });
     expect(input().value).toBe('😀'.repeat(CHAT_MAX_CHARS));
   });
 
   test('con el campo lleno, el selector no pasa del límite', () => {
-    render(<ChatPanel chat={new FakeChat()} />);
+    render(<ChatPanel locale="es" chat={new FakeChat()} />);
     fireEvent.change(input(), { target: { value: 'a'.repeat(CHAT_MAX_CHARS) } });
     input().setSelectionRange(CHAT_MAX_CHARS, CHAT_MAX_CHARS);
     fireEvent.click(screen.getByRole('button', { name: 'Emoticonos' }));
@@ -152,7 +152,7 @@ describe('ChatPanel', () => {
   });
 
   test('cerca del límite enseña cuántos caracteres quedan', () => {
-    render(<ChatPanel chat={new FakeChat()} />);
+    render(<ChatPanel locale="es" chat={new FakeChat()} />);
     fireEvent.change(input(), { target: { value: 'a'.repeat(10) } });
     expect(screen.queryByText(`10/${CHAT_MAX_CHARS}`)).toBeNull();
     fireEvent.change(input(), { target: { value: 'a'.repeat(CHAT_MAX_CHARS - 20) + '👋' } });
@@ -162,7 +162,7 @@ describe('ChatPanel', () => {
   test('si se envía demasiado rápido, avisa y conserva el borrador', () => {
     const chat = new FakeChat();
     chat.result = 'too-fast';
-    render(<ChatPanel chat={chat} />);
+    render(<ChatPanel locale="es" chat={chat} />);
     fireEvent.change(input(), { target: { value: 'otra vez' } });
     fireEvent.keyDown(input(), { key: 'Enter' });
     expect(input().value).toBe('otra vez');

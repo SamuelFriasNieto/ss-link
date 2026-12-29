@@ -18,7 +18,7 @@ let seen: string[];
 const start = () => {
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
-  overworld = createOverworld({ ports }, loadVersions()[0], (map) => map === ROUTE1);
+  overworld = createOverworld({ ports, locale: 'es' }, loadVersions()[0], (map) => map === ROUTE1);
 };
 const run = (frames: number) => {
   for (let i = 0; i < frames; i++) {

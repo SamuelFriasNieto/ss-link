@@ -3,17 +3,18 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { THEMES } from '../../src/renderer/themes';
+import { texts } from '../../src/texts';
 import { ThemeTab } from '../../src/renderer/ThemeTab';
 
 afterEach(cleanup);
 
 test('hay ocho temas, claros y oscuros, y el primero es el de fábrica', () => {
-  expect(THEMES.map((t) => t.label)).toEqual(['Noche', 'Plata', 'Carbón', 'Bosque', 'Uva', 'Papel', 'Cielo', 'Alto contraste']);
+  expect(THEMES.map((id) => texts.es.look.themes[id])).toEqual(['Noche', 'Plata', 'Carbón', 'Bosque', 'Uva', 'Papel', 'Cielo', 'Alto contraste']);
 });
 
 test('se ve cuál está puesto, y pulsar otro lo elige', () => {
   const onPick = vi.fn();
-  render(<ThemeTab theme="night" onPick={onPick} />);
+  render(<ThemeTab locale="es" theme="night" onPick={onPick} />);
   expect(screen.getByRole('button', { pressed: true }).textContent).toBe('Noche');
   fireEvent.click(screen.getByRole('button', { name: 'Papel' }));
   expect(onPick).toHaveBeenCalledWith('paper');
@@ -38,7 +39,7 @@ describe('los colores (style.css)', () => {
     return (x + 0.05) / (y + 0.05);
   };
 
-  test.each(THEMES.map((t) => t.id))('%s define los mismos colores que el de fábrica', (id) => {
+  test.each(THEMES)('%s define los mismos colores que el de fábrica', (id) => {
     expect(Object.keys(colors('night')).length).toBeGreaterThan(8);
     if (id === 'high-contrast') {
       expect(Object.keys(colors('night')).every((key) => Object.hasOwn(colors(id), key))).toBe(true);
@@ -47,10 +48,10 @@ describe('los colores (style.css)', () => {
     }
   });
 
-  test.each(THEMES.map((t) => t.id))('%s: los textos se leen sobre todos los fondos', (id) => {
+  test.each(THEMES)('%s: los textos se leen sobre todos los fondos', (id) => {
     const c = colors(id);
     const mode = c['color-scheme'] as 'light' | 'dark';
-    const texts = { text: c['--text'], muted: c['--muted'], ...Object.fromEntries(['--warn', '--up', '--down', '--error-text', '--me'].map((n) => [n, shared[n][mode]])) };
+    const texts = { text: c['--text'], muted: c['--muted'], ...Object.fromEntries(['--warn', '--up', '--down', '--error-text', '--me'].map((n) => [n, c[n] ?? shared[n][mode]])) };
     for (const [name, text] of Object.entries(texts)) {
       for (const bg of ['--bg', '--panel', '--well']) expect(contrast(text, c[bg]), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -58,21 +59,26 @@ describe('los colores (style.css)', () => {
     expect(contrast(c['--on-accent'], c['--accent']), 'texto del botón principal').toBeGreaterThanOrEqual(4.5);
   });
 
+  test('alto contraste sobrescribe los colores compartidos', () => {
+    expect(css.indexOf("[data-theme='high-contrast']")).toBeGreaterThan(css.lastIndexOf(':root'));
+  });
+
   test('alto contraste alcanza al menos 7:1 en textos principales y fondos, y 3:1 en bordes', () => {
     const c = colors('high-contrast');
-    for (const name of ['--text', '--muted']) {
+    for (const name of ['--text', '--muted', '--disabled']) {
       for (const bg of ['--bg', '--panel', '--well']) expect(contrast(c[name], c[bg]), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(7);
     }
     for (const bg of ['--bg', '--panel', '--well', '--control']) {
       expect(contrast(c['--border'], c[bg]), `borde sobre ${bg}`).toBeGreaterThanOrEqual(3);
     }
-    expect(contrast(c['--picked'], c['--panel']), 'seleccionado sobre el panel').toBeGreaterThanOrEqual(3);
+    expect(contrast(c['--text'], c['--picked']), 'texto seleccionado').toBeGreaterThanOrEqual(7);
   });
 
   test('el nombre de cada tipo de movimiento se lee sobre su color', () => {
     const types = Object.fromEntries(Array.from(css.matchAll(/--type-(\w+):\s*(#\w+);/g), (m) => [m[1], m[2]]));
     const { text, ...backgrounds } = types;
-    expect(Object.keys(backgrounds)).toHaveLength(18);
+    expect(Object.keys(backgrounds)).toHaveLength(19); // Los 18 tipos de X e Y y el «???» de DS.
+    expect(backgrounds).toHaveProperty('fairy');
     for (const [name, bg] of Object.entries(backgrounds)) expect(contrast(text, bg), name).toBeGreaterThanOrEqual(4.5);
   });
 

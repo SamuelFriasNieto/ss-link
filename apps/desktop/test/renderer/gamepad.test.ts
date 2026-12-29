@@ -32,7 +32,7 @@ beforeEach(() => {
 const bit = (b: number) => 1 << b;
 
 test('sin mandos no hay nada pulsado ni nombre', () => {
-  expect(reader.poll()).toEqual({ buttons: 0, shortcuts: [], pressed: [], name: null });
+  expect(reader.poll()).toEqual({ buttons: 0, stick: { x: 0, y: 0 }, shortcuts: [], pressed: [], name: null });
 });
 
 test('los huecos vacíos de getGamepads no cuentan', () => {
@@ -62,18 +62,20 @@ test('un gatillo cuenta si se aprieta más de la mitad, aunque no diga pressed',
   expect(reader.poll().buttons).toBe(bit(JOYPAD.L));
 });
 
-test('el stick izquierdo hace de cruceta fuera de la zona muerta', () => {
+test('el stick izquierdo se da tal cual, sin pulsar ningún botón: qué hace depende de la consola', () => {
   const p = pad();
   pads = [p];
   p.axes[0] = 0.4;
-  p.axes[1] = -0.4;
-  expect(reader.poll().buttons).toBe(0);
-  p.axes[0] = 0.6;
   p.axes[1] = -0.9;
-  expect(reader.poll().buttons).toBe(bit(JOYPAD.RIGHT) | bit(JOYPAD.UP));
-  p.axes[0] = -0.7;
-  p.axes[1] = 0.7;
-  expect(reader.poll().buttons).toBe(bit(JOYPAD.LEFT) | bit(JOYPAD.DOWN));
+  expect(reader.poll()).toMatchObject({ buttons: 0, stick: { x: 0.4, y: -0.9 } });
+});
+
+test('con dos mandos, manda el stick más empujado', () => {
+  const [one, two] = [pad('uno'), pad('dos')];
+  pads = [one, two];
+  one.axes[0] = 0.02; // suelto, pero nunca del todo quieto
+  two.axes[1] = 0.8;
+  expect(reader.poll().stick).toEqual({ x: 0, y: 0.8 });
 });
 
 test('dos mandos a la vez se suman; el nombre es el del primero', () => {
@@ -166,7 +168,7 @@ test('el stick derecho no mueve al personaje', () => {
   const p = pad();
   pads = [p];
   p.axes[2] = 1;
-  expect(reader.poll().buttons).toBe(0);
+  expect(reader.poll()).toMatchObject({ buttons: 0, stick: { x: 0, y: 0 } });
 });
 
 test('el stick derecho, solo en mandos con la distribución estándar: en otros, esos ejes pueden ser gatillos', () => {

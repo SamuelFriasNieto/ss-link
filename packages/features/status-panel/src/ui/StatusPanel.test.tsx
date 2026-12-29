@@ -42,7 +42,7 @@ const row = (card: HTMLElement, label: string) => {
 /** Pinta el panel con ese equipo, pasa el ratón por el primero y devuelve su tarjeta. */
 function openCard(mons: PartyMon[]): HTMLElement {
   const { ch, send } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { mons, source: 'engine' } });
   open();
   fireEvent.mouseEnter(screen.getAllByRole('listitem')[0]);
@@ -52,7 +52,7 @@ function openCard(mons: PartyMon[]): HTMLElement {
 describe('resumen al pasar el ratón por un Pokémon', () => {
   test('no se ve hasta que pasas el ratón, y se va al salir', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [feraligatr], source: 'engine' } });
     open();
     const item = screen.getByText('Gator').closest('li')!;
@@ -65,7 +65,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('también se abre con el teclado', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [feraligatr], source: 'engine' } });
     open();
     const item = screen.getByText('Gator').closest('li')!;
@@ -78,7 +78,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('enseña estadísticas, IVs y EVs, con la que sube en rojo y la que baja en azul', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [feraligatr], source: 'engine' } });
     open();
     fireEvent.mouseEnter(screen.getByText('Gator').closest('li')!);
@@ -111,7 +111,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('con naturaleza neutra lo dice y no colorea nada', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [{ ...feraligatr, nature: 12 }], source: 'engine' } });
     open();
     fireEvent.mouseEnter(screen.getByText('Gator').closest('li')!);
@@ -122,7 +122,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('un huevo no enseña sus datos, como en el juego', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [{ ...feraligatr, egg: true }], source: 'engine' } });
     open();
     fireEvent.mouseEnter(screen.getByText('Huevo').closest('li')!);
@@ -131,7 +131,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('el ratón no cierra la tarjeta del Pokémon que tiene el foco del teclado', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [feraligatr, mon('Pidgey', 16)], source: 'engine' } });
     open();
     fireEvent.focus(screen.getByText('Gator').closest('li')!);
@@ -143,7 +143,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('si el equipo deja de estar disponible, al volver la tarjeta no reaparece abierta', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [feraligatr], source: 'engine' } });
     open();
     fireEvent.mouseEnter(screen.getByText('Gator').closest('li')!);
@@ -154,7 +154,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
   test('la tarjeta sigue abierta aunque llegue el siguiente mensaje del motor', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: { mons: [feraligatr], source: 'engine' } });
     open();
     fireEvent.mouseEnter(screen.getByText('Gator').closest('li')!);
@@ -165,7 +165,7 @@ describe('resumen al pasar el ratón por un Pokémon', () => {
 
 test('eres una persona más de la sala: «Tú», con el equipo en miniatura y, al pulsarte, entero', () => {
   const { ch, send } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { mons: [mon('CHIKORITA', 152)], source: 'engine' } });
   expect(screen.queryByText('CHIKORITA')).toBeNull();
   expect(document.querySelectorAll('.mini-mon')).toHaveLength(1);
@@ -177,7 +177,7 @@ test('eres una persona más de la sala: «Tú», con el equipo en miniatura y, a
 
 test('enseña el equipo, sin mapa ni coordenadas', () => {
   const { ch, send } = channel();
-  const { container } = render(<StatusPanel channel={ch} />);
+  const { container } = render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { mons: [mon('CHIKORITA', 152)], source: 'engine' } });
   open();
   expect(container.textContent).not.toMatch(/Mapa|X \d/);
@@ -188,7 +188,7 @@ test('enseña el equipo, sin mapa ni coordenadas', () => {
 // #127: en combate, la lógica manda el equipo de combate con los que están en el campo.
 test('marca los Pokémon que están en el campo', () => {
   const { ch, send } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { mons: [mon('GEODUDE', 74, { pid: 2 }), mon('CHIKORITA', 152)], source: 'engine', active: [1] } });
   open();
   const rows = screen.getAllByRole('listitem');
@@ -196,9 +196,21 @@ test('marca los Pokémon que están en el campo', () => {
   expect(rows[1].getAttribute('aria-current')).toBe('true');
 });
 
+test('sale en el idioma que le da la ventana', () => {
+  const { ch, send } = channel();
+  render(<StatusPanel channel={ch} locale="en" />);
+  expect(screen.getByText('You')).toBeTruthy();
+  expect(screen.getByText('Waiting for the game…')).toBeTruthy();
+  send({ party: { mons: [feraligatr], source: 'scan' }, care: 'battle' });
+  const heal = screen.getByRole('button', { name: 'Heal your team' });
+  expect([heal.textContent, heal.title]).toEqual(['Heal', "You can't heal during a battle"]);
+  fireEvent.click(screen.getByRole('button', { name: 'You' }));
+  expect(screen.getByText('team found automatically')).toBeTruthy();
+});
+
 test('marca el equipo encontrado buscando en la memoria', () => {
   const { ch, send } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { mons: [mon('Fuego', 155)], source: 'scan' } });
   open();
   expect(screen.getByText('equipo encontrado automáticamente')).toBeTruthy();
@@ -206,14 +218,14 @@ test('marca el equipo encontrado buscando en la memoria', () => {
 
 test('si no hay equipo, dice por qué', () => {
   const { ch, send } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { reason: 'Todavía no hay equipo' } });
   expect(screen.getByText('Todavía no hay equipo')).toBeTruthy();
 });
 
 test('no interpreta HTML en los motes', () => {
   const { ch, send } = channel();
-  const { container } = render(<StatusPanel channel={ch} />);
+  const { container } = render(<StatusPanel channel={ch} locale="es" />);
   send({ party: { mons: [mon('<b>x</b>', 1)], source: 'engine' } });
   open();
   expect(container.querySelector('b')).toBeNull();
@@ -221,14 +233,14 @@ test('no interpreta HTML en los motes', () => {
 
 test('antes del primer mensaje, espera sin errores', () => {
   const { ch } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   expect(screen.getByText('Tú')).toBeTruthy();
   expect(screen.getByText(/Esperando/)).toBeTruthy();
 });
 
 test('pide por su canal los sprites del equipo, y que lleguen no toca lo demás (ADR 0035)', () => {
   const { ch, asked, send } = channel();
-  render(<StatusPanel channel={ch} />);
+  render(<StatusPanel channel={ch} locale="es" />);
   const chikorita = mon('CHIKORITA', 152);
   send({ party: { mons: [chikorita], source: 'engine' } });
   open();
@@ -245,21 +257,21 @@ describe('curar el equipo', () => {
 
   test('sin `care`, no hay botón: este juego no sabe curar', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: team });
     expect(healButton()).toBeNull();
   });
 
   test('tampoco si en esta versión no se sabe hacer', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: team, care: 'unsupported' });
     expect(healButton()).toBeNull();
   });
 
   test('se puede: al pulsar lo pide, dice que está curando hasta que el juego acaba', () => {
     const { ch, send, asked } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: team, care: null });
     const button = healButton()!;
     expect(button.getAttribute('aria-disabled')).toBe('false');
@@ -273,7 +285,7 @@ describe('curar el equipo', () => {
 
   test('mientras cura, otro clic no pide otra vez', () => {
     const { ch, send, asked } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: team, care: null });
     fireEvent.click(healButton()!);
     fireEvent.click(healButton()!);
@@ -286,7 +298,7 @@ describe('curar el equipo', () => {
     ['healthy', 'Tu equipo ya está en plena forma'],
   ] as const)('con %s, desactivado y con el motivo al pasar el ratón; un clic no pide nada', (care, why) => {
     const { ch, send, asked } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: team, care });
     const button = healButton()!;
     expect(button.getAttribute('aria-disabled')).toBe('true');
@@ -297,7 +309,7 @@ describe('curar el equipo', () => {
 
   test('si no se ha podido, se puede volver a pedir', () => {
     const { ch, send } = channel();
-    render(<StatusPanel channel={ch} />);
+    render(<StatusPanel channel={ch} locale="es" />);
     send({ party: team, care: null });
     fireEvent.click(healButton()!);
     send({ t: 'heal-result', result: 'timeout', notice: 'El juego no ha respondido: prueba otra vez', failed: true });

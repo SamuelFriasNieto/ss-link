@@ -1,0 +1,406 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -597,32 +597,24 @@ bool retro_load_game(const struct retro_game_info* info) {
+         break;
+     }
+     case Settings::GraphicsAPI::Vulkan: {
+-        // These braces are required (not only for consistency): vk_negotiation
+-        // below is declared with an initializer, so without an explicit scope
+-        // the following case label would jump past that initialization. MSVC
+-        // rejects that as error C2360 under /permissive- /WX.
+ #ifdef ENABLE_VULKAN
++        // ss-link: the core opens Vulkan by itself, so the game loads here and not when the frontend
++        // calls context_reset
+         LOG_INFO(Frontend, "Using Vulkan hw renderer");
+-        emu_instance->hw_render.context_type = RETRO_HW_CONTEXT_VULKAN;
+-        emu_instance->hw_render.version_major = VK_MAKE_VERSION(1, 1, 0);
+-        emu_instance->hw_render.version_minor = 0;
+-        emu_instance->hw_render.context_reset = context_reset;
+-        emu_instance->hw_render.context_destroy = context_destroy;
+-        emu_instance->hw_render.cache_context = true;
+-        if (!LibRetro::SetHWRenderer(&emu_instance->hw_render)) {
+-            LibRetro::DisplayMessage("Failed to set HW renderer");
++        try {
++            if (!LibRetro::OpenVulkan()) {
++                LibRetro::DisplayMessage("This PC has no graphics card or driver with Vulkan 1.1.");
++                return false;
++            }
++            context_reset();
++        } catch (const std::exception& e) {
++            LOG_CRITICAL(Frontend, "Vulkan failed: {}", e.what());
++            LibRetro::DisplayMessage("Vulkan failed to start.");
++            return false;
++        }
++        if (!emu_instance->game_loaded) {
+             return false;
+         }
+-
+-        // Set up Vulkan context negotiation interface
+-        static const struct retro_hw_render_context_negotiation_interface_vulkan vk_negotiation = {
+-            RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN,
+-            RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN_VERSION,
+-            LibRetro::GetVulkanApplicationInfo,
+-            LibRetro::CreateVulkanDevice,
+-            nullptr, // destroy_device - not needed (frontend owns the device)
+-        };
+-        LibRetro::SetHWRenderContextNegotiationInterface((void**)&vk_negotiation);
+ #endif
+         break;
+     }
+diff --git a/src/citra_libretro/emu_window/libretro_window.cpp b/src/citra_libretro/emu_window/libretro_window.cpp
+index 307e14a..b347873 100644
+--- a/src/citra_libretro/emu_window/libretro_window.cpp
++++ b/src/citra_libretro/emu_window/libretro_window.cpp
+@@ -12,6 +12,9 @@
+ #include "citra_libretro/core_settings.h"
+ #include "citra_libretro/environment.h"
+ #include "citra_libretro/input/input_factory.h"
++#ifdef ENABLE_VULKAN
++#include "citra_libretro/libretro_vk.h" // ss-link
++#endif
+ #include "common/settings.h"
+ #include "core/3ds.h"
+ #ifdef ENABLE_OPENGL
+@@ -87,8 +90,10 @@ void EmuWindow_LibRetro::SwapBuffers() {
+     case Settings::GraphicsAPI::Vulkan: {
+ #ifdef ENABLE_VULKAN
+         // Cursor is drawn inside the Vulkan render pass (RendererVulkan::DrawCursor)
+-        LibRetro::UploadVideoFrame(RETRO_HW_FRAME_BUFFER_VALID, static_cast<unsigned>(width),
+-                                   static_cast<unsigned>(height), 0);
++        // ss-link: the frame is already in memory (LibRetro::ReadVulkanFrame)
++        const auto& frame = LibRetro::GetVulkanFrame();
++        LibRetro::UploadVideoFrame(frame.pixels.data(), frame.width, frame.height,
++                                   static_cast<size_t>(frame.width) * 4);
+ #endif
+         break;
+     }
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+index 4aa5b22..fb52981 100644
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include <algorithm>
+ #include <memory>
++#include <mutex>
+ #include <stdexcept>
+ #include <vector>
+ #include <boost/container/static_vector.hpp>
+@@ -19,6 +20,10 @@
+ 
+ #include <vk_mem_alloc.h>
+ 
++#include <windows.h>
++#undef CreateSemaphore
++#undef CreateEvent
++
+ static const struct retro_hw_render_interface_vulkan* vulkan_intf;
+ 
+ namespace LibRetro {
+@@ -307,8 +312,238 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
+     return true;
+ }
+ 
++// ---- ss-link: the core opens Vulkan by itself and hands over the picture in memory ----
++
++namespace {
++
++struct OwnVulkan {
++    retro_hw_render_interface_vulkan intf{};
++    std::mutex queue_mutex;
++    vk::CommandPool pool;
++    vk::CommandBuffer cmdbuf;
++    vk::Fence fence;
++    vk::Buffer buffer;
++    vk::DeviceMemory memory;
++    const u32* mapped{};
++    vk::DeviceSize size{};
++    VulkanFrame frame;
++};
++
++// Never destroyed: the device lives as long as the process, as if it were the frontend's
++OwnVulkan& Own() {
++    static OwnVulkan* const own = new OwnVulkan;
++    return *own;
++}
++
++/// The first dedicated GPU, or else the first one of any kind, among those with Vulkan 1.1.
++VkPhysicalDevice PickGpu(VkInstance instance, PFN_vkGetInstanceProcAddr gipa) {
++    const auto enumerate = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
++        gipa(instance, "vkEnumeratePhysicalDevices"));
++    const auto get_properties = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
++        gipa(instance, "vkGetPhysicalDeviceProperties"));
++    u32 count = 0;
++    if (enumerate(instance, &count, nullptr) != VK_SUCCESS || count == 0) {
++        return VK_NULL_HANDLE;
++    }
++    std::vector<VkPhysicalDevice> gpus(count);
++    if (enumerate(instance, &count, gpus.data()) < VK_SUCCESS) {
++        return VK_NULL_HANDLE;
++    }
++    gpus.resize(count);
++    VkPhysicalDevice picked = VK_NULL_HANDLE;
++    for (const VkPhysicalDevice gpu : gpus) {
++        VkPhysicalDeviceProperties properties;
++        get_properties(gpu, &properties);
++        if (properties.apiVersion < VK_API_VERSION_1_1) {
++            continue;
++        }
++        if (properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
++            return gpu;
++        }
++        if (!picked) {
++            picked = gpu;
++        }
++    }
++    return picked;
++}
++
++u32 FindMemoryType(vk::PhysicalDevice gpu, u32 allowed) {
++    using Flag = vk::MemoryPropertyFlagBits;
++    const auto properties = gpu.getMemoryProperties();
++    // Cached memory is much faster to read, but not every GPU has it
++    for (const vk::MemoryPropertyFlags wanted :
++         {Flag::eHostVisible | Flag::eHostCoherent | Flag::eHostCached,
++          Flag::eHostVisible | Flag::eHostCoherent}) {
++        for (u32 i = 0; i < properties.memoryTypeCount; i++) {
++            if ((allowed >> i & 1) &&
++                (properties.memoryTypes[i].propertyFlags & wanted) == wanted) {
++                return i;
++            }
++        }
++    }
++    throw std::runtime_error("No host visible memory to read the frame");
++}
++
++} // namespace
++
++bool OpenVulkan() {
++    auto& own = Own();
++    if (own.intf.device) {
++        return true;
++    }
++    const HMODULE library = LoadLibraryA("vulkan-1.dll");
++    if (!library) {
++        LOG_CRITICAL(Render_Vulkan, "vulkan-1.dll not found");
++        return false;
++    }
++    const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
++        reinterpret_cast<void*>(GetProcAddress(library, "vkGetInstanceProcAddr")));
++    // Vulkan 1.0 loaders do not have it, and refuse to create a 1.1 instance
++    if (!gipa || !gipa(nullptr, "vkEnumerateInstanceVersion")) {
++        LOG_CRITICAL(Render_Vulkan, "The Vulkan loader is too old");
++        return false;
++    }
++    VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
++    info.pApplicationInfo = GetVulkanApplicationInfo();
++    VkInstance instance = VK_NULL_HANDLE;
++    const VkResult result = reinterpret_cast<PFN_vkCreateInstance>(
++        gipa(nullptr, "vkCreateInstance"))(&info, nullptr, &instance);
++    if (result != VK_SUCCESS) {
++        LOG_CRITICAL(Render_Vulkan, "vkCreateInstance failed: {}", static_cast<int>(result));
++        return false;
++    }
++    const VkPhysicalDevice gpu = PickGpu(instance, gipa);
++    retro_vulkan_context context{};
++    if (!gpu || !CreateVulkanDevice(&context, instance, gpu, VK_NULL_HANDLE, gipa, nullptr, 0,
++                                    nullptr, 0, nullptr)) {
++        LOG_CRITICAL(Render_Vulkan, "No GPU with Vulkan 1.1");
++        reinterpret_cast<PFN_vkDestroyInstance>(gipa(instance, "vkDestroyInstance"))(instance,
++                                                                                     nullptr);
++        return false;
++    }
++
++    // The rest of the core still talks to a frontend interface. This one has a single frame in
++    // flight and nothing to wait for: ReadVulkanFrame waits for the GPU
++    auto& intf = own.intf;
++    intf.interface_type = RETRO_HW_RENDER_INTERFACE_VULKAN;
++    intf.interface_version = RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION;
++    intf.handle = &own;
++    intf.instance = instance;
++    intf.gpu = context.gpu;
++    intf.device = context.device;
++    intf.get_instance_proc_addr = gipa;
++    intf.get_device_proc_addr =
++        reinterpret_cast<PFN_vkGetDeviceProcAddr>(gipa(instance, "vkGetDeviceProcAddr"));
++    intf.queue = context.queue;
++    intf.queue_index = context.queue_family_index;
++    intf.set_image = [](void*, const retro_vulkan_image*, u32, const VkSemaphore*, u32) {};
++    intf.get_sync_index = [](void*) -> u32 { return 0; };
++    intf.get_sync_index_mask = [](void*) -> u32 { return 1; };
++    intf.set_command_buffers = [](void*, u32, const VkCommandBuffer*) {};
++    intf.wait_sync_index = [](void*) {};
++    intf.lock_queue = [](void*) { Own().queue_mutex.lock(); };
++    intf.unlock_queue = [](void*) { Own().queue_mutex.unlock(); };
++    intf.set_signal_semaphore = [](void*, VkSemaphore) {};
++    return true;
++}
++
++const VulkanFrame& GetVulkanFrame() {
++    return Own().frame;
++}
++
++void ReadVulkanFrame(vk::Image image, u32 width, u32 height) {
++    auto& own = Own();
++    const vk::Device device{own.intf.device};
++    if (!own.pool) {
++        own.pool = device.createCommandPool({
++            .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
++            .queueFamilyIndex = own.intf.queue_index,
++        });
++        own.cmdbuf = device.allocateCommandBuffers({
++            .commandPool = own.pool,
++            .level = vk::CommandBufferLevel::ePrimary,
++            .commandBufferCount = 1,
++        })[0];
++        own.fence = device.createFence({});
++    }
++
++    const vk::DeviceSize size = vk::DeviceSize{width} * height * 4;
++    if (own.size < size) {
++        device.destroyBuffer(own.buffer);
++        device.freeMemory(own.memory); // also unmaps it
++        own.size = 0;
++        own.memory = nullptr;
++        own.buffer = nullptr;
++        own.buffer = device.createBuffer({
++            .size = size,
++            .usage = vk::BufferUsageFlagBits::eTransferDst,
++        });
++        const auto needs = device.getBufferMemoryRequirements(own.buffer);
++        own.memory = device.allocateMemory({
++            .allocationSize = needs.size,
++            .memoryTypeIndex =
++                FindMemoryType(vk::PhysicalDevice{own.intf.gpu}, needs.memoryTypeBits),
++        });
++        device.bindBufferMemory(own.buffer, own.memory, 0);
++        own.mapped = static_cast<const u32*>(device.mapMemory(own.memory, 0, VK_WHOLE_SIZE));
++        own.size = size;
++    }
++
++    own.cmdbuf.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
++    const vk::ImageMemoryBarrier to_copy = {
++        .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
++        .dstAccessMask = vk::AccessFlagBits::eTransferRead,
++        .oldLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
++        .newLayout = vk::ImageLayout::eTransferSrcOptimal,
++        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++        .image = image,
++        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
++    };
++    own.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
++                               vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, to_copy);
++    const vk::BufferImageCopy copy = {
++        .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
++        .imageExtent = {width, height, 1},
++    };
++    own.cmdbuf.copyImageToBuffer(image, vk::ImageLayout::eTransferSrcOptimal, own.buffer, copy);
++    const vk::BufferMemoryBarrier to_host = {
++        .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
++        .dstAccessMask = vk::AccessFlagBits::eHostRead,
++        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++        .buffer = own.buffer,
++        .offset = 0,
++        .size = VK_WHOLE_SIZE,
++    };
++    own.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
++                               vk::PipelineStageFlagBits::eHost, {}, {}, to_host, {});
++    own.cmdbuf.end();
++    {
++        std::scoped_lock lock{own.queue_mutex};
++        vk::Queue{own.intf.queue}.submit(
++            vk::SubmitInfo{
++                .commandBufferCount = 1,
++                .pCommandBuffers = &own.cmdbuf,
++            },
++            own.fence);
++    }
++    if (device.waitForFences(own.fence, true, UINT64_MAX) != vk::Result::eSuccess) {
++        LOG_ERROR(Render_Vulkan, "Could not wait for the frame");
++    }
++    device.resetFences(own.fence);
++
++    auto& frame = own.frame;
++    frame.width = width;
++    frame.height = height;
++    frame.pixels.resize(static_cast<std::size_t>(width) * height);
++    std::transform(own.mapped, own.mapped + frame.pixels.size(), frame.pixels.begin(), [](u32 c) {
++        return (c & 0xFF00FF00) | (c & 0xFF) << 16 | (c >> 16 & 0xFF); // RGBA to BGRA
++    });
++}
++
+ void VulkanResetContext() {
+-    LibRetro::GetHWRenderInterface((void**)&vulkan_intf);
++    vulkan_intf = &Own().intf; // OpenVulkan() was called before
+ 
+     // Initialize dispatcher with LibRetro's function pointers
+     VULKAN_HPP_DEFAULT_DISPATCHER.init(vulkan_intf->get_instance_proc_addr);
+@@ -709,21 +944,6 @@ Frame* PresentWindow::GetRenderFrame() {
+         return nullptr;
+     }
+ 
+-    // RetroArch may not call context_reset during fullscreen toggle, leaving us
+-    // with a stale interface pointer that can crash
+-    const struct retro_hw_render_interface_vulkan* current_intf = nullptr;
+-    if (!LibRetro::GetHWRenderInterface((void**)&current_intf) || !current_intf) {
+-        LOG_ERROR(Render_Vulkan, "Failed to get current Vulkan interface");
+-        return &frame_pool[current_frame_index];
+-    }
+-
+-    // Update global interface if it changed
+-    if (current_intf != vulkan_intf) {
+-        LOG_INFO(Render_Vulkan, "Vulkan interface changed during runtime from {} to {}",
+-                 static_cast<const void*>(vulkan_intf), static_cast<const void*>(current_intf));
+-        vulkan_intf = current_intf;
+-    }
+-
+     // LibRetro synchronization: Use LibRetro's wait mechanism instead of fences
+     if (vulkan_intf && vulkan_intf->wait_sync_index && vulkan_intf->handle) {
+         vulkan_intf->wait_sync_index(vulkan_intf->handle);
+@@ -792,6 +1012,10 @@ void PresentWindow::Present(Frame* frame) {
+     vulkan_intf->set_image(vulkan_intf->handle, &persistent_libretro_image, 0, nullptr,
+                            instance.GetGraphicsQueueFamilyIndex());
+ 
++    // ss-link: bring the picture to memory once everything drawn has been submitted
++    scheduler.WaitWorker();
++    LibRetro::ReadVulkanFrame(frame->image, frame->width, frame->height);
++
+     // Call EmuWindow SwapBuffers to trigger LibRetro video frame submission
+     emu_window.SwapBuffers();
+ 
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+index d8a4f07..84c35ea 100644
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -6,6 +6,7 @@
+ 
+ #include <memory>
+ #include <variant>
++#include <vector>
+ #include <fmt/format.h>
+ 
+ #include "common/common_types.h"
+@@ -23,6 +24,20 @@ namespace LibRetro {
+ 
+ extern void VulkanResetContext();
+ 
++/// ss-link: opens Vulkan without the frontend. Returns false if this PC has no usable Vulkan 1.1.
++bool OpenVulkan();
++
++/// ss-link: the last frame, in the layout of RETRO_PIXEL_FORMAT_XRGB8888.
++struct VulkanFrame {
++    std::vector<u32> pixels;
++    u32 width{};
++    u32 height{};
++};
++const VulkanFrame& GetVulkanFrame();
++
++/// ss-link: copies to GetVulkanFrame() an image whose drawing has already been submitted.
++void ReadVulkanFrame(vk::Image image, u32 width, u32 height);
++
+ /// Returns VkApplicationInfo for negotiation interface
+ const VkApplicationInfo* GetVulkanApplicationInfo();
+ 

@@ -1,6 +1,6 @@
 // Mensajes entre el proceso del motor y la ventana (ADR 0005).
 import type { NetSend, RoomToEngine } from '@ss-link/adapter-network-websocket';
-import type { AvInfo, EngineMatch, FeatureStatus, InputState, PeerHello, ScreenArea } from '@ss-link/core';
+import type { AvInfo, EngineMatch, FeatureStatus, InputState, Locale, PeerHello, ScreenArea } from '@ss-link/core';
 
 /** Órdenes que solo da el proceso principal (por `parentPort`): qué ROM se carga y cuándo se para. */
 export interface SaveBinding {
@@ -44,16 +44,23 @@ export type FromWindow =
   /** Estados de guardado (ADR 0025): guardar o cargar un hueco (1–4), o deshacer la última carga. */
   | { t: 'state'; action: 'save' | 'load'; slot: number }
   | { t: 'state'; action: 'undo' }
+  /** Reparar la partida con la que el juego se ha atascado (ADR 0077). Se contesta con `repaired`; después hay que volver a abrir el juego. */
+  | { t: 'repair' }
   /** La hora del juego: fija en una franja del día, o null para seguir a la del PC (ADR 0026). */
   | { t: 'clock'; time: DayTime | null }
   /** Enseñar más mundo a los lados (ADR 0064), o null para la imagen de siempre. */
   | { t: 'wide'; ratio: WideRatio | null }
+  /**
+   * Solo en desarrollo (`tools/app`): juega esos fotogramas del juego con eso pulsado, suelta y contesta con `driven`. Se
+   * cuentan aquí, así que da igual a qué velocidad vaya. Con 0 solo lee.
+   */
+  | { t: 'drive'; id: number; frames: number; state: InputState }
   | { t: 'plugin'; id: string; msg: unknown }
   /** La sala que lleva la ventana (ADR 0013): quién hay y lo que llega. El motor lo vuelve a validar. */
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, clock: true, wide: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, repair: true, clock: true, wide: true, drive: true, plugin: true, room: true, net: true };
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;
@@ -65,6 +72,9 @@ export type FromEngine =
   | { t: 'audio'; samples: ArrayBuffer }
   /** Una vez por segundo: a qué velocidad va de verdad el juego (puede no llegar a la elegida). */
   | { t: 'speed'; real: number }
+  /** La respuesta a `drive`: el fotograma del juego, la última velocidad medida y la elegida, y lo que lee el motor. */
+  | { t: 'driven'; id: number; frame: number; speed: { real: number | null; chosen: number }; game: unknown }
+  | { t: 'driven'; id: number; error: string }
   /**
    * `hello`: el anuncio de juego que la ventana manda a la sala. `keepsSound`: con este juego, el sonido se puede quedar
    * a 1× a otras velocidades. `savedAt`: cuándo se guardó la partida por última vez, si hay. `states`: los huecos de
@@ -74,12 +84,18 @@ export type FromEngine =
   | {
       t: 'session';
       label: string;
+      /** El juego reconocido, para que la ventana le ponga nombre en su idioma (ADR 0075). */
+      gameId: string | null;
+      /** El idioma en el que escribe este motor: el de cuando arrancó. */
+      locale: Locale;
       level: EngineMatch['level'] | null;
       gameCode: string;
       features: FeatureStatus[];
       hello: PeerHello;
       keepsSound: boolean;
       screens: ScreenArea[];
+      /** La consola tiene joystick (ADR 0076). */
+      stick: boolean;
       canWiden: boolean;
       resolution: { wanted: number; shown: number };
       savedAt: number | null;
@@ -91,6 +107,11 @@ export type FromEngine =
   | ({ t: 'states' } & StatesInfo)
   /** Cómo ha ido una orden de estados, con el aviso para el jugador. */
   | { t: 'state-done'; ok: boolean; text: string }
+  /** El juego se ha atascado al cargar la partida y se puede reparar (ADR 0077): `about` lo cuenta. Null: ya no lo está. */
+  | { t: 'stuck'; about: string | null }
+  /** La partida reparada está en el disco, o por qué no. Tras un `ok`, este juego ya no avanza ni guarda. */
+  | { t: 'repaired'; ok: true }
+  | { t: 'repaired'; ok: false; text: string }
   | { t: 'plugin'; id: string; msg: unknown }
   | NetSend
   /** `saving`: no se ha podido guardar la partida. Se reintenta solo, y el siguiente `saved` dice que ya está. */

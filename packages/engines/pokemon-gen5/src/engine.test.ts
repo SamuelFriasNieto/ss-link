@@ -1,5 +1,5 @@
 import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type SessionContext } from '@ss-link/core';
-import { BATTLE, encodePartyPk5, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
+import { BATTLE, encodePartyPk5, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
@@ -73,6 +73,7 @@ function open(raw: Uint8Array | null, identity = rom(WHITE, 'IRAS'), ports = new
   const match = gen5Engine.identify(identity)!;
   const capabilities = new CapabilityRegistry();
   const ctx: SessionContext = {
+    locale: 'es',
     rom: identity, match, capabilities, ports, events: new EventBus<CoreEvents>(),
     memory: () => raw && new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw),
   };
@@ -168,8 +169,37 @@ describe('lo que no se sabe no se enseña', () => {
     expect(open(ram(), rom('0', 'IRAO')).capabilities.get(FRIEND_INTERACTION)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
   });
 
-  test('lo que aún no está hecho dice por qué', () => {
-    const { capabilities } = open(ram());
-    for (const key of [LEVEL_CAP, STORY]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: 'Todavía no está hecho para este juego' });
+  test('la historia, con el juego en marcha y solo si se conoce la versión', () => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeMemory().memory);
+    expect(isUnavailable(open(ram(), undefined, ports).capabilities.get(STORY))).toBe(false);
+    expect(open(ram(), rom('0', 'IRAO'), ports).capabilities.get(STORY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+    expect(open(ram()).capabilities.get(STORY)).toMatchObject({ unavailable: true });
+  });
+
+  test('el reparto de experiencia y el tope de nivel se ofrecen; sin el código del combate en la ROM, dicen que no se puede', async () => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeMemory().memory);
+    ports.set(ROM, fakeRom({}).reader);
+    const { capabilities } = open(ram(), rom(WHITE, 'IRAS'), ports);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const [share, cap] = [capabilities.get(EXP_SHARE), capabilities.get(LEVEL_CAP)];
+    if (isUnavailable(share) || isUnavailable(cap)) throw new Error('No se ofrecen');
+    const reason = 'Esta versión del juego no permite cambiar la experiencia';
+    expect(share.share(50)).toMatchObject({ reason });
+    expect(cap.apply(0)).toMatchObject({ reason });
+  });
+
+  test('los combates entre jugadores, con la ROM y el emulador delante; entre un Blanco y un Negro, y con nadie de otra generación', () => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeMemory().memory);
+    ports.set(ROM, fakeRom({}).reader);
+    const offered = [rom(WHITE, 'IRAS'), rom('0', 'IRBS')].map((id) => open(ram(), id, ports).capabilities.get(PLAYER_BATTLE));
+    for (const player of offered) {
+      if (isUnavailable(player)) throw new Error(player.reason);
+      expect(player.status()).toMatchObject({ rules: 'bw', format: 'pk5', busy: expect.any(String) });
+    }
+    expect(open(ram(), rom('0', 'IRAO'), ports).capabilities.get(PLAYER_BATTLE)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
+    expect(open(ram()).capabilities.get(PLAYER_BATTLE)).toMatchObject({ unavailable: true });
   });
 });

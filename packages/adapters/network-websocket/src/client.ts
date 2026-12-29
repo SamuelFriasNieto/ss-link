@@ -1,7 +1,8 @@
 // Cliente del servidor de salas (ADR 0014). Solo usa el WebSocket estándar: corre igual en la ventana de Electron
 // y en un navegador. Lleva la conexión, la lista de jugadores, el juego anunciado y la reconexión.
-import { cleanName, ROOM_LIMITS, type Disposable, type PeerHello, type RoomPeer } from '@ss-link/core';
+import { cleanName, ROOM_LIMITS, type Disposable, type Locale, type PeerHello, type RoomPeer } from '@ss-link/core';
 import { byteLength, isRoomCode, normalizeRoomCode, parseServerMsg, roomUrl, type ClientMsg } from './protocol';
+import { texts } from './texts';
 
 /** Lo que usamos de un WebSocket. */
 export interface SocketLike {
@@ -24,6 +25,8 @@ export interface RoomClientOptions {
   /** Dirección del servidor de salas, p. ej. `wss://…` o `ws://localhost:8787`. */
   serverUrl: string;
   appVersion: string;
+  /** El idioma de los motivos de `join` (ADR 0075). */
+  locale: Locale;
   /** Abre la conexión; por defecto, el WebSocket estándar. */
   connect?: (url: string) => SocketLike;
 }
@@ -87,9 +90,9 @@ export class RoomClient {
   /** Entra en la sala (saliendo de la anterior). Lanza un error con el motivo si el código o el nombre no valen. */
   join(code: string, name: string): void {
     const c = normalizeRoomCode(code);
-    if (!isRoomCode(c)) throw new Error('El código de sala no es válido: son 6 letras o números, sin O, 0, I, 1 ni L');
+    if (!isRoomCode(c)) throw new Error(texts[this.opts.locale].badCode);
     const n = cleanName(name);
-    if (n === null) throw new Error(`El nombre no es válido: entre 1 y ${ROOM_LIMITS.nameChars} caracteres, sin caracteres invisibles (tampoco emojis compuestos)`);
+    if (n === null) throw new Error(texts[this.opts.locale].badName(ROOM_LIMITS.nameChars));
     this.stop();
     this.target = { code: c, name: n };
     this.retryMs = FIRST_RETRY_MS;

@@ -1,0 +1,74 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -752,3 +752,70 @@ size_t retro_get_memory_size(unsigned id) {
+ void retro_cheat_reset() {}
+ 
+ void retro_cheat_set(unsigned index, bool enabled, const char* code) {}
++
++// ---- ss-link: the memory of the game, by virtual address ----
++
++static std::shared_ptr<Kernel::Process> SslinkGame() {
++    auto& system = Core::System::GetInstance();
++    if (!system.IsPoweredOn())
++        return nullptr;
++    u64 program_id{};
++    system.GetAppLoader().ReadProgramId(program_id);
++    for (const auto& process : system.Kernel().GetProcessList()) {
++        if (process && process->codeset && process->codeset->program_id == program_id)
++            return process;
++    }
++    return nullptr;
++}
++
++static bool SslinkMapped(const Kernel::Process& process, u32 address, u32 size) {
++    const u64 end = static_cast<u64>(address) + size;
++    if (size == 0 || end > 0x100000000ULL)
++        return false;
++    for (u64 page = address & ~0xFFFu; page < end; page += 0x1000) {
++        if (!Core::System::GetInstance().Memory().IsValidVirtualAddress(process,
++                                                                        static_cast<u32>(page)))
++            return false;
++    }
++    return true;
++}
++
++extern "C" {
++
++/// Copies `size` bytes of the game to `out`. All or nothing: false if any page is not in use.
++RETRO_API bool sslink_read(u32 address, void* out, u32 size) {
++    const auto process = SslinkGame();
++    if (!process || !SslinkMapped(*process, address, size))
++        return false;
++    Core::System::GetInstance().Memory().ReadBlock(*process, address, out, size);
++    return true;
++}
++
++/// Writes to the memory of the game, code included: the JIT forgets what it had translated there.
++RETRO_API bool sslink_write(u32 address, const void* data, u32 size) {
++    const auto process = SslinkGame();
++    if (!process || !SslinkMapped(*process, address, size))
++        return false;
++    Core::System::GetInstance().Memory().WriteBlock(*process, address, data, size);
++    Core::System::GetInstance().InvalidateCacheRange(address, size);
++    return true;
++}
++
++/// Writes up to `max` pairs (address, size) of what the game has reserved. Returns how many exist.
++RETRO_API u32 sslink_regions(u32* out, u32 max) {
++    const auto process = SslinkGame();
++    if (!process)
++        return 0;
++    u32 count = 0;
++    for (const auto& [base, vma] : process->vm_manager.vma_map) {
++        if (vma.type != Kernel::VMAType::BackingMemory || vma.size == 0)
++            continue;
++        if (count < max) {
++            out[count * 2] = vma.base;
++            out[count * 2 + 1] = vma.size;
++        }
++        count++;
++    }
++    return count;
++}
++}

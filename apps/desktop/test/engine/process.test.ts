@@ -31,7 +31,7 @@ class FakeParent implements ParentLike {
   }
 }
 
-const config = { t: 'config', dll: 'x.dll', system: 's', saves: 'v', storageRoot: 'r' };
+const config = { t: 'config', cores: 'c', system: 's', saves: 'v', storageRoot: 'r' };
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function start(createHost: Parameters<typeof runEngineProcess>[1]) {
@@ -51,6 +51,17 @@ describe('runEngineProcess', () => {
     parent.send({ t: 'load', romPath: 'a.nds' });
     await flush();
     expect(port.posted).toContainEqual({ t: 'error', message: expect.stringMatching(/melondsds_libretro\.dll/) });
+  });
+
+  test('el motor se crea sabiendo qué ROM se va a cargar: de ella depende el emulador', async () => {
+    const created: unknown[][] = [];
+    const { parent } = start((config, _post, romPath) => {
+      created.push([config.cores, romPath]);
+      return { handle: async () => {}, stop: async () => {} };
+    });
+    parent.send({ t: 'load', romPath: 'a.3ds' });
+    await flush();
+    expect(created).toEqual([['c', 'a.3ds']]);
   });
 
   test('si una orden falla dentro del motor, la ventana recibe el error', async () => {

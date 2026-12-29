@@ -1,0 +1,4 @@
+node_modules/
+out/
+# grabaciones del juego: solo en el equipo de quien hace los vídeos (ADR 0035)
+public/

@@ -10,7 +10,7 @@ Para la historia en pareja (ADR 0030) dos jugadores tienen que poder emparejarse
 
 - **El usuario quiere el botón en el panel de amigos.** Una funcionalidad no puede poner nada en el panel de otra (ADR 0003): la pareja va dentro de `friend-panel`.
 - **El canal del panel ya lleva `FriendState`.** Una app anterior marca como «datos que no se entienden» cualquier mensaje de ese canal que no lo sea.
-- **ss-link no tiene cuentas ni base de datos:** LinkCable guarda la pareja en su servidor, por partida en la nube.
+- **ss-link no tiene cuentas ni base de datos:** la pareja no se puede guardar en el servidor.
 - El servidor admite 40 mensajes por segundo y jugador, sumando todos los canales (ADR 0014).
 
 ## Decisión

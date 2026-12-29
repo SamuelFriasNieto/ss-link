@@ -1,8 +1,8 @@
 {
   "name": "ss-link",
-  "version": "0.9.0",
+  "version": "0.14.0",
   "private": true,
-  "description": "App propia para jugar a juegos de consola con amigos por internet, al estilo de LinkCable",
+  "description": "App propia para jugar a juegos de consola con amigos por internet",
   "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.34.9",
   "engines": {
@@ -13,6 +13,7 @@
     "typecheck": "pnpm -r --if-present run typecheck",
     "test": "pnpm -r --if-present run test",
     "build": "pnpm -r --if-present run build",
+    "ready": "pnpm -s --filter @ss-link/tools ready",
     "fetch-core": "node scripts/fetch-core.mjs",
     "prepare": "simple-git-hooks"
   },

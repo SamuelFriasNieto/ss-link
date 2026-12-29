@@ -4,7 +4,7 @@
 
 ## Contexto
 
-LinkCable tiene una opción «Widescreen» (16:9 y 16:10) que no estira la imagen: el juego dibuja más mundo a los lados. Lo hace con un DeSmuME modificado, que dibuja el 3D más ancho y entrega los lados aparte del 2D. Aquí queremos lo mismo sin modificar melonDS DS.
+Queremos una vista ancha (16:9 y 16:10) que no estire la imagen: que el juego dibuje más mundo a los lados. Un emulador modificado podría dibujar el 3D más ancho y entregar los lados aparte del 2D. Aquí se busca sin modificar melonDS DS.
 
 ## Decisión
 
@@ -21,7 +21,7 @@ El núcleo define la capacidad opcional **`WIDE_VIEW`**, con un solo método: `a
 
 - **Estirar la imagen**: deforma los personajes y no enseña nada nuevo.
 - **Cambiar la constante de 4:3 en el código del juego** (`writeCode`): se probó. Afecta a todas las escenas, y el combate, que es casi todo 2D, solo sale estirado.
-- **Un melonDS modificado que entregue los lados aparte**, como LinkCable: los textos saldrían en su tamaño, pero habría que mantener el cambio en el dibujado 3D del núcleo.
+- **Un melonDS modificado que entregue los lados aparte**: los textos saldrían en su tamaño, pero habría que mantener el cambio en el dibujado 3D del núcleo.
 - **Volver a 4:3 con un diálogo abierto**: la imagen cambiaría de tamaño cada vez que se habla con alguien. El propietario prefirió los diálogos ensanchados.
 
 ## Consecuencias
@@ -31,3 +31,4 @@ El núcleo define la capacidad opcional **`WIDE_VIEW`**, con un solo método: `a
 - Lo que se dibuja encima del juego (ADR 0048) cae en su sitio, porque `ON_SCREEN` proyecta con la proporción de la cámara. Su tamaño sale de la altura de la pantalla, no del ancho.
 - En el Subsuelo de Sinnoh el mapa está en la pantalla táctil: ahí no se ensancha.
 - Otro motor la ofrece si sabe ensanchar la cámara de su juego. Sin ella, la opción no hace nada y la pestaña Vídeo lo dice.
+- **En la 3DS no se ofrece, a propósito**: su pantalla de arriba ya es de 5:3 (400×240), más ancha que 16:10. En 16:9 solo se vería un 7 % más a los lados, y los textos saldrían deformados. La pestaña Vídeo dice que ya se ve en panorámica: lo sabe por la pantalla de la consola, no por el juego.

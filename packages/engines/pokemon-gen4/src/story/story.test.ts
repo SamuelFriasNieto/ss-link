@@ -9,8 +9,9 @@ import { SAVE_LAYOUT } from '../versions';
 import type { Changes } from './bosses';
 import { createStory } from './story';
 import { storyTables } from './tables';
+import { texts } from '../texts';
 
-const tables = storyTables(hgss)!;
+const tables = storyTables(hgss, texts.es)!;
 const { bosses: BOSSES, trainers: ORDINARY_TRAINERS } = tables;
 
 const POINTER = 0x021118c0;
@@ -78,7 +79,7 @@ function start({ map = NEW_BARK, name = 'LIRA', version = 8 } = {}) {
     [++count, SAVED_SIZE, 0x20060623, 0].forEach((v, i) => footer.setUint32(i * 4, v, true));
     footer.setUint16(14, crc16(sram.subarray(at, at + SAVED_SIZE - 16)), true);
   };
-  const story: Story = createStory({ ports, memory: () => game.memory.read('main') }, blockAt(POINTER), hgss, tables, watchField(game.memory, 'main', hgss));
+  const story: Story = createStory({ locale: 'es', ports, memory: () => game.memory.read('main') }, blockAt(POINTER, texts.es), hgss, tables, watchField(game.memory, 'main', hgss));
   const putKeyItem = (slot: number, item: number) => game.w(KEY_ITEMS + 4 * slot, item | (1 << 16));
   const goTo = (to: number) => game.w(BLOCK + SAVE_LAYOUT.location, to);
   const items = () => pocket(ITEMS, 165).map(([item]) => item);
@@ -687,18 +688,18 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
     expect(s.flag(521)).toBe(1); // y ya no está allí
   });
 
-  test('cada jefe, al darse, queda vencido: si no, se daría sin parar', () => {
-    for (const version of [7, 8])
-      for (const b of BOSSES) {
-        const s = ready({ version, map: 200 });
-        for (const r of b.ready ?? []) {
-          if ('flag' in r) s.setFlag(r.flag);
-          else if ('var' in r) s.setVar(r.var, r.min);
-        }
-        expect(s.story.catchUp([b.key]).map((g) => g.boss.key), b.key).toEqual([b.key]);
-        expect(keys(s), b.key).toContain(b.key);
-        expect(s.story.catchUp([b.key]), b.key).toEqual([]);
+  // Uno por juego y jefe: montar todas las partidas en un solo test se pasaba de tiempo en la CI.
+  describe.each([7, 8])('cada jefe, al darse, queda vencido: si no, se daría sin parar (juego %i)', (version) => {
+    test.each(BOSSES.map((b) => [b.key, b] as const))('%s', (key, b) => {
+      const s = ready({ version, map: 200 });
+      for (const r of b.ready ?? []) {
+        if ('flag' in r) s.setFlag(r.flag);
+        else if ('var' in r) s.setVar(r.var, r.min);
       }
+      expect(s.story.catchUp([key]).map((g) => g.boss.key)).toEqual([key]);
+      expect(keys(s)).toContain(key);
+      expect(s.story.catchUp([key])).toEqual([]);
+    });
   });
 });
 

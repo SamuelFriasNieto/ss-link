@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { setUpDownload } from '../src/download';
-import { $, mountPage } from './dom';
+import { $, LANGS, mountPage } from './dom';
 
 const SITE = 'https://ss-link-app.vercel.app/';
 const showModal = vi.fn();
@@ -53,7 +53,7 @@ describe('en lo demás', () => {
     const click = setup('other', { share });
     expect(click('.intro [data-download]')).toBe(false);
     await settle();
-    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'Pokémon de DS con amigos, por internet. Para el PC.', url: SITE });
+    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'DS Pokémon games with friends, over the internet. For PC.', url: SITE });
     expect(showModal).not.toHaveBeenCalled();
     expect($('#toast').textContent).toBe('');
   });
@@ -73,7 +73,7 @@ describe('en lo demás', () => {
     setup('other', { clipboard })('.bar [data-download]');
     await settle();
     expect(writeText).toHaveBeenCalledWith(SITE);
-    expect($('#toast').textContent).toBe('Enlace copiado. Ábrelo en el PC.');
+    expect($('#toast').textContent).toBe('Link copied. Open it on your PC.');
     expect($('#toast').classList.contains('on')).toBe(true);
 
     mountPage();
@@ -85,7 +85,33 @@ describe('en lo demás', () => {
   test('si tampoco puede copiarla, la enseña para escribirla', async () => {
     setup('other', {})('.bar [data-download]');
     await settle();
-    expect($('#toast').textContent).toBe('Abre ss-link-app.vercel.app en el PC.');
+    expect($('#toast').textContent).toBe('Open ss-link-app.vercel.app on your PC.');
+  });
+
+  test('desde la página en español, manda la página en español y lo dice en español', async () => {
+    mountPage('es');
+    const share = vi.fn(async () => {});
+    setup('other', { share })('.intro [data-download]');
+    await settle();
+    expect(share).toHaveBeenCalledWith({ title: 'ss-link', text: 'Pokémon de DS con amigos, por internet. Para el PC.', url: `${SITE}es/` });
+
+    mountPage('es');
+    setup('other', {})('.bar [data-download]');
+    await settle();
+    expect($('#toast').textContent).toBe('Abre ss-link-app.vercel.app/es en el PC.');
+
+    mountPage('es');
+    setup('other', { clipboard: { writeText: async () => {} } as unknown as Clipboard })('.bar [data-download]');
+    await settle();
+    expect($('#toast').textContent).toBe('Enlace copiado. Ábrelo en el PC.');
+  });
+
+  test.each(LANGS)('los tres botones y el enlace pequeño se encuentran en la página «%s»', (lang) => {
+    mountPage(lang);
+    Object.assign($('#help'), { showModal, close });
+    const click = setup('windows');
+    for (const link of ['.bar [data-download]', '.intro [data-download]', '.closing [data-download]', '.intro small a.other']) expect(click(link)).toBe(true);
+    expect(showModal).toHaveBeenCalledTimes(4);
   });
 
   test('el enlace pequeño baja el instalador de todas formas, con su ayuda', () => {

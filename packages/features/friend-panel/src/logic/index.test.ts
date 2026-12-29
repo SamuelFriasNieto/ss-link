@@ -7,6 +7,7 @@ import {
   unavailable,
   type CoreEvents,
   type Disposable,
+  type Locale,
   type Network,
   type PeerHello,
   type RoomPeer,
@@ -17,6 +18,7 @@ import { FRIEND_INTERACTION, type FriendInteraction, DUO_BATTLE, GAME_TEXT, type
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
+import { parseFriendState } from './state';
 import { CHALLENGE_CHANNEL } from './challenge/wire';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_PANEL_ID, friendPanelLogic } from './index';
@@ -96,7 +98,7 @@ const fakeStory = (game: { started: boolean; waits?: string }): Story => ({
   catchUp: () => [],
 });
 
-function setup({ gameId = null as string | null, talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
+function setup({ locale = 'es' as Locale, gameId = null as string | null, engineId = 'pokemon-gen4', talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
@@ -108,8 +110,9 @@ function setup({ gameId = null as string | null, talk = null as FriendInteractio
   ports.set(NETWORK, room.net);
   const events = new EventBus<CoreEvents>();
   const ctx: SessionContext = {
-    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
-    match: gameId === null ? null : { gameId, engineId: 'pokemon-gen4', level: 'exact', versionId: null, label: 'El mío' },
+    locale,
+    rom: engineId === 'pokemon-gen6' ? { sha1: 'x', header: { title: 'X', gameCode: 'EKJA' }, systemId: '3ds' } : { sha1: 'x', header: { title: 'T', gameCode: engineId === 'pokemon-gen5' ? 'IRBS' : 'IPGS' }, systemId: 'nds' },
+    match: gameId === null ? null : { gameId, engineId, level: 'exact', versionId: null, label: 'El mío' },
     capabilities: new CapabilityRegistry(),
     ports,
     events,
@@ -207,11 +210,69 @@ describe('friendPanelLogic: un equipo de la 5.ª generación', () => {
     expect(s.sent).toEqual([{ to: '*', msg: { ...state(herePosition, null), party5: [snivyWire] } }]);
   });
 
-  test('el de un amigo se enseña, y se avisa de que juega a otro juego', () => {
-    const s = setup();
-    s.setPeers([pablo]);
+  test('el de un amigo de la misma generación se enseña', () => {
+    const s = setup({ gameId: 'black', engineId: 'pokemon-gen5' });
+    s.setPeers([{ ...pablo, game: { ...game, engineId: 'pokemon-gen5', versionId: 'white-es' } }]);
     s.receive('p1', { ...state(null, null), party5: [snivyWire] });
     expect(s.last().friends[0]).toMatchObject({ party: [snivyWire], otherGame: true });
+    expect(s.last().friends[0].otherGeneration).toBeUndefined();
+  });
+
+  // #364: entre generaciones solo sirve el chat.
+  describe('con alguien de otra generación', () => {
+    const white: RoomPeer = { ...pablo, game: { ...game, engineId: 'pokemon-gen5', versionId: 'white-es', label: 'Blanco' } };
+    const only = { id: 'p1', name: 'Pablo', game: 'Blanco', otherGeneration: true, party: { reason: 'Juega a otra generación: solo podéis hablar por el chat' } };
+
+    test('solo su nombre, su juego y el aviso, desde que entra y aunque mande su estado', () => {
+      const s = setup({ gameId: 'soul-silver', story: true });
+      s.setPeers([white]);
+      expect(s.last().friends).toEqual([only]);
+      s.receive('p1', { ...state(herePosition, null), party5: [snivyWire], place: 'Ciudad Gres' });
+      expect(s.last().friends).toEqual([only]);
+    });
+
+    test('no se le manda el estado al entrar, ni el de la pareja', () => {
+      const s = setup({ gameId: 'soul-silver', story: true });
+      s.frames(60);
+      const [panel, duo] = [s.sent.length, s.duoSent.length];
+      s.setPeers([white]);
+      expect(s.sent).toHaveLength(panel);
+      expect(s.duoSent).toHaveLength(duo);
+    });
+
+    test('si cambia de juego sin salir, su tarjeta cambia con él, sin lo que mandó con el otro', () => {
+      const s = setup({ gameId: 'soul-silver' });
+      s.frames(10);
+      s.setPeers([pablo]);
+      s.receive('p1', state(null, [cyndaquil]));
+      s.setPeers([white]);
+      expect(s.last().friends).toEqual([only]);
+      s.receive('p1', { ...state(null, null), party5: [snivyWire] });
+      const before = s.sent.length;
+      s.setPeers([pablo]);
+      expect(s.last().friends[0]).toMatchObject({ party: { reason: 'Aún no ha enviado datos' } });
+      expect(s.last().friends[0].otherGeneration).toBeUndefined();
+      expect(s.sent.slice(before)).toEqual([{ to: 'p1', msg: state(herePosition, [chikoritaWire]) }]);
+      s.receive('p1', state(null, [cyndaquil]));
+      expect(s.last().friends[0].party).toEqual([cyndaquil]);
+    });
+
+    test('sin motor en su anuncio, se sabe por su equipo, y no se olvida al cambiar la sala', () => {
+      const s = setup({ gameId: 'soul-silver' });
+      const unknown = { ...white, game: { ...white.game!, engineId: null, versionId: null } };
+      s.setPeers([unknown]);
+      expect(s.last().friends[0].otherGeneration).toBeUndefined();
+      s.receive('p1', { ...state(null, null), party5: [snivyWire] });
+      expect(s.last().friends).toEqual([only]);
+      s.setPeers([unknown, { ...pablo, id: 'p2' }]);
+      expect(s.last().friends[0]).toEqual(only);
+    });
+
+    test('un juego de otra familia conserva su motivo', () => {
+      const s = setup({ gameId: 'soul-silver' });
+      s.setPeers([{ ...pablo, game: { ...game, familyId: 'zelda', engineId: 'zelda-ds' } }]);
+      expect(s.last().friends[0].party).toEqual({ reason: 'Juega a un juego de otra familia' });
+    });
   });
 
   test.each([
@@ -782,9 +843,9 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
   });
 });
 
-function readyRoom(talk: FriendInteraction | null = null) {
+function readyRoom(talk: FriendInteraction | null = null, gameId: string | null = null) {
   const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 500, busy: null };
-  const s = setup({ talk, player: {
+  const s = setup({ gameId, talk, player: {
     status: () => status, reserve: () => null, prepare: () => false, start() {}, cancel() {},
     exchange: () => [], surrender() {}, opponentLeft() {}, outcome: () => null,
   } });
@@ -794,6 +855,16 @@ function readyRoom(talk: FriendInteraction | null = null) {
   s.frames(10);
   return { ...s, hello };
 }
+
+test('los motivos salen en el idioma de la sesión', () => {
+  const s = setup({ locale: 'en' });
+  const why = (peer: RoomPeer) => (s.setPeers([peer]), s.last().friends[0].party);
+  expect(why({ ...pablo, game: null })).toEqual({ reason: 'No game loaded' });
+  expect(why({ ...pablo, game: { ...game, familyWire: 9 } })).toEqual({ reason: 'Their app uses another Pokémon data format (version 9)' });
+  expect(why(pablo)).toEqual({ reason: "They haven't sent any data yet" });
+  s.receive('p1', 'raro');
+  expect(s.last().friends[0].party).toEqual({ reason: "They sent data the app can't understand" });
+});
 
 test('Retar sin interacción respeta el saldo menor y el bloqueo posterior', () => {
   const s = readyRoom();
@@ -805,6 +876,33 @@ test('Retar sin interacción respeta el saldo menor y el bloqueo posterior', () 
   expect(s.last().friends[0]?.challenge?.reason).toBe('Menú');
   s.ui({ t: 'challenge-send', id: 'p1', options: { wager: 0, exp: false, double: false } });
   expect(s.challengeSent.at(-1)?.msg).not.toMatchObject({ t: 'offer' });
+});
+
+describe('si cambia a otra generación con su diálogo abierto (#364), se cierra y se puede retar a otro', () => {
+  const gen5 = { ...pablo, game: { ...game, engineId: 'pokemon-gen5' } };
+  const ana = { ...pablo, id: 'p2', name: 'Ana' };
+
+  test('en las opciones de Retar', () => {
+    const s = readyRoom(null, 'soul-silver');
+    s.ui({ t: 'challenge-open', id: 'p1' });
+    s.setPeers([gen5, ana]);
+    expect(s.last().dialog).toBeUndefined();
+    s.ui({ t: 'challenge-open', id: 'p1' });
+    expect(s.last().dialog).toBeUndefined();
+    s.ui({ t: 'challenge-open', id: 'p2' });
+    expect(s.last().dialog).toEqual({ peer: 'p2', step: 'options' });
+  });
+
+  test('en el menú de hablar con él', () => {
+    const talk = { peer: null as string | null, listen: () => true, cancel() { this.peer = null; } };
+    const s = readyRoom(talk, 'soul-silver');
+    talk.peer = 'p1';
+    s.frames(10);
+    expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu' });
+    s.setPeers([gen5, ana]);
+    expect(s.last().dialog).toBeUndefined();
+    expect(talk.peer).toBeNull();
+  });
 });
 
 test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto', () => {
@@ -886,4 +984,45 @@ describe('lo que aprende el equipo de un amigo (ADR 0066)', () => {
     s.setPeers([{ ...pablo, game: { ...game, versionId } }]);
     expect(s.last().friends[0].otherGame).toBe(otherGame);
   });
+});
+
+test('los estados de DS conservan cada byte al añadir Kalos', () => {
+  const s = setup();
+  s.mine.position = null;
+  s.frames(10);
+  expect(JSON.stringify(s.sent[0].msg)).toBe(
+    '{"v":1,"position":null,"party":[{"pid":7,"species":152,"nickname":"CHIKORITA","level":5,"hp":20,"maxHp":20,"details":{"nature":7,"form":0,"stats":{"hp":20,"atk":10,"def":10,"spa":10,"spd":10,"spe":10},"ivs":{"hp":0,"atk":0,"def":0,"spa":0,"spd":0,"spe":0},"evs":{"hp":0,"atk":0,"def":0,"spa":0,"spd":0,"spe":0}}}]}',
+  );
+  s.mine.party = [{ ...chikorita, generation: 5 }];
+  s.frames(10);
+  expect(JSON.stringify(s.sent[1].msg)).toBe(
+    '{"v":1,"position":null,"party":null,"party5":[{"generation":5,"pid":7,"species":152,"nickname":"CHIKORITA","level":5,"hp":20,"maxHp":20,"details":{"nature":7,"form":0,"stats":{"hp":20,"atk":10,"def":10,"spa":10,"spd":10,"spe":10},"ivs":{"hp":0,"atk":0,"def":0,"spa":0,"spd":0,"spe":0},"evs":{"hp":0,"atk":0,"def":0,"spa":0,"spd":0,"spe":0}}}]}',
+  );
+});
+
+test('Kalos usa solo party6 y sin motor se distingue de ambas generaciones de DS', () => {
+  const s = setup({ gameId: 'x', engineId: 'pokemon-gen6' });
+  s.mine.position = null;
+  s.mine.party = [{ ...chikorita, generation: 6, species: 653, nickname: 'Fennekin' }];
+  s.frames(10);
+  const msg = s.sent[0].msg;
+  const party6 = [{ ...chikoritaWire, generation: 6, species: 653, nickname: 'Fennekin' }];
+  expect(msg).toEqual({ ...state(null, null), party6 });
+  const peer = { ...pablo, game: { ...game, engineId: null, versionId: null } };
+  s.setPeers([peer]);
+  s.receive('p1', msg);
+  expect(s.last().friends[0].party).toEqual(party6);
+  for (const engineId of ['pokemon-gen4', 'pokemon-gen5']) {
+    const ds = setup({ engineId });
+    ds.setPeers([peer]);
+    ds.receive('p1', msg);
+    expect(ds.last().friends[0]).toMatchObject({ otherGeneration: true, party: { reason: expect.stringContaining('chat') } });
+    if (engineId === 'pokemon-gen5') ds.mine.party = [{ ...chikorita, generation: 5 }];
+    ds.frames(10);
+    s.receive('p1', ds.sent.at(-1)!.msg);
+    expect(s.last().friends[0].otherGeneration).toBe(true);
+  }
+  for (const bad of [{ party: [chikoritaWire] }, { party5: [] }, { party6: [chikoritaWire] }, { party6: Array(7).fill(party6[0]) }]) {
+    expect(parseFriendState({ ...state(null, null), party6, ...bad })).toBeNull();
+  }
 });

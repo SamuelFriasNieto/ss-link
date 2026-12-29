@@ -1,86 +1,32 @@
 // Cómo se llaman, para el jugador, las acciones, las teclas y los botones del mando.
+import type { Locale } from '@ss-link/core';
+import { lookup, texts } from '../texts';
 import type { Action } from './controls';
 
-export const ACTION_NAMES: Record<Action, string> = {
-  a: 'A',
-  b: 'B',
-  x: 'X',
-  y: 'Y',
-  l: 'L',
-  r: 'R',
-  start: 'Start',
-  select: 'Select',
-  up: 'Arriba',
-  down: 'Abajo',
-  left: 'Izquierda',
-  right: 'Derecha',
-  slower: 'Frenar',
-  faster: 'Acelerar',
-  swap: 'Intercambiar pantallas',
-  emote1: 'Emote: !',
-  emote2: 'Emote: ?',
-  emote3: 'Emote: corazón',
-  emote4: 'Emote: sonrisa',
-  emote5: 'Emote: no',
-  emote6: 'Emote: sí',
-  emote7: 'Emote: …',
-  emote8: 'Emote: Zzz',
-};
+/** Los botones de la consola con letra, y las teclas que son un signo: iguales en todos los idiomas. */
+const BUTTONS = { a: 'A', b: 'B', x: 'X', y: 'Y', l: 'L', r: 'R', start: 'Start', select: 'Select' } as const;
+const SIGNS = { Comma: ',', Period: '.', Minus: '-', Slash: '/' } as const;
 
-const KEYS: Record<string, string> = {
-  ArrowUp: 'Flecha arriba',
-  ArrowDown: 'Flecha abajo',
-  ArrowLeft: 'Flecha izquierda',
-  ArrowRight: 'Flecha derecha',
-  Enter: 'Enter',
-  NumpadEnter: 'Enter (num.)',
-  Space: 'Espacio',
-  Tab: 'Tab',
-  Backspace: 'Retroceso',
-  ShiftLeft: 'Mayús izda.',
-  ShiftRight: 'Mayús dcha.',
-  ControlLeft: 'Ctrl izda.',
-  ControlRight: 'Ctrl dcha.',
-  AltLeft: 'Alt',
-  AltRight: 'Alt Gr',
-  Comma: ',',
-  Period: '.',
-  Minus: '-',
-  Slash: '/',
-};
+export function actionName(action: Action, locale: Locale): string {
+  const names: Record<Action, string> = { ...BUTTONS, ...texts[locale].controls.actions };
+  return names[action];
+}
 
 /** El nombre de una tecla (`KeyboardEvent.code`); si no se conoce, el propio código. */
-export function keyLabel(code: string | null): string {
+export function keyLabel(code: string | null, locale: Locale): string {
   if (code === null) return '—';
-  if (KEYS[code]) return KEYS[code];
+  const t = texts[locale].controls;
+  const name = lookup(t.keys, code) ?? lookup(SIGNS, code);
+  if (name) return name;
   const m = /^(?:Key|Digit)(.)$/.exec(code);
   if (m) return m[1];
-  if (code.startsWith('Numpad')) return `${code.slice(6)} (num.)`;
+  if (code.startsWith('Numpad')) return t.numpad(code.slice(6));
   return code;
 }
 
 /** Los botones de la distribución estándar, por posición, con las letras de Xbox y PlayStation. */
-const BUTTONS = [
-  'Abajo (A / ✕)',
-  'Derecha (B / ○)',
-  'Izquierda (X / □)',
-  'Arriba (Y / △)',
-  'LB',
-  'RB',
-  'LT',
-  'RT',
-  'Back',
-  'Start',
-  'L3',
-  'R3',
-  'Cruceta ↑',
-  'Cruceta ↓',
-  'Cruceta ←',
-  'Cruceta →',
-  'Guía',
-];
-
-export function buttonLabel(index: number | null): string {
+export function buttonLabel(index: number | null, locale: Locale): string {
   if (index === null) return '—';
-  return BUTTONS[index] ?? `Botón ${index}`;
+  const t = texts[locale].controls;
+  return t.buttons[index] ?? t.otherButton(index);
 }

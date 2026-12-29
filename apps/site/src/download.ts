@@ -1,10 +1,13 @@
 // Los botones de descargar. Son enlaces normales al instalador y en Windows se dejan hacer, con la ayuda «Mientras se descarga»
 // delante. En lo demás no sirve de nada bajarlo: mandan la dirección de la web al PC.
 
+import { texts } from './texts';
+
 export function setUpDownload(nav: Navigator = navigator): void {
   const help = document.querySelector<HTMLDialogElement>('#help')!;
   const toast = document.querySelector<HTMLElement>('#toast')!;
   const site = document.querySelector<HTMLLinkElement>('link[rel=canonical]')!.href;
+  const words = texts();
   const forWindows = () => document.documentElement.dataset.system !== 'other';
 
   const say = (text: string) => {
@@ -16,16 +19,16 @@ export function setUpDownload(nav: Navigator = navigator): void {
   const sendToPc = async () => {
     if (nav.share) {
       try {
-        return await nav.share({ title: 'ss-link', text: 'Pokémon de DS con amigos, por internet. Para el PC.', url: site });
+        return await nav.share({ title: 'ss-link', text: words.share, url: site });
       } catch (e) {
         if ((e as Error).name === 'AbortError') return; // ha cerrado el menú sin elegir nada
       }
     }
     try {
       await nav.clipboard.writeText(site);
-      say('Enlace copiado. Ábrelo en el PC.');
+      say(words.copied);
     } catch {
-      say(`Abre ${new URL(site).host} en el PC.`);
+      say(words.openOnPc(site.replace(/^https:\/\/|\/$/g, '')));
     }
   };
 

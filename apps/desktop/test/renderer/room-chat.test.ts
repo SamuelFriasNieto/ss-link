@@ -140,7 +140,7 @@ describe('RoomChat', () => {
     r.enter('ABCDEF', [ana]);
     expect(chat.send('  hola 🎮 ')).toBe('ok');
     expect(r.sent).toEqual([{ to: '*', ch: CHAT_CHANNEL, msg: { v: 1, text: 'hola 🎮' } }]);
-    expect(chat.lines).toEqual([{ id: 1, kind: 'msg', at, name: 'Tú', text: 'hola 🎮', mine: true, failed: false }]);
+    expect(chat.lines).toEqual([{ id: 1, kind: 'msg', at, text: 'hola 🎮', mine: true, failed: false }]);
   });
 
   test('un texto que no vale no se envía', () => {
@@ -287,7 +287,7 @@ describe('RoomChat y los nombres repetidos', () => {
     r.enter('ABCDEF', [ana1, ana2]);
     r.message('3fa2d1c8', CHAT_CHANNEL, { v: 1, text: 'soy yo' });
     r.message('b7c4e9f0', CHAT_CHANNEL, { v: 1, text: 'no, yo' });
-    expect(chat.lines.map((l) => l.name)).toEqual(['Ana #3fa2', 'ana #b7c4']);
+    expect(chat.lines.map((l) => 'name' in l && l.name)).toEqual(['Ana #3fa2', 'ana #b7c4']);
   });
 
   test('quien entra con un nombre que ya está se anuncia con su marca', () => {
@@ -306,12 +306,12 @@ describe('RoomChat y los nombres repetidos', () => {
     expect(chat.lines[0]).toMatchObject({ name: 'Ana' });
   });
 
-  test('quien se llama «Tú» (o tu, TÚ…) siempre lleva marca, para no confundirse con los propios', () => {
+  test.each(['TU', 'you'])('quien se llama «Tú» en algún idioma (%s) siempre lleva marca, para no confundirse con los propios', (name) => {
     const r = fakeRoom();
     const chat = new RoomChat(r.room, clock);
-    r.enter('ABCDEF', [{ ...pablo, id: 'dead0001', name: 'TU' }]);
+    r.enter('ABCDEF', [{ ...pablo, id: 'dead0001', name }]);
     r.message('dead0001', CHAT_CHANNEL, { v: 1, text: 'hola' });
-    expect(chat.lines[0]).toMatchObject({ name: 'TU #dead' });
+    expect(chat.lines[0]).toMatchObject({ name: `${name} #dead` });
   });
 });
 

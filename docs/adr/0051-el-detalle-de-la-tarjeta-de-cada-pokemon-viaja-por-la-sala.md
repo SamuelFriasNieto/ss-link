@@ -18,7 +18,7 @@ Hasta ahora, el ADR 0015 mandaba por la sala solo el resumen (`WirePartyMon`: mo
   - IVs de 0 a 31;
   - EVs de 0 a 255 cada uno;
   - estadísticas de 1 a 999, con `stats.hp` igual al `maxHp` del resumen;
-  - habilidad de 1 a 255, el byte del PK4, y no solo las que conoce la app: un hack puede tener más. El 0 no se manda;
+  - habilidad de 1 a 255 en DS para admitir juegos modificados y de 1 a 188 en X e Y. El 0 no se manda;
   - se queda solo con los campos conocidos.
 
   Si el detalle no cuadra, **se descarta solo el detalle**: el Pokémon se sigue viendo, sin tarjeta, y el resto del equipo no se pierde. Si lo que no cuadra es la habilidad, se descarta solo ella y la tarjeta sale sin esa línea.
@@ -39,6 +39,6 @@ Hasta ahora, el ADR 0015 mandaba por la sala solo el resumen (`WirePartyMon`: mo
 
 ## Consecuencias
 
-- Cualquier jugador de la sala ve las estadísticas, IVs, EVs, naturaleza, forma y habilidad de tu equipo.
+- Cada jugador de la misma generación ve las estadísticas, IVs, EVs, naturaleza, forma y habilidad de tu equipo.
 - Lo que llega de otro jugador sigue validándose entero; el detalle, además, por su cuenta.
 - Si una generación futura tiene otro rango para estos valores, `parseDetails` tendrá que cambiar con ella.

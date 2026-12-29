@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { Locale } from '@ss-link/core';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import type { ExpShareMsg, ExpShareRequest } from '../messages';
@@ -7,10 +8,10 @@ import { ExpShare } from './ExpShare';
 
 afterEach(cleanup);
 
-function open() {
+function open(locale: Locale = 'es') {
   const sent: unknown[] = [];
   let hear: (m: ExpShareMsg | ExpShareRequest) => void = () => {};
-  render(<ExpShare channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} />);
+  render(<ExpShare locale={locale} channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} />);
   return { sent, hear: (m: ExpShareMsg) => act(() => hear(m)), select: () => screen.getByLabelText<HTMLSelectElement>('Experiencia para el resto del equipo') };
 }
 
@@ -57,4 +58,24 @@ test('al activar el tope se parte del siguiente líder sin desfase', () => {
   s.hear({ percent: 0, reason: null, cap: { leader: 'Pegaso', level: 13, limit: 13, offset: 0 } });
   fireEvent.click(cap);
   expect(s.sent.at(-1)).toEqual({ t: 'cap', offset: null });
+});
+
+test('en español, el tope con su líder y su nivel', () => {
+  const s = open();
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Pegaso', level: 13, limit: 13, offset: 0 } });
+  expect(screen.getByText('Siguiente líder: Pegaso, Nv. 13 · Tu tope: Nv. 13')).toBeTruthy();
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Pegaso', level: 13, limit: null, offset: null } });
+  expect(screen.getByText('Siguiente líder: Pegaso, Nv. 13 · Sin tope')).toBeTruthy();
+});
+
+test('en inglés, todo sale en inglés', () => {
+  const s = open('en');
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Falkner', level: 13, limit: 13, offset: 0 } });
+  expect(screen.getByRole('heading').textContent).toBe('Your team');
+  expect(Array.from(screen.getByLabelText<HTMLSelectElement>('Exp. Points for the rest of the team').options, (o) => o.textContent)).toEqual(['Off', '50%', '60%', '70%', '80%', '90%', '100%']);
+  expect(screen.getByRole('checkbox', { name: 'Level cap' })).toBeTruthy();
+  expect(screen.getByLabelText('Offset')).toBeTruthy();
+  expect(screen.getByText('Next leader: Falkner, Lv. 13 · Your cap: Lv. 13')).toBeTruthy();
+  s.hear({ percent: 0, reason: null, cap: { leader: 'Falkner', level: 13, limit: null, offset: null } });
+  expect(screen.getByText('Next leader: Falkner, Lv. 13 · No cap')).toBeTruthy();
 });

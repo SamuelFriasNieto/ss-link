@@ -1,6 +1,7 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
 import { BATTLE, GAME_TEXT, LEARNSETS, PARTY, PARTY_CARE, serveLearnset, serveNames, serveSprites, SPRITES } from '@ss-link/family-pokemon';
 import type { HealResultMsg, StatusMsg, StatusPanelMessage } from '../messages';
+import { texts } from '../texts';
 
 export const STATUS_PANEL_ID = 'status-panel';
 const REFRESH_EVERY_FRAMES = 6;
@@ -9,15 +10,8 @@ const BATTLE_MISSES = 3;
 /** Lo que se espera a que el juego cure (unos 5 s): si la app lo tiene ocupado más, se dice. */
 const HEAL_TIMEOUT_FRAMES = 300;
 
-/** Cómo se cuenta el resultado de la cura. Que ya estuviera sano no es un fallo. */
-const HEAL_NOTICE: Record<HealResultMsg['result'], { notice: string; failed?: true }> = {
-  healed: { notice: '¡Tu equipo está como nuevo!' },
-  healthy: { notice: 'Tu equipo ya está en plena forma' },
-  battle: { notice: 'No se puede curar durante un combate', failed: true },
-  'not-on-field': { notice: 'Sal al mapa para curar', failed: true },
-  timeout: { notice: 'El juego no ha respondido: prueba otra vez', failed: true },
-  unsupported: { notice: 'Este juego no sabe curar', failed: true },
-};
+/** Las curas que acaban bien. Que ya estuviera sano no es un fallo. */
+const FINE: readonly HealResultMsg['result'][] = ['healed', 'healthy'];
 
 /**
  * «Tu equipo»: cada 6 fotogramas lee el equipo y lo envía a su interfaz, o el motivo si no está; y los sprites y los
@@ -60,7 +54,7 @@ export const statusPanelLogic: FeaturePlugin = {
       if (!heal || isUnavailable(care)) return void (heal = null);
       const done = (result: HealResultMsg['result']) => {
         heal = null;
-        channel.post({ t: 'heal-result', result, ...HEAL_NOTICE[result] });
+        channel.post({ t: 'heal-result', result, notice: texts[ctx.locale].healResult[result], ...(!FINE.includes(result) && { failed: true }) });
       };
       if (heal.started) {
         if (!care.healing()) done('healed');

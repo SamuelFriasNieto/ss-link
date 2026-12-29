@@ -1,11 +1,13 @@
 // Lo que sale de `pnpm build`: la carpeta que se abre con doble clic y se publica tal cual.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { Script } from 'node:vm';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { buildSite } from '../build.mjs';
 
+/** La página en inglés, que es la portada, y la que está en español. */
+const PAGES = ['index.html', 'es/index.html'];
 const media = JSON.parse(readFileSync('media.json', 'utf8'));
 let dir;
 const out = (...path) => join(dir, 'dist', ...path);
@@ -21,13 +23,18 @@ const build = () => buildSite({ outDir: join(dir, 'dist'), mediaDir: join(dir, '
 describe('sin lo que sale del juego (no está en git)', () => {
   test('se construye igual y dice qué falta', async () => {
     expect(await build()).toEqual({ missing: media });
-    expect(existsSync(out('index.html'))).toBe(true);
+    for (const page of PAGES) expect(existsSync(out(page)), page).toBe(true);
   });
 
-  test('todo lo demás que carga la página está', () => {
-    const urls = [...text('index.html').matchAll(/<(?:link|script)[^>]* (?:href|src)="([^":]+)"/g), ...text('style.css').matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]);
-    expect(urls).toEqual(expect.arrayContaining(['style.css', 'site.js', 'icon.svg']));
-    for (const url of urls) expect(existsSync(out(url)), url).toBe(true);
+  test.each(PAGES)('todo lo demás que carga %s está, y también la página del otro idioma', (page) => {
+    const urls = [...text(page).matchAll(/<(?:link|script|a class="lang")[^>]* (?:href|src)="([^":]+)"/g)].map((m) => join(dirname(page), m[1]));
+    expect(urls.map((u) => u.replaceAll('\\', '/')).sort()).toEqual(['icon.svg', 'site.js', 'style.css', PAGES.find((p) => p !== page)].sort());
+    for (const url of [...urls, ...[...text('style.css').matchAll(/url\('([^']+)'\)/g)].map((m) => m[1])]) expect(existsSync(out(url)), url).toBe(true);
+  });
+
+  test('/discord lleva a la invitación, y se puede cambiar: el navegador no se la aprende', () => {
+    const { redirects } = JSON.parse(text('vercel.json'));
+    expect(redirects).toEqual([{ source: '/discord', destination: expect.stringMatching(/^https:\/\/discord\.gg\/\w+$/), permanent: false }]);
   });
 
   test('las letras van con su licencia', () => {
@@ -39,7 +46,7 @@ describe('sin lo que sale del juego (no está en git)', () => {
   });
 
   test('se abre con doble clic: el programa es un archivo normal, que los módulos no cargan sin servidor', () => {
-    expect(text('index.html')).not.toContain('type="module"');
+    for (const page of PAGES) expect(text(page)).not.toContain('type="module"');
     expect(() => new Script(text('site.js'))).not.toThrow(); // con un import o un export dentro, no valdría
   });
 

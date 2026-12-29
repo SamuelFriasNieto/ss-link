@@ -16,6 +16,6 @@ describe('el juego de cada escena', () => {
 
   test('un capítulo es entero del mismo, y entre los cuatro salen los dos', () => {
     for (const id of CHAPTERS) expect(gameAt(SCENES[id], 0)).toBe(gameAt(SCENES[id], 30));
-    expect(new Set(CHAPTERS.map((id) => gameAt(SCENES[id], 0)))).toEqual(new Set(['SoulSilver', 'Platino']));
+    expect(new Set(CHAPTERS.map((id) => gameAt(SCENES[id], 0)))).toEqual(new Set(['SoulSilver', 'Platinum']));
   });
 });

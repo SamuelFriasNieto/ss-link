@@ -40,7 +40,7 @@ const wild = (mon: PartyMon): EncounterPanelMessage => ({ kind: 'wild', foes: [{
 describe('panel del rival en combate', () => {
   test('de fábrica, contra un entrenador no enseña nada', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [hoothoot], active: [0], seen: [0] }] });
     expect(container.textContent).toBe('');
   });
@@ -53,7 +53,7 @@ describe('panel del rival en combate', () => {
   test('con los entrenadores a la vista: su nombre y su equipo, con «?» en los que aún no han salido', () => {
     chosen({ trainer: { show: true } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(nico([0]));
     expect(screen.getByRole('heading', { name: 'NICO' })).toBeTruthy();
     expect(rows()).toEqual(['BELLSPROUT', '???']);
@@ -62,7 +62,7 @@ describe('panel del rival en combate', () => {
   test('el que está en el campo va marcado', () => {
     chosen({ trainer: { show: true, hideUnseen: false } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(nico([0, 1], [1]));
     expect(screen.getAllByRole('listitem').map((li) => li.getAttribute('aria-current'))).toEqual([null, 'true']);
   });
@@ -70,7 +70,7 @@ describe('panel del rival en combate', () => {
   test('sin «Ocultar», se ve el equipo entero desde el principio', () => {
     chosen({ trainer: { show: true, hideUnseen: false } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(nico([0]));
     expect(rows()).toEqual(['BELLSPROUT', 'SENTRET']);
   });
@@ -78,7 +78,7 @@ describe('panel del rival en combate', () => {
   test('solo pide los sprites de los que se ven', () => {
     chosen({ trainer: { show: true } });
     const { ch, asked, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(nico([0]));
     const looks = asked.flatMap((m) => ('t' in m && m.t === 'sprites' ? m.looks : []));
     expect(looks.map((l) => l.species)).toEqual([69]);
@@ -87,7 +87,7 @@ describe('panel del rival en combate', () => {
   test('los datos ocultos en Entrenadores no salen en su lista', () => {
     chosen({ trainer: { show: true, hideUnseen: false, hidden: ['level'] } });
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(nico([0, 1]));
     expect(container.textContent).not.toContain('Nv. 5');
     expect(container.textContent).toContain('15/20');
@@ -96,7 +96,7 @@ describe('panel del rival en combate', () => {
   test('dos entrenadores a la vez: un bloque cada uno; sin nombre leído, «Entrenador»', () => {
     chosen({ trainer: { show: true } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send({
       kind: 'trainer',
       foes: [
@@ -110,7 +110,7 @@ describe('panel del rival en combate', () => {
   test('en combate es lo único que se ve de dónde estás', () => {
     const { ch, send } = channel();
     const shown: string[] = [];
-    render(<EncounterPanel channel={ch} shows={(what) => void shown.push(what)} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={(what) => void shown.push(what)} />);
     send(wild(hoothoot));
     expect(shown.at(-1)).toBe('all');
     send({ reason: 'No hay combate' });
@@ -120,7 +120,7 @@ describe('panel del rival en combate', () => {
   test('sin «Verlos» en Salvajes, contra un salvaje no enseña nada', () => {
     chosen({ wild: { show: false } });
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(container.textContent).toBe('');
   });
@@ -128,7 +128,7 @@ describe('panel del rival en combate', () => {
   test('los datos ocultos en Salvajes no salen: ni el nivel de la cabecera ni la habilidad', () => {
     chosen({ wild: { hidden: ['level', 'ability'] } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(screen.getByText('14/14')).toBeTruthy();
     expect(screen.queryByText('Nv. 2')).toBeNull();
@@ -138,7 +138,7 @@ describe('panel del rival en combate', () => {
   test('sin nivel ni PS, el salvaje no los enseña en ningún sitio', () => {
     chosen({ wild: { hidden: ['level', 'hp'] } });
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(container.querySelector('.hp')).toBeNull();
     expect(container.textContent).not.toMatch(/Nv\.|14\/14/);
@@ -146,7 +146,7 @@ describe('panel del rival en combate', () => {
 
   test('un cambio en Ajustes se ve al momento en el panel', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(nico([0]));
     expect(container.textContent).toBe('');
     const { result } = renderHook(() => useEncounterSettings());
@@ -156,7 +156,7 @@ describe('panel del rival en combate', () => {
 
   test('unos salvajes en pareja: los dos', () => {
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     const sentret = partyMon({ pid: 3, species: 161, nickname: 'SENTRET', level: 3, hp: 15, maxHp: 15 });
     send({ kind: 'wild', foes: [{ trainer: null, mons: [hoothoot], active: [0], seen: [0] }, { trainer: null, mons: [sentret], active: [0], seen: [0] }] });
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Hoothoot salvaje', 'Sentret salvaje']);
@@ -164,7 +164,7 @@ describe('panel del rival en combate', () => {
 
   test('sin combate no enseña nada', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     expect(container.textContent).toBe('');
     send({ reason: 'No hay combate' });
     expect(container.textContent).toBe('');
@@ -172,7 +172,7 @@ describe('panel del rival en combate', () => {
 
   test('con un salvaje, su nombre, nivel y tarjeta con la habilidad', () => {
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(screen.getByRole('heading', { name: 'Hoothoot salvaje' })).toBeTruthy();
     expect(screen.getByText('Nv. 2')).toBeTruthy();
@@ -182,12 +182,12 @@ describe('panel del rival en combate', () => {
 
   test('sus tipos, en la cabecera; ocultos en Salvajes, no', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(Array.from(container.querySelectorAll('.mon-banner-type'), (t) => t.textContent)).toEqual(['Normal', 'Volador']);
     cleanup();
     chosen({ wild: { hidden: ['types'] } });
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(screen.getByRole('heading', { name: 'Hoothoot salvaje' })).toBeTruthy();
     expect(screen.queryByText('Volador')).toBeNull();
@@ -195,7 +195,7 @@ describe('panel del rival en combate', () => {
 
   test('«Todos los datos» lleva la tabla, y no repite lo de arriba', () => {
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(screen.queryByRole('table')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Todos los datos' }));
@@ -205,7 +205,7 @@ describe('panel del rival en combate', () => {
 
   test('al terminar el combate, desaparece', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     send({ reason: 'No hay combate' });
     expect(container.textContent).toBe('');
@@ -213,7 +213,7 @@ describe('panel del rival en combate', () => {
 
   test('pide los nombres del juego, y con ellos la tarjeta usa el nombre de movimiento de la ROM', () => {
     const { ch, asked, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     expect(asked).toEqual([{ t: 'names' }]);
     const moves = Array.from({ length: 40 }, () => '');
     moves[33] = 'Embestida ROM';
@@ -224,7 +224,7 @@ describe('panel del rival en combate', () => {
 
   test('unos nombres que llegan no borran al rival ni rompen el panel', () => {
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     send({ t: 'names', moves: null, abilities: null, items: null });
     expect(screen.getByRole('heading', { name: 'Hoothoot salvaje' })).toBeTruthy();
@@ -232,7 +232,7 @@ describe('panel del rival en combate', () => {
 
   test('unos nombres antes que ningún mensaje del combate no enseñan nada', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send({ t: 'names', moves: null, abilities: null, items: null });
     expect(container.textContent).toBe('');
   });
@@ -244,7 +244,7 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
 
   test('de fábrica, la tarjeta del salvaje los lleva', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(container.textContent).toContain('Al derrotarlo1 PE de PS');
   });
@@ -252,7 +252,7 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
   test('y la de cada Pokémon del entrenador', () => {
     chosen({ trainer: { show: true } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [hoothoot], active: [0], seen: [0] }] });
     fireEvent.mouseEnter(screen.getByText('HOOTHOOT').closest('li')!);
     expect(line()?.textContent).toBe('1 PE de PS');
@@ -260,7 +260,7 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
 
   test('si se han apagado, no', () => {
     const { ch, send } = channel();
-    const { container } = render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    const { container } = render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     const set = renderHook(() => useEvYields()).result.current[1];
     act(() => set(false));
@@ -280,7 +280,7 @@ describe('los movimientos del salvaje', () => {
 
   test('cada uno con sus PP y, de lo que su especie aprende por nivel en la ROM, su tipo y su potencia', () => {
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(armed));
     expect(boxes()).toEqual(['Placaje35 PP', 'Gruñido40 PP', 'Superdiente10 PP', 'Surf15 PP']);
     send({ t: 'learnset', species: 163, form: 0, moves });
@@ -290,7 +290,7 @@ describe('los movimientos del salvaje', () => {
 
   test('si la ROM no se puede leer, con su nombre y sus PP', () => {
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(armed));
     send({ t: 'learnset', species: 163, form: 0, moves: null });
     expect(boxes()[0]).toBe('Placaje35 PP');
@@ -299,7 +299,7 @@ describe('los movimientos del salvaje', () => {
   test('ocultos en Salvajes, ni salen ni se piden', () => {
     chosen({ wild: { hidden: ['moves'] } });
     const { ch, asked, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(armed));
     expect(screen.queryByText('Placaje')).toBeNull();
     expect(asked.some((m) => 't' in m && m.t === 'learnset')).toBe(false);
@@ -312,7 +312,7 @@ describe('lo que aprende por nivel', () => {
 
   test('los del salvaje van plegados', () => {
     const { ch, asked, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     fireEvent.click(tab()!);
     expect(learnsets(asked)).toEqual([{ t: 'learnset', species: 163, form: 0 }]);
@@ -325,7 +325,7 @@ describe('lo que aprende por nivel', () => {
   test.each(['moves', 'level'] as const)('con «%s» oculto en Salvajes, no se ofrecen', (field) => {
     chosen({ wild: { hidden: [field] } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(wild(hoothoot));
     expect(tab()).toBeNull();
   });
@@ -335,7 +335,7 @@ describe('lo que aprende por nivel', () => {
   test('el del entrenador se fija con un clic; el «?» no', () => {
     chosen({ trainer: { show: true } });
     const { ch, asked, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(trainer);
     fireEvent.click(screen.getByText('???'));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -347,9 +347,20 @@ describe('lo que aprende por nivel', () => {
   test('con los movimientos del entrenador ocultos, no', () => {
     chosen({ trainer: { show: true, hidden: ['moves'] } });
     const { ch, send } = channel();
-    render(<EncounterPanel channel={ch} shows={() => undefined} />);
+    render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     send(trainer);
     fireEvent.click(screen.getByText('HOOTHOOT'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+});
+
+test('en inglés, el salvaje y el entrenador sin nombre salen en inglés', () => {
+  chosen({ trainer: { show: true } });
+  const { ch, send } = channel();
+  render(<EncounterPanel locale="en" channel={ch} shows={() => undefined} />);
+  send(wild(hoothoot));
+  expect(screen.getByRole('heading', { name: 'Wild Hoothoot' })).toBeTruthy();
+  expect(screen.getByText('Lv. 2')).toBeTruthy();
+  send({ kind: 'trainer', foes: [{ trainer: null, mons: [hoothoot], active: [0], seen: [0] }] });
+  expect(screen.getByRole('heading', { name: 'Trainer' })).toBeTruthy();
 });

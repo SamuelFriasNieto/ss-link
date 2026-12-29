@@ -5,8 +5,9 @@
 // El bloque lee dos datos: qué huecos del equipo pueden cobrar sin luchar, y qué parte. Con los dos a cero, hace lo mismo
 // que el original: apagar la opción es ponerlos a cero, sin tocar código.
 import { type Alternative, findAlternative } from '../patterns';
-import { MemoryView, type MemoryPiece } from '@ss-link/core';
-import { assemble, CodeFinder, type Overlay } from '@ss-link/system-nds';
+import { MemoryView } from '@ss-link/core';
+import { SHARE_BITS } from '@ss-link/family-pokemon';
+import { assemble, callTo, CodeFinder, type Hooks, type HookSite, type Overlay } from '@ss-link/system-nds';
 
 /** Lo que ocupa el bloque: la marca, los dos datos y el código. */
 export const BLOCK_SIZE = 0x80;
@@ -15,15 +16,6 @@ export const DATA_AT = 4;
 export const DATA_SIZE = 8;
 const CODE_AT = DATA_AT + DATA_SIZE;
 export const MARK = 0x58455353; // "SSEX"
-
-/** La parte, en 1024 partes: el procesador de la DS no divide. */
-const WHOLE_BITS = 10;
-export const shareFactor = (percent: number): number => Math.round((percent << WHOLE_BITS) / 100);
-
-/** La misma cuenta que hace el código del juego, para los combates en pareja. */
-export function benchExp(exp: number, percent: number): number {
-  return exp > 0 && percent > 0 ? Math.max(1, (exp * shareFactor(percent)) >>> WHOLE_BITS) : 0;
-}
 
 /** En la pila de `Task_GetExp`: el contexto del combate y lo que le toca a este. */
 interface Stack {
@@ -79,7 +71,7 @@ total:
   ldr r0, [r0]
   ldr r2, [r3, #4]
   muls r0, r2
-  lsrs r0, r0, #${WHOLE_BITS}
+  lsrs r0, r0, #${SHARE_BITS}
   bne total_put
   movs r0, #1
 total_put:
@@ -101,11 +93,8 @@ count_same:
   bx lr
 `;
 
-export interface Site {
+export interface Site extends HookSite {
   name: Point;
-  at: number;
-  /** Lo que hay ahí en el juego. */
-  game: Uint8Array;
   /** Solo en `total`, el que la usa. */
   stack?: Stack;
 }
@@ -121,19 +110,6 @@ export function findSites({ base, code }: Overlay): Site[] | null {
     sites.push({ name, at, game: code.slice(at - base, at - base + 4), stack: found.reads.stack });
   }
   return sites;
-}
-
-/** `bl`: llama a `to` desde `at`. */
-export function callTo(at: number, to: number): Uint8Array {
-  const offset = (to - (at + 4)) >> 1;
-  return new Uint8Array(Uint16Array.of(0xf000 | ((offset >> 11) & 0x7ff), 0xf800 | (offset & 0x7ff)).buffer);
-}
-
-export interface Hooks {
-  /** Nuestro bloque, con los datos a cero. */
-  block: MemoryPiece;
-  /** Los saltos, en el mismo orden que los puntos. */
-  sites: MemoryPiece[];
 }
 
 /** El código para esta versión, colocado en `base` (múltiplo de 4). */

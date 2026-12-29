@@ -19,6 +19,14 @@ pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.nds" copia.sav salida to
 pnpm --filter @ss-link/tools scan -- salida 16 runA-a sube runA-b sube runA-c igual runA-d
 ```
 
+Con una ROM de **3DS**, la partida es el archivo `main` de su carpeta, `touch` va de 0 a 319 y de 0 a 239, y cada `dump` son varios archivos, uno por zona de memoria en uso, con su dirección en el nombre. Usa `{"until":"position","press":"A"}` para cargar la partida. El motor de X e Y recuerda la última posición incluso en menús y combates. Todavía no sabe cuándo se puede andar (`map`). Para el combate admite `battle` y `battle-end`. Tras guardar en el juego, espera 50 fotogramas antes de un paso `save`: hasta entonces da la partida anterior. Para comprobar una dirección, `--leer=<dirección>:<bytes>` la enseña en cada captura (también en DS). Con `plan-xy.json`, Pokémon Y entra al mapa y anda un poco:
+
+```bash
+pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.3ds" copia-de-main salida tools/headless/plan-xy.json --leer=0x005E9E90:4
+```
+
+Para comprobar las copias de la Ruta 2 (`EKJA.sav` y `EK2A.sav`), usa `tools/headless/plan-ruta2-xy.json` en la misma orden. Las capturas muestran al personaje en la hierba, la Pokédex de Kalos Centro con dos capturados y la mochila con nueve Poké Balls. El plan cierra el aviso de amigos del primer arranque. Para preparar partidas más avanzadas, sigue jugando sobre la copia y guarda desde el menú antes de usar `save`. Para leer el combate usa `battle` como se indica más abajo.
+
 Si quedan muchos candidatos, añade más pasos al plan o di el valor que esperas.
 
 **2. Hacerla estable.** Una dirección encontrada así suele dejar de valer al recargar el juego. Repite el plan en 2-3 sesiones con tiempos distintos (cambia los `wait`) y busca el dato en cada una. Después pasa los volcados a `tools/chains.py`, que lista los punteros que llegan al dato en **todas** las sesiones:
@@ -29,6 +37,18 @@ python tools/chains.py salida runA-a:0x0227D51C runB-a:0x0227D46C
 
 ### Quién está en el campo en un combate
 
+En **X e Y** se juega hasta que se descarga el módulo de combate. La prueba imprime los cambios de PS y marca entre corchetes a los combatientes activos. Se usa una copia de la partida fuera del repositorio. La herramienta solo pulsa botones y toca la pantalla.
+
+```bash
+pnpm --filter @ss-link/tools battle -- juego.3ds copia.sav --caso salvaje --capturas salida
+```
+
+- `salvaje` (por defecto, también en `pnpm ready` para el lector de combate) parte de la hierba de la Ruta 2, alterna derecha e izquierda y huye.
+- `horda` parte de la primera visita a la Ruta 5, en (703,475), con Miel en el segundo hueco de Objetos. La escena de Lucario termina en las flores. Usa Miel, comprueba los cinco activos y huye.
+- `entrenador` parte justo al sur de un entrenador con dos Pokémon, mirando hacia él o con paso libre al norte. El primer ataque debe bastar para derrotarlos. Se comprueba el nombre, el relevo y que el derrotado conserve su hueco con cero PS. En las pruebas se usó el entrenador 55 en una copia de la Ruta 2 ([investigación de los equipos](https://github.com/SamuelFriasNieto/ss-link/blob/7602601d/docs/combate-xy.md)).
+
+En **DS** se usan las opciones siguientes.
+
 `BATTLE` dice qué Pokémon de cada bando está en el campo. En HG/SS es un byte por combatiente en el contexto del combate (`battleContext.selected` en el `game.json` de su programa, `+0x219C`, igual en Platino, Diamante y Perla: jugador, rival, jugador 2, rival 2). Otro juego de la 4.ª generación tiene el mismo campo en otro sitio, y se encuentra igual:
 
 ```bash
@@ -38,6 +58,48 @@ pnpm --filter @ss-link/tools battle -- "ruta/a/la.rom.nds" copia.sav --dificulta
 Contra Pegaso con `Harder`, tu primer Pokémon, reforzado solo en la memoria, tumba a cada rival de un golpe. La herramienta no se fía de ningún byte para saber quién está en el campo: es **el que pierde PS** (`tools/battle/field.ts`). Con esa secuencia vuelca el contexto en cada cambio y busca con `tools/scan` los bytes que la siguen. Al acabar dice la secuencia, lo que leyó `BATTLE` en cada cambio y los desplazamientos candidatos. Con HeartGold EU: `0, 5, 1, 3, 2, 4` y un solo candidato, `+0x219C`.
 
 **Hace falta un rival que no saque en orden.** Con el sabio Nico (tres Pokémon, en orden) aciertan muchos bytes que no son: `+0x21AB` pasó esa prueba y luego se quedaba en el segundo (#128). Para otro juego hace falta, además, un motor que sepa encontrar el combate (`findBattlePointer`) y su guion para llegar a un entrenador.
+
+## Esperar en vez de contar fotogramas
+
+Lo que tarda el juego en llegar a un sitio cambia con la partida y el idioma, y una pulsación de más acaba en otro menú. En un plan de `headless`, `until` juega hasta que se cumple una condición, según lo que lee el motor:
+
+```json
+[
+  {"until": "map", "press": "A"},
+  {"until": "battle", "press": "LEFT,RIGHT", "max": 5000},
+  {"until": "battle-end", "press": "A", "max": 15000},
+  {"until": "map", "press": "B"},
+  {"shot": "fin"}
+]
+```
+
+- **Condiciones**: `position` (hay una posición, aunque el personaje no responda), `map` (el personaje está en el mapa y responde: sin diálogos, menús ni puertas), `map:33` (en ese mapa), `other-map` (en uno distinto del de ahora), `at:33,120,45` (mapa y casilla), `battle` y `battle-end`.
+- **`press`** es opcional y se repite mientras espera. La coma alterna (`LEFT,RIGHT`, para pasear por la hierba) y `+` pulsa a la vez (`B+LEFT`). En cuanto se cumple la condición deja de pulsar. `frames` (6, o 24 al andar) y `after` (20) son lo que dura cada pulsación y su pausa.
+- **`max`** (3600, un minuto de juego) corta la espera: la herramienta falla y deja una captura `parado-<paso>` con lo que lee el motor.
+
+El primer paso del ejemplo entra en cualquier partida ya empezada, así que no hace falta calcular el arranque. Las demás herramientas que admiten un plan no conocen `until` y lo rechazan.
+
+## Probar la app
+
+`tools/app` abre la app con su ventana y la deja abierta entre órdenes: si algo no sale, se corrige y se sigue desde ahí, sin volver a arrancar.
+
+```bash
+pnpm --filter @ss-link/tools app open --rom=<rom> --sav=<partida> --shots=<carpeta temporal>   # abre y entra en la partida
+pnpm --filter @ss-link/tools app do until:battle/LEFT,RIGHT/5000 shot:combate
+pnpm --filter @ss-link/tools app do click:Curar wait:200 text
+pnpm --filter @ss-link/tools app close
+```
+
+- **Dos copias en una sala**: `open … --two` (o `--rom-b` y `--sav-b`, si la segunda juega a otra cosa). Después, `do a`, `do b` o `do ab`, que las mueve a la vez. Sin decirlo, la primera.
+- **Jugar**: `until:<condición>[/<teclas>[/<máx>]]`, con las condiciones de arriba; `press:<teclas>[/<fotogramas>[/<pausa>]]`; `touch:<x>,<y>`, en la pantalla de abajo, y `wait:<fotogramas>`. Todo son **fotogramas del juego**: aunque el PC vaya cargado y el juego a tirones, cada tecla cae en su sitio.
+- **La ventana**: `click:<texto del botón>` (si no está, dice cuáles hay), `text` (todo el texto), `shot:<nombre>` y `js:<expresión>`.
+- **Cada orden acaba diciendo** mapa, equipo, combate, velocidad real y el texto de la ventana. Si una acción falla, para ahí, deja una captura `parado` y termina con error, pero la app sigue abierta.
+- Entre órdenes el juego sigue andando: no lo dejes a mitad de algo que no espere.
+- Juega con **copias**, que se borran al cerrar, con las capturas si no hay `--shots`. Sin órdenes durante 15 minutos se cierra sola. Hay una por copia del repositorio, así que dos worktrees no se molestan.
+- Las ventanas tapadas se siguen pintando, así que las capturas son siempre de ahora.
+- `--new` empieza sin partida y `--no-enter` se queda en el título.
+
+Lo hace el motor de la app con la orden `drive`, que la versión publicada ignora.
 
 ## Partidas para las pruebas
 
@@ -54,13 +116,68 @@ node -e "require('fs').writeFileSync('vacia.sav', Buffer.alloc(524288, 255))"   
 pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tools/headless/plan-blanco-negro.json
 ```
 
+## Todo lo que pide un cambio, en una orden
+
+`pnpm ready` corre a la vez lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
+
+```bash
+pnpm ready                                # todo
+pnpm ready --plan                         # solo dice qué correría
+pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin las comprobaciones
+```
+
+- **Qué se prueba con cada archivo** está en `tools/ready/choose.ts`. El código que ninguna regla conoce pasa las pruebas generales. Si añades una parte nueva al motor, o un caso que la cubra, pon ahí su regla. Una prueba solo entra si pasa en `main`.
+- **Las partidas son fijas**: `.pruebas/fijas/<código del juego>.sav`, en el clon principal, que no va al repositorio (`IPGS`, `CPUS`, `ADAS`, `IRBS` y, de 3DS, `EK2A` y `EKJA`, que son su archivo `main`). No uses la que estás jugando: cambia cada día, y con ella el resultado. Vale cualquiera pasada la introducción con la que pasen las pruebas.
+- **Las ROMs** se buscan por el código de su cabecera en `.pruebas/roms`, en Descargas y en la carpeta que diga `SS_LINK_ROMS`.
+- Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
+- Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
+
+## Comprobar Pokémon X e Y
+
+`tools/n3ds` arranca el juego de 3DS sin ventana hasta el mapa y mira el equipo, la posición, los nombres y el sitio en el idioma de la partida; los salvajes del mapa y los de todos, y que los de los cubos de basura sean los de la memoria del juego; los objetos del mapa; que haya icono para todas las especies y formas; que los de tu equipo sean, píxel a píxel, los que pinta el juego en la pantalla de guardar; que se pueda volver a un estado; que se escriban datos y código, que el juego ejecute ese código y que al volver atrás no quede nada; que un salto en la pieza del mapa se reponga cuando el juego la quita y la vuelve a poner; que el juego ejecute las funciones que se le piden y consiga memoria para lo nuestro, también tras cargar un estado con ello dentro y otro sin ello; y que tras guardar y arrancar otra vez se siga en el mismo sitio. También repara una copia apuntada en una calle de Luminalia (ADR 0077) y comprueba que sigue dentro del edificio y que se sale a la calle. Tarda alrededor de medio minuto. La partida tiene que estar en el mapa, sin nadie delante.
+
+```bash
+pnpm --filter @ss-link/tools n3ds -- "ruta/a/la.rom.3ds" copia-de-main salida
+```
+
+`names` y `sprites` son solo para DS: leen la ROM entera.
+
+`tools/n3ds/aids.ts` comprueba las ayudas, también en X y en Y: hiere al equipo, lo cura el juego y sigue sano tras guardar y abrir la partida otra vez; con cada modo del repelente anda por la hierba y mira si sale alguien, también con el primero al nivel 1 y tras cargar un estado con él puesto; y mira cuánto tarda en estar escrito entero el aviso de guardar, sin el texto instantáneo y con él. La partida tiene que estar entre hierba. Las hordas, las flores y los que están al acecho no los pasa: hay que situar una copia en otra ruta.
+
+```bash
+pnpm --filter @ss-link/tools aids-xy -- "ruta/a/la.rom.3ds" copia-de-main salida
+```
+
+`tools/n3ds/exp.ts` comprueba el reparto de la experiencia y el tope de nivel (ADR 0044 y 0056), en X y en Y, y compara lo que gana cada uno con la cuenta hecha aparte, según la ROM. `reparto`: con y sin el Repartir Exp. del juego, con un huevo y un debilitado, contra una horda, al capturar y con un estado guardado de la otra manera. `tope`: una horda del nivel 30 deja a todos justo en el nivel del tope, el siguiente combate no da nada, y sigue igual tras guardar y abrir otra vez. El equipo y las hordas los prepara en la memoria. La partida tiene que estar entre hierba, sin medallas y con Poké Balls. Cada parte tarda un minuto como mucho.
+
+```bash
+pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida [--casos=reparto|tope]
+```
+
+## Comprobar los combates en pareja de X e Y
+
+`tools/duo-battle/xy.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Prepara los equipos en la memoria, crea el combate con la función del juego y comprueba el resultado, lo que cobra y gana cada uno, dónde acaba y que se puede guardar, con la lista de lo que cambia en la partida. Las partidas tienen que estar en la hierba de la Ruta 2, con el mapa libre. Con una sola ROM, los dos lados llevan el mismo juego. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.
+
+```bash
+pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona]
+```
+
+Los casos `liga` (ADR 0057) llevan a los dos ante Malva, cada uno en su sala, y tardan cerca de un minuto. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
+
 ## Comprobar la partida guardada
 
-`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos mitades del cartucho valen (ADR 0043). Sirve para HG/SS, Platino, Diamante y Perla. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan.
+`tools/story/saves.ts` guarda tres veces con el juego real, un paso más allá cada vez, y comprueba que el motor lee el último guardado y que las dos copias del cartucho valen (ADR 0043). Sirve para HG/SS, Platino, Diamante, Perla, Blanco y Negro. `story` da jefes y, además, saca la lista de lo que cambia en la partida guardada frente a la misma sin dar nada: falla si hay algo que esos jefes no dan. En Blanco y Negro, lo que enseña la bolsa se mira en las capturas `1-mochila`.
 
 ```bash
 pnpm --filter @ss-link/tools saves -- "ruta/a/la.rom.nds" copia.sav [--capturas carpeta]
 pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.nds" copia.sav gym-chuck rocket-radio-tower [--capturas carpeta]
+```
+
+En X e Y lo hace todo `story`, y `saves` no vale. Lleva la partida al momento de cada jefe, los da todos (o los que se le digan), guarda, compara con la misma partida guardada sin dar nada, la abre de nuevo en otro proceso y comprueba que el motor los lee. Con `--capturas`, enseña los bolsillos de la bolsa. Solo cambia la partida que tiene en memoria, no el archivo. Tarda alrededor de un minuto. `story-scenes` lleva la copia al sitio de cada jefe (`tools/story/xy-scenes.ts`) dos veces, sin darlo y dado. Con todos tarda varios minutos: pásale unos pocos y lanza varias a la vez. La partida tiene que ser de antes de vencer a Violeta, como las fijas.
+
+```bash
+pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.3ds" copia-de-main [jefe…] [--capturas carpeta]
+pnpm --filter @ss-link/tools story-scenes -- "ruta/a/la.rom.3ds" copia-de-main gym-clemont gym-olympia [--capturas carpeta]
 ```
 
 ## Comprobar la memoria libre
@@ -71,6 +188,8 @@ El código de ss-link va en la memoria que el juego declara libre (ADR 0028). An
 pnpm --filter @ss-link/tools free-memory -- "ruta/a/la.rom.nds" copia.sav [--casos menus,guardar,combate] [--capturas carpeta]
 ```
 
+Con una ROM de 3DS y su archivo `main` hace lo mismo con la memoria de la 3DS (ADR 0074): llena de marcas lo que sobra del programa y 4 MB pedidos a la consola, y mira si siguen tras abrir los menús, guardar, un combate salvaje, un estado y un cambio de mapa. También busca esas marcas en la partida guardada. La partida tiene que estar en la hierba, con un camino hacia arriba que lleve a otro mapa, como las fijas. Tarda medio minuto con el equipo libre.
+
 ## Comprobar los amigos en el mapa
 
 Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben acabar en la partida (ADR 0028 y 0049). `tools/overworld` lo comprueba con un juego real: crea un amigo, lo mueve, le pone su Pokémon (con variocolor, y uno normal al lado para compararlo en la captura `11-variocolor`), carga estados, guarda a 5× sin soltar la A con siete amigos y sus Pokémon, y reabre la partida guardada para ver que no hay nadie. En las capturas, una cruz donde la app dibujaría los emotes (`ON_SCREEN`, ADR 0048). La carpeta de capturas es opcional; ponla fuera del repositorio. Vale también para Platino, Diamante, Perla, Blanco y Negro, sin lo del Pokémon que sigue (en Blanco y Negro, al guardar los amigos no se van, y `--interaccion` no prueba a ponerse encima de un personaje); con `--casilla mapa,x,y` empieza en otro sitio.
@@ -79,9 +198,11 @@ Los amigos y sus Pokémon son personajes de verdad dentro del juego, y no deben 
 pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/ss-link/capturas" --dialogo --interaccion
 ```
 
+Con una ROM de X o Y y su archivo `main` pasa los suyos (`tools/overworld/xy.ts`): aparecer, andar, correr, Surf y diagonales, hablarle con la A, siete a la vez, menús, estados, la zona de al lado y vuelta, la tienda de Pueblo Acuarela con su tendero, un combate salvaje, y guardar y reabrir. Está hecho para las partidas fijas (`EKJA`, `EK2A`), que empiezan en la Ruta 2: con otra para nada más empezar. Tarda unos 40 segundos.
+
 ## Comprobar los combates en pareja
 
-`tools/duo-battle` abre dos juegos sin ventana, con el motor y el panel de amigos de la app, y lleva a uno hasta un entrenador de la Torre Bellsprout para pelearlo en pareja (ADR 0038). Comprueba ganar, perder, a solas, subir de nivel y evolucionar, que se vaya cualquiera de los dos y, con el servidor de salas local, cortes de conexión. Cada partida tiene que seguir siendo la suya. Nunca escribe en los `.sav`, pero dales **copias**.
+`tools/duo-battle` abre dos juegos sin ventana, con el motor y el panel de amigos de la app, y lleva a uno hasta un entrenador de la Torre Bellsprout para pelearlo en pareja (ADR 0038). Comprueba ganar, perder, a solas, subir de nivel y evolucionar, que se vaya cualquiera de los dos y, con el servidor de salas local, cortes de conexión. Cada partida tiene que seguir siendo la suya. Nunca escribe en los `.sav`, pero dales **copias**. En Blanco y Negro valen todos menos `sala-salvaje-radar`.
 
 ```bash
 pnpm --filter @ss-link/tools duo-battle -- "rom A.nds" copiaA.sav ["rom B.nds" copiaB.sav] [--casos ganar,sala] [--retraso 24] [--capturas carpeta]
@@ -94,7 +215,24 @@ Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejec
 node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar
 ```
 
-**Cuánto se prueba.** Los casos que toque el cambio, todos en un idioma. En los demás idiomas del mismo juego, dos: uno directo y otro por la sala (por ejemplo, `liga` y `sala-liga`). Si cambian las direcciones o las huellas de una versión, todos también en ella. Cada caso tarda de 1 a 4 minutos, y `sala-liga-campeon`, unos 8: lanza varios a la vez, los largos primero. Un combate que deja de avanzar se corta solo, con una captura `-parado`.
+**Varios casos, en una sola orden.** `--casos ganar,perder,sala` los corre a la vez, los largos primero, y no hace falta lanzarlos por separado. Cuántos van a la vez depende del procesador (uno por cada tres hilos) y el límite es de todo el PC: si otra sesión está probando, dice «Esperando hueco» y espera. Cada caso se escribe entero al acabar, y el final es un resumen con la orden para repetir solo los que han fallado. Con `--capturas`, cada caso deja las suyas en su carpeta. Con `isolated.js` van seguidos.
+
+**Cuánto se prueba.** Los casos que toque el cambio, todos en un idioma. En los demás idiomas del mismo juego, dos: uno directo y otro por la sala (por ejemplo, `liga` y `sala-liga`). Si cambian las direcciones o las huellas de una versión, todos también en ella. Mientras arreglas algo, solo el caso afectado; la tanda entera, una vez, al final. Cada caso tarda de 1 a 4 minutos, y `sala-liga-campeon`, unos 8. Un combate que deja de avanzar se corta solo, casi siempre en menos de un minuto: dice qué ve cada uno y no prueba lo que quedaba del caso, que dependía de acabarlo. Mira eso antes de repetirlo; si no basta, repite solo ese caso con `--capturas`, que deja una `-parado`.
+
+**Los retos entre jugadores** (ADR 0058 y 0059) van aparte, con dos ROMs y dos copias. Comprueba el resultado, que la apuesta cambie de manos una sola vez, que el equipo vuelva como estaba (o con su experiencia, con `--exp`) y que todo siga al guardar y volver a abrir. Los modos están en la cabecera del archivo. En Blanco y Negro, ponlos uno contra otro, y en los dos órdenes: quien va primero es quien decide.
+
+```bash
+pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <carpeta temporal> individual "rom A.nds" "rom B.nds" copiaA.sav copiaB.sav --exp
+```
+
+## Comprobar la revancha
+
+`tools/rematch` habla con un entrenador ya vencido, espera la pregunta y la contesta, con el motor de la app (ADR 0071): ganar dos veces, perder, decir que no, cerrar la app a media pregunta, cargar un estado, dos hermanos y el combate que se ofrece a la pareja. Mira también que la partida no cambie más que con un combate corriente. Con `--lideres`, combate con cada líder en su gimnasio; todos seguidos tardan varios minutos, así que mejor de tres en tres, a la vez.
+
+```bash
+pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos ganar,no] [--capturas carpeta]
+pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23)
+```
 
 ## Comprobar los iconos de los Pokémon
 

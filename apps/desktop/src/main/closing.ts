@@ -1,3 +1,6 @@
+import type { Locale } from '@ss-link/core';
+import { texts } from '../texts';
+
 /** El cierre ordenado: el motor guarda la partida y para una sola vez, y hasta entonces la ventana no se cierra. */
 export class Closing {
   private stopped = false;
@@ -5,10 +8,13 @@ export class Closing {
 
   private changing: Promise<void> | null = null;
 
-  constructor(private readonly stop: (changing?: boolean) => Promise<void>) {}
+  constructor(
+    private readonly stop: (changing?: boolean) => Promise<void>,
+    private readonly locale: () => Locale,
+  ) {}
 
   changeGame(): Promise<void> {
-    if (this.pending) return Promise.reject(Error('La ventana se está cerrando'));
+    if (this.pending) return Promise.reject(Error(texts[this.locale()].library.closingWindow));
     this.changing ??= this.stop(true).finally(() => {
       this.changing = null;
     });

@@ -8,6 +8,7 @@ import { mosaicAt, transition } from './mosaic';
 import { type Bubble, bubbleSize, drawBubble, drawFollow } from './overlay';
 import { gameAt, SCENES, SCREEN, type SceneId, type Side } from './scenes';
 import type { Motion } from './spring';
+import { texts } from '../texts';
 
 const { width: W, height: H } = SCREEN;
 const FLASH = 380;
@@ -27,6 +28,7 @@ export class MovingWindow {
   private flashedAt = -Infinity;
   /** El rótulo que dice de qué juego es. */
   private readonly label: HTMLElement;
+  private readonly texts = texts();
   private readonly canvas = document.createElement('canvas');
   private readonly pen = this.canvas.getContext('2d', { alpha: false })!;
   /** El lienzo diminuto del que sale el mosaico. */
@@ -155,7 +157,8 @@ export class MovingWindow {
     }
     if (!painted) return false; // sin nada debajo que lo borre, lo de encima se amontonaría
     const game = gameAt(SCENES[main], clips.time(main));
-    if (this.label.textContent !== game) this.label.textContent = game;
+    const name = this.texts.games[game];
+    if (this.label.textContent !== name) this.label.textContent = name;
 
     const map = scene === 'map';
     if ((scene === 'towns' || map) && (!map || clips.time('map') > TOGETHER)) {
@@ -166,7 +169,7 @@ export class MovingWindow {
         drawBubble(pen, k, game, this.side, b, size);
         over.add(b.side);
       }
-      if (map && this.side === 'leo' && curtain === null && !this.changing(t)) drawFollow(pen, k, (W * k) / this.width, game, over.has('ana'));
+      if (map && this.side === 'leo' && curtain === null && !this.changing(t)) drawFollow(pen, k, (W * k) / this.width, game, this.texts.follow, over.has('ana'));
     }
 
     const flash = (t - this.flashedAt) / FLASH;

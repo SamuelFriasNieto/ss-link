@@ -65,8 +65,8 @@ también se ahorra dibujar los fotogramas que no se ven.
   los parches aquí, cada cambio al núcleo se revisa como cualquier otro.
 - **Compilar el núcleo en cada ejecución de la integración continua:** cada vez tardaría de 15 a 30 minutos más, y el
   núcleo cambia muy de vez en cuando.
-- **Cambiar a DeSmuME, como LinkCable:** el de libretro iba un 50 % más lento que melonDS en la misma escena. El de LinkCable
-  va rápido por cómo lo compilan y lo usan, y cambiar obligaría a rehacer el sonido a 1× (ADR 0021), la hora (ADR 0026) y
+- **Cambiar a DeSmuME:** el de libretro iba un 50 % más lento que melonDS en la misma escena. Uno modificado podría ir
+  más rápido, pero cambiar obligaría a rehacer el sonido a 1× (ADR 0021), la hora (ADR 0026) y
   los estados de guardado (ADR 0025).
 - **Saltarse también el 3D:** el juego se cuelga.
 - **Quedarse con el núcleo oficial:** a 3× gasta ~3,1 ms por fotograma; deja menos margen para ir más rápido o para un

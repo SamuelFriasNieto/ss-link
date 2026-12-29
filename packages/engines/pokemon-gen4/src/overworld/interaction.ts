@@ -1,7 +1,6 @@
 import { findAlternative } from '../patterns';
 import type { Memory } from '@ss-link/core';
-import { assemble, CodeFinder, freeMemory } from '@ss-link/system-nds';
-import { callTo } from '../exp-share/code';
+import { assemble, callTo, CodeFinder, freeMemory } from '@ss-link/system-nds';
 import type { Field } from './field';
 import type { MapProgram } from '../game';
 import { CODE_PART } from './game-code';

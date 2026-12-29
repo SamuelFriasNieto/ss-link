@@ -54,6 +54,7 @@ beforeEach(() => {
   client = new RoomClient({
     serverUrl: 'wss://salas.example.dev',
     appVersion: '0.2.0',
+    locale: 'es',
     connect: (url) => {
       const s = new FakeSocket(url);
       sockets.push(s);
@@ -89,6 +90,12 @@ describe('RoomClient: entrar y salir', () => {
     expect(() => client.join('K7QX20', 'Samuel')).toThrow(/código/i);
     expect(() => client.join('K7QX2M', '   ')).toThrow(/nombre/i);
     expect(sockets).toHaveLength(0);
+  });
+
+  test('el motivo sale en el idioma de la app', () => {
+    const english = new RoomClient({ serverUrl: 'wss://salas.example.dev', appVersion: '0.2.0', locale: 'en' });
+    expect(() => english.join('K7QX20', 'Samuel')).toThrow(/room code/i);
+    expect(() => english.join('K7QX2M', '   ')).toThrow(/name/i);
   });
 
   test('salir cierra la conexión, vacía la lista y no vuelve a conectar', () => {

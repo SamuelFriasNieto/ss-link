@@ -1,20 +1,13 @@
 import { findAlternative } from '../patterns';
 import type { ExpProgram } from '../game';
 import { MemoryView, unavailable, type Memory, type RomReader } from '@ss-link/core';
-import { MAX_SPECIES, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
-import { assemble, CALLER_SIZE, CodeFinder, freeMemory, inRam, openNarc, type Overlay, romFiles } from '@ss-link/system-nds';
+import { capFor, type Leaders, MAX_SPECIES, type LevelCap } from '@ss-link/family-pokemon';
+import { assemble, CALLER_SIZE, callTo, CodeFinder, freeMemory, inRam, openNarc, type Overlay, romFiles } from '@ss-link/system-nds';
 import { BLOCK_SIZE as DUO_SIZE } from '../duo-battle/program';
 import { LOOK_SIZE } from '../overworld/follower-look';
-import { BLOCK_SIZE as SHARE_SIZE, callTo } from './code';
-import { type Leaders, leadersOf } from './leaders';
-
-export function capFor(leaders: Leaders, badges: number, offset: number | null): LevelCapInfo {
-  let count = 0;
-  for (let bits = badges & 0xffff; bits; bits &= bits - 1) count++;
-  const [leader, level] = leaders[count];
-  const highest = Math.max(...leaders.slice(0, count + 1).map(([, n]) => n));
-  return { leader, level, limit: offset === null ? null : Math.max(1, Math.min(100, highest + offset)) };
-}
+import { BLOCK_SIZE as SHARE_SIZE } from './code';
+import { leadersOf } from './leaders';
+import type { Texts } from '../texts';
 
 // `personal` indica la curva de la especie. `growth` da la experiencia acumulada de cada nivel.
 async function growth(rom: RomReader, archives: ExpProgram['archives']) {
@@ -139,8 +132,8 @@ export class GameLevelCap implements LevelCap {
 
   private leaders: Leaders | null;
 
-  constructor(private program: ExpProgram, private memory: Memory, private region: string, private badges: () => number | null, rom: RomReader, overlay: Promise<Overlay | null>) {
-    this.leaders = leadersOf(program);
+  constructor(private program: ExpProgram, private memory: Memory, private region: string, private badges: () => number | null, rom: RomReader, overlay: Promise<Overlay | null>, private texts: Texts) {
+    this.leaders = leadersOf(program, texts);
     Promise.all([overlay, growth(rom, program.archives)]).then(([code, thresholds]) => {
       this.sites = code && findCap(code);
       this.thresholds = thresholds;
@@ -154,7 +147,7 @@ export class GameLevelCap implements LevelCap {
 
   apply(offset: number | null) {
     const { leaders, sites, thresholds } = this;
-    if (!leaders || !sites || !thresholds) return unavailable('No hay datos para el tope de nivel');
+    if (!leaders || !sites || !thresholds) return unavailable(this.texts.noCapData);
     // Un estado puede cambiar las medallas justo antes de una entrega. Solo se permite
     // espaciar la lectura cuando el dato se usa exclusivamente para mostrar el líder.
     if (offset !== null || this.refresh++ % 30 === 0) this.mask = this.badges();
@@ -176,12 +169,12 @@ export class GameLevelCap implements LevelCap {
     if (!check(sites.gate - 10, sites.before) || !check(sites.gate + 4, sites.after) || !check(sites.sum - 10, sites.adding)) return info;
     const free = freeMemory((address) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? null, this.program);
     const base = ((free?.to ?? 0) - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - LOOK_SIZE - SIZE) & ~15;
-    if (!free || base < free.from) return unavailable('Sin espacio para el tope');
+    if (!free || base < free.from) return unavailable(this.texts.noCapRoom);
     const jump = callTo(sites.sum, base + 4);
     const ours = check(sites.sum, jump);
     if (same(gate, originalGate) ? !check(sites.sum, originalSum) : !ours) return info;
     const block = read(base, SIZE);
-    if (!block || (new DataView(block.buffer, block.byteOffset).getUint32(0, true) !== MARK && block.some(Boolean))) return unavailable('Memoria ocupada');
+    if (!block || (new DataView(block.buffer, block.byteOffset).getUint32(0, true) !== MARK && block.some(Boolean))) return unavailable(this.texts.memoryTaken);
 
     const pieces = [];
     if (this.current) {
@@ -197,6 +190,6 @@ export class GameLevelCap implements LevelCap {
     }
     pieces.push({ address: sites.sum, bytes: limit === null ? originalSum : jump },
       { address: sites.gate, bytes: limit === null ? originalGate : gateAt(limit, originalGate) });
-    return this.memory.writeCode(this.region, pieces) ? info : unavailable('No se pudo aplicar el tope');
+    return this.memory.writeCode(this.region, pieces) ? info : unavailable(this.texts.capFailed);
   }
 }

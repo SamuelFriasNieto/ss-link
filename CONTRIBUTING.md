@@ -2,13 +2,13 @@
 
 Thanks for stopping by. You don't need to know the project, or even how to code.
 
-**Write in English or Spanish, whichever you prefer:** issues, pull requests, code comments and test names. The internal docs and the existing comments are in Spanish, and so is the app for now. If something is unclear, just ask.
+**Write in English or Spanish, whichever you prefer:** issues, pull requests, code comments and test names. The internal docs and the existing comments are in Spanish. If something is unclear, just ask.
 
 ## Without coding
 
 - **Test your game** and [tell us whether it works](https://github.com/SamuelFriasNieto/ss-link/issues/new?template=he-probado-mi-version.yml), even if everything is perfect: we have only checked a few versions.
-- **Report a bug or suggest an idea** with [one of the forms](https://github.com/SamuelFriasNieto/ss-link/issues/new/choose).
-- **Translate the app.** The plan is in [#354](https://github.com/SamuelFriasNieto/ss-link/issues/354).
+- **Report a bug or suggest an idea** on [Discord](https://ss-link-app.vercel.app/discord) or with [one of the forms](https://github.com/SamuelFriasNieto/ss-link/issues/new/choose).
+- **Translate the app into another language.** Copy the `src/texts/en.ts` of each package, translate the texts and open a pull request, even with just one package: we can do the wiring.
 
 The repository is public. **Don't upload or link to ROMs, saves or BIOS files**, and don't ask where to get them.
 
@@ -16,7 +16,7 @@ The repository is public. **Don't upload or link to ROMs, saves or BIOS files**,
 
 1. Pick something. Issues labelled [`good first issue`](https://github.com/SamuelFriasNieto/ss-link/issues?q=is%3Aopen+label%3A%22good+first+issue%22) are small and don't require knowing how the game works inside. Leave a comment saying you're taking it, so two people don't do the same work. If it's something big, let's agree on it in the issue first.
 2. Fork the repository and set up the project as described in [Getting started](README.md#getting-started). You need Windows 11, Node 24 and pnpm 10. To work on the website, `pnpm --filter @ss-link/site run fetch-media` also downloads its clips.
-3. One branch per change, writing the test first when there is logic. Names in the code are in English. Texts shown in the app are in Spanish until it can be translated; if you don't speak it, write them in English and we'll translate them in the review.
+3. One branch per change, writing the test first when there is logic. Names in the code are in English. Texts shown in the app go in `src/texts/` of their package, in every language of the app (`es.ts` and `en.ts`); if you don't speak Spanish, write them in English in both and we'll translate them in the review.
 4. When you commit, the checks for what you touched run by themselves. To run them all: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`.
 5. Open the pull request with the template. The title must be in English and look like `type(scope): description`, for example `fix(desktop): copy the room code without spaces`, because the release notes are made from it. If the change is visible, add a screenshot.
 

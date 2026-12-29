@@ -29,7 +29,7 @@ describe('scaffoldFeature', () => {
   test('crea el paquete con logic, ui, mensajes, test y CLAUDE.md, y lo registra en la app', () => {
     const root = miniRepo();
     const created = scaffoldFeature(root, 'contador', { desktop: false });
-    for (const f of ['package.json', 'tsconfig.json', 'CLAUDE.md', 'src/messages.ts', 'src/logic/index.ts', 'src/logic/index.test.ts', 'src/ui/Contador.tsx']) {
+    for (const f of ['package.json', 'tsconfig.json', 'CLAUDE.md', 'src/messages.ts', 'src/logic/index.ts', 'src/logic/index.test.ts', 'src/ui/Contador.tsx', 'src/texts/index.ts', 'src/texts/es.ts', 'src/texts/en.ts']) {
       expect(created).toContain(`packages/features/contador/${f}`);
       expect(existsSync(join(root, 'packages/features/contador', f))).toBe(true);
     }

@@ -1,0 +1,61 @@
+# 0073. Núcleo de 3DS: Azahar con parches, y Vulkan dentro del núcleo
+
+- Fecha: 2026-12-26
+
+## Contexto
+
+Para la 3DS (issue #403) hace falta otro emulador que se pueda cargar como melonDS DS: una DLL de libretro. Azahar (antes
+Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo publican no sirve, por tres motivos:
+
+- **No deja leer la memoria del juego** (issue 2667 de Azahar), y ss-link vive de leerla.
+- **Con OpenGL el juego se para.** El controlador de AMD prepara los gráficos nuevos uno a uno al dibujarlos por primera
+  vez, y el juego espera. Con Pokémon Y en un Ryzen 5 5600X y una RX 9070 XT son 45 s al entrar al mapa, y 6 s y 2 s en el
+  primer combate.
+- **No abre archivos de 2 GB** compilado con MinGW, y eso es lo que ocupa la ROM.
+
+## Decisión
+
+- **Usamos un Azahar propio**, con los parches que viven en `tools/core/azahar/`. Se compila, se publica y se fija como el
+  de la DS (ADR 0032): `source.env` dice de qué código sale, `core-azahar.yml` lo compila en cada PR que lo toque y
+  publica la release al unir, y el zip lleva la licencia, los parches y `FUENTES.txt`. Es un workflow aparte de `core.yml`:
+  tocar un núcleo no compila ni publica el otro.
+- **Solo Vulkan, y lo abre el propio núcleo.** Elige la tarjeta (la dedicada, si hay), dibuja sin ventana y entrega cada
+  imagen en memoria, como si fuera un núcleo por software. Para la app no hay nada nuevo que hacer: ni ventana oculta
+  (ADR 0070) ni una interfaz de Vulkan en koffi.
+- **El juego nunca espera por gráficos que se pueden evitar.** Se preparan en segundo plano; mientras tanto, los vértices de
+  ese dibujo se calculan en el procesador, que necesita muchas menos combinaciones. Las que aun así hacen falta ya van por
+  una cola aparte: detrás de las otras, quedaban unos 7 s de espera en dos fotogramas.
+- **La memoria va por direcciones virtuales**, con tres funciones propias (`sslink_read`, `sslink_write`,
+  `sslink_regions`) y no con `retro_get_memory_data`: en la 3DS no es un bloque seguido, sino zonas sueltas que cambian
+  mientras se juega.
+- **La hora la pone la app en cada fotograma** (`sslink_set_clock`), y así es siempre la que toca según el ADR 0026: también
+  con el juego acelerado, que hace correr más el reloj de la consola, y tras cargar un estado, que no la lleva.
+- **Las imágenes que no se van a ver no se traen a memoria** (ADR 0027 y 0032): el núcleo pregunta con
+  `GET_AUDIO_VIDEO_ENABLE`, como el de la DS. Cada una de esas cuesta un 9 % menos, y un 60 % menos al
+  triple de resolución.
+- **Sin Vulkan 1.1 rechaza el juego** con un mensaje, sin cerrar el proceso. Qué hace entonces la app se decide en #405.
+
+## Alternativas consideradas
+
+- **El núcleo oficial**: no se puede leer la memoria.
+- **OpenGL, como en la DS (ADR 0070)**: el parón. No lo quitan más hilos, contextos aparte, procesos ayudantes ni guardar los
+  programas ya compilados: el controlador lo hace todo en serie y con un cerrojo para el proceso entero.
+- **Vulkan abierto por la app**, que es lo que pide libretro: habría que manejar Vulkan desde JavaScript, y no se gana nada,
+  porque la imagen tiene que acabar en memoria igual.
+- **No dibujar lo que aún no está listo** (la opción de Azahar): faltan trozos de la imagen durante segundos.
+- **`SET_MEMORY_MAPS` de libretro**: Azahar lo manda una vez, antes de que el juego reserve su memoria, y da punteros que
+  dejan de valer cuando la zona cambia.
+- **La hora con la zona horaria de la biblioteca de C, como en la DS**: Azahar solo mira la hora del PC al arrancar. Después
+  cuenta el tiempo de la consola.
+- **Ofrecer los cambios a Azahar**: su política no admite aportaciones hechas en gran parte con IA.
+
+## Consecuencias
+
+- Con Pokémon Y y gráficos que el controlador no había visto, en el mismo equipo, el peor fotograma es de 0,34 s al entrar
+  al mapa y de 0,33 s en el primer combate. Mientras se preparan, el juego va a la mitad de velocidad que después (unas 2×).
+- Cada versión nueva de Azahar pide volver a aplicar los parches y probar con un juego real: `tools/core/azahar/LEEME.md`.
+- **La integración continua no ve el parón ni un juego de verdad**: no tiene tarjeta gráfica ni ROMs. Prueba que el núcleo
+  carga, que sin Vulkan lo dice, y con un Vulkan por software y un programa libre, que da imagen y memoria. Lo demás se mira
+  a mano con el núcleo que compila el propio PR.
+- Gasta unos 1,5 GB de memoria por copia, frente a 0,8 con OpenGL.
+- Solo está medido en una tarjeta AMD. NVIDIA, Intel y los procesadores de pocos núcleos se miran en #405.

@@ -1,4 +1,4 @@
-import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge } from '@ss-link/core';
+import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type Locale, type SessionContext, type UiBridge } from '@ss-link/core';
 import { BATTLE, type BattleReader, type BattleSide, type CareBlock, GAME_TEXT, LEARNSETS, lookOf, PARTY, PARTY_CARE, type PartyCare, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { statusPanelLogic } from './index';
 
 const chikorita: PartyMon = partyMon({ pid: 1, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
 
-function ctx() {
+function ctx(locale: Locale = 'es') {
   const posted: (StatusMsg | NamesMsg)[] = [];
   const listeners = new Set<(m: unknown) => void>();
   const bridge: UiBridge = {
@@ -22,6 +22,7 @@ function ctx() {
   const c: SessionContext = {
     rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
     match: null,
+    locale,
     capabilities: new CapabilityRegistry(),
     ports,
     events,
@@ -202,8 +203,8 @@ describe('statusPanelLogic', () => {
 
 // ADR 0063: curar el equipo desde el panel, con la función del propio juego.
 describe('curar el equipo', () => {
-  const careWorld = () => {
-    const t = ctx();
+  const careWorld = (locale?: Locale) => {
+    const t = ctx(locale);
     t.c.capabilities.provide(PARTY, { read: () => ({ mons: [chikorita], source: 'engine' }) }, 'engine');
     const game = { blocked: null as CareBlock | null, answer: 'started' as ReturnType<PartyCare['heal']>, healing: false, asked: 0 };
     const care: PartyCare = {
@@ -267,6 +268,14 @@ describe('curar el equipo', () => {
     frames(10);
     expect(game.asked).toBe(1);
     expect(results()).toEqual([{ t: 'heal-result', result: 'healthy', notice: 'Tu equipo ya está en plena forma' }]);
+  });
+
+  test('lo cuenta en el idioma de la sesión', async () => {
+    const { ui, frames, game, results } = careWorld('en');
+    game.answer = 'battle';
+    await ui({ t: 'heal' });
+    frames(1);
+    expect(results()).toEqual([{ t: 'heal-result', result: 'battle', notice: "You can't heal during a battle", failed: true }]);
   });
 
   test('si el juego no lo hace en unos segundos, se rinde y lo dice', async () => {

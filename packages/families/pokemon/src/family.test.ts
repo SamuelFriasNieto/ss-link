@@ -11,6 +11,7 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x10000 };
 
 function ctxWith(view: MemoryView | null, gameCode = 'IPGS'): SessionContext {
   return {
+    locale: 'es',
     rom: { sha1: 'x', header: { title: 'T', gameCode }, systemId: 'nds' },
     match: null,
     capabilities: new CapabilityRegistry(),
@@ -121,7 +122,7 @@ describe('formato de red', () => {
   test('rechaza un protocolo o un formato desconocidos', () => {
     const w = toWire(new Uint8Array(PK4_PARTY_SIZE));
     expect(() => fromWire({ ...w, protocol: 2 } as never)).toThrow();
-    expect(() => fromWire({ ...w, format: 'pk6' } as never)).toThrow();
+    expect(() => fromWire({ ...w, format: 'pk7' } as never)).toThrow();
   });
 
   test('el anuncio de juego de una ROM Pokémon lleva la versión del formato de red de la familia', () => {
@@ -193,4 +194,14 @@ describe('búsqueda genérica del equipo en el tiempo', () => {
 
 test('la capacidad de los rivales en combate se llama pokemon.battle', () => {
   expect(BATTLE.id).toBe('pokemon.battle');
+});
+
+test('los mensajes completos de DS conservan cada byte de la versión anterior', () => {
+  const mon = partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 });
+  expect(JSON.stringify(toWire(encodePartyPk4(mon)))).toBe(
+    '{"protocol":1,"format":"pk4","data":"BwAAAAAAbgsMyP+HlO/xv6m7QmNAq8hBS5ht5RtN1gM30CdjQMNP0Slkjx9URQpQSvikWSKAhKblu+fLZuYqfmEYPoLpOtjlRlopK/6mrtlL0eFBGvaAbXP8ijsnPwTvZfZMSo2hMW5+/WSgK8/OepfgvFxTni0fZsv5/j3Nq1NZgEKIy6c1c2zM8Dvk1cqzv//ZrTDu5hYDbPl4RngsRHrJMVhLq9ZnzhZlBwc3s7l+x9t3G/GryKkJ/ten9JvrWGhTYjEYbOsJTqgnyt1gOmorjEhyQa9MZUYBUrsJUuZcdW+xrX4dcrVK3HM="}',
+  );
+  expect(JSON.stringify(toWire(encodePartyPk5({ ...mon, generation: 5 }), 'pk5'))).toBe(
+    '{"protocol":1,"format":"pk5","data":"BwAAAAAANArAG43MWlX5y9e3/obYS6RLlP+hnC3gDXXqZ09bumVovPxDDlHotzFwCvjbvqTPk7MFDqlzCjwNu2T4qVNfclIve8iDDw0pOtoyl9fRYDNiA/IwLSEAdM4ardJ9ejGOsaCot5+E1IK8YJ+CZp8cAZxv3S0X3BHRconTTlU0g0W0tmzM8Dvk1cqzv//ZrTDu5hYDbPl4RngsRHrJMVhLq9ZnzhZlBwc3s7l+x9t3G/GryKkJ/ten9JvrWGhTYjEYbOsJTqgnyt1gOmorjEhyQa9MZUYBUg=="}',
+  );
 });

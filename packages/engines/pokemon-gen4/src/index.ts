@@ -1,11 +1,11 @@
 import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REMATCH, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { GameCaller, openArm9, openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
 import { Duel } from './duo-battle/duel';
-import { loadPrevious } from './duo-battle/difficulty';
+import { loadPrevious } from './duo-battle/evolutions';
 import { duoTables } from './duo-battle/tables';
 import { loadTeams } from './duo-battle/trainers';
 import { loadYields } from './duo-battle/yields';
@@ -25,6 +25,8 @@ import { loadBasePp } from './party-care/base-pp';
 import { GamePartyCare } from './party-care/party-care';
 import { pokedexReader } from './pokedex';
 import { GameRepel } from './repel/repel';
+import { rematchData } from './rematch/data';
+import { GameRematch } from './rematch/rematch';
 import { blockAt, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
 import { createStory, readBadges } from './story/story';
@@ -34,14 +36,13 @@ import { romTables } from './wild/all-encounters';
 import { consoleHour } from './wild/console-hour';
 import { wildOf } from './wild/wild-encounters';
 import { type GameVersion, loadVersions } from './versions';
+import { texts } from './texts';
 
 export { identifyGen4 } from './identify';
 export { loadVersions, type GameVersion } from './versions';
 export { gameText } from './text/names';
 
 const versions = loadVersions();
-
-const NOT_YET = 'Todavía no está hecho para este juego';
 
 const searchLocator = (data: BattleData): BattleLocator => ({ locate: searchBattle(data), source: 'scan' });
 
@@ -65,11 +66,12 @@ export const gen4Engine: EnginePlugin = {
   familyId: 'pokemon',
   identify: (rom) => identifyGen4(rom, versions),
   activate(ctx, match) {
+    const t = texts[ctx.locale];
     const game = dataForMatch(match);
     const version = versions.find((v) => v.id === match.versionId);
     // Sin datos de esta versión (otro idioma o región) se busca el bloque de la partida (ADR 0018). Si no aparece, el
     // equipo se busca como en cualquier otro juego de la familia.
-    const locate = version ? blockAt(version.saveBlockPointer) : searchBlock(game.saveLayout);
+    const locate = version ? blockAt(version.saveBlockPointer, t) : searchBlock(game.saveLayout, t);
     const party = partyReader(ctx, locate, game.saveLayout, version ? undefined : scanParty(ctx));
     const position = positionReader(ctx, locate, game.saveLayout, game.world);
     const block = () => {
@@ -79,6 +81,7 @@ export const gen4Engine: EnginePlugin = {
     };
     // La Pokédex de la partida (ADR 0061): solo lee, dentro del bloque de la partida, con o sin datos de la versión.
     const pokedex = pokedexReader({
+      texts: t,
       block,
       read: (address, length) => ctx.memory()?.bytes(address, length) ?? null,
     });
@@ -105,7 +108,7 @@ export const gen4Engine: EnginePlugin = {
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     // El texto instantáneo (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.
-    if (memory && region !== undefined && romFile && hasFree(game)) provided.push(ctx.capabilities.provide(INSTANT_TEXT, new GameInstantText({ program: game, memory, region, code: () => openArm9(romFile) }), 'engine'));
+    if (memory && region !== undefined && romFile && hasFree(game)) provided.push(ctx.capabilities.provide(INSTANT_TEXT, new GameInstantText({ texts: t, program: game, memory, region, code: () => openArm9(romFile) }), 'engine'));
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
     // comparten los amigos del mapa, la historia (ADR 0030) y los salvajes. Leerlo pide menos datos que poner personajes.
     const map = hasMap(game) ? game : null;
@@ -116,6 +119,7 @@ export const gen4Engine: EnginePlugin = {
     const repel =
       memory && region !== undefined && watch && hasRepel(game)
         ? new GameRepel(game, {
+            locale: ctx.locale,
             read: (address, length) => memory.read(region, { address, length })?.bytes(address, length) ?? null,
             write: (address, bytes) => memory.write(region, address, bytes),
             field: () => watch.read(),
@@ -124,12 +128,16 @@ export const gen4Engine: EnginePlugin = {
             romTable: romFile ? romTables(romFile, game) : () => null,
           })
         : null;
-    provided.push(ctx.capabilities.provide(REPEL, repel ?? unavailable(NOT_YET), 'engine'));
+    provided.push(ctx.capabilities.provide(REPEL, repel ?? unavailable(t.notYet), 'engine'));
+    // La revancha contra un vencido (ADR 0071): lleva su guion a uno nuestro en la memoria libre, solo mientras se pide.
+    const again = rematchData(game);
+    const rematch = memory && region !== undefined && watch && again && hasStory(game) && hasFree(game) ? new GameRematch({ program: game, data: again, memory, region, field: () => watch.read(), save: block }) : null;
+    provided.push(ctx.capabilities.provide(REMATCH, rematch ?? unavailable(t.notYet), 'engine'));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
-    const wild = memory && region !== undefined && watch ? wildOf(game, { memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour, original: (table) => repel?.original(table, watch.read()?.map ?? -1) ?? table }) : null;
+    const wild = memory && region !== undefined && watch ? wildOf(game, { texts: t, memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour, original: (table) => repel?.original(table, watch.read()?.map ?? -1) ?? table }) : null;
     if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild.encounters, 'engine'));
     // Los objetos del mapa (ADR 0067): de la ROM y de las marcas de la partida. Solo lee.
-    const items = romFile && watch ? mapItemsOf(game, { rom: romFile, map: () => watch.read()?.map ?? null, block, read: (address, length) => ctx.memory()?.bytes(address, length) ?? null }) : null;
+    const items = romFile && watch ? mapItemsOf(game, { texts: t, rom: romFile, map: () => watch.read()?.map ?? null, block, read: (address, length) => ctx.memory()?.bytes(address, length) ?? null }) : null;
     if (items) provided.push(ctx.capabilities.provide(MAP_ITEMS, items, 'engine'));
     // Más mundo a los lados (ADR 0064): solo cambia datos de la cámara del mapa, y solo cuando se pide.
     if (watch && memory && region !== undefined && hasField(game)) provided.push(ctx.capabilities.provide(WIDE_VIEW, createWideView(memory, region, game, watch), 'engine'));
@@ -158,7 +166,7 @@ export const gen4Engine: EnginePlugin = {
       provided.push(ctx.capabilities.provide(OVERWORLD, overworld, 'engine'));
       // Dónde sale cada uno en la pantalla (ADR 0048): solo si hay memoria que leer.
       if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
-    } else provided.push(ctx.capabilities.provide(OVERWORLD, unavailable(NOT_YET), 'engine'));
+    } else provided.push(ctx.capabilities.provide(OVERWORLD, unavailable(t.notYet), 'engine'));
     if (map && watch && memory && region !== undefined) {
       provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
         listen() {
@@ -172,8 +180,8 @@ export const gen4Engine: EnginePlugin = {
       provided.push({ dispose: () => talk.cancel() });
     }
     // La historia en pareja (ADR 0030): con los datos de la partida y las tablas de su programa, aunque le falte lo demás.
-    const tables = storyTables(game);
-    provided.push(ctx.capabilities.provide(STORY, tables && hasStory(game) ? createStory(ctx, locate, game, tables, watch) : unavailable(NOT_YET), 'engine'));
+    const tables = storyTables(game, t);
+    provided.push(ctx.capabilities.provide(STORY, tables && hasStory(game) ? createStory(ctx, locate, game, tables, watch) : unavailable(t.notYet), 'engine'));
     // La experiencia en los combates tampoco depende de la versión: solo de dónde está la partida.
     const provideExp = (exp: ExpProgram) => {
       if (!memory || region === undefined || !watch || !caller) return null;
@@ -189,9 +197,9 @@ export const gen4Engine: EnginePlugin = {
         const data = profile && memory.read(region, { address: profile, length: exp.profile.size })?.raw;
         return data ? readBadges(exp, offset => data[offset]) : null;
       };
-      const cap = romFile && new GameLevelCap(exp, memory, region, badges, romFile, overlay);
+      const cap = romFile && new GameLevelCap(exp, memory, region, badges, romFile, overlay, t);
       if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));
-      const share = romFile && new GameExpShare({ program: exp, memory, region, battleCode: () => overlay, party: () => save()?.party ?? null });
+      const share = romFile && new GameExpShare({ texts: t, program: exp, memory, region, battleCode: () => overlay, party: () => save()?.party ?? null });
       if (share) provided.push(ctx.capabilities.provide(EXP_SHARE, share, 'engine'));
       return { memory, region, watch, caller, save, cap, share };
     };
@@ -200,11 +208,11 @@ export const gen4Engine: EnginePlugin = {
     const tablesOfDuo = duoTables(game);
     const provideBattles = () => {
       if (!inBattle) {
-        for (const key of [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
+        for (const key of [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
         return;
       }
       if (!tablesOfDuo || !hasDuo(game)) {
-        for (const key of [DUO_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(NOT_YET), 'engine'));
+        for (const key of [DUO_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
         return;
       }
       const { memory, region, watch, caller, save, cap, share } = inBattle;
@@ -217,6 +225,7 @@ export const gen4Engine: EnginePlugin = {
       const duel = new Duel({
         program: game,
         tables: tablesOfDuo,
+        texts: t,
         mapId,
         slots: wild?.slots,
         noWild: repel?.blocksAll,
@@ -235,7 +244,7 @@ export const gen4Engine: EnginePlugin = {
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
       // Los retos cambian el código de combate de la ROM (ADR 0058).
-      if (!hasWildDuo(game)) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, unavailable(NOT_YET), 'engine'));
+      if (!hasWildDuo(game)) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, unavailable(t.notYet), 'engine'));
       else if (romFile) provided.push(ctx.capabilities.provide(PLAYER_BATTLE, duel.player, 'engine'));
       // Curar el equipo (ADR 0063): lo hace el juego, por el mismo `caller` que el mapa. Los PP base se leen de la ROM una sola vez, al
       // mirarlos por primera vez; sin ellos, nunca se da el equipo por curado.

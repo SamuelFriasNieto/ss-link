@@ -1,20 +1,21 @@
-// Genera, de la 4.ª y de la 5.ª generación, data/base-stats-gen<n>.json (stats base, con formas), data/ev-yield-gen<n>.json (los puntos
+// Genera, de la 4.ª a la 6.ª generación, data/base-stats-gen<n>.json (stats base, con formas), data/ev-yield-gen<n>.json (los puntos
 // de esfuerzo que da cada especie al derrotarla, con formas) y data/types-gen<n>.json (sus tipos, con formas) desde las tablas
-// personales de HG/SS y de Blanco y Negro de PKHeX. La de Blanco y Negro es la de las ROMs de España (comprobado en #344).
+// personales de HG/SS, Blanco y Negro y X e Y de PKHeX. La de Blanco y Negro es la de las ROMs de España (comprobado en #344).
 // Se usa PKHeX y no PokeAPI porque PokeAPI da los datos actuales, y algunas especies cambiaron en Gen 6 o después.
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/kwsch/PKHeX/master/PKHeX.Core/Resources/byte/personal';
-/** `size`: lo que ocupa una fila (PersonalInfo4 y PersonalInfo5BW); `count` y `index`: cuántas formas y la fila de la primera. */
+/** `size`: lo que ocupa una fila (PersonalInfo4, PersonalInfo5BW y PersonalInfo6XY); `count` y `index`: cuántas formas y la fila de la primera. */
 const GAMES = [
   { gen: 4, table: 'personal_hgss', max: 493, size: 0x2c, count: 0x29, index: 0x2a },
   { gen: 5, table: 'personal_bw', max: 649, size: 0x3c, count: 0x20, index: 0x1c },
+  { gen: 6, table: 'personal_xy', max: 721, size: 0x40, count: 0x20, index: 0x1c },
 ];
 /** En la tabla: PS, Ataque, Defensa, Velocidad, At. Esp., Def. Esp. En el JSON, el orden de StatSet. */
 const toStatSet = ([hp, atk, def, spe, spa, spd]) => [hp, atk, def, spa, spd, spe];
 
 /** Los tipos, en 0x06 y 0x07 (el mismo dos veces si solo tiene uno), con la numeración de PKHeX, que no tiene «???». */
-const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark'];
+const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy'];
 const ARCEUS = 493;
 
 for (const game of GAMES) {
@@ -53,7 +54,7 @@ for (const game of GAMES) {
     const file = `data/${name}-gen${game.gen}.json`;
     const t = table(entry);
     // La tabla no da los de las formas de Arceus: cada una es de un tipo, con la numeración del juego (en Gen 4, «???» en el 9).
-    if (entry === types) t.forms[ARCEUS] = [...TYPES.slice(1, 9), ...(game.gen === 4 ? ['unknown'] : []), ...TYPES.slice(9)].map((type) => [type]);
+    if (entry === types) t.forms[ARCEUS] = [...TYPES.slice(1, 9), ...(game.gen === 4 ? ['unknown'] : []), ...TYPES.slice(9, game.gen === 6 ? 18 : 17)].map((type) => [type]);
     writeFileSync(file, JSON.stringify(t) + '\n');
     console.log(`${file}: ${game.max} especies y ${Object.keys(t.forms).length} con formas propias`);
   }

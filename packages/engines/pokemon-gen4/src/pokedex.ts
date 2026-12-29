@@ -1,6 +1,7 @@
 // POKEDEX (ADR 0061): lo capturado y lo visto, de la Pokédex de la partida en memoria. Solo lee.
 import { unavailable, type Unavailable } from '@ss-link/core';
 import type { Pokedex } from '@ss-link/family-pokemon';
+import type { Texts } from './texts';
 
 /**
  * `struct Pokedex` de pret: el número mágico y, detrás, un bit por especie (la n en el bit n−1) de lo capturado y de lo
@@ -18,9 +19,8 @@ export interface PokedexDeps {
   /** El principio del bloque de la partida (ADR 0018), o null si no se sabe. */
   block(): number | null;
   read(address: number, length: number): Uint8Array | null;
+  texts: Texts;
 }
-
-const NO_DEX = 'No se encuentra la Pokédex en la partida';
 
 const magicAt = (data: Uint8Array, at: number): boolean =>
   at + 4 <= data.length && new DataView(data.buffer, data.byteOffset + at, 4).getUint32(0, true) === DEX.magic;
@@ -58,12 +58,12 @@ export function pokedexReader(deps: PokedexDeps): Pokedex {
 
   const read = (): { caught: Set<number>; seen: Set<number> } | Unavailable => {
     const block = deps.block();
-    if (block === null) return unavailable(NO_DEX);
+    if (block === null) return unavailable(deps.texts.noDex);
     const data = locate(block);
-    if (!data) return unavailable(NO_DEX);
+    if (!data) return unavailable(deps.texts.noDex);
     const caught = flags(data, DEX.caught);
     const seen = flags(data, DEX.seen);
-    for (const s of caught) if (!seen.has(s)) return unavailable('La Pokédex de la partida no cuadra');
+    for (const s of caught) if (!seen.has(s)) return unavailable(deps.texts.dexMismatch);
     return { caught, seen };
   };
 

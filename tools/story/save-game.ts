@@ -1,6 +1,7 @@
 // Guarda la partida con el menú del juego, como lo haría el jugador.
 import { JOYPAD, type LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { runFrames } from '../frames';
+import { parsePlan } from '../headless/plan';
 
 const still = { x: 0, y: 0, pressed: false };
 const OPTIONS = 8;
@@ -18,7 +19,7 @@ const changed = (emu: LibretroEmulator, before: Uint8Array) => emu.saveRam()!.so
  * Dónde está «Guardar»: en un sitio de la pantalla de abajo, o en un menú que se abre con X. Sus opciones dependen de la
  * partida, y recuerda la última que se usó: `option` es cuántas hay que bajar desde ahí.
  */
-export type SaveButton = { x: number; y: number } | { option: number };
+export type SaveButton = { x: number; y: number; /** Hay que abrir antes el menú con X. */ menu?: boolean } | { option: number };
 /** El mismo botón tras haber guardado: el menú se abre ya en él. */
 export const saveAgain = (button: SaveButton): SaveButton => ('option' in button ? { option: 0 } : button);
 
@@ -28,6 +29,7 @@ function choose(emu: LibretroEmulator, button: SaveButton) {
     for (let i = 0; i < button.option; i++) press(emu, 'DOWN', 4, 6);
     return;
   }
+  if (button.menu) press(emu, 'X', 4, 100);
   const at = { x: Math.round((button.x / 256) * 0xfffe - 0x7fff), y: Math.round(((button.y + 192) / 384) * 0xfffe - 0x7fff) };
   emu.setInput({ buttons: 0, pointer: { ...at, pressed: true } });
   runFrames(emu, 4);
@@ -39,9 +41,18 @@ function choose(emu: LibretroEmulator, button: SaveButton) {
 const FROM_BAG_TO_SAVE = 2;
 
 /**
- * Abre la mochila por el bolsillo de las MT. Devuelve dónde queda «Guardar» después, porque el menú se abrirá en la mochila.
+ * Abre la mochila por el bolsillo de las MT, o tocando en esos sitios del menú y avisando de cada pantalla. Devuelve dónde queda «Guardar» después, porque el menú se abrirá en la mochila.
  */
-export function showBag(emu: LibretroEmulator, save: SaveButton): SaveButton {
+export function showBag(emu: LibretroEmulator, save: SaveButton, touch: { x: number; y: number; after: number }[] = [], shown: (screen: number) => void = () => {}): SaveButton {
+  if (touch.length) {
+    press(emu, 'X', 4, 100);
+    for (const [i, { after, ...at }] of touch.entries()) {
+      choose(emu, at);
+      runFrames(emu, after);
+      shown(i + 1);
+    }
+    return save;
+  }
   if ('option' in save) {
     choose(emu, { option: save.option - FROM_BAG_TO_SAVE });
     press(emu, 'A', 4, 200);
@@ -67,7 +78,7 @@ export function saveGame(emu: LibretroEmulator, button: SaveButton): boolean {
 }
 
 /** Prueba las opciones del menú, volviendo atrás en cada una. `inMap`: el mapa sigue ahí (guardar no lo quita; las demás pantallas, sí). */
-export function findSaveButton(emu: LibretroEmulator, touch: { x: number; y: number } | undefined, inMap: () => boolean): SaveButton {
+export function findSaveButton(emu: LibretroEmulator, touch: { x: number; y: number; menu?: boolean } | undefined, inMap: () => boolean): SaveButton {
   if (touch) return touch;
   const start = emu.saveState()!;
   for (let option = 0; option < OPTIONS; option++) {
@@ -81,4 +92,20 @@ export function findSaveButton(emu: LibretroEmulator, touch: { x: number; y: num
     if (found) return { option };
   }
   throw new Error('No encuentro «Guardar» en el menú');
+}
+
+const TO_THE_MAP: unknown = [
+  { wait: 400 }, { press: 'START', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 200 }, { press: 'A', after: 300 }, { press: 'B', after: 60 },
+];
+/** Del arranque al mapa, con las pulsaciones del juego si no le valen las de siempre. */
+export function toTheMap(emu: LibretroEmulator, steps: unknown = TO_THE_MAP) {
+  for (const step of parsePlan(steps)) {
+    if ('wait' in step) runFrames(emu, step.wait);
+    else if ('press' in step) {
+      emu.setInput({ buttons: step.press.reduce((m, b) => m | (1 << JOYPAD[b]), 0), pointer: still });
+      runFrames(emu, step.frames);
+      emu.setInput({ buttons: 0, pointer: still });
+      runFrames(emu, step.after);
+    }
+  }
 }

@@ -1,44 +1,12 @@
-import type { UiChannel } from '@ss-link/core';
-import { type BattleOptions, type DuoSettings, moveName } from '@ss-link/family-pokemon';
-import { type LearnsetChannel, PartyList, Person, type SpriteChannel } from '@ss-link/family-pokemon/ui';
-import { type KeyboardEvent, type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import type { Locale, UiChannel } from '@ss-link/core';
+import type { BattleOptions, DuoSettings, GameNames } from '@ss-link/family-pokemon';
+import { Dialog, type LearnsetChannel, PartyList, Person, type SpriteChannel, useGameNames } from '@ss-link/family-pokemon/ui';
+import { type ReactNode, useEffect, useState } from 'react';
 import type { DuoBattlePanel, DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
+import { texts } from '../texts';
+import type { Texts } from '../texts/es';
 
 type Send = (m: FriendPanelRequest) => void;
-
-/**
- * Un diálogo encima de la app, como la ventana Controles. Mientras está abierto, las teclas que se pulsan son suyas y no
- * llegan al juego; soltarlas sí, para que no se quede ninguna pegada. Esc es la respuesta de `onEscape`. Un clic en sus
- * botones funciona como siempre: el fondo solo evita perder el foco.
- */
-function Dialog({ title, children, onEscape }: { title: string; children: ReactNode; onEscape: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    box.current?.focus();
-    return () => {
-      if (document.activeElement === document.body) before?.focus?.(); // al juego, casi siempre: si no, las teclas no harían nada
-    };
-  }, []);
-  const keyDown = (e: KeyboardEvent) => {
-    e.stopPropagation();
-    if (e.key === 'Escape') onEscape();
-  };
-  // Un clic en el fondo no se lleva el foco: si no, las teclas volverían al juego con el diálogo abierto.
-  const keepFocus = (e: MouseEvent) => {
-    if (e.target !== e.currentTarget) return;
-    e.preventDefault();
-    box.current?.focus();
-  };
-  return (
-    <div className="modal-backdrop" onMouseDown={keepFocus}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={box} onKeyDown={keyDown}>
-        <h2>{title}</h2>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /** Una persona de la sala, como la da la app: existe aunque no tenga juego o la lógica aún no la conozca. */
 export interface RoomPerson {
@@ -51,29 +19,29 @@ export interface RoomPerson {
 }
 
 /** La pareja entre lo que se puede hacer con un amigo: el botón para pedirlo o para deshacerla (ADR 0030). */
-function DuoButton({ f, send, onEnd }: { f: FriendView; send: Send; onEnd: () => void }) {
+function DuoButton({ t, f, send, onEnd }: { t: Texts; f: FriendView; send: Send; onEnd: () => void }) {
   if (f.duo?.state === 'partner')
     return (
       <button type="button" onClick={onEnd}>
-        Deshacer pareja
+        {t.duo.end}
       </button>
     );
   if (f.duo?.state !== 'none') return null;
   return (
     <button type="button" onClick={() => send({ t: 'duo-ask', id: f.id })}>
-      Emparejar
+      {t.duo.ask}
     </button>
   );
 }
 
 /** Lo que espera una respuesta: se ve sin abrir al amigo. */
-function Waiting({ f, awaits, send }: { f: FriendView; awaits?: DuoPanel['awaits']; send: Send }) {
+function Waiting({ t, f, awaits, send }: { t: Texts; f: FriendView; awaits?: DuoPanel['awaits']; send: Send }) {
   if (f.duo?.state === 'asking')
     return (
       <p className="person-waiting">
-        <span className="muted">{`Esperando a que ${f.name} conteste…`}</span>
+        <span className="muted">{t.duo.waiting(f.name)}</span>
         <button type="button" onClick={() => send({ t: 'duo-cancel' })}>
-          Cancelar
+          {t.cancel}
         </button>
       </p>
     );
@@ -82,77 +50,79 @@ function Waiting({ f, awaits, send }: { f: FriendView; awaits?: DuoPanel['awaits
     // Sin diálogo: con uno abierto, las teclas no llegan al juego, y tiene que poder seguir hasta ese miembro.
     <div className="awaits">
       <p>
-        <strong>{`${f.name} te espera ante ${awaits.names.join(' y ') || 'un miembro de la Liga'}.`}</strong>
+        <strong>{t.battle.awaits(f.name, awaits.names)}</strong>
       </p>
-      <p className="muted">Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.</p>
+      <p className="muted">{t.battle.awaitsMore}</p>
       <button type="button" disabled={!awaits.join} onClick={() => send({ t: 'battle-join-now' })}>
-        Unirme desde aquí
+        {t.battle.joinFromHere}
       </button>
     </div>
   );
 }
 
 /** Un amigo abierto: lo que se puede hacer con él, lo de la pareja y su equipo entero, con la tarjeta de cada Pokémon. */
-function FriendMore({ f, fighting, partner, actions, send, onEnd, channel }: { f: FriendView; fighting: boolean; partner?: DuoPanel['partner']; actions?: ReactNode; send: Send; onEnd: () => void; channel: SpriteChannel & LearnsetChannel }) {
-  const why = fighting ? `En combate con ${f.name}` : f.challenge?.reason;
+function FriendMore({ locale, f, fighting, partner, actions, send, onEnd, channel }: { locale: Locale; f: FriendView; fighting: boolean; partner?: DuoPanel['partner']; actions?: ReactNode; send: Send; onEnd: () => void; channel: SpriteChannel & LearnsetChannel }) {
+  const t = texts[locale];
+  const why = fighting ? t.friend.fighting(f.name) : f.challenge?.reason;
   return (
     <>
       <div className="person-actions">
         {f.challenge && (
           <button type="button" disabled={fighting || !!f.challenge.reason} onClick={() => send({ t: 'challenge-open', id: f.id })}>
-            Retar
+            {t.challenge.button}
           </button>
         )}
         {actions}
-        <DuoButton f={f} send={send} onEnd={onEnd} />
+        <DuoButton t={t} f={f} send={send} onEnd={onEnd} />
       </div>
       {why && <p className="muted">{why}</p>}
-      {partner?.noBattles && <p className="muted">{`Sin combates en pareja. ${partner.noBattles}`}</p>}
+      {partner?.noBattles && <p className="muted">{t.battle.unavailable(partner.noBattles)}</p>}
       {partner?.always && (
         <p className="muted">
-          Te unes siempre a sus combates.{' '}
+          {t.battle.always}{' '}
           <button type="button" onClick={() => send({ t: 'battle-ask-first' })}>
-            Preguntarme antes
+            {t.battle.askFirst}
           </button>
         </p>
       )}
       {partner && !partner.noWild && (
         <p>
           <label>
-            <input type="checkbox" checked={partner.joinWild !== false} onChange={(e) => send({ t: 'wild-join', on: e.target.checked })} /> Unirme a los salvajes de mi pareja
+            <input type="checkbox" checked={partner.joinWild !== false} onChange={(e) => send({ t: 'wild-join', on: e.target.checked })} /> {t.battle.joinWild}
           </label>
         </p>
       )}
-      {f.place && f.game && <p className="muted">{`Juega a ${f.game}`}</p>}
+      {f.place && f.game && <p className="muted">{t.friend.playing(f.game)}</p>}
       {'reason' in f.party ? (
         <p className="muted">{f.party.reason}</p>
       ) : f.party.length === 0 ? (
-        <p className="muted">Sin Pokémon en el equipo</p>
+        <p className="muted">{t.friend.emptyParty}</p>
       ) : (
-        <PartyList mons={f.party} channel={channel} learnsets={channel} learnsetNote={f.otherGame && `${f.name} juega a otro juego: algún nivel puede no coincidir.`} />
+        <PartyList locale={locale} mons={f.party} channel={channel} learnsets={channel} learnsetNote={f.otherGame && t.friend.otherGame(f.name)} />
       )}
     </>
   );
 }
 
 /** Un combate en pareja (ADR 0038): unirse al de la pareja, esperarla, o qué movimiento olvidar al acabar. */
-function BattleDialog({ battle, partner, send }: { battle: DuoBattlePanel; partner: string; send: Send }) {
+function BattleDialog({ locale, battle, partner, send, names }: { locale: Locale; battle: DuoBattlePanel; partner: string; send: Send; names: GameNames }) {
+  const t = texts[locale].battle;
   const [always, setAlways] = useState(false);
   if (battle.state === 'asked') {
     const no = () => send({ t: 'battle-answer', yes: false, always: false });
     return (
-      <Dialog title="¡Combate en pareja!" onEscape={no}>
-        <p>{`${battle.names.join(' y ') || 'Un entrenador'} ${battle.names.length > 1 ? 'han' : 'ha'} retado a ${partner}.`}</p>
-        <p>¿Te unes? Llevas a tus tres primeros Pokémon.</p>
+      <Dialog title={t.asked.title} onEscape={no}>
+        <p>{t.asked.who(battle.names, partner)}</p>
+        <p>{t.asked.question}</p>
         <label>
-          <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} /> Unirme siempre sin preguntar
+          <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} /> {t.asked.always}
         </label>
         <div className="actions">
           <button type="button" onClick={no}>
-            Ahora no
+            {t.asked.no}
           </button>
           <button type="button" className="primary" onClick={() => send({ t: 'battle-answer', yes: true, always })}>
-            Unirme
+            {t.asked.yes}
           </button>
         </div>
       </Dialog>
@@ -161,31 +131,31 @@ function BattleDialog({ battle, partner, send }: { battle: DuoBattlePanel; partn
   if (battle.state === 'waiting') {
     const alone = () => send({ t: 'battle-alone' });
     return (
-      <Dialog title={`Esperando a ${partner}`} onEscape={alone}>
-        <p>{battle.coming ? 'Se une al combate. Empezará en cuanto esté libre en su partida.' : battle.later ? `${partner} viene por la Liga: esperamos hasta que llegue aquí. Mientras, puede unirse desde donde está.` : 'Le hemos preguntado si se une al combate.'}</p>
+      <Dialog title={t.waiting.title(partner)} onEscape={alone}>
+        <p>{battle.coming ? t.waiting.coming : battle.later ? t.waiting.later(partner) : t.waiting.asking}</p>
         <div className="actions">
           <button type="button" onClick={alone}>
-            Pelear a solas
+            {t.waiting.alone}
           </button>
         </div>
       </Dialog>
     );
   }
-  const wanted = moveName(battle.move) ?? 'un movimiento nuevo';
+  const wanted = names.move(battle.move);
   const keep = () => send({ t: 'battle-learn', instead: null });
   return (
-    <Dialog key={`${battle.pokemon}-${battle.move}`} title={`${battle.pokemon} quiere aprender ${wanted}`} onEscape={keep}>
-      <p>Pero ya sabe cuatro movimientos. ¿Cuál olvida?</p>
+    <Dialog key={`${battle.pokemon}-${battle.move}`} title={t.learn.title(battle.pokemon, wanted)} onEscape={keep}>
+      <p>{t.learn.question}</p>
       <div className="actions">
         {battle.knows.map((move, i) => (
           <button type="button" key={i} onClick={() => send({ t: 'battle-learn', instead: i })}>
-            {moveName(move) ?? `Movimiento ${i + 1}`}
+            {names.move(move)}
           </button>
         ))}
       </div>
       <div className="actions">
         <button type="button" onClick={keep}>
-          {`No aprender ${wanted}`}
+          {t.learn.skip(wanted)}
         </button>
       </div>
     </Dialog>
@@ -193,34 +163,36 @@ function BattleDialog({ battle, partner, send }: { battle: DuoBattlePanel; partn
 }
 
 /** Las preguntas de la pareja: la de otro jugador, y confirmar antes de deshacerla. */
-function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: boolean; send: Send; setEnding: (on: boolean) => void }) {
+function DuoDialogs({ locale, duo, ending, send, setEnding, names }: { locale: Locale; duo?: DuoPanel; ending: boolean; send: Send; setEnding: (on: boolean) => void; names: GameNames }) {
+  const all = texts[locale];
+  const t = all.duo;
   if (duo?.asked) {
     const no = () => send({ t: 'duo-answer', yes: false });
     return (
-      <Dialog title="¿Hacer la historia en pareja?" onEscape={no}>
-        <p>{`${duo.asked.name} quiere hacer la historia contigo en esta partida.`}</p>
-        <p>Lo que gane cada uno contra un jefe contará en la partida del otro.</p>
-        <p>Los entrenadores que venza cada uno contarán en la partida del otro.</p>
+      <Dialog title={t.asked.title} onEscape={no}>
+        <p>{t.asked.who(duo.asked.name)}</p>
+        <p>{t.asked.bosses}</p>
+        <p>{t.asked.trainers}</p>
         <div className="actions">
           <button type="button" onClick={no}>
-            Rechazar
+            {all.decline}
           </button>
           <button type="button" className="primary" onClick={() => send({ t: 'duo-answer', yes: true })}>
-            Aceptar
+            {all.accept}
           </button>
         </div>
       </Dialog>
     );
   }
-  if (duo?.battle) return <BattleDialog battle={duo.battle} partner={duo.partner?.name ?? 'tu pareja'} send={send} />;
+  if (duo?.battle) return <BattleDialog locale={locale} battle={duo.battle} partner={duo.partner?.name ?? t.partner} send={send} names={names} />;
   if (ending && duo?.partner) {
     const close = () => setEnding(false);
     return (
-      <Dialog title={`¿Deshacer la pareja con ${duo.partner.name}?`} onEscape={close}>
-        <p>Lo que ya tienes se queda en tu partida.</p>
+      <Dialog title={t.ending.title(duo.partner.name)} onEscape={close}>
+        <p>{t.ending.keep}</p>
         <div className="actions">
           <button type="button" onClick={close}>
-            No
+            {t.ending.no}
           </button>
           <button
             type="button"
@@ -229,7 +201,7 @@ function DuoDialogs({ duo, ending, send, setEnding }: { duo?: DuoPanel; ending: 
               send({ t: 'duo-end' });
             }}
           >
-            Deshacer
+            {t.ending.yes}
           </button>
         </div>
       </Dialog>
@@ -256,29 +228,31 @@ function useFriends(channel: UiChannel<FriendPanelMessage>) {
  * Comparte canal con Amigos. Al abrir Ajustes → Partida pide el estado actual. Con pareja, sus ajustes, que valen también
  * cuando un combate acaba a solas; sin ella, los propios de los combates a solas (ADR 0047).
  */
-export function BattleSettings({ channel }: { channel: UiChannel<FriendPanelMessage> }) {
+export function BattleSettings({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
+  const t = texts[locale].settings;
   const msg = useFriends(channel);
   const partner = msg?.duo?.partner;
   if (partner?.settings) {
     const settings = partner.settings;
     return (
-      <SettingsForm settings={settings} level="Pareja" change={(patch) => channel.post({ t: 'duo-settings', settings: { ...settings, ...patch } })}>
-        <h3>Combates en pareja</h3>
-        <p className="muted">Tú y {partner.name} compartís estos ajustes, también cuando uno pelea a solas. Los cambios se aplican desde el próximo combate.</p>
+      <SettingsForm t={t} settings={settings} level={t.duoLevel} change={(patch) => channel.post({ t: 'duo-settings', settings: { ...settings, ...patch } })}>
+        <h3>{t.duo}</h3>
+        <p className="muted">{t.duoMore(partner.name)}</p>
       </SettingsForm>
     );
   }
   const solo = msg?.solo;
   if (partner || !solo) return null;
   return (
-    <SettingsForm settings={solo} level="Tu nivel" alone change={(patch) => channel.post({ t: 'solo-settings', settings: { ...solo, ...patch } })}>
-      <h3>Combates a solas</h3>
-      <p className="muted">Para los combates contra entrenadores. Los cambios se aplican desde el próximo combate.</p>
+    <SettingsForm t={t} settings={solo} level={t.soloLevel} alone change={(patch) => channel.post({ t: 'solo-settings', settings: { ...solo, ...patch } })}>
+      <h3>{t.solo}</h3>
+      <p className="muted">{t.soloMore}</p>
     </SettingsForm>
   );
 }
 
-function SettingsForm({ settings, level, alone = false, change, children }: {
+function SettingsForm({ t, settings, level, alone = false, change, children }: {
+  t: Texts['settings'];
   settings: DuoSettings;
   /** Con qué se iguala: «Pareja», «Tu nivel». */
   level: string;
@@ -290,7 +264,7 @@ function SettingsForm({ settings, level, alone = false, change, children }: {
     <label>
       {label}
       <select value={settings[key] ?? ''} onChange={e => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
-        <option value="">Como en el juego</option>
+        <option value="">{t.asInGame}</option>
         {offsets.map(n => <option key={n} value={n}>{level}{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
       </select>
     </label>
@@ -299,28 +273,26 @@ function SettingsForm({ settings, level, alone = false, change, children }: {
     <section className="duo-settings">
       {children}
       <label>
-        Dificultad
+        {t.difficulty}
         <select value={settings.difficulty} onChange={e => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
           {['Normal', 'Hard', 'Harder'].map(value => <option key={value}>{value}</option>)}
         </select>
       </label>
-      <small>{settings.difficulty === 'Normal' ? 'Los jefes conservan su equipo.' : settings.difficulty === 'Hard' ? 'Hasta dos Pokémon de más por jefe.' : 'Cada jefe completa su equipo si puede.'}</small>
-      <h3>Igualar niveles</h3>
-      {levels('bosses', 'Jefes')}
-      {levels('trainers', 'Entrenadores')}
+      <small>{t.difficulties[settings.difficulty]}</small>
+      <h3>{t.levels}</h3>
+      {levels('bosses', t.bosses)}
+      {levels('trainers', t.trainers)}
       {alone ? (
-        <p className="muted">
-          Solo suben los niveles del contrario. Se toma el nivel más alto de tu equipo. Como el premio lo calcula el juego con
-          el nivel del último Pokémon del entrenador, a solas se gana más dinero.
-        </p>
+        <p className="muted">{t.soloLevelsMore}</p>
       ) : (
-        <p className="muted">Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.</p>
+        <p className="muted">{t.duoLevelsMore}</p>
       )}
     </section>
   );
 }
 
 export interface FriendPanelProps {
+  locale: Locale;
   channel: UiChannel<FriendPanelMessage>;
   /** Quién hay en la sala, sin ti: lo dice la app. */
   people: readonly RoomPerson[];
@@ -334,45 +306,54 @@ export interface FriendPanelProps {
  * Los demás de la sala, cada uno una vez (ADR 0022), con lo que la lógica (motor) sabe de él, y la pareja (ADR 0030). Solo
  * hay uno abierto a la vez. Todo lo que viene de ellos va como texto: nombres, juegos y motes nunca se interpretan como HTML.
  */
-export function FriendPanel({ channel, people, compact, actions }: FriendPanelProps) {
+export function FriendPanel({ locale, channel, people, compact, actions }: FriendPanelProps) {
+  const t = texts[locale];
   const msg = useFriends(channel);
+  // Al montarse, aunque aún no haya pregunta: así los de la ROM ya están cuando un Pokémon quiere aprender un movimiento.
+  const names = useGameNames(channel);
   const [ending, setEnding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const send: Send = (m) => channel.post(m);
   const partner = msg?.duo?.partner;
   const onEnd = () => setEnding(true);
+  // Con su otro juego no se sabe qué partida es la suya: se la reconoce por el nombre.
+  const away = msg?.friends.some((f) => f.otherGeneration && f.name === partner?.name) ? t.duo.otherGeneration : t.duo.notInRoom;
   return (
     <>
       {msg?.duo?.pending?.map((place) => (
-        <p key={place} className="room-news">{`Para seguir la historia, entra en ${place} y vuelve a salir.`}</p>
+        <p key={place} className="room-news">{t.duo.goTo(place)}</p>
       ))}
       {partner && !partner.here && (
         <p className="person-waiting">
-          <span>{`Tu pareja en esta partida: ${partner.name} · no está en la sala`}</span>
+          <span>{t.duo.absent(partner.name, away)}</span>
           <button type="button" onClick={onEnd}>
-            Deshacer pareja
+            {t.duo.end}
           </button>
         </p>
       )}
       {people.map((p) => {
         const f = msg?.friends.find((v) => v.id === p.id);
         const mine = f?.duo?.state === 'partner';
+        const warning = f?.otherGeneration && 'reason' in f.party ? f.party.reason : undefined;
+        const opens = !!f && !f.otherGeneration; // de otra generación, no hay nada que hacer con él
         return (
           <Person
+            locale={locale}
             key={p.id}
             name={p.name}
-            tag={mine ? 'tu pareja' : undefined}
-            where={f?.place ?? p.game ?? 'Sin juego'}
-            note={p.note}
+            tag={mine ? t.duo.tag : undefined}
+            where={f?.place ?? p.game ?? t.noGame}
+            note={[p.note, warning].filter(Boolean).join('. ') || undefined}
             mons={f && Array.isArray(f.party) ? f.party : undefined}
             channel={channel}
             compact={compact}
-            below={f && <Waiting f={f} awaits={mine && partner?.here ? msg?.duo?.awaits : undefined} send={send} />}
-            open={!!f && open === p.id}
-            onToggle={f && (() => setOpen(open === p.id ? null : p.id))}
+            below={f && <Waiting t={t} f={f} awaits={mine && partner?.here ? msg?.duo?.awaits : undefined} send={send} />}
+            open={opens && open === p.id}
+            onToggle={opens ? () => setOpen(open === p.id ? null : p.id) : undefined}
           >
             {f && (
               <FriendMore
+                locale={locale}
                 f={f}
                 fighting={msg?.dialog?.step === 'fighting' && msg.dialog.peer === f.id}
                 partner={mine ? partner : undefined}
@@ -385,14 +366,13 @@ export function FriendPanel({ channel, people, compact, actions }: FriendPanelPr
           </Person>
         );
       })}
-      {msg?.dialog && <ChallengeDialog msg={msg} send={send} />}
-      <DuoDialogs duo={msg?.duo} ending={ending} send={send} setEnding={setEnding} />
+      {msg?.dialog && <ChallengeDialog t={t} msg={msg} send={send} />}
+      <DuoDialogs locale={locale} duo={msg?.duo} ending={ending} send={send} setEnding={setEnding} names={names} />
     </>
   );
 }
 
 const optionsKey = 'friend-panel.challenge.options';
-const amount = (n: number) => '₽' + String(n).replace(/(\d)(?=\d{3}$)/, '$1 ');
 
 function remembered(): BattleOptions {
   try {
@@ -403,9 +383,10 @@ function remembered(): BattleOptions {
   return { wager: 0, exp: false, double: false };
 }
 
-function Options({ friend, limits, send, close }: {
-  friend: FriendView; limits: NonNullable<FriendView['challenge']>; send: Send; close: () => void;
+function Options({ t: all, friend, limits, send, close }: {
+  t: Texts; friend: FriendView; limits: NonNullable<FriendView['challenge']>; send: Send; close: () => void;
 }) {
+  const t = all.challenge;
   const [draft, set] = useState(remembered);
   const { max, reason } = limits;
   const wager = draft.wager >= max ? max : Math.floor(draft.wager / 100) * 100;
@@ -415,28 +396,29 @@ function Options({ friend, limits, send, close }: {
     send({ t: 'challenge-send', id: friend.id, options });
   };
   return (
-    <Dialog title={`Retar a ${friend.name}`} onEscape={close}>
-      <strong>Apuesta · {amount(wager)}</strong>
+    <Dialog title={t.title(friend.name)} onEscape={close}>
+      <strong>{t.wager} · {t.money(wager)}</strong>
       <div className="actions">
-        <button onClick={() => set({ ...draft, wager: 0 })}>Sin apuesta</button>
-        <input aria-label="Apuesta" type="range" min={0} max={Math.floor(max / 100) * 100} step={100}
+        <button onClick={() => set({ ...draft, wager: 0 })}>{t.noWager}</button>
+        <input aria-label={t.wager} type="range" min={0} max={Math.floor(max / 100) * 100} step={100}
           value={Math.floor(wager / 100) * 100} onChange={e => set({ ...draft, wager: Number(e.target.value) })} />
-        <button onClick={() => set({ ...draft, wager: max })}>Todo</button>
+        <button onClick={() => set({ ...draft, wager: max })}>{t.all}</button>
       </div>
-      <label><input type="checkbox" checked={options.exp} onChange={e => set({ ...draft, exp: e.target.checked })} /> Con EXP y EVs</label>
+      <label><input type="checkbox" checked={options.exp} onChange={e => set({ ...draft, exp: e.target.checked })} /> {t.exp}</label>
       <label><input type="checkbox" disabled={!limits.double} checked={options.double}
-        onChange={e => set({ ...draft, double: e.target.checked })} /> Combate doble</label>
-      {!limits.double && <p>Para un doble hacen falta dos Pokémon por equipo que puedan luchar.</p>}
+        onChange={e => set({ ...draft, double: e.target.checked })} /> {t.double}</label>
+      {!limits.double && <p>{t.needTwo}</p>}
       {reason && <p role="status">{reason}</p>}
       <div className="actions">
-        <button onClick={close}>Cancelar</button>
-        <button className="primary" disabled={!!reason} onClick={submit}>Enviar reto</button>
+        <button onClick={close}>{all.cancel}</button>
+        <button className="primary" disabled={!!reason} onClick={submit}>{t.send}</button>
       </div>
     </Dialog>
   );
 }
 
-function ChallengeDialog({ msg, send }: { msg: FriendPanelMsg; send: Send }) {
+function ChallengeDialog({ t: all, msg, send }: { t: Texts; msg: FriendPanelMsg; send: Send }) {
+  const t = all.challenge;
   const d = msg.dialog;
   const friend = msg.friends.find(f => f.id === d?.peer);
   if (!d || !friend || d.step === 'fighting' || d.step === 'starting') return null;
@@ -445,24 +427,24 @@ function ChallengeDialog({ msg, send }: { msg: FriendPanelMsg; send: Send }) {
     <Dialog title={friend.name} onEscape={close}>
       {d.reason && <p role="status">{d.reason}</p>}
       <div className="actions">
-        <button onClick={close}>Cancelar</button>
-        <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>Combate</button>
+        <button onClick={close}>{all.cancel}</button>
+        <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>{t.battle}</button>
       </div>
     </Dialog>
   );
   if (!friend.challenge) return null;
-  if (!('options' in d)) return <Options key={friend.id} friend={friend} limits={friend.challenge} send={send} close={close} />;
+  if (!('options' in d)) return <Options key={friend.id} t={all} friend={friend} limits={friend.challenge} send={send} close={close} />;
   const { wager, exp, double } = d.options;
   const incoming = d.step === 'incoming';
   const answer = (yes: boolean) => send({ t: 'challenge-answer', token: d.token, yes });
   return (
-    <Dialog title={incoming ? `${friend.name} quiere combatir` : `Esperando a ${friend.name}`} onEscape={incoming ? () => answer(false) : close}>
-      <p>{[wager ? 'Por ' + amount(wager) : 'Sin apuesta', exp ? 'Con EXP' : 'Sin EXP', double ? 'Combate doble' : 'Combate individual'].join(' · ')}</p>
+    <Dialog title={incoming ? t.incoming(friend.name) : t.outgoing(friend.name)} onEscape={incoming ? () => answer(false) : close}>
+      <p>{[wager ? t.forMoney(t.money(wager)) : t.noWager, exp ? t.withExp : t.withoutExp, double ? t.double : t.single].join(' · ')}</p>
       <div className="actions">
         {incoming ? <>
-          <button onClick={() => answer(false)}>Rechazar</button>
-          <button className="primary" onClick={() => answer(true)}>Aceptar</button>
-        </> : <button onClick={close}>Cancelar reto</button>}
+          <button onClick={() => answer(false)}>{all.decline}</button>
+          <button className="primary" onClick={() => answer(true)}>{all.accept}</button>
+        </> : <button onClick={close}>{t.withdraw}</button>}
       </div>
     </Dialog>
   );

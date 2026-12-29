@@ -43,7 +43,8 @@ const host = new EngineHost({
   plugins,
   post: (m) => posted.push(m),
   readRom: async (path) => new Uint8Array(readFileSync(path)),
-  romReader: romFile,
+  romFile,
+  locale: 'es',
   now: () => now,
   schedule: () => () => {}, // el bucle se mueve aquí, a mano
   coreVersion: emulator.coreVersion(),

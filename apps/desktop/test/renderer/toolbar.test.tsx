@@ -10,6 +10,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
   const onChange = vi.fn();
   const focusGame = vi.fn();
   const all: ToolbarProps = {
+    locale: 'es',
     game: { label: 'SoulSilver', path: 'F:/juego.nds', savedAt: Date.now() - 5 * 60_000, keepsSound: true },
     home: null,
     onPick: vi.fn(),

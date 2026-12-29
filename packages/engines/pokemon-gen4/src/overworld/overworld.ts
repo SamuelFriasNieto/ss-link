@@ -10,6 +10,7 @@ import { GameCaller, project, type Vec } from '@ss-link/system-nds';
 import type { Interaction } from './interaction';
 import { isHarmlessScript } from './script';
 import type { SurfMount } from './surf-mount';
+import { texts } from '../texts';
 
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 
@@ -25,12 +26,15 @@ const STEPS: Record<ActorPace, [number, number, number]> = {
   run: [ORDER.run, ORDER.step4, ORDER.step2],
   bike: [ORDER.step8, ORDER.step4, ORDER.step2],
   surf: [ORDER.step8, ORDER.step4, ORDER.step2],
+  // En los juegos de este motor no los hay.
+  skate: [ORDER.run, ORDER.step4, ORDER.step2],
+  ride: [ORDER.run, ORDER.step4, ORDER.step2],
 };
 /** Más lejos de su sitio que esto, se le pone allí directamente. */
 const MAX_BEHIND = 3;
 
 /**
- * Los números de nuestros personajes: ninguno del juego los usa. Uno por amigo (del 232 al 238, los de LinkCable) y, siete
+ * Los números de nuestros personajes: ninguno del juego los usa. Uno por amigo (del 232 al 238) y, siete
  * más allá, uno para su Pokémon que sigue (del 239 al 245, ADR 0049).
  */
 const FIRST_ID = 232;
@@ -118,11 +122,12 @@ export interface OverworldParts {
 }
 
 /** `data`: los datos del programa en marcha. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports'>, data: MapProgram, { shared, calls, monLook, talk, surf }: OverworldParts = {}): Overworld & OnScreen {
+export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, data: MapProgram, { shared, calls, monLook, talk, surf }: OverworldParts = {}): Overworld & OnScreen {
+  const t = texts[ctx.locale];
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) {
-    return { self: () => unavailable('No hay memoria del juego'), show: () => [], where: () => ({ self: null, friends: new Map() }) };
+    return { self: () => unavailable(t.noMemory), show: () => [], where: () => ({ self: null, friends: new Map() }) };
   }
 
   const caller = calls ?? new GameCaller(memory, region, data);
@@ -172,8 +177,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports'>, data: MapPro
   return {
     self() {
       const f = watch.read();
-      if (watch.unknown()) return unavailable('Esta versión del juego no se reconoce');
-      if (!watch.code()) return unavailable('El juego aún está arrancando');
+      if (watch.unknown()) return unavailable(t.unknownVersion);
+      if (!watch.code()) return unavailable(t.starting);
       if (!f) {
         landing ||= hiddenLast;
         return 'away';

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import * as dp from '../games/dp/difficulty';
 import * as hgss from '../games/hgss/difficulty';
 import * as pt from '../games/pt/difficulty';
-import { bossSources, extras } from './difficulty';
+import { bossSources, extras as extrasOf, MAX_SPECIES } from '@ss-link/family-pokemon';
 import type { TrainerTeam } from './trainers';
 
+const extras = (...args: Parameters<typeof extrasOf> extends [...infer A, unknown] ? A : never) => extrasOf(...args, (species) => species <= MAX_SPECIES);
 const sources = bossSources(hgss);
 
 it('recorre el círculo desde cada chica kimono y respeta el límite por entrenador', () => {

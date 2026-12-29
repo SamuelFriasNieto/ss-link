@@ -29,6 +29,7 @@ function setup(program: Program = dataFor('heart-gold')) {
   const state = { field: { at: FIELD, map: 7, busy: false } as { at: number; map: number; busy: boolean } | null, unknown: false, writes: 0, rom: new Map<number, Uint8Array>() };
   const repel = () =>
     new GameRepel(program as never, {
+      locale: 'es',
       read: (address, length) => view.bytes(address, length),
       write(address, bytes) {
         state.writes++;

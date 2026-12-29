@@ -8,6 +8,7 @@ import { blockAt } from '../save-block';
 import { createStory } from '../story/story';
 import { storyTables } from '../story/tables';
 import { FakeGame } from './fake-game';
+import { texts } from '../texts';
 
 const POINTER = 0x021c0994;
 export const BLOCK = 0x02270000;
@@ -27,7 +28,7 @@ export const trainerFlag = (n: number) => 1360 + n;
 
 /** Pone en marcha la historia de ese programa, con el jugador en `map`. Pide relojes de mentira. */
 export function sinnohStory(program: Program, layout: Layout, { map, version }: { map: number; version: number }) {
-  const tables = storyTables(program);
+  const tables = storyTables(program, texts.es);
   if (!tables || !hasMap(program) || !hasStory(program)) throw new Error('Faltan los datos o las tablas de la historia');
   const PROFILE = BLOCK + layout.profile;
   const VARS = BLOCK + layout.vars;
@@ -59,7 +60,7 @@ export function sinnohStory(program: Program, layout: Layout, { map, version }: 
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   ports.set(EMULATOR, { saveRam: () => new Uint8Array(0x80000) } as Partial<Emulator> as Emulator);
-  const story: Story = createStory({ ports, memory: () => game.memory.read('main') }, blockAt(POINTER), program, tables, watchField(game.memory, 'main', program));
+  const story: Story = createStory({ locale: 'es', ports, memory: () => game.memory.read('main') }, blockAt(POINTER, texts.es), program, tables, watchField(game.memory, 'main', program));
   // Unos fotogramas, para que el motor encuentre el mapa del juego.
   for (let i = 0; i < 3; i++) {
     story.run();

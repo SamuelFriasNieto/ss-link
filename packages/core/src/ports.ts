@@ -32,11 +32,18 @@ export interface VideoFrame {
 /** Estado de los mandos: `buttons` es una máscara de bits (bit = id del botón libretro). */
 export interface InputState {
   buttons: number;
+  /** De -0x7fff a 0x7fff en cada eje, sobre la imagen entera; a la derecha y abajo, positivo. */
   pointer: { x: number; y: number; pressed: boolean };
+  /** El joystick de la consola (`SystemPlugin.stick`), con el mismo rango y sentido que `pointer`. Sin él, está suelto (ADR 0076). */
+  stick?: { x: number; y: number };
 }
 
 export interface Emulator {
-  load(rom: Uint8Array, path: string): AvInfo;
+  /**
+   * Arranca el juego. `rom`: sus bytes, si hay que darle una copia con cambios (`RomPatch`). Con null, el emulador lee el
+   * archivo de `path` por su cuenta: así la app no tiene que leer entera una ROM de 2 GB (ADR 0072).
+   */
+  load(rom: Uint8Array | null, path: string): AvInfo;
   /**
    * Avanza un fotograma. Con `draw` a false, su imagen no se va a ver (el juego va acelerado): el juego avanza exactamente
    * igual, y quien emula puede ahorrarse prepararla y no avisar a `onVideo`. Es una ayuda para ir más rápido, no una
@@ -75,26 +82,28 @@ export interface Memory {
   regions(): MemoryRegion[];
   /**
    * Copia actual de una región, o null si no existe o no hay juego cargado. Con `part`, solo ese trozo, con las mismas
-   * direcciones; null si no cabe entero en la región. Copiar una región entera cuesta: quien lea en cada fotograma, que
-   * pida solo lo que necesita (ADR 0028). Puede ser la misma copia para varios lectores: no se modifica.
+   * direcciones; null si no cabe entero en la región o si el juego no usa alguna parte. En una consola con la memoria en
+   * zonas sueltas, la región entera es siempre null (ADR 0074). Copiar una región entera cuesta: quien lea en cada
+   * fotograma, que pida solo lo que necesita (ADR 0028). Puede ser la misma copia para varios lectores: no se modifica.
    */
   read(region: string, part?: MemoryPart): MemoryView | null;
   /**
-   * Escribe en la memoria de la consola. False, sin escribir nada, si no hay juego cargado o si no cabe entero en la
-   * región. No sirve para cambiar código que el juego ya haya ejecutado: el emulador puede tener una copia (ADR 0021).
+   * Escribe en la memoria de la consola. False, sin escribir nada, si no hay juego cargado, si no cabe entero en la
+   * región o si el juego no usa alguna parte (ADR 0074). No sirve para cambiar código que el juego ya haya ejecutado: el emulador puede tener una copia (ADR 0021).
    * Para eso está `writeCode`.
    */
   write(region: string, address: number, bytes: Uint8Array): boolean;
   /**
    * Escribe código, y el juego ejecuta el nuevo aunque ya hubiera ejecutado el de antes (ADR 0037). Todos los trozos o
-   * ninguno: false, con la memoria como estaba, si alguno no cabe o si el emulador no puede ahora. Para el juego unas
+   * ninguno: false, con la memoria como estaba, si alguno no cabe o si el emulador no puede (ahora, o nunca). Para el juego unas
    * décimas de segundo como mucho: nunca en cada fotograma.
    */
   writeCode(region: string, pieces: readonly MemoryPiece[]): boolean;
   /**
-   * Guarda este momento del juego, en la memoria del PC, y devuelve cómo volver a él (ADR 0039). Null si ahora no se
+   * Guarda este momento del juego, en la memoria del PC, y devuelve cómo volver a él (ADR 0039). Null si no se
    * puede. `back` deja el juego como estaba, y false, sin cambiar nada, si ya no se puede. No es un estado de guardado:
-   * no sale de aquí, y es para deshacer algo que se ha empezado y no puede acabar.
+   * no sale de aquí, y es para deshacer algo que se ha empezado y no puede acabar. Puede parar el juego cerca de un segundo, y en la
+   * 3DS no deshace una partida guardada entre medias (ADR 0074).
    */
   checkpoint(): { back(): boolean } | null;
 }
@@ -181,6 +190,15 @@ export interface Network {
  */
 export interface RomReader {
   read(offset: number, length: number): Promise<Uint8Array>;
+}
+
+/**
+ * El archivo de una ROM, para identificarla sin cargarla entera (ADR 0072). La huella la calcula quien lo lee: Web Crypto,
+ * lo único que hay en todas las plataformas, no admite trozos.
+ */
+export interface RomFile extends RomReader {
+  /** SHA-1 del archivo entero, en hexadecimal y minúsculas. Lo recorre todo: con 2 GB tarda segundos. */
+  sha1(): Promise<string>;
 }
 
 export const EMULATOR = defineKey<Emulator>('core.emulator');

@@ -1,0 +1,31 @@
+# Apunta cada día en PostHog cuántas veces se ha descargado el instalador (docs/estadisticas.md). GitHub solo guarda el
+# total, así que el día que no se apunta se suma al siguiente. Sin el secreto POSTHOG_KEY no envía nada.
+name: Estadísticas
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # de madrugada: cuenta para el día anterior. No en punto, que es cuando GitHub más se retrasa
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  downloads:
+    name: Descargas del instalador
+    if: github.repository == 'SamuelFriasNieto/ss-link'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - run: node tools/stats/downloads.mjs
+        env:
+          POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}

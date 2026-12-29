@@ -1,4 +1,4 @@
-import { CapabilityRegistry, type CoreEvents, EventBus, PortRegistry, type SessionContext, STORAGE, type Storage, UI_BRIDGE, type UiBridge, unavailable } from '@ss-link/core';
+import { CapabilityRegistry, type CoreEvents, EventBus, type Locale, PortRegistry, type SessionContext, STORAGE, type Storage, UI_BRIDGE, type UiBridge, unavailable } from '@ss-link/core';
 import { INSTANT_TEXT, type InstantText } from '@ss-link/family-pokemon';
 import { expect, test } from 'vitest';
 import { INSTANT_TEXT_KEY, instantTextLogic } from './index';
@@ -6,7 +6,7 @@ import { INSTANT_TEXT_KEY, instantTextLogic } from './index';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
 
-function start({ saved, engine = true, broken = false }: { saved?: Uint8Array; engine?: boolean; broken?: boolean } = {}) {
+function start({ saved, engine = true, broken = false, locale = 'es' }: { locale?: Locale; saved?: Uint8Array; engine?: boolean; broken?: boolean } = {}) {
   const posted: unknown[] = [];
   const asked: boolean[] = [];
   const stored = new Map<string, Uint8Array>(saved ? [[INSTANT_TEXT_KEY, saved]] : []);
@@ -27,7 +27,7 @@ function start({ saved, engine = true, broken = false }: { saved?: Uint8Array; e
   const capabilities = new CapabilityRegistry();
   if (engine) capabilities.provide(INSTANT_TEXT, { apply: (on) => (asked.push(on), answer) }, 'engine');
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = { locale, rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
   const plugin = instantTextLogic.activate(ctx);
   return { posted, asked, stored, plugin, send: (m: unknown) => hear(m), frame: () => events.emit('frame', 1), answers: (a: typeof answer) => (answer = a) };
 }
@@ -98,4 +98,10 @@ test('no hace caso a mensajes que no conoce, y al cerrar deja de pedirlo', async
   if (s.plugin) s.plugin.dispose();
   s.frame();
   expect(s.asked).toEqual([]);
+});
+
+test('en inglés, el motivo sale en inglés', () => {
+  const s = start({ engine: false, locale: 'en' });
+  s.send({ t: 'get' });
+  expect(s.posted.at(-1)).toEqual({ on: false, reason: "This game doesn't support instant text" });
 });

@@ -5,7 +5,7 @@
 
 ## Contexto
 
-Cada juego tiene varias versiones (idiomas, revisiones, hacks). LinkCable no escribe código por versión: las identifica por huella y aplica datos.
+Cada juego tiene varias versiones (idiomas, revisiones, hacks). Escribir código para cada una no escala: basta con identificarlas por huella y aplicar datos.
 
 ## Decisión
 

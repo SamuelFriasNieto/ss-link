@@ -1,6 +1,7 @@
 // La página en marcha: dos ventanas que bajan con quien lee, los momentos de cada capítulo, los emotes y la luz. Va encima de la
 // página quieta sin cambiar lo que se lee, y si algo falla se quita y queda la quieta.
 import { setUpCards } from '../cards';
+import { texts } from '../texts';
 import { Clips } from './clips';
 import { curtain, type Frame, flightRect, HERO_CROP, type Place, placeWindows, readScroll } from './layout';
 import { Light } from './light';
@@ -244,7 +245,7 @@ export function startLive(): void {
     replying = window.setTimeout(() => {
       if (!running || !paired() || (stopped && !asked)) return;
       send('ana', REPLIES[emote]);
-      if (asked) $('#reply').textContent = `Ana contesta: ${buttonOf(REPLIES[emote]).title}`;
+      if (asked) $('#reply').textContent = texts().replies(buttonOf(REPLIES[emote]).title);
     }, 1250);
   }
   function greetAsked(emote: EmoteId): void {

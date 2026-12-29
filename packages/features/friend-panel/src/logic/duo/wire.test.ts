@@ -170,12 +170,14 @@ describe('la pareja cuenta lo que le queda por delante (ADR 0057)', () => {
 
   test('una lista vacía es como no decirlo', () => {
     expect(parseBattleMsg({ ...ready, ahead: [] })).toEqual(ready);
+    const six = { ...ready, ahead: ['a', 'b', 'c', 'd', 'e', 'f'] };
+    expect(parseBattleMsg(six)).toEqual(six);
   });
 
   test.each([
     ['que no es una lista', { ...ready, ahead: 'league-koga' }],
     ['con un rival que no cuadra', { ...ready, ahead: ['league-koga', '../liga'] }],
-    ['con más de cinco', { ...ready, ahead: ['a', 'b', 'c', 'd', 'e', 'f'] }],
+    ['con más de seis', { ...ready, ahead: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }],
   ])('una lista %s se descarta entera', (_what, msg) => {
     expect(parseBattleMsg(msg)).toBeNull();
   });

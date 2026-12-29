@@ -3,6 +3,7 @@ import type { Overlay } from '@ss-link/system-nds';
 import { beforeEach, expect, test } from 'vitest';
 import { findText, GameInstantText } from './instant-text';
 import { FakeMemory } from './test/fake-memory';
+import { texts } from './texts';
 
 const BASE = 0x02004000;
 const COUNT_AT = 0x100;
@@ -30,7 +31,7 @@ beforeEach(() => {
   game.put(rom.base, rom.code);
 });
 const open = async (code: () => Promise<Overlay | null> = async () => rom) => {
-  const text = new GameInstantText({ memory: game.memory, region: 'main', code });
+  const text = new GameInstantText({ texts: texts.es, memory: game.memory, region: 'main', code });
   text.apply(false);
   for (let i = 0; i < 4; i++) await Promise.resolve();
   return text;

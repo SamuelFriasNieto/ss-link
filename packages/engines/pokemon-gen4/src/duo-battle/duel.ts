@@ -5,7 +5,7 @@ import { patches } from '../patterns';
 import { type DuoProgram, hasWildDuo, type WildDuoProgram } from '../game';
 import { type Memory, type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import { playerScreens, type ScreenPatch } from './player-screens';
-import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
+import { type PlayerBattle, type BattleResult, parseWirePokemon, toWire, fromWire, extras, decodePartyPk4, decodeText4, monOrigin, type DuoBattle, type DuoSettings, type DuoChallenge, type DuoIntro, type DuoMove, type DuoOutcome, type DuoPacket, type DuoPhase, type PartyMon } from '@ss-link/family-pokemon';
 import { CALLER_SIZE, CodeFinder, freeMemory, type GameCaller, inRam, type Overlay } from '@ss-link/system-nds';
 import { CODE_PART } from '../overworld/game-code';
 import type { FieldWatch } from '../overworld/field-watch';
@@ -17,13 +17,13 @@ import { MAX_MONEY, prizeFor } from './prize';
 import { type Move, Relief } from './relief';
 import { BLOCK_SIZE, BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, FOUND, GAIN, isOurs, MAX_ARGS, MAX_MISSED, MON, PARTY, PHASE, type Program, MAX_CATCHES, MAX_THROWS, OV, REPLACED_FUNCTIONS, STAMP_AT, TASK, TEAM, TICK_PRIORITY, TRAINER_SIZE, TYPE } from './program';
 import { StandIn } from './stand-in';
-import { extras } from './difficulty';
 import { spareFor, type TrainerTeam } from './trainers';
 import { secondWild, type Wild, type WildSlots } from './wild';
 import { aheadOf, seatOf } from './league';
 import type { DuoTables } from './tables';
 import { flagsAt } from '../story/story';
 import { type GamePacket, isSafe, PACKET, readOut, takeIn } from './wire';
+import type { Texts } from '../texts';
 
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 /** El monte de memoria que el juego usa para la conexión, dentro de cuál y su tamaño; y el del mapa. */
@@ -68,11 +68,14 @@ const CHECK_MS = 1000;
 const JOIN_MS = 60_000;
 /** Cuánto puede tardar el juego en hacer algo que se le pide con el combate parado. */
 const CALL_MS = 10_000;
+/** Cuánto se espera a que el equipo se lea entero: el juego suele tener a uno a medio descifrar en uno de cada dos fotogramas. */
+const READ_MS = 1000;
 
 export interface DuelDeps {
   /** Los números de su programa y sus tablas. */
   program: DuoProgram;
   tables: DuoTables;
+  texts: Texts;
   memory: Memory;
   region: string;
   watch: FieldWatch;
@@ -231,7 +234,7 @@ export class Duel implements DuoBattle {
       const free = this.screens && this.started && save && fighters && !this.script && this.phase() === 'idle'
         && field?.busy === false && this.box('phase') === PHASE.idle;
       return { rules: this.deps.program.rules, format: 'pk4', money: save ? this.u32(save.profile + this.deps.program.profile.money) : 0,
-        fighters, busy: underground ? 'No se puede combatir en el Subsuelo' : free ? null : 'No se puede combatir ahora' };
+        fighters, busy: underground ? this.deps.texts.underground : free ? null : this.deps.texts.battleBusy };
     },
     reserve: () => {
       if (this.player.status().busy) return null;
@@ -380,6 +383,7 @@ export class Duel implements DuoBattle {
     this.w32(this.program.missed, 0);
     this.writeGains();
     yield* this.call(this.program.settle, []);
+    yield* this.readable();
     if (this.check()) this.leveled();
     this.settleContest(result);
   }
@@ -408,6 +412,7 @@ export class Duel implements DuoBattle {
     const save = this.deps.save();
     if (!save || !this.before) throw new GaveUp();
     if (!this.gains && !this.matches(save.party, this.before.party)) this.write(save.party, this.before.party);
+    yield* this.readable();
     if (this.check() && this.gains) this.leveled();
     this.settleContest(this.contest!.forced?.result ?? (result === 1 ? 'won' : result === LOST ? 'lost' : 'draw'));
   }
@@ -430,11 +435,11 @@ export class Duel implements DuoBattle {
   }
 
   available(): true | Unavailable {
-    if (this.missing) return unavailable('Esta versión del juego no permite los combates en pareja');
-    if (this.yields === 'none') return unavailable('No se pueden leer los datos de combate de la ROM');
-    if (!this.deps.save()) return unavailable('Todavía no hay partida');
-    if (this.accompanied()) return unavailable('No se puede combatir en pareja mientras alguien te acompaña');
-    if (this.able().length === 0) return unavailable('No te queda ningún Pokémon que pueda luchar');
+    if (this.missing) return unavailable(this.deps.texts.noDuo);
+    if (this.yields === 'none') return unavailable(this.deps.texts.noBattleData);
+    if (!this.deps.save()) return unavailable(this.deps.texts.noSave);
+    if (this.accompanied()) return unavailable(this.deps.texts.accompanied);
+    if (this.able().length === 0) return unavailable(this.deps.texts.noneAble);
     return true;
   }
 
@@ -1270,6 +1275,8 @@ export class Duel implements DuoBattle {
       this.chores.push(() => this.settleBag(bag, refunds, owed));
       caught = mine.flatMap((raw) => decodePartyPk4(raw)?.nickname ?? []);
     }
+    this.wayBack = null; // el combate ya cuenta: aunque el otro se vaya, no se deshace
+    yield* this.readable();
     const intact = this.check();
     const levels = intact ? this.leveled() : [];
     const exp = intact ? this.earned() : [];
@@ -1393,6 +1400,12 @@ export class Duel implements DuoBattle {
     }
   }
 
+  /** Espera a leer a todo el equipo: de uno a medio descifrar no se sabría ni que ha subido ni qué movimiento le falta. */
+  private *readable(): Script {
+    const limit = this.now() + READ_MS;
+    while (this.partyMons().includes(null) && this.now() < limit) yield;
+  }
+
   /** Los que han subido de nivel, y los movimientos para los que no tenían hueco. */
   private leveled(): DuoOutcome['levels'] {
     const now = this.partyMons();
@@ -1433,9 +1446,10 @@ export class Duel implements DuoBattle {
 
   private *teach(pid: number, move: number, instead: number): Script {
     const save = this.deps.save();
-    const slot = this.partyMons().findIndex((m) => m?.pid === pid);
-    if (!save || slot < 0) return;
-    const at = save.party + PARTY.mons + slot * PARTY.mon;
+    if (!save) return;
+    // Por el PID, que no va cifrado: el juego puede tenerlo a medio descifrar, y no aprendería el movimiento.
+    const at = Array.from({ length: Math.min(this.u32(save.party + PARTY.count), PARTY.max) }, (_, i) => save.party + PARTY.mons + i * PARTY.mon).find((a) => this.u32(a) === pid);
+    if (at === undefined) return;
     // Los PP extra del que olvida no son del nuevo. En Diamante, `setMove` no los quita, y los contaría en los PP.
     this.w32(this.program!.slots, 0);
     yield* this.call(this.ready().fn.setMon, [at, MON.firstPpUp + instead, this.program!.slots]);
@@ -1530,7 +1544,7 @@ export class Duel implements DuoBattle {
     if (!this.previous || !sources?.has(id)) return;
     let count = this.u32(party + PARTY.count);
     if (count !== this.teams[id]?.mons.length) return;
-    for (const { species, level } of extras(sources, this.teams, this.previous, id, difficulty, capacity)) {
+    for (const { species, level } of extras(sources, this.teams, this.previous, id, difficulty, capacity, (species) => species >= 1 && species <= MAX_SPECIES)) {
       if (count >= capacity || level < 1 || level > 100) throw new GaveUp();
       const at = party + PARTY.mons + count * PARTY.mon;
       // IV de 15 en las seis estadísticas y personalidad estable para cada hueco.

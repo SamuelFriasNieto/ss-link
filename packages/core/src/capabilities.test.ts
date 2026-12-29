@@ -25,7 +25,7 @@ describe('CapabilityRegistry', () => {
   test('sin nadie que la ofrezca, no está disponible y dice por qué', () => {
     const got = new CapabilityRegistry().get(defineKey('x'));
     expect(isUnavailable(got)).toBe(true);
-    expect(isUnavailable(got) && got.reason).toBe('Ningún plugin ofrece x');
+    expect(isUnavailable(got) && got.reason).toBe('No se puede en este juego');
   });
 
   test('un "no disponible" del motor no tapa la implementación genérica de la familia', () => {

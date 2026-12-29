@@ -8,6 +8,10 @@ bios/
 .superpowers/
 melonDS DS/
 *.nds
+*.3ds
+*.cci
+*.cxi
+*.cia
 *.sav
 *.sav.bak
 *.dsv

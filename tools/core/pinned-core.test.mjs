@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { CORE, ensureCore, sha256, TAR } from './pinned-core.mjs';
+import { CORE, CORES, ensureCore, sha256, TAR } from './pinned-core.mjs';
 
 let tmp;
 beforeEach(() => (tmp = mkdtempSync(join(tmpdir(), 'sslink-core-'))));
@@ -79,19 +79,25 @@ test('un zip que no trae el archivo esperado se rechaza sin tocar lo que había'
   expect(readFileSync(join(cores(), 'nucleo.dll'), 'utf8')).toBe('el de antes');
 });
 
-test('la ficha apunta a una versión concreta, nunca a «la última»', () => {
-  // La etiqueta de la release: v<versión> en la oficial, core-<versión> en la propia (ADR 0032).
-  expect([`/download/v${CORE.version}/`, `/download/core-${CORE.version}/`].some((part) => CORE.url.includes(part))).toBe(true);
-  expect(CORE.url).not.toMatch(/latest|nightly/);
-  expect(CORE.files['melondsds_libretro.dll'].sha256).toMatch(/^[0-9a-f]{64}$/);
+test('hay un núcleo por consola, sin archivos que se pisen, y CORE es el de DS', () => {
+  expect(CORES.map((core) => Object.keys(core.files)[0])).toEqual(['melondsds_libretro.dll', 'azahar_libretro.dll']);
+  expect(CORES[0]).toBe(CORE);
+  const names = CORES.flatMap((core) => Object.keys(core.files));
+  expect(new Set(names).size).toBe(names.length); // comparten carpeta: ninguno pisa a otro
   expect(existsSync(TAR) || process.platform !== 'win32').toBe(true);
 });
 
-test('si el núcleo fijado es el propio, el aviso de licencias apunta a su release y no a la del oficial (ADR 0032)', () => {
-  expect(CORE.source).toEqual(expect.any(String));
-  if (CORE.version.includes('-sslink')) {
-    expect(CORE.source).toContain(`/releases/tag/core-${CORE.version}`);
-    expect(CORE.url).toContain(`/releases/download/core-${CORE.version}/`);
-    expect(CORE.source).not.toMatch(/sin modificar/i);
+test.each(CORES)('la ficha de $name apunta a una versión concreta, nunca a «la última»', (core) => {
+  expect(core.url).toContain(`/releases/download/${core.tag}/`);
+  expect(core.tag).toContain(core.version);
+  expect(core.url).not.toMatch(/latest|nightly/);
+  for (const hash of [core.zipSha256, ...Object.values(core.files).map((f) => f.sha256)]) expect(hash).toMatch(/^[0-9a-f]{64}$/);
+});
+
+test.each(CORES)('si $name es el nuestro, el aviso de licencias apunta a su release y no a la del oficial (ADR 0032)', (core) => {
+  expect(core.source).toEqual(expect.any(String));
+  if (core.version.includes('-sslink')) {
+    expect(core.source).toContain(`/releases/tag/${core.tag}`);
+    expect(core.source).not.toMatch(/sin modificar/i);
   }
 });

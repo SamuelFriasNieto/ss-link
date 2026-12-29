@@ -99,7 +99,7 @@ describe('GAME_TEXT', () => {
     const capabilities = new CapabilityRegistry();
     const ports = new PortRegistry();
     if (reader) ports.set(ROM, reader);
-    const active = gen5Engine.activate({ rom: identity, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
+    const active = gen5Engine.activate({ rom: identity, match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
     return { text: capabilities.get(GAME_TEXT), active, capabilities };
   };
 
