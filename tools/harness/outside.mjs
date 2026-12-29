@@ -105,12 +105,14 @@ function realRepository() {
       return { name, dir: posix.dirname(f), deps: Object.keys({ ...dependencies, ...devDependencies }) };
     });
   const reads = [];
+  const sources = [];
   for (const file of new Set(files.filter((f) => CODE.test(f)))) {
     const owner = packages.find(({ dir }) => file.startsWith(`${dir}/`));
     const source = owner && read(file);
+    if (source) sources.push({ package: owner.name, file, source });
     if (source) for (const ref of outsideRefs(source, file, owner.dir)) if (!ref.loose || existsSync(join(ROOT, ref.path))) reads.push({ package: owner.name, file, ...ref });
   }
-  return { packages, reads, turbo: JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8')) };
+  return { packages, reads, sources, turbo: JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8')) };
 }
 
 /** Lo que una tarea lee sin que la caché lo sepa: `<paquete>#<tarea>: <archivo> lee <ruta>`. */
@@ -141,5 +143,19 @@ export function undeclaredReads({ packages, reads, turbo } = realRepository()) {
       if (inside.length && path !== '.' && inside.every((p) => seen.has(p.name))) continue;
       if (!declared.some((d) => path === d || path.startsWith(`${d}/`))) missing.push(`${name}#${task}: ${file} lee ${path}`);
     }
+  return missing;
+}
+
+/**
+ * Las variables `SSLINK_*` que lee un paquete y que su tarea `test` no declara. Turborepo las quita, también si la tarea no se
+ * guarda, y el test que depende de una se saltaría en silencio. `tools` no cuenta: son órdenes que se lanzan sin Turborepo.
+ */
+export function undeclaredVariables({ sources, turbo } = realRepository()) {
+  const missing = [];
+  for (const { package: name, file, source } of sources) {
+    if (name === '@ss-link/tools') continue;
+    const { env = [] } = turbo.tasks[`${name}#test`] ?? turbo.tasks.test;
+    for (const [, variable] of source.matchAll(/process\.env(?:\.|\[['"])(SSLINK_\w+)/g)) if (!env.includes(variable)) missing.push(`${name}#test: ${file} lee ${variable}`);
+  }
   return missing;
 }

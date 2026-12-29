@@ -45,6 +45,7 @@ function strayFiles(git, { committed = false } = {}) {
  */
 function checks(deps, names) {
   for (const name of names) {
+    deps.say(`Comprobando ${name}…`);
     const r = deps.run(`pnpm ${name}`);
     if (!r.ok) return { ok: false, name, output: tail(r.output) };
   }
@@ -94,7 +95,10 @@ function reviewedUpTo(deps, dir, report) {
   return from;
 }
 
-/** ¿Puede publicarse `tree` en la rama `branch`? Revisión de lo acumulado desde la última revisión (ADR 0034). */
+/**
+ * ¿Puede publicarse `tree` en la rama `branch`? Revisión de lo acumulado desde la última revisión (ADR 0034). `known`: la
+ * rechazan los informes que ya hay, pasen o no las comprobaciones.
+ */
 function review(deps, branch, base, tree) {
   const folder = branchFolder(branch);
   const dir = join(deps.reviewsRoot, folder);
@@ -104,6 +108,7 @@ function review(deps, branch, base, tree) {
   if (own?.blocking) {
     return {
       exit: 2,
+      known: true,
       message: `El revisor encontró hallazgos críticos o importantes en este estado (${reportPath}). Arréglalos, cada uno con un test que primero falle, haz commit y vuelve a hacer el push.`,
     };
   }
@@ -120,6 +125,7 @@ function review(deps, branch, base, tree) {
   if (fixes && consecutiveBlockingRounds(dir) >= MAX_ROUNDS) {
     return {
       exit: 2,
+      known: true,
       message: [
         `Hace falta revisión (${reason}), pero ya van ${MAX_ROUNDS} rondas con hallazgos en la rama ${branch}. Para y explícale la situación al colaborador humano; no sigas arreglando por tu cuenta.`,
         `Decide el humano. Para aceptar los hallazgos pendientes (y que el siguiente cambio siga el criterio normal), edita el último informe de .claude/reviews/${folder}/: pon "blocking: false" y añade una nota "Decisión humana: <qué se acepta y por qué>". Para revisar la rama entera desde cero, borra esa carpeta.`,
@@ -150,7 +156,7 @@ export function parsePushes(stdin) {
  * @param {'commit'|'push'} mode
  * @param {{ agent?: boolean, pushes?: { ref: string, sha: string }[] }} input  agent: lo hace Claude Code;
  *   pushes: ref remota y commit que se publican
- * @param {{ git: (args: string[]) => string, run: (cmd: string) => { ok: boolean, output: string }, reviewsRoot: string }} deps
+ * @param {{ git: (args: string[]) => string, run: (cmd: string) => { ok: boolean, output: string }, reviewsRoot: string, say: (text: string) => void }} deps
  * @returns {{ exit: 0 | 2, message: string }}
  */
 export function runGate(mode, input, deps) {
@@ -161,14 +167,15 @@ export function runGate(mode, input, deps) {
         .filter(({ ref, sha }) => ref?.startsWith('refs/heads/') && sha && !/^0+$/.test(sha))
         .map(({ ref, sha }) => ({ name: ref.slice('refs/heads/'.length), sha, tree: deps.git(['rev-parse', `${sha}^{tree}`]).trim() }));
       if (!branches.length) return { exit: 0, message: '' };
-      const checked = checkPushed(deps, input.agent, branches);
       // una persona publica sin revisión
-      if (checked.exit !== 0 || !input.agent) return checked;
-      for (const { name, sha, tree } of branches) {
-        const r = review(deps, name, resolveBase(deps.git, sha), tree);
-        if (r.exit !== 0) return r;
-      }
-      return checked;
+      const reviews = input.agent ? branches.map(({ name, sha, tree }) => review(deps, name, resolveBase(deps.git, sha), tree)) : [];
+      const refuse = ({ exit, message }) => ({ exit, message });
+      const known = reviews.find((r) => r.known);
+      if (known) return refuse(known);
+      const checked = checkPushed(deps, input.agent, branches);
+      if (checked.exit !== 0) return checked;
+      const pending = reviews.find((r) => r.exit !== 0);
+      return pending ? refuse(pending) : checked;
     }
 
     // Las comprobaciones se ejecutan sobre los archivos del disco, pero el commit guarda el índice: si no coinciden,
@@ -208,7 +215,7 @@ export function realRun(cwd) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mode = process.argv[2] === 'push' ? 'push' : 'commit';
   const root = realGit(process.cwd())(['rev-parse', '--show-toplevel']).trim();
-  const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews') };
+  const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews'), say: (text) => process.stderr.write(`${text}\n`) };
   let pushes;
   const input = {
     agent: process.env.CLAUDECODE === '1',

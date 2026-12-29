@@ -160,7 +160,7 @@ Las ROMs y las partidas son las mismas que usa `pnpm ready` (docs/herramientas.m
 
 ## 8. Publica, revisión y PR
 
-1. `git push -u origin <tipo>/issue-<n>`: la puerta pasa todas las comprobaciones y después dice si hace falta revisión. Cuando hayan pasado, lanza `pnpm ready` en segundo plano. Si pide revisión, lanza a la vez el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
+1. `git push -u origin <tipo>/issue-<n>`: la puerta pasa todas las comprobaciones y después dice si hace falta revisión. Cuando hayan pasado, lanza `pnpm ready` en segundo plano. Si pide revisión, lanza a la vez el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y a que acabe `pnpm ready`, y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
 2. Con hallazgos críticos o importantes, arréglalos con un test que primero falle, haz commit y repite el push. **Tras dos rondas con hallazgos, para y explícaselo al propietario**: decide él (`CLAUDE.md`, paso 6 del flujo).
 3. Cuando `pnpm ready` haya acabado bien, abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en inglés y en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
    - en «What changes and why», `Closes #<n>`;

@@ -69,7 +69,8 @@ function deps({ checksFail = false, changes = [], between = {}, reports = [], ot
     ran.push(cmd);
     return checksFail && /typecheck/.test(cmd) ? { ok: false, output: 'error TS2322: Type string is not assignable to type number' } : { ok: true, output: '' };
   };
-  return { git, run, reviewsRoot, ran };
+  const said = [];
+  return { git, run, reviewsRoot, ran, say: (text) => said.push(text), said };
 }
 
 const agent = { agent: true };
@@ -194,6 +195,26 @@ describe('push: las comprobaciones, antes que la revisión', () => {
     expect(warned.exit).toBe(0);
     expect(warned.message).toMatch(/Aviso[\s\S]*feat\/x/);
     expect(d.ran).toEqual([]);
+  });
+
+  test('un rechazo que ya se sabe no paga las comprobaciones: informe con hallazgos para este árbol, o rondas agotadas', () => {
+    const blocked = [{ tree: TREE, base: BASE, round: 1, blocking: true }];
+    const spent = [{ tree: 'T1', base: BASE, round: 1, blocking: true }, { tree: 'T2', base: 'T1', round: 2, blocking: true }];
+    for (const reports of [blocked, spent]) {
+      const d = deps({ changes: big, reports });
+      expect(runGate('push', push(), d).exit).toBe(2);
+      expect(d.ran).toEqual([]);
+    }
+    // pedir una revisión, en cambio, va después de comprobar
+    const d = deps({ changes: big });
+    expect(runGate('push', push(), d).message).toMatch(/revisor/);
+    expect(d.ran).toEqual(ALL);
+  });
+
+  test('dice qué está comprobando, para que el push no parezca colgado', () => {
+    const d = deps({ changes: readme3 });
+    runGate('push', byHuman, d);
+    expect(d.said).toEqual(['Comprobando lint…', 'Comprobando typecheck…', 'Comprobando test…', 'Comprobando build…']);
   });
 
   test('borrar una rama o publicar una etiqueta no comprueba nada', () => {

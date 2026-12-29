@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { outsidePaths, undeclaredReads } from './outside.mjs';
-import { turboEnv } from './turbo.mjs';
+import { outsidePaths, undeclaredReads, undeclaredVariables } from './outside.mjs';
+import { outdatedInstall, turboEnv } from './turbo.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -88,6 +88,24 @@ test('una tarea con inputs propios sigue mirando los archivos del paquete', () =
 test('las variables que leen los tests les llegan: Turborepo quita las que no están declaradas', () => {
   const { tasks } = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8'));
   expect(tasks['@ss-link/adapter-libretro-desktop#test'].env).toEqual(['SSLINK_3DS_PROGRAM', 'SSLINK_NO_VULKAN']);
+  expect(undeclaredVariables()).toEqual([]);
+});
+
+test('una variable nueva sin declarar se nota', () => {
+  const sources = [{ package: 'web', file: 'apps/web/a.test.ts', source: "const a = process.env.SSLINK_A; const b = process.env['SSLINK_B'];" }];
+  const check = (task) => undeclaredVariables({ sources, turbo: { tasks: { test: task } } });
+  expect(check({})).toEqual(['web#test: apps/web/a.test.ts lee SSLINK_A', 'web#test: apps/web/a.test.ts lee SSLINK_B']);
+  expect(check({ env: ['SSLINK_A', 'SSLINK_B'] })).toEqual([]);
+});
+
+test('con el lockfile cambiado y sin instalar no se comprueba nada: daría por buenas las dependencias viejas', () => {
+  const files = { 'pnpm-lock.yaml': 'a\r\nb\n', 'node_modules/.pnpm/lock.yaml': 'a\nb\n' };
+  const read = (path) => files[path];
+  expect(outdatedInstall(read)).toBe(false);
+  files['pnpm-lock.yaml'] = 'a\nc\n';
+  expect(outdatedInstall(read)).toBe(true);
+  delete files['node_modules/.pnpm/lock.yaml'];
+  expect(outdatedInstall(read)).toBe(true);
 });
 
 test('PowerShell recibe su caché de módulos: sin ella, en la CI cada llamada tarda más de un minuto', () => {
