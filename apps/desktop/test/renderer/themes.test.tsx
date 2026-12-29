@@ -65,13 +65,40 @@ describe('los colores (style.css)', () => {
 
   test('alto contraste alcanza al menos 7:1 en textos principales y fondos, y 3:1 en bordes', () => {
     const c = colors('high-contrast');
-    for (const name of ['--text', '--muted', '--disabled']) {
+    for (const name of ['--text', '--muted', '--disabled', '--warn', '--iv', '--me', '--up', '--down', '--error-text', '--note-text', '--accent', '--nurse']) {
       for (const bg of ['--bg', '--panel', '--well']) expect(contrast(c[name], c[bg]), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(7);
     }
     for (const bg of ['--bg', '--panel', '--well', '--control']) {
       expect(contrast(c['--border'], c[bg]), `borde sobre ${bg}`).toBeGreaterThanOrEqual(3);
     }
     expect(contrast(c['--text'], c['--picked']), 'texto seleccionado').toBeGreaterThanOrEqual(7);
+    expect(contrast(c['--track'] ?? c['--bg'], c['--panel']), 'fondo de las barras').toBeGreaterThanOrEqual(3);
+    for (const hp of ['--hp-good', '--hp-low', '--hp-danger', '--iv']) expect(contrast(c[hp], c['--track'] ?? c['--bg']), `${hp} sobre la barra`).toBeGreaterThanOrEqual(3);
+  });
+
+  describe('alto contraste no depende del fondo, que es negro en todas partes', () => {
+    /** Las reglas que solo valen con este tema, sin la de sus colores. */
+    const rules = css
+      .split('}')
+      .map((rule) => rule.split('{'))
+      .filter(([selector, body]) => body && /\[data-theme='high-contrast'\] /.test(selector));
+    const withRule = (part: string, style: RegExp) => rules.some(([selector, body]) => selector.includes(part) && style.test(body));
+
+    test.each(['.modal', '.popover', '#side section', '.mon-card', '.home-panel', '.update', '.error', "[role='alert']", '.choices label', '.mon-fields label'])('%s tiene borde', (part) => {
+      expect(withRule(part, /border: 1px solid var\(--border\)/)).toBe(true);
+    });
+
+    test('ningún :is() lleva un pseudoelemento: el navegador lo descartaría sin avisar', () => {
+      for (const [selector] of rules) expect(selector).not.toMatch(/:is\([^{]*::[^{]*\)/);
+    });
+
+    test.each([':disabled', "[aria-disabled='true']"])('lo que no se puede usar (%s) no se ve igual que lo demás', (part) => {
+      expect(withRule(part, /border-style: dashed/)).toBe(true);
+    });
+
+    test('se ve qué pestaña de la ficha está elegida', () => {
+      expect(withRule(".mon-card-tabs button[aria-pressed='true']", /box-shadow: inset .*var\(--accent\)/)).toBe(true);
+    });
   });
 
   test('el nombre de cada tipo de movimiento se lee sobre su color', () => {

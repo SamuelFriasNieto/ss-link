@@ -214,6 +214,7 @@
   --note-bg: #000000;
   --note-text: #ffffff;
   --picked: #003880;
+  --track: #5e5e5e;
   --ball-red: #ff6666;
   --ball-white: #ffffff;
   --nurse: #ff66cc;
@@ -223,12 +224,46 @@
   --hp-danger: #ff9999;
 }
 
-[data-theme='high-contrast'] :is(button, input:not([type='radio'], [type='checkbox']), select, .modal) {
+/* Aquí todos los fondos son negros: lo que en los demás temas separa el fondo, en este lo separa un borde. */
+[data-theme='high-contrast'] :is(button, input:not([type='radio'], [type='checkbox']), select, .modal, .popover, .mon-card,
+  .home-panel, .update, .error, [role='alert'], .choices label, .mon-fields label),
+[data-theme='high-contrast'] #side section:not(section section) {
   border: 1px solid var(--border);
 }
 
+/* Estos botones no tienen fondo: el borde va en la línea entera de la persona y en la carátula, no pegado al texto. */
+[data-theme='high-contrast'] :is(button.person-name, .shelf button) {
+  border: 0;
+}
+
+[data-theme='high-contrast'] button.person-name::after,
+[data-theme='high-contrast'] .game-cover {
+  border: 1px solid var(--border);
+}
+
+/* Lo que no se puede usar se lee igual de bien, así que se distingue por el borde. */
+[data-theme='high-contrast'] :is(button, input, select):disabled,
+[data-theme='high-contrast'] button[aria-disabled='true'] {
+  border-style: dashed;
+}
+
+[data-theme='high-contrast'] .settings input[type='checkbox']:disabled {
+  outline: 1px dashed var(--border);
+  outline-offset: 2px;
+  opacity: 1;
+}
+
+[data-theme='high-contrast'] .heal-button[aria-disabled='true'] .heal-mark {
+  opacity: 1;
+}
+
+/* Un píxel menos, el del borde: ahí todo cabe justo. */
+[data-theme='high-contrast'] :is(.toolbar, .menu) > button {
+  padding: 0 8px;
+}
+
 [data-theme='high-contrast'] :is(.slots button[aria-pressed='true'], .mini-mon.active,
-  [role='tab'][aria-selected='true'], .mon-fields label:has(:checked),
+  [role='tab'][aria-selected='true'], .mon-fields label:has(:checked), .mon-card-tabs button[aria-pressed='true'],
   .choices label:has(:checked), .rom-option[aria-pressed='true']) {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
