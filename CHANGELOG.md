@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.13.0...v0.14.0) (2026-12-29)
+
+
+### Features
+
+* **desktop:** report bugs on Discord from the app and the website ([#501](https://github.com/SamuelFriasNieto/ss-link/issues/501)) ([b97e0eb](https://github.com/SamuelFriasNieto/ss-link/commit/b97e0eb3a66e6ec150d18885a6acf7d1af85b39c))
+
 ## [0.13.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.12.0...v0.13.0) (2026-12-28)
 
 
