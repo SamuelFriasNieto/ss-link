@@ -1,4 +1,4 @@
-// La GBA con el núcleo de verdad (ADR 0074 y 0080): su memoria, el código que se cambia en marcha volver atrás, los estados
+// La GBA con el núcleo de verdad (ADR 0074 y 0080): su memoria, el código que se cambia en marcha, volver atrás, los estados
 // y la hora. Archivo aparte: cada uno corre en su proceso, y el núcleo solo carga una ROM (ADR 0005).
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
