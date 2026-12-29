@@ -160,6 +160,7 @@ export const en: Texts = {
     speedKeys: 'Keys , and .',
     time: 'Time in the game',
     timeHint: 'Changes the time, not the date',
+    clockSetInGame: "Some games count from the time you set on their own clock: if it wasn't the real time, it won't match.",
     yourClock: 'Your clock',
     times: { morning: 'Morning', day: 'Day', evening: 'Evening', night: 'Night' },
     volume: 'Volume',

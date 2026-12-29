@@ -109,6 +109,8 @@ export interface SystemPlugin {
   stick?: boolean;
   /** No tiene botones X e Y: la app no los enseña ni los manda. Algún emulador los usa para otra cosa, como el turbo. */
   withoutXY?: boolean;
+  /** Sus juegos cuentan desde la hora que el jugador pone dentro de ellos, no desde la del reloj de la consola: la app lo avisa (ADR 0026). */
+  clockSetInGame?: boolean;
   /**
    * Null si no es una ROM de esta consola. Si lo es pero no se puede jugar (está cifrada), falla con un mensaje para el
    * jugador, en el idioma `locale`: aún no hay sesión de la que leerlo (ADR 0074 y 0075). Lee solo los bytes de la cabecera: el archivo puede ocupar 2 GB (ADR 0072).

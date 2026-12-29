@@ -324,6 +324,7 @@ export class EngineHost {
         screens: system?.screens ?? [],
         stick: system?.stick ?? false,
         withoutXY: system?.withoutXY ?? false,
+        clockSetInGame: system?.clockSetInGame ?? false,
         canWiden: this.wideView !== null,
         resolution: this.deps.resolution ? this.deps.resolution() : { wanted: 1, shown: 1 },
         savedAt,

@@ -54,6 +54,7 @@ export const sessionOf = (over: Partial<Session> = {}): Session => ({
   screens: DS,
   stick: false,
   withoutXY: false,
+  clockSetInGame: false,
   canWiden: false,
   resolution: { wanted: 1, shown: 1 },
   savedAt: null,

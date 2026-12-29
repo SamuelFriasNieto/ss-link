@@ -171,6 +171,7 @@ export const es = {
     speedKeys: 'Teclas , y .',
     time: 'Hora del juego',
     timeHint: 'Cambia la hora, no la fecha',
+    clockSetInGame: 'Algunos juegos cuentan desde la hora que pusiste en su reloj: si no era la real, no coincidirá.',
     yourClock: 'La de tu reloj',
     times: { morning: 'Mañana', day: 'Día', evening: 'Tarde', night: 'Noche' },
     volume: 'Volumen',

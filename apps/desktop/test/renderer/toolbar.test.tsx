@@ -11,7 +11,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
   const focusGame = vi.fn();
   const all: ToolbarProps = {
     locale: 'es',
-    game: { label: 'SoulSilver', path: 'F:/juego.nds', savedAt: Date.now() - 5 * 60_000, keepsSound: true },
+    game: { label: 'SoulSilver', path: 'F:/juego.nds', savedAt: Date.now() - 5 * 60_000, keepsSound: true, clockSetInGame: false },
     home: null,
     onPick: vi.fn(),
     settings: { ...DEFAULTS, ...settings },
@@ -66,7 +66,7 @@ describe('Toolbar: los iconos', () => {
   });
 
   test('si nunca se ha guardado, lo dice', () => {
-    show({ game: { label: 'SoulSilver', path: 'x', savedAt: null, keepsSound: true } });
+    show({ game: { label: 'SoulSilver', path: 'x', savedAt: null, keepsSound: true, clockSetInGame: false } });
     openOptions();
     expect(screen.getByText('Sin guardar')).toBeTruthy();
   });
@@ -159,7 +159,7 @@ describe('Toolbar: sonido', () => {
   });
 
   test('si el juego no lo permite, la casilla sale quitada y desactivada, con el motivo', () => {
-    show({ game: { label: 'Otro', path: 'x', savedAt: null, keepsSound: false } });
+    show({ game: { label: 'Otro', path: 'x', savedAt: null, keepsSound: false, clockSetInGame: false } });
     openOptions();
     const normal = screen.getByLabelText('Música y efectos a 1×') as HTMLInputElement;
     expect(normal.disabled).toBe(true);

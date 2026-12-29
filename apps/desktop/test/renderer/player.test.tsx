@@ -267,6 +267,16 @@ describe('pantallas', () => {
     expect(canvases().map((c) => [c.width, c.height])).toEqual([[400, 240], [320, 240]]);
   });
 
+  test('si el reloj se pone dentro del juego, Opciones avisa de que la hora puede no coincidir; si no, no', async () => {
+    await playing(sessionOf({ clockSetInGame: true }));
+    openOptions();
+    expect(screen.getByText(/la hora que pusiste en su reloj/)).toBeTruthy();
+    cleanup();
+    await playing(sessionOf({}));
+    openOptions();
+    expect(screen.queryByText(/la hora que pusiste en su reloj/)).toBeNull();
+  });
+
   test('a una consola sin X ni Y no le llegan', async () => {
     const e = await playing(sessionOf({ withoutXY: true }));
     press('KeyS');
