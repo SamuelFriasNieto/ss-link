@@ -109,7 +109,7 @@ export interface SystemPlugin {
   stick?: boolean;
   /** No tiene botones X e Y: la app no los enseña ni los manda. Algún emulador los usa para otra cosa, como el turbo. */
   withoutXY?: boolean;
-  /** Sus juegos cuentan desde la hora que el jugador pone dentro de ellos, no desde la del reloj de la consola: la app lo avisa (ADR 0026). */
+  /** Algunos de sus juegos cuentan desde la hora que el jugador pone dentro de ellos, no desde la del reloj de la consola: la app lo avisa (ADR 0026). */
   clockSetInGame?: boolean;
   /**
    * Null si no es una ROM de esta consola. Si lo es pero no se puede jugar (está cifrada), falla con un mensaje para el

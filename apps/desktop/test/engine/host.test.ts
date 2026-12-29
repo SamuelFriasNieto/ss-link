@@ -196,6 +196,12 @@ describe('EngineHost', () => {
     expect(posted.find((m) => m.t === 'session')).toMatchObject({ screens: [{ y: 0, touch: false }, { y: 192, touch: true }], stick: false, withoutXY: false, clockSetInGame: false });
   });
 
+  test('la sesión dice si los juegos de la consola pueden contar desde su propia hora', async () => {
+    const { host, posted } = setup({ system: { clockSetInGame: true } });
+    await host.handle({ t: 'load', romPath: PATH });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({ clockSetInGame: true });
+  });
+
   test('la sesión dice qué resolución se ha pedido y cuál hay, vista con el juego ya cargado (ADR 0070)', async () => {
     const t: ReturnType<typeof setup> = setup({ resolution: () => ({ wanted: 2, shown: t.emulator.rom ? 2 : 1 }) });
     await t.host.handle({ t: 'load', romPath: PATH });

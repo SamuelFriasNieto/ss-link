@@ -99,7 +99,7 @@ export type FromEngine =
       stick: boolean;
       /** La consola no tiene X ni Y. */
       withoutXY: boolean;
-      /** El juego cuenta desde la hora que el jugador pone dentro de él (ADR 0026). */
+      /** Algunos juegos de la consola cuentan desde la hora que el jugador pone dentro de ellos (ADR 0026). */
       clockSetInGame: boolean;
       canWiden: boolean;
       resolution: { wanted: number; shown: number } | null;

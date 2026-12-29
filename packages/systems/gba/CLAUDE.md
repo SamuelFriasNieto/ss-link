@@ -3,7 +3,7 @@
 Sistema Game Boy Advance (capa `system`, solo depende de `@ss-link/core`).
 
 - `gbaSystem`: extensión `.gba`, una pantalla de 240×160, sin táctil, joystick ni botones X e Y (`withoutXY`): mGBA usa esos dos como turbo de A y de B, así que la app no se los manda. La cabecera tiene que llevar `0x96` en `0xB2`: así una ROM de otra cosa con esa extensión da null.
-- `clockSetInGame`: Esmeralda cuenta desde la hora que el jugador pone en su habitación, y la app avisa de ello en Opciones (ADR 0026).
+- `clockSetInGame`: algunos juegos cuentan desde la hora que el jugador pone dentro de ellos, y la app avisa de ello en Opciones (ADR 0026).
 - **Una sola región, `main`, con huecos** (ADR 0074), de `0x02000000` a `0x0A000000`: 256 KB de RAM en `0x02000000`, 32 KB en `0x03000000` y la ROM desde `0x08000000`. Pide siempre un trozo: la región entera es null, y uno que se salga de una zona, también.
 - **El código está en la ROM y se cambia ahí**, con `writeCode`. Los estados guardados no llevan la ROM: al cargar uno, la RAM vuelve atrás y lo cambiado en la ROM se queda. `checkpoint` sí deshace las dos.
 - **No hay memoria hasta el primer fotograma**: mGBA monta entonces la consola. Antes, todo es null.
