@@ -67,7 +67,7 @@ En la columna de la derecha del juego sale cada persona, con dónde está y su e
 
 - **Seguir**: una flecha encima del juego te lleva hasta ella.
 - **Retar**: [combatís uno contra otro](#combate-contra-un-amigo).
-- **Emparejar**: [hacéis la historia juntos](#haced-la-historia-juntos).
+- **Historia en pareja**: [hacéis la historia juntos](#haced-la-historia-juntos).
 
 Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 
@@ -95,7 +95,9 @@ Mientras estás en un menú, una conversación o un combate, puede que tus amigo
 
 ## Haced la historia juntos
 
-Pulsa a un amigo en la sala y luego **Emparejar**. Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
+Pulsa a un amigo en la sala y luego **Historia en pareja**. La app os explica a los dos lo que se comparte antes de empezar. Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
+
+Para veros en el mapa no hace falta: basta con estar en la misma sala.
 
 Desde ese momento:
 

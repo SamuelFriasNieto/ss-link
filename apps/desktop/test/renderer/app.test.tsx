@@ -271,7 +271,7 @@ test('al pulsar a un amigo sale su equipo y lo que se puede hacer con él; «Seg
   fireEvent.click(screen.getByRole('button', { name: 'Ana' }));
   onMap(); // lo que contesta la lógica al montarse el botón
   expect(screen.getByText('BAYLEEF')).toBeTruthy();
-  for (const name of ['Retar', 'Seguir a Ana', 'Emparejar']) expect(screen.getByRole('button', { name })).toBeTruthy();
+  for (const name of ['Retar', 'Seguir a Ana', 'Historia en pareja']) expect(screen.getByRole('button', { name })).toBeTruthy();
 });
 
 test('en la sala, tras pulsar algo con el ratón el teclado vuelve al juego, salvo si se ha abierto un diálogo', async () => {

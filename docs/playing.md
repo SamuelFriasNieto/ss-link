@@ -67,7 +67,7 @@ In the column to the right of the game you'll see each person, with where they a
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
-- **Partner up**: you [play the story together](#play-the-story-together).
+- **Story together**: you [play the story together](#play-the-story-together).
 
 The chat is below. It works whatever game each of you is playing.
 
@@ -95,7 +95,9 @@ While you're in a menu, a conversation or a battle, friends may disappear for a 
 
 ## Play the story together
 
-Click a friend in the room and then **Partner up**. If they accept, you are partners in those two saves, and the app remembers it for next time.
+Click a friend in the room and then **Story together**. The app tells you both what is shared before you start. If they accept, you are partners in those two saves, and the app remembers it for next time.
+
+You don't need this to see each other on the map: being in the same room is enough.
 
 From then on:
 

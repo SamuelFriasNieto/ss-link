@@ -35,7 +35,7 @@ export const es = {
 
   /** La historia en pareja. */
   duo: {
-    ask: 'Emparejar',
+    ask: 'Historia en pareja',
     end: 'Deshacer pareja',
     waiting: (name: string) => `Esperando a que ${name} conteste…`,
     tag: 'tu pareja',
@@ -44,11 +44,20 @@ export const es = {
     otherGeneration: 'juega a otra generación',
     notInRoom: 'no está en la sala',
     goTo: (place: string) => `Para seguir la historia, entra en ${place} y vuelve a salir.`,
+    /** Antes de pedirlo. Lo que se comparte (`shares`) lo leen los dos. */
+    asking: {
+      title: (name: string) => `¿Hacer la historia en pareja con ${name}?`,
+      yes: 'Pedírselo',
+    },
     asked: {
       title: '¿Hacer la historia en pareja?',
       who: (name: string) => `${name} quiere hacer la historia contigo en esta partida.`,
+    },
+    shares: {
       bosses: 'Lo que gane cada uno contra un jefe contará en la partida del otro.',
       trainers: 'Los entrenadores que venza cada uno contarán en la partida del otro.',
+      forGood: 'No se puede deshacer: lo que recibas se queda en tu partida cuando guardes, aunque luego deshagáis la pareja.',
+      map: 'Para veros en el mapa no hace falta: basta con estar en la misma sala.',
     },
     ending: {
       title: (name: string) => `¿Deshacer la pareja con ${name}?`,

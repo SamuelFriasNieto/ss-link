@@ -30,7 +30,7 @@ export const en: Texts = {
   },
 
   duo: {
-    ask: 'Partner up',
+    ask: 'Story together',
     end: 'End partnership',
     waiting: (name) => `Waiting for ${name} to answer…`,
     tag: 'your partner',
@@ -39,11 +39,19 @@ export const en: Texts = {
     otherGeneration: 'playing another generation',
     notInRoom: 'not in the room',
     goTo: (place) => `To continue the story, go into ${place} and come back out.`,
+    asking: {
+      title: (name) => `Play the story together with ${name}?`,
+      yes: 'Ask',
+    },
     asked: {
       title: 'Play the story together?',
       who: (name) => `${name} wants to play the story with you in this save.`,
+    },
+    shares: {
       bosses: "What each of you wins from a boss will count in the other's save.",
       trainers: "The Trainers each of you beats will count in the other's save.",
+      forGood: "This can't be undone: what you receive stays in your save once you save the game, even if you end the partnership later.",
+      map: "You don't need this to see each other on the map: being in the same room is enough.",
     },
     ending: {
       title: (name) => `End your partnership with ${name}?`,
