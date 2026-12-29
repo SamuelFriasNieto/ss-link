@@ -96,8 +96,8 @@ describe('los colores (style.css)', () => {
       expect(withRule(part, /border-style: dashed/)).toBe(true);
     });
 
-    test('se ve qué pestaña de la ficha está elegida', () => {
-      expect(withRule(".mon-card-tabs button[aria-pressed='true']", /box-shadow: inset .*var\(--accent\)/)).toBe(true);
+    test.each([".mon-card-tabs button[aria-pressed='true']", '.wild-mon[data-pinned]', '.wild-species[data-pinned]'])('se ve cuál está elegido: %s', (part) => {
+      expect(withRule(part, /box-shadow: inset .*var\(--accent\)/)).toBe(true);
     });
   });
 

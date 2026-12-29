@@ -257,6 +257,17 @@
   opacity: 1;
 }
 
+/* El borde transparente que separa la flecha se queda: el que se ve va por fuera. */
+[data-theme='high-contrast'] select:not(:disabled) {
+  border-color: transparent;
+  border-right-width: 8px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+[data-theme='high-contrast'] #side .room-code {
+  padding: 5px 8px;
+}
+
 /* Un píxel menos, el del borde: ahí todo cabe justo. */
 [data-theme='high-contrast'] :is(.toolbar, .menu) > button {
   padding: 0 8px;
@@ -264,7 +275,8 @@
 
 [data-theme='high-contrast'] :is(.slots button[aria-pressed='true'], .mini-mon.active,
   [role='tab'][aria-selected='true'], .mon-fields label:has(:checked), .mon-card-tabs button[aria-pressed='true'],
-  .choices label:has(:checked), .rom-option[aria-pressed='true']) {
+  .choices label:has(:checked), .rom-option[aria-pressed='true'],
+  .wild-mon[data-pinned], .wild-species[data-pinned]) {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
