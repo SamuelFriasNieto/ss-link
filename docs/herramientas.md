@@ -146,6 +146,8 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **Correrlo todo de verdad**: `pnpm test --force`.
 - **Un solo paquete, sin caché**: `pnpm --filter <paquete> test`, como siempre.
 - **Un test nuevo lee algo de fuera de su paquete** (un documento, un núcleo, otro paquete que no está en sus dependencias): decláralo en `turbo.json`, en los `inputs` de esa tarea (`$TURBO_ROOT$/docs/**`) o, si es otro paquete, en su `dependsOn` (`@ss-link/desktop#transit`). Si falta, el test de `tools/harness/turbo.test.mjs` dice cuál. Los `inputs` no deben abarcar un `node_modules`: la caché no acertaría nunca.
+- **Un test nuevo lee una variable de entorno**: decláralo en el `env` de esa tarea. Turborepo no pasa las que no conoce.
+- **Dos descuidos que la caché no ve**: cambiar `pnpm-lock.yaml` sin hacer `pnpm install`, y editar archivos mientras corren las comprobaciones. En los dos se puede dar por bueno algo que no se ha probado; con `--force` se vuelve a probar, y la CI lo corre siempre entero.
 
 ## Comprobar Pokémon X e Y
 

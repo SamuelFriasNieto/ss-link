@@ -80,6 +80,16 @@ test('ninguna tarea que depende de otros paquetes se guarda sin seguirlos', () =
   for (const [name, task] of Object.entries(tasks)) if (task.cache !== false) expect(task.dependsOn, name).toContain(name === 'transit' ? '^transit' : 'transit');
 });
 
+test('una tarea con inputs propios sigue mirando los archivos del paquete', () => {
+  const { tasks } = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8'));
+  for (const [name, { inputs }] of Object.entries(tasks)) if (inputs) expect(inputs, name).toContain('$TURBO_DEFAULT$');
+});
+
+test('las variables que leen los tests les llegan: Turborepo quita las que no están declaradas', () => {
+  const { tasks } = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8'));
+  expect(tasks['@ss-link/adapter-libretro-desktop#test'].env).toEqual(['SSLINK_3DS_PROGRAM', 'SSLINK_NO_VULKAN']);
+});
+
 test('Turborepo va sin telemetría y sin compartir la caché entre versiones de Node', () => {
   const env = turboEnv({ PATH: 'x' });
   expect(env).toMatchObject({ PATH: 'x', TURBO_TELEMETRY_DISABLED: '1' });
