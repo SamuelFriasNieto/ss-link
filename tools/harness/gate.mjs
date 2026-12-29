@@ -1,7 +1,7 @@
 // Puerta del harness (ADR 0034).
-//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build
-//   node tools/harness/gate.mjs push       ← pre-push de git: con Claude Code (CLAUDECODE=1) exige la revisión de lo
-//                                            que se publica; con una persona, no hace nada
+//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lo rápido, lint y tipos
+//   node tools/harness/gate.mjs push       ← pre-push de git: comprueba lint, tipos, tests y build y, con Claude Code
+//                                            (CLAUDECODE=1), exige la revisión de lo que se publica
 // Vive en los ganchos de git porque son el único punto que ve el índice real y lo que de verdad se publica (también
 // con `git add -A && git commit`, `commit -a` o órdenes lanzadas desde PowerShell).
 import { execSync } from 'node:child_process';
@@ -31,10 +31,11 @@ const CHECKED = /\.(m?[jt]sx?|c[jt]s|json|ya?ml|css|html)$/i;
 /**
  * Archivos del disco que no van en el commit y que las comprobaciones verían: versionados modificados sin añadir, y
  * nuevos sin añadir (no ignorados) de código o configuración. Un repositorio anidado (worktree) sale con `/` y no cuenta.
+ * Con `committed` se compara con el último commit, no con el índice: al publicar, lo añadido tampoco va.
  */
-function strayFiles(git) {
+function strayFiles(git, { committed = false } = {}) {
   const untracked = lines(git(['ls-files', '--others', '--exclude-standard'])).filter((f) => !f.endsWith('/') && CHECKED.test(f));
-  return [...lines(git(['diff', '--name-only'])), ...untracked];
+  return [...lines(git(['diff', '--name-only', ...(committed ? ['HEAD'] : [])])), ...untracked];
 }
 
 /**
@@ -42,12 +43,38 @@ function strayFiles(git) {
  * salta lo que ya pasó con los mismos archivos (ADR 0004). Un filtro de paquetes afectados puede no encontrar ninguno y dar por
  * bueno lo que no ha mirado, como hacía el de pnpm en los worktrees de dentro del repositorio.
  */
-function checks(deps) {
-  for (const name of ['lint', 'typecheck', 'test', 'build']) {
+function checks(deps, names) {
+  for (const name of names) {
     const r = deps.run(`pnpm ${name}`);
     if (!r.ok) return { ok: false, name, output: tail(r.output) };
   }
   return { ok: true };
+}
+
+const QUICK = ['lint', 'typecheck'];
+// Lint y tipos otra vez: un `rebase` no pasa por el pre-commit, y con la caché tardan un segundo.
+const ALL = [...QUICK, 'test', 'build'];
+
+const unchecked = (files) => `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(files)}`;
+
+/** Las comprobaciones de lo que se publica. Corren sobre el disco, así que solo valen si el disco es lo que se publica. */
+function checkPushed(deps, agent, branches) {
+  const onDisk = deps.git(['rev-parse', 'HEAD^{tree}']).trim();
+  const elsewhere = branches.filter((b) => b.tree !== onDisk).map((b) => b.name);
+  if (elsewhere.length && agent) {
+    return { exit: 2, message: `Push bloqueado: lo que publicas en estas ramas no es lo que hay en el disco, y no se puede comprobar:\n${list(elsewhere)}\nPublica cada una desde el worktree que la tiene.` };
+  }
+  const warnings = elsewhere.length ? [`Aviso: estas ramas se publican sin comprobar, porque no son lo que hay en el disco. Lo hará la CI:\n${list(elsewhere)}`] : [];
+  if (elsewhere.length < branches.length) {
+    const stray = strayFiles(deps.git, { committed: true });
+    if (stray.length && agent) {
+      return { exit: 2, message: `Push bloqueado: hay cambios en disco que no están en el commit y las comprobaciones los verían:\n${list(stray)}\nHaz commit si van en esta rama; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer el push.` };
+    }
+    if (stray.length) warnings.push(unchecked(stray));
+    const c = checks(deps, ALL);
+    if (!c.ok) return { exit: 2, message: `Push bloqueado: falla ${c.name}. Arréglalo, haz commit y vuelve a hacer el push.\n${c.output}` };
+  }
+  return { exit: 0, message: warnings.join('\n') };
 }
 
 const AGENT = { light: 'revisor-ligero', full: 'revisor' };
@@ -129,16 +156,19 @@ export function parsePushes(stdin) {
 export function runGate(mode, input, deps) {
   try {
     if (mode === 'push') {
+      // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
+      const branches = (input.pushes ?? [])
+        .filter(({ ref, sha }) => ref?.startsWith('refs/heads/') && sha && !/^0+$/.test(sha))
+        .map(({ ref, sha }) => ({ name: ref.slice('refs/heads/'.length), sha, tree: deps.git(['rev-parse', `${sha}^{tree}`]).trim() }));
+      if (!branches.length) return { exit: 0, message: '' };
+      const checked = checkPushed(deps, input.agent, branches);
       // una persona publica sin revisión
-      if (!input.agent) return { exit: 0, message: '' };
-      for (const { ref, sha } of input.pushes ?? []) {
-        // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
-        if (!ref?.startsWith('refs/heads/') || !sha || /^0+$/.test(sha)) continue;
-        const tree = deps.git(['rev-parse', `${sha}^{tree}`]).trim();
-        const r = review(deps, ref.slice('refs/heads/'.length), resolveBase(deps.git, sha), tree);
+      if (checked.exit !== 0 || !input.agent) return checked;
+      for (const { name, sha, tree } of branches) {
+        const r = review(deps, name, resolveBase(deps.git, sha), tree);
         if (r.exit !== 0) return r;
       }
-      return { exit: 0, message: '' };
+      return checked;
     }
 
     // Las comprobaciones se ejecutan sobre los archivos del disco, pero el commit guarda el índice: si no coinciden,
@@ -150,9 +180,9 @@ export function runGate(mode, input, deps) {
         message: `Commit bloqueado: hay cambios en disco que no van en este commit y las comprobaciones los verían:\n${list(stray)}\nAñádelos (git add) si van en este commit; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer commit.`,
       };
     }
-    const warning = stray.length ? `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(stray)}` : '';
+    const warning = stray.length ? unchecked(stray) : '';
 
-    const c = checks(deps);
+    const c = checks(deps, QUICK);
     if (!c.ok) return { exit: 2, message: `Commit bloqueado: falla ${c.name}. Arréglalo y vuelve a intentarlo.\n${c.output}` };
     return { exit: 0, message: warning };
   } catch (err) {

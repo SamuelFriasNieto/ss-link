@@ -12,7 +12,7 @@ Monorepo con pnpm workspaces (`packages/*`, `apps/*`, `tools`). Los paquetes son
 
 **Turborepo** lanza `typecheck`, `test` y `build` (`turbo.json`, con `tools/harness/turbo.mjs`), y se salta los tipos y los tests que ya pasaron con los mismos archivos. pnpm sigue instalando y Vitest sigue corriendo los tests.
 
-- **Siempre se comprueba el repositorio entero.** La puerta del commit, `pnpm ready` y la CI piden lo mismo, y es la caché la que evita repetir. Antes, la puerta elegía los paquetes afectados con un filtro de pnpm que en un worktree dentro del repositorio no encontraba ninguno: solo pasaba el lint (#541).
+- **Siempre se comprueba el repositorio entero.** La puerta, `pnpm ready` y la CI miran todos los paquetes, y es la caché la que evita repetir. Antes, la puerta elegía los paquetes afectados con un filtro de pnpm que en un worktree dentro del repositorio no encontraba ninguno: solo pasaba el lint (#541).
 - **Un paquete se repite si cambia él o cualquiera de los que usa.** La tarea `transit` no ejecuta nada: solo lleva los cambios de un paquete a los que dependen de él, porque sin compilar cada paquete no hay otra cosa que los una.
 - **Lo que un paquete lee fuera de su carpeta se declara** en `turbo.json`. Un test de `tools/harness` busca esas rutas en el código y falla si falta alguna. Lee texto, así que una ruta que llega de otro archivo se le escapa.
 - **Lo que no se puede declarar bien no se guarda:** los tests de `tools` y de `apps/site`, que miran el repositorio entero, y los `build`, que tardan un segundo.

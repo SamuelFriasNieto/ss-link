@@ -80,7 +80,7 @@ describe('formatos de red', () => {
 describe('ganchos de la puerta (ADR 0034)', () => {
   const read = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 
-  test('el pre-commit comprueba y el pre-push pide la revisión', () => {
+  test('el pre-commit y el pre-push pasan por la puerta', () => {
     const hooks = read('package.json')['simple-git-hooks'];
     expect(hooks['pre-commit']).toBe('node tools/harness/gate.mjs git-hook');
     expect(hooks['pre-push']).toBe('node tools/harness/gate.mjs push');

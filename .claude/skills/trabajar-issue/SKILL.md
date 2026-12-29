@@ -149,7 +149,7 @@ Apunta lo acordado en la nota.
 
 Pon la rama al día con `main` (paso 4) y vuelve a leer lo que haya cambiado de lo que vas a tocar. Después, con TDD, como dice `CLAUDE.md`: el test, míralo fallar, lo mínimo, míralo pasar.
 
-- **Haz commit cada vez que estés en verde.** Cada commit es un punto al que se puede volver si la sesión se corta. La puerta del `pre-commit` comprueba lint, typecheck, tests y build. Si falla, arréglalo y repite el commit.
+- **Haz commit cada vez que estés en verde.** Cada commit es un punto al que se puede volver si la sesión se corta. Pasa antes los tests del paquete: la puerta del `pre-commit` solo comprueba lint y typecheck, y el resto lo pasa el push. Si falla, arréglalo y repite el commit.
 - **No publiques hasta tenerlo terminado.** Cada push no minúsculo pide una revisión, y revisar trabajo a medias es gastar cuota en balde. Los commits locales ya protegen el trabajo, porque viven en el worktree.
 
 ## 7. Pruébalo con el juego real
@@ -160,7 +160,7 @@ Las ROMs y las partidas son las mismas que usa `pnpm ready` (docs/herramientas.m
 
 ## 8. Publica, revisión y PR
 
-1. Lanza `pnpm ready` en segundo plano y, sin esperarlo, `git push -u origin <tipo>/issue-<n>`. Si la puerta pide revisión, lanza el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
+1. `git push -u origin <tipo>/issue-<n>`: la puerta pasa todas las comprobaciones y después dice si hace falta revisión. Cuando hayan pasado, lanza `pnpm ready` en segundo plano. Si pide revisión, lanza a la vez el subagente que nombra con los valores exactos `base`, `tree`, `round` y `report`, espera su informe y repite el push. Hazlo desde esta sesión: un subagente no puede lanzar otro.
 2. Con hallazgos críticos o importantes, arréglalos con un test que primero falle, haz commit y repite el push. **Tras dos rondas con hallazgos, para y explícaselo al propietario**: decide él (`CLAUDE.md`, paso 6 del flujo).
 3. Cuando `pnpm ready` haya acabado bien, abre el PR contra `main` con la plantilla (`gh pr create --base main`) y un título en inglés y en formato Conventional Commits (`feat(ámbito): …`, `fix(ámbito): …`): se une con squash y el título decide el número de la versión y la línea del changelog (ADR 0017):
    - en «What changes and why», `Closes #<n>`;
