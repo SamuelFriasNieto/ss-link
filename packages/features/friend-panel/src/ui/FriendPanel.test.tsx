@@ -218,8 +218,13 @@ describe('FriendPanel: la historia en pareja', () => {
   test('si él lo pide antes, sale su petición, y al rechazarla no vuelve la explicación', () => {
     const { send } = askPablo();
     const friends: FriendPanelMsg['friends'] = [{ ...pablo, duo: { state: 'none' } }];
+    const yes = screen.getByRole('button', { name: 'Pedírselo' });
+    yes.focus();
     send({ friends, duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    // Es otro diálogo, no el mismo con otro texto: un clic a medias en «Pedírselo» no puede acabar en «Aceptar».
+    expect(yes.isConnected).toBe(false);
+    expect(document.activeElement).toBe(screen.getByRole('dialog'));
     expect(screen.getByRole('dialog', { name: '¿Hacer la historia en pareja?' })).toBeTruthy();
     send({ friends });
     expect(screen.queryByRole('dialog')).toBeNull();

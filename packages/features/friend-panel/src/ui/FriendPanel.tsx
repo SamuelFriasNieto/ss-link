@@ -211,7 +211,7 @@ function DuoDialogs({ locale, duo, asking, ending, send, setAsking, setEnding, n
   if (asking) {
     const close = () => setAsking(null);
     return (
-      <Dialog title={t.asking.title(asking.name)} onEscape={close}>
+      <Dialog key="asking" title={t.asking.title(asking.name)} onEscape={close}>
         <Shares t={t.shares} />
         <div className="actions">
           <button type="button" onClick={close}>
