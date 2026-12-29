@@ -98,6 +98,16 @@ describe.skipIf(!existsSync(join(CORES, 'mgba_libretro.dll')))('la GBA con el nÃ
     expect(same()).toBe(true);
   });
 
+  test('los 16 bytes del reloj que otro emulador aÃ±ade a la partida entran y salen igual', () => {
+    const before = emu.saveRam()!;
+    const given = new Uint8Array(before.length + 16).map((_, i) => i * 7);
+    expect(emu.writeSaveRam(given)).toBe(true);
+    run(3);
+    expect(Buffer.from(emu.saveRam()!).equals(given)).toBe(true);
+    expect(emu.writeSaveRam(before)).toBe(true);
+    expect(emu.saveRam()!.length).toBe(before.length);
+  });
+
   test('o se escribe todo o nada', () => {
     expect(emu.writeCode('main', [{ address: LOOP, bytes: mov(4) }, { address: EWRAM + 0x3_fffe, bytes: mov(4) }])).toBe(false);
     run();

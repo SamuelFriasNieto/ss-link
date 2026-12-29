@@ -21,6 +21,7 @@
     "sound": "tsx sound/cli.ts",
     "typecheck": "tsc --noEmit",
     "states": "tsx states/cli.ts",
+    "gba-save": "tsx gba-save/cli.ts",
     "overworld": "tsx overworld/cli.ts",
     "app": "tsx app/cli.ts",
     "coop": "tsx coop/cli.ts",

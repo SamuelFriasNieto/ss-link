@@ -12,7 +12,10 @@ const [HG, PT, DP, BW] = ['IPGS', 'CPUS', 'ADAS', 'IRBS'];
 const [Y, X] = ['EK2A', 'EKJA'];
 
 /** Pokémon Esmeralda, en español y en inglés: la GBA. */
-const GBA = ['BPES:gba', 'BPEE:gba'];
+const GBA = ['BPES:gba', 'BPES:partida-gba', 'BPEE:gba', 'BPEE:partida-gba'];
+
+/** Guardar, cerrar y abrir otra vez, con el motor de la app. */
+const GBA_SAVE = ['BPES:partida-gba', 'BPEE:partida-gba'];
 
 const on = (code: string, ...names: string[]) => names.map((name) => `${code}:${name}`);
 
@@ -86,7 +89,7 @@ const RULES: Rule[] = [
   { files: /^tools\/story\//, tests: on(HG, 'story', 'saves') },
   { files: /^tools\/wild\//, tests: on(HG, 'wild') },
   { files: /^tools\/sound\//, look: LOOK.sound },
-  { files: /^(tools\/systems\.|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
+  { files: /^(tools\/systems\.|tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
   { files: /^tools\/headless\//, tests: GBA, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
 
@@ -159,7 +162,7 @@ const RULES: Rule[] = [
   { files: /^packages\/engines\/pokemon-gen6\/src\/(map-file|wild\/(special|table))\./, tests: [...on(Y, 'n3ds', 'aids-xy'), ...on(X, 'n3ds', 'aids-xy')] },
   { files: /^packages\/(systems\/3ds|engines\/pokemon-gen6|families\/pokemon\/src\/gen6)\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds')] },
   { files: /^apps\/desktop\/src\/engine\/sound/, look: LOOK.sound },
-  { files: /^apps\/desktop\/src\/engine\//, tests: on(HG, 'states'), look: LOOK.app },
+  { files: /^apps\/desktop\/src\/engine\//, tests: [...on(HG, 'states'), ...GBA_SAVE], look: LOOK.app },
   { files: /^apps\/desktop\/src\/plugins\.ts$/, tests: WIDE },
   { files: /^apps\/desktop\//, look: LOOK.app },
   { files: /^(packages|pnpm-lock\.yaml|tools)/, tests: WIDE },

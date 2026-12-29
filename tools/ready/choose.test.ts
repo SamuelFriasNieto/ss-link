@@ -99,8 +99,9 @@ describe('las pruebas que tocan', () => {
   });
 
   test('la GBA, en las dos versiones de Esmeralda y sin partida: empieza de cero', () => {
-    const both = ['BPES:gba', 'BPEE:gba'];
+    const both = ['BPES:gba', 'BPES:partida-gba', 'BPEE:gba', 'BPEE:partida-gba'];
     for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/core/mgba/source.env', 'tools/headless/plan-esmeralda.json', 'tools/systems.ts']) expect(tests(file), file).toEqual(both);
+    for (const file of ['tools/gba-save/cli.ts', 'apps/desktop/src/engine/host.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:partida-gba', 'BPEE:partida-gba']));
     for (const file of ['packages/adapters/libretro-desktop/src/libretro.ts', 'tools/core/pinned-core.mjs']) expect(tests(file), file).toEqual(expect.arrayContaining([...both, ...WIDE]));
     for (const id of both) {
       expect(systemOf(id)).toBe('gba');

@@ -6,6 +6,7 @@ import { BlockMemory, type GameMemory, MappedMemory } from './game-memory';
 import { CartridgeSave, type GameSave } from './game-save';
 import type { LibretroCore } from './libretro';
 import { mgbaMemory } from './mgba-memory';
+import { MgbaSave } from './mgba-save';
 
 /** Lo que cambia de un núcleo a otro (ADR 0074). Lo demás es libretro, igual para todos. */
 export interface CoreProfile {
@@ -48,5 +49,5 @@ export const MGBA: CoreProfile = {
   upscaling: 'none',
   clock: () => new CoreClock(msvcrtZone()),
   memory: (core, region) => new MappedMemory(core, mgbaMemory(core), region),
-  save: (core) => new CartridgeSave(core),
+  save: (core) => new MgbaSave(core),
 };
