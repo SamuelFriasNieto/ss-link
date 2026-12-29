@@ -1,5 +1,5 @@
 // Puerta del harness (ADR 0034).
-//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build de lo afectado
+//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build
 //   node tools/harness/gate.mjs push       ← pre-push de git: con Claude Code (CLAUDECODE=1) exige la revisión de lo
 //                                            que se publica; con una persona, no hace nada
 // Vive en los ganchos de git porque son el único punto que ve el índice real y lo que de verdad se publica (también
@@ -9,11 +9,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { classifyChange, maxLevel } from './classify.mjs';
-import { EMPTY_TREE, diffNumstat, realGit, resolveBase } from './git.mjs';
+import { diffNumstat, realGit, resolveBase } from './git.mjs';
 import { consecutiveBlockingRounds, latestReport, reportFor } from './reviews.mjs';
 
 const MAX_ROUNDS = 2;
-const ROOT_PACKAGE = 'ss-link';
 const TAIL_LINES = 40;
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
@@ -38,18 +37,14 @@ function strayFiles(git) {
   return [...lines(git(['diff', '--name-only'])), ...untracked];
 }
 
-/** Ejecuta las comprobaciones en orden y se para en la primera que falla. */
-function checks(deps, base, which) {
-  // El paquete raíz queda fuera: sus scripts son recursivos y lo ejecutarían todo dos veces.
-  const scope = base === EMPTY_TREE ? '-r' : `-r --filter "...[${base}]" --filter "!${ROOT_PACKAGE}"`;
-  const commands = {
-    lint: 'pnpm lint',
-    typecheck: `pnpm ${scope} --if-present run typecheck`,
-    test: `pnpm ${scope} --if-present run test`,
-    build: `pnpm ${scope} --if-present run build`,
-  };
-  for (const name of which) {
-    const r = deps.run(commands[name]);
+/**
+ * Ejecuta las comprobaciones en orden y se para en la primera que falla. Son las del repositorio entero: la caché de Turborepo se
+ * salta lo que ya pasó con los mismos archivos (ADR 0004). Un filtro de paquetes afectados puede no encontrar ninguno y dar por
+ * bueno lo que no ha mirado, como hacía el de pnpm en los worktrees de dentro del repositorio.
+ */
+function checks(deps) {
+  for (const name of ['lint', 'typecheck', 'test', 'build']) {
+    const r = deps.run(`pnpm ${name}`);
     if (!r.ok) return { ok: false, name, output: tail(r.output) };
   }
   return { ok: true };
@@ -157,7 +152,7 @@ export function runGate(mode, input, deps) {
     }
     const warning = stray.length ? `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(stray)}` : '';
 
-    const c = checks(deps, resolveBase(deps.git, 'HEAD'), ['lint', 'typecheck', 'test', 'build']);
+    const c = checks(deps);
     if (!c.ok) return { exit: 2, message: `Commit bloqueado: falla ${c.name}. Arréglalo y vuelve a intentarlo.\n${c.output}` };
     return { exit: 0, message: warning };
   } catch (err) {

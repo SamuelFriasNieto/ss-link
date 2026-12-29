@@ -79,14 +79,10 @@ describe('commit hecho por Claude Code', () => {
     expect(r.message).toMatch(/TS2322/);
   });
 
-  test('las comprobaciones son lint, typecheck, tests y build de lo afectado, sin el paquete raíz', () => {
+  test('las comprobaciones son las del repositorio entero: lo que no ha cambiado lo salta la caché, no un filtro (#541)', () => {
     const d = deps({ changes: readme3 });
     runGate('commit', agent, d);
-    expect(d.ran.join('\n')).toMatch(/lint[\s\S]*typecheck[\s\S]*test[\s\S]*build/);
-    const typecheck = d.ran.find((c) => c.includes('typecheck'));
-    expect(typecheck).toContain(`...[${BASE}]`);
-    // el paquete raíz no: sus scripts son recursivos y lo ejecutarían todo dos veces
-    expect(typecheck).toContain('--filter "!ss-link"');
+    expect(d.ran).toEqual(['pnpm lint', 'pnpm typecheck', 'pnpm test', 'pnpm build']);
   });
 
   test('un cambio grande, o de contrato, se commitea sin revisión: la revisión es al publicar la rama', () => {

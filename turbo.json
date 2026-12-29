@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/turbo/schema.json",
+  "concurrency": "4",
+  "globalDependencies": ["tsconfig.base.json"],
+  "globalEnv": ["SSLINK_RUNTIME"],
+  "globalPassThroughEnv": ["CI"],
+  "tasks": {
+    "transit": { "dependsOn": ["^transit"] },
+    "typecheck": { "dependsOn": ["transit"], "outputLogs": "errors-only" },
+    "test": { "dependsOn": ["transit"], "outputLogs": "errors-only" },
+    "build": { "cache": false, "outputLogs": "errors-only" },
+    "@ss-link/desktop#test": { "dependsOn": ["transit"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/cores/**", "$TURBO_ROOT$/tools/core/**", "$TURBO_ROOT$/LICENSE", "$TURBO_ROOT$/apps/site/src/vercel.json"], "outputLogs": "errors-only" },
+    "@ss-link/site#test": { "cache": false, "outputLogs": "errors-only" },
+    "@ss-link/adapter-libretro-desktop#test": { "dependsOn": ["transit"], "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/cores/**"], "outputLogs": "errors-only" },
+    "@ss-link/tools#typecheck": { "dependsOn": ["transit", "@ss-link/desktop#transit", "@ss-link/rooms-server#transit"], "outputLogs": "errors-only" },
+    "@ss-link/tools#test": { "cache": false, "outputLogs": "errors-only" }
+  }
+}

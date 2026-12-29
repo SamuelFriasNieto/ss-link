@@ -97,7 +97,7 @@ function runInElectron(program: (TMP: string) => string, env: Record<string, str
   try {
     return execFileSync(ELECTRON, ['-e', `require(${JSON.stringify(require.resolve('tsx/cjs'))});${program(TMP)}`], {
       env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1' },
-      cwd: ROOT,
+      cwd: join(__dirname, '..'), // el paquete que declara koffi: `-e` busca los módulos desde aquí
       encoding: 'utf8',
       timeout: 30000,
     });

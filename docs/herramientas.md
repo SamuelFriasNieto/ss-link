@@ -139,6 +139,14 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
 - Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
 
+## La caché de las comprobaciones
+
+`pnpm typecheck` y `pnpm test` se saltan los paquetes que ya pasaron con los mismos archivos (Turborepo, ADR 0004). Los resultados están en `.turbo/` del clon principal y los comparten sus worktrees; se puede borrar cuando quieras.
+
+- **Correrlo todo de verdad**: `pnpm test --force`.
+- **Un solo paquete, sin caché**: `pnpm --filter <paquete> test`, como siempre.
+- **Un test nuevo lee algo de fuera de su paquete** (un documento, un núcleo, otro paquete que no está en sus dependencias): decláralo en `turbo.json`, en los `inputs` de esa tarea (`$TURBO_ROOT$/docs/**`) o, si es otro paquete, en su `dependsOn` (`@ss-link/desktop#transit`). Si falta, el test de `tools/harness/turbo.test.mjs` dice cuál. Los `inputs` no deben abarcar un `node_modules`: la caché no acertaría nunca.
+
 ## Comprobar Pokémon X e Y
 
 `tools/n3ds` arranca el juego de 3DS sin ventana hasta el mapa y mira el equipo, la posición, los nombres y el sitio en el idioma de la partida; los salvajes del mapa y los de todos, y que los de los cubos de basura sean los de la memoria del juego; los objetos del mapa; que haya icono para todas las especies y formas; que los de tu equipo sean, píxel a píxel, los que pinta el juego en la pantalla de guardar; que se pueda volver a un estado; que se escriban datos y código, que el juego ejecute ese código y que al volver atrás no quede nada; que un salto en la pieza del mapa se reponga cuando el juego la quita y la vuelve a poner; que el juego ejecute las funciones que se le piden y consiga memoria para lo nuestro, también tras cargar un estado con ello dentro y otro sin ello; y que tras guardar y arrancar otra vez se siga en el mismo sitio. También repara una copia apuntada en una calle de Luminalia (ADR 0077) y comprueba que sigue dentro del edificio y que se sale a la calle. Tarda alrededor de medio minuto. La partida tiene que estar en el mapa, sin nadie delante.

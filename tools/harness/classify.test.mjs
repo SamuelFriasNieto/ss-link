@@ -75,6 +75,7 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
       'CLAUDE.md',
       '.oxlintrc.json',
       'tsconfig.base.json',
+      'turbo.json',
     ]) {
       const r = classifyChange([change(path, 1)]);
       expect(r.level, path).toBe('full');

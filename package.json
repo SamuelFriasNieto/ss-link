@@ -10,9 +10,9 @@
   },
   "scripts": {
     "lint": "oxlint --deny-warnings && node tools/layers/cli.mjs",
-    "typecheck": "pnpm -r --if-present run typecheck",
-    "test": "pnpm -r --if-present run test",
-    "build": "pnpm -r --if-present run build",
+    "typecheck": "node tools/harness/turbo.mjs typecheck",
+    "test": "node tools/harness/turbo.mjs test",
+    "build": "node tools/harness/turbo.mjs build",
     "ready": "pnpm -s --filter @ss-link/tools ready",
     "fetch-core": "node scripts/fetch-core.mjs",
     "prepare": "simple-git-hooks"
@@ -29,6 +29,7 @@
   "devDependencies": {
     "oxlint": "^1.100.0",
     "simple-git-hooks": "^2.14.0",
+    "turbo": "2.11.18",
     "typescript": "^7.1.2"
   },
   "simple-git-hooks": {

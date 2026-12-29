@@ -24,6 +24,10 @@ describe('el repositorio ignora lo que la puerta no debe pedir que se añada', (
     expect(ignored('tools/salida/runA-a.ram')).toBe(true);
   });
 
+  test('la caché de Turborepo', () => {
+    expect(ignored('.turbo/cache/x-meta.json')).toBe(true);
+  });
+
   test('partidas y sus copias de seguridad (nunca se versionan)', () => {
     expect(ignored('saves/juego.sav')).toBe(true);
     expect(ignored('saves/juego.sav.bak')).toBe(true);
