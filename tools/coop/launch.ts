@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 
 export const root = resolve(__dirname, '..', '..');
 const rust = join(root, 'apps', 'desktop', 'prototype-tauri', 'src-tauri');
-const exe = join(rust, 'target', 'release', `ss-link-prototype${process.platform === 'win32' ? '.exe' : ''}`);
+const exe = join(process.env.CARGO_TARGET_DIR ?? join(rust, 'target'), 'release', `ss-link-prototype${process.platform === 'win32' ? '.exe' : ''}`);
 
 export function buildApp(): void {
   console.log('Compilando la app…');
