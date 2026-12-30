@@ -46,9 +46,10 @@ const wantedLeaders = option('--lideres');
 const cases = option('--casos')?.split(',') ?? (wantedLeaders ? [] : CASES);
 const shotsDir = option('--capturas');
 const [romPath, savPath] = args.filter((a) => a !== WHERE_ONLY).map((a) => resolve(from, a));
-if (!savPath || cases.some((c) => !CASES_XY.includes(c))) {
+const inXY = !!romPath && systemFor(romPath, plugins) === n3dsSystem;
+if (!savPath || cases.some((c) => !(inXY ? CASES_XY : CASES).includes(c))) {
   console.error(
-    `Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES_XY.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`,
+    `Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${(inXY ? CASES_XY : CASES).join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`,
   );
   process.exit(1);
 }
@@ -63,9 +64,11 @@ const check = (ok: boolean, what: string) => {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 async function main() {
-  if (systemFor(romPath, plugins) === n3dsSystem) {
+  if (inXY) {
     if (args.includes(WHERE_ONLY)) return whereXY(romPath, savPath).then(() => 0);
-    const wanted = rematchXY.leaders.map((l) => l.trainer).filter((n) => wantedLeaders === 'todos' || wantedLeaders?.split(',').includes(String(n)));
+    const leaders = rematchXY.leaders.map((l) => l.trainer);
+    const wanted = wantedLeaders === 'todos' ? leaders : (wantedLeaders?.split(',').map(Number) ?? []);
+    if (wanted.some((n) => !leaders.includes(n))) throw new Error(`Los líderes de este juego son ${leaders.join(', ')}`);
     return (await rematchInXY(romPath, savPath, cases, wanted, shotsDir ? resolve(from, shotsDir) : null)) ? 0 : 1;
   }
   const rom = new Uint8Array(readFileSync(romPath));

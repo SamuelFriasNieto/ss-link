@@ -176,8 +176,9 @@ export class GameRematch implements Rematch {
   private find(): void {
     const { memory, region, version } = this.game;
     const end = this.deps.end();
-    const view = typeof end === 'number' ? readProgram(this.game, end) : null;
-    if (typeof end !== 'number' || !view?.u32(program.start)) return; // la consola aún no lo ha cargado
+    if (typeof end !== 'number' || !this.word(program.start)) return; // la consola aún no lo ha cargado
+    const view = readProgram(this.game, end);
+    if (!view) return;
     const finder = new ArmFinder(view);
     const [trainerEvent, reserve] = [finder.only(GAME.trainerEvent), controlMemory(finder)];
     this.code = trainerEvent !== null && reserve !== null ? buildRematch(trainerEvent) : null;
