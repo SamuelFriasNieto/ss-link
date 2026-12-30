@@ -27,7 +27,7 @@ say('rutas', [
   win32.basename('C:\\a\\b.dll'),
   slashes(join('a', '..', 'b', './c')),
   slashes(join('..', 'x')),
-  slashes(resolve('C:/a/b', '../c')),
+  slashes(resolve(tmpdir(), '..', 'c')),
   slashes(resolve('x')) === `${slashes(process.cwd())}/x`,
 ]);
 

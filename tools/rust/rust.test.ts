@@ -30,12 +30,19 @@ describe.skipIf(!existsSync(MOTOR))('una herramienta dentro del motor de Rust', 
     expect([node.code, rust.code]).toEqual([3, 3]);
   });
 
-  test.each(['uno', 'lanza', 'promesa', 'temporizador', 'mirada', 'turnos', 'procesos', 'mucho'])('acaba igual: %s', async (how) => {
+  test.each(['uno', 'lanza', 'promesa', 'temporizador', 'mirada', 'turnos', 'procesos'])('acaba igual: %s', async (how) => {
     const [node, rust] = await Promise.all([inNode('hijo', how), inRust('hijo', how)]);
     expect(rust.out).toBe(node.out);
     expect(rust.code).toBe(node.code);
     const said = /lanza al cargar|nadie la mira|lanza después/.exec(node.err)?.[0];
     if (said) expect(rust.err).toContain(said);
+  });
+
+  // Sin compararlo con Node: en Linux, Node pierde lo que aún no ha salido por la tubería al llamar a `process.exit`.
+  test('al acabar sale todo lo escrito', async () => {
+    const { out, code } = await inRust('hijo', 'mucho');
+    const lines = out.trimEnd().split('\n');
+    expect([lines.length, lines.at(-1)?.slice(0, 10), code]).toEqual([2000, 'línea 1999', 0]);
   });
 
   test('los mensajes de fork van y vienen, también el último', async () => {
