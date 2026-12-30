@@ -10,6 +10,8 @@ export interface Texts {
   unknownBattle: string;
   readingWild: string;
   noWild: string;
+  readingItems: string;
+  noItems: string;
   notYet: string;
 }
 
@@ -24,5 +26,7 @@ export const es: Texts = {
   unknownBattle: 'Esta clase de combate no se sabe leer',
   readingWild: 'Leyendo los salvajes del mapa',
   noWild: 'No se pueden leer los salvajes de este mapa',
+  readingItems: 'Leyendo los objetos del mapa',
+  noItems: 'No se pueden leer los objetos de este mapa',
   notYet: 'Todavía no se puede en Pokémon Esmeralda',
 };

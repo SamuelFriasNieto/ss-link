@@ -34,7 +34,7 @@ Son los juegos más nuevos en ss-link, y [aún faltan algunas cosas](playing.es.
 
 ### Pokémon Esmeralda
 
-Es el primer juego de Game Boy Advance y acaba de llegar: puedes jugar, guardar y ver los Pokémon salvajes que te rodean y el equipo de tus amigos, pero [casi todo lo que añade ss-link aún no está](playing.es.md#pokémon-esmeralda). Hemos probado el juego en español y el de Estados Unidos, en inglés.
+Es el primer juego de Game Boy Advance y acaba de llegar: puedes jugar, guardar y ver los Pokémon salvajes y los objetos que te rodean y el equipo de tus amigos, pero [casi todo lo que añade ss-link aún no está](playing.es.md#pokémon-esmeralda). Hemos probado el juego en español y el de Estados Unidos, en inglés.
 
 ### Otros juegos
 

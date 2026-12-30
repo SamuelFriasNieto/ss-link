@@ -6,19 +6,17 @@ import { isUnavailable } from '@ss-link/core';
 import { BATTLE, internalSpecies3, type PartyMon, POSITION, speciesName, WILD_ENCOUNTERS, type WildGroup } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { join } from 'node:path';
-import { emeraldPlay, emeraldWild as AT, setEmeraldTeam } from '../engines';
-import { check, openGame, ready } from './game';
-import { Player, type Tile } from './player';
+import { emeraldWild as AT, setEmeraldTeam } from '../engines';
+import { check, ready } from './game';
+import type { Tile } from './player';
+import { half, openSave } from './travel';
 
 const [ROUTE_102, ROUTE_119, GRANITE_CAVE, ALTERING_CAVE, PIKE_ROOM, PYRAMID_FLOOR] = [0x0011, 0x0022, 0x1807, 0x186a, 0x1a27, 0x1a1a];
 const [LATIOS, SEEDOT, FEEBAS] = [381, 273, 349];
 const TEAM: PartyMon[] = [partyMon({ pid: 0x222, species: 260, nickname: 'PRUEBA', level: 60, hp: 400, maxHp: 400 })];
 /** El lado de una casilla desde el que se mira. */
 const SIDES = [['UP', 0, 1], ['DOWN', 0, -1], ['LEFT', 1, 0], ['RIGHT', -1, 0]] as const;
-const half = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
 
 interface Case {
   map: number;
@@ -62,36 +60,12 @@ const ENOUGH = 3;
 
 async function meet(name: string, romPath: string, outDir: string): Promise<void> {
   const { map, door, at: entrance, method, meetings, must, spot, save, here } = CASES[name];
-  const game = await openGame(romPath, outDir);
+  const { game, player, view, u32, write, inSave, arrive, go } = await openSave(romPath, outDir, 'hierba.sav');
   const { emu } = game;
-  emu.writeSaveRam(new Uint8Array(readFileSync(join(outDir, 'hierba.sav'))));
   const [battle, position, wild] = [game.capability(BATTLE), game.capability(POSITION), game.capability(WILD_ENCOUNTERS)];
-  const player = new Player(emu);
-  const view = (address: number, length: number) => {
-    const raw = emu.read('main', { address, length })!.raw;
-    return new DataView(raw.buffer, raw.byteOffset, length);
-  };
-  const u32 = (address: number) => view(address, 4).getUint32(0, true);
-  const write = (address: number, bytes: Uint8Array) => check(`escribir en 0x${address.toString(16)}`, emu.write('main', address, bytes));
-  const inSave = (at: number, bytes: Uint8Array) => write(u32(emeraldPlay.block) + at, bytes);
   const foe = () => {
     const now = battle.read();
     return isUnavailable(now) ? null : (now.foes[0]?.mons[0] ?? null);
-  };
-  const arrive = (to: number) => {
-    player.until(`el mapa ${to}`, () => player.place.map === to && u32(emeraldPlay.header) !== 0, ['A', 'START'], 8_000);
-    player.run(200);
-  };
-  /** Guarda para seguir en otro sitio y reinicia, con los cuatro botones del propio juego. */
-  const go = (to: number, at?: Tile) => {
-    const flags = u32(AT.block2) + AT.elsewhere.at;
-    write(flags, Uint8Array.of(view(flags, 1).getUint8(0) | AT.elsewhere.bit));
-    inSave(AT.destination, new Uint8Array([to >> 8, to & 0xff, at ? 0xff : 0, 0, ...half(at?.x ?? 0, at?.y ?? 0)]));
-    player.save();
-    player.run(10, 'A', 'B', 'START', 'SELECT');
-    player.until('el reinicio', () => u32(emeraldPlay.header) === 0, [], 600);
-    arrive(to);
-    player.until('el mapa libre', () => player.onField, ['B'], 2_000);
   };
   /** Los que dice el motor, cuando ya ha leído la ROM. */
   const groups = async (): Promise<WildGroup[]> => {

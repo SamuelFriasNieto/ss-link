@@ -122,3 +122,14 @@ test('en inglés, los grupos, lo que queda y hacia dónde salen en inglés', () 
   expect(rows('Gifts')[0]).toMatch(/gift$/);
   expect(screen.getByRole('checkbox', { name: 'Name hidden items' })).toBeTruthy();
 });
+
+test('las bayas van en su grupo, dicen si no hay y no salen entre los más cercanos', () => {
+  const { near } = show([
+    item({ kind: 'berry', item: 149, count: 2, x: 10, y: 11 }),
+    item({ kind: 'berry', item: 150, taken: true }),
+    item({ x: 30 }),
+  ]);
+  expect(rows('Bayas')).toEqual(['Baya Zreza ×21 paso abajo', 'Baya Ataniasin bayas']);
+  expect(near()).toHaveLength(1);
+  expect(near()[0]).toContain('Poción');
+});

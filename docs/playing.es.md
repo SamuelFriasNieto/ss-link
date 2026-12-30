@@ -151,12 +151,12 @@ En X, Y y Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, 
 
 ## Lo que te cuenta la app mientras juegas
 
-La columna de la derecha lee tu juego y te ayuda sin salir de él. En Esmeralda todavía no están los objetos:
+La columna de la derecha lee tu juego y te ayuda sin salir de él:
 
 - **Dónde estás**, con los Pokémon salvajes que salen ahí, a qué nivel y cada cuánto. Una Poké Ball llena es que ya lo has capturado; una vacía, que solo lo has visto. Pulsa un Pokémon para ver qué puede llevar, qué puntos de esfuerzo da y qué movimientos aprende.
 - **El buscador**: escribe un Pokémon o un objeto en la caja de arriba y te dice dónde encontrarlo en todo el juego.
 - **Enseñar también** (Esmeralda): lo que al principio está oculto, para no destriparlo. Eliges qué quieres ver, o **Todo**: las casillas exactas donde pica Feebas en tu partida, los errantes Latias y Latios, los Pokémon que pedían un evento de Nintendo y los de la Pirámide Batalla y el Pike Batalla. El buscador también sigue lo que elijas.
-- **Los objetos**: los dos más cercanos, con a cuántos pasos están y hacia dónde. **Todos los objetos** enseña los del mapa entero y tacha los que ya tienes. Los ocultos salen como «???» para no destriparlos; **Nombrar ocultos** te dice cuáles son.
+- **Los objetos**: los dos más cercanos, con a cuántos pasos están y hacia dónde. **Todos los objetos** enseña los del mapa entero y tacha los que ya tienes. Los ocultos salen como «???» para no destriparlos; **Nombrar ocultos** te dice cuáles son. En Esmeralda están también las bayas de los árboles, solo en la lista entera.
 - **Tu equipo**: pulsa tu nombre en la sala. Pulsa un Pokémon para ver sus datos y los movimientos que le quedan por aprender.
 - **Tu rival**, durante un combate. Lo que enseña lo eliges en **Ajustes → Partida**: puedes esconder lo que prefieras descubrir por tu cuenta.
 
@@ -300,6 +300,7 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - Jugar y guardar, con estados de guardado, velocidad, mando y filtros de imagen.
 - Tu equipo, con sus datos y los movimientos que le quedan por aprender.
 - Los Pokémon salvajes y el buscador, con los brotes masivos y con Feebas. Algunas cosas están ocultas hasta que las pides en **Enseñar también**.
+- Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo y dónde están.
 
@@ -307,7 +308,6 @@ Lo que aún falta:
 
 - Veros por el mapa.
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
-- Los objetos del mapa.
 - Curar, el repelente, el texto instantáneo, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
 - La música a su velocidad normal cuando aceleras el juego.
 
