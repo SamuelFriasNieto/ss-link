@@ -112,7 +112,7 @@ describe('las pruebas que tocan', () => {
 
   test('el motor de Esmeralda, jugando desde cero en las dos versiones', () => {
     const both = ['BPES:equipo-gba', 'BPEE:equipo-gba'];
-    for (const file of ['packages/engines/pokemon-gen3/src/readers.ts', 'packages/engines/pokemon-gen3/versions/emerald-es.json', 'packages/families/pokemon/src/gen3/pk3.ts', 'tools/emerald/player.ts']) expect(tests(file), file).toEqual(both);
+    for (const file of ['packages/engines/pokemon-gen3/src/readers.ts', 'packages/engines/pokemon-gen3/versions/emerald-es.json', 'packages/families/pokemon/src/gen3/pk3.ts', 'tools/emerald/player.ts', 'tools/overworld/gba.ts']) expect(tests(file), file).toEqual(both);
     for (const id of both) expect([systemOf(id), fromScratch(id)]).toEqual(['gba', true]);
   });
 

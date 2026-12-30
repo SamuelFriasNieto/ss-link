@@ -1,7 +1,7 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
 - Fecha: 2026-12-13
-- Revisado: 2026-12-25, con Blanco y Negro (#349).
+- Revisado: 2026-12-25, con Blanco y Negro (#349), y 2026-12-30, con Esmeralda (#488).
 - Precisado por 0036: los amigos siguen en el mapa durante los diálogos que no guardan.
 - Precisado por 0049: cada amigo lleva detrás su Pokémon, con los números 239 a 245.
 
@@ -50,6 +50,18 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 - **En las calles de Luminalia el jugador va por raíles y los nuestros no:** se les pone en las coordenadas del mapa, que el juego dibuja igual. Hacia dónde mira el jugador sí hay que pasarlo del raíl al mapa.
 - **No hay órdenes de andar que dar:** se escribe dónde está cada uno en cada fotograma, a paso constante hacia lo último que mandó.
 
+**El motor de la 3.ª** (`packages/engines/pokemon-gen3/src/overworld/`) sigue la misma idea con otra consola. Los amigos (200 a 206) siguen en el mapa mientras se guarda. Cambia esto:
+
+- **El código va al final de la ROM en memoria**, en lo que el juego no usa, y cinco funciones del juego saltan a las nuestras. En la GBA `writeCode` es solo escribir, y como la RAM no guarda punteros a nuestro código, un estado de guardado con amigos se puede abrir en una sesión que aún no lo ha puesto. El buzón va en la RAM que el juego no usa.
+- **Las funciones van con su dirección en `versions/*.json`**, y antes de escribir se comprueba la huella entera de cada una. Aquí sí tenemos las dos ROMs. Si una no cuadra no se escribe nada.
+- **El juego no tiene marca para dejar a un personaje fuera de la partida:** la función que los copia pasa a ser nuestra, y deja vacío el hueco de los amigos.
+- **Solo hay 16 personajes a la vez.** Si el juego necesita un hueco y no lo hay, un amigo le cede el suyo; al revés, el amigo no se crea. Así no hay que reservar huecos ni contar los de cada mapa.
+- **Chocar con un amigo y pulsar A ante él son dos funciones que no los ven.** Sin la segunda, el juego buscaría el guion de un personaje que no existe.
+- **Cada mapa cuenta sus casillas desde cero.** `grid.ts` numera seguidas las de una zona con las conexiones de la ROM, y esa es la casilla de `self()`, con la zona en `area`; `POSITION` sigue dando la del mapa. La vuelta a Hoenn no cierra por dos casillas, así que entre dos mapas que se tocan se cuenta por donde se tocan.
+- **La altura viaja en `exact`**, una casilla por nivel sobre el suelo corriente.
+- **El que no es como el jugador lleva una copia de su dibujo con otra paleta**, en el lugar de seis muñecos que el juego no usa: los suyos cambiarían los colores del jugador.
+- **Bucear viaja como `surf`**, y en un mapa submarino se dibuja buceando. Las dos bicis viajan como `bike`, y se dibuja la de carreras.
+
 **`Memory.read` y `SessionContext.memory` pueden leer solo un trozo** (`MemoryPart`). Esto lee en cada fotograma, y copiar los 4 MB costaba 0,65 ms cada vez.
 
 ## Alternativas consideradas
@@ -69,6 +81,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 - Comprobado con Diamante España: lo mismo, con el Subsuelo, y dos apps en una sala, las dos con Diamante (también con Surf) y una con Platino. Falta Vuelo. Los tiempos son los de Platino. Con Perla Europa (inglés), lo mismo sin el Subsuelo, y dos apps, una con cada edición.
 - Comprobado con Blanco y Negro España, guardando de verdad: con siete amigos en el mapa, la partida que queda no lleva ninguno, y sin la marca sí. También andar, correr, bici, casas, cambio de zona, menús, bolsa, combates, estados, Vuelo, Surf con el jugador también en el agua, Ciudad Porcelana, la Calle Victoria, cinco puentes y la Zona Nexo sin conexión. **Falta** la C-Gear encendida.
 - Comprobado con X e Y Europa: lo que repite `tools/overworld`, con siete amigos y guardando de verdad; Surf con el jugador también en el agua; y dos apps en una sala, una con cada juego, en Luminalia. **Falta** cruzar a pie de una calle de Luminalia a otra: en las partidas de prueba la historia aún corta el paso.
+- Comprobado con Esmeralda España y EE. UU. (inglés): lo que repite `tools/overworld` (con siete amigos, guardando de verdad, Surf, buceo y un charco que refleja) y dos apps en una sala, una con cada versión. **Falta** Vuelo, y jugar con la chica.
 - **Diamante y Platino se ven entre ellos:** comparten mundo, y los mapas 0 a 558 son el mismo sitio en los dos salvo el 454 y el 464, que Platino usa para otra cosa. Esos dos están en `hiddenMaps` de Diamante: allí no se ve a nadie, tampoco entre dos Diamante.
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.

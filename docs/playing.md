@@ -80,15 +80,15 @@ The chat is below. It works whatever game each of you is playing.
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
 | X or Y | X or Y | X or Y (you can't battle against each other yet) |
-| Emerald | Nobody yet | Nobody yet |
+| Emerald | Emerald | Nobody yet |
 
-Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. So do Emerald players with each other. With any other mix, you share the room and the chat.
+Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
 
 ### See each other on the map
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them.
+- **Talk to them** with A to open a menu where you can challenge them. Not available in Emerald yet.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -299,11 +299,11 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Playing and saving, with save states, speed, controller and image filters.
 - Your team, with its stats and the moves it has yet to learn.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
-- Rooms: the chat, and with your friends who play Emerald, their team and where they are.
+- Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone. On a bike, friends always ride the Mach Bike.
 
 What's still missing:
 
-- Seeing each other on the map.
+- Talking to a friend on the map.
 - Playing the story together, and battling with your partner or against each other.
 - Wild Pokémon, items and the search.
 - Healing, Repel, instant text, rematches, difficulty, and the experience and level options.

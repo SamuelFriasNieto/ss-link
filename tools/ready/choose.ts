@@ -67,6 +67,7 @@ const RULES: Rule[] = [
   { files: /^tools\/((adr|app|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },
+  { files: /^tools\/overworld\/gba\./, tests: EMERALD_ENGINE },
   { files: /^(tools\/overworld\/xy\.|packages\/systems\/3ds\/src\/(camera|heap)\.)/, tests: [...on(Y, 'overworld-xy'), ...on(X, 'overworld-xy')] },
   { files: /^packages\/engines\/pokemon-gen6\/src\/overworld\//, tests: [...on(Y, 'overworld-xy', 'aids-xy'), ...on(X, 'overworld-xy', 'aids-xy')] },
 
@@ -158,7 +159,7 @@ const RULES: Rule[] = [
   { files: /^packages\/families\/pokemon\/src\/exp\./, tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy')] },
   { files: /^packages\/features\/[^/]+\/src\/(ui|desktop)\//, look: LOOK.app },
   { files: /^packages\/features\/friend-panel\//, tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala')], look: LOOK.app },
-  { files: /^packages\/features\/friends-on-map\//, tests: [...on(HG, 'overworld', 'sala'), ...on(Y, 'overworld-xy')], look: LOOK.app },
+  { files: /^packages\/features\/friends-on-map\//, tests: [...on(HG, 'overworld', 'sala'), ...on(Y, 'overworld-xy'), ...on('BPES', 'equipo-gba')], look: LOOK.app },
   { files: /^packages\/features\/encounter-panel\//, tests: on(HG, 'battle'), look: LOOK.app },
   { files: /^packages\/features\//, look: LOOK.app },
   { files: /^packages\/adapters\/storage-fs\//, tests: on(HG, 'states') },
