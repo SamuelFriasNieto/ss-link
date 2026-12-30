@@ -59,7 +59,7 @@
   ],
   "debt": [
     {
-      "what": "Los tres emuladores llevan parches propios",
+      "what": "Los emuladores se compilan con parches propios",
       "detail": "Cada versión nueva obliga a volver a aplicarlos, compilar y probar con un juego real.",
       "packages": ["@ss-link/adapter-libretro-desktop"],
       "date": "2026-12-30",
