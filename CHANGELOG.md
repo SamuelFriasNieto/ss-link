@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.16.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.15.0...v0.16.0) (2026-12-30)
+
+
+### Features
+
+* add Brazilian Portuguese ([#552](https://github.com/SamuelFriasNieto/ss-link/issues/552)) ([1b2715d](https://github.com/SamuelFriasNieto/ss-link/commit/1b2715dc0c2cc1b0b86f8da261813d67cf73e466))
+* **desktop:** play Pokémon Emerald in the installed app ([#553](https://github.com/SamuelFriasNieto/ss-link/issues/553)) ([09399b3](https://github.com/SamuelFriasNieto/ss-link/commit/09399b334d59db53cd8b98ea997c7e574bfaeaeb))
+* **friend-panel:** explain what is shared before asking to play the story together ([#531](https://github.com/SamuelFriasNieto/ss-link/issues/531)) ([b94d81e](https://github.com/SamuelFriasNieto/ss-link/commit/b94d81eb8eb0ddb82bf3b230c41627c91248e99b))
+* **gba:** keep the sound of Pokémon Emerald at its own pace when sped up ([#560](https://github.com/SamuelFriasNieto/ss-link/issues/560)) ([144b63a](https://github.com/SamuelFriasNieto/ss-link/commit/144b63aecbdd0ddb0bd9e697b3a4c02e4ada7bf0))
+* **gba:** let a game slow down the chip sound channels in the core ([#556](https://github.com/SamuelFriasNieto/ss-link/issues/556)) ([e83ea53](https://github.com/SamuelFriasNieto/ss-link/commit/e83ea53ce35eccf8a07e527e7b2c372dd85765b2))
+* **pokemon-gen3:** heal your team and keep wild Pokémon away in Pokémon Emerald ([#566](https://github.com/SamuelFriasNieto/ss-link/issues/566)) ([3175c77](https://github.com/SamuelFriasNieto/ss-link/commit/3175c77a9f67a04473e4c984114fe2804a28387d))
+* **pokemon-gen3:** recognize Pokémon Emerald and read the team, position and Pokédex ([#535](https://github.com/SamuelFriasNieto/ss-link/issues/535)) ([45a9a7b](https://github.com/SamuelFriasNieto/ss-link/commit/45a9a7b18926c94443a8d1888416b41ae36a38ce))
+* **pokemon-gen3:** see your friends on the map in Pokémon Emerald ([#562](https://github.com/SamuelFriasNieto/ss-link/issues/562)) ([cb6d722](https://github.com/SamuelFriasNieto/ss-link/commit/cb6d7228e70fb1428cc2302d87ee19159abf6a08))
+* **pokemon-gen3:** show the items and berries of the map in Pokémon Emerald ([#561](https://github.com/SamuelFriasNieto/ss-link/issues/561)) ([cd5224f](https://github.com/SamuelFriasNieto/ss-link/commit/cd5224f42b8f1eafb2317b8a12c032d5bd18fcc7))
+* **pokemon-gen3:** show the messages of Pokémon Emerald all at once ([#563](https://github.com/SamuelFriasNieto/ss-link/issues/563)) ([44a0d91](https://github.com/SamuelFriasNieto/ss-link/commit/44a0d915ea822cd548e6ab41c0ad778c6dd3d524))
+* **pokemon-gen3:** show the names, icons and moves of Pokémon Emerald ([#550](https://github.com/SamuelFriasNieto/ss-link/issues/550)) ([70777b3](https://github.com/SamuelFriasNieto/ss-link/commit/70777b3fb1bf140f4ef6a157a983e7ec17e7a03e))
+* **pokemon-gen3:** show the ongoing battle in Pokémon Emerald ([#551](https://github.com/SamuelFriasNieto/ss-link/issues/551)) ([d9bf965](https://github.com/SamuelFriasNieto/ss-link/commit/d9bf965d10b7691702ee26db1e8c3436c63c76fd))
+* **pokemon-gen3:** show the wild Pokémon of Pokémon Emerald, with spoilers on request ([#558](https://github.com/SamuelFriasNieto/ss-link/issues/558)) ([9ca9435](https://github.com/SamuelFriasNieto/ss-link/commit/9ca943571bcd9024f27c02ed517ab8dcfc5cd1fa))
+* **pokemon-gen3:** talk to a friend on the map in Pokémon Emerald ([#565](https://github.com/SamuelFriasNieto/ss-link/issues/565)) ([671e649](https://github.com/SamuelFriasNieto/ss-link/commit/671e649e1c8754917559d9df6600b599c9666fb1))
+
+
+### Bug fixes
+
+* **3ds:** say why Pokémon X and Y don't load, and what they need ([#570](https://github.com/SamuelFriasNieto/ss-link/issues/570)) ([72cd86a](https://github.com/SamuelFriasNieto/ss-link/commit/72cd86a50d75cdbb32430464ae659ad3c38c3b3c))
+* add the Portuguese texts missing for Pokémon X and Y ([#571](https://github.com/SamuelFriasNieto/ss-link/issues/571)) ([2c36c4b](https://github.com/SamuelFriasNieto/ss-link/commit/2c36c4b50ef037d39bb6fec255baa75d8e5fdbaf))
+* **pokemon-gen6:** give the partner all their experience and moves in battles together ([#574](https://github.com/SamuelFriasNieto/ss-link/issues/574)) ([88f2c68](https://github.com/SamuelFriasNieto/ss-link/commit/88f2c6811ff72eaa949b853095dd046b2d9913e3))
+
 ## [0.15.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.14.0...v0.15.0) (2026-12-29)
 
 
