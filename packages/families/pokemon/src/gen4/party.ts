@@ -1,6 +1,7 @@
 import type { MemoryView } from '@ss-link/core';
 import type { PartyMon } from '../mon';
 import { readMons } from '../pk45';
+import { addressesOf, wordsOf } from '../words';
 import { decodePartyPk4, emptyPartyPk4, PK4_PARTY_SIZE } from './pk4';
 
 /** Estructura Party de Gen 4: u32 capacidad (6), u32 cantidad, 6 Pokémon de 236 bytes. */
@@ -47,11 +48,7 @@ function isEmptyParty(view: MemoryView, addr: number): boolean {
  */
 export function findParties(view: MemoryView, { orEmpty = false } = {}): number[] {
   const found: number[] = [];
-  const raw = view.raw;
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  for (let off = 0; off + HEADER <= raw.byteLength; off += 4) {
-    if (dv.getUint32(off, true) !== PARTY_CAPACITY) continue; // filtro rápido antes de descifrar
-    const addr = view.region.base + off;
+  for (const addr of addressesOf(wordsOf(view), PARTY_CAPACITY)) {
     if (orEmpty && isEmptyParty(view, addr)) {
       found.push(addr);
       continue;

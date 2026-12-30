@@ -332,6 +332,21 @@ describe('localizar el combate', () => {
     expect(findBattlePointer(game, ram({ inBattle: false, stale: true }), pids)).toBeNull();
   });
 
+  test('en un combate en pareja, el invitado también encuentra el suyo', () => {
+    const view = ram({ type: TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi, partner: [sentret], others: [zubat] });
+    expect(findBattlePointer(game, view, pids)).toBe(POINTER);
+  });
+
+  // Leer los 4 MiB palabra a palabra para el juego unos 200 ms en QuickJS (#559).
+  test.each([true, false])('no lee la memoria palabra a palabra (en combate: %s)', (inBattle) => {
+    const view = ram({ inBattle });
+    const reads = vi.spyOn(DataView.prototype, 'getUint32');
+    findBattlePointer(game, view, pids);
+    const { length } = reads.mock.calls;
+    reads.mockRestore();
+    expect(length).toBeLessThan(10_000);
+  });
+
   describe('búsqueda recordada', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
