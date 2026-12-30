@@ -27,10 +27,14 @@ const button = (process.env.SS_GUARDAR ?? (ds ? '190,93' : '80,200')).split(',')
 const fights = Number(process.env.SS_COMBATES ?? 0);
 const sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 12);
 /**
- * El estado de un juego de DS, sin un byte que melonDS guarda con un 1 o un 2 según la pasada, en los dos motores (en su parte
- * «GP3D», visto en pleno combate), ni la suma de control que va al final.
+ * El estado de un juego de DS, sin el bloque «GP3D» de melonDS ni la suma de control del final. En los dos motores, unos pocos
+ * bytes de ese bloque valen 1 o 2 según la pasada. Lo que se ve al cargar el estado sí se compara.
  */
-const steady = (b) => { const at = b.indexOf('GP3D'); return at < 0 ? b : Buffer.from(b).fill(0, at + 2101, at + 2102).fill(0, b.length - 4); };
+const steady = (b) => {
+  const at = b.indexOf('GP3D');
+  if (at < 0) throw new Error('El estado no lleva el bloque GP3D');
+  return Buffer.from(b).fill(0, at, at + b.readUInt32LE(at + 4)).fill(0, b.length - 4);
+};
 
 const fixed = {
   name: 'compara',
@@ -106,10 +110,17 @@ async function run(kind, data, first = false) {
   const g = await open(kind, data);
   const notes = [{ what: 'sesión', data: { session: JSON.stringify({ ...g.session, savedAt: null }) } }];
   let last;
-  const step = async (frames, how) => (last = await g.play(frames, how));
+  let since = []; // todas las órdenes desde la parada anterior: el motor solo cuenta lo de cada una
+  const step = async (frames, how) => { since.push((last = await g.play(frames, how))); return last; };
   const note = async (what, memory = true) => {
     const q = await step(1, { memory });
-    notes.push({ what, battle: q.game.now.battle === true, data: { fotograma: q.at, sitio: where(q), equipo: JSON.stringify(q.game.party), lectura: JSON.stringify(q.game), imagen: q.image, sonido: q.sound, plugins: JSON.stringify(q.said), ...Object.fromEntries(Object.entries(q.memory).map(([k, v]) => [`memoria ${k}`, v])) } });
+    const all = (k) => sha(JSON.stringify(since.map((x) => x[k])));
+    // Al arrancar, los paneles esperan a datos de la ROM, y el disco va a su ritmo: hasta la primera parada cuenta qué dicen, no cuándo.
+    const said = since.flatMap((x) => x.said.map((p) => JSON.stringify(p)));
+    const plugins = JSON.stringify(notes.length === 1 ? [...new Set(said)].sort() : said);
+    const heard = { imágenes: all('image'), sonido: all('sound'), muestras: String(since.reduce((n, x) => n + x.samples, 0)), lecturas: all('game') };
+    since = [];
+    notes.push({ what, battle: q.game.now.battle === true, data: { fotograma: q.at, sitio: where(q), equipo: JSON.stringify(q.game.party), lectura: JSON.stringify(q.game), imagen: q.image, ...heard, plugins, ...Object.fromEntries(Object.entries(q.memory).map(([k, v]) => [`memoria ${k}`, v])) } });
     return q;
   };
   const tap = async (b, after) => { await step(6, { press: [b] }); await step(after); };
