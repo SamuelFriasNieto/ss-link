@@ -1,5 +1,5 @@
 // Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: lint, tipos, tests, build y las pruebas con
-// el juego real que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
+// el juego real, en el motor de Rust (ADR 0081), que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
 // Uso: pnpm ready [--plan] [--only <código>:<prueba>,…]
 //   --plan   solo dice qué correría      --only   solo esas pruebas con el juego, sin las comprobaciones
 // Las partidas son copias de las fijas de `.pruebas/fijas/<código>.sav`, en el clon principal. Las ROMs se buscan por su
@@ -10,6 +10,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { type CaseResult, forkCase, SLOTS, takeSlot } from '../duo-battle/batch';
+import { whyNoMotor } from '../rust/motor';
 import { choose } from './choose';
 import { findRoms, findSaves } from './games';
 import { type Job, ownEnv, runAll } from './run';
@@ -80,6 +81,9 @@ async function main(): Promise<boolean> {
   }
   const lacking = [...new Set(ready.map((id) => coreFile(systemOf(id))))].filter((core) => !existsSync(join(root, 'cores', core)));
   if (lacking.length) throw new Error(`Falta ${lacking.join(' y ')} en cores/: cópialo del clon principal o usa \`pnpm fetch-core\``);
+
+  const why = ready.length ? whyNoMotor() : null;
+  if (why) throw new Error(why);
 
   const work = mkdtempSync(join(tmpdir(), 'ss-link-ready-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));

@@ -13,6 +13,7 @@ import { SoundSpeed } from '../../apps/desktop/src/engine/sound-speed';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { inputState } from '../headless/input';
 import { parsePlan } from '../headless/plan';
+import { LAUNCHER } from '../rust/inside';
 import { similarity } from './similarity';
 
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -112,10 +113,10 @@ if (only) {
   process.exit(0);
 }
 
-/** Cada grabación va en su proceso: el núcleo no se puede volver a cargar en el mismo (ADR 0005). */
+/** Cada grabación va en su proceso: el núcleo no se puede volver a cargar en el mismo (ADR 0005). Solo ellas van en el motor de Rust: comparar es calcular, y en Node tarda mucho menos. */
 const recorded = (how: Parameters<typeof record>[0], speed: number, seconds: number) => {
   const file = join(outDir, `${how}-${speed}x.wav`);
-  const child = spawn(process.execPath, [...process.execArgv, __filename, ...args], {
+  const child = spawn(process.execPath, [...process.execArgv, LAUNCHER, __filename, ...args], {
     env: { ...process.env, SSLINK_RECORD: JSON.stringify([how, speed, seconds, file]) },
     stdio: ['ignore', 'ignore', 'pipe'],
   });

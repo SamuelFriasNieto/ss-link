@@ -16,6 +16,7 @@ on:
       - packages/adapters/storage-fs/**
       - packages/core/**
       - tools/core/pinned-core.mjs
+      - tools/rust/**
   push:
     branches: [main]
     paths: *paths
@@ -81,6 +82,10 @@ jobs:
         run: |
           export SS_MOTOR="$(cygpath -m "$PWD")/apps/desktop/prototype-tauri/src-tauri/target/release/motor.exe"
           pnpm --filter @ss-link/desktop exec vitest run test/tauri/motor.test.ts
+
+      # En Linux también: no abre ningún juego.
+      - name: Las herramientas dentro del motor
+        run: pnpm --filter @ss-link/tools exec vitest run rust
 
       # externalBin es el motor de Bun, que aquí no se compila.
       - name: La app con ventana compila

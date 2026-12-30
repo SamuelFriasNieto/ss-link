@@ -9,6 +9,8 @@ export type { AvInfo, CoreCallbacks };
 /** La imagen no pasa por JavaScript: va de Rust a la ventana. Aquí solo hay esta marca, que sigue el camino de siempre. */
 export const FRAME = { frame: 'en Rust' } as unknown as ArrayBuffer;
 const picture = { slice: () => ({ buffer: FRAME }) } as unknown as Uint8ClampedArray<ArrayBuffer>;
+/** Un programa de prueba (tools/rust) sí quiere la imagen: compara colores y hace capturas. */
+const image = () => ((globalThis as { __pixels?: boolean }).__pixels ? new Uint8ClampedArray(native.frame()) : picture);
 const no = () => {
   throw new Error('Esto no está en el prototipo del motor en Rust');
 };
@@ -80,7 +82,7 @@ export class LibretroCore {
     this.zones = null;
     const samples = native.audio();
     if (samples) this.cb.audio(samples);
-    if (size) this.cb.video(picture, size[0], size[1]);
+    if (size) this.cb.video(image(), size[0], size[1]);
   }
   memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null {
     return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null;

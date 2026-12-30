@@ -42,6 +42,16 @@ export interface Native {
   setCoreZone(name: string, value: number): boolean;
   removeDir(path: string): void;
   probe: boolean;
+  /** La última imagen, en RGBA. Solo para los programas de prueba: en la app no pasa por JavaScript. */
+  frame(): ArrayBuffer;
+  /** Las variables de entorno, nombre y valor seguidos. */
+  env(): string[];
+  isDir(path: string): boolean;
+  readDir(path: string): string[];
+  removeFile(path: string): void;
+  command(program: string, args: string[]): { status: number | null; stdout: string; stderr: string };
+  /** Espera y acaba el proceso: no vuelve. */
+  halt(milliseconds: number): void;
   unload(): void;
 }
 const root = globalThis as unknown as Record<string, unknown> & { native: Native };
@@ -81,7 +91,7 @@ Object.assign(root, {
   /** Llama a los que tocan y dice cuántos ms faltan para el siguiente. */
   __timers() {
     const t = native.now();
-    for (const [n, x] of [...timers]) {
+    for (const [n, x] of [...timers].sort(([, a], [, b]) => a.at - b.at)) {
       if (x.at > t || !timers.has(n)) continue;
       if (x.every === null) timers.delete(n);
       else x.at = t + x.every;
@@ -92,23 +102,6 @@ Object.assign(root, {
     for (const x of timers.values()) next = Math.min(next, Math.max(0, x.at - after));
     return next;
   },
+  /** Si queda algún temporizador. */
+  __waiting: () => timers.size > 0,
 });
-// Lo piden al cargarse módulos del adaptador que aquí no se usan (OpenGL, procesadores).
-class Bytes extends Uint8Array {
-  toString(encoding?: string, from = 0, to = this.length) {
-    const b = this.subarray(from, to);
-    return encoding === 'latin1' ? String.fromCharCode(...b) : native.text(b);
-  }
-  private get view() {
-    return new DataView(this.buffer, this.byteOffset, this.byteLength);
-  }
-  readUInt32LE(at = 0) {
-    return this.view.getUint32(at, true);
-  }
-  readBigUInt64LE(at = 0) {
-    return this.view.getBigUint64(at, true);
-  }
-}
-const bytesFrom = (x: string | number[], encoding?: string) =>
-  typeof x !== 'string' ? Bytes.from(x) : encoding === 'hex' ? Bytes.from(x.match(/../g)!.map((h) => parseInt(h, 16))) : native.utf8(x);
-root.Buffer = { alloc: (n: number) => new Bytes(n), from: bytesFrom };

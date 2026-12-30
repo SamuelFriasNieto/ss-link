@@ -87,6 +87,21 @@ fn post_frame(ctx: Ctx, json: String) -> Result<()> {
     Ok(())
 }
 
+/// Un programa hasta que acaba: su código de salida y lo que ha escrito.
+fn command<'js>(ctx: Ctx<'js>, program: String, args: Vec<String>) -> Result<Object<'js>> {
+    let done = fail(&ctx, std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).output())?;
+    let o = Object::new(ctx)?;
+    o.set("status", done.status.code())?;
+    o.set("stdout", String::from_utf8_lossy(&done.stdout).into_owned())?;
+    o.set("stderr", String::from_utf8_lossy(&done.stderr).into_owned())?;
+    Ok(o)
+}
+/// Los nombres de lo que hay en una carpeta.
+fn read_dir(ctx: Ctx, path: String) -> Result<Vec<String>> {
+    let names = || std::fs::read_dir(path)?.map(|f| Ok(f?.file_name().to_string_lossy().into_owned())).collect();
+    fail(&ctx, names())
+}
+
 fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     let n = Object::new(ctx.clone())?;
     n.set("log", Func::from(|s: String| eprintln!("{s}")))?;
@@ -128,6 +143,15 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("coreZone", Func::from(|name: String| core_zone(&name)))?;
     n.set("setCoreZone", Func::from(|name: String, value: i32| set_core_zone(&name, value)))?;
     n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
+    // Lo que sigue lo usan los programas de prueba (tools/rust), no la app.
+    n.set("frame", Func::from(|ctx: Ctx<'js>| { let f = core(&ctx)?.take_frame(); ArrayBuffer::new(ctx, f) }))?;
+    n.set("env", Func::from(|| std::env::vars_os().flat_map(|(k, v)| [k, v]).map(|s| s.to_string_lossy().into_owned()).collect::<Vec<_>>()))?;
+    n.set("isDir", Func::from(|p: String| std::path::Path::new(&p).is_dir()))?;
+    n.set("readDir", Func::from(read_dir))?;
+    n.set("removeFile", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_file(p))))?;
+    n.set("command", Func::from(command))?;
+    // Un programa no sigue después de su `process.exit`. El plazo es para que salga lo último que ha mandado.
+    n.set("halt", Func::from(|ms: u32| -> () { std::thread::sleep(Duration::from_millis(ms.into())); std::process::exit(0) }))?;
     n.set("probe", std::env::var_os("SS_PROBE").is_some())?;
     n.set("unload", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.unload())))?;
     ctx.globals().set("native", n)
@@ -136,6 +160,10 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
 fn run(events: Receiver<Event>, config: String) {
     let rt = Runtime::new().unwrap();
     rt.set_max_stack_size(4 << 20);
+    // Un programa de prueba tiene que acabar mal si una promesa suya falla y nadie la mira.
+    rt.set_host_promise_rejection_tracker(Some(Box::new(|ctx, promise, reason, handled| {
+        if let Ok(f) = ctx.globals().get::<_, Function>("__rejected") { let _ = f.call::<_, ()>((promise, reason, handled)); }
+    })));
     let context = Context::full(&rt).unwrap();
     let jobs = || context.with(|ctx| while ctx.drain_jobs().is_err() { eprintln!("una promesa ha fallado") });
     let report = |what: &str, r: std::result::Result<(), String>| if let Err(e) = r { eprintln!("{what}: {e}") };
@@ -150,12 +178,12 @@ fn run(events: Receiver<Event>, config: String) {
             let wait = f.call::<_, f64>(()).catch(&ctx).map_err(|e| eprintln!("temporizador: {e}")).unwrap_or(1.0);
             (wait, ctx.globals().get::<_, Function>("__done").unwrap().call::<_, bool>(()).unwrap())
         });
-        if done {
-            return;
-        }
         if rt.is_job_pending() {
             jobs();
             continue;
+        }
+        if done {
+            return;
         }
         let event = match events.recv_timeout(Duration::from_secs_f64(wait / 1000.0)) {
             Ok(e) => e,
@@ -207,8 +235,10 @@ impl Engine {
 }
 
 pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
-    for d in ["system", "saves"] {
-        std::fs::create_dir_all(format!("{data}/{d}")).unwrap();
+    if !data.is_empty() {
+        for d in ["system", "saves"] {
+            std::fs::create_dir_all(format!("{data}/{d}")).unwrap();
+        }
     }
     let mut key = [0u8; 16];
     getrandom::fill(&mut key).unwrap();
