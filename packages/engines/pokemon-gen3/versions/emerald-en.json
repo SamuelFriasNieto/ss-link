@@ -65,6 +65,7 @@
     "pyramidOpen": "0x1A9C50",
     "pyramid50": "0x1A9CCC",
     "pikeWild": "0x0B532C",
+    "textPrinters": "0x004814",
     "pikeMons": "0x1A7C14"
   },
   "functions": {
@@ -80,6 +81,8 @@
     "tintPalette": "0x080ABE18",
     "surfMount": "0x08155534",
     "updateSurfMount": "0x08155658",
-    "destroySprite": "0x080070E8"
+    "destroySprite": "0x080070E8",
+    "renderFont": "0x08004818",
+    "copyWindow": "0x08003658"
   }
 }

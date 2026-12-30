@@ -2,12 +2,12 @@
 // `emerald`. Cinco casos a la vez, cada uno en su proceso:
 // - `ver`: aparece, anda, corre, en bici, con Surf, los dos aspectos, siete a la vez, estados y volver de una pantalla;
 // - `guardar`: con siete a la vista y a 5×, y que al reabrir la partida sin nosotros no haya nadie de más;
-// - `hablar`: pulsar A ante un amigo, y ante alguien del juego con un amigo encima y otro andando;
+// - `hablar`: pulsar A ante un amigo, y ante alguien del juego con un amigo encima y otro andando, con el texto instantáneo;
 // - `mapas`: a uno se le ve desde el mapa de al lado y al cruzar, y una casa;
 // - `agua`: con Surf los dos, buceando, y junto a un charco que refleja.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <inicial.sav> [carpeta-de-capturas]
 import { isUnavailable, type VideoFrame } from '@ss-link/core';
-import { type Actor, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
+import { type Actor, INSTANT_TEXT, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -164,6 +164,7 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     const counted = /amigos en la partida: (\d+)/.exec(said.text)?.[1];
     check(counted === '0', `en la partida no hay ninguno (${counted ?? said.text})`);
   } else if (name === 'hablar') {
+    check(game.capability(INSTANT_TEXT).apply(true) === true, 'con el texto instantáneo puesto a la vez');
     const ahead = (from: Actor): Actor => {
       const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[from.facing];
       return { ...from, x: from.x + dx, y: from.y + dy };

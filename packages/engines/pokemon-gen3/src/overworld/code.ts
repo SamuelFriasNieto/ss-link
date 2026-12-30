@@ -10,13 +10,16 @@
 // - `free`, qué hueco le toca a un personaje nuevo: si no queda ninguno, un amigo cede el suyo a uno del juego.
 import type { Memory, MemoryPiece } from '@ss-link/core';
 import { assemble } from '@ss-link/system-nds';
-import type { GameFunction, GameVersion } from '../versions';
+import type { MapFunction, GameVersion } from '../versions';
 
 /** Los números de los amigos entre los personajes del mapa. El juego no los usa. */
 export const FIRST_ID = 200;
 export const MAX_FRIENDS = 7;
 
-/** En la ROM, el juego acaba antes en todas las versiones, y desde ahí está rellena de `FILLER`. */
+/**
+ * En la ROM, el juego acaba antes en todas las versiones, y desde ahí está rellena de `FILLER`. Al final de ese hueco van el texto instantáneo
+ * (`BLOCK`, en `instant-text.ts`) y, en los últimos 476 bytes, el sonido (`system-gba`).
+ */
 export const CODE_AT = 0x08f0_0000;
 const LOOKS_AT = 0x08f0_1000;
 const FILLER = 0xff;
@@ -289,7 +292,7 @@ far: ; la GBA no tiene blx: se llama con un bl a esto
 const SAVED_OBJECTS = 0xa30;
 
 /** Lo que ocupa cada función y su huella (`fingerprint`), iguales en todas las versiones. */
-export const FINGERPRINTS: Record<GameFunction, readonly [size: number, hash: number]> = {
+export const FINGERPRINTS: Record<MapFunction, readonly [size: number, hash: number]> = {
   fieldRoutine: [0x20, 0xb1d556b8],
   fieldScreen: [0x2c, 0x2162e2d9],
   fieldStep: [0x56, 0x3fbbd57a],
@@ -347,7 +350,7 @@ export const COPY_PALETTE = 11;
 const LOOK = { size: 0x24, reflectionTag: 0x04, palette: 0x0c, noReflection: 0x11ff, noReflectionLoad: 0x80, paletteMask: 0x0f };
 
 export interface GameCall {
-  func: GameFunction;
+  func: MapFunction;
   /** Siete como mucho. */
   args: readonly number[];
   /** Solo se llama si en esa dirección sigue habiendo ese valor. */
@@ -409,7 +412,7 @@ export class GameCode {
     const now = this.view(CODE_AT, bytes.length)?.raw;
     if (now && sameBytes(now, bytes) && hooks.every((h) => sameBytes(this.view(h.address, h.bytes.length)!.raw, h.bytes))) return true;
 
-    const known = (Object.keys(FINGERPRINTS) as GameFunction[]).every((name) => {
+    const known = (Object.keys(FINGERPRINTS) as MapFunction[]).every((name) => {
       const [size, hash] = FINGERPRINTS[name];
       const code = this.view(functions[name], size);
       return code !== null && fingerprint(code.raw) === hash;

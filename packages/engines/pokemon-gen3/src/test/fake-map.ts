@@ -2,7 +2,7 @@
 // tocan. `step` hace un fotograma ejecutando de verdad nuestro código; lo que hace el juego se imita en `calls`.
 import { type Cpu, runThumb } from '@ss-link/system-nds/testing';
 import { COPIES, FINGERPRINTS, fingerprint, FIRST_ID } from '../overworld/code';
-import { FUNCTIONS, type GameFunction, type GameVersion } from '../versions';
+import { MAP_FUNCTIONS, type MapFunction, type GameVersion } from '../versions';
 import { BLOCK1, FakeGame } from './fake-game';
 
 const ROM = 0x0800_0000;
@@ -33,8 +33,8 @@ function forge(size: number, hash: number): Uint8Array {
   }
   throw new Error('no sale');
 }
-let forged: Map<GameFunction, Uint8Array> | null = null;
-const functionBytes = () => (forged ??= new Map(FUNCTIONS.map((name) => [name, forge(...FINGERPRINTS[name])])));
+let forged: Map<MapFunction, Uint8Array> | null = null;
+const functionBytes = () => (forged ??= new Map(MAP_FUNCTIONS.map((name) => [name, forge(...FINGERPRINTS[name])])));
 
 export interface Person {
   id: number;
@@ -57,7 +57,7 @@ export class FakeMap extends FakeGame {
     for (const [name, bytes] of functionBytes()) this.set(this.version.functions[name], bytes);
     this.tables();
     const { functions } = this.version;
-    const on = (name: GameFunction, does: (r: Uint32Array) => number | void) => this.calls.set(functions[name], (r) => {
+    const on = (name: MapFunction, does: (r: Uint32Array) => number | void) => this.calls.set(functions[name], (r) => {
       if (name !== 'fieldStep') this.made.push(name);
       return does(r) ?? 0;
     });
@@ -135,7 +135,7 @@ export class FakeMap extends FakeGame {
   }
 
   /** Llama a una función del juego que hemos cambiado, y da lo que contesta. */
-  run(name: GameFunction, ...args: number[]): number {
+  run(name: MapFunction, ...args: number[]): number {
     const cpu = this.cpu();
     cpu.r.set(args);
     runThumb(cpu, this.version.functions[name] | 1, 5000);

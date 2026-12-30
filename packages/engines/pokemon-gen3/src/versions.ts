@@ -67,12 +67,24 @@ export const TABLES = [
   'pyramidWild', 'pyramidOpen', 'pyramid50',
   /** De la sala de los salvajes del Pike Batalla: con qué probabilidad sale cada uno y a qué nivel. */
   'pikeWild', 'pikeMons',
+  /** Los textos que se están escribiendo. Esta es de la RAM. */
+  'textPrinters',
 ] as const;
 export type Table = (typeof TABLES)[number];
 
-/** Las funciones del juego que se cambian o a las que se llama (`overworld/code.ts`, donde está la huella de cada una). */
-export const FUNCTIONS = [
+/** Las funciones del juego que cambian o llaman los amigos en el mapa (`overworld/code.ts`, donde está la huella de cada una). */
+export const MAP_FUNCTIONS = [
   'fieldRoutine', 'fieldScreen', 'fieldStep', 'saveObjects', 'collides', 'freeObject', 'objectAt', 'spawn', 'remove', 'tintPalette', 'surfMount', 'updateSurfMount', 'destroySprite',
+] as const;
+export type MapFunction = (typeof MAP_FUNCTIONS)[number];
+
+/** Todas las que se cambian o a las que se llama. Quien las usa mira antes que sean ellas. */
+export const FUNCTIONS = [
+  ...MAP_FUNCTIONS,
+  /** La que pinta cada letra de un texto. */
+  'renderFont',
+  /** La que enseña lo pintado en una ventana. */
+  'copyWindow',
 ] as const;
 export type GameFunction = (typeof FUNCTIONS)[number];
 
@@ -87,7 +99,7 @@ export interface GameVersion extends Record<Address, number> {
   usedAt: Record<Address, number>;
   /** El sitio de la ROM donde el código nombra cada tabla. No se compara: la dirección se lee de ahí. */
   namedAt: Record<Table, number>;
-  /** Dónde empieza cada función. */
+  /** Dónde empieza cada función: su dirección en la memoria, no el sitio en el archivo. */
   functions: Record<GameFunction, number>;
 }
 

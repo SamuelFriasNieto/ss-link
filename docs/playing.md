@@ -166,7 +166,7 @@ If you don't want the column, **Options → Hide the column** gives its space to
 
 ## Make the game easier, harder or faster
 
-None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. They aren't available in Emerald yet.
+None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text** is available for now.
 
 - **Difficulty**: bosses bring more Pokémon. With **Hard**, up to two more; with **Harder**, as many as they can. Some bosses always keep their team: see [each game](#whats-different-in-each-game).
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
@@ -300,6 +300,7 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Playing and saving, with save states, speed, controller and image filters.
 - Your team, with its stats and the moves it has yet to learn.
 - Wild Pokémon and the search, with mass outbreaks and Feebas. Some things are hidden until you ask for them in **Also show**.
+- Instant text, on the map and in battles.
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone. On a bike, friends always ride the Mach Bike.
@@ -308,7 +309,7 @@ What's still missing:
 
 - Talking to a friend on the map.
 - Playing the story together, and battling with your partner or against each other.
-- Healing, Repel, instant text, rematches, difficulty, and the experience and level options.
+- Healing, Repel, rematches, difficulty, and the experience and level options.
 
 What's different:
 
