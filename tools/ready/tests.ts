@@ -39,7 +39,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   // En dos partes, para que corran a la vez.
   revancha: (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'ganar,no,sin-app'],
   'revancha-mas': (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos'],
-  'revancha-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'ganar,no,sin-app,guardar', '--capturas', out],
+  'revancha-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'primera,ganar,no,sin-app,guardar', '--capturas', out],
   'revancha-mas-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos', '--capturas', out],
   saves: (rom, sav) => ['story/saves.ts', rom, sav],
   'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],

@@ -11,7 +11,7 @@ import { bringXY, compareSaves, editTeamXY, fillTeamXY, lendXY, progressXY, rema
 import { closeGame, play } from '../n3ds/play';
 import { traveller } from '../n3ds/travel';
 
-export const CASES_XY = ['ganar', 'perder', 'no', 'sin-app', 'estado', 'hermanos', 'pareja', 'guardar'];
+export const CASES_XY = ['primera', 'ganar', 'perder', 'no', 'sin-app', 'estado', 'hermanos', 'pareja', 'guardar'];
 
 interface Place {
   map: number;
@@ -166,7 +166,10 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
       [app, every, together, walking] = [true, 1, false, true];
       emu.loadState(now === 'perder' ? weak : place.map === ORDINARY.map ? route : shop!);
       await run(30);
-      progress.put({ set: [rematchXY.trainerFlag + place.trainer], badges: Array.from({ length: (place.badge ?? -1) + 1 }, (_, i) => i) });
+      progress.put({
+        [now === 'primera' ? 'clear' : 'set']: [rematchXY.trainerFlag + place.trainer],
+        badges: Array.from({ length: (place.badge ?? -1) + 1 }, (_, i) => i),
+      });
       if (place.map !== ORDINARY.map) {
         await goTo(place.map);
         for (let i = 0; i < 100 && (at().mapId !== place.map || scenes.busy()); i++) await run(20);
@@ -191,6 +194,16 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
       const places = now === 'hermanos' ? TWINS : [ORDINARY];
       for (const place of places) {
         if (!(await goBefore(place))) continue;
+        if (now === 'primera') {
+          let asks = false;
+          await press('A', 40);
+          await until('empieza el primer combate', () => (asks ||= asked !== null) || fighting(), 100, 'A');
+          check(!asks, 'sin vencer, no pregunta: combate');
+          await fight();
+          if ((await bringXY(emu, end, place.script, run)) && (await talk())) await answer(false);
+          check(free(), 'y ya vencido, sí pregunta');
+          continue;
+        }
         if (now === 'guardar') await saveGame();
         const saved = emu.saveRam()!;
         const before = progress.all();
@@ -207,6 +220,10 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
             await answer(false);
             check(free(), 'al decir que no, el mapa queda libre');
             untouched(before);
+            await press('X', 90);
+            check(!free() && asked === null, 'abrir el menú no saca la pregunta');
+            shot('menu');
+            await until('se cierra el menú', free, 10, 'B');
             if (await talk()) await answer(false);
             check(free(), 'y se le puede volver a pedir');
             break;

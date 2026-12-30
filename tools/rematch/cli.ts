@@ -3,7 +3,7 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ganar,perder,…] [--lideres todos|261,318] [--capturas <carpeta>]
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
 // un combate con cada uno de esos líderes, por su número de entrenador.
-// En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otro: guardar.
+// En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otros dos: primera y guardar.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
@@ -43,14 +43,14 @@ const option = (name: string) => {
   return at >= 0 ? args.splice(at, 2)[1] : undefined;
 };
 const wantedLeaders = option('--lideres');
-const cases = option('--casos')?.split(',') ?? (wantedLeaders ? [] : CASES);
+const wantedCases = option('--casos')?.split(',');
 const shotsDir = option('--capturas');
 const [romPath, savPath] = args.filter((a) => a !== WHERE_ONLY).map((a) => resolve(from, a));
 const inXY = !!romPath && systemFor(romPath, plugins) === n3dsSystem;
-if (!savPath || cases.some((c) => !(inXY ? CASES_XY : CASES).includes(c))) {
-  console.error(
-    `Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${(inXY ? CASES_XY : CASES).join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`,
-  );
+const all = inXY ? CASES_XY : CASES;
+const cases = wantedCases ?? (wantedLeaders ? [] : all);
+if (!savPath || cases.some((c) => !all.includes(c))) {
+  console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${all.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
   process.exit(1);
 }
 
