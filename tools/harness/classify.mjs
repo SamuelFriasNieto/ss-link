@@ -21,7 +21,7 @@ const CONTRACT = [
 
 /**
  * El propio harness: la puerta, las reglas de capas y de lint, qué versión se reparte a los jugadores y con qué número (ADR 0017), los permisos y agentes de Claude Code, las reglas para
- * agentes (CLAUDE.md de la raíz), los ganchos de git (package.json de la raíz) y la CI. Siempre con revisión completa, aunque sea
+ * agentes (CLAUDE.md de la raíz), los ganchos de git (package.json de la raíz), la caché de las comprobaciones y la CI. Siempre con revisión completa, aunque sea
  * una línea, un test o un .md: un agente bloqueado por una comprobación no debe poder debilitarla sin que nadie lo vea.
  */
 const HARNESS = [
@@ -34,8 +34,9 @@ const HARNESS = [
   /^\.github\//,
   /^CLAUDE\.md$/,
   /^package\.json$/,
-  /^eslint\.config\.mjs$/,
+  /^\.oxlintrc\.json$/,
   /^tsconfig\.base\.json$/,
+  /^turbo\.json$/, // qué comprobaciones se pueden saltar
 ];
 
 /** ¿Es `path` parte del harness? */

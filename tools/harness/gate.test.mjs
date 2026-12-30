@@ -40,8 +40,10 @@ function writeReports(dir, reports) {
  * - reports: informes de esta rama [{ tree, base, round, blocking, level? }], del más antiguo al más reciente
  * - otherBranchReports: informes de otra rama, que no deben contar
  * - unstaged / untracked: archivos del disco que no van en el commit (modificados sin `git add`, o nuevos sin añadir)
+ * - staged: archivos añadidos sin commit
+ * - onDisk: el árbol del commit que está en el disco (HEAD)
  */
-function deps({ checksFail = false, changes = [], between = {}, reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [] } = {}) {
+function deps({ checksFail = false, changes = [], between = {}, reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [], staged = [], onDisk = TREE } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'sslink-gate-'));
   dirs.push(tmp);
   const reviewsRoot = join(tmp, 'reviews');
@@ -53,6 +55,8 @@ function deps({ checksFail = false, changes = [], between = {}, reports = [], ot
     const key = args.join(' ');
     if (key.startsWith('merge-base')) return BASE;
     if (key === `rev-parse ${SHA}^{tree}`) return TREE;
+    if (key === 'rev-parse HEAD^{tree}') return onDisk;
+    if (key === 'diff --name-only HEAD') return [...staged, ...unstaged].join('\n');
     if (key.startsWith('diff --name-only')) return unstaged.join('\n');
     if (key.startsWith('ls-files --others')) return untracked.join('\n');
     const [from, to] = args.slice(-2);
@@ -65,7 +69,8 @@ function deps({ checksFail = false, changes = [], between = {}, reports = [], ot
     ran.push(cmd);
     return checksFail && /typecheck/.test(cmd) ? { ok: false, output: 'error TS2322: Type string is not assignable to type number' } : { ok: true, output: '' };
   };
-  return { git, run, reviewsRoot, ran };
+  const said = [];
+  return { git, run, reviewsRoot, ran, say: (text) => said.push(text), said };
 }
 
 const agent = { agent: true };
@@ -79,14 +84,10 @@ describe('commit hecho por Claude Code', () => {
     expect(r.message).toMatch(/TS2322/);
   });
 
-  test('las comprobaciones son lint, typecheck, tests y build de lo afectado, sin el paquete raíz', () => {
+  test('solo pasa lo rápido, lint y tipos, del repositorio entero: los tests y el build son del push', () => {
     const d = deps({ changes: readme3 });
     runGate('commit', agent, d);
-    expect(d.ran.join('\n')).toMatch(/lint[\s\S]*typecheck[\s\S]*test[\s\S]*build/);
-    const typecheck = d.ran.find((c) => c.includes('typecheck'));
-    expect(typecheck).toContain(`...[${BASE}]`);
-    // el paquete raíz no: sus scripts son recursivos y lo ejecutarían todo dos veces
-    expect(typecheck).toContain('--filter "!ss-link"');
+    expect(d.ran).toEqual(['pnpm lint', 'pnpm typecheck']);
   });
 
   test('un cambio grande, o de contrato, se commitea sin revisión: la revisión es al publicar la rama', () => {
@@ -141,13 +142,89 @@ describe('commit hecho por una persona', () => {
   });
 });
 
-describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () => {
-  test('no repite las comprobaciones: ya las pasó cada commit', () => {
+describe('push: las comprobaciones, antes que la revisión', () => {
+  const ALL = ['pnpm lint', 'pnpm typecheck', 'pnpm test', 'pnpm build'];
+  const byHuman = { ...push(), agent: false };
+
+  test('las pasa todas, del repositorio entero, lo publique quien lo publique: lo que no ha cambiado lo salta la caché, no un filtro (#541)', () => {
+    for (const input of [push(), byHuman]) {
+      const d = deps({ changes: readme3 });
+      expect(runGate('push', input, d)).toEqual({ exit: 0, message: '' });
+      expect(d.ran).toEqual(ALL);
+    }
+  });
+
+  test('varias ramas a la vez las pasan una sola vez', () => {
     const d = deps({ changes: readme3 });
-    expect(runGate('push', push(), d).exit).toBe(0);
+    const { pushes } = push();
+    runGate('push', push({ pushes: [...pushes, { ref: 'refs/heads/otra', sha: SHA }] }), d);
+    expect(d.ran).toEqual(ALL);
+  });
+
+  test('en rojo no se publica, y no se pide revisar código roto', () => {
+    for (const input of [push(), byHuman]) {
+      const r = runGate('push', input, deps({ checksFail: true, changes: big }));
+      expect(r.exit).toBe(2);
+      expect(r.message).toMatch(/Push bloqueado[\s\S]*TS2322/);
+      expect(r.message).not.toMatch(/revisor/);
+    }
+  });
+
+  test('lo del disco que no está en el commit bloquea a Claude Code, también con `git add`, y a una persona la avisa', () => {
+    for (const extra of [{ unstaged: ['packages/x/src/a.ts'] }, { untracked: ['packages/x/src/a.ts'] }, { staged: ['packages/x/src/a.ts'] }]) {
+      const d = deps({ changes: readme3, ...extra });
+      const r = runGate('push', push(), d);
+      expect(r.exit).toBe(2);
+      expect(r.message).toMatch(/packages\/x\/src\/a\.ts/);
+      expect(d.ran).toEqual([]);
+
+      const h = deps({ changes: readme3, ...extra });
+      const warned = runGate('push', byHuman, h);
+      expect(warned.exit).toBe(0);
+      expect(warned.message).toMatch(/Aviso[\s\S]*packages\/x\/src\/a\.ts/);
+      expect(h.ran).toEqual(ALL);
+    }
+  });
+
+  test('un commit que no es el del disco no se puede comprobar: bloquea a Claude Code y avisa a una persona', () => {
+    const d = deps({ changes: readme3, onDisk: 'otro-arbol' });
+    const r = runGate('push', push(), d);
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/feat\/x/);
+    const warned = runGate('push', byHuman, d);
+    expect(warned.exit).toBe(0);
+    expect(warned.message).toMatch(/Aviso[\s\S]*feat\/x/);
     expect(d.ran).toEqual([]);
   });
 
+  test('un rechazo que ya se sabe no paga las comprobaciones: informe con hallazgos para este árbol, o rondas agotadas', () => {
+    const blocked = [{ tree: TREE, base: BASE, round: 1, blocking: true }];
+    const spent = [{ tree: 'T1', base: BASE, round: 1, blocking: true }, { tree: 'T2', base: 'T1', round: 2, blocking: true }];
+    for (const reports of [blocked, spent]) {
+      const d = deps({ changes: big, reports });
+      expect(runGate('push', push(), d).exit).toBe(2);
+      expect(d.ran).toEqual([]);
+    }
+    // pedir una revisión, en cambio, va después de comprobar
+    const d = deps({ changes: big });
+    expect(runGate('push', push(), d).message).toMatch(/revisor/);
+    expect(d.ran).toEqual(ALL);
+  });
+
+  test('dice qué está comprobando, para que el push no parezca colgado', () => {
+    const d = deps({ changes: readme3 });
+    runGate('push', byHuman, d);
+    expect(d.said).toEqual(['Comprobando lint…', 'Comprobando typecheck…', 'Comprobando test…', 'Comprobando build…']);
+  });
+
+  test('borrar una rama o publicar una etiqueta no comprueba nada', () => {
+    const d = deps({ changes: big });
+    for (const p of [{ ref: `refs/heads/${BRANCH}`, sha: ZERO }, { ref: 'refs/tags/v1', sha: SHA }]) expect(runGate('push', push({ pushes: [p] }), d).exit).toBe(0);
+    expect(d.ran).toEqual([]);
+  });
+});
+
+describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () => {
   test('un cambio corriente sin informe pide el revisor ligero con base, tree, ronda y ruta del informe', () => {
     const r = runGate('push', push(), deps({ changes: big }));
     expect(r.exit).toBe(2);

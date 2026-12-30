@@ -1,19 +1,46 @@
 // Desde la raíz, node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts <rom> <copia> ...
-// Si Windows deniega las tuberías de esbuild y fork, usamos el compilador de TS en el
-// proceso actual y un directorio temporal por jugador. El motor y el CLI son los mismos.
+// Si Windows deniega las tuberías de esbuild y fork, Node quita los tipos en el proceso
+// actual y cada jugador usa un directorio temporal. El compilador no sirve: su API abre otro
+// proceso con tuberías. El motor y el CLI son los mismos.
 const fs = require('node:fs');
 const { join, resolve } = require('node:path');
 const { tmpdir } = require('node:os');
 const { serialize, deserialize } = require('node:v8');
 const childProcess = require('node:child_process');
-const ts = require(require.resolve('typescript', { paths: [process.cwd(), __dirname] }));
+const { registerHooks, stripTypeScriptTypes } = require('node:module');
+const { fileURLToPath } = require('node:url');
 
-require.extensions['.ts'] = (mod, file) => {
-  const { outputText } = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, esModuleInterop: true },
-  });
-  mod._compile(outputText, file);
-};
+// Los .ts se cargan como módulos ES, que no tienen lo que las herramientas usan de CommonJS.
+// En una sola línea, para no mover las del mapa que dice a qué línea del .ts corresponde cada una.
+const COMMONJS =
+  "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url), __filename = import.meta.filename, __dirname = import.meta.dirname; ";
+const ENDINGS = ['.ts', '/index.ts'];
+
+process.setSourceMapsEnabled(true);
+registerHooks({
+  resolve(name, context, next) {
+    if (name.endsWith('.json')) return { ...next(name, context), importAttributes: { type: 'json' } };
+    try {
+      return next(name, context);
+    } catch (err) {
+      if (!/^\.{1,2}(\/|$)/.test(name)) throw err;
+      for (const ending of ENDINGS) {
+        try {
+          return next(name + ending, context);
+        } catch {
+          // la siguiente terminación
+        }
+      }
+      throw err;
+    }
+  },
+  load(url, context, next) {
+    if (!url.startsWith('file:') || !url.endsWith('.ts')) return next(url, context);
+    const source = fs.readFileSync(fileURLToPath(url), 'utf8');
+    const code = stripTypeScriptTypes(source, { mode: 'transform', sourceMap: true, sourceUrl: url });
+    return { format: 'module', shortCircuit: true, source: COMMONJS + code };
+  },
+});
 
 // Cada sentido tiene un único escritor. El lector solo ve mensajes completos y en orden.
 // El sondeo cubre avisos perdidos o agrupados por fs.watch.

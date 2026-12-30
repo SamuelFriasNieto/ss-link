@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
-import { expect, test } from 'vitest';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
+import { afterAll, expect, test } from 'vitest';
 import { dataFor, games, hasDuo, hasExp, hasMap, hasStory, hasWildDuo, hasField, isComplete, parseGame } from './game';
 import raw from './games/hgss/game.json';
 import pt from './games/pt/game.json';
@@ -101,13 +102,15 @@ test('valida los datos antes de usarlos', () => {
 
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
   .map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'));
-const source = (f: string) => ts.createSourceFile(f, readFileSync(join(__dirname, f), 'utf8'), ts.ScriptTarget.Latest, true);
+const compiler = new API();
+afterAll(() => compiler.close());
+const source = (f: string) => compiler.createSourceFile(f, readFileSync(join(__dirname, f), 'utf8')).sourceFile;
 
 test.each(files.filter(f => f.startsWith('games/')))('%s solo declara datos', f => {
   function check(n: ts.Node) {
-    if (ts.isImportDeclaration(n)) expect(n.importClause?.isTypeOnly).toBe(true);
+    if (ts.isImportDeclaration(n)) expect(n.importClause?.phaseModifier).toBe(ts.SyntaxKind.TypeKeyword);
     expect(ts.isFunctionLike(n) || ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isClassDeclaration(n)).toBe(false);
-    ts.forEachChild(n, check);
+    n.forEachChild(check);
   }
   check(source(f));
 });
@@ -120,7 +123,7 @@ test.each(files.filter(f => !/^(games\/|test\/|testing\/|versions\/|identify\.ts
   function check(n: ts.Node) {
     if (ts.isIdentifier(n) && ['gameId', 'programId', 'prefixes', 'gameCode'].includes(n.text)) throw Error(n.text);
     if (ts.isStringLiteral(n)) expect(n.text).not.toMatch(/^a\/\d\//);
-    if (ts.isStringLiteralLike(n)) {
+    if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
       expect(identities.has(n.text) || programNames.includes(n.text), n.text).toBe(false);
       expect(n.text).not.toMatch(/^(gameId|programId|gameCode|prefixes)$/);
     }
@@ -128,7 +131,7 @@ test.each(files.filter(f => !/^(games\/|test\/|testing\/|versions\/|identify\.ts
     if (ts.isPropertyAccessExpression(n) && ['game', 'program', 'match'].includes(n.expression.getText())) {
       expect(n.name.text).not.toMatch(/^(id|name|prefix)$/);
     }
-    ts.forEachChild(n, check);
+    n.forEachChild(check);
   }
   check(source(f));
 });

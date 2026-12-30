@@ -1,6 +1,6 @@
 {
   "name": "ss-link",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "description": "App propia para jugar a juegos de consola con amigos por internet",
   "license": "GPL-3.0-or-later",
@@ -9,10 +9,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "lint": "eslint . && node tools/layers/cli.mjs",
-    "typecheck": "pnpm -r --if-present run typecheck",
-    "test": "pnpm -r --if-present run test",
-    "build": "pnpm -r --if-present run build",
+    "lint": "oxlint --deny-warnings && node tools/layers/cli.mjs",
+    "typecheck": "node tools/harness/turbo.mjs typecheck",
+    "test": "node tools/harness/turbo.mjs test",
+    "build": "node tools/harness/turbo.mjs build",
     "ready": "pnpm -s --filter @ss-link/tools ready",
     "fetch-core": "node scripts/fetch-core.mjs",
     "prepare": "simple-git-hooks"
@@ -27,12 +27,10 @@
     ]
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
-    "eslint": "^10.16.0",
-    "globals": "^17.15.0",
+    "oxlint": "^1.100.0",
     "simple-git-hooks": "^2.14.0",
-    "typescript": "^5.9.3",
-    "typescript-eslint": "^8.75.0"
+    "turbo": "2.11.18",
+    "typescript": "^7.1.2"
   },
   "simple-git-hooks": {
     "pre-commit": "node tools/harness/gate.mjs git-hook",

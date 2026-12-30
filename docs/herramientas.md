@@ -139,6 +139,17 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
 - Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
 
+## La caché de las comprobaciones
+
+`pnpm typecheck` y `pnpm test` se saltan los paquetes que ya pasaron con los mismos archivos (Turborepo, ADR 0004). Los resultados están en `.turbo/` del clon principal y los comparten sus worktrees; se puede borrar cuando quieras.
+
+- **Correrlo todo de verdad**: `pnpm test --force`.
+- **Un solo paquete, sin caché**: `pnpm --filter <paquete> test`, como siempre.
+- **Un test nuevo lee algo de fuera de su paquete** (un documento, un núcleo, otro paquete que no está en sus dependencias): decláralo en `turbo.json`, en los `inputs` de esa tarea (`$TURBO_ROOT$/docs/**`) o, si es otro paquete, en su `dependsOn` (`@ss-link/desktop#transit`). Si falta, el test de `tools/harness/turbo.test.mjs` dice cuál. Los `inputs` no deben abarcar un `node_modules`: la caché no acertaría nunca.
+- **Un test nuevo lee una variable de entorno**: decláralo en el `env` de esa tarea. Turborepo no pasa las que no conoce. Un test avisa si falta una `SSLINK_*`; de las demás no.
+- **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
+- **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
+
 ## Comprobar Pokémon Esmeralda
 
 `tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Tarda alrededor de un minuto.
@@ -226,7 +237,7 @@ pnpm --filter @ss-link/tools duo-battle -- "rom A.nds" copiaA.sav ["rom B.nds" c
 pnpm --filter @ss-link/tools duo-battle -- "otra rom.nds" copia.sav --huellas   # ¿encuentra todas las funciones en esta versión?
 ```
 
-Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba con el compilador de TypeScript en memoria y mensajes en archivos temporales. Sigue habiendo un proceso por consola. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
+Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba sin `tsx` (Node quita los tipos en el mismo proceso) y mensajes en archivos temporales. Sigue habiendo un proceso por consola. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
 
 ```powershell
 node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar

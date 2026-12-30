@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
-import config from '../../eslint.config.mjs';
 import { classifyChange } from './classify.mjs';
 import { diffNumstat, EMPTY_TREE, realGit } from './git.mjs';
 
@@ -25,6 +24,10 @@ describe('el repositorio ignora lo que la puerta no debe pedir que se añada', (
     expect(ignored('tools/salida/runA-a.ram')).toBe(true);
   });
 
+  test('la caché de Turborepo', () => {
+    expect(ignored('.turbo/cache/x-meta.json')).toBe(true);
+  });
+
   test('partidas y sus copias de seguridad (nunca se versionan)', () => {
     expect(ignored('saves/juego.sav')).toBe(true);
     expect(ignored('saves/juego.sav.bak')).toBe(true);
@@ -35,8 +38,9 @@ describe('el repositorio ignora lo que la puerta no debe pedir que se añada', (
     expect(ignored('docs/superpowers/plans/2026-12-19-x.md')).toBe(true);
   });
 
-  test('ESLint no entra en los worktrees de Claude Code', () => {
-    expect(config.some((c) => c.ignores?.includes('.claude/worktrees/**'))).toBe(true);
+  test('oxlint no entra en los worktrees de Claude Code', () => {
+    const config = JSON.parse(readFileSync(join(ROOT, '.oxlintrc.json'), 'utf8'));
+    expect(config.ignorePatterns).toContain('.claude/worktrees/**');
   });
 });
 
@@ -76,7 +80,7 @@ describe('formatos de red', () => {
 describe('ganchos de la puerta (ADR 0034)', () => {
   const read = (path) => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
 
-  test('el pre-commit comprueba y el pre-push pide la revisión', () => {
+  test('el pre-commit y el pre-push pasan por la puerta', () => {
     const hooks = read('package.json')['simple-git-hooks'];
     expect(hooks['pre-commit']).toBe('node tools/harness/gate.mjs git-hook');
     expect(hooks['pre-push']).toBe('node tools/harness/gate.mjs push');

@@ -57,12 +57,8 @@ test.skipIf(process.platform !== 'win32')('en este PC, o separa los hilos en tod
   );
   const out = execFileSync(
     process.execPath,
-    ['-e', `require('ts-node/register/transpile-only'); console.log(require(${JSON.stringify(require.resolve('./cpu-placement.ts'))}).separateCoreThreads())`],
-    {
-      env: { ...process.env, TS_NODE_SKIP_PROJECT: 'true', TS_NODE_COMPILER_OPTIONS: JSON.stringify({ module: 'commonjs', moduleResolution: 'node', esModuleInterop: true }) },
-      cwd: __dirname,
-      encoding: 'utf8',
-    },
+    ['-e', `require('tsx/cjs'); console.log(require(${JSON.stringify(require.resolve('./cpu-placement.ts'))}).separateCoreThreads())`],
+    { cwd: __dirname, encoding: 'utf8' },
   );
   expect(Number(out)).toBe(physical > 1 && logical > physical ? physical : 0);
 }, 30000);
