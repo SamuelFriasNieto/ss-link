@@ -25,6 +25,7 @@ A person looks at every pull request before merging it. If yours goes quiet, don
 ## Finding your way around
 
 - [Project structure](README.md#project-structure): what is in each folder.
+- Architecture map (in Spanish): run `pnpm architecture` and open `tools/architecture/dist/index.html`. It is built from the code and shows which package uses which.
 - [Testing the app](docs/probar-la-app.md) (in Spanish): without clicking, or with two players on the same PC.
 - [`CLAUDE.md`](CLAUDE.md) (in Spanish): the rules of the project. It's written for AI agents but applies to everyone: which layer may use which, and how things are tested. Each package has its own short one. The agent reviews when pushing a branch are only required if you use Claude Code.
 - [`docs/adr/`](docs/adr) (in Spanish): why things are the way they are.

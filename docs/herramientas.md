@@ -150,6 +150,14 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
 - **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
 
+## El mapa de la arquitectura
+
+`pnpm architecture` lee el código y deja en `tools/architecture/dist/` (git no lo guarda) una página, `index.html`, que se abre sin internet, y los mismos datos en `architecture.json`. Enseña los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Basta con `pnpm install`. Cada vez que lo lanzas se rehace entero: no hay nada que mantener a mano, salvo las notas.
+
+- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido (`performance`) y lo pendiente (`debt`). Cada una lleva sus paquetes, su fecha y su fuente, que es un archivo del repositorio o una página. Si cambias el nombre de un paquete o borras una fuente, `tools/architecture/notes.test.mjs` falla y dice qué nota hay que arreglar.
+- **«Aviso: …» al generarlo**: hay algo en el código que la herramienta no ha sabido leer, como una capacidad que se da con una variable en vez de con su constante. También lo comprueba un test.
+- **«Sin comentario en el código»**: la descripción de una capacidad, un puerto o un formato sale del comentario que lleva encima. Escríbelo allí.
+
 ## Comprobar Pokémon Esmeralda
 
 `tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Antes de jugar mira lo que el motor saca de la ROM: que estén todos los nombres, los sitios del camino, las listas por nivel y los iconos (en `iconos.png`, que lleva dibujos del juego: no la subas al repositorio). Al final pone otros equipos en la memoria y busca sus iconos, píxel a píxel, en el menú de equipo. Tarda alrededor de un minuto.

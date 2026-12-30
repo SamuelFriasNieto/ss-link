@@ -89,7 +89,7 @@ packages/
 apps/desktop/                the Electron app (composition root: src/plugins.ts)
 apps/rooms-server/           rooms server: Cloudflare (Workers + Durable Objects) and local Node
 apps/site/                   the public website: static pages, no framework
-tools/                       layer rules, harness gate, pinned core, next release number, ADRs, two copies of the app for multiplayer testing, memory research
+tools/                       layer rules, architecture map, harness gate, pinned core, next release number, ADRs, two copies of the app for multiplayer testing, memory research
 docs/adr/                    architecture decisions
 ```
 

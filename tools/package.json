@@ -7,6 +7,7 @@
   "scripts": {
     "test": "vitest run",
     "ready": "tsx ready/cli.ts",
+    "architecture": "tsx architecture/cli.mjs",
     "battle": "tsx battle/cli.ts",
     "free-memory": "tsx free-memory/cli.ts",
     "headless": "tsx headless/cli.ts",

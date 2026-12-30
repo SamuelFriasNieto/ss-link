@@ -1,0 +1,118 @@
+{
+  "performance": [
+    {
+      "what": "Emular un fotograma de DS",
+      "detail": "Unos 3,45 ms dibujándolos todos, y 2,27 ms si solo se dibuja uno de cada tres, como hace la app a 3×.",
+      "packages": ["@ss-link/adapter-libretro-desktop"],
+      "date": "2026-12-13",
+      "sources": ["docs/adr/0032-nucleo-melonds-ds-propio-que-no-dibuja-el-2d-de-los-fotogramas-que-no-se-ven.md"]
+    },
+    {
+      "what": "Leer la memoria de la DS",
+      "detail": "Copiar los 4 MB enteros cuesta 0,65 ms; un trozo, casi nada.",
+      "packages": ["@ss-link/adapter-libretro-desktop"],
+      "date": "2026-12-13",
+      "sources": ["docs/adr/0028-amigos-en-el-mapa-con-personajes-del-propio-juego.md", "packages/adapters/libretro-desktop/CLAUDE.md"]
+    },
+    {
+      "what": "Escribir código en la memoria de la DS",
+      "detail": "Una pausa de unos 55 ms cada vez. Vale para una preparación, nunca para cada fotograma.",
+      "packages": ["@ss-link/adapter-libretro-desktop", "@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5"],
+      "date": "2026-12-14",
+      "sources": ["docs/adr/0037-escribir-codigo-en-la-memoria-del-juego-con-writecode.md"]
+    },
+    {
+      "what": "Guardar un punto de retorno",
+      "detail": "En la DS, 26 ms y unos 18 MB. En la 3DS, 0,5 s al guardarlo y 0,8 s al volver, con 13,3 MB.",
+      "packages": ["@ss-link/adapter-libretro-desktop"],
+      "date": "2026-12-27",
+      "sources": ["docs/adr/0039-puntos-de-retorno-en-la-memoria-del-juego-con-checkpoint.md", "docs/adr/0074-cada-consola-con-su-emulador-y-una-memoria-con-huecos.md"]
+    },
+    {
+      "what": "Jugar a la 3DS",
+      "detail": "Unos 1,5 GB de memoria por copia. Mientras prepara gráficos nuevos, el juego va a unas 2×, la mitad que después.",
+      "packages": ["@ss-link/adapter-libretro-desktop", "@ss-link/system-3ds"],
+      "date": "2026-12-26",
+      "sources": ["docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md"]
+    },
+    {
+      "what": "Dibujar a los amigos en el mapa",
+      "detail": "0,17 ms por fotograma con siete amigos.",
+      "packages": ["@ss-link/feature-friends-on-map", "@ss-link/engine-pokemon-gen4"],
+      "date": "2026-12-13",
+      "sources": ["docs/adr/0028-amigos-en-el-mapa-con-personajes-del-propio-juego.md"]
+    },
+    {
+      "what": "Retraso del sonido",
+      "detail": "Va 66 ms por detrás de la imagen, siempre lo mismo y sin huecos.",
+      "packages": ["@ss-link/desktop"],
+      "date": "2026-12-12",
+      "sources": ["docs/adr/0023-el-ritmo-lo-marca-la-pantalla-y-la-cola-de-sonido-se-corrige-sola.md"]
+    },
+    {
+      "what": "Identificar una ROM de 2 GB",
+      "detail": "1,7 s en un disco rápido, y la memoria solo sube unos 10 MB.",
+      "packages": ["@ss-link/desktop"],
+      "date": "2026-12-26",
+      "sources": ["docs/adr/0072-la-rom-se-identifica-a-trozos-y-el-emulador-puede-abrir-el-archivo.md"]
+    }
+  ],
+  "debt": [
+    {
+      "what": "Los emuladores de DS y 3DS llevan parches propios",
+      "detail": "Cada versión nueva obliga a volver a aplicarlos, compilar y probar con un juego real.",
+      "packages": ["@ss-link/adapter-libretro-desktop"],
+      "date": "2026-12-26",
+      "sources": ["docs/adr/0032-nucleo-melonds-ds-propio-que-no-dibuja-el-2d-de-los-fotogramas-que-no-se-ven.md", "docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md"]
+    },
+    {
+      "what": "Los juegos de verdad no se prueban solos",
+      "detail": "La integración continua no puede tener ROMs. Lo que se nota en el juego lo comprueba una persona con la suya.",
+      "packages": ["@ss-link/adapter-libretro-desktop", "@ss-link/engine-pokemon-gen3", "@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5", "@ss-link/engine-pokemon-gen6"],
+      "date": "2026-12-29",
+      "sources": ["docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md", "docs/adr/0080-nucleo-de-gba-mgba-sin-cambios-compilado-por-nosotros.md"]
+    },
+    {
+      "what": "El combate en pareja está escrito una vez por generación",
+      "detail": "Tres archivos de 1.746, 1.440 y 774 líneas. Un arreglo en uno hay que pensarlo para los otros dos.",
+      "packages": ["@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5", "@ss-link/engine-pokemon-gen6"],
+      "date": "2026-12-30",
+      "sources": ["packages/engines/pokemon-gen4/src/duo-battle/duel.ts", "packages/engines/pokemon-gen5/src/duo-battle/duel.ts", "packages/engines/pokemon-gen6/src/duo-battle/duel.ts"]
+    },
+    {
+      "what": "Los turnos de lectura se reparten a mano",
+      "detail": "Cada panel lee el juego en un fotograma distinto para no dar tirones. La lista está en un documento, y una función nueva tiene que buscar hueco en ella.",
+      "packages": ["@ss-link/desktop", "@ss-link/feature-status-panel", "@ss-link/feature-encounter-panel", "@ss-link/feature-friend-panel", "@ss-link/feature-wild-panel", "@ss-link/feature-item-panel"],
+      "date": "2026-12-24",
+      "sources": ["apps/desktop/CLAUDE.md"]
+    },
+    {
+      "what": "Cada imagen se copia entre procesos",
+      "detail": "Unos 0,4 MB por fotograma, y 3,5 al triple de resolución: el canal de Electron no permite entregarla sin copiarla.",
+      "packages": ["@ss-link/desktop"],
+      "date": "2026-12-25",
+      "sources": ["apps/desktop/src/engine/entry.ts"]
+    },
+    {
+      "what": "El instalador no va firmado",
+      "detail": "Windows avisa en la primera instalación y puede bloquearla.",
+      "packages": ["@ss-link/desktop"],
+      "date": "2026-12-12",
+      "sources": ["docs/adr/0016-instalador-y-actualizaciones-con-squirrel-y-github-releases.md"]
+    },
+    {
+      "what": "Esmeralda y la GBA solo están en desarrollo",
+      "detail": "La versión publicada no las ofrece todavía.",
+      "packages": ["@ss-link/engine-pokemon-gen3", "@ss-link/system-gba"],
+      "date": "2026-12-30",
+      "sources": ["apps/desktop/src/plugins.ts"]
+    },
+    {
+      "what": "La web copia cosas de la app a mano",
+      "detail": "Colores, bocadillos, tarjetas y lista de juegos. Si cambian en la app, alguien tiene que pasarlos.",
+      "packages": ["@ss-link/site"],
+      "date": "2026-12-25",
+      "sources": ["apps/site/CLAUDE.md"]
+    }
+  ]
+}
