@@ -74,9 +74,10 @@ Donde el juego espera a un sonido, esa espera le dura al jugador lo mismo que a 
 Las escenas de vídeo no se portan todas igual:
 
 - **La de la cama con Fletchling** sigue al sonido: a 3× se ve casi a 1×, y con el sonido a su tiempo.
-- **El tráiler de la pantalla de título** no: la imagen va a 3× y la música a 1×, así que **van desacompasadas**.
-- **Al acabar ese tráiler, la pantalla de arriba se queda en negro** hasta que termina su música: unos 30 s del jugador a 3×. No se
-  cuelga, y START la salta. Solo pasa si se deja la pantalla de título sin tocar.
+- **La pantalla de título, si se deja sin tocar.** Acaba y tiene que empezar un tráiler, pero **la pantalla de arriba se queda en
+  negro hasta que termina la música del título**: unos 30 s del jugador a 3×. A 1× el tráiler llega sin esa espera. No se cuelga, y
+  START la salta.
+- **Ese tráiler** no sigue al sonido: la imagen va a 3× y la música a 1×, así que **van desacompasadas**.
 
 ## Sin comprobar
 
