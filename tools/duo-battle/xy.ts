@@ -4,7 +4,7 @@
 // La primera es quien reta. Sin la otra, los dos lados llevan el mismo juego. Las partidas: en la Ruta 2, sin nada delante. El equipo se prepara en la memoria.
 // Sin --casos, todos. Cada caso abre los dos juegos: por separado se pueden correr a la vez.
 // Las capturas llevan dibujos del juego: no las subas al repositorio.
-import type { DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
+import type { DuoMove, DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Step, Team } from './xy-game';
@@ -53,6 +53,12 @@ interface Case {
   leaves?: 0 | 1;
   /** La parte de la experiencia para quien no lucha, en cada juego. */
   share?: [number, number];
+  /** Los movimientos con los que acaba el primero de cada uno. `asked`: los que se preguntan antes, y olvida el segundo. */
+  learns?: { moves: number[]; asked?: number };
+  /** En qué evoluciona el primero de cada uno al acabar. */
+  evolves?: number;
+  /** El tope de cada uno, contado desde el nivel de Violeta, que es el 12, y donde se queda el primero. */
+  cap?: [number, number];
   /** A gana sin nadie en pie: se queda con 1 PS. */
   fallen?: boolean;
   result: DuoOutcome['result'] | null;
@@ -68,9 +74,13 @@ const MALVA = { trainers: [], scene: { map: 251, tile: 1, vars: [] }, veteran: 1
 /** Entrenadores de verdad y de poco nivel, por su número en la ROM. El 573, de la historia, lleva varios; el 52, uno solo. */
 const CASES: Record<string, Case> = {
   ganar: { trainers: [49, 55], share: [100, 0], result: 'won' },
+  'aprende-lleno': { trainers: [49, 55], team: ['pupil-full', 'pupil-full'], learns: { moves: [157, 510, 43, 122], asked: 510 }, result: 'won' },
+  'aprende-hueco': { trainers: [49, 55], team: ['pupil-room', 'pupil-room'], learns: { moves: [157, 10, 43, 510] }, result: 'won' },
+  evoluciona: { trainers: [49, 55], team: ['evolves', 'evolves'], evolves: 662, result: 'won' },
   perder: { trainers: [43, 44], team: ['one-weak', 'one-weak'], result: 'lost' },
   relevo: { trainers: [36, 50], team: ['one-weak', 'tackle'], fallen: true, result: 'won' },
   uno: { trainers: [573], weaken: true, result: 'won' },
+  'tope-pareja': { trainers: [573], weaken: true, cap: [-4, -3], result: 'won' },
   'uno-prestado': { trainers: [52], result: 'won' },
   // Con acompañante: a solas, el juego solo enfrenta así a dos entrenadores distintos. Sin él, `challenge` monta uno individual en el
   // que el segundo no sale (#474).
@@ -146,7 +156,7 @@ async function play(title: string): Promise<void> {
   const shots = (name: string) => each((g) => g.ask({ op: 'shot', name: `${title}-${name}-${g.name}` }));
   try {
     await each((g) => g.ready);
-    await each((g, i) => g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: 2, share: c.share?.[i], veteran: c.veteran }));
+    await each((g, i) => g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }));
     // Lo que cambia por guardar, sin combate, y desde dónde se compara.
     await each((g) => g.ask({ op: 'saveGame' }));
     const before = await each((g) => g.state());
@@ -176,7 +186,7 @@ async function play(title: string): Promise<void> {
               : 'A';
         const tap = pressing && typeof act === 'object' ? act : null;
         // En el combate, a luchar; después, solo pasar los textos, sin volver a hablar con nadie.
-        const keys = !pressing || tap || act === 'wait' ? [] : [act === 'B' || (answered && g.phase === 'idle') ? 'B' : 'A'];
+        const keys = !pressing || tap || act === 'wait' ? [] : [act === 'B' || (answered && g.phase === 'idle' && !c.evolves) ? 'B' : 'A'];
         return g.ask<Step>({ op: 'step', frames: STEP, keys, packets: g.inbox.splice(0), ...(tap ? { tap } : {}) });
       });
       const packets = steps.flatMap((s) => s.out);
@@ -239,6 +249,14 @@ async function play(title: string): Promise<void> {
     }
     await shots('final');
     check(quiet > QUIET, `${title}: los dos acaban libres en el mapa (f${f})`);
+    if (c.learns) {
+      const asked = await each((g) => g.ask<DuoMove | null>({ op: 'learn', instead: 1 }));
+      check(
+        asked.every((m) => m?.move === c.learns!.asked),
+        `${title}: a cada uno se le pregunta por ${c.learns.asked ?? 'nada'} (${asked.map((m) => m?.move ?? 'nada').join(' y ')})`,
+      );
+      await each((g) => g.ask({ op: 'step', frames: 60, keys: [], packets: [] }));
+    }
     const after = await each((g) => g.state());
     const results = games.map((g) => g.outcomes.map((o) => o.result).join());
     check(
@@ -272,7 +290,14 @@ async function play(title: string): Promise<void> {
     for (const [i, g] of games.entries()) {
       const [was, now, end] = [before[i], after[i], g.outcomes[0]];
       const gained = now.team.map((m, n) => m.exp - was.team[n].exp);
-      console.log(`  ${g.name} dinero ${was.money} → ${now.money}, mapa ${was.map} → ${now.map}, PS ${now.team.map((m) => m.hp)}, experiencia +${gained}`);
+      console.log(
+        `  ${g.name} dinero ${was.money} → ${now.money}, mapa ${was.map} → ${now.map}, PS ${now.team.map((m) => m.hp)}, niveles ${now.team.map((m) => m.level)}, movimientos ${now.team.map((m) => m.moves.join('.'))}, experiencia +${gained}`,
+      );
+      if (c.learns) check(now.team[0].moves.join() === c.learns.moves.join(), `${title}: el primero de ${g.name} acaba con ${c.learns.moves}`);
+      if (c.cap) check(now.team[0].level === 12 + c.cap[i], `${title}: el primero de ${g.name} se queda en su tope, el ${12 + c.cap[i]}`);
+      if (c.evolves) check(now.team[0].species === c.evolves, `${title}: el primero de ${g.name} evoluciona`);
+      if (c.learns || c.evolves)
+        check(gained[0] > 0 && gained[0] === after[0].team[0].exp - before[0].team[0].exp, `${title}: el de ${g.name} gana lo mismo que el de A`);
       if (c.result === 'won') {
         check(now.money - was.money === end?.prize && end.prize > 0, `${title}: ${g.name} cobra lo que dice, ${end?.prize}`);
         check(gained.filter((n) => n > 0).join() === (end?.exp ?? []).map((e) => e.exp).join(), `${title}: ${g.name} gana la experiencia que dice`);

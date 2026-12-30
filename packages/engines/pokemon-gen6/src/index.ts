@@ -78,6 +78,7 @@ export const gen6Engine: EnginePlugin = {
     const battle = 'version' in game ? battleReader(game) : game;
     const fighting = () => !isUnavailable(battle) && !isUnavailable(battle.read());
     const exp = 'version' in game ? new GameExp(game) : game;
+    const moves = 'unavailable' in rom ? rom : learnsets(rom, language);
     const duel =
       'unavailable' in rom
         ? rom
@@ -86,6 +87,8 @@ export const gen6Engine: EnginePlugin = {
               end: () => map && map.block,
               field: () => (typeof started(game) === 'number' ? readField(game) : null),
               trainers: () => loadTrainers(rom),
+              cap: () => ('cap' in exp ? exp.cap() : null),
+              learns: (species, form) => ('of' in moves ? moves.of(species, form) : Promise.resolve(null)),
             })
           : game;
     const provided = [
@@ -100,7 +103,7 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(GAME_TEXT, 'unavailable' in rom ? rom : 'version' in game ? gameText(rom, language) : game, 'engine'),
-      ctx.capabilities.provide(LEARNSETS, 'unavailable' in rom ? rom : learnsets(rom, language), 'engine'),
+      ctx.capabilities.provide(LEARNSETS, moves, 'engine'),
       ctx.capabilities.provide(WILD_ENCOUNTERS, 'unavailable' in rom ? rom : 'version' in game ? wildEncounters(game, rom) : game, 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, 'unavailable' in rom ? rom : 'version' in game ? mapItems(game, rom) : game, 'engine'),
       ctx.capabilities.provide(SPRITES, 'unavailable' in rom ? rom : spriteReader(rom), 'engine'),
