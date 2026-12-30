@@ -35,6 +35,7 @@ const HARNESS = [
   /^CLAUDE\.md$/,
   /^package\.json$/,
   /^\.oxlintrc\.json$/,
+  /^\.oxfmtrc\.json$/,
   /^tsconfig\.base\.json$/,
   /^turbo\.json$/, // qué comprobaciones se pueden saltar
 ];

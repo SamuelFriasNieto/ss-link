@@ -74,6 +74,7 @@ describe('classifyChange: qué revisión necesita un cambio (ADR 0034)', () => {
       'package.json',
       'CLAUDE.md',
       '.oxlintrc.json',
+      '.oxfmtrc.json',
       'tsconfig.base.json',
       'turbo.json',
     ]) {
