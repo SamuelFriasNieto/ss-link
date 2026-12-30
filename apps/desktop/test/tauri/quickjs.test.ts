@@ -107,7 +107,8 @@ test('un estado de guardado con un byte cambiado no pasa', () => {
   expect(world.unseal(sealed)).toBeNull();
 });
 
-test('el motor entero, con todos los plugins, arranca sin nada de Node', async () => {
+// Compila el motor entero: suelto es un momento, pero con todos los tests a la vez pasa de los 5 s de serie.
+test('el motor entero, con todos los plugins, arranca sin nada de Node', { timeout: 60_000 }, async () => {
   const engine = join(__dirname, '../../prototype-tauri/quickjs/engine.ts');
   const { outputFiles } = await build({ ...forQuickjs, entryPoints: [engine], define: { __PRODUCT__: 'null' }, plugins: [quickjs], write: false });
   const said: string[] = [];
