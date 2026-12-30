@@ -15,6 +15,7 @@ for (let i = 0; i < pairs.length; i += 2) env[pairs[i]] = pairs[i + 1];
 const start = JSON.parse(env.SS_PROGRAM!) as Start;
 for (const name of ['SS_PROGRAM', 'SS_JS']) delete env[name];
 root.__pixels = true; // ver quickjs/libretro.ts
+root.__cpus = start.cpus;
 
 type Listener = (...a: unknown[]) => void;
 const listeners = new Map<string, Listener[]>();

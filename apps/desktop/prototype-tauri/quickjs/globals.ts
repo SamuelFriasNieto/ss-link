@@ -137,6 +137,32 @@ root.Response = Response;
 root.AbortSignal = { timeout: () => undefined };
 root.process = { on() {}, env: {} };
 
+/** QuickJS no trae los idiomas. De ellos la app usa dos cosas: una lista con «o» (src/texts) y la fecha de una partida (rom-library.ts). */
+const LAST: Record<string, (first: string, last: string, count: number) => string> = {
+  es: (first, last) => `${first} o ${last}`,
+  en: (first, last, count) => `${first}${count > 2 ? ',' : ''} or ${last}`,
+  'pt-BR': (first, last) => `${first} ou ${last}`,
+};
+root.Intl = {
+  ListFormat: class {
+    private readonly join;
+    constructor(locale: string, { type }: { type: string }) {
+      this.join = LAST[locale];
+      if (type !== 'disjunction' || !this.join) throw new Error(`Aquí no hay listas de ese tipo: ${type}, ${locale}`);
+    }
+    format(items: readonly string[]) {
+      return items.length < 2 ? items.join('') : this.join(items.slice(0, -1).join(', '), items.at(-1)!, items.length);
+    }
+  },
+};
+Date.prototype.toLocaleString = function (locale?: unknown) {
+  const two = (n: number) => String(n).padStart(2, '0');
+  const [day, month, hours, rest] = [this.getDate(), this.getMonth() + 1, this.getHours(), `${two(this.getMinutes())}:${two(this.getSeconds())}`];
+  if (locale === 'en') return `${month}/${day}/${this.getFullYear()}, ${hours % 12 || 12}:${rest} ${hours < 12 ? 'AM' : 'PM'}`;
+  if (locale === 'pt-BR') return `${two(day)}/${two(month)}/${this.getFullYear()}, ${two(hours)}:${rest}`;
+  return `${day}/${month}/${this.getFullYear()}, ${hours}:${rest}`;
+};
+
 type Timer = { at: number; every: number | null; cb: () => void };
 const timers = new Map<number, Timer>();
 let id = 0;

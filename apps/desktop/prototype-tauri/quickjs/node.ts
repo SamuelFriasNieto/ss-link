@@ -158,7 +158,11 @@ export const spawn = child('spawn');
 export const execFile = child('execFile');
 export const execFileSync = outside('execFileSync');
 export const createServer = outside('createServer');
-export const cpus = outside('cpus');
+/** Cuántos hay, que es lo único que miran las herramientas. Lo dice quien ha lanzado el programa (tools/rust/program.ts). */
+export const cpus = (): unknown[] => {
+  const { __cpus } = globalThis as unknown as { __cpus?: number };
+  return __cpus ? Array.from({ length: __cpus }) : outside('cpus')();
+};
 
 /** zlib sin comprimir (RFC 1950 y 1951): vale para un PNG, que solo pide que se pueda abrir. */
 export const deflateSync = (b: Uint8Array) => {

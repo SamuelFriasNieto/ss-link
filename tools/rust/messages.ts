@@ -4,6 +4,8 @@ export interface Start {
   execPath: string;
   execArgv: string[];
   platform: string;
+  /** Cuántos procesadores hay. */
+  cpus: number;
   cwd: string;
   /** Si quien lo lanza lo ha hecho con `fork`: hay `process.send`. */
   ipc: boolean;

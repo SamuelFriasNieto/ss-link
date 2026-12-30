@@ -2,9 +2,9 @@
 import { type ChildProcess, fork, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { WebSocketServer } from 'ws';
-import { MOTOR } from './motor';
+import { MOTOR, whyNoMotor } from './motor';
 
 const TSX = ['--import', 'tsx'];
 const at = (f: string) => join(__dirname, f);
@@ -22,6 +22,11 @@ const inNode = (name: string, ...args: string[]) => output(spawn(process.execPat
 const inRust = (name: string, ...args: string[]) => output(spawn(process.execPath, [...TSX, at('launch.ts'), file(name), ...args], { env }));
 
 describe.skipIf(!existsSync(MOTOR))('una herramienta dentro del motor de Rust', { timeout: LIMIT }, () => {
+  beforeAll(() => {
+    const why = whyNoMotor();
+    if (why) throw new Error(why);
+  });
+
   test('lo que usa de Node da lo mismo que en Node', async () => {
     const [node, rust] = await Promise.all([inNode('todo', 'uno', 'dos y', '--tres'), inRust('todo', 'uno', 'dos y', '--tres')]);
     expect(node.err).toBe('');

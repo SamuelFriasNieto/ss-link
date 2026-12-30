@@ -2,8 +2,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 const name = process.platform === 'win32' ? 'motor.exe' : 'motor';
+const target = process.env.CARGO_TARGET_DIR ?? join(__dirname, '../../apps/desktop/prototype-tauri/src-tauri/target');
 /** El motor de Rust sin ventana, donde lo deja cargo. SS_MOTOR dice otro. */
-export const MOTOR = process.env.SS_MOTOR ?? join(__dirname, '../../apps/desktop/prototype-tauri/src-tauri/target/release', name);
+export const MOTOR = process.env.SS_MOTOR ?? join(target, 'release', name);
 
 const BUILD = 'Compílalo con `pnpm --filter @ss-link/desktop motor` (docs/herramientas.md, «El motor de Rust»)';
 

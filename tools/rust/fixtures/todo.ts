@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { basename, extname, join, resolve, win32 } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -20,6 +20,7 @@ const slashes = (p: string) => p.replaceAll('\\', '/');
 say('argumentos', process.argv.slice(2));
 say('entorno', [process.env.SS_UNA, process.env.SS_OTRA ?? null]);
 say('dónde', [basename(__dirname), basename(__filename), require.main === module]);
+say('procesadores', cpus().length);
 say('rutas', [
   basename('a/b.sav', '.sav'),
   extname('a.b/c.nds'),

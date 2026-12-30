@@ -3,7 +3,7 @@
 // acaba con el mismo código y, si se lanza con `fork`, manda y recibe los mismos mensajes. SS_MOTOR dice otro motor.
 import { type ChildProcess, fork, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decode, encode } from '../../apps/desktop/prototype-tauri/wire';
 import { bundle } from './bundle';
@@ -33,6 +33,7 @@ async function main(): Promise<void> {
     execPath: process.execPath,
     execArgv: [...process.execArgv, __filename],
     platform: process.platform,
+    cpus: cpus().length,
     cwd: process.cwd(),
     ipc: !!process.send,
   };
