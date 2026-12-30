@@ -165,8 +165,9 @@ describe('lo que no cambia el juego no lo prueba', () => {
   test.each([
     'docs/herramientas.md', 'README.md', gen4 + 'exp-share/cap.test.ts', gen4 + 'test/fake-text.ts', 'packages/engines/pokemon-gen4/CLAUDE.md',
     'apps/site/src/index.html', 'tools/harness/gate.mjs', 'tools/ready/choose.ts', '.github/workflows/ci.yml', 'tools/release/next.mjs',
+    'tools/architecture/snapshot.txt', 'tools/architecture/notes.json', 'tools/architecture/graph.mjs', 'tools/architecture/page/style.css',
   ])('%s', (file) => {
-    expect(choose([file])).toEqual({ tests: [], look: [] });
+    expect(choose([file], [])).toEqual({ tests: [], look: [] });
   });
 });
 
@@ -188,7 +189,7 @@ test('ningún archivo de código del motor, la consola o el emulador se queda si
     .split('\n').filter((f) => /\/(src|versions)\/.*\.(tsx?|json)$/.test(f) && !/\.test\.|\/test\/|testing\.ts$/.test(f));
   expect(files.length).toBeGreaterThan(200);
   expect(files.filter((f) => {
-    const got = choose([f]);
+    const got = choose([f], []); // sin notas: que una cite el archivo no quiere decir que haya regla
     return !got.tests.length && !got.look.length;
   })).toEqual([]);
 });

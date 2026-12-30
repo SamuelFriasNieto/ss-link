@@ -92,13 +92,18 @@ function registryUse(p, keys, warnings) {
 }
 
 /** Los puertos que pone en práctica un adaptador: una clase que los implementa o una función que los devuelve. */
-function implemented(p, keys) {
-  if (p.kind !== 'adapter') return [];
+function implemented(p, keys, packages) {
+  if (!['adapter', 'app'].includes(p.kind)) return [];
   const code = p.sources
     .filter((s) => !s.test)
     .map((s) => s.code)
     .join('\n');
-  return keys.filter(({ valueType }) => new RegExp(String.raw`\bimplements\b[^{]*\b${valueType}\b|\)\s*:\s*${valueType}\s*\{`).test(code)).map((k) => k.id);
+  const all = packages.flatMap((x) => x.sources.filter((s) => !s.test).map((s) => s.code)).join('\n');
+  /** El tipo de la clave y los que lo amplían: `RomFile` vale para `ROM`, que es un `RomReader`. */
+  const typesOf = (type) => [type, ...[...all.matchAll(new RegExp(String.raw`\binterface (\w+) extends [^{]*\b${type}\b`, 'g'))].map((m) => m[1])].join('|');
+  return keys
+    .filter(({ valueType }) => new RegExp(String.raw`\bimplements\b[^{]*\b(${typesOf(valueType)})\b|\)\s*:\s*(${typesOf(valueType)})\s*\{`).test(code))
+    .map((k) => k.id);
 }
 
 // ---- Plugins
@@ -208,7 +213,7 @@ export async function readGraph(root, pluginsOf = (p) => loadPlugins(root, p)) {
         testFiles: p.sources.length - code.length,
         gives: unique(gives),
         reads: unique(reads),
-        implements: implemented(p, keys),
+        implements: implemented(p, keys, packages),
       };
     }),
     dependencies: packages.flatMap(dependenciesOf).sort(byText((d) => `${d.from} ${d.to}`)),

@@ -56,6 +56,7 @@ console.log(
 console.log(`Mapa:  ${page}\nDatos: ${join(out, 'architecture.json')}\nFoto:  ${SNAPSHOT}`);
 
 const { added, removed } = before ? differences(before, photo) : { added: [], removed: [] };
+if (!before) console.log('\nNo se sabe qué cambia esta rama: no hay origin/main, o allí aún no estaba la foto. Mírala con `git diff`.');
 if (added.length || removed.length) {
   console.log(`\nEsta rama cambia la arquitectura. La foto va en el commit:\n${[...added.map((l) => `+ ${l}`), ...removed.map((l) => `- ${l}`)].join('\n')}`);
 }

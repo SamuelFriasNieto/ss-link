@@ -144,6 +144,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/desktop da core.rom
 @ss-link/desktop da core.storage
 @ss-link/desktop da core.ui-bridge
+@ss-link/desktop pone en práctica core.rom
 @ss-link/desktop usa si está core.save-repair
 @ss-link/desktop usa si está core.wide-view
 @ss-link/desktop usa si está pokemon.battle

@@ -74,7 +74,7 @@
     },
     {
       "what": "El combate en pareja está escrito una vez por generación",
-      "detail": "Tres archivos de 1.746, 1.440 y 774 líneas. Un arreglo en uno hay que pensarlo para los otros dos.",
+      "detail": "Cada motor tiene el suyo. Un arreglo en uno hay que pensarlo para los otros dos.",
       "packages": ["@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5", "@ss-link/engine-pokemon-gen6"],
       "date": "2026-12-30",
       "sources": ["packages/engines/pokemon-gen4/src/duo-battle/duel.ts", "packages/engines/pokemon-gen5/src/duo-battle/duel.ts", "packages/engines/pokemon-gen6/src/duo-battle/duel.ts"]

@@ -66,7 +66,7 @@ const RULES: Rule[] = [
   { files: /^tools\/core\/.*\.test\./ },
   { files: /^tools\/core\/mgba\//, tests: GBA, look: LOOK.core },
   { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA], look: LOOK.core },
-  { files: /^tools\/((adr|app|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
+  { files: /^tools\/((adr|app|architecture|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },
   { files: /^(tools\/overworld\/xy\.|packages\/systems\/3ds\/src\/(camera|heap)\.)/, tests: [...on(Y, 'overworld-xy'), ...on(X, 'overworld-xy')] },

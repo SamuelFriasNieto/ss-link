@@ -175,6 +175,16 @@ for (const key of [PARTY, STORY] as Key<unknown>[]) ctx.capabilities.provide(key
     });
     expect(graph.packages.filter((p) => p.kind === 'adapter').map((p) => p.implements)).toEqual([['core.emulator'], ['core.emulator'], []]);
   });
+
+  test('una app también puede poner en práctica un puerto, aunque sea con un tipo que lo amplía', async () => {
+    const graph = await read({
+      ...base,
+      'packages/core/src/more.ts': 'export interface SavingEmulator extends Emulator {\n  save(): void;\n}\n',
+      'apps/other/package.json': pkg('@ss-link/other', ['@ss-link/core']),
+      'apps/other/src/a.ts': "import type { SavingEmulator } from '@ss-link/core';\nexport function own(): SavingEmulator {\n}\n",
+    });
+    expect(named(graph, '@ss-link/other').implements).toEqual(['core.emulator']);
+  });
 });
 
 describe('contratos de red', () => {

@@ -279,4 +279,6 @@
   addEventListener('pointercancel', () => (drag = null));
 
   follow();
+  // Con una pieza en la dirección, el navegador baja a su ficha al acabar de cargar: se vuelve al mapa.
+  addEventListener('load', () => requestAnimationFrame(follow));
 })();

@@ -19,7 +19,7 @@ La página se rehace entera del código. Lo que hay que mantener son la foto y l
 3. Revisa las notas de esos paquetes (abajo).
 4. Mete `snapshot.txt` en el commit y cuenta en el PR qué cambia en la arquitectura.
 
-No depende de acordarse: `snapshot.test.mjs` falla si la foto no coincide con el código, y corre en el push y en la CI. Si git da un conflicto en `snapshot.txt`, quédate con cualquiera de las dos versiones y vuelve a lanzar la orden. Nunca la edites a mano.
+`snapshot.test.mjs` falla si la foto no coincide con el código, y corre en el push y en la CI. **La foto solo lleva relaciones**: si cambias por dentro un puerto, una capacidad o un formato de red que ya existía, no se entera, y mirar el mapa y las notas es cosa tuya. Si git da un conflicto en `snapshot.txt`, quédate con cualquiera de las dos versiones y vuelve a lanzar la orden. Nunca la edites a mano.
 
 ## Las notas
 

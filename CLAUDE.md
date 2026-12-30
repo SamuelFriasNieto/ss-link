@@ -97,7 +97,7 @@ Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no l
 
 1. Lanza `pnpm architecture`, que dice qué cambia la rama, y mira que sea lo que querías.
 2. Revisa las notas de esos paquetes en `tools/architecture/notes.json` (lo medido y lo pendiente): quita la que ya no valga.
-3. Mete en el commit `tools/architecture/snapshot.txt`. Si falta, falla un test en el push y en la CI.
+3. Mete en el commit `tools/architecture/snapshot.txt`. Si falta, falla un test en el push y en la CI. Solo lleva quién se relaciona con quién: si cambias por dentro un puerto, una capacidad o un formato de red que ya existía, ningún test te lo recuerda.
 4. Cuenta en el PR qué cambia en la arquitectura.
 
 Cómo abrirlo para enseñarlo, cómo se escribe una nota y qué hacer si algo no lo entiende: `tools/architecture/CLAUDE.md`.
