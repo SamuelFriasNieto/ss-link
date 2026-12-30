@@ -5,6 +5,7 @@ import pearlEn from '../../versions/pearl-en.json';
 import heartGoldEn from '../../versions/heart-gold-en.json';
 import platinumEn from '../../versions/platinum-en.json';
 import platinumEs from '../../versions/platinum-es.json';
+import soulSilverEn from '../../versions/soul-silver-en.json';
 import soulSilverEs from '../../versions/soul-silver-es.json';
 
 /** Dónde está cada cosa dentro del bloque de la partida. */
@@ -42,7 +43,7 @@ export interface VersionJson {
   battlePointer?: string;
 }
 
-const RAW: VersionJson[] = [soulSilverEs, heartGoldEn, platinumEs, platinumEn, diamondEs, pearlEn];
+const RAW: VersionJson[] = [soulSilverEs, soulSilverEn, heartGoldEn, platinumEs, platinumEn, diamondEs, pearlEn];
 
 /** Solo hexadecimal (`0x…`) o decimal sin signo; nada de vacíos, negativos, decimales ni notación científica. */
 const NUMBER = /^(0x[0-9a-f]+|\d+)$/i;

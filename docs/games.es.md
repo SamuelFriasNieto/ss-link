@@ -7,7 +7,7 @@ Busca tu juego y su idioma antes de descargar [ss-link](playing.es.md).
 | Juego | Inglés | Español | Otros idiomas |
 |---|---|---|---|
 | Pokémon HeartGold | ✅ Probado | 🟡 Debería ir | 🟡 Debería ir |
-| Pokémon SoulSilver | 🟡 Debería ir | ✅ Probado | 🟡 Debería ir |
+| Pokémon SoulSilver | ✅ Probado | ✅ Probado | 🟡 Debería ir |
 | Pokémon Platino | ✅ Probado | ✅ Probado | 🟡 Debería ir |
 | Pokémon Diamante | 🟡 Debería ir | ✅ Probado | 🟡 Debería ir |
 | Pokémon Perla | ✅ Probado | 🟡 Debería ir | 🟡 Debería ir |

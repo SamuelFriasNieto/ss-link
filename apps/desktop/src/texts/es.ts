@@ -23,6 +23,7 @@ export const es = {
     'pearl-en': 'Pokémon Perla (Europa, inglés)',
     'platinum-en': 'Pokémon Platinum (Europa, inglés)',
     'platinum-es': 'Pokémon Edición Platino (España)',
+    'soul-silver-en': 'Pokémon SoulSilver (Europa, inglés)',
     'soul-silver-es': 'Pokémon Edición Plata SoulSilver (España)',
     'black-es': 'Pokémon Edición Negra (España)',
     'white-en': 'Pokémon White (EE. UU. y Europa, inglés)',

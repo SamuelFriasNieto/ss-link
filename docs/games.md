@@ -7,7 +7,7 @@ Look for your game and its language before you download [ss-link](playing.md).
 | Game | English | Spanish | Other languages |
 |---|---|---|---|
 | Pokémon HeartGold | ✅ Tested | 🟡 Should work | 🟡 Should work |
-| Pokémon SoulSilver | 🟡 Should work | ✅ Tested | 🟡 Should work |
+| Pokémon SoulSilver | ✅ Tested | ✅ Tested | 🟡 Should work |
 | Pokémon Platinum | ✅ Tested | ✅ Tested | 🟡 Should work |
 | Pokémon Diamond | 🟡 Should work | ✅ Tested | 🟡 Should work |
 | Pokémon Pearl | ✅ Tested | 🟡 Should work | 🟡 Should work |

@@ -1,0 +1,10 @@
+{
+  "id": "soul-silver-en",
+  "label": "Pokémon SoulSilver (Europa, inglés)",
+  "sha1": "27a25c23aa1c0ecabe48a30a004b96c9dbc97730",
+  "gameCode": "IPGE",
+  "language": "en",
+  "saveBlockPointer": "0x02111880",
+  "battlePointer": "0x021D1110",
+  "gameId": "soul-silver"
+}
