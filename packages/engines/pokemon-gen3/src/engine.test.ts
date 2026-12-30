@@ -1,4 +1,4 @@
-import { identifyRom, isUnavailable, type Key, type Plugins } from '@ss-link/core';
+import { identifyRom, isUnavailable, type Key, type Plugins, WIDE_VIEW } from '@ss-link/core';
 import { DUO_BATTLE, encodePartyPk3, PARTY, POKEDEX, POSITION, STORY } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { gbaSystem } from '@ss-link/system-gba';
@@ -187,6 +187,10 @@ test('sin memoria, y lo que aún no hace, con su motivo', () => {
   expect(sessionOf(null).ctx.capabilities.get(PARTY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('memoria') });
   const { capabilities } = sessionOf(new FakeGame()).ctx;
   for (const key of [DUO_BATTLE, STORY] as Key<unknown>[]) expect(capabilities.get(key), key.id).toMatchObject({ unavailable: true, reason: expect.stringContaining('Esmeralda') });
+});
+
+test('la panorámica no está, y no porque falte hacerla (ADR 0064)', () => {
+  expect(sessionOf(new FakeGame()).ctx.capabilities.get(WIDE_VIEW)).toMatchObject({ unavailable: true, reason: 'La Game Boy Advance no dibuja más ancho que su pantalla' });
 });
 
 test('en otro idioma sin datos no se lee nada, y lo dice', () => {

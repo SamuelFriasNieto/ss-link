@@ -51,8 +51,19 @@ export const TABLES = [
   'pyramidWild', 'pyramidOpen', 'pyramid50',
   /** De la sala de los salvajes del Pike Batalla: con qué probabilidad sale cada uno y a qué nivel. */
   'pikeWild', 'pikeMons',
+  /** Los textos que se están escribiendo. Esta es de la RAM. */
+  'textPrinters',
 ] as const;
 export type Table = (typeof TABLES)[number];
+
+/** Dónde empiezan, en la ROM, las funciones del juego que cambiamos o llamamos. Quien las usa mira antes que sean ellas. */
+export const FUNCTIONS = [
+  /** La que pinta cada letra de un texto. */
+  'renderFont',
+  /** La que enseña lo pintado en una ventana. */
+  'copyWindow',
+] as const;
+export type GameFunction = (typeof FUNCTIONS)[number];
 
 export interface GameVersion extends Record<Address, number> {
   id: string;
@@ -65,9 +76,10 @@ export interface GameVersion extends Record<Address, number> {
   usedAt: Record<Address, number>;
   /** El sitio de la ROM donde el código nombra cada tabla. No se compara: la dirección se lee de ahí. */
   namedAt: Record<Table, number>;
+  functions: Record<GameFunction, number>;
 }
 
-type VersionJson = Omit<GameVersion, Address | 'usedAt' | 'namedAt'> & Record<Address, string> & { usedAt: Record<Address, string>; namedAt: Record<Table, string> };
+type VersionJson = Omit<GameVersion, Address | 'usedAt' | 'namedAt' | 'functions'> & Record<Address, string> & { usedAt: Record<Address, string>; namedAt: Record<Table, string>; functions: Record<GameFunction, string> };
 
 const parse = <K extends string>(keys: readonly K[], raw: Record<K, string>, where: string) => Object.fromEntries(keys.map((k) => [k, hex(raw[k], `${where}.${k}`)])) as Record<K, number>;
 
@@ -75,7 +87,7 @@ const parse = <K extends string>(keys: readonly K[], raw: Record<K, string>, whe
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
     if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
-    return { ...v, ...parse(ADDRESSES, v, v.id), usedAt: parse(ADDRESSES, v.usedAt, `${v.id}.usedAt`), namedAt: parse(TABLES, v.namedAt, `${v.id}.namedAt`), sha1: v.sha1.toLowerCase() };
+    return { ...v, ...parse(ADDRESSES, v, v.id), usedAt: parse(ADDRESSES, v.usedAt, `${v.id}.usedAt`), namedAt: parse(TABLES, v.namedAt, `${v.id}.namedAt`), functions: parse(FUNCTIONS, v.functions, `${v.id}.functions`), sha1: v.sha1.toLowerCase() };
   });
 }
 

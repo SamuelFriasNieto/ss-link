@@ -31,6 +31,9 @@ export function setEmeraldTeam(emu: Memory, team: readonly PartyMon[]): void {
   emu.write('main', emeraldPlay.partyCount, Uint8Array.of(team.length));
 }
 
+/** Para comprobar `INSTANT_TEXT`: los textos que se escriben, y en cada uno, si está en marcha y por dónde va (0, pintando letras; 2 y 3, a que se pulse un botón). */
+export const emeraldText = { printers: 0x020201b0, count: 32, size: 0x24, active: 0x1b, state: 0x1c, waiting: [2, 3] } as const;
+
 /** Para comprobar `BATTLE` con lo que el juego usa para otra cosa: los datos de cada combatiente y el texto que enseña. */
 export const emeraldBattle = {
   /** Cuántos combatientes hay: los datos de los demás son de un combate anterior. */

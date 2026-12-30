@@ -14,6 +14,10 @@ const PARTY_BYTES = 100;
 export class FakeGame {
   private readonly zones = ZONES.map(({ base, size }) => ({ base, data: new Uint8Array(size) }));
   readonly memory: Memory;
+  /** Si el emulador ya ha dado un fotograma: antes no hay memoria. */
+  on = true;
+  /** Cuántas veces se ha cambiado el código. */
+  codeWrites = 0;
 
   constructor(readonly version: GameVersion = loadVersions()[0]) {
     const region = gbaSystem.memoryMap[0];
@@ -21,14 +25,24 @@ export class FakeGame {
       regions: () => [region],
       read: (_name, part) => {
         const zone = part && this.zones.find((z) => part.address >= z.base && part.address + part.length <= z.base + z.data.length);
-        if (!zone) return null;
+        if (!zone || !this.on) return null;
         const at = part.address - zone.base;
         return new MemoryView({ name: region.name, base: part.address, size: part.length }, zone.data.slice(at, at + part.length));
       },
       write: () => { throw new Error('Este motor solo lee'); },
-      writeCode: () => { throw new Error('Este motor solo lee'); },
+      writeCode: (_name, pieces) => {
+        this.codeWrites++;
+        pieces.forEach((p) => this.set(p.address, p.bytes));
+        return true;
+      },
       checkpoint: () => null,
     };
+  }
+
+  /** Con la ROM a la vista, vacía: para lo que cambia el código. */
+  cartridge(): this {
+    this.zones.push({ base: 0x0800_0000, data: new Uint8Array(0x0100_0000).fill(0xff) });
+    return this;
   }
 
   set(address: number, bytes: ArrayLike<number>): void {

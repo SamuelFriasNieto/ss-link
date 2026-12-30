@@ -166,7 +166,7 @@ Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al 
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda todavía no está.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo está el **Texto instantáneo**.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
@@ -300,6 +300,7 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - Jugar y guardar, con estados de guardado, velocidad, mando y filtros de imagen.
 - Tu equipo, con sus datos y los movimientos que le quedan por aprender.
 - Los Pokémon salvajes y el buscador, con los brotes masivos y con Feebas. Algunas cosas están ocultas hasta que las pides en **Enseñar también**.
+- El texto instantáneo, en el mapa y en los combates.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo y dónde están.
 
@@ -308,7 +309,7 @@ Lo que aún falta:
 - Veros por el mapa.
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
 - Los objetos del mapa.
-- Curar, el repelente, el texto instantáneo, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
+- Curar, el repelente, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:
 

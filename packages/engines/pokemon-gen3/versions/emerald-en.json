@@ -33,6 +33,10 @@
     "opponents": "0x01AB60",
     "roamerMap": "0x161B8C"
   },
+  "functions": {
+    "renderFont": "0x004818",
+    "copyWindow": "0x003658"
+  },
   "namedAt": {
     "trainers": "0x03587C",
     "learnsets": "0x06930C",
@@ -46,6 +50,7 @@
     "pyramidOpen": "0x1A9C50",
     "pyramid50": "0x1A9CCC",
     "pikeWild": "0x0B532C",
+    "textPrinters": "0x004814",
     "pikeMons": "0x1A7C14"
   }
 }
