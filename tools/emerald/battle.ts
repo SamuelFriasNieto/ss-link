@@ -1,7 +1,7 @@
 // Lo que lee `BATTLE` en Pokémon Esmeralda, en cada fotograma de varios combates seguidos: que en el campo estén los mismos,
 // con los mismos PS, que en los datos con los que el juego calcula el combate, y que el entrenador se llame como dice el texto.
 // Cada caso, en su proceso y a la vez, desde una partida de `cli.ts` y con una copia de la ROM si cambia a un entrenador.
-import { type BattleSide, encodeText3, type PartyMon, BATTLE } from '@ss-link/family-pokemon';
+import { type BattleSide, encodeText3, type PartyMon, BATTLE, PK3_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { isUnavailable } from '@ss-link/core';
 import { spawn } from 'node:child_process';
@@ -79,6 +79,29 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
   });
   const inBattle = () => !isUnavailable(now);
 
+  /** En el menú del combate: cambia al tercero, y vuelve a abrir el equipo. Tu bando tiene que seguir en su orden, con el que lucha en el campo. */
+  const swapInMenu = (what: string) => {
+    const mine = () => (isUnavailable(now) ? '' : `${now.player?.mons.map((m) => m.pid).join()} [${now.player?.active.join()}]`);
+    const order = TEAM.map((m) => m.pid).join();
+    const inParty = () => Array.from({ length: TEAM.length }, (_, i) => view(emeraldPlay.party + i * PK3_PARTY_SIZE, 4).getUint32(0, true)).join();
+    const open = (slot: number) => {
+      // Si aún no toca elegir, las B pasan el texto. Que el juego lo reordene es lo que se quiere probar.
+      player.until('el menú de equipo, que reordena el tuyo', () => inParty() !== order, ['B', 'B', 'DOWN', 'A'], 4_000);
+      player.run(150);
+      check(`${what}: con el menú abierto, tu bando es ${mine()}`, mine() === `${order} [${slot}]`);
+    };
+    open(1);
+    game.shot(`menu-${name}`);
+    player.tap('DOWN', 20);
+    player.tap('DOWN', 20);
+    player.tap('A', 40);
+    player.tap('A', 40);
+    player.until('el cambio', () => mine() === `${order} [2]`, [], 1_000);
+    open(2);
+    player.tap('B', 150);
+    player.tap('UP', 20); // otra vez en Lucha
+  };
+
   /** Hasta el final: A mientras haya alguien enfrente y, si no, B, para no cambiar cuando lo pregunte. */
   const finish = async (what: string, kind: string, count: number, many: number) => {
     check(`${what}: es de ${isUnavailable(now) ? now.reason : now.kind}`, !isUnavailable(now) && now.kind === kind);
@@ -88,6 +111,8 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
     out.clear();
     texts.length = 0;
     let shown = false;
+    /** Contra el que lucha en individual, antes de atacar se cambia de Pokémon con el menú de equipo. */
+    let swaps = name === 'entrenador' && kind === 'trainer';
     let trainers: (string | null)[] = [];
     while (inBattle()) {
       if (player.frames - start > 30_000) throw new Error(`${what}: no acaba`);
@@ -101,7 +126,11 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
         check(`${what}: ${now.foes.length} bandos con ${now.foes.map((s) => s.mons.length)} y ${facing} en el campo`, now.foes.length === (kind === 'wild' ? 1 : sides) && now.foes.flatMap((s) => s.mons).length === count && facing === many);
         check(`${what}: tu bando no es el equipo`, now.player?.mons.map((m) => m.pid).join() === TEAM.map((m) => m.pid).join());
       }
-      player.tap(facing ? 'A' : 'B', 10);
+      if (swaps && shown) {
+        swapInMenu(what);
+        swaps = false;
+      }
+      player.tap(facing && !swaps ? 'A' : 'B', 10);
       await new Promise((done) => setImmediate(done)); // que lo que se ha pedido a la ROM llegue
     }
     check(`${what}: el motor y el juego no dicen lo mismo durante ${worst} fotogramas`, worst <= LAG && shown);

@@ -20,6 +20,8 @@ export const ADDRESSES = [
   'battleFlags',
   /** De cada combatiente, su hueco en el equipo y su puesto en el campo. */
   'battlerSlots', 'battlerPositions',
+  /** Los datos con los que se calcula el combate, de cada combatiente. */
+  'battlers',
   /** El número de los dos entrenadores rivales. */
   'opponents',
 ] as const;

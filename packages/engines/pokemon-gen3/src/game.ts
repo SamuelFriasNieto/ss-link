@@ -24,6 +24,8 @@ export const program = {
     /** El rival no sale de la tabla de entrenadores: Torre Batalla, e-Reader, las demás salas del Frente, Colina Entrenador y base secreta. */
     otherTrainers: 0x100 | 0x800 | 0x3f_0000 | 0x0400_0000 | 0x0800_0000,
   },
+  /** Los datos de cada combatiente. */
+  battler: { size: 0x58, pid: 0x48 },
   /** En el primer bloque: la casilla (X e Y, de 16 bits con signo) y el mapa (grupo y número). */
   place: { at: 0x00, size: 6, x: 0, y: 2, group: 4, map: 5 },
   /** En el segundo bloque: un bit por especie, por su número de la Pokédex nacional. */

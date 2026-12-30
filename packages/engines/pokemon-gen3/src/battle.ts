@@ -19,6 +19,8 @@ type Slots = (PartyMon3 | null)[];
 export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
   const { version, texts } = game;
   let before: { own: Slots; foes: Slots } = { own: [], foes: [] };
+  /** Tu equipo al empezar este combate, por su PID: el orden al que se refieren los huecos. */
+  let order: (number | undefined)[] | null = null;
   let names: string[] | null = null;
 
   /** El nombre de ese entrenador. La primera vez hay que leerlos de la ROM: mientras, null. */
@@ -32,26 +34,50 @@ export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
     return (memory && readSlots3(memory, address, last)) ?? [];
   };
 
+  const none = (reason: string) => {
+    before = { own: [], foes: [] };
+    order = null;
+    return unavailable(reason);
+  };
+
+  /**
+   * Tu equipo en su orden. Al abrir en el combate el menú de equipo, el juego lo reordena con los que luchan delante, y deja
+   * los huecos como estaban: se nota en que ya no cuadran con los datos de los que luchan.
+   */
+  const inOrder = (own: Slots, fighting: { slot: number; pid: number }[]): Slots => {
+    if (fighting.length && fighting.every(({ slot, pid }) => own[slot]?.pid === pid)) {
+      order ??= own.map((m) => m?.pid);
+      return own;
+    }
+    const known = order?.map((pid) => own.find((m) => m?.pid === pid) ?? null);
+    return known && known.filter(Boolean).length === own.filter(Boolean).length ? known : own;
+  };
+
   return {
     read() {
-      if (!started(game)) return unavailable(texts.notStarted);
+      if (!started(game)) return none(texts.notStarted);
       const { inBattle, battle } = program;
       const at = version.main + inBattle.at;
-      if (!((view(game, at, 1)?.u8(at) ?? 0) & inBattle.bit)) return unavailable(texts.noBattle);
+      if (!((view(game, at, 1)?.u8(at) ?? 0) & inBattle.bit)) return none(texts.noBattle);
       const flags = u32(game, version.battleFlags);
       const is = (bits: number) => (flags & bits) !== 0;
       if (is(battle.unreadable)) return unavailable(texts.unknownBattle);
 
-      before = { own: team(version.party, before.own), foes: team(version.enemyParty, before.foes) };
       const positions = view(game, version.battlerPositions, BATTLERS);
       const slots = view(game, version.battlerSlots, BATTLERS * 2);
+      const battlers = view(game, version.battlers, BATTLERS * program.battler.size);
+      const fighting = (side: number) =>
+        [side, side + 2].filter((i) => (positions?.u8(version.battlerPositions + i) ?? NOBODY) !== NOBODY).map((i) => ({
+          slot: slots?.u16(version.battlerSlots + i * 2) ?? PARTY_SIZE,
+          pid: battlers?.u32(version.battlers + i * program.battler.size + program.battler.pid) ?? 0,
+        }));
+      before = { own: inOrder(team(version.party, before.own), fighting(PLAYER)), foes: team(version.enemyParty, before.foes) };
       /** Los huecos en el campo de ese lado. En un doble en el que solo queda uno, el juego puede dar el mismo dos veces. */
-      const field = (side: number) =>
-        [...new Set([side, side + 2].filter((i) => (positions?.u8(version.battlerPositions + i) ?? NOBODY) !== NOBODY).map((i) => slots?.u16(version.battlerSlots + i * 2)))];
+      const field = (side: number) => [...new Set(fighting(side).map((f) => f.slot))];
       /** El bando que lleva los huecos de `from` a `to`. */
-      const side = (all: Slots, active: (number | null | undefined)[], from: number, to: number, trainer: string | null): BattleSide => {
+      const side = (all: Slots, active: number[], from: number, to: number, trainer: string | null): BattleSide => {
         const mons = all.slice(from, to).filter((m) => m !== null);
-        const out = active.filter((slot) => slot != null && slot >= from && slot < to).map((slot) => all[slot!]).filter((m) => m && m.hp > 0 && !m.egg);
+        const out = active.filter((slot) => slot >= from && slot < to).map((slot) => all[slot]).filter((m) => m && m.hp > 0 && !m.egg);
         return { trainer, mons, active: out.map((m) => mons.indexOf(m!)) };
       };
 

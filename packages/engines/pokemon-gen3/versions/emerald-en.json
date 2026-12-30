@@ -15,6 +15,7 @@
   "battleFlags": "0x02022FEC",
   "battlerSlots": "0x0202406E",
   "battlerPositions": "0x02024076",
+  "battlers": "0x02024084",
   "opponents": "0x02038BCA",
   "usedAt": {
     "party": "0x013FF8",
@@ -27,6 +28,7 @@
     "battleFlags": "0x0007F4",
     "battlerSlots": "0x0328E0",
     "battlerPositions": "0x032750",
+    "battlers": "0x033CF0",
     "opponents": "0x01AB60"
   },
   "namedAt": {

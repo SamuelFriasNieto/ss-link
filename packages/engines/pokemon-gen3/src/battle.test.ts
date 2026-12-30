@@ -81,6 +81,40 @@ describe('los bandos', () => {
     expect(sides(playing(torchic).battle({ flags: TRAINER, foes: [bad, zigzagoon, wurmple], field: [0, 2] }))).toMatchObject({ foes: [[[263, 265], [1]]] });
   });
 
+  test('con el menú de equipo abierto, que lo reordena y deja los huecos como estaban, tu bando no cambia', () => {
+    const team = [mon(255, { hp: 0 }), ralts, wurmple];
+    const game = playing(...team).battle({ foes: [poochyena], field: [1, 0] });
+    const battle = reader(game);
+    const before = battle.read();
+    game.party([team[1], team[0], team[2]]);
+    expect(battle.read()).toEqual(before);
+    // Con otro ya elegido, y aún en el menú: los PS que cambien ahí se ven.
+    game.party([mon(265, { hp: 9 }), team[0], team[1]]);
+    expect(sides(game, battle)).toMatchObject({ player: [[255, 280, 265], [1]] });
+    expect(battle.read()).toMatchObject({ player: { mons: [{ hp: 0 }, { hp: 18 }, { hp: 9 }] } });
+    game.party(team);
+    game.battle({ foes: [poochyena], field: [2, 0] });
+    expect(sides(game, battle)).toMatchObject({ player: [[255, 280, 265], [2]] });
+  });
+
+  test('con un compañero, el menú pone uno suyo entre los tuyos: tampoco cambia', () => {
+    const team = [torchic, ralts, poochyena, zigzagoon, wurmple, lotad];
+    const game = playing(...team).battle({ flags: TRAINER | 1 | 0x40 | 0x8000 | 0x40_0000, foes: [ralts, null, null, lotad], field: [0, 0, 3, 3] });
+    const battle = reader(game);
+    const before = battle.read();
+    game.party([torchic, zigzagoon, ralts, poochyena, wurmple, lotad]);
+    expect(battle.read()).toEqual(before);
+  });
+
+  test('el que acaba de salir, por su hueco, aunque sus datos sean aún del anterior', () => {
+    const game = playing(torchic, ralts).battle({ foes: [poochyena] });
+    const battle = reader(game);
+    battle.read();
+    game.battle({ foes: [poochyena], field: [1, 0] });
+    game.word(game.version.battlers + 0x48, torchic.pid);
+    expect(sides(game, battle)).toMatchObject({ player: [[255, 280], [1]] });
+  });
+
   test('uno a medio descifrar sigue como estaba', () => {
     const game = playing(torchic).battle({ foes: [poochyena] });
     const battle = reader(game);

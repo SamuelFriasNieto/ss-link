@@ -86,7 +86,13 @@ export class FakeGame {
     this.set(version.battlerPositions, [0, 1, 2, 3].map((i) => (field[i] == null ? 0xff : i)));
     this.set(version.battlerSlots, half([0, 1, 2, 3].map((i) => field[i] ?? 0)));
     this.set(version.opponents, half(opponents));
+    // Los datos de cada uno llegan algo después que su puesto: hasta entonces siguen los de antes.
+    [0, 2].forEach((i) => field[i] != null && this.word(version.battlers + i * 0x58 + 0x48, this.pidAt(version.party + field[i]! * PARTY_BYTES)));
     return this;
+  }
+
+  private pidAt(address: number): number {
+    return this.memory.read('main', { address, length: 4 })!.u32(address)!;
   }
 
   /** Al acabar, el juego solo cambia esto: lo demás se queda como estaba. */
