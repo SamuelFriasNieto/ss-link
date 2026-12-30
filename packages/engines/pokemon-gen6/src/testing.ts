@@ -5,10 +5,12 @@ import { GameCaller, moduleSegment } from '@ss-link/system-3ds';
 import { findDuoCode } from './duo-battle/functions';
 import { boxAt, PLACES } from './duo-battle/program';
 import { program, saveFile, streets, trashCans } from './game';
-import { wildPart } from './map-file';
-import { type MapCharacter, readField } from './overworld/field';
+import { mapCharacters, wildPart } from './map-file';
+import { MapCommands } from './overworld/commands';
+import { type MapCharacter, readField, WAYS } from './overworld/field';
 import { isOurs } from './overworld/overworld';
 import { bytes, follow, modules, pokemon, readProgram, started, teamSlots } from './readers';
+import { LEADERS } from './rematch/leaders';
 import { BOSSES } from './story/bosses';
 import { texts } from './texts';
 import { loadVersions } from './versions';
@@ -166,6 +168,47 @@ export async function challengeXY(memory: Memory, end: number, trainers: readonl
   return !!caller.result();
 }
 
+/** Para probar la revancha (ADR 0071): los líderes, y la marca de vencido, a la que se le suma el número del entrenador. */
+export const rematchXY = { leaders: LEADERS, trainerFlag: program.story.trainerFlag };
+
+/** En un personaje del mapa en marcha, el guion que abre. */
+const SCRIPT = 0x18;
+
+/** Quien abre el guion `from` en el mapa en marcha pasa a abrir `to`. False si no está. */
+export function lendXY(memory: Memory, from: number, to: number): boolean {
+  const game = gameOf(memory);
+  const who = readField(game)?.characters.find((c) => !isOurs(c) && bytes(game, c.at + SCRIPT, 1)?.[0] === from);
+  return !!who && memory.write(game.region, who.at + SCRIPT, Uint8Array.of(to & 0xff, to >> 8));
+}
+
+/** Pone delante del jugador, mirándole, a quien abre ese guion en el mapa en marcha, que no puede ir por raíles. `end` es donde acaba el programa. False si no está. */
+export async function bringXY(memory: Memory, end: number, script: number, run: (frames: number) => Promise<void>): Promise<boolean> {
+  const game = gameOf(memory);
+  const { loopSite: site, loopStep: to } = game.version;
+  const at = started(game);
+  const zone = typeof at === 'number' && follow(game, at + program.zone.at);
+  const file = zone && follow(game, zone + program.zone.file);
+  const [events, scripts] = [8, 12].map((part) => (file ? follow(game, file + part) : null));
+  const raw = file && events && scripts && bytes(game, file + events, scripts - events);
+  const person = raw && mapCharacters({ events: raw, scripts: raw, wild: raw })?.find((c) => c.script === script);
+  const commands = MapCommands.find(memory, game.region, { site, to, block: end });
+  if (!person || !commands) return false;
+  for (let i = 0; i < 60 && !commands.ready(); i++) await run(1);
+  for (let i = 0; i < 60; i++) {
+    const field = readField(game);
+    const who = field?.characters.find((c) => c.id === person.id && !isOurs(c));
+    const way = WAYS[field?.player.facing ?? 0];
+    const facing = WAYS.findIndex(([dx, dz]) => dx === -way[0] && dz === -way[1]);
+    const [x, height, z] = field?.player.position ?? [0, 0, 0];
+    if (who && commands.update([{ who, position: [x + way[0] * program.tile, height, z + way[1] * program.tile], facing, action: program.map.actions.stand }])) {
+      await run(30);
+      return true;
+    }
+    await run(1);
+  }
+  return false;
+}
+
 /** En los datos del entrenador, el bit 0 dice que ya puede megaevolucionar (PKHeX, `MyStatus6`). */
 const MEGA_UNLOCKED = 0x14a;
 
@@ -215,11 +258,14 @@ export function progressXY(memory: Memory) {
   if (!data) throw new Error('No hay una partida en marcha');
   const [misc, events] = [blocks.misc, blocks.events].map((b) => data + b.memory);
   const now = () => bytes(game, events, blocks.events.size)!;
+  /** Las medallas, las variables y las marcas, para ver si cambian. */
+  const all = () => Uint8Array.from([...bytes(game, misc + badges, 1)!, ...now()]);
   const setBit = (address: number, bit: number, on: boolean) => {
     const was = bytes(game, address, 1)![0];
     memory.write(game.region, address, Uint8Array.of(on ? was | (1 << bit) : was & ~(1 << bit)));
   };
   return {
+    all,
     flag: (id: number) => (now()[flags + (id >> 3)] & (1 << (id & 7))) !== 0,
     variable: (id: number) => now()[2 * (id - vars.first)] | (now()[2 * (id - vars.first) + 1] << 8),
     put(moment: Moment) {
@@ -337,7 +383,7 @@ const data = { ausente: 'Faltan los datos de prueba de Pokémon X e Y' };
 export const testCommands = battle;
 export const battleTeam = battle;
 export const sharingTeam = battle;
-export const rematchTest = battle;
+export const rematchTest = { ausente: 'La revancha de Pokémon X e Y la comprueba rematch/xy.ts' };
 export const commandProgram = battle;
 export const allowTestTeam = team;
 export const setTeam = team;

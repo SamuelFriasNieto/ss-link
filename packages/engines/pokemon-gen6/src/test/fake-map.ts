@@ -16,6 +16,8 @@ const EVENTS = 0x0848_0000;
 const [GAME_OBJECT, ZONE, ZONE_FILE] = [0x08c6_705c, 0x08e0_0000, 0x08e1_0000];
 /** Un evento del juego, y lo que recibe todo evento. */
 const [GAME_EVENT, GAME] = [0x0849_0000, 0x08c6_1a78];
+/** Quien lleva los guiones, el que hay en marcha y sus datos. */
+const [SCRIPTS, SCRIPT, SCRIPT_DATA] = [0x084a_0000, 0x084a_1000, 0x084a_2000];
 /** Lo que la consola cuenta del mando. */
 const PAD = 0x1000_0000;
 const HEAP = 0x1400_0038;
@@ -180,6 +182,24 @@ export class FakeMap extends FakeGame {
   get currentEvent(): number {
     return this.r32(EVENTS);
   }
+  /** El jugador le habla a alguien: su guion, de los del mapa o de los comunes. `nested`: a medias, ha abierto otro evento. */
+  script(number: number, common: boolean, nested = false) {
+    this.event(true);
+    this.put(GAME_EVENT, new Uint8Array(0x200));
+    this.w32(GAME + 0x54, SCRIPTS);
+    this.w32(SCRIPTS + 0x34, SCRIPT);
+    this.w32(SCRIPT + 0x90, SCRIPT_DATA);
+    this.put(SCRIPT_DATA + 0x24, [common ? 2 : 1]);
+    this.w32(SCRIPT_DATA + 0x28, number);
+    if (!nested) return;
+    this.w32(GAME_EVENT + 0x100 + 4, GAME_EVENT);
+    this.w32(EVENTS, GAME_EVENT + 0x100);
+  }
+  /** El guion acaba: el juego sigue con el evento que lo abrió, si lo hay. */
+  scriptEnds() {
+    this.w32(SCRIPTS + 0x34, 0);
+    this.w32(EVENTS, this.r32(GAME_EVENT + 4));
+  }
   /** Los botones que se están pulsando; el bit 0 es la A. */
   pad = (held: number) => this.w32(PAD + 0x1c, held);
   /** Sin poder leer el mando. */
@@ -274,10 +294,13 @@ export class FakeMap extends FakeGame {
     this.runEvent();
   }
 
-  /** Lo que hace el juego con el evento en marcha (`0x117bb8`). El suyo de mentira no acaba nunca. */
+  /** Un evento suyo de los de mentira, que solo acaba cuando lo dice la prueba. */
+  protected isTheirs = (event: number): boolean => event >= GAME_EVENT && event < GAME_EVENT + 0x200;
+
+  /** Lo que hace el juego con el evento en marcha (`0x117bb8`). */
   private runEvent() {
     const event = this.currentEvent;
-    if (!event || event === GAME_EVENT) return;
+    if (!event || this.isTheirs(event)) return;
     const call = (entry: number) => {
       const r = new Uint32Array(16);
       [r[0], r[1], r[13]] = [event, GAME, STACK];
@@ -299,7 +322,7 @@ export class FakeMap extends FakeGame {
 
   /** Todo lo que hay en esos sitios, para volver a ello como con un estado guardado. */
   save() {
-    const kept = [[POOL, SLOTS * SIZE], [BLOCK, 0x53_c000 - BLOCK], [version.loopSite, 4], [EVENTS, 0x10], [0x0f00_0000, 0x1000]].map(([at, size]) => [at, this.memory.read('main', { address: at, length: size })?.raw] as const);
+    const kept = [[POOL, SLOTS * SIZE], [BLOCK, 0x53_c000 - BLOCK], [version.loopSite, 4], [EVENTS, 0x10], [0x0f00_0000, 0x1000], [0x0f20_0000, 0x1000], [GAME_EVENT, 0x200], [SCRIPTS, 0x40]].map(([at, size]) => [at, this.memory.read('main', { address: at, length: size })?.raw] as const);
     return () => kept.forEach(([at, bytes]) => (bytes ? this.put(at, bytes) : this.drop(at)));
   }
 }

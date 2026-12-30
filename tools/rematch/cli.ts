@@ -3,19 +3,22 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ganar,perder,…] [--lideres todos|261,318] [--capturas <carpeta>]
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
 // un combate con cada uno de esos líderes, por su número de entrenador.
+// En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otro: guardar.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, type CoreEvents, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame, romBytes } from '@ss-link/core';
+import { CapabilityRegistry, type CoreEvents, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, systemFor, type VideoFrame, romBytes } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PARTY, REMATCH, type RematchAsk } from '@ss-link/family-pokemon';
+import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { battleButton } from '../battle/field';
-import { testing } from '../engines';
+import { rematchXY, testing } from '../engines';
 import { exitCode, required } from '../game';
 import { png } from '../headless/png';
 import { toTheMap } from '../story/save-game';
+import { CASES_XY, rematchInXY, WHERE_ONLY, whereXY } from './xy';
 
 type Key = keyof typeof JOYPAD;
 const CASES = ['ganar', 'perder', 'no', 'sin-app', 'estado', 'hermanos', 'pareja'];
@@ -30,9 +33,9 @@ const option = (name: string) => {
 const wantedLeaders = option('--lideres');
 const cases = option('--casos')?.split(',') ?? (wantedLeaders ? [] : CASES);
 const shotsDir = option('--capturas');
-const [romPath, savPath] = args.map((a) => resolve(from, a));
-if (!savPath || cases.some((c) => !CASES.includes(c))) {
-  console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
+const [romPath, savPath] = args.filter((a) => a !== WHERE_ONLY).map((a) => resolve(from, a));
+if (!savPath || cases.some((c) => !CASES_XY.includes(c))) {
+  console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES_XY.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
   process.exit(1);
 }
 
@@ -46,6 +49,11 @@ const check = (ok: boolean, what: string) => {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 async function main() {
+  if (systemFor(romPath, plugins) === n3dsSystem) {
+    if (args.includes(WHERE_ONLY)) return whereXY(romPath, savPath).then(() => 0);
+    const wanted = rematchXY.leaders.map((l) => l.trainer).filter((n) => wantedLeaders === 'todos' || wantedLeaders?.split(',').includes(String(n)));
+    return (await rematchInXY(romPath, savPath, cases, wanted, shotsDir ? resolve(from, shotsDir) : null)) ? 0 : 1;
+  }
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');

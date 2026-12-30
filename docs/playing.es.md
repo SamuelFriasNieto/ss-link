@@ -172,7 +172,7 @@ Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida*
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
 - **Experiencia para el resto del equipo**: los Pokémon que no combaten ganan entre el 50 y el 100 % de lo que ganan los demás. Los que combaten no pierden nada.
 - **Tope de nivel**: tus Pokémon dejan de ganar experiencia al llegar al nivel del siguiente líder de gimnasio. Se puede subir o bajar con **Desfase**.
-- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen, y en X e Y todavía no está.
+- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen.
 - **Texto instantáneo**: los mensajes salen enteros de golpe.
 - **Repelente**, en la columna: **Débiles** evita a los salvajes de nivel inferior al primero de tu equipo, y **Todos**, a cualquiera mientras andas. Se apaga al cerrar el juego.
 - **Curar**, junto a tu equipo en la sala: deja a tu equipo como si salieras de un Centro Pokémon. Funciona en el mapa, no en los combates.
@@ -277,7 +277,6 @@ Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 
 - Combatir uno contra otro.
 - Luchar en pareja contra los salvajes y en la Liga Pokémon.
-- La revancha.
 - La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
@@ -285,6 +284,7 @@ Lo que cambia:
 - Tus amigos se ven como el chico o la chica de serie del juego, no con la ropa que han elegido, y siempre a pie.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.
 - Cuando un personaje lucharía a tu lado, tu pareja ocupa su sitio. Los combates triples, rotatorios y aéreos son los de siempre.
+- Corelia no ofrece la revancha: cuando la vences, se va de su gimnasio y no vuelve.
 - No se comparten Corelia en lo alto de la Torre Maestra, el último combate con Lysson ni nada desde la Liga.
 - Tras Lem hay que entrar en la Torre Prisma y volver a salir, y tras los gimnasios de Ciudad Romantis, Ciudad Fluxus y Ciudad Fractal, en el gimnasio.
 - La dificultad da más Pokémon a tu rival, a tus amigos, a los científicos del Team Flare, a Lysson, a Corelia, a Amaro y a Lem. Los demás conservan su equipo.

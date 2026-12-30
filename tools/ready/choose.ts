@@ -75,6 +75,8 @@ const RULES: Rule[] = [
 
   { files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/, tests: [...on(Y, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'), ...on(X, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy')] },
 
+  { files: /^(tools\/rematch\/xy|packages\/engines\/pokemon-gen6\/src\/rematch\/.*)\./, tests: [...on(Y, 'revancha-xy', 'revancha-mas-xy'), ...on(X, 'revancha-xy', 'revancha-mas-xy')], look: LOOK.leaders },
+  { files: /^tools\/n3ds\/travel\./, tests: [...on(Y, 'pareja-historia-xy', 'revancha-mas-xy'), ...on(X, 'pareja-historia-xy', 'revancha-mas-xy')], look: LOOK.scenes },
   { files: /^tools\/story\/xy-scenes\./, look: LOOK.scenes },
   { files: /^(tools\/story\/xy|packages\/engines\/pokemon-gen6\/src\/story\/.*)\./, tests: [...on(Y, 'story-xy'), ...on(X, 'story-xy')], look: LOOK.scenes },
   { files: /^packages\/engines\/pokemon-gen6\/src\/save-file\./, tests: [...on(Y, 'n3ds', 'story-xy'), ...on(X, 'n3ds', 'story-xy')] },

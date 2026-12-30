@@ -57,7 +57,12 @@ export const program = {
    * Un evento: su tabla de funciones (dos para borrarlo, si puede empezar, al empezar, en cada fotograma y al acabar), quién lo
    * abrió, si ha empezado y la memoria que suelta al acabar. `next` es del gestor. El juego los lleva en `0x117BB8` (#449).
    */
-  event: { next: 0x08, size: 0x28 },
+  event: { next: 0x08, size: 0x28, parent: 0x04 },
+  /**
+   * Los guiones, en lo que señala `gamePointer`: el puntero a quien los lleva; en él, el que hay en marcha, y en ese, sus datos: si es
+   * del mapa o de los comunes, y su número.
+   */
+  scripts: { at: 0x54, running: 0x34, data: 0x90, kind: 0x24, number: 0x28, ofMap: 1, common: 2 },
   /** Los botones que se están pulsando, donde los deja la consola; el bit 0 es la A. */
   pad: { at: 0x1000_001c, a: 1 },
   /** En quien mueve al jugador: el gestor de personajes, una marca que lleva mientras corre y cómo va (`FORMS`). */

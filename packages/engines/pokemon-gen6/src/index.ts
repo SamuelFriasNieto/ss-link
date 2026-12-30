@@ -5,7 +5,7 @@ import {
 } from '@ss-link/family-pokemon';
 import { battleReader } from './battle';
 import { Duel } from './duo-battle/duel';
-import { loadTrainers } from './duo-battle/trainers';
+import { battleRule, loadTrainers } from './duo-battle/trainers';
 import { GameExp } from './exp/exp';
 import { games } from './game';
 import { ENGINE_ID, identifyGen6 } from './identify';
@@ -17,6 +17,7 @@ import { createOverworld, type MapSupport, readMapSupport } from './overworld/ov
 import { readField } from './overworld/field';
 import { partyCare } from './party-care';
 import { partyReader, pokedex, positionReader, readLanguage, started, whereIs } from './readers';
+import { GameRematch } from './rematch/rematch';
 import { gameRepel } from './repel';
 import { repairSave, stuckWatch } from './save-repair';
 import { spriteReader } from './sprites';
@@ -33,10 +34,10 @@ const versions = loadVersions();
 
 /** Lo que aún no hace este motor. */
 const NOT_YET = [
-  PLAYER_BATTLE, REMATCH,
+  PLAYER_BATTLE,
 ];
 
-/** Motor Pokémon (6.ª generación): X e Y. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, el reparto de la experiencia y el tope de nivel. */
+/** Motor Pokémon (6.ª generación): X e Y. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, la revancha, el reparto de la experiencia y el tope de nivel. */
 export const gen6Engine: EnginePlugin = {
   kind: 'engine',
   games,
@@ -61,9 +62,10 @@ export const gen6Engine: EnginePlugin = {
     const battle = 'version' in game ? battleReader(game) : game;
     const fighting = () => !isUnavailable(battle) && !isUnavailable(battle.read());
     const exp = 'version' in game ? new GameExp(game) : game;
-    const duel = 'unavailable' in rom ? rom : 'version' in game
-      ? new Duel(game, { end: () => map && map.block, field: () => (typeof started(game) === 'number' ? readField(game) : null), trainers: () => loadTrainers(rom) })
-      : game;
+    const end = () => map && map.block;
+    const field = () => ('version' in game && typeof started(game) === 'number' ? readField(game) : null);
+    const duel = 'unavailable' in rom ? rom : 'version' in game ? new Duel(game, { end, field, trainers: () => loadTrainers(rom) }) : game;
+    const rematch = 'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom) }) : game;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
@@ -83,7 +85,8 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(SAVE_REPAIR, 'version' in game ? { about: t.lumioseStuck, stuck: watch.stuck, repair: repairSave } : game, 'engine'),
       ctx.capabilities.provide(PARTY_CARE, 'unavailable' in rom ? rom : 'version' in game ? partyCare(game, () => map, rom, fighting) : game, 'engine'),
       ctx.capabilities.provide(REPEL, 'unavailable' in rom ? rom : 'version' in game ? gameRepel(game, ctx.locale, rom) : game, 'engine'),
-      ctx.capabilities.provide(INSTANT_TEXT, 'unavailable' in rom ? rom : 'version' in game ? instantText(game, () => map && map.block) : game, 'engine'),
+      ctx.capabilities.provide(INSTANT_TEXT, 'unavailable' in rom ? rom : 'version' in game ? instantText(game, end) : game, 'engine'),
+      ctx.capabilities.provide(REMATCH, rematch, 'engine'),
       ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, () => ctx.ports.get(EMULATOR)?.saveRam() ?? null) : game, 'engine'),
       // Su pantalla ya es de 5:3: en 16:9 solo se vería un 7 % más a lo ancho (ADR 0064).
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.alreadyWide), 'engine'),
@@ -92,7 +95,9 @@ export const gen6Engine: EnginePlugin = {
       ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return { dispose: () => {
-      if ('talk' in overworld) overworld.talk.cancel(); // que el jugador no se quede parado
+      // Que el jugador no se quede parado.
+      if ('talk' in overworld) overworld.talk.cancel();
+      if ('update' in rematch) rematch.update(false);
       provided.forEach((p) => p.dispose());
     } };
   },

@@ -269,8 +269,10 @@ pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <carpeta temporal> indi
 
 ```bash
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos ganar,no] [--capturas carpeta]
-pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23)
+pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23; en X e Y, 6,76,21)
 ```
+
+En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay un caso más, `guardar`: guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
 
 ## Comprobar los iconos de los Pokémon
 
