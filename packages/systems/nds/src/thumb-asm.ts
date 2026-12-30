@@ -23,7 +23,10 @@ const bad = (line: string): never => {
  */
 export function assemble(source: string, origin: number, symbols: Record<string, number> = {}): Assembled {
   if (origin % 4) throw new Error('el código tiene que empezar en un múltiplo de 4');
-  const lines = source.split('\n').map((l) => l.replace(/;.*/, '').trim()).filter(Boolean);
+  const lines = source
+    .split('\n')
+    .map((l) => l.replace(/;.*/, '').trim())
+    .filter(Boolean);
   if (lines.at(-1) !== POOL) lines.push(POOL);
   const labels: Record<string, number> = {};
   /** Cada tabla de constantes: dónde empieza y qué lleva, tal como se escribe. */
@@ -38,7 +41,7 @@ export function assemble(source: string, origin: number, symbols: Record<string,
       pools.push({ at: origin + size, constants });
       size += constants.length * 4;
       constants = [];
-    } else if (label === undefined) size += 2;
+    } else if (label === undefined) size += line.startsWith('bl ') ? 4 : 2;
     else if (label in labels) throw new Error(`la etiqueta «${label}» está dos veces`);
     else labels[label] = origin + size;
     if (constant !== undefined && !constants.includes(constant)) constants.push(constant);
@@ -66,7 +69,10 @@ export function assemble(source: string, origin: number, symbols: Record<string,
 
   const encode = (line: string, pc: number): number => {
     const [, op, rest = ''] = /^(\w+)\s*(.*)$/.exec(line) ?? bad(line);
-    const list = /^\{(.*)\}$/.exec(rest)?.[1].split(',').map((r) => r.trim());
+    const list = /^\{(.*)\}$/
+      .exec(rest)?.[1]
+      .split(',')
+      .map((r) => r.trim());
     if (op === 'push' || op === 'pop') {
       const extra = op === 'push' ? 'lr' : 'pc';
       return (op === 'push' ? 0xb400 : 0xbc00) | (list ?? bad(line)).reduce((m, r) => m | (r === extra ? 0x100 : 1 << reg(r, line)), 0);
@@ -79,7 +85,14 @@ export function assemble(source: string, origin: number, symbols: Record<string,
       if (base === 'sp') return (op === 'str' ? 0x9000 : op === 'ldr' ? 0x9800 : bad(line)) | (rd << 8) | imm(offset, 8, 4, line);
       const rb = reg(base, line);
       const byIndex: Record<string, number> = { str: 0x5000, strh: 0x5200, strb: 0x5400, ldr: 0x5800, ldrh: 0x5a00, ldrb: 0x5c00 };
-      const byOffset: Record<string, [number, number]> = { str: [0x6000, 4], ldr: [0x6800, 4], strb: [0x7000, 1], ldrb: [0x7800, 1], strh: [0x8000, 2], ldrh: [0x8800, 2] };
+      const byOffset: Record<string, [number, number]> = {
+        str: [0x6000, 4],
+        ldr: [0x6800, 4],
+        strb: [0x7000, 1],
+        ldrb: [0x7800, 1],
+        strh: [0x8000, 2],
+        ldrh: [0x8800, 2],
+      };
       if (!(op in byOffset)) return bad(line);
       if (index !== null) return byIndex[op] | (index << 6) | (rb << 3) | rd;
       return byOffset[op][0] | (imm(offset, 5, byOffset[op][1], line) << 6) | (rb << 3) | rd;
@@ -138,6 +151,9 @@ export function assemble(source: string, origin: number, symbols: Record<string,
         const v = value(constant, `ldr =${constant}`);
         out.push(v & 0xffff, v >>> 16);
       }
+    } else if (line.startsWith('bl ')) {
+      const offset = jump(line.slice(3).trim(), 22, origin + out.length * 2, line);
+      out.push(0xf000 | (offset >> 11), 0xf800 | (offset & 0x7ff));
     } else if (!line.endsWith(':')) out.push(encode(line, origin + out.length * 2));
   }
   return { bytes: new Uint8Array(Uint16Array.from(out).buffer), labels };

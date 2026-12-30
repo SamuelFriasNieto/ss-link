@@ -79,47 +79,49 @@ it('conserva el resultado pendiente si falla la primera vuelta al mapa', async (
   expect(player.status().busy).toBeNull();
 });
 
-it.each([[0, false, 1, 'won'], [1, true, 2, 'lost'], [1, false, 3, 'draw']] as const)(
-  'lado %i, doble %s, resultado %i, vuelve sin mezclar los equipos', async (side, double, result, outcome) => {
-    const { player, frames, g, box, overlay, duel } = await game();
-    const team = player.reserve()!;
-    expect(player.prepare(side, { double, wager: 1000, exp: false }, team)).toBe(true);
-    player.start();
-    frames(25);
-    const setup = box('setup');
-    expect(g.r(setup)).toBe(double ? 7 : 5);
-    expect([...g.bytes(setup + hgss.setupLink!.side, 3)]).toEqual([side, 0, double ? 7 : 0]);
-    expect(g.r(g.r(setup + SETUP.parties) + PARTY.count)).toBe(6);
-    expect(g.log).not.toContain('loadTrainers');
-    g.put(overlay.base, overlay.code);
-    frames(2);
-    expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
-    // Si se vuelve a cargar el trozo 12 hay que volver a omitir las pantallas.
-    g.put(overlay.base, overlay.code);
-    frames(1);
-    expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
-    const task = box('task');
-    g.w(g.r(task + TASK.env) + ENCOUNTER.setup, setup);
-    g.w(setup + SETUP.result, result);
-    g.setParty(g.r(setup + SETUP.parties), [mon(1, { hp: 0 })]);
-    g.w(task + TASK.state, 3);
-    g.run(g.r(task + TASK.func), task);
-    // El rival se desconecta cuando el juego ya ha escrito el resultado,
-    // antes de que el motor vuelva a leer el buzón.
-    player.opponentLeft();
-    // La tarea de historia no retorna al mapa al perder. El resultado real ya está en el buzón.
-    expect(g.r(setup + SETUP.result)).toBe(1);
-    frames(12);
-    expect(player.outcome()).toBe(outcome);
-    player.opponentLeft();
-    frames(3);
-    expect(player.status().money).toBe({ won: 2000, lost: 0, draw: 1000 }[outcome]);
-    expect(duel.outcome()).toBeNull();
-    expect(g.bytes(overlay.base, overlay.code.length)).toEqual(overlay.code);
-    expect(g.log).toContain('destroyHeap');
-    expect(player.reserve()).toEqual(team);
-  },
-);
+it.each([
+  [0, false, 1, 'won'],
+  [1, true, 2, 'lost'],
+  [1, false, 3, 'draw'],
+] as const)('lado %i, doble %s, resultado %i, vuelve sin mezclar los equipos', async (side, double, result, outcome) => {
+  const { player, frames, g, box, overlay, duel } = await game();
+  const team = player.reserve()!;
+  expect(player.prepare(side, { double, wager: 1000, exp: false }, team)).toBe(true);
+  player.start();
+  frames(25);
+  const setup = box('setup');
+  expect(g.r(setup)).toBe(double ? 7 : 5);
+  expect([...g.bytes(setup + hgss.setupLink!.side, 3)]).toEqual([side, 0, double ? 7 : 0]);
+  expect(g.r(g.r(setup + SETUP.parties) + PARTY.count)).toBe(6);
+  expect(g.log).not.toContain('loadTrainers');
+  g.put(overlay.base, overlay.code);
+  frames(2);
+  expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
+  // Si se vuelve a cargar el trozo 12 hay que volver a omitir las pantallas.
+  g.put(overlay.base, overlay.code);
+  frames(1);
+  expect(g.bytes(overlay.base + 0x26, 2)).toEqual(Uint8Array.of(192, 70));
+  const task = box('task');
+  g.w(g.r(task + TASK.env) + ENCOUNTER.setup, setup);
+  g.w(setup + SETUP.result, result);
+  g.setParty(g.r(setup + SETUP.parties), [mon(1, { hp: 0 })]);
+  g.w(task + TASK.state, 3);
+  g.run(g.r(task + TASK.func), task);
+  // El rival se desconecta cuando el juego ya ha escrito el resultado,
+  // antes de que el motor vuelva a leer el buzón.
+  player.opponentLeft();
+  // La tarea de historia no retorna al mapa al perder. El resultado real ya está en el buzón.
+  expect(g.r(setup + SETUP.result)).toBe(1);
+  frames(12);
+  expect(player.outcome()).toBe(outcome);
+  player.opponentLeft();
+  frames(3);
+  expect(player.status().money).toBe({ won: 2000, lost: 0, draw: 1000 }[outcome]);
+  expect(duel.outcome()).toBeNull();
+  expect(g.bytes(overlay.base, overlay.code.length)).toEqual(overlay.code);
+  expect(g.log).toContain('destroyHeap');
+  expect(player.reserve()).toEqual(team);
+});
 
 it.each([
   [0, 'HG/SS y Platino', { battleServer: 0x23fc, battleResult: 0x2420 }],
@@ -200,11 +202,11 @@ it('si debe restaurar el mapa tras abandonar conserva lo ganado una sola vez', a
   player.surrender();
   frames(15);
   expect(player.outcome()).toBe('lost');
-  expect(g.log.filter(f => f === 'calcStats')).toHaveLength(1);
+  expect(g.log.filter((f) => f === 'calcStats')).toHaveLength(1);
   expect(duel.moves()).toEqual([]);
 });
 
-it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con resultado %i', async result => {
+it.each([1, 2, 3])('reparte sobre la copia inicial y limita las evoluciones con resultado %i', async (result) => {
   const { g, setup, first, box, frames, duel, player } = await earned();
   let asked = false;
   g.hooks.set('learnMove', () => {

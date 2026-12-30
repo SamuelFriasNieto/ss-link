@@ -19,12 +19,20 @@ const WAIT_AT = 0x60;
  * al evento su función y sigue por ella. La cuenta la renueva la app: un estado cargado sin nadie que atienda se suelta solo.
  */
 const WAIT = [
-  0xb410, 0x4b06, //         push {r4}; r3 = lo nuestro
-  0x685c, 0x2c00, 0xd004, // ¿queda cuenta?
-  0x3c01, 0x605c, //         una menos
-  0xbc10, 0x2000, 0x4770, // pop {r4}; return 0
-  0x689b, 0x6043, //         evento.func = la suya
-  0xbc10, 0x4718, //         pop {r4}; y sigue por ella
+  0xb410,
+  0x4b06, //         push {r4}; r3 = lo nuestro
+  0x685c,
+  0x2c00,
+  0xd004, // ¿queda cuenta?
+  0x3c01,
+  0x605c, //         una menos
+  0xbc10,
+  0x2000,
+  0x4770, // pop {r4}; return 0
+  0x689b,
+  0x6043, //         evento.func = la suya
+  0xbc10,
+  0x4718, //         pop {r4}; y sigue por ella
 ];
 const WAIT_FRAMES = 60;
 

@@ -10,7 +10,13 @@ const BADGES = 0x21204;
 const CARD = 0x1c100;
 export const POCKETS = { items: 0x18400, key: 0x188d8, machines: 0x18a24, medicine: 0x18bd8, berries: 0x18c98 };
 /** Los bloques que lee el motor: su puesto en la tabla de sumas, dónde empiezan y cuánto ocupan. */
-const BLOCKS = [[25, 0x18400, 0x9c0], [27, 0x19400, 0x68], [33, 0x1c100, 0x658], [45, 0x20100, 0x3ec], [52, 0x21200, 0xec]];
+const BLOCKS = [
+  [25, 0x18400, 0x9c0],
+  [27, 0x19400, 0x68],
+  [33, 0x1c100, 0x658],
+  [45, 0x20100, 0x3ec],
+  [52, 0x21200, 0xec],
+];
 const FOOTER = 0x23f00;
 
 export class FakeSave {
@@ -35,7 +41,8 @@ export class FakeSave {
   }
 
   flag = (n: number) => (this.bytes[FLAGS + (n >> 3)] >> (n & 7)) & 1;
-  setFlag = (n: number, on = true) => void (this.bytes[FLAGS + (n >> 3)] = on ? this.bytes[FLAGS + (n >> 3)] | (1 << (n & 7)) : this.bytes[FLAGS + (n >> 3)] & ~(1 << (n & 7)));
+  setFlag = (n: number, on = true) =>
+    void (this.bytes[FLAGS + (n >> 3)] = on ? this.bytes[FLAGS + (n >> 3)] | (1 << (n & 7)) : this.bytes[FLAGS + (n >> 3)] & ~(1 << (n & 7)));
   variable = (id: number) => this.u16(VARS + 2 * (id - 0x4000));
   setVar = (id: number, value: number) => this.put16(VARS + 2 * (id - 0x4000), value);
   badges = () => this.bytes[BADGES];
@@ -43,7 +50,8 @@ export class FakeSave {
   /** El año (desde 2000), el mes y el día de una medalla. */
   badgeDate = (bit: number) => [...this.bytes.subarray(CARD + 0x604 + bit * 4, CARD + 0x607 + bit * 4)];
 
-  fill = (pocket: keyof typeof POCKETS, items: [number, number][]) => items.forEach(([item, n], i) => (this.put16(POCKETS[pocket] + 4 * i, item), this.put16(POCKETS[pocket] + 4 * i + 2, n)));
+  fill = (pocket: keyof typeof POCKETS, items: [number, number][]) =>
+    items.forEach(([item, n], i) => (this.put16(POCKETS[pocket] + 4 * i, item), this.put16(POCKETS[pocket] + 4 * i + 2, n)));
   pocket = (pocket: keyof typeof POCKETS): number[][] =>
     Array.from({ length: 40 }, (_, i) => [this.u16(POCKETS[pocket] + 4 * i), this.u16(POCKETS[pocket] + 4 * i + 2)]).filter(([item]) => item !== 0);
 

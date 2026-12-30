@@ -43,7 +43,8 @@ export async function battleXY(rom: string, sav: string, scenario: string, shots
     const initial = describeBattle(start);
     console.log(initial);
     const foe = start.foes[0];
-    if (!start.player?.active.length || start.kind !== (trainer ? 'trainer' : 'wild') || foe.active.length !== (horde ? 5 : 1)) fail('Bandos o campo inesperados');
+    if (!start.player?.active.length || start.kind !== (trainer ? 'trainer' : 'wild') || foe.active.length !== (horde ? 5 : 1))
+      fail('Bandos o campo inesperados');
     if (trainer && (!foe.trainer || foe.mons.length < 2)) fail('Falta el nombre o el equipo del entrenador');
     // Deja acabar la entrada de los combatientes antes de elegir una orden.
     for (let i = 0; i < 18; i++) await press('B', 45);

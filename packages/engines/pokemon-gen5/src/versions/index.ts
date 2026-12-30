@@ -47,7 +47,8 @@ type VersionJson = Omit<GameVersion, Address | 'outbreaks'> & Record<Address, st
 /** Convierte los JSON en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
-    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
+    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p)))
+      throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
     const addresses = Object.fromEntries(ADDRESSES.map((a) => [a, hex(v[a], `${v.id}.${a}`)])) as Record<Address, number>;
     const outbreaks = v.outbreaks.map((pair): [number, number] => {
       if (pair.length !== 2 || !pair.every(Number.isInteger)) throw new Error(`Datos del juego: ${v.id}.outbreaks no son parejas de mapa y especie`);

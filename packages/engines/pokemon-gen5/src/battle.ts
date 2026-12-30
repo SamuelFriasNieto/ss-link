@@ -45,10 +45,12 @@ function readFighter(view: MemoryView, at: number, before: (slot: number, pid: n
   if (!raw || slot === null || level === null || hp === null || !maxHp) return null;
   const mon = decodePartyPk5(raw) ?? before(slot, view.u32(source!)!);
   if (!mon) return null;
-  const pps = new Map(Array.from({ length: MOVE.count }, (_, i) => {
-    const move = at + FIGHTER.moves + i * MOVE.size;
-    return [view.u16(move), view.u8(move + MOVE.pp)];
-  }));
+  const pps = new Map(
+    Array.from({ length: MOVE.count }, (_, i) => {
+      const move = at + FIGHTER.moves + i * MOVE.size;
+      return [view.u16(move), view.u8(move + MOVE.pp)];
+    }),
+  );
   // Un movimiento que no está es que ahora tiene otros (Transformación): los suyos se quedan como estaban.
   const moves = mon.moves.map(({ id, pp }) => ({ id, pp: pps.get(id) ?? pp }));
   return { slot, mon: { ...mon, level, hp, maxHp, stats: { ...mon.stats, hp: maxHp }, moves } };
@@ -96,7 +98,11 @@ export function battleReader(ctx: Pick<SessionContext, 'memory' | 'locale'>, ver
         const team = [...fighters].sort((a, b) => a.slot - b.slot);
         // Dos entrenadores en el mismo lado llevan uno cada uno.
         const out = fighters.slice(0, count(partner) > 0 ? 1 : onField).filter((f) => f.mon.hp > 0);
-        return { trainer: kind === 'trainer' && side % 2 === FOE ? trainerName(view, setup, side) : null, mons: team.map((f) => f.mon), active: out.map((f) => team.indexOf(f)) };
+        return {
+          trainer: kind === 'trainer' && side % 2 === FOE ? trainerName(view, setup, side) : null,
+          mons: team.map((f) => f.mon),
+          active: out.map((f) => team.indexOf(f)),
+        };
       };
       // En pareja, los dos juegos tienen al retado en el primer puesto: el tuyo es el que lleva a los de tu partida.
       const save = saveAt(view, version);

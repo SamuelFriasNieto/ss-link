@@ -10,8 +10,23 @@ const DATA = { type: 0, category: 2, power: 3, accuracy: 4, pp: 5 };
 const CATEGORIES = ['status', 'physical', 'special'] as const;
 /** En el orden de los números del juego: el de la 4.ª generación, sin su «???». */
 const TYPES: readonly MoveType[] = [
-  'normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel',
-  'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark',
+  'normal',
+  'fighting',
+  'flying',
+  'poison',
+  'ground',
+  'rock',
+  'bug',
+  'ghost',
+  'steel',
+  'fire',
+  'water',
+  'grass',
+  'electric',
+  'psychic',
+  'ice',
+  'dragon',
+  'dark',
 ];
 /** Los movimientos que no fallan llevan más de 100. */
 const NEVER_MISSES = 101;

@@ -31,7 +31,12 @@ function codeWith(game: Program, headers: Record<number, { events: number; scrip
   return body;
 }
 
-interface Person { script: number; flag?: number; x: number; y: number }
+interface Person {
+  script: number;
+  flag?: number;
+  x: number;
+  y: number;
+}
 function events(signs: { script: number; x: number; y: number }[], people: Person[]) {
   const count = (n: number) => u16s(n, 0);
   return join(
@@ -77,15 +82,42 @@ describe.each([
   const MAP = 35;
   const HIDDEN = Array.from({ length: 80 }, (_, i): [number, number, number] => [i === 7 ? NUGGET : POTION, i === 7 ? 2 : 1, i]);
 
-  function setup({ eventsFile, elsewhere = new Uint8Array(4), everywhere = 0, hidden = HIDDEN, mapScripts = scripts(u16s(END)) as Uint8Array, ground = [] as Uint8Array[], flags = [] as number[], map = MAP }: {
-    eventsFile: Uint8Array; elsewhere?: Uint8Array; everywhere?: number; hidden?: typeof HIDDEN; mapScripts?: Uint8Array; ground?: Uint8Array[]; flags?: number[]; map?: number;
+  function setup({
+    eventsFile,
+    elsewhere = new Uint8Array(4),
+    everywhere = 0,
+    hidden = HIDDEN,
+    mapScripts = scripts(u16s(END)) as Uint8Array,
+    ground = [] as Uint8Array[],
+    flags = [] as number[],
+    map = MAP,
+  }: {
+    eventsFile: Uint8Array;
+    elsewhere?: Uint8Array;
+    everywhere?: number;
+    hidden?: typeof HIDDEN;
+    mapScripts?: Uint8Array;
+    ground?: Uint8Array[];
+    flags?: number[];
+    map?: number;
   }) {
     const files = Array.from({ length: data.groundScripts + 1 }, () => new Uint8Array(4));
     files[3] = Uint8Array.from(mapScripts);
     files[data.groundScripts] = scripts(...ground);
     const bytes = withArm9(
-      ndsRom({ [data.events]: narcFile([new Uint8Array(4), eventsFile, elsewhere, ...Array.from({ length: everywhere }, () => Uint8Array.from(events([], [])))]), [data.scripts]: narcFile(files) }),
-      codeWith(game, { [MAP]: { events: 1, scripts: 3 }, 77: { events: 2, scripts: 0 }, ...Object.fromEntries(Array.from({ length: everywhere }, (_, i) => [100 + i, { events: 3 + i, scripts: 0 }])) }, hidden),
+      ndsRom({
+        [data.events]: narcFile([new Uint8Array(4), eventsFile, elsewhere, ...Array.from({ length: everywhere }, () => Uint8Array.from(events([], [])))]),
+        [data.scripts]: narcFile(files),
+      }),
+      codeWith(
+        game,
+        {
+          [MAP]: { events: 1, scripts: 3 },
+          77: { events: 2, scripts: 0 },
+          ...Object.fromEntries(Array.from({ length: everywhere }, (_, i) => [100 + i, { events: 3 + i, scripts: 0 }])),
+        },
+        hidden,
+      ),
       { load: LOAD },
     );
     const state = { map: map as number | null, broken: false, reads: 0, flags: new Set(flags) };
@@ -119,7 +151,14 @@ describe.each([
   test('los del suelo: el objeto, del guion compartido; la marca y la casilla, del personaje', async () => {
     const ground = [POTION, ETHER].map((item, i) => join(u16s(data.setVar, 0x8008, item, data.setVar, 0x8009, i + 1), u16s(END)));
     const { here } = setup({
-      eventsFile: events([], [{ script: 7001, flag: 1000, x: 40, y: 12 }, { script: 7000, flag: 1001, x: 3, y: 4 }, { script: 1, x: 9, y: 9 }]),
+      eventsFile: events(
+        [],
+        [
+          { script: 7001, flag: 1000, x: 40, y: 12 },
+          { script: 7000, flag: 1001, x: 3, y: 4 },
+          { script: 1, x: 9, y: 9 },
+        ],
+      ),
       ground,
       flags: [1001],
     });
@@ -130,7 +169,15 @@ describe.each([
   });
 
   test('los ocultos: el objeto, de la tabla del código, y la marca, por su número', async () => {
-    const { here, state } = setup({ eventsFile: events([{ script: 8007, x: 5, y: 6 }, { script: 2, x: 1, y: 1 }], []) });
+    const { here, state } = setup({
+      eventsFile: events(
+        [
+          { script: 8007, x: 5, y: 6 },
+          { script: 2, x: 1, y: 1 },
+        ],
+        [],
+      ),
+    });
     expect(await here()).toEqual([{ kind: 'hidden', item: NUGGET, count: 2, taken: false, x: 5, y: 6 }]);
     state.flags.add(hiddenBase + 7);
     expect(await here()).toMatchObject([{ taken: true }]);
@@ -245,5 +292,10 @@ describe.each([
 });
 
 test('un programa sin esos datos no la ofrece', () => {
-  expect(mapItemsOf({ ...dataFor('platinum'), mapItems: undefined }, { texts: texts.es, rom: { read: async () => new Uint8Array() }, map: () => 1, block: () => 1, read: () => null })).toBeNull();
+  expect(
+    mapItemsOf(
+      { ...dataFor('platinum'), mapItems: undefined },
+      { texts: texts.es, rom: { read: async () => new Uint8Array() }, map: () => 1, block: () => 1, read: () => null },
+    ),
+  ).toBeNull();
 });

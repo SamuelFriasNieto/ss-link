@@ -17,7 +17,9 @@ export interface Place {
 }
 
 /** `(juego, mapa en marcha, zona, sitio, dirección)`: crea el evento que funde a negro y lleva a ese sitio (`event_mapchange.c`). Igual en `IRAS` y en `IRBS`. */
-const WARP = fingerprint('b5f0 b083 1c17 1c1d 4a11 1c06 2100 239c .... .... 9002 .... .... 1c31 1c04 .... .... ae08 8830 .... .... 8030 6868 2200 9000 68a8 682b 9001 1c20 5eb2 3010 1c39 .... .... 2000 62e0 9802');
+const WARP = fingerprint(
+  'b5f0 b083 1c17 1c1d 4a11 1c06 2100 239c .... .... 9002 .... .... 1c31 1c04 .... .... ae08 8830 .... .... 8030 6868 2200 9000 68a8 682b 9001 1c20 5eb2 3010 1c39 .... .... 2000 62e0 9802',
+);
 
 export const versionOf = (match: EngineMatch) => {
   const version = loadVersions().find((v) => v.id === match.versionId);
@@ -44,7 +46,8 @@ export function travelTo(emu: Emulator & Memory, gamePointer: number, to: Place)
   const words = (...values: number[]) => new Uint8Array(Int32Array.from(values).buffer);
   emu.write('main', spot, words((to.x + 0.5) * TILE, (to.height ?? 0) * TILE, (to.y + 0.5) * TILE));
   const caller = new GameCaller(emu, 'main', program.map);
-  if (!caller.start(field.playerTask, { func: warp, args: [field.game, field.at, to.map, spot, to.facing ?? 0] })) throw new Error('El juego no admite ahora una llamada');
+  if (!caller.start(field.playerTask, { func: warp, args: [field.game, field.at, to.map, spot, to.facing ?? 0] }))
+    throw new Error('El juego no admite ahora una llamada');
   for (let i = 0; i < 30 && caller.running(); i++) run(1);
   const event = caller.result();
   if (!event) throw new Error('El juego no ha creado el viaje');

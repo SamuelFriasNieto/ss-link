@@ -111,7 +111,7 @@ export function installInteraction(memory: Memory, region: string, program: MapP
   const start = findAlternative(finder, START)?.at ?? null;
   if (face === null || start === null) return null;
   const scripts = finder.pointerAt(start + 30);
-  const free = freeMemory(address => memory.read(region, { address, length: 4 })?.u32(address) ?? null, program);
+  const free = freeMemory((address) => memory.read(region, { address, length: 4 })?.u32(address) ?? null, program);
   if (!scripts || !(scripts & 1) || !view.contains(scripts) || !free) return null;
   // Por debajo del tope de nivel y los demás bloques del motor (0x7a20 desde el final) y del texto instantáneo (0x7c00).
   const box = (free.to - 0x8000) & ~15;
@@ -127,12 +127,17 @@ export function installInteraction(memory: Memory, region: string, program: MapP
   data.set(new Uint8Array(Uint32Array.of(0x4b4c4154, getObject, createTask).buffer), 8);
   data.set(bytes, 20);
   if (installed) {
-    if (finder.callAt(face + 6) !== labels.face || finder.callAt(start + 36) !== labels.start || !data.every((v,i) => i < 8 || v === block.raw[i])) return null;
-  } else if (block.raw.some(Boolean) || !memory.writeCode(region, [
-    { address: box, bytes: data },
-    { address: face + 6, bytes: callTo(face + 6, labels.face) },
-    { address: start + 36, bytes: callTo(start + 36, labels.start) },
-  ])) return null;
+    if (finder.callAt(face + 6) !== labels.face || finder.callAt(start + 36) !== labels.start || !data.every((v, i) => i < 8 || v === block.raw[i]))
+      return null;
+  } else if (
+    block.raw.some(Boolean) ||
+    !memory.writeCode(region, [
+      { address: box, bytes: data },
+      { address: face + 6, bytes: callTo(face + 6, labels.face) },
+      { address: start + 36, bytes: callTo(start + 36, labels.start) },
+    ])
+  )
+    return null;
 
   const refresh = (frames: number) => memory.write(region, box + 4, new Uint8Array(Uint32Array.of(frames).buffer));
   return {
@@ -143,7 +148,7 @@ export function installInteraction(memory: Memory, region: string, program: MapP
       if (task?.u32(field.task + 4) !== labels.wait + 1 || task.u32(field.task) !== 0 || task.u32(field.task + 24) !== field.at) return null;
       const state = memory.read(region, { address: box, length: 12 });
       if (!state?.u32(box + 4) || state.u32(box + 8) !== 0x4b4c4154) return null;
-      const friend = field.characters.find(c => c.at === state.u32(box) && c.id >= 232 && c.id <= 238);
+      const friend = field.characters.find((c) => c.at === state.u32(box) && c.id >= 232 && c.id <= 238);
       return friend && refresh(60) ? friend.id : null;
     },
     cancel() {

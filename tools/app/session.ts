@@ -18,7 +18,14 @@ export interface AppSession {
 
 export function sessionFiles(root: string) {
   const dir = join(tmpdir(), 'ss-link-app', createHash('sha1').update(root.toLowerCase()).digest('hex').slice(0, 10));
-  return { dir, session: join(dir, 'session.json'), options: join(dir, 'options.json'), close: join(dir, 'cerrar'), log: join(dir, 'app.log'), dataDir: (p: PlayerName) => join(dir, p.toLowerCase()) };
+  return {
+    dir,
+    session: join(dir, 'session.json'),
+    options: join(dir, 'options.json'),
+    close: join(dir, 'cerrar'),
+    log: join(dir, 'app.log'),
+    dataDir: (p: PlayerName) => join(dir, p.toLowerCase()),
+  };
 }
 export type SessionFiles = ReturnType<typeof sessionFiles>;
 export type ServeOptions = Pick<OpenOptions, 'rom' | 'romB' | 'two' | 'speed'> & { shots: string };

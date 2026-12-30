@@ -1,4 +1,4 @@
-# El núcleo de GBA (ADR 0080): mGBA, compilado desde tools/core/mgba. Funciona como core.yml, el de melonDS DS: en un PR que
+# El núcleo de GBA (ADR 0080): mGBA con parches, compilado desde tools/core/mgba. Funciona como core.yml, el de melonDS DS: en un PR que
 # lo toque se compila y se prueba, sin publicar nada; al unirlo a main se publica su release, si esa versión aún no existe.
 # Nada lo usa hasta que tools/core/pinned-core.mjs apunte a ella, en otro cambio.
 name: Núcleo de GBA
@@ -52,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: core-${{ steps.version.outputs.version }}
         run: |
-          changed=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" -- tools/core/mgba/source.env tools/core/mgba/build.sh)
+          changed=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" -- tools/core/mgba/patches tools/core/mgba/source.env tools/core/mgba/build.sh)
           if [ -n "$changed" ] && gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo "::error::$TAG ya está publicada y este PR cambia el núcleo: sube SSLINK_BUILD en tools/core/mgba/source.env."
             exit 1
@@ -83,7 +83,7 @@ jobs:
         run: |
           mkdir -p cores
           cp "$RUNNER_TEMP/gba/pkg/mgba_libretro.dll" cores/
-          pnpm --filter @ss-link/adapter-libretro-desktop exec vitest run src/mgba.test.ts src/mgba-memory.test.ts
+          pnpm --filter @ss-link/adapter-libretro-desktop exec vitest run src/mgba.test.ts src/mgba-memory.test.ts src/mgba-sound.test.ts
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -117,5 +117,5 @@ jobs:
           fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false \
             --title "Núcleo de GBA ${{ needs.build.outputs.version }}" \
-            --notes "Núcleo de GBA de ss-link (ADR 0080): mGBA sin cambios, compilado con tools/core/mgba. De qué código sale, en FUENTES.txt, dentro del zip." \
+            --notes "Núcleo de GBA de ss-link (ADR 0080): mGBA con parches, compilado con tools/core/mgba. De qué código sale, en FUENTES.txt, dentro del zip." \
             nucleo/*

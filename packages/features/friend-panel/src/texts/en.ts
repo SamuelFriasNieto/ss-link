@@ -30,7 +30,7 @@ export const en: Texts = {
   },
 
   duo: {
-    ask: 'Partner up',
+    ask: 'Story together',
     end: 'End partnership',
     waiting: (name) => `Waiting for ${name} to answer…`,
     tag: 'your partner',
@@ -39,11 +39,20 @@ export const en: Texts = {
     otherGeneration: 'playing another generation',
     notInRoom: 'not in the room',
     goTo: (place) => `To continue the story, go into ${place} and come back out.`,
+    asking: {
+      title: (name) => `Play the story together with ${name}?`,
+      yes: 'Ask',
+      skip: "Don't show this again",
+    },
     asked: {
       title: 'Play the story together?',
       who: (name) => `${name} wants to play the story with you in this save.`,
+    },
+    shares: {
       bosses: "What each of you wins from a boss will count in the other's save.",
       trainers: "The Trainers each of you beats will count in the other's save.",
+      forGood: "This can't be undone: what you receive stays in your save once you save the game, even if you end the partnership later.",
+      map: "You don't need this to see each other on the map: being in the same room is enough.",
     },
     ending: {
       title: (name) => `End your partnership with ${name}?`,
@@ -55,7 +64,8 @@ export const en: Texts = {
     taken: (name) => `${name} already has a partner in their save`,
     ended: (name) => `${name} ended the partnership`,
     settingsChanged: (name) => `${name} changed the settings for your next duo battle.`,
-    news: (name, bosses, got) => `${name} beat ${list(bosses)}: ${got.length ? `you get ${list(got)}` : 'it counts in your save too'}. Save your game to keep it.`,
+    news: (name, bosses, got) =>
+      `${name} beat ${list(bosses)}: ${got.length ? `you get ${list(got)}` : 'it counts in your save too'}. Save your game to keep it.`,
   },
 
   battle: {
@@ -66,7 +76,8 @@ export const en: Texts = {
     askFirst: 'Ask me first',
     joinWild: "Join my partner's wild battles",
     awaits: (name, names) => `${name} is waiting for you before ${names.join(' and ') || 'a member of the League'}.`,
-    awaitsMore: "When you get there, you'll fight by their side. If you join from here, you get the experience and the prize money, but your League doesn't advance, and if you lose you go back to the Pokémon Center.",
+    awaitsMore:
+      "When you get there, you'll fight by their side. If you join from here, you get the experience and the prize money, but your League doesn't advance, and if you lose you go back to the Pokémon Center.",
     joinFromHere: 'Join from here',
     asked: {
       title: 'Duo battle!',
@@ -116,9 +127,12 @@ export const en: Texts = {
     bosses: 'Bosses',
     trainers: 'Trainers',
     asInGame: 'As in the game',
+    story: 'Story together',
+    explain: 'Explain what is shared before asking',
     soloLevelsMore:
       "Only your opponents' levels go up. The highest level on your team is used. The game works out the prize money from the level of the Trainer's last Pokémon, so you earn more when fighting alone.",
-    duoLevelsMore: "Only your opponents' levels go up. The highest level among the Pokémon each player brings to the battle is taken, and the lower of the two is used.",
+    duoLevelsMore:
+      "Only your opponents' levels go up. The highest level among the Pokémon each player brings to the battle is taken, and the lower of the two is used.",
   },
 
   challenge: {

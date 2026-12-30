@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../build.mjs';
-import { FOR_QUICKJS, quickjs } from './quickjs/plugin.mjs';
+import { forQuickjs, quickjs } from './quickjs/plugin.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const at = (...p) => join(here, ...p);
@@ -41,8 +41,15 @@ cpSync(at('dist-electron'), at('dist-web'), { recursive: true });
 await Promise.all([
   build({ ...node, entryPoints: ['electron-engine.ts'], plugins: [homebrew], outfile: at('dist-electron/engine.js') }),
   build({ ...node, entryPoints: ['sidecar.ts'], plugins: [homebrew], outfile: at('dist-sidecar/engine.cjs') }),
-  build({ ...common, ...FOR_QUICKJS, minify: true, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs, homebrew], outfile: at('dist-quickjs/engine.js') }),
-  build({ ...common, ...FOR_QUICKJS, minify: true, entryPoints: ['quickjs/main.ts'], plugins: [quickjs, homebrew], define: { ...common.define, __POSTHOG_KEY__: 'null', __dirname: '""' }, outfile: at('dist-quickjs/main.js') }),
+  build({ ...common, ...forQuickjs, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs, homebrew], outfile: at('dist-quickjs/engine.js') }),
+  build({
+    ...common,
+    ...forQuickjs,
+    entryPoints: ['quickjs/main.ts'],
+    plugins: [quickjs, homebrew],
+    define: { ...common.define, __POSTHOG_KEY__: 'null', __dirname: '""' },
+    outfile: at('dist-quickjs/main.js'),
+  }),
   build({ ...common, platform: 'browser', entryPoints: ['shim.ts'], outfile: at('dist-web/shim.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['pipe-worker.ts'], outfile: at('dist-web/pipe-worker.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['measure.ts'], outfile: at('dist-web/measure.js') }),
@@ -51,7 +58,13 @@ copyFileSync(at('dist-web/measure.js'), at('dist-electron/measure.js'));
 writeFileSync(at('dist-electron/package.json'), JSON.stringify({ name: 'ss-link-prototipo', version: '0.0.0', main: 'main.js' }));
 const page = (dir, scripts) => {
   const file = at(dir, 'index.html');
-  writeFileSync(file, readFileSync(file, 'utf8').replace('<script src="renderer.js">', `${scripts.map((s) => `<script src="${s}"></script>`).join('')}<script src="renderer.js">`));
+  writeFileSync(
+    file,
+    readFileSync(file, 'utf8').replace(
+      '<script src="renderer.js">',
+      `${scripts.map((s) => `<script src="${s}"></script>`).join('')}<script src="renderer.js">`,
+    ),
+  );
 };
 page('dist-electron', ['measure.js']);
 {
@@ -70,5 +83,9 @@ copyFileSync(at('../assets/icon.ico'), at('src-tauri/icons/icon.ico'));
 const bun = process.argv[2];
 if (bun) {
   mkdirSync(at('src-tauri/binaries'), { recursive: true });
-  execFileSync(bun, ['build', '--compile', '--minify', at('dist-sidecar/engine.cjs'), '--outfile', at('src-tauri/binaries/engine-x86_64-pc-windows-msvc.exe')], { stdio: 'inherit' });
+  execFileSync(
+    bun,
+    ['build', '--compile', '--minify', at('dist-sidecar/engine.cjs'), '--outfile', at('src-tauri/binaries/engine-x86_64-pc-windows-msvc.exe')],
+    { stdio: 'inherit' },
+  );
 }

@@ -1,7 +1,10 @@
 // PROTOTIPO (#544). Apunta en cada imagen lo que ha tardado el motor desde que le llegó el refresco que la pide.
 // La ventana lo resta del viaje completo: queda el transporte, sin comparar relojes de dos procesos.
 type Listener = (e: { data: unknown }) => void;
-interface Port { on(event: 'message', cb: Listener): void; postMessage(m: unknown): void }
+interface Port {
+  on(event: 'message', cb: Listener): void;
+  postMessage(m: unknown): void;
+}
 
 /** Desde que arrancó el motor. `busyMs`: lo que tarda en atender los mensajes de la ventana, con todo dentro. */
 export const counts = { busyMs: 0, coreMs: 0, readMs: 0, frames: 0, reads: 0, soundMs: 0, maxMs: 0 };

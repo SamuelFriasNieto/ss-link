@@ -26,7 +26,8 @@ describe('los colores (style.css)', () => {
     const at = css.indexOf(selector);
     return at < 0 ? '' : css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
   };
-  const colors = (id: string) => Object.fromEntries(Array.from(blockOf(`[data-theme='${id}']`).matchAll(/(--[\w-]+|color-scheme):\s*([^;]+);/g), (m) => [m[1], m[2]]));
+  const colors = (id: string) =>
+    Object.fromEntries(Array.from(blockOf(`[data-theme='${id}']`).matchAll(/(--[\w-]+|color-scheme):\s*([^;]+);/g), (m) => [m[1], m[2]]));
   /** Los que cambian con claro u oscuro: light-dark(claro, oscuro). */
   const shared = Object.fromEntries(Array.from(css.matchAll(/(--[\w-]+):\s*light-dark\((#\w+),\s*(#\w+)\);/g), (m) => [m[1], { light: m[2], dark: m[3] }]));
 
@@ -51,7 +52,11 @@ describe('los colores (style.css)', () => {
   test.each(THEMES)('%s: los textos se leen sobre todos los fondos', (id) => {
     const c = colors(id);
     const mode = c['color-scheme'] as 'light' | 'dark';
-    const texts = { text: c['--text'], muted: c['--muted'], ...Object.fromEntries(['--warn', '--up', '--down', '--error-text', '--me'].map((n) => [n, c[n] ?? shared[n][mode]])) };
+    const texts = {
+      text: c['--text'],
+      muted: c['--muted'],
+      ...Object.fromEntries(['--warn', '--up', '--down', '--error-text', '--me'].map((n) => [n, c[n] ?? shared[n][mode]])),
+    };
     for (const [name, text] of Object.entries(texts)) {
       for (const bg of ['--bg', '--panel', '--well']) expect(contrast(text, c[bg]), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
@@ -73,7 +78,8 @@ describe('los colores (style.css)', () => {
     }
     expect(contrast(c['--text'], c['--picked']), 'texto seleccionado').toBeGreaterThanOrEqual(7);
     expect(contrast(c['--track'] ?? c['--bg'], c['--panel']), 'fondo de las barras').toBeGreaterThanOrEqual(3);
-    for (const hp of ['--hp-good', '--hp-low', '--hp-danger', '--iv']) expect(contrast(c[hp], c['--track'] ?? c['--bg']), `${hp} sobre la barra`).toBeGreaterThanOrEqual(3);
+    for (const hp of ['--hp-good', '--hp-low', '--hp-danger', '--iv'])
+      expect(contrast(c[hp], c['--track'] ?? c['--bg']), `${hp} sobre la barra`).toBeGreaterThanOrEqual(3);
   });
 
   describe('alto contraste no depende del fondo, que es negro en todas partes', () => {
@@ -81,10 +87,21 @@ describe('los colores (style.css)', () => {
     const rules = css
       .split('}')
       .map((rule) => rule.split('{'))
-      .filter(([selector, body]) => body && /\[data-theme='high-contrast'\] /.test(selector));
+      .filter(([selector, body]) => body && /\[data-theme='high-contrast'\]\s/.test(selector));
     const withRule = (part: string, style: RegExp) => rules.some(([selector, body]) => selector.includes(part) && style.test(body));
 
-    test.each(['.modal', '.popover', '#side section', '.mon-card', '.home-panel', '.update', '.error', "[role='alert']", '.choices label', '.mon-fields label'])('%s tiene borde', (part) => {
+    test.each([
+      '.modal',
+      '.popover',
+      '#side section',
+      '.mon-card',
+      '.home-panel',
+      '.update',
+      '.error',
+      "[role='alert']",
+      '.choices label',
+      '.mon-fields label',
+    ])('%s tiene borde', (part) => {
       expect(withRule(part, /border: 1px solid var\(--border\)/)).toBe(true);
     });
 
@@ -112,6 +129,14 @@ describe('los colores (style.css)', () => {
   test('fuera de los temas no quedan colores sueltos, salvo sobre la imagen del juego y las sombras', () => {
     const rest = css.split('}').filter((rule) => !/data-theme|:root/.test(rule.split('{')[0]));
     const loose = rest.filter((rule) => /#[0-9a-f]{3,8}\b|rgb\(/i.test((rule.split('{')[1] ?? '').replace(/box-shadow:[^;]+;/g, '')));
-    expect(loose.map((r) => r.split('{')[0].trim())).toEqual(['#game > canvas', '#game .wide-sides', '#game:fullscreen', '#game .alert', '#game .notice', '#game .notice.failed', '.modal-backdrop']);
+    expect(loose.map((r) => r.split('{')[0].trim())).toEqual([
+      '#game > canvas',
+      '#game .wide-sides',
+      '#game:fullscreen',
+      '#game .alert',
+      '#game .notice',
+      '#game .notice.failed',
+      '.modal-backdrop',
+    ]);
   });
 });

@@ -10,7 +10,7 @@
     "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs",
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs && electron .",
     "installer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/installer.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p prototype-tauri",
     "test": "vitest run"
   },
   "dependencies": {
@@ -19,6 +19,7 @@
     "@ss-link/adapter-storage-fs": "workspace:*",
     "@ss-link/adapter-ui-bridge-electron": "workspace:*",
     "@ss-link/core": "workspace:*",
+    "@ss-link/engine-pokemon-gen3": "workspace:*",
     "@ss-link/engine-pokemon-gen4": "workspace:*",
     "@ss-link/engine-pokemon-gen5": "workspace:*",
     "@ss-link/engine-pokemon-gen6": "workspace:*",

@@ -1,4 +1,16 @@
-import { CapabilityRegistry, EventBus, PortRegistry, STORAGE, UI_BRIDGE, unavailable, type CoreEvents, type Locale, type SessionContext, type Storage, type Unavailable } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EventBus,
+  PortRegistry,
+  STORAGE,
+  UI_BRIDGE,
+  unavailable,
+  type CoreEvents,
+  type Locale,
+  type SessionContext,
+  type Storage,
+  type Unavailable,
+} from '@ss-link/core';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { EXP_SHARE, LEVEL_CAP, PARTY } from '@ss-link/family-pokemon';
 import { beforeEach, expect, test } from 'vitest';
@@ -15,19 +27,49 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
 const saved = () => JSON.parse(new TextDecoder().decode(files.get(EXP_SHARE_KEY)));
 const keep = (text: string) => files.set(EXP_SHARE_KEY, new TextEncoder().encode(text));
 
-function open({ locale = 'es' as Locale, level = (): number => 1, game = 'x', cap = false, offered = true, storage = { get: async (k) => files.get(k) ?? null, put: async (k, v) => void files.set(k, v), savedAt: async () => null } as Storage | null } = {}) {
+function open({
+  locale = 'es' as Locale,
+  level = (): number => 1,
+  game = 'x',
+  cap = false,
+  offered = true,
+  storage = { get: async (k) => files.get(k) ?? null, put: async (k, v) => void files.set(k, v), savedAt: async () => null } as Storage | null,
+} = {}) {
   const posted: ExpShareMsg[] = [];
   const asked: number[] = [];
   let ask: (m: ExpShareRequest) => void = () => {};
   const ports = new PortRegistry();
-  ports.set(UI_BRIDGE, { channel: <M>() => ({ post: (m: M) => void posted.push(m as ExpShareMsg), on: (cb: (m: M) => void) => ((ask = cb as typeof ask), { dispose: () => (ask = () => {}) }) }) });
+  ports.set(UI_BRIDGE, {
+    channel: <M>() => ({
+      post: (m: M) => void posted.push(m as ExpShareMsg),
+      on: (cb: (m: M) => void) => ((ask = cb as typeof ask), { dispose: () => (ask = () => {}) }),
+    }),
+  });
   if (storage) ports.set(STORAGE, storage);
   const capabilities = new CapabilityRegistry();
   if (offered) capabilities.provide(EXP_SHARE, { share: (p) => (asked.push(p), can) }, 'engine');
-  if (cap) capabilities.provide(PARTY, { read: () => ({ source: 'engine', mons: [partyMon({ level: level(), nickname: 'Poto', pid: 1, species: 158, hp: 12, maxHp: 12 })] }) }, 'engine');
-  if (cap) capabilities.provide(LEVEL_CAP, { apply: (offset) => can !== true && offset !== null ? can : ({ leader: 'Pegaso', level: 13, limit: offset === null ? null : 13 + offset }) }, 'engine');
+  if (cap)
+    capabilities.provide(
+      PARTY,
+      { read: () => ({ source: 'engine', mons: [partyMon({ level: level(), nickname: 'Poto', pid: 1, species: 158, hp: 12, maxHp: 12 })] }) },
+      'engine',
+    );
+  if (cap)
+    capabilities.provide(
+      LEVEL_CAP,
+      { apply: (offset) => (can !== true && offset !== null ? can : { leader: 'Pegaso', level: 13, limit: offset === null ? null : 13 + offset }) },
+      'engine',
+    );
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { locale, rom: { sha1: game, header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = {
+    locale,
+    rom: { sha1: game, header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' },
+    match: null,
+    capabilities,
+    ports,
+    events,
+    memory: () => null,
+  };
   const active = expShareLogic.activate(ctx);
   return { posted, asked, ask: (m: unknown) => ask(m as ExpShareRequest), frame: () => events.emit('frame', 1), active };
 }
@@ -162,5 +204,8 @@ test('en inglés, el motivo y los avisos salen en inglés', () => {
   for (level of [2, 3]) for (let i = 0; i < 16; i++) s.frame();
   can = unavailable('Memory in use');
   s.frame();
-  expect(s.posted.filter((m) => m.notice).map((m) => m.notice)).toEqual(['Poto has reached the level cap (Lv. 3)', "Couldn't apply the level cap. Memory in use"]);
+  expect(s.posted.filter((m) => m.notice).map((m) => m.notice)).toEqual([
+    'Poto has reached the level cap (Lv. 3)',
+    "Couldn't apply the level cap. Memory in use",
+  ]);
 });

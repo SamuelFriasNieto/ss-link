@@ -23,6 +23,19 @@ async function download(url: string, request: typeof fetch) {
   }
 }
 
+/** El tamaño de un PNG o un JPEG, de su cabecera; null si no lo es. Se mira antes de abrirlo: una imagen enorme cabe en pocos bytes. */
+export function pictureSize(bytes: Buffer): { width: number; height: number } | null {
+  if (bytes.length >= 24 && bytes.readUInt32BE(0) === 0x89504e47) return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+  if (bytes.length < 2 || bytes.readUInt16BE(0) !== 0xffd8) return null;
+  // Un JPEG son bloques seguidos, cada uno con lo que mide. El tamaño de la imagen está en el SOF: de C0 a CF, menos C4, C8 y CC.
+  for (let at = 2; at + 9 <= bytes.length && bytes[at] === 0xff; at += 2 + bytes.readUInt16BE(at + 2)) {
+    const marker = bytes[at + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+      return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+  }
+  return null;
+}
+
 /** Solo recibe direcciones registradas por los motores. El archivo vacío marca un fallo temporal. */
 export async function cover(dir: string, url: string, request: typeof fetch, valid: (data: Buffer) => boolean): Promise<Uint8Array | null> {
   const file = join(dir, createHash('sha256').update(url).digest('hex') + '.png');

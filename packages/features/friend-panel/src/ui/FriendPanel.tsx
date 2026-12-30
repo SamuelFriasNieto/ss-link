@@ -18,8 +18,8 @@ export interface RoomPerson {
   note?: string;
 }
 
-/** La pareja entre lo que se puede hacer con un amigo: el botón para pedirlo o para deshacerla (ADR 0030). */
-function DuoButton({ t, f, send, onEnd }: { t: Texts; f: FriendView; send: Send; onEnd: () => void }) {
+/** La pareja entre lo que se puede hacer con un amigo: el botón para pedirlo o para deshacerla (ADR 0030). Los dos preguntan antes. */
+function DuoButton({ t, f, onAsk, onEnd }: { t: Texts; f: FriendView; onAsk: () => void; onEnd: () => void }) {
   if (f.duo?.state === 'partner')
     return (
       <button type="button" onClick={onEnd}>
@@ -28,7 +28,7 @@ function DuoButton({ t, f, send, onEnd }: { t: Texts; f: FriendView; send: Send;
     );
   if (f.duo?.state !== 'none') return null;
   return (
-    <button type="button" onClick={() => send({ t: 'duo-ask', id: f.id })}>
+    <button type="button" onClick={onAsk}>
       {t.duo.ask}
     </button>
   );
@@ -61,7 +61,27 @@ function Waiting({ t, f, awaits, send }: { t: Texts; f: FriendView; awaits?: Duo
 }
 
 /** Un amigo abierto: lo que se puede hacer con él, lo de la pareja y su equipo entero, con la tarjeta de cada Pokémon. */
-function FriendMore({ locale, f, fighting, partner, actions, send, onEnd, channel }: { locale: Locale; f: FriendView; fighting: boolean; partner?: DuoPanel['partner']; actions?: ReactNode; send: Send; onEnd: () => void; channel: SpriteChannel & LearnsetChannel }) {
+function FriendMore({
+  locale,
+  f,
+  fighting,
+  partner,
+  actions,
+  send,
+  onAsk,
+  onEnd,
+  channel,
+}: {
+  locale: Locale;
+  f: FriendView;
+  fighting: boolean;
+  partner?: DuoPanel['partner'];
+  actions?: ReactNode;
+  send: Send;
+  onAsk: () => void;
+  onEnd: () => void;
+  channel: SpriteChannel & LearnsetChannel;
+}) {
   const t = texts[locale];
   const why = fighting ? t.friend.fighting(f.name) : f.challenge?.reason;
   return (
@@ -73,7 +93,7 @@ function FriendMore({ locale, f, fighting, partner, actions, send, onEnd, channe
           </button>
         )}
         {actions}
-        <DuoButton t={t} f={f} send={send} onEnd={onEnd} />
+        <DuoButton t={t} f={f} onAsk={onAsk} onEnd={onEnd} />
       </div>
       {why && <p className="muted">{why}</p>}
       {partner?.noBattles && <p className="muted">{t.battle.unavailable(partner.noBattles)}</p>}
@@ -162,8 +182,90 @@ function BattleDialog({ locale, battle, partner, send, names }: { locale: Locale
   );
 }
 
-/** Las preguntas de la pareja: la de otro jugador, y confirmar antes de deshacerla. */
-function DuoDialogs({ locale, duo, ending, send, setEnding, names }: { locale: Locale; duo?: DuoPanel; ending: boolean; send: Send; setEnding: (on: boolean) => void; names: GameNames }) {
+/** Lo que supone ser pareja: lo leen los dos antes de decidir. */
+function Shares({ t }: { t: Texts['duo']['shares'] }) {
+  return (
+    <>
+      <p>{t.bosses}</p>
+      <p>{t.trainers}</p>
+      <p>
+        <strong>{t.forGood}</strong>
+      </p>
+      <p className="muted">{t.map}</p>
+    </>
+  );
+}
+
+const explainKey = 'friend-panel.duo.explain';
+
+/** Si se explica lo que se comparte antes de pedir la pareja. Es de la ventana: se quita en la propia explicación y se recupera en Ajustes. */
+function explains(): boolean {
+  try {
+    return localStorage.getItem(explainKey) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function setExplains(on: boolean) {
+  try {
+    localStorage.setItem(explainKey, String(on));
+  } catch {
+    /* Sin almacenamiento, se explica siempre. */
+  }
+}
+
+/** Antes de pedir la pareja. «No volver a mostrar» solo se recuerda si se pide: al cancelar no se ha decidido nada. */
+function AskDialog({ t: all, friend, send, close }: { t: Texts; friend: FriendView; send: Send; close: () => void }) {
+  const t = all.duo;
+  const [skip, setSkip] = useState(false);
+  return (
+    <Dialog title={t.asking.title(friend.name)} onEscape={close}>
+      <Shares t={t.shares} />
+      <label>
+        <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /> {t.asking.skip}
+      </label>
+      <div className="actions">
+        <button type="button" onClick={close}>
+          {all.cancel}
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            if (skip) setExplains(false);
+            close();
+            send({ t: 'duo-ask', id: friend.id });
+          }}
+        >
+          {t.asking.yes}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Las preguntas de la pareja: la de otro jugador, y confirmar antes de pedirla o de deshacerla. */
+function DuoDialogs({
+  locale,
+  duo,
+  asking,
+  ending,
+  send,
+  setAsking,
+  setEnding,
+  names,
+}: {
+  locale: Locale;
+  duo?: DuoPanel;
+  /** A quién se le va a pedir. */
+  asking?: FriendView;
+  ending: boolean;
+  send: Send;
+  setAsking: (id: string | null) => void;
+  setEnding: (on: boolean) => void;
+  names: GameNames;
+}) {
   const all = texts[locale];
   const t = all.duo;
   if (duo?.asked) {
@@ -171,8 +273,7 @@ function DuoDialogs({ locale, duo, ending, send, setEnding, names }: { locale: L
     return (
       <Dialog title={t.asked.title} onEscape={no}>
         <p>{t.asked.who(duo.asked.name)}</p>
-        <p>{t.asked.bosses}</p>
-        <p>{t.asked.trainers}</p>
+        <Shares t={t.shares} />
         <div className="actions">
           <button type="button" onClick={no}>
             {all.decline}
@@ -185,6 +286,7 @@ function DuoDialogs({ locale, duo, ending, send, setEnding, names }: { locale: L
     );
   }
   if (duo?.battle) return <BattleDialog locale={locale} battle={duo.battle} partner={duo.partner?.name ?? t.partner} send={send} names={names} />;
+  if (asking) return <AskDialog t={all} friend={asking} send={send} close={() => setAsking(null)} />;
   if (ending && duo?.partner) {
     const close = () => setEnding(false);
     return (
@@ -224,11 +326,41 @@ function useFriends(channel: UiChannel<FriendPanelMessage>) {
   return msg;
 }
 
+/** Lo de Amigos en Ajustes → Partida: los combates y si se explica la historia en pareja antes de pedirla. */
+export function BattleSettings({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
+  return (
+    <>
+      <Battles locale={locale} channel={channel} />
+      <ExplainSetting t={texts[locale].settings} />
+    </>
+  );
+}
+
+function ExplainSetting({ t }: { t: Texts['settings'] }) {
+  const [on, setOn] = useState(explains);
+  return (
+    <section>
+      <h3>{t.story}</h3>
+      <label>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setOn(e.target.checked);
+            setExplains(e.target.checked);
+          }}
+        />{' '}
+        {t.explain}
+      </label>
+    </section>
+  );
+}
+
 /**
  * Comparte canal con Amigos. Al abrir Ajustes → Partida pide el estado actual. Con pareja, sus ajustes, que valen también
  * cuando un combate acaba a solas; sin ella, los propios de los combates a solas (ADR 0047).
  */
-export function BattleSettings({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
+function Battles({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
   const t = texts[locale].settings;
   const msg = useFriends(channel);
   const partner = msg?.duo?.partner;
@@ -251,7 +383,14 @@ export function BattleSettings({ locale, channel }: { locale: Locale; channel: U
   );
 }
 
-function SettingsForm({ t, settings, level, alone = false, change, children }: {
+function SettingsForm({
+  t,
+  settings,
+  level,
+  alone = false,
+  change,
+  children,
+}: {
   t: Texts['settings'];
   settings: DuoSettings;
   /** Con qué se iguala: «Pareja», «Tu nivel». */
@@ -263,9 +402,14 @@ function SettingsForm({ t, settings, level, alone = false, change, children }: {
   const levels = (key: 'bosses' | 'trainers', label: string) => (
     <label>
       {label}
-      <select value={settings[key] ?? ''} onChange={e => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
+      <select value={settings[key] ?? ''} onChange={(e) => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
         <option value="">{t.asInGame}</option>
-        {offsets.map(n => <option key={n} value={n}>{level}{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
+        {offsets.map((n) => (
+          <option key={n} value={n}>
+            {level}
+            {n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -274,19 +418,17 @@ function SettingsForm({ t, settings, level, alone = false, change, children }: {
       {children}
       <label>
         {t.difficulty}
-        <select value={settings.difficulty} onChange={e => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
-          {['Normal', 'Hard', 'Harder'].map(value => <option key={value}>{value}</option>)}
+        <select value={settings.difficulty} onChange={(e) => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
+          {['Normal', 'Hard', 'Harder'].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
         </select>
       </label>
       <small>{t.difficulties[settings.difficulty]}</small>
       <h3>{t.levels}</h3>
       {levels('bosses', t.bosses)}
       {levels('trainers', t.trainers)}
-      {alone ? (
-        <p className="muted">{t.soloLevelsMore}</p>
-      ) : (
-        <p className="muted">{t.duoLevelsMore}</p>
-      )}
+      {alone ? <p className="muted">{t.soloLevelsMore}</p> : <p className="muted">{t.duoLevelsMore}</p>}
     </section>
   );
 }
@@ -312,6 +454,14 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   // Al montarse, aunque aún no haya pregunta: así los de la ROM ya están cuando un Pokémon quiere aprender un movimiento.
   const names = useGameNames(channel);
   const [ending, setEnding] = useState(false);
+  const [askingId, setAsking] = useState<string | null>(null);
+  // Un reto que se ve: con la explicación encima, Esc lo rechazaría sin haberlo leído.
+  const challenged = !!msg?.dialog && msg.dialog.step !== 'starting' && msg.dialog.step !== 'fighting';
+  // Si ya no se le puede pedir, lo ha pedido él antes o hay un reto, se olvida: que no vuelva a salir sola más tarde.
+  const asking = msg?.duo?.asked || challenged ? undefined : msg?.friends.find((f) => f.id === askingId && f.duo?.state === 'none');
+  useEffect(() => {
+    if (askingId && !asking) setAsking(null);
+  }, [askingId, asking]);
   const [open, setOpen] = useState<string | null>(null);
   const send: Send = (m) => channel.post(m);
   const partner = msg?.duo?.partner;
@@ -321,7 +471,9 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   return (
     <>
       {msg?.duo?.pending?.map((place) => (
-        <p key={place} className="room-news">{t.duo.goTo(place)}</p>
+        <p key={place} className="room-news">
+          {t.duo.goTo(place)}
+        </p>
       ))}
       {partner && !partner.here && (
         <p className="person-waiting">
@@ -359,6 +511,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
                 partner={mine ? partner : undefined}
                 actions={actions?.(p)}
                 send={send}
+                onAsk={() => (explains() ? setAsking(f.id) : send({ t: 'duo-ask', id: f.id }))}
                 onEnd={onEnd}
                 channel={channel}
               />
@@ -367,7 +520,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
         );
       })}
       {msg?.dialog && <ChallengeDialog t={t} msg={msg} send={send} />}
-      <DuoDialogs locale={locale} duo={msg?.duo} ending={ending} send={send} setEnding={setEnding} names={names} />
+      <DuoDialogs locale={locale} duo={msg?.duo} asking={asking} ending={ending} send={send} setAsking={setAsking} setEnding={setEnding} names={names} />
     </>
   );
 }
@@ -377,14 +530,33 @@ const optionsKey = 'friend-panel.challenge.options';
 function remembered(): BattleOptions {
   try {
     const saved = JSON.parse(localStorage.getItem(optionsKey) ?? 'null');
-    if (saved && Number.isInteger(saved.wager) && saved.wager >= 0 && saved.wager <= 999999
-      && typeof saved.exp === 'boolean' && typeof saved.double === 'boolean') return saved;
-  } catch { /* El almacenamiento puede no estar disponible. */ }
+    if (
+      saved &&
+      Number.isInteger(saved.wager) &&
+      saved.wager >= 0 &&
+      saved.wager <= 999999 &&
+      typeof saved.exp === 'boolean' &&
+      typeof saved.double === 'boolean'
+    )
+      return saved;
+  } catch {
+    /* El almacenamiento puede no estar disponible. */
+  }
   return { wager: 0, exp: false, double: false };
 }
 
-function Options({ t: all, friend, limits, send, close }: {
-  t: Texts; friend: FriendView; limits: NonNullable<FriendView['challenge']>; send: Send; close: () => void;
+function Options({
+  t: all,
+  friend,
+  limits,
+  send,
+  close,
+}: {
+  t: Texts;
+  friend: FriendView;
+  limits: NonNullable<FriendView['challenge']>;
+  send: Send;
+  close: () => void;
 }) {
   const t = all.challenge;
   const [draft, set] = useState(remembered);
@@ -392,26 +564,44 @@ function Options({ t: all, friend, limits, send, close }: {
   const wager = draft.wager >= max ? max : Math.floor(draft.wager / 100) * 100;
   const options = { wager, exp: draft.exp, double: draft.double && limits.double };
   const submit = () => {
-    try { localStorage.setItem(optionsKey, JSON.stringify(options)); } catch { /* Se puede retar sin almacenamiento. */ }
+    try {
+      localStorage.setItem(optionsKey, JSON.stringify(options));
+    } catch {
+      /* Se puede retar sin almacenamiento. */
+    }
     send({ t: 'challenge-send', id: friend.id, options });
   };
   return (
     <Dialog title={t.title(friend.name)} onEscape={close}>
-      <strong>{t.wager} · {t.money(wager)}</strong>
+      <strong>
+        {t.wager} · {t.money(wager)}
+      </strong>
       <div className="actions">
         <button onClick={() => set({ ...draft, wager: 0 })}>{t.noWager}</button>
-        <input aria-label={t.wager} type="range" min={0} max={Math.floor(max / 100) * 100} step={100}
-          value={Math.floor(wager / 100) * 100} onChange={e => set({ ...draft, wager: Number(e.target.value) })} />
+        <input
+          aria-label={t.wager}
+          type="range"
+          min={0}
+          max={Math.floor(max / 100) * 100}
+          step={100}
+          value={Math.floor(wager / 100) * 100}
+          onChange={(e) => set({ ...draft, wager: Number(e.target.value) })}
+        />
         <button onClick={() => set({ ...draft, wager: max })}>{t.all}</button>
       </div>
-      <label><input type="checkbox" checked={options.exp} onChange={e => set({ ...draft, exp: e.target.checked })} /> {t.exp}</label>
-      <label><input type="checkbox" disabled={!limits.double} checked={options.double}
-        onChange={e => set({ ...draft, double: e.target.checked })} /> {t.double}</label>
+      <label>
+        <input type="checkbox" checked={options.exp} onChange={(e) => set({ ...draft, exp: e.target.checked })} /> {t.exp}
+      </label>
+      <label>
+        <input type="checkbox" disabled={!limits.double} checked={options.double} onChange={(e) => set({ ...draft, double: e.target.checked })} /> {t.double}
+      </label>
       {!limits.double && <p>{t.needTwo}</p>}
       {reason && <p role="status">{reason}</p>}
       <div className="actions">
         <button onClick={close}>{all.cancel}</button>
-        <button className="primary" disabled={!!reason} onClick={submit}>{t.send}</button>
+        <button className="primary" disabled={!!reason} onClick={submit}>
+          {t.send}
+        </button>
       </div>
     </Dialog>
   );
@@ -420,18 +610,21 @@ function Options({ t: all, friend, limits, send, close }: {
 function ChallengeDialog({ t: all, msg, send }: { t: Texts; msg: FriendPanelMsg; send: Send }) {
   const t = all.challenge;
   const d = msg.dialog;
-  const friend = msg.friends.find(f => f.id === d?.peer);
+  const friend = msg.friends.find((f) => f.id === d?.peer);
   if (!d || !friend || d.step === 'fighting' || d.step === 'starting') return null;
   const close = () => send({ t: 'challenge-close', id: friend.id, ...('token' in d ? { token: d.token } : {}) });
-  if (d.step === 'menu') return (
-    <Dialog title={friend.name} onEscape={close}>
-      {d.reason && <p role="status">{d.reason}</p>}
-      <div className="actions">
-        <button onClick={close}>{all.cancel}</button>
-        <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>{t.battle}</button>
-      </div>
-    </Dialog>
-  );
+  if (d.step === 'menu')
+    return (
+      <Dialog title={friend.name} onEscape={close}>
+        {d.reason && <p role="status">{d.reason}</p>}
+        <div className="actions">
+          <button onClick={close}>{all.cancel}</button>
+          <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>
+            {t.battle}
+          </button>
+        </div>
+      </Dialog>
+    );
   if (!friend.challenge) return null;
   if (!('options' in d)) return <Options key={friend.id} t={all} friend={friend} limits={friend.challenge} send={send} close={close} />;
   const { wager, exp, double } = d.options;
@@ -441,10 +634,16 @@ function ChallengeDialog({ t: all, msg, send }: { t: Texts; msg: FriendPanelMsg;
     <Dialog title={incoming ? t.incoming(friend.name) : t.outgoing(friend.name)} onEscape={incoming ? () => answer(false) : close}>
       <p>{[wager ? t.forMoney(t.money(wager)) : t.noWager, exp ? t.withExp : t.withoutExp, double ? t.double : t.single].join(' · ')}</p>
       <div className="actions">
-        {incoming ? <>
-          <button onClick={() => answer(false)}>{all.decline}</button>
-          <button className="primary" onClick={() => answer(true)}>{all.accept}</button>
-        </> : <button onClick={close}>{t.withdraw}</button>}
+        {incoming ? (
+          <>
+            <button onClick={() => answer(false)}>{all.decline}</button>
+            <button className="primary" onClick={() => answer(true)}>
+              {all.accept}
+            </button>
+          </>
+        ) : (
+          <button onClick={close}>{t.withdraw}</button>
+        )}
       </div>
     </Dialog>
   );

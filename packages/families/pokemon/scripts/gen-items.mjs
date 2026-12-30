@@ -44,7 +44,7 @@ console.log(`data/items-gen5-es.json: ${Object.keys(changed).length} objetos`);
 // Una tabla independiente: hay números de DS que X e Y dejan de usar o reutilizan.
 const xy = Array.from({ length: MAX_XY + 1 }, (_, i) => {
   const id = indices[6].get(i)?.at(-1);
-  return id ? spanish.get(id) ?? '' : '';
+  return id ? (spanish.get(id) ?? '') : '';
 });
 writeFileSync('data/items-gen6-es.json', JSON.stringify(xy) + '\n');
 console.log(`data/items-gen6-es.json: ${xy.filter(Boolean).length} objetos`);
@@ -52,6 +52,10 @@ console.log(`data/items-gen6-es.json: ${xy.filter(Boolean).length} objetos`);
 // Esmeralda, de la lista de PKHeX: lleva los nombres del propio juego, y a PokeAPI le faltan algunos. «???» es un número sin usar.
 const MAX_GEN3 = 376;
 const text = await (await fetch('https://raw.githubusercontent.com/kwsch/PKHeX/master/PKHeX.Core/Resources/text/items/gen3/text_ItemsG3_es.txt')).text();
-const emerald = text.replace(/^\uFEFF/, '').split(/\r?\n/).slice(0, MAX_GEN3 + 1).map((name, i) => (i === 0 || name === '???' ? '' : name));
+const emerald = text
+  .replace(/^\uFEFF/, '')
+  .split(/\r?\n/)
+  .slice(0, MAX_GEN3 + 1)
+  .map((name, i) => (i === 0 || name === '???' ? '' : name));
 writeFileSync('data/items-gen3-es.json', JSON.stringify(emerald) + '\n');
 console.log(`data/items-gen3-es.json: ${emerald.filter(Boolean).length} objetos`);

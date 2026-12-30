@@ -5,7 +5,17 @@ import type { WildSlots } from '../duo-battle/wild';
 import { aroundNow, type DayPeriod, group, LAND_RATES, periodOf, type Slot, SURF_RATES } from './encounters';
 
 export const SINNOH = {
-  size: 0x1a8, landRate: 0x00, land: 0x04, swarm: 0x64, day: 0x6c, night: 0x74, radar: 0x7c, surf: 0xcc, oldRod: 0x124, goodRod: 0x150, superRod: 0x17c,
+  size: 0x1a8,
+  landRate: 0x00,
+  land: 0x04,
+  swarm: 0x64,
+  day: 0x6c,
+  night: 0x74,
+  radar: 0x7c,
+  surf: 0xcc,
+  oldRod: 0x124,
+  goodRod: 0x150,
+  superRod: 0x17c,
 } as const;
 /** Cada hueco: en hierba, nivel y especie; en agua, nivel máximo, mínimo y especie. */
 const SLOT = { size: 8, species: 4 };
@@ -44,7 +54,9 @@ function grassOf(table: Uint8Array, special: Special) {
   });
   /** Los huecos que de verdad cambian de especie, con la nueva. */
   const changed = (slots: number[], species: (number | null)[]) =>
-    new Map(slots.flatMap((slot, i) => (species[i] === null || species[i] === base[slot].species ? [] : [[slot, { ...base[slot], species: species[i] }] as const])));
+    new Map(
+      slots.flatMap((slot, i) => (species[i] === null || species[i] === base[slot].species ? [] : [[slot, { ...base[slot], species: species[i] }] as const])),
+    );
   const list = (at: number, slots: number[]) => slots.map((_, i) => u32(table, at + i * 4));
 
   const day = changed(HOUR_SLOTS, list(SINNOH.day, HOUR_SLOTS));

@@ -141,6 +141,12 @@ export interface EnginePlugin {
   systemId: string;
   familyId: string;
   identify(rom: RomInfo): EngineMatch | null;
+  /**
+   * Si la ROM lleva de verdad el programa de esa coincidencia (ADR 0008): el código de la cabecera lo conservan muchos hacks
+   * con la memoria en otro sitio. Con false, este motor no la reconoce. `identifyRom` solo lo pregunta si la huella no es
+   * exacta. Sin este método, vale siempre. Lee solo unos trozos: el archivo puede ocupar 2 GB (ADR 0072).
+   */
+  confirm?(match: EngineMatch, rom: RomReader): Promise<boolean>;
   activate(ctx: SessionContext, match: EngineMatch): Disposable;
 }
 

@@ -1,7 +1,7 @@
 // Dónde está el bloque con los datos de la partida (equipo, posición…). El juego lo coloca en un sitio distinto en cada
 // carga y guarda su dirección en un puntero fijo, que sí es siempre el mismo en cada versión del juego.
 import { type MemoryView, unavailable, type Unavailable } from '@ss-link/core';
-import { findParties, PARTY_CAPACITY } from '@ss-link/family-pokemon';
+import { findParties, PARTY_CAPACITY, wordsOf } from '@ss-link/family-pokemon';
 import type { SaveLayout } from './versions';
 import type { Texts } from './texts';
 
@@ -30,12 +30,11 @@ export const blockAt =
  * memoria antes que los que se crean jugando.
  */
 export function findBlockPointer(view: MemoryView, layout: SaveLayout): number | null {
-  const blocks = new Set(findParties(view, { orEmpty: true }).map((party) => party - layout.party));
-  if (blocks.size === 0) return null;
-  const { raw, region } = view;
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  for (let off = 0; off + 4 <= raw.byteLength; off += 4) if (blocks.has(dv.getUint32(off, true))) return region.base + off;
-  return null;
+  const { base, words } = wordsOf(view);
+  const pointers = findParties(view, { orEmpty: true })
+    .map((party) => words.indexOf(party - layout.party))
+    .filter((i) => i !== -1);
+  return pointers.length ? base + Math.min(...pointers) * 4 : null;
 }
 
 /** Versión sin datos: encuentra el puntero una vez y lo sigue como si fuera conocido; si deja de valer, lo busca otra vez. */

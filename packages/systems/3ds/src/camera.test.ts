@@ -17,7 +17,12 @@ describe('project: dónde sale un punto en la pantalla de arriba', () => {
   test('detrás de la cámara, o con una cámara que no cuadra, nada', () => {
     expect(project(AHEAD, [0, 0, 10])).toBeNull();
     expect(project(new Array<number>(16).fill(0), [0, 0, -10])).toBeNull();
-    expect(project(AHEAD.map(() => NaN), [0, 0, -10])).toBeNull();
+    expect(
+      project(
+        AHEAD.map(() => NaN),
+        [0, 0, -10],
+      ),
+    ).toBeNull();
     expect(project([1, 2], [0, 0, -10])).toBeNull();
   });
 });

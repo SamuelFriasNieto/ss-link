@@ -42,11 +42,18 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   },
   {
     boss: 'rival-azalea',
-    vars: [[0x4075, 1], [0x4080, 4]],
+    vars: [
+      [0x4075, 1],
+      [0x4080, 4],
+    ],
     flags: [123],
     visits: [{ what: 'el rival, a la salida de Pueblo Azalea', map: 74, x: 397, y: 463, walk: ['LEFT', 3], scene: gone }],
   },
-  { boss: 'rival-burned-tower', clear: [454], visits: [{ what: 'el rival, en la Torre Quemada', map: 7, x: 22, y: 21, walk: ['UP', 3], scene: gone, gone: [0] }] },
+  {
+    boss: 'rival-burned-tower',
+    clear: [454],
+    visits: [{ what: 'el rival, en la Torre Quemada', map: 7, x: 22, y: 21, walk: ['UP', 3], scene: gone, gone: [0] }],
+  },
   {
     boss: 'rocket-hideout',
     vars: [[0x40a8, 1]],
@@ -54,16 +61,32 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
     visits: [
       { what: 'Lance, en la tienda de Pueblo Caoba', map: 116, x: 5, y: 8, scene: gone, gone: [4, 5, 7, 8] },
       { what: 'los Rocket, en el segundo sótano', map: 248, x: 30, y: 21, walk: ['UP', 3], scene: gone, gone: [2, 3, 4], arrives: [0, 1] },
-      { what: 'Lance, junto a los Electrode', map: 248, x: 30, y: 18, walk: ['RIGHT', 3], scene: { before: true, after: true }, arrives: [0, 1], ends: [0x40ac, 9] },
+      {
+        what: 'Lance, junto a los Electrode',
+        map: 248,
+        x: 30,
+        y: 18,
+        walk: ['RIGHT', 3],
+        scene: { before: true, after: true },
+        arrives: [0, 1],
+        ends: [0x40ac, 9],
+      },
     ],
   },
   { boss: 'rival-goldenrod-tunnel', visits: [{ what: 'el rival, en el Túnel Trigal', map: 201, x: 21, y: 5, walk: ['LEFT', 3], scene: gone }] },
   {
     boss: 'rocket-radio-tower',
-    vars: [[0x4077, 4], [0x40f8, 2]],
+    vars: [
+      [0x4077, 4],
+      [0x40f8, 2],
+    ],
     flags: [2459, 0x2c1, 710],
     clear: [711, 449, 198],
-    items: [[475, 475], [476, 476], [483, 482]],
+    items: [
+      [475, 475],
+      [476, 476],
+      [483, 482],
+    ],
     visits: [
       { what: 'Ciudad Trigal', map: 76, x: 352, y: 370, open: true, scene: calm, gone: [10, 11, 12, 13, 18], arrives: [0, 1, 2, 3] },
       { what: 'el despacho del director', map: 189, x: 5, y: 15, scene: calm, gone: [1], arrives: [] },
@@ -116,7 +139,8 @@ const COMPANIONS = {
 } as const;
 
 export const hgss = {
-  storyBoss: { key: 'gym-falkner' }, clear: GAME_CLEAR,
+  storyBoss: { key: 'gym-falkner' },
+  clear: GAME_CLEAR,
   roles: {
     approaching: { trainer: 51, map: 155, x: 20, y: 17, size: 3 },
     single: { trainer: 8 },
@@ -128,10 +152,16 @@ export const hgss = {
     league: { map: 301, x: 6, y: 17, who: 'Mento', seat: 'league-will', flag: 0xe4, door: 0x211 },
     champion: { map: 305, x: 6, y: 27, who: 'Lance', seat: 'league-lance', hall: 306 },
   },
-  program: 'hgss', VARS, FLAGS, NOWHERE, linkRecord: { first: 21 }, scenes: CASES,
+  program: 'hgss',
+  VARS,
+  FLAGS,
+  NOWHERE,
+  linkRecord: { first: 21 },
+  scenes: CASES,
   dialogue: { map: 35, x: 540, y: 272 },
   outside: { map: 35, x: 524, y: 273 },
   grass: { map: 35, x: 524, y: 273 },
   saveTouch: { x: 129, y: 76 },
-  maps: 540, samples: [35, 60, 156, 300],
+  maps: 540,
+  samples: [35, 60, 156, 300],
 } satisfies TestData;

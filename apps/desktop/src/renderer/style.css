@@ -225,8 +225,23 @@
 }
 
 /* Aquí todos los fondos son negros: lo que en los demás temas separa el fondo, en este lo separa un borde. */
-[data-theme='high-contrast'] :is(button, input:not([type='radio'], [type='checkbox']), select, .modal, .popover, .mon-card,
-  .home-panel, .update, .error, [role='alert'], .choices label, .mon-fields label, .cross span, .sheet),
+[data-theme='high-contrast']
+  :is(
+    button,
+    input:not([type='radio'], [type='checkbox']),
+    select,
+    .modal,
+    .popover,
+    .mon-card,
+    .home-panel,
+    .update,
+    .error,
+    [role='alert'],
+    .choices label,
+    .mon-fields label,
+    .cross span,
+    .sheet
+  ),
 [data-theme='high-contrast'] #side section:not(section section) {
   border: 1px solid var(--border);
 }
@@ -273,10 +288,18 @@
   padding: 0 8px;
 }
 
-[data-theme='high-contrast'] :is(.slots button[aria-pressed='true'], .mini-mon.active,
-  [role='tab'][aria-selected='true'], .mon-fields label:has(:checked), .mon-card-tabs button[aria-pressed='true'],
-  .choices label:has(:checked), .rom-option[aria-pressed='true'],
-  .wild-mon[data-pinned], .wild-species[data-pinned]) {
+[data-theme='high-contrast']
+  :is(
+    .slots button[aria-pressed='true'],
+    .mini-mon.active,
+    [role='tab'][aria-selected='true'],
+    .mon-fields label:has(:checked),
+    .mon-card-tabs button[aria-pressed='true'],
+    .choices label:has(:checked),
+    .rom-option[aria-pressed='true'],
+    .wild-mon[data-pinned],
+    .wild-species[data-pinned]
+  ) {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
@@ -293,7 +316,11 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 500 14px/1.4 'Figtree', system-ui, 'Segoe UI', sans-serif;
+  font:
+    500 14px/1.4 'Figtree',
+    system-ui,
+    'Segoe UI',
+    sans-serif;
   accent-color: var(--accent);
 }
 
@@ -697,7 +724,9 @@ main > :first-child {
   background: #192331e6; /* sobre el juego, igual con cualquier tema */
   color: #edf3fa;
   border-radius: var(--radius-button);
-  animation: notice-in 0.2s ease-out, notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
+  animation:
+    notice-in 0.2s ease-out,
+    notice-out 0.3s ease-in calc(var(--ms) - 300ms) forwards; /* --ms: GameView */
 }
 
 /* A pantalla completa se mira desde más lejos. */
@@ -946,6 +975,7 @@ main > :first-child {
 /*
  * Una ventana pequeña, la de un móvil (`NARROW` y `SHORT`, en media.ts): todo el sitio es para el juego, y la columna se
  * abre encima. En vertical, los iconos van arriba y la columna tapa la mitad de abajo; en horizontal, junto a su tira.
+ * Con los botones en pantalla (`fingers`, una tableta) también se abre encima: a su lado, los alejaría del pulgar.
  */
 main.narrow {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
@@ -968,7 +998,7 @@ main.short {
   padding: 6px 8px 0;
 }
 
-:is(.narrow, .short) > #side {
+:is(.narrow, .short, .fingers) > #side {
   position: absolute;
 }
 
@@ -988,6 +1018,11 @@ main.short {
 .short > #side.sheet {
   inset: 0 56px 0 auto;
   padding: 6px;
+}
+
+.fingers > #side.sheet {
+  inset: 0 68px 0 auto; /* los 44 de la tira y sus 12 a cada lado */
+  padding: 12px;
 }
 
 /* Un panel oculto en Ajustes → Aspecto: como la columna oculta, sigue montado y sus diálogos salen. */
@@ -1804,6 +1839,11 @@ button.person-name:focus-visible::after {
   min-width: 42px;
 }
 
+.wild-tiles {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .wild-where {
   grid-column: 1 / -1;
   grid-row: 2;
@@ -2003,7 +2043,8 @@ button.person-name:focus-visible::after {
   text-decoration: line-through;
 }
 
-.item-name-hidden {
+.item-name-hidden,
+.wild-extra {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2020,7 +2061,9 @@ button.person-name:focus-visible::after {
   border-radius: var(--radius-tile);
   font-size: 12px;
   font-weight: 600;
-  transition: box-shadow 0.15s, color 0.15s;
+  transition:
+    box-shadow 0.15s,
+    color 0.15s;
 }
 
 .heal-button:not([aria-disabled='true']):hover,
@@ -2045,8 +2088,12 @@ button.person-name:focus-visible::after {
 }
 
 @keyframes heal-glow {
-  from { box-shadow: 0 0 0 0 var(--nurse-glow); }
-  to { box-shadow: 0 0 0 5px var(--nurse-glow); }
+  from {
+    box-shadow: 0 0 0 0 var(--nurse-glow);
+  }
+  to {
+    box-shadow: 0 0 0 5px var(--nurse-glow);
+  }
 }
 
 .heal-mark {
@@ -2054,17 +2101,30 @@ button.person-name:focus-visible::after {
   stroke-width: 1;
 }
 
-.heal-mark-top { fill: var(--ball-red); }
-.heal-mark-bottom { fill: var(--ball-white); }
-.heal-mark-ring { fill: none; stroke: var(--text); }
-.heal-mark-cross { fill: var(--ball-white); stroke: var(--ball-red); stroke-width: 0.5; }
+.heal-mark-top {
+  fill: var(--ball-red);
+}
+.heal-mark-bottom {
+  fill: var(--ball-white);
+}
+.heal-mark-ring {
+  fill: none;
+  stroke: var(--text);
+}
+.heal-mark-cross {
+  fill: var(--ball-white);
+  stroke: var(--ball-red);
+  stroke-width: 0.5;
+}
 
 .heal-button.healing .heal-mark {
   animation: heal-spin 1.2s linear infinite;
 }
 
 @keyframes heal-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .heal-mark {
@@ -2075,7 +2135,9 @@ button.person-name:focus-visible::after {
 .hp::-webkit-meter-optimum-value,
 .hp::-webkit-meter-suboptimum-value,
 .hp::-webkit-meter-even-less-good-value {
-  transition: width 0.6s ease-out, background-color 0.6s;
+  transition:
+    width 0.6s ease-out,
+    background-color 0.6s;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,14 @@ import { decode, encode } from '../wire';
 import { native, Response } from './globals';
 
 /** Lo que pone quien lo arranca. */
-const config = JSON.parse(native.config) as { args: string[]; userData: string; resources: string; user: string; platform: string; workArea: { x: number; y: number; width: number; height: number } };
+const config = JSON.parse(native.config) as {
+  args: string[];
+  userData: string;
+  resources: string;
+  user: string;
+  platform: string;
+  workArea: { x: number; y: number; width: number; height: number };
+};
 const root = globalThis as unknown as Record<string, unknown> & { process: Record<string, unknown> };
 Object.assign(root.process, { argv: config.args, execPath: config.args[0], resourcesPath: config.resources, platform: config.platform });
 
@@ -17,7 +24,10 @@ class Emitter {
   }
   once(event: string, cb: Cb): this {
     const one = ((...a: never[]) => {
-      this.all.set(event, this.all.get(event)!.filter((x) => x !== one));
+      this.all.set(
+        event,
+        this.all.get(event)!.filter((x) => x !== one),
+      );
       return cb(...a);
     }) as Cb;
     return this.on(event, one);
@@ -35,10 +45,11 @@ const answer = (id: number, value: unknown, bytes: Uint8Array = new Uint8Array()
   pending.get(id)?.(value, bytes);
   pending.delete(id);
 };
-const ask = <T>(send: (id: number) => void) => new Promise<T>((ok) => {
-  pending.set(++last, (value) => ok(value as T));
-  send(last);
-});
+const ask = <T>(send: (id: number) => void) =>
+  new Promise<T>((ok) => {
+    pending.set(++last, (value) => ok(value as T));
+    send(last);
+  });
 
 const toWindow = (m: object) => native.post(encode(m));
 
@@ -171,28 +182,45 @@ export const screen = { getPrimaryDisplay: () => ({ workArea: config.workArea })
 export const shell = { openExternal: async (url: string) => rust('open', { url }) };
 export const nativeImage = { createFromBuffer: () => ({ isEmpty: () => false }) };
 
-interface Box { message: string; detail?: string; buttons: string[]; cancelId: number; defaultId: number }
+interface Box {
+  message: string;
+  detail?: string;
+  buttons: string[];
+  cancelId: number;
+  defaultId: number;
+}
 export const dialog = {
   /** Lo pinta la ventana: los del sistema no dejan poner tantos botones. */
   showMessageBox: async (_win: BrowserWindow, { message, detail, buttons, cancelId, defaultId }: Box) => ({
     response: await ask<number>((id) => toWindow({ event: 'ask', args: [{ id, message, detail, buttons, cancelId, defaultId }] })),
   }),
-  async showOpenDialog(_win: BrowserWindow, { title, defaultPath, filters: [{ name, extensions }] }: { title: string; defaultPath?: string; filters: { name: string; extensions: string[] }[] }) {
+  async showOpenDialog(
+    _win: BrowserWindow,
+    { title, defaultPath, filters: [{ name, extensions }] }: { title: string; defaultPath?: string; filters: { name: string; extensions: string[] }[] },
+  ) {
     const path = await ask<string | null>((id) => rust('pick', { id, title, dir: defaultPath, name, extensions }));
     return { canceled: path === null, filePaths: path === null ? [] : [path] };
   },
 };
 
-interface Request { method?: string; body?: string }
-root.fetch = (url: string, { body }: Request = {}) => new Promise((ok, fail) => {
-  pending.set(++last, (status, bytes) => {
-    if (status === 0) return fail(new Error(`No se pudo descargar ${url}`));
-    ok(new Response(bytes, { status: status as number }));
+interface Request {
+  method?: string;
+  body?: string;
+}
+root.fetch = (url: string, { body }: Request = {}) =>
+  new Promise((ok, fail) => {
+    pending.set(++last, (status, bytes) => {
+      if (status === 0) return fail(new Error(`No se pudo descargar ${url}`));
+      ok(new Response(bytes, { status: status as number }));
+    });
+    rust('fetch', { id: last, url, body });
   });
-  rust('fetch', { id: last, url, body });
-});
 
-interface FromWindow { id?: number; channel: string; args: unknown[] }
+interface FromWindow {
+  id?: number;
+  channel: string;
+  args: unknown[];
+}
 const heard = (m: { t: string; id: number; value: unknown; hello: object; m: unknown; code: number }, bytes: Uint8Array) => {
   const child = children.get(m.id);
   if (m.t === 'answer') answer(m.id, m.value, bytes);
@@ -219,11 +247,16 @@ Object.assign(root, {
     listeners.get(channel)?.(event, ...args);
     if (id === undefined) return;
     if ('returnValue' in event) return toWindow({ id, value: event.returnValue });
-    Promise.resolve().then(() => {
-      const handler = handlers.get(channel);
-      if (!handler) throw new Error(`Aquí no hay «${channel}»`);
-      return handler(event, ...args);
-    }).then((value) => toWindow({ id, value }), (err: unknown) => toWindow({ id, error: err instanceof Error ? err.message : String(err) }));
+    Promise.resolve()
+      .then(() => {
+        const handler = handlers.get(channel);
+        if (!handler) throw new Error(`Aquí no hay «${channel}»`);
+        return handler(event, ...args);
+      })
+      .then(
+        (value) => toWindow({ id, value }),
+        (err: unknown) => toWindow({ id, error: err instanceof Error ? err.message : String(err) }),
+      );
   },
   /** Quien lo ha arrancado se va: como cerrar la ventana. */
   __stop: () => (windows[0] ? windows[0].close() : app.quit()),

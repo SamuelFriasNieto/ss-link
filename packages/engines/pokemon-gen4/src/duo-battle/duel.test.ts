@@ -124,7 +124,10 @@ describe('el retado', () => {
     g.hooks.set('setMove', (a) => done.push([a[0], a[1], a[2]]));
     duel.learn(1, 45, 2);
     frames(10);
-    expect(done).toEqual([[ADDR.party + 8, 62 + 2, 0], [ADDR.party + 8, 45, 2]]);
+    expect(done).toEqual([
+      [ADDR.party + 8, 62 + 2, 0],
+      [ADDR.party + 8, 45, 2],
+    ]);
   });
 
   /** El juego deja el primer Pokémon de la partida a medio descifrar: el PID sigue, lo demás no cuadra. Devuelve cómo dejarlo entero. */
@@ -238,7 +241,7 @@ describe('el retado', () => {
     expect(g.log).not.toContain('createHeap');
   });
 
-    test('si el juego da por ido al compañero, lo dice', () => {
+  test('si el juego da por ido al compañero, lo dice', () => {
     fight();
     expect(duel.alone()).toBe(false);
     duel.exchange([{ from: 1, type: 62, data: Uint8Array.of(1) }]);
@@ -276,13 +279,19 @@ describe('un entrenador solo que agota un lado (#317)', () => {
     duel.fightTogether();
     frames(30);
     loaded();
-    expect(teams()).toEqual([[90, 91], [92, 93]]);
+    expect(teams()).toEqual([
+      [90, 91],
+      [92, 93],
+    ]);
   };
 
   test('el que espera en el otro lado ocupa el sitio de un debilitado del suyo', () => {
     start();
     second();
-    expect(teams()).toEqual([[90, 92], [91, 93]]);
+    expect(teams()).toEqual([
+      [90, 92],
+      [91, 93],
+    ]);
   });
 
   test('el juego del compañero hace lo mismo con las mismas órdenes', () => {
@@ -293,7 +302,10 @@ describe('un entrenador solo que agota un lado (#317)', () => {
     g.setParty(ADDR.parties[3], FOUR.slice(2));
     loaded();
     second();
-    expect(teams()).toEqual([[90, 92], [91, 93]]);
+    expect(teams()).toEqual([
+      [90, 92],
+      [91, 93],
+    ]);
   });
 
   test('un lado de uno crece, y el otro se queda sin él', () => {
@@ -312,10 +324,16 @@ describe('un entrenador solo que agota un lado (#317)', () => {
     const whole = g.bytes(at, PARTY.mon);
     g.put(at + 8, new Uint8Array(32));
     second();
-    expect(teams()).toEqual([[90, 91], [92, 93]]);
+    expect(teams()).toEqual([
+      [90, 91],
+      [92, 93],
+    ]);
     g.put(at, whole);
     frames(1);
-    expect(teams()).toEqual([[90, 92], [91, 93]]);
+    expect(teams()).toEqual([
+      [90, 92],
+      [91, 93],
+    ]);
   });
 
   test('contra dos entrenadores, cada uno saca solo a los suyos', () => {
@@ -328,7 +346,10 @@ describe('un entrenador solo que agota un lado (#317)', () => {
     frames(30);
     loaded();
     second();
-    expect(teams()).toEqual([[90, 91], [92, 93]]);
+    expect(teams()).toEqual([
+      [90, 91],
+      [92, 93],
+    ]);
   });
 });
 
@@ -487,7 +508,7 @@ describe('el compañero', () => {
     expect([g.r(setup + 0x14c), g.r(setup + 0x150)]).not.toContain(23); // lo deja el juego, y no lo que llegó
   });
 
-    test('se prepara en su mapa y el combate empieza, en el mismo escenario que el del retado', () => {
+  test('se prepara en su mapa y el combate empieza, en el mismo escenario que el del retado', () => {
     duel.join({ trainers: [ROQUE], names: ['Roque'], scene: 7 | (2 << 8) });
     frames(40);
     const setup = box('setup');
@@ -602,7 +623,14 @@ describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0057)', (
 
   test('su propio combate retenido pasa a ser el lado 1, sin crear otro', () => {
     beside();
-    expect([duel.phase(), box('phase'), box('side'), box('scripted'), box('task'), box('setup')]).toEqual(['fighting', PHASE.fight, 1, 1, ADDR.task, ADDR.setup]);
+    expect([duel.phase(), box('phase'), box('side'), box('scripted'), box('task'), box('setup')]).toEqual([
+      'fighting',
+      PHASE.fight,
+      1,
+      1,
+      ADDR.task,
+      ADDR.setup,
+    ]);
     expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1]), g.pids(ADDR.parties[3])]).toEqual([[1, 2, 3], [90], [91]]);
     expect([g.r(ADDR.setup + SETUP.type), g.bytes(ADDR.setup + game.setupLink!.side, 1)[0]]).toEqual([DUO_TYPE, 1]);
     expect(g.log).toEqual(expect.arrayContaining(['allySide', 'createHeap', 'syncInit']));
@@ -653,7 +681,10 @@ describe('el compañero retenido ante el mismo miembro de la Liga (ADR 0057)', (
     duel.cancel();
     frames(10);
     expect([duel.phase(), box('phase'), box('active')]).toEqual(['idle', PHASE.alone, 0]);
-    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1])]).toEqual([[1, 2, 3, 4, 5, 6], [90, 91]]);
+    expect([g.pids(ADDR.parties[0]), g.pids(ADDR.parties[1])]).toEqual([
+      [1, 2, 3, 4, 5, 6],
+      [90, 91],
+    ]);
   });
 
   test('si el que decide se va a mitad del combate, vuelve a estar retenido ante el miembro y pelea a solas', () => {
@@ -719,8 +750,8 @@ test('iguala solo al que queda por debajo del menor de los dos máximos', () => 
   challenged();
   duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 1 }, 12);
   frames(50);
-  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(1);
-  expect(g.log.filter(x => x === 'initMoves')).toHaveLength(1);
+  expect(g.log.filter((x) => x === 'calcStats')).toHaveLength(1);
+  expect(g.log.filter((x) => x === 'initMoves')).toHaveLength(1);
   expect(box('phase')).toBe(PHASE.fight);
 });
 
@@ -729,7 +760,7 @@ test('si falla la conexión tras igualar, recupera los dos equipos', () => {
   g.returns.set('createHeap', 0);
   duel.fightTogether({ difficulty: 'Normal', bosses: null, trainers: 50 }, 100);
   frames(60);
-  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(2);
+  expect(g.log.filter((x) => x === 'calcStats')).toHaveLength(2);
   expect(g.pids(ADDR.parties[1])).toEqual([90, 91]);
   expect(g.pids(ADDR.parties[3])).toEqual([]);
 });
@@ -746,15 +777,15 @@ test('contra dos entrenadores solo crece el jefe y se conservan sus movimientos 
   expect(box('phase')).toBe(PHASE.fight);
   expect(g.pids(ADDR.parties[1])).toHaveLength(3);
   expect(g.pids(ADDR.parties[3])).toEqual([95]);
-  expect(g.log.filter(x => x === 'calcStats')).toHaveLength(3);
-  expect(g.log.filter(x => x === 'initMoves')).toHaveLength(1);
+  expect(g.log.filter((x) => x === 'calcStats')).toHaveLength(3);
+  expect(g.log.filter((x) => x === 'initMoves')).toHaveLength(1);
 });
 
 test('si faltan evoluciones en la ROM se detecta antes de retener el combate', async () => {
   const game = new FakeDuelGame();
   const unsupported = new Duel({ ...game.deps(() => now), previous: async () => null });
   unsupported.expect(true);
-  await new Promise(r => setTimeout(r, 0));
+  await new Promise((r) => setTimeout(r, 0));
   expect(unsupported.available()).not.toBe(true);
 });
 
@@ -792,7 +823,7 @@ describe('dos salvajes (ADR 0050)', () => {
     const partnerFlag = 19;
     duel = new Duel({ ...g.deps(() => now), program: { ...game, partnerFlag } });
     duel.expect(true, true);
-    await new Promise(r => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
     const at = ADDR.save + 0xdf4 + 368 * 2 + (partnerFlag >> 3);
     const armed = (byte: number) => {
       g.put(at, [byte]);
@@ -892,7 +923,14 @@ describe('dos salvajes (ADR 0050)', () => {
       expect(half(SITES.bagBlock)).toBe(0xe01d);
       expect(half(SITES.caught) >> 11).toBe(0b11110);
       const ov = BLOCK_ADDR + CATCH_DATA.ov;
-      expect([OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall, OV.memoInBattle].map((i) => g.r(ov + i * 4))).toEqual([SITES.targetMenu | 1, SITES.randomTarget | 1, SITES.freeTail | 1, SITES.exit | 1, SITES.deleteBall | 1, SITES.memoInBattle | 1]);
+      expect([OV.targetMenu, OV.randomTarget, OV.freeTail, OV.exit, OV.deleteBall, OV.memoInBattle].map((i) => g.r(ov + i * 4))).toEqual([
+        SITES.targetMenu | 1,
+        SITES.randomTarget | 1,
+        SITES.freeTail | 1,
+        SITES.exit | 1,
+        SITES.deleteBall | 1,
+        SITES.memoInBattle | 1,
+      ]);
       expect([OV.act, OV.pickTarget].map((i) => g.r(ov + i * 4))).toEqual([13, 6]);
       expect(g.r(BLOCK_ADDR + CATCH_DATA.throws)).toBe(0);
     });
@@ -946,7 +984,10 @@ describe('dos salvajes (ADR 0050)', () => {
     });
 
     test('el compañero mete lo suyo en su equipo, con sus datos de entrenador', () => {
-      g.setParty(ADDR.party, [1, 2, 3, 4].map((pid) => mon(pid)));
+      g.setParty(
+        ADDR.party,
+        [1, 2, 3, 4].map((pid) => mon(pid)),
+      );
       duel.join({ trainers: [], names: [], wild: { species: [RATTATA, PIDGEY], transition: 5, music: 6 } });
       frames(40);
       g.w(FAKE_POINTERS.commands, 0x022e0000);
@@ -1037,7 +1078,10 @@ describe('dos salvajes (ADR 0050)', () => {
       g.runWild(3);
       back();
       // El juego de mentira no quita nada: queda lo de antes más lo devuelto.
-      expect(pocket(ADDR.save + BAG.balls)).toEqual([[POKE_BALL, 6], [GREAT_BALL, 3]]);
+      expect(pocket(ADDR.save + BAG.balls)).toEqual([
+        [POKE_BALL, 6],
+        [GREAT_BALL, 3],
+      ]);
     });
 
     test('una Ball del compañero que el retado no tiene no se le devuelve: su juego no se la quitó', () => {
@@ -1085,7 +1129,9 @@ describe('dos salvajes (ADR 0050)', () => {
       frames(2);
       const [high, low] = [half(ROOM_AT), half(ROOM_AT + 2)];
       const offset = ((high & 0x7ff) << 12) | ((low & 0x7ff) << 1);
-      expect(ROOM_AT + 4 + (offset & 0x400000 ? offset - 0x800000 : offset)).toBe(buildProgram(findBattleCode(new FakeDuelGame().memory.read('main')!) as never, BLOCK_ADDR, game).catchCount & ~1);
+      expect(ROOM_AT + 4 + (offset & 0x400000 ? offset - 0x800000 : offset)).toBe(
+        buildProgram(findBattleCode(new FakeDuelGame().memory.read('main')!) as never, BLOCK_ADDR, game).catchCount & ~1,
+      );
     });
 
     test('contra entrenadores no se toca', () => {
@@ -1283,7 +1329,10 @@ describe('en Diamante, con sus números (#274)', () => {
     expect([g.r(box('setup') + program.setup.scene), g.r(box('setup') + program.setup.scene + 4)]).toEqual([7, 2]);
   });
 
-  test.each([[0, 1], [2, 2]])('su guion de victoria no le dice nada al compañero: con un %i al cerrar, el resultado es %i', (told, expected) => {
+  test.each([
+    [0, 1],
+    [2, 2],
+  ])('su guion de victoria no le dice nada al compañero: con un %i al cerrar, el resultado es %i', (told, expected) => {
     duel.join({ trainers: [20], names: ['Roque'], scene: 7 | (2 << 8) });
     frames(30);
     g.w(FAKE_POINTERS.commands, 0x022e0000);
@@ -1322,7 +1371,10 @@ describe('en Platino, con sus números (#223)', () => {
     againstTrainer(20, 31);
     expect(duel.challenge()).toMatchObject({ trainers: [20], names: ['Roque'], scene: 7 | (2 << 8) });
     const after = ADDR.setup + program.setupSize;
-    g.put(after, Array.from({ length: 16 }, () => 0xa5));
+    g.put(
+      after,
+      Array.from({ length: 16 }, () => 0xa5),
+    );
     duel.fightTogether();
     frames(30);
     expect(box('phase')).toBe(PHASE.fight);
@@ -1352,7 +1404,11 @@ describe('en Platino, con sus números (#223)', () => {
       g.w(ENCOUNTER_TABLE, 30);
       for (let i = 0; i < 12; i++) g.w(ENCOUNTER_TABLE + 4 + i * 8, 4, i ? SHINX : STARLY);
       // Lo que cambia a otras horas, igual que la lista.
-      for (const [at, species] of [[SINNOH.day, SHINX], [SINNOH.night, SHINX]]) g.w(ENCOUNTER_TABLE + at, species, species);
+      for (const [at, species] of [
+        [SINNOH.day, SHINX],
+        [SINNOH.night, SHINX],
+      ])
+        g.w(ENCOUNTER_TABLE + at, species, species);
       g.w(ADDR.field + 0x94, CHAIN);
       g.field = { ...g.field, busy: false };
       duel = new Duel({ ...g.deps(() => now), random: () => 0.5 });
@@ -1407,7 +1463,11 @@ describe('en Platino, con sus números (#223)', () => {
       expect([box('armedWild'), duel.wildReady()]).toEqual([1, true]);
     });
 
-    test.each([['un errante', 0x100], ['el Gran Pantano', 0x20], ['con acompañante', 0x4a]])('%s sigue a solas', (_what, type) => {
+    test.each([
+      ['un errante', 0x100],
+      ['el Gran Pantano', 0x20],
+      ['con acompañante', 0x4a],
+    ])('%s sigue a solas', (_what, type) => {
       met(type);
       expect(duel.phase()).not.toBe('challenged');
     });

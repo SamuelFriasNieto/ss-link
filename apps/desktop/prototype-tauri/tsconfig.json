@@ -1,5 +1,5 @@
 {
-  "extends": "../tsconfig.json",
-  // Lo que corre en la app: el motor dentro de QuickJS y la ventana. Lo demás solo sirve para comparar con Electron.
-  "include": ["quickjs", "shim.ts"]
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"] },
+  "include": ["*.ts", "quickjs/*.ts", "compara/*.ts"]
 }

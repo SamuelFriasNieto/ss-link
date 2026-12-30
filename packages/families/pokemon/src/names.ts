@@ -24,7 +24,12 @@ export interface NamesMsg {
 
 /** Contesta la petición de nombres con lo que dé el juego; lo que falle va como null. Nadie se queda esperando. */
 export async function serveNames(text: GameText | Unavailable, post: (m: NamesMsg) => void): Promise<void> {
-  const read = (kind: NameKind) => (isUnavailable(text) ? Promise.resolve(null) : Promise.resolve().then(() => text.names(kind)).catch(() => null));
+  const read = (kind: NameKind) =>
+    isUnavailable(text)
+      ? Promise.resolve(null)
+      : Promise.resolve()
+          .then(() => text.names(kind))
+          .catch(() => null);
   const [moves, abilities, items] = await Promise.all([read('move'), read('ability'), read('item')]);
   const generation = isUnavailable(text) ? undefined : text.generation;
   post({ t: 'names', moves, abilities, items, ...(generation && { generation }) });
@@ -41,8 +46,7 @@ export interface GameNames {
 }
 
 /** El de la ROM si lo hay (el texto 0 nunca es un nombre: es el «-----» de «nada»). */
-const fromRom = (list: readonly string[] | null | undefined, id: number): string | null =>
-  id > 0 && Number.isInteger(id) ? list?.[id] || null : null;
+const fromRom = (list: readonly string[] | null | undefined, id: number): string | null => (id > 0 && Number.isInteger(id) ? list?.[id] || null : null);
 
 /** Los nombres con esas listas de la ROM (o sin ellas: las de la app). */
 export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {

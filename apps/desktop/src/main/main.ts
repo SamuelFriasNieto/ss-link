@@ -8,13 +8,13 @@ import { promisify } from 'node:util';
 import type { Locale } from '@ss-link/core';
 import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
-import { cover } from './covers';
+import { cover, pictureSize } from './covers';
 import { Closing } from './closing';
 import { Language } from './language';
 import { devOptions, half, pressMs } from './dev-options';
 import { DISCORD_URL } from './links';
 import { crash, isFailure, toFailure, watchConsole, type Problem } from '../failure';
-import { pluginsFor, romExtensions } from '../plugins';
+import { plugins, romExtensions } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
@@ -36,7 +36,6 @@ declare const __PRODUCT__: Product | null;
 declare const __POSTHOG_KEY__: string | null;
 const product = __PRODUCT__;
 const release = product !== null;
-const plugins = pluginsFor({ release });
 
 /**
  * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana (y su texto, en `<png>.txt`) tras `--after=<ms>` y sale;
@@ -47,7 +46,8 @@ const plugins = pluginsFor({ release });
 const arg = (name: string) => option(process.argv, name);
 const dev = devOptions(process.argv, { release });
 if (!release && arg('speed') !== undefined && dev.speed === null) console.error(`--speed=${arg('speed')} no es una velocidad de la app: se ignora`);
-if (!release && arg('resolution') !== undefined && dev.resolution === null) console.error(`--resolution=${arg('resolution')} no es una resolución de la app: se ignora`);
+if (!release && arg('resolution') !== undefined && dev.resolution === null)
+  console.error(`--resolution=${arg('resolution')} no es una resolución de la app: se ignora`);
 
 const windowsUser = () => {
   try {
@@ -100,15 +100,16 @@ function writeConfig(c: Config): void {
 }
 
 /** Configuración que necesita el proceso del motor. */
-const engineConfig = (resolution: number, locale: Locale) => ({
-  t: 'config',
-  cores: coresDir({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
-  system: join(app.getPath('userData'), 'system'),
-  saves: join(app.getPath('userData'), 'saves'),
-  storageRoot: app.getPath('userData'),
-  resolution,
-  locale,
-}) satisfies EngineConfig & { t: 'config' };
+const engineConfig = (resolution: number, locale: Locale) =>
+  ({
+    t: 'config',
+    cores: coresDir({ packaged: app.isPackaged, resources: process.resourcesPath, appPath: app.getAppPath() }),
+    system: join(app.getPath('userData'), 'system'),
+    saves: join(app.getPath('userData'), 'saves'),
+    storageRoot: app.getPath('userData'),
+    resolution,
+    locale,
+  }) satisfies EngineConfig & { t: 'config' };
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -180,18 +181,24 @@ function run(): void {
   // La ventana solo puede cargar ROMs que haya entregado la app (diálogo, última ROM, `--rom`).
   const rom = arg('rom');
   let autoload = rom;
-  const library = desktopLibrary(app.getPath('userData'), async (message, choices, defaultId = 0) => {
-    const cancelId = choices.length;
-    const { response } = await dialog.showMessageBox(win, {
-      type: 'question',
-      message,
-      buttons: [...choices, t().cancel],
-      cancelId,
-      defaultId: defaultId < 0 ? cancelId : defaultId,
-      noLink: true,
-    });
-    return response === cancelId ? -1 : response;
-  }, locale, plugins, (why, path) => reports.problem(why, { file_type: romExtensions(plugins).find((e) => `.${e}` === extname(path).toLowerCase()) ?? 'other' }, null));
+  const library = desktopLibrary(
+    app.getPath('userData'),
+    async (message, choices, defaultId = 0) => {
+      const cancelId = choices.length;
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question',
+        message,
+        buttons: [...choices, t().cancel],
+        cancelId,
+        defaultId: defaultId < 0 ? cancelId : defaultId,
+        noLink: true,
+      });
+      return response === cancelId ? -1 : response;
+    },
+    locale,
+    plugins,
+    (why, path) => reports.problem(why, { file_type: romExtensions(plugins).find((e) => `.${e}` === extname(path).toLowerCase()) ?? 'other' }, null),
+  );
   const session = new LibrarySession(library, readConfig().lastRom);
   const choose = async (last?: string) => {
     const res = await dialog.showOpenDialog(win, {
@@ -228,25 +235,16 @@ function run(): void {
 
   const { url: roomsUrl, ignoredFlag } = pickRoomsUrl(arg('rooms-url'), rooms.url, { release });
   if (ignoredFlag)
-    console.warn(
-      `--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`,
-    );
+    console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room, speed: dev.speed }));
-  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name })));
+  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name, system: e.systemId })));
   ipcMain.handle('cover', (_, id: string) => {
     const game = plugins.engines.flatMap((e) => e.games).find((g) => g.id === id);
     if (!game) return null;
-    return cover(
-      join(app.getPath('userData'), 'covers'),
-      game.coverUrl,
-      fetch,
-      (bytes) =>
-        bytes.length >= 24 &&
-        bytes.readUInt32BE(0) === 0x89504e47 &&
-        bytes.readUInt32BE(16) <= 2048 &&
-        bytes.readUInt32BE(20) <= 2048 &&
-        !nativeImage.createFromBuffer(bytes).isEmpty(),
-    );
+    return cover(join(app.getPath('userData'), 'covers'), game.coverUrl, fetch, (bytes) => {
+      const size = pictureSize(bytes);
+      return size !== null && size.width <= 2048 && size.height <= 2048 && !nativeImage.createFromBuffer(bytes).isEmpty();
+    });
   });
   ipcMain.handle('catalog', async () => ({ games, entries: await session.list() }));
   ipcMain.handle('preview-rom', async () => {
@@ -290,8 +288,7 @@ function run(): void {
   // `--press=6700:Enter,8900:KeyX` pulsa teclas (KeyboardEvent.code) a esos milisegundos (reales, vaya como vaya el juego), para pruebas sin manos.
   for (const step of (arg('press') ?? '').split(',').filter(Boolean)) {
     const [ms, code] = step.split(':');
-    const key = (type: string) =>
-      win.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('${type}', { code: ${JSON.stringify(code)} }))`);
+    const key = (type: string) => win.webContents.executeJavaScript(`window.dispatchEvent(new KeyboardEvent('${type}', { code: ${JSON.stringify(code)} }))`);
     setTimeout(() => {
       void key('keydown');
       setTimeout(() => void key('keyup'), pressMs(dev.speed));

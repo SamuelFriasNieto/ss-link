@@ -19,7 +19,15 @@ function ctx() {
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, bridge);
   const events = new EventBus<CoreEvents>();
-  const c: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPKE' }, systemId: 'nds' }, match: null, capabilities: new CapabilityRegistry(), ports, events, memory: () => null };
+  const c: SessionContext = {
+    locale: 'es',
+    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPKE' }, systemId: 'nds' },
+    match: null,
+    capabilities: new CapabilityRegistry(),
+    ports,
+    events,
+    memory: () => null,
+  };
   let count = 0;
   const frames = (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', ++count);
@@ -34,7 +42,11 @@ function ctx() {
 const wild = (mons: PartyMon[] = [hoothoot]) => ({ kind: 'wild' as const, foes: [{ trainer: null, mons, active: [0] }], source: 'engine' as const });
 const bellsprout = partyMon({ pid: 7, species: 69, nickname: 'BELLSPROUT', level: 3, hp: 16, maxHp: 16 });
 const sentret = partyMon({ pid: 8, species: 161, nickname: 'SENTRET', level: 3, hp: 15, maxHp: 15 });
-const nico = (active: number[], mons = [bellsprout, bellsprout, sentret]) => ({ kind: 'trainer' as const, foes: [{ trainer: 'NICO', mons, active }], source: 'engine' as const });
+const nico = (active: number[], mons = [bellsprout, bellsprout, sentret]) => ({
+  kind: 'trainer' as const,
+  foes: [{ trainer: 'NICO', mons, active }],
+  source: 'engine' as const,
+});
 
 describe('encounterPanelLogic', () => {
   test('cada 6 fotogramas, desde el 3, envía el combate: un salvaje, desvelado', () => {
@@ -83,11 +95,26 @@ describe('encounterPanelLogic', () => {
 
   test('con dos bandos, cada uno lleva lo suyo', () => {
     const { c, posted, frames } = ctx();
-    const two = { kind: 'trainer' as const, foes: [{ trainer: 'NICO', mons: [bellsprout, bellsprout], active: [1] }, { trainer: 'EDMOND', mons: [sentret], active: [0] }], source: 'engine' as const };
+    const two = {
+      kind: 'trainer' as const,
+      foes: [
+        { trainer: 'NICO', mons: [bellsprout, bellsprout], active: [1] },
+        { trainer: 'EDMOND', mons: [sentret], active: [0] },
+      ],
+      source: 'engine' as const,
+    };
     c.capabilities.provide(BATTLE, { read: () => two }, 'engine');
     encounterPanelLogic.activate(c);
     frames(6);
-    expect(posted).toEqual([{ kind: 'trainer', foes: [{ ...two.foes[0], seen: [1] }, { ...two.foes[1], seen: [0] }] }]);
+    expect(posted).toEqual([
+      {
+        kind: 'trainer',
+        foes: [
+          { ...two.foes[0], seen: [1] },
+          { ...two.foes[1], seen: [0] },
+        ],
+      },
+    ]);
   });
 
   test('sin combate, envía el motivo', () => {

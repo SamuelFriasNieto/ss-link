@@ -42,7 +42,10 @@ export function ExpShare({ channel, locale }: { channel: UiChannel<ExpShareMsg |
               <span>{t.cap.offset}</span>
               <select value={cap.offset} onChange={(e) => channel.post({ t: 'cap', offset: Number(e.target.value) })}>
                 {Array.from({ length: 101 }, (_, i) => i - 50).map((n) => (
-                  <option key={n} value={n}>{n > 0 ? '+' : ''}{n}</option>
+                  <option key={n} value={n}>
+                    {n > 0 ? '+' : ''}
+                    {n}
+                  </option>
                 ))}
               </select>
             </label>

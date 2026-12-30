@@ -31,7 +31,10 @@ test('las de 3DS, por el código de su cabecera; las cifradas no valen', async (
   writeFileSync(join(dir, 'x.CCI'), cartridge({ productCode: 'CTR-P-EKJA' }));
   writeFileSync(join(dir, 'cifrada.3ds'), cartridge({ productCode: 'CTR-P-ABCE', encrypted: 'yes' }));
   writeFileSync(join(dir, 'rota.3ds'), 'x');
-  expect([...(await findRoms([dir]))].sort()).toEqual([['EK2A', join(dir, 'y.3ds')], ['EKJA', join(dir, 'x.CCI')]]);
+  expect([...(await findRoms([dir]))].sort()).toEqual([
+    ['EK2A', join(dir, 'y.3ds')],
+    ['EKJA', join(dir, 'x.CCI')],
+  ]);
 });
 
 test('las de GBA, también por el de su cabecera, que va en otro sitio', async () => {

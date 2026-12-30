@@ -35,7 +35,7 @@ export const es = {
 
   /** La historia en pareja. */
   duo: {
-    ask: 'Emparejar',
+    ask: 'Historia en pareja',
     end: 'Deshacer pareja',
     waiting: (name: string) => `Esperando a que ${name} conteste…`,
     tag: 'tu pareja',
@@ -44,11 +44,21 @@ export const es = {
     otherGeneration: 'juega a otra generación',
     notInRoom: 'no está en la sala',
     goTo: (place: string) => `Para seguir la historia, entra en ${place} y vuelve a salir.`,
+    /** Antes de pedirlo. Lo que se comparte (`shares`) lo leen los dos. */
+    asking: {
+      title: (name: string) => `¿Hacer la historia en pareja con ${name}?`,
+      yes: 'Pedírselo',
+      skip: 'No volver a mostrar este aviso',
+    },
     asked: {
       title: '¿Hacer la historia en pareja?',
       who: (name: string) => `${name} quiere hacer la historia contigo en esta partida.`,
+    },
+    shares: {
       bosses: 'Lo que gane cada uno contra un jefe contará en la partida del otro.',
       trainers: 'Los entrenadores que venza cada uno contarán en la partida del otro.',
+      forGood: 'No se puede deshacer: lo que recibas se queda en tu partida cuando guardes, aunque luego deshagáis la pareja.',
+      map: 'Para veros en el mapa no hace falta: basta con estar en la misma sala.',
     },
     ending: {
       title: (name: string) => `¿Deshacer la pareja con ${name}?`,
@@ -76,7 +86,8 @@ export const es = {
     askFirst: 'Preguntarme antes',
     joinWild: 'Unirme a los salvajes de mi pareja',
     awaits: (name: string, names: readonly string[]) => `${name} te espera ante ${names.join(' y ') || 'un miembro de la Liga'}.`,
-    awaitsMore: 'Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.',
+    awaitsMore:
+      'Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.',
     joinFromHere: 'Unirme desde aquí',
     asked: {
       title: '¡Combate en pareja!',
@@ -100,9 +111,11 @@ export const es = {
     },
     /** Notificaciones al acabar. `ups`: lo que gana cada uno, ya escrito (`gains` o `levels`), con un espacio delante. */
     levels: (name: string, level: number) => ` ${name} sube al nivel ${level}.`,
-    gains: (name: string, points: number, level?: number) => ` ${name} gana ${points} puntos de experiencia${level === undefined ? '' : ` y sube al nivel ${level}`}.`,
+    gains: (name: string, points: number, level?: number) =>
+      ` ${name} gana ${points} puntos de experiencia${level === undefined ? '' : ` y sube al nivel ${level}`}.`,
     lost: (names: readonly string[], wild: boolean, ups: string) => `Habéis perdido contra ${pair(names) || (wild ? 'los salvajes' : 'el entrenador')}.${ups}`,
-    won: (names: readonly string[], prize: number, ups: string) => `¡Habéis vencido a ${pair(names) || 'el entrenador'}! Ganas ${prize} Pokécuartos.${ups} Guarda la partida para conservarlo.`,
+    won: (names: readonly string[], prize: number, ups: string) =>
+      `¡Habéis vencido a ${pair(names) || 'el entrenador'}! Ganas ${prize} Pokécuartos.${ups} Guarda la partida para conservarlo.`,
     caught: (names: readonly string[]) => `Has capturado a ${pair(names)}.`,
     save: (news: string) => `${news} Guarda la partida para conservarlo.`,
     /** La pareja se ha ido a medio combate: qué pasa con el tuyo. */
@@ -130,9 +143,13 @@ export const es = {
     bosses: 'Jefes',
     trainers: 'Entrenadores',
     asInGame: 'Como en el juego',
+    story: 'Historia en pareja',
+    /** Recupera la explicación que se quita con `duo.asking.skip`. */
+    explain: 'Explicar lo que se comparte antes de pedirla',
     soloLevelsMore:
       'Solo suben los niveles del contrario. Se toma el nivel más alto de tu equipo. Como el premio lo calcula el juego con el nivel del último Pokémon del entrenador, a solas se gana más dinero.',
-    duoLevelsMore: 'Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.',
+    duoLevelsMore:
+      'Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.',
   },
 
   /** Los combates entre jugadores. */

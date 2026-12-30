@@ -30,7 +30,10 @@ describe('los miembros de la Liga (ADR 0057)', () => {
 
 describe('lo que le queda por delante a una partida en la Liga (ADR 0057)', () => {
   /** Las marcas de los vencidos en este intento: Mento 0xE4, Koga 0xE5, Bruno 0xE6 y Karen 0xE7. */
-  const beaten = (...flags: number[]) => (flag: number) => flags.includes(flag);
+  const beaten =
+    (...flags: number[]) =>
+    (flag: number) =>
+      flags.includes(flag);
   const ALL = ['league-will', 'league-koga', 'league-bruno', 'league-karen', 'league-lance'];
 
   test('en la entrada (300) o en la sala de Mento sin vencerle, todos', () => {
@@ -51,7 +54,10 @@ describe('lo que le queda por delante a una partida en la Liga (ADR 0057)', () =
 });
 
 describe('la Liga de Platino (ADR 0057)', () => {
-  const beaten = (...flags: number[]) => (flag: number) => flags.includes(flag);
+  const beaten =
+    (...flags: number[]) =>
+    (flag: number) =>
+      flags.includes(flag);
   const ALL = ['league-aaron', 'league-bertha', 'league-flint', 'league-lucian', 'league-cynthia'];
 
   test.each([
@@ -81,7 +87,13 @@ describe('la Liga de Platino (ADR 0057)', () => {
 
 describe('la Liga de Diamante (#274)', () => {
   test('las salas y las marcas de Platino, sin revanchas: sus números no existen aquí', () => {
-    expect([261, 262, 263, 264, 267].map((trainer) => seatOf(DP_LEAGUE, [trainer]))).toEqual(['league-aaron', 'league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
+    expect([261, 262, 263, 264, 267].map((trainer) => seatOf(DP_LEAGUE, [trainer]))).toEqual([
+      'league-aaron',
+      'league-bertha',
+      'league-flint',
+      'league-lucian',
+      'league-cynthia',
+    ]);
     expect(seatOf(DP_LEAGUE, [866])).toBeUndefined();
     expect(aheadOf(DP_LEAGUE, 179, (flag) => flag === 176)).toEqual(['league-bertha', 'league-flint', 'league-lucian', 'league-cynthia']);
     for (const map of [174, 186]) expect(aheadOf(DP_LEAGUE, map, () => false)).toEqual([]);

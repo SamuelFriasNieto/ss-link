@@ -20,7 +20,12 @@ function parse(m: unknown): Lists | null {
   if (o.t !== 'names' || !KEYS.some((k) => k in o)) return null;
   if (KEYS.some((k) => k in o && o[k] !== null && !isList(o[k]))) return null;
   if (o.generation !== undefined && o.generation !== 3 && o.generation !== 4 && o.generation !== 5 && o.generation !== 6) return null;
-  return { generation: o.generation, moves: (o.moves as string[] | null) ?? null, abilities: (o.abilities as string[] | null) ?? null, items: (o.items as string[] | null) ?? null };
+  return {
+    generation: o.generation,
+    moves: (o.moves as string[] | null) ?? null,
+    abilities: (o.abilities as string[] | null) ?? null,
+    items: (o.items as string[] | null) ?? null,
+  };
 }
 
 const sameList = (a: readonly string[] | null | undefined, b: readonly string[] | null | undefined) =>

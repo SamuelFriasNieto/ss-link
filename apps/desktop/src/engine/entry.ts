@@ -4,7 +4,7 @@ import { FsStorage } from '@ss-link/adapter-storage-fs';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { toFailure, watchConsole, type Failure } from '../failure';
-import { pluginsFor } from '../plugins';
+import { plugins } from '../plugins';
 import { consoleFor } from './console-for';
 import { EngineHost } from './host';
 import { readGame } from './reading';
@@ -15,7 +15,6 @@ import { runEngineProcess, type ParentLike } from './process';
 declare const __PRODUCT__: object | null;
 
 const release = __PRODUCT__ !== null;
-const plugins = pluginsFor({ release });
 
 // Los errores y lo que va mal en el juego los envía el proceso principal (ADR 0079).
 const report = (failure: Failure) => process.parentPort.postMessage({ t: 'failure', failure });

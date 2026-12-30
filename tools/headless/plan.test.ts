@@ -3,9 +3,7 @@ import { parsePlan } from './plan';
 
 describe('parsePlan', () => {
   test('acepta los pasos del plan de ejemplo', () => {
-    expect(
-      parsePlan([{ wait: 400 }, { press: 'START', after: 120 }, { press: 'A+B', frames: 10 }, { shot: 'a' }, { dump: 'a' }]),
-    ).toEqual([
+    expect(parsePlan([{ wait: 400 }, { press: 'START', after: 120 }, { press: 'A+B', frames: 10 }, { shot: 'a' }, { dump: 'a' }])).toEqual([
       { wait: 400 },
       { press: ['START'], frames: 6, after: 120 },
       { press: ['A', 'B'], frames: 10, after: 0 },
@@ -38,7 +36,8 @@ describe('parsePlan', () => {
       { touch: [0, 191], frames: 20, after: 60 },
       { save: 'inicial' },
     ]);
-    for (const touch of [[256, 0], [0, 192], [-1, 5], [1.5, 2], [1], [1, 2, 3], 'A', null]) expect(() => parsePlan([{ touch }]), JSON.stringify(touch)).toThrow(/paso 1.*touch/);
+    for (const touch of [[256, 0], [0, 192], [-1, 5], [1.5, 2], [1], [1, 2, 3], 'A', null])
+      expect(() => parsePlan([{ touch }]), JSON.stringify(touch)).toThrow(/paso 1.*touch/);
     expect(() => parsePlan([{ touch: [1, 1], press: 'A' }])).toThrow(/una sola acción/);
     expect(() => parsePlan([{ save: '../fuera' }])).toThrow(/paso 1.*save/);
   });
@@ -59,7 +58,11 @@ describe('parsePlan', () => {
   });
 
   test('espera a una condición, pulsando o no mientras tanto', () => {
-    expect(parsePlan([{ until: 'map', press: 'A' }, { until: 'battle', press: 'LEFT,B+RIGHT', frames: 10, after: 4, max: 5000 }, { until: 'battle-end' }], { until: true })).toEqual([
+    expect(
+      parsePlan([{ until: 'map', press: 'A' }, { until: 'battle', press: 'LEFT,B+RIGHT', frames: 10, after: 4, max: 5000 }, { until: 'battle-end' }], {
+        until: true,
+      }),
+    ).toEqual([
       { until: { kind: 'map' }, keys: [['A']], frames: 6, after: 20, max: 3600 },
       { until: { kind: 'battle' }, keys: [['LEFT'], ['B', 'RIGHT']], frames: 10, after: 4, max: 5000 },
       { until: { kind: 'battle-end' }, keys: [], frames: 6, after: 20, max: 3600 },
@@ -67,11 +70,21 @@ describe('parsePlan', () => {
   });
 
   test('para andar, la tecla dura un paso: un toque corto solo gira al personaje', () => {
-    expect(parsePlan([{ until: 'battle', press: 'LEFT,RIGHT' }], { until: true })).toEqual([{ until: { kind: 'battle' }, keys: [['LEFT'], ['RIGHT']], frames: 24, after: 20, max: 3600 }]);
+    expect(parsePlan([{ until: 'battle', press: 'LEFT,RIGHT' }], { until: true })).toEqual([
+      { until: { kind: 'battle' }, keys: [['LEFT'], ['RIGHT']], frames: 24, after: 20, max: 3600 },
+    ]);
   });
 
   test('rechaza una espera mal escrita', () => {
-    for (const bad of [{ until: 'mapa' }, { until: 3 }, { until: 'map', press: 'TURBO' }, { until: 'map', press: 'A,' }, { until: 'map', max: 0 }, { until: 'map', maximo: 5 }, { press: 'A', max: 5 }])
+    for (const bad of [
+      { until: 'mapa' },
+      { until: 3 },
+      { until: 'map', press: 'TURBO' },
+      { until: 'map', press: 'A,' },
+      { until: 'map', max: 0 },
+      { until: 'map', maximo: 5 },
+      { press: 'A', max: 5 },
+    ])
       expect(() => parsePlan([bad], { until: true }), JSON.stringify(bad)).toThrow(/paso 1/);
   });
 

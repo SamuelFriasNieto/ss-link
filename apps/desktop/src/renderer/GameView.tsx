@@ -33,7 +33,22 @@ export interface GameViewProps {
   over?: (screens: PlacedScreen[], size: { width: number; height: number }) => ReactNode;
 }
 
-export function GameView({ screens, status, arrangement, size, wide, shownWide, filter, notices, error, touchPad, box, canvases, filtered, over }: GameViewProps) {
+export function GameView({
+  screens,
+  status,
+  arrangement,
+  size,
+  wide,
+  shownWide,
+  filter,
+  notices,
+  error,
+  touchPad,
+  box,
+  canvases,
+  filtered,
+  over,
+}: GameViewProps) {
   const [space, setSpace] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const observer = new ResizeObserver(([e]) => setSpace({ width: e.contentRect.width, height: e.contentRect.height }));
@@ -50,7 +65,9 @@ export function GameView({ screens, status, arrangement, size, wide, shownWide, 
 
   const beside = touchPad && screens.length ? roomBesidePad(space) : null;
   const room: Box = beside?.room ?? { left: 0, top: 0, ...space };
-  const slots = screens.length ? placeScreens(room, screens, arrangement, size, wide).map((b) => ({ ...b, left: b.left + room.left, top: b.top + room.top })) : [];
+  const slots = screens.length
+    ? placeScreens(room, screens, arrangement, size, wide).map((b) => ({ ...b, left: b.left + room.left, top: b.top + room.top }))
+    : [];
   // El hueco ancho no cambia al entrar en un combate o en un menú: la imagen se queda en medio, con negro a los lados.
   const main = wide === null ? -1 : mainScreen(screens);
   const sides: Box | undefined = slots[main];
@@ -82,7 +99,12 @@ export function GameView({ screens, status, arrangement, size, wide, shownWide, 
             style={boxes[i]}
           />
         ))}
-      {over && screens.length > 0 && over(screens.map((area, i) => ({ area, ...boxes[i] })), space)}
+      {over &&
+        screens.length > 0 &&
+        over(
+          screens.map((area, i) => ({ area, ...boxes[i] })),
+          space,
+        )}
       {touchPad && beside && <TouchPad place={beside.pad} {...touchPad} />}
       {full && error && <p className="alert">{error}</p>}
       <div className="notices" role="status">

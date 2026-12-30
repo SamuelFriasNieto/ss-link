@@ -1,5 +1,16 @@
 import { type FeaturePlugin, isUnavailable, UI_BRIDGE } from '@ss-link/core';
-import { GAME_TEXT, LEARNSETS, POKEDEX, POSITION, serveLearnset, serveNames, serveSprites, SPRITES, WILD_ENCOUNTERS, type WildHere } from '@ss-link/family-pokemon';
+import {
+  GAME_TEXT,
+  LEARNSETS,
+  POKEDEX,
+  POSITION,
+  serveLearnset,
+  serveNames,
+  serveSprites,
+  SPRITES,
+  WILD_ENCOUNTERS,
+  type WildHere,
+} from '@ss-link/family-pokemon';
 import type { NamedArea, WildDex, WildMsg, WildPanelMessage } from '../messages';
 
 export const WILD_PANEL_ID = 'wild-panel';
@@ -25,7 +36,7 @@ export const wildPanelLogic: FeaturePlugin = {
     /** El nombre de cada mapa, una vez pedido (undefined: aún no ha llegado). */
     const places = new Map<number, string | null | undefined>();
     /** Los últimos salvajes leídos y su mapa: se siguen mandando sin mapa en marcha, con el nombre en cuanto llegue. */
-    let last: { here: WildHere; mapId: number | null } | null = null;
+    let last: { here: WildHere; mapId: number | null; at: { x: number; y: number } | null } | null = null;
     /** Las especies del buscador, desde que la interfaz lo pide: de esas también dice lo que hay en la Pokédex. */
     let searched: number[] = [];
     const askPlace = async (mapId: number): Promise<string | null> => {
@@ -57,9 +68,11 @@ export const wildPanelLogic: FeaturePlugin = {
       } else {
         const position = ctx.capabilities.get(POSITION);
         const at = isUnavailable(position) ? position : position.read();
-        last = { here, mapId: isUnavailable(at) ? null : at.mapId };
+        last = { here, mapId: isUnavailable(at) ? null : at.mapId, at: isUnavailable(at) ? null : { x: at.x, y: at.y } };
       }
-      return { ...last.here, place: last.mapId === null ? null : placeOf(last.mapId), dex: dexOf(last.here), ...(!isUnavailable(cap) && cap.all ? { search: true } : {}) };
+      const offers = isUnavailable(cap) ? {} : { ...(cap.all && { search: true as const }), ...(cap.extras && { extras: cap.extras }) };
+      const at = last.at && last.here.groups.some((g) => g.tiles) ? { at: last.at } : {};
+      return { ...last.here, place: last.mapId === null ? null : placeOf(last.mapId), dex: dexOf(last.here), ...offers, ...at };
     };
     /** Los de todos los mapas (`WILD_ENCOUNTERS.all`), cada uno con el nombre de su sitio. */
     const sendAreas = async () => {

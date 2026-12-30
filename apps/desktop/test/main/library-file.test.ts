@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import { desktopLibrary } from '../../src/main/library-file';
 import { plugins } from '../../src/plugins';
 import { romWithCode } from '../engine/fakes';
@@ -11,7 +11,12 @@ function setup() {
   const path = join(root, 'Juego.nds');
   writeFileSync(path, romWithCode('IPGS'));
   const file = join(root, 'rom-library.json');
-  const lib = desktopLibrary(root, async () => -1, () => 'es', plugins);
+  const lib = desktopLibrary(
+    root,
+    async () => -1,
+    () => 'es',
+    plugins,
+  );
   return { root, path, file, lib, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -25,7 +30,12 @@ test('la lista sobrevive al reinicio y --rom respeta una partida reservada', asy
   expect(await s.lib.add(s.path)).toBeNull();
   const entry = await s.lib.add(s.path, true);
   expect(entry).toMatchObject({ save: 'Juego', game: 'soul-silver', version: expect.any(String) });
-  const again = desktopLibrary(s.root, async () => -1, () => 'es', plugins);
+  const again = desktopLibrary(
+    s.root,
+    async () => -1,
+    () => 'es',
+    plugins,
+  );
   expect((await again.add(s.path))?.id).toBe(entry?.id);
   expect(readFileSync(save, 'utf8')).toBe('partida');
 });
@@ -78,5 +88,33 @@ test('actualiza etiquetas antiguas sin perder ids, y rechaza juegos desconocidos
   await s.lib.migrate();
   expect(JSON.parse(readFileSync(s.file, 'utf8'))[0]).toMatchObject({ id: entry.id, game: 'soul-silver', code: 'IPGS' });
   writeFileSync(s.path, romWithCode('ZZZZ'));
-  await expect(s.lib.preview(s.path)).rejects.toThrow(/compatible/);
+  await expect(s.lib.preview(s.path)).rejects.toThrow('Este juego no es compatible. Elige una ROM de la lista.');
+});
+
+/** Una ROM de GBA con ese código y nada más: su programa no es el de ninguna versión. */
+function gbaRom(code: string): Uint8Array {
+  const rom = new Uint8Array(0x200);
+  rom.set(Buffer.from('POKEMON HACK' + code), 0xa0);
+  rom[0xb2] = 0x96;
+  return rom;
+}
+
+test.each([
+  ['un hack que cambia el programa de un juego compatible', 'BPEE', 'es', /modificada de Pokémon Esmeralda/],
+  ['un hack que cambia el programa de un juego compatible', 'BPEE', 'en', /modified version of Pokémon Emerald/],
+  ['otro juego de una consola con un solo juego', 'AXVE', 'es', /Game Boy Advance.*solo.*Pokémon Esmeralda/],
+  ['otro juego de una consola con un solo juego', 'AXVE', 'en', /only Game Boy Advance game.*Pokémon Emerald/],
+] as const)('%s (%s, %s): el motivo lo dice', async (_, code, locale, why) => {
+  const s = setup();
+  onTestFinished(s.cleanup);
+  const path = join(s.root, 'juego.gba');
+  writeFileSync(path, gbaRom(code));
+  const lib = desktopLibrary(
+    s.root,
+    async () => -1,
+    () => locale,
+    plugins,
+  );
+  await lib.migrate();
+  await expect(lib.preview(path)).rejects.toThrow(why);
 });

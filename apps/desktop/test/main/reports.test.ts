@@ -2,7 +2,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { crash, type Failure } from '../../src/failure';
 import { MAX_FAILURES, Reports, type ReportsDeps } from '../../src/main/reports';
 
-const failure = (over: Partial<Failure> = {}): Failure => ({ context: 'No se pudo guardar la partida:', type: 'ENOSPC', message: "write 'C:\\Users\\Ana\\x'", stack: '', ...over });
+const failure = (over: Partial<Failure> = {}): Failure => ({
+  context: 'No se pudo guardar la partida:',
+  type: 'ENOSPC',
+  message: "write 'C:\\Users\\Ana\\x'",
+  stack: '',
+  ...over,
+});
 
 const setup = (over: Partial<ReportsDeps> = {}) => {
   const sent: { event: string; distinct_id: string; properties: Record<string, unknown> }[] = [];

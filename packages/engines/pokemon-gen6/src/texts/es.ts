@@ -2,11 +2,31 @@
 /** Los jefes de la historia en pareja: cómo se llaman, y lo que dan, por su clave. */
 export interface StoryTexts {
   bosses: Record<
-    | 'gym-viola' | 'tierno-route-5' | 'gym-grant' | 'korrina-geosenge' | 'rival-tower-of-mastery'
-    | 'gym-korrina' | 'rival-coumarine' | 'gym-ramos' | 'aliana-power-plant' | 'gym-clemont'
-    | 'rival-route-14' | 'gym-valerie' | 'poke-ball-factory' | 'mable-frost-cavern' | 'rival-anistar'
-    | 'gym-olympia' | 'lysandre-labs' | 'aliana-labs' | 'celosia-bryony-labs' | 'mable-labs'
-    | 'xerosic-labs' | 'lysandre-hideout' | 'sycamore-couriway' | 'friends-route-19' | 'gym-wulfric'
+    | 'gym-viola'
+    | 'tierno-route-5'
+    | 'gym-grant'
+    | 'korrina-geosenge'
+    | 'rival-tower-of-mastery'
+    | 'gym-korrina'
+    | 'rival-coumarine'
+    | 'gym-ramos'
+    | 'aliana-power-plant'
+    | 'gym-clemont'
+    | 'rival-route-14'
+    | 'gym-valerie'
+    | 'poke-ball-factory'
+    | 'mable-frost-cavern'
+    | 'rival-anistar'
+    | 'gym-olympia'
+    | 'lysandre-labs'
+    | 'aliana-labs'
+    | 'celosia-bryony-labs'
+    | 'mable-labs'
+    | 'xerosic-labs'
+    | 'lysandre-hideout'
+    | 'sycamore-couriway'
+    | 'friends-route-19'
+    | 'gym-wulfric'
     | 'rival-victory-road',
     string
   >;
@@ -59,7 +79,17 @@ export const es: Texts = {
   noExpRoom: 'No queda sitio en la memoria del juego para cambiar la experiencia',
   noDuo: 'Esta versión del juego no permite los combates en pareja',
   noneAble: 'No te queda ningún Pokémon que pueda luchar',
-  leaders: { viola: 'Violeta', grant: 'Lino', korrina: 'Corelia', ramos: 'Amaro', clemont: 'Lem', valerie: 'Valeria', olympia: 'Ástrid', wulfric: 'Édel', diantha: 'Dianta' },
+  leaders: {
+    viola: 'Violeta',
+    grant: 'Lino',
+    korrina: 'Corelia',
+    ramos: 'Amaro',
+    clemont: 'Lem',
+    valerie: 'Valeria',
+    olympia: 'Ástrid',
+    wulfric: 'Édel',
+    diantha: 'Dianta',
+  },
   alreadyWide: 'Pokémon X e Y ya se ven en panorámica',
   lumioseStuck:
     'Es un fallo conocido de Pokémon X e Y 1.0 al guardar en las calles de Ciudad Luminalia. Tu partida no se ha perdido: puedes seguir dentro de un edificio de esa misma calle, con tu equipo y todo lo demás como estaba.',

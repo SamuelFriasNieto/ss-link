@@ -27,7 +27,10 @@ const FUNCTIONS = [
       'b538 2101 1c04 .... .... 0400 0c05 1c20 .... .... 28fd d001 2000 bd38 1229 200f 4008 0600 0e00 bd38',
     calls: [8, 30, 52],
   },
-  { print: 'b5f8 b08a 1c0d 1c06 1c28 1c14 .... .... 1c07 1c28 .... .... 1c01 1c38 aa00 .... .... 1c28 .... .... 28fd d003 28fa d001 28fb d116 1c30', calls: [18] },
+  {
+    print: 'b5f8 b08a 1c0d 1c06 1c28 1c14 .... .... 1c07 1c28 .... .... 1c01 1c38 aa00 .... .... 1c28 .... .... 28fd d003 28fa d001 28fb d116 1c30',
+    calls: [18],
+  },
 ];
 
 const FIRST = 239;
@@ -190,14 +193,16 @@ export class FollowerLook {
         : (this.look = { ...buildLook(checks, base, game), game });
 
     const now = checks.map((c) => this.read(c.at, 4));
-    const each = now.map((b, i) => (b === null ? 'other' : same(b, look.sites[i].bytes) ? 'ours' : same(b, checks[i].game) || jumpsInto(checks[i].at, b, base) ? 'game' : 'other'));
+    const each = now.map((b, i) =>
+      b === null ? 'other' : same(b, look.sites[i].bytes) ? 'ours' : same(b, checks[i].game) || jumpsInto(checks[i].at, b, base) ? 'game' : 'other',
+    );
     if (each.includes('other')) return null; // el trozo del mapa no está cargado
     // Los datos del que se va a crear cambian: se compara solo lo demás.
     const code = (b: Uint8Array) => [b.subarray(0, DATA_AT), b.subarray(CODE_AT)];
     const [mark, rest] = code(block);
     const [wantMark, wantRest] = code(look.block.bytes);
     if (each.every((e) => e === 'ours') && same(mark, wantMark) && same(rest, wantRest)) return { createMon: look.createMon, data: look.data };
-    if (this.retryIn > 0) return this.retryIn--, null;
+    if (this.retryIn > 0) return (this.retryIn--, null);
     const done = this.deps.memory.writeCode(this.deps.region, [look.block, ...look.sites]);
     this.retryIn = done ? 0 : RETRY_AFTER;
     return null;

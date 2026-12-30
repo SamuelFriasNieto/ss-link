@@ -57,7 +57,7 @@ export function battleButton(margin = 60) {
   let fallen = 0;
   let wait = 0;
   return (hp: number[]) => {
-    const count = hp.filter(value => value === 0).length;
+    const count = hp.filter((value) => value === 0).length;
     if (count > fallen) {
       fallen = count;
       wait = count < hp.length ? margin : 0;
@@ -70,6 +70,6 @@ export function battleButton(margin = 60) {
 
 /** El hueco activo puede quedar vacío mientras el juego pide un sustituto. */
 export function replacement(hp: number[], active: number[]) {
-  if (!hp.includes(0) || active.some(i => hp[i] > 0)) return -1;
-  return hp.findIndex(value => value > 0);
+  if (!hp.includes(0) || active.some((i) => hp[i] > 0)) return -1;
+  return hp.findIndex((value) => value > 0);
 }

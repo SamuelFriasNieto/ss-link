@@ -82,10 +82,22 @@ describe('los líderes', () => {
   });
 
   test('cada uno, al darse, queda vencido con su MT y no se da dos veces', () => {
-    for (const [key, tm] of [['gym-roark', 403], ['gym-gardenia', 413], ['gym-maylene', 387], ['gym-wake', 382], ['gym-fantina', 392], ['gym-byron', 418], ['gym-candice', 399], ['gym-volkner', 384]] as const) {
+    for (const [key, tm] of [
+      ['gym-roark', 403],
+      ['gym-gardenia', 413],
+      ['gym-maylene', 387],
+      ['gym-wake', 382],
+      ['gym-fantina', 392],
+      ['gym-byron', 418],
+      ['gym-candice', 399],
+      ['gym-volkner', 384],
+    ] as const) {
       const s = start();
       s.readyFor(key);
-      expect(s.story.catchUp([key]).map((g) => g.got.length), key).toEqual([2]);
+      expect(
+        s.story.catchUp([key]).map((g) => g.got.length),
+        key,
+      ).toEqual([2]);
       expect(s.beaten()).toContain(key);
       expect(s.tms()).toEqual([tm]);
       expect(s.story.catchUp([key]), key).toEqual([]);
@@ -105,9 +117,26 @@ describe('los demás jefes', () => {
 
   test('el rival, los comandantes y Helio, en el orden de la historia', () => {
     expect(tables.bosses.map((b) => b.key)).toEqual([
-      'rival-route-203', 'gym-roark', 'mars-windworks', 'gym-gardenia', 'jupiter-eterna', 'rival-hearthome', 'gym-maylene', 'gym-wake',
-      'rival-pastoria', 'gym-fantina', 'rival-canalave', 'gym-byron', 'saturn-valor', 'mars-verity', 'gym-candice',
-      'cyrus-hq', 'saturn-hq', 'cyrus-spear-pillar', 'gym-volkner', 'rival-league',
+      'rival-route-203',
+      'gym-roark',
+      'mars-windworks',
+      'gym-gardenia',
+      'jupiter-eterna',
+      'rival-hearthome',
+      'gym-maylene',
+      'gym-wake',
+      'rival-pastoria',
+      'gym-fantina',
+      'rival-canalave',
+      'gym-byron',
+      'saturn-valor',
+      'mars-verity',
+      'gym-candice',
+      'cyrus-hq',
+      'saturn-hq',
+      'cyrus-spear-pillar',
+      'gym-volkner',
+      'rival-league',
     ]);
   });
 
@@ -116,7 +145,10 @@ describe('los demás jefes', () => {
       const s = start();
       s.readyFor(b.key);
       expect(s.beaten(), b.key).not.toContain(b.key);
-      expect(s.story.catchUp([b.key]).map((g) => g.boss.key), b.key).toEqual([b.key]);
+      expect(
+        s.story.catchUp([b.key]).map((g) => g.boss.key),
+        b.key,
+      ).toEqual([b.key]);
       expect(s.beaten(), b.key).toContain(b.key);
       expect(s.story.catchUp([b.key]), b.key).toEqual([]);
     }
@@ -180,7 +212,10 @@ describe('los demás jefes', () => {
     s.fill(BLOCK + LAYOUT.balls, [[4, 20]]);
     s.setFlag(691);
     expect(s.story.catchUp(['cyrus-hq', 'saturn-hq']).map((g) => g.got)).toEqual([['una Master Ball'], []]);
-    expect(s.balls()).toEqual([[4, 20], [1, 1]]);
+    expect(s.balls()).toEqual([
+      [4, 20],
+      [1, 1],
+    ]);
     expect([173, 2429, 595, 596, 597, 691].map(s.flag)).toEqual([1, 1, 1, 1, 1, 0]);
     // A 1 no deja salir de la sala.
     expect(s.variable(16653)).toBe(0);
@@ -274,20 +309,35 @@ describe('los datos', () => {
     // Las escenas que saltan por casilla o al entrar, de los datos de los mapas de la ROM: [mapa, variable, valor]. Solo las
     // de variables que toca algún jefe. Lo de `exit` no cuenta: solo se pone dentro del sitio.
     const SCENES: [number, number, number][] = [
-      [3, 16503, 0], [3, 16503, 1], [3, 16503, 3], [3, 16624, 0], // Ciudad Jubileo
-      [33, 16504, 0], [33, 16504, 2], [33, 16504, 4], // Ciudad Canal
-      [45, 16505, 0], [45, 16505, 2], // Ciudad Pirita
-      [86, 16507, 1], [86, 16593, 1], // Ciudad Corazón
-      [132, 16509, 0], [132, 16666, 1], // Ciudad Rocavelo
-      [150, 16510, 0], [150, 16510, 1], // Ciudad Marina
+      [3, 16503, 0],
+      [3, 16503, 1],
+      [3, 16503, 3],
+      [3, 16624, 0], // Ciudad Jubileo
+      [33, 16504, 0],
+      [33, 16504, 2],
+      [33, 16504, 4], // Ciudad Canal
+      [45, 16505, 0],
+      [45, 16505, 2], // Ciudad Pirita
+      [86, 16507, 1],
+      [86, 16593, 1], // Ciudad Corazón
+      [132, 16509, 0],
+      [132, 16666, 1], // Ciudad Rocavelo
+      [150, 16510, 0],
+      [150, 16510, 1], // Ciudad Marina
       [175, 16623, 0], // la entrada de la Liga
-      [201, 16591, 0], [201, 16591, 1], // la central del Valle Eólico
-      [220, 16536, 0], [220, 16536, 1], [220, 16536, 2], [220, 16536, 3], [220, 16536, 5], // la Columna Lanza
+      [201, 16591, 0],
+      [201, 16591, 1], // la central del Valle Eólico
+      [220, 16536, 0],
+      [220, 16536, 1],
+      [220, 16536, 2],
+      [220, 16536, 3],
+      [220, 16536, 5], // la Columna Lanza
       [308, 16598, 0], // la Base Galaxia
       [312, 16535, 0], // el Lago Veraz
       [318, 16595, 1], // el Lago Agudeza
       [344, 16520, 0], // la Ruta 203
-      [347, 16521, 0], [347, 16521, 1], // la Ruta 205
+      [347, 16521, 0],
+      [347, 16521, 1], // la Ruta 205
     ];
     for (const b of tables.bosses) {
       for (const c of [...(b.steps ?? []), b])

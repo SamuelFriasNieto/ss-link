@@ -9,12 +9,13 @@ afterEach(() => {
   cleanup();
   window.localStorage.clear();
 });
-const games = [
-  { id: 'one', name: 'Pokémon SoulSilver' },
-  { id: 'two', name: 'Pokémon HeartGold' },
+const GAMES = [
+  { id: 'one', name: 'Pokémon SoulSilver', system: 'nds' },
+  { id: 'two', name: 'Pokémon HeartGold', system: 'nds' },
 ];
+const y = { id: 'y', name: 'Pokémon Y', system: '3ds' };
 const row = { name: 'Juego.nds', id: 'a', path: '/a/Juego.nds', game: 'one', missing: false, code: 'IPGS', verified: true, savedAt: Date.now() - 2 * 3600_000 };
-function show(entries: RomRow[] = []) {
+function show(entries: RomRow[] = [], games = GAMES) {
   const api: LibraryApi = {
     cover: async () => null,
     catalog: async () => ({ games, entries }),
@@ -75,6 +76,25 @@ test('versión no verificada se puede cancelar', async () => {
   await click('Usar de todos modos');
   await waitFor(() => expect(play).toHaveBeenCalled());
 });
+test('antes de elegir una ROM de 3DS se dice qué hace falta', async () => {
+  const { api } = show([row], [...GAMES, y]);
+  await screen.findByRole('heading', { name: 'SoulSilver' });
+  fireEvent.click(screen.getByRole('button', { name: /^Y/ }));
+  expect(await screen.findByText(/\.3ds o \.cci.*descifrado.*Vulkan 1\.1/)).toBeTruthy();
+  expect(api.preview).not.toHaveBeenCalled();
+  await click('Elegir ROM');
+  await waitFor(() => expect(api.preview).toHaveBeenCalled());
+});
+test('y también si la versión no está verificada; en una de DS, no', async () => {
+  show([{ ...row, id: 'y', game: 'y', path: '/b/Y.3ds', name: 'Y.3ds', code: 'EK2A', verified: false }], [...GAMES, y]);
+  await click('Seguir jugando');
+  expect(await screen.findByText(/Y\.3ds.*Vulkan 1\.1/)).toBeTruthy();
+  cleanup();
+  show([{ ...row, verified: false }]);
+  await click('Seguir jugando');
+  await screen.findByText('Usar de todos modos');
+  expect(screen.queryByText(/Vulkan/)).toBeNull();
+});
 test('una ROM desconocida se explica y no se carga', async () => {
   const { api, play } = show();
   vi.mocked(api.preview).mockRejectedValue(Error("Error invoking remote method 'preview-rom': Error: Juego no compatible"));
@@ -94,7 +114,12 @@ test('localizar otro juego también permite cancelar antes de cambiar la asociac
 const heading = (name: string) => screen.findByRole('heading', { name });
 
 test('la última partida: el sitio, cuándo se guardó y el equipo', async () => {
-  saveLastGame(window.localStorage, 'a', { at: row.savedAt, place: 'Ruta 201', team: [{ name: 'Tortu', egg: false, hp: 20, maxHp: 40, sprite: null }], picture: null });
+  saveLastGame(window.localStorage, 'a', {
+    at: row.savedAt,
+    place: 'Ruta 201',
+    team: [{ name: 'Tortu', egg: false, hp: 20, maxHp: 40, sprite: null }],
+    picture: null,
+  });
   show([row]);
   expect(await screen.findByText('Ruta 201, guardado hace 2 h')).toBeTruthy();
   expect(screen.getByTitle('Tortu')).toBeTruthy();

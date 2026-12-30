@@ -15,6 +15,7 @@ export const es = {
     white: 'Pokémon Blanco',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    emerald: 'Pokémon Esmeralda',
   },
   versions: {
     'diamond-es': 'Pokémon Edición Diamante (España)',
@@ -22,12 +23,15 @@ export const es = {
     'pearl-en': 'Pokémon Perla (Europa, inglés)',
     'platinum-en': 'Pokémon Platinum (Europa, inglés)',
     'platinum-es': 'Pokémon Edición Platino (España)',
+    'soul-silver-en': 'Pokémon SoulSilver (Europa, inglés)',
     'soul-silver-es': 'Pokémon Edición Plata SoulSilver (España)',
     'black-es': 'Pokémon Edición Negra (España)',
     'white-en': 'Pokémon White (EE. UU. y Europa, inglés)',
     'white-es': 'Pokémon Edición Blanca (España)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'emerald-es': 'Pokémon Edición Esmeralda (España)',
+    'emerald-en': 'Pokémon Emerald (EE. UU., inglés)',
   },
   unverifiedVersion: (version: string) => `${version} (no verificada)`,
 
@@ -90,7 +94,8 @@ export const es = {
   /** El juego se ha atascado al cargar la partida (ADR 0077). Entre medias va la explicación de su motor. */
   repair: {
     title: 'El juego se ha quedado atascado',
-    detail: 'Antes de cambiarla se guarda una copia de la partida, y después se vuelve a abrir el juego. Si prefieres no tocarla, puedes cargar un estado guardado o abrir otra vez el juego.',
+    detail:
+      'Antes de cambiarla se guarda una copia de la partida, y después se vuelve a abrir el juego. Si prefieres no tocarla, puedes cargar un estado guardado o abrir otra vez el juego.',
     later: 'Ahora no',
     confirm: 'Recuperar partida',
     working: 'Recuperando…',
@@ -132,11 +137,24 @@ export const es = {
     addAnother: 'Añadir otra ROM',
     removeSelected: 'Quitar la ROM seleccionada',
     remove: { title: '¿Quitar del selector?', detail: (path: string) => `${path} · Se conservarán el archivo y la partida.`, confirm: 'Quitar' },
-    unverified: { title: 'Versión no verificada', detail: (rom: string) => `${rom} · Algunas funciones podrían fallar con esta versión.`, confirm: 'Usar de todos modos' },
+    unverified: {
+      title: 'Versión no verificada',
+      detail: (rom: string) => `${rom} · Algunas funciones podrían fallar con esta versión.`,
+      confirm: 'Usar de todos modos',
+    },
     otherGame: {
       title: (game: string) => `Esta ROM es de ${game}`,
       detail: (rom: string, chosen: string) => `${rom} · Has elegido ${chosen}. ¿Quieres añadirla al juego correcto?`,
       confirm: (game: string) => `Añadir a ${game}`,
+    },
+    /** Lo que hay que saber antes de elegir una ROM, por su consola. */
+    needs: {
+      title: (game: string) => `Qué hace falta para ${game}`,
+      confirm: 'Elegir ROM',
+      systems: {
+        '3ds':
+          'Un archivo .3ds o .cci completo y descifrado, una tarjeta gráfica con Vulkan 1.1 y un procesador con SSE4.2 (casi todos desde 2011). Solo hemos probado los cartuchos europeos en su versión 1.0.',
+      } as Record<string, string>,
     },
     unsupported: 'Juego no compatible',
   },
@@ -215,7 +233,16 @@ export const es = {
     systemLanguage: 'Como el sistema',
     languageNextTime: 'Los avisos del juego abierto cambiarán la próxima vez que abras un juego.',
     theme: 'Tema',
-    themes: { night: 'Noche', silver: 'Plata', coal: 'Carbón', forest: 'Bosque', grape: 'Uva', paper: 'Papel', sky: 'Cielo', 'high-contrast': 'Alto contraste' },
+    themes: {
+      night: 'Noche',
+      silver: 'Plata',
+      coal: 'Carbón',
+      forest: 'Bosque',
+      grape: 'Uva',
+      paper: 'Papel',
+      sky: 'Cielo',
+      'high-contrast': 'Alto contraste',
+    },
     column: 'Columna',
     showColumn: 'Mostrar la columna',
     hint: 'Cada panel sale cuando tiene algo que enseñar. Las preguntas de pareja salen aunque ocultes la sala.',
@@ -400,12 +427,16 @@ export const es = {
   /** El proceso principal: los diálogos del sistema y lo que falla al elegir o abrir una ROM. */
   library: {
     chooseRom: 'Elige tu ROM',
-    rom: 'ROM de Nintendo DS o 3DS',
+    rom: 'ROM de Nintendo DS, 3DS o Game Boy Advance',
     noList: 'Falta la lista de ROMs',
     damagedList: 'Lista de ROMs dañada',
     damagedEntry: 'Entrada dañada en rom-library.json',
     listNotSaved: (why: string) => `No se pudo guardar rom-library.json: ${why}`,
     unsupported: 'Este juego no es compatible. Elige una ROM de la lista.',
+    /** De una consola con un solo juego. */
+    onlyGame: (console: string, game: string) => `Este juego no es compatible. De ${console}, por ahora solo funciona ${game}.`,
+    /** Un hack que cambia el programa del juego. */
+    modified: (game: string) => `Esta ROM es una versión modificada de ${game} que ss-link no sabe leer. Prueba con el juego original.`,
     notMissing: 'Solo se puede localizar una ROM ausente',
     pathTaken: 'Esa ruta ya pertenece a otra ROM',
     fileChanged: 'El archivo ha cambiado',

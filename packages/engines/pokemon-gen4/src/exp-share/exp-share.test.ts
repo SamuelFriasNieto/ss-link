@@ -25,7 +25,8 @@ const bytes = (a: number, n: number) => ram.slice(a - RAM.base, a - RAM.base + n
 
 const memory = {
   regions: () => [RAM],
-  read: (_: string, part?: MemoryPart) => (part ? new MemoryView({ name: 'main', base: part.address, size: part.length }, bytes(part.address, part.length)) : new MemoryView(RAM, ram.slice())),
+  read: (_: string, part?: MemoryPart) =>
+    part ? new MemoryView({ name: 'main', base: part.address, size: part.length }, bytes(part.address, part.length)) : new MemoryView(RAM, ram.slice()),
   write: (_: string, address: number, b: Uint8Array) => (writes.push({ how: 'write', address }), put(address, b), true),
   writeCode: (_: string, pieces: readonly { address: number; bytes: Uint8Array }[]) => {
     for (const p of pieces) writes.push({ how: 'code', address: p.address });
@@ -69,7 +70,9 @@ beforeEach(() => {
   w32(PARTY, 6);
   w32(PARTY + 4, 3);
   // El segundo es un huevo.
-  [1, 2, 3].forEach((pid, i) => put(PARTY + 8 + i * 236, encodePartyPk4(partyMon({ pid, species: 152, nickname: 'X', level: 5, hp: 20, maxHp: 20, egg: i === 1 }))));
+  [1, 2, 3].forEach((pid, i) =>
+    put(PARTY + 8 + i * 236, encodePartyPk4(partyMon({ pid, species: 152, nickname: 'X', level: 5, hp: 20, maxHp: 20, egg: i === 1 }))),
+  );
   unloadBattle();
 });
 

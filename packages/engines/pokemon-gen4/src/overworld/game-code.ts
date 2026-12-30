@@ -26,7 +26,11 @@ export interface GameCode {
  */
 const CREATE = [
   { print: 'b510 b086 9c08 9400 9c09 9401 9c0a 9402 2400 9403 9404 9405 .... .... b006 bd10', reads: 0 },
-  { print: 'b5f8 b088 1c05 1c0c a800 2100 1c16 1c1f .... .... 990e a800 .... .... 990f a800 .... .... a800 2100 .... .... a800 2100 .... .... a800 2100 .... .... a800 1c39 .... .... 2100 a800 1c0a', reads: 0 },
+  {
+    print:
+      'b5f8 b088 1c05 1c0c a800 2100 1c16 1c1f .... .... 990e a800 .... .... 990f a800 .... .... a800 2100 .... .... a800 2100 .... .... a800 2100 .... .... a800 1c39 .... .... 2100 a800 1c0a',
+    reads: 0,
+  },
 ];
 const REMOVE = [{ print: 'b538 1c04 .... .... 1c05 1c20 .... .... 0429 0c09 .... .... 1c20 .... .... bd38', reads: 0 }];
 /** `sub_0203E324`: una función corta que lee el puntero del mapa. Su dirección es la constante que usa. */

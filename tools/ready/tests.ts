@@ -15,8 +15,12 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   gba: (rom, _sav, out) => ['headless/cli.ts', rom, '-', out, join(__dirname, '..', 'headless', 'plan-esmeralda.json'), '--leer=[0x03005D8C]:6'],
   // Guarda, cierra y vuelve a abrir, con el motor de la app y desde una partida nueva.
   'partida-gba': (rom, _sav, out) => ['gba-save/cli.ts', rom, out],
+  // Hasta la Ruta 102 desde una partida nueva, con lo que lee el motor comprobado en cada fotograma.
+  'equipo-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out],
   'estados-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'estados'],
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
+  // La música del título, acelerada: tiene que parecerse a la de siempre.
+  'sonido-gba': (rom, _sav, out) => ['sound/cli.ts', rom, '-', out, join(__dirname, '..', 'sound', 'plan-titulo-esmeralda.json'), '2,4', '--minimo=0.75'],
   battle: (rom, sav) => ['battle/cli.ts', rom, sav],
   n3ds: (rom, sav, out) => ['n3ds/cli.ts', rom, sav, out],
   // En dos partes, para que corran a la vez.

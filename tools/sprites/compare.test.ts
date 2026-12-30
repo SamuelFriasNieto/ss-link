@@ -12,14 +12,33 @@ const CLEAR = [0, 0, 0, 0];
 const RED = [255, 0, 0, 255];
 const BLUE = [0, 0, 255, 255];
 const WHITE = [255, 255, 255, 255];
-const sprite = picture(3, 3, CLEAR, [[0, 0, RED], [2, 1, BLUE]]);
+const sprite = picture(3, 3, CLEAR, [
+  [0, 0, RED],
+  [2, 1, BLUE],
+]);
 
 test('encuentra el sprite en la imagen, sin mirar lo transparente', () => {
-  expect(findSprite(picture(10, 8, WHITE, [[4, 2, RED], [6, 3, BLUE]]), sprite)).toEqual({ x: 4, y: 2, missed: 0, visible: 2 });
+  expect(
+    findSprite(
+      picture(10, 8, WHITE, [
+        [4, 2, RED],
+        [6, 3, BLUE],
+      ]),
+      sprite,
+    ),
+  ).toEqual({ x: 4, y: 2, missed: 0, visible: 2 });
 });
 
 test('admite la diferencia de redondeo entre los 5 bits de la DS y los 8 de la imagen', () => {
-  expect(findSprite(picture(10, 8, WHITE, [[4, 2, [248, 0, 4, 255]], [6, 3, BLUE]]), sprite)).toMatchObject({ missed: 0 });
+  expect(
+    findSprite(
+      picture(10, 8, WHITE, [
+        [4, 2, [248, 0, 4, 255]],
+        [6, 3, BLUE],
+      ]),
+      sprite,
+    ),
+  ).toMatchObject({ missed: 0 });
 });
 
 test('si no está entero, dice cuántos píxeles fallan en el mejor sitio', () => {

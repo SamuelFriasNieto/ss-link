@@ -30,11 +30,15 @@ function redPixelRom(): Uint8Array {
 test.skipIf(!existsSync(DLL))('el núcleo de GBA es el nuestro, ejecuta un programa y da su imagen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-gba-'));
   let frame: { rgba: number[]; width: number; height: number } | null = null;
-  const core = new LibretroCore(DLL, { system: dir, save: dir }, {
-    video: (rgba, width, height) => (frame = { rgba: [...rgba.subarray(0, 8)], width, height }),
-    audio: () => {},
-    input: () => 0,
-  });
+  const core = new LibretroCore(
+    DLL,
+    { system: dir, save: dir },
+    {
+      video: (rgba, width, height) => (frame = { rgba: [...rgba.subarray(0, 8)], width, height }),
+      audio: () => {},
+      input: () => 0,
+    },
+  );
   try {
     const info = core.systemInfo();
     expect(info.name).toBe('mGBA');

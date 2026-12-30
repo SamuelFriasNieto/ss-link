@@ -93,11 +93,22 @@ export function ControlsTab(p: ControlsTabProps) {
     return (
       <td>
         <span className="binding">
-          <button type="button" aria-label={t.binding[device](actionName(action, p.locale), here ? t.waiting : name)} aria-pressed={here} onClick={() => capture(here ? null : { device, action })}>
+          <button
+            type="button"
+            aria-label={t.binding[device](actionName(action, p.locale), here ? t.waiting : name)}
+            aria-pressed={here}
+            onClick={() => capture(here ? null : { device, action })}
+          >
             {here ? t.press[device] : name}
           </button>
           {code !== null && !here && (
-            <button type="button" className="clear" aria-label={t.clear[device](actionName(action, p.locale))} title={t.clearHint} onClick={() => set(device, action, null)}>
+            <button
+              type="button"
+              className="clear"
+              aria-label={t.clear[device](actionName(action, p.locale))}
+              title={t.clearHint}
+              onClick={() => set(device, action, null)}
+            >
               ×
             </button>
           )}

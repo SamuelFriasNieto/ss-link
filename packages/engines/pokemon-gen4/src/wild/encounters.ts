@@ -47,7 +47,12 @@ export function group(method: WildMethod, slots: Slot[]): WildGroup | null | und
 
 const u16 = (table: Uint8Array, at: number): number => table[at] | (table[at + 1] << 8);
 const landSlots = (table: Uint8Array, period: DayPeriod): Slot[] =>
-  LAND_RATES.map((chance, i) => ({ species: u16(table, LAND_LIST[period] + i * 2), min: table[ENCOUNTERS.levels + i], max: table[ENCOUNTERS.levels + i], chance }));
+  LAND_RATES.map((chance, i) => ({
+    species: u16(table, LAND_LIST[period] + i * 2),
+    min: table[ENCOUNTERS.levels + i],
+    max: table[ENCOUNTERS.levels + i],
+    chance,
+  }));
 const rangeSlots = (table: Uint8Array, at: number, rates: number[]): Slot[] =>
   rates.map((chance, i) => ({ species: u16(table, at + i * 4 + 2), min: table[at + i * 4], max: table[at + i * 4 + 1], chance }));
 

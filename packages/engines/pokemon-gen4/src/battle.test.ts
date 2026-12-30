@@ -146,7 +146,10 @@ describe('readBattle', () => {
     expect(readBattle(game, view, ROOT, pids)).toMatchObject({
       kind: 'trainer',
       player: { mons: [{ species: 152 }, { species: 74 }], active: [1] },
-      foes: [{ trainer: 'NICO', active: [1] }, { trainer: 'NICO', active: [0] }],
+      foes: [
+        { trainer: 'NICO', active: [1] },
+        { trainer: 'NICO', active: [0] },
+      ],
     });
   });
 
@@ -166,11 +169,21 @@ describe('readBattle', () => {
 
     test('sin las barras no se sabe, y el resto vale', () => {
       const view = ram({ ...guest, enemies: [bellsprout(1)] });
-      expect(readBattle(game, view, ROOT, pids)).toMatchObject({ player: { mons: [{ species: 74 }, { species: 152 }], active: [] }, foes: [{ active: [] }, { active: [] }] });
+      expect(readBattle(game, view, ROOT, pids)).toMatchObject({
+        player: { mons: [{ species: 74 }, { species: 152 }], active: [] },
+        foes: [{ active: [] }, { active: [] }],
+      });
     });
 
     test('el anfitrión sigue con el contexto', () => {
-      const view = ram({ type: guest.type, mine: [geodude, chikorita], others: [zubat], enemies: [bellsprout(1), bellsprout(2)], selected: [1, 1, 0, 0], bars: [0, 0, 0, 0] });
+      const view = ram({
+        type: guest.type,
+        mine: [geodude, chikorita],
+        others: [zubat],
+        enemies: [bellsprout(1), bellsprout(2)],
+        selected: [1, 1, 0, 0],
+        bars: [0, 0, 0, 0],
+      });
       expect(readBattle(game, view, ROOT, pids)).toMatchObject({ player: { active: [1] }, foes: [{ active: [1] }, { active: [0] }] });
     });
   });
@@ -237,14 +250,22 @@ describe('readBattle', () => {
       selected: [0, 1, 0, 1],
       ids: [0, 20, 0, 20],
     };
-    expect(readBattle(game, ram(solo), ROOT, pids)?.foes).toMatchObject([{ trainer: 'PEGASO', active: [1, 3], mons: [{ pid: 1 }, { pid: 2 }, { species: 161 }, { species: 41 }] }]);
+    expect(readBattle(game, ram(solo), ROOT, pids)?.foes).toMatchObject([
+      { trainer: 'PEGASO', active: [1, 3], mons: [{ pid: 1 }, { pid: 2 }, { species: 161 }, { species: 41 }] },
+    ]);
     // Dos reclutas se llaman igual, pero son dos.
     expect(readBattle(game, ram({ ...solo, ids: [0, 20, 0, 21] }), ROOT, pids)?.foes).toHaveLength(2);
   });
 
   test('unos salvajes en pareja (sin el bit de entrenador): dos bandos, sin nombre', () => {
     const view = ram({ type: TYPE.doubles | TYPE.link | TYPE.multi, others: [sentret], names: ['', 'X', '', 'Y'] });
-    expect(readBattle(game, view, ROOT, pids)).toMatchObject({ kind: 'wild', foes: [{ trainer: null, active: [0] }, { trainer: null, active: [0] }] });
+    expect(readBattle(game, view, ROOT, pids)).toMatchObject({
+      kind: 'wild',
+      foes: [
+        { trainer: null, active: [0] },
+        { trainer: null, active: [0] },
+      ],
+    });
   });
 
   test('las posiciones son las del programa, no unas fijas', () => {
@@ -311,6 +332,21 @@ describe('localizar el combate', () => {
     expect(findBattlePointer(game, ram({ inBattle: false, stale: true }), pids)).toBeNull();
   });
 
+  test('en un combate en pareja, el invitado también encuentra el suyo', () => {
+    const view = ram({ type: TYPE.trainer | TYPE.doubles | TYPE.link | TYPE.multi, partner: [sentret], others: [zubat] });
+    expect(findBattlePointer(game, view, pids)).toBe(POINTER);
+  });
+
+  // Leer los 4 MiB palabra a palabra para el juego unos 200 ms en QuickJS (#559).
+  test.each([true, false])('no lee la memoria palabra a palabra (en combate: %s)', (inBattle) => {
+    const view = ram({ inBattle });
+    const reads = vi.spyOn(DataView.prototype, 'getUint32');
+    findBattlePointer(game, view, pids);
+    const { length } = reads.mock.calls;
+    reads.mockRestore();
+    expect(length).toBeLessThan(10_000);
+  });
+
   describe('búsqueda recordada', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
@@ -352,7 +388,9 @@ describe('battleReader', () => {
   });
 
   test('un entrenador también se da, con su equipo entero', () => {
-    const r = battleReader(ctx(ram({ type: TYPE.trainer, enemies: [hoothoot, sentret], names: ['', 'NICO'] })), party(), [{ locate: battleVia(game, POINTER), source: 'engine' }]).read();
+    const r = battleReader(ctx(ram({ type: TYPE.trainer, enemies: [hoothoot, sentret], names: ['', 'NICO'] })), party(), [
+      { locate: battleVia(game, POINTER), source: 'engine' },
+    ]).read();
     expect(r).toMatchObject({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [{ species: 163 }, { species: 161 }] }] });
   });
 

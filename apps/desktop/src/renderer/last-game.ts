@@ -33,7 +33,10 @@ export class LastGameWatcher {
   private readonly sprites = new Map<string, Sprite | null>();
   private readonly subs: Disposable[];
 
-  constructor(channel: (id: string) => UiChannel<unknown>, private readonly camera: Pick<Camera, 'keep' | 'picture'>) {
+  constructor(
+    channel: (id: string) => UiChannel<unknown>,
+    private readonly camera: Pick<Camera, 'keep' | 'picture'>,
+  ) {
     const { place, team, free } = ON_COVER;
     const teams = channel(team.id);
     this.subs = [
@@ -58,7 +61,13 @@ export class LastGameWatcher {
 
   /** Lo que hay ahora, para la partida guardada en `at`. */
   at(at: number): LastGame {
-    const team = this.mons.map((m) => ({ name: m.nickname, egg: m.egg === true, hp: m.hp, maxHp: m.maxHp, sprite: this.sprites.get(spriteKey(lookOf(m))) ?? null }));
+    const team = this.mons.map((m) => ({
+      name: m.nickname,
+      egg: m.egg === true,
+      hp: m.hp,
+      maxHp: m.maxHp,
+      sprite: this.sprites.get(spriteKey(lookOf(m))) ?? null,
+    }));
     return { at, place: this.place, team, picture: this.camera.picture() };
   }
 

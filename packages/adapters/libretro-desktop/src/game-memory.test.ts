@@ -4,7 +4,13 @@ import { type GameMemory, MappedMemory, type MappedAccess } from './game-memory'
 const REGION = { name: 'main', base: 0x0010_0000, size: 0x3ff0_0000 };
 
 /** Un juego que solo usa dos zonas de 16 bytes, en 0x08000000 y 0x08001000. El estado del núcleo es la memoria entera. */
-function fake({ frozen = NaN, outside }: { /** Una dirección que se lee, pero en la que el núcleo no deja escribir. */ frozen?: number; /** La zona que no va en sus estados. */ outside?: number } = {}) {
+function fake({
+  frozen = NaN,
+  outside,
+}: {
+  /** Una dirección que se lee, pero en la que el núcleo no deja escribir. */ frozen?: number;
+  /** La zona que no va en sus estados. */ outside?: number;
+} = {}) {
   const asked: number[][] = [];
   const zones = [0x0800_0000, 0x0800_1000].map((address) => ({ address, bytes: Uint8Array.from({ length: 16 }, (_, i) => i) }));
   const at = (address: number, length: number) => {
@@ -82,11 +88,13 @@ test('el código se escribe en todos sus trozos o en ninguno', () => {
 test('si el emulador falla a medias, el código queda como estaba, también con trozos que se pisan', () => {
   const { memory, all } = fake({ frozen: 0x0800_1000 });
   const before = all();
-  expect(memory.writeCode([
-    { address: 0x0800_0000, bytes: Uint8Array.of(0xa1, 0xa2) },
-    { address: 0x0800_0001, bytes: Uint8Array.of(0xa3) },
-    { address: 0x0800_1000, bytes: Uint8Array.of(0xb1) },
-  ])).toBe(false);
+  expect(
+    memory.writeCode([
+      { address: 0x0800_0000, bytes: Uint8Array.of(0xa1, 0xa2) },
+      { address: 0x0800_0001, bytes: Uint8Array.of(0xa3) },
+      { address: 0x0800_1000, bytes: Uint8Array.of(0xb1) },
+    ]),
+  ).toBe(false);
   expect(all()).toEqual(before);
 });
 
@@ -120,5 +128,8 @@ test('volver atrás deshace también lo que un estado del núcleo no guarda, sal
 });
 
 test('dice qué zonas usa el juego ahora', () => {
-  expect(fake().memory.zones()).toEqual([{ address: 0x0800_0000, length: 16 }, { address: 0x0800_1000, length: 16 }]);
+  expect(fake().memory.zones()).toEqual([
+    { address: 0x0800_0000, length: 16 },
+    { address: 0x0800_1000, length: 16 },
+  ]);
 });

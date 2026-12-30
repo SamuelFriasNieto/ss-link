@@ -60,7 +60,20 @@ export type FromWindow =
   | RoomToEngine;
 
 /** Las órdenes que el motor acepta por el canal de la ventana. El `Record` obliga a apuntar aquí cada orden nueva de `FromWindow`. */
-const windowOrders: Record<FromWindow['t'], true> = { input: true, refresh: true, 'frame-ack': true, playback: true, state: true, repair: true, clock: true, wide: true, drive: true, plugin: true, room: true, net: true };
+const windowOrders: Record<FromWindow['t'], true> = {
+  input: true,
+  refresh: true,
+  'frame-ack': true,
+  playback: true,
+  state: true,
+  repair: true,
+  clock: true,
+  wide: true,
+  drive: true,
+  plugin: true,
+  room: true,
+  net: true,
+};
 export const WINDOW_ORDERS: ReadonlySet<string> = new Set(Object.keys(windowOrders));
 
 export type ToEngine = FromMain | FromWindow;

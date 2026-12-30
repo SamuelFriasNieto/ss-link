@@ -33,8 +33,15 @@ export function playerScreens({ base, code }: Overlay): ScreenPatch[] | null {
   const screen = findAlternative(finder, [{ print: '6839 2008 4208 d030 2400 1c3d 1c20', reads: 0 }]);
   if (!a || !b || !c || !record || !screen || !(a.at < b.at && b.at < c.at && c.at < record.at && record.at < screen.at)) return null;
   const half = (at: number) => code[at - base] | (code[at - base + 1] << 8);
-  for (const { at, reads: { epilogue } } of [a, b]) {
-    if (epilogue && (!inRam(finder.callAt(at + epilogue.call) ?? 0) || half(at + epilogue.call + 4) !== 0x2000 || half(at + epilogue.call + 6) !== epilogue.pop)) return null;
+  for (const {
+    at,
+    reads: { epilogue },
+  } of [a, b]) {
+    if (
+      epilogue &&
+      (!inRam(finder.callAt(at + epilogue.call) ?? 0) || half(at + epilogue.call + 4) !== 0x2000 || half(at + epilogue.call + 6) !== epilogue.pop)
+    )
+      return null;
   }
   if (c.reads.call && !inRam(finder.callAt(c.at + c.reads.enter) ?? 0)) return null;
   const branch = (at: number, to: number) => {
@@ -45,7 +52,8 @@ export function playerScreens({ base, code }: Overlay): ScreenPatch[] | null {
   const exit = branch(screen.at, c.at + c.reads.exit);
   if (!enter || !exit) return null;
   const patch = (address: number, ...words: number[]): ScreenPatch => ({
-    address, bytes: new Uint8Array(Uint16Array.from(words).buffer),
+    address,
+    bytes: new Uint8Array(Uint16Array.from(words).buffer),
     original: code.slice(address - base, address - base + words.length * 2),
   });
   const nop = 0x46c0;

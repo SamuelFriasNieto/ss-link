@@ -1,5 +1,4 @@
-import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
-import { systems } from '../systems';
+import { plugins as allPlugins } from '../../apps/desktop/src/plugins';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
 // captura imprime lo que lee el motor (mapa, casilla, equipo, combate y objetos del mapa), para comprobar una versión sin abrir la app.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2] [--leer=0x005E9E90:4]
@@ -11,7 +10,19 @@ import { systems } from '../systems';
 // Un paso `until` juega hasta llegar a un punto (docs/herramientas.md, «Esperar en vez de contar fotogramas»).
 // Nunca le pases tu .sav original: usa una copia.
 import { openEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, isUnavailable, MEMORY, type MemoryPart, PortRegistry, ROM, startSession, systemFor, WIDE_VIEW, type Session, type VideoFrame } from '@ss-link/core';
+import {
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  type MemoryPart,
+  PortRegistry,
+  ROM,
+  startSession,
+  systemFor,
+  WIDE_VIEW,
+  type Session,
+  type VideoFrame,
+} from '@ss-link/core';
 import { GAME_TEXT, INSTANT_TEXT, MAP_ITEMS } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,12 +48,14 @@ const resolution = Number(process.argv.find((a) => a.startsWith('--resolucion=')
 const watched = process.argv.filter((a) => a.startsWith('--leer=')).map((a) => parseWatch(a.slice('--leer='.length)));
 const wide = process.argv.includes('--panoramica') ? 16 / 9 : null;
 if (!planPath || !Number.isInteger(resolution) || resolution < 1) {
-  console.error('Uso: pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2] [--leer=0x005E9E90:4]');
+  console.error(
+    'Uso: pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2] [--leer=0x005E9E90:4]',
+  );
   process.exit(1);
 }
 
 const root = resolve(__dirname, '..', '..');
-const plugins = { ...appPlugins, systems, features: [] };
+const plugins = { ...allPlugins, features: [] };
 const system = systemFor(romPath, plugins);
 if (!system) throw new Error(`Ningún sistema reconoce ${romPath}`);
 const touch = system.screens.find((s) => s.touch);
@@ -68,7 +81,8 @@ async function main() {
   emu.onVideo((f) => (frame = { ...f, rgba: f.rgba.slice() }));
   emu.load(null, romPath);
   const start = () => {
-    if (emu.resolution !== resolution) throw new Error(`No se puede dibujar a ${resolution}×: ni este equipo ni el núcleo de esta consola dan más de ${emu.resolution}×`);
+    if (emu.resolution !== resolution)
+      throw new Error(`No se puede dibujar a ${resolution}×: ni este equipo ni el núcleo de esta consola dan más de ${emu.resolution}×`);
     if (saved && !emu.writeSaveRam(saved) && system !== ndsSystem) throw new Error('El emulador no aceptó la partida');
     const ports = new PortRegistry();
     ports.set(MEMORY, emu);

@@ -15,10 +15,15 @@ function open({ rom = fakeRom(), game = new FakeGame(), code = 'EK2A' }: { rom?:
   const active = gen6Engine.activate({ locale: 'es', rom: identity, match, capabilities, ports, events, memory: () => null }, match);
   let frame = 0;
   return {
-    game, rom: rom!, capabilities, dispose: () => active.dispose(),
+    game,
+    rom: rom!,
+    capabilities,
+    dispose: () => active.dispose(),
     text: capabilities.get(GAME_TEXT) as GameText,
     sprites: capabilities.get(SPRITES) as SpriteReader,
-    frames: (n: number) => { for (let i = 0; i < n; i++) events.emit('frame', ++frame); },
+    frames: (n: number) => {
+      for (let i = 0; i < n; i++) events.emit('frame', ++frame);
+    },
   };
 }
 /** Lo que haya contestado ya, o «esperando». */
@@ -161,7 +166,8 @@ describe('los iconos', () => {
 describe('lo que falte se dice', () => {
   test('sin poder leer la ROM, por qué', () => {
     const { capabilities } = open({ rom: null });
-    for (const key of [GAME_TEXT, SPRITES]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: expect.stringContaining('ROM') });
+    for (const key of [GAME_TEXT, SPRITES])
+      expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: expect.stringContaining('ROM') });
   });
 
   test('de una versión sin datos se ven los iconos; los nombres no, que no se sabe el idioma', () => {

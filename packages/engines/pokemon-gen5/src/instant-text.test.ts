@@ -114,7 +114,11 @@ test('en otra versión, la tarea del texto se encuentra en su sitio', () => {
 
 test('en japonés, los dos trozos están más cerca y detrás del primero va otra cosa', () => {
   const count = [...COUNT.slice(0, 6), 0x2600, 0x2c00];
-  expect(findText(arm9([COUNT_AT, count], [COUNT_AT + 0x8a, WAIT]))).toMatchObject([{ address: FAST_COUNT }, { address: NORMAL_COUNT }, { address: BASE + COUNT_AT + 0x8a + 12 }]);
+  expect(findText(arm9([COUNT_AT, count], [COUNT_AT + 0x8a, WAIT]))).toMatchObject([
+    { address: FAST_COUNT },
+    { address: NORMAL_COUNT },
+    { address: BASE + COUNT_AT + 0x8a + 12 },
+  ]);
 });
 
 test('dos trozos lejos, o al revés, no son de la misma función', () => {

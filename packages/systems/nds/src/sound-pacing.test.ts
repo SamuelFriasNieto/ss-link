@@ -56,7 +56,10 @@ function form(
     beat: { code: beat.slice(0, 5), send: beat.indexOf(SEND) },
     bits,
     beforeSquare,
-    ...(direct && { direct: { head: directWords.slice(0, 4), words: 32, hash: fingerprint(directWords, [30, 31]) }, retune: { head: retuneWords.slice(0, 4), words: 16, hash: fingerprint(retuneWords, []) } }),
+    ...(direct && {
+      direct: { head: directWords.slice(0, 4), words: 32, hash: fingerprint(directWords, [30, 31]) },
+      retune: { head: retuneWords.slice(0, 4), words: 16, hash: fingerprint(retuneWords, []) },
+    }),
   };
   /** Quien pide el tono de un canal y le quita los dos últimos bits si es de onda cuadrada. */
   const toneCallWords = (channelIn: ChannelRegister) => [call(TONE_CALL_AT, TIMER_AT), LOAD_TYPE[channelIn], 0xe3510001, bits, 0x00000001];
@@ -75,7 +78,11 @@ function form(
   return { known, driver, timerWords, beatWords: beat, toneCallWords, timerSize: timer.words, squareSize: square.words };
 }
 type Form = ReturnType<typeof form>;
-const directWords = [...Array.from({ length: 30 }, (_, i) => (0xe0600000 + i * 0x3007) >>> 0), call(DIRECT_AT + 120, PCM_AT), branch(0xea000000, DIRECT_AT + 124, DIRECT_END)];
+const directWords = [
+  ...Array.from({ length: 30 }, (_, i) => (0xe0600000 + i * 0x3007) >>> 0),
+  call(DIRECT_AT + 120, PCM_AT),
+  branch(0xea000000, DIRECT_AT + 124, DIRECT_END),
+];
 const retuneWords = [...Array.from({ length: 15 }, (_, i) => (0xe0c00000 + i * 0x5003) >>> 0), branch(0xea000000, RETUNE_AT + 60, DIRECT_END)];
 const startWords = [LOADED_AT + BEAT_AT, 0xaa8, ALARM];
 
@@ -98,7 +105,11 @@ const LATEST = form(
   { beat: [0xe59f000c, 0xe59fc00c, 0xe3a01001, 0xe3a02000, 0xe12fff1c, QUEUE, SEND], bits: 0x059f10c4, beforeSquare: [0xe58d1004, 0xe5981044, 0xe1a03443] },
   true,
 );
-const FORMS: [string, Form][] = [['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER], ['Blanco y Negro', LATEST]];
+const FORMS: [string, Form][] = [
+  ['HeartGold, SoulSilver y Platino', LATER],
+  ['Diamante', EARLIER],
+  ['Blanco y Negro', LATEST],
+];
 const { known, driver: DRIVER, timerWords, beatWords } = LATER;
 
 function romWith(blocks: [number, number[]][]): Uint8Array {
@@ -126,7 +137,8 @@ function patched(f: Form, factor: number | null, channelIn: ChannelRegister = 5)
   }
   const cpu: Cpu = {
     r: new Uint32Array(16),
-    load: (a) => (a >>> 24 === 2 ? (ram.get(a & 0x3fffff) ?? 0) : a >= LOADED_AT && a < LOADED_AT + PROGRAM_SIZE ? code.getUint32(a - LOADED_AT, true) : (ram.get(a) ?? 0)),
+    load: (a) =>
+      a >>> 24 === 2 ? (ram.get(a & 0x3fffff) ?? 0) : a >= LOADED_AT && a < LOADED_AT + PROGRAM_SIZE ? code.getUint32(a - LOADED_AT, true) : (ram.get(a) ?? 0),
     store: (a, v) => void ram.set(a, v),
     calls: new Map(),
   };
@@ -141,7 +153,7 @@ function expected(timer: number, pitch: number, factor = 1): number {
   const octave = Math.floor(-pitch / 768);
   const p = -pitch - octave * 768;
   const exact = (BigInt(pitchTable(p) + 0x10000) * BigInt(timer) * BigInt(Math.round(factor * 256))) << 40n;
-  const value = Number((exact >> BigInt(64 - Math.max(-40, Math.min(40, octave)))) );
+  const value = Number(exact >> BigInt(64 - Math.max(-40, Math.min(40, octave))));
   return Math.min(0xffff, Math.max(0x10, value));
 }
 
@@ -188,8 +200,13 @@ describe.each(FORMS)('soundPacing: el tono de cada nota (%s)', (_form, f) => {
 });
 
 describe('soundPacing: el canal en otro registro (Platino, #182)', () => {
-  test.each([[PCM, 1], [NOISE, 1], [SQUARE, 1 / 4]])('un canal de tipo %i, a su ritmo', (type, part) => {
-    for (const factor of [1, 2.5, 4]) for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(LATER, t, p, factor, type, 4), `${t} ${p}`).toBe(expected(t, p, factor * part));
+  test.each([
+    [PCM, 1],
+    [NOISE, 1],
+    [SQUARE, 1 / 4],
+  ])('un canal de tipo %i, a su ritmo', (type, part) => {
+    for (const factor of [1, 2.5, 4])
+      for (const t of TIMERS) for (const p of PITCHES) expect(calcTimer(LATER, t, p, factor, type, 4), `${t} ${p}`).toBe(expected(t, p, factor * part));
   });
 
   test('en cualquier otro registro, no hace nada', () => {
@@ -220,7 +237,14 @@ describe.each(FORMS)('soundPacing: las ondas cuadradas (%s)', (_form, f) => {
     const chip = (o: number) => (ram.get(0x04000490 + o) ?? 0) >>> 0;
     const source = chip(4);
     const bytes = Array.from({ length: 32 }, (_, i) => ((cpu.load(((source + i) & ~3) >>> 0) >>> (((source + i) & 3) * 8)) << 24) >> 24);
-    return { control: chip(0), timer: chip(8) & 0xffff, loopStart: chip(8) >>> 16, loopWords: chip(12), bytes, asked: [ram.get(CHANNELS + 12)! >>> 8 & 0xff, ram.get(CHANNELS + 0x1c)! >>> 8 & 0xff] };
+    return {
+      control: chip(0),
+      timer: chip(8) & 0xffff,
+      loopStart: chip(8) >>> 16,
+      loopWords: chip(12),
+      bytes,
+      asked: [(ram.get(CHANNELS + 12)! >>> 8) & 0xff, (ram.get(CHANNELS + 0x1c)! >>> 8) & 0xff],
+    };
   }
 
   test.each([0, 1, 2, 3, 4, 5, 6])('la de ciclo %i se dibuja entera: la parte baja y después la alta, como la hace el chip', (duty) => {
@@ -285,10 +309,19 @@ describe.each(FORMS)('soundPacing: el compás (%s)', (_form, f) => {
 // Los gritos de Blanco y Negro (#380): el juego los pone en un canal con su temporizador ya calculado.
 describe('soundPacing: las muestras que el juego pone a mano', () => {
   /** Da la orden de tocar una muestra, y devuelve con qué se llama a la función que la pone en el canal. */
-  function play(factor: number | null, timer: number, { channel = 15, data = 0x02140540, length = 0x16ef, volume = 0x78, shift = 1, loopStart = 0x1234, pan = 0x40, loop = 2, format = 1 } = {}) {
+  function play(
+    factor: number | null,
+    timer: number,
+    { channel = 15, data = 0x02140540, length = 0x16ef, volume = 0x78, shift = 1, loopStart = 0x1234, pan = 0x40, loop = 2, format = 1 } = {},
+  ) {
     const { cpu, ram } = patched(LATEST, factor);
     const stack = 0x0380fe00;
-    [(channel | (timer << 16)) >>> 0, data, (length | (shift << 22) | (volume << 24)) >>> 0, (loopStart | (pan << 16) | (format << 24) | (loop << 26)) >>> 0].forEach((v, i) => ram.set(stack + 0x24 + i * 4, v));
+    [
+      (channel | (timer << 16)) >>> 0,
+      data,
+      (length | (shift << 22) | (volume << 24)) >>> 0,
+      (loopStart | (pan << 16) | (format << 24) | (loop << 26)) >>> 0,
+    ].forEach((v, i) => ram.set(stack + 0x24 + i * 4, v));
     cpu.r[13] = stack;
     [cpu.r[4], cpu.r[10]] = [0x44, 0xaa]; // lo que el gestor de órdenes guarda de una a otra
     let got: number[] = [];
@@ -304,7 +337,14 @@ describe('soundPacing: las muestras que el juego pone a mano', () => {
     return { timer: time, rest: { channel: ch, data: from, format: fmt, loop: rep, loopStart: start, length: len, volume: vol, shift: div, pan: side } };
   }
 
-  test.each([[null, 1523], [1, 1523], [0.5, 761], [2.5, 3807], [4, 6092], [5, 7615]])('con ritmo %s, un grito de 11 kHz va con el temporizador %i', (factor, timer) => {
+  test.each([
+    [null, 1523],
+    [1, 1523],
+    [0.5, 761],
+    [2.5, 3807],
+    [4, 6092],
+    [5, 7615],
+  ])('con ritmo %s, un grito de 11 kHz va con el temporizador %i', (factor, timer) => {
     expect(play(factor, 1523).timer).toBe(timer);
   });
 
@@ -331,12 +371,20 @@ describe('soundPacing: las muestras que el juego pone a mano', () => {
     cpu.calls.set(LOADED_AT + DIRECT_END, (r) => void (r[14] = 0xfffffffc));
     runArm(cpu, LOADED_AT + RETUNE_AT);
     expect([cpu.r[4], cpu.r[10], cpu.r[13]]).toEqual([0x44, 0xaa, stack]);
-    return Array.from({ length: 32 }, (_, i) => (ram.get(0x04000408 + i * 16)! >>> 0));
+    return Array.from({ length: 32 }, (_, i) => ram.get(0x04000408 + i * 16)! >>> 0);
   }
-  const chip = (changed: number[], timer: number) => Array.from({ length: 32 }, (_, i) => (changed.includes(i) ? (0xabcd0000 | ((0x10000 - timer) & 0xffff)) >>> 0 : 0xabcd1111));
+  const chip = (changed: number[], timer: number) =>
+    Array.from({ length: 32 }, (_, i) => (changed.includes(i) ? (0xabcd0000 | ((0x10000 - timer) & 0xffff)) >>> 0 : 0xabcd1111));
 
   // En combate, el juego ajusta el tono del grito cuando ya suena.
-  test.each([[null, 1047], [1, 1047], [0.5, 523], [2.5, 2617], [4, 4188], [5, 5235]])('con ritmo %s, al cambiar de tono un grito que ya suena va con el temporizador %i', (factor, timer) => {
+  test.each([
+    [null, 1047],
+    [1, 1047],
+    [0.5, 523],
+    [2.5, 2617],
+    [4, 4188],
+    [5, 5235],
+  ])('con ritmo %s, al cambiar de tono un grito que ya suena va con el temporizador %i', (factor, timer) => {
     expect(retune(factor, 0x8000, 0x417)).toEqual(chip([15], timer));
   });
 
@@ -350,7 +398,10 @@ describe('soundPacing: las muestras que el juego pone a mano', () => {
     expect(retune(5, 0x8000, 0x4000)).toEqual(chip([15], 0xffff));
   });
 
-  test.each([['de poner la muestra', DIRECT_AT + 40], ['de cambiar su tono', RETUNE_AT + 40]])('si no se reconoce la orden %s, no se toca ninguna de las dos y el resto del sonido se frena igual', (_name, at) => {
+  test.each([
+    ['de poner la muestra', DIRECT_AT + 40],
+    ['de cambiar su tono', RETUNE_AT + 40],
+  ])('si no se reconoce la orden %s, no se toca ninguna de las dos y el resto del sonido se frena igual', (_name, at) => {
     const changed = [...LATEST.driver, [at, [0]] as [number, number[]]];
     const patches = soundPacing(romWith(changed), [LATEST.known])!.patches;
     const all = soundPacing(romWith(LATEST.driver), [LATEST.known])!.patches;
@@ -358,7 +409,10 @@ describe('soundPacing: las muestras que el juego pone a mano', () => {
     expect(patches).toHaveLength(all.length - 2);
   });
 
-  test.each([['HeartGold, SoulSilver y Platino', LATER], ['Diamante', EARLIER]])('en %s no se toca: ahí los gritos ya van a su ritmo', (_form, f) => {
+  test.each([
+    ['HeartGold, SoulSilver y Platino', LATER],
+    ['Diamante', EARLIER],
+  ])('en %s no se toca: ahí los gritos ya van a su ritmo', (_form, f) => {
     const touched = soundPacing(romWith(f.driver), [f.known])!.patches.map((p) => p.offset - ARM7_AT);
     expect(touched).not.toContain(DIRECT_AT);
     expect(touched).not.toContain(RETUNE_AT);
@@ -378,9 +432,18 @@ describe('soundPacing: solo toca lo que reconoce', () => {
       [TONE_CALL_AT + 16, 1],
       [PSG_AT, f.squareSize],
       [PSG_CALL_AT + 12, 1],
-      ...(f.known.direct ? [[DIRECT_AT, 30], [RETUNE_AT, 15]] : []),
+      ...(f.known.direct
+        ? [
+            [DIRECT_AT, 30],
+            [RETUNE_AT, 15],
+          ]
+        : []),
     ];
-    for (const i of changed) expect(places.some(([at, words]) => i >= at && i < at + words * 4), i.toString(16)).toBe(true);
+    for (const i of changed)
+      expect(
+        places.some(([at, words]) => i >= at && i < at + words * 4),
+        i.toString(16),
+      ).toBe(true);
   });
 
   test('no cambia la ROM que se le pasa', () => {
@@ -409,7 +472,10 @@ describe('soundPacing: solo toca lo que reconoce', () => {
     ['con los datos de los canales en otro orden', [...DRIVER, [PSG_AT + 40 * 4, [CHANNELS + 0x18]]]],
     ['con la función del tono cambiada por dentro', [...DRIVER, [TIMER_AT, other(40)]]],
     // El ARM7 se carga por bloques: aquí, el aviso dice que el programa empieza tan arriba que el tono caería fuera.
-    ['con las dos funciones en bloques distintos', [...DRIVER, [BEAT_AT, [...beatWords.slice(0, 5), LOADED_AT - BEAT_AT + SEND_AT, QUEUE]], [START_AT, [LOADED_AT, 0xaa8, ALARM]]]],
+    [
+      'con las dos funciones en bloques distintos',
+      [...DRIVER, [BEAT_AT, [...beatWords.slice(0, 5), LOADED_AT - BEAT_AT + SEND_AT, QUEUE]], [START_AT, [LOADED_AT, 0xaa8, ALARM]]],
+    ],
     ['con la función del tono repetida', [...DRIVER, [0x600, timerWords]]],
     ['con dos compases posibles', [...DRIVER, [0x540, beatWords], [0x580, [LOADED_AT + 0x540, 0xaa8, ALARM]]]],
     ['con una alarma fuera de la memoria del sonido', [...DRIVER, [START_AT, [LOADED_AT + BEAT_AT, 0xaa8, 0x1234]]]],

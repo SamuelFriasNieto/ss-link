@@ -7,7 +7,17 @@ import type { Settings } from './settings';
 const toggled = (list: readonly string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
 /** `columnOver`: en una ventana pequeña, la columna se abre y se cierra con su icono, y aquí no hay nada que elegir de ella entera. */
-export function LayoutTab({ settings: s, locale, columnOver, onChange }: { settings: Settings; locale: Locale; columnOver?: boolean; onChange(patch: Partial<Settings>): void }) {
+export function LayoutTab({
+  settings: s,
+  locale,
+  columnOver,
+  onChange,
+}: {
+  settings: Settings;
+  locale: Locale;
+  columnOver?: boolean;
+  onChange(patch: Partial<Settings>): void;
+}) {
   const t = texts[locale].look;
   const column = columnOver || s.column;
   const shown = (id: string) => !s.hiddenPanels.includes(id);

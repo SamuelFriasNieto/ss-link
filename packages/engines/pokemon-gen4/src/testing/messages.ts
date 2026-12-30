@@ -3,7 +3,8 @@ import { encodeText4 } from '@ss-link/family-pokemon';
 /** El salto de línea de los textos del juego. */
 const LINE_BREAK = 0xe000;
 /** Cada línea acaba con la marca de fin, que se cambia por el salto en todas menos la última. */
-const encode = (text: string) => text.split('\n').flatMap((line, i, all) => [...encodeText4(line)].map((c) => (c === 0xffff && i < all.length - 1 ? LINE_BREAK : c)));
+const encode = (text: string) =>
+  text.split('\n').flatMap((line, i, all) => [...encodeText4(line)].map((c) => (c === 0xffff && i < all.length - 1 ? LINE_BREAK : c)));
 
 /** Un archivo de mensajes de la 4.ª generación con esos textos, cifrado como lo hace el juego. */
 export function encodeMessages(texts: string[], seed: number): Uint8Array {

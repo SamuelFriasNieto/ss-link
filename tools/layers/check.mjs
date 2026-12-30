@@ -50,8 +50,7 @@ function specifiers(code) {
   return found.sort((a, b) => a.index - b.index).map((f) => f.spec);
 }
 
-const isPlatform = (s) =>
-  s.startsWith('node:') || builtinModules.includes(s.split('/')[0]) || PLATFORM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
+const isPlatform = (s) => s.startsWith('node:') || builtinModules.includes(s.split('/')[0]) || PLATFORM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
 const isDom = (s) => DOM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
 const packageName = (s) => s.split('/').slice(0, 2).join('/');
 /** `@ss-link/x/ui` (o algo dentro): la interfaz de un paquete, que es React. */

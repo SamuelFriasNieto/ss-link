@@ -9,7 +9,18 @@
 // estructura entera. Los Pokémon iguales de un entrenador comparten PID: quién está en el campo no se puede saber por él.
 import type { Game } from './game';
 import { isUnavailable, type MemoryView, type SessionContext, unavailable } from '@ss-link/core';
-import { type BattleReader, type BattleSide, decodeText4, PARTY_CAPACITY, type PartyMon, type PartyReader, readParty } from '@ss-link/family-pokemon';
+import {
+  addressesOf,
+  type BattleReader,
+  type BattleSide,
+  decodeText4,
+  findParties,
+  PARTY_CAPACITY,
+  type PartyMon,
+  type PartyReader,
+  readParty,
+  wordsOf,
+} from '@ss-link/family-pokemon';
 import { texts } from './texts';
 
 /**
@@ -75,7 +86,13 @@ function trainerName({ battleLayout }: BattleData, view: MemoryView, root: numbe
  * resto (el hueco en el campo, el nombre) se deja sin saber, sin tirar el combate. `before`: tu bando en la lectura
  * anterior, para el Pokémon que el juego tenga a medio descifrar. Solo el tuyo: los iguales de un rival comparten PID.
  */
-export function readBattle(data: BattleData, view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
+export function readBattle(
+  data: BattleData,
+  view: MemoryView,
+  root: number,
+  playerPids: ReadonlySet<number>,
+  before: readonly PartyMon[] = [],
+): BattleSides | null {
   const { battleLayout, battleContext, battlerData } = data;
   const type = view.u32(root + battleLayout.type) ?? 0;
   // Con `MULTI` cada combatiente tiene su equipo: el 0 y el 2 son tu lado (tú y tu pareja o un acompañante), y el 3, otro
@@ -144,23 +161,19 @@ export const battleVia =
  * primero) y después el primer puntero que la señala: los fijos van en memoria antes que los que se crean jugando.
  */
 export function findBattlePointer(data: BattleData, view: MemoryView, playerPids: ReadonlySet<number>): number | null {
-  const { raw, region } = view;
-  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-  const inRam = (p: number) => p >= region.base && p - region.base + 4 <= raw.byteLength;
-  const isPartyHeader = (p: number) => inRam(p) && dv.getUint32(p - region.base, true) === PARTY_CAPACITY;
-  // Puede haber más de una estructura con forma de combate (parámetros que también empiezan por punteros a los equipos):
-  // vale la primera a la que señala algún puntero, no simplemente la primera con la forma.
-  const pointerTo = (root: number): number | null => {
-    for (let off = 0; off + 4 <= raw.byteLength; off += 4) if (dv.getUint32(off, true) === root) return region.base + off;
-    return null;
-  };
-  for (let off = 0; off + 8 <= raw.byteLength; off += 4) {
-    // Filtro rápido: los dos punteros apuntan a algo que empieza como un equipo, antes de descifrar nada.
-    if (!isPartyHeader(dv.getUint32(off, true)) || !isPartyHeader(dv.getUint32(off + 4, true))) continue;
-    const candidate = region.base + off - data.battleLayout.player;
+  const memory = wordsOf(view);
+  const isPartyHeader = (p: number | null) => p !== null && view.u32(p) === PARTY_CAPACITY;
+  // El rival tiene siempre un equipo entero: se buscan esos, que son pocos, y quién los señala.
+  const slots = new Set(findParties(view).flatMap((party) => addressesOf(memory, party)));
+  for (const slot of [...slots].sort((a, b) => a - b)) {
+    // Filtro rápido: delante está el puntero a tu equipo (o al de tu pareja), que también empieza como uno.
+    if (!isPartyHeader(view.u32(slot - 4))) continue;
+    const candidate = slot - data.battleLayout.opponent;
     if (!readBattle(data, view, candidate, playerPids)) continue;
-    const found = pointerTo(candidate);
-    if (found !== null) return found;
+    // Puede haber más de una estructura con forma de combate (parámetros que también empiezan por punteros a los equipos):
+    // vale la primera a la que señala algún puntero, no simplemente la primera con la forma.
+    const pointer = memory.words.indexOf(candidate);
+    if (pointer !== -1) return memory.base + pointer * 4;
   }
   return null;
 }

@@ -72,7 +72,15 @@ test('en inglés, todo sale en inglés', () => {
   const s = open('en');
   s.hear({ percent: 0, reason: null, cap: { leader: 'Falkner', level: 13, limit: 13, offset: 0 } });
   expect(screen.getByRole('heading').textContent).toBe('Your team');
-  expect(Array.from(screen.getByLabelText<HTMLSelectElement>('Exp. Points for the rest of the team').options, (o) => o.textContent)).toEqual(['Off', '50%', '60%', '70%', '80%', '90%', '100%']);
+  expect(Array.from(screen.getByLabelText<HTMLSelectElement>('Exp. Points for the rest of the team').options, (o) => o.textContent)).toEqual([
+    'Off',
+    '50%',
+    '60%',
+    '70%',
+    '80%',
+    '90%',
+    '100%',
+  ]);
   expect(screen.getByRole('checkbox', { name: 'Level cap' })).toBeTruthy();
   expect(screen.getByLabelText('Offset')).toBeTruthy();
   expect(screen.getByText('Next leader: Falkner, Lv. 13 · Your cap: Lv. 13')).toBeTruthy();

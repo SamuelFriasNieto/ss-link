@@ -4,7 +4,7 @@ import type { AvInfo, CoreCallbacks } from '../../../../packages/adapters/libret
 import type { CoreOptions } from '../../../../packages/adapters/libretro-desktop/src/core-options';
 import type { MappedZone } from '../../../../packages/adapters/libretro-desktop/src/memory-map';
 import type { Locale } from '@ss-link/core';
-import { whyNot } from '../../../../packages/adapters/libretro-desktop/src/cannot-load';
+import { blocked, refusal } from '../../../../packages/adapters/libretro-desktop/src/cannot-load';
 import { native } from './globals';
 export type { AvInfo, CoreCallbacks };
 
@@ -13,43 +13,72 @@ export const FRAME = { frame: 'en Rust' } as unknown as ArrayBuffer;
 const picture = { slice: () => ({ buffer: FRAME }) } as unknown as Uint8ClampedArray<ArrayBuffer>;
 /** Los tests sí miran la imagen (vitest.ts). */
 export const pictures = { real: false };
-const no = () => { throw new Error('Esto no está en el prototipo del motor en Rust'); };
-/** La memoria que anuncia el núcleo (mGBA): `ptr` es el número del trozo, y Rust comprueba que lo pedido quepa. */
-export function readNative(ptr: number, len: number, at = 0): Uint8Array {
-  const bytes = native.zoneRead(ptr, at, len);
-  if (!bytes) throw new Error(`No hay ${len} bytes en ${at} del trozo ${ptr}`);
-  return bytes;
-}
-export function writeNative(ptr: number, bytes: Uint8Array, at = 0): void {
-  if (!native.zoneWrite(ptr, at, bytes)) throw new Error(`No caben ${bytes.length} bytes en ${at} del trozo ${ptr}`);
-}
+const no = () => {
+  throw new Error('Esto no está en el prototipo del motor en Rust');
+};
+const outside = () => {
+  throw new Error('Fuera de la memoria que anuncia el núcleo');
+};
+/** Aquí un puntero es el número de su trozo (`mapped`): la memoria no sale de Rust. */
+export const readNative = (zone: number, length: number, at = 0): Uint8Array => native.readZone(zone, at, length) ?? outside();
+export const writeNative = (zone: number, bytes: Uint8Array, at = 0): void => {
+  if (!native.writeZone(zone, at, bytes)) outside();
+};
 
 export class LibretroCore {
   /** Las funciones de nuestro Azahar, por su declaración en C. Las de otros núcleos no están. */
   readonly func = (declaration: string): ((...a: any[]) => any) => {
     const name = /(\w+)\(/.exec(declaration)?.[1] ?? '';
     const own: Record<string, (...a: any[]) => any> = {
-      sslink_read: (address, out) => { const b = native.gameRead(address, out.length); if (b) out.set(b); return !!b; },
+      sslink_read: (address, out) => {
+        const b = native.gameRead(address, out.length);
+        if (b) out.set(b);
+        return !!b;
+      },
       sslink_write: (address, bytes) => native.gameWrite(address, bytes),
-      sslink_regions: (out, max) => { const all = native.gameRegions(max); out.set(all); return all.length / 2; },
+      sslink_regions: (out, max) => {
+        const all = native.gameRegions(max);
+        out.set(all);
+        return all.length / 2;
+      },
       sslink_set_clock: (ms) => native.setClock(ms),
     };
     return own[name] ?? no;
   };
   private frames = 0;
-  get mapped(): MappedZone[] {
-    const all = native.zones();
-    return Array.from({ length: all.length / 2 }, (_, i) => ({ address: all[i * 2], length: all[i * 2 + 1], ptr: i, at: 0 }));
+  /** Como `mapped` en libretro.ts. Se pide una vez por fotograma: se lee cientos de veces por segundo, y casi nunca cambia. */
+  private zones: MappedZone[] | null = null;
+  get mapped(): readonly MappedZone[] {
+    if (!this.zones) {
+      const all = native.zones();
+      this.zones = Array.from({ length: all.length / 2 }, (_, i) => ({ address: all[i * 2], length: all[i * 2 + 1], ptr: i, at: 0 }));
+    }
+    return this.zones;
   }
   private readonly info: { name: string; version: string; needFullpath: boolean };
-  constructor(dll: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks, options?: CoreOptions) {
+  constructor(
+    dll: string,
+    dirs: { system: string; save: string },
+    private readonly cb: CoreCallbacks,
+    options?: CoreOptions,
+    _hardware?: unknown, // OpenGL: aquí no está
+    locale: Locale = 'es',
+  ) {
     const chosen = (options as unknown as { chosen: Record<string, string> } | undefined)?.chosen ?? {};
-    this.info = JSON.parse(native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat()));
+    let info: string;
+    try {
+      info = native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat());
+    } catch (err) {
+      throw blocked(dll, err, locale);
+    }
+    this.info = JSON.parse(info);
   }
-  systemInfo() { return this.info; }
+  systemInfo() {
+    return this.info;
+  }
   loadGame(path: string, data?: Uint8Array, locale: Locale = 'es'): AvInfo {
     const av = native.load(path, data ?? null);
-    if (!av) throw new Error(whyNot(path, native.message() ?? null, locale));
+    if (!av) throw refusal(path, native.message() ?? null, locale);
     const [fps, sampleRate, width, height] = av;
     return { fps, sampleRate, width, height };
   }
@@ -60,15 +89,28 @@ export class LibretroCore {
     for (let id = 0; id < 12; id++) buttons |= input(0, 1, 0, id) << id;
     native.input(buttons, input(0, 6, 0, 0), input(0, 6, 0, 1), input(0, 6, 0, 2), input(0, 5, 0, 0), input(0, 5, 0, 1));
     const size = native.run(draw);
+    this.zones = null;
     const samples = native.audio();
     if (samples) this.cb.audio(samples);
     if (size) this.cb.video(pictures.real ? new Uint8ClampedArray(native.frame().buffer as ArrayBuffer) : picture, size[0], size[1]);
   }
-  memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null { return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null; }
-  writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean { return native.writeMemory(id, data, offset); }
-  serialize(): Uint8Array | null { return native.serialize() ?? null; }
-  unserialize(data: Uint8Array): boolean { return native.unserialize(data); }
-  unload(): void { native.unload(); }
+  memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null {
+    return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null;
+  }
+  writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean {
+    return native.writeMemory(id, data, offset);
+  }
+  serialize(): Uint8Array | null {
+    return native.serialize() ?? null;
+  }
+  unserialize(data: Uint8Array): boolean {
+    this.zones = null;
+    return native.unserialize(data);
+  }
+  unload(): void {
+    this.zones = null;
+    native.unload();
+  }
 }
 
 /** Con SS_PROBE: lo que mira azahar.test.ts de la memoria, la hora y los estados, con el anfitrión de Rust. */
@@ -94,5 +136,18 @@ function probe() {
   const loadMs = native.now() - t;
   t = native.now();
   for (let i = 0; i < 20000; i++) native.gameRead(at, 16);
-  native.log('PRUEBA 3DS ' + JSON.stringify({ zonas: zones.length / 2, nadaEnCero: native.gameRead(0, 16) === undefined, escribe: written, hora: clockSet, estadoMB: state && state.length / 1e6, vuelve: back, saveMs, loadMs, lecturaUs: (native.now() - t) / 20 }));
+  native.log(
+    'PRUEBA 3DS ' +
+      JSON.stringify({
+        zonas: zones.length / 2,
+        nadaEnCero: native.gameRead(0, 16) === undefined,
+        escribe: written,
+        hora: clockSet,
+        estadoMB: state && state.length / 1e6,
+        vuelve: back,
+        saveMs,
+        loadMs,
+        lecturaUs: (native.now() - t) / 20,
+      }),
+  );
 }

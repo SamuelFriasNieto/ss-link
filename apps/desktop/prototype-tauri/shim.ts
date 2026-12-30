@@ -6,8 +6,17 @@ import type { RomRow, SslinkApi } from '../src/preload/preload';
 import { pipe } from './pipe';
 import { decode, encode } from './wire';
 
-interface Hello { port: number; token: string; worker: boolean }
-declare const window: Window & { __ENGINE__?: Hello; __MAIN__?: Hello; sslink: SslinkApi; /** La app de Android (MainActivity.kt). */ sslinkAndroid?: { leave(): void; open(url: string): void } };
+interface Hello {
+  port: number;
+  token: string;
+  worker: boolean;
+}
+declare const window: Window & {
+  __ENGINE__?: Hello;
+  __MAIN__?: Hello;
+  sslink: SslinkApi;
+  /** La app de Android (MainActivity.kt). */ sslinkAndroid?: { leave(): void; open(url: string): void };
+};
 const address = ({ port, token }: Hello) => `ws://127.0.0.1:${port}/${token}`;
 
 /** Une la ventana con un motor: le llega el puerto como en Electron. */
@@ -22,11 +31,19 @@ async function connect(hello: Hello): Promise<void> {
   window.postMessage('engine-port', '*', [port2]);
 }
 
-interface Question { id: number; message: string; detail?: string; buttons: string[]; cancelId: number; defaultId: number }
+interface Question {
+  id: number;
+  message: string;
+  detail?: string;
+  buttons: string[];
+  cancelId: number;
+  defaultId: number;
+}
 /** Una pregunta del proceso principal: allí las del sistema no dejan poner tantos botones. */
 function ask({ id, message, detail, buttons, cancelId, defaultId }: Question): Promise<[number, number]> {
   const box = document.createElement('dialog');
-  box.style.cssText = 'max-width: 30rem; padding: 1.25rem; border: 1px solid var(--line, #444); border-radius: 12px; background: var(--panel, #1d2026); color: inherit; font: inherit;';
+  box.style.cssText =
+    'max-width: 30rem; padding: 1.25rem; border: 1px solid var(--line, #444); border-radius: 12px; background: var(--panel, #1d2026); color: inherit; font: inherit;';
   const put = (tag: string, text: string) => Object.assign(document.createElement(tag), { textContent: text });
   box.append(put('p', message), ...(detail ? [put('p', detail)] : []));
   const list = document.createElement('div');
@@ -54,10 +71,11 @@ async function app(hello: Hello): Promise<void> {
   const send = (channel: string, ...args: unknown[]) => socket.send(encode({ channel, args }));
   const waiting = new Map<number, { ok(value: unknown): void; fail(err: Error): void }>();
   let last = 0;
-  const invoke = <T>(channel: string, ...args: unknown[]) => new Promise<T>((ok, fail) => {
-    waiting.set(++last, { ok: ok as (value: unknown) => void, fail });
-    socket.send(encode({ id: last, channel, args }));
-  });
+  const invoke = <T>(channel: string, ...args: unknown[]) =>
+    new Promise<T>((ok, fail) => {
+      waiting.set(++last, { ok: ok as (value: unknown) => void, fail });
+      socket.send(encode({ id: last, channel, args }));
+    });
   /** Lo que llega antes de que la ventana lo escuche la espera. */
   const early = new Map<string, unknown[]>();
   const heard = new Map<string, (arg: never) => void>();
@@ -113,7 +131,14 @@ function alone(engine: Hello): void {
   const nothing = async () => {};
   const only: RomRow = { id: 'prototipo', path: 'prototipo', name: 'Prototipo', game: 'prototipo', savedAt: null, missing: false, verified: true };
   window.sslink = {
-    library: { cover: async () => null, catalog: async () => ({ games: [], entries: [only] }), preview: async () => null, accept: async () => null, remove: nothing, path: async (id) => id },
+    library: {
+      cover: async () => null,
+      catalog: async () => ({ games: [], entries: [only] }),
+      preview: async () => null,
+      accept: async () => null,
+      remove: nothing,
+      path: async (id) => id,
+    },
     language: { choice: 'es', locale: 'es' },
     setLanguage: async () => window.sslink.language,
     changeGame: async () => location.reload(),

@@ -150,15 +150,22 @@ describe('la tabla de juegos dice «comprobado» justo donde hay datos de esa ve
     white: ['White', 'Blanco'],
     x: ['X', 'X'],
     y: ['Y', 'Y'],
+    emerald: ['Emerald', 'Esmeralda'],
   };
   const COLUMNS = ['en', 'es', 'other'];
   const engines = join(ROOT, 'packages/engines');
   const versions = readdirSync(engines).flatMap((engine) => {
     const folder = join(engines, engine, 'versions');
-    return existsSync(folder) ? readdirSync(folder).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(folder, f), 'utf8'))) : [];
+    return existsSync(folder)
+      ? readdirSync(folder)
+          .filter((f) => f.endsWith('.json'))
+          .map((f) => JSON.parse(readFileSync(join(folder, f), 'utf8')))
+      : [];
   });
   // Un cartucho de 3DS lleva todos los idiomas, y sus datos no dicen ninguno.
-  const tested = versions.flatMap(({ gameId, language }) => (language ? [COLUMNS.includes(language) ? language : 'other'] : COLUMNS).map((column) => `${gameId} ${column}`));
+  const tested = versions.flatMap(({ gameId, language }) =>
+    (language ? [COLUMNS.includes(language) ? language : 'other'] : COLUMNS).map((column) => `${gameId} ${column}`),
+  );
 
   test.each(DOCS.filter((d) => d.id === 'games'))('$source', (doc) => {
     expect(versions.length).toBeGreaterThan(10);

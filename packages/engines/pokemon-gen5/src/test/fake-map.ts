@@ -19,7 +19,16 @@ const MANAGER = 0x02252130;
 const ACTORS = 0x02252200;
 const TASKS = 0x02260000;
 const STACK = 0x027e3000;
-export const CODE = { create: 0x0216ce10, remove: 0x0216cedc, mount: 0x021acaf8, draw: 0x021acf98, place: 0x021acc70, drop: 0x021ac114, talk: 0x02158728, heal: 0x0201ba50 };
+export const CODE = {
+  create: 0x0216ce10,
+  remove: 0x0216cedc,
+  mount: 0x021acaf8,
+  draw: 0x021acf98,
+  place: 0x021acc70,
+  drop: 0x021ac114,
+  talk: 0x02158728,
+  heal: 0x0201ba50,
+};
 const SCRIPT = 0x0215889c;
 const EVENT = 0x02290000;
 /** El que abre un guion a la mitad, un momento. Mientras, es el que está en marcha, y dice de quién es. */
@@ -151,7 +160,12 @@ export class FakeMap {
     const { x, z, facing, marks, position } = this.player;
     const walking = position[0] !== x + 0.5 || position[2] !== z + 0.5;
     if (this.r(GAME + program.map.event) || marks & 0x2000 || walking) return;
-    const [dx, dz] = [[0, -1], [0, 1], [-1, 0], [1, 0]][facing];
+    const [dx, dz] = [
+      [0, -1],
+      [0, 1],
+      [-1, 0],
+      [1, 0],
+    ][facing];
     const who = this.actors.find((a) => a.uid !== 0xff && a.x === x + dx && a.z === z + dz && a.position[1] === position[1]);
     if (who) this.w(GAME + program.map.event, this.talk(who.script, who.at));
   }
@@ -173,24 +187,46 @@ export class FakeMap {
     const event = this.r(GAME + program.map.event);
     if (event === CHILD) return this.w(GAME + program.map.event, this.r(CHILD));
     if (event !== EVENT || this.r(EVENT + 0x80) !== 0x3643f) return;
-    const r = this.run(event, this.r(event + 4), event + 8, [[SCRIPT, () => {
-      const actor = this.r(EVENT + 0x88);
-      if (!(this.r(actor) & 1)) throw new Error('habla alguien que ya no está');
-      this.w(EVENT + 8, this.r(EVENT + 8) + 1);
-      if (this.r(EVENT + 8) === 2) {
-        this.w(CHILD, EVENT);
-        this.w(GAME + program.map.event, CHILD);
-      }
-      if (this.r(EVENT + 8) < 4) return 0;
-      this.said.push({ script: this.r(EVENT + 0x84), uid: this.r16(actor + 8) });
-      return 1;
-    }]], this.r(event + 0x0c));
+    const r = this.run(
+      event,
+      this.r(event + 4),
+      event + 8,
+      [
+        [
+          SCRIPT,
+          () => {
+            const actor = this.r(EVENT + 0x88);
+            if (!(this.r(actor) & 1)) throw new Error('habla alguien que ya no está');
+            this.w(EVENT + 8, this.r(EVENT + 8) + 1);
+            if (this.r(EVENT + 8) === 2) {
+              this.w(CHILD, EVENT);
+              this.w(GAME + program.map.event, CHILD);
+            }
+            if (this.r(EVENT + 8) < 4) return 0;
+            this.said.push({ script: this.r(EVENT + 0x84), uid: this.r16(actor + 8) });
+            return 1;
+          },
+        ],
+      ],
+      this.r(event + 0x0c),
+    );
     if (r[0] !== 1) return;
     this.w(GAME + program.map.event, 0);
     this.w(EVENT + 0x80, 0);
   }
 
-  put({ uid, sprite, x, z, script = 0, zone = 317, height = 0, facing = 1, marks = 0, more = 0 }: Partial<FakeActor> & { uid: number; sprite: number; x: number; z: number }): number {
+  put({
+    uid,
+    sprite,
+    x,
+    z,
+    script = 0,
+    zone = 317,
+    height = 0,
+    facing = 1,
+    marks = 0,
+    more = 0,
+  }: Partial<FakeActor> & { uid: number; sprite: number; x: number; z: number }): number {
     const slot = Array.from({ length: 64 }, (_, i) => i).find((i) => !(this.r(ACTORS + i * 0x100) & 1))!;
     const at = ACTORS + slot * 0x100;
     this.raw.fill(0, at - BASE, at - BASE + 0x100);
@@ -234,7 +270,9 @@ export class FakeMap {
     return this.actors.filter((a) => a.uid >= 232 && a.uid <= 238);
   }
   get mounts(): number[] {
-    return this.effects().filter((e) => this.r(e) !== 0).map((e) => this.r(e + 0x38));
+    return this.effects()
+      .filter((e) => this.r(e) !== 0)
+      .map((e) => this.r(e + 0x38));
   }
   private effects = () => Array.from({ length: 6 }, (_, i) => EFFECT_LIST + 0x10 + i * EFFECT);
 
@@ -250,35 +288,58 @@ export class FakeMap {
   rebuildEffects = () => this.effects().forEach((e) => this.raw.fill(0, e - BASE, e - BASE + EFFECT));
 
   private readonly calls = new Map<number, (r: Uint32Array) => number | void>([
-    [CODE.create, (r) => {
-      if (r[0] !== MANAGER) throw new Error('no es el gestor');
-      if (!this.roomForMore) return 0;
-      this.created++;
-      const h = r[1];
-      return this.put({ uid: this.r16(h), sprite: this.r16(h + 2), facing: this.r16(h + 12), x: this.r16(h + 0x1c), z: this.r16(h + 0x1e), height: (this.r(h + 0x20) | 0) / TILE, zone: r[2] });
-    }],
-    [CODE.remove, (r) => {
-      this.w(r[0], 0);
-      return 0;
-    }],
-    [CODE.drop, (r) => {
-      if (!this.effects().includes(r[0]) || !this.r(r[0])) throw new Error('no es un efecto');
-      this.w(r[0], 0);
-    }],
-    [CODE.mount, (r) => {
-      if (r[0] !== EFFECTS || this.r(r[2]) !== this.r(r[3] + 0x44)) throw new Error('no son los efectos o no está en su sitio');
-      if (this.readStack(r[13]) !== 1) throw new Error('no le sigue');
-      const free = this.effects().find((e) => this.r(e) === 0)!;
-      if (this.mounts.includes(r[3])) throw new Error('ya tiene uno');
-      this.w(free, 1);
-      this.w(free + 0x38, r[3]);
-      this.w(free + 0xc8, CODE.draw | 1);
-      return free;
-    }],
-    [CODE.talk, (r) => {
-      if (r[0] !== GAME || r[3] !== HEAP) throw new Error('no es el juego o no es su montón');
-      return this.talkGives(this.talk(r[1], r[2]));
-    }],
+    [
+      CODE.create,
+      (r) => {
+        if (r[0] !== MANAGER) throw new Error('no es el gestor');
+        if (!this.roomForMore) return 0;
+        this.created++;
+        const h = r[1];
+        return this.put({
+          uid: this.r16(h),
+          sprite: this.r16(h + 2),
+          facing: this.r16(h + 12),
+          x: this.r16(h + 0x1c),
+          z: this.r16(h + 0x1e),
+          height: (this.r(h + 0x20) | 0) / TILE,
+          zone: r[2],
+        });
+      },
+    ],
+    [
+      CODE.remove,
+      (r) => {
+        this.w(r[0], 0);
+        return 0;
+      },
+    ],
+    [
+      CODE.drop,
+      (r) => {
+        if (!this.effects().includes(r[0]) || !this.r(r[0])) throw new Error('no es un efecto');
+        this.w(r[0], 0);
+      },
+    ],
+    [
+      CODE.mount,
+      (r) => {
+        if (r[0] !== EFFECTS || this.r(r[2]) !== this.r(r[3] + 0x44)) throw new Error('no son los efectos o no está en su sitio');
+        if (this.readStack(r[13]) !== 1) throw new Error('no le sigue');
+        const free = this.effects().find((e) => this.r(e) === 0)!;
+        if (this.mounts.includes(r[3])) throw new Error('ya tiene uno');
+        this.w(free, 1);
+        this.w(free + 0x38, r[3]);
+        this.w(free + 0xc8, CODE.draw | 1);
+        return free;
+      },
+    ],
+    [
+      CODE.talk,
+      (r) => {
+        if (r[0] !== GAME || r[3] !== HEAP) throw new Error('no es el juego o no es su montón');
+        return this.talkGives(this.talk(r[1], r[2]));
+      },
+    ],
     [CODE.heal, (r) => void this.healed.push(r[0])],
     [CODE.place, (r) => void (this.placed = r[0])],
     [CODE.draw, (r) => void this.drawn.push({ effect: r[0], placed: this.placed === r[0] })],
@@ -311,7 +372,8 @@ export class FakeMap {
       if (this.aHeld && --this.aHeld === 0) this.holdA(false);
       this.runEvent();
       // Mover un Pokémon de Surf escribe en su personaje, aunque ya no esté: el hueco puede ser de otro.
-      for (const actor of this.mounts) if (!(this.r(actor) & 1) || ![3, 6].includes(this.r16(actor + 0x0c))) throw new Error('un Pokémon de Surf sin nadie encima');
+      for (const actor of this.mounts)
+        if (!(this.r(actor) & 1) || ![3, 6].includes(this.r16(actor + 0x0c))) throw new Error('un Pokémon de Surf sin nadie encima');
       this.drawn = [];
       this.placed = 0;
       for (const e of this.effects()) if (this.r(e)) this.run(e, this.r(e + 0xc8), e + 4);
@@ -326,7 +388,12 @@ export class FakeMap {
     const way = order & 3;
     this.w16(at + 0x18, way);
     if (order >= 4) {
-      const [dx, dz] = [[0, -1], [0, 1], [-1, 0], [1, 0]][way];
+      const [dx, dz] = [
+        [0, -1],
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+      ][way];
       this.w16(at + 0x3c, this.r16(at + 0x3c) + dx);
       this.w16(at + 0x40, this.r16(at + 0x40) + dz);
       this.w(at + 0x44, (this.r16(at + 0x3c) + 0.5) * TILE);

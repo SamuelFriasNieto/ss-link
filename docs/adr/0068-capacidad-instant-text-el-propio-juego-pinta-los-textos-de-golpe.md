@@ -18,9 +18,11 @@ Ahí, **apagar es poner a cero el dato que lee el bloque**, como en el reparto d
 
 **En la 6.ª generación tampoco.** X e Y ya saben repetir letras en un mismo fotograma, y esa vuelta se para con el botón y las pausas. Se cambian dos órdenes: la que mira si ha pasado la espera (ahora, siempre) y la que lee cuántas letras tocan (ahora, 255). Los carteles ya salían de golpe.
 
+**En la 3.ª generación** (Esmeralda) es como en la 4.ª, con un bloque que repite la función, pero va en la ROM: hay 1,7 MB libres al final, y así no gasta memoria. Salta el principio de `RenderFont`, y apagar es devolverlo; el bloque se queda. Sus direcciones son datos de la versión, y antes de tocar nada se mira que sean esas funciones.
+
 **Se pone con `writeCode`** (ADR 0037), porque es código fijo que el juego ya ha ejecutado: una pausa al encenderlo, o al cargar un estado que no lo traiga. En cada fotograma solo se mira que siga ahí.
 
-**La función se busca por su huella en la ROM**, sin datos de la versión; en la 6.ª generación, en la memoria, porque en la ROM el programa va comprimido. En la 4.ª generación hay dos, porque la estructura del texto cambia en Diamante y Perla.
+**Salvo en la 3.ª generación, la función se busca por su huella en la ROM**, sin datos de la versión; en la 6.ª generación, en la memoria, porque en la ROM el programa va comprimido. En la 4.ª generación hay dos, porque la estructura del texto cambia en Diamante y Perla.
 
 ## Alternativas consideradas
 
@@ -33,4 +35,5 @@ Ahí, **apagar es poner a cero el dato que lee el bloque**, como en el reparto d
 
 - También salen de golpe los mensajes de los combates.
 - Los estados de guardado llevan el cambio (en la 4.ª generación, nuestro bloque y el salto). Se reconocen y se ponen al día, también con la opción apagada. Abierto en una versión de la app anterior a esta, un estado así se queda como se guardó.
+- En la 3.ª generación los estados no llevan el cambio, porque no incluyen la ROM.
 - En la 4.ª generación es otro bloque en la memoria libre del juego: su sitio está apuntado en `instant-text.ts` y en el `CLAUDE.md` del motor.

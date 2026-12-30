@@ -1,4 +1,7 @@
 import type { RomHeader, RomReader, SystemPlugin } from '@ss-link/core';
+import { soundPacing } from './sound-pacing';
+
+export * from './tiles';
 
 const HEADER_SIZE = 0xc0;
 const TITLE = { at: 0xa0, size: 12 } as const;
@@ -32,4 +35,5 @@ export const gbaSystem: SystemPlugin = {
   withoutXY: true,
   clockSetInGame: true,
   readHeader,
+  soundPacing,
 };

@@ -31,8 +31,10 @@ export const parse = (p: string) => ({ dir: dirname(p), base: basename(p), ext: 
 export const win32 = { join: (...p: string[]) => join(...p).replaceAll('/', '\\'), dirname: (p: string) => p.replace(/[\\/][^\\/]*$/, ''), basename };
 export const resolve = (...p: string[]) => {
   const out: string[] = [];
-  const full = ["C:/", ...p].reduce((a, b) => (/^([a-z]:)?[\\/]/i.test(b) ? b : `${a}/${b}`));
-  for (const s of clean(full).split('/')) if (s === '..') out.pop(); else if (s !== '.') out.push(s);
+  const full = ['C:/', ...p].reduce((a, b) => (/^([a-z]:)?[\\/]/i.test(b) ? b : `${a}/${b}`));
+  for (const s of clean(full).split('/'))
+    if (s === '..') out.pop();
+    else if (s !== '.') out.push(s);
   return out.join('/');
 };
 export const relative = (from: string, to: string) => (to === from ? '' : to.startsWith(`${from}/`) ? to.slice(from.length + 1) : ['..', to].join('/'));
@@ -116,7 +118,9 @@ export const statSync = (p: string, { throwIfNoEntry = true } = {}) => {
 export const randomUUID = () => crypto.randomUUID();
 export const userInfo = () => ({ username: (JSON.parse(native.config) as { user: string }).user });
 /** Solo los usa el instalador de Windows, que aquí no es este. */
-export const execFile = () => { throw new Error('Aquí no se abren programas'); };
+export const execFile = () => {
+  throw new Error('Aquí no se abren programas');
+};
 export const promisify = (f: unknown) => f;
 export class SourceMap {}
 /** Solo lo usan los tests. */

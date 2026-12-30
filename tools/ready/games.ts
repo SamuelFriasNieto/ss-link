@@ -32,7 +32,11 @@ function codeOf(path: string): string | null {
 }
 
 /** El que lee su consola, o null si no es una ROM suya o está cifrada: con ella no se puede probar. */
-const codeBy = (system: SystemPlugin, path: string) => system.readHeader(romFile(path), 'es').then((header) => header?.gameCode ?? null, () => null);
+const codeBy = (system: SystemPlugin, path: string) =>
+  system.readHeader(romFile(path), 'es').then(
+    (header) => header?.gameCode ?? null,
+    () => null,
+  );
 
 /** Las ROMs de esas carpetas, por el código de su cabecera. */
 export async function findRoms(dirs: readonly string[]): Promise<Map<string, string>> {
@@ -53,5 +57,9 @@ export async function findRoms(dirs: readonly string[]): Promise<Map<string, str
 
 /** Las partidas fijas: `<código del juego>.sav`. */
 export function findSaves(dir: string): Map<string, string> {
-  return new Map(entries(dir).filter((e) => e.isFile() && /^[A-Z0-9]{4}\.sav$/.test(e.name)).map((e) => [e.name.slice(0, CODE.length), join(dir, e.name)]));
+  return new Map(
+    entries(dir)
+      .filter((e) => e.isFile() && /^[A-Z0-9]{4}\.sav$/.test(e.name))
+      .map((e) => [e.name.slice(0, CODE.length), join(dir, e.name)]),
+  );
 }

@@ -23,7 +23,8 @@ const family = (id: string, wireVersion?: number, applies = true): FamilyPlugin 
 });
 
 const engine: EnginePlugin = {
-  kind: 'engine', games: [],
+  kind: 'engine',
+  games: [],
   id: 'eng',
   name: 'Motor',
   systemId: 'sys',
@@ -72,7 +73,12 @@ describe('peerHello', () => {
 
   test('un motor reconocido que no está registrado se trata como sin motor: la primera familia que se aplica', () => {
     const unknownEngine: SessionIdentity = { rom, match: { engineId: 'otro', gameId: 'game', level: 'code', versionId: null, label: 'Otro juego' } };
-    expect(peerHello(unknownEngine, plugins([family('fam-a', 2)]), [])).toMatchObject({ familyId: 'fam-a', familyWire: 2, engineId: 'otro', label: 'Otro juego' });
+    expect(peerHello(unknownEngine, plugins([family('fam-a', 2)]), [])).toMatchObject({
+      familyId: 'fam-a',
+      familyWire: 2,
+      engineId: 'otro',
+      label: 'Otro juego',
+    });
   });
 
   test('si la familia del motor no está registrada, no hay familia (no se toma otra)', () => {

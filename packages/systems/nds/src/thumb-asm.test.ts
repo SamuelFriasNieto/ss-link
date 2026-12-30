@@ -72,6 +72,10 @@ test('con `.pool`, las constantes van también entre medias, y cada una usa las 
   expect(asm('ldr r0, =1\nbx lr\n.pool\nldr r0, =1\nldr r1, =2\nbx lr')).toBe('4800 4770 0001 0000 4801 4902 4770 46c0 0001 0000 0002 0000');
 });
 
+test('`bl` ocupa dos instrucciones, y llama hacia delante y hacia atrás', () => {
+  expect(asm('one:\nbl two\nbx lr\ntwo:\nbl one\nbx lr')).toBe('f000 f801 4770 f7ff fffb 4770');
+});
+
 describe('lo que no cabe o no se entiende falla al ensamblar, nunca dentro del juego', () => {
   test.each([
     ['una instrucción desconocida', 'svc #1'],
@@ -81,6 +85,7 @@ describe('lo que no cabe o no se entiende falla al ensamblar, nunca dentro del j
     ['un desplazamiento demasiado grande', 'ldrb r0, [r1, #32]'],
     ['un nombre que no existe', 'ldr r0, =nada'],
     ['una etiqueta que no existe', 'b nada'],
+    ['una llamada a una etiqueta que no existe', 'bl nada'],
     ['un salto demasiado lejano', `beq fin\n${'movs r0, r0\n'.repeat(200)}fin:\nbx lr`],
   ])('%s', (_what, source) => {
     expect(() => asm(source)).toThrow(/no sé ensamblar/);

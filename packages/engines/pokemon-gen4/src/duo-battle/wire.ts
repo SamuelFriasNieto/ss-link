@@ -47,7 +47,20 @@ const FIRST_OF_BATTLE = PACKET.close;
 /** El tamaño exacto de cada tipo: el juego los copia en sitios de tamaño fijo. Los de las órdenes lo dicen ellos. */
 const PARTY_SIZE = PARTY.mons + PARTY.max * PARTY.mon;
 const SIZES: ReadonlyMap<number, number> = new Map([
-  [16, 1], [17, 1], [18, 2], [22, 0], [24, 4], [25, 32], [26, 52], [27, PARTY_SIZE], [28, 1000], [29, 52], [30, 52], [31, PARTY_SIZE], [32, PARTY_SIZE], [33, 136],
+  [16, 1],
+  [17, 1],
+  [18, 2],
+  [22, 0],
+  [24, 4],
+  [25, 32],
+  [26, 52],
+  [27, PARTY_SIZE],
+  [28, 1000],
+  [29, 52],
+  [30, 52],
+  [31, PARTY_SIZE],
+  [32, PARTY_SIZE],
+  [33, 136],
 ]);
 const PARTIES = [27, 31, 32];
 /** En una orden: hacia quién va (0 a 2), de qué Pokémon del campo es (0 a 3) y el tamaño de lo demás. */
@@ -64,7 +77,8 @@ export function isSafe({ from, type, data }: GamePacket): boolean {
     const mon = from === 0 && data.length === PARTY.mon ? decodePartyPk4(data) : null;
     return mon !== null && !mon.egg && mon.level >= 1 && mon.level <= 100;
   }
-  if (type === PACKET.ball || type === PACKET.ballBack) return from === 0 && data.length === 2 && (data[0] | (data[1] << 8)) > 0 && (data[0] | (data[1] << 8)) <= MAX_BALL;
+  if (type === PACKET.ball || type === PACKET.ballBack)
+    return from === 0 && data.length === 2 && (data[0] | (data[1] << 8)) > 0 && (data[0] | (data[1] << 8)) <= MAX_BALL;
   if (type >= RESERVED) return false;
   if (type === PACKET.action) {
     const body = data.length - ACTION.header;
@@ -79,14 +93,16 @@ export function isSafe({ from, type, data }: GamePacket): boolean {
 function isParty(data: Uint8Array): boolean {
   const count = new DataView(data.buffer, data.byteOffset).getUint32(PARTY.count, true);
   if (count < 1 || count > PARTY.max) return false;
-  return Array.from({ length: count }, (_, i) => data.slice(PARTY.mons + i * PARTY.mon, PARTY.mons + (i + 1) * PARTY.mon)).every((raw) => decodePartyPk4(raw) !== null);
+  return Array.from({ length: count }, (_, i) => data.slice(PARTY.mons + i * PARTY.mon, PARTY.mons + (i + 1) * PARTY.mon)).every(
+    (raw) => decodePartyPk4(raw) !== null,
+  );
 }
 
 /** Lo que hay en la cola de salida. Null si no tiene sentido: entonces hay que dejar el combate. */
 export function readOut(bytes: Uint8Array, from: number): GamePacket[] | null {
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const packets: GamePacket[] = [];
-  for (let at = 0; at < bytes.length; ) {
+  for (let at = 0; at < bytes.length;) {
     if (at + 4 > bytes.length) return null;
     const [type, size] = [dv.getUint16(at, true), dv.getUint16(at + 2, true)];
     if (at + 4 + size > bytes.length) return null;

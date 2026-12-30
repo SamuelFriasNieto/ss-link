@@ -54,7 +54,10 @@ function unlz4(from: Uint8Array, size: number): ArrayBuffer {
   const out = new Uint8Array(size);
   let i = 0;
   let o = 0;
-  const more = (n: number) => { if (n === 15) for (let b = 255; b === 255; n += b) b = from[i++]; return n; };
+  const more = (n: number) => {
+    if (n === 15) for (let b = 255; b === 255; n += b) b = from[i++];
+    return n;
+  };
   while (i < from.length) {
     const token = from[i++];
     const literal = more(token >> 4);
@@ -66,7 +69,7 @@ function unlz4(from: Uint8Array, size: number): ArrayBuffer {
     i += 2;
     const length = more(token & 15) + 4;
     // Un color liso se copia de sí mismo, cada vez el doble.
-    for (let done = 0; done < length; ) {
+    for (let done = 0; done < length;) {
       const n = Math.min(length - done, back + done);
       out.copyWithin(o + done, o - back, o - back + n);
       done += n;

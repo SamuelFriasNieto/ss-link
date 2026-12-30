@@ -34,7 +34,7 @@ To uninstall it, go to Settings → Apps in Windows. Your saves are kept in `%AP
 
 ## Open your game
 
-Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y. If you have it in a `.zip`, extract it first.
+Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald. If you have it in a `.zip`, extract it first.
 
 The game starts, and you play it as on the console. These are the main buttons; [the rest are below](#controls):
 
@@ -46,6 +46,8 @@ The game starts, and you play it as on the console. These are the main buttons; 
 | X | `S` | Top (Y / △) |
 | Start | `Enter` | Start |
 | Touch screen | Mouse or finger | — |
+
+On a device you use with your fingers, the console's buttons appear on screen, next to the game. You can turn them on or off in **Settings → Controls**.
 
 **Save inside the game, from its own menu, before you close the app.** That is your save, as on the console.
 
@@ -67,7 +69,7 @@ In the column to the right of the game you'll see each person, with where they a
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
-- **Partner up**: you [play the story together](#play-the-story-together).
+- **Story together**: you [play the story together](#play-the-story-together).
 
 The chat is below. It works whatever game each of you is playing.
 
@@ -80,6 +82,7 @@ The chat is below. It works whatever game each of you is playing.
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
 | X or Y | X or Y | X or Y (you can't battle against each other yet) |
+| Emerald | Emerald | Nobody yet |
 
 Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
 
@@ -87,7 +90,7 @@ Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamo
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them.
+- **Talk to them** with A to open a menu where you can challenge them. In Emerald the menu opens, but you can't challenge them yet.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -95,7 +98,11 @@ While you're in a menu, a conversation or a battle, friends may disappear for a 
 
 ## Play the story together
 
-Click a friend in the room and then **Partner up**. If they accept, you are partners in those two saves, and the app remembers it for next time.
+This isn't available in Emerald yet.
+
+Click a friend in the room and then **Story together**. The app tells you both what is shared before you start (if you turn that notice off when asking, you can bring it back in **Settings → Game**). If they accept, you are partners in those two saves, and the app remembers it for next time.
+
+You don't need this to see each other on the map: being in the same room is enough.
 
 From then on:
 
@@ -142,7 +149,7 @@ Each of you wins your own League, but you can fight it side by side. If you both
 
 Click a friend in the room and then **Challenge**, or talk to them on the map with A. You choose a single or a double battle, whether it gives Exp. Points, and whether you bet money.
 
-It isn't available in X and Y yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
+It isn't available in X, Y and Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
 
 ## What the app tells you while you play
 
@@ -150,17 +157,18 @@ The column to the right of the game reads your game and helps you without leavin
 
 - **Where you are**, with the wild Pokémon that appear there, at what level and how often. A full Poké Ball means you've caught it; an empty one, that you've only seen it. Click a Pokémon to see what it may hold, which EVs it gives and which moves it learns.
 - **Search**: type a Pokémon or an item in the box at the top, and it tells you where to find it in the whole game.
-- **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are.
+- **Also show** (Emerald): what's hidden at first so as not to spoil it. You choose what you want to see, or **Everything**: the exact tiles where Feebas bites in your save, the roaming Latias and Latios, the Pokémon that needed a Nintendo event, and those in the Battle Pyramid and the Battle Pike. The search follows your choice too.
+- **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are. Emerald also has the berries on the trees, only in the full list.
 - **Your team**: click your own name in the room. Click a Pokémon to see its stats and the moves it has yet to learn.
 - **Your opponent**, during a battle. You choose what it shows in **Settings → Game**: you can hide whatever you want to find out for yourself.
 
-The search doesn't include everything: headbutt trees, the Safari Zone, some swarms, roaming Pokémon, gifts and evolutions are missing. Neither do the items: shops and a few gifts aren't listed.
+The search doesn't include everything: headbutt trees, the Safari Zone, some swarms, roaming Pokémon (except in Emerald), gifts and evolutions are missing. Neither do the items: shops and a few gifts aren't listed.
 
 If you don't want the column, **Options → Hide the column** gives its space to the game. In **Settings → Appearance** you can remove only some of its parts.
 
 ## Make the game easier, harder or faster
 
-None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise.
+None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text**, **Repel** and **Heal** are available for now.
 
 - **Difficulty**: bosses bring more Pokémon. With **Hard**, up to two more; with **Harder**, as many as they can. Some bosses always keep their team: see [each game](#whats-different-in-each-game).
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
@@ -210,6 +218,8 @@ In **Settings → Video** you'll also find:
 - **Resolution**: 2× or 3× makes everything in 3D much sharper. It needs a graphics card with OpenGL 4.3, or the one X and Y already ask for. It applies the next time you open a game.
 - **Image filter**: how the picture is enlarged. **Pixels** leaves it as it is.
 - **Widescreen**: on the map, the top screen shows more of the world on both sides. Battles and menus stay as they were. X and Y don't need it.
+
+In Emerald, resolution and widescreen aren't available.
 
 ## Your saves
 
@@ -284,6 +294,29 @@ What's different:
 - The first time you see each place, the game may slow down for a moment.
 
 **Save indoors in Lumiose City.** The original game has a bug: if you save on some of the city's streets, it may freeze when you continue. If it happens to you, ss-link notices it after about 10 seconds and offers to **Recover save**: you continue inside a building on the same street, with everything else as it was. Your original save is kept next to it, ending in `.sav.reparada.bak`.
+
+### Pokémon Emerald
+
+It's the first Game Boy Advance game, and it has just arrived. What works:
+
+- Playing and saving, with save states, speed, controller and image filters.
+- Your team, with its stats and the moves it has yet to learn.
+- Wild Pokémon and the search, with mass outbreaks and Feebas. Some things are hidden until you ask for them in **Also show**.
+- Instant text, on the map and in battles.
+- Healing your team from the room, and Repel. In the Battle Pyramid and the Battle Pike, **Weak** does nothing: the game's own Repels don't work there either.
+- Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
+- Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
+- Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
+
+What's still missing:
+
+- Playing the story together, and battling with your partner or against each other.
+- Rematches, difficulty, and the experience and level options.
+
+What's different:
+
+- It only works in Spanish and English. In other languages you can play and save, but the app doesn't show anything about your game.
+- The game counts from the time you set on the clock in your room. If it wasn't the real one, **Time in the game** won't match.
 
 ## If something goes wrong
 

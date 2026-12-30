@@ -50,20 +50,29 @@ export interface Native {
   tmp(): string;
   /** Segundos que se restan a la hora universal en la hora que lee el núcleo; null: la del equipo. */
   setZone(secondsWest: number | null): void;
-  /** Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos. */
+  /** Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos. Se leen por su número. */
   zones(): number[];
-  zoneRead(zone: number, offset: number, length: number): Uint8Array | undefined;
-  zoneWrite(zone: number, offset: number, b: Uint8Array): boolean;
+  readZone(index: number, offset: number, length: number): Uint8Array | undefined;
+  writeZone(index: number, offset: number, b: Uint8Array): boolean;
   probe: boolean;
   unload(): void;
 }
 const root = globalThis as unknown as Record<string, unknown> & { native: Native };
 export const native = root.native;
-const line = (...a: unknown[]) => native.log(a.map((x) => (x instanceof Error ? `${x.message}\n${x.stack}` : typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
+const line = (...a: unknown[]) =>
+  native.log(a.map((x) => (x instanceof Error ? `${x.message}\n${x.stack}` : typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
 root.console = { log: line, warn: line, error: line, info: line, debug: line };
 root.performance = { now: () => native.now(), timeOrigin: native.origin() };
-root.TextEncoder = class { encode(s = '') { return native.utf8(s); } };
-root.TextDecoder = class { decode(b: Uint8Array) { return native.text(b); } };
+root.TextEncoder = class {
+  encode(s = '') {
+    return native.utf8(s);
+  }
+};
+root.TextDecoder = class {
+  decode(b: Uint8Array) {
+    return native.text(b);
+  }
+};
 root.crypto = {
   /** Solo SHA-1, la huella de una ROM que ya está en memoria (sha1.ts del núcleo). */
   subtle: {
@@ -89,11 +98,27 @@ root.URL = class {
 /** Lo que contesta `fetch` (electron.ts), que ya lo trae todo. */
 export class Response {
   readonly status: number;
-  constructor(private readonly bytes: Uint8Array = new Uint8Array(), { status = 200 } = {}) { this.status = status; }
-  get ok() { return this.status >= 200 && this.status < 300; }
+  constructor(
+    private readonly bytes: Uint8Array = new Uint8Array(),
+    { status = 200 } = {},
+  ) {
+    this.status = status;
+  }
+  get ok() {
+    return this.status >= 200 && this.status < 300;
+  }
   get body() {
     let left: Uint8Array | null = this.bytes;
-    return { getReader: () => ({ read: async () => { const value = left; left = null; return { done: !value, value }; }, cancel: async () => {} }) };
+    return {
+      getReader: () => ({
+        read: async () => {
+          const value = left;
+          left = null;
+          return { done: !value, value };
+        },
+        cancel: async () => {},
+      }),
+    };
   }
 }
 root.Response = Response;
@@ -110,7 +135,9 @@ Object.assign(root, {
   setTimeout: (cb: () => void, ms = 0) => add(cb, ms, null),
   setInterval: (cb: () => void, ms = 0) => add(cb, ms, Math.max(1, ms)),
   setImmediate: (cb: () => void) => add(cb, 0, null),
-  clearTimeout: drop, clearInterval: drop, clearImmediate: drop,
+  clearTimeout: drop,
+  clearInterval: drop,
+  clearImmediate: drop,
   /** Llama al primero que toque y dice cuántos ms faltan para el siguiente. De uno en uno: como en Node, entre dos se atienden las promesas. */
   __timers() {
     const next = () => [...timers].reduce<[number, Timer] | null>((a, b) => (a && a[1].at <= b[1].at ? a : b), null);
@@ -133,18 +160,50 @@ export class Bytes extends Uint8Array {
     if (encoding === 'hex') return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
     return encoding === 'latin1' ? String.fromCharCode(...b) : native.text(b);
   }
-  private get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
-  readUInt32BE(at = 0) { return this.view.getUint32(at); }
-  readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
-  readBigUInt64LE(at = 0) { return this.view.getBigUint64(at, true); }
-  writeUInt32LE(x: number, at = 0) { this.view.setUint32(at, x, true); return at + 4; }
-  writeBigUInt64LE(x: bigint, at = 0) { this.view.setBigUint64(at, x, true); return at + 8; }
-  write(s: string, at = 0) { const b = native.utf8(s); this.set(b, at); return b.length; }
-  equals(b: Uint8Array) { return this.length === b.length && this.every((x, i) => x === b[i]); }
+  private get view() {
+    return new DataView(this.buffer, this.byteOffset, this.byteLength);
+  }
+  readUInt16BE(at = 0) {
+    return this.view.getUint16(at);
+  }
+  writeUInt16BE(x: number, at = 0) {
+    this.view.setUint16(at, x);
+    return at + 2;
+  }
+  writeUInt32BE(x: number, at = 0) {
+    this.view.setUint32(at, x);
+    return at + 4;
+  }
+  readUInt32BE(at = 0) {
+    return this.view.getUint32(at);
+  }
+  readUInt32LE(at = 0) {
+    return this.view.getUint32(at, true);
+  }
+  readBigUInt64LE(at = 0) {
+    return this.view.getBigUint64(at, true);
+  }
+  writeUInt32LE(x: number, at = 0) {
+    this.view.setUint32(at, x, true);
+    return at + 4;
+  }
+  writeBigUInt64LE(x: bigint, at = 0) {
+    this.view.setBigUint64(at, x, true);
+    return at + 8;
+  }
+  write(s: string, at = 0) {
+    const b = native.utf8(s);
+    this.set(b, at);
+    return b.length;
+  }
+  equals(b: Uint8Array) {
+    return this.length === b.length && this.every((x, i) => x === b[i]);
+  }
   override indexOf(x: number | string | Uint8Array, from = 0): number {
     if (typeof x === 'number') return super.indexOf(x, from);
     const b = typeof x === 'string' ? native.utf8(x) : x;
-    for (let at = super.indexOf(b[0], from); at >= 0 && at + b.length <= this.length; at = super.indexOf(b[0], at + 1)) if (b.every((v, i) => this[at + i] === v)) return at;
+    for (let at = super.indexOf(b[0], from); at >= 0 && at + b.length <= this.length; at = super.indexOf(b[0], at + 1))
+      if (b.every((v, i) => this[at + i] === v)) return at;
     return -1;
   }
 }
@@ -156,10 +215,17 @@ const bytesFrom = (x: ArrayBuffer | ArrayLike<number> | string, encoding?: strin
 const concat = (parts: Uint8Array[]) => {
   const out = new Bytes(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
-  for (const p of parts) { out.set(p, at); at += p.length; }
+  for (const p of parts) {
+    out.set(p, at);
+    at += p.length;
+  }
   return out;
 };
-root.Buffer = { alloc: (n: number) => new Bytes(n), from: bytesFrom, concat, isBuffer: (x: unknown) => x instanceof Bytes,
+root.Buffer = {
+  alloc: (n: number) => new Bytes(n),
+  from: bytesFrom,
+  concat,
+  isBuffer: (x: unknown) => x instanceof Bytes,
   compare(a: Uint8Array, b: Uint8Array) {
     for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
     return Math.sign(a.length - b.length);

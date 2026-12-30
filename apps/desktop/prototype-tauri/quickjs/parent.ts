@@ -45,7 +45,9 @@ Object.assign(root, {
     for (const cb of fromWindow) cb({ data });
   },
   /** La ventana se ha ido. Quien lo manda ya dirá qué hacer; suelto, se acaba. */
-  __closed: () => { if (rom !== undefined) tell({ t: 'stop' }); },
+  __closed: () => {
+    if (rom !== undefined) tell({ t: 'stop' });
+  },
   __stop: () => tell({ t: 'stop' }),
   __done: () => done,
 });

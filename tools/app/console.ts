@@ -1,9 +1,9 @@
 import { systemFor, type ScreenArea } from '@ss-link/core';
-import { systems } from '../systems';
+import { plugins } from '../../apps/desktop/src/plugins';
 
 /** Las pantallas de la consola de esa ROM, para saber qué se toca. */
 export function screensOf(rom: string): readonly ScreenArea[] {
-  const system = systemFor(rom, { systems });
+  const system = systemFor(rom, plugins);
   if (!system) throw new Error(`No sé de qué consola es ${rom}`);
   return system.screens;
 }

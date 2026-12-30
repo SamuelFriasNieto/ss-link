@@ -6,38 +6,82 @@ import { pictures } from './libretro';
 pictures.real = true;
 
 type Fn = (...a: any[]) => unknown;
-interface Suite { name: string; skip: boolean; before: Fn[]; after: Fn[]; beforeEach: Fn[]; afterEach: Fn[]; items: (Suite | Case)[]; parent: Suite | null }
-interface Case { name: string; skip: boolean; run: Fn }
-const suite = (name: string, skip: boolean, parent: Suite | null): Suite => ({ name, skip, before: [], after: [], beforeEach: [], afterEach: [], items: [], parent });
+interface Suite {
+  name: string;
+  skip: boolean;
+  before: Fn[];
+  after: Fn[];
+  beforeEach: Fn[];
+  afterEach: Fn[];
+  items: (Suite | Case)[];
+  parent: Suite | null;
+}
+interface Case {
+  name: string;
+  skip: boolean;
+  run: Fn;
+}
+const suite = (name: string, skip: boolean, parent: Suite | null): Suite => ({
+  name,
+  skip,
+  before: [],
+  after: [],
+  beforeEach: [],
+  afterEach: [],
+  items: [],
+  parent,
+});
 const root = suite('', false, null);
 let current = root;
 
 const named = (name: string, args: unknown[]) => {
   let i = 0;
-  return name.replace(/%[sidjo]/g, () => String(args[i++])).replace(/\$(\w+)/g, (all, key) => String((args[0] as Record<string, unknown> | null)?.[key] ?? all));
+  return name
+    .replace(/%[sidjo]/g, () => String(args[i++]))
+    .replace(/\$(\w+)/g, (all, key) => String((args[0] as Record<string, unknown> | null)?.[key] ?? all));
 };
 /** Una fila de `each` puede ser los argumentos o el único que hay. */
 const spread = (row: unknown): unknown[] => (Array.isArray(row) ? row : [row]);
-type Test = ((name: string, run: Fn, ms?: number) => void) & { skipIf(skip: unknown): Test; each(rows: readonly unknown[]): (name: string, run: (...a: any[]) => unknown, ms?: number) => void };
-const tester = (skip: boolean): Test => Object.assign((name: string, run: Fn) => void current.items.push({ name, skip, run }), {
-  skipIf: (s: unknown) => tester(skip || !!s),
-  each: (rows: readonly unknown[]) => (name: string, run: (...a: any[]) => unknown) => rows.forEach((row) => {
-    const args = spread(row);
-    current.items.push({ name: named(name, args), skip, run: () => run(...args) });
-  }),
-});
+/** Lo que deja pendiente el test que corre: van de uno en uno. */
+let finished: Fn[] = [];
+export const onTestFinished = (f: Fn) => void finished.unshift(f);
+type Test = ((name: string, run: Fn, ms?: number) => void) & {
+  skipIf(skip: unknown): Test;
+  each(rows: readonly unknown[]): (name: string, run: (...a: any[]) => unknown, ms?: number) => void;
+};
+const tester = (skip: boolean): Test =>
+  Object.assign((name: string, run: Fn) => void current.items.push({ name, skip, run }), {
+    skipIf: (s: unknown) => tester(skip || !!s),
+    each: (rows: readonly unknown[]) => (name: string, run: (...a: any[]) => unknown) =>
+      rows.forEach((row) => {
+        const args = spread(row);
+        current.items.push({ name: named(name, args), skip, run: () => run(...args) });
+      }),
+  });
 export const test = tester(false);
 export const it = test;
-type Describe = ((name: string, body: Fn) => void) & { skipIf(skip: unknown): Describe; each(rows: readonly unknown[]): (name: string, body: (...a: any[]) => unknown) => void };
-const describer = (skip: boolean): Describe => Object.assign((name: string, body: Fn) => {
-  const mine = suite(name, skip || current.skip, current);
-  current.items.push(mine);
-  current = mine;
-  try { body(); } finally { current = mine.parent!; }
-}, {
-  skipIf: (s: unknown) => describer(skip || !!s),
-  each: (rows: readonly unknown[]) => (name: string, body: (...a: any[]) => unknown) => rows.forEach((row) => describer(skip)(named(name, spread(row)), () => body(...spread(row)))),
-});
+type Describe = ((name: string, body: Fn) => void) & {
+  skipIf(skip: unknown): Describe;
+  each(rows: readonly unknown[]): (name: string, body: (...a: any[]) => unknown) => void;
+};
+const describer = (skip: boolean): Describe =>
+  Object.assign(
+    (name: string, body: Fn) => {
+      const mine = suite(name, skip || current.skip, current);
+      current.items.push(mine);
+      current = mine;
+      try {
+        body();
+      } finally {
+        current = mine.parent!;
+      }
+    },
+    {
+      skipIf: (s: unknown) => describer(skip || !!s),
+      each: (rows: readonly unknown[]) => (name: string, body: (...a: any[]) => unknown) =>
+        rows.forEach((row) => describer(skip)(named(name, spread(row)), () => body(...spread(row)))),
+    },
+  );
 export const describe = describer(false);
 export const beforeAll = (f: Fn) => void current.before.push(f);
 export const afterAll = (f: Fn) => void current.after.unshift(f);
@@ -68,11 +112,21 @@ function same(a: any, b: any, partial = false): boolean {
 const show = (x: unknown): string => {
   if (typeof x === 'function') return 'una función';
   if (x instanceof Error) return `Error: ${x.message}`;
-  const text = ArrayBuffer.isView(x) ? `${x.constructor.name}(${(x as unknown as ArrayLike<number>).length}) ${Array.from((x as unknown as ArrayLike<number>)).slice(0, 24).join()}` : JSON.stringify(x);
+  const text = ArrayBuffer.isView(x)
+    ? `${x.constructor.name}(${(x as unknown as ArrayLike<number>).length}) ${Array.from(x as unknown as ArrayLike<number>)
+        .slice(0, 24)
+        .join()}`
+    : JSON.stringify(x);
   return (text ?? String(x)).slice(0, 400);
 };
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const thrown = (what: unknown, wanted: unknown) => wanted === undefined || (wanted instanceof RegExp ? wanted.test(message(what)) : typeof wanted === 'function' ? what instanceof (wanted as any) : message(what).includes(String(wanted)));
+const thrown = (what: unknown, wanted: unknown) =>
+  wanted === undefined ||
+  (wanted instanceof RegExp
+    ? wanted.test(message(what))
+    : typeof wanted === 'function'
+      ? what instanceof (wanted as any)
+      : message(what).includes(String(wanted)));
 
 const MATCHERS: Record<string, (got: any, ...want: any[]) => boolean> = {
   toBe: (a, b) => Object.is(a, b),
@@ -113,41 +167,85 @@ function matchers(got: unknown, note: string | undefined, not: boolean): any {
   const say = (name: string, want: unknown[], ok: boolean) => {
     if (ok === not) throw new Error(`${note ? `${note}: ` : ''}${not ? 'not.' : ''}${name}: se esperaba ${want.map(show).join(', ')} y hay ${show(got)}`);
   };
-  const all: Record<string, unknown> = Object.fromEntries(Object.entries(MATCHERS).map(([name, ok]) => [name, (...want: unknown[]) => say(name, want, ok(got, ...want))]));
+  const all: Record<string, unknown> = Object.fromEntries(
+    Object.entries(MATCHERS).map(([name, ok]) => [name, (...want: unknown[]) => say(name, want, ok(got, ...want))]),
+  );
   all.toThrow = (want?: unknown) => {
     let what: unknown;
     let failed = false;
-    try { (got as Fn)(); } catch (e) { [what, failed] = [e, true]; }
+    try {
+      (got as Fn)();
+    } catch (e) {
+      [what, failed] = [e, true];
+    }
     say(`toThrow (${failed ? message(what) : 'no falla'})`, [want], failed && thrown(what, want));
   };
   return all;
 }
-export const expect = Object.assign((got: any, note?: string) => Object.assign(matchers(got, note, false), {
-  not: matchers(got, note, true),
-  get resolves() { return new Proxy({}, { get: (_t, name: string) => async (...want: unknown[]) => matchers(await got, note, false)[name](...want) }); },
-  rejects: {
-    toThrow: async (want?: unknown) => {
-      const [failed, what] = await (typeof got === 'function' ? got() : got).then(() => [false, null], (e: unknown) => [true, e]);
-      if (!failed || !thrown(what, want)) throw new Error(`rejects.toThrow: se esperaba ${show(want)} y ${failed ? `dice ${message(what)}` : 'no falla'}`);
-    },
+export const expect = Object.assign(
+  (got: any, note?: string) =>
+    Object.assign(matchers(got, note, false), {
+      not: matchers(got, note, true),
+      get resolves() {
+        return new Proxy(
+          {},
+          {
+            get:
+              (_t, name: string) =>
+              async (...want: unknown[]) =>
+                matchers(await got, note, false)[name](...want),
+          },
+        );
+      },
+      rejects: {
+        toThrow: async (want?: unknown) => {
+          const [failed, what] = await (typeof got === 'function' ? got() : got).then(
+            () => [false, null],
+            (e: unknown) => [true, e],
+          );
+          if (!failed || !thrown(what, want)) throw new Error(`rejects.toThrow: se esperaba ${show(want)} y ${failed ? `dice ${message(what)}` : 'no falla'}`);
+        },
+      },
+    }),
+  {
+    /** Repite hasta que se cumpla. */
+    poll: (f: () => unknown): any =>
+      new Proxy(
+        {},
+        {
+          get:
+            (_t, name: string) =>
+            (...want: unknown[]) =>
+              vi.waitFor(async () => matchers(await f(), undefined, false)[name](...want)),
+        },
+      ),
+    closeTo: (b: number, digits = 2): any => ({ [ANY]: (a: unknown) => typeof a === 'number' && Math.abs(a - b) < 10 ** -digits / 2 }),
+    stringMatching: (b: string | RegExp): any => ({ [ANY]: (a: unknown) => typeof a === 'string' && new RegExp(b).test(a) }),
+    stringContaining: (b: string): any => ({ [ANY]: (a: unknown) => typeof a === 'string' && a.includes(b) }),
+    objectContaining: (b: object): any => ({ [ANY]: (a: unknown) => same(a, b, true) }),
+    arrayContaining: (b: unknown[]): any => ({ [ANY]: (a: unknown) => Array.isArray(a) && b.every((x) => a.some((y) => same(y, x))) }),
+    any: (type: any): any => ({ [ANY]: (a: unknown) => a !== null && a !== undefined && Object(a) instanceof type }),
   },
-}), {
-  /** Repite hasta que se cumpla. */
-  poll: (f: () => unknown): any => new Proxy({}, { get: (_t, name: string) => (...want: unknown[]) => vi.waitFor(async () => matchers(await f(), undefined, false)[name](...want)) }),
-  closeTo: (b: number, digits = 2): any => ({ [ANY]: (a: unknown) => typeof a === 'number' && Math.abs(a - b) < 10 ** -digits / 2 }),
-  stringMatching: (b: string | RegExp): any => ({ [ANY]: (a: unknown) => typeof a === 'string' && new RegExp(b).test(a) }),
-  stringContaining: (b: string): any => ({ [ANY]: (a: unknown) => typeof a === 'string' && a.includes(b) }),
-  objectContaining: (b: object): any => ({ [ANY]: (a: unknown) => same(a, b, true) }),
-  arrayContaining: (b: unknown[]): any => ({ [ANY]: (a: unknown) => Array.isArray(a) && b.every((x) => a.some((y) => same(y, x))) }),
-  any: (type: any): any => ({ [ANY]: (a: unknown) => (a !== null && a !== undefined && (Object(a) instanceof type)) }),
-});
+);
 
-type Mock = ((...a: any[]) => any) & { mock: { calls: any[][] }; mockImplementation(f: (...a: any[]) => any): Mock; mockReturnValue(x: unknown): Mock; mockImplementationOnce(f: (...a: any[]) => any): Mock; mockReturnValueOnce(x: unknown): Mock; mockRejectedValueOnce(e: unknown): Mock; mockClear(): Mock; mockRestore(): void };
+type Mock = ((...a: any[]) => any) & {
+  mock: { calls: any[][] };
+  mockImplementation(f: (...a: any[]) => any): Mock;
+  mockReturnValue(x: unknown): Mock;
+  mockImplementationOnce(f: (...a: any[]) => any): Mock;
+  mockReturnValueOnce(x: unknown): Mock;
+  mockRejectedValueOnce(e: unknown): Mock;
+  mockClear(): Mock;
+  mockRestore(): void;
+};
 const mocked = (first: (...a: any[]) => any, restore = () => {}): Mock => {
   let does = first;
   const calls: any[][] = [];
   const once: ((...a: any[]) => any)[] = [];
-  const f = function (this: unknown, ...a: any[]) { calls.push(a); return (once.shift() ?? does).apply(this, a); } as Mock;
+  const f = function (this: unknown, ...a: any[]) {
+    calls.push(a);
+    return (once.shift() ?? does).apply(this, a);
+  } as Mock;
   return Object.assign(f, {
     mock: { calls },
     mockImplementation: (g: (...a: any[]) => any) => ((does = g), f),
@@ -163,7 +261,9 @@ const mocked = (first: (...a: any[]) => any, restore = () => {}): Mock => {
 class Skipped extends Error {}
 const spies = new Set<Mock>();
 const globals = globalThis as any;
-const real = Object.fromEntries(['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'clearImmediate', 'Date', 'performance'].map((k) => [k, globals[k]]));
+const real = Object.fromEntries(
+  ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'clearImmediate', 'Date', 'performance'].map((k) => [k, globals[k]]),
+);
 /** El reloj de mentira de `useFakeTimers`. */
 const fake = { now: 0, start: 0, next: 0, list: new Map<number, { at: number; every: number | null; cb: () => void }>() };
 const later = (cb: (...a: any[]) => void, ms: number | undefined, repeat: boolean, args: unknown[]) => {
@@ -171,13 +271,23 @@ const later = (cb: (...a: any[]) => void, ms: number | undefined, repeat: boolea
   return fake.next;
 };
 class FakeDate extends (real.Date as DateConstructor) {
-  constructor(...a: any[]) { super(...((a.length ? a : [fake.now]) as [number])); }
-  static override now() { return fake.now; }
+  constructor(...a: any[]) {
+    super(...((a.length ? a : [fake.now]) as [number]));
+  }
+  static override now() {
+    return fake.now;
+  }
 }
 const forget = (id: number) => void fake.list.delete(id);
 const fakes: Record<string, unknown> = {
-  setTimeout: (cb: () => void, ms?: number, ...a: unknown[]) => later(cb, ms, false, a), setInterval: (cb: () => void, ms?: number, ...a: unknown[]) => later(cb, ms, true, a), setImmediate: (cb: () => void, ...a: unknown[]) => later(cb, 0, false, a),
-  clearTimeout: forget, clearInterval: forget, clearImmediate: forget, Date: FakeDate, performance: { ...real.performance, now: () => fake.now - fake.start },
+  setTimeout: (cb: () => void, ms?: number, ...a: unknown[]) => later(cb, ms, false, a),
+  setInterval: (cb: () => void, ms?: number, ...a: unknown[]) => later(cb, ms, true, a),
+  setImmediate: (cb: () => void, ...a: unknown[]) => later(cb, 0, false, a),
+  clearTimeout: forget,
+  clearInterval: forget,
+  clearImmediate: forget,
+  Date: FakeDate,
+  performance: { ...real.performance, now: () => fake.now - fake.start },
 };
 /** Llama al primero que toque hasta `until`. False si no queda ninguno. */
 const fire = (until: number): boolean => {
@@ -196,7 +306,11 @@ export const vi = {
   spyOn(on: any, name: string) {
     const [before, mine] = [on[name], Object.hasOwn(on, name)];
     if (mine && Object.getOwnPropertyDescriptor(on, name)!.get) throw new Skipped(`espía «${name}» de un módulo, y aquí van todos juntos`);
-    const spy = mocked(before, () => { spies.delete(spy); if (mine) on[name] = before; else delete on[name]; });
+    const spy = mocked(before, () => {
+      spies.delete(spy);
+      if (mine) on[name] = before;
+      else delete on[name];
+    });
     spies.add(spy);
     return (on[name] = spy);
   },
@@ -208,16 +322,31 @@ export const vi = {
     return vi;
   },
   useRealTimers: () => (Object.assign(globals, real), vi),
-  setSystemTime: (t: number | Date) => { fake.now = Number(t); },
-  advanceTimersByTime(ms: number) { const end = fake.now + ms; while (fire(end)); fake.now = end; },
-  async advanceTimersByTimeAsync(ms: number) {
+  setSystemTime: (t: number | Date) => {
+    fake.now = Number(t);
+  },
+  advanceTimersByTime(ms: number) {
     const end = fake.now + ms;
-    do await wait(0); while (fire(end));
+    while (fire(end));
     fake.now = end;
   },
-  advanceTimersToNextTimer() { const next = Math.min(...[...fake.list.values()].map((t) => t.at)); if (Number.isFinite(next)) fire(next); },
+  async advanceTimersByTimeAsync(ms: number) {
+    const end = fake.now + ms;
+    do await wait(0);
+    while (fire(end));
+    fake.now = end;
+  },
+  advanceTimersToNextTimer() {
+    const next = Math.min(...[...fake.list.values()].map((t) => t.at));
+    if (Number.isFinite(next)) fire(next);
+  },
   async waitFor(f: () => unknown, { timeout = 1000, interval = 20 } = {}) {
-    for (const end = native.now() + timeout; ; await wait(interval)) try { return await f(); } catch (e) { if (native.now() > end) throw e; }
+    for (const end = native.now() + timeout; ; await wait(interval))
+      try {
+        return await f();
+      } catch (e) {
+        if (native.now() > end) throw e;
+      }
   },
 };
 /** Lo que haría cruzar un mensaje de un proceso a otro: lo que no puede, falla. */
@@ -239,36 +368,71 @@ declare const __SKIPPED__: Record<string, string>;
 let seen = 0;
 async function runSuite(s: Suite, path: string[], each: { before: Fn[]; after: Fn[] }): Promise<void> {
   const here = s.name ? [...path, s.name] : path;
-  const failAll = (why: string) => { count.mal++; line('MAL', here.join(' > '), `\n     ${why}`); };
+  const failAll = (why: string) => {
+    count.mal++;
+    line('MAL', here.join(' > '), `\n     ${why}`);
+  };
   const inside = { before: [...each.before, ...s.beforeEach], after: [...s.afterEach, ...each.after] };
-  if (!s.skip) try { for (const f of s.before) await f(); } catch (e) { return failAll(`beforeAll: ${message(e)}`); }
+  if (!s.skip)
+    try {
+      for (const f of s.before) await f();
+    } catch (e) {
+      return failAll(`beforeAll: ${message(e)}`);
+    }
   for (const item of s.items) {
-    if ('items' in item) { await runSuite(item, here, inside); continue; }
+    if ('items' in item) {
+      await runSuite(item, here, inside);
+      continue;
+    }
     if (seen++ % __PART__[1] !== __PART__[0]) continue;
     const name = [...here, item.name].join(' > ');
     const why = __SKIPPED__[item.name];
-    if (why) { count.saltados++; line('---', name, `  (${why})`); continue; }
-    if (s.skip || item.skip) { count.saltados++; line('---', name); continue; }
+    if (why) {
+      count.saltados++;
+      line('---', name, `  (${why})`);
+      continue;
+    }
+    if (s.skip || item.skip) {
+      count.saltados++;
+      line('---', name);
+      continue;
+    }
     const from = native.now();
-    const finished: Fn[] = [];
+    finished = [];
     try {
       try {
         for (const f of inside.before) await f();
-        await item.run({ onTestFinished: (f: Fn) => void finished.unshift(f) });
+        await item.run({ onTestFinished });
       } finally {
         for (const f of [...inside.after, ...finished]) await f();
       }
       count.bien++;
       line('bien', name, `  (${Math.round(native.now() - from)} ms)`);
     } catch (e) {
-      if (e instanceof Skipped) { count.saltados++; line('---', name, `  (${e.message})`); continue; }
+      if (e instanceof Skipped) {
+        count.saltados++;
+        line('---', name, `  (${e.message})`);
+        continue;
+      }
       count.mal++;
       line('MAL', name, `\n     ${message(e)}\n${e instanceof Error ? e.stack?.split('\n').slice(0, 6).join('\n') : ''}`);
     }
   }
-  if (!s.skip) try { for (const f of s.after) await f(); } catch (e) { failAll(`afterAll: ${message(e)}`); }
+  if (!s.skip)
+    try {
+      for (const f of s.after) await f();
+    } catch (e) {
+      failAll(`afterAll: ${message(e)}`);
+    }
 }
 let over = false;
 Object.assign(globalThis, { __done: () => over, __open() {}, __message() {}, __closed() {}, __host() {}, __stop() {} });
 // Cuando el archivo haya declarado los suyos.
-setTimeout(() => void runSuite(root, [], { before: [], after: [] }).then(() => { native.log(`RESULTADO ${JSON.stringify(count)}`); over = true; }), 0);
+setTimeout(
+  () =>
+    void runSuite(root, [], { before: [], after: [] }).then(() => {
+      native.log(`RESULTADO ${JSON.stringify(count)}`);
+      over = true;
+    }),
+  0,
+);

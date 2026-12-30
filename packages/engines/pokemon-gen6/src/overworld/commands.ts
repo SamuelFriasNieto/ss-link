@@ -184,10 +184,33 @@ function ourCode(functions: Functions): { bytes: Uint8Array; create: number; upd
   const { status, used, ready, noCollision, stays, more, unsaved, id, tileX, tileZ } = C;
   const { size: entrySize, tag, facing, action, actionFacing, transform, newX, newZ } = ENTRY;
   const { bytes, labels } = assemble(`${CREATE}\n${UPDATE}\n${WAIT}`, OWN.at + OWN.code, {
-    slots: SLOTS, slotSize: C.size, status, used, ready, kept: noCollision | stays, more, unsaved, id, entrySize, tag, facing, action, actionFacing, transform, newX, newZ, tileX, tileZ,
-    createCharacter: functions.create, placeCharacter: functions.place, turnCharacter: functions.turn, animateCharacter: functions.animate,
+    slots: SLOTS,
+    slotSize: C.size,
+    status,
+    used,
+    ready,
+    kept: noCollision | stays,
+    more,
+    unsaved,
+    id,
+    entrySize,
+    tag,
+    facing,
+    action,
+    actionFacing,
+    transform,
+    newX,
+    newZ,
+    tileX,
+    tileZ,
+    createCharacter: functions.create,
+    placeCharacter: functions.place,
+    turnCharacter: functions.turn,
+    animateCharacter: functions.animate,
     countdown: OWN.at + OWN.countdown,
-    treadTile: functions.tread, shadeCharacter: functions.shade, shadowCharacter: functions.shadow,
+    treadTile: functions.tread,
+    shadeCharacter: functions.shade,
+    shadowCharacter: functions.shadow,
   });
   const table = [labels.nothing, labels.nothing, labels.start, labels.nothing, labels.wait, labels.nothing];
   if (bytes.length > OWN.header - OWN.code) throw new Error('el código no cabe en su sitio');
@@ -205,7 +228,12 @@ export class MapCommands {
   private readonly own: OwnMemory;
   private readonly code: ReturnType<typeof ourCode>;
 
-  private constructor(private readonly memory: Memory, private readonly region: string, place: CallPlace, private readonly functions: Functions) {
+  private constructor(
+    private readonly memory: Memory,
+    private readonly region: string,
+    place: CallPlace,
+    private readonly functions: Functions,
+  ) {
     this.caller = new GameCaller(memory, region, place);
     this.own = new OwnMemory(memory, region, place, { at: OWN.at, size: OWN.size, func: functions.reserve });
     this.code = ourCode(functions);
@@ -216,7 +244,10 @@ export class MapCommands {
     const view = memory.read(region, { address: program.start, length: place.block - program.start });
     if (!view) return null;
     const finder = new ArmFinder(view);
-    const found = { ...Object.fromEntries(Object.entries(PRINTS).map(([name, print]) => [name, finder.only(print)])), reserve: controlMemory(finder) } as Record<keyof Functions, number | null>;
+    const found = {
+      ...Object.fromEntries(Object.entries(PRINTS).map(([name, print]) => [name, finder.only(print)])),
+      reserve: controlMemory(finder),
+    } as Record<keyof Functions, number | null>;
     return Object.values(found).every((at) => at !== null) ? new MapCommands(memory, region, place, found as Functions) : null;
   }
 
@@ -230,23 +261,38 @@ export class MapCommands {
     const at = { address: OWN.at + OWN.code, length: this.code.bytes.length };
     const now = this.memory.read(this.region, at)?.raw;
     // Un estado guardado puede traer el de otra versión de la app.
-    return !!now && (same(now, this.code.bytes) || this.memory.writeCode(this.region, [
-      { address: at.address, bytes: this.code.bytes },
-      { address: OWN.at + OWN.functions, bytes: this.code.wait },
-    ]));
+    return (
+      !!now &&
+      (same(now, this.code.bytes) ||
+        this.memory.writeCode(this.region, [
+          { address: at.address, bytes: this.code.bytes },
+          { address: OWN.at + OWN.functions, bytes: this.code.wait },
+        ]))
+    );
   }
 
   create(manager: number, zone: number, who: Newcomer): boolean {
     const raw = new Uint8Array(HEADER.size);
     const view = new DataView(raw.buffer);
     const fields: [number, number][] = [
-      [HEADER.id, who.id], [HEADER.model, who.model], [HEADER.script, NO_SCRIPT], [HEADER.facing, who.facing],
-      [HEADER.width, 1], [HEADER.depth, 1], [HEADER.item, 0xffff], [HEADER.x, who.x], [HEADER.z, who.z],
+      [HEADER.id, who.id],
+      [HEADER.model, who.model],
+      [HEADER.script, NO_SCRIPT],
+      [HEADER.facing, who.facing],
+      [HEADER.width, 1],
+      [HEADER.depth, 1],
+      [HEADER.item, 0xffff],
+      [HEADER.x, who.x],
+      [HEADER.z, who.z],
     ];
     for (const [at, value] of fields) view.setUint16(at, value, true);
     view.setFloat32(HEADER.height, who.height, true);
     const header = OWN.at + OWN.header;
-    return !this.running() && this.memory.write(this.region, header, raw) && this.caller.start({ func: this.code.create, args: [manager, header, zone, program.map.spare + 1] });
+    return (
+      !this.running() &&
+      this.memory.write(this.region, header, raw) &&
+      this.caller.start({ func: this.code.create, args: [manager, header, zone, program.map.spare + 1] })
+    );
   }
 
   remove = (who: MapCharacter): boolean =>
@@ -256,7 +302,12 @@ export class MapCommands {
   hold(events: number): boolean {
     const event = new Uint8Array(program.event.size);
     event.set(words([OWN.at + OWN.functions]));
-    return this.ready() && this.count(WAIT_FRAMES) && this.memory.write(this.region, OWN.at + OWN.event, event) && this.memory.write(this.region, events, words([OWN.at + OWN.event]));
+    return (
+      this.ready() &&
+      this.count(WAIT_FRAMES) &&
+      this.memory.write(this.region, OWN.at + OWN.event, event) &&
+      this.memory.write(this.region, events, words([OWN.at + OWN.event]))
+    );
   }
   holding = (event: number): boolean => event === OWN.at + OWN.event;
   /** Que siga parado. */

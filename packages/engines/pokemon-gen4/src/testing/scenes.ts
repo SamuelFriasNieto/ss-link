@@ -26,7 +26,9 @@ export function sceneChecks(emu: Memory, program: MapProgram & StoryProgram, lay
     const v = view();
     const objects = v.u32(field + at.objects)!;
     const [count, first] = [v.u32(objects + manager.count)!, v.u32(objects + manager.objects)!];
-    return Array.from({ length: count }, (_, i) => first + i * object.size).filter((o) => v.u32(o)! & 1).map((o) => v.u32(o + object.id)!);
+    return Array.from({ length: count }, (_, i) => first + i * object.size)
+      .filter((o) => v.u32(o)! & 1)
+      .map((o) => v.u32(o + object.id)!);
   };
 
   const variable = (id: number) => view().u16(block() + VARS + 2 * (id - 0x4000))!;
@@ -35,11 +37,15 @@ export function sceneChecks(emu: Memory, program: MapProgram & StoryProgram, lay
   const away = (give: () => void) => {
     const map = view().u32(locationAt())!;
     write32(locationAt(), NOWHERE);
-    try { give(); } finally { write32(locationAt(), map); }
+    try {
+      give();
+    } finally {
+      write32(locationAt(), map);
+    }
   };
   /** Deshace en RAM la condición de victoria y prepara los requisitos de la entrega. */
   const reset = (key: string) => {
-    const boss = storyTables(program, texts.es)?.bosses.find(b => b.key === key);
+    const boss = storyTables(program, texts.es)?.bosses.find((b) => b.key === key);
     if (!boss) return;
     const badge = (bit: number, on: boolean) => setBit(block() + profile.at + badges[bit >> 3], bit & 7, on);
     if (boss.badge) badge(boss.badge.bit, false);

@@ -118,11 +118,14 @@ describe('RoomLogic: una conexión rechazada no entra nunca', () => {
   const cases: [string, () => FakeConn][] = [
     ['sala llena', () => (Array.from({ length: 7 }, (_, i) => joined(`J${i}`)), connect())],
     ['versión antigua', () => connect('0')],
-    ['mensaje no válido', () => {
-      const c = connect();
-      room.message(c, json({ t: 'ping' }));
-      return c;
-    }],
+    [
+      'mensaje no válido',
+      () => {
+        const c = connect();
+        room.message(c, json({ t: 'ping' }));
+        return c;
+      },
+    ],
   ];
 
   test.each(cases)('tras un rechazo por %s, una presentación correcta no la deja entrar', (_why, rejected) => {

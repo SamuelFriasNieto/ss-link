@@ -15,11 +15,18 @@ import { fileURLToPath } from 'node:url';
 const option = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const here = fileURLToPath(new URL('.', import.meta.url));
 const { ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME, LIBCLANG_PATH } = process.env;
-for (const [name, path] of Object.entries({ ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME, LIBCLANG_PATH })) if (!path || !existsSync(path)) throw new Error(`Falta ${name}, o no existe`);
+for (const [name, path] of Object.entries({ ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME, LIBCLANG_PATH }))
+  if (!path || !existsSync(path)) throw new Error(`Falta ${name}, o no existe`);
 for (const name of ['nucleos', 'tauri', 'salida']) if (!option(name)) throw new Error(`Falta --${name}`);
 
 const run = (command, args, options = {}) => execFileSync(command, args, { stdio: 'inherit', ...options });
-const newest = (dir) => join(dir, readdirSync(dir).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1));
+const newest = (dir) =>
+  join(
+    dir,
+    readdirSync(dir)
+      .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+      .at(-1),
+  );
 const rust = join(here, '../src-tauri');
 const project = join(rust, 'gen/android');
 const main = join(project, 'app/src/main');
@@ -47,7 +54,10 @@ if (!existsSync(ready)) {
   const images = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico.subarray(ico.readUInt32LE(18 + i * 16)).subarray(0, ico.readUInt32LE(14 + i * 16)));
   const icon = join(rust, 'icons/icon.png');
   mkdirSync(dirname(icon), { recursive: true });
-  writeFileSync(icon, images.find((i) => i.readUInt32BE(0) === 0x89504e47));
+  writeFileSync(
+    icon,
+    images.find((i) => i.readUInt32BE(0) === 0x89504e47),
+  );
   const manifest = readFileSync(join(rust, 'Cargo.toml'));
   tauri('android', 'init', '--ci', '--skip-targets-install');
   writeFileSync(join(rust, 'Cargo.toml'), manifest); // también lo retoca, sin que haga falta
@@ -57,7 +67,10 @@ if (!existsSync(ready)) {
   const sdk = /\d+/.exec(basename(newest(join(ANDROID_HOME, 'platforms'))))[0];
   let gradle = readFileSync(file, 'utf8');
   for (const [from, to] of [
-    [/compileSdk = \d+/, `compileSdk = ${sdk}\n    buildToolsVersion = "${basename(newest(join(ANDROID_HOME, 'build-tools')))}"\n    packaging { jniLibs { useLegacyPackaging = true } }`],
+    [
+      /compileSdk = \d+/,
+      `compileSdk = ${sdk}\n    buildToolsVersion = "${basename(newest(join(ANDROID_HOME, 'build-tools')))}"\n    packaging { jniLibs { useLegacyPackaging = true } }`,
+    ],
     [/targetSdk = \d+/, `targetSdk = ${sdk}`],
   ]) {
     if (!from.test(gradle)) throw new Error(`Ha cambiado la plantilla de Tauri: no está ${from}`);
@@ -78,14 +91,21 @@ const llvm = join(ANDROID_NDK_HOME, 'toolchains/llvm/prebuilt/windows-x86_64');
 const slashes = (p) => p.replaceAll('\\', '/');
 const generated = join(main, 'java', ...PACKAGE.split('.'), 'generated');
 mkdirSync(generated, { recursive: true });
-const env = { ...process.env, WRY_ANDROID_PACKAGE: PACKAGE, WRY_ANDROID_LIBRARY: LIBRARY, WRY_ANDROID_KOTLIN_FILES_OUT_DIR: generated, TAURI_ANDROID_PROJECT_PATH: project };
+const env = {
+  ...process.env,
+  WRY_ANDROID_PACKAGE: PACKAGE,
+  WRY_ANDROID_LIBRARY: LIBRARY,
+  WRY_ANDROID_KOTLIN_FILES_OUT_DIR: generated,
+  TAURI_ANDROID_PROJECT_PATH: project,
+};
 for (const { triple } of abis) {
   const id = triple.replaceAll('-', '_');
   const clang = join(llvm, `bin/${triple}${MIN_API}-clang.cmd`);
   env[`CARGO_TARGET_${id.toUpperCase()}_LINKER`] = clang;
   env[`CC_${id}`] = clang;
   env[`AR_${id}`] = join(llvm, 'bin/llvm-ar.exe');
-  env[`BINDGEN_EXTRA_CLANG_ARGS_${id}`] = `--target=${triple}${MIN_API} --sysroot=${slashes(join(llvm, 'sysroot'))} -isystem ${slashes(join(newest(join(llvm, 'lib/clang')), 'include'))}`;
+  env[`BINDGEN_EXTRA_CLANG_ARGS_${id}`] =
+    `--target=${triple}${MIN_API} --sysroot=${slashes(join(llvm, 'sysroot'))} -isystem ${slashes(join(newest(join(llvm, 'lib/clang')), 'include'))}`;
 }
 run('cargo', ['build', '--release', '--locked', '--lib', ...abis.flatMap((a) => ['--target', a.triple])], { cwd: rust, env });
 
@@ -100,7 +120,21 @@ for (const { abi, triple } of abis) {
 // «debug» es la firma de pruebas y poder mirar la ventana con adb; el Rust va siempre optimizado, y ya está compilado.
 const list = (key) => abis.map((a) => a[key]).join(',');
 const already = ['universal', ...abis.map((a) => a.arch)].flatMap((a) => ['-x', `rustBuild${a[0].toUpperCase()}${a.slice(1)}Debug`]);
-run(join(JAVA_HOME, 'bin/java.exe'), ['-classpath', join(project, 'gradle/wrapper/gradle-wrapper.jar'), 'org.gradle.wrapper.GradleWrapperMain', ':app:assembleUniversalDebug', '--console=plain', `-PabiList=${list('abi')}`, `-ParchList=${list('arch')}`, `-PtargetList=${list('rust')}`, ...already], { cwd: project });
+run(
+  join(JAVA_HOME, 'bin/java.exe'),
+  [
+    '-classpath',
+    join(project, 'gradle/wrapper/gradle-wrapper.jar'),
+    'org.gradle.wrapper.GradleWrapperMain',
+    ':app:assembleUniversalDebug',
+    '--console=plain',
+    `-PabiList=${list('abi')}`,
+    `-ParchList=${list('arch')}`,
+    `-PtargetList=${list('rust')}`,
+    ...already,
+  ],
+  { cwd: project },
+);
 const out = resolve(option('salida'));
 mkdirSync(dirname(out), { recursive: true });
 copyFileSync(join(project, 'app/build/outputs/apk/universal/debug/app-universal-debug.apk'), out);

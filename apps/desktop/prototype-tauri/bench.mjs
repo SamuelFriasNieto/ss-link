@@ -23,7 +23,17 @@ const variants = {
   rust: (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores }],
   'rust aparte': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: 'split' }],
   'rust sin comprimir': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_RAW: '1' }],
-  electron: (data) => [electron, [join(here, 'dist-electron'), `--rom=${rom}`, `--data-dir=${data}`, `--disable-features=${NO_OCCLUSION}`, ...(process.env.SS_ELECTRON_ARGS?.split(' ') ?? [])], {}],
+  electron: (data) => [
+    electron,
+    [
+      join(here, 'dist-electron'),
+      `--rom=${rom}`,
+      `--data-dir=${data}`,
+      `--disable-features=${NO_OCCLUSION}`,
+      ...(process.env.SS_ELECTRON_ARGS?.split(' ') ?? []),
+    ],
+    {},
+  ],
   'tauri+bun': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: `${bun}|${engine}` }],
   'tauri+bun, sin worker': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: `${bun}|${engine}`, SS_WORKER: '0' }],
   'tauri+node': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: `${process.execPath}|${engine}` }],
@@ -31,18 +41,30 @@ const variants = {
 
 /** Los procesos de Linux, de /proc. `started` distingue un PID reutilizado. */
 function linuxProcesses() {
-  return readdirSync('/proc').filter((d) => /^\d+$/.test(d)).flatMap((pid) => {
-    try {
-      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-      const v = stat.slice(stat.lastIndexOf(')') + 2).split(' '); // el nombre puede llevar espacios y paréntesis
-      return [{ pid: Number(pid), parent: Number(v[1]), name: stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')')), ticks: Number(v[11]) + Number(v[12]), started: v[19] }];
-    } catch { return []; } // ha acabado mientras se miraba
-  });
+  return readdirSync('/proc')
+    .filter((d) => /^\d+$/.test(d))
+    .flatMap((pid) => {
+      try {
+        const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+        const v = stat.slice(stat.lastIndexOf(')') + 2).split(' '); // el nombre puede llevar espacios y paréntesis
+        return [
+          {
+            pid: Number(pid),
+            parent: Number(v[1]),
+            name: stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')')),
+            ticks: Number(v[11]) + Number(v[12]),
+            started: v[19],
+          },
+        ];
+      } catch {
+        return [];
+      } // ha acabado mientras se miraba
+    });
 }
 function linuxTree(root) {
   const all = linuxProcesses();
   const mine = new Set([root]);
-  for (let before = 0; before !== mine.size; ) {
+  for (let before = 0; before !== mine.size;) {
     before = mine.size;
     for (const p of all) if (mine.has(p.parent)) mine.add(p.pid);
   }
@@ -57,21 +79,42 @@ async function tree(root) {
     const own = linuxTree(root);
     const at = performance.now();
     const each = own.map((p) => ({ ...p, mb: pss(p.pid) }));
-    return { at, cpu: own.reduce((n, p) => n + p.ticks, 0) / 100, mb: each.reduce((n, p) => n + p.mb, 0), processes: each.map((p) => `${p.name} ${Math.round(p.mb)}`) };
+    return {
+      at,
+      cpu: own.reduce((n, p) => n + p.ticks, 0) / 100,
+      mb: each.reduce((n, p) => n + p.mb, 0),
+      processes: each.map((p) => `${p.name} ${Math.round(p.mb)}`),
+    };
   }
-  const { stdout } = await run('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,PrivatePageCount | ConvertTo-Json -Compress'], { maxBuffer: 1 << 26 });
+  const { stdout } = await run(
+    'powershell',
+    [
+      '-NoProfile',
+      '-Command',
+      'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,PrivatePageCount | ConvertTo-Json -Compress',
+    ],
+    { maxBuffer: 1 << 26 },
+  );
   const all = JSON.parse(stdout);
   const mine = new Set([root]);
-  for (let before = 0; before !== mine.size; ) {
+  for (let before = 0; before !== mine.size;) {
     before = mine.size;
     for (const p of all) if (mine.has(p.ParentProcessId)) mine.add(p.ProcessId);
   }
   const own = all.filter((p) => mine.has(p.ProcessId));
-  return { at: performance.now(), cpu: own.reduce((n, p) => n + p.KernelModeTime + p.UserModeTime, 0) / 1e7, mb: own.reduce((n, p) => n + p.PrivatePageCount, 0) / 1048576, processes: own.map((p) => `${p.Name} ${Math.round(p.PrivatePageCount / 1048576)}`) };
+  return {
+    at: performance.now(),
+    cpu: own.reduce((n, p) => n + p.KernelModeTime + p.UserModeTime, 0) / 1e7,
+    mb: own.reduce((n, p) => n + p.PrivatePageCount, 0) / 1048576,
+    processes: own.map((p) => `${p.Name} ${Math.round(p.PrivatePageCount / 1048576)}`),
+  };
 }
 
 /** Una compilación de otro proyecto a la vez estropea la medida: se espera a que acabe, y la vuelta en la que aparece se repite. */
-const building = async () => process.platform === 'linux' ? linuxProcesses().some((p) => p.name === 'rustc') : /rustc\.exe/i.test((await run('tasklist', ['/FI', 'IMAGENAME eq rustc.exe', '/NH'])).stdout);
+const building = async () =>
+  process.platform === 'linux'
+    ? linuxProcesses().some((p) => p.name === 'rustc')
+    : /rustc\.exe/i.test((await run('tasklist', ['/FI', 'IMAGENAME eq rustc.exe', '/NH'])).stdout);
 async function quiet() {
   for (let calm = 0, i = 0; calm < 3; i++) {
     if (i > 240) throw new Error('El PC no para de compilar');
@@ -104,8 +147,17 @@ async function once(name, round) {
         const m = JSON.parse(raw);
         if (m.start) samples.push(tree(child.pid).then((s) => (usage[m.start] = [s])));
         else if (m.end) samples.push(tree(child.pid).then((s) => usage[m.end].push(s)));
-        if (m.start || m.end) samples.push(building().then((y) => { if (y) busy = true; }));
-        if (m.done) void Promise.all(samples).then(() => { clearTimeout(timer); ok({ openMs, usage, ...m }); }, fail);
+        if (m.start || m.end)
+          samples.push(
+            building().then((y) => {
+              if (y) busy = true;
+            }),
+          );
+        if (m.done)
+          void Promise.all(samples).then(() => {
+            clearTimeout(timer);
+            ok({ openMs, usage, ...m });
+          }, fail);
       });
     });
   }).finally(async () => {
@@ -116,7 +168,12 @@ async function once(name, round) {
       child.kill('SIGTERM');
       await Promise.race([gone, new Promise((r) => setTimeout(r, 6000))]);
       const left = linuxProcesses().filter((p) => own.some((o) => o.pid === p.pid && o.started === p.started));
-      for (const p of left) try { process.kill(p.pid, 'SIGKILL'); } catch { /* ya ha acabado */ }
+      for (const p of left)
+        try {
+          process.kill(p.pid, 'SIGKILL');
+        } catch {
+          /* ya ha acabado */
+        }
     } else if (child.exitCode === null) {
       await run('taskkill', ['/PID', String(child.pid)]).catch(() => {});
       await Promise.race([gone, new Promise((r) => setTimeout(r, 6000))]);
@@ -150,20 +207,29 @@ for (let round = 1; round <= Number(rounds); round++)
         console.log(`${round} ${name}: se repite, había otra compilación`);
       }
       results.push({ name, round, ...r });
-      for (const p of r.phases) console.log(`${round} ${name.padEnd(22)} ${p.speed}x real ${f(Math.min(...p.real), 2)}-${f(Math.max(...p.real), 2)} | img/s ${f(p.images)} dist ${p.distinct} | ${f(p.bytes / 1000, 0)} KB | transporte p50 ${f(p.transportMs.p50, 2)} p95 ${f(p.transportMs.p95, 2)} p99 ${f(p.transportMs.p99, 2)} max ${f(p.transportMs.max)} | ida p99 ${f(p.upMs.p99)} vuelta p99 ${f(p.downMs.p99)} (socket ${f(p.socketMs.p99)}) | motor p50 ${f(p.engineMs.p50, 2)} p99 ${f(p.engineMs.p99, 1)} max ${f(p.engineMs.max, 1)} | ms/s núcleo ${f(p.share.core)} lecturas ${f(p.share.read)} (${f(p.share.reads, 0)}) TS ${f(p.share.ts)} | refresco p50 ${f(p.refreshMs.p50, 2)} p99 ${f(p.refreshMs.p99)} | hueco img p99 ${f(p.imageGapMs.p99)} max ${f(p.imageGapMs.max)} | sonido max ${f(p.audioGapMs.max)} >70: ${p.audioLate} | CPU ${f(p.cores, 2)} mem ${f(p.mb, 0)} (${p.processes}) | ${r.visible} foco=${r.focused} ${r.sound} libre=${r.free} err=${r.errors.length}${Math.min(...p.real) < p.speed * 0.9 ? ` ${r.orders}` : ''}`);
+      for (const p of r.phases)
+        console.log(
+          `${round} ${name.padEnd(22)} ${p.speed}x real ${f(Math.min(...p.real), 2)}-${f(Math.max(...p.real), 2)} | img/s ${f(p.images)} dist ${p.distinct} | ${f(p.bytes / 1000, 0)} KB | transporte p50 ${f(p.transportMs.p50, 2)} p95 ${f(p.transportMs.p95, 2)} p99 ${f(p.transportMs.p99, 2)} max ${f(p.transportMs.max)} | ida p99 ${f(p.upMs.p99)} vuelta p99 ${f(p.downMs.p99)} (socket ${f(p.socketMs.p99)}) | motor p50 ${f(p.engineMs.p50, 2)} p99 ${f(p.engineMs.p99, 1)} max ${f(p.engineMs.max, 1)} | ms/s núcleo ${f(p.share.core)} lecturas ${f(p.share.read)} (${f(p.share.reads, 0)}) TS ${f(p.share.ts)} | refresco p50 ${f(p.refreshMs.p50, 2)} p99 ${f(p.refreshMs.p99)} | hueco img p99 ${f(p.imageGapMs.p99)} max ${f(p.imageGapMs.max)} | sonido max ${f(p.audioGapMs.max)} >70: ${p.audioLate} | CPU ${f(p.cores, 2)} mem ${f(p.mb, 0)} (${p.processes}) | ${r.visible} foco=${r.focused} ${r.sound} libre=${r.free} err=${r.errors.length}${Math.min(...p.real) < p.speed * 0.9 ? ` ${r.orders}` : ''}`,
+        );
     } catch (err) {
       console.log(`${round} ${name} FALLO ${err.message}`);
       results.push({ name, round, failed: err.message });
     }
   }
 writeFileSync(join(temp, 'results.json'), JSON.stringify(results, null, 1));
-const mid = (v) => { const s = v.filter((x) => typeof x === 'number').sort((a, b) => a - b); return s.length ? `${f(s[s.length >> 1], 2)} (${f(s[0], 2)}-${f(s.at(-1), 2)})` : '-'; };
+const mid = (v) => {
+  const s = v.filter((x) => typeof x === 'number').sort((a, b) => a - b);
+  return s.length ? `${f(s[s.length >> 1], 2)} (${f(s[0], 2)}-${f(s.at(-1), 2)})` : '-';
+};
 console.log('\nmediana (mínimo-máximo) entre vueltas');
-for (const speed of [1, 5]) for (const name of chosen) {
-  const p = results.filter((r) => r.name === name && !r.failed).map((r) => r.phases.find((x) => x.speed === speed));
-  const v = (get) => mid(p.map(get));
-  console.log(`${speed}x ${name}: n=${p.length} real ${v((x) => x.real.reduce((a, b) => a + b, 0) / x.real.length)} | img/s ${v((x) => x.images)} | transporte p50 ${v((x) => x.transportMs.p50)} p99 ${v((x) => x.transportMs.p99)} | motor p50 ${v((x) => x.engineMs.p50)} p99 ${v((x) => x.engineMs.p99)} | ms por s: núcleo ${v((x) => x.share.core)} lecturas ${v((x) => x.share.read)} TS ${v((x) => x.share.ts)} | hueco img p99 ${v((x) => x.imageGapMs.p99)} | sonido max ${v((x) => x.audioGapMs.max)} | núcleos ${v((x) => x.cores)} | MB ${v((x) => x.mb)}`);
-}
+for (const speed of [1, 5])
+  for (const name of chosen) {
+    const p = results.filter((r) => r.name === name && !r.failed).map((r) => r.phases.find((x) => x.speed === speed));
+    const v = (get) => mid(p.map(get));
+    console.log(
+      `${speed}x ${name}: n=${p.length} real ${v((x) => x.real.reduce((a, b) => a + b, 0) / x.real.length)} | img/s ${v((x) => x.images)} | transporte p50 ${v((x) => x.transportMs.p50)} p99 ${v((x) => x.transportMs.p99)} | motor p50 ${v((x) => x.engineMs.p50)} p99 ${v((x) => x.engineMs.p99)} | ms por s: núcleo ${v((x) => x.share.core)} lecturas ${v((x) => x.share.read)} TS ${v((x) => x.share.ts)} | hueco img p99 ${v((x) => x.imageGapMs.p99)} | sonido max ${v((x) => x.audioGapMs.max)} | núcleos ${v((x) => x.cores)} | MB ${v((x) => x.mb)}`,
+    );
+  }
 console.log('abrir hasta tener motor (ms):', chosen.map((n) => `${n} ${mid(results.filter((r) => r.name === n).map((r) => r.openMs))}`).join(' | '));
 server.close();
 process.exit(0);

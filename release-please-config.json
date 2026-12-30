@@ -32,6 +32,8 @@
         "tools/battle",
         "tools/coop",
         "tools/duo-battle",
+        "tools/external-pr",
+        "tools/emerald",
         "tools/gba-save",
         "tools/harness",
         "tools/free-memory",

@@ -5,7 +5,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const pascal = (id) => id.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
+const pascal = (id) =>
+  id
+    .split('-')
+    .map((p) => p[0].toUpperCase() + p.slice(1))
+    .join('');
 const camel = (id) => pascal(id)[0].toLowerCase() + pascal(id).slice(1);
 
 function files(id, { desktop }) {
@@ -66,13 +70,16 @@ function register(root, id) {
   const pluginsPath = join(root, 'apps/desktop/src/plugins.ts');
   let plugins = readFileSync(pluginsPath, 'utf8');
   plugins = plugins.replace(/((?:^import .*\n)+)/m, `$1import { ${logic} } from '@ss-link/feature-${id}/logic';\n`);
-  plugins = plugins.replace(/features: \[([^\]]*)\]/, (_m, list) => `features: [${list.trim() ? `${list.trim()}, ` : ''}${logic}]`);
+  plugins = plugins.replace(/features: \[([^\]]*)\]/, (_m, list) => {
+    const others = list.trim().replace(/,$/, '');
+    return `features: [${others ? `${others}, ` : ''}${logic}]`;
+  });
   writeFileSync(pluginsPath, plugins);
 
   const featuresPath = join(root, 'apps/desktop/src/renderer/features.ts');
   let features = readFileSync(featuresPath, 'utf8');
   features = features.replace(/((?:^import .*\n)+)/m, `$1import { ${Name} } from '@ss-link/feature-${id}/ui';\n`);
-  features = features.replace(/(export const features: Record<string, FeatureUi> = \{[\s\S]*?)(\n\};)/, `$1\n  '${id}': ${Name} as FeatureUi,$2`);
+  features = features.replace(/(export const features: Record<string, FeatureUi> = \{[^}]*?)\n?(\};)/, `$1\n  '${id}': ${Name} as FeatureUi,\n$2`);
   // Sin sitio en la columna, la app no la pinta: va justo antes de la sala, y se mueve cambiando COLUMN, IN_HERE o IN_ROOM.
   features = features.replace(COLUMN_LIST, `$1'${id}', $2`);
   writeFileSync(featuresPath, features);
@@ -106,5 +113,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const id = process.argv[2];
   const root = fileURLToPath(new URL('../..', import.meta.url));
   for (const f of scaffoldFeature(root, id, { desktop: process.argv.includes('--desktop') })) console.log(f);
-  console.log('Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".');
+  console.log(
+    'Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".',
+  );
 }

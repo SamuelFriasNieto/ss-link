@@ -60,7 +60,10 @@ describe('los saltos y las constantes', () => {
   });
 
   test('callAt: si pasa por un salto indirecto, como los de una pieza al programa, da el destino', () => {
-    const f = finder(code(BASE + 0x40, 'bl out', { out: BASE + 0x80 }), { at: BASE + 0x80, bytes: new Uint8Array(Uint32Array.of(0xe51ff004, 0x0015f860).buffer) });
+    const f = finder(code(BASE + 0x40, 'bl out', { out: BASE + 0x80 }), {
+      at: BASE + 0x80,
+      bytes: new Uint8Array(Uint32Array.of(0xe51ff004, 0x0015f860).buffer),
+    });
     expect(f.callAt(BASE + 0x40)).toBe(0x0015f860);
   });
 

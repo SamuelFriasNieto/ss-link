@@ -17,14 +17,14 @@ struct AvInfo { base_width: u32, base_height: u32, max_width: u32, max_height: u
 #[repr(C)]
 struct Variable { key: *const c_char, value: *const c_char }
 
+/// retro_memory_descriptor y retro_memory_map: un trozo de la memoria de la consola y dónde lo tiene el núcleo.
 #[repr(C)]
 struct Descriptor { flags: u64, ptr: *mut u8, offset: usize, start: usize, select: usize, disconnect: usize, len: usize, addrspace: *const c_char }
 #[repr(C)]
 struct MemoryMap { descriptors: *const Descriptor, count: u32 }
 
-/// Un trozo de la memoria de la consola: por la dirección que ve el juego, y dónde lo tiene el núcleo.
-#[derive(Debug, PartialEq)]
-pub struct Zone { pub address: usize, pub length: usize, at: *mut u8 }
+/// Un trozo, por la dirección que ve el juego.
+struct Zone { address: usize, at: *mut u8, len: usize }
 /// Más trozos que estos no los tiene ninguna consola: con un número disparatado no se sigue leyendo memoria.
 const MAX_ZONES: u32 = 256;
 
@@ -35,7 +35,7 @@ unsafe fn read_memory_map(map: *const MemoryMap) -> Vec<Zone> {
     }
     std::slice::from_raw_parts((*map).descriptors, (*map).count as usize).iter()
         .filter(|d| !d.ptr.is_null() && d.len > 0)
-        .map(|d| Zone { address: d.start, length: d.len, at: d.ptr.add(d.offset) })
+        .map(|d| Zone { address: d.start, at: d.ptr.add(d.offset), len: d.len })
         .collect()
 }
 
@@ -184,7 +184,10 @@ impl Core {
         };
         // Los perfiles de los núcleos nombran los de Windows.
         let dll = if cfg!(target_os = "android") { dll.replace("_libretro.dll", "_libretro_android.so") } else { dll.to_string() };
-        let lib = unsafe { Library::new(dll) }.map_err(|e| e.to_string())?;
+        let lib = unsafe { Library::new(dll) }.map_err(|e| { // el motivo de Windows va detrás del error
+            use std::error::Error;
+            e.source().map_or(e.to_string(), |why| format!("{e}: {why}"))
+        })?;
         let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)) };
         call!(core, b"retro_set_environment", fn(unsafe extern "C" fn(u32, *mut c_void) -> bool), environment);
         call!(core, b"retro_init", fn(),);
@@ -276,11 +279,11 @@ impl Core {
         state().west = west;
         clock::set(west);
     }
-    pub fn zones(&self) -> &[Zone] { &state().zones }
-    /// Unos bytes de uno de los trozos, o None si no caben enteros.
-    pub fn zone(&self, index: usize, offset: usize, length: usize) -> Option<&mut [u8]> {
-        let z = state().zones.get(index)?;
-        (offset.checked_add(length)? <= z.length).then(|| unsafe { std::slice::from_raw_parts_mut(z.at.add(offset), length) })
+    /// Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos.
+    pub fn zones(&self) -> Vec<usize> { state().zones.iter().flat_map(|z| [z.address, z.len]).collect() }
+    /// Un trozo por su número. Vale hasta que el núcleo anuncie otros o se descargue.
+    pub fn zone(&self, index: usize) -> Option<&mut [u8]> {
+        state().zones.get(index).map(|z| unsafe { std::slice::from_raw_parts_mut(z.at, z.len) })
     }
     pub fn set_clock(&self, ms: u64) -> bool { call!(self, b"sslink_set_clock", fn(u64) -> bool, ms) }
     pub fn unload(&mut self) {
@@ -350,31 +353,93 @@ mod tests {
     use super::*;
     use std::sync::{Mutex, MutexGuard};
 
-    fn piece(ptr: *mut u8, offset: usize, start: usize, len: usize) -> Descriptor {
-        Descriptor { flags: 0, ptr, offset, start, select: 0, disconnect: 0, len, addrspace: null() }
+    /// El estado es de todo el proceso, y los tests corren a la vez: de uno en uno.
+    static ONE: Mutex<()> = Mutex::new(());
+    fn fresh() -> MutexGuard<'static, ()> {
+        let guard = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let c = |s: &str| CString::new(s).unwrap();
+        unsafe {
+            STATE = Some(State {
+                system: c("sistema"), save: c("partidas"), options: vec![(c("modo"), c("rápido"))],
+                message: None, format: Format::Rgb1555, west: None, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![], zones: vec![],
+            })
+        };
+        guard
     }
-    fn announced(list: &[Descriptor]) -> Vec<Zone> {
-        unsafe { read_memory_map(&MemoryMap { descriptors: list.as_ptr(), count: list.len() as u32 }) }
+    fn ask<T>(cmd: u32, data: &mut T) -> bool { unsafe { environment(cmd, (data as *mut T).cast()) } }
+
+    #[test]
+    fn colores_de_32_bits_sin_lo_que_sobra_al_final_de_cada_linea() {
+        let _g = fresh();
+        assert!(ask(10, &mut 1i32));
+        // 2x2, con un píxel de relleno en cada línea
+        let from: [u32; 6] = [0x00ff0000, 0x0000ff00, 0xdead, 0x000000ff, 0x00123456, 0xdead];
+        unsafe { video(from.as_ptr().cast(), 2, 2, 12) };
+        assert_eq!(state().size, Some((2, 2)));
+        assert_eq!(state().frame, [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0x12, 0x34, 0x56, 255]);
     }
 
     #[test]
-    fn copia_los_trozos_que_anuncia_el_nucleo() {
-        let mut memory = [0u8; 64];
+    fn colores_de_16_bits() {
+        let _g = fresh();
+        assert!(ask(10, &mut 2i32));
+        let from: [u16; 3] = [0xf800, 0x07e0, 0x001f];
+        unsafe { video(from.as_ptr().cast(), 3, 1, 6) };
+        assert_eq!(state().frame, [248, 0, 0, 255, 0, 252, 0, 255, 0, 0, 248, 255]);
+        assert!(!ask(10, &mut 0i32), "un formato que no sabe leer se rechaza");
+    }
+
+    #[test]
+    fn un_fotograma_que_no_se_dibuja_no_da_imagen() {
+        let _g = fresh();
+        state().drawing = false;
+        unsafe { video([0u16; 1].as_ptr().cast(), 1, 1, 2) };
+        assert_eq!(state().size, None);
+        let mut wanted = 0i32;
+        assert!(ask(47, &mut wanted));
+        assert_eq!(wanted, 2, "solo el sonido");
+    }
+
+    #[test]
+    fn contesta_a_las_opciones_que_se_han_puesto_y_solo_a_esas() {
+        let _g = fresh();
+        let mut v = Variable { key: c"modo".as_ptr(), value: null() };
+        assert!(ask(15, &mut v));
+        assert_eq!(unsafe { CStr::from_ptr(v.value) }.to_str(), Ok("rápido"));
+        v = Variable { key: c"otra".as_ptr(), value: null() };
+        assert!(!ask(15, &mut v));
+        assert!(v.value.is_null());
+        assert!(!unsafe { environment(15, null_mut()) }, "sin sitio donde contestar");
+    }
+
+    #[test]
+    fn copia_los_trozos_de_memoria_que_anuncia_el_nucleo() {
+        let _g = fresh();
+        let mut memory = [0u8; 48];
         memory[40] = 7;
+        let d = |ptr: *mut u8, offset, start, len| Descriptor { flags: 0, ptr, offset, start, select: 0, disconnect: 0, len, addrspace: null() };
         let at = memory.as_mut_ptr();
-        let zones = announced(&[piece(at, 0, 0x0300_0000, 32), piece(at, 32, 0x0200_0000, 16)]);
-        assert_eq!(zones.iter().map(|z| (z.address, z.length)).collect::<Vec<_>>(), [(0x0300_0000, 32), (0x0200_0000, 16)]);
-        assert_eq!(unsafe { *zones[1].at.add(8) }, 7);
+        // el que no tiene memoria y el vacío no cuentan
+        let list = [d(at, 0, 0x0300_0000, 32), d(null_mut(), 0, 0x0e00_0000, 16), d(at, 32, 0x0200_0000, 16), d(at, 0, 0x0400_0000, 0)];
+        assert!(ask(36, &mut MemoryMap { descriptors: list.as_ptr(), count: 4 }));
+        assert_eq!(state().zones.iter().map(|z| (z.address, z.len)).collect::<Vec<_>>(), [(0x0300_0000, 32), (0x0200_0000, 16)]);
+        assert_eq!(unsafe { *state().zones[1].at.add(8) }, 7);
+
+        assert!(ask(36, &mut MemoryMap { descriptors: list.as_ptr(), count: MAX_ZONES + 1 }));
+        assert!(state().zones.is_empty(), "un número disparatado no se lee");
+        assert!(ask(36, &mut MemoryMap { descriptors: null(), count: 1 }));
+        assert!(state().zones.is_empty());
     }
 
     #[test]
-    fn los_que_no_llevan_memoria_no_cuentan_y_sin_lista_no_hay_ninguno() {
-        let mut memory = [0u8; 16];
-        assert_eq!(announced(&[piece(null_mut(), 0, 0x0e00_0000, 16), piece(memory.as_mut_ptr(), 0, 0x0200_0000, 0)]), []);
-        assert_eq!(announced(&[]), []);
-        assert_eq!(unsafe { read_memory_map(null()) }, []);
-        let one = piece(memory.as_mut_ptr(), 0, 0, 16);
-        assert_eq!(unsafe { read_memory_map(&MemoryMap { descriptors: &one, count: MAX_ZONES + 1 }) }, []);
+    fn los_botones_el_dedo_y_el_joystick() {
+        let _g = fresh();
+        state().input = Input { buttons: 1 << 8 | 1, x: -5, y: 6, pressed: 1, sx: 100, sy: -100 };
+        let ask = |device, index, id| unsafe { input(0, device, index, id) };
+        assert_eq!([ask(1, 0, 0), ask(1, 0, 1), ask(1, 0, 8)], [1, 0, 1]);
+        assert_eq!([ask(6, 0, 0), ask(6, 0, 1), ask(6, 0, 2)], [-5, 6, 1]);
+        assert_eq!([ask(5, 0, 0), ask(5, 0, 1), ask(5, 1, 0)], [100, -100, 0]);
+        assert_eq!(unsafe { input(1, 1, 0, 0) }, 0, "solo hay un mando");
     }
 
     #[test]
@@ -388,43 +453,16 @@ mod tests {
         assert_eq!(rgba(Format::Rgb1555, &0x001fu16.to_le_bytes()), [0, 0, 248, 255]);
     }
 
-    /// El estado es uno para todo el proceso: estos van de uno en uno.
-    static TURN: Mutex<()> = Mutex::new(());
-    fn fresh(options: &[(&str, &str)]) -> MutexGuard<'static, ()> {
-        let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
-        let c = |s: &str| CString::new(s).unwrap();
-        unsafe {
-            STATE = Some(State {
-                system: c("sistema"), save: c("partidas"), options: options.iter().map(|(k, v)| (c(k), c(v))).collect(), message: None,
-                format: Format::Rgb1555, zones: vec![], west: None, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
-            })
-        };
-        turn
-    }
-    fn ask<T>(cmd: u32, data: &mut T) -> bool { unsafe { environment(cmd, (data as *mut T).cast()) } }
-
-    #[test]
-    fn responde_con_el_valor_elegido_y_de_los_demas_no_dice_nada() {
-        let _turn = fresh(&[("uno", "b")]);
-        let mut question = Variable { key: c"uno".as_ptr(), value: null() };
-        assert!(ask(15, &mut question));
-        assert_eq!(unsafe { CStr::from_ptr(question.value) }, c"b");
-        let mut question = Variable { key: c"dos".as_ptr(), value: null() };
-        assert!(!ask(15, &mut question));
-        assert!(question.value.is_null());
-        assert!(!unsafe { environment(15, null_mut()) });
-    }
-
     #[test]
     fn acepta_que_el_nucleo_anuncie_sus_opciones() {
-        let _turn = fresh(&[]);
+        let _g = fresh();
         assert!(ask(16, &mut Variable { key: null(), value: null() })); // si no, melonDS DS arranca sin JIT
         assert!(!unsafe { environment(16, null_mut()) });
     }
 
     #[test]
     fn la_imagen_se_pide_solo_en_los_fotogramas_que_se_van_a_ver_y_el_sonido_siempre() {
-        let _turn = fresh(&[]);
+        let _g = fresh();
         let mut answer = -1i32;
         assert!(ask(47 | 0x10000, &mut answer));
         assert_eq!(answer, 3);
@@ -435,7 +473,7 @@ mod tests {
 
     #[test]
     fn solo_acepta_los_formatos_de_imagen_que_sabe_leer() {
-        let _turn = fresh(&[]);
+        let _g = fresh();
         assert!(!ask(10, &mut 0i32));
         assert!(!ask(10, &mut 9i32));
         assert_eq!(state().format, Format::Rgb1555);
@@ -445,7 +483,7 @@ mod tests {
 
     #[test]
     fn la_imagen_salta_lo_que_sobra_al_final_de_cada_linea() {
-        let _turn = fresh(&[]);
+        let _g = fresh();
         state().format = Format::Rgb565;
         let red = 0xf800u16;
         let lines = [red, 0, 0xffff, 0, red, 0xffff]; // dos de dos píxeles, y uno de relleno

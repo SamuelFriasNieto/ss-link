@@ -15,7 +15,10 @@ export class ScriptOrders {
   private readonly bytes: number[] = [];
   private readonly labels = new Map<string, number>();
   private readonly jumps: { at: number; to: string | number }[] = [];
-  constructor(private readonly base: number, private readonly orders: JumpOrders) {}
+  constructor(
+    private readonly base: number,
+    private readonly orders: JumpOrders,
+  ) {}
 
   add(...words: number[]): this {
     for (const w of words) this.bytes.push(w & 0xff, w >> 8);

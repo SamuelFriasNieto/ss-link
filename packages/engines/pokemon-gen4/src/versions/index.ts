@@ -5,6 +5,7 @@ import pearlEn from '../../versions/pearl-en.json';
 import heartGoldEn from '../../versions/heart-gold-en.json';
 import platinumEn from '../../versions/platinum-en.json';
 import platinumEs from '../../versions/platinum-es.json';
+import soulSilverEn from '../../versions/soul-silver-en.json';
 import soulSilverEs from '../../versions/soul-silver-es.json';
 
 /** Dónde está cada cosa dentro del bloque de la partida. */
@@ -42,7 +43,7 @@ export interface VersionJson {
   battlePointer?: string;
 }
 
-const RAW: VersionJson[] = [soulSilverEs, heartGoldEn, platinumEs, platinumEn, diamondEs, pearlEn];
+const RAW: VersionJson[] = [soulSilverEs, soulSilverEn, heartGoldEn, platinumEs, platinumEn, diamondEs, pearlEn];
 
 /** Solo hexadecimal (`0x…`) o decimal sin signo; nada de vacíos, negativos, decimales ni notación científica. */
 const NUMBER = /^(0x[0-9a-f]+|\d+)$/i;
@@ -56,7 +57,7 @@ function num(v: string, where: string, { nonZero = false } = {}): number {
 /** Convierte los JSON de versión (direcciones como texto) en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   for (const v of raw) {
-    if (!games.find(g => g.id === v.gameId)?.prefixes.some(p => v.gameCode.startsWith(p))) throw Error(v.id + ".gameId");
+    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw Error(v.id + '.gameId');
   }
   return raw.map((v) => ({
     id: v.id,

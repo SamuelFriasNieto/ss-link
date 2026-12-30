@@ -2,22 +2,54 @@ import { encodePartyPk5, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { FIRST_ORDER, HEADER, LOG_ENTRY, ROW, ROW_SLOT, TO_ALL } from './program';
-import { caughtPacket, type End, endPacket, helloPacket, isSafe, fitsVersus, prizePacket, readEnd, readHello, readOut, readScore, readSpent, readSync, type Score, scorePacket, spentPacket, sumGains, syncPacket, takeIn, targetOf } from './wire';
+import {
+  caughtPacket,
+  type End,
+  endPacket,
+  helloPacket,
+  isSafe,
+  fitsVersus,
+  prizePacket,
+  readEnd,
+  readHello,
+  readOut,
+  readScore,
+  readSpent,
+  readSync,
+  type Score,
+  scorePacket,
+  spentPacket,
+  sumGains,
+  syncPacket,
+  takeIn,
+  targetOf,
+} from './wire';
 
-const bytes = (length: number, set: Record<number, number> = {}) => Object.entries(set).reduce((b, [at, v]) => ((b[Number(at)] = v), b), new Uint8Array(length));
+const bytes = (length: number, set: Record<number, number> = {}) =>
+  Object.entries(set).reduce((b, [at, v]) => ((b[Number(at)] = v), b), new Uint8Array(length));
 const packet = (type: number, data: Uint8Array, from = 0) => ({ from, type, data });
 /** Un equipo con ese número de Pokémon, detrás de `before` bytes y con `after` al final. */
 function party(count: number, before: number, after = 4): Uint8Array {
   const data = new Uint8Array(before + 8 + 6 * PK5_PARTY_SIZE + after);
   new DataView(data.buffer).setUint32(before, 6, true);
   new DataView(data.buffer).setUint32(before + 4, count, true);
-  for (let i = 0; i < Math.min(count, 6); i++) data.set(encodePartyPk5(partyMon({ generation: 5, pid: 7 + i, species: 498, level: 20, nickname: 'Tepig', hp: 10, maxHp: 50 })), before + 8 + i * PK5_PARTY_SIZE);
+  for (let i = 0; i < Math.min(count, 6); i++)
+    data.set(
+      encodePartyPk5(partyMon({ generation: 5, pid: 7 + i, species: 498, level: 20, nickname: 'Tepig', hp: 10, maxHp: 50 })),
+      before + 8 + i * PK5_PARTY_SIZE,
+    );
   return data;
 }
 
 describe('lo que llega del otro', () => {
   test('vale lo que manda el juego, cada orden con su tamaño', () => {
-    for (const from of [0, 1]) for (const [type, size] of [[0, 4], [3, 4], [5, 32]]) expect(isSafe(packet(type, bytes(size), from)), `orden ${type}`).toBe(true);
+    for (const from of [0, 1])
+      for (const [type, size] of [
+        [0, 4],
+        [3, 4],
+        [5, 32],
+      ])
+        expect(isSafe(packet(type, bytes(size), from)), `orden ${type}`).toBe(true);
     expect(isSafe(packet(0, bytes(8)))).toBe(false);
     expect(isSafe(packet(9, bytes(4)))).toBe(false);
     expect(isSafe(packet(0, bytes(4), 2))).toBe(false);
@@ -35,7 +67,12 @@ describe('lo que llega del otro', () => {
   test('un capturado llega entero, y solo de quien decide', () => {
     const mon = party(1, 0).slice(8, 8 + PK5_PARTY_SIZE);
     const sent = caughtPacket(mon);
-    expect([isSafe(sent), isSafe({ ...sent, from: 1 }), isSafe({ ...sent, data: mon.slice(1) }), isSafe({ ...sent, data: bytes(PK5_PARTY_SIZE) })]).toEqual([true, false, false, false]);
+    expect([isSafe(sent), isSafe({ ...sent, from: 1 }), isSafe({ ...sent, data: mon.slice(1) }), isSafe({ ...sent, data: bytes(PK5_PARTY_SIZE) })]).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   test('lo que se gasta es una Ball, y lo dice quien decide', () => {
@@ -45,7 +82,13 @@ describe('lo que llega del otro', () => {
   });
 
   test('solo quien decide manda los rivales y lo que hay que hacer', () => {
-    for (const [type, data] of [[1, bytes(32)], [4, party(1, 4)], [6, bytes(108)], [0x27, bytes(12)]] as const) expect([isSafe(packet(type, data)), isSafe(packet(type, data, 1))], `orden ${type}`).toEqual([true, false]);
+    for (const [type, data] of [
+      [1, bytes(32)],
+      [4, party(1, 4)],
+      [6, bytes(108)],
+      [0x27, bytes(12)],
+    ] as const)
+      expect([isSafe(packet(type, data)), isSafe(packet(type, data, 1))], `orden ${type}`).toEqual([true, false]);
     expect(isSafe(packet(0x18, bytes(4), 1))).toBe(true);
     expect(isSafe(packet(0x18, bytes(0), 1))).toBe(false);
     expect(isSafe(packet(0x18, bytes(1025), 1))).toBe(false);
@@ -84,7 +127,8 @@ describe('en un reto entre jugadores', () => {
 
   test('vale lo del juego y nada de los rivales, los premios ni las capturas; y en pareja, no vale lo de un reto', () => {
     const hello = helloPacket(1, { share: 0, cap: 0, scene: bytes(20) });
-    for (const p of [packet(0, bytes(4)), packet(2, party(2, 0), 1), packet(0x18, bytes(4), 1), syncPacket(1, 1), hello]) expect(fitsVersus(p), `${p.type}`).toBe(true);
+    for (const p of [packet(0, bytes(4)), packet(2, party(2, 0), 1), packet(0x18, bytes(4), 1), syncPacket(1, 1), hello])
+      expect(fitsVersus(p), `${p.type}`).toBe(true);
     const mon = party(1, 0).slice(8, 8 + PK5_PARTY_SIZE);
     for (const p of [packet(4, party(1, 4)), packet(6, bytes(108)), prizePacket(1), caughtPacket(mon), spentPacket(4), endPacket({ won: true, gains: [] })]) {
       expect([isSafe(p), fitsVersus(p)], `${p.type}`).toEqual([true, false]);
@@ -113,7 +157,18 @@ test('los de ss-link se leen como se escribieron', () => {
 });
 
 describe('las colas del juego', () => {
-  const entry = (who: number, order: number, data: number[]) => [who, 0, order & 0xff, order >> 8, data.length, 0, 0, 0, ...data, ...Array((4 - (data.length % 4)) % 4).fill(0)];
+  const entry = (who: number, order: number, data: number[]) => [
+    who,
+    0,
+    order & 0xff,
+    order >> 8,
+    data.length,
+    0,
+    0,
+    0,
+    ...data,
+    ...Array((4 - (data.length % 4)) % 4).fill(0),
+  ];
 
   test('de salida: cada mensaje, con quién lo manda y para quién es', () => {
     const queue = Uint8Array.from([...entry(TO_ALL, FIRST_ORDER + 5, [1, 2, 3]), ...entry(1, FIRST_ORDER + 7, [4])]);
@@ -135,14 +190,25 @@ describe('las colas del juego', () => {
 test('lo ganado se suma por jugador y por Pokémon, esté en el sitio que esté', () => {
   const log = new Uint8Array(LOG_ENTRY * 3);
   const dv = new DataView(log.buffer);
-  [[0, 100, 1], [2, 50, 13], [0, 11, 3]].forEach(([who, exp, slot], i) => {
+  [
+    [0, 100, 1],
+    [2, 50, 13],
+    [0, 11, 3],
+  ].forEach(([who, exp, slot], i) => {
     dv.setUint32(i * LOG_ENTRY, who, true);
     dv.setUint32(i * LOG_ENTRY + 4 + ROW, exp, true);
     log[i * LOG_ENTRY + 4 + ROW + 5 + 3] = 2;
     log[i * LOG_ENTRY + 4 + ROW + ROW_SLOT] = slot;
   });
   const nothing = { exp: 0, evs: [0, 0, 0, 0, 0, 0] };
-  expect(sumGains(log, 3, 0, LOG_ENTRY, ROW)).toEqual([nothing, { exp: 100, evs: [0, 0, 0, 2, 0, 0] }, nothing, { exp: 11, evs: [0, 0, 0, 2, 0, 0] }, nothing, nothing]);
+  expect(sumGains(log, 3, 0, LOG_ENTRY, ROW)).toEqual([
+    nothing,
+    { exp: 100, evs: [0, 0, 0, 2, 0, 0] },
+    nothing,
+    { exp: 11, evs: [0, 0, 0, 2, 0, 0] },
+    nothing,
+    nothing,
+  ]);
   expect(sumGains(log, 3, 2, LOG_ENTRY, ROW)[1].exp).toBe(50);
   expect(sumGains(log, 1, 2, LOG_ENTRY, ROW)[1].exp).toBe(0);
 });

@@ -20,16 +20,25 @@ const pick = join(work, 'elegir.txt');
 writeFileSync(pick, '');
 
 let failed = 0;
-const check = (what, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'bien' : 'MAL '}  ${what}${ok || detail === '' ? '' : `: ${JSON.stringify(detail)?.slice(0, 400)}`}`); };
+const check = (what, ok, detail = '') => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'bien' : 'MAL '}  ${what}${ok || detail === '' ? '' : `: ${JSON.stringify(detail)?.slice(0, 400)}`}`);
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Espera a que algo se cumpla, y si no llega, lo dice. */
 async function until(what, f, ms = 6000) {
-  for (const end = performance.now() + ms; performance.now() < end; await sleep(10)) { const got = f(); if (got) return got; }
+  for (const end = performance.now() + ms; performance.now() < end; await sleep(10)) {
+    const got = f();
+    if (got) return got;
+  }
   throw new Error(`no ha llegado: ${what}`);
 }
 
 function open(...args) {
-  const app = spawn(motor, ['--principal', ...args], { env: { ...process.env, SS_DATA: data, SS_RESOURCES: dirname(at('../../../cores')), SS_PICK: pick }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const app = spawn(motor, ['--principal', ...args], {
+    env: { ...process.env, SS_DATA: data, SS_RESOURCES: dirname(at('../../../cores')), SS_PICK: pick },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
   const said = [];
   const log = [];
   createInterface(app.stdout).on('line', (line) => said.push(JSON.parse(line)));
@@ -81,13 +90,28 @@ async function play(w, path) {
   const engine = await connect((await w.event('engine-port', from)).args[0]);
   const tick = setInterval(() => (engine.send({ t: 'refresh' }), engine.send({ t: 'frame-ack' })), 16);
   engine.socket.once('close', () => clearInterval(tick));
-  const session = await until('la sesión', () => { const e = engine.got.find((m) => m.t === 'error'); if (e) throw new Error(e.message); return engine.got.find((m) => m.t === 'session'); }, 40000);
+  const session = await until(
+    'la sesión',
+    () => {
+      const e = engine.got.find((m) => m.t === 'error');
+      if (e) throw new Error(e.message);
+      return engine.got.find((m) => m.t === 'session');
+    },
+    40000,
+  );
   const frame = await until('una imagen', () => engine.got.find((m) => m.t === 'frame'), 40000);
   return { id, session, frame, engine };
 }
-const processes = (parent) => (process.platform === 'win32'
-  ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${parent}').ProcessId`], { encoding: 'utf8' })
-  : execFileSync('pgrep', ['-P', String(parent)], { encoding: 'utf8' })).trim().split(/\s+/).map(Number);
+const processes = (parent) =>
+  (process.platform === 'win32'
+    ? execFileSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${parent}').ProcessId`], {
+        encoding: 'utf8',
+      })
+    : execFileSync('pgrep', ['-P', String(parent)], { encoding: 'utf8' })
+  )
+    .trim()
+    .split(/\s+/)
+    .map(Number);
 
 const all = [];
 try {
@@ -98,13 +122,23 @@ try {
   check('el idioma es el del sistema', language.locale === 'es' && language.choice === null, language);
   const info = await w.invoke('app-info');
   check('dice el servidor de salas', info.roomsUrl === 'ws://127.0.0.1:8787', info);
-  check('no carga un archivo que no ha dado ella', await w.invoke('load-rom', join(work, 'otro.gba'), 1).then(() => false, (e) => e.message.length > 0));
+  check(
+    'no carga un archivo que no ha dado ella',
+    await w.invoke('load-rom', join(work, 'otro.gba'), 1).then(
+      () => false,
+      (e) => e.message.length > 0,
+    ),
+  );
   const [path] = (await w.event('autoload')).args;
   const first = await play(w, path);
   const red = () => first.engine.got.find((m) => m.t === 'frame' && m.width === 240 && [...new Uint8Array(m.rgba, 0, 4)].join() === '248,0,0,255');
   check('abre el juego de --rom y da su imagen', await until('el píxel rojo', red));
   const list = await w.invoke('catalog');
-  check('lo apunta en la biblioteca, con el nombre de su partida', list.entries.length === 1 && list.entries[0].id === first.id && list.entries[0].save === 'rojo' && !list.entries[0].missing, list.entries);
+  check(
+    'lo apunta en la biblioteca, con el nombre de su partida',
+    list.entries.length === 1 && list.entries[0].id === first.id && list.entries[0].save === 'rojo' && !list.entries[0].missing,
+    list.entries,
+  );
 
   const other = open();
   all.push(other);
@@ -159,7 +193,10 @@ try {
   }
   one.app.stdin.end();
   check('al cerrar, el motor guarda y todo acaba', (await Promise.race([one.gone, sleep(12000).then(() => 'sigue')])) === 0);
-  const noise = one.log.join('').split('\n').filter((l) => /Error|error|panicked|sin capturar/.test(l) && !/retro|melon|gba/i.test(l));
+  const noise = one.log
+    .join('')
+    .split('\n')
+    .filter((l) => /Error|error|panicked|sin capturar/.test(l) && !/retro|melon|gba/i.test(l));
   check('sin errores en el registro', noise.length === 0, noise);
 } catch (err) {
   failed++;
