@@ -36,12 +36,12 @@ const OUT = {
 const SKIPPED = {
   'el número de tabla es de 16 bits, y solo hay enjambre en los mapas donde puede haberlo, sin decir si es hoy': 'el doble hace push(...) con más de 65535 valores, que QuickJS no admite; el motor nunca pasa tantos',
 };
-const ROOT = at('../../..');
-const inside = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `${dir}/${d.name}`);
-const FROM = ['packages/adapters/libretro-desktop', 'packages/adapters/storage-fs', 'apps/desktop/test/engine', 'packages/core', ...['systems', 'families', 'engines', 'features'].flatMap((l) => inside(`packages/${l}`))];
-const files = FROM.flatMap((from) => readdirSync(join(ROOT, from), { recursive: true })
-  .map((f) => `${from}/${f.replace(/\\/g, '/')}`)
-  .filter((f) => f.endsWith('.test.ts') && !/\/(ui|node_modules)\//.test(f)));
+const PACKAGES = at('../../../packages');
+const inside = (layer) => readdirSync(join(PACKAGES, layer), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(PACKAGES, layer, d.name));
+const FROM = [at('../test/engine'), ...['adapters/libretro-desktop', 'adapters/storage-fs', 'core'].map((p) => join(PACKAGES, p)), ...['systems', 'families', 'engines', 'features'].flatMap(inside)];
+/** Los archivos, con su ruta entera. */
+const files = FROM.flatMap((from) => readdirSync(from, { recursive: true }).map((f) => join(from, f).replace(/\\/g, '/')))
+  .filter((f) => f.endsWith('.test.ts') && !/\/(ui|node_modules)\//.test(f));
 const only = option('solo');
 const chosen = files.filter((f) => !OUT[basename(f)] && (!only || f.includes(only)));
 
@@ -55,12 +55,12 @@ const work = mkdtempSync(join(tmpdir(), 'ss-pruebas-'));
 const total = { bien: 0, mal: 0, saltados: 0 };
 /** Un proceso por archivo: el núcleo solo carga una ROM (ADR 0005). */
 async function run({ file, part, parts }) {
-  const name = file.replace(/^packages\/|\/(src|test)(?=\/)/g, '') + (parts > 1 ? ` ${part + 1}/${parts}` : '');
-  const js = join(work, `${file.replace(/\W/g, '_')}-${part}.js`);
+  const name = file.replace(/^.*\/(?:packages|apps)\//, '').replace(/\/(src|test)(?=\/)/g, '') + (parts > 1 ? ` ${part + 1}/${parts}` : '');
+  const js = join(work, `${name.replace(/\W/g, '_')}.js`);
   await build({
     ...FOR_QUICKJS, absWorkingDir: at('.'), outfile: js, plugins: [quickjs], alias: { vitest: at('quickjs/vitest.ts') },
-    define: { __PRODUCT__: 'null', __PART__: JSON.stringify([part, parts]), __SKIPPED__: JSON.stringify(SKIPPED), __dirname: JSON.stringify(dirname(join(ROOT, file)).replace(/\\/g, '/')) },
-    stdin: { contents: `import './quickjs/globals'; import ${JSON.stringify(join(ROOT, file).replace(/\\/g, '/'))};`, resolveDir: at('.'), loader: 'ts' },
+    define: { __PRODUCT__: 'null', __PART__: JSON.stringify([part, parts]), __SKIPPED__: JSON.stringify(SKIPPED), __dirname: JSON.stringify(dirname(file)) },
+    stdin: { contents: `import './quickjs/globals'; import ${JSON.stringify(file)};`, resolveDir: at('.'), loader: 'ts' },
   });
   const p = spawn(motor, [], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, SS_JS: js, SS_ROM: '-', SS_DATA: `${js}-datos`, SS_CORES: '-' } });
   let log = '';
