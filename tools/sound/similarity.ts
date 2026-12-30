@@ -69,7 +69,8 @@ export function similarity(reference: Float64Array, sample: Float64Array, rate: 
   for (let from = 0; from + length <= ref.length; from++) {
     let dot = 0;
     for (let i = 0, at = from * BANDS; i < b.length; i++, at++) dot += a[at] * b[i];
-    best = Math.max(best, dot / Math.sqrt(window * own));
+    const both = window * own;
+    if (both > 0) best = Math.max(best, dot / Math.sqrt(both)); // en silencio no hay nada que comparar
     if (from + length < ref.length) window += energy(ref[from + length]) - energy(ref[from]);
   }
   return best;

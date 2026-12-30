@@ -19,6 +19,7 @@ const from = process.env.INIT_CWD ?? process.cwd();
 const all = process.argv.slice(2);
 const args = all.filter((a) => !a.startsWith('--'));
 const minimum = Number(all.find((a) => a.startsWith('--minimo='))?.slice('--minimo='.length) ?? 0);
+if (Number.isNaN(minimum)) throw new Error('--minimo tiene que ser un número, con punto: --minimo=0.75');
 const [romPath, savPath, outDir, planPath] = args.slice(0, 4).map((a) => resolve(from, a));
 const savArg = args[1];
 const isState = savArg?.endsWith('.state');
