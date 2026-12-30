@@ -231,6 +231,7 @@ export const en: Texts = {
   controls: {
     pad: (name) => `Controller: ${name}`,
     noPad: 'No controller found: connect one and press a button',
+    touchPad: { label: 'On-screen buttons', cross: 'D-pad', modes: { auto: 'On touch screens', on: 'Always', off: 'Never' } },
     columns: { button: 'Button', keyboard: 'Keyboard', gamepad: 'Controller' },
     shortcuts: 'Shortcuts',
     leftStick: 'Left stick',

@@ -1,5 +1,6 @@
 import type { Disposable, InputState, ScreenArea } from '@ss-link/core';
 import { buttonBits, DEFAULT_CONTROLS, JOYPAD, STICK_DIRECTIONS, type Controls, type StickDirection } from './controls';
+import { MinPress } from './min-press';
 import { crossOf, STICK_AT_REST, type Stick } from './stick';
 
 /** Botones libretro (bit de `InputState.buttons`). */
@@ -17,7 +18,7 @@ export const isTyping = (e: Event) => TYPING.includes((e.target as HTMLElement |
 const toRange = ({ x, y }: Stick): Stick => ({ x: axis(x), y: axis(y) });
 const axis = (v: number) => Math.round(Math.min(1, Math.max(-1, v)) * RANGE) || 0;
 
-/** Traduce el teclado, el mando y el ratón (sobre el lienzo táctil) a un `InputState`, y avisa de cada cambio. */
+/** Traduce el teclado, el mando, los botones en pantalla y el lápiz (el ratón o un dedo sobre el lienzo táctil) a un `InputState`, y avisa de cada cambio. */
 export class Input {
   private buttons = 0;
   /** Null si la consola no tiene joystick: el juego no se entera de que existe. */
@@ -26,6 +27,10 @@ export class Input {
   private keyDirections = new Set<StickDirection>();
   private padButtons = 0;
   private padStick = STICK_AT_REST;
+  /** Los botones en pantalla que tienen un dedo encima, y los que el juego ve pulsados: uno muy corto dura un poco más. */
+  private touchHeld = 0;
+  private touchButtons = 0;
+  private readonly touchPresses = new Map<number, MinPress>();
   private suspended = false;
   private withoutXY = false;
   private keys: Map<string, number>;
@@ -76,41 +81,75 @@ export class Input {
     this.update();
   }
 
-  /** Mientras la ventana Ajustes está abierta, el juego no recibe nada, y el teclado que se pulse entonces no cuenta. */
+  /** Los botones en pantalla que se están tocando, como máscara libretro. */
+  setTouchButtons(buttons: number): void {
+    for (const bit of Object.values(JOYPAD)) {
+      const mask = 1 << bit;
+      const [before, now] = [this.touchHeld & mask, buttons & mask];
+      if (before === now) continue;
+      let press = this.touchPresses.get(bit);
+      if (!press) this.touchPresses.set(bit, (press = new MinPress()));
+      if (now) {
+        press.down();
+        this.touchButtons |= mask;
+      } else
+        press.up(() => {
+          this.touchButtons &= ~mask;
+          this.update();
+        });
+    }
+    this.touchHeld = buttons;
+    this.update();
+  }
+
+  /** Mientras la ventana Ajustes está abierta, el juego no recibe nada, y lo que se pulse entonces no cuenta. */
   setSuspended(on: boolean): void {
     this.suspended = on;
-    if (on) this.releaseKeys();
-    else this.update();
+    if (on) {
+      this.touchPresses.forEach((p) => p.cancel());
+      this.touchHeld = this.touchButtons = 0;
+      this.releaseKeys();
+    } else this.update();
   }
 
   /** `canvas` enseña la pantalla táctil: `area` es su sitio dentro de la imagen completa, que mide `frame`. */
   touch(canvas: HTMLElement, area: ScreenArea, frame: { width: number; height: number }): Disposable {
     const attached = new AbortController();
     const signal = AbortSignal.any([this.listening.signal, attached.signal]);
+    const press = new MinPress();
+    /** El dedo o el ratón que lleva el lápiz: con los botones en pantalla puede haber otros dedos a la vez. */
+    let holder: number | null = null;
     const release = () => {
       if (!this.pointer.pressed) return;
       this.pointer.pressed = false;
       this.changed();
     };
-    const on = (target: EventTarget, type: string, cb: (e: MouseEvent) => void) => target.addEventListener(type, (e) => cb(e as MouseEvent), { signal });
-    on(canvas, 'mousedown', (e) => {
-      if (e.button !== 0) return;
+    const on = (target: EventTarget, type: string, cb: (e: PointerEvent) => void) => target.addEventListener(type, (e) => cb(e as PointerEvent), { signal });
+    on(canvas, 'pointerdown', (e) => {
+      if (e.button !== 0 || holder !== null) return;
+      holder = e.pointerId;
+      press.down();
       this.move(e, canvas, area, frame);
       this.pointer.pressed = true;
       this.changed();
     });
     // En toda la ventana: al arrastrar fuera del lienzo, el lápiz se queda en el borde.
-    on(this.target, 'mousemove', (e) => {
-      if (!this.pointer.pressed) return;
+    on(this.target, 'pointermove', (e) => {
+      if (e.pointerId !== holder) return;
       this.move(e, canvas, area, frame);
       this.changed();
     });
-    on(this.target, 'mouseup', (e) => {
-      if (e.button === 0) release();
-    });
+    // `pointercancel`: el sistema se queda con el gesto (volver atrás, una notificación).
+    for (const type of ['pointerup', 'pointercancel'])
+      on(this.target, type, (e) => {
+        if (e.pointerId !== holder) return;
+        holder = null;
+        press.up(release);
+      });
     return {
       dispose: () => {
         attached.abort();
+        press.cancel();
         release();
       },
     };
@@ -118,6 +157,7 @@ export class Input {
 
   dispose(): void {
     this.listening.abort();
+    this.touchPresses.forEach((p) => p.cancel());
   }
 
   private changed(): void {
@@ -140,11 +180,11 @@ export class Input {
     return { x: x / length, y: y / length };
   }
 
-  /** El juego recibe la suma de teclado y mando; solo se avisa si cambia. */
+  /** El juego recibe la suma de teclado, mando y botones en pantalla; solo se avisa si cambia. */
   private update(): void {
     const pushed = this.pushed();
     const stick = this.stick && pushed;
-    const all = this.suspended ? 0 : this.keyButtons | this.padButtons | (stick ? 0 : crossOf(pushed));
+    const all = this.suspended ? 0 : this.keyButtons | this.padButtons | this.touchButtons | (stick ? 0 : crossOf(pushed));
     const b = this.withoutXY ? all & ~X_AND_Y : all;
     if (b === this.buttons && stick?.x === this.stick?.x && stick?.y === this.stick?.y) return;
     this.buttons = b;
@@ -163,7 +203,7 @@ export class Input {
     this.update();
   }
 
-  /** Coordenadas del ratón → píxel de la pantalla táctil → rango libretro -0x7FFF..0x7FFF sobre la imagen completa. */
+  /** Coordenadas del puntero → píxel de la pantalla táctil → rango libretro -0x7FFF..0x7FFF sobre la imagen completa. */
   private move(e: MouseEvent, canvas: HTMLElement, area: ScreenArea, frame: { width: number; height: number }): void {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
