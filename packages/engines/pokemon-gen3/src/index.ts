@@ -8,6 +8,7 @@ import { battleReader } from './battle';
 import { Cartridge } from './cartridge';
 import { games } from './game';
 import { ENGINE_ID, identifyGen3, sameProgram } from './identify';
+import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { partyReader, pokedex, positionReader } from './readers';
 import { createOverworld } from './overworld/overworld';
@@ -22,9 +23,9 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor (#487 a #492). */
+/** Lo que aún no hace este motor (#488 a #492). */
 const NOT_YET = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, PARTY_CARE, PLAYER_BATTLE,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE,
   REMATCH, REPEL, STORY, WIDE_VIEW,
 ];
 
@@ -58,6 +59,7 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(WILD_ENCOUNTERS, !('version' in game) ? game : rom instanceof Cartridge ? wildEncounters(game, rom) : rom, 'engine'),
+      ctx.capabilities.provide(MAP_ITEMS, !('version' in game) ? game : rom instanceof Cartridge ? mapItems(game, rom) : rom, 'engine'),
       ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return { dispose: () => provided.forEach((p) => p.dispose()) };

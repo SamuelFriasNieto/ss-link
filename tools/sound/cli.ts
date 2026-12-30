@@ -1,35 +1,48 @@
 // Comprueba con un juego real que el sonido a 1× aguanta a otras velocidades (ADR 0021): graba la misma música con el
 // juego sin tocar y con el juego acelerado, y mide cuánto se parecen. Deja las grabaciones en .wav para escucharlas.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools sound -- <rom> <copia.sav> <carpeta-salida> <plan.json> [velocidades]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools sound -- <rom> <copia.sav> <carpeta-salida> <plan.json> [velocidades] [--minimo=0.75]
+// Con `-` en lugar de la partida, el juego empieza sin ella; también vale un estado guardado del emulador (`.state`).
+// `--minimo`: falla si alguna velocidad con el sonido a 1× se parece menos que eso.
 // El plan (como los de tools/headless) lleva el juego, a 1×, hasta donde suene música. Usa siempre una COPIA del .sav.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { ndsSystem } from '@ss-link/system-nds';
-import { spawnSync } from 'node:child_process';
+import { openEmulator } from '@ss-link/adapter-libretro-desktop';
+import { systemFor } from '@ss-link/core';
+import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { SoundSpeed } from '../../apps/desktop/src/engine/sound-speed';
+import { plugins } from '../../apps/desktop/src/plugins';
+import { inputState } from '../headless/input';
 import { parsePlan } from '../headless/plan';
 import { similarity } from './similarity';
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const args = process.argv.slice(2).filter((a) => a !== '--');
+const all = process.argv.slice(2);
+const args = all.filter((a) => !a.startsWith('--'));
+const minimum = Number(all.find((a) => a.startsWith('--minimo='))?.slice('--minimo='.length) ?? 0);
+if (Number.isNaN(minimum)) throw new Error('--minimo tiene que ser un número, con punto: --minimo=0.75');
 const [romPath, savPath, outDir, planPath] = args.slice(0, 4).map((a) => resolve(from, a));
+const savArg = args[1];
+const isState = savArg?.endsWith('.state');
 if (!planPath) {
   console.error('Uso: pnpm --filter @ss-link/tools sound -- <rom> <copia.sav> <carpeta-salida> <plan.json> [0.5,2,4]');
   process.exit(1);
 }
 const root = resolve(__dirname, '..', '..');
+/** Grabaciones a la vez, además de la de referencia. */
+const AT_ONCE = 3;
+const system = systemFor(romPath, plugins);
+if (!system?.soundPacing) throw new Error(`En esa consola el sonido no se puede llevar a su ritmo: ${romPath}`);
 
 /** Graba `seconds` de sonido al acabar el plan. `how`: sin tocar la ROM, frenando la consola o comprimiendo. */
 function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds: number, file: string): void {
   const work = mkdtempSync(join(outDir, 'core-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true })); // también si la grabación falla
   const rom = new Uint8Array(readFileSync(romPath));
-  const pacing = how === 'slowed' ? ndsSystem.soundPacing!(rom) : null;
+  const pacing = how === 'slowed' ? system!.soundPacing!(rom) : null;
   if (how === 'slowed' && !pacing) throw new Error('No se reconoce el programa de sonido de este juego');
   for (const p of pacing?.patches ?? []) rom.set(p.bytes, p.offset);
 
-  const emu = new LibretroEmulator(join(root, 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = openEmulator(system!, join(root, 'cores'), { system: work, save: work });
   const parts: Int16Array[] = [];
   let recording = false;
   let now = 1;
@@ -39,7 +52,7 @@ function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds
   });
   const av = emu.load(rom, romPath);
   const sound = new SoundSpeed(av.sampleRate);
-  emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
+  if (savArg !== '-' && !isState && !emu.writeSaveRam(new Uint8Array(readFileSync(savPath)))) throw new Error('El emulador no aceptó la partida');
   const run = (frames: number) => {
     for (let i = 0; i < frames; i++) {
       const w = pacing?.pace(now);
@@ -47,12 +60,16 @@ function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds
       emu.runFrame();
     }
   };
+  if (isState) {
+    run(10); // antes no hay memoria
+    if (!emu.loadState(new Uint8Array(readFileSync(savPath)))) throw new Error('El emulador no aceptó el estado');
+  }
   for (const step of parsePlan(JSON.parse(readFileSync(planPath, 'utf8')))) {
     if ('wait' in step) run(step.wait);
     if (!('press' in step)) continue;
-    emu.setInput({ buttons: step.press.reduce((m, b) => m | (1 << JOYPAD[b]), 0), pointer: { x: 0, y: 0, pressed: false } });
+    emu.setInput(inputState(step.press));
     run(step.frames);
-    emu.setInput({ buttons: 0, pointer: { x: 0, y: 0, pressed: false } });
+    emu.setInput(inputState([]));
     run(step.after);
   }
   now = speed;
@@ -92,22 +109,48 @@ if (only) {
   process.exit(0);
 }
 
-mkdirSync(outDir, { recursive: true });
 /** Cada grabación va en su proceso: el núcleo no se puede volver a cargar en el mismo (ADR 0005). */
 const recorded = (how: Parameters<typeof record>[0], speed: number, seconds: number) => {
   const file = join(outDir, `${how}-${speed}x.wav`);
-  const child = spawnSync(process.execPath, [...process.execArgv, __filename, ...args], {
+  const child = spawn(process.execPath, [...process.execArgv, __filename, ...args], {
     env: { ...process.env, SSLINK_RECORD: JSON.stringify([how, speed, seconds, file]) },
-    encoding: 'utf8',
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
-  if (child.status !== 0) throw new Error(`La grabación ${how} a ${speed}× falló:\n${child.stderr.slice(-2000)}`);
-  return readWav(file);
+  let errors = '';
+  child.stderr.on('data', (text) => (errors += text));
+  return new Promise<ReturnType<typeof readWav>>((done, fail) =>
+    child.on('error', fail).on('close', (status) =>
+      status === 0 ? done(readWav(file)) : fail(new Error(`La grabación ${how} a ${speed}× falló:\n${errors.slice(-2000)}`))));
 };
 
-const reference = recorded('original', 1, 40);
-const compare = (label: string, how: Parameters<typeof record>[0], speed: number) =>
-  console.log(`${label.padEnd(34)} ${similarity(reference.mono, recorded(how, speed, 15).mono, reference.rate).toFixed(2)}`);
-console.log('Parecido con el juego sin tocar a 1× (1 = igual):');
-compare('1× con el sonido preparado', 'slowed', 1);
-for (const speed of (args[4] ?? '0.5,2,3,4,5').split(',').map(Number)) compare(`${speed}× con el sonido a 1×`, 'slowed', speed);
-compare('4× con la música acelerada', 'stretched', 4);
+async function main() {
+  mkdirSync(outDir, { recursive: true });
+  const speeds = (args[4] ?? '0.5,2,3,4,5').split(',').map(Number);
+  const wanted = [
+    { label: '1× con el sonido preparado', how: 'slowed', speed: 1 },
+    ...speeds.map((speed) => ({ label: `${speed}× con el sonido a 1×`, how: 'slowed', speed }) as const),
+    { label: '4× con la música acelerada', how: 'stretched', speed: 4 },
+  ] as const;
+  const reference = recorded('original', 1, 40);
+  const results: string[] = [];
+  const low: string[] = [];
+  let next = 0;
+  const work = async () => {
+    for (let i = next++; i < wanted.length; i = next++) {
+      const { label, how, speed } = wanted[i];
+      const [ref, got] = await Promise.all([reference, recorded(how, speed, 15)]);
+      const like = similarity(ref.mono, got.mono, ref.rate);
+      results[i] = `${label.padEnd(34)} ${like.toFixed(2)}`;
+      if (how === 'slowed' && like < minimum) low.push(label);
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, work));
+  console.log('Parecido con el juego sin tocar a 1× (1 = igual):');
+  results.forEach((line) => console.log(line));
+  if (low.length) throw new Error(`Se parece menos de ${minimum}: ${low.join(', ')}`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

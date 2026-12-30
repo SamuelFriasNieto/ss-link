@@ -11,6 +11,8 @@ export const en: Texts = {
   unknownBattle: "This kind of battle can't be read",
   readingWild: "Reading the map's wild Pokémon",
   noWild: "This map's wild Pokémon can't be read",
+  readingItems: "Reading the map's items",
+  noItems: "This map's items can't be read",
   notYet: "This isn't supported in Pokémon Emerald yet",
   unknownProgram: "This version's program isn't recognized: friends aren't shown on the map",
 };
