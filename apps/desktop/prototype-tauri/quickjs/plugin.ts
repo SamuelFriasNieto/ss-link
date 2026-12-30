@@ -11,6 +11,7 @@ export const quickjs: Plugin = {
     b.onResolve({ filter: /^node:/ }, () => ({ path: at('node.ts') }));
     b.onResolve({ filter: /^koffi$/ }, () => ({ path: at('koffi.ts') }));
     b.onResolve({ filter: /^\.\/libretro$/ }, (a) => (/libretro-desktop.src$/.test(a.resolveDir) ? { path: at('libretro.ts') } : null));
+    b.onResolve({ filter: /^\.\/hidden-gl$/ }, () => ({ path: at('hidden-gl.ts') }));
   },
 };
 

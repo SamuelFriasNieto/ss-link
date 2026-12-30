@@ -10,6 +10,7 @@ const slashes = (p: string) => p.replaceAll('\\', '/');
 const places = (entry: string): Plugin => ({
   name: 'places',
   setup(b) {
+    b.onResolve({ filter: /^vitest$/ }, () => ({ path: join(__dirname, 'vitest.ts') })); // un archivo de tests se lanza como una herramienta más
     b.onLoad({ filter: /\.ts$/ }, ({ path }) => {
       if (/[\\/]node_modules[\\/]/.test(path)) return null;
       const code = readFileSync(path, 'utf8');

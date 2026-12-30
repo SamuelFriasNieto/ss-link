@@ -1,5 +1,6 @@
 // PROTOTIPO (#544). Anfitrión libretro: lo que hacen libretro.ts y core-options.ts con koffi, para melonDS DS por software.
 // Un proceso, un juego: el núcleo es global, y esto también.
+use crate::gl::{Gl, HwRender};
 use libloading::Library;
 use std::cell::Cell;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -53,6 +54,19 @@ struct State {
     size: Option<(u32, u32)>,
     audio: Vec<i16>,
     zones: Vec<Zone>,
+    /// Para que el núcleo dibuje con OpenGL (ADR 0070). Sin él, por software.
+    gl: Option<Gl>,
+    /// Con OpenGL: el núcleo ha dibujado una imagen de `size` y falta traerla.
+    rendered: bool,
+}
+impl State {
+    fn new(system: &str, save: &str, options: &[&str]) -> State {
+        let c = |s: &str| CString::new(s).unwrap();
+        State {
+            system: c(system), save: c(save), options: options.chunks(2).map(|p| (c(p[0]), c(p[1]))).collect(), message: None, xrgb: false, drawing: true,
+            input: Input::default(), frame: vec![], size: None, audio: vec![], zones: vec![], gl: None, rendered: false,
+        }
+    }
 }
 static mut STATE: Option<State> = None;
 fn state() -> &'static mut State {
@@ -92,6 +106,7 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
                 None => return false,
             }
         }
+        14 => return s.gl.as_mut().is_some_and(|gl| gl.accept(&mut *(data as *mut HwRender))), // SET_HW_RENDER
         47 => *(data as *mut i32) = 2 | i32::from(s.drawing), // GET_AUDIO_VIDEO_ENABLE
         _ => return false,
     }
@@ -101,6 +116,10 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
 unsafe extern "C" fn video(data: *const c_void, width: u32, height: u32, pitch: usize) {
     let s = state();
     if !s.drawing || data.is_null() {
+        return;
+    }
+    if s.gl.as_ref().is_some_and(Gl::active) {
+        (s.size, s.rendered) = (Some((width, height)), true); // se trae cuando `retro_run` haya vuelto
         return;
     }
     let (w, h) = (width as usize, height as usize);
@@ -163,7 +182,15 @@ fn zone_variable<T>(_name: &str, _with: impl FnOnce(*mut i32) -> T) -> Option<T>
 pub fn core_zone(name: &str) -> Option<i32> { zone_variable(name, |at| unsafe { *at }) }
 pub fn set_core_zone(name: &str, value: i32) -> bool { zone_variable(name, |at| unsafe { *at = value }).is_some() }
 
-pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)> }
+/// Lo que ha pasado, con el motivo que da el sistema: el texto de libloading no lo lleva.
+fn why(e: libloading::Error) -> String {
+    match std::error::Error::source(&e) { Some(cause) => format!("{e}: {cause}"), None => e.to_string() }
+}
+
+pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)>,
+    /// Con OpenGL, tras cargar el juego y hasta el primer fotograma: ver `wake`.
+    asleep: Cell<bool>,
+}
 
 macro_rules! call {
     ($core:expr, $name:literal, fn($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {
@@ -172,18 +199,13 @@ macro_rules! call {
 }
 
 impl Core {
-    pub fn open(dll: &str, system: &str, save: &str, options: Vec<String>) -> Result<Core, String> {
-        let c = |s: &str| CString::new(s).unwrap();
-        unsafe {
-            STATE = Some(State {
-                system: c(system), save: c(save), options: options.chunks(2).map(|p| (c(&p[0]), c(&p[1]))).collect(),
-                message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![], zones: vec![],
-            })
-        };
+    pub fn open(dll: &str, system: &str, save: &str, options: Vec<String>, gl: Option<Gl>) -> Result<Core, String> {
+        let options: Vec<&str> = options.iter().map(String::as_str).collect();
+        unsafe { STATE = Some(State { gl, ..State::new(system, save, &options) }) };
         // Los perfiles de los núcleos nombran los de Windows.
         let dll = if cfg!(target_os = "android") { dll.replace("_libretro.dll", "_libretro_android.so") } else { dll.to_string() };
-        let lib = unsafe { Library::new(dll) }.map_err(|e| e.to_string())?;
-        let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)) };
+        let lib = unsafe { Library::new(dll) }.map_err(why)?;
+        let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)), asleep: Cell::new(false) };
         call!(core, b"retro_set_environment", fn(unsafe extern "C" fn(u32, *mut c_void) -> bool), environment);
         call!(core, b"retro_init", fn(),);
         call!(core, b"retro_set_video_refresh", fn(unsafe extern "C" fn(*const c_void, u32, u32, usize)), video);
@@ -197,36 +219,58 @@ impl Core {
         (core.name, core.version, core.need_fullpath) = (text(info.name), text(info.version), info.need_fullpath);
         Ok(core)
     }
-    pub fn load(&mut self, path: &str, rom: Option<Vec<u8>>) -> Option<[f64; 4]> {
+    pub fn load(&mut self, path: &str, rom: Option<Vec<u8>>) -> Result<Option<[f64; 4]>, String> {
         let c_path = CString::new(path).unwrap();
         let mut game = GameInfo { path: c_path.as_ptr(), data: null(), size: 0, meta: null() };
         if !self.need_fullpath {
-            self.rom = rom.or_else(|| std::fs::read(path).ok())?; // el núcleo puede leerla en sitio mientras dure la partida
+            let Some(rom) = rom.or_else(|| std::fs::read(path).ok()) else { return Ok(None) };
+            self.rom = rom; // el núcleo puede leerla en sitio mientras dure la partida
             (game.data, game.size) = (self.rom.as_ptr().cast(), self.rom.len());
         }
         self.loaded = call!(self, b"retro_load_game", fn(*const GameInfo) -> bool, &game);
         if !self.loaded {
-            return None;
+            return Ok(None);
         }
         let mut av = AvInfo::default();
         call!(self, b"retro_get_system_av_info", fn(*mut AvInfo), &mut av);
-        Some([av.fps, av.sample_rate, av.base_width.into(), av.base_height.into()])
+        if let Some(gl) = state().gl.as_mut().filter(|gl| gl.active()) {
+            gl.start(av.base_width, av.base_height)?;
+            self.asleep.set(true);
+        }
+        Ok(Some([av.fps, av.sample_rate, av.base_width.into(), av.base_height.into()]))
     }
     pub fn message(&self) -> Option<String> { state().message.clone() }
     pub fn input(&self, i: Input) { state().input = i }
     /// El tamaño de la imagen nueva, si la hay.
-    pub fn run(&self, draw: bool) -> Option<(u32, u32)> {
+    pub fn run(&self, draw: bool) -> Result<Option<(u32, u32)>, String> {
+        self.asleep.set(false);
         let s = state();
         s.drawing = draw;
-        s.size = None;
+        (s.size, s.rendered) = (None, false);
         self.ram.set((null_mut(), 0));
         call!(self, b"retro_run", fn(),);
-        state().size
+        let s = state();
+        if let (true, Some((width, height)), Some(gl)) = (s.rendered, s.size, s.gl.as_mut()) {
+            gl.read(width, height, &mut s.frame)?;
+        }
+        Ok(s.size)
+    }
+    /// Con OpenGL, el núcleo no arranca la consola hasta el primer fotograma, y entonces borra su RAM y le da la partida al
+    /// cartucho. Quien vaya a tocar la consola antes necesita ese fotograma: se da aquí, sin imagen ni sonido. Nunca al cargar
+    /// ni al escribir la partida: el juego arrancaría sin ella.
+    fn wake(&self) {
+        if self.asleep.get() {
+            let _ = self.run(false); // sin imagen no hay nada que pueda fallar
+            state().audio.clear();
+        }
     }
     pub fn take_audio(&self) -> Vec<i16> { std::mem::take(&mut state().audio) }
     pub fn take_frame(&self) -> Vec<u8> { std::mem::take(&mut state().frame) }
     /// La RAM se pide una vez por fotograma: el núcleo escribe una línea por consola cada vez, y se lee cientos de veces por segundo.
     pub fn memory(&self, id: u32) -> Option<&mut [u8]> {
+        if id == 2 {
+            self.wake();
+        }
         if id == 2 && self.ram.get().0.is_null() {
             self.ram.set(self.block(id));
         }
@@ -248,10 +292,14 @@ impl Core {
         if !self.loaded {
             return None;
         }
+        self.wake();
         let mut out = vec![0u8; call!(self, b"retro_serialize_size", fn() -> usize,)];
         (!out.is_empty() && call!(self, b"retro_serialize", fn(*mut c_void, usize) -> bool, out.as_mut_ptr().cast(), out.len())).then_some(out)
     }
     pub fn unserialize(&self, data: &[u8]) -> bool {
+        if self.loaded && !data.is_empty() {
+            self.wake();
+        }
         self.ram.set((null_mut(), 0));
         self.loaded && !data.is_empty() && call!(self, b"retro_unserialize", fn(*const c_void, usize) -> bool, data.as_ptr().cast(), data.len())
     }
@@ -270,13 +318,19 @@ impl Core {
         out
     }
     pub fn set_clock(&self, ms: u64) -> bool { call!(self, b"sslink_set_clock", fn(u64) -> bool, ms) }
+    /// El núcleo ha aceptado OpenGL y dibuja con él.
+    pub fn uses_gl(&self) -> bool { state().gl.as_ref().is_some_and(Gl::active) }
     pub fn unload(&mut self) {
+        if let Some(gl) = state().gl.as_mut() {
+            gl.stop();
+        }
         if self.loaded {
             call!(self, b"retro_unload_game", fn(),);
         }
         self.loaded = false;
         state().zones = vec![];
         call!(self, b"retro_deinit", fn(),);
+        state().gl = None;
         self.rom = vec![];
     }
 }
@@ -340,13 +394,7 @@ mod tests {
     static ONE: Mutex<()> = Mutex::new(());
     fn fresh() -> MutexGuard<'static, ()> {
         let guard = ONE.lock().unwrap_or_else(|e| e.into_inner());
-        let c = |s: &str| CString::new(s).unwrap();
-        unsafe {
-            STATE = Some(State {
-                system: c("sistema"), save: c("partidas"), options: vec![(c("modo"), c("rápido"))],
-                message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![], zones: vec![],
-            })
-        };
+        unsafe { STATE = Some(State::new("sistema", "partidas", &["modo", "rápido"])) };
         guard
     }
     fn ask<T>(cmd: u32, data: &mut T) -> bool { unsafe { environment(cmd, (data as *mut T).cast()) } }
@@ -412,6 +460,25 @@ mod tests {
         assert!(state().zones.is_empty(), "un número disparatado no se lee");
         assert!(ask(36, &mut MemoryMap { descriptors: null(), count: 1 }));
         assert!(state().zones.is_empty());
+    }
+
+    /// Lo mismo que cpu-placement.test.ts, contra lo que Windows dice por otro lado.
+    #[cfg(windows)]
+    #[test]
+    fn un_procesador_logico_por_nucleo_fisico() {
+        let asked = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", "$c = Get-CimInstance Win32_Processor; ($c | Measure-Object NumberOfCores -Sum).Sum; ($c | Measure-Object NumberOfLogicalProcessors -Sum).Sum"])
+            .output().unwrap();
+        let said = String::from_utf8(asked.stdout).unwrap();
+        let [physical, logical] = said.split_whitespace().map(|n| n.parse::<u32>().unwrap()).collect::<Vec<_>>()[..] else { panic!("{said}") };
+        assert_eq!(separate_threads(), if physical > 1 && logical > physical { physical } else { 0 });
+    }
+
+    #[test]
+    fn sin_opengl_se_le_dice_que_no_al_nucleo() {
+        let _g = fresh();
+        let mut wanted = [3u64, 0, 0, 0, 4 << 32, 3, 0, 0];
+        assert!(!ask(14, &mut wanted));
     }
 
     #[test]

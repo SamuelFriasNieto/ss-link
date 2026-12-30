@@ -1,5 +1,6 @@
 // PROTOTIPO (#544). El motor sin Node ni Bun: el emulador, el disco y los mensajes en Rust, y la lógica (EngineHost y los
 // plugins, el mismo TypeScript de Electron) en QuickJS, en este mismo hilo. Así leer la memoria del juego es una llamada.
+use crate::gl::Gl;
 use crate::core::{core_zone, separate_threads, set_core_zone, Core, Input};
 use rquickjs::{function::Func, ArrayBuffer, CatchResultExt, Context, Ctx, Exception, Function, Object, Result, Runtime, TypedArray};
 use sha1::{Digest, Sha1};
@@ -11,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 enum Event { Open, Message(Vec<u8>), Stop }
 
 /// Lo que usan las funciones de Rust que llama JavaScript. Todo en el hilo del motor.
-struct Shared { core: Option<Core>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant }
+struct Shared { core: Option<Core>, gl: Option<Gl>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant }
 static mut SHARED: Option<Shared> = None;
 fn shared() -> &'static mut Shared {
     unsafe { (*std::ptr::addr_of_mut!(SHARED)).as_mut().unwrap() }
@@ -64,10 +65,11 @@ fn write_zone<'js>(ctx: Ctx<'js>, index: usize, offset: f64, b: Bytes<'js>) -> R
     Ok(core(&ctx)?.zone(index).and_then(|z| part(z, offset, b.len())).map(|p| p.copy_from_slice(b)).is_some())
 }
 fn load<'js>(ctx: Ctx<'js>, path: String, rom: Option<Bytes<'js>>) -> Result<Option<Vec<f64>>> {
-    Ok(core(&ctx)?.load(&path, rom.map(|r| raw(&r).to_vec())).map(|a| a.to_vec()))
+    let av = core(&ctx)?.load(&path, rom.map(|r| raw(&r).to_vec())).map_err(|e| Exception::throw_message(&ctx, &e))?;
+    Ok(av.map(|a| a.to_vec()))
 }
 fn open<'js>(ctx: Ctx<'js>, dll: String, system: String, save: String, options: Vec<String>) -> Result<String> {
-    let c = Core::open(&dll, &system, &save, options).map_err(|e| Exception::throw_message(&ctx, &e))?;
+    let c = Core::open(&dll, &system, &save, options, shared().gl.take()).map_err(|e| Exception::throw_message(&ctx, &e))?;
     let info = serde_json::json!({ "name": c.name, "version": c.version, "needFullpath": c.need_fullpath }).to_string();
     shared().core = Some(c);
     Ok(info)
@@ -123,11 +125,13 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("post", Func::from(|b: Bytes<'js>| { let _ = shared().out.send((raw(&b).to_vec(), vec![])); }))?;
     n.set("postFrame", Func::from(post_frame))?;
     n.set("separateThreads", Func::from(separate_threads))?;
+    n.set("openGl", Func::from(|ctx: Ctx<'js>| Gl::open().map(|gl| shared().gl = Some(gl)).map_err(|e| Exception::throw_message(&ctx, &e))))?;
+    n.set("usesGl", Func::from(|| shared().core.as_ref().is_some_and(Core::uses_gl)))?;
     n.set("open", Func::from(open))?;
     n.set("load", Func::from(load))?;
     n.set("message", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.message())))?;
     n.set("input", Func::from(|ctx: Ctx<'js>, buttons: u32, x: i32, y: i32, p: i32, sx: i32, sy: i32| core(&ctx).map(|c| c.input(Input { buttons, x: x as i16, y: y as i16, pressed: p as i16, sx: sx as i16, sy: sy as i16 }))))?;
-    n.set("run", Func::from(|ctx: Ctx<'js>, draw: bool| core(&ctx).map(|c| c.run(draw).map(|(w, h)| vec![w, h]))))?;
+    n.set("run", Func::from(|ctx: Ctx<'js>, draw: bool| core(&ctx)?.run(draw).map(|size| size.map(|(w, h)| vec![w, h])).map_err(|e| Exception::throw_message(&ctx, &e))))?;
     n.set("audio", Func::from(audio))?;
     n.set("memory", Func::from(memory))?;
     n.set("writeMemory", Func::from(write_memory))?;
@@ -249,7 +253,7 @@ pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
     let (out, outbox) = channel();
     let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores }).to_string();
     let thread = std::thread::Builder::new().stack_size(16 << 20).spawn(move || {
-        unsafe { SHARED = Some(Shared { core: None, out, sha1: Sha1::new(), start: Instant::now() }) };
+        unsafe { SHARED = Some(Shared { core: None, gl: None, out, sha1: Sha1::new(), start: Instant::now() }) };
         run(inbox, config)
     }).unwrap();
     let tell = events.clone();

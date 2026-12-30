@@ -1,7 +1,6 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import koffi from 'koffi';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { CoreOptions } from './core-options';
 import { LibretroCore } from './libretro';
@@ -83,10 +82,12 @@ test.skipIf(!ready || NO_VULKAN)(
     expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
 
     // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
-    const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
-    for (let i = 0; i < 5; i++) core!.runFrame(false);
-    expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
+    // En el motor de Rust lo que da el núcleo no pasa por JavaScript: ahí solo se ve que no sale imagen.
+    const video = 'video' in core! ? vi.spyOn(core as unknown as { video(data: unknown): void }, 'video') : null;
     image = null;
+    for (let i = 0; i < 5; i++) core!.runFrame(false);
+    expect(image).toBeNull();
+    if (video) expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
     core!.runFrame();
     expect(image).toMatchObject({ width: 400, height: 480 });
     expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
@@ -97,7 +98,7 @@ test.skipIf(!ready || NO_VULKAN)(
 /** En milisegundos desde el año 2000. */
 const HALF_PAST_TEN = Date.UTC(2026, 11, 26, 22, 30) - Date.UTC(2000, 0, 1);
 
-const setClock = (milliseconds: number): boolean => koffi.load(DLL).func('bool sslink_set_clock(uint64_t milliseconds)')(milliseconds);
+const setClock = (milliseconds: number): boolean => core!.func('bool sslink_set_clock(uint64_t milliseconds)')(milliseconds);
 
 /** La hora que leen los programas, en la página que la consola comparte con todos: dos fichas, y un contador que dice cuál vale. */
 function consoleClock(read: (address: number, size: number) => Uint8Array | null): number {
@@ -107,10 +108,9 @@ function consoleClock(read: (address: number, size: number) => Uint8Array | null
 }
 
 function memory() {
-  const lib = koffi.load(DLL);
-  const read = lib.func('bool sslink_read(uint32_t address, _Out_ uint8_t *out, uint32_t size)');
-  const write = lib.func('bool sslink_write(uint32_t address, const uint8_t *data, uint32_t size)');
-  const regions = lib.func('uint32_t sslink_regions(_Out_ uint32_t *out, uint32_t max)');
+  const read = core!.func('bool sslink_read(uint32_t address, _Out_ uint8_t *out, uint32_t size)');
+  const write = core!.func('bool sslink_write(uint32_t address, const uint8_t *data, uint32_t size)');
+  const regions = core!.func('uint32_t sslink_regions(_Out_ uint32_t *out, uint32_t max)');
   return {
     read: (address: number, size: number) => {
       const out = new Uint8Array(size);

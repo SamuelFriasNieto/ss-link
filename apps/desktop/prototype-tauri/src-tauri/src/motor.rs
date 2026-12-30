@@ -1,6 +1,7 @@
 // PROTOTIPO (#544). El motor sin ventana ni Tauri. Dice su puerto y su clave, y para cuando se cierra su entrada.
 mod core;
 mod engine;
+mod gl;
 use std::io::Read;
 
 fn main() {

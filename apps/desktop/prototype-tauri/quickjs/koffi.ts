@@ -1,5 +1,5 @@
 // PROTOTIPO (#544). Sin koffi: el núcleo lo lleva Rust. De lo que aún lo usa, aquí solo está la zona horaria de los núcleos
-// (`msvcrtZone`); dibujar la DS a más resolución con OpenGL, no. Lo demás se puede declarar, pero al usarlo falla.
+// (`msvcrtZone`). Lo demás se puede declarar, pero al usarlo falla.
 import { native } from './globals';
 
 const nothing: unknown = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing });

@@ -96,8 +96,8 @@ export class Bytes extends Uint8Array {
   readBigUInt64LE(at = 0) {
     return this.view.getBigUint64(at, true);
   }
-  write(text: string, at = 0) {
-    const b = native.utf8(text).subarray(0, this.length - at);
+  write(text: string, at = 0, encoding = 'utf8') {
+    const b = encoded(text, encoding).subarray(0, this.length - at);
     this.set(b, at);
     return b.length;
   }
@@ -116,6 +116,10 @@ export class Bytes extends Uint8Array {
   writeUInt32LE(x: number, at = 0) {
     this.view.setUint32(at, x, true);
     return at + 4;
+  }
+  writeBigUInt64LE(x: bigint, at = 0) {
+    this.view.setBigUint64(at, x, true);
+    return at + 8;
   }
   writeUInt32BE(x: number, at = 0) {
     this.view.setUint32(at, x);

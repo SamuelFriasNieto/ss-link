@@ -36,8 +36,8 @@ La app pasa a **Tauri**, con una sola base para Windows, Linux y Android.
 - **Medido en Windows, frente a Electron:** con Blanco, un 13 % menos de memoria (1272 MB frente a 1458). Con X, un 9 % menos (2034 frente a 2223), pero a 5× gasta más procesador (0,81 núcleos frente a 0,61), y no sabemos por qué. El ejecutable ocupa 6,8 MB sin los núcleos.
 - **QuickJS cuesta algo más que V8:** a 1×, 37 ms de cada segundo frente a 35, y a 5×, 42 frente a 31. Con un plugin que calcule mucho la diferencia será mayor.
 - **Un plugin lento frena el juego,** porque comparte hilo con el emulador.
-- **QuickJS no trae Node.** Lo que el motor use de Node o de koffi hay que darlo en `quickjs/`. Fijar la hora del juego en DS y GBA (ADR 0026) solo funciona en Windows, como en Electron: depende de `msvcrt.dll`. En otro sistema el juego sigue con la hora del aparato.
-- **Las pruebas con el juego ya no comprueban el anfitrión de Electron,** aunque es el que se publica hoy. Le quedan los tests de `adapter-libretro-desktop`.
+- **QuickJS no trae Node.** Lo que el motor use de Node o de koffi hay que darlo en `quickjs/`. Fijar la hora del juego en DS y GBA (ADR 0026) solo funciona en Windows, como en Electron: depende de `msvcrt.dll`. En otro sistema el juego sigue con la hora del aparato. Dibujar la DS a más resolución (ADR 0070), lo mismo: la ventana oculta de OpenGL es de Windows (`gl.rs`), y en otro sistema el juego va a la de la consola.
+- **Las pruebas con el juego ya no comprueban el anfitrión de Electron,** aunque es el que se publica hoy. Le quedan los tests de `adapter-libretro-desktop`, que pasan con los dos anfitriones.
 - **Para probar con el juego hay que compilar Rust** (`docs/herramientas.md`, «El motor de Rust»).
 - **Hay código en Rust que mantener,** con su compilación y sus tests. `tauri.yml` los corre en Windows y en Linux.
 - **Cada plataforma necesita sus núcleos.** El de 3DS aún no está para Android.

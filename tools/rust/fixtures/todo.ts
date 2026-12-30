@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, extname, join, resolve, win32 } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 const say = (name: string, x: unknown) => console.log(`${name}: ${JSON.stringify(x)}`);
@@ -24,6 +24,7 @@ say('rutas', [
   basename('a/b.sav', '.sav'),
   extname('a.b/c.nds'),
   extname('a.b/c'),
+  win32.basename('C:\\a\\b.dll'),
   slashes(join('a', '..', 'b', './c')),
   slashes(join('..', 'x')),
   slashes(resolve('C:/a/b', '../c')),
@@ -54,7 +55,9 @@ some.writeUInt32BE(0x01020304, 1);
 say('bytes', [[...some], some.indexOf('fin'), some.indexOf(Buffer.from([3, 4])), some.indexOf('nada'), some.readUInt32LE(1), some.equals(Buffer.from(some))]);
 say('comparar', [Buffer.compare(Buffer.from('a'), Buffer.from('b')), Buffer.compare(Buffer.from('ab'), Buffer.from('a'))]);
 const letters = Buffer.alloc(5);
-say('escribir', [letters.write('RIFF', 1), [...letters]]);
+say('escribir', [letters.write('RIFF', 1), [...letters], letters.write('ñÿ', 0, 'latin1'), [...letters]]);
+const wide = Buffer.alloc(9);
+say('escribir 64 bits', [wide.writeBigUInt64LE(0x0102030405060708n, 1), [...wide]]);
 const into = Buffer.alloc(4);
 say('copiar', [all.copy(into, 1, 5), [...into]]);
 some.slice(0, 1)[0] = 99;

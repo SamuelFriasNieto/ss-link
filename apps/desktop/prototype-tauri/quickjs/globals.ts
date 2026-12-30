@@ -19,6 +19,10 @@ export interface Native {
   post(b: Uint8Array): void;
   postFrame(json: string): void;
   separateThreads(): number;
+  /** Prepara OpenGL para el núcleo que se abra después, o lanza un error si este equipo no puede. */
+  openGl(): void;
+  /** El núcleo ha aceptado OpenGL y dibuja con él. */
+  usesGl(): boolean;
   open(dll: string, system: string, save: string, options: string[]): string;
   load(path: string, rom: Uint8Array | null): number[] | undefined;
   message(): string | undefined;

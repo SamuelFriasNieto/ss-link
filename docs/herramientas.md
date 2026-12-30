@@ -21,7 +21,8 @@ cd tools && pnpm exec tsx rust/launch.ts headless/cli.ts <rom> <copia.sav> <sali
 - **En Node** sigue lo que no abre un juego (`names`, `wild`, `scan`) y lo que reparte el trabajo (`ready`, `duo-battle`, la comparación de `sound`), que abre cada juego en su motor.
 - **QuickJS no trae Node.** Lo que use una herramienta tiene que estar en `apps/desktop/prototype-tauri/quickjs/` o en `tools/rust/program.ts`. Si falta, añádelo ahí con su caso en `tools/rust/fixtures/`, que se compara con Node.
 - **Calcular mucho es más lento que en Node.** Si una herramienta tarda por sus propias cuentas y no por el juego, haz las cuentas en Node.
-- **`--resolucion` en DS** aún no funciona ahí: el motor de Rust no tiene OpenGL.
+- **`--resolucion` en DS** solo funciona en Windows: en otro sistema, el motor de Rust aún no abre OpenGL.
+- **Un archivo de tests se lanza igual que una herramienta.** `tools/rust/emulator.test.ts` pasa así los de `adapter-libretro-desktop`, y dice cuáles no y por qué. Ahí `vitest` es `tools/rust/vitest.ts`, que tiene solo lo que usan esos tests. Si falta algo, añádelo con su caso en `vitest.test.ts`, que lo compara con el de verdad.
 - **`app` y `coop`** abren todavía la app de Electron.
 
 ## Añadir una versión de un juego

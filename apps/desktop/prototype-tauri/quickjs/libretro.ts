@@ -1,5 +1,8 @@
 // PROTOTIPO (#544). La misma clase que packages/adapters/libretro-desktop/src/libretro.ts, con el anfitrión en Rust.
 // Es lo único del emulador que cambia: lo de encima (emulator.ts, game-memory.ts, los perfiles) es el código de siempre.
+import type { Locale } from '@ss-link/core';
+import { blocked, refusal } from '../../../../packages/adapters/libretro-desktop/src/cannot-load';
+import type { HardwareRender } from '../../../../packages/adapters/libretro-desktop/src/hidden-gl';
 import type { AvInfo, CoreCallbacks } from '../../../../packages/adapters/libretro-desktop/src/libretro';
 import type { CoreOptions } from '../../../../packages/adapters/libretro-desktop/src/core-options';
 import type { MappedZone } from '../../../../packages/adapters/libretro-desktop/src/memory-map';
@@ -58,17 +61,24 @@ export class LibretroCore {
     dll: string,
     dirs: { system: string; save: string },
     private readonly cb: CoreCallbacks,
-    options: CoreOptions,
+    options?: CoreOptions,
+    /** Se abre antes que el núcleo (hidden-gl.ts), y desde ahí Rust ya se entiende solo con él. */
+    _hardware: HardwareRender | null = null,
+    locale: Locale = 'es',
   ) {
-    const chosen = (options as unknown as { chosen: Record<string, string> }).chosen;
-    this.info = JSON.parse(native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat()));
+    const chosen = (options as unknown as { chosen: Record<string, string> } | undefined)?.chosen ?? {};
+    try {
+      this.info = JSON.parse(native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat()));
+    } catch (err) {
+      throw blocked(dll, err, locale);
+    }
   }
   systemInfo() {
     return this.info;
   }
-  loadGame(path: string, data?: Uint8Array): AvInfo {
+  loadGame(path: string, data?: Uint8Array, locale: Locale = 'es'): AvInfo {
     const av = native.load(path, data ?? null);
-    if (!av) throw new Error(native.message() ?? 'El núcleo no carga la ROM');
+    if (!av) throw refusal(path, native.message() ?? null, locale);
     const [fps, sampleRate, width, height] = av;
     return { fps, sampleRate, width, height };
   }

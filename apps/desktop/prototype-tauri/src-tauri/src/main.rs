@@ -5,6 +5,7 @@
 #![windows_subsystem = "windows"]
 mod core;
 mod engine;
+mod gl;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};

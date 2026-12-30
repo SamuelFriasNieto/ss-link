@@ -20,6 +20,8 @@ export const basename = (p: string, end = '') => {
   const name = clean(p).replace(/\/+$/, '').split('/').at(-1)!;
   return end && name !== end && name.endsWith(end) ? name.slice(0, -end.length) : name;
 };
+/** Aquí `basename` ya entiende las dos barras. */
+export const win32 = { basename };
 export const extname = (p: string) => /.(\.[^.]*)$/.exec(basename(p))?.[1] ?? '';
 export const sep = '/';
 export const isAbsolute = (p: string) => /^([a-z]:)?[\\/]/i.test(p);
