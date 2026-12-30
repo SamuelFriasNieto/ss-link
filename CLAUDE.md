@@ -3,6 +3,7 @@
 App de escritorio (y, algún día, web) para jugar a juegos de consola con amigos por internet, cada uno desde su casa. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins.
 
 - Decisiones: `docs/adr/` (léelas antes de cambiar algo de arquitectura)
+- Mapa: `pnpm architecture --open` (quién usa a quién y quién da qué, sacado del código; ver «El mapa de la arquitectura»)
 
 ## Capas (ADR 0003, las comprueba `pnpm lint`)
 
@@ -40,6 +41,7 @@ pnpm typecheck        # este y test se saltan lo que no ha cambiado; con --force
 pnpm test
 pnpm build
 pnpm ready            # todo lo anterior a la vez, y las pruebas con el juego que tocan por lo que has cambiado
+pnpm architecture     # el mapa de la arquitectura; con --open, además lo abre
 pnpm --filter @ss-link/desktop start   # la app
 pnpm --filter <paquete> test            # un paquete
 ```
@@ -88,6 +90,17 @@ Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con 
 **Prueba siempre acelerado.** Las herramientas sin ventana ya corren sin freno (`--velocidad` de `duo-battle` no las acelera: imita cómo recibe los fotogramas el motor); `app` va a 5×, y `coop` y la app abierta a mano, a 1× si no les pasas `--speed=5`. Usa 1× solo si lo que compruebas depende del ritmo (sonido, fluidez, tiempos de red). `--capturas` obliga a `duo-battle` a dibujar y lo frena: pásalo solo si vas a mirar las capturas.
 
 Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. `docs/herramientas.md` («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
+
+## El mapa de la arquitectura
+
+`pnpm architecture` lo saca del código, y es interno: no se publica en ningún sitio. **Si cambias la arquitectura, ponlo al día en el mismo cambio**: un paquete, una dependencia entre paquetes, una regla de capas, un puerto, una capacidad (quién la da o la pide) o un formato de red.
+
+1. Lanza `pnpm architecture`, que dice qué cambia la rama, y mira que sea lo que querías.
+2. Revisa las notas de esos paquetes en `tools/architecture/notes.json` (lo medido y lo pendiente): quita la que ya no valga.
+3. Mete en el commit `tools/architecture/snapshot.txt`. Si falta, falla un test en el push y en la CI.
+4. Cuenta en el PR qué cambia en la arquitectura.
+
+Cómo abrirlo para enseñarlo, cómo se escribe una nota y qué hacer si algo no lo entiende: `tools/architecture/CLAUDE.md`.
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 

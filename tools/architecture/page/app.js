@@ -26,7 +26,11 @@
     const depth = x * s + z * c;
     return [(x * c - z * s) * K, (depth * S - y * C) * K, depth];
   };
-  const at = (x, y, z) => project(x, y, z).slice(0, 2).map((v) => v.toFixed(1)).join(' ');
+  const at = (x, y, z) =>
+    project(x, y, z)
+      .slice(0, 2)
+      .map((v) => v.toFixed(1))
+      .join(' ');
   /** La matriz de lo que está tumbado mirando arriba, con su origen en ese punto. */
   const flat = (x, y, z) => {
     const [s, c, S] = [Math.sin(cam.az), Math.cos(cam.az), Math.sin(cam.el)];
@@ -95,7 +99,8 @@
     };
 
     const floors = [...new Set(view.plates.map((p) => p.y))].sort((a, b) => a - b);
-    let out = '<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>';
+    let out =
+      '<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>';
     for (const y of floors) {
       // De atrás adelante: lo de delante tapa. Y los cables que acaban en este piso, antes de pintar el de encima, que los tapa.
       const plates = view.plates.filter((p) => p.y === y).sort((a, b) => project(a.x, y, a.z)[2] - project(b.x, y, b.z)[2]);
@@ -107,7 +112,10 @@
         }
         out += '</g>';
       }
-      out += wires.filter((e) => Math.min(nodes.get(e.from).y, nodes.get(e.to).y) === y).map((e) => wire(e, '')).join('');
+      out += wires
+        .filter((e) => Math.min(nodes.get(e.from).y, nodes.get(e.to).y) === y)
+        .map((e) => wire(e, ''))
+        .join('');
     }
     out += wires.map((e) => wire(e, 'ghost')).join('');
     map.innerHTML = out;
@@ -116,7 +124,9 @@
 
   /** Encuadra: todo el mapa o, de cerca, la pieza elegida. */
   function frame(target) {
-    const points = view.plates.flatMap((p) => [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [p.y - THICK, p.y + HIGH].map((y) => project(p.x + (i * p.w) / 2, y, p.z + (j * p.d) / 2)))));
+    const points = view.plates.flatMap((p) =>
+      [-1, 1].flatMap((i) => [-1, 1].flatMap((j) => [p.y - THICK, p.y + HIGH].map((y) => project(p.x + (i * p.w) / 2, y, p.z + (j * p.d) / 2)))),
+    );
     const [xs, ys] = [points.map((p) => p[0]), points.map((p) => p[1])];
     const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     const [w, h] = [((right - left) * 1.06) / cam.zoom, ((bottom - top) * 1.14) / cam.zoom];
@@ -139,7 +149,8 @@
       all.onclick = () => go(`vista-${view.id}`);
       box.append(all);
     } else {
-      const links = (p) => `<h4>${esc(p.name)}</h4><ul class="links">${p.nodes.map((n) => `<li><a href="#${esc(n.id)}">${esc(n.label)}</a></li>`).join('')}</ul>`;
+      const links = (p) =>
+        `<h4>${esc(p.name)}</h4><ul class="links">${p.nodes.map((n) => `<li><a href="#${esc(n.id)}">${esc(n.label)}</a></li>`).join('')}</ul>`;
       box.innerHTML = `<h2>${esc(view.tab)}</h2><p>${esc(view.hint)}</p>${[...view.plates].reverse().map(links).join('')}`;
     }
     box.scrollTop = 0;
@@ -150,7 +161,12 @@
     view = next;
     if (changed) cam = { ...START };
     $('tabs').innerHTML = VIEWS.map((v) => `<button data-view="${v.id}" aria-pressed="${v === view}">${esc(v.tab)}</button>`).join('');
-    $('legend').innerHTML = view.legend.map(([type, text]) => `<span><svg viewBox="0 0 60 16" aria-hidden="true"><path class="wire t-${type}" style="--w:var(--ink)" d="M2 8H58"/></svg>${esc(text)}</span>`).join('');
+    $('legend').innerHTML = view.legend
+      .map(
+        ([type, text]) =>
+          `<span><svg viewBox="0 0 60 16" aria-hidden="true"><path class="wire t-${type}" style="--w:var(--ink)" d="M2 8H58"/></svg>${esc(text)}</span>`,
+      )
+      .join('');
     side();
     draw();
   }
@@ -207,16 +223,27 @@
   $('farther').onclick = () => zoom(1 / 1.3);
   $('reset').onclick = () => ((cam = { ...START }), draw());
   map.addEventListener('keydown', (e) => {
-    const act = { ArrowLeft: () => turn(0.12), ArrowRight: () => turn(-0.12), ArrowUp: () => turn(0, 0.1), ArrowDown: () => turn(0, -0.1), '+': () => zoom(1.3), '-': () => zoom(1 / 1.3) }[e.key];
+    const act = {
+      ArrowLeft: () => turn(0.12),
+      ArrowRight: () => turn(-0.12),
+      ArrowUp: () => turn(0, 0.1),
+      ArrowDown: () => turn(0, -0.1),
+      '+': () => zoom(1.3),
+      '-': () => zoom(1 / 1.3),
+    }[e.key];
     if (!act) return;
     e.preventDefault();
     act();
   });
-  map.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey) return;
-    e.preventDefault();
-    zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12);
-  }, { passive: false });
+  map.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+    },
+    { passive: false },
+  );
 
   const tileAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.tile')?.dataset.id ?? null;
   let drag = null;

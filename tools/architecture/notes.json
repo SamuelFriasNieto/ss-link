@@ -101,13 +101,6 @@
       "sources": ["docs/adr/0016-instalador-y-actualizaciones-con-squirrel-y-github-releases.md"]
     },
     {
-      "what": "Esmeralda y la GBA solo están en desarrollo",
-      "detail": "La versión publicada no las ofrece todavía.",
-      "packages": ["@ss-link/engine-pokemon-gen3", "@ss-link/system-gba"],
-      "date": "2026-12-30",
-      "sources": ["apps/desktop/src/plugins.ts"]
-    },
-    {
       "what": "La web copia cosas de la app a mano",
       "detail": "Colores, bocadillos, tarjetas y lista de juegos. Si cambian en la app, alguien tiene que pasarlos.",
       "packages": ["@ss-link/site"],

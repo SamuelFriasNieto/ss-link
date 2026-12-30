@@ -37,7 +37,11 @@ function readSources(root, dir) {
 // ---- Comentarios
 
 /** El texto de un comentario, seguido y sin sus marcas. */
-const plain = (comment) => comment.replace(/^\s*(?:\/\*\*|\/\/|\*(?!\/))|\*\/\s*$/gm, '').replace(/\s+/g, ' ').trim();
+const plain = (comment) =>
+  comment
+    .replace(/^\s*(?:\/\*\*|\/\/|\*(?!\/))|\*\/\s*$/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 const firstSentence = (text) => text.replace(/\s*\(ADR[^)]*\)|^ADR \d{4}\.\s*/g, '').match(/^.*?\.(?=\s|$)/)?.[0] ?? text;
 const DOC = String.raw`(\/\*\*(?:(?!\*\/)[\s\S])*\*\/)\s*`;
 
@@ -55,12 +59,14 @@ const CALLS = /\b(capabilities|ports)\s*\??\.\s*(get|set|provide)\s*(?:<[^()]*>)
 
 function findKeys(packages) {
   return packages.flatMap((p) =>
-    p.sources.filter((s) => !s.test).flatMap(({ code }) =>
-      [...code.matchAll(KEYS)].map(([, doc, constant, type, id]) => {
-        const comment = docOf(code, type.trim()) ?? doc;
-        return { id, constant, package: p.name, valueType: type.trim(), description: comment ? firstSentence(plain(comment)) : null };
-      }),
-    ),
+    p.sources
+      .filter((s) => !s.test)
+      .flatMap(({ code }) =>
+        [...code.matchAll(KEYS)].map(([, doc, constant, type, id]) => {
+          const comment = docOf(code, type.trim()) ?? doc;
+          return { id, constant, package: p.name, valueType: type.trim(), description: comment ? firstSentence(plain(comment)) : null };
+        }),
+      ),
   );
 }
 
@@ -88,7 +94,10 @@ function registryUse(p, keys, warnings) {
 /** Los puertos que pone en práctica un adaptador: una clase que los implementa o una función que los devuelve. */
 function implemented(p, keys) {
   if (p.kind !== 'adapter') return [];
-  const code = p.sources.filter((s) => !s.test).map((s) => s.code).join('\n');
+  const code = p.sources
+    .filter((s) => !s.test)
+    .map((s) => s.code)
+    .join('\n');
   return keys.filter(({ valueType }) => new RegExp(String.raw`\bimplements\b[^{]*\b${valueType}\b|\)\s*:\s*${valueType}\s*\{`).test(code)).map((k) => k.id);
 }
 
@@ -126,7 +135,11 @@ const describePlugin = (plugin, p) => ({
 function dependenciesOf(p) {
   const found = new Map(p.deps.map((to) => [to, { from: p.name, to, files: 0, testFiles: 0 }]));
   for (const { code, test } of p.sources) {
-    for (const to of unique(specifiers(code).filter((s) => s.startsWith('@ss-link/')).map(packageName))) {
+    for (const to of unique(
+      specifiers(code)
+        .filter((s) => s.startsWith('@ss-link/'))
+        .map(packageName),
+    )) {
       if (to === p.name) continue;
       if (!found.has(to)) found.set(to, { from: p.name, to, files: 0, testFiles: 0 });
       found.get(to)[test ? 'testFiles' : 'files']++;
@@ -158,7 +171,11 @@ function contractsOf(p) {
 export async function readGraph(root, pluginsOf = (p) => loadPlugins(root, p)) {
   const warnings = [];
   const packages = listPackages(root)
-    .map((p) => ({ ...p, sources: readSources(root, p.dir), description: JSON.parse(readFileSync(join(root, p.dir, 'package.json'), 'utf8')).description ?? '' }))
+    .map((p) => ({
+      ...p,
+      sources: readSources(root, p.dir),
+      description: JSON.parse(readFileSync(join(root, p.dir, 'package.json'), 'utf8')).description ?? '',
+    }))
     .sort(byText((p) => p.name));
 
   const plugins = [];
@@ -172,7 +189,8 @@ export async function readGraph(root, pluginsOf = (p) => loadPlugins(root, p)) {
   const uses = new Map(packages.map((p) => [p.name, registryUse(p, keys, warnings)]));
   const ports = new Set([...[...uses.values()].flatMap((u) => u.ports), ...plugins.flatMap((p) => p.requiresPorts)]);
   for (const plugin of plugins) {
-    for (const id of [...plugin.requires, ...plugin.requiresPorts]) if (!keys.some((k) => k.id === id)) warnings.push(`${plugin.id}: pide '${id}', que no se sabe dónde se define`);
+    for (const id of [...plugin.requires, ...plugin.requiresPorts])
+      if (!keys.some((k) => k.id === id)) warnings.push(`${plugin.id}: pide '${id}', que no se sabe dónde se define`);
   }
 
   return {

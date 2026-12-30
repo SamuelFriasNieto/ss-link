@@ -46,7 +46,12 @@ function stack(floors) {
   });
 }
 
-const packagePlate = (graph, kind, packages) => plate(kind, layerName(kind), packages.map((p) => ({ id: pieceId(p.name), kind, label: labelOf(graph, p) })));
+const packagePlate = (graph, kind, packages) =>
+  plate(
+    kind,
+    layerName(kind),
+    packages.map((p) => ({ id: pieceId(p.name), kind, label: labelOf(graph, p) })),
+  );
 
 // ---- Las vistas
 
@@ -86,19 +91,43 @@ export function keysView(graph) {
   const isPort = new Set(graph.keys.filter((k) => k.type === 'port').map((k) => k.id));
   /** Abajo, las capas que dan alguna capacidad o ponen en práctica algún puerto. */
   const below = new Set(packages.filter((p) => p.implements.length || p.gives.some((id) => !isPort.has(id))).map((p) => p.kind));
-  const row = (inside) => graph.layers.map((l) => l.kind).filter((k) => below.has(k) === inside && packages.some((p) => p.kind === k))
-    .map((k) => packagePlate(graph, k, packages.filter((p) => p.kind === k)));
-  const keys = [['capability', 'Capacidades: lo que se sabe del juego'], ['port', 'Puertos: lo que viene de fuera']]
+  const row = (inside) =>
+    graph.layers
+      .map((l) => l.kind)
+      .filter((k) => below.has(k) === inside && packages.some((p) => p.kind === k))
+      .map((k) =>
+        packagePlate(
+          graph,
+          k,
+          packages.filter((p) => p.kind === k),
+        ),
+      );
+  const keys = [
+    ['capability', 'Capacidades: lo que se sabe del juego'],
+    ['port', 'Puertos: lo que viene de fuera'],
+  ]
     .map(([type, name]) => [type, name, graph.keys.filter((k) => k.type === type)])
     .filter(([, , list]) => list.length)
-    .map(([type, name, list]) => plate(type, name, list.map((k) => ({ id: keyId(k.id), kind: type, label: k.constant.replaceAll('_', ' ') }))));
+    .map(([type, name, list]) =>
+      plate(
+        type,
+        name,
+        list.map((k) => ({ id: keyId(k.id), kind: type, label: k.constant.replaceAll('_', ' ') })),
+      ),
+    );
 
   const edges = packages.flatMap((p) => {
     const needs = needsOf(graph, p.name);
     const to = (ids, type) => ids.map((id) => ({ from: pieceId(p.name), to: keyId(id), type }));
     return [
-      ...to(p.reads.filter((id) => needs.has(id)), 'needs'),
-      ...to(p.reads.filter((id) => !needs.has(id)), 'reads'),
+      ...to(
+        p.reads.filter((id) => needs.has(id)),
+        'needs',
+      ),
+      ...to(
+        p.reads.filter((id) => !needs.has(id)),
+        'reads',
+      ),
       ...to(p.gives, 'gives'),
       ...to(p.implements, 'implements'),
     ];
@@ -107,7 +136,12 @@ export function keysView(graph) {
     id: 'claves',
     tab: 'Quién da qué',
     hint: 'En medio, las capacidades y los puertos. Arriba, quien los usa; abajo, quien los da. Una función nunca llama a un motor: los dos se encuentran aquí.',
-    legend: [['needs', 'Lo necesita'], ['reads', 'Lo usa si está'], ['gives', 'Lo da o lo conecta'], ['implements', 'Lo pone en práctica']],
+    legend: [
+      ['needs', 'Lo necesita'],
+      ['reads', 'Lo usa si está'],
+      ['gives', 'Lo da o lo conecta'],
+      ['implements', 'Lo pone en práctica'],
+    ],
     plates: stack([row(true), keys, row(false)].filter((f) => f.length)),
     edges,
   };

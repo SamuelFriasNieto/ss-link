@@ -152,11 +152,12 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 
 ## El mapa de la arquitectura
 
-`pnpm architecture` lee el código y deja en `tools/architecture/dist/` (git no lo guarda) una página, `index.html`, que se abre sin internet, y los mismos datos en `architecture.json`. Enseña los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Basta con `pnpm install`. Cada vez que lo lanzas se rehace entero: no hay nada que mantener a mano, salvo las notas.
+`pnpm architecture --open` lee el código, hace una página interactiva y la abre: los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Funciona sin internet y basta con `pnpm install`. Es interno: la página se queda en `tools/architecture/dist/`, que git no guarda, y no se publica.
 
-- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido (`performance`) y lo pendiente (`debt`). Cada una lleva sus paquetes, su fecha y su fuente, que es un archivo del repositorio o una página. Si cambias el nombre de un paquete o borras una fuente, `tools/architecture/notes.test.mjs` falla y dice qué nota hay que arreglar.
-- **«Aviso: …» al generarlo**: hay algo en el código que la herramienta no ha sabido leer, como una capacidad que se da con una variable en vez de con su constante. También lo comprueba un test.
-- **«Sin comentario en el código»**: la descripción de una capacidad, un puerto o un formato sale del comentario que lleva encima. Escríbelo allí.
+- **La foto** (`tools/architecture/snapshot.txt`) sí va en git: una línea por cada relación. Si cambias la arquitectura, un test falla hasta que lances `pnpm architecture` y la metas en el commit. Así el PR enseña qué cambia.
+- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido y lo pendiente, con fecha y fuente. `pnpm ready` avisa si cambias un archivo que cita alguna.
+
+Cómo se mantiene y qué hacer si falla está en [`tools/architecture/CLAUDE.md`](../tools/architecture/CLAUDE.md).
 
 ## Comprobar Pokémon Esmeralda
 

@@ -108,7 +108,12 @@ describe('capacidades y puertos', () => {
 
   test('es un puerto lo que se pide o se conecta como puerto', async () => {
     const { keys } = await read(engine("const emu = ctx.ports.get(EMULATOR);\nctx.capabilities.provide(PARTY, reader(), 'engine');\n"));
-    expect(Object.fromEntries(keys.map((k) => [k.constant, k.type]))).toEqual({ EMULATOR: 'port', PARTY: 'capability', REPEL: 'capability', STORY: 'capability' });
+    expect(Object.fromEntries(keys.map((k) => [k.constant, k.type]))).toEqual({
+      EMULATOR: 'port',
+      PARTY: 'capability',
+      REPEL: 'capability',
+      STORY: 'capability',
+    });
   });
 
   test('qué da y qué lee cada paquete', async () => {
@@ -177,14 +182,21 @@ describe('contratos de red', () => {
 
   test('todo `wire.ts`, y lo que valida mensajes de otros jugadores aunque se llame de otra forma', async () => {
     const found = await contracts({
-      'packages/engines/gen4/src/duo/wire.ts': '// Los paquetes del combate (ADR 0038): los del\n// juego.\n\n// Otra cosa.\nexport interface Packet {}\nexport type Kind = 1;\n',
+      'packages/engines/gen4/src/duo/wire.ts':
+        '// Los paquetes del combate (ADR 0038): los del\n// juego.\n\n// Otra cosa.\nexport interface Packet {}\nexport type Kind = 1;\n',
       'packages/families/pokemon/src/wire/index.ts': 'export function parseWire(x: unknown): Wire | null {}\n',
       'packages/families/pokemon/src/chat.ts': '/** El chat. */\nexport function parseChat(text: string) {}\n',
       'packages/families/pokemon/src/numbers.ts': 'export function parseNumber(x: string) {}\n',
       'packages/families/pokemon/src/wire/wire.test.ts': '',
     });
     expect(found).toEqual([
-      { package: '@ss-link/engine-gen4', file: 'packages/engines/gen4/src/duo/wire.ts', summary: 'Los paquetes del combate (ADR 0038): los del juego.', adrs: ['0038'], types: ['Packet', 'Kind'] },
+      {
+        package: '@ss-link/engine-gen4',
+        file: 'packages/engines/gen4/src/duo/wire.ts',
+        summary: 'Los paquetes del combate (ADR 0038): los del juego.',
+        adrs: ['0038'],
+        types: ['Packet', 'Kind'],
+      },
       { package: '@ss-link/family-pokemon', file: 'packages/families/pokemon/src/chat.ts', summary: null, adrs: [], types: [] },
       { package: '@ss-link/family-pokemon', file: 'packages/families/pokemon/src/wire/index.ts', summary: null, adrs: [], types: [] },
     ]);
@@ -193,11 +205,17 @@ describe('contratos de red', () => {
 
 describe('plugins', () => {
   const feature = { kind: 'feature', id: 'panel', name: 'Panel', requires: [{ id: 'pokemon.party' }], requiresPorts: [{ id: 'core.emulator' }], activate() {} };
-  const files = { ...base, 'packages/features/panel/package.json': pkg('@ss-link/feature-panel', ['@ss-link/core']), 'packages/features/panel/src/logic/index.ts': 'export {};\n' };
+  const files = {
+    ...base,
+    'packages/features/panel/package.json': pkg('@ss-link/feature-panel', ['@ss-link/core']),
+    'packages/features/panel/src/logic/index.ts': 'export {};\n',
+  };
 
   test('lo que declara cada uno', async () => {
     const graph = await read(files, async (p) => (p.kind === 'feature' ? [feature] : []));
-    expect(graph.plugins).toEqual([{ id: 'panel', kind: 'feature', name: 'Panel', package: '@ss-link/feature-panel', requires: ['pokemon.party'], requiresPorts: ['core.emulator'] }]);
+    expect(graph.plugins).toEqual([
+      { id: 'panel', kind: 'feature', name: 'Panel', package: '@ss-link/feature-panel', requires: ['pokemon.party'], requiresPorts: ['core.emulator'] },
+    ]);
     expect(graph.keys.find((k) => k.id === 'core.emulator').type).toBe('port');
   });
 
@@ -223,9 +241,16 @@ describe('en este repositorio', () => {
 
   test('están todos los paquetes, y cada capa de plugins tiene los suyos', async () => {
     const graph = await real;
-    expect(graph.packages.map((p) => p.dir).sort()).toEqual(listPackages(ROOT).map((p) => p.dir).sort());
+    expect(graph.packages.map((p) => p.dir).sort()).toEqual(
+      listPackages(ROOT)
+        .map((p) => p.dir)
+        .sort(),
+    );
     for (const p of graph.packages.filter((p) => ['system', 'family', 'engine', 'feature'].includes(p.kind))) {
-      expect(graph.plugins.filter((x) => x.package === p.name), p.name).not.toEqual([]);
+      expect(
+        graph.plugins.filter((x) => x.package === p.name),
+        p.name,
+      ).not.toEqual([]);
     }
   });
 

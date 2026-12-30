@@ -2,7 +2,19 @@ import { describe, expect, test } from 'vitest';
 import { layers } from './graph.mjs';
 import { keysView, packagesView, views } from './views.mjs';
 
-const pkg = (name, kind, more = {}) => ({ name: `@ss-link/${name}`, dir: `x/${name}`, kind, description: '', files: 1, lines: 1, testFiles: 0, gives: [], reads: [], implements: [], ...more });
+const pkg = (name, kind, more = {}) => ({
+  name: `@ss-link/${name}`,
+  dir: `x/${name}`,
+  kind,
+  description: '',
+  files: 1,
+  lines: 1,
+  testFiles: 0,
+  gives: [],
+  reads: [],
+  implements: [],
+  ...more,
+});
 const dep = (from, to, files = 1) => ({ from: `@ss-link/${from}`, to: `@ss-link/${to}`, files, testFiles: 1 });
 const key = (id, type) => ({ id, constant: id.toUpperCase(), type, package: '@ss-link/core', description: null });
 const graph = {
@@ -15,7 +27,15 @@ const graph = {
     pkg('nds', 'system'),
     pkg('core', 'core'),
   ],
-  dependencies: [dep('app', 'panel'), dep('app', 'gen4'), dep('app', 'core'), dep('gen4', 'nds'), dep('gen4', 'core'), dep('nds', 'core'), dep('panel', 'core', 0)],
+  dependencies: [
+    dep('app', 'panel'),
+    dep('app', 'gen4'),
+    dep('app', 'core'),
+    dep('gen4', 'nds'),
+    dep('gen4', 'core'),
+    dep('nds', 'core'),
+    dep('panel', 'core', 0),
+  ],
   keys: [key('party', 'capability'), key('port', 'port'), key('story', 'capability')],
   plugins: [{ id: 'panel', kind: 'feature', name: 'Mi panel', package: '@ss-link/panel', requires: ['party'], requiresPorts: ['port'] }],
   contracts: [],
@@ -84,10 +104,7 @@ describe('la vista de capacidades y puertos', () => {
 test('nada se pisa: ni las piezas de una placa ni las placas de un piso', () => {
   const many = { ...graph, packages: [...graph.packages, ...Array.from({ length: 23 }, (_, i) => pkg(`f${i}`, 'feature', { reads: ['party'] }))] };
   for (const view of views(many)) {
-    const boxes = [
-      ...view.plates.map((p) => ({ ...p, group: p.y })),
-      ...view.plates.flatMap((p) => p.nodes.map((n) => ({ ...n, group: p.name }))),
-    ];
+    const boxes = [...view.plates.map((p) => ({ ...p, group: p.y })), ...view.plates.flatMap((p) => p.nodes.map((n) => ({ ...n, group: p.name })))];
     for (const [i, a] of boxes.entries()) {
       for (const b of boxes.slice(i + 1).filter((b) => b.group === a.group)) {
         expect(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.z - b.z) >= (a.d + b.d) / 2, `${a.name ?? a.id} y ${b.name ?? b.id}`).toBe(true);

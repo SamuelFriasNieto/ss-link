@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { debt } from '../architecture/notes.json';
 import { ALL, choose, WIDE } from './choose';
 import { exists, fromScratch, systemOf } from './tests';
 
@@ -190,4 +191,21 @@ test('ningún archivo de código del motor, la consola o el emulador se queda si
     const got = choose([f]);
     return !got.tests.length && !got.look.length;
   })).toEqual([]);
+});
+
+describe('las notas del mapa de la arquitectura', () => {
+  const notes = [
+    { what: 'El sonido', sources: ['docs/adr/0023-sonido.md', 'apps/desktop/src/engine/sound.ts'] },
+    { what: 'La red', sources: ['https://example.com/red', 'docs/adr/0023-sonido.md'] },
+  ];
+
+  test('si cambia un archivo que citan, hay que mirar si siguen valiendo', () => {
+    expect(choose(['docs/adr/0023-sonido.md'], notes).look).toEqual(['Cambia algo que cita el mapa de la arquitectura: mira si sigue valiendo lo que dice de «El sonido», «La red» (tools/architecture/notes.json).']);
+    expect(choose(['docs/adr/0024-otro.md'], notes).look).toEqual([]);
+  });
+
+  test('sin decirle cuáles, son las del repositorio', () => {
+    const [{ what, sources }] = debt;
+    expect(choose(sources).look.join()).toContain(`«${what}»`);
+  });
 });

@@ -30,7 +30,8 @@ test('la tabla dice lo mismo que el mapa: todas las dependencias, paquete a paqu
 test('y todas las capacidades y puertos, con quien los da y quien los usa', () => {
   for (const { id } of graph.keys) {
     const row = part(`fila-${id}`, 'tr');
-    for (const p of graph.packages.filter((p) => [...p.gives, ...p.reads, ...p.implements].includes(id))) expect(row, id).toContain(`href="#pieza-${short(p.name)}"`);
+    for (const p of graph.packages.filter((p) => [...p.gives, ...p.reads, ...p.implements].includes(id)))
+      expect(row, id).toContain(`href="#pieza-${short(p.name)}"`);
   }
 });
 
@@ -43,7 +44,11 @@ test('cada pieza tiene su ficha, con sus notas, y ningún enlace lleva a un siti
 });
 
 test('lo que viene del código no se cuela como HTML ni cierra el bloque de datos', () => {
-  const evil = { ...graph, packages: graph.packages.map((p) => ({ ...p, description: '</script><img src=x>' })), plugins: graph.plugins.map((p) => ({ ...p, name: '</script><b>' })) };
+  const evil = {
+    ...graph,
+    packages: graph.packages.map((p) => ({ ...p, description: '</script><img src=x>' })),
+    plugins: graph.plugins.map((p) => ({ ...p, name: '</script><b>' })),
+  };
   const page = buildPage({ made, graph: evil, notes });
   expect(page).not.toContain('<img src=x>');
   expect(page.match(/<\/script>/g)).toHaveLength(html.match(/<\/script>/g).length);
