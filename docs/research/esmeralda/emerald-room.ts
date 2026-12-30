@@ -1,6 +1,6 @@
 // Cuántos personajes propios puede tener el juego a la vez en cada mapa, para saber cuántos amigos caben (hay 16 huecos).
 // Cuenta todos los del mapa que caen en la ventana en la que el juego los crea, sin mirar las marcas: es lo peor que puede pasar.
-// Uso: tsx research/emerald-room.ts <rom> <dónde nombra el código los mapas, en hexadecimal>
+// Uso (desde tools/): npx tsx ../docs/research/esmeralda/emerald-room.ts <rom> <dónde nombra el código los mapas, en hexadecimal>
 import { open, ROM } from './emerald-functions';
 
 const [path, namedAt] = process.argv.slice(2);

@@ -1,6 +1,6 @@
 # Esmeralda: ejecutar funciones del juego (#488, parte 1)
 
-Se puede, y es más sencillo que en la DS. Probado el 30-12-2026 en `BPES` y en `BPEE`, sin ventana, con el resultado igual en las dos. Las pruebas están en `tools/research/emerald-*.ts`.
+Se puede, y es más sencillo que en la DS. Probado el 30-12-2026 en `BPES` y en `BPEE`, sin ventana, con el resultado igual en las dos. Las pruebas están en `docs/research/esmeralda/`.
 
 ## Cómo se hace
 
@@ -93,9 +93,9 @@ Al guardar, `SaveObjectEvents` copia los 16 personajes a la partida. La nuestra 
 Hacen falta las partidas que deja `tools/emerald` y el archivo de símbolos de pokeemerald (rama `symbols`), que no se copia aquí.
 
 ```bash
-cd tools/research
-npx tsx emerald-functions.ts <americana.gba> <otra.gba> <pokeemerald.sym>
-npx tsx emerald-call.ts <rom.gba> <americana.gba> <pokeemerald.sym> <carpeta de tools/emerald>
-npx tsx emerald-state.ts <rom.gba> <americana.gba> <pokeemerald.sym> <carpeta> <caso>
-npx tsx emerald-room.ts <rom.gba> <namedAt.maps>
+cd tools
+npx tsx ../docs/research/esmeralda/emerald-functions.ts <americana.gba> <otra.gba> <pokeemerald.sym>
+npx tsx ../docs/research/esmeralda/emerald-call.ts <rom.gba> <americana.gba> <pokeemerald.sym> <carpeta de tools/emerald>
+npx tsx ../docs/research/esmeralda/emerald-state.ts <rom.gba> <americana.gba> <pokeemerald.sym> <carpeta> <caso>
+npx tsx ../docs/research/esmeralda/emerald-room.ts <rom.gba> <namedAt.maps>
 ```

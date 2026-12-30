@@ -1,5 +1,5 @@
 // ¿Se puede pedir a Esmeralda que llame a una función, y crear, mover y quitar personajes?
-// Uso: tsx research/emerald-call.ts <rom> <rom americana> <símbolos> <carpeta>
+// Uso (desde tools/): npx tsx ../docs/research/esmeralda/emerald-call.ts <rom> <rom americana> <símbolos> <carpeta>
 import { FIRST, LOOKS, SLOT, start, UNUSED_GFX } from './emerald-game';
 
 const [rom, en, symbols, dir] = process.argv.slice(2);

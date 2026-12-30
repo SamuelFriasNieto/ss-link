@@ -1,8 +1,8 @@
 // Esmeralda con código nuestro dentro: cómo se le pide que ejecute una de sus funciones y cómo se ponen amigos en el mapa.
-import { assemble } from '@ss-link/system-nds';
+import { assemble } from '../../../packages/systems/nds/src';
 import { readFileSync } from 'node:fs';
-import { openGame } from '../emerald/game';
-import { Player } from '../emerald/player';
+import { openGame } from '../../../tools/emerald/game';
+import { Player } from '../../../tools/emerald/player';
 import { find, FUNCTIONS, type Name, open, ROM, withSymbols } from './emerald-functions';
 
 /** En la RAM, igual en las dos versiones. */

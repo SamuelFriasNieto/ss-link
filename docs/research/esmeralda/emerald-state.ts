@@ -1,5 +1,5 @@
 // Lo que queda de los amigos al guardar en el juego y en los estados, y si algo del juego toca la RAM en la que va el buzón.
-// Uso: tsx research/emerald-state.ts <rom> <rom americana> <símbolos> <carpeta> <caso>
+// Uso (desde tools/): npx tsx ../docs/research/esmeralda/emerald-state.ts <rom> <rom americana> <símbolos> <carpeta> <caso>
 //  guardar · sin-parche (el estado de `guardar`, sin poner nada) · con-parche · reabrir (la partida de `guardar`) · ram · ritmo · mapas · libre · cura
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FREE_ROM, LOOKS, RAM, SLOT, start, UNUSED_GFX } from './emerald-game';

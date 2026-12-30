@@ -1,6 +1,6 @@
 // Las funciones de Esmeralda que hacen falta para ejecutar código en el juego, con su dirección en la americana (la que da
 // pokeemerald) y una huella con la que se encuentran en otra versión.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools exec tsx research/emerald-functions.ts <rom americana> <otra rom> <pokeemerald.sym>
+// Uso (desde la raíz): cd tools && npx tsx ../docs/research/esmeralda/emerald-functions.ts <rom americana> <otra rom> <pokeemerald.sym>
 import { readFileSync } from 'node:fs';
 
 export const ROM = 0x0800_0000;
