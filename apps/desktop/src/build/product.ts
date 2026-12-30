@@ -6,6 +6,8 @@ export interface Product {
   readonly id: string;
   /** Nombre visible, del ejecutable y de la carpeta de datos en %APPDATA%. */
   readonly name: string;
+  /** Quién es para macOS (ADR 0081): con otro, la tomaría por otra app. */
+  readonly bundleId: string;
   readonly repoUrl: string;
   /** De dónde bajan las versiones nuevas (la carpeta que contiene el archivo RELEASES). */
   readonly feedUrl: string;
@@ -17,9 +19,16 @@ const REPO = 'https://github.com/SamuelFriasNieto/ss-link';
 export const PRODUCT: Product = {
   id: 'sslink',
   name: 'ss-link',
+  bundleId: 'io.github.samuelfriasnieto.sslink',
   repoUrl: REPO,
   feedUrl: `${REPO}/releases/latest/download`, // GitHub lleva a la última versión publicada; los borradores no cuentan
 };
 
 /** Para probar la instalación y las actualizaciones sin tocar la app ni las partidas de verdad. */
-export const TEST_PRODUCT: Product = { id: 'sslinkprueba', name: 'ss-link-prueba', repoUrl: REPO, feedUrl: 'http://127.0.0.1:8799' };
+export const TEST_PRODUCT: Product = {
+  id: 'sslinkprueba',
+  name: 'ss-link-prueba',
+  bundleId: 'io.github.samuelfriasnieto.sslinkprueba',
+  repoUrl: REPO,
+  feedUrl: 'http://127.0.0.1:8799',
+};

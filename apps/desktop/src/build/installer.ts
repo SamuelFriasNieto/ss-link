@@ -36,11 +36,19 @@ export interface PackedCore {
   licenseFile: string;
 }
 
-export function notices(o: { version: string; repoUrl: string; cores: readonly PackedCore[] }): string {
+/**
+ * `described`: el commit del que sale la app, como lo da `git describe --always --exclude=* --abbrev=40 --dirty`. Sin él, sale de
+ * la etiqueta de su versión, como la que se publica.
+ */
+export function notices(o: { version: string; repoUrl: string; described?: string | null; cores: readonly PackedCore[] }, platform = process.platform): string {
+  // Allí no hay Squirrel.Windows, y sí MoltenVK, al lado del núcleo de 3DS. Con Electron van Squirrel.Mac, que está en el aviso de
+  // Chromium, y las dos bibliotecas que usa, que no están (ADR 0081).
+  const mac = platform === 'darwin';
+  const [ref, dirty] = o.described?.trim().split('-') ?? [`v${o.version}`];
   return [
     `ss-link ${o.version}`,
     'Licencia: GNU GPL, versión 3 o posterior (ss-link-LICENSE.txt).',
-    `Código fuente: ${o.repoUrl}/tree/v${o.version}`,
+    `Código fuente: ${o.repoUrl}/tree/${ref}${dirty ? ' (con cambios sin commit)' : ''}`,
     '',
     'Esta app incluye:',
     '',
@@ -48,12 +56,19 @@ export function notices(o: { version: string; repoUrl: string; cores: readonly P
     '- Koffi, de Niels Martignène. Licencia MIT (koffi-LICENSE.txt). https://koffi.dev/',
     '- React, de Meta. Licencia MIT (react-LICENSE.txt). https://react.dev/',
     '- Figtree, la letra de la ventana, de The Figtree Project Authors. Licencia SIL OFL 1.1 (figtree-LICENSE.txt). https://github.com/erikdkennedy/figtree',
-    '- Squirrel.Windows, que instala y actualiza la app. Licencia MIT (squirrel-LICENSE.txt). https://github.com/Squirrel/Squirrel.Windows',
+    mac
+      ? '- MoltenVK, de The Brenwill Workshop, con el que dibuja el núcleo de 3DS. Licencia Apache 2.0 (MoltenVK-LICENSE.txt). https://github.com/KhronosGroup/MoltenVK'
+      : '- Squirrel.Windows, que instala y actualiza la app. Licencia MIT (squirrel-LICENSE.txt). https://github.com/Squirrel/Squirrel.Windows',
     '- Electron y Chromium (electron-LICENSE.txt y chromium-LICENSES.html). https://www.electronjs.org/',
+    ...(mac
+      ? [
+          '- Mantle y ReactiveObjC, de GitHub, que van con Electron. Licencia MIT (mantle-LICENSE.txt y reactiveobjc-LICENSE.txt). https://github.com/Mantle/Mantle y https://github.com/ReactiveCocoa/ReactiveObjC',
+        ]
+      : []),
     '',
     'ss-link no incluye juegos ni BIOS, y no tiene relación con Nintendo ni con The Pokémon Company.',
     '',
-  ].join('\r\n');
+  ].join(mac ? '\n' : '\r\n');
 }
 
 /** Lo que hace falta de la versión anterior para crear el paquete diferencial. */

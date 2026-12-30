@@ -10,6 +10,7 @@
     "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs",
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs && electron .",
     "installer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/installer.mjs",
+    "installer:macos": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/installer-macos.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

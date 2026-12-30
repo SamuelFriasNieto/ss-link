@@ -49,11 +49,14 @@ test('en el paquete no puede ir nada privado ni ajeno: ROMs, partidas, BIOS ni s
 
 test('el aviso de licencias dice qué núcleo exacto va dentro y dónde está el código de las dos cosas', () => {
   const source = 'Sin modificar. Código fuente: https://github.com/JesseTG/melonds-ds/tree/v1.4.0';
-  const text = notices({
-    version: '0.3.0',
-    repoUrl: 'https://github.com/yo/ss-link',
-    cores: [{ name: 'melonDS DS', version: '1.4.0', source, license: 'GNU GPL, versión 3 o posterior', licenseFile: 'melondsds-LICENSE.txt' }],
-  });
+  const text = notices(
+    {
+      version: '0.3.0',
+      repoUrl: 'https://github.com/yo/ss-link',
+      cores: [{ name: 'melonDS DS', version: '1.4.0', source, license: 'GNU GPL, versión 3 o posterior', licenseFile: 'melondsds-LICENSE.txt' }],
+    },
+    'win32',
+  );
   expect(text).toContain('https://github.com/yo/ss-link/tree/v0.3.0');
   expect(text).toContain('melonDS DS 1.4.0');
   expect(text).toContain(source);
@@ -82,6 +85,37 @@ test('cada núcleo que va dentro sale en el aviso, con su licencia y su código 
     expect(text).toMatch(new RegExp(`- ${name} ${name}-1, un núcleo de emulador\\. Licencia ${name} \\(${name}-LICENSE\\.txt\\)`));
     expect(text).toContain(`código de ${name}`);
   }
+});
+
+test('en macOS, el aviso habla de lo que lleva su paquete: MoltenVK, y no quien la instala en Windows (ADR 0081)', () => {
+  const o = { version: '0.3.0', repoUrl: 'https://github.com/yo/ss-link', cores: [] };
+  const mac = notices(o, 'darwin');
+  const windows = notices(o, 'win32');
+  expect(mac).toContain('MoltenVK-LICENSE.txt');
+  expect(mac).toContain('chromium-LICENSES.html');
+  expect(mac).not.toContain('Squirrel');
+  expect(mac).not.toContain('\r');
+  expect(windows).not.toContain('MoltenVK');
+  expect(windows.split('\r\n').join('')).not.toMatch(/[\r\n]/);
+});
+
+test('en macOS, el aviso trae también lo que lleva Electron y no sale en el de Chromium', () => {
+  const o = { version: '0.3.0', repoUrl: 'https://github.com/yo/ss-link', cores: [] };
+  for (const file of ['mantle-LICENSE.txt', 'reactiveobjc-LICENSE.txt']) {
+    expect(notices(o, 'darwin')).toContain(file);
+    expect(notices(o, 'win32')).not.toContain(file);
+  }
+});
+
+test('en macOS cada uno hace la app de un commit de main: el aviso enlaza ese código, y no la etiqueta de su versión (ADR 0081)', () => {
+  const commit = 'd9bf965d10b7691702ee26db1e8c3436c63c76fd';
+  const link = (described: string | null) =>
+    notices({ version: '0.3.0', repoUrl: 'https://github.com/yo/ss-link', described, cores: [] }, 'darwin')
+      .split('\n')
+      .find((line) => line.startsWith('Código fuente: '));
+  expect(link(`${commit}\n`)).toBe(`Código fuente: https://github.com/yo/ss-link/tree/${commit}`);
+  expect(link(`${commit}-dirty\n`)).toBe(`Código fuente: https://github.com/yo/ss-link/tree/${commit} (con cambios sin commit)`);
+  expect(link(null)).toBe('Código fuente: https://github.com/yo/ss-link/tree/v0.3.0'); // sin git no se sabe más
 });
 
 test('una ventana que abre vacía o rota no vale para repartir', () => {
