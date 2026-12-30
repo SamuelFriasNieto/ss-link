@@ -83,6 +83,11 @@ describe('la vista de capacidades y puertos', () => {
     expect(y['pieza-app']).toBe(y['pieza-panel']);
   });
 
+  test('una app se queda arriba aunque ponga en práctica un puerto: lo que más hace es usarlas', () => {
+    const y = heights(keysView({ ...graph, packages: graph.packages.map((p) => (p.kind === 'app' ? { ...p, implements: ['port'] } : p)) }));
+    expect(y['pieza-app']).toBe(y['pieza-panel']);
+  });
+
   test('se distingue lo que necesita, lo que usa si está, lo que da y lo que pone en práctica', () => {
     const kinds = Object.fromEntries(view.edges.map((e) => [`${e.from} ${e.to}`, e.type]));
     expect(kinds).toEqual({

@@ -91,7 +91,7 @@ function registryUse(p, keys, warnings) {
   return use;
 }
 
-/** Los puertos que pone en práctica un adaptador: una clase que los implementa o una función que los devuelve. */
+/** Los puertos que pone en práctica un adaptador o una app: una clase que los implementa o una función que los devuelve. */
 function implemented(p, keys, packages) {
   if (!['adapter', 'app'].includes(p.kind)) return [];
   const code = p.sources

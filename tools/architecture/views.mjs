@@ -89,8 +89,8 @@ export function needsOf(graph, name) {
 export function keysView(graph) {
   const packages = graph.packages.filter((p) => p.gives.length || p.reads.length || p.implements.length);
   const isPort = new Set(graph.keys.filter((k) => k.type === 'port').map((k) => k.id));
-  /** Abajo, las capas que dan alguna capacidad o ponen en práctica algún puerto. */
-  const below = new Set(packages.filter((p) => p.implements.length || p.gives.some((id) => !isPort.has(id))).map((p) => p.kind));
+  /** Abajo, las capas que dan alguna capacidad o ponen en práctica algún puerto. Las apps, siempre arriba: lo que más hacen es usarlas. */
+  const below = new Set(packages.filter((p) => p.kind !== 'app' && (p.implements.length || p.gives.some((id) => !isPort.has(id)))).map((p) => p.kind));
   const row = (inside) =>
     graph.layers
       .map((l) => l.kind)
