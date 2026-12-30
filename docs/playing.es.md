@@ -34,7 +34,7 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 ## Abre tu juego
 
-Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda. Si lo tienes en un `.zip`, descomprímelo antes.
+Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda, que [todavía no está en la app instalada](#pokémon-esmeralda). Si lo tienes en un `.zip`, descomprímelo antes.
 
 El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
 

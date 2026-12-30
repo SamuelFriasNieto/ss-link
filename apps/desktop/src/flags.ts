@@ -5,7 +5,7 @@
 declare const __PRODUCT__: object | null | undefined;
 
 export const FLAGS = {
-  /** Pokémon Esmeralda y su consola, la Game Boy Advance. Al encenderlo, quita los avisos del README, `docs/games*.md` y `docs/playing*.md`. */
+  /** Pokémon Esmeralda y su consola, la Game Boy Advance. Al encenderlo, quita los avisos del README, `docs/games*.md` y `docs/playing*.md`, y ponla en la portada de `apps/site`. */
   gen3: false,
 };
 
