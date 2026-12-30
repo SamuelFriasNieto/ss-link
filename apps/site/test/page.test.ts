@@ -21,7 +21,7 @@ const WORDS = {
     games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl', 'Black', 'White', 'X and Y'],
     otherLanguage: 'another language',
     tested: 'in Spanish or English',
-    onlySpanish: 'Black only works in Spanish, and White in Spanish and English',
+    everyLanguage: 'It should. X and Y are the newest',
     download: ['Download', 'Download for Windows', 'Download for Windows'],
     send: ['Send to PC', 'Send it to my PC', 'Send it to my PC'],
     anyway: 'Download the installer anyway',
@@ -42,7 +42,7 @@ const WORDS = {
     games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla', 'Blanco', 'Negro', 'X e Y'],
     otherLanguage: 'otro idioma',
     tested: 'en español o en inglés',
-    onlySpanish: 'Negro solo funciona en español, y Blanco, en español y en inglés',
+    everyLanguage: 'Debería. X e Y son los más recientes',
     download: ['Descargar', 'Descargar para Windows', 'Descargar para Windows'],
     send: ['Enviar al PC', 'Envíamelo al PC', 'Envíamelo al PC'],
     anyway: 'Bajar el instalador de todas formas',
@@ -115,7 +115,7 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
     expect(all('.games li').map(text)).toEqual(is.games);
     const answer = all('.faq details').find((d) => text(d).includes(is.otherLanguage))!;
     expect(text(answer)).toContain(is.tested);
-    expect(text(answer)).toContain(is.onlySpanish);
+    expect(text(answer)).toContain(is.everyLanguage);
   });
 
   describe('la descarga y los enlaces', () => {

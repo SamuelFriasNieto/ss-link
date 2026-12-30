@@ -46,6 +46,16 @@ describe('los nombres', () => {
     expect(await text.names('item')).not.toBeNull();
   });
 
+  test('en japonés los movimientos están un archivo más allá, y donde los demás los tienen están sus descripciones', async () => {
+    const lists = { ...LISTS, 202: list(42, {}), 203: list(560, { 235: 'Se cura\ufffeal sol.' }), 204: list(560, { 235: 'Síntesis' }) };
+    expect((await gameText(rom({ lists }).reader).names('move'))?.[235]).toBe('Síntesis');
+  });
+
+  test('las descripciones nunca se dan por nombres', async () => {
+    const info = list(560, { 235: 'Se cura\ufffeal sol.' });
+    expect(await gameText(rom({ lists: { ...LISTS, 202: info, 203: info, 204: info } }).reader).names('move')).toBeNull();
+  });
+
   test('se lee una vez, también si se pide dos veces a la vez', async () => {
     const { reader, reads } = rom();
     const text = gameText(reader);

@@ -95,10 +95,9 @@ test.skipIf(!existsSync(DLL))('a más resolución que la consola funciona dentro
 function runInElectron(program: (TMP: string) => string, env: Record<string, string> = {}): string {
   const TMP = mkdtempSync(join(tmpdir(), 'sslink-'));
   try {
-    return execFileSync(ELECTRON, ['-e', `require('ts-node/register/transpile-only');${program(TMP)}`], {
-      // ts-node ignora el tsconfig del paquete (pensado para el empaquetador) y compila a CommonJS.
-      env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1', TS_NODE_SKIP_PROJECT: 'true', TS_NODE_COMPILER_OPTIONS: JSON.stringify({ module: 'commonjs', moduleResolution: 'node', esModuleInterop: true }) },
-      cwd: ROOT,
+    return execFileSync(ELECTRON, ['-e', `require(${JSON.stringify(require.resolve('tsx/cjs'))});${program(TMP)}`], {
+      env: { ...process.env, ...env, ELECTRON_RUN_AS_NODE: '1' },
+      cwd: join(__dirname, '..'), // el paquete que declara koffi: `-e` busca los módulos desde aquí
       encoding: 'utf8',
       timeout: 30000,
     });

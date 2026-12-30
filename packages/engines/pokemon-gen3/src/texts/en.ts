@@ -1,0 +1,10 @@
+import type { Texts } from './es';
+
+export const en: Texts = {
+  noMemory: "The game's memory isn't available",
+  cannotRead: "This version of the game can't be read",
+  notStarted: "The save hasn't started yet (are you on the title screen?)",
+  loading: 'The game is loading',
+  noParty: "You don't have a team yet",
+  notYet: "This isn't supported in Pokémon Emerald yet",
+};

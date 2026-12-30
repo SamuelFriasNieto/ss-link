@@ -8,6 +8,12 @@ export const ORDERS = {
   trainerBattle: 133, trainerMessage: 135, trainerMessages: 136, battleKind: 138, encounterMusic: 139, whiteOut: 140, battleWon: 141, fadeIn: 142,
   partyCount: 259,
 };
+export type Orders = Readonly<typeof ORDERS>;
+/**
+ * Las que no llevan el mismo número en todos los idiomas: al japonés le faltan cuatro órdenes que van antes. Las de abajo
+ * (hasta la 77) son iguales.
+ */
+const SHIFTED = ['trainerBattle', 'trainerMessage', 'trainerMessages', 'battleKind', 'encounterMusic', 'whiteOut', 'battleWon', 'fadeIn', 'partyCount'] as const;
 
 const SPECIAL = 0x8000;
 /** Variables del guion que ninguno de entrenadores usa: las vueltas que quedan, lo que ha contestado la app y cuentas nuestras. */
@@ -22,6 +28,24 @@ const ABLE = 2;
 /** `battleKind`. Los otros, el triple y el rotatorio, piden tres Pokémon. */
 const KIND = { single: 0, double: 1 };
 
+/**
+ * Los números de esta ROM, sacados del guion común de los entrenadores: ahí están la orden que carga las tres frases de uno y
+ * la que dice una. Null si no se corren las dos lo mismo, siempre: con otro número, el juego ejecutaría otra cosa.
+ */
+export function ordersIn(file: Uint8Array): Orders | null {
+  const u16 = (at: number) => file[at] | (file[at + 1] << 8);
+  const found = new Set<number>();
+  // De byte en byte: hay órdenes de tamaño impar.
+  for (let at = 0; at + 16 <= file.length; at++) {
+    if (u16(at + 2) !== BEFORE || u16(at + 4) !== WINNING || u16(at + 6) !== AFTER || u16(at + 14) !== SPEAKER) continue;
+    const by = u16(at) - ORDERS.trainerMessages;
+    if (u16(at + 8) - ORDERS.trainerMessage !== by) return null;
+    found.add(by);
+  }
+  const [by] = found;
+  return found.size === 1 ? { ...ORDERS, ...Object.fromEntries(SHIFTED.map((name) => [name, ORDERS[name] + by])) } : null;
+}
+
 export interface AskScript {
   bytes: Uint8Array;
   /** Mientras el intérprete está entre estas dos direcciones, espera la respuesta. */
@@ -29,34 +53,34 @@ export interface AskScript {
 }
 
 /** `close`: dónde está el «cerrar ventana» del guion del juego, con el «esperar botón» justo delante. */
-export function askScript(base: number, close: number, { trainer, leader }: { trainer: number; leader: boolean }): AskScript {
+export function askScript(orders: Orders, base: number, close: number, { trainer, leader }: { trainer: number; leader: boolean }): AskScript {
   const [left, answer, scratch] = [SPECIAL + VARS.left, SPECIAL + VARS.answer, SPECIAL + VARS.scratch];
-  const o = new ScriptOrders(base, ORDERS);
-  const compare = (variable: number, value: number) => o.add(ORDERS.compare, variable, value);
+  const o = new ScriptOrders(base, orders);
+  const compare = (variable: number, value: number) => o.add(orders.compare, variable, value);
   if (!leader) {
     // Sin Pokémon para ese tipo de combate no se puede: el juego lo mira igual.
-    o.add(ORDERS.battleKind, trainer, scratch);
+    o.add(orders.battleKind, trainer, scratch);
     compare(scratch, KIND.single).goToIf(WHEN.equal, 'ask');
     compare(scratch, KIND.double).goToIf(WHEN.equal, 'double');
-    o.add(ORDERS.partyCount, scratch, ABLE);
+    o.add(orders.partyCount, scratch, ABLE);
     compare(scratch, 3).goToIf(WHEN.less, close).goTo('ask');
-    o.label('double').add(ORDERS.partyCount, scratch, ABLE);
+    o.label('double').add(orders.partyCount, scratch, ABLE);
     compare(scratch, 2).goToIf(WHEN.less, close);
   }
-  o.label('ask').add(ORDERS.setVar, left, PATIENCE, ORDERS.setVar, answer, 0);
-  o.label('loop').add(ORDERS.wait, 1);
+  o.label('ask').add(orders.setVar, left, PATIENCE, orders.setVar, answer, 0);
+  o.label('loop').add(orders.wait, 1);
   compare(answer, 0).goToIf(WHEN.notEqual, 'answered');
-  o.add(ORDERS.subVar, left, 1);
+  o.add(orders.subVar, left, 1);
   compare(left, 0).goToIf(WHEN.notEqual, 'loop');
   o.goTo(close - 2); // sin la app, la frase se queda como en el juego
   o.label('answered');
   compare(answer, ANSWER.yes).goToIf(WHEN.notEqual, close);
-  o.add(ORDERS.closeMsg);
-  if (!leader) o.add(ORDERS.encounterMusic, trainer, ORDERS.trainerMessages, BEFORE, WINNING, AFTER, ORDERS.trainerMessage, trainer, BEFORE, SPEAKER, ORDERS.closeMsg);
-  o.add(ORDERS.trainerBattle, trainer, 0, 0, ORDERS.battleWon, scratch);
+  o.add(orders.closeMsg);
+  if (!leader) o.add(orders.encounterMusic, trainer, orders.trainerMessages, BEFORE, WINNING, AFTER, orders.trainerMessage, trainer, BEFORE, SPEAKER, orders.closeMsg);
+  o.add(orders.trainerBattle, trainer, 0, 0, orders.battleWon, scratch);
   compare(scratch, 1).goToIf(WHEN.notEqual, 'lost');
   // Ganado, no se pasa por la victoria del juego, que daría otra vez la medalla.
-  o.add(ORDERS.fadeIn).goTo(close + 2);
-  o.label('lost').add(ORDERS.whiteOut).goTo(close + 2);
+  o.add(orders.fadeIn).goTo(close + 2);
+  o.label('lost').add(orders.whiteOut).goTo(close + 2);
   return { bytes: o.build(), asking: { from: o.at('loop'), to: o.at('answered') } };
 }

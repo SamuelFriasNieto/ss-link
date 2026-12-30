@@ -19,15 +19,15 @@ export const MARK = 0x35505845; // "EXP5"
 /** La parte (0, apagado) y el nivel del tope (null, sin tope), como los lee el código. */
 export const dataOf = (percent: number, cap: number | null): Uint8Array => new Uint8Array(Uint32Array.of(shareFactor(percent), cap ?? 0).buffer);
 
-/** Las huellas. `at`: cuántas instrucciones más allá están las dos que se cambian, o la llamada que se lee. */
+/** Las huellas, sin los registros con los que Negro japonés hace lo mismo que los demás. `at`: cuántas instrucciones más allá están las dos que se cambian, o la llamada que se lee. */
 export const PRINTS = {
   count: { print: '2800 d107 1c30 .... .... 28d8 d102 1c78 0400 0c07 1c60 0400 0c04', at: 7 },
   bench: { print: '1c60 0600 0e04 42bc d3ef 9804 1c40 0400 0c01 9104 9807 4281 d3d1 9807 2600 2800 d959', at: 13 },
-  clip: { print: '.... .... 6020 1c70 0400 0c06 9807 4286 d3a5 9807 2400 2800 d914 270c 1c26', at: 9 },
+  clip: { print: '.... .... 6020 1c70 0400 0c06 9807 4286 d3a5 9807 2400 2800', at: 9 },
   /** En la función que entrega: llama a la que da la experiencia de un nivel, `(especie, forma, nivel)`. */
   levelExp: { print: '68a8 6831 1c52 1847 4965 9007 0412 89a8 5c69 0c12 .... .... 4287 d200', at: 10 },
   /** En la que apunta el esfuerzo: llama a la que lee un dato de un Pokémon del equipo, `(Pokémon, dato, 0)`. */
-  getData: { print: '9002 1c38 2197 2200 2400 .... .... 2800 d008', at: 5 },
+  getData: { print: '2197 2200 .... .... .... 2800 d008', at: 3 },
 } as const;
 /** Cuánto hay del primer punto a cada uno: son de la misma función, y comparten su sitio en la pila. */
 const FROM_COUNT = { count: 0, bench: 0x118, clip: 0x1d4 } as const;

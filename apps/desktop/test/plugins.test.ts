@@ -1,4 +1,5 @@
 import { isRoomId, MEMORY, NETWORK, PortRegistry, ROM, ROOM_LIMITS, startSession, UI_BRIDGE } from '@ss-link/core';
+import { loadVersions as loadGen3 } from '@ss-link/engine-pokemon-gen3';
 import { loadVersions as loadGen4 } from '@ss-link/engine-pokemon-gen4';
 import { loadVersions as loadGen5 } from '@ss-link/engine-pokemon-gen5';
 import { loadVersions as loadGen6 } from '@ss-link/engine-pokemon-gen6';
@@ -9,12 +10,13 @@ import { isAppChannel } from '../src/renderer/room-link';
 
 // Los ids van en el anuncio de juego (ADR 0013): si alguno no cupiera, ese jugador desaparecería de la sala sin aviso.
 test('los ids de sistemas, familias, motores, versiones y funcionalidades caben en la sala', () => {
+  const plugins = pluginsFor({ release: false });
   const ids = [
     ...plugins.systems.map((p) => p.id),
     ...plugins.families.map((p) => p.id),
     ...plugins.engines.map((p) => p.id),
     ...plugins.features.map((p) => p.id),
-    ...[...loadGen4(), ...loadGen5(), ...loadGen6()].map((v) => v.id),
+    ...[...loadGen3(), ...loadGen4(), ...loadGen5(), ...loadGen6()].map((v) => v.id),
   ];
   for (const id of ids) expect(isRoomId(id), id).toBe(true);
   expect(plugins.features.length).toBeLessThanOrEqual(ROOM_LIMITS.features);
@@ -58,7 +60,7 @@ test.each([['Diamante', 'ADAS'], ['Perla', 'APAE']])('con %s, todas las funciona
 
 // ADR 0062: el selector y la biblioteca guardan estos ids.
 test('los juegos de los motores no comparten id ni prefijo', () => {
-  const games = plugins.engines.flatMap((e) => e.games);
+  const games = pluginsFor({ release: false }).engines.flatMap((e) => e.games);
   expect(games.map((g) => g.id)).toEqual(expect.arrayContaining(['white', 'black', 'x', 'y']));
   for (const list of [games.map((g) => g.id), games.flatMap((g) => g.prefixes)]) expect(new Set(list).size).toBe(list.length);
 });
@@ -83,8 +85,11 @@ test('cada motor es de una consola que está, y el selector de archivos deja ele
   expect(romExtensions(plugins)).toEqual(['nds', '3ds', 'cci']);
 });
 
-// Hasta #486: la GBA aún no tiene motor.
-test('la GBA solo está en desarrollo: la versión publicada no la ofrece', () => {
+// Hasta #486: a Esmeralda aún le falta mucho.
+test('la GBA y su motor solo están en desarrollo: la versión publicada no los ofrece', () => {
+  const engines = (release: boolean) => pluginsFor({ release }).engines.map((e) => e.id);
+  expect(engines(true)).not.toContain('pokemon-gen3');
+  expect(engines(false)).toContain('pokemon-gen3');
   expect(romExtensions(pluginsFor({ release: true }))).toEqual(['nds', '3ds', 'cci']);
   expect(romExtensions(pluginsFor({ release: false }))).toEqual(['nds', '3ds', 'cci', 'gba']);
 });

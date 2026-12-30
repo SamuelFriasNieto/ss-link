@@ -5,7 +5,7 @@ import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, FriendInteraction, OnScreen, Overworld, ScreenSpot } from '@ss-link/family-pokemon';
 import { GameCaller, project, type Vec } from '@ss-link/system-nds';
 import { program } from '../game';
-import type { GameVersion } from '../versions';
+import type { VersionData } from '../versions';
 import { type Field, giveOrder, idAddress, isIdle, type MapCharacter, MARK, MORE, placeAt, positionAddress, TILE } from './field';
 import { watchField } from './field-watch';
 import { readMounts, riderAddress } from './mounts';
@@ -122,7 +122,7 @@ export interface LiveMap {
 }
 
 /** `outdoors`: si ese mapa es de los exteriores, donde las coordenadas siguen de una zona a la de al lado. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, version: GameVersion, outdoors: (map: number) => boolean): Overworld & OnScreen & { talk: FriendInteraction; live: LiveMap | null } {
+export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, version: VersionData, outdoors: (map: number) => boolean): Overworld & OnScreen & { talk: FriendInteraction; live: LiveMap | null } {
   const t = texts[ctx.locale];
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
@@ -133,8 +133,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, v
 
   const caller = new GameCaller(memory, region, program.map);
   const room = new Room(memory, region, program.map);
-  const watch = watchField(memory, region, version.gamePointer);
-  const talk = new Talk(memory, region, room, caller, version.heldButtons);
+  const watch = watchField(memory, region, version);
+  const talk = new Talk(memory, region, room, caller, version);
   let listening = false;
   /** Con quién se está hablando. */
   let peer: string | null = null;

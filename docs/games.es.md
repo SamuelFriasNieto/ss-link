@@ -11,14 +11,13 @@ Busca tu juego y su idioma antes de descargar [ss-link](playing.es.md).
 | Pokémon Platino | ✅ Probado | ✅ Probado | 🟡 Debería ir |
 | Pokémon Diamante | 🟡 Debería ir | ✅ Probado | 🟡 Debería ir |
 | Pokémon Perla | ✅ Probado | 🟡 Debería ir | 🟡 Debería ir |
-| Pokémon Negro | ❌ Aún no | ✅ Probado | ❌ Aún no |
-| Pokémon Blanco | ✅ Probado | ✅ Probado | ❌ Aún no |
+| Pokémon Negro | 🟡 Debería ir | ✅ Probado | 🟡 Debería ir |
+| Pokémon Blanco | ✅ Probado | ✅ Probado | 🟡 Debería ir |
 | Pokémon X | ✅ Probado | ✅ Probado | ✅ Probado |
 | Pokémon Y | ✅ Probado | ✅ Probado | ✅ Probado |
 
 - ✅ **Probado**: lo hemos jugado con ss-link.
 - 🟡 **Debería ir**: la app está hecha para todos los idiomas de estos juegos, pero este no lo hemos probado a fondo. Si lo pruebas, [cuéntanos qué tal](https://github.com/SamuelFriasNieto/ss-link/issues/new?template=he-probado-mi-version.yml).
-- ❌ **Aún no**: puede que el juego se abra, pero no funciona casi nada de lo que añade ss-link, tampoco ver a tus amigos.
 
 Tú y tus amigos podéis jugar en idiomas distintos. Para saber qué juegos se encuentran en la misma sala, mira [la guía](playing.es.md#qué-juegos-se-encuentran).
 
@@ -51,7 +50,7 @@ Los juegos en inglés que hemos probado son los europeos, menos Blanco, que es e
 Al elegir tu ROM, la app mira lo que lleva dentro, no su nombre. Esto es lo que puede pasar:
 
 - **Se abre sin decir nada**: es justo una de las versiones que hemos probado.
-- **Dice que la versión no está verificada**: es uno de estos juegos, pero de otro idioma o región, o con algún cambio dentro, como un hack. Pulsa **Usar de todos modos** para jugar. En los juegos con ✅ o 🟡 debería funcionar casi todo. Si algo no va, la app te lo dice o lo apaga.
+- **Dice que la versión no está verificada**: es uno de estos juegos, pero de otro idioma o región, o con algún cambio dentro, como un hack. Pulsa **Usar de todos modos** para jugar. Debería funcionar casi todo. Si algo no va, la app te lo dice o lo apaga.
 - **Dice que el juego no es compatible**: no es ninguno de los de la tabla.
 
 Para ver cuál es la tuya con el juego abierto, ve a **Ajustes → Diagnóstico → Reconocido**.

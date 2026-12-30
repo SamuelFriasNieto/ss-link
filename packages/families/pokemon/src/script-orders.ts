@@ -31,6 +31,7 @@ export class ScriptOrders {
   }
   goTo = (to: string | number) => this.add(this.orders.goTo).jump(to);
   goToIf = (condition: number, to: string | number) => this.add(this.orders.goToIf).raw([condition]).jump(to);
+  // oxlint-disable-next-line no-unused-private-class-members -- goTo y goToIf la llaman al final de una cadena, y oxlint no lo ve
   private jump(to: string | number): this {
     this.jumps.push({ at: this.bytes.length, to });
     return this.raw([0, 0, 0, 0]);

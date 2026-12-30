@@ -1,6 +1,7 @@
 // Encuentra y vigila el mapa en marcha (ADR 0028): solo se toca el juego con uno que tiene la forma que debe y con todas las
 // funciones encontradas.
 import type { Memory } from '@ss-link/core';
+import type { VersionData } from '../versions';
 import { type Field, readField } from './field';
 import { CODE_PART, findGameCode, type GameCode } from './game-code';
 
@@ -15,11 +16,11 @@ export interface FieldWatch {
   read(): Field | null;
   /** Las funciones del juego, si ya se han encontrado. */
   code(): GameCode | null;
-  /** No se reconoce: el código no aparece, o hay un mapa que no cuadra desde hace rato. */
+  /** No se reconoce: no se sabe dónde está, el código no aparece, o hay un mapa que no cuadra desde hace rato. */
   unknown(): boolean;
 }
 
-export function watchField(memory: Memory, region: string, gamePointer: number): FieldWatch {
+export function watchField(memory: Memory, region: string, version: Pick<VersionData, 'gamePointer' | 'missing'>): FieldWatch {
   let code: GameCode | null = null;
   let searches = 0;
   let lastSearch = -Infinity;
@@ -38,7 +39,7 @@ export function watchField(memory: Memory, region: string, gamePointer: number):
 
   return {
     read() {
-      const field = readField(memory, region, gamePointer);
+      const field = readField(memory, region, version.gamePointer);
       const found = typeof field === 'string' ? null : field;
       trusted ||= found !== null;
       doubtSince = trusted || field === 'none' ? null : (doubtSince ?? Date.now());
@@ -46,6 +47,6 @@ export function watchField(memory: Memory, region: string, gamePointer: number):
       return found;
     },
     code: () => code,
-    unknown: () => (!code && searches >= SEARCHES) || (doubtSince !== null && Date.now() - doubtSince >= DOUBT_MS),
+    unknown: () => version.missing === true || (!code && searches >= SEARCHES) || (doubtSince !== null && Date.now() - doubtSince >= DOUBT_MS),
   };
 }

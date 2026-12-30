@@ -456,7 +456,7 @@ export function App() {
         )}
         <Toolbar
           locale={locale}
-          game={session && { label: gameLabel!, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound }}
+          game={session && { label: gameLabel!, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound, clockSetInGame: session.clockSetInGame }}
           home={home && (room?.client ? <HomeRoom locale={locale} room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
           settings={settings}

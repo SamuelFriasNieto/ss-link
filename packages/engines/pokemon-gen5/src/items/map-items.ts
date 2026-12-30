@@ -5,7 +5,7 @@ import type { MapItem, MapItems } from '@ss-link/family-pokemon';
 import { program } from '../game';
 import { flagIn, mapAt } from '../readers';
 import { perMap, romStore } from '../rom-files';
-import type { GameVersion } from '../versions';
+import type { VersionData } from '../versions';
 import { openZones } from '../zones';
 import { type MapEvent, parseEvents } from './events';
 import { giftsIn, groundItem, hiddenItem } from './scripts';
@@ -67,8 +67,8 @@ async function openItems(rom: RomReader): Promise<((map: number) => Promise<RomI
   };
 }
 
-/** Sin `version` (otro idioma) no se sabe en qué mapa está el jugador. */
-export function mapItems(ctx: SessionContext, rom: RomReader, version: GameVersion | undefined): MapItems {
+/** Sin `version`, o si no se ha encontrado lo suyo, no se sabe en qué mapa está el jugador. */
+export function mapItems(ctx: SessionContext, rom: RomReader, version: VersionData | undefined): MapItems {
   const t = texts[ctx.locale];
   let opened: ReturnType<typeof openItems> | null = null;
   const known = perMap(async (map) => {
@@ -79,7 +79,7 @@ export function mapItems(ctx: SessionContext, rom: RomReader, version: GameVersi
   });
   return {
     here() {
-      if (!version) return unavailable(t.cannotRead);
+      if (!version || version.missing) return unavailable(t.cannotRead);
       const view = ctx.memory();
       if (!view) return unavailable(t.noMemory);
       const map = mapAt(view, version);

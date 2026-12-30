@@ -1,11 +1,14 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { program } from '../game';
 import { LEADERS } from '../games/bw/rematch';
 import { FakeMap, FREE } from '../test/fake-map';
+import { archive, fakeRom, flaky } from '../test/fake-rom';
+import { texts } from '../texts';
 import { loadVersions } from '../versions';
 import { readField } from '../overworld/field';
 import { GameRematch, placeOf } from './rematch';
-import { ORDERS } from './script';
+import { romOrders } from './rom-orders';
+import { type Orders, ORDERS as KNOWN, ordersIn } from './script';
 
 const [WHITE, BLACK] = loadVersions();
 const SAVE = 0x02270000;
@@ -16,8 +19,11 @@ const POINTER = VM + 0x14;
 const VARS = SCRIPT + 0x7c;
 const GAME = 0x0224f70c;
 
+/** Las órdenes de Negro japonés: desde los combates, cuatro menos. */
+const JAPANESE: Orders = { ...KNOWN, trainerBattle: 129, trainerMessage: 131, trainerMessages: 132, battleKind: 134, encounterMusic: 135, whiteOut: 136, battleWon: 137, fadeIn: 138, partyCount: 255 };
+
 /** Ejecuta las órdenes como el juego, hasta que una espera, y apunta las que no son de saltar ni de contar. */
-function interpreter(game: FakeMap) {
+function interpreter(game: FakeMap, ORDERS: Orders) {
   const log: string[] = [];
   const state = { won: true, kind: 0, able: 6, button: false, waiting: false, ended: false };
   let compared = 0;
@@ -69,14 +75,14 @@ function interpreter(game: FakeMap) {
   return { log, state, frame };
 }
 
-const RETURN = [ORDERS.back];
-const LEAVE = [ORDERS.release, ORDERS.popMusic, ORDERS.end];
+const RETURN = [KNOWN.back];
+const LEAVE = [KNOWN.release, KNOWN.popMusic, KNOWN.end];
 
-function setup(version = WHITE) {
+function setup(version = WHITE, orders: Orders = KNOWN) {
   const game = new FakeMap();
   game.enter(154, 15, 5);
-  const vm = interpreter(game);
-  const deps = { memory: game.memory, region: 'main', gameId: version.gameId, field: () => { const f = readField(game.memory, 'main', version.gamePointer); return typeof f === 'string' ? null : f; }, save: (): number | null => SAVE };
+  const vm = interpreter(game, orders);
+  const deps = { memory: game.memory, region: 'main', gameId: version.gameId, field: () => { const f = readField(game.memory, 'main', version.gamePointer); return typeof f === 'string' ? null : f; }, save: (): number | null => SAVE, orders: () => orders as Orders | null | undefined, texts: texts.es };
   const make = (over = {}) => new GameRematch({ ...deps, ...over });
   const put = (at: number, bit: number, on = true) => (on ? (game.raw[at - 0x02000000] |= 1 << bit) : (game.raw[at - 0x02000000] &= ~(1 << bit)));
   const s = {
@@ -90,8 +96,8 @@ function setup(version = WHITE) {
     variable: (id: number, value: number) => game.w16(SAVE + program.story.vars.at + (id - program.story.vars.first) * 2, value),
     /** Le habla a alguien: su frase está en pantalla y el guion espera al botón. */
     talk(number: number, after = RETURN) {
-      const orders = [ORDERS.waitButton, ORDERS.closeMsg, ...after, 0, 0, 0, 0];
-      game.raw.set(new Uint8Array(Uint16Array.from(orders).buffer), FILE - 0x02000000);
+      const words = [KNOWN.waitButton, KNOWN.closeMsg, ...after, 0, 0, 0, 0];
+      game.raw.set(new Uint8Array(Uint16Array.from(words).buffer), FILE - 0x02000000);
       game.w(EVENT + 0x0c, WORK);
       game.w(WORK, SCRIPT);
       game.w(WORK + 4, HOLDER);
@@ -151,6 +157,44 @@ test('un vencido espera la respuesta después de su frase, y al decir que sí co
   s.rematch.answer(true);
   s.run(3);
   expect(s.vm.log).toEqual([...FIGHT, 'fundido', 'volver']);
+});
+
+test('en japonés el guion lleva los números de sus órdenes', () => {
+  const s = setup(BLACK, JAPANESE);
+  s.beat(51);
+  expect(s.ask(3051)).toEqual({ trainer: 51, leader: false });
+  s.rematch.answer(true);
+  s.run(3);
+  expect(s.vm.log).toEqual([...FIGHT, 'fundido', 'volver']);
+});
+
+test('mientras no se sabe qué números llevan no pregunta, y si no se sabe, lo dice', () => {
+  for (const [orders, result] of [[undefined, null], [null, { unavailable: true, reason: expect.any(String) }]] as const) {
+    const s = setup();
+    s.rematch = s.make({ orders: () => orders });
+    s.beat(51);
+    expect(s.ask(3051)).toEqual(result);
+    expect(s.vm.log).toEqual(['cerrar', 'volver']);
+  }
+});
+
+test('los números salen del guion común de los entrenadores: de la orden que carga sus frases y la que las dice', () => {
+  const file = (messages: number, message: number) => new Uint8Array([0, ...new Uint8Array(Uint16Array.from([0x8020, messages, 0x8021, 0x8022, 0x8023, message, 0x8020, 0x8021, 0x8011, 62]).buffer)]);
+  expect(ordersIn(file(136, 135))).toEqual(KNOWN);
+  expect(ordersIn(file(132, 131))).toEqual(JAPANESE);
+  expect(ordersIn(file(136, 131))).toBeNull(); // no se corren igual
+  expect(ordersIn(new Uint8Array([...file(136, 135), 0, ...file(132, 131)]))).toBeNull();
+  expect(ordersIn(new Uint8Array(40))).toBeNull();
+});
+
+test('si falla la lectura del guion, no se sabe todavía, y se vuelve a leer', async () => {
+  const file = new Uint8Array([0, ...new Uint8Array(Uint16Array.from([0x8020, 136, 0x8021, 0x8022, 0x8023, 135, 0x8020, 0x8021, 0x8011, 62]).buffer)]);
+  const rom = flaky(fakeRom({ [program.archives.scripts]: archive(program.trainerScripts + 1, { [program.trainerScripts]: file }) }).reader);
+  const orders = romOrders(rom.reader, {});
+  await new Promise((done) => setTimeout(done, 5));
+  expect(orders()).toBeUndefined();
+  rom.fix();
+  await vi.waitFor(() => expect(orders()).toEqual(KNOWN));
 });
 
 test('al decir que no, se cierra como en el juego, y en otra conversación se vuelve a preguntar', () => {
@@ -252,7 +296,7 @@ test('la despedida de un líder puede llegar tras varios saltos', () => {
   s.enter(63);
   s.badge(3);
   // Salta por encima de una orden, y otra vez.
-  const hop = [ORDERS.goTo, 2, 0, 999];
+  const hop = [KNOWN.goTo, 2, 0, 999];
   expect(s.ask(1, [...hop, ...hop, ...LEAVE])).toEqual({ trainer: 23, leader: true });
 });
 
@@ -280,7 +324,7 @@ test('otro personaje del gimnasio, o el mismo guion en otro mapa, no pregunta', 
 });
 
 test('una frase con algo detrás, o un salto sin fin, no es la de despedida', () => {
-  for (const after of [[ORDERS.setVar, 0x4093, 1, ORDERS.back], [ORDERS.goTo, 0xfffa, 0xffff]]) {
+  for (const after of [[KNOWN.setVar, 0x4093, 1, KNOWN.back], [KNOWN.goTo, 0xfffa, 0xffff]]) {
     const s = setup();
     s.beat(51);
     s.talk(3051, after);

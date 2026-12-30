@@ -31,7 +31,7 @@ Reglas, casi todas con su test:
 - Son para quien nunca ha visto la app: frases cortas, y los botones con las palabras de los `texts/` de la app en cada idioma.
 - `test/docs.test.mjs` compara los dos idiomas (apartados, tablas, listas y enlaces) y sigue cada enlace, ancla incluida. Las anclas son las de GitHub: si cambias un título, cambian.
 - La tabla de juegos se escribe a mano, y el test la compara con los `packages/engines/*/versions/*.json`: ✅ justo donde hay datos de esa versión. Qué es 🟡 o ❌ sin datos lo decide cada motor (ADR 0008). Un juego nuevo se añade también a `NAMES`, en el test.
-- Ese test lee archivos de fuera del paquete, así que un cambio solo en ellos no lo ejecuta en el `pre-commit`: pásalo a mano, o lo dirá la CI.
+- Ese test lee archivos de fuera del paquete, así que los tests de este paquete no se guardan en la caché (`turbo.json`): corren en cada push.
 - Una página nueva necesita su redirección a la barra final en `src/vercel.json`: sin la barra, sus enlaces relativos se rompen. No uses `trailingSlash`, que rompe `/discord`.
 
 ## Dónde está cada cosa

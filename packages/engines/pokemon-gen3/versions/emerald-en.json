@@ -1,0 +1,22 @@
+{
+  "id": "emerald-en",
+  "label": "Pokémon Emerald (EE. UU., inglés)",
+  "sha1": "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+  "gameCode": "BPEE",
+  "gameId": "emerald",
+  "language": "en",
+  "party": "0x020244EC",
+  "partyCount": "0x020244E9",
+  "saveBlock1": "0x03005D8C",
+  "saveBlock2": "0x03005D90",
+  "mapHeader": "0x02037318",
+  "main": "0x030022C0",
+  "usedAt": {
+    "party": "0x013FF8",
+    "partyCount": "0x017D40",
+    "saveBlock1": "0x00E458",
+    "saveBlock2": "0x00050C",
+    "mapHeader": "0x06EAFC",
+    "main": "0x000488"
+  }
+}

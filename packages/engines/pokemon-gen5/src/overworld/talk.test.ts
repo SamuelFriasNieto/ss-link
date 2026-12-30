@@ -230,7 +230,7 @@ describe('con el juego acelerado', () => {
     overworld.talk.listen();
     game.event(true);
     run(2);
-    game.w16(game.version.heldButtons, 1);
+    game.holdA(true);
     game.event(false);
     run(20);
     expect(overworld.talk.peer).toBeNull();

@@ -20,12 +20,15 @@ El paso 3 hace falta porque el juego guarda otra copia del bloque, la del últim
 
 Las lecturas pasan la misma comprobación de cordura que las demás. Si no cuadran, la posición no se da. Si el puntero deja de valer, se busca otra vez, como mucho cada 5 segundos. Mientras no se encuentra el bloque, el equipo se busca como en cualquier otro juego de la familia (`scanParty`); después se lee del bloque, porque la búsqueda de la familia se queda con el primer equipo que aparece y podría ser el del último guardado.
 
+**En Blanco y Negro las direcciones se sacan del código de la ROM** (`versions/search.ts` de `pokemon-gen5`), no de la memoria. Son cuatro punteros fijos, y cada uno está escrito junto a una función que es igual en todos los idiomas: se busca la función por su huella y se lee el puntero que carga. Los enjambres, que son una tabla del código, se reconocen por su forma. Con eso funciona todo el motor, no solo la posición. Cada huella tiene que salir una sola vez y el puntero, señalar a la memoria; si falta uno de los cuatro no se usa ninguno, y cada función dice que no se sabe leer esta versión. Si falta la tabla de enjambres, solo faltan los enjambres.
+
 Precisa el ADR 0008: por prefijo ya no funciona solo lo genérico. Los datos de una versión siguen teniendo prioridad cuando existen.
 
 ## Alternativas consideradas
 
 - **Un JSON por cada idioma:** exige tener cada ROM y buscar su puntero a mano.
 - **Usar el primer equipo que aparezca, sin puntero:** acierta en las sesiones probadas, pero por el orden en memoria. Si el juego moviera el bloque, se podría quedar leyendo la copia atrasada.
+- **En Blanco y Negro, buscar el equipo en la memoria como en HeartGold:** da la partida, pero no el juego en marcha, ni el combate, ni los botones, que son otros punteros.
 - **Vigilar qué copia cambia al andar:** no se sabe cuál es la buena hasta moverse, y guardar la partida la confunde.
 
 ## Consecuencias
@@ -33,4 +36,5 @@ Precisa el ADR 0008: por prefijo ya no funciona solo lo genérico. Los datos de 
 - Cualquier HeartGold o SoulSilver muestra mapa y coordenadas sin añadir datos. Añadir un JSON pasa a ser opcional.
 - Funciona desde el principio de una partida nueva, sin ningún Pokémon: los amigos se ven en el mapa desde la primera habitación. En la pantalla de título el mapa es el 0, que no es un sitio del juego, y no se da posición (tampoco en las versiones conocidas).
 - Comprobado con SoulSilver España, en siete momentos de dos sesiones (encuentra el mismo puntero que está en sus datos) y con una copia de esa ROM con el código de otro idioma. También con una partida nueva de esa copia, en una sala con otra app: el otro jugador la ve en el mapa y la ve andar antes de tener Pokémon. **Falta probarlo con una ROM real de otro idioma.**
-- Vale para HeartGold y SoulSilver. Platino y Diamante tienen su equipo y su posición en otro sitio del bloque, que es dato de su programa (`saveLayout`, ADR 0008): con él vale lo mismo.
+- En Blanco y Negro, la búsqueda da exactamente los datos de las tres versiones que los tienen (un test lo vigila con su código imitado, y se comprobó con las ROMs). Probado en el juego con Negro japonés, que no los tiene: es el que más se aparta, porque también cambian el archivo de los movimientos y los números de las órdenes de los guiones. Francés, alemán, italiano y coreano están sin probar.
+- Lo que busca en la memoria vale para HeartGold y SoulSilver. Platino y Diamante tienen su equipo y su posición en otro sitio del bloque, que es dato de su programa (`saveLayout`, ADR 0008): con él vale lo mismo.

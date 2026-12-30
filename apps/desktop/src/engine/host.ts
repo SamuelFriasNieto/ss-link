@@ -140,7 +140,7 @@ export class EngineHost {
   private busySince = 0;
   /** Lo que cuesta emular un fotograma, más o menos: para saber cuándo una tanda se va a quedar sin tiempo. */
   private frameMs = 0;
-  private readonly sound = new SoundSpeed();
+  private sound: SoundSpeed | null = null;
   /** Cómo frenar el sonido de este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así. */
   private pacing: SoundPacing | null = null;
   private wantsNormalSound = true;
@@ -203,8 +203,8 @@ export class EngineHost {
     this.now = deps.now ?? (() => performance.now());
     deps.emulator.onVideo((f) => this.mailbox.put(f));
     deps.emulator.onAudio((s) => {
-      const out = this.sound.process(s, this.governor.target, this.slowed);
-      if (out.length === 0) return;
+      const out = this.sound?.process(s, this.governor.target, this.slowed);
+      if (!out?.length) return;
       const copy = out === s ? s.slice() : out; // el núcleo reutiliza su búfer
       deps.post({ t: 'audio', samples: copy.buffer as ArrayBuffer }, [copy.buffer as ArrayBuffer]);
     });
@@ -277,6 +277,7 @@ export class EngineHost {
       this.pacing = rom && system ? this.prepareSound(rom, system) : null; // ya identificada: estos cambios no cuentan en su huella
       const av = emulator.load(rom, romPath);
       this.fps = av.fps;
+      this.sound = new SoundSpeed(av.sampleRate);
       const save = binding?.save ?? romName(romPath);
       const key = `saves/${save}.sav`;
       const saved = await storage.get(key);
@@ -323,6 +324,7 @@ export class EngineHost {
         screens: system?.screens ?? [],
         stick: system?.stick ?? false,
         withoutXY: system?.withoutXY ?? false,
+        clockSetInGame: system?.clockSetInGame ?? false,
         canWiden: this.wideView !== null,
         resolution: this.deps.resolution ? this.deps.resolution() : { wanted: 1, shown: 1 },
         savedAt,

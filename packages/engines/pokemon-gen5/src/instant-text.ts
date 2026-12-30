@@ -11,11 +11,11 @@ import type { Texts } from './texts';
 /** Si el emulador no puede cambiar el código, cuántas llamadas se espera para volver a intentarlo: cada vez es una pausa. */
 const RETRY_AFTER = 60;
 /** Donde la tarea lee cuántas letras tocan: las del texto acelerado con un botón y las de siempre. */
-const COUNT = fingerprint('0708 0fc0 d001 7f6c e000 7eec 1c28 3022');
+const COUNT = fingerprint('0708 0fc0 d001 7f6c e000 7eec');
 /** Donde, pintada una letra, apunta cuánto falta para la siguiente. */
 const WAIT = fingerprint('0700 0fc0 d001 7f28 e000 7ea8 77a8 68a8 .... .... 6a69 2900');
-/** Cuánto hay de un trozo al otro: son de la misma función. */
-const APART = 0xc6;
+/** Lo más que hay de un trozo al otro: son de la misma función. En Negro japonés están más cerca (`0x8a`) que en los demás (`0xc6`). */
+const APART = 0x100;
 const ALL_LETTERS = 0x24ff; // movs r4, #255
 const NOTHING = 0x46c0; // nop
 
@@ -29,7 +29,7 @@ interface Change {
 export function findText({ base, code }: Overlay): Change[] | null {
   const finder = new CodeFinder(new MemoryView({ name: 'arm9', base, size: code.length }, code));
   const [count, wait] = [finder.only(COUNT), finder.only(WAIT)];
-  if (count === null || wait !== count + APART) return null;
+  if (count === null || wait === null || wait < count || wait > count + APART) return null;
   return [
     { address: count + 6, game: COUNT[3]!, instant: ALL_LETTERS },
     { address: count + 10, game: COUNT[5]!, instant: ALL_LETTERS },

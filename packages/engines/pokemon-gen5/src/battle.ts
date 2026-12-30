@@ -7,7 +7,7 @@ import { type MemoryView, type SessionContext, unavailable } from '@ss-link/core
 import { type BattleReader, type BattleSide, decodePartyPk5, decodeText5, type PartyMon, PK5_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { program } from './game';
 import { follow, saveAt } from './readers';
-import type { GameVersion } from './versions';
+import type { VersionData } from './versions';
 import { texts } from './texts';
 
 /** El módulo del combate. `self`: la copia que se ve empieza por un puntero a él, que deja de cuadrar al acabar. */
@@ -64,13 +64,14 @@ function trainerName(view: MemoryView, setup: number, side: number): string | nu
   return name && !name.includes('?') ? name : null;
 }
 
-export function battleReader(ctx: Pick<SessionContext, 'memory' | 'locale'>, version: GameVersion): BattleReader {
+export function battleReader(ctx: Pick<SessionContext, 'memory' | 'locale'>, version: VersionData): BattleReader {
   const t = texts[ctx.locale];
   let before = new Map<number, PartyMon>();
   return {
     read() {
       const view = ctx.memory();
       if (!view) return unavailable(t.noMemory);
+      if (version.missing) return unavailable(t.cannotRead);
       const module = follow(view, version.battlePointer);
       const setup = module === null ? null : follow(view, module + MODULE.setup);
       const last = before;

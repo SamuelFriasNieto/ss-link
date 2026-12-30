@@ -11,6 +11,7 @@ import type { Memory } from '@ss-link/core';
 import type { GameCaller } from '@ss-link/system-nds';
 import { type Field, idAddress, type MapCharacter, MARK, TILE } from './field';
 import type { Room } from './room';
+import type { VersionData } from '../versions';
 
 /** Un evento del juego y, en sus datos, el guion que ejecuta. `parent`: el que lo ha abierto, que espera a que acabe. `mark`: lo que lleva todo guion. */
 const EVENT = { parent: 0x00, func: 0x04, work: 0x0c };
@@ -19,6 +20,8 @@ const SCRIPT = { mark: 0x3643f, talker: 0x08 };
 const SILENT = 2000;
 const TALKABLE_BELOW = 0x291c;
 
+/** Los botones que se están pulsando, en lo primero que señala lo que lleva los botones. */
+const HELD = 0x0c;
 const BUTTON_A = 1;
 /** Lo que tarda como mucho el juego en abrir un evento al pulsar A, en avisos: sin acelerar, un fotograma cada uno. */
 const LATE = 6;
@@ -80,8 +83,7 @@ export class Talk {
     private readonly region: string,
     private readonly room: Room,
     private readonly caller: GameCaller,
-    /** Dónde están los botones que se están pulsando. */
-    private readonly heldButtons: number,
+    private readonly version: Pick<VersionData, 'buttonsPointer'>,
   ) {}
 
   private u32 = (address: number) => this.memory.read(this.region, { address, length: 4 })?.u32(address) ?? 0;
@@ -143,7 +145,7 @@ export class Talk {
   /** Abre los eventos que el juego no abre. `listening`: si hay quien atienda a un amigo. */
   open(f: Field, talker: Talker | null, isOurs: Ours, listening: boolean, create: number): void {
     this.count++;
-    const held = (this.u32(this.heldButtons) & BUTTON_A) !== 0;
+    const held = (this.u32(this.u32(this.u32(this.version.buttonsPointer)) + HELD) & BUTTON_A) !== 0;
     const pressed = held && !this.taken && !f.event;
     this.taken = held || f.event !== 0;
     if (this.asked !== null && !this.caller.running()) {

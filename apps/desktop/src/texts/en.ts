@@ -15,6 +15,7 @@ export const en: Texts = {
     white: 'Pokémon White',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    emerald: 'Pokémon Emerald',
   },
   versions: {
     'diamond-es': 'Pokémon Diamond (Spain)',
@@ -28,6 +29,8 @@ export const en: Texts = {
     'white-es': 'Pokémon White (Spain)',
     'x-eu': 'Pokémon X (Europe)',
     'y-eu': 'Pokémon Y (Europe)',
+    'emerald-es': 'Pokémon Emerald (Spain)',
+    'emerald-en': 'Pokémon Emerald (USA, English)',
   },
   unverifiedVersion: (version) => `${version} (unverified)`,
 
@@ -160,6 +163,7 @@ export const en: Texts = {
     speedKeys: 'Keys , and .',
     time: 'Time in the game',
     timeHint: 'Changes the time, not the date',
+    clockSetInGame: "Some games count from the time you set on their own clock: if it wasn't the real time, it won't match.",
     yourClock: 'Your clock',
     times: { morning: 'Morning', day: 'Day', evening: 'Evening', night: 'Night' },
     volume: 'Volume',

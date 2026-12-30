@@ -10,7 +10,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
 // igualmente una COPIA. En X e Y (`xy.ts`), sin jefes los da todos, cada uno en su momento de la historia.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EMULATOR, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
+import { CapabilityRegistry, EMULATOR, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
 import { OVERWORLD, STORY, type StoryGift } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -77,10 +77,13 @@ async function main(): Promise<void> {
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
   ports.set(EMULATOR, emu);
+  ports.set(ROM, romBytes(rom));
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
   engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  // Lo que falte en los datos de la versión se busca en la ROM mientras tanto; lo demás de la prueba no suelta el hilo.
+  await new Promise((done) => setTimeout(done, 1000));
   const story = capabilities.get(STORY);
   const overworld = capabilities.get(OVERWORLD);
   if (isUnavailable(story)) throw new Error(story.reason);

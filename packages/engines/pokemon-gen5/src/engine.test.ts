@@ -1,11 +1,13 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type SessionContext } from '@ss-link/core';
-import { BATTLE, encodePartyPk5, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, PARTY, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, STORY, type PartyMon } from '@ss-link/family-pokemon';
+import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type Key, type SessionContext } from '@ss-link/core';
+import { BATTLE, DUO_BATTLE, encodePartyPk5, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, OVERWORLD, PARTY, PARTY_CARE, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, REPEL, STORY, type PartyMon, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
+import { codeRom, FOUND, romParts } from './test/fake-code';
 import { fakeRom } from './test/fake-rom';
 import { FakeMemory } from './test/fake-memory';
 import { loadVersions, parseVersions } from './versions';
+import { searchData } from './versions/search';
 
 const WHITE = '2e0eb8546fd022af29f132858661d0d538dd4d06';
 const BLACK = 'ba75914b99e1558f217ed082fbac9e86f2021a30';
@@ -30,11 +32,11 @@ describe('identificación (ADR 0008)', () => {
   });
 
   test('una dirección mal escrita en los datos de una versión no pasa', () => {
-    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208', battlePointer: '0x021F6358', heldButtons: '0x02215F88', outbreaks: [[317, 83]] };
+    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208', battlePointer: '0x021F6358', buttonsPointer: '0x0214697C', outbreaks: [[317, 83]] };
     expect(parseVersions([raw])[0]).toMatchObject({ sha1: 'abc', savePointer: 0x02146128 });
     expect(() => parseVersions([{ ...raw, gamePointer: '' }])).toThrow(/gamePointer/);
     expect(() => parseVersions([{ ...raw, savePointer: '0' }])).toThrow(/savePointer/);
-    expect(() => parseVersions([{ ...raw, heldButtons: '' }])).toThrow(/heldButtons/);
+    expect(() => parseVersions([{ ...raw, buttonsPointer: '' }])).toThrow(/buttonsPointer/);
     expect(() => parseVersions([{ ...raw, gameCode: 'IRBS' }])).toThrow(/gameId/);
     expect(() => parseVersions([{ ...raw, outbreaks: [[317]] }])).toThrow(/outbreaks/);
   });
@@ -138,7 +140,7 @@ describe('lo que no se sabe no se enseña', () => {
     expect(game.party()).toEqual({ mons: [tepig], source: 'engine' });
   });
 
-  test('en otro idioma no hay direcciones: el equipo se busca y la posición dice por qué falta', () => {
+  test('en otro idioma y sin la ROM no hay direcciones: el equipo se busca y la posición dice por qué falta', () => {
     const game = open(ram({ at: { map: 1, x: 1, z: 1 } }), rom('0', 'IRAJ'));
     expect(game.party()).toEqual({ mons: [tepig], source: 'scan' });
     expect(game.position()).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
@@ -160,8 +162,7 @@ describe('lo que no se sabe no se enseña', () => {
     const here = open(ram(), undefined, ports).capabilities;
     for (const key of [WIDE_VIEW, INSTANT_TEXT]) expect(isUnavailable(here.get<unknown>(key)), key.id).toBe(false);
     const other = open(ram(), rom('0', 'IRAJ'), ports).capabilities;
-    expect(other.get(WIDE_VIEW)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
-    expect(isUnavailable(other.get(INSTANT_TEXT))).toBe(false); // su código se busca en la ROM
+    for (const key of [WIDE_VIEW, INSTANT_TEXT]) expect(isUnavailable(other.get<unknown>(key)), key.id).toBe(false); // lo suyo se busca en la ROM
     const without = open(ram()).capabilities;
     for (const key of [WIDE_VIEW, INSTANT_TEXT]) expect(isUnavailable(without.get<unknown>(key)), key.id).toBe(true);
   });
@@ -201,7 +202,57 @@ describe('lo que no se sabe no se enseña', () => {
       if (isUnavailable(player)) throw new Error(player.reason);
       expect(player.status()).toMatchObject({ rules: 'bw', format: 'pk5', busy: expect.any(String) });
     }
-    expect(open(ram(), rom('0', 'IRAJ'), ports).capabilities.get(PLAYER_BATTLE)).toMatchObject({ unavailable: true, reason: expect.stringContaining('versión') });
     expect(open(ram()).capabilities.get(PLAYER_BATTLE)).toMatchObject({ unavailable: true });
+  });
+});
+
+describe('una versión sin datos (otro idioma), con su ROM delante', () => {
+  const start = async (reader = codeRom(romParts()), raw = ram({ at: { map: 317, x: 787, z: 725 }, dex: { caught: [498], seen: [498] } })) => {
+    const game = new FakeMemory();
+    game.put(BASE, raw);
+    const ports = new PortRegistry();
+    ports.set(MEMORY, game.memory);
+    ports.set(ROM, reader);
+    const opened = open(raw, rom('0', 'IRBJ'), ports);
+    const before = { party: opened.party(), position: opened.position() };
+    await searchData(reader, 'black').ready;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const get = <T>(key: Key<T>): T => {
+      const cap = opened.capabilities.get(key);
+      if (isUnavailable(cap)) throw new Error(`${key.id}: ${cap.reason}`);
+      return cap;
+    };
+    return { ...opened, before, get };
+  };
+
+  test('lee lo mismo que una con datos', async () => {
+    const { party, position, get, before } = await start();
+    expect(before.party).toEqual({ mons: [tepig], source: 'scan' }); // mientras se lee la ROM, el equipo se busca
+    expect(before.position).toMatchObject({ unavailable: true });
+    expect(party()).toEqual({ mons: [tepig], source: 'engine' });
+    expect(position()).toEqual({ world: 'unova', mapId: 317, x: 787, y: 725 });
+    expect(get(POKEDEX).caught()).toEqual(new Set([498]));
+    expect(get(BATTLE).read()).toEqual({ unavailable: true, reason: 'No hay combate' });
+    expect(get(OVERWORLD).self()).toBe('away');
+  });
+
+  test('si no aparecen, todo lo que depende de ellas dice que no conoce la versión, y el equipo se sigue buscando', async () => {
+    const { party, position, get } = await start(codeRom(romParts(FOUND, { without: 'buttons' })));
+    expect(party()).toEqual({ mons: [tepig], source: 'scan' });
+    const reason = { unavailable: true, reason: expect.stringContaining('versión') };
+    expect(position()).toMatchObject(reason);
+    expect(get(POKEDEX).seen()).toMatchObject(reason);
+    expect(get(BATTLE).read()).toMatchObject(reason);
+    expect(get(OVERWORLD).self()).toMatchObject(reason);
+    expect(get(MAP_ITEMS).here()).toMatchObject(reason);
+    expect(get(WILD_ENCOUNTERS).here()).toMatchObject(reason);
+    expect(get(STORY).run()).toMatchObject({ unavailable: true });
+    expect(get(REPEL).apply('all')).toMatchObject({ unavailable: true });
+    expect(get(PARTY_CARE).blocked()).toBe('unsupported');
+    expect(get(LEVEL_CAP).apply(0)).toMatchObject(reason);
+    const duo = get(DUO_BATTLE);
+    duo.available(); // empieza a leer la ROM
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(duo.available()).toMatchObject({ unavailable: true });
   });
 });

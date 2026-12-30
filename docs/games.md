@@ -11,14 +11,13 @@ Look for your game and its language before you download [ss-link](playing.md).
 | Pokémon Platinum | ✅ Tested | ✅ Tested | 🟡 Should work |
 | Pokémon Diamond | 🟡 Should work | ✅ Tested | 🟡 Should work |
 | Pokémon Pearl | ✅ Tested | 🟡 Should work | 🟡 Should work |
-| Pokémon Black | ❌ Not yet | ✅ Tested | ❌ Not yet |
-| Pokémon White | ✅ Tested | ✅ Tested | ❌ Not yet |
+| Pokémon Black | 🟡 Should work | ✅ Tested | 🟡 Should work |
+| Pokémon White | ✅ Tested | ✅ Tested | 🟡 Should work |
 | Pokémon X | ✅ Tested | ✅ Tested | ✅ Tested |
 | Pokémon Y | ✅ Tested | ✅ Tested | ✅ Tested |
 
 - ✅ **Tested**: we've played it with ss-link.
 - 🟡 **Should work**: the app is made for every language of these games, but we haven't tested this one thoroughly. If you try it, [tell us how it went](https://github.com/SamuelFriasNieto/ss-link/issues/new?template=he-probado-mi-version.yml).
-- ❌ **Not yet**: the game may open, but almost nothing ss-link adds works, including seeing your friends.
 
 You and your friends can play in different languages. To know which games can meet in the same room, look at [the guide](playing.md#which-games-can-meet).
 
@@ -51,7 +50,7 @@ The tested English games are the European ones, except White, which is the same 
 When you choose your ROM, the app looks at what's inside, not at its name. This is what may happen:
 
 - **It opens without saying anything**: it's exactly one of the versions we've tested.
-- **It says that this version hasn't been tested**: it's one of these games, but in another language or region, or with some change inside, such as a ROM hack. Click **Use it anyway** to play. In the games marked with ✅ or 🟡, most things should work. If something doesn't, the app tells you or turns it off.
+- **It says that this version hasn't been tested**: it's one of these games, but in another language or region, or with some change inside, such as a ROM hack. Click **Use it anyway** to play. Most things should work. If something doesn't, the app tells you or turns it off.
 - **It says that the game isn't supported**: it isn't one of the games in the table.
 
 To see which one is yours with the game open, go to **Settings → Diagnostics → Recognized**.

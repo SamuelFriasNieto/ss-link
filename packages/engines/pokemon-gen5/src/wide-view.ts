@@ -3,7 +3,7 @@
 // pantalla (un combate, un menú) no la hay, y al volver es otra, con la proporción de siempre.
 import type { Memory, WideView } from '@ss-link/core';
 import { program } from './game';
-import type { GameVersion } from './versions';
+import type { VersionData } from './versions';
 
 /** `GFL_G3D_CAMERA`: cómo proyecta (0, en perspectiva), el seno y el coseno de su ángulo, y la proporción. Todo en `fx32`. */
 const CAMERA = { size: 0x10, type: 0, sin: 4, cos: 8, aspect: 12 };
@@ -13,7 +13,7 @@ const NATIVE = 0x1555;
 /** Lo más estrecho y lo más ancho que se reconoce como puesto por la app (también en un estado de guardado). */
 const PUT = { from: 0x1599, to: 0x2000 };
 
-export function wideView(memory: Memory, region: string, version: GameVersion): WideView {
+export function wideView(memory: Memory, region: string, version: VersionData): WideView {
   /** Lo que señala el puntero de `address`, o null si no señala a la memoria. */
   const next = (address: number): number | null => {
     const view = memory.read(region, { address, length: 4 });

@@ -1,13 +1,14 @@
 // Volver a combatir contra un entrenador vencido al hablarle (ADR 0071), como en la 4.ª generación: al acabar su frase, el
 // puntero de su guion se lleva a uno nuestro (`script.ts`), que espera la respuesta de la app. Solo se escriben datos: ni se
 // cambia código del juego ni se toca la partida.
-import type { Memory, MemoryView, Unavailable } from '@ss-link/core';
+import { type Memory, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import type { Rematch, RematchAsk } from '@ss-link/family-pokemon';
 import { blockAt } from '../duo-battle/duel';
 import { program } from '../game';
 import { LEADERS } from '../games/bw/rematch';
 import type { Field } from '../overworld/field';
-import { ANSWER, askScript, ORDERS, PATIENCE, VARS } from './script';
+import type { Texts } from '../texts';
+import { ANSWER, askScript, type Orders, ORDERS, PATIENCE, VARS } from './script';
 
 /** Un líder: su mapa, el guion que se abre al hablarle, su entrenador y la medalla que dice que está vencido. */
 export interface Leader {
@@ -49,6 +50,9 @@ export interface RematchDeps {
   field(): Field | null;
   /** Dónde está la partida. */
   save(): number | null;
+  /** Qué número lleva cada orden en esta ROM. Null si no se reconocen; `undefined`, mientras se lee. */
+  orders(): Orders | null | undefined;
+  texts: Texts;
 }
 
 /** Una conversación: lo que se sabía de él al empezar. Tras la primera victoria, un médico se despide igual que siempre. */
@@ -81,6 +85,8 @@ export class GameRematch implements Rematch {
       this.talk = null;
       return null; // si alguien esperaba, su guion se cansa y sigue como en el juego
     }
+    const orders = this.deps.orders();
+    if (!orders) return orders === null ? unavailable(this.deps.texts.unknownVersion) : null;
     const field = this.deps.field();
     if (!field) return null; // en un combate, la conversación sigue a medias
     if (!field.event) {
@@ -110,7 +116,7 @@ export class GameRematch implements Rematch {
     if (close === null) return null;
     talk.asked = true;
     if (!ours && this.read(box, BLOCK_SIZE)?.raw.some(Boolean) !== false) return null; // hay otra cosa en su sitio
-    const { bytes, asking } = askScript(box + HEADER.size, close, talk);
+    const { bytes, asking } = askScript(orders, box + HEADER.size, close, talk);
     const out = new Uint8Array(HEADER.size + bytes.length);
     new Uint16Array(out.buffer, 0, 6).set([MARK & 0xffff, MARK >>> 16, talk.trainer, +talk.leader, asking.from - box, asking.to - box]);
     out.set(bytes, HEADER.size);

@@ -111,3 +111,13 @@ test.each<[string, () => Promise<Overlay | null>]>([
 test('en otra versión, la tarea del texto se encuentra en su sitio', () => {
   expect(findText(arm9([0x140, COUNT], [0x206, WAIT]))?.map((c) => c.address)).toEqual([BASE + 0x146, BASE + 0x14a, BASE + 0x212]);
 });
+
+test('en japonés, los dos trozos están más cerca y detrás del primero va otra cosa', () => {
+  const count = [...COUNT.slice(0, 6), 0x2600, 0x2c00];
+  expect(findText(arm9([COUNT_AT, count], [COUNT_AT + 0x8a, WAIT]))).toMatchObject([{ address: FAST_COUNT }, { address: NORMAL_COUNT }, { address: BASE + COUNT_AT + 0x8a + 12 }]);
+});
+
+test('dos trozos lejos, o al revés, no son de la misma función', () => {
+  expect(findText(arm9([COUNT_AT, COUNT], [COUNT_AT + 0x200, WAIT]))).toBeNull();
+  expect(findText(arm9([0x200, COUNT], [COUNT_AT, WAIT]))).toBeNull();
+});

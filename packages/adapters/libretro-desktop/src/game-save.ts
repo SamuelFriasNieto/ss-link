@@ -11,6 +11,10 @@ export interface GameSave {
   write(data: Uint8Array): boolean;
   /** Ha pasado un fotograma. */
   advanced(): void;
+  /** Si los estados del núcleo no reponen la partida: uno suyo, con ella detrás. */
+  addToState?(state: Uint8Array): Uint8Array;
+  /** Separa lo que juntó `addToState`, o null si no lo es. `restore` pone la partida: después de que el núcleo acepte su estado. */
+  fromState?(data: Uint8Array): { state: Uint8Array; restore(): boolean } | null;
 }
 
 /** La memoria de guardado del cartucho, que da el propio núcleo. */

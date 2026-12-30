@@ -5,7 +5,7 @@ import { decodeText5, gameStory, nameBosses, type Story, type StoryRun, type Sto
 import { program } from '../game';
 import type { LiveMap } from '../overworld/overworld';
 import { memoryReader, saveIn } from '../readers';
-import type { GameVersion } from '../versions';
+import type { VersionData } from '../versions';
 import { BOSSES } from './bosses';
 import { lastSaved } from './cartridge';
 import { TRAINERS } from './trainers';
@@ -148,7 +148,7 @@ class Save implements StorySave {
 }
 
 /** `watch`: el mapa en marcha, el mismo que vigilan los amigos. */
-export function createStory(ctx: Pick<SessionContext, 'ports' | 'locale'>, version: GameVersion, watch: { read: LiveMap['field']; unknown: LiveMap['unknown'] }): Story {
+export function createStory(ctx: Pick<SessionContext, 'ports' | 'locale'>, version: VersionData, watch: { read: LiveMap['field']; unknown: LiveMap['unknown'] }): Story {
   const t = texts[ctx.locale];
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;

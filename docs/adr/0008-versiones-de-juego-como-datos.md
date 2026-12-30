@@ -1,7 +1,7 @@
 # 0008. Versiones de juego como datos e identificación en tres niveles
 
 - Fecha: 2026-12-07
-- Precisado por 0018: en HeartGold y SoulSilver, por prefijo también funciona la posición, sin datos de la versión.
+- Precisado por 0018: en HeartGold y SoulSilver, por prefijo también funciona la posición, y en Blanco y Negro, todo, sin datos de la versión.
 
 ## Contexto
 
@@ -10,6 +10,8 @@ Cada juego tiene varias versiones (idiomas, revisiones, hacks). Escribir código
 ## Decisión
 
 El código se escribe una vez por **motor** (juegos que comparten código fuente). Cada versión es un `versions/*.json` con huella SHA-1, código del juego, idioma y direcciones. Identificación en tres niveles: **exacta** (huella conocida); **por código completo** (p. ej. `IPGS` con otra huella: se usan esos datos como "no verificada" y cada lectura pasa una comprobación de cordura); **por prefijo** (p. ej. `IPG` de otra región: el motor se carga sin tabla y solo funcionan las capacidades genéricas). Los parches de código se localizan por patrones de bytes.
+
+El código solo no siempre basta: muchos hacks de Esmeralda conservan `BPEE` con la memoria en otro sitio. Un motor puede ofrecer `confirm`, que mira unos trozos de la ROM, y `identifyRom` se lo pregunta cuando la huella no es exacta. Si dice que no es su programa, ese motor no cuenta y, si no hay otro, se juega sin motor, como un juego que no se reconoce. `pokemon-gen3` comprueba que el código del juego nombre, donde lo hace el de esa versión, las direcciones que el motor lee (`usedAt`, en `versions/*.json`). Los demás motores no lo ofrecen.
 
 En DS, `pokemon-gen4` agrupa los juegos de cuarta generación. Separar sus motores duplicaría el código común que depende de la consola, porque la familia no puede depender de `system-nds` (ADR 0003).
 
@@ -25,6 +27,7 @@ El motor decide por datos, rasgos y funciones encontradas. `game.test.ts` vigila
 
 - **Código por versión**: duplica lógica y no escala.
 - **Solo coincidencia exacta**: un hack o un volcado distinto quedaría sin nada.
+- **Comprobar el programa al activar el motor**, sin tocar la identificación: la biblioteca y la sala seguirían anunciando el hack como el juego original.
 - **Completar los datos que faltan con los de otro programa**: el error solo se vería jugando, quizá con la partida ya dañada.
 
 ## Consecuencias

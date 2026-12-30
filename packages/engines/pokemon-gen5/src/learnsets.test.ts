@@ -59,6 +59,18 @@ test('sin descripciones, o con otro número de ellas, salen los demás datos', a
   expect(await learnsetReader(reader).of(1, 0)).toMatchObject([{ id: 1, pp: 35, description: null }]);
 });
 
+test('en japonés las descripciones están un archivo más allá; los nombres no se dan por descripciones', async () => {
+  const names = Array.from({ length: 560 }, (_, i) => `Nombre ${i}`);
+  const at = (files: Record<number, string[]>) => fakeRom({
+    'a/0/1/8': archive(668, { 1: list([1, 1]) }),
+    'a/0/1/6': archive(669, {}),
+    'a/0/0/2': archive(288, Object.fromEntries(Object.entries(files).map(([n, t]) => [n, encodeMessages5(t)]))),
+    'a/0/2/1': archive(560, MOVES),
+  }).reader;
+  expect(await learnsetReader(at({ 203: TEXTS, 204: names })).of(1, 0)).toMatchObject([{ description: 'Texto 1.' }]);
+  expect(await learnsetReader(at({ 202: names, 203: names })).of(1, 0)).toMatchObject([{ description: null }]);
+});
+
 test('un fallo al leer es null, y a la siguiente se vuelve a intentar', async () => {
   const { reader, fix } = flaky(romWith({ lists: { 1: list([1, 1]) } }).reader);
   const learnsets = learnsetReader(reader);

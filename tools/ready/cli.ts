@@ -1,4 +1,4 @@
-// Lo que hay que comprobar de un cambio antes de publicarlo, en una sola orden: lint, tipos, tests, build y las pruebas con
+// Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: lint, tipos, tests, build y las pruebas con
 // el juego real que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
 // Uso: pnpm ready [--plan] [--only <código>:<prueba>,…]
 //   --plan   solo dice qué correría      --only   solo esas pruebas con el juego, sin las comprobaciones

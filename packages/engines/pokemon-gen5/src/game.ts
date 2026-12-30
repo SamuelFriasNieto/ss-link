@@ -122,6 +122,8 @@ export const program = {
   archives: bw.archives,
   /** Los archivos de guiones de los objetos del suelo y de los ocultos, los guiones comunes que dan uno, el que además lo apunta con la marca que recibe (`giveOnce`) y cuántas marcas hay. */
   items: bw.items,
+  /** El archivo de los guiones comunes de los entrenadores, en `scripts`. */
+  trainerScripts: bw.trainerScripts,
   /** Cada lista de textos: su archivo en `messages` y cuántos lleva. */
   texts: bw.texts,
   icons: {

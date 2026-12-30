@@ -17,6 +17,8 @@ export interface ExpDeps {
   battleCode(): Promise<Overlay | null>;
   /** Las medallas de la partida, un bit cada una, o null si no hay partida. */
   badges(): number | null;
+  /** Si no se sabe dónde está la partida en esta versión: sin medallas no hay tope. */
+  unknown?(): boolean;
 }
 
 /** En un combate en pareja (ADR 0038): el sitio donde se da la experiencia, que pasa a apuntarla. Va con los del reparto. */
@@ -53,6 +55,7 @@ export class GameExp implements ExpShare, LevelCap {
     const info = capFor(this.leaders, badges ?? 0, badges === null ? null : offset);
     this.limit = info.limit;
     const can = this.update();
+    if (this.deps.unknown?.()) return unavailable(this.deps.texts.cannotRead);
     return can === true ? info : can;
   }
 

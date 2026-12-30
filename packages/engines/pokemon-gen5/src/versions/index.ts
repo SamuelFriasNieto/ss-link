@@ -5,26 +5,42 @@ import blackEs from '../../versions/black-es.json';
 import whiteEn from '../../versions/white-en.json';
 import whiteEs from '../../versions/white-es.json';
 
-export interface GameVersion {
-  id: string;
-  label: string;
-  sha1: string;
-  gameId: string;
-  gameCode: string;
-  language: string;
+/** Lo que cambia de sitio de una versión a otra. */
+export interface VersionAddresses {
   /** Dirección fija con el puntero a lo que gestiona la partida guardada. Lo hay desde que arranca. */
   savePointer: number;
   /** Dirección fija con el puntero a los datos del juego en marcha. Nulo en el título y en la introducción. */
   gamePointer: number;
   /** Dirección fija con el puntero al combate en marcha. Es del trozo de código 93: fuera de un combate puede haber cualquier cosa. */
   battlePointer: number;
-  /** Dirección fija con los botones que se están pulsando. No está en nada de lo que señalan los punteros. */
-  heldButtons: number;
+  /** Dirección fija con el puntero a lo que lleva los botones. */
+  buttonsPointer: number;
   /** Los enjambres, en el orden del juego: el mapa y la especie. */
-  outbreaks: [map: number, species: number][];
+  outbreaks: readonly (readonly [map: number, species: number])[];
 }
 
-const ADDRESSES = ['savePointer', 'gamePointer', 'battlePointer', 'heldButtons'] as const;
+export interface GameVersion extends VersionAddresses {
+  id: string;
+  label: string;
+  sha1: string;
+  gameId: string;
+  gameCode: string;
+  language: string;
+}
+
+/**
+ * Lo que usa el motor de la versión con la que se juega. Sin datos suyos, las direcciones salen de su ROM un momento después
+ * de empezar (`search.ts`): hasta entonces son 0, que no señala a nada. Hay que mirarlas cada vez, no copiarlas.
+ */
+export interface VersionData extends Readonly<VersionAddresses> {
+  readonly gameId: string;
+  /** Se han buscado en la ROM y no están: lo que depende de ellas se queda apagado. */
+  readonly missing?: boolean;
+  /** Cuando se sabe si las hay. Sin él, ya se saben. */
+  readonly ready?: Promise<boolean>;
+}
+
+const ADDRESSES = ['savePointer', 'gamePointer', 'battlePointer', 'buttonsPointer'] as const;
 type Address = (typeof ADDRESSES)[number];
 type VersionJson = Omit<GameVersion, Address | 'outbreaks'> & Record<Address, string> & { outbreaks: number[][] };
 

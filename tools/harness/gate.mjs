@@ -1,7 +1,7 @@
 // Puerta del harness (ADR 0034).
-//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lint, tipos, tests y build de lo afectado
-//   node tools/harness/gate.mjs push       ← pre-push de git: con Claude Code (CLAUDECODE=1) exige la revisión de lo
-//                                            que se publica; con una persona, no hace nada
+//   node tools/harness/gate.mjs git-hook   ← pre-commit de git: comprueba lo rápido, lint y tipos
+//   node tools/harness/gate.mjs push       ← pre-push de git: comprueba lint, tipos, tests y build y, con Claude Code
+//                                            (CLAUDECODE=1), exige la revisión de lo que se publica
 // Vive en los ganchos de git porque son el único punto que ve el índice real y lo que de verdad se publica (también
 // con `git add -A && git commit`, `commit -a` o órdenes lanzadas desde PowerShell).
 import { execSync } from 'node:child_process';
@@ -9,11 +9,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { classifyChange, maxLevel } from './classify.mjs';
-import { EMPTY_TREE, diffNumstat, realGit, resolveBase } from './git.mjs';
+import { diffNumstat, realGit, resolveBase } from './git.mjs';
 import { consecutiveBlockingRounds, latestReport, reportFor } from './reviews.mjs';
 
 const MAX_ROUNDS = 2;
-const ROOT_PACKAGE = 'ss-link';
 const TAIL_LINES = 40;
 const MAX_OUTPUT = 64 * 1024 * 1024;
 
@@ -32,27 +31,51 @@ const CHECKED = /\.(m?[jt]sx?|c[jt]s|json|ya?ml|css|html)$/i;
 /**
  * Archivos del disco que no van en el commit y que las comprobaciones verían: versionados modificados sin añadir, y
  * nuevos sin añadir (no ignorados) de código o configuración. Un repositorio anidado (worktree) sale con `/` y no cuenta.
+ * Con `committed` se compara con el último commit, no con el índice: al publicar, lo añadido tampoco va.
  */
-function strayFiles(git) {
+function strayFiles(git, { committed = false } = {}) {
   const untracked = lines(git(['ls-files', '--others', '--exclude-standard'])).filter((f) => !f.endsWith('/') && CHECKED.test(f));
-  return [...lines(git(['diff', '--name-only'])), ...untracked];
+  return [...lines(git(['diff', '--name-only', ...(committed ? ['HEAD'] : [])])), ...untracked];
 }
 
-/** Ejecuta las comprobaciones en orden y se para en la primera que falla. */
-function checks(deps, base, which) {
-  // El paquete raíz queda fuera: sus scripts son recursivos y lo ejecutarían todo dos veces.
-  const scope = base === EMPTY_TREE ? '-r' : `-r --filter "...[${base}]" --filter "!${ROOT_PACKAGE}"`;
-  const commands = {
-    lint: 'pnpm lint',
-    typecheck: `pnpm ${scope} --if-present run typecheck`,
-    test: `pnpm ${scope} --if-present run test`,
-    build: `pnpm ${scope} --if-present run build`,
-  };
-  for (const name of which) {
-    const r = deps.run(commands[name]);
+/**
+ * Ejecuta las comprobaciones en orden y se para en la primera que falla. Son las del repositorio entero: la caché de Turborepo se
+ * salta lo que ya pasó con los mismos archivos (ADR 0004). Un filtro de paquetes afectados puede no encontrar ninguno y dar por
+ * bueno lo que no ha mirado, como hacía el de pnpm en los worktrees de dentro del repositorio.
+ */
+function checks(deps, names) {
+  for (const name of names) {
+    deps.say(`Comprobando ${name}…`);
+    const r = deps.run(`pnpm ${name}`);
     if (!r.ok) return { ok: false, name, output: tail(r.output) };
   }
   return { ok: true };
+}
+
+const QUICK = ['lint', 'typecheck'];
+// Lint y tipos otra vez: un `rebase` no pasa por el pre-commit, y con la caché tardan un segundo.
+const ALL = [...QUICK, 'test', 'build'];
+
+const unchecked = (files) => `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(files)}`;
+
+/** Las comprobaciones de lo que se publica. Corren sobre el disco, así que solo valen si el disco es lo que se publica. */
+function checkPushed(deps, agent, branches) {
+  const onDisk = deps.git(['rev-parse', 'HEAD^{tree}']).trim();
+  const elsewhere = branches.filter((b) => b.tree !== onDisk).map((b) => b.name);
+  if (elsewhere.length && agent) {
+    return { exit: 2, message: `Push bloqueado: lo que publicas en estas ramas no es lo que hay en el disco, y no se puede comprobar:\n${list(elsewhere)}\nPublica cada una desde el worktree que la tiene.` };
+  }
+  const warnings = elsewhere.length ? [`Aviso: estas ramas se publican sin comprobar, porque no son lo que hay en el disco. Lo hará la CI:\n${list(elsewhere)}`] : [];
+  if (elsewhere.length < branches.length) {
+    const stray = strayFiles(deps.git, { committed: true });
+    if (stray.length && agent) {
+      return { exit: 2, message: `Push bloqueado: hay cambios en disco que no están en el commit y las comprobaciones los verían:\n${list(stray)}\nHaz commit si van en esta rama; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer el push.` };
+    }
+    if (stray.length) warnings.push(unchecked(stray));
+    const c = checks(deps, ALL);
+    if (!c.ok) return { exit: 2, message: `Push bloqueado: falla ${c.name}. Arréglalo, haz commit y vuelve a hacer el push.\n${c.output}` };
+  }
+  return { exit: 0, message: warnings.join('\n') };
 }
 
 const AGENT = { light: 'revisor-ligero', full: 'revisor' };
@@ -72,7 +95,10 @@ function reviewedUpTo(deps, dir, report) {
   return from;
 }
 
-/** ¿Puede publicarse `tree` en la rama `branch`? Revisión de lo acumulado desde la última revisión (ADR 0034). */
+/**
+ * ¿Puede publicarse `tree` en la rama `branch`? Revisión de lo acumulado desde la última revisión (ADR 0034). `known`: la
+ * rechazan los informes que ya hay, pasen o no las comprobaciones.
+ */
 function review(deps, branch, base, tree) {
   const folder = branchFolder(branch);
   const dir = join(deps.reviewsRoot, folder);
@@ -82,6 +108,7 @@ function review(deps, branch, base, tree) {
   if (own?.blocking) {
     return {
       exit: 2,
+      known: true,
       message: `El revisor encontró hallazgos críticos o importantes en este estado (${reportPath}). Arréglalos, cada uno con un test que primero falle, haz commit y vuelve a hacer el push.`,
     };
   }
@@ -98,6 +125,7 @@ function review(deps, branch, base, tree) {
   if (fixes && consecutiveBlockingRounds(dir) >= MAX_ROUNDS) {
     return {
       exit: 2,
+      known: true,
       message: [
         `Hace falta revisión (${reason}), pero ya van ${MAX_ROUNDS} rondas con hallazgos en la rama ${branch}. Para y explícale la situación al colaborador humano; no sigas arreglando por tu cuenta.`,
         `Decide el humano. Para aceptar los hallazgos pendientes (y que el siguiente cambio siga el criterio normal), edita el último informe de .claude/reviews/${folder}/: pon "blocking: false" y añade una nota "Decisión humana: <qué se acepta y por qué>". Para revisar la rama entera desde cero, borra esa carpeta.`,
@@ -128,22 +156,26 @@ export function parsePushes(stdin) {
  * @param {'commit'|'push'} mode
  * @param {{ agent?: boolean, pushes?: { ref: string, sha: string }[] }} input  agent: lo hace Claude Code;
  *   pushes: ref remota y commit que se publican
- * @param {{ git: (args: string[]) => string, run: (cmd: string) => { ok: boolean, output: string }, reviewsRoot: string }} deps
+ * @param {{ git: (args: string[]) => string, run: (cmd: string) => { ok: boolean, output: string }, reviewsRoot: string, say: (text: string) => void }} deps
  * @returns {{ exit: 0 | 2, message: string }}
  */
 export function runGate(mode, input, deps) {
   try {
     if (mode === 'push') {
+      // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
+      const branches = (input.pushes ?? [])
+        .filter(({ ref, sha }) => ref?.startsWith('refs/heads/') && sha && !/^0+$/.test(sha))
+        .map(({ ref, sha }) => ({ name: ref.slice('refs/heads/'.length), sha, tree: deps.git(['rev-parse', `${sha}^{tree}`]).trim() }));
+      if (!branches.length) return { exit: 0, message: '' };
       // una persona publica sin revisión
-      if (!input.agent) return { exit: 0, message: '' };
-      for (const { ref, sha } of input.pushes ?? []) {
-        // Solo ramas; borrar una rama (sha a ceros) o publicar una etiqueta no publica código nuevo.
-        if (!ref?.startsWith('refs/heads/') || !sha || /^0+$/.test(sha)) continue;
-        const tree = deps.git(['rev-parse', `${sha}^{tree}`]).trim();
-        const r = review(deps, ref.slice('refs/heads/'.length), resolveBase(deps.git, sha), tree);
-        if (r.exit !== 0) return r;
-      }
-      return { exit: 0, message: '' };
+      const reviews = input.agent ? branches.map(({ name, sha, tree }) => review(deps, name, resolveBase(deps.git, sha), tree)) : [];
+      const refuse = ({ exit, message }) => ({ exit, message });
+      const known = reviews.find((r) => r.known);
+      if (known) return refuse(known);
+      const checked = checkPushed(deps, input.agent, branches);
+      if (checked.exit !== 0) return checked;
+      const pending = reviews.find((r) => r.exit !== 0);
+      return pending ? refuse(pending) : checked;
     }
 
     // Las comprobaciones se ejecutan sobre los archivos del disco, pero el commit guarda el índice: si no coinciden,
@@ -155,9 +187,9 @@ export function runGate(mode, input, deps) {
         message: `Commit bloqueado: hay cambios en disco que no van en este commit y las comprobaciones los verían:\n${list(stray)}\nAñádelos (git add) si van en este commit; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer commit.`,
       };
     }
-    const warning = stray.length ? `Aviso: estos cambios del disco no van en el commit, pero las comprobaciones los han usado:\n${list(stray)}` : '';
+    const warning = stray.length ? unchecked(stray) : '';
 
-    const c = checks(deps, resolveBase(deps.git, 'HEAD'), ['lint', 'typecheck', 'test', 'build']);
+    const c = checks(deps, QUICK);
     if (!c.ok) return { exit: 2, message: `Commit bloqueado: falla ${c.name}. Arréglalo y vuelve a intentarlo.\n${c.output}` };
     return { exit: 0, message: warning };
   } catch (err) {
@@ -183,7 +215,7 @@ export function realRun(cwd) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mode = process.argv[2] === 'push' ? 'push' : 'commit';
   const root = realGit(process.cwd())(['rev-parse', '--show-toplevel']).trim();
-  const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews') };
+  const deps = { git: realGit(root), run: realRun(root), reviewsRoot: join(root, '.claude', 'reviews'), say: (text) => process.stderr.write(`${text}\n`) };
   let pushes;
   const input = {
     agent: process.env.CLAUDECODE === '1',

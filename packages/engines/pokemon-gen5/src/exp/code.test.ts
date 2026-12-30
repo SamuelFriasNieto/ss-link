@@ -72,6 +72,11 @@ describe('findSites', () => {
     for (const { at, game: bytes } of code.sites) expect(bytes).toEqual(battle.code.slice(at - battle.base, at - battle.base + 4));
   });
 
+  test('en Negro japonés, que sigue con otros registros, están en los mismos sitios', () => {
+    const found = findSites(fakeBattle({ japanese: true }));
+    expect(found).toEqual(code);
+  });
+
   test('si falta uno, está dos veces o no está en su sitio, en esta versión no se puede', () => {
     for (const { at } of code.sites) {
       const broken = battle.code.slice();

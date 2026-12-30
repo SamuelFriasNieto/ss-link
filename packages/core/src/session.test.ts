@@ -97,6 +97,31 @@ describe('identifyRom', () => {
     expect(id?.rom.sha1).toMatch(/^[0-9a-f]{40}$/);
   });
 
+  describe('lo que no se reconoce por la huella, el motor puede confirmarlo mirando la ROM', () => {
+    /** Solo da por suya la ROM que lleva `third` en el tercer byte. */
+    const strict = (id: string, level: EngineMatch['level'], third: number) => {
+      const asked: string[] = [];
+      const confirm: EnginePlugin['confirm'] = async (match, file) => (asked.push(match.engineId), (await file.read(2, 1))[0] === third);
+      return { plugin: { ...engine(id, level), confirm }, asked };
+    };
+    const matchOf = async (...engines: EnginePlugin[]) => (await identifyRom(romBytes(rom), 'a.rom', plugins({ engines })))?.match ?? null;
+
+    test('si no es su programa, ese motor no cuenta', async () => {
+      expect(await matchOf(strict('c', 'code', 0).plugin)).toBeNull();
+      expect(await matchOf(strict('c', 'code', 0).plugin, engine('p', 'prefix'))).toMatchObject({ engineId: 'p' });
+    });
+
+    test('si lo es, sí', async () => {
+      expect(await matchOf(strict('c', 'code', rom[2]).plugin, engine('p', 'prefix'))).toMatchObject({ engineId: 'c', level: 'code' });
+    });
+
+    test('con la huella exacta no se le pregunta', async () => {
+      const { plugin, asked } = strict('e', 'exact', 0);
+      expect(await matchOf(plugin)).toMatchObject({ engineId: 'e' });
+      expect(asked).toEqual([]);
+    });
+  });
+
   test('sin motor que la reconozca, la sesión sigue identificada por su sistema', async () => {
     const id = await identifyRom(romBytes(rom), 'a.rom', plugins({ engines: [engine('x', null)] }));
     expect(id).toMatchObject({ match: null, rom: { systemId: 'sys' } });

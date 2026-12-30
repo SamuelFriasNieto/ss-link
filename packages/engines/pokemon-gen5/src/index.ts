@@ -1,6 +1,6 @@
-import { type EnginePlugin, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type EnginePlugin, MEMORY, ROM, type SessionContext, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
+  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, type PartyReader,
   PLAYER_BATTLE, POKEDEX, POSITION, REMATCH, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { openArm9, openOverlay } from '@ss-link/system-nds';
@@ -17,11 +17,13 @@ import { createOverworld } from './overworld/overworld';
 import { partyCare } from './party-care';
 import { badgesReader, memoryReader, partyReader, pokedexReader, positionReader, saveIn } from './readers';
 import { GameRematch } from './rematch/rematch';
+import { romOrders } from './rematch/rom-orders';
 import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
 import { createStory } from './story/story';
 import { gameText } from './text';
-import { loadVersions } from './versions';
+import { loadVersions, type VersionData } from './versions';
+import { searchData } from './versions/search';
 import { wideView } from './wide-view';
 import { outdoorMaps } from './zones';
 import { wildEncounters } from './wild/wild-encounters';
@@ -31,6 +33,13 @@ export { identifyGen5 } from './identify';
 export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
+
+/** El equipo. Mientras no se sepa dónde está, o si no se llega a saber, se busca por su contenido. */
+function partyOf(ctx: SessionContext, version: VersionData | undefined): PartyReader {
+  const scan = scanParty(ctx);
+  const known = version && partyReader(ctx, version);
+  return { read: () => (known && version.savePointer ? known : scan).read() };
+}
 
 /** Motor Pokémon (5.ª generación): Blanco y Negro. Cambian el juego los amigos en el mapa y, si se piden, la historia compartida, la cura, el repelente, la panorámica, el texto instantáneo, el reparto de la experiencia y el tope de nivel. */
 export const gen5Engine: EnginePlugin = {
@@ -43,10 +52,10 @@ export const gen5Engine: EnginePlugin = {
   identify: (rom) => identifyGen5(rom, versions),
   activate(ctx, match) {
     const t = texts[ctx.locale];
-    const version = versions.find((v) => v.id === match.versionId);
-    // Sin datos de la versión (otro idioma), el equipo se busca por su contenido y lo demás no se sabe dónde está.
-    const unknown = unavailable(t.cannotRead);
     const romFile = ctx.ports.get(ROM);
+    // Sin datos de la versión (otro idioma), las direcciones se buscan en su ROM (ADR 0018). Sin la ROM no se sabe dónde está nada.
+    const version: VersionData | undefined = versions.find((v) => v.id === match.versionId) ?? (romFile && searchData(romFile, match.gameId));
+    const unknown = unavailable(t.cannotRead);
     const noRom = unavailable(t.noRom);
     const overworld = version ? createOverworld(ctx, version, romFile ? outdoorMaps(romFile) : () => false) : unknown;
     const memory = ctx.ports.get(MEMORY);
@@ -54,17 +63,17 @@ export const gen5Engine: EnginePlugin = {
     const game = memory && region !== undefined ? { memory, region } : null;
     const noGame = unavailable(t.cannotWriteMemory);
     // El reparto y el tope cambian la misma cuenta del juego: son la misma pieza.
-    const exp = !version ? unknown : !romFile ? noRom : game ? new GameExp({ ...game, texts: t, battleCode: () => openOverlay(romFile, program.battleOverlay), badges: badgesReader(game, version) }) : noGame;
+    const exp = !version ? unknown : !romFile ? noRom : game ? new GameExp({ ...game, texts: t, battleCode: () => openOverlay(romFile, program.battleOverlay), badges: badgesReader(game, version), unknown: () => version.missing ?? false }) : noGame;
     const live = 'live' in overworld ? overworld.live : null;
     const save = game && version ? () => saveIn(memoryReader(game.memory, game.region).u32, version) : () => null;
     const repel = !version ? unknown : game && live ? gameRepel(ctx.locale, game, version, live, romFile) : noGame;
     const noWild = () => 'blocksAll' in repel && repel.blocksAll();
-    const duel = !version ? unknown : !romFile ? noRom : !game || !live || !(exp instanceof GameExp) ? noGame : new Duel({ ...game, texts: t, gamePointer: version.gamePointer, badges: badgesReader(game, version), field: live.field, save, exp, noWild, ...romDuelData(romFile) });
+    const duel = !version ? unknown : !romFile ? noRom : !game || !live || !(exp instanceof GameExp) ? noGame : new Duel({ ...game, texts: t, get gamePointer() { return version.gamePointer; }, badges: badgesReader(game, version), field: live.field, save, exp, noWild, ...romDuelData(romFile, version) });
     const provided = [
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
-      ctx.capabilities.provide(PARTY, version ? partyReader(ctx, version) : scanParty(ctx), 'engine'),
+      ctx.capabilities.provide(PARTY, partyOf(ctx, version), 'engine'),
       ctx.capabilities.provide(POSITION, version ? positionReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(POKEDEX, version ? pokedexReader(ctx, version) : unknown, 'engine'),
       ctx.capabilities.provide(BATTLE, version ? battleReader(ctx, version) : unknown, 'engine'),
@@ -72,7 +81,7 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(PARTY_CARE, !version ? unknown : game && live ? partyCare(ctx, game, version, live, romFile) : noGame, 'engine'),
       ctx.capabilities.provide(REPEL, repel, 'engine'),
       // La revancha contra un vencido (ADR 0071): lleva su guion a uno nuestro en la memoria libre, solo mientras se pide.
-      ctx.capabilities.provide(REMATCH, !version ? unknown : game && live ? new GameRematch({ ...game, gameId: version.gameId, field: live.field, save }) : noGame, 'engine'),
+      ctx.capabilities.provide(REMATCH, !version ? unknown : !romFile ? noRom : game && live ? new GameRematch({ ...game, gameId: version.gameId, field: live.field, save, orders: romOrders(romFile, version), texts: t }) : noGame, 'engine'),
       // La historia compartida (ADR 0030): lo único que escribe en la partida para que se quede.
       ctx.capabilities.provide(STORY, !version ? unknown : live ? createStory(ctx, version, { read: live.field, unknown: live.unknown }) : noGame, 'engine'),
       // Más mundo a los lados (ADR 0064): solo cambia un dato de la cámara del mapa.

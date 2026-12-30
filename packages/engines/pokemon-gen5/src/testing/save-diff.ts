@@ -10,17 +10,25 @@ export interface SaveChange {
 }
 
 /**
- * Las dos copias, una detrás de otra, y los bloques donde escribe la historia: su puesto en la tabla de sumas y dónde acaba
+ * Las dos copias, una detrás de otra, y los bloques donde escribe la historia, y el del tiempo jugado: su puesto en la tabla de sumas y dónde acaba
  * cada uno. Ahí lleva cuántas veces se ha escrito (el juego solo escribe los que han cambiado) y su suma.
  */
 const COPY = 0x24000;
 const BLOCKS = [
-  { index: 25, end: 0x18dc0 }, { index: 33, end: 0x1c758 }, { index: 45, end: 0x204ec }, { index: 52, end: 0x212ec },
+  { index: 25, end: 0x18dc0 }, { index: 27, end: 0x19468 }, { index: 33, end: 0x1c758 }, { index: 45, end: 0x204ec }, { index: 52, end: 0x212ec },
 ];
 const [SUMS, TABLE_SUM] = [0x23f00, 0x23f9a];
 export const LAYOUT = { VARS: 0x20100, FIRST_VAR: 0x4000, FLAGS: 0x2037c, FLAG_COUNT: 2912, TRAINER_FLAG: 1420, BADGES: 0x21204 };
 /** Las fechas de las medallas, la de la última y su brillo, en la tarjeta de entrenador. */
 const CARD = { from: 0x1c704, to: 0x1c748 };
+/** El tiempo jugado: las horas (u16), los minutos y los segundos. Entre los dos guardados puede cambiar de segundo. */
+const PLAY_TIME = 0x19424;
+/** Cuándo se guardó, detrás: el año (7 bits), el mes (4), el día (5), la hora (5) y el minuto. Cargar un estado no atrasa el reloj de la consola. */
+const SAVED_AT = 0x19428;
+const savedAt = (dv: DataView) => {
+  const bits = dv.getUint32(SAVED_AT, true);
+  return Date.UTC(2000 + (bits & 0x7f), ((bits >> 7) & 0xf) - 1, (bits >> 11) & 0x1f, (bits >> 16) & 0x1f, bits >>> 21);
+};
 const POCKETS = { objetos: [0x18400, 310], 'objetos clave': [0x188d8, 83], 'MT y MO': [0x18a24, 109], medicinas: [0x18bd8, 48], bayas: [0x18c98, 64] } as const;
 
 /** `without` y `given`: el cartucho entero, guardado desde el mismo estado sin dar nada y dando `bosses`. */
@@ -65,6 +73,14 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, bosses: rea
 
   if (!same(without, given, CARD.from, CARD.to - CARD.from)) add('fecha y brillo de las medallas en la tarjeta', badges.size > 0);
   claim(CARD.from, CARD.to - CARD.from);
+
+  const [was, is] = [a, b].map((dv) => dv.getUint16(PLAY_TIME, true) * 3600 + dv.getUint8(PLAY_TIME + 2) * 60 + dv.getUint8(PLAY_TIME + 3));
+  if (was !== is) add(`tiempo jugado: ${was} s → ${is} s`, is - was === 1);
+  claim(PLAY_TIME, 4);
+  const [before, after] = [a, b].map(savedAt);
+  const date = (at: number) => new Date(at).toISOString().slice(0, 16).replace('T', ' ');
+  if (before !== after) add(`guardada el ${date(before)} → ${date(after)}`, Math.abs(after - before) === 60_000);
+  claim(SAVED_AT, 4);
 
   for (const [name, [at, slots]] of Object.entries(POCKETS)) {
     const [was, is] = [a, b].map((dv) => {

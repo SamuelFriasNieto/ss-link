@@ -13,7 +13,7 @@ import type { Settings } from './settings';
 export interface ToolbarProps {
   locale: Locale;
   /** El juego cargado, con la fecha de su último guardado (null: nunca) y si el sonido se le puede quedar a 1×. */
-  game: { label: string; path: string; savedAt: number | null; keepsSound: boolean } | null;
+  game: { label: string; path: string; savedAt: number | null; keepsSound: boolean; clockSetInGame: boolean } | null;
   /** En la portada, lo que va delante de las opciones; null fuera de ella. Allí no hay columna. */
   home: ReactNode;
   /** Volver a la portada. */
@@ -234,6 +234,7 @@ function Options({ locale, game, home, settings: s, onChange, realSpeed, twoScre
                 ))}
               </select>
             </label>
+            {game?.clockSetInGame && <p className="muted">{t.clockSetInGame}</p>}
           </div>
           <div className="group">
             <label>

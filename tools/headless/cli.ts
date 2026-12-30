@@ -1,5 +1,4 @@
-import { plugins as appPlugins } from '../../apps/desktop/src/plugins';
-import { systems } from '../systems';
+import { plugins as allPlugins } from '../systems';
 // Arranca un juego sin ventana con una COPIA de la partida, sigue un plan de pulsaciones y vuelca RAM y capturas. En cada
 // captura imprime lo que lee el motor (mapa, casilla, equipo, combate y objetos del mapa), para comprobar una versión sin abrir la app.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools headless -- <rom> <copia.sav> <carpeta-salida> <plan.json> [--panoramica] [--resolucion=2] [--leer=0x005E9E90:4]
@@ -42,7 +41,7 @@ if (!planPath || !Number.isInteger(resolution) || resolution < 1) {
 }
 
 const root = resolve(__dirname, '..', '..');
-const plugins = { ...appPlugins, systems, features: [] };
+const plugins = { ...allPlugins, features: [] };
 const system = systemFor(romPath, plugins);
 if (!system) throw new Error(`Ningún sistema reconoce ${romPath}`);
 const touch = system.screens.find((s) => s.touch);

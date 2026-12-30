@@ -15,6 +15,7 @@ export const es = {
     white: 'Pokémon Blanco',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    emerald: 'Pokémon Esmeralda',
   },
   versions: {
     'diamond-es': 'Pokémon Edición Diamante (España)',
@@ -28,6 +29,8 @@ export const es = {
     'white-es': 'Pokémon Edición Blanca (España)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'emerald-es': 'Pokémon Edición Esmeralda (España)',
+    'emerald-en': 'Pokémon Emerald (EE. UU., inglés)',
   },
   unverifiedVersion: (version: string) => `${version} (no verificada)`,
 
@@ -171,6 +174,7 @@ export const es = {
     speedKeys: 'Teclas , y .',
     time: 'Hora del juego',
     timeHint: 'Cambia la hora, no la fecha',
+    clockSetInGame: 'Algunos juegos cuentan desde la hora que pusiste en su reloj: si no era la real, no coincidirá.',
     yourClock: 'La de tu reloj',
     times: { morning: 'Mañana', day: 'Día', evening: 'Tarde', night: 'Noche' },
     volume: 'Volumen',

@@ -1,6 +1,7 @@
 import type { SoundPacing } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import type { FromEngine } from '../../src/engine/protocol';
+import { SoundSpeed } from '../../src/engine/sound-speed';
 import { PATH, romWithCode, setup } from './fakes';
 
 /** Un sistema que sabe frenar el sonido: cambia un byte de la ROM y escribe el ritmo como un solo byte, en décimas. */
@@ -92,6 +93,18 @@ describe('EngineHost: el sonido a 1× aunque el juego vaya a otra velocidad', ()
     s.emulator.write = () => false;
     await s.run(1000);
     expect(heard(s.posted) / (547 * 60)).toBeLessThan(1.05);
+  });
+
+  test('el sonido acelerado se corta según las muestras por segundo que da el núcleo', async () => {
+    const s = setup();
+    s.emulator.sampleRate = 65536; // la GBA
+    await s.host.handle({ t: 'load', romPath: PATH });
+    await s.host.handle({ t: 'playback', speed: 4, normalSound: false });
+    await s.run(1000);
+    const alone = new SoundSpeed(65536);
+    let expected = 0;
+    for (let i = 0; i < s.emulator.frames; i++) expected += alone.process(new Int16Array(547 * 2).fill(1000), 4, false).length / 2;
+    expect(heard(s.posted)).toBe(expected);
   });
 
   test('a 1× el sonido llega entero', async () => {

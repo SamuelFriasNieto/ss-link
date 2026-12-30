@@ -35,6 +35,13 @@ beforeEach(() => {
   fake.w32(program.map.freeTo, FREE_TO);
 });
 
+test('si no se sabe dónde están las medallas en esta versión, el tope lo dice; el reparto, que no las usa, va', async () => {
+  const exp = new GameExp({ texts: texts.es, memory: fake.memory, region: 'main', battleCode: async () => battle, badges: () => null, unknown: () => true });
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+  expect(exp.apply(0)).toEqual({ unavailable: true, reason: texts.es.cannotRead });
+  expect(exp.share(50)).toBe(true);
+});
+
 test('el reparto y el tope comparten el código, cada uno con su dato', async () => {
   const exp = await open();
   exp.share(50);

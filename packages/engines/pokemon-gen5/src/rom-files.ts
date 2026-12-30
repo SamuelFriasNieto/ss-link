@@ -4,14 +4,19 @@ import { decodeMessages5 } from '@ss-link/family-pokemon';
 import { openNarc, romFiles } from '@ss-link/system-nds';
 import { program } from './game';
 
+/** El salto de línea de los textos del juego. */
+const NEW_LINE = '\ufffe';
+/** Las listas que no son de nombres. */
+const DESCRIPTIONS: ReadonlySet<keyof typeof program.texts> = new Set(['moveInfo'] as const);
+
 export interface RomStore {
   /** Un archivo de un paquete, o null si no lo hay. Rechaza si falla la lectura. */
   file(archive: string, index: number): Promise<Uint8Array | null>;
   /** Lee una vez, y comparte la lectura en curso. Nunca rechaza: un fallo de lectura es null y se reintenta. */
   once<T>(key: string, load: () => Promise<T | null>): Promise<T | null>;
   /**
-   * Una lista de textos. Otro idioma podría llevarla en otro archivo: con otro número de textos, no es la que se busca. No
-   * lo descarta todo: las descripciones tienen los mismos que los nombres.
+   * Una lista de textos. En otro idioma puede ir en el archivo de al lado (en japonés, los movimientos). Se sabe cuál es por
+   * cuántos lleva y porque un nombre nunca cambia de línea: las descripciones, que son las mismas, sí. Si no, es null.
    */
   texts(name: keyof typeof program.texts): Promise<string[] | null>;
 }
@@ -39,9 +44,12 @@ export function romStore(rom: RomReader): RomStore {
     texts: (name) =>
       store.once(`textos ${name}`, async () => {
         const { file, count } = program.texts[name];
-        const bytes = await store.file(program.archives.messages, file);
-        const texts = bytes && decodeMessages5(bytes);
-        return texts?.length === count ? texts : null;
+        for (const near of [file, file + 1, file - 1]) {
+          const bytes = await store.file(program.archives.messages, near);
+          const texts = bytes && decodeMessages5(bytes);
+          if (texts?.length === count && texts.some((text) => text.includes(NEW_LINE)) === DESCRIPTIONS.has(name)) return texts;
+        }
+        return null;
       }),
   };
   return store;

@@ -3,7 +3,7 @@ import type { Locale } from '@ss-link/core';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { plugins } from '../src/plugins';
+import { pluginsFor } from '../src/plugins';
 import { gameName, sessionName, texts, versionName } from '../src/texts';
 
 const engines = join(__dirname, '../../../packages/engines');
@@ -11,7 +11,8 @@ const versions = readdirSync(engines).flatMap((engine) => {
   const dir = join(engines, engine, 'versions');
   return readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as { id: string; label: string });
 });
-const games = plugins.engines.flatMap((e) => e.games);
+/** También los que solo están en desarrollo. */
+const games = pluginsFor({ release: false }).engines.flatMap((e) => e.games);
 
 describe.each(Object.keys(texts) as Locale[])('en %s', (locale) => {
   test('cada juego y cada versión tienen su nombre, y no sobra ninguno', () => {

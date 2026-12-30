@@ -25,7 +25,7 @@ Con una ROM de **3DS**, la partida es el archivo `main` de su carpeta, `touch` v
 pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.3ds" copia-de-main salida tools/headless/plan-xy.json --leer=0x005E9E90:4
 ```
 
-Con una ROM de **GBA** se puede empezar de cero, con un guion en vez de la copia. Todavía no hay motor, así que el plan espera valores de la memoria (`mem:`, más abajo). `plan-esmeralda.json` llega a Villa Raíz con las dos versiones, y `--leer` sigue el puntero de `gSaveBlock1Ptr`: X, Y (dos bytes cada una), grupo de mapas y mapa.
+Con una ROM de **GBA** se puede empezar de cero, con un guion en vez de la copia. El motor aún no sabe si el personaje responde ni si hay un combate, así que el plan espera valores de la memoria (`mem:`, más abajo) o `position`. `plan-esmeralda.json` llega a Villa Raíz con las dos versiones, y `--leer` sigue el puntero de `gSaveBlock1Ptr`: X, Y (dos bytes cada una), grupo de mapas y mapa.
 
 ```bash
 pnpm --filter @ss-link/tools headless -- "ruta/a/la.rom.gba" - salida tools/headless/plan-esmeralda.json "--leer=[0x03005D8C]:6"
@@ -135,9 +135,30 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **Qué se prueba con cada archivo** está en `tools/ready/choose.ts`. El código que ninguna regla conoce pasa las pruebas generales. Si añades una parte nueva al motor, o un caso que la cubra, pon ahí su regla. Una prueba solo entra si pasa en `main`.
 - **Las partidas son fijas**: `.pruebas/fijas/<código del juego>.sav`, en el clon principal, que no va al repositorio (`IPGS`, `CPUS`, `ADAS`, `IRBS` y, de 3DS, `EK2A` y `EKJA`, que son su archivo `main`). No uses la que estás jugando: cambia cada día, y con ella el resultado. Vale cualquiera pasada la introducción con la que pasen las pruebas.
 - **Las ROMs** se buscan por el código de su cabecera en `.pruebas/roms`, en Descargas y en la carpeta que diga `SS_LINK_ROMS`.
-- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, y `partida-gba` guarda en ella, cierra y la vuelve a abrir.
+- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` juega hasta la Ruta 102 («Comprobar Pokémon Esmeralda»).
 - Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
 - Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
+
+## La caché de las comprobaciones
+
+`pnpm typecheck` y `pnpm test` se saltan los paquetes que ya pasaron con los mismos archivos (Turborepo, ADR 0004). Los resultados están en `.turbo/` del clon principal y los comparten sus worktrees; se puede borrar cuando quieras.
+
+- **Correrlo todo de verdad**: `pnpm test --force`.
+- **Un solo paquete, sin caché**: `pnpm --filter <paquete> test`, como siempre.
+- **Un test nuevo lee algo de fuera de su paquete** (un documento, un núcleo, otro paquete que no está en sus dependencias): decláralo en `turbo.json`, en los `inputs` de esa tarea (`$TURBO_ROOT$/docs/**`) o, si es otro paquete, en su `dependsOn` (`@ss-link/desktop#transit`). Si falta, el test de `tools/harness/turbo.test.mjs` dice cuál. Los `inputs` no deben abarcar un `node_modules`: la caché no acertaría nunca.
+- **Un test nuevo lee una variable de entorno**: decláralo en el `env` de esa tarea. Turborepo no pasa las que no conoce. Un test avisa si falta una `SSLINK_*`; de las demás no.
+- **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
+- **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
+
+## Comprobar Pokémon Esmeralda
+
+`tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Tarda alrededor de un minuto.
+
+```bash
+pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida
+```
+
+Deja en la carpeta tres partidas de prueba para esa versión: `inicial.sav`, recién elegido el inicial; `hierba.sav`, en la hierba de la Ruta 102; y `entrenador.sav`, a la vista de un entrenador que aún no te ha visto. Las capturas `ficha-*.png` son para comparar a ojo la naturaleza, la habilidad, los stats y los movimientos con lo que imprime. Para llegar a otro sitio, `player.ts` sabe andar hasta una casilla, cruzar puertas y rutas, hablar, combatir y guardar.
 
 ## Comprobar Pokémon X e Y
 
@@ -216,7 +237,7 @@ pnpm --filter @ss-link/tools duo-battle -- "rom A.nds" copiaA.sav ["rom B.nds" c
 pnpm --filter @ss-link/tools duo-battle -- "otra rom.nds" copia.sav --huellas   # ¿encuentra todas las funciones en esta versión?
 ```
 
-Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba con el compilador de TypeScript en memoria y mensajes en archivos temporales. Sigue habiendo un proceso por consola. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
+Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba sin `tsx` (Node quita los tipos en el mismo proceso) y mensajes en archivos temporales. Sigue habiendo un proceso por consola. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
 
 ```powershell
 node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar

@@ -5,7 +5,7 @@ import type { WildArea, WildAreaGroup, WildEncounters, WildGroup, WildItem, Wild
 import { program } from '../game';
 import { flagIn, follow, mapAt, saveAt } from '../readers';
 import { perMap, romStore, type RomStore } from '../rom-files';
-import type { GameVersion } from '../versions';
+import type { VersionData } from '../versions';
 import { openZones, type Zone } from '../zones';
 import { byChance, parseTables } from './table';
 import { texts } from '../texts';
@@ -28,7 +28,8 @@ function heldItems(data: Uint8Array | null, dark: boolean): WildItem[] {
   return [common, rare, dark ? rarest : 0].map((item, i) => ({ item, chance: HELD.chances[i] })).filter((held) => held.item);
 }
 
-function reader(store: RomStore, outbreaks: ReadonlyMap<number, number>) {
+/** `outbreaksOf`: la especie del enjambre que puede tener cada mapa. Los de una versión sin datos se están leyendo de la ROM. */
+function reader(store: RomStore, outbreaksOf: () => Promise<ReadonlyMap<number, number>>) {
   /** Los datos de cada especie, que sale en muchos mapas, se leen una vez. */
   const known = new Map<number, Promise<Uint8Array | null>>();
   const itemsOf = async (species: number, dark = false) => {
@@ -45,7 +46,7 @@ function reader(store: RomStore, outbreaks: ReadonlyMap<number, number>) {
     if (!tables) return null;
     // Todas a la vez: una detrás de otra, cada lectura esperaría a que el motor acabe su fotograma.
     await Promise.all(tables.flat().flatMap(({ method, mons }) => mons.map(async (mon) => (mon.items = await itemsOf(mon.species, method === 'dark-grass')))));
-    const species = tables.flat().some((g) => g.method === 'grass') ? outbreaks.get(map) : undefined;
+    const species = tables.flat().some((g) => g.method === 'grass') ? (await outbreaksOf()).get(map) : undefined;
     const { min, max, chance } = program.outbreaks;
     return { tables, swarm: species === undefined ? null : { species, min, max, chance, items: await itemsOf(species) } };
   };
@@ -70,18 +71,21 @@ function anytime({ tables, swarm }: MapWild): WildAreaGroup[] {
   return swarm ? [...groups, { method: 'grass', variant: 'swarm', mons: [swarm] }] : groups;
 }
 
-/** Sin `version` (otro idioma) no se sabe qué mapa es el del jugador ni qué enjambres hay, pero sí se puede buscar. */
-export function wildEncounters(ctx: SessionContext, rom: RomReader, version: GameVersion | undefined): WildEncounters {
+/** Sin `version`, o si no se ha encontrado lo suyo, no se sabe qué mapa es el del jugador ni qué enjambres hay, pero sí se puede buscar. */
+export function wildEncounters(ctx: SessionContext, rom: RomReader, version: VersionData | undefined): WildEncounters {
   const t = texts[ctx.locale];
   const store = romStore(rom);
-  const load = reader(store, new Map(version?.outbreaks));
+  const load = reader(store, async () => {
+    await version?.ready;
+    return new Map(version?.outbreaks);
+  });
   const known = perMap(async (map) => {
     const zone = (await openZones(store))?.(map);
     return zone ? load(map, zone) : null;
   });
   return {
     here() {
-      if (!version) return unavailable(t.cannotRead);
+      if (!version || version.missing) return unavailable(t.cannotRead);
       const view = ctx.memory();
       if (!view) return unavailable(t.noMemory);
       const map = mapAt(view, version);

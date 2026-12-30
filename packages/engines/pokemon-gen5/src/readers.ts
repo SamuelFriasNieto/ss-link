@@ -2,7 +2,7 @@
 import { type Memory, type MemoryView, type SessionContext, unavailable, type Unavailable } from '@ss-link/core';
 import { MAX_SPECIES_GEN5, type PartyMon, type PartyReader, type Pokedex, type PositionReader, readParty5 } from '@ss-link/family-pokemon';
 import { program } from './game';
-import type { GameVersion } from './versions';
+import type { VersionData } from './versions';
 import { texts } from './texts';
 
 /** Lo que señala el puntero de `at`, o null si aún no señala nada. */
@@ -12,7 +12,7 @@ export function follow(view: MemoryView, at: number): number | null {
 }
 
 /** Dónde está la copia de la partida: tiene la forma del archivo, y es lo que el juego escribe al guardar. */
-export function saveAt(view: MemoryView, version: GameVersion): number | null {
+export function saveAt(view: MemoryView, version: VersionData): number | null {
   const control = follow(view, version.savePointer);
   return control === null ? null : follow(view, control + program.save.block);
 }
@@ -27,13 +27,13 @@ export function memoryReader(memory: Memory, region: string) {
 }
 
 /** Como `saveAt`, con lecturas sueltas. */
-export function saveIn(u32: (address: number) => number | null, version: GameVersion): number | null {
+export function saveIn(u32: (address: number) => number | null, version: VersionData): number | null {
   const control = u32(version.savePointer);
   return control === null ? null : u32(control + program.save.block);
 }
 
 /** Las medallas de la partida, un bit cada una, o null si no hay partida. */
-export function badgesReader({ memory, region }: { memory: Memory; region: string }, version: GameVersion): () => number | null {
+export function badgesReader({ memory, region }: { memory: Memory; region: string }, version: VersionData): () => number | null {
   const { bytes, u32 } = memoryReader(memory, region);
   return () => {
     const save = saveIn(u32, version);
@@ -42,20 +42,20 @@ export function badgesReader({ memory, region }: { memory: Memory; region: strin
 }
 
 /** El mapa en marcha, o null si no lo hay (el título, la introducción). */
-export function mapAt(view: MemoryView, version: GameVersion): number | null {
+export function mapAt(view: MemoryView, version: VersionData): number | null {
   const game = follow(view, version.gamePointer);
   const map = game === null ? null : view.u32(game + program.location);
   return map !== null && map < program.maps ? map : null;
 }
 
 /** Si la partida tiene puesta esa marca, o null si no se puede leer. */
-export function flagIn(view: MemoryView, version: GameVersion, flag: number): boolean | null {
+export function flagIn(view: MemoryView, version: VersionData, flag: number): boolean | null {
   const save = saveAt(view, version);
   const bits = save === null ? undefined : view.bytes(save + program.save.flags + (flag >> 3), 1)?.[0];
   return bits === undefined ? null : ((bits >> (flag & 7)) & 1) === 1;
 }
 
-export function partyReader(ctx: SessionContext, version: GameVersion): PartyReader {
+export function partyReader(ctx: SessionContext, version: VersionData): PartyReader {
   const t = texts[ctx.locale];
   let before: PartyMon[] = [];
   return {
@@ -79,12 +79,13 @@ const s32 = (view: MemoryView, at: number) => (view.u32(at) ?? -1) | 0;
  * La posición en vivo: mapa, X, altura y Z. La de la copia de la partida solo cambia al guardar. La altura no se dice: en
  * la familia una casilla son dos números, y aquí el plano del mapa es X y Z.
  */
-export function positionReader(ctx: SessionContext, version: GameVersion): PositionReader {
+export function positionReader(ctx: SessionContext, version: VersionData): PositionReader {
   const t = texts[ctx.locale];
   return {
     read() {
       const view = ctx.memory();
       if (!view) return unavailable(t.noMemory);
+      if (version.missing) return unavailable(t.cannotRead);
       const game = follow(view, version.gamePointer);
       if (game === null) return unavailable(t.notStarted);
       const at = game + program.location;
@@ -100,11 +101,12 @@ export function positionReader(ctx: SessionContext, version: GameVersion): Posit
 const DEX = { magic: 0xbeefcafe, caught: 0x08, seen: 0x5c, flags: 0x54, seenLists: 4 };
 const DEX_SIZE = DEX.seen + DEX.flags * DEX.seenLists;
 
-export function pokedexReader(ctx: SessionContext, version: GameVersion): Pokedex {
+export function pokedexReader(ctx: SessionContext, version: VersionData): Pokedex {
   const t = texts[ctx.locale];
   const read = (): { caught: Set<number>; seen: Set<number> } | Unavailable => {
     const view = ctx.memory();
     if (!view) return unavailable(t.noMemory);
+    if (version.missing) return unavailable(t.cannotRead);
     const save = saveAt(view, version);
     const at = save === null ? null : save + program.save.pokedex;
     const data = at !== null && view.u32(at) === DEX.magic ? view.bytes(at, DEX_SIZE) : null;

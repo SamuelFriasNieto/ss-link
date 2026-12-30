@@ -12,12 +12,17 @@ const [HG, PT, DP, BW] = ['IPGS', 'CPUS', 'ADAS', 'IRBS'];
 const [Y, X] = ['EK2A', 'EKJA'];
 
 /** Pokémon Esmeralda, en español y en inglés: la GBA. */
-const GBA = ['BPES:gba', 'BPES:partida-gba', 'BPEE:gba', 'BPEE:partida-gba'];
-
-/** Guardar, cerrar y abrir otra vez, con el motor de la app. */
-const GBA_SAVE = ['BPES:partida-gba', 'BPEE:partida-gba'];
+const EMERALD = ['BPES', 'BPEE'];
 
 const on = (code: string, ...names: string[]) => names.map((name) => `${code}:${name}`);
+
+const GBA = EMERALD.flatMap((code) => on(code, 'gba', 'partida-gba', 'estados-gba', 'hora-gba'));
+
+/** La partida, los estados y la hora, con el motor de la app. */
+const GBA_APP = EMERALD.flatMap((code) => on(code, 'partida-gba', 'estados-gba', 'hora-gba'));
+
+/** Lo que lee el motor de Esmeralda, jugando desde cero. */
+const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
 
 /** Lo principal de cada juego, para lo que lo toca todo. */
 const GENERAL = {
@@ -93,6 +98,9 @@ const RULES: Rule[] = [
   { files: /^tools\/headless\//, tests: GBA, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
 
+  // 3.ª generación.
+  { files: /^(tools\/emerald|packages\/engines\/pokemon-gen3|packages\/families\/pokemon\/src\/gen3)\//, tests: EMERALD_ENGINE },
+
   // 4.ª generación.
   { files: at(GEN4_SRC, '(rematch/|games/[^/]+/rematch|testing/rematch)'), tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(PT, 'revancha', 'revancha-mas'), ...on(DP, 'revancha', 'revancha-mas')], look: LOOK.leaders },
   { files: at(GEN4_SRC, 'games/hgss/'), tests: [...GENERAL[HG], ...on(HG, 'liga', 'Hard')], look: LOOK.addresses },
@@ -162,7 +170,7 @@ const RULES: Rule[] = [
   { files: /^packages\/engines\/pokemon-gen6\/src\/(map-file|wild\/(special|table))\./, tests: [...on(Y, 'n3ds', 'aids-xy'), ...on(X, 'n3ds', 'aids-xy')] },
   { files: /^packages\/(systems\/3ds|engines\/pokemon-gen6|families\/pokemon\/src\/gen6)\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds')] },
   { files: /^apps\/desktop\/src\/engine\/sound/, look: LOOK.sound },
-  { files: /^apps\/desktop\/src\/engine\//, tests: [...on(HG, 'states'), ...GBA_SAVE], look: LOOK.app },
+  { files: /^apps\/desktop\/src\/engine\//, tests: [...on(HG, 'states'), ...GBA_APP], look: LOOK.app },
   { files: /^apps\/desktop\/src\/plugins\.ts$/, tests: WIDE },
   { files: /^apps\/desktop\//, look: LOOK.app },
   { files: /^(packages|pnpm-lock\.yaml|tools)/, tests: WIDE },

@@ -28,7 +28,7 @@ function start({ map = ROUTE_1, edition = 20 } = {}) {
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   ports.set(EMULATOR, { saveRam: () => sram } as Partial<Emulator> as Emulator);
-  const story = createStory({ ports, locale: 'es' }, version, watchField(game.memory, 'main', version.gamePointer));
+  const story = createStory({ ports, locale: 'es' }, version, watchField(game.memory, 'main', version));
   for (let i = 0; i < 3; i++) {
     story.run();
     vi.advanceTimersByTime(1000);

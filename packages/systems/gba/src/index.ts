@@ -30,5 +30,6 @@ export const gbaSystem: SystemPlugin = {
   memoryMap: [{ name: 'main', base: 0x0200_0000, size: 0x0a00_0000 - 0x0200_0000 }],
   screens: [{ x: 0, y: 0, width: 240, height: 160, touch: false }],
   withoutXY: true,
+  clockSetInGame: true,
   readHeader,
 };
