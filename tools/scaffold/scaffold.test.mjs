@@ -40,6 +40,7 @@ describe('scaffoldFeature', () => {
       'src/texts/index.ts',
       'src/texts/es.ts',
       'src/texts/en.ts',
+      'src/texts/pt-BR.ts',
     ]) {
       expect(created).toContain(`packages/features/contador/${f}`);
       expect(existsSync(join(root, 'packages/features/contador', f))).toBe(true);

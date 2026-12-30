@@ -1,0 +1,11 @@
+import type { Texts } from './es';
+
+export const ptBR: Texts = {
+  cannotLoad: (rom) => `O emulador não conseguiu carregar a ROM: ${rom}. O arquivo pode estar incompleto ou danificado.`,
+  noVulkan: 'Este PC não consegue rodar jogos de 3DS: eles precisam de uma placa de vídeo com Vulkan 1.1. Se a sua tiver, atualize o driver e tente novamente.',
+  encrypted: 'O emulador vê esta ROM como criptografada e não consegue abri-la. É preciso uma cópia descriptografada do seu cartucho.',
+  oldCpu: 'Este PC não consegue rodar jogos de 3DS: eles precisam de um processador com SSE4.2.',
+  blocked: (dll) =>
+    `O Windows não deixou o ss-link abrir o emulador (${dll}). Como ele ainda não é assinado, costuma ser o Controle Inteligente de Aplicativos (em inglês, Smart App Control) ou um antivírus. ` +
+    'Veja em Segurança do Windows, em «Controle de aplicativos e do navegador». Antes de desativar qualquer coisa, leia o que o Windows diz: em algumas versões não dá para ativar de novo. Se não for isso, instale o ss-link outra vez.',
+};

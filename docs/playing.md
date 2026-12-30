@@ -20,7 +20,7 @@ A controller is optional. If you want to play with friends, each of them needs t
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed yet. Click **More info** and then **Run anyway**.
 3. The app installs and opens by itself. You'll also find it on the desktop and in the Start menu.
 
-The app is in English or Spanish, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
+The app is in English, Spanish or Brazilian Portuguese, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
 
 ### If Windows blocks it
 
@@ -301,7 +301,7 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Instant text, on the map and in battles.
 - Healing your team from the room, and Repel. In the Battle Pyramid and the Battle Pike, **Weak** does nothing: the game's own Repels don't work there either.
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
-- Playing the story together: Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers along the way. Everyone wins their own Pokémon League, and you battle on your own for now. The optional battle against your rival in Rustboro City, the Winstrate family and the Trainers in the Seashore House aren't shared either.
+- Playing the story together: Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers along the way. Everyone wins their own Pokémon League, and you battle on your own for now. The optional battle against your rival in Rustboro City, the family that battles you in a row on Route 111 and the Trainers in the Seashore House aren't shared either.
 - Rematches with beaten Trainers and Gym Leaders. Wattson leaves his Gym for a while during the story: until he's back, he can't be battled again.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.

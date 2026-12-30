@@ -84,6 +84,7 @@ export class LibretroEmulator implements Emulator, Memory {
       },
       new CoreOptions(profile.options(this.resolutionWith(!!this.hardware))),
       this.hardware,
+      options.locale,
     );
     this.clock = profile.clock(this.core);
     this.memory = memoryMap[0] ? profile.memory(this.core, memoryMap[0]) : null;
