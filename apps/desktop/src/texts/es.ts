@@ -146,7 +146,7 @@ export const es = {
       title: (game: string) => `Qué hace falta para ${game}`,
       confirm: 'Elegir ROM',
       systems: {
-        '3ds': 'Un archivo .3ds o .cci completo y descifrado, y una tarjeta gráfica con Vulkan 1.1. Solo hemos probado los cartuchos europeos en su versión 1.0.',
+        '3ds': 'Un archivo .3ds o .cci completo y descifrado, una tarjeta gráfica con Vulkan 1.1 y un procesador con SSE4.2 (casi todos desde 2011). Solo hemos probado los cartuchos europeos en su versión 1.0.',
       } as Record<string, string>,
     },
     unsupported: 'Juego no compatible',

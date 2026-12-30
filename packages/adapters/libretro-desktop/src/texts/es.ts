@@ -5,8 +5,8 @@ export const es = {
   encrypted: 'El emulador ve esta ROM como cifrada y no puede abrirla. Hace falta una copia descifrada de tu cartucho.',
   oldCpu: 'Este equipo no puede con los juegos de 3DS: hace falta un procesador con SSE4.2.',
   blocked: (dll: string) =>
-    `Windows no ha dejado abrir el emulador (${dll}), porque aún no va firmado. Suele ser el Control inteligente de aplicaciones (en inglés, Smart App Control) o un antivirus. ` +
-    'Míralo en Seguridad de Windows, en «Control de aplicaciones y navegador». Antes de desactivar nada, lee lo que dice Windows: en algunas versiones no se puede volver a activar.',
+    `Windows no ha dejado abrir el emulador (${dll}). Como aún no va firmado, suele ser el Control inteligente de aplicaciones (en inglés, Smart App Control) o un antivirus. ` +
+    'Míralo en Seguridad de Windows, en «Control de aplicaciones y navegador». Antes de desactivar nada, lee lo que dice Windows: en algunas versiones no se puede volver a activar. Si no es eso, instala ss-link otra vez.',
 };
 
 export type Texts = typeof es;

@@ -6,6 +6,6 @@ export const en: Texts = {
   encrypted: "The emulator sees this ROM as encrypted and can't open it. You need a decrypted copy of your cartridge.",
   oldCpu: "This PC can't run 3DS games: they need a processor with SSE4.2.",
   blocked: (dll) =>
-    `Windows didn't let ss-link open the emulator (${dll}), because it isn't signed yet. It's usually Smart App Control or an antivirus. ` +
-    'Check Windows Security, under "App & browser control". Before turning anything off, read what Windows says: on some versions you can\'t turn it back on.',
+    `Windows didn't let ss-link open the emulator (${dll}). As it isn't signed yet, it's usually Smart App Control or an antivirus. ` +
+    'Check Windows Security, under "App & browser control". Before turning anything off, read what Windows says: on some versions you can\'t turn it back on. If that isn\'t it, install ss-link again.',
 };

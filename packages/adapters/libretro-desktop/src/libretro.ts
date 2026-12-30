@@ -91,7 +91,6 @@ function cString(s: string): any {
   return mem;
 }
 
-/** Anfitrión libretro: carga la DLL del núcleo, le da los callbacks y expone una API pequeña. */
 function openDll(path: string, locale: Locale) {
   try {
     return koffi.load(path);
@@ -100,6 +99,7 @@ function openDll(path: string, locale: Locale) {
   }
 }
 
+/** Anfitrión libretro: carga la DLL del núcleo, le da los callbacks y expone una API pequeña. */
 export class LibretroCore {
   private readonly fn: Record<string, (...args: any[]) => any>;
   /** Una función de la DLL por su declaración en C: las que un núcleo propio añade a las de libretro. */
