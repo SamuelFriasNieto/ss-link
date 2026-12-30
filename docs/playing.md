@@ -45,7 +45,7 @@ The game starts, and you play it as on the console. These are the main buttons; 
 | B | `Z` | Bottom (A / ✕) |
 | X | `S` | Top (Y / △) |
 | Start | `Enter` | Start |
-| Touch screen | Mouse | — |
+| Touch screen | Mouse or finger | — |
 
 **Save inside the game, from its own menu, before you close the app.** That is your save, as on the console.
 
@@ -192,7 +192,7 @@ These are the default ones. You can change them in **Settings → Controls**: cl
 | L / R | `Q` / `W` | LB / RB |
 | Start | `Enter` | Start |
 | Select | Right `Shift` | Back |
-| Touch screen | Mouse on the bottom screen | — |
+| Touch screen | Mouse or finger on the bottom screen | — |
 | Circle Pad (X and Y) | `I` `J` `K` `L` | Left stick |
 | Emotes | `1` to `8` | Right stick |
 | Slower / faster | `,` / `.` | LT / RT |
