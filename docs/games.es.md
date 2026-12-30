@@ -33,6 +33,8 @@ Son los juegos más nuevos en ss-link, y [aún faltan algunas cosas](playing.es.
 - Un procesador con SSE4.2, que tienen casi todos los PC desde 2011.
 - Alrededor de 1,5 GB de memoria libre mientras juegas.
 
+En un Mac solo hace falta la memoria, porque lo demás lo lleva la app.
+
 ### Pokémon Esmeralda
 
 **Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.

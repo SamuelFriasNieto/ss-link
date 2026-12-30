@@ -16,3 +16,14 @@ pnpm --filter @ss-link/desktop run installer --test --version=0.3.1 --previous=a
 ```
 
 La app de prueba busca las actualizaciones en `http://127.0.0.1:8799`: sirve ahí la carpeta de la versión nueva.
+
+## macOS
+
+No se publica (ADR 0081): quien tiene un Mac crea el suyo. En un Mac, y solo allí:
+
+```bash
+pnpm --filter @ss-link/desktop run installer:macos          # ss-link-macos-arm64.dmg, en apps/desktop/installer/<versión>/
+pnpm --filter @ss-link/desktop run installer:macos --test   # ss-link-prueba, con sus propias partidas
+```
+
+Hace las mismas comprobaciones que el de Windows antes de dar por bueno el paquete: que no lleve ROMs ni partidas, que cargue los tres núcleos y que abra su ventana. La versión sale de `apps/desktop/package.json`; `--version=0.3.1` pone otra.

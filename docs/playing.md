@@ -8,7 +8,7 @@ This guide starts from zero. If you only want to get going, read as far as [Play
 
 You need:
 
-- A PC with 64-bit Windows 10 or 11.
+- A PC with 64-bit Windows 10 or 11, or a [Mac](#on-a-mac).
 - Your own ROM: a file with a copy of your game cartridge. ss-link doesn't include any games, and we won't tell you where to get one. [Check that your game and its language work](games.md).
 - For Pokémon X and Y, a bit more: see [what they need](games.md#pokémon-x-and-y).
 
@@ -20,11 +20,25 @@ A controller is optional. If you want to play with friends, each of them needs t
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed yet. Click **More info** and then **Run anyway**.
 3. The app installs and opens by itself. You'll also find it on the desktop and in the Start menu.
 
-The app is in English, Spanish or Brazilian Portuguese, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
+The app is in English, Spanish or Brazilian Portuguese, whichever your system uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
 
 ### If Windows blocks it
 
 If you don't get the **Run anyway** option, you have *Smart App Control* turned on (Windows Security → App & browser control). It doesn't allow unsigned apps. Before turning it off, read what Windows says on that screen: on some versions you can't turn it back on without reinstalling the system.
+
+### On a Mac
+
+There's no download for macOS yet: [you build the app yourself](../README.md#on-a-mac), once, and it leaves you a `.dmg` file. Open it and drag **ss-link** to Applications.
+
+If someone else built it and you downloaded it, macOS won't open it the first time, because it isn't signed with an Apple account. Try to open it, go to System Settings → Privacy & Security, and click **Open Anyway**. Do it only if you trust whoever gave it to you.
+
+This guide talks about Windows. On a Mac, almost everything is the same, and this is what changes:
+
+- Your saves are in `~/Library/Application Support/ss-link/saves/`. To get to that folder, choose **Go → Go to Folder** in the Finder and paste it.
+- To use the keys `F1` to `F4`, hold down `fn` too, unless you've set your Mac to use them as standard function keys.
+- The app doesn't update itself: build the new version and put it in Applications in place of the old one.
+- The app doesn't send any statistics or errors. If something goes wrong, we'll only know if [you tell us](#tell-us-about-it).
+- To uninstall it, move the app to the Trash. Your saves stay in their folder.
 
 ### New versions and uninstalling
 
@@ -199,7 +213,7 @@ These are the default ones. You can change them in **Settings → Controls**: cl
 | Slower / faster | `,` / `.` | LT / RT |
 | Swap screens | `E` | R3 |
 
-The letters on the controller follow the position they have on the console, so A is on the right. Any controller that Windows recognizes will work. If yours doesn't appear, press one of its buttons with the app in front.
+The letters on the controller follow the position they have on the console, so A is on the right. Any controller that your system recognizes will work. If yours doesn't appear, press one of its buttons with the app in front.
 
 ## Speed, sound and picture
 
@@ -213,7 +227,7 @@ The icons above the column are, in order: back to the games, save states, sound,
 
 In **Settings → Video** you'll also find:
 
-- **Resolution**: 2× or 3× makes everything in 3D much sharper. It needs a graphics card with OpenGL 4.3, or the one X and Y already ask for. It applies the next time you open a game.
+- **Resolution**: 2× or 3× makes everything in 3D much sharper. On Windows, it needs a graphics card with OpenGL 4.3, or the one X and Y already ask for. On a Mac, it has only been tested with Apple Silicon. It applies the next time you open a game.
 - **Image filter**: how the picture is enlarged. **Pixels** leaves it as it is.
 - **Widescreen**: on the map, the top screen shows more of the world on both sides. Battles and menus stay as they were. X and Y don't need it.
 
@@ -238,7 +252,7 @@ To go back to that copy:
 2. In that folder, move the file ending in `.sav` somewhere else.
 3. Rename the copy so that it ends in `.sav`, without the `.bak` or `.estado.bak`.
 
-Windows hides the ends of file names. To see them, turn on **View → Show → File name extensions** in File Explorer.
+Windows hides the ends of file names. To see them, turn on **View → Show → File name extensions** in File Explorer. On a Mac, it's **Finder → Settings → Advanced → Show all filename extensions**.
 
 ## What's different in each game
 
@@ -323,10 +337,10 @@ What's different:
 - **The app doesn't accept my ROM.** Look at [which games work](games.md) and [what file you need](games.md#which-rom-you-need).
 - **It says that my version hasn't been tested.** You can play. If something doesn't work, [tell us](#tell-us-about-it).
 - **I don't see my friend on the map.** Check that your games [can meet](#which-games-can-meet), that you've both left the title screen, and that you're in the same place.
-- **I can't join the room.** Check the code. If the app says it's too old, close it and open it again to update it.
+- **I can't join the room.** Check the code. If the app says it's too old, close it and open it again to update it. On a Mac, [build it again](#on-a-mac).
 - **The game is slow.** Lower the speed, and the resolution in **Settings → Video**.
 - **My controller doesn't work.** Press one of its buttons with the app in front, and look at **Settings → Controls**.
-- **A DS game doesn't start.** The app doesn't need the console's BIOS, but if you have yours, try copying `bios7.bin`, `bios9.bin` and `firmware.bin` to `%APPDATA%\ss-link\system\`.
+- **A DS game doesn't start.** The app doesn't need the console's BIOS, but if you have yours, try copying `bios7.bin`, `bios9.bin` and `firmware.bin` to `%APPDATA%\ss-link\system\` (on a Mac, `~/Library/Application Support/ss-link/system/`).
 - **I've lost progress.** Look at [how to recover an earlier save](#recover-an-earlier-save).
 
 ### Tell us about it

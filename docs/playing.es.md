@@ -8,7 +8,7 @@ Esta guía empieza desde cero. Si solo quieres ponerte a jugar, lee hasta [Juega
 
 Necesitas:
 
-- Un PC con Windows 10 u 11 de 64 bits.
+- Un PC con Windows 10 u 11 de 64 bits, o un [Mac](#en-un-mac).
 - Tu propia ROM: un archivo con una copia del cartucho de tu juego. ss-link no incluye ningún juego, y no te vamos a decir dónde conseguirlo. [Comprueba que tu juego y su idioma funcionan](games.es.md).
 - Para Pokémon X e Y, algo más: mira [qué necesitan](games.es.md#pokémon-x-e-y).
 
@@ -20,11 +20,25 @@ El mando es opcional. Si quieres jugar con amigos, cada uno necesita también la
 2. Windows avisa de que no conoce al editor, porque la app aún no lleva firma digital. Pulsa **Más información** y luego **Ejecutar de todas formas**.
 3. La app se instala y se abre sola. También la tienes en el escritorio y en el menú Inicio.
 
-La app sale en español, en inglés o en portugués de Brasil, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
+La app sale en español, en inglés o en portugués de Brasil, según tu sistema. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
 
 ### Si Windows la bloquea
 
 Si no te sale **Ejecutar de todas formas**, tienes activado el *Control inteligente de aplicaciones* (Seguridad de Windows → Control de aplicaciones y navegador). No deja abrir aplicaciones sin firmar. Antes de desactivarlo, lee lo que dice Windows en esa pantalla: en algunas versiones no se puede volver a activar sin reinstalar el sistema.
+
+### En un Mac
+
+Para macOS todavía no hay descarga: [la app la compilas tú](../README.md#on-a-mac) (las instrucciones están en inglés), una sola vez, y te deja un archivo `.dmg`. Ábrelo y arrastra **ss-link** a Aplicaciones.
+
+Si la ha compilado otra persona y te la has descargado, macOS no la abre la primera vez, porque no va firmada con una cuenta de Apple. Intenta abrirla, ve a Ajustes del Sistema → Privacidad y seguridad y pulsa **Abrir igualmente**. Hazlo solo si te fías de quien te la ha dado.
+
+Esta guía habla de Windows. En un Mac casi todo es igual, y esto es lo que cambia:
+
+- Tus partidas están en `~/Library/Application Support/ss-link/saves/`. Para llegar a esa carpeta, elige **Ir → Ir a la carpeta** en el Finder y pégala.
+- Para usar las teclas `F1` a `F4`, mantén pulsada también `fn`, salvo que tengas puesto en tu Mac que se usen como teclas de función estándar.
+- La app no se actualiza sola: compila la versión nueva y ponla en Aplicaciones en lugar de la vieja.
+- La app no envía estadísticas ni errores. Si algo falla, solo lo sabremos si [nos lo cuentas](#cuéntanoslo).
+- Para desinstalarla, lleva la app a la Papelera. Tus partidas se quedan en su carpeta.
 
 ### Versiones nuevas y desinstalar
 
@@ -199,7 +213,7 @@ Estos son los de fábrica. Se cambian en **Ajustes → Controles**: pulsa una ca
 | Frenar / acelerar | `,` / `.` | LT / RT |
 | Intercambiar pantallas | `E` | R3 |
 
-En el mando cuenta la posición que tiene cada botón en la consola, así que la A es el de la derecha. Vale cualquier mando que reconozca Windows. Si el tuyo no sale, pulsa uno de sus botones con la app delante.
+En el mando cuenta la posición que tiene cada botón en la consola, así que la A es el de la derecha. Vale cualquier mando que reconozca tu sistema. Si el tuyo no sale, pulsa uno de sus botones con la app delante.
 
 ## Velocidad, sonido e imagen
 
@@ -213,7 +227,7 @@ Los iconos de encima de la columna son, por orden: volver a los juegos, estados 
 
 En **Ajustes → Vídeo** tienes además:
 
-- **Resolución**: con 2× o 3×, todo lo que está en 3D sale mucho más definido. Necesita una tarjeta gráfica con OpenGL 4.3, o la que ya piden X e Y. Se ve la próxima vez que abras un juego.
+- **Resolución**: con 2× o 3×, todo lo que está en 3D sale mucho más definido. En Windows necesita una tarjeta gráfica con OpenGL 4.3, o la que ya piden X e Y. En un Mac solo se ha probado con Apple Silicon. Se ve la próxima vez que abras un juego.
 - **Filtro de imagen**: cómo se amplía la imagen. **Píxeles** la deja tal cual.
 - **Panorámica**: en el mapa, la pantalla de arriba enseña más mundo a los lados. Los combates y los menús se quedan igual. X e Y no la necesitan.
 
@@ -238,7 +252,7 @@ Para volver a esa copia:
 2. En esa carpeta, lleva a otro sitio el archivo que acaba en `.sav`.
 3. Cambia el nombre de la copia para que acabe en `.sav`, sin el `.bak` ni el `.estado.bak`.
 
-Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar → Extensiones de nombre de archivo** en el Explorador de archivos.
+Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar → Extensiones de nombre de archivo** en el Explorador de archivos. En un Mac, es **Finder → Ajustes → Avanzado → Mostrar extensiones de nombres de archivo**.
 
 ## Lo propio de cada juego
 
@@ -323,10 +337,10 @@ Lo que cambia:
 - **La app no acepta mi ROM.** Mira [qué juegos funcionan](games.es.md) y [qué archivo necesitas](games.es.md#qué-rom-necesitas).
 - **Dice que mi versión no está verificada.** Puedes jugar. Si algo no va, [cuéntanoslo](#cuéntanoslo).
 - **No veo a mi amigo en el mapa.** Comprueba que vuestros juegos [se encuentran](#qué-juegos-se-encuentran), que los dos habéis pasado de la pantalla de título y que estáis en el mismo sitio.
-- **No puedo entrar en la sala.** Revisa el código. Si la app dice que es demasiado antigua, ciérrala y vuelve a abrirla para que se actualice.
+- **No puedo entrar en la sala.** Revisa el código. Si la app dice que es demasiado antigua, ciérrala y vuelve a abrirla para que se actualice. En un Mac, [vuelve a compilarla](#en-un-mac).
 - **El juego va lento.** Baja la velocidad, y la resolución en **Ajustes → Vídeo**.
 - **No me funciona el mando.** Pulsa uno de sus botones con la app delante, y mira **Ajustes → Controles**.
-- **Un juego de DS no arranca.** La app no necesita la BIOS de la consola, pero si tienes la tuya, prueba a copiar `bios7.bin`, `bios9.bin` y `firmware.bin` en `%APPDATA%\ss-link\system\`.
+- **Un juego de DS no arranca.** La app no necesita la BIOS de la consola, pero si tienes la tuya, prueba a copiar `bios7.bin`, `bios9.bin` y `firmware.bin` en `%APPDATA%\ss-link\system\` (en un Mac, `~/Library/Application Support/ss-link/system/`).
 - **He perdido parte de la partida.** Mira [cómo recuperar una anterior](#recuperar-una-partida-anterior).
 
 ### Cuéntanoslo

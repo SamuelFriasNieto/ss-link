@@ -5,7 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { CORES } from '../pinned-core.mjs';
-import { ensureMacosCore, MACOS_CORES, recipeHash } from './cores.mjs';
+import { ensureMacosCore, MACOS_CORES, OLDEST_MACOS, recipeHash } from './cores.mjs';
 
 const LIBRARY = 'nucleo_libretro.dylib';
 const LICENSE = 'nucleo-LICENSE.txt';
@@ -110,6 +110,12 @@ test('un núcleo que no es el que se compiló, o sin una ficha que lo diga, no s
     expect(await ensureMacosCore({ dir: cores(), core, build: compiler().build }), String(damage)).toBe('installed');
     expect(installed()).toBe('núcleo bueno');
   }
+});
+
+test('la app pide el mismo macOS que sus núcleos, y es el que dice el README', () => {
+  const text = (path) => readFileSync(join(__dirname, '..', '..', '..', path), 'utf8');
+  expect(text('apps/desktop/scripts/installer-macos.mjs')).toContain('LSMinimumSystemVersion: OLDEST_MACOS');
+  expect(text('README.md')).toContain(`It needs macOS ${OLDEST_MACOS} or later.`);
 });
 
 test('si la compilación falla, lo que había sigue como estaba y no quedan restos', async () => {

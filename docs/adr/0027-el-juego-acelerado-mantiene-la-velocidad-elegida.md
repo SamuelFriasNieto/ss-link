@@ -13,7 +13,7 @@ Con 4× elegido, el juego bajaba solo a 3× o menos mientras se jugaba, aunque e
 
 ## Decisión
 
-- **Los hilos del motor se reparten entre núcleos físicos.** `separateCoreThreads` (`adapter-libretro-desktop`) pide a Windows, con sus *CPU Sets*, que el proceso del motor use un solo procesador lógico de cada núcleo. Se llama una vez, al arrancar el motor. Si el PC no tiene núcleos con dos hilos, o Windows no lo permite, no cambia nada.
+- **Los hilos del motor se reparten entre núcleos físicos.** `separateCoreThreads` (`adapter-libretro-desktop`) pide a Windows, con sus *CPU Sets*, que el proceso del motor use un solo procesador lógico de cada núcleo. Se llama una vez, al arrancar el motor. Si el PC no tiene núcleos con dos hilos, o Windows no lo permite, no cambia nada. En macOS no hace nada: reparte los hilos el sistema.
 - **`Emulator.runFrame` gana `draw?: boolean`.** Con `false`, el juego avanza igual, y el adaptador puede no preparar la imagen ni avisar a `onVideo`; `LibretroEmulator` no lo hace. El anfitrión solo dibuja el último fotograma de cada tanda, y solo si la ventana puede recibirlo o si el refresco siguiente puede no traer ninguno.
 - **Entre dos imágenes pasan al menos 8 ms de pantalla:** a 170 Hz va una cada dos refrescos (85 por segundo). A 1× no cambia nada: todos los fotogramas se ven.
 - **La velocidad solo baja cuando el juego no llega.** `SpeedGovernor` mira cada medio segundo si ha ido a la velocidad pedida. Con tres medidas malas seguidas baja a la mayor que sí da, según la mejor de las tres: un tirón de medio segundo puede tocar dos, y no dice lo que aguanta el PC. Vuelve a subir tras 1 segundo bueno si cabe, y si no aguanta espera el doble antes de repetir, hasta 16 segundos. La velocidad que se elige se prueba siempre.
