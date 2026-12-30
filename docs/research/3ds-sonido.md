@@ -35,10 +35,11 @@ Núcleo compilado con el parche, y una copia de una partida.
   menos de 1,5 s del jugador en todo el combate. Contado con `SIN_PAUSA=1`: sin ella, el guion deja sonar entera la melodía de subir de nivel. Es una sola pasada por velocidad, y el azar del combate cambia de una a otra.
 - **Cambiar de velocidad en marcha** (1, 3, 1, 5, 2, 3) y cargar un estado: siempre 2,0 s de sonido por cada 2 s del jugador.
 - El parecido del combate entero (0,31 y 0,47) no dice nada: los golpes caen en otro punto de la canción.
+- **Escuchado por una persona**: el combate y la subida de nivel, a 1× y a 3× frenado, suenan bien.
 
 ## Sin comprobar
 
-- **Nadie lo ha escuchado todavía**: son medidas. Las canciones por partes solo se han visto en las músicas de arriba.
+- Las canciones por partes: solo se han visto en las músicas de arriba.
 - Pokémon Y, los vídeos del juego, los gritos por separado y las melodías que el juego sí espera (curar en un Centro Pokémon,
   conseguir un objeto o una medalla). Si espera a que acaben, durarán lo mismo que a 1×, como en la DS (ADR 0021).
 - La app: todo se ha medido sin ventana, y la velocidad del jugador se calcula con los fotogramas.
