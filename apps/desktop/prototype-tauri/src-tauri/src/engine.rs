@@ -105,6 +105,12 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("writeMemory", Func::from(write_memory))?;
     n.set("serialize", Func::from(serialize))?;
     n.set("unserialize", Func::from(|ctx: Ctx<'js>, b: Bytes<'js>| core(&ctx).map(|c| c.unserialize(raw(&b)))))?;
+    n.set("gameRead", Func::from(|ctx: Ctx<'js>, address: f64, length: u32| core(&ctx)?.game_read(address as u32, length).map(|b| TypedArray::<u8>::new(ctx, b)).transpose()))?;
+    n.set("gameWrite", Func::from(|ctx: Ctx<'js>, address: f64, b: Bytes<'js>| core(&ctx).map(|c| c.game_write(address as u32, raw(&b)))))?;
+    n.set("gameRegions", Func::from(|ctx: Ctx<'js>, max: u32| core(&ctx).map(|c| c.game_regions(max).into_iter().map(f64::from).collect::<Vec<_>>())))?;
+    n.set("setClock", Func::from(|ctx: Ctx<'js>, ms: f64| core(&ctx).map(|c| c.set_clock(ms as u64))))?;
+    n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
+    n.set("probe", std::env::var_os("SS_PROBE").is_some())?;
     n.set("unload", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.unload())))?;
     ctx.globals().set("native", n)
 }

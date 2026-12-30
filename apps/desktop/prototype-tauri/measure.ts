@@ -57,6 +57,7 @@ const drive = (port: MessagePort, frames: number, buttons: number) =>
 /** Pulsa A hasta que el personaje se puede mover. Sin partida, no llega: se mide el título. */
 async function enter(port: MessagePort): Promise<boolean> {
   port.postMessage({ t: 'playback', speed: 5, normalSound: true });
+  if (!(await drive(port, 0, 0)).game) return false; // un juego que la app no conoce: Start podría cerrarlo
   for (let i = 0; i < 90; i++) {
     if ((await drive(port, 0, 0)).game?.now.free === true) return true;
     await drive(port, 8, i % 2 ? 1 << 8 : 1 << 3);

@@ -23,13 +23,33 @@ const quickjs = {
     b.onResolve({ filter: /^\.\/libretro$/ }, (a) => (/libretro-desktop.src$/.test(a.resolveDir) ? { path: at('quickjs/libretro.ts') } : null));
   },
 };
+/** Para medir la 3DS sin un juego: un programa libre (.3dsx, con extensión .3ds) pasa por un cartucho desconocido. */
+const homebrew = {
+  name: 'homebrew',
+  setup(b) {
+    b.onLoad({ filter: /systems.3ds.src.index\.ts$/ }, ({ path }) => {
+      const code = readFileSync(path, 'utf8');
+      const changed = code.replace('if (!gameCode) return null;', "if (!gameCode) return { title: 'Programa de prueba', gameCode: 'TEST' };");
+      if (changed === code) throw new Error('Ha cambiado readHeader de la 3DS');
+      return { contents: changed, loader: 'ts' };
+    });
+  },
+};
 for (const d of ['dist-electron', 'dist-web', 'dist-sidecar', 'dist-quickjs']) rmSync(at(d), { recursive: true, force: true });
 await buildApp({ outDir: at('dist-electron') });
+{
+  // Lo mismo que `homebrew`, en el proceso principal de Electron, que también mira la cabecera.
+  const main = at('dist-electron/main.js');
+  const code = readFileSync(main, 'utf8');
+  const changed = code.replace('if (!gameCode) return null;', 'if (!gameCode) return { title: "Programa de prueba", gameCode: "TEST" };');
+  if (changed === code) throw new Error('Ha cambiado readHeader de la 3DS en main.js');
+  writeFileSync(main, changed);
+}
 cpSync(at('dist-electron'), at('dist-web'), { recursive: true });
 await Promise.all([
-  build({ ...node, entryPoints: ['electron-engine.ts'], outfile: at('dist-electron/engine.js') }),
-  build({ ...node, entryPoints: ['sidecar.ts'], outfile: at('dist-sidecar/engine.cjs') }),
-  build({ ...common, platform: 'neutral', format: 'iife', target: 'es2022', mainFields: ['module', 'main'], minify: true, keepNames: true, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs], outfile: at('dist-quickjs/engine.js') }),
+  build({ ...node, entryPoints: ['electron-engine.ts'], plugins: [homebrew], outfile: at('dist-electron/engine.js') }),
+  build({ ...node, entryPoints: ['sidecar.ts'], plugins: [homebrew], outfile: at('dist-sidecar/engine.cjs') }),
+  build({ ...common, platform: 'neutral', format: 'iife', target: 'es2022', mainFields: ['module', 'main'], minify: true, keepNames: true, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs, homebrew], outfile: at('dist-quickjs/engine.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['shim.ts'], outfile: at('dist-web/shim.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['pipe-worker.ts'], outfile: at('dist-web/pipe-worker.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['measure.ts'], outfile: at('dist-web/measure.js') }),

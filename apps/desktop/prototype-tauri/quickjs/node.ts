@@ -34,6 +34,18 @@ export const createHash = () => {
   return { update: (b: Uint8Array) => native.sha1Update(b), digest: () => native.sha1End() };
 };
 export const crc32 = (b: Uint8Array) => native.crc32(b);
-// Solo los usa la partida de la 3DS, que no está en este prototipo.
-const no = () => { throw new Error('Esto no está en el prototipo del motor en Rust'); };
-export { no as closeSync, no as mkdirSync, no as openSync, no as readSync, no as rmSync, no as statSync, no as writeFileSync };
+// La partida de la 3DS (azahar-save.ts) es un archivo suelto y se maneja sin promesas. Aquí un archivo abierto es su ruta.
+export const openSync = (p: string) => p;
+export const closeSync = () => {};
+export const readSync = (p: string, into: Uint8Array, offset: number, length: number, position: number) => {
+  const got = native.readAt(p, position, length);
+  into.set(got, offset);
+  return got.length;
+};
+export const mkdirSync = (p: string) => native.mkdir(p);
+export const rmSync = (p: string) => native.removeDir(p);
+export const writeFileSync = (p: string, b: Uint8Array) => native.write(p, b);
+export const statSync = (p: string) => {
+  const size = native.size(p);
+  return size === undefined ? undefined : { isFile: () => true, size: BigInt(size), mtimeNs: BigInt(Math.round(native.modified(p) * 1e6)) };
+};

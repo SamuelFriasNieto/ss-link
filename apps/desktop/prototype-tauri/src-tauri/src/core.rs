@@ -208,6 +208,21 @@ impl Core {
         self.ram.set((null_mut(), 0));
         self.loaded && !data.is_empty() && call!(self, b"retro_unserialize", fn(*const c_void, usize) -> bool, data.as_ptr().cast(), data.len())
     }
+    // Lo que nuestro Azahar añade a libretro (tools/core/azahar/LEEME.md): la memoria por las direcciones del juego, y la hora.
+    pub fn game_read(&self, address: u32, length: u32) -> Option<Vec<u8>> {
+        let mut out = vec![0u8; length as usize];
+        call!(self, b"sslink_read", fn(u32, *mut u8, u32) -> bool, address, out.as_mut_ptr(), length).then_some(out)
+    }
+    pub fn game_write(&self, address: u32, data: &[u8]) -> bool {
+        call!(self, b"sslink_write", fn(u32, *const u8, u32) -> bool, address, data.as_ptr(), data.len() as u32)
+    }
+    pub fn game_regions(&self, max: u32) -> Vec<u32> {
+        let mut out = vec![0u32; max as usize * 2];
+        let n = call!(self, b"sslink_regions", fn(*mut u32, u32) -> u32, out.as_mut_ptr(), max).min(max);
+        out.truncate(n as usize * 2);
+        out
+    }
+    pub fn set_clock(&self, ms: u64) -> bool { call!(self, b"sslink_set_clock", fn(u64) -> bool, ms) }
     pub fn unload(&mut self) {
         if self.loaded {
             call!(self, b"retro_unload_game", fn(),);

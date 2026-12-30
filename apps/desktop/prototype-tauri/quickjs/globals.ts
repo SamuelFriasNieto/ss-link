@@ -29,6 +29,12 @@ export interface Native {
   writeMemory(id: number, b: Uint8Array, offset: number): boolean;
   serialize(): Uint8Array | undefined;
   unserialize(b: Uint8Array): boolean;
+  gameRead(address: number, length: number): Uint8Array | undefined;
+  gameWrite(address: number, b: Uint8Array): boolean;
+  gameRegions(max: number): number[];
+  setClock(milliseconds: number): boolean;
+  removeDir(path: string): void;
+  probe: boolean;
   unload(): void;
 }
 const root = globalThis as unknown as Record<string, unknown> & { native: Native };
@@ -70,4 +76,14 @@ Object.assign(root, {
   },
 });
 // Lo piden al cargarse módulos del adaptador que aquí no se usan (OpenGL, procesadores).
-root.Buffer = { from: (x: string | number[]) => (typeof x === 'string' ? native.utf8(x) : Uint8Array.from(x)), alloc: (n: number) => new Uint8Array(n) };
+class Bytes extends Uint8Array {
+  toString(encoding?: string, from = 0, to = this.length) {
+    const b = this.subarray(from, to);
+    return encoding === 'latin1' ? String.fromCharCode(...b) : native.text(b);
+  }
+  private get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+  readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
+  readBigUInt64LE(at = 0) { return this.view.getBigUint64(at, true); }
+}
+const bytesFrom = (x: string | number[], encoding?: string) => (typeof x !== 'string' ? Bytes.from(x) : encoding === 'hex' ? Bytes.from(x.match(/../g)!.map((h) => parseInt(h, 16))) : native.utf8(x));
+root.Buffer = { alloc: (n: number) => new Bytes(n), from: bytesFrom };

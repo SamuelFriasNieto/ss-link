@@ -13,7 +13,18 @@ export const readNative = no;
 export const writeNative = no;
 
 export class LibretroCore {
-  readonly func = no;
+  /** Las funciones de nuestro Azahar, por su declaración en C. Las de otros núcleos no están. */
+  readonly func = (declaration: string): ((...a: any[]) => any) => {
+    const name = /(\w+)\(/.exec(declaration)?.[1] ?? '';
+    const own: Record<string, (...a: any[]) => any> = {
+      sslink_read: (address, out) => { const b = native.gameRead(address, out.length); if (b) out.set(b); return !!b; },
+      sslink_write: (address, bytes) => native.gameWrite(address, bytes),
+      sslink_regions: (out, max) => { const all = native.gameRegions(max); out.set(all); return all.length / 2; },
+      sslink_set_clock: (ms) => native.setClock(ms),
+    };
+    return own[name] ?? no;
+  };
+  private frames = 0;
   readonly mapped = [];
   private readonly info: { name: string; version: string; needFullpath: boolean };
   constructor(dll: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks, options: CoreOptions) {
@@ -28,6 +39,7 @@ export class LibretroCore {
     return { fps, sampleRate, width, height };
   }
   runFrame(draw = true): void {
+    if (native.probe && ++this.frames === 300) probe();
     const { input } = this.cb;
     let buttons = 0;
     for (let id = 0; id < 12; id++) buttons |= input(0, 1, 0, id) << id;
@@ -42,4 +54,30 @@ export class LibretroCore {
   serialize(): Uint8Array | null { return native.serialize() ?? null; }
   unserialize(data: Uint8Array): boolean { return native.unserialize(data); }
   unload(): void { native.unload(); }
+}
+
+/** Con SS_PROBE: lo que mira azahar.test.ts de la memoria, la hora y los estados, con el anfitrión de Rust. */
+function probe() {
+  const zones = native.gameRegions(512);
+  const code = zones.indexOf(0x0010_0000);
+  const at = 0x0010_0000 + zones[code + 1] - 16;
+  const last = native.gameRead(at, 16)!;
+  const other = last.map((b) => b ^ 0xff);
+  const same = (a: Uint8Array | undefined, b: Uint8Array) => !!a && a.every((x, i) => x === b[i]);
+  const written = native.gameWrite(at, other) && same(native.gameRead(at, 16), other) && native.gameWrite(at, last) && same(native.gameRead(at, 16), last);
+  const clock = () => {
+    const page = new DataView(native.gameRead(0x1ff8_1000, 0x60)!.buffer);
+    return Number(page.getBigUint64(page.getUint32(0, true) % 2 ? 0x40 : 0x20, true)) - (Date.UTC(2000, 0, 1) - Date.UTC(1900, 0, 1));
+  };
+  const time = Date.UTC(2026, 11, 26, 22, 30) - Date.UTC(2000, 0, 1);
+  const clockSet = native.setClock(time) && clock() === time;
+  let t = native.now();
+  const state = native.serialize();
+  const saveMs = native.now() - t;
+  t = native.now();
+  const back = !!state && native.unserialize(state);
+  const loadMs = native.now() - t;
+  t = native.now();
+  for (let i = 0; i < 20000; i++) native.gameRead(at, 16);
+  native.log('PRUEBA 3DS ' + JSON.stringify({ zonas: zones.length / 2, nadaEnCero: native.gameRead(0, 16) === undefined, escribe: written, hora: clockSet, estadoMB: state && state.length / 1e6, vuelve: back, saveMs, loadMs, lecturaUs: (native.now() - t) / 20 }));
 }
