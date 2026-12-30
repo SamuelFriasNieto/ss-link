@@ -249,7 +249,7 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
       const ours = f.characters.filter(isOurs);
       wardrobe.look(f, commands ?? null, frame);
       // Al juego no se le toca nada hasta que hay a quién enseñar, o alguien que quitar.
-      const needed = wanted.size > 0 || ours.length > 0 || !wardrobe.empty;
+      const needed = wanted.size > 0 || ours.length > 0 || !wardrobe.empty || !wardrobe.done;
       if (needed && commands === undefined) commands = MapCommands.find(memory, region, { site: version.loopSite, to: version.loopStep, block: given.block });
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];

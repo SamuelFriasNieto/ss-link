@@ -149,8 +149,8 @@ export const program = {
     models: { boy: 147, girl: 148 },
     /** Y vestido: los del jugador, que se montan por piezas con el conjunto que se diga (`wardrobe.ts`). */
     dressed: { boy: 2, girl: 1 },
-    /** El primer montón de memoria del juego, los dos de los que salen los modelos y lo que tiene que quedar libre para uno más. */
-    heaps: { root: 0x1400_0038, needs: { 0x14b: 0x34000, 0x14c: 0x24000 } as Record<number, number> },
+    /** El primer montón de memoria del juego, los tres de los que salen los modelos y lo que tiene que quedar libre para uno más. */
+    heaps: { root: 0x1400_0038, needs: { 0x14b: 0x34000, 0x14c: 0x24000, 0x5d: 0x50000 } as Record<number, number> },
     /** Huecos que se le dejan siempre al juego: al entrar en una zona crea a los suyos, y sin sitio se para. */
     spare: 6,
   },

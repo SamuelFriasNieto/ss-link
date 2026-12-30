@@ -50,8 +50,8 @@ const DRESSING = {
 const [SYSTEM, GENERAL, GRAPHICS] = [0x0828_0000, 0x0821_b000, 0x0821_b100];
 const [LOADER_AT, LOADER, LOADS, LOAD, BODIES] = [0x0053_9000, 0x084c_0000, 0x084c_1000, 0x084c_2000, 0x084c_4000];
 const [DRESS_SLOTS, SHEET, BODY] = [20, 12, 0x40];
-/** Lo que gasta cada cosa, en los dos montones: cargar un conjunto y crear a quien lo lleva; la primera chica, más. */
-const COST = { load: [10_000, 280_000], create: [45_000, 200_000], firstGirl: 700_000 };
+/** Lo que gasta cada cosa, en los dos montones: cargar un conjunto y crear a quien lo lleva; el primero con el modelo que no es el del jugador, más. */
+const COST = { load: [10_000, 280_000], create: [45_000, 200_000], firstOfModel: 700_000, plainModel: 250_000 };
 
 export interface FakeCharacter {
   at: number;
@@ -102,12 +102,25 @@ export class FakeMap extends FakeGame {
   private readonly removedAt = new Map<string, number>();
   private readonly loading = new Map<number, number>();
   private ticks = 0;
+  /** Lo que tarda en devolver la memoria de uno que se quita, y cuándo toca cada una. */
+  slowMemory = 0;
+  private returning: number[] = [];
+  private hole = 0;
+  /** Los modelos que ha cargado para los amigos: se los queda mientras dure el mapa. */
+  private readonly models = new Set<number>();
 
   protected readonly calls = new Map<number, (r: Uint32Array) => number | void>([
     [version.loopStep, () => 0],
     [FUNCTIONS.reserve[0], ([, at, , size]) => (this.put(at, new Uint8Array(size)), 0)],
     [FUNCTIONS.spawn[0], ([manager, header, zone, outfit]) => (manager === MANAGER ? this.spawn(header, zone, outfit) : 0)],
-    [FUNCTIONS.remove[0], ([at]) => (this.removedAt.set(this.outfitAt(at + 0x998), this.ticks), this.w32(at + 4, 0))],
+    [
+      FUNCTIONS.remove[0],
+      ([at]) => (
+        this.r32(at + 0x998 + 8) && this.returning.push(this.ticks + this.slowMemory),
+        this.removedAt.set(this.outfitAt(at + 0x998), this.ticks),
+        this.w32(at + 4, 0)
+      ),
+    ],
     [FUNCTIONS.place[0], ([at, from]) => (this.placed++, this.put(at + 0xe8, this.bytes(from, 0x2c)))],
     [FUNCTIONS.tread[0], ([at]) => void this.grounds.set(at, this.tileOf(at))],
     [FUNCTIONS.heal[0], ([team]) => void this.healed.push(team)],
@@ -179,6 +192,7 @@ export class FakeMap extends FakeGame {
       this.w32(at + 4, 3);
       this.w32(at + 0x0c, (place.map << 16) | (i ? i : 0xff));
       this.w16(at + 0x10, i ? 30 : 2);
+      this.w32(at + 0x97c, MODEL);
     }
     this.place(place);
     this.w32(SNAPSHOT + 0x14, CONTROLLER);
@@ -285,7 +299,22 @@ export class FakeMap extends FakeGame {
     heap(HEAP + 0x300, 0x5d, 0, 0, this.room[1]);
     heap(GENERAL + 0x38, 0x5a, 0, 0, this.room[0]);
   }
+  /** Además del trozo grande, otro en cada montón de la ropa. */
+  holes(general: number, graphics: number) {
+    this.hole = general;
+    for (const [at, size] of [
+      [GENERAL + 0x38, general],
+      [HEAP + 0x300, graphics],
+    ]) {
+      this.w32(at + 0x6c, at + 0x70);
+      [0x4652, size, 0, 0].forEach((v, i) => this.w32(at + 0x70 + i * 4, v));
+    }
+  }
   private spend([general, graphics]: readonly number[]) {
+    // Las piezas van primero a los huecos.
+    const inHole = Math.min(Math.max(general, 0), this.hole);
+    if (inHole) this.w32(GENERAL + 0x38 + 0x74, (this.hole -= inHole));
+    general -= inHole;
     this.room = [this.room[0] - general, this.room[1] - graphics];
     if (Math.min(...this.room) < 0) throw new Error('el juego se para: no queda memoria');
     this.w32(GENERAL + 0x38 + 0x64, this.room[0]);
@@ -303,6 +332,9 @@ export class FakeMap extends FakeGame {
 
   /** El juego suelta toda la ropa, con lo que gastaba, y vuelve a cargar la del jugador. */
   closet() {
+    this.returning = [];
+    this.hole = 0;
+    this.models.clear();
     this.spend([this.room[0] - this.all[0], this.room[1] - this.all[1]]);
     this.put(SYSTEM + 0x1df8, new Uint8Array(DRESS_SLOTS * 16));
     this.put(LOADS, new Uint8Array(4 + DRESS_SLOTS * 4));
@@ -365,6 +397,7 @@ export class FakeMap extends FakeGame {
   /** Las cargas avanzan: la vuelta siguiente a pedirlas ya no son nuevas. */
   private dressTick() {
     this.ticks++;
+    for (; this.returning[0] <= this.ticks; this.returning.shift()) this.spend(COST.create.map((n) => -n));
     for (const at of this.loadList) {
       if (this.bytes(at, 1)[0] !== 1) continue;
       if (this.bytes(at + 0x17, 1)[0] === 0 && this.r32(at + 0x10) !== 1) throw new Error('las chicas saldrían sin pelo');
@@ -434,12 +467,17 @@ export class FakeMap extends FakeGame {
     this.w16(slot + 0x10, this.r16(header + 2));
     this.w16(slot + 0x8fe, this.r16(header + 0x0c));
     this.w32(slot + 0x97c, MODEL);
+    const model = this.r16(header + 2);
+    if (!outfit && !this.models.has(model)) {
+      this.models.add(model);
+      this.spend([0, COST.plainModel]);
+    }
     if (outfit) {
       const at = this.slotOf(outfit);
       if (!at || this.r16(at) !== 0x300) throw new Error('no se dibujaría: su ropa no está cargada');
-      const girl = this.bytes(outfit + 1, 1)[0] === 0;
-      const first = girl && !this.characters.some((c) => c.model === 1 && c.at !== slot);
-      this.spend([COST.create[0], COST.create[1] + (first ? COST.firstGirl : 0)]);
+      const first = model !== this.r16(POOL + 0x10) && !this.models.has(model);
+      this.models.add(model);
+      this.spend([COST.create[0], COST.create[1] + (first ? COST.firstOfModel : 0)]);
       this.put(slot + 0x998, this.bytes(outfit, SHEET));
       this.w32(slot + 0x998 + 8, slot + 0x9a4);
       this.put(slot + 0x9a4, this.bytes(this.r32(outfit + 8), BODY));

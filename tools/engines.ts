@@ -32,6 +32,7 @@ export {
   expShareItemXY,
   fillTeamXY,
   friendsInXY,
+  outfitRoomXY,
   moneyXY,
   type Moment,
   onlyHordesXY,

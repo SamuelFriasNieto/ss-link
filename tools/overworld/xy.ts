@@ -35,7 +35,7 @@ export async function countXY(rom: string, sav: string): Promise<void> {
 }
 
 /** Abre esa partida en otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005). */
-function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> {
+export function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> {
   const copy = join(dir, 'guardada.main');
   writeFileSync(copy, saved);
   const args = [...process.execArgv, join(__dirname, 'cli.ts'), COUNT_ONLY, rom, copy];

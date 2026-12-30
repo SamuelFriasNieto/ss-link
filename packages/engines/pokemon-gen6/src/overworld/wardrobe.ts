@@ -2,7 +2,7 @@
 // personajes los crea y los quita `overworld.ts`. Casi todo se lee del juego en cada fotograma: un estado guardado puede
 // traer cualquier cosa.
 import type { Actor } from '@ss-link/family-pokemon';
-import { largestFree, moduleSegment } from '@ss-link/system-3ds';
+import { freeBlocks, moduleSegment } from '@ss-link/system-3ds';
 import { program } from '../game';
 import { bytes, follow, type Game, modules } from '../readers';
 import type { MapCommands } from './commands';
@@ -12,10 +12,23 @@ import { lookOf, type Outfit, outfitBytes, outfitOf, readOutfit } from './outfit
 const { slots: SLOTS, loader: LOADER, outfit: OUTFIT, heaps: HEAPS, general: GENERAL, graphics: GRAPHICS } = program.dress;
 const KB = 1024;
 /**
- * Lo que gasta como mucho cada conjunto, contando a quien lo lleva, y lo que tiene que quedar después, medido en el juego (#581).
- * Con menos de 535 KB en el montón general, el juego se para al pasar andando a otra zona. La primera chica gasta de más.
+ * Lo que gasta como mucho cada conjunto, contando a quien lo lleva (`worn`: solo crearle, con la ropa ya cargada), y lo que
+ * tiene que quedar después en un solo trozo, medido en el juego (#581 y #582). Con menos de 535 KB en el montón general, el
+ * juego se para al pasar andando a otra zona. En el de los gráficos se ha visto ir bien con 380 KB.
  */
-const NEEDS = { general: { each: 60 * KB, spare: 540 * KB }, graphics: { each: 500 * KB, firstGirl: 850 * KB, spare: 512 * KB } };
+const NEEDS = { general: { each: 60 * KB, worn: 48 * KB, spare: 540 * KB }, graphics: { each: 500 * KB, worn: 200 * KB, spare: 380 * KB } };
+/**
+ * Lo que gasta el modelo de los vestidos que no es el del jugador (medido con el de la chica) y cada uno de los que van sin
+ * vestir: un solo trozo, la primera vez, que el juego se queda mientras dure el mapa. A los segundos se les guarda sitio
+ * siempre: quien no quepa vestido tiene que caber sin vestir, y si no hay sitio el juego se para.
+ */
+const [BODY_MODEL, PLAIN_MODEL] = [850 * KB, 250 * KB];
+/**
+ * La ropa son piezas pequeñas (de 9 KB como mucho en el montón general y de 55 KB en el otro), y van primero a los huecos que
+ * haya entre lo demás. Solo se cuenta con los huecos más grandes que cualquier pieza, y no con todo lo que miden.
+ */
+const HOLE = { general: 16 * KB, graphics: 64 * KB };
+const OF_HOLE = 0.75;
 /** Huecos de ropa que se le dejan al juego: el jugador usa uno, y otro más al cambiarse. */
 const SPARE_SLOTS = 2;
 /** Lo que se espera a que empiece a cargar uno pedido, cuántas veces se pide y lo que se espera a que esté. */
@@ -39,6 +52,9 @@ export class Wardrobe {
   private readonly wornAt = new Map<Outfit, number>();
   /** Los amigos que no se han podido vestir, y con qué ropa: hasta que cambien de ropa o el mapa se vuelva a cargar. */
   private readonly plain = new Map<number, string>();
+  /** Los modelos que el juego tiene cargados, y con qué sistema se sabe: tras una puerta es otro. */
+  private readonly models = new Set<number>();
+  private system = 0;
   private functions: ReturnType<MapCommands['findInField']> | undefined;
   private frame = 0;
 
@@ -46,7 +62,7 @@ export class Wardrobe {
 
   /** Ya no hay mapa: al volver, el juego ha soltado toda la ropa. */
   forget(): void {
-    for (const known of [this.rack, this.asked, this.wornAt, this.plain]) known.clear();
+    for (const known of [this.rack, this.asked, this.wornAt, this.plain, this.models]) known.clear();
     this.converting = null;
   }
 
@@ -68,6 +84,10 @@ export class Wardrobe {
       }
     }
     for (const { worn } of f.characters) if (worn) this.wornAt.set(worn, frame);
+    if (f.system !== this.system) this.models.clear();
+    this.system = f.system;
+    for (const [outfit, asked] of this.asked) if (this.isLoaded(outfit)) asked.times = 0;
+    for (const { model, bare } of f.characters) if (!bare) this.models.add(model);
     if (this.rack.size > 0 && commands?.loader) this.giveBack(commands.loader);
   }
 
@@ -101,15 +121,20 @@ export class Wardrobe {
     // Uno que ya está cargado solo compite con lo que se esté cargando: a los otros se les mira cuando les toca.
     const others = [...this.asked.keys()].filter((o) => o !== outfit && !drawn.has(o) && !this.isStuck(o) && !(this.isLoaded(outfit) && this.isLoaded(o)));
     const pending = [outfit, ...others];
-    const girl = (o: Outfit | null) => o !== null && lookOf(o) === 'girl';
-    const firstGirl = pending.some(girl) && ![...drawn].some(girl);
+    const cost = this.isLoaded(outfit) ? 'worn' : 'each';
+    const spent = (of: { each: number; worn: number }) => of[cost] + of.each * others.length;
+    const { dressed, models } = program.map;
+    const bodies = new Set(pending.map((o) => dressed[lookOf(o)]).filter((model) => !this.models.has(model))).size * BODY_MODEL;
+    const plain = Object.values(models).filter((model) => !this.models.has(model)).length * PLAIN_MODEL;
     const heap = follow(this.game, f.system + HEAPS.general);
-    const general = heap && largestFree(memory, region, heap + GENERAL.from, GENERAL.id);
-    const graphics = largestFree(memory, region, program.map.heaps.root, GRAPHICS);
+    const general = heap ? freeBlocks(memory, region, heap + GENERAL.from, GENERAL.id) : null;
+    const graphics = freeBlocks(memory, region, program.map.heaps.root, GRAPHICS);
     const fits =
-      (general ?? 0) >= NEEDS.general.spare + NEEDS.general.each * pending.length &&
-      (graphics ?? 0) >= NEEDS.graphics.spare + NEEDS.graphics.each * pending.length + (firstGirl ? NEEDS.graphics.firstGirl : 0);
-    return fits ? 'yes' : others.length > 0 || [...this.rack.values()].includes('dropping') ? 'later' : 'no';
+      left(general, spent(NEEDS.general), HOLE.general) >= NEEDS.general.spare &&
+      left(graphics, spent(NEEDS.graphics), HOLE.graphics) - bodies - plain >= NEEDS.graphics.spare;
+    // La memoria de los que se acaban de ir tarda un poco en volver.
+    const leaving = [...this.wornAt.values()].some((at) => at !== this.frame && this.frame - at < AFTER_REMOVING);
+    return fits ? 'yes' : leaving || others.length > 0 || [...this.rack.values()].includes('dropping') ? 'later' : 'no';
   }
   /** Se pidió hace mucho y no está: no se cuenta más con él. */
   private isStuck = (outfit: Outfit) => !this.isLoaded(outfit) && this.frame - (this.asked.get(outfit)?.at ?? this.frame) > LOAD_FRAMES;
@@ -190,6 +215,13 @@ export class Wardrobe {
       this.game.memory.write(this.game.region, one + LOAD.place, new Uint8Array(4).fill(0xff));
     }
   }
+}
+
+/** Lo que quedará en el trozo más grande de un montón después de gastar eso en piezas pequeñas. */
+function left(blocks: readonly number[] | null, spent: number, hole: number): number {
+  const [largest = 0, ...rest] = [...(blocks ?? [])].sort((a, b) => b - a);
+  const holes = rest.filter((size) => size >= hole).reduce((sum, size) => sum + size, 0);
+  return largest - Math.max(0, spent - holes * OF_HOLE);
 }
 
 const keyOf = ({ look, outfit }: Actor) => `${look}:${outfit}`;
