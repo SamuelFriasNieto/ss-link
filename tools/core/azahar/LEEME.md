@@ -12,6 +12,7 @@ cambios:
 | `patches/04-game-memory.patch` | `sslink_read`, `sslink_write` y `sslink_regions`: la memoria del juego por direcciones virtuales |
 | `patches/05-clock.patch` | `sslink_set_clock`: la hora de la consola |
 | `patches/06-unseen-frames.patch` | No trae de la tarjeta gráfica las imágenes que la app no va a enseñar (`GET_AUDIO_VIDEO_ENABLE` sin vídeo). El juego avanza igual |
+| `patches/07-marked-roms.patch` | Abre las copias descifradas que siguen diciendo que están cifradas, las mismas que acepta `system-3ds` |
 | `build.sh` | Lo compila (MSYS2 MINGW64) y lo empaqueta con su licencia, los parches y `FUENTES.txt` |
 
 Para usarlo, la opción `citra_graphics_api` tiene que ser `Vulkan`. Con OpenGL hace falta una ventana oculta y, en tarjetas
