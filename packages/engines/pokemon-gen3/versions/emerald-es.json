@@ -17,6 +17,14 @@
   "battlerPositions": "0x02024076",
   "battlers": "0x02024084",
   "opponents": "0x02038BCA",
+  "objects": "0x02037350",
+  "avatar": "0x02037590",
+  "sprites": "0x02020630",
+  "controlsLocked": "0x03000F2C",
+  "fade": "0x02037FD4",
+  "spriteOffset": "0x02021BBC",
+  "palettes": "0x02037714",
+  "effectArguments": "0x02038C08",
   "usedAt": {
     "party": "0x013FF8",
     "partyCount": "0x017D40",
@@ -29,13 +37,38 @@
     "battlerSlots": "0x0328E0",
     "battlerPositions": "0x032750",
     "battlers": "0x033CF0",
-    "opponents": "0x01AB60"
+    "opponents": "0x01AB60",
+    "objects": "0x019B2C",
+    "avatar": "0x017974",
+    "sprites": "0x006A08",
+    "controlsLocked": "0x098E70",
+    "fade": "0x014908",
+    "spriteOffset": "0x0069B8",
+    "palettes": "0x030434",
+    "effectArguments": "0x08B540"
   },
   "namedAt": {
     "trainers": "0x03587C",
     "learnsets": "0x06930C",
     "moveInfo": "0x1C3B1C",
     "maps": "0x084AB8",
-    "places": "0x12375C"
+    "places": "0x12375C",
+    "graphics": "0x08E6EC",
+    "objectPalettes": "0x08E9BC"
+  },
+  "functions": {
+    "fieldRoutine": "0x08085E18",
+    "fieldScreen": "0x08085E70",
+    "fieldStep": "0x08085DC0",
+    "saveObjects": "0x08076E18",
+    "collides": "0x08092E34",
+    "freeObject": "0x0808D824",
+    "objectAt": "0x0808EC8C",
+    "spawn": "0x0808DC58",
+    "remove": "0x0808D8C4",
+    "tintPalette": "0x080ABE2C",
+    "surfMount": "0x081551D8",
+    "updateSurfMount": "0x081552FC",
+    "destroySprite": "0x080070E8"
   }
 }

@@ -116,6 +116,7 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
         else if ((w & 0xff87) === 0x4780) next = call(r[(w >> 3) & 15], pc + 2);
         else if (w === 0x4770) next = (r[LR] & ~1) >>> 0; // bx lr
         else if ((w & 0xff87) === 0x4700) next = jump(r[(w >> 3) & 15]);
+        else if ((w & 0xff00) === 0x4600 && w !== 0x46c0) r[(w & 7) | ((w >> 4) & 8)] = r[(w >> 3) & 15]; // mov, también con los registros altos
         else if (w !== 0x46c0) throw unknown();
         break;
       case 0x5: { // con el desplazamiento en un registro

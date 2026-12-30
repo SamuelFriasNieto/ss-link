@@ -12,7 +12,7 @@ const BLOCK2 = 0x0202_4a9c;
 const PARTY_BYTES = 100;
 
 export class FakeGame {
-  private readonly zones = ZONES.map(({ base, size }) => ({ base, data: new Uint8Array(size) }));
+  protected readonly zones = ZONES.map(({ base, size }) => ({ base, data: new Uint8Array(size) }));
   readonly memory: Memory;
 
   constructor(readonly version: GameVersion = loadVersions()[0]) {
@@ -25,8 +25,14 @@ export class FakeGame {
         const at = part.address - zone.base;
         return new MemoryView({ name: region.name, base: part.address, size: part.length }, zone.data.slice(at, at + part.length));
       },
-      write: () => { throw new Error('Este motor solo lee'); },
-      writeCode: () => { throw new Error('Este motor solo lee'); },
+      write: (_name, address, bytes) => {
+        this.set(address, bytes);
+        return true;
+      },
+      writeCode: (_name, pieces) => {
+        pieces.forEach((p) => this.set(p.address, p.bytes));
+        return true;
+      },
       checkpoint: () => null,
     };
   }
@@ -114,7 +120,7 @@ export const romInfo = (version: GameVersion, change: Partial<RomInfo> = {}): Ro
 
 /** Una ROM de ese código, con el programa de la versión o con `moved` en otra dirección. */
 export function fakeRom(version: GameVersion, moved?: Address) {
-  const rom = new Uint8Array(0x7_0000);
+  const rom = new Uint8Array(0x10_0000);
   const dv = new DataView(rom.buffer);
   rom.set([...'POKEMON EMER' + version.gameCode].map((c) => c.charCodeAt(0)), 0xa0);
   rom[0xb2] = 0x96;

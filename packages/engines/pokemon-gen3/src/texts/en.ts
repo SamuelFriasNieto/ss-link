@@ -10,4 +10,5 @@ export const en: Texts = {
   noBattle: 'There is no battle',
   unknownBattle: "This kind of battle can't be read",
   notYet: "This isn't supported in Pokémon Emerald yet",
+  unknownProgram: "This version's program isn't recognized: friends aren't shown on the map",
 };

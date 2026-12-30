@@ -9,6 +9,7 @@ export interface Texts {
   noBattle: string;
   unknownBattle: string;
   notYet: string;
+  unknownProgram: string;
 }
 
 export const es: Texts = {
@@ -21,4 +22,5 @@ export const es: Texts = {
   noBattle: 'No hay combate',
   unknownBattle: 'Esta clase de combate no se sabe leer',
   notYet: 'Todavía no se puede en Pokémon Esmeralda',
+  unknownProgram: 'No se reconoce el programa de esta versión: aquí no se ven los amigos en el mapa',
 };

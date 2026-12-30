@@ -8,6 +8,8 @@ export const games: readonly EngineGame[] = [
 /** Cómo son por dentro las estructuras del programa. Dónde empiezan, en `versions/*.json`. */
 export const program = {
   world: 'emerald',
+  /** En `main`: la rutina que dibuja la pantalla de ahora. */
+  screen: 0x04,
   /** En `main`: la rutina de cada VBlank. Es nula mientras el juego cambia de sitio los bloques de la partida, y en algunas cargas. */
   vblank: 0x0c,
   /** En `main`: si se está en un combate. Lo demás del combate sigue en la memoria al acabar. */
