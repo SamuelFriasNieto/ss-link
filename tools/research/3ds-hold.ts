@@ -13,6 +13,7 @@
 //   to:x,y              anda en línea recta, primero a lo ancho y después a lo alto; toy:x,y, al revés
 //   fight:TECLA         la pulsa cada `gap` hasta que acaba el combate; dice en qué fotograma sube de nivel y en cuál acaba
 //   door:mapa           las puertas de aquí llevan a ese mapa                          map:mapa,tecla  mantiene la tecla hasta cambiar a otro mapa
+//   quit                cierra el juego (los nombres de las órdenes son solo eso, nombres: nunca salen de <salida>)
 import { openEmulator } from '@ss-link/adapter-libretro-desktop';
 import { EMULATOR, identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
 import { BATTLE, PARTY, POSITION } from '@ss-link/family-pokemon';
@@ -21,7 +22,7 @@ import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import { SoundSpeed } from '../../apps/desktop/src/engine/sound-speed';
@@ -109,6 +110,7 @@ async function main() {
   const obey = async (order: string): Promise<string> => {
     const [what, rest = ''] = order.split(/:(.*)/s);
     const n = Number(rest || 1);
+    if (['shot', 'state', 'load', 'main', 'rec', 'film'].includes(what) && basename(rest) !== rest) return `nombre no válido: ${rest}`;
     if (what === 'wait') await run(n);
     else if (what === 'gap') gap = n;
     else if (what === 'slow') slow(n);
@@ -135,6 +137,8 @@ async function main() {
     } else if (what === 'now') [now3ds, squeeze] = [Number(rest), new SoundSpeed()];
     else if (what === 'film') {
       const [as, speed] = rest.split(',');
+      // Si falta ffmpeg, que falle aquí y no a mitad de la grabación, que se llevaría por delante el juego abierto.
+      execFileSync('ffmpeg', ['-version']);
       // Dos fotogramas del jugador por imagen: 30 por segundo.
       every = Math.round(Number(speed) * 2);
       emu.runFrame(true);
@@ -224,6 +228,8 @@ async function main() {
 
   let busy = Promise.resolve();
   const server = createServer((req, res) => {
+    // Un navegador siempre dice de qué página viene; curl, no. Así una web abierta no puede dar órdenes.
+    if (req.headers.origin) return void res.writeHead(403).end();
     let body = '';
     req.on('data', (d) => (body += d));
     req.on('end', () => {

@@ -111,7 +111,7 @@ curl -s --data "state:aqui rec:a-1x wait:718 stop load:aqui slow:3 rec:a-3x wait
 
 **Con el parche:**
 
-1. Con el parche en su carpeta, `tools/core/azahar/build.sh`, y el núcleo a `cores/`.
+1. Copia `3ds-sonido.patch` a `tools/core/azahar/patches/`, ejecuta `tools/core/azahar/build.sh`, y deja el núcleo en `cores/`.
 2. Desde `tools/`: `tsx research/3ds-sound.ts <rom> <copia de main> <salida> <mapa|menu|combate|cambio> <velocidad> <freno>`.
    Para `menu` y `combate`, la copia tiene que estar al sur de la Ruta 3; `3ds-walk.ts` la hace, con los pasos que dice su cabecera.
 3. `3ds-sound-compare.ts` compara músicas largas. Para melodías cortas, `3ds-sound-wave.ts`: el otro se deja engañar por los silencios.

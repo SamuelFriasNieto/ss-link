@@ -1,22 +1,23 @@
 // Investigación (#505): graba el sonido de Pokémon X con el juego a una velocidad y el sonido frenado otro tanto, y cuenta
 // los fotogramas que tarda. Uso (desde tools/): tsx research/3ds-sound.ts <rom> <copia de main> <salida> <mapa|menu|combate|cambio> <velocidad> <freno> [segundos]
+// Con un freno distinto de 1 hace falta el núcleo compilado con docs/research/3ds-sonido.patch; sin compilar, 3ds-hold.ts.
 // La velocidad solo decide cuántos fotogramas del juego caben en un segundo de los del jugador.
 import { isUnavailable } from '@ss-link/core';
 import { BATTLE } from '@ss-link/family-pokemon';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { editTeamXY } from '../engines';
 import { inputState } from '../headless/input';
 import { SoundSpeed } from '../../apps/desktop/src/engine/sound-speed';
 import { closeGame, play } from '../n3ds/play';
+import { RATE, wav } from './3ds-wav';
 
 const [romPath, savPath, outDir, what, speedText, slowText, secondsText] = process.argv.slice(2);
 const [speed, slow, seconds] = [Number(speedText), Number(slowText), Number(secondsText ?? 12)];
 const FPS = 59.83;
 /** Fotogramas entre pulsaciones. */
 const GAP = Number(process.env.GAP ?? 14);
-const RATE = 32728;
 const SURF = 57;
 const name = `${what}-${speed}x-freno${slow}`;
 
@@ -26,24 +27,6 @@ function slowDown(by: number, always = false): void {
   const koffi = createRequire(resolve(__dirname, '../../packages/adapters/libretro-desktop/package.json'))('koffi');
   const set = koffi.load(resolve(__dirname, '../../cores/azahar_libretro.dll')).func('bool sslink_set_sound_slowdown(double slowdown)');
   if (!set(by)) throw new Error('el núcleo no acepta ese freno');
-}
-
-function wav(file: string, parts: Int16Array[], rate: number): void {
-  const body = Buffer.concat(parts.map((p) => Buffer.from(p.buffer, p.byteOffset, p.byteLength)));
-  const head = Buffer.alloc(44);
-  head.write('RIFF', 0);
-  head.writeUInt32LE(36 + body.length, 4);
-  head.write('WAVEfmt ', 8);
-  head.writeUInt32LE(16, 16);
-  head.writeUInt16LE(1, 20);
-  head.writeUInt16LE(2, 22);
-  head.writeUInt32LE(rate, 24);
-  head.writeUInt32LE(rate * 4, 28);
-  head.writeUInt16LE(4, 32);
-  head.writeUInt16LE(16, 34);
-  head.write('data', 36);
-  head.writeUInt32LE(body.length, 40);
-  writeFileSync(file, Buffer.concat([head, body]));
 }
 
 async function main(): Promise<void> {
