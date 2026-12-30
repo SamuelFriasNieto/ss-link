@@ -1,8 +1,9 @@
 // PROTOTIPO (#544). La misma ventana y el mismo motor en Electron y en Tauri, por turnos, con la misma ROM y sin partida.
 // Con SS_SAV, una copia de esa partida para cada vuelta.
+// SS_ELECTRON_ARGS: opciones de más para Electron (--no-sandbox en un Linux que no le deja aislar sus procesos).
 // Uso: node bench.mjs <rom> <núcleos> <bun.exe> <carpeta temporal> [vueltas]
 import { execFile, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +15,7 @@ const [rom, cores, bun, temp, rounds = '5'] = process.argv.slice(2);
 const only = process.env.ONLY?.split(';');
 const run = promisify(execFile);
 const electron = createRequire(new URL('../package.json', import.meta.url))('electron');
-const tauri = join(here, 'src-tauri/target/release/ss-link-prototype.exe');
+const tauri = join(here, 'src-tauri/target/release/ss-link-prototype' + (process.platform === 'win32' ? '.exe' : ''));
 /** Una ventana tapada por otra se duerme: aquí no, o la vuelta no mediría nada. */
 const NO_OCCLUSION = 'CalculateNativeWinOcclusion';
 const engine = join(here, 'dist-sidecar/engine.cjs');
@@ -22,14 +23,42 @@ const variants = {
   rust: (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores }],
   'rust aparte': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: 'split' }],
   'rust sin comprimir': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_RAW: '1' }],
-  electron: (data) => [electron, [join(here, 'dist-electron'), `--rom=${rom}`, `--data-dir=${data}`, `--disable-features=${NO_OCCLUSION}`], {}],
+  electron: (data) => [electron, [join(here, 'dist-electron'), `--rom=${rom}`, `--data-dir=${data}`, `--disable-features=${NO_OCCLUSION}`, ...(process.env.SS_ELECTRON_ARGS?.split(' ') ?? [])], {}],
   'tauri+bun': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: `${bun}|${engine}` }],
   'tauri+bun, sin worker': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: `${bun}|${engine}`, SS_WORKER: '0' }],
   'tauri+node': (data) => [tauri, [], { SS_ROM: rom, SS_DATA: data, SS_CORES: cores, SS_ENGINE: `${process.execPath}|${engine}` }],
 };
 
-/** CPU (s) y memoria privada (MB) de un proceso y todos sus hijos, y la carga del PC. */
+/** Los procesos de Linux, de /proc. `started` distingue un PID reutilizado. */
+function linuxProcesses() {
+  return readdirSync('/proc').filter((d) => /^\d+$/.test(d)).flatMap((pid) => {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const v = stat.slice(stat.lastIndexOf(')') + 2).split(' '); // el nombre puede llevar espacios y paréntesis
+      return [{ pid: Number(pid), parent: Number(v[1]), name: stat.slice(stat.indexOf('(') + 1, stat.lastIndexOf(')')), ticks: Number(v[11]) + Number(v[12]), started: v[19] }];
+    } catch { return []; } // ha acabado mientras se miraba
+  });
+}
+function linuxTree(root) {
+  const all = linuxProcesses();
+  const mine = new Set([root]);
+  for (let before = 0; before !== mine.size; ) {
+    before = mine.size;
+    for (const p of all) if (mine.has(p.parent)) mine.add(p.pid);
+  }
+  return all.filter((p) => mine.has(p.pid));
+}
+/** PSS (MB): lo compartido se reparte entre quienes lo usan, y así Electron y WebKit se cuentan igual. */
+const pss = (pid) => Number(/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))[1]) / 1024;
+
+/** CPU (s) y memoria (MB; privada en Windows, PSS en Linux) de un proceso y todos sus hijos. */
 async function tree(root) {
+  if (process.platform === 'linux') {
+    const own = linuxTree(root);
+    const at = performance.now();
+    const each = own.map((p) => ({ ...p, mb: pss(p.pid) }));
+    return { at, cpu: own.reduce((n, p) => n + p.ticks, 0) / 100, mb: each.reduce((n, p) => n + p.mb, 0), processes: each.map((p) => `${p.name} ${Math.round(p.mb)}`) };
+  }
   const { stdout } = await run('powershell', ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,KernelModeTime,UserModeTime,PrivatePageCount | ConvertTo-Json -Compress'], { maxBuffer: 1 << 26 });
   const all = JSON.parse(stdout);
   const mine = new Set([root]);
@@ -42,7 +71,7 @@ async function tree(root) {
 }
 
 /** Una compilación de otro proyecto a la vez estropea la medida: se espera a que acabe, y la vuelta en la que aparece se repite. */
-const building = async () => /rustc\.exe/i.test((await run('tasklist', ['/FI', 'IMAGENAME eq rustc.exe', '/NH'])).stdout);
+const building = async () => process.platform === 'linux' ? linuxProcesses().some((p) => p.name === 'rustc') : /rustc\.exe/i.test((await run('tasklist', ['/FI', 'IMAGENAME eq rustc.exe', '/NH'])).stdout);
 async function quiet() {
   for (let calm = 0, i = 0; calm < 3; i++) {
     if (i > 240) throw new Error('El PC no para de compilar');
@@ -82,7 +111,13 @@ async function once(name, round) {
   }).finally(async () => {
     child.removeAllListeners('exit');
     const gone = new Promise((r) => child.once('exit', r));
-    if (child.exitCode === null) {
+    if (process.platform === 'linux') {
+      const own = linuxTree(child.pid);
+      child.kill('SIGTERM');
+      await Promise.race([gone, new Promise((r) => setTimeout(r, 6000))]);
+      const left = linuxProcesses().filter((p) => own.some((o) => o.pid === p.pid && o.started === p.started));
+      for (const p of left) try { process.kill(p.pid, 'SIGKILL'); } catch { /* ya ha acabado */ }
+    } else if (child.exitCode === null) {
       await run('taskkill', ['/PID', String(child.pid)]).catch(() => {});
       await Promise.race([gone, new Promise((r) => setTimeout(r, 6000))]);
       if (child.exitCode === null) await run('taskkill', ['/PID', String(child.pid), '/T', '/F']).catch(() => {});
