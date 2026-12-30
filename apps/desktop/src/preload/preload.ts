@@ -18,7 +18,7 @@ export interface RomRow {
 
 export interface LibraryApi {
   cover(id: string): Promise<Uint8Array | null>;
-  catalog(): Promise<{ games: { id: string; name: string }[]; entries: RomRow[] }>;
+  catalog(): Promise<{ games: { id: string; name: string; system: string }[]; entries: RomRow[] }>;
   preview(): Promise<{ game: string | null; verified: boolean; name: string } | null>;
   accept(locate?: string): Promise<string | null>;
   remove(id: string): Promise<void>;

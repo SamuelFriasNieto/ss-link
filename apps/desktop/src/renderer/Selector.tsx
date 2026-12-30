@@ -134,11 +134,13 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
     });
   }, [api]);
 
-  function verify(verified: boolean | undefined, name: string, confirm: Prompt['confirm']) {
+  const needs = (game: Game | undefined) => (game ? lookup(t.needs.systems, game.system) : undefined);
+
+  function verify(game: Game, verified: boolean | undefined, name: string, confirm: Prompt['confirm']) {
     if (verified) return confirm();
     setPrompt({
       title: t.unverified.title,
-      detail: t.unverified.detail(name),
+      detail: [t.unverified.detail(name), needs(game)].filter(Boolean).join(' '),
       label: t.unverified.confirm,
       confirm,
     });
@@ -159,7 +161,7 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
       if (!shown) play(await api.path(id));
     };
     const check = async () => {
-      await verify(preview.verified, preview.name, accept);
+      await verify(game, preview.verified, preview.name, accept);
     };
     if (target && game.id !== target.id) {
       setPrompt({
@@ -169,6 +171,13 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
         confirm: check,
       });
     } else await check();
+  }
+
+  /** La primera ROM de un juego: si su consola pide algo, se dice antes de abrir el diálogo de archivos. */
+  function addFirst(game: Game) {
+    const detail = needs(game);
+    if (!detail) return void run(() => pick(game));
+    setPrompt({ title: t.needs.title(game.name), detail, label: t.needs.confirm, confirm: () => pick(game) });
   }
 
   function hero(game: Game, rom: RomRow) {
@@ -199,7 +208,7 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
               className="primary"
               onClick={() =>
                 run(async () => {
-                  await verify(rom.verified, rom.name, async () => play(await api.path(rom.id)));
+                  await verify(game, rom.verified, rom.name, async () => play(await api.path(rom.id)));
                 })
               }
             >
@@ -316,7 +325,7 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
                         setPrompt(null);
                         setError('');
                         if (mine) setPicked(g.id);
-                        else void run(() => pick(g));
+                        else addFirst(g);
                       }}
                     >
                       <Cover game={g} api={api} />

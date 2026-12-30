@@ -13,7 +13,7 @@ beforeEach(() => {
   setLanguage.mockClear();
   stubBrowser();
   window.sslink = {
-    library: { cover: async () => null, catalog: async () => ({ games: [{ id: 'diamond', name: 'Pokémon Diamante' }], entries: [] }), preview: async () => null, accept: async () => null, remove: async () => {}, path: async () => '' },
+    library: { cover: async () => null, catalog: async () => ({ games: [{ id: 'diamond', name: 'Pokémon Diamante', system: 'nds' }], entries: [] }), preview: async () => null, accept: async () => null, remove: async () => {}, path: async () => '' },
     language: { choice: null, locale: 'es' },
     setLanguage,
     changeGame: async () => {},

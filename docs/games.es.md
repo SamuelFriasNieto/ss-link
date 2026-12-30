@@ -30,6 +30,7 @@ Cada cartucho lleva varios idiomas, y funciona en el que elegiste al empezar la 
 Son los juegos más nuevos en ss-link, y [aún faltan algunas cosas](playing.es.md#pokémon-x-e-y). Además necesitan:
 
 - Una tarjeta gráfica, o gráficos integrados, con **Vulkan 1.1** y los controladores al día. Si la tuya no lo tiene, la app te lo dice al abrir el juego.
+- Un procesador con SSE4.2, que tienen casi todos los PC desde 2011.
 - Alrededor de 1,5 GB de memoria libre mientras juegas.
 
 ### Pokémon Esmeralda
@@ -47,7 +48,7 @@ Una ROM es un archivo con una copia de tu cartucho. Tiene que ser tuya: ss-link 
 | Juegos | Archivo | Ten en cuenta |
 |---|---|---|
 | HeartGold, SoulSilver, Platino, Diamante, Perla, Negro y Blanco | `.nds` | Si está en un `.zip`, descomprímelo antes |
-| X e Y | `.3ds` o `.cci` | Tiene que estar **descifrada**. Si está cifrada, la app te lo dice |
+| X e Y | `.3ds` o `.cci` | Tiene que estar completa y **descifrada**. Si está cifrada, la app te lo dice |
 | Esmeralda | `.gba` | Si está en un `.zip`, descomprímelo antes |
 
 Los juegos en inglés que hemos probado son los europeos, menos Blanco, que es el mismo en Estados Unidos y en Europa, y Esmeralda, que es el de Estados Unidos.

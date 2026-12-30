@@ -93,7 +93,7 @@ test('con un juego: los iconos, las opciones, los estados, cada sección de Ajus
 
 test('la biblioteca: la partida, el idioma de la ROM y sus opciones', async () => {
   const row: RomRow = { name: 'Juego.nds', id: 'a', path: '/a/Juego.nds', game: 'one', missing: false, code: 'IPGS', verified: false, savedAt: Date.now() - 2 * 3600_000 };
-  const api: LibraryApi = { ...window.sslink.library, catalog: async () => ({ games: [{ id: 'one', name: 'Pokémon SoulSilver' }], entries: [row, { ...row, id: 'b', missing: true, savedAt: null }] }) };
+  const api: LibraryApi = { ...window.sslink.library, catalog: async () => ({ games: [{ id: 'one', name: 'Pokémon SoulSilver', system: 'nds' }], entries: [row, { ...row, id: 'b', missing: true, savedAt: null }] }) };
   render(<Selector api={api} play={() => {}} locale="en" />);
   expect(await screen.findByText("Can't find Juego.nds")).toBeTruthy();
   expectEnglish();

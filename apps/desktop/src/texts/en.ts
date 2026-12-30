@@ -132,6 +132,13 @@ export const en: Texts = {
       detail: (rom, chosen) => `${rom} · You chose ${chosen}. Do you want to add it to the right game?`,
       confirm: (game) => `Add to ${game}`,
     },
+    needs: {
+      title: (game) => `What you need for ${game}`,
+      confirm: 'Choose ROM',
+      systems: {
+        '3ds': 'A complete, decrypted .3ds or .cci file, and a graphics card with Vulkan 1.1. We have only tested European cartridges in version 1.0.',
+      },
+    },
     unsupported: 'Unsupported game',
   },
 
