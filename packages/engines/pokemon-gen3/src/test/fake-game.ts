@@ -11,7 +11,7 @@ const ZONES = [
 ];
 /** Donde los deja el juego al empezar. Después los va cambiando de sitio. */
 export const BLOCK1 = 0x0202_5a48;
-const BLOCK2 = 0x0202_4a9c;
+export const BLOCK2 = 0x0202_4a9c;
 const PARTY_BYTES = 100;
 
 export class FakeGame {

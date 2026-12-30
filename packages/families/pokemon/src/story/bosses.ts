@@ -20,6 +20,8 @@ export interface Changes {
   then?: { if: [number, number]; set: [number, number] };
   /** Objetos clave y MO que da, y que hacen falta para seguir. Si ya los tiene, no se repiten; si no caben, el jefe espera. */
   items?: { item: number; name: string }[];
+  /** Objetos clave que se lleva: los que el jugador entrega en esa escena. */
+  take?: number[];
 }
 
 export interface Boss extends Changes {

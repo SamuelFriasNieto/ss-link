@@ -1,6 +1,6 @@
 // Las tablas de jefes son datos, sin textos: los nombres se los pone el motor en el idioma de la sesión (ADR 0075).
 import { expect, test } from 'vitest';
-import { type BossData, nameBosses } from './names';
+import { type BossData, nameBosses, TMS_GEN3 } from './names';
 
 const texts = {
   bosses: { 'gym-a': 'Ana', rival: 'your rival' },
@@ -52,4 +52,9 @@ test('pone a cada jefe su nombre y el de lo que da, y deja lo demás como está'
 test('las MT de la 5.ª y la 6.ª generación no van seguidas de las demás', () => {
   const names = [328, 419, 618, 620, 690, 694].map((item) => nameBosses([{ key: 'gym-a', tm: { item }, awayFrom: [] }], texts)[0].tm?.name);
   expect(names).toEqual(['TM01', 'TM92', 'TM93', 'TM95', 'TM96', 'TM100']);
+});
+
+test('en la 3.ª generación las MT son otros objetos', () => {
+  const names = [289, 327, 338].map((item) => nameBosses([{ key: 'gym-a', tm: { item }, awayFrom: [] }], texts, TMS_GEN3)[0].tm?.name);
+  expect(names).toEqual(['TM01', 'TM39', 'TM50']);
 });

@@ -30,6 +30,8 @@ export interface StorySave extends StoryReading {
   /** Caben todos: ninguno está ya, así que cada uno pide un hueco. */
   fitsItems(items: number[]): boolean;
   addItem(item: number): void;
+  /** Para `Changes.take`: solo lo tiene el motor cuyas tablas lo usan. */
+  removeItem?(item: number): void;
   /** False si no la mete: no cabe o, en un juego donde solo se tiene una, ya está. */
   addTm(item: number): boolean;
   /** False si no cabe. */
@@ -102,6 +104,7 @@ function apply(save: StorySave, c: Changes): void {
   for (const f of c.clear ?? []) save.setFlag(f, false);
   for (const [id, value] of c.vars ?? []) if (save.variable(id) < value) save.setVar(id, value);
   for (const id of c.add ?? []) save.setVar(id, save.variable(id) + 1);
+  for (const item of c.take ?? []) save.removeItem?.(item);
   if (c.then && save.variable(c.then.if[0]) === c.then.if[1]) save.setVar(...c.then.set);
 }
 
