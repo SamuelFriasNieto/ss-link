@@ -5,7 +5,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { openEmulator } from './cores';
-import { LibretroCore } from './libretro';
 
 const CORES = join(__dirname, '..', '..', '..', '..', 'cores');
 const DLL = join(CORES, 'mgba_libretro.dll');
@@ -41,17 +40,7 @@ function toneRom(): Uint8Array {
   return rom;
 }
 
-/** El fijado puede ser aún el de antes del parche: `core-mgba.yml` lo prueba con el recién compilado. Cualquier otro tiene que llevarlo. */
-const UNPATCHED = '0.11-0756cfb-sslink.1';
-
-function patched(): boolean {
-  if (!existsSync(DLL)) return false;
-  const quiet = { video: () => {}, audio: () => {}, input: () => 0 };
-  const { version } = new LibretroCore(DLL, { system: tmpdir(), save: tmpdir() }, quiet).systemInfo();
-  return !version.includes(UNPATCHED);
-}
-
-test.skipIf(!patched())('el sonido del chip va tantas veces más despacio como pide el juego', () => {
+test.skipIf(!existsSync(DLL))('el sonido del chip va tantas veces más despacio como pide el juego', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-gba-'));
   const emu = openEmulator({ id: 'gba', memoryMap: [MAIN] }, CORES, { system: dir, save: dir });
   let left: number[] = [];

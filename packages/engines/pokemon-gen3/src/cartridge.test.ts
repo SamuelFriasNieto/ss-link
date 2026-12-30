@@ -2,6 +2,7 @@
 import { type Key, isUnavailable, type RomReader } from '@ss-link/core';
 import { encodeText3, GAME_TEXT, LEARNSETS, SPRITES } from '@ss-link/family-pokemon';
 import { describe, expect, test } from 'vitest';
+import { Cartridge, type Peek } from './cartridge';
 import { FakeCartridge } from './test/fake-cartridge';
 import { FakeGame, romInfo, sessionOf } from './test/fake-game';
 import { loadVersions } from './versions';
@@ -187,4 +188,25 @@ describe('los iconos', () => {
 test('sin la ROM, lo dice', () => {
   const { capabilities } = sessionOf(new FakeGame()).ctx;
   for (const key of [GAME_TEXT, SPRITES, LEARNSETS] as Key<unknown>[]) expect(capabilities.get(key)).toEqual({ unavailable: true, reason: 'No se puede leer la ROM' });
+});
+
+describe('seguir muchos punteros a la vez', () => {
+  const at = (address: number) => 0x0800_0000 + address;
+  /** Los dos bytes de cada dirección. */
+  const words = (addresses: readonly number[]) => (peek: Peek) => addresses.map((a) => peek(a, 2)?.getUint16(0, true) ?? null);
+
+  test('junta las lecturas, también entre dos trozos, y lo de fuera de la ROM es null', async () => {
+    const cartridge = new FakeCartridge();
+    cartridge.halves(0x10, [0x1234]);
+    cartridge.halves(0x20, [0x4321]);
+    cartridge.bytes.set([0xcd, 0xab], 0x1fff);
+    const rom = new Cartridge(cartridge.rom, versions[0]);
+    expect(await rom.gather(words([at(0x10), at(0x20), at(0x1fff), 0, at(cartridge.bytes.length), at(0x0300_0000)]))).toEqual([0x1234, 0x4321, 0xabcd, null, null, null]);
+    expect(cartridge.reads).toBe(2); // el primer trozo, y el de detrás de la ROM
+  });
+
+  test('un fallo de lectura rechaza, no es que no haya nada', async () => {
+    const rom = new Cartridge({ read: () => Promise.reject(new Error('disco')) }, versions[0]);
+    await expect(rom.gather(words([at(0x10)]))).rejects.toThrow('disco');
+  });
 });

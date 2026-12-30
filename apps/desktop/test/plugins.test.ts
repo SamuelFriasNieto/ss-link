@@ -84,10 +84,10 @@ test('cada motor es de una consola que está, y el selector de archivos deja ele
   expect(romExtensions(plugins)).toEqual(['nds', '3ds', 'cci', 'gba']);
 });
 
-test('Pokémon Esmeralda se ofrece, con tu equipo, el rival y los amigos de la sala, y un solo aviso para lo que falta', () => {
+test('Pokémon Esmeralda se ofrece, con los paneles y los amigos en el mapa, y sin aviso: lo que falta lo dice cada panel', () => {
   const session = sessionOf('BPES', 'gba');
   const status = new Map(session.features.map((f) => [f.id, f]));
-  for (const id of ['status-panel', 'friend-panel', 'encounter-panel']) expect(status.get(id)?.available, id).toBe(true);
-  expect(gameWarnings({ locale: 'es', level: 'exact', features: session.features })).toEqual([expect.stringMatching(/Todavía no se puede en Pokémon Esmeralda\.$/)]);
+  for (const id of ['status-panel', 'friend-panel', 'encounter-panel', 'wild-panel', 'item-panel', 'friends-on-map']) expect(status.get(id)?.available, id).toBe(true);
+  expect(gameWarnings({ locale: 'es', level: 'exact', features: session.features })).toEqual([]);
   session.dispose();
 });

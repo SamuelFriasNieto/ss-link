@@ -17,6 +17,8 @@ Se cambian dos datos, nunca código. Cómo se cuidan es igual en todos los juego
 
 En X e Y, los que están al acecho (arbustos, sombras y techos) no salen de la tabla: son personajes del mapa que saltan al ver al jugador. **`all`** les pone a cero lo lejos que ven, y lo suyo se devuelve de su ficha en la ROM.
 
+En Esmeralda la tabla de salvajes está en la ROM, y no hay ninguna cargada. **`all`** pone a 1 un byte de la RAM que el juego mira antes de buscar un encuentro al andar (`sWildEncountersDisabled` de pret). El juego no lo pone nunca, así que apagado se deja siempre a 0, y no entra en la partida.
+
 Además:
 
 - `WILD_ENCOUNTERS` y los salvajes en pareja leen la tabla con sus tasas de verdad.
@@ -37,4 +39,5 @@ Además:
 - En Blanco y Negro, con `weak` siguen saliendo los de la hierba que se mueve, sea cual sea su nivel: el Repelente del juego tampoco los evita. Con `all`, la hierba se sigue moviendo, pero no sale nadie.
 - En X e Y, con `weak` siguen saltando los que están al acecho, sea cual sea su nivel, y a las hordas se les aplica la regla del nivel: es lo que hace el Repelente del juego. Con `all`, los arbustos se siguen moviendo, y con Miel tampoco sale nadie.
 - En los mapas de relleno (la Zona Safari de HG/SS) la tabla de la ROM no sirve: las tasas se devuelven solo si se quitaron en la misma sesión. Si no, vuelven al salir del mapa y entrar otra vez.
+- En Esmeralda, `all` vale también en la Pirámide y el Pike Batalla. `weak`, no: el juego no hace caso ahí al Repelente.
 - Otro motor la ofrece si sabe hacer las dos cosas en su juego.

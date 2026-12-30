@@ -98,9 +98,17 @@ describe('las pruebas que tocan', () => {
     expect(tests('packages/adapters/libretro-desktop/src/azahar-save.ts')).toContain('EK2A:n3ds');
   });
 
+  test('el sonido de la GBA, solo con lo que lo cambia', () => {
+    const both = ['BPES:sonido-gba', 'BPEE:sonido-gba'];
+    for (const file of ['packages/systems/gba/src/sound-pacing.ts', 'tools/sound/cli.ts', 'tools/core/mgba/patches/01-psg-slowdown.patch', 'apps/desktop/src/engine/sound-speed.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(both));
+    expect(tests('packages/systems/gba/src/index.ts')).not.toContain(both[0]);
+    for (const id of both) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['gba', true, true]);
+    expect(tests('tools/core/mgba/source.env')).toEqual(expect.arrayContaining(['BPES:gba', 'BPEE:estados-gba']));
+  });
+
   test('la GBA, en las dos versiones de Esmeralda y sin partida: empieza de cero', () => {
     const both = ['BPES', 'BPEE'].flatMap((code) => ['gba', 'partida-gba', 'estados-gba', 'hora-gba'].map((name) => `${code}:${name}`));
-    for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/core/mgba/source.env', 'tools/headless/plan-esmeralda.json']) expect(tests(file), file).toEqual(both);
+    for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/headless/plan-esmeralda.json']) expect(tests(file), file).toEqual(both);
     for (const file of ['tools/gba-save/cli.ts', 'apps/desktop/src/engine/host.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:partida-gba', 'BPES:estados-gba', 'BPEE:partida-gba', 'BPEE:estados-gba']));
     for (const file of ['packages/adapters/libretro-desktop/src/libretro.ts', 'tools/core/pinned-core.mjs']) expect(tests(file), file).toEqual(expect.arrayContaining([...both, ...WIDE]));
     for (const id of both) {
@@ -112,7 +120,7 @@ describe('las pruebas que tocan', () => {
 
   test('el motor de Esmeralda, jugando desde cero en las dos versiones', () => {
     const both = ['BPES:equipo-gba', 'BPEE:equipo-gba'];
-    for (const file of ['packages/engines/pokemon-gen3/src/readers.ts', 'packages/engines/pokemon-gen3/versions/emerald-es.json', 'packages/families/pokemon/src/gen3/pk3.ts', 'tools/emerald/player.ts']) expect(tests(file), file).toEqual(both);
+    for (const file of ['packages/engines/pokemon-gen3/src/readers.ts', 'packages/engines/pokemon-gen3/versions/emerald-es.json', 'packages/families/pokemon/src/gen3/pk3.ts', 'tools/emerald/player.ts', 'tools/overworld/gba.ts']) expect(tests(file), file).toEqual(both);
     for (const id of both) expect([systemOf(id), fromScratch(id)]).toEqual(['gba', true]);
   });
 

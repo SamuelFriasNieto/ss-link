@@ -1,4 +1,5 @@
 import type { RomHeader, RomReader, SystemPlugin } from '@ss-link/core';
+import { soundPacing } from './sound-pacing';
 
 export * from './tiles';
 
@@ -34,4 +35,5 @@ export const gbaSystem: SystemPlugin = {
   withoutXY: true,
   clockSetInGame: true,
   readHeader,
+  soundPacing,
 };

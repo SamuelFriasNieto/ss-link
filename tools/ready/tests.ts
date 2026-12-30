@@ -19,6 +19,8 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'equipo-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out],
   'estados-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'estados'],
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
+  // La música del título, acelerada: tiene que parecerse a la de siempre.
+  'sonido-gba': (rom, _sav, out) => ['sound/cli.ts', rom, '-', out, join(__dirname, '..', 'sound', 'plan-titulo-esmeralda.json'), '2,4', '--minimo=0.75'],
   battle: (rom, sav) => ['battle/cli.ts', rom, sav],
   n3ds: (rom, sav, out) => ['n3ds/cli.ts', rom, sav, out],
   // En dos partes, para que corran a la vez.
