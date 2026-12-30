@@ -36,7 +36,7 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda, que [todavía no está en la app instalada](#pokémon-esmeralda). Si lo tienes en un `.zip`, descomprímelo antes.
 
-El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
+El juego arranca y se juega como en la consola. Estos son los botones principales, con las letras de un teclado QWERTY; [los demás están más abajo](#controles):
 
 | Botón | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
@@ -181,7 +181,7 @@ En pareja, la dificultad y los niveles son de los dos. Todo lo demás es solo tu
 
 ## Controles
 
-Estos son los de fábrica. Se cambian en **Ajustes → Controles**: pulsa una casilla y luego la tecla o el botón.
+Estos son los de fábrica, con las letras de un teclado QWERTY. En otro, **Ajustes → Controles** te dice qué teclas son. Ahí también se cambian: pulsa una casilla y luego la tecla o el botón.
 
 | Botón | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
