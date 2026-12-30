@@ -50,8 +50,11 @@ export function learnsetReader(rom: Cartridge): Learnsets {
         const learned = await Promise.all(
           words.slice(0, end).map(async (word) => {
             const id = word & ((1 << MOVE_BITS) - 1);
-            const data = id > 0 && id < header.names.move.count ? await move(id) : null;
-            return data && { id, level: word >> MOVE_BITS, ...data };
+            if (id === 0 || id >= header.names.move.count) return null;
+            const data = await move(id);
+            // Sin él, la lista a medias se quedaría para toda la sesión.
+            if (!data) throw new Error(`No se puede leer el movimiento ${id}`);
+            return { id, level: word >> MOVE_BITS, ...data };
           }),
         );
         const known = learned.filter((m) => m !== null).sort((a, b) => a.level - b.level);

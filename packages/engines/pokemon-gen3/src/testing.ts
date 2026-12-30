@@ -18,12 +18,15 @@ export const emeraldPlay = {
   objects: 0x02037350,
   /** El menú de Start: en qué opción está el cursor y, en el byte siguiente, cuántas hay. */
   menu: 0x0203760e,
+  /** El equipo, y cuántos hay. */
+  party: 0x020244ec,
+  partyCount: 0x020244e9,
 } as const;
 
 /** Cambia el equipo en la memoria. */
 export function setEmeraldTeam(emu: Memory, team: readonly PartyMon[]): void {
   const bytes = new Uint8Array(6 * PK3_PARTY_SIZE);
   team.forEach((m, i) => bytes.set(encodePartyPk3(m), i * PK3_PARTY_SIZE));
-  emu.write('main', 0x0202_44ec, bytes);
-  emu.write('main', 0x0202_44e9, Uint8Array.of(team.length));
+  emu.write('main', emeraldPlay.party, bytes);
+  emu.write('main', emeraldPlay.partyCount, Uint8Array.of(team.length));
 }

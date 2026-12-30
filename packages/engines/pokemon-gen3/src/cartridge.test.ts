@@ -112,6 +112,16 @@ describe('los movimientos por nivel', () => {
     expect((await capability(cartridge.rom, LEARNSETS).of(1, 0))?.[0].description).toBe('1.er turno: absorbe luz.');
   });
 
+  test('si falla la lectura de un movimiento, no se queda con la lista a medias', async () => {
+    const cartridge = new FakeCartridge().learnset(1, [[1, 33], [7, 52]]).move(33, TACKLE, 'a').move(52, [40, 10, 100, 25], 'b');
+    const ember = cartridge.table('moveData', 0) + 52 * 12;
+    let broken = true;
+    const learnsets = capability({ read: (at, size) => (broken && at === ember ? Promise.reject(new Error('disco')) : cartridge.rom.read(at, size)) }, LEARNSETS);
+    expect(await learnsets.of(1, 0)).toBeNull();
+    broken = false;
+    expect((await learnsets.of(1, 0))?.map((m) => m.id)).toEqual([33, 52]);
+  });
+
   test('una especie que no existe en Esmeralda, o una lista que no se puede leer, null', async () => {
     const cartridge = new FakeCartridge().learnset(280, [[1, 33]]).move(33, TACKLE, 'x');
     const learnsets = capability(cartridge.rom, LEARNSETS);
