@@ -1,6 +1,6 @@
 // Pokémon Esmeralda abierto sin ventana, con el motor de la app leyéndolo. Cada proceso solo puede abrirlo una vez (ADR 0005).
 import { openEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
+import { EMULATOR, identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
 import { gbaSystem } from '@ss-link/system-gba';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +37,7 @@ export async function openGame(romPath: string, outDir: string) {
   emu.load(null, romPath);
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
+  ports.set(EMULATOR, emu);
   ports.set(ROM, rom);
   const { ctx } = startSession(id, plugins, ports);
   return {

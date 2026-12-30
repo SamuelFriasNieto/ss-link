@@ -6,7 +6,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // No hacen falta partidas de cada momento: pone a la copia en el punto de la historia en el que toca y la lleva al sitio.
 // Cada prueba se hace dos veces: sin dar al jefe, la escena tiene que saltar (si no, la prueba no prueba nada), y dado, no.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>]
-// Basta una copia pasada la introducción. Nunca se escribe en el .sav. Las de X e Y, en `xy-scenes.ts`.
+// Basta una copia pasada la introducción. Nunca se escribe en el .sav. Las de X e Y, en `xy-scenes.ts`; las de Esmeralda, en `../emerald/story.ts`.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
@@ -22,10 +22,12 @@ import {
 } from '@ss-link/core';
 import { POSITION, STORY } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
+import { gbaSystem } from '@ss-link/system-gba';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { storyEmerald } from '../emerald/story';
 import { png } from '../headless/png';
 import { toTheMap } from './save-game';
 import { scenesInXY } from './xy-scenes';
@@ -43,6 +45,7 @@ const [romPath, savPath] = [romArg, savArg].map((a) => resolve(from, a));
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
 async function main(): Promise<number> {
+  if (systemFor(romPath, plugins) === gbaSystem) return (await storyEmerald('escenas', romPath, savPath, only, shotsDir || null)) ? 0 : 1;
   if (systemFor(romPath, plugins) === n3dsSystem) return (await scenesInXY(romPath, savPath, only, shotsDir || null)) ? 0 : 1;
   const work = mkdtempSync(join(tmpdir(), 'sslink-escenas-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));

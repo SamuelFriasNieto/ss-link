@@ -8,12 +8,17 @@ import * as gen6 from '@ss-link/engine-pokemon-gen6/testing';
 export type { TestData, TestOrder } from '@ss-link/engine-pokemon-gen4/testing';
 /** Solo de Esmeralda: para `emerald`. */
 export {
+  bossesEmerald,
+  compareEmeraldSaves,
   emeraldBattle,
   emeraldFriends,
+  type EmeraldMoment,
   emeraldMount,
   emeraldPlay,
   emeraldText,
   emeraldWild,
+  progressEmerald,
+  savedMapEmerald,
   setEmeraldTeam,
   swapEmeraldTrainer,
   warpEmerald,

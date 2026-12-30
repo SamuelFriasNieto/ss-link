@@ -124,3 +124,6 @@ export const emeraldWild = {
   bite: 7,
   oldRod: 262,
 } as const;
+
+export { compareEmeraldSaves } from './testing/save-diff';
+export { bossesEmerald, type Moment as EmeraldMoment, progressEmerald, savedMapEmerald } from './testing/story-test';

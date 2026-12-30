@@ -398,7 +398,7 @@ export const BOSSES: readonly BossTable[] = [
   },
   {
     key: 'aqua-slateport-museum',
-    // En el astillero ya han mandado a buscar al Capitán Brioso, con las piezas.
+    // En el astillero ya han mandado a buscar al Capitán Babor, con las piezas.
     ready: [{ flag: FLAG.HIDE_SLATEPORT_CITY_TEAM_AQUA }, { item: 269 }],
     done: { flag: FLAG.DELIVERED_DEVON_GOODS },
     set: [
@@ -408,7 +408,7 @@ export const BOSSES: readonly BossTable[] = [
     clear: [FLAG.HIDE_ROUTE_116_DEVON_EMPLOYEE],
     vars: [[VAR.REGISTER_BIRCH_STATE, 1]],
     take: [269],
-    // Al salir, Scott.
+    // Al salir, Treto.
     exit: { map: MAP.SLATEPORT_CITY_OCEANIC_MUSEUM_1F, place: 'slateportMuseum', leader: PENDING.museum, vars: [[VAR.SLATEPORT_OUTSIDE_MUSEUM_STATE, 1]] },
     awayFrom: [MAP.SLATEPORT_CITY_OCEANIC_MUSEUM_1F, MAP.SLATEPORT_CITY_OCEANIC_MUSEUM_2F, MAP.ROUTE110, MAP.ROUTE116, MAP.RUSTBORO_CITY_DEVON_CORP_3F],
   },
