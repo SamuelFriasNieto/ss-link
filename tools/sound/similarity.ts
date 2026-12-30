@@ -55,18 +55,22 @@ export function similarity(reference: Float64Array, sample: Float64Array, rate: 
   const ref = notes(reference, rate);
   const got = notes(sample, rate);
   const length = Math.min(got.length, Math.floor((10 * rate) / HOP), ref.length);
+  const flat = (rows: Float64Array[]) => {
+    const all = new Float64Array(rows.length * BANDS);
+    rows.forEach((row, i) => all.set(row, i * BANDS));
+    return all;
+  };
+  const [a, b] = [flat(ref), flat(got.slice(0, length))];
+  const energy = (row: Float64Array) => row.reduce((sum, v) => sum + v * v, 0);
+  const own = got.slice(0, length).reduce((sum, row) => sum + energy(row), 0);
+  /** La energía de los tramos de `reference`, que va corriendo: sale lo de una punta y entra lo de la otra. */
+  let window = ref.slice(0, length).reduce((sum, row) => sum + energy(row), 0);
   let best = 0;
   for (let from = 0; from + length <= ref.length; from++) {
     let dot = 0;
-    let [a, b] = [0, 0];
-    for (let i = 0; i < length; i++) {
-      for (let k = 0; k < BANDS; k++) {
-        dot += ref[from + i][k] * got[i][k];
-        a += ref[from + i][k] ** 2;
-        b += got[i][k] ** 2;
-      }
-    }
-    best = Math.max(best, dot / Math.sqrt(a * b));
+    for (let i = 0, at = from * BANDS; i < b.length; i++, at++) dot += a[at] * b[i];
+    best = Math.max(best, dot / Math.sqrt(window * own));
+    if (from + length < ref.length) window += energy(ref[from + length]) - energy(ref[from]);
   }
   return best;
 }

@@ -1,6 +1,8 @@
 // Comprueba con un juego real que el sonido a 1× aguanta a otras velocidades (ADR 0021): graba la misma música con el
 // juego sin tocar y con el juego acelerado, y mide cuánto se parecen. Deja las grabaciones en .wav para escucharlas.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools sound -- <rom> <copia.sav> <carpeta-salida> <plan.json> [velocidades]
+// Uso (desde la raíz): pnpm --filter @ss-link/tools sound -- <rom> <copia.sav> <carpeta-salida> <plan.json> [velocidades] [--minimo=0.75]
+// Con `-` en lugar de la partida, el juego empieza sin ella; también vale un estado guardado del emulador (`.state`).
+// `--minimo`: falla si alguna velocidad con el sonido a 1× se parece menos que eso.
 // El plan (como los de tools/headless) lleva el juego, a 1×, hasta donde suene música. Usa siempre una COPIA del .sav.
 import { openEmulator } from '@ss-link/adapter-libretro-desktop';
 import { systemFor } from '@ss-link/core';
@@ -14,7 +16,9 @@ import { parsePlan } from '../headless/plan';
 import { similarity } from './similarity';
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const args = process.argv.slice(2).filter((a) => a !== '--');
+const all = process.argv.slice(2);
+const args = all.filter((a) => !a.startsWith('--'));
+const minimum = Number(all.find((a) => a.startsWith('--minimo='))?.slice('--minimo='.length) ?? 0);
 const [romPath, savPath, outDir, planPath] = args.slice(0, 4).map((a) => resolve(from, a));
 const savArg = args[1];
 const isState = savArg?.endsWith('.state');
@@ -104,7 +108,6 @@ if (only) {
   process.exit(0);
 }
 
-mkdirSync(outDir, { recursive: true });
 /** Cada grabación va en su proceso: el núcleo no se puede volver a cargar en el mismo (ADR 0005). */
 const recorded = (how: Parameters<typeof record>[0], speed: number, seconds: number) => {
   const file = join(outDir, `${how}-${speed}x.wav`);
@@ -120,6 +123,7 @@ const recorded = (how: Parameters<typeof record>[0], speed: number, seconds: num
 };
 
 async function main() {
+  mkdirSync(outDir, { recursive: true });
   const speeds = (args[4] ?? '0.5,2,3,4,5').split(',').map(Number);
   const wanted = [
     { label: '1× con el sonido preparado', how: 'slowed', speed: 1 },
@@ -128,17 +132,21 @@ async function main() {
   ] as const;
   const reference = recorded('original', 1, 40);
   const results: string[] = [];
+  const low: string[] = [];
   let next = 0;
   const work = async () => {
     for (let i = next++; i < wanted.length; i = next++) {
       const { label, how, speed } = wanted[i];
       const [ref, got] = await Promise.all([reference, recorded(how, speed, 15)]);
-      results[i] = `${label.padEnd(34)} ${similarity(ref.mono, got.mono, ref.rate).toFixed(2)}`;
+      const like = similarity(ref.mono, got.mono, ref.rate);
+      results[i] = `${label.padEnd(34)} ${like.toFixed(2)}`;
+      if (how === 'slowed' && like < minimum) low.push(label);
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
   console.log('Parecido con el juego sin tocar a 1× (1 = igual):');
   results.forEach((line) => console.log(line));
+  if (low.length) throw new Error(`Se parece menos de ${minimum}: ${low.join(', ')}`);
 }
 
 main().catch((err) => {

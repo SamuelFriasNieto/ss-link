@@ -42,13 +42,13 @@ function toneRom(): Uint8Array {
 }
 
 /** El fijado puede ser aún el de antes del parche: `core-mgba.yml` lo prueba con el recién compilado. Cualquier otro tiene que llevarlo. */
-const UNPATCHED = '0.11-0756cfb-sslink.1';
+const UNPATCHED = /0\.11-0756cfb-sslink\.1$/;
 
 function patched(): boolean {
   if (!existsSync(DLL)) return false;
   const quiet = { video: () => {}, audio: () => {}, input: () => 0 };
   const { version } = new LibretroCore(DLL, { system: tmpdir(), save: tmpdir() }, quiet).systemInfo();
-  return !version.includes(UNPATCHED);
+  return !UNPATCHED.test(version);
 }
 
 test.skipIf(!patched())('el sonido del chip va tantas veces más despacio como pide el juego', () => {
