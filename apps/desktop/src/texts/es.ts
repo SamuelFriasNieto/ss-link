@@ -246,6 +246,8 @@ export const es = {
   controls: {
     pad: (name: string) => `Mando: ${name}`,
     noPad: 'No hay ningún mando: conéctalo y pulsa un botón',
+    /** Los botones para jugar con el dedo. */
+    touchPad: { label: 'Botones en pantalla', cross: 'Cruceta', modes: { auto: 'En pantallas táctiles', on: 'Siempre', off: 'Nunca' } },
     columns: { button: 'Botón', keyboard: 'Teclado', gamepad: 'Mando' },
     shortcuts: 'Atajos',
     leftStick: 'Stick izquierdo',

@@ -3,6 +3,7 @@ import { DAY_TIMES, RESOLUTIONS, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type DayTime,
 import { isFilter, type ImageFilter } from './image-filter';
 import { SIZE, SPLIT, type Arrangement } from './screen-layout';
 import { THEMES, type ThemeId } from './themes';
+import { TOUCH_PAD_MODES, type TouchPadMode } from './touch-pad';
 
 export interface Settings extends Arrangement {
   speed: number;
@@ -26,6 +27,8 @@ export interface Settings extends Arrangement {
   /** La columna de la derecha (sala, amigos, equipo, chat) a la vista; escondida, el juego ocupa su hueco. */
   column: boolean;
   theme: ThemeId;
+  /** Cuándo salen los botones en pantalla. */
+  touchPad: TouchPadMode;
   /** Los paneles de la columna y lo de «Dónde estás» que no se quieren ver. */
   hiddenPanels: readonly string[];
 }
@@ -46,6 +49,7 @@ export const DEFAULTS: Settings = {
   filter: null,
   column: true,
   theme: 'night',
+  touchPad: 'auto',
   hiddenPanels: [],
 };
 
@@ -70,6 +74,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   filter: (v) => v === null || isFilter(v),
   column: isFlag,
   theme: (v) => THEMES.some((id) => id === v),
+  touchPad: (v) => TOUCH_PAD_MODES.some((mode) => mode === v),
   hiddenPanels: isNames,
 };
 

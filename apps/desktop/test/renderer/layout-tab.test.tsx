@@ -48,3 +48,9 @@ test('sin la columna, no se puede tocar nada de ella', () => {
   show({ column: false });
   expect([box('Dónde estás').disabled, box('Salvajes').disabled, box('Sala').disabled, box('Mostrar la columna').disabled]).toEqual([true, true, true, false]);
 });
+
+test('en una ventana pequeña la columna se abre con su icono: aquí solo se elige qué lleva', () => {
+  render(<LayoutTab locale="es" settings={{ ...DEFAULTS, column: false }} columnOver onChange={() => {}} />);
+  expect(screen.queryByLabelText('Mostrar la columna')).toBeNull();
+  expect(box('Dónde estás').disabled).toBe(false);
+});
