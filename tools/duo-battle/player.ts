@@ -3,7 +3,7 @@ import { UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
 // Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
   EventBus,
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
   const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const { gameCommands, testData } = testing(id.match, 'gameCommands', 'testData');
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);

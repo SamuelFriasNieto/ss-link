@@ -7,7 +7,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Cada prueba se hace dos veces: sin dar al jefe, la escena tiene que saltar (si no, la prueba no prueba nada), y dado, no.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>]
 // Basta una copia pasada la introducción. Nunca se escribe en el .sav. Las de X e Y, en `xy-scenes.ts`.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
   EventBus,
@@ -53,7 +53,7 @@ async function main(): Promise<number> {
   const CASES = required(kit.scenes);
   const unknown = only.filter((b) => !CASES.some((c) => c.boss === b));
   if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${CASES.map((c) => c.boss).join(', ')}`);
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);

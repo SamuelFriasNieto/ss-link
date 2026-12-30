@@ -4,7 +4,7 @@
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
 // un combate con cada uno de esos líderes, por su número de entrenador.
 // En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otros dos: primera y guardar.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
   type CoreEvents,
@@ -82,7 +82,7 @@ async function main() {
   const work = mkdtempSync(join(tmpdir(), 'sslink-revancha-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   if (shotsDir) emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);

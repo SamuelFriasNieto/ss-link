@@ -1,7 +1,7 @@
 // El juego de `tools/battle` donde el motor aún no ofrece los combates en pareja, como Platino: solo lee. En vez de llevar
 // al jugador con funciones del juego (`tools/duo-battle/player.ts`), abre una copia de la partida que continúa delante
 // del entrenador (`arriveAt`). La partida que se le pasa no cambia.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, MEMORY, PortRegistry, startSession, type VideoFrame, romBytes } from '@ss-link/core';
 import { BATTLE, PARTY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -40,7 +40,7 @@ export class Reader {
     const { arriveAt, dataForMatch } = testing(id.match, 'arriveAt', 'dataForMatch');
     const work = mkdtempSync(join(tmpdir(), 'sslink-battle-'));
     process.on('exit', () => rmSync(work, { recursive: true, force: true }));
-    const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+    const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
     let image: VideoFrame | null = null;
     emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
     emu.load(rom, romPath);

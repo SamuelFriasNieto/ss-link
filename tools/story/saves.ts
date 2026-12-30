@@ -7,7 +7,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools saves -- <rom> <copia.sav> [--capturas <carpeta>]
 // X e Y no llevan copias en el cartucho: lo mira `story`.
 // Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
-import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
   EMULATOR,
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
   if (!id?.match || !engine) throw new Error('Ningún motor reconoce la ROM');
   const { alternates, copies, counters, isValid, last, place, saveTouch, toTheMap: steps } = testing(id.match, 'savesTest').savesTest(id.match);
 
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);
