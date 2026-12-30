@@ -158,10 +158,15 @@ Tras jugar comprueba los combates (`battle.ts`), tres casos a la vez: un entrena
 
 Después, el texto instantáneo (`text.ts`), con un cartel y con un combate a la vez: desde el mismo instante, con la opción y sin ella, los textos tienen que acabar en la misma letra y esperar lo mismo, y con ella, sin fotogramas a medio escribir. Carga cada estado con la opción al revés de como se guardó.
 
-Y al final, los salvajes (`wild.ts`), contra los que salen de verdad. Cada caso lleva una copia de la partida a otro sitio, como cuando el juego continúa en otro mapa, provoca unos cuantos encuentros y mira que la especie y el nivel de todos estén en lo que dice `WILD_ENCOUNTERS`: una ruta, una cueva, el agua, un brote, el errante, la Cueva Cambiante con otra tabla, la Pirámide y el Pike. En la Ruta 119 pesca en las seis casillas de Feebas de esa partida, donde tiene que picar, y en otra, donde no. Es más o menos otro minuto. Con la carpeta ya hecha se puede correr solo eso, entero o por casos:
+Después, los salvajes (`wild.ts`), contra los que salen de verdad. Cada caso lleva una copia de la partida a otro sitio, como cuando el juego continúa en otro mapa, provoca unos cuantos encuentros y mira que la especie y el nivel de todos estén en lo que dice `WILD_ENCOUNTERS`: una ruta, una cueva, el agua, un brote, el errante, la Cueva Cambiante con otra tabla, la Pirámide y el Pike. En la Ruta 119 pesca en las seis casillas de Feebas de esa partida, donde tiene que picar, y en otra, donde no. Es más o menos otro minuto.
+
+A la vez, los objetos (`items.ts`): en la Ruta 104 coge uno del suelo, uno oculto, un regalo y una baya, mira que `MAP_ITEMS` dé por cogidos esos y ninguno más, y que siga igual al guardar y reabrir la partida.
+
+Con la carpeta ya hecha se puede correr solo una de las dos cosas, y los salvajes también por casos:
 
 ```bash
 cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
+cd tools && pnpm exec tsx emerald/items.ts "ruta/a/la.rom.gba" salida
 ```
 
 Para el juego entero:
@@ -170,7 +175,7 @@ Para el juego entero:
 pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida
 ```
 
-Deja en la carpeta tres partidas de prueba para esa versión: `inicial.sav`, recién elegido el inicial; `hierba.sav`, en la hierba de la Ruta 102; y `entrenador.sav`, a la vista de un entrenador que aún no te ha visto. Las capturas `ficha-*.png` son para comparar a ojo la naturaleza, la habilidad, los stats y los movimientos con lo que imprime. Para llegar a otro sitio, `player.ts` sabe andar hasta una casilla, cruzar puertas y rutas, hablar, combatir y guardar.
+Deja en la carpeta tres partidas de prueba para esa versión: `inicial.sav`, recién elegido el inicial; `hierba.sav`, en la hierba de la Ruta 102; y `entrenador.sav`, a la vista de un entrenador que aún no te ha visto. `items.ts` deja otra, `objetos.sav`, en la Ruta 104, con uno de cada clase cogido. Las capturas `ficha-*.png` son para comparar a ojo la naturaleza, la habilidad, los stats y los movimientos con lo que imprime. Para llegar a otro sitio, `player.ts` sabe andar hasta una casilla, cruzar puertas y rutas, hablar, combatir y guardar.
 
 ## Comprobar Pokémon X e Y
 

@@ -662,18 +662,18 @@ export interface Repel {
 export const REPEL = defineKey<Repel>('pokemon.repel');
 
 /**
- * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido o porque lo dan. Lista cerrada
+ * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido, porque lo dan o de un árbol de bayas. Lista cerrada
  * que crece con cada juego: quien la enseñe debe tener un nombre genérico para lo que no conozca.
  */
-export type MapItemKind = 'ball' | 'hidden' | 'gift';
+export type MapItemKind = 'ball' | 'hidden' | 'gift' | 'berry';
 
-/** Un objeto que se puede conseguir una vez en un mapa. */
+/** Un objeto que se puede conseguir en un mapa: una sola vez, salvo las bayas, que vuelven a crecer. */
 export interface MapItem {
   kind: MapItemKind;
   /** Su número en el juego. */
   item: number;
   count: number;
-  /** La partida ya lo tiene cogido. */
+  /** La partida ya lo tiene cogido. De un árbol, que ahora no tiene bayas maduras. */
   taken: boolean;
   /** Su casilla, en las coordenadas de `POSITION`; null las dos si no se sabe dónde está (lo da una escena). */
   x: number | null;

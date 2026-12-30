@@ -151,12 +151,12 @@ It isn't available in X, Y and Emerald yet, and you can't battle in the Undergro
 
 ## What the app tells you while you play
 
-The column to the right of the game reads your game and helps you without leaving it. Items aren't available in Emerald yet:
+The column to the right of the game reads your game and helps you without leaving it:
 
 - **Where you are**, with the wild Pokémon that appear there, at what level and how often. A full Poké Ball means you've caught it; an empty one, that you've only seen it. Click a Pokémon to see what it may hold, which EVs it gives and which moves it learns.
 - **Search**: type a Pokémon or an item in the box at the top, and it tells you where to find it in the whole game.
 - **Also show** (Emerald): what's hidden at first so as not to spoil it. You choose what you want to see, or **Everything**: the exact tiles where Feebas bites in your save, the roaming Latias and Latios, the Pokémon that needed a Nintendo event, and those in the Battle Pyramid and the Battle Pike. The search follows your choice too.
-- **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are.
+- **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are. Emerald also has the berries on the trees, only in the full list.
 - **Your team**: click your own name in the room. Click a Pokémon to see its stats and the moves it has yet to learn.
 - **Your opponent**, during a battle. You choose what it shows in **Settings → Game**: you can hide whatever you want to find out for yourself.
 
@@ -301,6 +301,7 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Your team, with its stats and the moves it has yet to learn.
 - Wild Pokémon and the search, with mass outbreaks and Feebas. Some things are hidden until you ask for them in **Also show**.
 - Instant text, on the map and in battles.
+- Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team and where they are.
 
@@ -308,7 +309,6 @@ What's still missing:
 
 - Seeing each other on the map.
 - Playing the story together, and battling with your partner or against each other.
-- Items on the map.
 - Healing, Repel, rematches, difficulty, and the experience and level options.
 
 What's different:

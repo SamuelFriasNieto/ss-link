@@ -33,7 +33,7 @@ export function describeBattle(battle: Battle): string {
   return `combate contra ${battle.kind === 'trainer' ? 'entrenador' : 'salvaje'}${battle.source === 'scan' ? ' (buscado en la memoria)' : ''}: ${sides.join(' · ')}${you}`;
 }
 
-const KINDS: Record<MapItem['kind'], string> = { ball: 'suelo', hidden: 'oculto', gift: 'regalo' };
+const KINDS: Record<MapItem['kind'], string> = { ball: 'suelo', hidden: 'oculto', gift: 'regalo', berry: 'baya' };
 
 /** Los objetos del mapa (ADR 0067), con su nombre (o su número) y su casilla: los cogidos, con una marca. */
 export function describeItems(items: MapItem[] | Unavailable | null, nameOf: (item: number) => string | undefined): string {

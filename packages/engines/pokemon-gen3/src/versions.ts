@@ -41,6 +41,8 @@ export const TABLES = [
   'maps',
   /** Los sitios del mapa de la región. */
   'places',
+  /** El guion que planta los árboles de bayas al empezar. Lo nombra otro guion, no el código. */
+  'newTrees',
   /** Los salvajes de cada mapa. */
   'wild',
   /** Los brotes masivos que puede haber. */
