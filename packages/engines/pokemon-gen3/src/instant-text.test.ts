@@ -1,5 +1,6 @@
 import { isUnavailable } from '@ss-link/core';
 import { INSTANT_TEXT, type InstantText } from '@ss-link/family-pokemon';
+import { runThumb } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
 import { BLOCK } from './instant-text';
 import { FakeGame, sessionOf } from './test/fake-game';
@@ -76,5 +77,70 @@ describe.each(loadVersions())('el texto instantáneo (INSTANT_TEXT, ADR 0068): $
     expect(head()).toEqual(HEAD);
     text.apply(true);
     expect(head()).toEqual(JUMP);
+  });
+
+  describe('el bloque, ejecutado', () => {
+    const [PRINTERS, FONTS, DRAW] = [0x0202_01b0, 0x0202_8000, 0x0800_9000];
+    /** Lo que contesta el juego por cada letra: pintada, sin nada pintado (sigue leyendo) y a la espera del botón. */
+    const [PAINTED, REPEAT, WAITING] = [0, 2, 3];
+    const [FONT, WINDOW, DELAY] = [3, 5, 9];
+
+    /** Un fotograma de un texto. `answers`: lo que contesta la función de su letra cada vez; al acabarse, repite la última. */
+    function frame(answers: number[], { printer = PRINTERS + 0x24, state = 0 } = {}) {
+      const { game, text } = start((g) => {
+        g.word(0x0300_2f80, FONTS);
+        g.word(FONTS + FONT * 12, DRAW | 1);
+        g.set(printer + 4, [WINDOW, FONT]);
+        g.set(printer + 0x1c, [state, 0, DELAY]);
+      });
+      text.apply(true);
+      const read = (address: number, length: number) => new DataView(game.memory.read('main', { address, length })!.raw.slice().buffer);
+      const delays: number[] = [];
+      const shown: number[][] = [];
+      const cpu = {
+        r: new Uint32Array(16),
+        load16: (a: number) => read(a, 2).getUint16(0, true),
+        load32: (a: number) => read(a, 4).getUint32(0, true),
+        store32: (a: number, value: number) => game.word(a, value),
+        calls: new Map<number, (r: Uint32Array) => number | void>([
+          [DRAW, (r) => {
+            expect(r[0]).toBe(printer);
+            delays.push(read(printer + 0x1e, 1).getUint8(0));
+            game.set(printer + 0x1e, [DELAY]);
+            return answers[Math.min(delays.length, answers.length) - 1];
+          }],
+          [version.functions.copyWindow, (r) => void shown.push([r[0], r[1]])],
+        ]),
+      };
+      cpu.r[0] = printer;
+      cpu.r[13] = 0x0300_7e04; // la GBA no pide la pila alineada a 8, y el intérprete sí: así lo está al llamar
+      runThumb(cpu, render | 1, 10_000);
+      return { result: cpu.r[0], delays, shown };
+    }
+
+    test('pinta sin espera hasta que el texto se para, y enseña la ventana una vez', () => {
+      expect(frame([PAINTED, PAINTED, PAINTED, WAITING])).toEqual({ result: WAITING, delays: [0, 0, 0, 0], shown: [[WINDOW, 2]] });
+    });
+
+    test('si no pinta nada, no enseña la ventana', () => {
+      expect(frame([WAITING])).toEqual({ result: WAITING, delays: [0], shown: [] });
+    });
+
+    test('lo que no pinta no corta el texto', () => {
+      expect(frame([REPEAT, PAINTED, REPEAT, WAITING])).toEqual({ result: WAITING, delays: [0, 0, 0, 0], shown: [[WINDOW, 2]] });
+    });
+
+    test('esperando al botón o en una pausa, la espera es la del juego', () => {
+      expect(frame([WAITING], { state: 1 }).delays).toEqual([DELAY]);
+    });
+
+    test('los textos que el juego ya pinta de golpe van como siempre: una letra cada vez', () => {
+      expect(frame([PAINTED], { printer: PRINTERS - 0x24 })).toEqual({ result: PAINTED, delays: [DELAY], shown: [] });
+    });
+
+    test('un texto que no se acaba se corta a las 255 letras, y el juego sigue', () => {
+      const { result, delays, shown } = frame([PAINTED]);
+      expect([result, delays.length, shown]).toEqual([PAINTED, 255, []]);
+    });
   });
 });
