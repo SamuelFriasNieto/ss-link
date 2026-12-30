@@ -58,7 +58,7 @@ async function once(name, round) {
   mkdirSync(data, { recursive: true });
   if (process.env.SS_SAV) {
     mkdirSync(join(data, 'saves'), { recursive: true });
-    copyFileSync(process.env.SS_SAV, join(data, 'saves', `${basename(rom, '.nds')}.sav`));
+    copyFileSync(process.env.SS_SAV, join(data, 'saves', `${basename(rom).replace(/\.\w+$/, '')}.sav`));
   }
   const [exe, args, env] = variants[name](data);
   const started = performance.now();
