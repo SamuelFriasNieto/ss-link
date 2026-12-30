@@ -18,11 +18,12 @@ import { wildPanelLogic } from '@ss-link/feature-wild-panel/logic';
 import { repelLogic } from '@ss-link/feature-repel/logic';
 import { rematchLogic } from '@ss-link/feature-rematch/logic';
 import { instantTextLogic } from '@ss-link/feature-instant-text/logic';
+import { flags, type Flags } from './flags';
 
-export const plugins: Plugins = {
-  systems: [ndsSystem, n3dsSystem, gbaSystem],
+export const pluginsFor = (on: Flags): Plugins => ({
+  systems: [ndsSystem, n3dsSystem, ...(on.gen3 ? [gbaSystem] : [])],
   families: [pokemonFamily],
-  engines: [gen4Engine, gen5Engine, gen6Engine, gen3Engine],
+  engines: [gen4Engine, gen5Engine, gen6Engine, ...(on.gen3 ? [gen3Engine] : [])],
   features: [
     statusPanelLogic,
     friendPanelLogic,
@@ -35,7 +36,9 @@ export const plugins: Plugins = {
     instantTextLogic,
     rematchLogic,
   ],
-};
+});
+
+export const plugins = pluginsFor(flags);
 
 /** Las extensiones de las ROMs de todas las consolas, sin el punto: las que deja elegir el selector de archivos. */
 export const romExtensions = ({ systems }: Pick<Plugins, 'systems'>): string[] => systems.flatMap((s) => s.extensions.map((e) => e.slice(1)));

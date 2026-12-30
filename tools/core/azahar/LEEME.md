@@ -45,6 +45,9 @@ la release `core-azahar-<versión>`. Una versión publicada no se cambia nunca. 
 prueba con un Vulkan por software y un programa libre (`azahar.test.ts` del adaptador). **El parón y la imagen del juego
 real se miran a mano** con el núcleo que deja ese workflow en el PR, antes de unirlo.
 
+Si un PR solo cambia `build.sh` y el núcleo sale igual, no hace falta subir `SSLINK_BUILD`: quien mantiene el repositorio
+le pone la etiqueta `core-unchanged` y relanza el job que falló.
+
 ## Compilarlo en tu PC
 
 1. Instala [MSYS2](https://www.msys2.org/) y, en su consola **MINGW64**:

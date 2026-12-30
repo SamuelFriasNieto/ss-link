@@ -32,7 +32,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'tope-xy': (rom, sav, out) => ['n3ds/exp.ts', rom, sav, out, '--casos=tope'],
   // Los combates en pareja, con el mismo juego en los dos lados. En partes, para que corran a la vez.
   'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
-  'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega'],
+  'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega,aprende-lleno,evoluciona'],
   'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
   'dificultad-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
   'liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=liga,liga-veterano,liga-corte'],

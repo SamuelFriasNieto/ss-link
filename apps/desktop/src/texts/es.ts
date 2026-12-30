@@ -427,7 +427,7 @@ export const es = {
   /** El proceso principal: los diálogos del sistema y lo que falla al elegir o abrir una ROM. */
   library: {
     chooseRom: 'Elige tu ROM',
-    rom: 'ROM de Nintendo DS, 3DS o Game Boy Advance',
+    rom: (consoles: readonly string[]) => `ROM de ${new Intl.ListFormat('es', { type: 'disjunction' }).format(consoles)}`,
     noList: 'Falta la lista de ROMs',
     damagedList: 'Lista de ROMs dañada',
     damagedEntry: 'Entrada dañada en rom-library.json',

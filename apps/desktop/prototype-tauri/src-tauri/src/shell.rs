@@ -51,6 +51,7 @@ impl Drop for Here {
     fn drop(&mut self) { HERE.fetch_sub(1, SeqCst); }
 }
 /// Antes de acabar este proceso: espera a que los motores que lleva dentro guarden. False si alguno no ha acabado a tiempo.
+#[allow(dead_code)] // main.rs no lleva ninguno dentro
 pub fn saved(limit: Duration) -> bool {
     let from = Instant::now();
     while HERE.load(SeqCst) > 0 {

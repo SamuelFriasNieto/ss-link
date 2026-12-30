@@ -392,7 +392,7 @@ export const en: Texts = {
 
   library: {
     chooseRom: 'Choose your ROM',
-    rom: 'Nintendo DS, 3DS or Game Boy Advance ROM',
+    rom: (consoles) => `${new Intl.ListFormat('en', { type: 'disjunction' }).format(consoles)} ROM`,
     noList: 'The ROM list is missing',
     damagedList: 'The ROM list is damaged',
     damagedEntry: 'Damaged entry in rom-library.json',

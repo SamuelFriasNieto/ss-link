@@ -34,7 +34,7 @@ To uninstall it, go to Settings → Apps in Windows. Your saves are kept in `%AP
 
 ## Open your game
 
-Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald. If you have it in a `.zip`, extract it first.
+Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald, which [isn't in the installed app yet](#pokémon-emerald). If you have it in a `.zip`, extract it first.
 
 The game starts, and you play it as on the console. These are the main buttons; [the rest are below](#controls):
 
@@ -296,6 +296,8 @@ What's different:
 **Save indoors in Lumiose City.** The original game has a bug: if you save on some of the city's streets, it may freeze when you continue. If it happens to you, ss-link notices it after about 10 seconds and offers to **Recover save**: you continue inside a building on the same street, with everything else as it was. Your original save is kept next to it, ending in `.sav.reparada.bak`.
 
 ### Pokémon Emerald
+
+**It isn't in the installed app yet**: for now, only in the development version.
 
 It's the first Game Boy Advance game, and it has just arrived. What works:
 

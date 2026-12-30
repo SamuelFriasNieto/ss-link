@@ -205,7 +205,7 @@ function run(): void {
     const res = await dialog.showOpenDialog(win, {
       title: t().library.chooseRom,
       defaultPath: last ? dirname(last) : undefined,
-      filters: [{ name: t().library.rom, extensions: romExtensions(plugins) }],
+      filters: [{ name: t().library.rom(plugins.systems.map((s) => s.name)), extensions: romExtensions(plugins) }],
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
