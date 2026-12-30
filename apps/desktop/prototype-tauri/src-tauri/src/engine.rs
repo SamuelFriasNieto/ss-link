@@ -1,6 +1,6 @@
 // PROTOTIPO (#544). El motor sin Node ni Bun: el emulador, el disco y los mensajes en Rust, y la lógica (EngineHost y los
 // plugins, el mismo TypeScript de Electron) en QuickJS, en este mismo hilo. Así leer la memoria del juego es una llamada.
-use crate::core::{separate_threads, Core, Input};
+use crate::core::{core_zone, separate_threads, set_core_zone, Core, Input};
 use rquickjs::{function::Func, ArrayBuffer, CatchResultExt, Context, Ctx, Exception, Function, Object, Result, Runtime, TypedArray};
 use sha1::{Digest, Sha1};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -42,7 +42,7 @@ fn memory<'js>(ctx: Ctx<'js>, id: u32, offset: f64, length: f64) -> Result<Optio
 fn write_memory<'js>(ctx: Ctx<'js>, id: u32, b: Bytes<'js>, offset: f64) -> Result<bool> {
     let (at, b) = (offset as usize, raw(&b));
     Ok(match core(&ctx)?.memory(id) {
-        Some(all) if at < all.len() => {
+        Some(all) if offset >= 0.0 && at < all.len() => {
             let n = b.len().min(all.len() - at);
             all[at..at + n].copy_from_slice(&b[..n]);
             true
@@ -52,7 +52,8 @@ fn write_memory<'js>(ctx: Ctx<'js>, id: u32, b: Bytes<'js>, offset: f64) -> Resu
 }
 /// El trozo de `all` que se pide, si cabe entero.
 fn part(all: &mut [u8], offset: f64, length: usize) -> Option<&mut [u8]> {
-    let from = offset as usize;
+    // Un negativo o un NaN pasarían a ser 0.
+    let from = if offset >= 0.0 { offset as usize } else { return None };
     all.get_mut(from..from.checked_add(length)?)
 }
 fn read_zone<'js>(ctx: Ctx<'js>, index: usize, offset: f64, length: usize) -> Result<Option<Bytes<'js>>> {
@@ -124,6 +125,8 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("gameWrite", Func::from(|ctx: Ctx<'js>, address: f64, b: Bytes<'js>| core(&ctx).map(|c| c.game_write(address as u32, raw(&b)))))?;
     n.set("gameRegions", Func::from(|ctx: Ctx<'js>, max: u32| core(&ctx).map(|c| c.game_regions(max).into_iter().map(f64::from).collect::<Vec<_>>())))?;
     n.set("setClock", Func::from(|ctx: Ctx<'js>, ms: f64| core(&ctx).map(|c| c.set_clock(ms as u64))))?;
+    n.set("coreZone", Func::from(|name: String| core_zone(&name)))?;
+    n.set("setCoreZone", Func::from(|name: String, value: i32| set_core_zone(&name, value)))?;
     n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
     n.set("probe", std::env::var_os("SS_PROBE").is_some())?;
     n.set("unload", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.unload())))?;
@@ -258,6 +261,8 @@ mod tests {
         assert!(part(&mut all, 3.0, 2).is_none());
         assert!(part(&mut all, 9.0, 0).is_none());
         assert!(part(&mut all, 1.0, usize::MAX).is_none());
+        assert!(part(&mut all, -1.0, 2).is_none());
+        assert!(part(&mut all, f64::NAN, 2).is_none());
     }
 
     /// Lo que sale de `send`, leído como lo lee un navegador.

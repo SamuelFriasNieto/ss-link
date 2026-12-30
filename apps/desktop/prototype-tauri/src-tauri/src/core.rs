@@ -145,6 +145,24 @@ unsafe extern "C" fn input(port: u32, device: u32, index: u32, id: u32) -> i16 {
     }
 }
 
+/// Una de las dos variables de `msvcrt.dll` con las que los núcleos calculan la hora local (ADR 0026): `_timezone` o `_daylight`.
+#[cfg(windows)]
+fn zone_variable<T>(name: &str, with: impl FnOnce(*mut i32) -> T) -> Option<T> {
+    if !["_timezone", "_daylight"].contains(&name) {
+        return None;
+    }
+    unsafe {
+        let lib = Library::new("msvcrt.dll").ok()?;
+        let at = *lib.get::<*mut i32>(name.as_bytes()).ok()?;
+        Some(with(at))
+    }
+}
+/// En los demás sistemas todavía no se puede.
+#[cfg(not(windows))]
+fn zone_variable<T>(_name: &str, _with: impl FnOnce(*mut i32) -> T) -> Option<T> { None }
+pub fn core_zone(name: &str) -> Option<i32> { zone_variable(name, |at| unsafe { *at }) }
+pub fn set_core_zone(name: &str, value: i32) -> bool { zone_variable(name, |at| unsafe { *at = value }).is_some() }
+
 pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)> }
 
 macro_rules! call {

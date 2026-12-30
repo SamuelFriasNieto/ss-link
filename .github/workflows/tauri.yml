@@ -1,16 +1,20 @@
 # El prototipo de Tauri (ADR 0081): compila el motor de Rust y corre sus tests. Va aparte de ci.yml porque compilar Rust tarda
 # y casi ningún cambio lo toca. En Windows, además, el motor entero con los núcleos de verdad.
+# Los motores de cada juego y las funcionalidades también van dentro, pero no están en las rutas: que arrancan en QuickJS lo
+# mira quickjs.test.ts, que corre siempre en ci.yml.
 name: Tauri
 
 on:
   pull_request:
     paths: &paths
       - .github/workflows/tauri.yml
+      - apps/desktop/build.mjs
       - apps/desktop/prototype-tauri/**
       - apps/desktop/test/tauri/**
       - apps/desktop/src/engine/**
       - packages/adapters/libretro-desktop/**
       - packages/adapters/storage-fs/**
+      - packages/core/**
       - tools/core/pinned-core.mjs
   push:
     branches: [main]

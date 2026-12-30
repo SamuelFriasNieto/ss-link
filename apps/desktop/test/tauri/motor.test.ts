@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { backdropRom, CAPTURE_COLOR_AT, loopRom, savingRom } from '../../../../packages/adapters/libretro-desktop/src/test-rom';
+import { backdropRom, CAPTURE_COLOR_AT, consoleClock, idleRom, LOOP_CLOCK_AT, loopRom, savingRom } from '../../../../packages/adapters/libretro-desktop/src/test-rom';
 import { forQuickjs, quickjs } from '../../prototype-tauri/quickjs/plugin';
 import { decode, encode } from '../../prototype-tauri/wire';
 
@@ -230,6 +230,37 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
       back: true,
       restored: [1, 1],
     });
+  });
+
+  test.runIf(process.platform === 'win32')('la hora elegida llega a la DS y a la GBA, y al quitarla vuelve la del PC', async () => {
+    const data = folder();
+    const other = (new Date().getHours() + 12) % 24;
+    writeFileSync(join(data, 'quieta.nds'), idleRom());
+    writeFileSync(join(data, 'bucle.gba'), loopRom());
+    const hours = (file: string, core: string, look: string) => inside(data, `
+      import { openEmulator } from '../../../../packages/adapters/libretro-desktop/src/cores';
+      const emu = openEmulator({ id: '${core}', memoryMap: [{ name: 'main', base: 0x0200_0000, size: 0x40_0000 }] }, ${JSON.stringify(slashes(CORES))}, { system: dir, save: dir }, {});
+      emu.load(native.readAt(dir + '/${file}', 0, native.size(dir + '/${file}')), '${file}');
+      const look = (name) => { for (let i = 0; i < 5; i++) emu.runFrame(false); ${look} };
+      look('antes');
+      emu.setClockHour(${other});
+      look('elegida');
+      emu.setClockHour(null);
+      look('despues');
+      emu.unload();`);
+
+    const now = () => new Date().getHours();
+    const before = now();
+    await hours('quieta.nds', 'nds', "native.write(dir + '/' + name, emu.saveState());");
+    const ds = ['antes', 'elegida', 'despues'].map((name) => consoleClock(readFileSync(join(data, name))).hour);
+    // El quinto byte del reloj del cartucho, en BCD: un byte por cada bit.
+    const gba = await hours('bucle.gba', 'gba', `const bits = [...emu.read('main', { address: ${LOOP_CLOCK_AT + 32}, length: 6 }).raw]; out[name] = bits.reduce((n, bit, at) => n + bit * [1, 2, 4, 8, 10, 20][at], 0);`);
+    const real = [before, now()]; // por si cambia la hora a mitad
+    for (const [first, chosen, last] of [ds, Object.values(gba as Record<string, number>)]) {
+      expect(real).toContain(first);
+      expect(chosen).toBe(other);
+      expect(real).toContain(last);
+    }
   });
 
   test('la partida de la 3DS, un archivo suelto: se coloca, se entrega cuando el juego termina de escribirla y se vacía con otra ROM', async () => {

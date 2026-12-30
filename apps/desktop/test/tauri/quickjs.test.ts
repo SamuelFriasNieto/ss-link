@@ -107,6 +107,16 @@ test('un estado de guardado con un byte cambiado no pasa', () => {
   expect(world.unseal(sealed)).toBeNull();
 });
 
+test('el motor entero, con todos los plugins, arranca sin nada de Node', async () => {
+  const engine = join(__dirname, '../../prototype-tauri/quickjs/engine.ts');
+  const { outputFiles } = await build({ ...forQuickjs, entryPoints: [engine], define: { __PRODUCT__: 'null' }, plugins: [quickjs], write: false });
+  const said: string[] = [];
+  const context = createContext({ native: { log: (s: string) => said.push(s), now: () => 0, origin: () => 0, separateThreads: () => 0 } });
+  runInContext(outputFiles[0].text, context);
+  expect(['__open', '__message', '__timers', '__done'].filter((name) => typeof context[name] !== 'function')).toEqual([]);
+  expect(said).toEqual([]);
+});
+
 describe('los temporizadores', () => {
   const at = (ms: number) => ((now = ms), world.__timers());
 

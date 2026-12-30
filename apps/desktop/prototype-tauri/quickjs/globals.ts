@@ -37,6 +37,9 @@ export interface Native {
   gameWrite(address: number, b: Uint8Array): boolean;
   gameRegions(max: number): number[];
   setClock(milliseconds: number): boolean;
+  /** `_timezone` o `_daylight` de la biblioteca de C de los núcleos. Solo en Windows: en otro sistema no hay nada. */
+  coreZone(name: string): number | undefined;
+  setCoreZone(name: string, value: number): boolean;
   removeDir(path: string): void;
   probe: boolean;
   unload(): void;
