@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.16.0...v0.17.0) (2026-12-30)
+
+
+### Features
+
+* **pokemon-gen6:** battle beaten trainers again in Pokémon X and Y ([#579](https://github.com/SamuelFriasNieto/ss-link/issues/579)) ([89d58c6](https://github.com/SamuelFriasNieto/ss-link/commit/89d58c67d577cbbbc446210073b18ff551af5ace))
+
+
+### Bug fixes
+
+* **3ds:** open decrypted Pokémon X and Y ROMs that still say they are encrypted ([#583](https://github.com/SamuelFriasNieto/ss-link/issues/583)) ([0f60488](https://github.com/SamuelFriasNieto/ss-link/commit/0f604886f40acc5023ee4987f2b6a51c33b087c9))
+
 ## [0.16.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.15.0...v0.16.0) (2026-12-30)
 
 
