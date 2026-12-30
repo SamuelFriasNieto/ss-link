@@ -1,4 +1,6 @@
 // Los núcleos de los emuladores, cada uno en una versión fija (ADR 0016): desarrolladores, integración continua y amigos usan los mismos.
+// En macOS no se bajan: cada Mac compila los suyos con lo de macos/ (ADR 0081). Al cambiar una versión, mira también su LEEME.md: la
+// integración continua no prueba macOS.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -81,7 +83,7 @@ export const TAR = process.platform === 'win32' ? join(process.env.SystemRoot ??
 
 export const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
-const matches = (path, hash) => existsSync(path) && sha256(readFileSync(path)) === hash;
+export const matches = (path, hash) => existsSync(path) && sha256(readFileSync(path)) === hash;
 
 /** ¿Están en `dir` exactamente los archivos de esta versión? */
 export const hasCore = (dir, core = CORE) => Object.entries(core.files).every(([name, f]) => matches(join(dir, name), f.sha256));

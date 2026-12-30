@@ -1,0 +1,45 @@
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -20,9 +20,14 @@
+ 
+ #include <vk_mem_alloc.h>
+ 
++#ifdef __APPLE__
++#include <cstdlib>
++#include <dlfcn.h>
++#else
+ #include <windows.h>
+ #undef CreateSemaphore
+ #undef CreateEvent
++#endif
+ 
+ static const struct retro_hw_render_interface_vulkan* vulkan_intf;
+ 
+@@ -392,6 +397,18 @@ bool OpenVulkan() {
+     if (own.intf.device) {
+         return true;
+     }
++#ifdef __APPLE__
++    // macOS has no Vulkan of its own. MoltenVK, which draws with Metal, comes next to the core.
++    // Only its errors: it warns about something in every pipeline it builds
++    setenv("MVK_CONFIG_LOG_LEVEL", "1", 0);
++    void* const library = dlopen("@loader_path/libMoltenVK.dylib", RTLD_NOW | RTLD_LOCAL);
++    if (!library) {
++        LOG_CRITICAL(Render_Vulkan, "libMoltenVK.dylib not found: {}", dlerror());
++        return false;
++    }
++    const auto gipa =
++        reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(library, "vkGetInstanceProcAddr"));
++#else
+     const HMODULE library = LoadLibraryA("vulkan-1.dll");
+     if (!library) {
+         LOG_CRITICAL(Render_Vulkan, "vulkan-1.dll not found");
+@@ -399,6 +416,7 @@ bool OpenVulkan() {
+     }
+     const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
+         reinterpret_cast<void*>(GetProcAddress(library, "vkGetInstanceProcAddr")));
++#endif
+     // Vulkan 1.0 loaders do not have it, and refuse to create a 1.1 instance
+     if (!gipa || !gipa(nullptr, "vkEnumerateInstanceVersion")) {
+         LOG_CRITICAL(Render_Vulkan, "The Vulkan loader is too old");

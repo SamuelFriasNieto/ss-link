@@ -1,0 +1,7 @@
+--- a/src/citra_libretro/libretro.osx.def
++++ b/src/citra_libretro/libretro.osx.def
+@@ -25,3 +25,4 @@
+ _retro_get_region
+ _retro_get_memory_data
+ _retro_get_memory_size
++_sslink_*
