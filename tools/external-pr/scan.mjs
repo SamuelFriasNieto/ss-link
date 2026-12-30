@@ -8,15 +8,15 @@ import { isHarnessPath } from '../harness/classify.mjs';
 
 const MAX_SHOWN = 12;
 
-/** Invisibles y los que cambian el orden del texto (Trojan Source). La unión de emojis (U+200D) se mira aparte. */
-const HIDDEN = /[\u00AD\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]/u;
-const STRAY_JOINER = /(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D/u;
-/** Letras cirílicas pegadas a latinas: `аpi` con la primera cirílica se lee igual y es otro nombre. */
-const MIXED_ALPHABET = /[a-z][\u0400-\u04FF]|[\u0400-\u04FF][a-z]/i;
+/** Invisibles (los que Unicode dice que no se dibujan, y el braille vacío) y los que cambian el orden del texto (Trojan Source). U+200D y U+FE0F forman emojis: solo cuentan si no siguen a uno. */
+const HIDDEN = /(?!\u200D|\uFE0F)\p{Default_Ignorable_Code_Point}|[\u202A-\u202E\u2800]/u;
+const STRAY_JOINER = /(?<![\p{Extended_Pictographic}\p{Emoji_Modifier}]|\uFE0F)\u200D|(?<![\p{Extended_Pictographic}0-9#*])\uFE0F/u;
+/** Letras cirílicas, o griegas iguales a una latina, pegadas a latinas: `аpi` con la primera cirílica se lee igual y es otro nombre. */
+const MIXED_ALPHABET = /[a-z][\u0400-\u04FFΑΒΕΖΗΙΚΜΝΟΡΤΥΧικνορυχ]|[\u0400-\u04FFΑΒΕΖΗΙΚΜΝΟΡΤΥΧικνορυχ][a-z]/i;
 
 /** Texto del PR, en una línea y sin nada que la terminal interprete. */
 export function safe(text, max = 160) {
-  const clean = String(text).replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
+  const clean = String(text).replace(/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`);
   return clean.length > max ? `${clean.slice(0, max)}…` : clean;
 }
 
@@ -27,9 +27,12 @@ const AREAS = [
   ['harness', { test: isHarnessPath }],
   [
     'compilación y pruebas',
-    /^(tools|scripts)\/|(^|\/)scripts\/|(^|\/)(build|vite|vitest|playwright|wrangler)[^/]*\.([cm]?[jt]s|json|toml)$|\.(sh|ps1|bat|cmd|py)$|(^|\/)\.git(attributes|modules)$/,
+    /^(tools|scripts)\/|^apps\/desktop\/src\/build\/|^apps\/site\/[^/]+\.mjs$|(^|\/)scripts\/|(^|\/)(build|vite|vitest|playwright|wrangler)[^/]*\.([cm]?[jt]s|json|toml)$|\.(sh|ps1|bat|cmd|py)$|(^|\/)\.git(attributes|modules)$/,
   ],
-  ['acceso al equipo', /^apps\/desktop\/src\/(main|preload)|^packages\/adapters\/|\/src\/desktop\/|^apps\/rooms-server\//],
+  [
+    'acceso al equipo',
+    /^apps\/desktop\/src\/(main|preload|engine\/|plugins\.ts$|renderer\/index\.html$)|^packages\/adapters\/|\/src\/desktop\/|^apps\/rooms-server\//,
+  ],
 ];
 
 /** Zona delicada de `path`: donde un cambio se ejecuta sin que nadie lo pida o tiene acceso al equipo. */
@@ -37,6 +40,9 @@ export const areaOf = (path) => AREAS.find(([, re]) => re.test(path))?.[0] ?? nu
 
 /** Juegos, partidas, BIOS y núcleos: no pueden estar en el repositorio. */
 export const forbiddenFile = (path) => /\.(nds|3ds|gba|cci|cxi|cia|sav|dsv|srm|ram|exe|dll|so|dylib|node|msi)$|\.sav\.bak$|^(cores|bios)\//i.test(path);
+
+/** Extensiones de lo que no es texto. Solo se dejan sin escanear si además git ve un binario: código con nombre de imagen también se puede cargar. */
+const MEDIA = /\.(png|jpe?g|gif|webp|ico|icns|woff2?|ttf|mp[34]|ogg|wav|bin|zip)$/i;
 
 const CODE_RULES = [
   [
@@ -47,7 +53,10 @@ const CODE_RULES = [
     'código dinámico',
     /\beval\s*["'$(`]|\|\s*(ba|z)?sh\b|new Function\s*\(|\bvm\.run|node:vm|import\s*\(\s*[^'"\s)]|require\s*\(\s*[^'"\s)]|dangerouslySetInnerHTML|\.innerHTML\s*=|executeJavaScript/,
   ],
-  ['red', /\bfetch\s*\(|XMLHttpRequest|new WebSocket|sendBeacon|node:(https?|net|dgram|dns|tls)\b|\bfrom ['"](https?|net|dgram|dns|tls|axios|undici|ws)['"]/],
+  [
+    'red',
+    /\bfetch\s*\(|XMLHttpRequest|new WebSocket|sendBeacon|node:(https?|net|dgram|dns|tls)\b|(\bfrom |\brequire\s*\(\s*)['"](https?|net|dgram|dns|tls|axios|undici|ws)['"]/,
+  ],
   [
     'entorno y credenciales',
     /process\.env|\.ssh\b|id_rsa|\.aws\b|\.npmrc|\.git-credentials|(GITHUB|GH|NPM|NODE_AUTH)_TOKEN|secrets\.|safeStorage|Login Data|Local State|\bkeytar\b|wallet|APPDATA|homedir\s*\(/i,
@@ -56,7 +65,7 @@ const CODE_RULES = [
     'Electron',
     /openExternal|openPath|nodeIntegration|contextIsolation|webSecurity|sandbox\s*:|setPermission\w+Handler|setAsDefaultProtocolClient|setLoginItemSettings|webviewTag|Content-Security-Policy/i,
   ],
-  ['ofuscación', /[A-Za-z0-9+/=]{160,}|(\\x[0-9a-f]{2}){8,}|(\\u[0-9a-f]{4}){8,}|String\.fromCharCode|\batob\s*\(|['"]base64['"]|_0x[0-9a-f]{4,}/i],
+  ['ofuscación', /[A-Za-z0-9+/=]{160,}|(\\x[0-9a-f]{2}){8,}|(\\u[0-9a-f]{4}){8,}|String\.fromCharCode|\batob\s*\(|['"](base64(url)?|hex)['"]|_0x[0-9a-f]{4,}/i],
   [
     'saltarse comprobaciones',
     /--no-verify|SKIP_SIMPLE_GIT_HOOKS|hooksPath|oxlint-disable|eslint-disable|@ts-(ignore|nocheck|expect-error)|\b(test|it|describe)\.(skip|only|todo)\b|continue-on-error|pull_request_target|--ignore-scripts/,
@@ -126,10 +135,22 @@ export function manifestChanges(before, after) {
       if (show(a[key]) !== show(b[key])) out.push(`${name}.${key}: ${show(a[key])} → ${show(b[key])}`);
     }
   };
-  for (const name of ['scripts', 'dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies', 'pnpm', 'simple-git-hooks', 'bin']) {
+  for (const name of [
+    'scripts',
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+    'pnpm',
+    'simple-git-hooks',
+    'bin',
+    'imports',
+    'overrides',
+    'resolutions',
+  ]) {
     compare(name, before?.[name], after?.[name]);
   }
-  const top = (m) => ({ packageManager: m?.packageManager, main: m?.main, exports: m?.exports });
+  const top = (m) => ({ packageManager: m?.packageManager, main: m?.main, exports: m?.exports, type: m?.type });
   compare('package', top(before), top(after));
   return out;
 }
@@ -206,6 +227,7 @@ export function report(git, base, head, all = false) {
 
   const odd = files.flatMap((f) => [
     ...(f.status !== 'D' && forbiddenFile(f.path) ? [`${f.path}: tipo de archivo prohibido`] : []),
+    ...(!binary.has(f.path) && MEDIA.test(f.path) && f.status !== 'D' ? [`${f.path}: tiene extensión de binario y es texto`] : []),
     ...(binary.has(f.path) && f.status !== 'D' ? [`${f.path}: binario, el diff no lo enseña`] : []),
     ...(f.mode === '120000' ? [`${f.path}: enlace simbólico a ${show(head, f.path)}`] : []),
     ...(f.mode === '160000' ? [`${f.path}: submódulo`] : []),
@@ -235,7 +257,7 @@ export function report(git, base, head, all = false) {
   }
 
   // --text: un byte nulo haría que git tomara un archivo de código por binario y no lo enseñara
-  const text = files.filter((f) => f.status !== 'D' && !/\.(png|jpe?g|gif|webp|ico|icns|woff2?|ttf|mp[34]|ogg|wav|bin|zip)$/i.test(f.path));
+  const text = files.filter((f) => f.status !== 'D' && !(binary.has(f.path) && MEDIA.test(f.path)));
   const chunks = [];
   for (let i = 0; i < text.length; i += 100) chunks.push(text.slice(i, i + 100).map((f) => `:(literal,top)${f.path}`));
   const hits = chunks.flatMap((paths) =>

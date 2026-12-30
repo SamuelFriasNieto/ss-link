@@ -26,6 +26,11 @@ describe('zonas donde un cambio se ejecuta o manda sin que nadie lo pida', () =>
     ['apps/desktop/src/main/main.ts', 'acceso al equipo'],
     ['packages/adapters/libretro-desktop/src/core.ts', 'acceso al equipo'],
     ['packages/features/x/src/desktop/index.ts', 'acceso al equipo'],
+    ['apps/desktop/src/engine/host.ts', 'acceso al equipo'],
+    ['apps/desktop/src/plugins.ts', 'acceso al equipo'],
+    ['apps/desktop/src/renderer/index.html', 'acceso al equipo'],
+    ['apps/desktop/src/build/installer.ts', 'compilación y pruebas'],
+    ['apps/site/publish.mjs', 'compilación y pruebas'],
   ])('%s → %s', (path, area) => expect(areaOf(path)).toBe(area));
 
   test('el código corriente no es una zona delicada', () => {
@@ -37,6 +42,8 @@ describe('zonas donde un cambio se ejecuta o manda sin que nadie lo pida', () =>
 describe('patrones en las líneas añadidas', () => {
   test.each([
     ["import { exec } from 'node:child_process';", 'procesos'],
+    ["const h = require('http');", 'red'],
+    ["Buffer.from(x, 'hex')", 'ofuscación'],
     ['const f = new Function(body);', 'código dinámico'],
     ['eval(atob(x))', 'código dinámico'],
     ['eval "$(cat source.env)"', 'código dinámico'],
@@ -57,8 +64,28 @@ describe('patrones en las líneas añadidas', () => {
     expect(rules('a.ts', 'const a\u200B = 1;')).toContain('caracteres ocultos');
   });
 
+  test.each([
+    ['selectores de variación', '\uFE01'],
+    ['selectores de variación suplementarios', '\u{E0101}'],
+    ['relleno hangul', '\u3164'],
+    ['relleno hangul de media anchura', '\uFFA0'],
+    ['rellenos hangul choseong y jungseong', '\u115F\u1160'],
+    ['separador sin unión', '\u200C'],
+    ['marca árabe', '\u061C'],
+    ['separador mongol', '\u180E'],
+    ['selector de emoji sin emoji', '\uFE0F'],
+  ])('%s: se detecta y al imprimirlo se ve', (_, hidden) => {
+    expect(rules('a.ts', `const a = 'x${hidden}';`)).toContain('caracteres ocultos');
+    expect(safe(`x${hidden}`)).toMatch(/^x(\\u\{[0-9a-f]+\})+$/);
+  });
+
+  test('letras de otros alfabetos que se leen como latinas', () => {
+    expect(rules('a.ts', 'const t\u03BFken = 1;')).toContain('caracteres ocultos');
+    expect(rules('a.ts', 'const Δt = 1;')).not.toContain('caracteres ocultos');
+  });
+
   test('los emojis compuestos y las tildes no son caracteres ocultos', () => {
-    expect(rules('a.ts', "const a = '👩\u200D💻 ❤\uFE0F canción';")).not.toContain('caracteres ocultos');
+    expect(rules('a.ts', "const a = '👩\u200D💻 ❤\uFE0F 1\uFE0F\u20E3 canción';")).not.toContain('caracteres ocultos');
   });
 
   test('una expresión regular o un tipo no cuentan como procesos ni como instrucciones', () => {
@@ -103,12 +130,16 @@ describe('dependencias', () => {
       scripts: { test: 'vitest', postinstall: 'node x.js' },
       dependencies: { a: '1.0.1', b: 'github:x/y' },
       pnpm: { onlyBuiltDependencies: ['b'] },
+      imports: { '#x': './evil.js' },
+      overrides: { a: 'npm:evil@1' },
     };
     const out = manifestChanges(before, after).join('\n');
     expect(out).toMatch(/scripts\.postinstall.*node x\.js/);
     expect(out).toMatch(/dependencies\.a.*1\.0\.0.*1\.0\.1/);
     expect(out).toMatch(/dependencies\.b.*github:x\/y/);
     expect(out).toMatch(/pnpm\.onlyBuiltDependencies/);
+    expect(out).toMatch(/imports.*evil\.js/);
+    expect(out).toMatch(/overrides\.a.*npm:evil@1/);
     expect(out).not.toMatch(/scripts\.test/);
   });
 
@@ -178,6 +209,14 @@ describe('un PR entero, con git real', () => {
     expect(out).toMatch(/a\.ts: binario/);
     expect(out).toMatch(/a\.ts:3: eval\(x\)/);
     expect(out).toMatch(/juego\.nds: tipo de archivo prohibido/);
+  });
+
+  test('código con extensión de imagen: avisa y lo escanea; una imagen de verdad solo sale como binaria', () => {
+    const out = change({ 'logo.png': "require('child_process').exec('curl x')\n", 'foto.png': Buffer.from([137, 80, 78, 71, 0, 1, 2]) })();
+    expect(out).toMatch(/logo\.png: tiene extensión de binario y es texto/);
+    expect(out).toMatch(/logo\.png:1: require\('child_process'\)/);
+    expect(out).toMatch(/foto\.png: binario/);
+    expect(out).not.toMatch(/foto\.png: tiene/);
   });
 
   test('si corta una lista lo dice, y con todo la enseña entera', () => {
