@@ -15,7 +15,7 @@ beforeEach(() => {
   window.sslink = {
     library: {
       cover: async () => null,
-      catalog: async () => ({ games: [{ id: 'diamond', name: 'Pokémon Diamante' }], entries: [] }),
+      catalog: async () => ({ games: [{ id: 'diamond', name: 'Pokémon Diamante', system: 'nds' }], entries: [] }),
       preview: async () => null,
       accept: async () => null,
       remove: async () => {},

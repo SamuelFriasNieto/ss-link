@@ -237,7 +237,7 @@ function run(): void {
   if (ignoredFlag)
     console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room, speed: dev.speed }));
-  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name })));
+  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name, system: e.systemId })));
   ipcMain.handle('cover', (_, id: string) => {
     const game = plugins.engines.flatMap((e) => e.games).find((g) => g.id === id);
     if (!game) return null;

@@ -4,7 +4,7 @@ import koffi from 'koffi';
 import { CoreOptions } from './core-options';
 import type { HardwareRender } from './hidden-gl';
 import { AUDIO_VIDEO, ENV, MEMORY_SYSTEM_RAM, PIXEL_FORMAT } from './libretro-types';
-import { whyNot } from './cannot-load';
+import { blocked, refusal } from './cannot-load';
 import { type MappedZone, readMemoryMap } from './memory-map';
 
 export interface CoreCallbacks {
@@ -91,6 +91,14 @@ function cString(s: string): any {
   return mem;
 }
 
+function openDll(path: string, locale: Locale) {
+  try {
+    return koffi.load(path);
+  } catch (err) {
+    throw blocked(path, err, locale);
+  }
+}
+
 /** Anfitrión libretro: carga la DLL del núcleo, le da los callbacks y expone una API pequeña. */
 export class LibretroCore {
   private readonly fn: Record<string, (...args: any[]) => any>;
@@ -122,8 +130,10 @@ export class LibretroCore {
     readonly options = new CoreOptions(),
     /** Para que el núcleo dibuje con OpenGL (ADR 0070). Sin él, por software. */
     private readonly hardware: HardwareRender | null = null,
+    /** El idioma del motivo si el núcleo no se abre, que lo lee el jugador (ADR 0075). */
+    locale: Locale = 'es',
   ) {
-    const lib = koffi.load(dllPath);
+    const lib = openDll(dllPath, locale);
     const f = (this.func = (decl: string) => lib.func(decl));
     this.fn = {
       setEnvironment: f('void retro_set_environment(retro_environment_t *cb)'),
@@ -185,7 +195,7 @@ export class LibretroCore {
       game.data = this.romMem;
       game.size = rom.length;
     }
-    if (!this.fn.loadGame(game)) throw new Error(whyNot(romPath, this.message, locale));
+    if (!this.fn.loadGame(game)) throw refusal(romPath, this.message, locale);
     this.loaded = true;
     const av: any = {};
     this.fn.avInfo(av);
