@@ -35,6 +35,7 @@ gh api 'repos/{owner}/{repo}/actions/runs?head_sha=<head>' --jq '.workflow_runs[
 ```
 
 - Si el autor está en la lista de colaboradores, dilo y sigue: una cuenta conocida también puede estar robada.
+- **Mira de quién es cada commit** (`commits`) y quién ha comentado o revisado. Si alguien del equipo ya ha subido commits o está hablando con el autor, dilo en el informe, separa lo que hizo cada uno (`git diff <último commit del autor> <head>`) y propón hablarlo con esa persona antes de publicar nada, para no dar dos respuestas distintas. Analiza igual sus commits: el nombre y el correo de un commit los escribe quien lo crea, no prueban quién fue.
 - `gh pr view --json files` se corta en 100 archivos. Fíate del recuento del escáner.
 - Sin ejecuciones, o con `action_required`, la CI **no ha corrido**: espera a que alguien la apruebe. No lo cuentes como aprobada.
 
@@ -95,7 +96,7 @@ En español y en la conversación. Pon primero lo que decide:
 
 **Veredicto:** 🔴 No ejecutar ni unir | 🟡 Pedir cambios | 🟢 Sin objeciones
 **¿Se puede lanzar su CI?** Sí / No / Ya ha corrido, y por qué
-**Autor:** <usuario>, <relación con el proyecto> · **Revisado:** `<head corto>`, <n> archivos
+**Autor:** <usuario>, <relación con el proyecto> · **Del equipo:** <quién ha intervenido y qué ha hecho, o nadie> · **Revisado:** `<head corto>`, <n> archivos
 
 <dos o tres frases: qué hace de verdad y si coincide con lo que dice>
 
