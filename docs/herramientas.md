@@ -162,11 +162,14 @@ Después, los salvajes (`wild.ts`), contra los que salen de verdad. Cada caso ll
 
 A la vez, los objetos (`items.ts`): en la Ruta 104 coge uno del suelo, uno oculto, un regalo y una baya, mira que `MAP_ITEMS` dé por cogidos esos y ninguno más, y que siga igual al guardar y reabrir la partida.
 
-Con la carpeta ya hecha se puede correr solo una de las dos cosas, y los salvajes también por casos:
+Y a la vez, las ayudas (`care.ts`): un equipo herido, envenenado, dormido y sin PP queda curado, y sigue así al guardar y reabrir; y el repelente, andando con él y sin él por la hierba, una cueva y el agua, con el primero del equipo a varios niveles y con un estado guardado con él puesto. Deja `curar-1-antes.png` y `curar-2-despues.png`.
+
+Con la carpeta ya hecha se puede correr solo una de las tres cosas, y los salvajes y las ayudas también por casos:
 
 ```bash
 cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
 cd tools && pnpm exec tsx emerald/items.ts "ruta/a/la.rom.gba" salida
+cd tools && pnpm exec tsx emerald/care.ts "ruta/a/la.rom.gba" salida [curar | repelente | cueva | agua]
 ```
 
 Para el juego entero:

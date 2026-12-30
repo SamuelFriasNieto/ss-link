@@ -200,16 +200,21 @@ export class Player {
   stroll(what: string, done: () => boolean, max = 30_000): void {
     const end = this.frames + max;
     this.toGrass();
-    const { isGrass, walkable } = this.ground();
     for (let turn = 0; !done(); turn++) {
       if (this.frames > end) throw new Error(`No ha llegado: ${what}. Está en ${JSON.stringify(this.place)}`);
-      const near = DIRECTIONS.filter((d) => {
-        const next = { x: this.place.x + STEPS[d][0], y: this.place.y + STEPS[d][1] };
-        return isGrass(next) && walkable(next);
-      });
-      if (this.onField && near.length) this.step(near[turn % near.length]);
-      else this.run(10);
+      this.wander(turn);
     }
+  }
+
+  /** Un paso por la hierba alta, sin salir de ella. */
+  wander(turn: number): void {
+    const { isGrass, walkable } = this.ground();
+    const near = DIRECTIONS.filter((d) => {
+      const next = { x: this.place.x + STEPS[d][0], y: this.place.y + STEPS[d][1] };
+      return isGrass(next) && walkable(next);
+    });
+    if (this.onField && near.length) this.step(near[turn % near.length]);
+    else this.run(10);
   }
 
   /** En qué opción está el cursor del menú de Start. */
