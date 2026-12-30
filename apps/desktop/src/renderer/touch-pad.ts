@@ -7,7 +7,7 @@ export const TOUCH_PAD_MODES = ['auto', 'on', 'off'] as const;
 export type TouchPadMode = (typeof TOUCH_PAD_MODES)[number];
 
 /** Lo que ocupan, en píxeles: el alto de la botonera entera y el ancho de cada mitad. Es lo que miden en `style.css`. */
-export const PAD = { below: 186, side: 144 } as const;
+export const PAD = { below: 186, side: 162 } as const;
 
 export type PadPlace = 'below' | 'sides';
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { JOYPAD } from '../../src/renderer/controls';
@@ -29,6 +30,14 @@ describe('el sitio que deja al juego', () => {
 
   test('en horizontal, media a cada lado', () => {
     expect(roomBesidePad({ width: 732, height: 351 })).toEqual({ pad: 'sides', room: { left: PAD.side, top: 0, width: 732 - 2 * PAD.side, height: 351 } });
+  });
+
+  test('en horizontal es lo que miden en style.css, y separados del borde, donde el móvil retiene los toques', () => {
+    const sides = /\.touch-pad\.sides \{([^}]*)\}/.exec(readFileSync('src/renderer/style.css', 'utf8'))?.[1] ?? '';
+    const edge = Number(/--edge: (\d+)px/.exec(sides)?.[1]);
+    const column = Number(/ \/ (\d+)px minmax/.exec(sides)?.[1]);
+    expect(edge).toBeGreaterThanOrEqual(24);
+    expect(PAD.side).toBe(edge + column + 6);
   });
 
   test('en un hueco diminuto no sale nada negativo', () => {

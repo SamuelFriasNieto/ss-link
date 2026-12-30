@@ -745,18 +745,23 @@ main > :first-child {
 
 /*
  * Los botones en pantalla (`TouchPad.tsx`), en el sitio que les deja `roomBesidePad`: `PAD.below` de alto (8 + 32 + 8 +
- * 132 + 6) o `PAD.side` a cada lado (6 + 132 + 6). Lo de en medio deja pasar el dedo a la pantalla táctil.
+ * 132 + 6) o `PAD.side` a cada lado (24 + 132 + 6). Lo de en medio deja pasar el dedo a la pantalla táctil.
+ *
+ * Separados del borde (`--edge`): ahí el móvil cree que toca la mano que lo sujeta, y no entrega el toque hasta que se suelta.
+ * Medido en un móvil de Xiaomi: a menos de 33 píxeles, los toques duran de 2 a 13 ms, y el personaje se gira en vez de andar.
  */
 .touch-pad {
   position: absolute;
   inset: auto 0 0;
+  --edge: clamp(6px, 50% - 136px, 36px); /* en un móvil muy estrecho, lo que quepa */
   display: grid;
   grid-template: 32px 132px / 132px minmax(0, 1fr) 132px;
   grid-template-areas:
-    'l . r'
-    'cross middle face';
+    'top top top'
+    'cross . face';
   gap: 8px 4px;
-  padding: 8px 6px 6px;
+  padding: 8px var(--edge) 6px;
+  -webkit-tap-highlight-color: transparent; /* si no, Android pinta un cuadrado azul encima del botón redondo */
   pointer-events: none;
   user-select: none;
 }
@@ -769,7 +774,8 @@ main > :first-child {
     'cross . face'
     'select . start';
   gap: 8px 0;
-  padding: 6px;
+  --edge: 24px;
+  padding: 6px var(--edge);
 }
 
 /* Con borde: en los temas claros, el color de un botón casi no se distingue del fondo. */
@@ -794,11 +800,11 @@ main > :first-child {
   color: var(--on-accent);
 }
 
-.touch-pad .l {
+.touch-pad.sides .l {
   grid-area: l;
 }
 
-.touch-pad .r {
+.touch-pad.sides .r {
   grid-area: r;
 }
 
@@ -807,20 +813,31 @@ main > :first-child {
   color: var(--muted);
 }
 
-/* En vertical, los dos en medio, uno sobre otro. */
+/* En vertical, los cuatro en la fila de arriba: L, Select, Start y R. */
+.touch-pad.below :is(.l, .r, .start, .select) {
+  grid-area: top;
+  height: 32px;
+}
+
+.touch-pad.below :is(.l, .r) {
+  width: calc((100% - 152px) / 2);
+}
+
+.touch-pad.below .r {
+  justify-self: end;
+}
+
 .touch-pad.below :is(.start, .select) {
-  grid-area: middle;
-  align-self: center;
   justify-self: center;
-  width: min(72px, 100%);
+  width: 64px;
 }
 
 .touch-pad.below .select {
-  translate: 0 -24px;
+  translate: -36px;
 }
 
 .touch-pad.below .start {
-  translate: 0 24px;
+  translate: 36px;
 }
 
 .touch-pad.sides .start {

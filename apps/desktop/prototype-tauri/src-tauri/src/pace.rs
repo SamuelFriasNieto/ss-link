@@ -1,6 +1,8 @@
 // Que el móvil dé al motor la velocidad que necesita. El motor trabaja a ratos, un poco en cada refresco, y Android, que solo ve
 // un hilo casi parado, baja el procesador: la misma imagen pasa de costar 10 ms a costar 30, y llega tarde. Aquí se le dice
-// cuánto tenía que tardar cada tanda y cuánto ha tardado (ADPF, desde Android 13). Fuera de Android no hace nada.
+// cuánto tenía que tardar cada tanda y cuánto ha tardado (ADPF, desde Android 13). No todos los móviles lo
+// traen, aunque tengan Android 14: en esos, el motor se queda en los núcleos rápidos. Si no, Android lo pasa a ratos a los lentos,
+// y esa imagen cuesta más del doble. Fuera de Android no hace nada.
 // La prioridad no se toca: estos hilos ya heredan la de la pantalla, que es la más alta que tiene una app.
 use std::path::Path;
 use std::time::Duration;
@@ -18,16 +20,31 @@ fn threads(tasks: &Path, name: &str) -> Vec<i32> {
     all
 }
 
-/// Lo que han tardado las últimas tandas: la de en medio y la peor de cada cien, en ms.
-fn summary(took: &mut [f32]) -> Option<(f32, f32)> {
+/// Los procesadores que no son de los más lentos, por lo que puede cada uno. Ninguno si son todos iguales: no hay nada que elegir.
+fn fast(power: &[u32]) -> Vec<usize> {
+    let least = power.iter().min().copied().unwrap_or(0);
+    (0..power.len()).filter(|&i| power[i] > least).collect()
+}
+/// Lo que puede cada procesador. `cpus`: /sys/devices/system/cpu. Vacío si no se sabe el de alguno.
+fn power(cpus: &Path) -> Vec<u32> {
+    let read = |i: usize, file: &str| std::fs::read_to_string(cpus.join(format!("cpu{i}/{file}"))).ok()?.trim().parse::<u32>().ok();
+    let count = (0..).take_while(|i| cpus.join(format!("cpu{i}")).exists()).count();
+    ["cpu_capacity", "cpufreq/cpuinfo_max_freq"].iter()
+        .find_map(|file| (0..count).map(|i| read(i, file)).collect::<Option<Vec<_>>>())
+        .unwrap_or_default()
+}
+
+/// Lo que han tardado las últimas tandas: la de en medio, la peor de cada cien y la peor de todas, en ms.
+fn summary(took: &mut [f32]) -> Option<(f32, f32, f32)> {
     took.sort_unstable_by(f32::total_cmp);
-    Some((*took.get(took.len() / 2)?, *took.get(took.len() * 99 / 100)?))
+    Some((*took.get(took.len() / 2)?, *took.get(took.len() * 99 / 100)?, *took.last()?))
 }
 
 #[cfg(not(target_os = "android"))]
 mod system {
     pub fn name_thread(_: &str) {}
     pub fn asked() -> String { String::new() }
+    pub fn only_on(_: &[i32], _: &[usize]) {}
     pub struct Session;
     impl Session {
         pub fn new(_: &[i32], _: i64) -> Option<Session> { None }
@@ -41,6 +58,7 @@ mod system {
     use std::ffi::{c_char, c_int, c_void, CStr, CString};
     extern "C" {
         fn prctl(option: c_int, ...) -> c_int;
+        fn sched_setaffinity(thread: c_int, size: usize, mask: *const u64) -> c_int;
         fn __system_property_get(name: *const c_char, value: *mut c_char) -> c_int;
     }
     pub fn name_thread(name: &str) {
@@ -48,7 +66,14 @@ mod system {
         let name = CString::new(name).unwrap();
         unsafe { prctl(PR_SET_NAME, name.as_ptr()) };
     }
-    /// Para comparar (ritmo.mjs): `off` lo quita, `log` cuenta lo que tarda.
+    /// Estos hilos corren solo en estos procesadores.
+    pub fn only_on(threads: &[i32], cpus: &[usize]) {
+        let mask = cpus.iter().filter(|&&i| i < 64).fold(0u64, |m, i| m | 1 << i);
+        for t in threads {
+            if unsafe { sched_setaffinity(*t, 8, &mask) } != 0 { eprintln!("no se pudo elegir procesador: {}", std::io::Error::last_os_error()) }
+        }
+    }
+    /// Para comparar (medir.mjs): `off` lo quita, `log` cuenta lo que tarda.
     pub fn asked() -> String {
         let mut value = [0 as c_char; 92];
         unsafe {
@@ -83,14 +108,14 @@ mod system {
 /// Este hilo es del juego, y los que abra desde ahora, también.
 pub fn mine() { system::name_thread(NAME) }
 
-pub struct Pace { session: Option<system::Session>, threads: Vec<i32>, off: bool, batches: u32, took: Vec<f32> }
+pub struct Pace { session: Option<system::Session>, power: Vec<u32>, threads: Vec<i32>, off: bool, batches: u32, took: Vec<f32> }
 impl Pace {
     /// Una imagen tiene que estar hecha y en la ventana antes del refresco siguiente, a 16,7 ms: de ellos, unos 4 son del viaje y de pintarla.
     const TARGET: Duration = Duration::from_millis(12);
     /// Cada cuántas tandas se vuelve a mirar qué hilos hay: el núcleo cambia los suyos al cargar un estado. Unos 5 segundos.
     const LOOK_EVERY: u32 = 300;
 
-    pub fn new() -> Pace { Pace { session: None, threads: vec![], off: false, batches: 0, took: vec![] } }
+    pub fn new() -> Pace { Pace { session: None, power: power(Path::new("/sys/devices/system/cpu")), threads: vec![], off: false, batches: 0, took: vec![] } }
 
     /// Lo que ha tardado una tanda: lo que se emula en un refresco.
     pub fn batch(&mut self, took: Duration) {
@@ -104,8 +129,8 @@ impl Pace {
     fn look(&mut self) {
         let asked = system::asked();
         if asked.contains("log") {
-            if let Some((middle, worst)) = summary(&mut self.took) {
-                eprintln!("RITMO {{\"off\":{},\"adpf\":{},\"hilos\":{},\"mediana\":{middle:.1},\"p99\":{worst:.1}}}", self.off, self.session.is_some(), self.threads.len());
+            if let Some((middle, p99, worst)) = summary(&mut self.took) {
+                eprintln!("RITMO {{\"off\":{},\"adpf\":{},\"rapidos\":{},\"hilos\":{},\"mediana\":{middle:.1},\"p99\":{p99:.1},\"peor\":{worst:.1}}}", self.off, self.session.is_some(), fast(&self.power).len(), self.threads.len());
             }
         }
         self.took.clear();
@@ -113,6 +138,11 @@ impl Pace {
         if (&threads, off) == (&self.threads, self.off) { return }
         self.session = None;
         if !off { self.session = system::Session::new(&threads, Self::TARGET.as_nanos() as i64) }
+        let fast = fast(&self.power);
+        if !fast.is_empty() {
+            let all: Vec<usize> = (0..self.power.len()).collect();
+            system::only_on(&threads, if off || self.session.is_some() { &all } else { &fast });
+        }
         (self.threads, self.off) = (threads, off);
     }
 }
@@ -135,9 +165,34 @@ mod tests {
     }
 
     #[test]
-    fn lo_que_tarda_la_de_en_medio_y_la_peor_de_cada_cien() {
-        let mut took: Vec<f32> = (1..=100).rev().map(|n| n as f32).collect();
-        assert_eq!(summary(&mut took), Some((51.0, 100.0)));
+    fn los_procesadores_rapidos_son_todos_menos_los_del_grupo_mas_lento() {
+        assert_eq!(fast(&[439, 439, 439, 439, 439, 439, 1024, 1024]), [6, 7]);
+        assert_eq!(fast(&[300, 300, 700, 700, 1024]), [2, 3, 4]);
+        assert!(fast(&[1024; 8]).is_empty());
+        assert!(fast(&[]).is_empty());
+    }
+
+    #[test]
+    fn lo_que_puede_cada_procesador_o_su_velocidad_si_no_lo_dice() {
+        let cpus = std::env::temp_dir().join(format!("ss-procesadores-{}", std::process::id()));
+        for (i, capacity) in ["439\n", "1024\n"].iter().enumerate() {
+            std::fs::create_dir_all(cpus.join(format!("cpu{i}/cpufreq"))).unwrap();
+            std::fs::write(cpus.join(format!("cpu{i}/cpu_capacity")), capacity).unwrap();
+            std::fs::write(cpus.join(format!("cpu{i}/cpufreq/cpuinfo_max_freq")), format!("{}\n", 1_800_000 + i)).unwrap();
+        }
+        let first = power(&cpus);
+        std::fs::remove_file(cpus.join("cpu1/cpu_capacity")).unwrap();
+        let second = power(&cpus);
+        std::fs::remove_dir_all(&cpus).unwrap();
+        assert_eq!(first, [439, 1024]);
+        assert_eq!(second, [1_800_000, 1_800_001]);
+        assert!(power(&cpus).is_empty());
+    }
+
+    #[test]
+    fn lo_que_tardan_la_de_en_medio_la_peor_de_cada_cien_y_la_peor() {
+        let mut took: Vec<f32> = (1..=200).rev().map(|n| n as f32).collect();
+        assert_eq!(summary(&mut took), Some((101.0, 199.0, 200.0)));
         assert_eq!(summary(&mut []), None);
     }
 }

@@ -37,5 +37,5 @@ La app pasa a **Tauri**, con una sola base para Windows, Linux y Android.
 - **QuickJS no trae Node.** Lo que el motor use de Node o de koffi hay que darlo en `quickjs/`. Fijar la hora del juego en DS y GBA (ADR 0026) lo hace `clock.rs`: en Windows, con las variables de `msvcrt.dll`, como en Electron; en otro sistema, cambiando `TZ` mientras corre el núcleo.
 - **Hay código en Rust que mantener,** con su compilación y sus tests. `tauri.yml` los corre en Windows y en Linux.
 - **Cada plataforma necesita sus núcleos.** El de 3DS aún no está para Android.
-- **En Android, el móvil probado da entre 3,5× y 4× cuando se pide 5×.**
-- Antes de publicarla faltan el instalador, las actualizaciones y las partidas de quien viene de Electron, y probar la ventana en un Linux con pantalla y en un móvil.
+- **En Android, el móvil probado sin ventana da entre 3,5× y 4× cuando se pide 5×.** Con la ventana, un móvil con Snapdragon 695 y Android 14 aguanta 2× con Blanco. No trae ADPF, y Android pasa el motor a ratos a los núcleos lentos: por eso `pace.rs` lo deja en los rápidos. A 2×, en un combate, las imágenes tarde bajan de 654 a 24 por minuto, y en el arranque, a 1×, de 30 a 11.
+- Antes de publicarla faltan el instalador, las actualizaciones y las partidas de quien viene de Electron, y probar la ventana en un Linux con pantalla y en más móviles.

@@ -2,6 +2,7 @@
 package dev.sslink.prototype
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -49,7 +50,16 @@ class GamesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         files = GameFiles(this)
         chosen = savedInstanceState?.getString(CHOSEN)
+        if (savedInstanceState == null) openAsked()
     }
+
+    /** Para probar desde el PC sin tocar el móvil: `adb shell am start -n …/.GamesActivity --es game <juego>` (medir.mjs). Solo compilada para probar. */
+    private fun openAsked() {
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        intent.getStringExtra(MainActivity.GAME)?.takeIf { it in files.games() }?.let(::play)
+    }
+
+    private fun play(game: String) = startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.GAME, game))
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -68,7 +78,7 @@ class GamesActivity : AppCompatActivity() {
         note?.let { page.text(it, 16f) }
         for (game in files.games()) {
             page.text(game, 18f)
-            page.button("Jugar") { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.GAME, game)) }
+            page.button("Jugar") { play(game) }
             page.button("Poner una partida (.sav)") { chosen = game; putSave.launch(arrayOf("*/*")) }
             if (files.save(game).exists()) page.button("Sacar la partida") { chosen = game; takeSave.launch("$game.sav") }
         }
