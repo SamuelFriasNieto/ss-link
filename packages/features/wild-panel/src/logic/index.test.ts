@@ -1,12 +1,12 @@
 import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge, type Unavailable } from '@ss-link/core';
-import { GAME_TEXT, POKEDEX, POSITION, WILD_ENCOUNTERS, type WildArea, type WildHere } from '@ss-link/family-pokemon';
+import { GAME_TEXT, POKEDEX, POSITION, WILD_ENCOUNTERS, type WildArea, type WildExtra, type WildHere } from '@ss-link/family-pokemon';
 import { describe, expect, test } from 'vitest';
 import type { WildPanelMessage } from '../messages';
 import { wildPanelLogic } from './index';
 
 const ROUTE_29: WildHere = { period: 'day', groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 100, items: [] }] }] };
 
-function setup({ place = true, pokedex, all }: { all?: () => Promise<WildArea[] | null>; place?: boolean; pokedex?: { caught: number[]; seen: number[] } | 'unavailable' } = {}) {
+function setup({ place = true, pokedex, all, extras }: { extras?: readonly WildExtra[]; all?: () => Promise<WildArea[] | null>; place?: boolean; pokedex?: { caught: number[]; seen: number[] } | 'unavailable' } = {}) {
   const posted: WildPanelMessage[] = [];
   const listeners: ((m: WildPanelMessage) => void)[] = [];
   const bridge: UiBridge = { channel: <M>() => ({ post: (m: M) => void posted.push(m as WildPanelMessage), on: (cb) => (listeners.push(cb as never), { dispose() {} }) }) };
@@ -15,7 +15,7 @@ function setup({ place = true, pokedex, all }: { all?: () => Promise<WildArea[] 
   const events = new EventBus<CoreEvents>();
   const capabilities = new CapabilityRegistry();
   const state = { here: ROUTE_29 as WildHere | Unavailable, mapId: 35 };
-  capabilities.provide(WILD_ENCOUNTERS, { here: () => state.here, ...(all ? { all } : {}) }, 'engine');
+  capabilities.provide(WILD_ENCOUNTERS, { here: () => state.here, ...(all ? { all } : {}), ...(extras && { extras }) }, 'engine');
   capabilities.provide(POSITION, { read: () => ({ world: 'johto', mapId: state.mapId, x: 0, y: 0 }) }, 'engine');
   capabilities.provide(GAME_TEXT, { names: async () => null, ...(place ? { place: async (id: number) => (id === 35 ? 'Ruta 29' : null) } : {}) }, 'engine');
   const dex = typeof pokedex === 'object' ? { ...pokedex } : null;
@@ -158,4 +158,14 @@ test('lee en el fotograma 8 de cada 30, no a la vez que los demás paneles', asy
   expect(posted).toHaveLength(before);
   await frames(8);
   expect(posted).toHaveLength(before + 1);
+});
+
+test('con casillas que decir, manda dónde está el jugador; y lo que tiene el juego de lo que hay que pedir', async () => {
+  const { state, frames, last } = setup({ extras: ['tiles', 'roaming'] });
+  await frames(30);
+  expect(last()).toMatchObject({ extras: ['tiles', 'roaming'] });
+  expect(last()).not.toHaveProperty('at');
+  state.here = { period: null, groups: [{ method: 'any-rod', variant: 'special-tiles', tiles: [{ x: 1, y: 2 }], mons: [] }] };
+  await frames(30);
+  expect(last()).toMatchObject({ at: { x: 0, y: 0 } });
 });

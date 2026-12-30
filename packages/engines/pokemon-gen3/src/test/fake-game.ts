@@ -106,6 +106,11 @@ export class FakeGame {
     this.set(this.version.main + 0x439, [on ? 2 : 0]);
   }
 
+  /** Escribe en el primer bloque de la partida, o en el segundo. */
+  saved(at: number, bytes: ArrayLike<number>, block: 1 | 2 = 1): void {
+    this.set((block === 1 ? BLOCK1 : BLOCK2) + at, bytes);
+  }
+
   /** `caught` y `seen`: números de la Pokédex nacional. */
   dex(caught: readonly number[], seen: readonly number[]): void {
     for (const [at, list] of [[0x28, caught], [0x5c, seen]] as const) {
@@ -120,7 +125,7 @@ export const romInfo = (version: GameVersion, change: Partial<RomInfo> = {}): Ro
 
 /** Una ROM de ese código, con el programa de la versión o con `moved` en otra dirección. */
 export function fakeRom(version: GameVersion, moved?: Address) {
-  const rom = new Uint8Array(0x10_0000);
+  const rom = new Uint8Array(0x17_0000);
   const dv = new DataView(rom.buffer);
   rom.set([...'POKEMON EMER' + version.gameCode].map((c) => c.charCodeAt(0)), 0xa0);
   rom[0xb2] = 0x96;

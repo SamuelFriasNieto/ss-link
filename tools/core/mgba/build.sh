@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compila el núcleo de GBA (ADR 0080): mGBA para libretro, sin cambios (MSYS2 MINGW64).
+# Compila el núcleo de GBA (ADR 0080): mGBA para libretro con los parches de patches/ (MSYS2 MINGW64).
 # Uso, desde una consola MINGW64 de MSYS2:  tools/core/mgba/build.sh [carpeta-de-trabajo]
 # Deja en <carpeta-de-trabajo>/out el zip mgba_libretro-sslink-win64.zip y su .sha256.
 set -euo pipefail
@@ -17,14 +17,17 @@ fi
 
 echo "== mGBA $version en $work"
 rm -rf "$work"
-mkdir -p "$work/out" "$work/pkg"
+mkdir -p "$work/out" "$work/pkg/patches"
 touch "$work/.sslink-core"
 
-# Un commit concreto, sin historia y sin convertir los saltos de línea.
+# Un commit concreto, sin historia y sin convertir los saltos de línea (los parches van en LF).
 git -c init.defaultBranch=main init -q "$work/mgba"
 git -C "$work/mgba" config core.autocrlf false
 git -C "$work/mgba" fetch -q --depth 1 "$MGBA_REPO" "$MGBA_COMMIT"
 git -C "$work/mgba" checkout -q FETCH_HEAD
+for patch in "$here/patches/"*.patch; do
+  git -C "$work/mgba" apply --whitespace=nowarn "$patch"
+done
 # mGBA saca de git la versión que dice el núcleo: con una etiqueta, es la etiqueta.
 git -C "$work/mgba" tag "$version"
 
@@ -55,14 +58,19 @@ grep -qx 'msvcrt.dll' <<< "$imports" || { echo "El núcleo no usa msvcrt.dll: no
   printf '\n\n==================================\nmGBA incluye inih:\n'
   cat "$work/mgba/src/third-party/inih/LICENSE.txt"
 } > "$pkg/mgba-LICENSE.txt"
+cp "$here/patches/"*.patch "$pkg/patches/"
 cp "$here/build.sh" "$here/source.env" "$pkg/"
 cat > "$pkg/FUENTES.txt" <<EOF
 mGBA $version, compilado para ss-link (https://github.com/SamuelFriasNieto/ss-link, ADR 0080).
 
-Es software libre, MPL-2.0, e incluye inih, BSD de 3 cláusulas (las dos, en mgba-LICENSE.txt). No lleva cambios. Se compila así:
+Es software libre, MPL-2.0, e incluye inih, BSD de 3 cláusulas (las dos, en mgba-LICENSE.txt). Se compila así:
 - mGBA: $MGBA_REPO, commit $MGBA_COMMIT
   Su código: $MGBA_REPO/tree/$MGBA_COMMIT
+  con los parches de patches/, también MPL-2.0.
 - MSYS2 MINGW64, con build.sh y source.env (también aquí, y en tools/core/mgba del repositorio de ss-link).
+
+El cambio: el juego puede pedir, en una dirección que la consola no usa, que los cuatro canales de sonido del chip vayan
+más despacio.
 EOF
 (cd "$pkg" && cmake -E tar cf "$work/out/mgba_libretro-sslink-win64.zip" --format=zip -- *)
 (cd "$work/out" && sha256sum mgba_libretro-sslink-win64.zip > mgba_libretro-sslink-win64.zip.sha256)

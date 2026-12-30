@@ -25,6 +25,7 @@
   "spriteOffset": "0x02021BBC",
   "palettes": "0x02037714",
   "effectArguments": "0x02038C08",
+  "roamerMap": "0x0203BC86",
   "usedAt": {
     "party": "0x013FF8",
     "partyCount": "0x017D40",
@@ -45,7 +46,8 @@
     "fade": "0x014908",
     "spriteOffset": "0x0069B8",
     "palettes": "0x030434",
-    "effectArguments": "0x08B52C"
+    "effectArguments": "0x08B52C",
+    "roamerMap": "0x161B8C"
   },
   "namedAt": {
     "trainers": "0x03587C",
@@ -54,7 +56,15 @@
     "maps": "0x084AA4",
     "places": "0x123B44",
     "graphics": "0x08E6D8",
-    "objectPalettes": "0x08E9A8"
+    "objectPalettes": "0x08E9A8",
+    "wild": "0x0B4D48",
+    "outbreaks": "0x0ED800",
+    "roamerRoutes": "0x161CB8",
+    "pyramidWild": "0x0B5398",
+    "pyramidOpen": "0x1A9C50",
+    "pyramid50": "0x1A9CCC",
+    "pikeWild": "0x0B532C",
+    "pikeMons": "0x1A7C14"
   },
   "functions": {
     "fieldRoutine": "0x08085E04",

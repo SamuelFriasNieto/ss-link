@@ -11,6 +11,20 @@ export const en: Texts = {
   hp: (hp, max) => `HP ${hp}/${max}`,
   hpBar: (hp, max) => `HP ${hp} of ${max}`,
   egg: 'Egg',
+  wayTo: {
+    here: 'here',
+    steps: (n, way) => `${n} ${n === 1 ? 'step' : 'steps'} ${way}`,
+    ways: {
+      right: 'to the right',
+      downRight: 'down and to the right',
+      down: 'down',
+      downLeft: 'down and to the left',
+      left: 'to the left',
+      upLeft: 'up and to the left',
+      up: 'up',
+      upRight: 'up and to the right',
+    },
+  },
   close: 'Close',
   total: 'Total',
 

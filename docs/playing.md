@@ -151,15 +151,16 @@ It isn't available in X, Y and Emerald yet, and you can't battle in the Undergro
 
 ## What the app tells you while you play
 
-The column to the right of the game reads your game and helps you without leaving it. In Emerald, for now, you only have your team and your opponent:
+The column to the right of the game reads your game and helps you without leaving it. Items aren't available in Emerald yet:
 
 - **Where you are**, with the wild Pokémon that appear there, at what level and how often. A full Poké Ball means you've caught it; an empty one, that you've only seen it. Click a Pokémon to see what it may hold, which EVs it gives and which moves it learns.
 - **Search**: type a Pokémon or an item in the box at the top, and it tells you where to find it in the whole game.
+- **Also show** (Emerald): what's hidden at first so as not to spoil it. You choose what you want to see, or **Everything**: the exact tiles where Feebas bites in your save, the roaming Latias and Latios, the Pokémon that needed a Nintendo event, and those in the Battle Pyramid and the Battle Pike. The search follows your choice too.
 - **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are.
 - **Your team**: click your own name in the room. Click a Pokémon to see its stats and the moves it has yet to learn.
 - **Your opponent**, during a battle. You choose what it shows in **Settings → Game**: you can hide whatever you want to find out for yourself.
 
-The search doesn't include everything: headbutt trees, the Safari Zone, some swarms, roaming Pokémon, gifts and evolutions are missing. Neither do the items: shops and a few gifts aren't listed.
+The search doesn't include everything: headbutt trees, the Safari Zone, some swarms, roaming Pokémon (except in Emerald), gifts and evolutions are missing. Neither do the items: shops and a few gifts aren't listed.
 
 If you don't want the column, **Options → Hide the column** gives its space to the game. In **Settings → Appearance** you can remove only some of its parts.
 
@@ -298,6 +299,7 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 
 - Playing and saving, with save states, speed, controller and image filters.
 - Your team, with its stats and the moves it has yet to learn.
+- Wild Pokémon and the search, with mass outbreaks and Feebas. Some things are hidden until you ask for them in **Also show**.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone. On a bike, friends always ride the Mach Bike.
 
@@ -305,7 +307,7 @@ What's still missing:
 
 - Talking to a friend on the map.
 - Playing the story together, and battling with your partner or against each other.
-- Wild Pokémon, items and the search.
+- Items on the map.
 - Healing, Repel, instant text, rematches, difficulty, and the experience and level options.
 - Music at its normal speed when you speed up the game.
 

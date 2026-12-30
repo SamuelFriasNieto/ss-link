@@ -15,6 +15,7 @@ import { spriteReader } from './sprites';
 import { gameText } from './text';
 import { texts } from './texts';
 import { loadVersions } from './versions';
+import { wildEncounters } from './wild/wild-encounters';
 
 export { identifyGen3 } from './identify';
 export { type GameVersion, loadVersions } from './versions';
@@ -24,7 +25,7 @@ const versions = loadVersions();
 /** Lo que aún no hace este motor (#487 a #492). */
 const NOT_YET = [
   DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, PARTY_CARE, PLAYER_BATTLE,
-  REMATCH, REPEL, STORY, WIDE_VIEW, WILD_ENCOUNTERS,
+  REMATCH, REPEL, STORY, WIDE_VIEW,
 ];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. */
@@ -56,6 +57,7 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(GAME_TEXT, rom instanceof Cartridge ? gameText(rom) : rom, 'engine'),
       ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),
+      ctx.capabilities.provide(WILD_ENCOUNTERS, !('version' in game) ? game : rom instanceof Cartridge ? wildEncounters(game, rom) : rom, 'engine'),
       ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return { dispose: () => provided.forEach((p) => p.dispose()) };
