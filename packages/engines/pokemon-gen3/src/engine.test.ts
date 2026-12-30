@@ -1,5 +1,5 @@
 import { identifyRom, isUnavailable, type Key, type Plugins, WIDE_VIEW } from '@ss-link/core';
-import { DUO_BATTLE, encodePartyPk3, PARTY, POKEDEX, POSITION, REMATCH } from '@ss-link/family-pokemon';
+import { DUO_BATTLE, encodePartyPk3, LEVEL_CAP, PARTY, POKEDEX, POSITION } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { gbaSystem } from '@ss-link/system-gba';
 import { describe, expect, test } from 'vitest';
@@ -189,7 +189,7 @@ describe('la Pokédex', () => {
 test('sin memoria, y lo que aún no hace, con su motivo', () => {
   expect(sessionOf(null).ctx.capabilities.get(PARTY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('memoria') });
   const { capabilities } = sessionOf(new FakeGame()).ctx;
-  for (const key of [DUO_BATTLE, REMATCH] as Key<unknown>[])
+  for (const key of [DUO_BATTLE, LEVEL_CAP] as Key<unknown>[])
     expect(capabilities.get(key), key.id).toMatchObject({ unavailable: true, reason: expect.stringContaining('Esmeralda') });
 });
 

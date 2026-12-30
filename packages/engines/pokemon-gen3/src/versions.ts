@@ -44,6 +44,8 @@ export const ADDRESSES = [
   'roamerMap',
   /** Con un 1, al andar no sale ningún salvaje. El juego lo mira siempre, pero no lo pone nunca. */
   'wildDisabled',
+  /** El intérprete del guion en marcha. */
+  'scriptContext',
 ] as const;
 export type Address = (typeof ADDRESSES)[number];
 
