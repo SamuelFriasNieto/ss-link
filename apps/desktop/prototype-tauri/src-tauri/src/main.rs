@@ -8,6 +8,7 @@
 mod clock;
 mod core;
 mod engine;
+mod pace;
 mod shell;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;

@@ -156,6 +156,9 @@ pub fn serve() -> bool {
     std::thread::spawn(move || {
         for order in BufReader::new(socket).lines().map_while(Result::ok) { inbox.tell(order) }
         inbox.stop();
+        // Si se ha colgado y quien lo abrió ya se ha ido, nadie más lo va a parar.
+        std::thread::sleep(PATIENCE);
+        std::process::exit(1);
     });
     engine.join();
     true

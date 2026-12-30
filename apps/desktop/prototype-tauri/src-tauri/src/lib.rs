@@ -4,6 +4,7 @@
 mod clock;
 mod core;
 mod engine;
+mod pace;
 mod shell;
 use jni::objects::{JObject, JString};
 use jni::JNIEnv;

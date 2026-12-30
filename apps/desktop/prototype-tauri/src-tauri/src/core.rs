@@ -1,6 +1,7 @@
 // PROTOTIPO (#544). Anfitrión libretro: lo que hacen libretro.ts, core-options.ts y memory-map.ts con koffi, por software.
 // Un proceso, un juego: el núcleo es global, y esto también.
 use crate::clock;
+use crate::pace::{self, Pace};
 use libloading::Library;
 use std::cell::Cell;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -16,6 +17,11 @@ struct GameInfo { path: *const c_char, data: *const c_void, size: usize, meta: *
 struct AvInfo { base_width: u32, base_height: u32, max_width: u32, max_height: u32, aspect: f32, fps: f64, sample_rate: f64 }
 #[repr(C)]
 struct Variable { key: *const c_char, value: *const c_char }
+
+/// retro_log_callback. En C lleva lo que haya que meter en el texto, sin decir cuánto: aquí solo se mira lo primero.
+type Log = unsafe extern "C" fn(level: i32, text: *const c_char, first: *const c_char);
+#[repr(C)]
+struct LogCallback { log: Option<Log> }
 
 /// retro_memory_descriptor y retro_memory_map: un trozo de la memoria de la consola y dónde lo tiene el núcleo.
 #[repr(C)]
@@ -92,6 +98,21 @@ fn state() -> &'static mut State {
     unsafe { (*addr_of_mut!(STATE)).as_mut().expect("sin núcleo") }
 }
 
+/// Lo que cuenta el núcleo, si es un error. Lo demás no lo lee nadie, y melonDS DS cuenta algo en cada fotograma.
+fn said(level: i32, text: &CStr, first: Option<&CStr>) -> Option<String> {
+    const ERROR: i32 = 3;
+    if level < ERROR { return None }
+    let whole = if text.to_bytes().starts_with(b"%s") { first? } else { text };
+    Some(whole.to_string_lossy().trim_end().into())
+}
+unsafe extern "C" fn log(level: i32, text: *const c_char, first: *const c_char) {
+    if text.is_null() { return }
+    let text = CStr::from_ptr(text);
+    // `first` solo es un texto si es lo que pide el principio; si no, puede ser cualquier cosa.
+    let first = (text.to_bytes().starts_with(b"%s") && !first.is_null()).then(|| CStr::from_ptr(first));
+    if let Some(text) = said(level, text, first) { eprintln!("núcleo: {text}") }
+}
+
 unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
     let s = state();
     if data.is_null() {
@@ -113,6 +134,7 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
             None => return false,
         },
         16 => {} // SET_VARIABLES: hay que aceptarlo, o melonDS DS arranca sin JIT
+        27 => (*(data as *mut LogCallback)).log = Some(log), // GET_LOG_INTERFACE
         36 => s.zones = read_memory_map(data.cast()),
         15 => {
             let v = &mut *(data as *mut Variable);
@@ -165,7 +187,7 @@ unsafe extern "C" fn input(port: u32, device: u32, index: u32, id: u32) -> i16 {
     }
 }
 
-pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)> }
+pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)>, ran: Cell<bool>, pace: Pace }
 
 macro_rules! call {
     ($core:expr, $name:literal, fn($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {
@@ -182,13 +204,14 @@ impl Core {
                 message: None, format: Format::Rgb1555, zones: vec![], west: None, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
             })
         };
+        pace::mine();
         // Los perfiles de los núcleos nombran los de Windows.
         let dll = if cfg!(target_os = "android") { dll.replace("_libretro.dll", "_libretro_android.so") } else { dll.to_string() };
         let lib = unsafe { Library::new(dll) }.map_err(|e| { // el motivo de Windows va detrás del error
             use std::error::Error;
             e.source().map_or(e.to_string(), |why| format!("{e}: {why}"))
         })?;
-        let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)) };
+        let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)), ran: Cell::new(false), pace: Pace::new() };
         call!(core, b"retro_set_environment", fn(unsafe extern "C" fn(u32, *mut c_void) -> bool), environment);
         call!(core, b"retro_init", fn(),);
         call!(core, b"retro_set_video_refresh", fn(unsafe extern "C" fn(*const c_void, u32, u32, usize)), video);
@@ -225,6 +248,7 @@ impl Core {
             std::thread::sleep(std::time::Duration::from_millis(100)); // sin esto, el motor seguiría dando vueltas y gastando batería
             return None;
         }
+        self.ran.set(true);
         let s = state();
         s.drawing = draw;
         s.size = None;
@@ -232,6 +256,10 @@ impl Core {
         let west = s.west;
         clock::during(west, || call!(self, b"retro_run", fn(),));
         state().size
+    }
+    /// Lo que ha tardado el motor en atender un mensaje, por si en él ha emulado algo.
+    pub fn worked(&mut self, took: std::time::Duration) {
+        if self.ran.take() { self.pace.batch(took) }
     }
     pub fn take_audio(&self) -> Vec<i16> { std::mem::take(&mut state().audio) }
     pub fn frame(&self) -> &[u8] { &state().frame }
@@ -429,6 +457,17 @@ mod tests {
         assert!(state().zones.is_empty(), "un número disparatado no se lee");
         assert!(ask(36, &mut MemoryMap { descriptors: null(), count: 1 }));
         assert!(state().zones.is_empty());
+    }
+
+    #[test]
+    fn el_nucleo_tiene_a_quien_contarle_las_cosas_y_solo_se_escuchan_los_errores() {
+        let _g = fresh();
+        let mut log = LogCallback { log: None };
+        assert!(ask(27, &mut log)); // si no, melonDS DS lo escribe todo: una línea por fotograma
+        unsafe { log.log.unwrap()(0, c"%s\n".as_ptr(), c"sin importancia".as_ptr()) };
+        assert_eq!(said(1, c"%s\n", Some(c"cuidado")), None);
+        assert_eq!(said(3, c"%s\n", Some(c"se ha roto\n")).as_deref(), Some("se ha roto"));
+        assert_eq!(said(3, c"se ha roto", None).as_deref(), Some("se ha roto"));
     }
 
     #[test]

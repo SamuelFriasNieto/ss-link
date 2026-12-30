@@ -210,6 +210,7 @@ fn run(events: Receiver<Event>, script: Vec<u8>) {
             Err(RecvTimeoutError::Timeout) => continue,
             Err(RecvTimeoutError::Disconnected) => Event::Stop,
         };
+        let from = Instant::now();
         context.with(|ctx| {
             let g = |n: &str| ctx.globals().get::<_, Function>(n).unwrap();
             let r = match event {
@@ -222,6 +223,7 @@ fn run(events: Receiver<Event>, script: Vec<u8>) {
             report("mensaje", r.catch(&ctx).map_err(|e| e.to_string()));
         });
         jobs();
+        if let Some(core) = shared().core.as_mut() { core.worked(from.elapsed()) }
     }
 }
 
@@ -229,6 +231,7 @@ fn run(events: Receiver<Event>, script: Vec<u8>) {
 struct Outbox { queue: Receiver<(Vec<u8>, Vec<u8>)>, kept: Option<(Vec<u8>, Vec<u8>)> }
 /// Lo que sale hacia la ventana. Lo que quede al irse ella es para la siguiente.
 fn send(mut to: TcpStream, out: &Mutex<Outbox>, gone: &AtomicBool) {
+    crate::pace::mine(); // por aquí sale cada imagen
     let mut out = out.lock().unwrap();
     // Un mensaje de 393 KB le llega a WebView2 un refresco tarde una de cada cincuenta veces; uno pequeño, no.
     let raw = std::env::var_os("SS_RAW").is_some();

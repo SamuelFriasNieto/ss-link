@@ -15,7 +15,7 @@ import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
 import { COLUMN, features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
 import { DialogPad } from './dialog-pad';
-import { FrameQueue } from './frame-queue';
+import { FrameQueue, TOUCH_WAITING } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView } from './GameView';
@@ -195,7 +195,7 @@ export function App() {
     if (!client) return;
     const sound = (audio.current = new Audio());
     const ack = () => client.send({ t: 'frame-ack' });
-    const images = new FrameQueue<Extract<FromEngine, { t: 'frame' }>>(ack);
+    const images = new FrameQueue<Extract<FromEngine, { t: 'frame' }>>(ack, window.matchMedia?.(FINGERS).matches ? TOUCH_WAITING : undefined);
     const camera = new Camera(() => {
       const main = mainScreen(screens.current);
       const canvas = canvases.current[main];

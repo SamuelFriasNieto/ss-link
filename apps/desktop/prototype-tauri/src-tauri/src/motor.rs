@@ -4,6 +4,7 @@
 mod clock;
 mod core;
 mod engine;
+mod pace;
 mod shell;
 use std::io::Read;
 
