@@ -4,7 +4,7 @@
 // Uso: node interfaz.mjs --rom=<rom.nds> --partida=<copia.sav> --datos=<carpeta temporal> [--puerto=47900] [--adb=<dispositivo>]
 // Con --adb, la abre también el navegador de ese Android (virtual o por USB): se le reenvían los puertos.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,9 @@ const forward = (n) => device && execFileSync(process.env.ADB ?? 'adb', ['-s', d
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 
 mkdirSync(join(data, 'saves'), { recursive: true });
-copyFileSync(save, join(data, 'saves', `${basename(rom, extname(rom))}.sav`));
+// Si ya hay una, es la de la otra vez: se sigue desde ahí.
+const copy = join(data, 'saves', `${basename(rom, extname(rom))}.sav`);
+if (!existsSync(copy)) copyFileSync(save, copy);
 /** El motor atiende a una sola ventana, y al irse ella guarda y sale: cada vez que se carga la página, uno nuevo. */
 let engine = null;
 async function start() {

@@ -18,6 +18,14 @@ export const isTyping = (e: Event) => TYPING.includes((e.target as HTMLElement |
 const toRange = ({ x, y }: Stick): Stick => ({ x: axis(x), y: axis(y) });
 const axis = (v: number) => Math.round(Math.min(1, Math.max(-1, v)) * RANGE) || 0;
 
+/** En una cruceta de verdad no se pueden pulsar a la vez. */
+const OPPOSITE = new Map<number, number>([
+  [JOYPAD.UP, JOYPAD.DOWN],
+  [JOYPAD.DOWN, JOYPAD.UP],
+  [JOYPAD.LEFT, JOYPAD.RIGHT],
+  [JOYPAD.RIGHT, JOYPAD.LEFT],
+]);
+
 /** Traduce el teclado, el mando, los botones en pantalla y el lápiz (el ratón o un dedo sobre el lienzo táctil) a un `InputState`, y avisa de cada cambio. */
 export class Input {
   private buttons = 0;
@@ -92,6 +100,12 @@ export class Input {
       if (now) {
         press.down();
         this.touchButtons |= mask;
+        // La contraria puede estar cumpliendo aún su mínimo: el dedo ya se ha ido de ella.
+        const opposite = OPPOSITE.get(bit);
+        if (opposite !== undefined && !(buttons & (1 << opposite))) {
+          this.touchPresses.get(opposite)?.cancel();
+          this.touchButtons &= ~(1 << opposite);
+        }
       } else
         press.up(() => {
           this.touchButtons &= ~mask;
@@ -125,27 +139,33 @@ export class Input {
       this.changed();
     };
     const on = (target: EventTarget, type: string, cb: (e: PointerEvent) => void) => target.addEventListener(type, (e) => cb(e as PointerEvent), { signal });
-    on(canvas, 'pointerdown', (e) => {
+    const start = (e: PointerEvent) => {
       if (e.button !== 0 || holder !== null) return;
       holder = e.pointerId;
       press.down();
       this.move(e, canvas, area, frame);
       this.pointer.pressed = true;
       this.changed();
+    };
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== holder) return;
+      holder = null;
+      press.up(release);
+    };
+    on(canvas, 'pointerdown', start);
+    // Con un botón del ratón ya pulsado, los demás no llegan como `pointerdown` ni `pointerup`, sino en un `pointermove`.
+    on(canvas, 'pointermove', (e) => {
+      if (e.buttons & 1) start(e);
     });
     // En toda la ventana: al arrastrar fuera del lienzo, el lápiz se queda en el borde.
     on(this.target, 'pointermove', (e) => {
       if (e.pointerId !== holder) return;
+      if (e.button === 0 && !(e.buttons & 1)) return end(e);
       this.move(e, canvas, area, frame);
       this.changed();
     });
     // `pointercancel`: el sistema se queda con el gesto (volver atrás, una notificación).
-    for (const type of ['pointerup', 'pointercancel'])
-      on(this.target, type, (e) => {
-        if (e.pointerId !== holder) return;
-        holder = null;
-        press.up(release);
-      });
+    for (const type of ['pointerup', 'pointercancel']) on(this.target, type, end);
     return {
       dispose: () => {
         attached.abort();

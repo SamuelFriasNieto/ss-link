@@ -65,6 +65,19 @@ describe('los botones', () => {
     expect(pressed).toHaveBeenLastCalledWith(bits('B'));
   });
 
+  test('se ve lo que se está pulsando, y en la cruceta, qué dirección', () => {
+    pad();
+    const cross = screen.getByRole('group', { name: 'Cruceta' });
+    cross.getBoundingClientRect = () => ({ left: 0, top: 0, width: 132, height: 132 }) as DOMRect;
+    const lit = () => [...document.querySelectorAll('.touch-pad .on')].map((e) => e.classList[0]);
+    fireEvent.pointerDown(button('B'), { pointerId: 1 });
+    fireEvent.pointerDown(cross, { pointerId: 2, clientX: 125, clientY: 66 });
+    expect(lit()).toEqual(['right', 'b']);
+    fireEvent.pointerUp(button('B'), { pointerId: 1 });
+    fireEvent.pointerUp(cross, { pointerId: 2 });
+    expect(lit()).toEqual([]);
+  });
+
   test('pasar por la cruceta sin tocarla no hace nada', () => {
     pad();
     fireEvent.pointerMove(screen.getByRole('group', { name: 'Cruceta' }), { pointerId: 1, clientX: 5, clientY: 5 });

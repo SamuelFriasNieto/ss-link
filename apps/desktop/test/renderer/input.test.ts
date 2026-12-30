@@ -61,7 +61,10 @@ describe('pantalla táctil, con el ratón o con el dedo', () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
   const touch = (type: string, clientX: number, clientY: number, on: EventTarget = canvas, pointerId = 1) =>
-    on.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId, button: 0, bubbles: true }));
+    on.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId, button: type === 'pointermove' ? -1 : 0, bubbles: true }));
+  /** Con el ratón ya pulsado, otro botón que cambia no llega como pointerdown ni pointerup, sino dentro de un pointermove. */
+  const chord = (button: number, buttons: number, on: EventTarget = canvas) =>
+    on.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 200, pointerId: 1, button, buttons, bubbles: true }));
   /** El píxel de la imagen completa que recibe el emulador. */
   const pixel = () => {
     const { x, y } = input.state.pointer;
@@ -125,6 +128,22 @@ describe('pantalla táctil, con el ratón o con el dedo', () => {
     touch('pointerup', 100, 50, window, 2);
     expect(input.state.pointer.pressed).toBe(true);
     expect(pixel()).toEqual([128, 192 + 96]);
+  });
+
+  test('soltar el botón izquierdo del ratón levanta el lápiz aunque siga pulsado el derecho', () => {
+    touch('pointerdown', 200, 200);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    chord(2, 3);
+    expect(input.state.pointer.pressed).toBe(true);
+    chord(0, 2, window);
+    expect(input.state.pointer.pressed).toBe(false);
+  });
+
+  test('el botón izquierdo del ratón vale aunque ya estuviera pulsado el derecho', () => {
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: 200, clientY: 200, pointerId: 1, button: 2, buttons: 2, bubbles: true }));
+    expect(input.state.pointer.pressed).toBe(false);
+    chord(0, 3);
+    expect(input.state.pointer.pressed).toBe(true);
   });
 
   test('si el sistema se queda con el gesto, el lápiz se levanta', () => {
@@ -332,6 +351,14 @@ describe('botones en pantalla', () => {
     vi.advanceTimersByTime(MIN_PRESS_MS);
     input.setTouchButtons(B);
     expect(input.state.buttons).toBe(B);
+  });
+
+  test('al pasar deprisa de una dirección a la contraria, el juego nunca ve las dos a la vez', () => {
+    input.setTouchButtons(1 << JOYPAD.LEFT);
+    input.setTouchButtons(1 << JOYPAD.RIGHT);
+    expect(input.state.buttons).toBe(1 << JOYPAD.RIGHT);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    expect(input.state.buttons).toBe(1 << JOYPAD.RIGHT);
   });
 
   test('con la ventana Ajustes abierta no llegan al juego, ni al cerrarla los de antes', () => {

@@ -743,6 +743,12 @@ main > :first-child {
   padding: 6px;
 }
 
+/* Con borde: en los temas claros, el color de un botón casi no se distingue del fondo. */
+.touch-pad button,
+.cross span {
+  border: 1px solid var(--muted);
+}
+
 .touch-pad button {
   padding: 0;
   font-size: 13px;
@@ -750,8 +756,13 @@ main > :first-child {
   touch-action: none;
 }
 
-.touch-pad button:active {
-  background: var(--picked);
+.touch-pad button:hover {
+  background: var(--control); /* tras un toque, el móvil deja puesto el `:hover` */
+}
+
+.touch-pad :is(button, span).on {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .touch-pad .l {
@@ -807,11 +818,33 @@ main > :first-child {
 }
 
 .cross span {
+  display: grid;
+  place-items: center;
   background: var(--control);
+  color: var(--muted);
 }
 
-.cross:active span {
-  background: var(--control-hover);
+/* La flecha de cada dirección. No es una letra: Android pinta algunas flechas como emojis. */
+.cross span::before {
+  content: '';
+  width: 12px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.cross .down::before {
+  rotate: 180deg;
+}
+
+.cross .left::before {
+  justify-self: start;
+  margin-left: 16px;
+  rotate: -90deg;
+}
+
+.cross .right::before {
+  rotate: 90deg;
 }
 
 .cross .up {

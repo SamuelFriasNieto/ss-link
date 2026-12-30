@@ -1,6 +1,6 @@
 // Los botones de la consola en la pantalla. Van dentro del hueco del juego, para que se vean también a pantalla completa.
 import type { Locale } from '@ss-link/core';
-import { useEffect, useRef, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { texts } from '../texts';
 import { actionName } from './control-names';
 import { BUTTON_BIT, type ConsoleButton } from './controls';
@@ -24,7 +24,15 @@ export function TouchPad({ place, locale, withoutXY, onButtons }: TouchPadProps)
   const latest = useRef(onButtons);
   latest.current = onButtons;
 
-  const tell = () => latest.current([...fingers.current.values()].reduce((all, b) => all | b, 0));
+  /** Para que se vea en la pantalla: `:active` no dice qué dirección, ni vale con varios dedos. */
+  const [pressed, setPressed] = useState(0);
+  const lit = (button: ConsoleButton) => (pressed & (1 << BUTTON_BIT[button]) ? `${button} on` : button);
+
+  const tell = () => {
+    const all = [...fingers.current.values()].reduce((sum, b) => sum | b, 0);
+    setPressed(all);
+    latest.current(all);
+  };
   const press = (e: PointerEvent, buttons: number) => {
     if (fingers.current.get(e.pointerId) === buttons) return;
     fingers.current.set(e.pointerId, buttons);
@@ -41,7 +49,7 @@ export function TouchPad({ place, locale, withoutXY, onButtons }: TouchPadProps)
       key={button}
       type="button"
       tabIndex={-1}
-      className={button}
+      className={lit(button)}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture?.(e.pointerId); // con ratón, para enterarse aunque se suelte fuera
         press(e, 1 << BUTTON_BIT[button]);
@@ -79,7 +87,7 @@ export function TouchPad({ place, locale, withoutXY, onButtons }: TouchPadProps)
         onPointerCancel={lift}
       >
         {DIRECTIONS.map((d) => (
-          <span key={d} className={d} />
+          <span key={d} className={lit(d)} />
         ))}
       </div>
       <div className="face">{FACE.filter((b) => !withoutXY || (b !== 'x' && b !== 'y')).map(key)}</div>
