@@ -151,7 +151,7 @@ It isn't available in X, Y and Emerald yet, and you can't battle in the Undergro
 
 ## What the app tells you while you play
 
-The column to the right of the game reads your game and helps you without leaving it. In Emerald, items aren't available yet:
+The column to the right of the game reads your game and helps you without leaving it. Items aren't available in Emerald yet:
 
 - **Where you are**, with the wild Pokémon that appear there, at what level and how often. A full Poké Ball means you've caught it; an empty one, that you've only seen it. Click a Pokémon to see what it may hold, which EVs it gives and which moves it learns.
 - **Search**: type a Pokémon or an item in the box at the top, and it tells you where to find it in the whole game.
