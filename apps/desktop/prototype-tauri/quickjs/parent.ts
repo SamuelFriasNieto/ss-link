@@ -19,7 +19,7 @@ root.process.parentPort = {
 };
 Object.assign(root, {
   __open(json: string) {
-    const { rom, data, cores } = JSON.parse(json);
+    const { rom, data, cores, resolution } = JSON.parse(json);
     const port = stamped({
       on: (_e: 'message', cb: Listener) => void fromWindow.push(cb),
       start() {},
@@ -29,7 +29,7 @@ Object.assign(root, {
         else native.post(encode(m));
       },
     });
-    tell({ t: 'config', cores, system: `${data}/system`, saves: `${data}/saves`, storageRoot: data, resolution: 1, locale: 'es' });
+    tell({ t: 'config', cores, system: `${data}/system`, saves: `${data}/saves`, storageRoot: data, resolution, locale: 'es' });
     tell({ t: 'port' }, [port]);
     tell({ t: 'load', romPath: rom });
   },

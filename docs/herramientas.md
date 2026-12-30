@@ -23,7 +23,7 @@ cd tools && pnpm exec tsx rust/launch.ts headless/cli.ts <rom> <copia.sav> <sali
 - **Calcular mucho es más lento que en Node.** Si una herramienta tarda por sus propias cuentas y no por el juego, haz las cuentas en Node.
 - **`--resolucion` en DS** solo funciona en Windows: en otro sistema, el motor de Rust aún no abre OpenGL.
 - **Un archivo de tests se lanza igual que una herramienta.** `tools/rust/emulator.test.ts` pasa así los de `adapter-libretro-desktop`, y dice cuáles no y por qué. Ahí `vitest` es `tools/rust/vitest.ts`, que tiene solo lo que usan esos tests. Si falta algo, añádelo con su caso en `vitest.test.ts`, que lo compara con el de verdad.
-- **`app` y `coop`** abren todavía la app de Electron.
+- **`app` y `coop`** abren la app de Tauri con su ventana. La compilan ellos, así que también se lanzan desde PowerShell. La primera vez tarda más, y después, unos segundos. `app` solo funciona en Windows, porque maneja la ventana con el protocolo de Chromium.
 
 ## Añadir una versión de un juego
 

@@ -18,7 +18,7 @@ La app pasa a **Tauri**, con una sola base para Windows, Linux y Android.
 - **Algo pasa de TypeScript a Rust solo si una medida lo pide.**
 - **La ventana (React) habla con el motor por un WebSocket** que solo escucha en el propio equipo y pide una clave nueva en cada arranque: cualquier página web puede intentar conectarse a un puerto local.
 
-**Las pruebas con el juego real corren en el motor de Rust,** y solo en él: `pnpm ready` y las herramientas de `tools/` que abren un juego van dentro de QuickJS, con lo mismo que usan los plugins (`tools/rust`). Node reparte el trabajo y hace las cuentas largas. Así se prueba lo que se va a publicar, y al quitar Electron no hay que rehacer las pruebas.
+**Las pruebas con el juego real corren en el motor de Rust,** y solo en él: `pnpm ready` y las herramientas de `tools/` que abren un juego van dentro de QuickJS, con lo mismo que usan los plugins (`tools/rust`). Node reparte el trabajo y hace las cuentas largas. `app` y `coop` abren la ventana de Tauri. Así se prueba lo que se va a publicar, y al quitar Electron no hay que rehacer las pruebas.
 
 **Electron se sigue publicando** hasta que la app de Tauri tenga instalador y sepa actualizar a quien ya tiene ss-link, sin perder partidas. Hasta entonces valen los ADR 0005 y 0016.
 

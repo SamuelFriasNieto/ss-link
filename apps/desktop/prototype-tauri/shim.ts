@@ -1,15 +1,19 @@
 // PROTOTIPO (#544). Hace de preload: da a la ventana su `window.sslink` y su MessagePort, sin cambiar su código.
 import type { RomRow, SslinkApi } from '../src/preload/preload';
+import { windowOptions } from './options';
 import { pipe } from './pipe';
 
 interface Hello {
   port: number;
   token: string;
   worker: boolean;
+  /** Con lo que se ha abierto la app. */
+  args?: string[];
 }
 declare const window: Window & { __ENGINE__?: Hello; sslink: SslinkApi };
 
 const nothing = async () => {};
+const dev = windowOptions(window.__ENGINE__?.args ?? []);
 /** En un navegador (interfaz.mjs) cada partida pide su motor al abrirla: si se pidiera con la página, una precarga del navegador pararía el que se está usando. */
 const engine = async (): Promise<Hello> => {
   if (window.__ENGINE__) return window.__ENGINE__;
@@ -35,9 +39,9 @@ window.sslink = {
     sessionStorage.setItem('portada', '1'); // como en la app, la ventana se vuelve a cargar, y esta vez se queda en la portada
     location.reload();
   },
-  loadRom: async () => {
+  loadRom: async (_path, resolution) => {
     const { port, token, worker } = await engine();
-    const url = `ws://127.0.0.1:${port}/${token}`;
+    const url = `ws://127.0.0.1:${port}/${token}?resolution=${dev.resolution ?? resolution}`;
     const { port1, port2 } = new MessageChannel();
     if (worker) {
       const thread = new Worker('pipe-worker.js');
@@ -53,7 +57,7 @@ window.sslink = {
     if (!sessionStorage.getItem('portada')) setTimeout(() => cb('prototipo'), 0);
     sessionStorage.removeItem('portada');
   },
-  appInfo: async () => ({ version: 'prototipo-tauri', roomsUrl: null, joinRoom: null, speed: null }),
+  appInfo: async () => ({ version: 'prototipo-tauri', roomsUrl: dev.roomsUrl, joinRoom: dev.joinRoom, speed: dev.speed }),
   onUpdateReady() {},
   openUpdateNews: nothing,
   openDiscord: nothing,

@@ -20,7 +20,7 @@ test('con su proceso vivo, está abierta', () => {
   expect(lostSession(files)).toBeNull();
 });
 
-test('con su proceso muerto no vale, pero sus ventanas pueden seguir ahí', () => {
+test('con su proceso muerto no vale, pero quedan sus copias por quitar', () => {
   write(DEAD);
   expect(openSession(files)).toBeNull();
   expect(lostSession(files)?.players).toEqual([{ name: 'A', port: 1 }]);

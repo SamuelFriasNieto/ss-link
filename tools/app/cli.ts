@@ -5,7 +5,7 @@
 //   pnpm --filter @ss-link/tools app do [a|b|ab] <acción>…
 //   pnpm --filter @ss-link/tools app close
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { buildApp, root } from '../coop/launch';
@@ -15,7 +15,7 @@ import { inputState } from '../headless/input';
 import { screensOf, touchSize } from './console';
 import { runUntil, type UntilStep } from '../headless/until';
 import { DO_USAGE, parseDo, parseOpen, type Action, type PlayerName } from './actions';
-import { askClose, lostSession, openSession, sessionFiles, touchSession, type AppSession, type ServeOptions } from './session';
+import { askClose, lostSession, openSession, removeSession, sessionFiles, touchSession, type AppSession, type ServeOptions } from './session';
 import { AppWindow, type Answer } from './window';
 
 const USAGE = `Uso: app open --rom=<rom> --sav=<partida> [--two] [--rom-b=<rom>] [--sav-b=<partida>] [--speed=5] [--shots=<carpeta>] [--no-enter | --new]
@@ -112,6 +112,7 @@ async function everyone(session: AppSession, names: PlayerName[], actions: Actio
 }
 
 async function open(argv: string[]): Promise<void> {
+  if (process.platform !== 'win32') throw new Error('`app` solo funciona en Windows: en otro sistema, la ventana de Tauri no se deja manejar desde fuera');
   const o = parseOpen(argv, process.env.INIT_CWD ?? process.cwd());
   if (openSession(files)) throw new Error('Ya hay una app abierta de esta copia del repositorio: úsala con `app do`, o ciérrala con `app close`');
   for (const file of [o.rom, o.romB, o.sav, o.savB]) if (file && !existsSync(file)) throw new Error(`No existe ${file}`);
@@ -168,18 +169,10 @@ async function ready(port: number): Promise<void> {
   }
 }
 
-/** Quita lo que dejara una que se quedó sin su proceso: primero cierra sus ventanas, que tienen la carpeta en uso. */
+/** Quita lo que dejara una que se quedó sin su proceso. */
 async function clearLost(): Promise<void> {
-  for (const { port } of lostSession(files)?.players ?? [])
-    try {
-      const window = await AppWindow.connect(port);
-      await window.quit().catch(() => undefined); // se cierra sin llegar a contestar
-      window.close();
-    } catch {
-      // Esa ventana ya no estaba.
-    }
   try {
-    rmSync(files.dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 });
+    await removeSession(files);
   } catch (err) {
     throw new Error(`Una app que se cerró mal sigue usando ${files.dir}: cierra su ventana y repite`, { cause: err });
   }

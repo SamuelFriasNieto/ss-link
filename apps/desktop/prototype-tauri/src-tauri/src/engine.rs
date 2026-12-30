@@ -9,7 +9,7 @@ use std::net::{TcpListener, TcpStream};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-enum Event { Open, Message(Vec<u8>), Stop }
+enum Event { Open(u32), Message(Vec<u8>), Stop }
 
 /// Lo que usan las funciones de Rust que llama JavaScript. Todo en el hilo del motor.
 struct Shared { core: Option<Core>, gl: Option<Gl>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant }
@@ -161,7 +161,13 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     ctx.globals().set("native", n)
 }
 
-fn run(events: Receiver<Event>, config: String) {
+/// La resolución que pide la ventana en la dirección (`?resolution=2`). Las que hay son las de `RESOLUTIONS` (protocol.ts).
+fn resolution(query: Option<&str>) -> u32 {
+    let asked = query.and_then(|q| q.split('&').find_map(|p| p.strip_prefix("resolution="))).and_then(|n| n.parse().ok());
+    asked.filter(|n| (1..=3).contains(n)).unwrap_or(1)
+}
+
+fn run(events: Receiver<Event>, mut config: serde_json::Value) {
     let rt = Runtime::new().unwrap();
     rt.set_max_stack_size(4 << 20);
     // Un programa de prueba tiene que acabar mal si una promesa suya falla y nadie la mira.
@@ -197,7 +203,10 @@ fn run(events: Receiver<Event>, config: String) {
         context.with(|ctx| {
             let g = |n: &str| ctx.globals().get::<_, Function>(n).unwrap();
             let r = match event {
-                Event::Open => g("__open").call::<_, ()>((config.as_str(),)),
+                Event::Open(resolution) => {
+                    config["resolution"] = resolution.into();
+                    g("__open").call::<_, ()>((config.to_string(),))
+                }
                 Event::Message(b) => ArrayBuffer::new(ctx.clone(), b).and_then(|b| g("__message").call((b,))),
                 Event::Stop => g("__stop").call(()),
             };
@@ -251,7 +260,7 @@ pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
     let hello = serde_json::json!({ "port": server.local_addr().unwrap().port(), "token": token, "worker": worker }).to_string();
     let (events, inbox) = channel();
     let (out, outbox) = channel();
-    let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores }).to_string();
+    let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores });
     let thread = std::thread::Builder::new().stack_size(16 << 20).spawn(move || {
         unsafe { SHARED = Some(Shared { core: None, gl: None, out, sha1: Sha1::new(), start: Instant::now() }) };
         run(inbox, config)
@@ -263,14 +272,15 @@ pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
             let _ = tcp.set_nodelay(true);
             let writer = tcp.try_clone().unwrap();
             // Cualquier página web puede intentar abrir un WebSocket a 127.0.0.1: solo quien sepa la clave.
+            let mut wanted = 1;
             #[allow(clippy::result_large_err)]
-            let check = |req: &tungstenite::handshake::server::Request, res| if req.uri().path() == format!("/{token}") { Ok(res) } else {
+            let check = |req: &tungstenite::handshake::server::Request, res| if req.uri().path() == format!("/{token}") { wanted = resolution(req.uri().query()); Ok(res) } else {
                 Err(tungstenite::http::Response::builder().status(401).body(None).unwrap())
             };
             let Ok(mut socket) = tungstenite::accept_hdr(tcp, check) else { continue };
             let Some(outbox) = outbox.take() else { return };
             std::thread::spawn(move || send(writer, outbox));
-            let _ = tell.send(Event::Open);
+            let _ = tell.send(Event::Open(wanted));
             while let Ok(m) = socket.read() {
                 if m.is_binary() {
                     let _ = tell.send(Event::Message(m.into_data().to_vec()));
