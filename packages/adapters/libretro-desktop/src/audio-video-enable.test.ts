@@ -5,11 +5,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test, vi } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroCore } from './libretro';
 import { AUDIO_VIDEO, ENV } from './libretro-types';
 import { idleRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 const EXPERIMENTAL = 0x10000;
 const { VIDEO, AUDIO } = AUDIO_VIDEO;
 

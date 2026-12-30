@@ -3,10 +3,11 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 import { idleRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 
 test.skipIf(!existsSync(DLL))('con null en lugar de la ROM, carga la del archivo', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-archivo-'));

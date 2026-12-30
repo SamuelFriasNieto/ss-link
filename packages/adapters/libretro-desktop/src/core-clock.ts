@@ -36,6 +36,14 @@ export function msvcrtZone(): ZoneOfTheCore {
   };
 }
 
+/**
+ * La que lleva el propio núcleo, compilado para macOS (ADR 0081): allí todo el proceso comparte la biblioteca de C, y
+ * cambiarle la zona movería también la hora de la app.
+ */
+export function zoneOfItsOwn(set: (fixed: boolean, secondsWest: number) => void): ZoneOfTheCore {
+  return { set: (secondsWest) => set(true, secondsWest), restore: () => set(false, 0) };
+}
+
 /** La hora de la consola, a partir de la del PC (ADR 0026). Cada núcleo la recibe a su manera. */
 export interface ConsoleClock {
   /** De 0 a 23, o null para seguir al PC. Se aplica en el siguiente `update`. */

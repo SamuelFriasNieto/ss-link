@@ -3,10 +3,11 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 import { idleRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 
 test.skipIf(!existsSync(DLL))('si no se puede abrir OpenGL, el juego se dibuja a la resolución de la consola y se dice', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-hd-'));

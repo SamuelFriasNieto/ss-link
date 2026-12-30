@@ -1,13 +1,14 @@
 // A más resolución (ADR 0070): el núcleo real dibuja con OpenGL, sin ventana. En su propio archivo: un proceso, una ROM.
-// Sin OpenGL 4.3 (la integración continua, por ejemplo) se saltan.
+// Sin el OpenGL que hace falta (la integración continua, por ejemplo) se saltan.
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 import { CAPTURE_COLOR_AT, polygonsRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const RED = 0x001f;
 
@@ -37,7 +38,7 @@ describe.skipIf(!existsSync(DLL))('con el doble de resolución', () => {
     emu.unload();
     rmSync(dir, { recursive: true, force: true });
   });
-  beforeEach((t) => t.skip(emu.resolution !== 2, 'este equipo no tiene OpenGL 4.3'));
+  beforeEach((t) => t.skip(emu.resolution !== 2, 'este equipo no tiene el OpenGL que hace falta'));
 
   const pixel = (x: number, y: number) => Array.from(frame!.rgba.subarray((y * frame!.width + x) * 4, (y * frame!.width + x) * 4 + 4));
 

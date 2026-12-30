@@ -3,9 +3,10 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 
 test.skipIf(!existsSync(DLL))('una ROM que el núcleo no admite lo dice en el idioma de la app', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-no-carga-'));

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import koffi from 'koffi';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { CoreOptions } from './core-options';
+import { AZAHAR } from './core-profiles';
 import { LibretroCore } from './libretro';
 
 /**
@@ -11,7 +12,7 @@ import { LibretroCore } from './libretro';
  * con Vulkan, el programa libre de `SSLINK_3DS_PROGRAM` (lo baja `core-azahar.yml`); con `SSLINK_NO_VULKAN`, en un equipo
  * sin él, que lo diga en vez de cerrarse. Sin el núcleo o sin el programa, se saltan.
  */
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'azahar_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', AZAHAR.file);
 const PROGRAM = process.env.SSLINK_3DS_PROGRAM ?? '';
 const NO_VULKAN = !!process.env.SSLINK_NO_VULKAN;
 if (PROGRAM && !existsSync(PROGRAM)) throw new Error(`No existe ${PROGRAM}: se saltaría todo y parecería que va bien.`);

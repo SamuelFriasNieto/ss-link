@@ -4,10 +4,11 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 import { backdropRom, CAPTURE_COLOR_AT } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const COLORS = [0x001f, 0x03e0, 0x7c00, 0x7fff, 0x0210]; // rojo, verde, azul, blanco, otro
 

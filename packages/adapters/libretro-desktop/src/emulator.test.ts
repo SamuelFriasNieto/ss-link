@@ -2,11 +2,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { inputValue, LibretroEmulator } from './emulator';
 import { ANALOG, DEVICE_ANALOG, DEVICE_JOYPAD, DEVICE_POINTER, JOYPAD, POINTER } from './libretro-types';
 import { idleRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 
 describe('inputValue', () => {

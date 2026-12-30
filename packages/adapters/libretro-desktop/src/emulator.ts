@@ -39,7 +39,11 @@ export interface EmulatorOptions extends VideoOptions {
 }
 
 /** Null si no hace falta OpenGL, el núcleo no lo usa o este equipo no puede: entonces, a la resolución de la consola. */
-function hardwareFor({ upscaling }: CoreProfile, { resolution = 1, openGl = () => new HiddenGl() }: VideoOptions): HardwareRender | null {
+function hardwareFor(
+  dllPath: string,
+  { upscaling }: CoreProfile,
+  { resolution = 1, openGl = () => new HiddenGl(dllPath) }: VideoOptions,
+): HardwareRender | null {
   if (resolution === 1 || upscaling !== 'our-gl') return null;
   try {
     return openGl();
@@ -73,7 +77,7 @@ export class LibretroEmulator implements Emulator, Memory {
     private readonly options: EmulatorOptions = {},
     private readonly profile: CoreProfile = MELONDS,
   ) {
-    this.hardware = hardwareFor(profile, options); // antes que el núcleo (ver hidden-gl.ts)
+    this.hardware = hardwareFor(dllPath, profile, options); // antes que el núcleo (ver hidden-gl.ts)
     this.core = new LibretroCore(
       dllPath,
       dirs,

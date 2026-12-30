@@ -4,10 +4,11 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { MGBA } from './core-profiles';
 import { openEmulator } from './cores';
 
 const CORES = join(__dirname, '..', '..', '..', '..', 'cores');
-const DLL = join(CORES, 'mgba_libretro.dll');
+const DLL = join(CORES, MGBA.file);
 const MAIN = { name: 'main', base: 0x0200_0000, size: 0x0800_0000 };
 /** Lo que la ROM pide al núcleo en cada vuelta, y el volumen de una nota nueva, si la hay: aquí los escribe el test. */
 const ASKED = 0x0200_0000;

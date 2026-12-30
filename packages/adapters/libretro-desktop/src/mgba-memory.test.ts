@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { MGBA } from './core-profiles';
 import { openEmulator } from './cores';
 import type { LibretroEmulator } from './emulator';
 import { seal } from './state-seal';
@@ -91,7 +92,7 @@ function loopRom(): Uint8Array {
   return rom;
 }
 
-describe.skipIf(!existsSync(join(CORES, 'mgba_libretro.dll')))('la GBA con el núcleo real', () => {
+describe.skipIf(!existsSync(join(CORES, MGBA.file)))('la GBA con el núcleo real', () => {
   let dir = '';
   let emu: LibretroEmulator;
   let early: unknown;

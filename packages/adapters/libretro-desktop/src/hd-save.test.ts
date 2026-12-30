@@ -4,10 +4,11 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 import { idleRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 
 test.skipIf(!existsSync(DLL))(
   'la partida escrita al cargar es la que ve el juego, y no se pierde lo escrito después en la RAM',
@@ -26,7 +27,7 @@ test.skipIf(!existsSync(DLL))(
       view.setUint32(0x4800, 0xeafffffe, true); // b .
       view.setUint16(0x15c, 0xcf56, true); // la suma del logotipo, que se exige a los juegos de verdad
       emu.load(rom, 'con-partida.nds');
-      t.skip(emu.resolution !== 2, 'este equipo no tiene OpenGL 4.3');
+      t.skip(emu.resolution !== 2, 'este equipo no tiene el OpenGL que hace falta');
       const mark = Buffer.from('ESTA ES LA PARTIDA DEL JUGADOR');
       const save = emu.saveRam()!.slice();
       save.set(mark, 0x100);
