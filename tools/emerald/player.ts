@@ -5,7 +5,10 @@ import { inputState } from '../headless/input';
 
 type Machine = Emulator & Memory;
 type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-export interface Tile { x: number; y: number }
+export interface Tile {
+  x: number;
+  y: number;
+}
 
 /** Alrededor del mapa el juego guarda siete casillas de los de al lado; los personajes las cuentan. */
 const BORDER = 7;
@@ -26,7 +29,10 @@ export class Player {
   private field = 0;
 
   /** `onFrame`: tras cada fotograma, para quien quiera mirar algo en todos. */
-  constructor(private readonly emu: Machine, private readonly onFrame: () => void = () => {}) {
+  constructor(
+    private readonly emu: Machine,
+    private readonly onFrame: () => void = () => {},
+  ) {
     this.run(10); // antes del primer fotograma no hay memoria
   }
 
@@ -99,7 +105,9 @@ export class Player {
     const count = this.view(events, 4).getUint8(3);
     if (!count) return [];
     const v = this.view(this.u32(events + 16), count * SIGN.size);
-    return Array.from({ length: count }, (_, i) => i * SIGN.size).filter((at) => v.getUint8(at + 5) <= SIGN.last).map((at) => ({ x: v.getUint16(at, true), y: v.getUint16(at + 2, true) }));
+    return Array.from({ length: count }, (_, i) => i * SIGN.size)
+      .filter((at) => v.getUint8(at + 5) <= SIGN.last)
+      .map((at) => ({ x: v.getUint16(at, true), y: v.getUint16(at + 2, true) }));
   }
 
   /** Que ningún entrenador de los que hay alrededor lo vea. */
@@ -113,7 +121,11 @@ export class Player {
     const count = this.view(events, 2).getUint8(1);
     if (!count) return [];
     const v = this.view(this.u32(events + 8), count * 8);
-    return Array.from({ length: count }, (_, i) => i * 8).map((at) => ({ x: v.getInt16(at, true), y: v.getInt16(at + 2, true), to: (v.getUint8(at + 7) << 8) | v.getUint8(at + 6) }));
+    return Array.from({ length: count }, (_, i) => i * 8).map((at) => ({
+      x: v.getInt16(at, true),
+      y: v.getInt16(at + 2, true),
+      to: (v.getUint8(at + 7) << 8) | v.getUint8(at + 6),
+    }));
   }
 
   /** Las casillas del mapa, con las siete de alrededor, que son de los de al lado: su tamaño y si en una se puede pisar. */
@@ -140,7 +152,11 @@ export class Player {
     const people = this.people();
     const doors = this.doors();
     const open = (t: Tile) =>
-      t.x >= 0 && t.y >= 0 && t.x < w && t.y < h && !people.some((p) => same(p, t)) &&
+      t.x >= 0 &&
+      t.y >= 0 &&
+      t.x < w &&
+      t.y < h &&
+      !people.some((p) => same(p, t)) &&
       (through.some((d) => same(d, t)) || (!doors.some((d) => same(d, t)) && walkable(t)));
     const start = this.place;
     const seen = new Set([start.y * w + start.x]);
@@ -155,7 +171,8 @@ export class Player {
           if (seen.has(key) || !open(next)) return [];
           seen.add(key);
           return [{ at: next, way: [...way, d] }];
-        }));
+        }),
+      );
     }
     return null;
   }
@@ -187,7 +204,11 @@ export class Player {
   }
 
   to(x: number, y: number): void {
-    this.go(`${x},${y}`, (t) => t.x === x && t.y === y, () => same(this.place, { x, y }));
+    this.go(
+      `${x},${y}`,
+      (t) => t.x === x && t.y === y,
+      () => same(this.place, { x, y }),
+    );
   }
 
   /** A la hierba alta más cercana. */
@@ -246,7 +267,13 @@ export class Player {
   enter(map: number, push: Direction): void {
     const doors = this.doors().filter((d) => d.to === map);
     if (!doors.length) throw new Error(`Desde ${JSON.stringify(this.place)} no hay puerta al mapa ${map}`);
-    this.go(`la puerta al mapa ${map}`, (t) => doors.some((d) => same(d, t)), () => this.place.map === map, doors, push);
+    this.go(
+      `la puerta al mapa ${map}`,
+      (t) => doors.some((d) => same(d, t)),
+      () => this.place.map === map,
+      doors,
+      push,
+    );
     this.run(90);
   }
 

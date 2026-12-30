@@ -81,7 +81,9 @@ describe('la compresión LZ11', () => {
 
 describe('las imágenes con paleta', () => {
   const [CLEAR, RED, GREEN, BLUE] = [0, 0xf801, 0x07c1, 0x003f];
-  const at = (image: { width: number; rgba: Uint8Array }, x: number, y: number) => [...image.rgba.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)];
+  const at = (image: { width: number; rgba: Uint8Array }, x: number, y: number) => [
+    ...image.rgba.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4),
+  ];
 
   test.each([[4], [20]])('de 40×30 con %i colores: cada punto en su sitio, a su tamaño', (count) => {
     const colors = [CLEAR, RED, GREEN, BLUE, ...new Array(count - 4).fill(CLEAR)];

@@ -30,7 +30,11 @@ export const itemPanelLogic: FeaturePlugin = {
       if (!places.has(mapId)) {
         places.set(mapId, null);
         const text = ctx.capabilities.get(GAME_TEXT);
-        if (!isUnavailable(text)) text.place?.(mapId).then((p) => places.set(mapId, p), () => undefined);
+        if (!isUnavailable(text))
+          text.place?.(mapId).then(
+            (p) => places.set(mapId, p),
+            () => undefined,
+          );
       }
       return places.get(mapId) ?? null;
     };

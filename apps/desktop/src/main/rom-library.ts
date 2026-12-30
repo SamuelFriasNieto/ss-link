@@ -155,11 +155,7 @@ export class RomLibrary {
 
     if (!cli && (matches.length || reserved)) {
       const recover = [...missing, ...removed];
-      const message = copies.length
-        ? t.alreadyHave(copies[0].path)
-        : reserved
-          ? t.oldSave(label(reserved))
-          : t.whichSave;
+      const message = copies.length ? t.alreadyHave(copies[0].path) : reserved ? t.oldSave(label(reserved)) : t.whichSave;
       const choices = [
         ...copies.map((e) => t.use(e.path)),
         ...missing.map((e) => t.locate(label(e.save))),

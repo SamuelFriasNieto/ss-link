@@ -4,10 +4,16 @@ import type { Cartridge } from '../cartridge';
 import { cartridge as header } from '../game';
 import type { Table } from '../versions';
 
-export interface Tile { x: number; y: number }
+export interface Tile {
+  x: number;
+  y: number;
+}
 
 /** Un Pokémon de una sala del Frente: su nivel en el reto del 50 y, en el libre, cuánto menos que el mejor del equipo. */
-export interface FacilityMon { species: number; level: number }
+export interface FacilityMon {
+  species: number;
+  level: number;
+}
 
 /** De una lista de huecos: cuánto sale cada número, que casi siempre es la especie. */
 type Shares = ReadonlyMap<number, number>;
@@ -57,11 +63,19 @@ function groupsOf(slots: DataView, methods: (typeof header.wild.lists)[number], 
 async function heldItems(rom: Cartridge): Promise<WildData['itemsOf']> {
   const { count, row, items } = header.species;
   const data = await rom.bytes(await rom.table('species'), count * row);
-  const held = new Map(range(count).map((i) => {
-    const [common, rare] = [0, 2].map((at) => data.getUint16(i * row + items + at, true));
-    const list = common === rare ? [{ item: common, chance: 100 }] : [{ item: common, chance: 50 }, { item: rare, chance: 5 }];
-    return [nationalSpecies3(i), list.filter((it) => it.item)];
-  }));
+  const held = new Map(
+    range(count).map((i) => {
+      const [common, rare] = [0, 2].map((at) => data.getUint16(i * row + items + at, true));
+      const list =
+        common === rare
+          ? [{ item: common, chance: 100 }]
+          : [
+              { item: common, chance: 50 },
+              { item: rare, chance: 5 },
+            ];
+      return [nationalSpecies3(i), list.filter((it) => it.item)];
+    }),
+  );
   return (species) => held.get(species) ?? [];
 }
 
@@ -87,10 +101,16 @@ async function mapTables(rom: Cartridge, itemsOf: WildData['itemsOf']): Promise<
   if (!rows.length) throw new Error('La tabla de salvajes está vacía');
   const maps = new Map<number, WildGroup[][]>();
   // Todas a la vez: una detrás de otra, cada lectura esperaría a que el motor acabe su fotograma.
-  const read = await Promise.all(rows.map((r) => Promise.all(lists.map(async (methods, list) => {
-    const slots = await slotsAt(rom, r, list);
-    return slots ? groupsOf(slots, methods, itemsOf) : [];
-  }))));
+  const read = await Promise.all(
+    rows.map((r) =>
+      Promise.all(
+        lists.map(async (methods, list) => {
+          const slots = await slotsAt(rom, r, list);
+          return slots ? groupsOf(slots, methods, itemsOf) : [];
+        }),
+      ),
+    ),
+  );
   read.forEach((groups, i) => {
     const map = rows[i].getUint16(0, false);
     if (groups.some((g) => g === null)) throw new Error(`Los salvajes del mapa ${map} no se entienden`);
@@ -102,11 +122,13 @@ async function mapTables(rom: Cartridge, itemsOf: WildData['itemsOf']): Promise<
 async function outbreaks(rom: Cartridge, itemsOf: WildData['itemsOf']): Promise<WildData['outbreaks']> {
   const { count, row, level, map, chance } = header.outbreaks;
   const rows = await rom.bytes(await rom.table('outbreaks'), count * row);
-  return new Map(range(count).flatMap((i) => {
-    const species = nationalSpecies3(rows.getUint16(i * row, true));
-    const at = rows.getUint8(i * row + level);
-    return species === null ? [] : [[rows.getUint8(i * row + map), { species, min: at, max: at, chance, items: itemsOf(species) }] as const];
-  }));
+  return new Map(
+    range(count).flatMap((i) => {
+      const species = nationalSpecies3(rows.getUint16(i * row, true));
+      const at = rows.getUint8(i * row + level);
+      return species === null ? [] : [[rows.getUint8(i * row + map), { species, min: at, max: at, chance, items: itemsOf(species) }] as const];
+    }),
+  );
 }
 
 async function roamerMaps(rom: Cartridge): Promise<WildData['roamerMaps']> {
@@ -128,7 +150,9 @@ async function river(rom: Cartridge): Promise<WildData['river']> {
   const [width, height] = await Promise.all([rom.pointer(at + layout.width), rom.pointer(at + layout.height)]);
   if (width * height > 0x2800) return null; // no cabe en el juego
   const blocks = await rom.bytes(await rom.pointer(at + layout.blocks), width * height * 2);
-  const lists = await Promise.all(layout.tilesets.map(async (set) => rom.bytes(await rom.pointer((await rom.pointer(at + set)) + layout.behaviors), layout.second * 2)));
+  const lists = await Promise.all(
+    layout.tilesets.map(async (set) => rom.bytes(await rom.pointer((await rom.pointer(at + set)) + layout.behaviors), layout.second * 2)),
+  );
   const tiles = range(width * height).flatMap((i) => {
     const id = blocks.getUint16(i * 2, true) & layout.id;
     const behavior = lists[id < layout.second ? 0 : 1].getUint8((id % layout.second) * 2);
@@ -142,25 +166,29 @@ async function shares(rom: Cartridge, table: Table, count: number): Promise<Shar
   const { row, lists } = header.wild;
   const rows = await rom.bytes(await rom.table(table), count * row);
   const [[, chances]] = lists[0];
-  return Promise.all(range(count).map(async (i) => {
-    const slots = await slotsAt(rom, new DataView(rows.buffer, rows.byteOffset + i * row, row), 0);
-    if (!slots) throw new Error('Una sala del Frente sin salvajes');
-    const all = new Map<number, number>();
-    chances.forEach((chance, n) => {
-      const number = slots.getUint16(n * SLOT + 2, true);
-      all.set(number, (all.get(number) ?? 0) + chance);
-    });
-    return all;
-  }));
+  return Promise.all(
+    range(count).map(async (i) => {
+      const slots = await slotsAt(rom, new DataView(rows.buffer, rows.byteOffset + i * row, row), 0);
+      if (!slots) throw new Error('Una sala del Frente sin salvajes');
+      const all = new Map<number, number>();
+      chances.forEach((chance, n) => {
+        const number = slots.getUint16(n * SLOT + 2, true);
+        all.set(number, (all.get(number) ?? 0) + chance);
+      });
+      return all;
+    }),
+  );
 }
 
 /** Los Pokémon de cada una de las listas que hay desde ahí. */
 const monLists = (rom: Cartridge, table: number, lists: number, mons: number): Promise<FacilityMon[][]> =>
-  Promise.all(range(lists).map(async (i) => {
-    const size = header.facilities.mon;
-    const list = await rom.bytes(await rom.pointer(table + i * 4), mons * size);
-    return range(mons).map((n) => ({ species: nationalSpecies3(list.getUint16(n * size, true)) ?? 0, level: list.getUint8(n * size + 2) }));
-  }));
+  Promise.all(
+    range(lists).map(async (i) => {
+      const size = header.facilities.mon;
+      const list = await rom.bytes(await rom.pointer(table + i * 4), mons * size);
+      return range(mons).map((n) => ({ species: nationalSpecies3(list.getUint16(n * size, true)) ?? 0, level: list.getUint8(n * size + 2) }));
+    }),
+  );
 
 async function pyramid(rom: Cartridge): Promise<WildData['pyramid']> {
   const { floors, rounds } = header.facilities.pyramid;
@@ -184,7 +212,12 @@ export async function readWild(rom: Cartridge): Promise<WildData> {
   const itemsOf = await heldItems(rom).catch(() => () => []);
   const or = <T>(value: Promise<T>, none: T) => value.catch(() => none);
   const [maps, swarms, roamer, water, inPyramid, inPike] = await Promise.all([
-    mapTables(rom, itemsOf), or(outbreaks(rom, itemsOf), new Map()), or(roamerMaps(rom), new Set()), or(river(rom), null), or(pyramid(rom), null), or(pike(rom), null),
+    mapTables(rom, itemsOf),
+    or(outbreaks(rom, itemsOf), new Map()),
+    or(roamerMaps(rom), new Set()),
+    or(river(rom), null),
+    or(pyramid(rom), null),
+    or(pike(rom), null),
   ]);
   return { maps, outbreaks: swarms, roamerMaps: roamer, river: water, pyramid: inPyramid, pike: inPike, itemsOf };
 }

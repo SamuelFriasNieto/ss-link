@@ -19,7 +19,10 @@ function capability<T>(game: FakeGame, key: Key<T>): T {
 }
 
 describe('reconocer el juego', () => {
-  test.each([['BPES', 'emerald-es'], ['BPEE', 'emerald-en']])('%s, por su huella', (code, id) => {
+  test.each([
+    ['BPES', 'emerald-es'],
+    ['BPEE', 'emerald-en'],
+  ])('%s, por su huella', (code, id) => {
     const version = versions.find((v) => v.gameCode === code)!;
     expect(identifyGen3(romInfo(version), versions)).toMatchObject({ level: 'exact', gameId: 'emerald', versionId: id });
   });
@@ -186,14 +189,21 @@ describe('la Pokédex', () => {
 test('sin memoria, y lo que aún no hace, con su motivo', () => {
   expect(sessionOf(null).ctx.capabilities.get(PARTY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('memoria') });
   const { capabilities } = sessionOf(new FakeGame()).ctx;
-  for (const key of [DUO_BATTLE, STORY] as Key<unknown>[]) expect(capabilities.get(key), key.id).toMatchObject({ unavailable: true, reason: expect.stringContaining('Esmeralda') });
+  for (const key of [DUO_BATTLE, STORY] as Key<unknown>[])
+    expect(capabilities.get(key), key.id).toMatchObject({ unavailable: true, reason: expect.stringContaining('Esmeralda') });
 });
 
 test('la panorámica no está, y no porque falte hacerla (ADR 0064)', () => {
-  expect(sessionOf(new FakeGame()).ctx.capabilities.get(WIDE_VIEW)).toMatchObject({ unavailable: true, reason: 'La Game Boy Advance no dibuja más ancho que su pantalla' });
+  expect(sessionOf(new FakeGame()).ctx.capabilities.get(WIDE_VIEW)).toMatchObject({
+    unavailable: true,
+    reason: 'La Game Boy Advance no dibuja más ancho que su pantalla',
+  });
 });
 
 test('en otro idioma sin datos no se lee nada, y lo dice', () => {
   const german = romInfo(es, { sha1: 'otra', header: { title: '', gameCode: 'BPED' } });
-  expect(sessionOf(new FakeGame().playing(0, 9, 3, 10), german).ctx.capabilities.get(POSITION)).toMatchObject({ unavailable: true, reason: expect.stringContaining('No se sabe leer') });
+  expect(sessionOf(new FakeGame().playing(0, 9, 3, 10), german).ctx.capabilities.get(POSITION)).toMatchObject({
+    unavailable: true,
+    reason: expect.stringContaining('No se sabe leer'),
+  });
 });

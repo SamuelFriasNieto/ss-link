@@ -39,7 +39,9 @@ function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> 
   const copy = join(dir, 'guardada.main');
   writeFileSync(copy, saved);
   const args = [...process.execArgv, join(__dirname, 'cli.ts'), COUNT_ONLY, rom, copy];
-  return new Promise((done) => execFile(process.execPath, args, { encoding: 'utf8' }, (_, stdout, stderr) => done(COUNTED.exec(stdout)?.[0] ?? `no se ha podido abrir: ${stderr.trim()}`)));
+  return new Promise((done) =>
+    execFile(process.execPath, args, { encoding: 'utf8' }, (_, stdout, stderr) => done(COUNTED.exec(stdout)?.[0] ?? `no se ha podido abrir: ${stderr.trim()}`)),
+  );
 }
 
 /** True si todo está bien. */
@@ -87,7 +89,10 @@ async function friendsOnTheMap(game: Game3ds, rom: string, dir: string, check: (
     const { self, friends: spots } = onScreen.where();
     for (const spot of [self, ...spots.values()]) {
       for (let d = -4; spot && d <= 4; d++) {
-        for (const [x, y] of [[Math.round(spot.x) + d, Math.round(spot.y)], [Math.round(spot.x), Math.round(spot.y) + d]]) {
+        for (const [x, y] of [
+          [Math.round(spot.x) + d, Math.round(spot.y)],
+          [Math.round(spot.x), Math.round(spot.y) + d],
+        ]) {
           if (x >= 0 && y >= 0 && x < marked.width && y < 240) marked.rgba.set([255, 0, 255, 255], (y * marked.width + x) * 4);
         }
       }
@@ -113,7 +118,8 @@ async function friendsOnTheMap(game: Game3ds, rom: string, dir: string, check: (
     const [c] = ours();
     return ours().length === 1 && seen.includes('ana') && Math.hypot(c.position[0] - (actor.x + 0.5) * 18, c.position[2] - (actor.y + 0.5) * 18) < 0.1;
   };
-  const crowd = () => new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, beside((i % 4) - 2, i < 4 ? 1 : 2, { look: i % 2 ? 'boy' : 'girl' })]));
+  const crowd = () =>
+    new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, beside((i % 4) - 2, i < 4 ? 1 : 2, { look: i % 2 ? 'boy' : 'girl' })]));
   const held = async (buttons: string[], until: () => boolean, most: number) => {
     emu.setInput(inputState(buttons));
     for (let i = 0; i < most && !until(); i++) await run(1);

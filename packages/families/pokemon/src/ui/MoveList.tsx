@@ -41,7 +41,23 @@ export function useLearnset(channel: LearnsetChannel, species: number, form: num
  * botón, los anteriores. Con `whole`, todos juntos y por orden, con los que le quedan marcados. Al pulsar uno salen sus
  * datos. Todo el texto va como texto.
  */
-export function MoveList({ locale, channel, species, form, level, names, whole = false }: { locale: Locale; channel: LearnsetChannel; species: number; form: number; level: number; names: GameNames; whole?: boolean }) {
+export function MoveList({
+  locale,
+  channel,
+  species,
+  form,
+  level,
+  names,
+  whole = false,
+}: {
+  locale: Locale;
+  channel: LearnsetChannel;
+  species: number;
+  form: number;
+  level: number;
+  names: GameNames;
+  whole?: boolean;
+}) {
   const t = texts[locale].moves;
   const levelOf = texts[locale].level;
   const moves = useLearnset(channel, species, form);

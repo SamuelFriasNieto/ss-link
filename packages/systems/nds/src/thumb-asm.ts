@@ -23,7 +23,10 @@ const bad = (line: string): never => {
  */
 export function assemble(source: string, origin: number, symbols: Record<string, number> = {}): Assembled {
   if (origin % 4) throw new Error('el código tiene que empezar en un múltiplo de 4');
-  const lines = source.split('\n').map((l) => l.replace(/;.*/, '').trim()).filter(Boolean);
+  const lines = source
+    .split('\n')
+    .map((l) => l.replace(/;.*/, '').trim())
+    .filter(Boolean);
   if (lines.at(-1) !== POOL) lines.push(POOL);
   const labels: Record<string, number> = {};
   /** Cada tabla de constantes: dónde empieza y qué lleva, tal como se escribe. */
@@ -66,7 +69,10 @@ export function assemble(source: string, origin: number, symbols: Record<string,
 
   const encode = (line: string, pc: number): number => {
     const [, op, rest = ''] = /^(\w+)\s*(.*)$/.exec(line) ?? bad(line);
-    const list = /^\{(.*)\}$/.exec(rest)?.[1].split(',').map((r) => r.trim());
+    const list = /^\{(.*)\}$/
+      .exec(rest)?.[1]
+      .split(',')
+      .map((r) => r.trim());
     if (op === 'push' || op === 'pop') {
       const extra = op === 'push' ? 'lr' : 'pc';
       return (op === 'push' ? 0xb400 : 0xbc00) | (list ?? bad(line)).reduce((m, r) => m | (r === extra ? 0x100 : 1 << reg(r, line)), 0);
@@ -79,7 +85,14 @@ export function assemble(source: string, origin: number, symbols: Record<string,
       if (base === 'sp') return (op === 'str' ? 0x9000 : op === 'ldr' ? 0x9800 : bad(line)) | (rd << 8) | imm(offset, 8, 4, line);
       const rb = reg(base, line);
       const byIndex: Record<string, number> = { str: 0x5000, strh: 0x5200, strb: 0x5400, ldr: 0x5800, ldrh: 0x5a00, ldrb: 0x5c00 };
-      const byOffset: Record<string, [number, number]> = { str: [0x6000, 4], ldr: [0x6800, 4], strb: [0x7000, 1], ldrb: [0x7800, 1], strh: [0x8000, 2], ldrh: [0x8800, 2] };
+      const byOffset: Record<string, [number, number]> = {
+        str: [0x6000, 4],
+        ldr: [0x6800, 4],
+        strb: [0x7000, 1],
+        ldrb: [0x7800, 1],
+        strh: [0x8000, 2],
+        ldrh: [0x8800, 2],
+      };
       if (!(op in byOffset)) return bad(line);
       if (index !== null) return byIndex[op] | (index << 6) | (rb << 3) | rd;
       return byOffset[op][0] | (imm(offset, 5, byOffset[op][1], line) << 6) | (rb << 3) | rd;

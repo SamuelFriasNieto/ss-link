@@ -46,7 +46,8 @@ export function scan(dumps: Uint8Array[], { width, steps, values }: ScanQuery): 
   const found: number[] = [];
   for (let at = 0; at + bytes <= size; at += bytes) {
     const seen = views.map((v) => read(v, at));
-    if (seen.every((v, i) => values[i] === null || values[i] === undefined || v === values[i]) && steps.every((s, i) => holds(s, seen[i], seen[i + 1]))) found.push(at);
+    if (seen.every((v, i) => values[i] === null || values[i] === undefined || v === values[i]) && steps.every((s, i) => holds(s, seen[i], seen[i + 1])))
+      found.push(at);
   }
   return found;
 }

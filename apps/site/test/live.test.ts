@@ -10,7 +10,17 @@ import { $, mountPage, mountStyles } from './dom';
 const VIEWPORT = 800;
 /** Dónde empieza cada parte de la página, por su clase o su id, y lo que mide de alto. */
 type Layout = Record<string, [top: number, height: number]>;
-const LAYOUT: Layout = { pair: [330, 460], games: [900, 100], story: [1000, VIEWPORT * 4.4], board: [1060, 680], guide: [4600, 900], cards: [5000, 500], join: [5500, 700], faq: [6200, 800], closing: [7000, 600] };
+const LAYOUT: Layout = {
+  pair: [330, 460],
+  games: [900, 100],
+  story: [1000, VIEWPORT * 4.4],
+  board: [1060, 680],
+  guide: [4600, 900],
+  cards: [5000, 500],
+  join: [5500, 700],
+  faq: [6200, 800],
+  closing: [7000, 600],
+};
 let layout = LAYOUT;
 const boxOf = (el: Element) => Object.entries(layout).find(([name]) => el.id === name || el.classList.contains(name))?.[1];
 /** Cuánto hay que bajar para estar en mitad de un capítulo (0 a 3). */
@@ -38,7 +48,8 @@ const scrollToY = (y: number) => {
   run();
 };
 const photosArrive = () => {
-  for (const img of document.querySelectorAll('img')) Object.defineProperties(img, { complete: { value: true, configurable: true }, naturalWidth: { value: 2048, configurable: true } });
+  for (const img of document.querySelectorAll('img'))
+    Object.defineProperties(img, { complete: { value: true, configurable: true }, naturalWidth: { value: 2048, configurable: true } });
 };
 /** Como si ese clip ya hubiera llegado y fuera por el segundo `time`. */
 const clipAt = (id: string, time: number) =>
@@ -73,7 +84,8 @@ beforeEach(() => {
         of[name] ??
         ((...args: unknown[]) => {
           if (name === 'drawImage' && failing) throw new Error('el lienzo se ha roto');
-          if (name === 'drawImage') draws.push({ on: this, width: this.width, image: args[0] as Element, from: args.slice(1, 5) as number[], to: args.slice(5) as number[] });
+          if (name === 'drawImage')
+            draws.push({ on: this, width: this.width, image: args[0] as Element, from: args.slice(1, 5) as number[], to: args.slice(5) as number[] });
           if (name === 'fillText') drawn.push(String(args[0]));
           return { width: 10 };
         }),
@@ -147,7 +159,13 @@ describe('al entrar', () => {
     startLive();
     photosArrive();
     const readable = () => ['.dialog', '.notice'].filter((part) => getComputedStyle($(`.window.moving ${part}`)).visibility === 'visible');
-    for (const [y, expected] of [[0, []], [inChapter(0), []], [inChapter(1), ['.dialog']], [inChapter(3), ['.notice']], [6500, []]] as const) {
+    for (const [y, expected] of [
+      [0, []],
+      [inChapter(0), []],
+      [inChapter(1), ['.dialog']],
+      [inChapter(3), ['.notice']],
+      [6500, []],
+    ] as const) {
       scrollToY(y);
       run(1000);
       expect(readable(), `y = ${y}`).toEqual(expected);
@@ -173,8 +191,18 @@ describe('lo que pinta cada ventana', () => {
   test('su mitad de la escena: Leo, la izquierda, y Ana, la derecha', () => {
     startLive();
     photosArrive();
-    expect(nextFrame('leo').map((d) => [d.from, d.to])).toEqual([[[0, TOP, 1024, 768], [0, 0, 512, 384]]]);
-    expect(nextFrame('ana').map((d) => [d.from, d.to])).toEqual([[[1024, TOP, 1024, 768], [0, 0, 512, 384]]]);
+    expect(nextFrame('leo').map((d) => [d.from, d.to])).toEqual([
+      [
+        [0, TOP, 1024, 768],
+        [0, 0, 512, 384],
+      ],
+    ]);
+    expect(nextFrame('ana').map((d) => [d.from, d.to])).toEqual([
+      [
+        [1024, TOP, 1024, 768],
+        [0, 0, 512, 384],
+      ],
+    ]);
   });
 
   test('en el combate, también la pantalla de abajo', () => {
@@ -183,8 +211,14 @@ describe('lo que pinta cada ventana', () => {
     scrollToY(inChapter(2));
     run(600);
     expect(nextFrame('ana').map((d) => [d.from, d.to])).toEqual([
-      [[1024, TOP, 1024, 768], [0, 0, 512, 384]],
-      [[1024, BELOW, 1024, 768], [0, 384, 512, 384]],
+      [
+        [1024, TOP, 1024, 768],
+        [0, 0, 512, 384],
+      ],
+      [
+        [1024, BELOW, 1024, 768],
+        [0, 384, 512, 384],
+      ],
     ]);
   });
 
@@ -204,7 +238,8 @@ describe('lo que pinta cada ventana', () => {
     startLive();
     photosArrive();
     scrollToY(inChapter(0));
-    const clip = (id: string) => Object.defineProperty(document.querySelector<HTMLVideoElement>(`video[src="media/${id}.mp4"]`)!, 'currentTime', { value: 3.3, writable: true });
+    const clip = (id: string) =>
+      Object.defineProperty(document.querySelector<HTMLVideoElement>(`video[src="media/${id}.mp4"]`)!, 'currentTime', { value: 3.3, writable: true });
     const challenge = clip('challenge');
     scrollToY(inChapter(1));
     expect(challenge.currentTime).toBe(0);

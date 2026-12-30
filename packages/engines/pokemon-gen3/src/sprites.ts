@@ -29,7 +29,11 @@ export function spriteReader(rom: Cartridge): SpriteReader {
       const tiles = await rom.bytes((await rom.pointer((await rom.table('icons')) + index * 4)) + at, FRAME);
       const palette = (await rom.bytes((await rom.table('iconPalettes')) + index, 1)).getUint8(0);
       const colors = await rom.bytes(await rom.pointer((await rom.table('palettes')) + palette * header.paletteRow), COLORS * 2);
-      const rgba = drawTiles(new Uint8Array(tiles.buffer, tiles.byteOffset, FRAME), Array.from({ length: COLORS }, (_, i) => rgb15(colors.getUint16(i * 2, true))), SIZE);
+      const rgba = drawTiles(
+        new Uint8Array(tiles.buffer, tiles.byteOffset, FRAME),
+        Array.from({ length: COLORS }, (_, i) => rgb15(colors.getUint16(i * 2, true))),
+        SIZE,
+      );
       return { width: SIZE, height: SIZE, rgba };
     });
 

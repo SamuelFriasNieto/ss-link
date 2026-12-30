@@ -78,7 +78,7 @@ const player = resolve('tools/duo-battle/player.ts');
 const key = 'SS_LINK_DUO_CHANNEL';
 if (process.env[key] && resolve(process.argv[1]) === player) {
   const dir = process.env[key];
-  const box = channel(dir, 'order', 'answer', message => {
+  const box = channel(dir, 'order', 'answer', (message) => {
     if (message === null) process.exit(0);
     process.emit('message', message);
   });
@@ -96,7 +96,7 @@ if (process.env[key] && resolve(process.argv[1]) === player) {
       stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore'],
       windowsHide: true,
     });
-    const box = channel(dir, 'answer', 'order', message => child.emit('message', message));
+    const box = channel(dir, 'answer', 'order', (message) => child.emit('message', message));
     child.send = box.send;
     child.kill = () => {
       if (child.exitCode === null) box.send(null);

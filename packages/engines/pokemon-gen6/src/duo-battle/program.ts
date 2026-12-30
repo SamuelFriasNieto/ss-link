@@ -12,7 +12,17 @@ import { type DuoCode, NET_FUNCTIONS, type NetFunction } from './functions';
 export const OWN = { at: 0x0f10_0000, size: 0x22000 } as const;
 const at = (offset: number) => OWN.at + offset;
 /** Los datos, lo que había en las funciones que se cambian, la conexión de mentira y la de una pantalla, el código, los datos del evento y los de un Pokémon nuevo, y las dos colas. */
-export const PLACES = { box: at(0x10), originals: at(0x100), net: at(0x200), screen: at(0x900), code: at(0xa00), event: at(0x1e00), mon: at(0x1f00), out: at(0x2000), in: at(0x12000) } as const;
+export const PLACES = {
+  box: at(0x10),
+  originals: at(0x100),
+  net: at(0x200),
+  screen: at(0x900),
+  code: at(0xa00),
+  event: at(0x1e00),
+  mon: at(0x1f00),
+  out: at(0x2000),
+  in: at(0x12000),
+} as const;
 /** Cada cola: cuánto lleva y, detrás, los paquetes. */
 export const QUEUE = { size: 0x10000, head: 16 } as const;
 
@@ -33,22 +43,46 @@ export const EVENT = { script: 0x04, step: 0x18, goesHome: 0x29, canLose: 0x2b, 
 /** La preparación del combate. */
 export const SETUP = {
   /** Contra quién (1, entrenadores) y la regla (0, individual; 1, doble). */
-  foe: 0x00, rule: 0x01,
+  foe: 0x00,
+  rule: 0x01,
   scene: 0x2c,
-  net: 0x44, linked: 0x48, mode: 0x49, seat: 0x4a,
+  net: 0x44,
+  linked: 0x48,
+  mode: 0x49,
+  seat: 0x4a,
   /** Los equipos de los cuatro puestos: tú, un rival, tu compañero y el otro rival. */
-  parties: 0x4c, partnerProfile: 0x64, trainers: 0x6c,
+  parties: 0x4c,
+  partnerProfile: 0x64,
+  trainers: 0x6c,
   marks: 0xa8,
   /** Lo que multiplica el premio al acabar, en coma flotante. */
   prizeTimes: 0xac,
   /** El dinero que se gana o, negativo, que se pierde, y cómo ha acabado. */
-  money: 0x118, result: 0x11c, recording: 0x120,
+  money: 0x118,
+  result: 0x11c,
+  recording: 0x120,
 } as const;
 /**
  * Los datos con los que se crea un Pokémon, como los rellena el juego para los de un entrenador (`0x4289F8`, #454): `key` y `pid` son
  * suyos, `sex` y `ability` salen de la especie, y lo demás va siempre igual.
  */
-export const NEW_MON = { size: 0x38, key: 0x00, owner: 0x04, exp: 0x08, notShiny: 0x0c, pid: 0x10, species: 0x18, form: 0x1a, level: 0x1c, sex: 0x1e, nature: 0x20, ability: 0x22, friendship: 0x23, ivs: 0x24, rest: 0x30 } as const;
+export const NEW_MON = {
+  size: 0x38,
+  key: 0x00,
+  owner: 0x04,
+  exp: 0x08,
+  notShiny: 0x0c,
+  pid: 0x10,
+  species: 0x18,
+  form: 0x1a,
+  level: 0x1c,
+  sex: 0x1e,
+  nature: 0x20,
+  ability: 0x22,
+  friendship: 0x23,
+  ivs: 0x24,
+  rest: 0x30,
+} as const;
 /** Lo que mide cada objeto que se crea. */
 const SIZES = { mon: 0x10, party: 0x1c, profile: 0x180, recording: 0xc00 };
 /** Dos consolas contra dos entrenadores. */
@@ -389,18 +423,53 @@ create_screen:
   bx lr`;
 
 const NAMES = {
-  HELD: PHASE.held, ALONE: PHASE.alone, FIGHT: PHASE.fight, PATIENCE,
-  STEP: EVENT.step, END: EVENT.end, OVER: EVENT.over, SETUP: EVENT.setup, EVENT_SCENE: EVENT.scene,
+  HELD: PHASE.held,
+  ALONE: PHASE.alone,
+  FIGHT: PHASE.fight,
+  PATIENCE,
+  STEP: EVENT.step,
+  END: EVENT.end,
+  OVER: EVENT.over,
+  SETUP: EVENT.setup,
+  EVENT_SCENE: EVENT.scene,
   ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`SCENE_${i}`, SETUP.scene + i * 4])),
-  MARKS: SETUP.marks, PRIZE_TIMES: SETUP.prizeTimes, PARTNER_PARTY: SETUP.parties + 2 * 4, PARTNER_PROFILE: SETUP.partnerProfile, RECORDING: SETUP.recording,
-  NET: SETUP.net, RULE: SETUP.rule, LINKED: SETUP.linked, MODE: SETUP.mode, SEAT: SETUP.seat,
-  DOUBLE, TWO_CONSOLES, MON_SIZE: SIZES.mon, PARTY_SIZE: SIZES.party, PROFILE_SIZE: SIZES.profile, RECORDING_SIZE: SIZES.recording,
+  MARKS: SETUP.marks,
+  PRIZE_TIMES: SETUP.prizeTimes,
+  PARTNER_PARTY: SETUP.parties + 2 * 4,
+  PARTNER_PROFILE: SETUP.partnerProfile,
+  RECORDING: SETUP.recording,
+  NET: SETUP.net,
+  RULE: SETUP.rule,
+  LINKED: SETUP.linked,
+  MODE: SETUP.mode,
+  SEAT: SETUP.seat,
+  DOUBLE,
+  TWO_CONSOLES,
+  MON_SIZE: SIZES.mon,
+  PARTY_SIZE: SIZES.party,
+  PROFILE_SIZE: SIZES.profile,
+  RECORDING_SIZE: SIZES.recording,
 } as const;
 
 /** Qué hace cada función de la conexión mientras dura el combate. */
 const STAND_INS: Record<NetFunction, string> = {
-  send: 'send', sendTo: 'send_to', receive: 'receive', receiveAny: 'receive_any', wait: 'wait', waited: 'waited', begin: 'zero', ready: 'is_ready', count: 'two', myId: 'my_id',
-  close: 'zero', busy: 'zero', createScreen: 'create_screen', sendScreen: 'one', receiveScreen: 'zero', broken: 'zero', failed: 'zero',
+  send: 'send',
+  sendTo: 'send_to',
+  receive: 'receive',
+  receiveAny: 'receive_any',
+  wait: 'wait',
+  waited: 'waited',
+  begin: 'zero',
+  ready: 'is_ready',
+  count: 'two',
+  myId: 'my_id',
+  close: 'zero',
+  busy: 'zero',
+  createScreen: 'create_screen',
+  sendScreen: 'one',
+  receiveScreen: 'zero',
+  broken: 'zero',
+  failed: 'zero',
 };
 const words = (...values: number[]) => new Uint8Array(Uint32Array.from(values, (v) => v >>> 0).buffer);
 /** `ldr pc, [pc, #-4]` y la dirección: cabe hasta en las funciones más cortas. */
@@ -421,12 +490,22 @@ export interface Program {
 
 export function buildProgram(code: DuoCode): Program {
   const { net, ...functions } = code;
-  const { bytes, labels } = assemble(SOURCE.replace(/([#=])([A-Z][A-Z_0-9]*)/g, (_, sign, name) => `${sign}${NAMES[name as keyof typeof NAMES]}`), PLACES.code, { ...OFFSETS, ...functions, box: PLACES.box, net: PLACES.net, screen: PLACES.screen, out: PLACES.out, in: PLACES.in });
+  const { bytes, labels } = assemble(
+    SOURCE.replace(/([#=])([A-Z][A-Z_0-9]*)/g, (_, sign, name) => `${sign}${NAMES[name as keyof typeof NAMES]}`),
+    PLACES.code,
+    { ...OFFSETS, ...functions, box: PLACES.box, net: PLACES.net, screen: PLACES.screen, out: PLACES.out, in: PLACES.in },
+  );
   if (PLACES.code + bytes.length > PLACES.event) throw new Error('el código de los combates en pareja no cabe');
   return {
-    pieces: [{ address: PLACES.code, bytes }, { address: PLACES.screen, bytes: words(...Array<number>(16).fill(labels.zero)) }],
+    pieces: [
+      { address: PLACES.code, bytes },
+      { address: PLACES.screen, bytes: words(...Array<number>(16).fill(labels.zero)) },
+    ],
     hook: { address: code.stepSlot, bytes: words(labels.step) },
     link: NET_FUNCTIONS.map((name) => ({ address: net[name], bytes: words(JUMP, labels[STAND_INS[name]]) })),
-    make: labels.make, refill: labels.refill, convert: labels.convert, grow: labels.grow,
+    make: labels.make,
+    refill: labels.refill,
+    convert: labels.convert,
+    grow: labels.grow,
   };
 }

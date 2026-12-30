@@ -12,7 +12,8 @@ const LOOKS: readonly { model: number; method: WildMethod }[] = [
 ];
 /** Cómo se mueve el que está al acecho: con el mismo aspecto hay otras cosas, como el ave legendaria. */
 const LURKING = 9;
-export const isLurking = ({ model, movement }: { model: number; movement: number }): boolean => movement === LURKING && LOOKS.some((look) => look.model === model);
+export const isLurking = ({ model, movement }: { model: number; movement: number }): boolean =>
+  movement === LURKING && LOOKS.some((look) => look.model === model);
 
 /** Lo que sale de una lista, o null si no cuadra. */
 function parseList(lists: Uint8Array, n: number): WildMon[] | null {

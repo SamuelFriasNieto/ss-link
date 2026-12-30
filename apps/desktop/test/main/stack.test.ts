@@ -8,7 +8,14 @@ test('una traza compilada sale con el archivo y la línea del código fuente', a
   const contents = '// uno\n// dos\nexport function broken() {\n  throw new Error("x");\n}\nbroken();\n';
   const out = await build({
     stdin: { contents, sourcefile: 'src/engine/host.ts', loader: 'ts' },
-    bundle: true, write: false, outfile: 'dist/engine.js', sourcemap: 'external', sourcesContent: false, minifyWhitespace: true, minifySyntax: true, format: 'cjs',
+    bundle: true,
+    write: false,
+    outfile: 'dist/engine.js',
+    sourcemap: 'external',
+    sourcesContent: false,
+    minifyWhitespace: true,
+    minifySyntax: true,
+    format: 'cjs',
   });
   const [map, js] = ['.map', '.js'].map((ext) => out.outputFiles.find((f) => f.path.endsWith(ext))!.text);
   const column = js!.split('\n')[0]!.indexOf('throw') + 1;
@@ -19,12 +26,19 @@ test('una traza compilada sale con el archivo y la línea del código fuente', a
 });
 
 test('el archivo se llama igual se compile donde se compile', () => {
-  const names = ['../src/main/a.ts', '../../../../src/main/a.ts', '../../../proyectos/ss-link/apps/desktop/src/main/a.ts', '../../../packages/core/src/b.ts', '../../../node_modules/.pnpm/react/c.js'].map(sourceName);
+  const names = [
+    '../src/main/a.ts',
+    '../../../../src/main/a.ts',
+    '../../../proyectos/ss-link/apps/desktop/src/main/a.ts',
+    '../../../packages/core/src/b.ts',
+    '../../../node_modules/.pnpm/react/c.js',
+  ].map(sourceName);
   expect(names).toEqual(['src/main/a.ts', 'src/main/a.ts', 'src/main/a.ts', 'packages/core/src/b.ts', 'node_modules/.pnpm/react/c.js']);
 });
 
 test('sin mapa deja solo el nombre del archivo: la ruta lleva el usuario de Windows', () => {
-  const stack = 'Error\n    at async Foo.bar (file:///C:/Users/Ana%20P/app.asar/dist/renderer.js:7:9)\n    at node:internal/fs:1:2\n    at C:\\Users\\Ana\\x.js:3:4';
+  const stack =
+    'Error\n    at async Foo.bar (file:///C:/Users/Ana%20P/app.asar/dist/renderer.js:7:9)\n    at node:internal/fs:1:2\n    at C:\\Users\\Ana\\x.js:3:4';
   const got = frames(stack, none);
   expect(got.map((f) => [f.function, f.filename, f.in_app])).toEqual([
     ['Foo.bar', 'renderer.js', true],

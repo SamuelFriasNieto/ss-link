@@ -110,7 +110,10 @@ describe('AzaharClock', () => {
   let clock: AzaharClock;
   beforeEach(() => {
     set = [];
-    clock = new AzaharClock((ms) => set.push(new Date(ms + Date.UTC(2000, 0, 1)).toISOString()), () => new Date(now));
+    clock = new AzaharClock(
+      (ms) => set.push(new Date(ms + Date.UTC(2000, 0, 1)).toISOString()),
+      () => new Date(now),
+    );
   });
   const at = (utc: string) => {
     now = utc;

@@ -11,7 +11,19 @@ const ALL: MonField[] = [...MON_FIELDS];
 type Group = EncounterSettings['wild'];
 
 /** `name`: cuál de los dos grupos es, en los textos. */
-function GroupFields({ locale, name, group, onChange, children }: { locale: Locale; name: 'wild' | 'trainers'; group: Group; onChange(patch: Partial<Group>): void; children?: ReactNode }) {
+function GroupFields({
+  locale,
+  name,
+  group,
+  onChange,
+  children,
+}: {
+  locale: Locale;
+  name: 'wild' | 'trainers';
+  group: Group;
+  onChange(patch: Partial<Group>): void;
+  children?: ReactNode;
+}) {
   const t = texts[locale].settings;
   return (
     <fieldset className="encounter-settings-group">

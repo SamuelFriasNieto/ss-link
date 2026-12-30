@@ -28,21 +28,42 @@ const SECOND_FOE = 3;
 
 /** El buzón, en palabras. */
 const FIELDS = [
-  'beats', 'armed', 'phase', 'patience', 'event', 'setup', 'data',
+  'beats',
+  'armed',
+  'phase',
+  'patience',
+  'event',
+  'setup',
+  'data',
   /** El combate ha acabado y espera a que se reparta; y ya se ha repartido. */
-  'settling', 'settled',
+  'settling',
+  'settled',
   /** La llamada pedida: la función, sus ocho datos, y lo que contesta. */
-  'func', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'result',
+  'func',
+  'a0',
+  'a1',
+  'a2',
+  'a3',
+  'a4',
+  'a5',
+  'a6',
+  'a7',
+  'result',
   /** Los datos del reparto (`exp/`) de cada partida: la parte y el tope. */
-  'share0', 'cap0', 'share2', 'cap2',
+  'share0',
+  'cap0',
+  'share2',
+  'cap2',
   /** Cuántas tablas de experiencia hay apuntadas. */
   'logged',
   /** Hasta dónde ha leído la app la cola de salida. Solo la vacía el juego: la app puede mirar a mitad de un mensaje. */
   'read',
   /** Lo mismo que `armed`, para los salvajes; y el evento retenido es de uno. */
-  'armedWild', 'wild',
+  'armedWild',
+  'wild',
   /** Quién ha lanzado la última Ball, su puesto en el primer byte y cuál es en los otros, hasta que la app lo lee; y el puesto del capturado. 0, ninguno. */
-  'thrower', 'caught',
+  'thrower',
+  'caught',
   /** El evento es de un reto entre jugadores: cada lado, uno, y quien gana la experiencia es quien ha tirado al caído. */
   'versus',
 ] as const;
@@ -621,10 +642,25 @@ const TWO_SEATS = Uint8Array.of(0x02, 0x23);
 export function buildProgram(code: DuoCode, base: number, expData: number): Program {
   const at = { box: base + BOX_AT, handle: base + HANDLE_AT, log: base + LOG_AT, out: base + OUT_AT, in: base + IN_AT };
   const { bytes, labels } = assemble(SOURCE, base + CODE_AT, {
-    ...at, expData, queueSize: QUEUE_SIZE, netMain: code.netCall.to | 1, firstOrder: FIRST_ORDER, orders: code.orders, eventFunc: code.event.func,
-    giveExp: code.giveExp.to | 1, idOfMon: code.idOfMon | 1, sideOf: code.sideOf | 1, teamOf: code.teamOf | 1, count: code.count | 1, gainTable: GAIN_TABLE,
-    wildFunc: code.wild.func, freeSetup: code.freeSetup | 1,
-    gameThrown: code.catches.thrown.to | 1, gameCaught: code.catches.caught.to | 1, gameFoe: code.catches.foe.to | 1, createFoe: code.foeMaker.to | 1,
+    ...at,
+    expData,
+    queueSize: QUEUE_SIZE,
+    netMain: code.netCall.to | 1,
+    firstOrder: FIRST_ORDER,
+    orders: code.orders,
+    eventFunc: code.event.func,
+    giveExp: code.giveExp.to | 1,
+    idOfMon: code.idOfMon | 1,
+    sideOf: code.sideOf | 1,
+    teamOf: code.teamOf | 1,
+    count: code.count | 1,
+    gainTable: GAIN_TABLE,
+    wildFunc: code.wild.func,
+    freeSetup: code.freeSetup | 1,
+    gameThrown: code.catches.thrown.to | 1,
+    gameCaught: code.catches.caught.to | 1,
+    gameFoe: code.catches.foe.to | 1,
+    createFoe: code.foeMaker.to | 1,
   });
   if (CODE_AT + bytes.length > BLOCK_SIZE) throw new Error(`El código de los combates en pareja no cabe en su sitio: ocupa ${bytes.length} bytes`);
   const stamp = bytes.reduce((sum, b) => (Math.imul(sum, 31) + b) >>> 0, 0);
@@ -639,9 +675,15 @@ export function buildProgram(code: DuoCode, base: number, expData: number): Prog
     in: at.in,
     event: labels.event | 1,
     wild: labels.wild | 1,
-    pieces: [{ address: base, bytes: words(MARK, stamp) }, { address: base + CODE_AT, bytes }],
+    pieces: [
+      { address: base, bytes: words(MARK, stamp) },
+      { address: base + CODE_AT, bytes },
+    ],
     loop: { address: code.netCall.at, bytes: callTo(code.netCall.at, labels.pump) },
-    events: [{ address: code.event.at, bytes: words(labels.event | 1) }, { address: code.wild.at, bytes: words(labels.wild | 1) }],
+    events: [
+      { address: code.event.at, bytes: words(labels.event | 1) },
+      { address: code.wild.at, bytes: words(labels.wild | 1) },
+    ],
     link: (id) => [
       { address: code.send, bytes: farJump(labels.send | 1) },
       { address: code.sendTo, bytes: farJump(labels.send_to | 1) },
@@ -651,7 +693,10 @@ export function buildProgram(code: DuoCode, base: number, expData: number): Prog
     gains: { address: code.giveExp.at, bytes: callTo(code.giveExp.at, labels.gains) },
     versusExp: [code.expChecks.allowed, code.expChecks.trainer].map((address) => ({ address, bytes: YES.slice() })),
     catches: (['thrown', 'caught', 'foe'] as const).map((name) => ({ address: code.catches[name].at, bytes: callTo(code.catches[name].at, labels[name]) })),
-    bothSeats: [{ address: code.foeMaker.at, bytes: callTo(code.foeMaker.at, labels.both_seats) }, { address: code.foeMaker.seats, bytes: TWO_SEATS.slice() }],
+    bothSeats: [
+      { address: code.foeMaker.at, bytes: callTo(code.foeMaker.at, labels.both_seats) },
+      { address: code.foeMaker.seats, bytes: TWO_SEATS.slice() },
+    ],
     unspent: { address: code.catches.thrown.at, bytes: callTo(code.catches.thrown.at, labels.unspent) },
   };
 }

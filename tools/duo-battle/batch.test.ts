@@ -7,7 +7,14 @@ import { forkCase, IN_BATCH, longestFirst, NOT_AVAILABLE, runBatch, takeSlot, ty
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test('los largos van primero: si no, el último alarga la tanda él solo', () => {
-  expect(longestFirst(['ganar', 'sala', 'solo', 'sala-liga-campeon', 'perder', 'sala-liga'])).toEqual(['sala-liga-campeon', 'sala-liga', 'sala', 'ganar', 'solo', 'perder']);
+  expect(longestFirst(['ganar', 'sala', 'solo', 'sala-liga-campeon', 'perder', 'sala-liga'])).toEqual([
+    'sala-liga-campeon',
+    'sala-liga',
+    'sala',
+    'ganar',
+    'solo',
+    'perder',
+  ]);
 });
 
 describe('runBatch', () => {

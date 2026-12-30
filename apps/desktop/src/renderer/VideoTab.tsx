@@ -37,9 +37,7 @@ export function VideoTab({ resolution, opened, canUpscale, filter, wide, canWide
         <fieldset className="video">
           <legend>{t.resolution}</legend>
           <Choices name="resolution" options={SCALES} value={resolution} onPick={(n) => onChange({ resolution: n })} />
-          <p className="muted">
-            {t.resolutionHint}
-          </p>
+          <p className="muted">{t.resolutionHint}</p>
           {opened && opened.wanted !== resolution && opened.shown !== resolution && <p>{t.nextTime}</p>}
           {opened && opened.wanted === resolution && opened.shown < resolution && <p>{t.noResolution}</p>}
         </fieldset>
@@ -47,17 +45,13 @@ export function VideoTab({ resolution, opened, canUpscale, filter, wide, canWide
       <fieldset className="video">
         <legend>{t.filter}</legend>
         <Choices name="filter" options={FILTERS.map((id) => [id, t.filters[id ?? 'pixels']])} value={filter} onPick={(id) => onChange({ filter: id })} />
-        <p className="muted">
-          {t.filterHint}
-        </p>
+        <p className="muted">{t.filterHint}</p>
         {missing && <p>{t.noFilter}</p>}
       </fieldset>
       <fieldset className="video">
         <legend>{t.wide}</legend>
         <Choices name="wide" options={WIDE.map((id) => [id, id ?? t.noWide])} value={wide} onPick={(id) => onChange({ wide: id })} />
-        <p className="muted">
-          {t.wideHint}
-        </p>
+        <p className="muted">{t.wideHint}</p>
         {canWiden === false && wide !== null && <p>{isWide(screens[0]) ? t.alreadyWide : t.cannotWiden}</p>}
       </fieldset>
     </>

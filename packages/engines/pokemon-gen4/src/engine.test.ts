@@ -1,5 +1,41 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, type CoreEvents, type EngineMatch, type RomInfo, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, LEVEL_CAP, MAP_ITEMS, emptyPartyPk4, encodePartyPk4, encodeText4, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, PLAYER_BATTLE, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REPEL, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import {
+  CapabilityRegistry,
+  EventBus,
+  isUnavailable,
+  MEMORY,
+  MemoryView,
+  PortRegistry,
+  ROM,
+  type CoreEvents,
+  type EngineMatch,
+  type RomInfo,
+  type SessionContext,
+} from '@ss-link/core';
+import {
+  BATTLE,
+  DUO_BATTLE,
+  LEVEL_CAP,
+  MAP_ITEMS,
+  emptyPartyPk4,
+  encodePartyPk4,
+  encodeText4,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  GAME_TEXT,
+  INSTANT_TEXT,
+  LEARNSETS,
+  PLAYER_BATTLE,
+  ON_SCREEN,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  POKEDEX,
+  POSITION,
+  REPEL,
+  SPRITES,
+  STORY,
+  WILD_ENCOUNTERS,
+} from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { ARM9_PREFIX, narcFile, ncgrFile, nclrFile, ndsRom, overlayRom, withArm9 } from '@ss-link/system-nds/testing';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -16,7 +52,7 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 const rom = (sha1: string, gameCode: string): RomInfo => ({ sha1, header: { title: 'POKEMON SS', gameCode }, systemId: 'nds' });
 
 test('el catálogo identifica también por prefijo y respeta la huella exacta', () => {
-  expect(gen4Engine.games.map(g => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum', 'diamond', 'pearl']);
+  expect(gen4Engine.games.map((g) => g.id)).toEqual(['soul-silver', 'heart-gold', 'platinum', 'diamond', 'pearl']);
   expect(gen4Engine.identify(rom(SS_ES_SHA1, 'IPKE'))?.gameId).toBe('soul-silver');
   expect(gen4Engine.identify(rom('', 'IPKJ'))?.gameId).toBe('heart-gold');
   expect(gen4Engine.identify(rom('', 'IPGS'))?.gameId).toBe('soul-silver');
@@ -25,7 +61,8 @@ test('el catálogo identifica también por prefijo y respeta la huella exacta', 
 describe('versiones', () => {
   test('SoulSilver España está en los datos, con las direcciones como números', () => {
     expect(loadVersions()).toContainEqual({
-      id: 'soul-silver-es', gameId: 'soul-silver',
+      id: 'soul-silver-es',
+      gameId: 'soul-silver',
       label: 'Pokémon Edición Plata SoulSilver (España)',
       sha1: SS_ES_SHA1,
       gameCode: 'IPGS',
@@ -38,7 +75,8 @@ describe('versiones', () => {
 
   test('HeartGold Europa (inglés) está en los datos, con el puntero al combate', () => {
     expect(loadVersions()).toContainEqual({
-      id: 'heart-gold-en', gameId: 'heart-gold',
+      id: 'heart-gold-en',
+      gameId: 'heart-gold',
       label: 'Pokémon HeartGold (Europa, inglés)',
       sha1: 'eb47ab4ba0326ae842135f62c7ec68cf85c9785f',
       gameCode: 'IPKE',
@@ -57,19 +95,37 @@ describe('versiones', () => {
     ['platinum-es', 'CPUS', '12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6', 0x021bf880],
     ['platinum-en', 'CPUE', '6b1bd310a0f7293b0d6b260cc6684183146270cc', 0x021bf680],
   ])('Platino está en los datos: %s', (id, gameCode, sha1, battlePointer) => {
-    expect(loadVersions().find((v) => v.id === id)).toMatchObject({ gameId: 'platinum', gameCode, sha1, saveBlock: { party: 0xac, location: 0x1294 }, battlePointer });
+    expect(loadVersions().find((v) => v.id === id)).toMatchObject({
+      gameId: 'platinum',
+      gameCode,
+      sha1,
+      saveBlock: { party: 0xac, location: 0x1294 },
+      battlePointer,
+    });
   });
 });
 
 test('Diamante España está en los datos', () => {
   expect(loadVersions().find((v) => v.id === 'diamond-es')).toMatchObject({
-    gameId: 'diamond', gameCode: 'ADAS', language: 'es', sha1: 'ce2595eba1e23eacb37056598319619f81aefc29', saveBlockPointer: 0x02107160, saveBlock: { party: 0x2a4, location: 0x144c }, battlePointer: 0x021c4a5c,
+    gameId: 'diamond',
+    gameCode: 'ADAS',
+    language: 'es',
+    sha1: 'ce2595eba1e23eacb37056598319619f81aefc29',
+    saveBlockPointer: 0x02107160,
+    saveBlock: { party: 0x2a4, location: 0x144c },
+    battlePointer: 0x021c4a5c,
   });
 });
 
 test('Perla Europa (inglés) está en los datos', () => {
   expect(loadVersions().find((v) => v.id === 'pearl-en')).toMatchObject({
-    gameId: 'pearl', gameCode: 'APAE', language: 'en', sha1: 'b5652db288c75417de159d93d297689c885dbbd1', saveBlockPointer: 0x02106fc0, saveBlock: { party: 0x2a4, location: 0x144c }, battlePointer: 0x021c48bc,
+    gameId: 'pearl',
+    gameCode: 'APAE',
+    language: 'en',
+    sha1: 'b5652db288c75417de159d93d297689c885dbbd1',
+    saveBlockPointer: 0x02106fc0,
+    saveBlock: { party: 0x2a4, location: 0x144c },
+    battlePointer: 0x021c48bc,
   });
 });
 
@@ -101,7 +157,12 @@ describe('identifyGen4', () => {
   const v = loadVersions();
 
   test('exacta por la huella', () => {
-    expect(identifyGen4(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({ engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'exact', versionId: 'soul-silver-es' });
+    expect(identifyGen4(rom(SS_ES_SHA1, 'IPGS'), v)).toMatchObject({
+      engineId: 'pokemon-gen4',
+      gameId: 'soul-silver',
+      level: 'exact',
+      versionId: 'soul-silver-es',
+    });
   });
 
   test('HeartGold Europa, exacta por la huella', () => {
@@ -124,7 +185,11 @@ describe('identifyGen4', () => {
   });
 
   test('Platino, también de otra región', () => {
-    expect(identifyGen4(rom('12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6', 'CPUS'), v)).toMatchObject({ gameId: 'platinum', level: 'exact', versionId: 'platinum-es' });
+    expect(identifyGen4(rom('12faf0dbcf0fb558438e464afbfe7c5b5e79e8c6', 'CPUS'), v)).toMatchObject({
+      gameId: 'platinum',
+      level: 'exact',
+      versionId: 'platinum-es',
+    });
     expect(identifyGen4(rom('otra', 'CPUE'), v)).toMatchObject({ gameId: 'platinum', level: 'code', versionId: 'platinum-en' });
     expect(identifyGen4(rom('otra', 'CPUJ'), v)).toMatchObject({ gameId: 'platinum', level: 'prefix', versionId: null, label: 'Pokémon Platino (CPUJ)' });
   });
@@ -134,10 +199,13 @@ describe('Diamante', () => {
   const v = loadVersions();
 
   test('se reconoce, también de otra región', () => {
-    expect(identifyGen4(rom('ce2595eba1e23eacb37056598319619f81aefc29', 'ADAS'), v)).toMatchObject({ gameId: 'diamond', level: 'exact', versionId: 'diamond-es' });
+    expect(identifyGen4(rom('ce2595eba1e23eacb37056598319619f81aefc29', 'ADAS'), v)).toMatchObject({
+      gameId: 'diamond',
+      level: 'exact',
+      versionId: 'diamond-es',
+    });
     expect(identifyGen4(rom('otra', 'ADAE'), v)).toMatchObject({ gameId: 'diamond', level: 'prefix', versionId: null, label: 'Pokémon Diamante (ADAE)' });
   });
-
 });
 
 describe('Perla', () => {
@@ -171,7 +239,13 @@ function realLikeRam(opts: { mapId?: number; x?: number; y?: number; party?: boo
 }
 
 /** `writable`: con la memoria del juego como puerto, para que el motor pueda escribir (la historia, ADR 0030). */
-function activate(match: EngineMatch, view: MemoryView | null, gameCode = 'IPGS', writable = true, romFile?: { read(offset: number, length: number): Promise<Uint8Array> }) {
+function activate(
+  match: EngineMatch,
+  view: MemoryView | null,
+  gameCode = 'IPGS',
+  writable = true,
+  romFile?: { read(offset: number, length: number): Promise<Uint8Array> },
+) {
   const ports = new PortRegistry();
   if (romFile) ports.set(ROM, romFile);
   if (view && writable)
@@ -446,7 +520,17 @@ describe('Platino (#212, #217)', () => {
     dv.setUint32(at(field) + layout.objects, manager, true);
     dv.setUint32(at(manager) + 4, 1, true);
     dv.setUint32(at(manager) + 292, player, true);
-    for (const [off, n] of [[0, 1], [8, 255], [12, map], [40, 1], [100, 201], [108, 750], [164, 255], [176, task]]) dv.setUint32(at(player) + off, n, true);
+    for (const [off, n] of [
+      [0, 1],
+      [8, 255],
+      [12, map],
+      [40, 1],
+      [100, 201],
+      [108, 750],
+      [164, 255],
+      [176, task],
+    ])
+      dv.setUint32(at(player) + off, n, true);
     dv.setUint32(at(task) + 16, player, true);
     dv.setUint32(at(field) + 20, events, true);
     dv.setUint32(at(field) + layout.running, 1, true);
@@ -456,7 +540,13 @@ describe('Platino (#212, #217)', () => {
       view.raw[table + 4 + i * 8] = 4;
       dv.setUint32(table + 8 + i * 8, 396, true);
     }
-    for (const [from, count, species] of [[0x64, 2, 104], [0x6c, 2, 396], [0x74, 2, 396], [0x7c, 4, 396]]) for (let i = 0; i < count; i++) dv.setUint32(table + from + i * 4, species, true);
+    for (const [from, count, species] of [
+      [0x64, 2, 104],
+      [0x6c, 2, 396],
+      [0x74, 2, 396],
+      [0x7c, 4, 396],
+    ])
+      for (let i = 0; i < count; i++) dv.setUint32(table + from + i * 4, species, true);
     // El enjambre de hoy: sin decir otra cosa, el de la Ruta 203 en Platino (la tercera de su lista).
     const page = at(BLOCK) + layout.pages + 25 * 16;
     dv.setUint32(page, 25, true);
@@ -477,7 +567,13 @@ describe('Platino (#212, #217)', () => {
     expect(wild.here()).toEqual({
       period: null,
       groups: [
-        { method: 'grass', mons: [{ species: 396, min: 4, max: 4, chance: 60, items: [] }, { species: 104, min: 4, max: 4, chance: 40, items: [] }] },
+        {
+          method: 'grass',
+          mons: [
+            { species: 396, min: 4, max: 4, chance: 60, items: [] },
+            { species: 104, min: 4, max: 4, chance: 40, items: [] },
+          ],
+        },
         { method: 'grass', variant: 'swarm', active: true, mons: [{ species: 104, min: 4, max: 4, chance: 40, items: [] }] },
       ],
     });
@@ -510,8 +606,20 @@ describe('Platino (#212, #217)', () => {
     const caps = activate(match, view, 'ADAS');
     const wild = caps.get(WILD_ENCOUNTERS);
     if (isUnavailable(wild)) throw new Error(wild.reason);
-    expect(wild.here()).toMatchObject({ groups: [{ method: 'grass', mons: [{ species: 396, chance: 60 }, { species: 104, chance: 40 }] }, { method: 'grass', variant: 'swarm', active: true }] });
-    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE, PARTY_CARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
+    expect(wild.here()).toMatchObject({
+      groups: [
+        {
+          method: 'grass',
+          mons: [
+            { species: 396, chance: 60 },
+            { species: 104, chance: 40 },
+          ],
+        },
+        { method: 'grass', variant: 'swarm', active: true },
+      ],
+    });
+    for (const key of [OVERWORLD, ON_SCREEN, FRIEND_INTERACTION, STORY, DUO_BATTLE, PARTY_CARE])
+      expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(false);
     for (const key of [LEVEL_CAP, EXP_SHARE]) expect(isUnavailable(caps.get<unknown>(key)), key.id).toBe(true);
     const duo = caps.get(DUO_BATTLE);
     expect(!isUnavailable(duo) && typeof duo.wildReady).toBe('function');
@@ -715,7 +823,15 @@ describe('BATTLE', () => {
   }
 
   const battleOf = (match: EngineMatch, view: MemoryView) => {
-    const ctx: SessionContext = { locale: 'es', rom: rom(HG, 'IPKE'), match, capabilities: new CapabilityRegistry(), ports: new PortRegistry(), events: new EventBus<CoreEvents>(), memory: () => view };
+    const ctx: SessionContext = {
+      locale: 'es',
+      rom: rom(HG, 'IPKE'),
+      match,
+      capabilities: new CapabilityRegistry(),
+      ports: new PortRegistry(),
+      events: new EventBus<CoreEvents>(),
+      memory: () => view,
+    };
     gen4Engine.activate(ctx, match);
     return ctx.capabilities.get(BATTLE);
   };
@@ -822,7 +938,13 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
   });
 
   test('también en Platino, de los paquetes de su ROM', async () => {
-    const file = ndsRom({ 'poketool/icongra/pl_poke_icon.narc': narcFile([nclrFile(new Array(48).fill(0x1f)), ...new Array(7).fill(new Uint8Array(0)), ncgrFile(new Uint8Array(1024).fill(0x11))]) });
+    const file = ndsRom({
+      'poketool/icongra/pl_poke_icon.narc': narcFile([
+        nclrFile(new Array(48).fill(0x1f)),
+        ...new Array(7).fill(new Uint8Array(0)),
+        ncgrFile(new Uint8Array(1024).fill(0x11)),
+      ]),
+    });
     const ports = new PortRegistry();
     ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
     const { ctx } = activate(ports, null, 'platinum');
@@ -840,7 +962,15 @@ describe('lo que sale de la ROM (SPRITES, ADR 0035, y GAME_TEXT, ADR 0042)', () 
 
 describe('la experiencia para el resto del equipo (EXP_SHARE, ADR 0044)', () => {
   const activateAll = (ports: PortRegistry, versionId: string | null, gameId = 'soul-silver') => {
-    const ctx: SessionContext = { locale: 'es', rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    const ctx: SessionContext = {
+      locale: 'es',
+      rom: rom('x', 'IPGX'),
+      match: null,
+      capabilities: new CapabilityRegistry(),
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: () => null,
+    };
     gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId, level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
     return ctx.capabilities;
   };
@@ -896,12 +1026,25 @@ describe('el texto instantáneo (INSTANT_TEXT, ADR 0068)', () => {
     const ports = new PortRegistry();
     ports.set(MEMORY, game.memory);
     if (file) ports.set(ROM, { read: async (offset, length) => file.slice(offset, offset + length) });
-    const ctx: SessionContext = { locale: 'es', rom: rom('x', 'IPGX'), match: null, capabilities: new CapabilityRegistry(), ports, events: new EventBus<CoreEvents>(), memory: () => null };
+    const ctx: SessionContext = {
+      locale: 'es',
+      rom: rom('x', 'IPGX'),
+      match: null,
+      capabilities: new CapabilityRegistry(),
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: () => null,
+    };
     gen4Engine.activate(ctx, { engineId: 'pokemon-gen4', gameId, level: versionId ? 'exact' : 'prefix', versionId, label: 'x' });
     return { game, text: ctx.capabilities.get(INSTANT_TEXT) };
   };
 
-  test.each([['soul-silver', 'soul-silver-es', 0], ['soul-silver', null, 0], ['platinum', null, 0], ['diamond', null, 1]] as const)('cambia el código de la ROM, con cualquier versión: %s, %s', async (gameId, versionId, shape) => {
+  test.each([
+    ['soul-silver', 'soul-silver-es', 0],
+    ['soul-silver', null, 0],
+    ['platinum', null, 0],
+    ['diamond', null, 1],
+  ] as const)('cambia el código de la ROM, con cualquier versión: %s, %s', async (gameId, versionId, shape) => {
     const { code } = fakeText(shape);
     const { game, text } = activate(gameId, versionId, withArm9(ndsRom({}), code.subarray(ARM9_PREFIX), { load: MAIN.base, params: false }));
     if (isUnavailable(text)) throw new Error(text.reason);

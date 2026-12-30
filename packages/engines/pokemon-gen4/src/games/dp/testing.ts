@@ -23,11 +23,24 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   { boss: 'gym-gardenia', clear: [575], visits: [{ what: 'Gardenia, en la entrada de su gimnasio', map: 67, x: 8, y: 6, scene: calm, gone: [1] }] },
   {
     boss: 'gym-maylene',
-    vars: [[16509, 0], [16666, 0]],
+    vars: [
+      [16509, 0],
+      [16666, 0],
+    ],
     flags: [454],
     visits: [
       { what: 'Ciudad Rocavelo, sin pasar por el gimnasio', map: 132, x: 684, y: 613, open: true, scene: calm },
-      { what: 'quien te pide ayuda, al salir del gimnasio', map: 132, x: 684, y: 612, enter: { map: 133, x: 12, y: 23 }, open: true, scene: appears, arrives: [6], ends: [16666, 2] },
+      {
+        what: 'quien te pide ayuda, al salir del gimnasio',
+        map: 132,
+        x: 684,
+        y: 612,
+        enter: { map: 133, x: 12, y: 23 },
+        open: true,
+        scene: appears,
+        arrives: [6],
+        ends: [16666, 2],
+      },
     ],
   },
   {
@@ -37,11 +50,24 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   },
   {
     boss: 'gym-fantina',
-    vars: [[16593, 0], [16507, 2]],
+    vars: [
+      [16593, 0],
+      [16507, 2],
+    ],
     flags: [456, 549],
     visits: [
       { what: 'Ciudad Corazón, sin pasar por el gimnasio', map: 86, x: 499, y: 699, open: true, scene: calm },
-      { what: 'Cintia, al salir del gimnasio', map: 86, x: 499, y: 698, enter: { map: 88, x: 9, y: 20 }, open: true, scene: appears, arrives: [19], ends: [16593, 2] },
+      {
+        what: 'Cintia, al salir del gimnasio',
+        map: 86,
+        x: 499,
+        y: 698,
+        enter: { map: 88, x: 9, y: 20 },
+        open: true,
+        scene: appears,
+        arrives: [19],
+        ends: [16593, 2],
+      },
     ],
   },
   {
@@ -50,12 +76,24 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
     flags: [464, 468, 469, 470],
     visits: [
       { what: 'Ciudad Canal, sin pasar por el gimnasio', map: 33, x: 39, y: 733, open: true, scene: calm },
-      { what: 'el rival te cita en la biblioteca, al salir del gimnasio', map: 33, x: 39, y: 732, enter: { map: 35, x: 16, y: 25 }, open: true, scene: appears, ends: [16504, 3] },
+      {
+        what: 'el rival te cita en la biblioteca, al salir del gimnasio',
+        map: 33,
+        x: 39,
+        y: 732,
+        enter: { map: 35, x: 16, y: 25 },
+        open: true,
+        scene: appears,
+        ends: [16504, 3],
+      },
     ],
   },
   {
     boss: 'gym-candice',
-    vars: [[16509, 1], [16666, 2]],
+    vars: [
+      [16509, 1],
+      [16666, 2],
+    ],
     flags: [454],
     clear: [477],
     visits: [{ what: 'los Galaxia, en Ciudad Rocavelo', map: 132, x: 699, y: 600, scene: calm, gone: [7, 20, 25] }],
@@ -70,7 +108,11 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
       { what: 'Yasmina, en Ciudad Marina', map: 150, x: 855, y: 745, walk: ['UP', 3], scene: both, ends: [16510, 2] },
     ],
   },
-  { boss: 'rival-route-203', clear: [409], visits: [{ what: 'el rival, en la Ruta 203', map: 344, x: 194, y: 758, walk: ['RIGHT', 3], scene: gone, gone: [5] }] },
+  {
+    boss: 'rival-route-203',
+    clear: [409],
+    visits: [{ what: 'el rival, en la Ruta 203', map: 344, x: 194, y: 758, walk: ['RIGHT', 3], scene: gone, gone: [5] }],
+  },
   {
     // Quien llega sin haber pisado el edificio: con su guardia en la puerta y otro dentro.
     boss: 'mars-windworks',
@@ -92,7 +134,10 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   },
   {
     boss: 'jupiter-eterna',
-    vars: [[16660, 1], [16667, 0]],
+    vars: [
+      [16660, 1],
+      [16667, 0],
+    ],
     flags: [432, 540, 542],
     clear: [539, 541],
     visits: [
@@ -103,14 +148,22 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
       { what: 'el dueño de la tienda de bicis', map: 71, x: 5, y: 9, scene: calm, arrives: [0, 2] },
     ],
   },
-  { boss: 'rival-hearthome', clear: [549], visits: [{ what: 'el rival, en Ciudad Corazón', map: 86, x: 486, y: 720, walk: ['UP', 3], scene: gone, gone: [23] }] },
+  {
+    boss: 'rival-hearthome',
+    clear: [549],
+    visits: [{ what: 'el rival, en Ciudad Corazón', map: 86, x: 486, y: 720, walk: ['UP', 3], scene: gone, gone: [23] }],
+  },
   {
     boss: 'rival-pastoria',
     flags: [455],
     clear: [554],
     visits: [{ what: 'el recluta que trae al rival, en Ciudad Pradera', map: 120, x: 637, y: 813, talk: true, scene: gone, gone: [21] }],
   },
-  { boss: 'rival-canalave', clear: [464], visits: [{ what: 'el rival, en el puente de Ciudad Canal', map: 33, x: 45, y: 724, walk: ['RIGHT', 3], scene: gone, gone: [11] }] },
+  {
+    boss: 'rival-canalave',
+    clear: [464],
+    visits: [{ what: 'el rival, en el puente de Ciudad Canal', map: 33, x: 45, y: 724, walk: ['RIGHT', 3], scene: gone, gone: [11] }],
+  },
   {
     boss: 'saturn-valor',
     clear: [474],
@@ -121,7 +174,10 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   },
   {
     boss: 'mars-verity',
-    vars: [[16535, 0], [16595, 0]],
+    vars: [
+      [16535, 0],
+      [16595, 0],
+    ],
     flags: [472, 594],
     clear: [471, 478, 682, 683],
     visits: [
@@ -132,7 +188,10 @@ const CASES: Exclude<TestData['scenes'], { ausente: string }> = [
   },
   {
     boss: 'mars-verity',
-    vars: [[16535, 1], [16595, 0]],
+    vars: [
+      [16535, 1],
+      [16595, 0],
+    ],
     flags: [472, 594],
     clear: [478, 682, 683],
     visits: [{ what: 'Venus, en el Lago Veraz', map: 312, x: 55, y: 39, talk: true, scene: gone, gone: [7] }],
@@ -193,9 +252,35 @@ export const dp: TestData = {
     boss: { trainer: 247, hard: [396, 387, 418, 77], harder: [396, 387, 418, 77, 214, 446] },
     // Ciudad Jubileo: Maya o León, a tu lado, contra los dos reclutas que molestan a Serbal.
     // La 531 enseña a los payasos: el guion los quita, y sin ellos se queda parado (en el juego salen tras la Escuela de Entrenadores).
-    companion: { map: 3, x: 174, y: 745, walk: 'UP', facing: 0, variable: 16503, value: 3, won: 4, before: [], flags: [], clear: [408, 442, 443, 531], trainers: [414, 415] },
+    companion: {
+      map: 3,
+      x: 174,
+      y: 745,
+      walk: 'UP',
+      facing: 0,
+      variable: 16503,
+      value: 3,
+      won: 4,
+      before: [],
+      flags: [],
+      clear: [408, 442, 443, 531],
+      trainers: [414, 415],
+    },
     // Ciudad Rocavelo: los mismos, que esperan a que les hables ante el almacén de los Galaxia. Aquí no hay variable: el guion pone una marca.
-    secondCompanion: { map: 132, x: 695, y: 596, walk: 'RIGHT', facing: 3, flag: 257, value: 0, won: 1, before: [[16666, 2]], flags: [], clear: [454, 477], trainers: [848, 849] },
+    secondCompanion: {
+      map: 132,
+      x: 695,
+      y: 596,
+      walk: 'RIGHT',
+      facing: 3,
+      flag: 257,
+      value: 0,
+      won: 1,
+      before: [[16666, 2]],
+      flags: [],
+      clear: [454, 477],
+      trainers: [848, 849],
+    },
     // Alecrán: al entrar, la escena sube dos casillas, hasta él.
     league: { map: 177, x: 8, y: 8, who: 'Alecrán', seat: 'league-aaron', flag: 176, door: 676 },
     // Cintia reta sola al entrar en su sala (185): se llega desde el ascensor. Entre ella y el Salón hay un pasillo (186).

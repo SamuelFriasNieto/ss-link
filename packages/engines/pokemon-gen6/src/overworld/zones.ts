@@ -10,7 +10,9 @@ export type Areas = (map: number) => number | null;
 /** Null si no se puede leer la ROM o no tiene la tabla que se espera. */
 export async function readZones(rom: RomReader): Promise<Areas | null> {
   const { archive, table, count, size, matrix, sky, skyFlag } = archives.maps;
-  const bytes = await romStore(rom).file(archive, table).catch(() => null);
+  const bytes = await romStore(rom)
+    .file(archive, table)
+    .catch(() => null);
   if (bytes?.length !== count * size) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   return (map) => {

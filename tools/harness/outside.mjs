@@ -11,7 +11,10 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const CODE = /\.[cm]?[jt]sx?$/;
 
 const LITERAL = String.raw`'[^'\n]*'|"[^"\n]*"|\`[^\`]*\``;
-const JOINED = new RegExp(String.raw`\b(?:join|resolve)\(\s*(__dirname|import\.meta\.dirname|\w+)((?:\s*,\s*(?:${LITERAL}|[^,()'"\`]+(?:\([^()]*\))?))+)\s*,?\s*\)`, 'g');
+const JOINED = new RegExp(
+  String.raw`\b(?:join|resolve)\(\s*(__dirname|import\.meta\.dirname|\w+)((?:\s*,\s*(?:${LITERAL}|[^,()'"\`]+(?:\([^()]*\))?))+)\s*,?\s*\)`,
+  'g',
+);
 const URLS = new RegExp(String.raw`new URL\(\s*(${LITERAL})\s*,\s*import\.meta\.url\s*\)`, 'g');
 const IMPORTS = new RegExp(String.raw`(?:\bfrom|\bimport|\bimport\(|\brequire\(|\brequire\.resolve\()\s*(${LITERAL})`, 'g');
 const RELATIVE = /(['"`])(\.\.\/[^'"`\n]*)\1/g;
@@ -30,7 +33,10 @@ function known(literal) {
  */
 export function outsideRefs(source, file, dir) {
   const here = posix.dirname(file);
-  const named = new Map([['__dirname', here], ['import.meta.dirname', here]]);
+  const named = new Map([
+    ['__dirname', here],
+    ['import.meta.dirname', here],
+  ]);
   const found = new Map();
   const add = (path, { imported = false, loose = false } = {}) => {
     const clean = posix.normalize(path).replace(/(.)\/$/, '$1');
@@ -58,7 +64,7 @@ export function outsideRefs(source, file, dir) {
   };
   take(URLS, (literal) => posix.join(here, known(literal).text));
   // En orden, y otra vez mientras aparezcan nombres nuevos: una ruta puede partir de otra que está más abajo.
-  for (let before = -1; before !== named.size; ) {
+  for (let before = -1; before !== named.size;) {
     before = named.size;
     take(JOINED, (base, args) => {
       if (!named.has(base)) return null;
@@ -80,7 +86,8 @@ export function outsideRefs(source, file, dir) {
     if (path.startsWith('.')) add(posix.join(here, path), { imported: true });
     return ' ';
   });
-  for (const [, quote, path] of text.matchAll(RELATIVE)) for (const from of [here, dir]) add(posix.join(from, known(quote + path + quote).text), { loose: true });
+  for (const [, quote, path] of text.matchAll(RELATIVE))
+    for (const from of [here, dir]) add(posix.join(from, known(quote + path + quote).text), { loose: true });
   return [...found.values()];
 }
 
@@ -110,7 +117,9 @@ function realRepository() {
     const owner = packages.find(({ dir }) => file.startsWith(`${dir}/`));
     const source = owner && read(file);
     if (source) sources.push({ package: owner.name, file, source });
-    if (source) for (const ref of outsideRefs(source, file, owner.dir)) if (!ref.loose || existsSync(join(ROOT, ref.path))) reads.push({ package: owner.name, file, ...ref });
+    if (source)
+      for (const ref of outsideRefs(source, file, owner.dir))
+        if (!ref.loose || existsSync(join(ROOT, ref.path))) reads.push({ package: owner.name, file, ...ref });
   }
   return { packages, reads, sources, turbo: JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8')) };
 }
@@ -132,7 +141,13 @@ export function undeclaredReads({ packages, reads, turbo } = realRepository()) {
       if (task === 'typecheck' && !(imported && /\.[cm]?tsx?$/.test(file))) continue;
       const { cache, dependsOn = [], inputs = [] } = turbo.tasks[`${name}#${task}`] ?? turbo.tasks[task];
       if (cache === false) continue;
-      const seen = followed([...byName.get(name).deps, ...dependsOn.map((d) => d.split('#')).filter((d) => d[1]).map((d) => d[0])]);
+      const seen = followed([
+        ...byName.get(name).deps,
+        ...dependsOn
+          .map((d) => d.split('#'))
+          .filter((d) => d[1])
+          .map((d) => d[0]),
+      ]);
       const declared = [
         ...[...seen].map((other) => byName.get(other).dir),
         ...inputs.filter((i) => i.startsWith('$TURBO_ROOT$/')).map((i) => i.slice('$TURBO_ROOT$/'.length).replace(/\/\*\*$/, '')),
@@ -155,7 +170,8 @@ export function undeclaredVariables({ sources, turbo } = realRepository()) {
   for (const { package: name, file, source } of sources) {
     if (name === '@ss-link/tools') continue;
     const { env = [] } = turbo.tasks[`${name}#test`] ?? turbo.tasks.test;
-    for (const [, variable] of source.matchAll(/process\.env(?:\.|\[['"])(SSLINK_\w+)/g)) if (!env.includes(variable)) missing.push(`${name}#test: ${file} lee ${variable}`);
+    for (const [, variable] of source.matchAll(/process\.env(?:\.|\[['"])(SSLINK_\w+)/g))
+      if (!env.includes(variable)) missing.push(`${name}#test: ${file} lee ${variable}`);
   }
   return missing;
 }

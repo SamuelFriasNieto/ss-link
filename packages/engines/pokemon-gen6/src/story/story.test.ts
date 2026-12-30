@@ -18,7 +18,13 @@ function open(code = 'EK2A') {
     const now = story.beaten();
     return isUnavailable(now) ? now.reason : now.map((b) => b.key as string);
   };
-  return { game, story, keys, play: (s: FakeStory) => s.play(game, GAME_DATA), save: (s: FakeStory | Uint8Array | null) => void (file = s instanceof FakeStory ? s.file() : s) };
+  return {
+    game,
+    story,
+    keys,
+    play: (s: FakeStory) => s.play(game, GAME_DATA),
+    save: (s: FakeStory | Uint8Array | null) => void (file = s instanceof FakeStory ? s.file() : s),
+  };
 }
 
 test('X e Y son la misma historia, y la partida es de su entrenador', () => {
@@ -57,7 +63,10 @@ test('los líderes vencidos son sus medallas, en el orden de la historia', () =>
   play(new FakeStory());
   expect(keys()).toEqual([]);
   play(new FakeStory().badge(2).badge(0));
-  expect(story.beaten()).toEqual([{ key: 'gym-viola', name: 'Violeta' }, { key: 'gym-korrina', name: 'Corelia' }]);
+  expect(story.beaten()).toEqual([
+    { key: 'gym-viola', name: 'Violeta' },
+    { key: 'gym-korrina', name: 'Corelia' },
+  ]);
   const all = new FakeStory();
   for (let bit = 0; bit < 8; bit++) all.badge(bit);
   play(all);
@@ -176,7 +185,12 @@ describe('la mochila', () => {
   test('las MT nuevas van al final, como las deja el juego', () => {
     const s = playing(upTo('gym-korrina', new FakeStory().item(MACHINES, 0, 328).item(MACHINES, 1, 618).item(MACHINES, 2, 694).item(MACHINES, 3, 420)));
     expect(s.story.catchUp(['gym-korrina', 'gym-viola']).map((g) => g.got[1])).toEqual(['la MT83', 'la MT98']);
-    expect(s.now().pocket(MACHINES).map(([item]) => item)).toEqual([328, 618, 694, 420, 410, 692]);
+    expect(
+      s
+        .now()
+        .pocket(MACHINES)
+        .map(([item]) => item),
+    ).toEqual([328, 618, 694, 420, 410, 692]);
   });
 
   test('una MT que ya se tiene no se repite', () => {
@@ -188,20 +202,33 @@ describe('la mochila', () => {
   test('la fábrica da la Master Ball y la Maxipepita, y si una no cabe, la otra', () => {
     const s = playing(upTo('poke-ball-factory', new FakeStory().item(ITEMS, 0, 4, 9)));
     expect(s.story.catchUp(['poke-ball-factory'])[0].got).toEqual(['una Master Ball', 'una Maxipepita']);
-    expect(s.now().pocket(ITEMS)).toEqual([[4, 9], [1, 1], [581, 1]]);
+    expect(s.now().pocket(ITEMS)).toEqual([
+      [4, 9],
+      [1, 1],
+      [581, 1],
+    ]);
     const full = playing(upTo('poke-ball-factory', new FakeStory().item(ITEMS, 0, 1, 999)));
     expect(full.story.catchUp(['poke-ball-factory'])[0].got).toEqual(['una Maxipepita']);
-    expect(full.now().pocket(ITEMS)).toEqual([[1, 999], [581, 1]]);
+    expect(full.now().pocket(ITEMS)).toEqual([
+      [1, 999],
+      [581, 1],
+    ]);
   });
 
   test('las medicinas van a su bolsillo, y se suman a las que haya', () => {
     const s = playing(upTo('aliana-power-plant', new FakeStory().item(MEDICINE, 0, 17, 3).item(MEDICINE, 1, 23, 4)));
     expect(s.story.catchUp(['aliana-power-plant'])[0].got).toEqual(['2 Restaurar Todo']);
-    expect(s.now().pocket(MEDICINE)).toEqual([[17, 3], [23, 6]]);
+    expect(s.now().pocket(MEDICINE)).toEqual([
+      [17, 3],
+      [23, 6],
+    ]);
   });
 
   test('sin sitio para la Llave Ascensor o la MO05, el jefe espera: sin ellas no se sigue', () => {
-    for (const [key, item, pocket, slots, filler] of [['mable-labs', 700, KEY, 96, 442], ['friends-route-19', 424, MACHINES, 106, 328]] as const) {
+    for (const [key, item, pocket, slots, filler] of [
+      ['mable-labs', 700, KEY, 96, 442],
+      ['friends-route-19', 424, MACHINES, 106, 328],
+    ] as const) {
       const full = upTo(key);
       for (let i = 0; i < slots; i++) full.item(pocket, i, filler);
       expect(playing(full).story.catchUp([key]), key).toEqual([]);
@@ -212,7 +239,13 @@ describe('la mochila', () => {
   });
 
   test('si en un bolsillo hay algo que no es suyo, no se da nada', () => {
-    for (const [pocket, item] of [[MACHINES, 17], [KEY, 328], [BERRIES, 328], [MEDICINE, 155], [ITEMS, 420]]) {
+    for (const [pocket, item] of [
+      [MACHINES, 17],
+      [KEY, 328],
+      [BERRIES, 328],
+      [MEDICINE, 155],
+      [ITEMS, 420],
+    ]) {
       const s = playing(new FakeStory().item(pocket, 0, item));
       expect(s.story.catchUp(['gym-viola'])).toEqual([]);
       expect(s.now().badges).toBe(0);
@@ -243,11 +276,44 @@ describe('las tablas', () => {
   test('ningún jefe se da en el mapa donde salta una escena que deja lista', () => {
     // De los mapas de la ROM: variable, valor y mapa de las escenas que saltan al entrar o al pisar una casilla.
     const scenes = [
-      [16610, 1, 55], [16509, 1, 262], [16544, 1, 268], [16543, 1, 21], [16543, 2, 21], [16543, 3, 21], [16543, 5, 21], [16543, 6, 21], [16543, 8, 21],
-      [16542, 1, 181], [16542, 5, 181], [16542, 7, 181], [16542, 8, 181], [16542, 9, 181], [16535, 1, 172], [16535, 2, 172], [16535, 9, 172], [16524, 2, 188],
-      [16533, 1, 272], [16632, 1, 189], [16529, 1, 337], [16532, 1, 272], [16578, 9, 78], [16581, 3, 69], [16545, 1, 273], [16545, 2, 273], [16545, 4, 273],
-      [16627, 1, 203], [16547, 1, 200], [16548, 2, 309], [16549, 3, 310], [16554, 1, 278], [16555, 1, 211], [16555, 3, 211], [16555, 5, 211], [16565, 2, 222],
+      [16610, 1, 55],
+      [16509, 1, 262],
+      [16544, 1, 268],
+      [16543, 1, 21],
+      [16543, 2, 21],
+      [16543, 3, 21],
+      [16543, 5, 21],
+      [16543, 6, 21],
+      [16543, 8, 21],
+      [16542, 1, 181],
+      [16542, 5, 181],
+      [16542, 7, 181],
+      [16542, 8, 181],
+      [16542, 9, 181],
+      [16535, 1, 172],
+      [16535, 2, 172],
+      [16535, 9, 172],
+      [16524, 2, 188],
+      [16533, 1, 272],
+      [16632, 1, 189],
+      [16529, 1, 337],
+      [16532, 1, 272],
+      [16578, 9, 78],
+      [16581, 3, 69],
+      [16545, 1, 273],
+      [16545, 2, 273],
+      [16545, 4, 273],
+      [16627, 1, 203],
+      [16547, 1, 200],
+      [16548, 2, 309],
+      [16549, 3, 310],
+      [16554, 1, 278],
+      [16555, 1, 211],
+      [16555, 3, 211],
+      [16555, 5, 211],
+      [16565, 2, 222],
     ];
-    for (const b of BOSSES) for (const [id, value] of b.vars ?? []) for (const [v, x, map] of scenes) if (v === id && x === value) expect(b.awayFrom, b.key).toContain(map);
+    for (const b of BOSSES)
+      for (const [id, value] of b.vars ?? []) for (const [v, x, map] of scenes) if (v === id && x === value) expect(b.awayFrom, b.key).toContain(map);
   });
 });

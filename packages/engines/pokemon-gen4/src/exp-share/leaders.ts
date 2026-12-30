@@ -12,7 +12,11 @@ import type { Texts } from '../texts';
 /** Cada líder, con la clave de su nombre en `texts` (ADR 0075). */
 export type LeaderTable = readonly (readonly [key: keyof Texts['leaders'], level: number])[];
 
-const leaders = new Map<string, LeaderTable>([[hgssData.storyId, hgss.LEADERS], [ptData.storyId, pt.LEADERS], [dpData.storyId, dp.LEADERS]]);
+const leaders = new Map<string, LeaderTable>([
+  [hgssData.storyId, hgss.LEADERS],
+  [ptData.storyId, pt.LEADERS],
+  [dpData.storyId, dp.LEADERS],
+]);
 
 /** Los de ese programa, con sus nombres en ese idioma, o null si aún no se han hecho. */
 export const leadersOf = ({ storyId }: Pick<Program, 'storyId'>, texts: Texts): Leaders | null =>

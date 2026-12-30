@@ -12,7 +12,9 @@ function open(locale: Locale = 'es') {
   const shown: string[] = [];
   const sent: unknown[] = [];
   let hear: (m: RepelMsg | RepelRequest) => void = () => {};
-  render(<Repel locale={locale} channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} shows={(what) => void shown.push(what)} />);
+  render(
+    <Repel locale={locale} channel={{ post: (m) => void sent.push(m), on: (cb) => ((hear = cb), { dispose() {} }) }} shows={(what) => void shown.push(what)} />,
+  );
   const select = () => screen.getByLabelText<HTMLSelectElement>(locale === 'en' ? 'Repel' : 'Repelente');
   return { shown, sent, hear: (m: RepelMsg) => act(() => hear(m)), select, box: () => select().closest('label')! };
 }

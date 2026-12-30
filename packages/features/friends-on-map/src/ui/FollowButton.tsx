@@ -24,13 +24,7 @@ export function FollowButton({ locale, channel, id }: { locale: Locale; channel:
 
   if (name === null) return null;
   return (
-    <button
-      type="button"
-      aria-pressed={at >= 0}
-      aria-label={t.label(name)}
-      title={t.title}
-      onClick={() => toggleFollow(id)}
-    >
+    <button type="button" aria-pressed={at >= 0} aria-label={t.label(name)} title={t.title} onClick={() => toggleFollow(id)}>
       {at >= 0 ? (
         <>
           <svg className="follow-dot" viewBox="0 0 8 8" aria-hidden="true">

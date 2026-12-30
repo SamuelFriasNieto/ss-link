@@ -169,7 +169,8 @@ export class MovingWindow {
         drawBubble(pen, k, game, this.side, b, size);
         over.add(b.side);
       }
-      if (map && this.side === 'leo' && curtain === null && !this.changing(t)) drawFollow(pen, k, (W * k) / this.width, game, this.texts.follow, over.has('ana'));
+      if (map && this.side === 'leo' && curtain === null && !this.changing(t))
+        drawFollow(pen, k, (W * k) / this.width, game, this.texts.follow, over.has('ana'));
     }
 
     const flash = (t - this.flashedAt) / FLASH;

@@ -7,7 +7,14 @@ const radii = Array.from(css.matchAll(/border(?:-\w+){0,2}-radius:\s*([^;]+);/g)
 test('los radios salen de las variables --radius-*: así los de dentro siguen a los de fuera', () => {
   expect(radii.length).toBeGreaterThan(40);
   // Sin variables ni calc() solo quedan el círculo (50%) y las esquinas rectas (0).
-  const loose = radii.filter((r) => /\d/.test(r.replace(/(calc|max)\(.*var\(--radius-[\w-]+\).*\)/g, '').replace(/var\(--radius-[\w-]+\)/g, '').replace(/\b50%|\b0\b/g, '')));
+  const loose = radii.filter((r) =>
+    /\d/.test(
+      r
+        .replace(/(calc|max)\(.*var\(--radius-[\w-]+\).*\)/g, '')
+        .replace(/var\(--radius-[\w-]+\)/g, '')
+        .replace(/\b50%|\b0\b/g, ''),
+    ),
+  );
   expect(loose).toEqual([]);
 });
 

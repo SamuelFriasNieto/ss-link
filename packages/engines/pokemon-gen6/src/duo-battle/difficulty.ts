@@ -51,5 +51,10 @@ const LINES: readonly (readonly number[])[] = [
 export const BOSSES = bossSources({ BOSSES_ALONE, REMATCHES: [], LINES, CIRCLES: [] });
 
 /** Los Pokémon de más de ese entrenador, en orden. */
-export const extrasFor = (teams: readonly (TrainerTeam | null)[], previous: Previous, trainer: number, difficulty: DuoSettings['difficulty'], capacity: 3 | 6) =>
-  extras(BOSSES, teams, previous, trainer, difficulty, capacity, (species) => species > 0 && species <= MAX_SPECIES_GEN6);
+export const extrasFor = (
+  teams: readonly (TrainerTeam | null)[],
+  previous: Previous,
+  trainer: number,
+  difficulty: DuoSettings['difficulty'],
+  capacity: 3 | 6,
+) => extras(BOSSES, teams, previous, trainer, difficulty, capacity, (species) => species > 0 && species <= MAX_SPECIES_GEN6);

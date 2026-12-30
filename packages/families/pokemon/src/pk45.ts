@@ -11,8 +11,30 @@ const BLOCK_SIZE = 32;
 
 /** Orden en que aparecen guardados los bloques A-D, según ((pid & 0x3E000) >> 13) % 24. */
 const ORDERS = [
-  'ABCD', 'ABDC', 'ACBD', 'ACDB', 'ADBC', 'ADCB', 'BACD', 'BADC', 'BCAD', 'BCDA', 'BDAC', 'BDCA',
-  'CABD', 'CADB', 'CBAD', 'CBDA', 'CDAB', 'CDBA', 'DABC', 'DACB', 'DBAC', 'DBCA', 'DCAB', 'DCBA',
+  'ABCD',
+  'ABDC',
+  'ACBD',
+  'ACDB',
+  'ADBC',
+  'ADCB',
+  'BACD',
+  'BADC',
+  'BCAD',
+  'BCDA',
+  'BDAC',
+  'BDCA',
+  'CABD',
+  'CADB',
+  'CBAD',
+  'CBDA',
+  'CDAB',
+  'CDBA',
+  'DABC',
+  'DACB',
+  'DBAC',
+  'DBCA',
+  'DCAB',
+  'DCBA',
 ];
 
 function orderFor(pid: number): string {
@@ -203,7 +225,14 @@ const BROKEN = 0b100;
  * Los `count` Pokémon seguidos desde `first`. Omite los que no se descifran, salvo los que estaban en `before`, la lectura
  * anterior: el juego los tiene a medias, y siguen como estaban en ella (se reconocen por su PID, que no va cifrado).
  */
-export function readMons(view: MemoryView, first: number, count: number, size: number, decode: (raw: Uint8Array) => PartyMon | null, before: readonly PartyMon[]): PartyMon[] {
+export function readMons(
+  view: MemoryView,
+  first: number,
+  count: number,
+  size: number,
+  decode: (raw: Uint8Array) => PartyMon | null,
+  before: readonly PartyMon[],
+): PartyMon[] {
   const mons: PartyMon[] = [];
   for (let i = 0; i < count; i++) {
     const at = first + i * size;

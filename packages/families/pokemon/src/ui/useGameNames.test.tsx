@@ -65,7 +65,14 @@ describe('useGameNames', () => {
     const { ch, answer } = channel();
     const { result } = renderHook(() => useGameNames(ch as never));
     answer(withSintesis());
-    for (const bad of [{ t: 'names' }, null, 'x', { t: 'names', moves: 'x' }, { t: 'names', moves: [1], abilities: null }, { t: 'names', abilities: [1, 2], items: { a: 1 } }]) {
+    for (const bad of [
+      { t: 'names' },
+      null,
+      'x',
+      { t: 'names', moves: 'x' },
+      { t: 'names', moves: [1], abilities: null },
+      { t: 'names', abilities: [1, 2], items: { a: 1 } },
+    ]) {
       answer(bad);
       expect(result.current.move(235)).toBe('Síntesis');
     }

@@ -56,7 +56,13 @@ const FOE = 1;
  * Con `--buscar`, tu primer Pokémon (solo en la memoria): Ataque, Defensa y Velocidad al máximo y Golpe Aéreo (332) con
  * 30 PP. Al subir de nivel el juego recalcula sus estadísticas: tumba a unos cuantos, que bastan para encontrar el campo.
  */
-const STRONG = [[165, 999], [166, 999], [167, 999], [54, 332], [58, 30]] as const;
+const STRONG = [
+  [165, 999],
+  [166, 999],
+  [167, 999],
+  [54, 332],
+  [58, 30],
+] as const;
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -82,7 +88,8 @@ async function main() {
   const SAGE = required(roles.approaching);
   const walk = SAGE.walk ?? 'UP';
   const onlyReads = continueFlag !== undefined;
-  if (onlyReads && (search || exp !== null)) return console.log('No disponible en este juego: --buscar y --exp cambian el equipo con funciones del juego, y aquí el motor solo lee');
+  if (onlyReads && (search || exp !== null))
+    return console.log('No disponible en este juego: --buscar y --exp cambian el equipo con funciones del juego, y aquí el motor solo lee');
   const facing = ['UP', 'DOWN', 'LEFT', 'RIGHT'].indexOf(walk);
   Player.draws = !!shots;
   const opened = onlyReads ? await Reader.open(rom, sav, { ...SAGE, facing, flag: continueFlag }) : new Player('A', rom, sav);
@@ -174,7 +181,8 @@ async function main() {
     if (isUnavailable(now)) lost++;
     else last = now.player ?? last;
     // La primera vez que tu bando sube de nivel: qué dice entonces PARTY.
-    if (exp !== null && grew === null && last && last.mons[0].level > saved[0].level) grew = `tu bando Nv. ${last.mons[0].level}, PARTY Nv. ${(await party())[0]?.level}`;
+    if (exp !== null && grew === null && last && last.mons[0].level > saved[0].level)
+      grew = `tu bando Nv. ${last.mons[0].level}, PARTY Nv. ${(await party())[0]?.level}`;
   };
   const fallen = (b: Battle) => !isUnavailable(b) && b.foes[0].mons[0].hp === 0;
   // Al caer el primero sale otro: en orden, el segundo; con dificultad, el que elija la IA.
@@ -194,13 +202,25 @@ async function main() {
   if (shots) await p.ask({ op: 'shot', file: resolve(shots, `combate${difficulty ? `-${difficulty}` : ''}.png`) });
   const inMap = async () => (await p.ask({ op: 'where' })) !== null;
   // Si cae el nuestro, el juego pide otro y B no sale del menú del equipo.
-  const slots: [number, number][] = [[64, 24], [190, 30], [64, 60], [190, 68], [64, 97], [190, 105]];
+  const slots: [number, number][] = [
+    [64, 24],
+    [190, 30],
+    [64, 60],
+    [190, 68],
+    [64, 97],
+    [190, 105],
+  ];
   let seen = '';
   let still = 0;
   const button = battleButton();
   for (let i = 0; i < 1500 && !(await inMap()); i++) {
-    const slot = last ? replacement(last.mons.map(m => m.hp), last.active) : -1;
-    await step(slot >= 0 || isUnavailable(now) ? 'B' : button(now.foes[0].mons.map(m => m.hp)));
+    const slot = last
+      ? replacement(
+          last.mons.map((m) => m.hp),
+          last.active,
+        )
+      : -1;
+    await step(slot >= 0 || isUnavailable(now) ? 'B' : button(now.foes[0].mons.map((m) => m.hp)));
     const state = JSON.stringify(now);
     still = state === seen ? still + 1 : 0;
     seen = state;
@@ -233,7 +253,10 @@ async function main() {
 function reportField(readings: Reading[], revealed: number[], selected = -1) {
   const list = turns(readings);
   const slots = list.map((t) => t.slot);
-  check(slots.every((s) => revealed.includes(s)), `con «Ocultar», «Rival en combate» ha desvelado a todos los que han salido (${revealed.join(', ')})`);
+  check(
+    slots.every((s) => revealed.includes(s)),
+    `con «Ocultar», «Rival en combate» ha desvelado a todos los que han salido (${revealed.join(', ')})`,
+  );
   console.log(`en el campo, según los golpes: ${slots.join(', ')}; según BATTLE: ${list.map((t) => t.active.join('+') || '?').join(', ')}`);
   const wrong = misread(list);
   check(list.length >= 2 && wrong.length === 0, `en cada cambio, BATTLE dice el que recibe los golpes (${list.length - wrong.length} de ${list.length})`);

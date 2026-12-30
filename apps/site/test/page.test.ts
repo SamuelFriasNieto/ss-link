@@ -88,7 +88,11 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
 
   describe('lo que carga', () => {
     test('no pide nada a otros sitios', () => {
-      const loaded = [...all('[src]').map((e) => e.getAttribute('src')!), ...all('link:not([rel=canonical], [rel=alternate])').map((e) => e.getAttribute('href')!), ...cssUrls];
+      const loaded = [
+        ...all('[src]').map((e) => e.getAttribute('src')!),
+        ...all('link:not([rel=canonical], [rel=alternate])').map((e) => e.getAttribute('href')!),
+        ...cssUrls,
+      ];
       expect(loaded.length).toBeGreaterThan(5);
       for (const url of loaded) expect(url).not.toMatch(/^([a-z]+:)?\/\//i);
       expect(css).not.toContain('@import');
@@ -96,7 +100,8 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
 
     test('de media/ usa justo lo que dice la lista, que es lo único que hay en git', () => {
       const used = new Set<string>();
-      for (const url of [...all('[src]').map((e) => e.getAttribute('src')!), ...cssUrls.map((u) => up + u)]) if (url.startsWith(`${up}media/`)) used.add(url.slice(`${up}media/`.length));
+      for (const url of [...all('[src]').map((e) => e.getAttribute('src')!), ...cssUrls.map((u) => up + u)])
+        if (url.startsWith(`${up}media/`)) used.add(url.slice(`${up}media/`.length));
       for (const id of SCENE_IDS) used.add(`${id}.mp4`);
       used.add(page.querySelector('meta[property="og:image"]')!.getAttribute('content')!.slice(`${SITE}media/`.length));
       const other = WORDS[lang === 'en' ? 'es' : 'en'].share; // la imagen de compartir es una por idioma
@@ -176,7 +181,11 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
       expect(chapters.map((c) => text(c.querySelector('h3')))).toEqual(is.chapters);
       for (const c of chapters) {
         expect(text(c.querySelector('p')).length).toBeGreaterThan(60);
-        expect(all('.window', c).map((w) => text(w.querySelector('figcaption b'))).sort()).toEqual(['Ana', 'Leo']);
+        expect(
+          all('.window', c)
+            .map((w) => text(w.querySelector('figcaption b')))
+            .sort(),
+        ).toEqual(['Ana', 'Leo']);
         for (const img of all('.window img', c)) expect(img.getAttribute('src')).toBe(`${up}media/${c.dataset.chapter}.webp`);
       }
     });
@@ -266,7 +275,9 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
       for (const k of Object.keys(root.dataset)) delete root.dataset[k];
       const ready: (() => void)[] = [];
       const doc = { documentElement: root, addEventListener: (type: string, f: () => void) => type === 'DOMContentLoaded' && ready.push(f) };
-      new Function('document', 'navigator', 'matchMedia', script)(doc, { userAgent: agent }, (query: string) => ({ matches: query.split(', ').includes(matches) }));
+      new Function('document', 'navigator', 'matchMedia', script)(doc, { userAgent: agent }, (query: string) => ({
+        matches: query.split(', ').includes(matches),
+      }));
       const before = { live: root.classList.contains('live'), system: root.dataset.system };
       if (starts) root.dataset.started = '';
       for (const f of ready) f();
@@ -275,14 +286,20 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
 
     test('en Windows toca descargar y en lo demás, mandarlo al PC', () => {
       expect(run().system).toBe('windows');
-      for (const agent of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', 'Mozilla/5.0 (Linux; Android 15)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (X11; Linux x86_64)']) {
+      for (const agent of [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)',
+        'Mozilla/5.0 (Linux; Android 15)',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+        'Mozilla/5.0 (X11; Linux x86_64)',
+      ]) {
         expect(run({ agent }).system, agent).toBe('other');
       }
     });
 
     test('se mueve, salvo que el sistema pida «reducir movimiento» o la ventana sea tan baja que los capítulos no quepan', () => {
       expect(run()).toMatchObject({ live: true, js: true });
-      for (const matches of ['(prefers-reduced-motion: reduce)', '(max-height: 540px)']) expect(run({ matches }), matches).toMatchObject({ live: false, js: true });
+      for (const matches of ['(prefers-reduced-motion: reduce)', '(max-height: 540px)'])
+        expect(run({ matches }), matches).toMatchObject({ live: false, js: true });
       expect(script).toContain(`matchMedia('${CALM}')`); // la que live/ sigue mirando después
     });
 
@@ -298,7 +315,9 @@ describe('las dos páginas son la misma', () => {
   const TRANSLATED = new Set(['alt', 'aria-label', 'title', 'content', 'href', 'hreflang', 'lang', 'id']);
   const shape = (root: Element): string[] => {
     if (root.hasAttribute('data-only')) return [];
-    const attributes = Array.from(root.attributes, ({ name, value }) => (TRANSLATED.has(name) ? name : `${name}=${name === 'src' ? value.replace(/^\.\.\//, '') : value}`));
+    const attributes = Array.from(root.attributes, ({ name, value }) =>
+      TRANSLATED.has(name) ? name : `${name}=${name === 'src' ? value.replace(/^\.\.\//, '') : value}`,
+    );
     return [`${root.tagName} ${attributes.join(' ')}`, ...Array.from(root.children).flatMap(shape)];
   };
   const [en, es] = [readPage('en'), readPage('es')];
@@ -308,7 +327,11 @@ describe('las dos páginas son la misma', () => {
   });
 
   test('con el mismo programa en el <head>', () => {
-    const script = (page: Document) => page.querySelector('head script:not([src])')!.textContent!.replace(/\/\/.*/g, '').replace(/\s+/g, ' ');
+    const script = (page: Document) =>
+      page
+        .querySelector('head script:not([src])')!
+        .textContent!.replace(/\/\/.*/g, '')
+        .replace(/\s+/g, ' ');
     expect(script(en)).toBe(script(es));
   });
 
@@ -323,7 +346,10 @@ describe('las dos páginas son la misma', () => {
     const copy = en.documentElement.cloneNode(true) as Element;
     copy.querySelector('.lang')!.remove();
     for (const s of copy.querySelectorAll('script')) s.remove();
-    const words = [copy.textContent!, ...Array.from(copy.querySelectorAll('*')).flatMap((e) => ['alt', 'aria-label', 'title', 'content'].map((a) => e.getAttribute(a) ?? ''))].join(' ');
+    const words = [
+      copy.textContent!,
+      ...Array.from(copy.querySelectorAll('*')).flatMap((e) => ['alt', 'aria-label', 'title', 'content'].map((a) => e.getAttribute(a) ?? '')),
+    ].join(' ');
     expect(words.replaceAll('Pokémon', '')).not.toMatch(/[áéíóúñ¿¡«»]|\b(el|los|las|una|con|para|partida|juego|tu|que)\b/i);
   });
 

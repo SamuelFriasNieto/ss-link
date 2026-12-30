@@ -43,7 +43,10 @@ function dpCodeWith(sections: Record<number, number>, { read = 0x5a40, twice = f
   const body = new Uint8Array(TABLE_AT + 0x40 + maps * 24);
   const dv = new DataView(body.buffer);
   const pair = (at: number) =>
-    [[read, 0x12], [0x5c40, 0x16]].forEach(([load, column], n) => {
+    [
+      [read, 0x12],
+      [0x5c40, 0x16],
+    ].forEach(([load, column], n) => {
       [0xb508, 0xf7ff, 0xff00, 0x2118, 0x4341, 0x4801, load, 0xbd08].forEach((h, i) => dv.setUint16(at + n * 20 + i * 2, h, true));
       dv.setUint32(at + n * 20 + 16, LOAD + ARM9_PREFIX + TABLE_AT + 0x40 + column, true);
     });

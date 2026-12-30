@@ -26,5 +26,8 @@ export const LEAGUE: League = {
   // El 4 de esa variable es N vencido; con el 5 ya espera Ghechis, y vencerlo es ganar la Liga.
   first: { seats: ['league-n', 'league-ghetsis'], variable: 0x40b6, beaten: 4 },
   champion: 'league-alder',
-  maps: [[136, 146], [264, 278]],
+  maps: [
+    [136, 146],
+    [264, 278],
+  ],
 };

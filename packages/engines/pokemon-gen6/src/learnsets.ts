@@ -5,19 +5,36 @@ import type { Language } from './language';
 import { romStore } from './rom-files';
 
 const TYPES: readonly MoveType[] = [
-  'normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel',
-  'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy',
+  'normal',
+  'fighting',
+  'flying',
+  'poison',
+  'ground',
+  'rock',
+  'bug',
+  'ghost',
+  'steel',
+  'fire',
+  'water',
+  'grass',
+  'electric',
+  'psychic',
+  'ice',
+  'dragon',
+  'dark',
+  'fairy',
 ];
 const CATEGORIES = ['status', 'physical', 'special'] as const;
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
 
 export function learnsets(rom: RomReader, language: Language): Learnsets {
   const store = romStore(rom);
-  const descriptions = (path: string) => store.once(path, async () => {
-    const bytes = await store.file(path, archives.descriptions);
-    const list = bytes && decodeMessages6(bytes);
-    return list?.length === archives.texts.move.count ? list : null;
-  });
+  const descriptions = (path: string) =>
+    store.once(path, async () => {
+      const bytes = await store.file(path, archives.descriptions);
+      const list = bytes && decodeMessages6(bytes);
+      return list?.length === archives.texts.move.count ? list : null;
+    });
 
   // PersonalInfo6XY de PKHeX. Las formas solo visuales comparten la lista base.
   const index = async (species: number, form: number) => {
@@ -28,16 +45,20 @@ export function learnsets(rom: RomReader, language: Language): Learnsets {
     return first && form < info[0x20] ? first + form - 1 : species;
   };
 
-  const move = (id: number) => store.once(`movimiento ${id}`, async () => {
-    const data = await store.file(archives.moves, id);
-    if (!data || !data[5] || !TYPES[data[0]] || !CATEGORIES[data[2]]) return null;
-    const [type, , category, power, accuracy, pp] = data;
-    return {
-      id, type: TYPES[type], category: CATEGORIES[category], pp,
-      power: power > 1 ? power : null,
-      accuracy: accuracy && accuracy <= 100 ? accuracy : null,
-    };
-  });
+  const move = (id: number) =>
+    store.once(`movimiento ${id}`, async () => {
+      const data = await store.file(archives.moves, id);
+      if (!data || !data[5] || !TYPES[data[0]] || !CATEGORIES[data[2]]) return null;
+      const [type, , category, power, accuracy, pp] = data;
+      return {
+        id,
+        type: TYPES[type],
+        category: CATEGORIES[category],
+        pp,
+        power: power > 1 ? power : null,
+        accuracy: accuracy && accuracy <= 100 ? accuracy : null,
+      };
+    });
 
   const read = async (species: number, form: number): Promise<LearnedMove[] | null> => {
     if (!Number.isInteger(species) || species < 1 || species > MAX_SPECIES_GEN6) return null;
@@ -48,7 +69,7 @@ export function learnsets(rom: RomReader, language: Language): Learnsets {
     const list = view(bytes);
     if (list.getUint32(bytes.length - 4, true) !== 0xffffffff) return null;
     const path = archives.messages[language.now() ?? 0];
-    const info = path && await descriptions(path);
+    const info = path && (await descriptions(path));
     const moves: LearnedMove[] = [];
     for (let at = 0; at < bytes.length - 4; at += 4) {
       const id = list.getUint16(at, true);

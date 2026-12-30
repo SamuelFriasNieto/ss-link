@@ -61,7 +61,27 @@ function Waiting({ t, f, awaits, send }: { t: Texts; f: FriendView; awaits?: Duo
 }
 
 /** Un amigo abierto: lo que se puede hacer con él, lo de la pareja y su equipo entero, con la tarjeta de cada Pokémon. */
-function FriendMore({ locale, f, fighting, partner, actions, send, onAsk, onEnd, channel }: { locale: Locale; f: FriendView; fighting: boolean; partner?: DuoPanel['partner']; actions?: ReactNode; send: Send; onAsk: () => void; onEnd: () => void; channel: SpriteChannel & LearnsetChannel }) {
+function FriendMore({
+  locale,
+  f,
+  fighting,
+  partner,
+  actions,
+  send,
+  onAsk,
+  onEnd,
+  channel,
+}: {
+  locale: Locale;
+  f: FriendView;
+  fighting: boolean;
+  partner?: DuoPanel['partner'];
+  actions?: ReactNode;
+  send: Send;
+  onAsk: () => void;
+  onEnd: () => void;
+  channel: SpriteChannel & LearnsetChannel;
+}) {
   const t = texts[locale];
   const why = fighting ? t.friend.fighting(f.name) : f.challenge?.reason;
   return (
@@ -188,7 +208,11 @@ function explains(): boolean {
 }
 
 function setExplains(on: boolean) {
-  try { localStorage.setItem(explainKey, String(on)); } catch { /* Sin almacenamiento, se explica siempre. */ }
+  try {
+    localStorage.setItem(explainKey, String(on));
+  } catch {
+    /* Sin almacenamiento, se explica siempre. */
+  }
 }
 
 /** Antes de pedir la pareja. «No volver a mostrar» solo se recuerda si se pide: al cancelar no se ha decidido nada. */
@@ -222,7 +246,16 @@ function AskDialog({ t: all, friend, send, close }: { t: Texts; friend: FriendVi
 }
 
 /** Las preguntas de la pareja: la de otro jugador, y confirmar antes de pedirla o de deshacerla. */
-function DuoDialogs({ locale, duo, asking, ending, send, setAsking, setEnding, names }: {
+function DuoDialogs({
+  locale,
+  duo,
+  asking,
+  ending,
+  send,
+  setAsking,
+  setEnding,
+  names,
+}: {
   locale: Locale;
   duo?: DuoPanel;
   /** A quién se le va a pedir. */
@@ -350,7 +383,14 @@ function Battles({ locale, channel }: { locale: Locale; channel: UiChannel<Frien
   );
 }
 
-function SettingsForm({ t, settings, level, alone = false, change, children }: {
+function SettingsForm({
+  t,
+  settings,
+  level,
+  alone = false,
+  change,
+  children,
+}: {
   t: Texts['settings'];
   settings: DuoSettings;
   /** Con qué se iguala: «Pareja», «Tu nivel». */
@@ -362,9 +402,14 @@ function SettingsForm({ t, settings, level, alone = false, change, children }: {
   const levels = (key: 'bosses' | 'trainers', label: string) => (
     <label>
       {label}
-      <select value={settings[key] ?? ''} onChange={e => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
+      <select value={settings[key] ?? ''} onChange={(e) => change({ [key]: e.target.value === '' ? null : Number(e.target.value) })}>
         <option value="">{t.asInGame}</option>
-        {offsets.map(n => <option key={n} value={n}>{level}{n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}</option>)}
+        {offsets.map((n) => (
+          <option key={n} value={n}>
+            {level}
+            {n ? (n > 0 ? ' +' : ' −') + Math.abs(n) : ''}
+          </option>
+        ))}
       </select>
     </label>
   );
@@ -373,19 +418,17 @@ function SettingsForm({ t, settings, level, alone = false, change, children }: {
       {children}
       <label>
         {t.difficulty}
-        <select value={settings.difficulty} onChange={e => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
-          {['Normal', 'Hard', 'Harder'].map(value => <option key={value}>{value}</option>)}
+        <select value={settings.difficulty} onChange={(e) => change({ difficulty: e.target.value as DuoSettings['difficulty'] })}>
+          {['Normal', 'Hard', 'Harder'].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
         </select>
       </label>
       <small>{t.difficulties[settings.difficulty]}</small>
       <h3>{t.levels}</h3>
       {levels('bosses', t.bosses)}
       {levels('trainers', t.trainers)}
-      {alone ? (
-        <p className="muted">{t.soloLevelsMore}</p>
-      ) : (
-        <p className="muted">{t.duoLevelsMore}</p>
-      )}
+      {alone ? <p className="muted">{t.soloLevelsMore}</p> : <p className="muted">{t.duoLevelsMore}</p>}
     </section>
   );
 }
@@ -428,7 +471,9 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   return (
     <>
       {msg?.duo?.pending?.map((place) => (
-        <p key={place} className="room-news">{t.duo.goTo(place)}</p>
+        <p key={place} className="room-news">
+          {t.duo.goTo(place)}
+        </p>
       ))}
       {partner && !partner.here && (
         <p className="person-waiting">
@@ -485,14 +530,33 @@ const optionsKey = 'friend-panel.challenge.options';
 function remembered(): BattleOptions {
   try {
     const saved = JSON.parse(localStorage.getItem(optionsKey) ?? 'null');
-    if (saved && Number.isInteger(saved.wager) && saved.wager >= 0 && saved.wager <= 999999
-      && typeof saved.exp === 'boolean' && typeof saved.double === 'boolean') return saved;
-  } catch { /* El almacenamiento puede no estar disponible. */ }
+    if (
+      saved &&
+      Number.isInteger(saved.wager) &&
+      saved.wager >= 0 &&
+      saved.wager <= 999999 &&
+      typeof saved.exp === 'boolean' &&
+      typeof saved.double === 'boolean'
+    )
+      return saved;
+  } catch {
+    /* El almacenamiento puede no estar disponible. */
+  }
   return { wager: 0, exp: false, double: false };
 }
 
-function Options({ t: all, friend, limits, send, close }: {
-  t: Texts; friend: FriendView; limits: NonNullable<FriendView['challenge']>; send: Send; close: () => void;
+function Options({
+  t: all,
+  friend,
+  limits,
+  send,
+  close,
+}: {
+  t: Texts;
+  friend: FriendView;
+  limits: NonNullable<FriendView['challenge']>;
+  send: Send;
+  close: () => void;
 }) {
   const t = all.challenge;
   const [draft, set] = useState(remembered);
@@ -500,26 +564,44 @@ function Options({ t: all, friend, limits, send, close }: {
   const wager = draft.wager >= max ? max : Math.floor(draft.wager / 100) * 100;
   const options = { wager, exp: draft.exp, double: draft.double && limits.double };
   const submit = () => {
-    try { localStorage.setItem(optionsKey, JSON.stringify(options)); } catch { /* Se puede retar sin almacenamiento. */ }
+    try {
+      localStorage.setItem(optionsKey, JSON.stringify(options));
+    } catch {
+      /* Se puede retar sin almacenamiento. */
+    }
     send({ t: 'challenge-send', id: friend.id, options });
   };
   return (
     <Dialog title={t.title(friend.name)} onEscape={close}>
-      <strong>{t.wager} · {t.money(wager)}</strong>
+      <strong>
+        {t.wager} · {t.money(wager)}
+      </strong>
       <div className="actions">
         <button onClick={() => set({ ...draft, wager: 0 })}>{t.noWager}</button>
-        <input aria-label={t.wager} type="range" min={0} max={Math.floor(max / 100) * 100} step={100}
-          value={Math.floor(wager / 100) * 100} onChange={e => set({ ...draft, wager: Number(e.target.value) })} />
+        <input
+          aria-label={t.wager}
+          type="range"
+          min={0}
+          max={Math.floor(max / 100) * 100}
+          step={100}
+          value={Math.floor(wager / 100) * 100}
+          onChange={(e) => set({ ...draft, wager: Number(e.target.value) })}
+        />
         <button onClick={() => set({ ...draft, wager: max })}>{t.all}</button>
       </div>
-      <label><input type="checkbox" checked={options.exp} onChange={e => set({ ...draft, exp: e.target.checked })} /> {t.exp}</label>
-      <label><input type="checkbox" disabled={!limits.double} checked={options.double}
-        onChange={e => set({ ...draft, double: e.target.checked })} /> {t.double}</label>
+      <label>
+        <input type="checkbox" checked={options.exp} onChange={(e) => set({ ...draft, exp: e.target.checked })} /> {t.exp}
+      </label>
+      <label>
+        <input type="checkbox" disabled={!limits.double} checked={options.double} onChange={(e) => set({ ...draft, double: e.target.checked })} /> {t.double}
+      </label>
       {!limits.double && <p>{t.needTwo}</p>}
       {reason && <p role="status">{reason}</p>}
       <div className="actions">
         <button onClick={close}>{all.cancel}</button>
-        <button className="primary" disabled={!!reason} onClick={submit}>{t.send}</button>
+        <button className="primary" disabled={!!reason} onClick={submit}>
+          {t.send}
+        </button>
       </div>
     </Dialog>
   );
@@ -528,18 +610,21 @@ function Options({ t: all, friend, limits, send, close }: {
 function ChallengeDialog({ t: all, msg, send }: { t: Texts; msg: FriendPanelMsg; send: Send }) {
   const t = all.challenge;
   const d = msg.dialog;
-  const friend = msg.friends.find(f => f.id === d?.peer);
+  const friend = msg.friends.find((f) => f.id === d?.peer);
   if (!d || !friend || d.step === 'fighting' || d.step === 'starting') return null;
   const close = () => send({ t: 'challenge-close', id: friend.id, ...('token' in d ? { token: d.token } : {}) });
-  if (d.step === 'menu') return (
-    <Dialog title={friend.name} onEscape={close}>
-      {d.reason && <p role="status">{d.reason}</p>}
-      <div className="actions">
-        <button onClick={close}>{all.cancel}</button>
-        <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>{t.battle}</button>
-      </div>
-    </Dialog>
-  );
+  if (d.step === 'menu')
+    return (
+      <Dialog title={friend.name} onEscape={close}>
+        {d.reason && <p role="status">{d.reason}</p>}
+        <div className="actions">
+          <button onClick={close}>{all.cancel}</button>
+          <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>
+            {t.battle}
+          </button>
+        </div>
+      </Dialog>
+    );
   if (!friend.challenge) return null;
   if (!('options' in d)) return <Options key={friend.id} t={all} friend={friend} limits={friend.challenge} send={send} close={close} />;
   const { wager, exp, double } = d.options;
@@ -549,10 +634,16 @@ function ChallengeDialog({ t: all, msg, send }: { t: Texts; msg: FriendPanelMsg;
     <Dialog title={incoming ? t.incoming(friend.name) : t.outgoing(friend.name)} onEscape={incoming ? () => answer(false) : close}>
       <p>{[wager ? t.forMoney(t.money(wager)) : t.noWager, exp ? t.withExp : t.withoutExp, double ? t.double : t.single].join(' · ')}</p>
       <div className="actions">
-        {incoming ? <>
-          <button onClick={() => answer(false)}>{all.decline}</button>
-          <button className="primary" onClick={() => answer(true)}>{all.accept}</button>
-        </> : <button onClick={close}>{t.withdraw}</button>}
+        {incoming ? (
+          <>
+            <button onClick={() => answer(false)}>{all.decline}</button>
+            <button className="primary" onClick={() => answer(true)}>
+              {all.accept}
+            </button>
+          </>
+        ) : (
+          <button onClick={close}>{t.withdraw}</button>
+        )}
       </div>
     </Dialog>
   );

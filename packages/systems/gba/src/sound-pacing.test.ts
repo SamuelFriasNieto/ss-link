@@ -15,7 +15,8 @@ const SAMPLES = 224;
 const [BUFFER, SIDE] = [INFO + 0x350, 0x630];
 
 /** El CRC-32 de siempre, bit a bit. */
-const crc32 = (bytes: Uint8Array) => ~bytes.reduce((crc, b) => Array.from({ length: 8 }).reduce((c: number) => (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0), crc ^ b), -1) >>> 0;
+const crc32 = (bytes: Uint8Array) =>
+  ~bytes.reduce((crc, b) => Array.from({ length: 8 }).reduce((c: number) => (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0), crc ^ b), -1) >>> 0;
 
 /** Una ROM con las dos funciones del programa de sonido tal como empiezan en los juegos, y el final sin usar. */
 function fakeRom(): Uint8Array {
@@ -60,20 +61,26 @@ function fakeConsole() {
   const r = new Uint32Array(16);
   const asLeft = () => expect([r[0], r[2], r[3]], 'los registros con los que sigue la función').toEqual([INFO, IDENT, load(INFO, 4)]);
   const calls = new Map([
-    [ROM + BEAT + 9, () => {
-      asLeft();
-      if (load(INFO, 4) - IDENT > 1) return;
-      const left = byte(4) - 1;
-      store(INFO + 4, left > 0 ? left : byte(0xb), 1);
-      log.push(left > 0 ? 'compás' : 'vuelta');
-    }],
-    [ROM + MIX + 9, () => {
-      asLeft();
-      if (load(INFO, 4) !== IDENT) return;
-      const left = byte(4) - 1;
-      log.push(`mezcla ${left > 0 ? byte(0xb) - left : 0}`);
-      r[1] = r[2] = r[3] = r[12] = 0xbad;
-    }],
+    [
+      ROM + BEAT + 9,
+      () => {
+        asLeft();
+        if (load(INFO, 4) - IDENT > 1) return;
+        const left = byte(4) - 1;
+        store(INFO + 4, left > 0 ? left : byte(0xb), 1);
+        log.push(left > 0 ? 'compás' : 'vuelta');
+      },
+    ],
+    [
+      ROM + MIX + 9,
+      () => {
+        asLeft();
+        if (load(INFO, 4) !== IDENT) return;
+        const left = byte(4) - 1;
+        log.push(`mezcla ${left > 0 ? byte(0xb) - left : 0}`);
+        r[1] = r[2] = r[3] = r[12] = 0xbad;
+      },
+    ],
   ]);
   /** Entra como el juego: por el principio de la función, donde está el salto. */
   const enter = (at: number) => {
@@ -85,7 +92,10 @@ function fakeConsole() {
     expect([r[13], ...r.slice(4, 12)]).toEqual([STACK, ...saved]);
   };
   return {
-    log, io, load, store,
+    log,
+    io,
+    load,
+    store,
     pace: (slowdown: number) => {
       const { address, bytes } = pacing.pace(slowdown);
       bytes.forEach((b, i) => store(address + i, b, 1));
@@ -105,7 +115,16 @@ test('sin escribir ningún ritmo, y a 1×, cada fotograma da su compás y su mez
   for (const pace of [null, 1]) {
     const c = fakeConsole();
     if (pace) c.pace(pace);
-    expect(c.frames(8)).toEqual(['compás, mezcla 2', 'compás, mezcla 3', 'compás, mezcla 4', 'compás, mezcla 5', 'compás, mezcla 6', 'compás, mezcla 0', 'vuelta, mezcla 1', 'compás, mezcla 2']);
+    expect(c.frames(8)).toEqual([
+      'compás, mezcla 2',
+      'compás, mezcla 3',
+      'compás, mezcla 4',
+      'compás, mezcla 5',
+      'compás, mezcla 6',
+      'compás, mezcla 0',
+      'vuelta, mezcla 1',
+      'compás, mezcla 2',
+    ]);
     expect(c.io.get(TIMER)).toBeUndefined();
     expect(c.io.get(CHIP)).toBe(4);
   }
@@ -118,7 +137,15 @@ test('a 3× da un compás de cada tres fotogramas, y las muestras y el chip van 
   expect(c.io.get(TIMER)).toBe(0x10000 - 1254 * 3);
   expect(c.io.get(CHIP)).toBe(12);
   const next = c.frames(21).filter(Boolean);
-  expect(next).toEqual(['compás, mezcla 4', 'compás, mezcla 5', 'compás, mezcla 6', 'compás, mezcla 0', 'vuelta, mezcla 1', 'compás, mezcla 2', 'compás, mezcla 3']);
+  expect(next).toEqual([
+    'compás, mezcla 4',
+    'compás, mezcla 5',
+    'compás, mezcla 6',
+    'compás, mezcla 0',
+    'vuelta, mezcla 1',
+    'compás, mezcla 2',
+    'compás, mezcla 3',
+  ]);
 });
 
 test('con un ritmo de medio en medio, la vuelta tiene compases pares y acaba justo con un fotograma', () => {
@@ -190,13 +217,34 @@ test('si algo no cuadra, no cambia nada', () => {
     return soundPacing(rom);
   };
   expect(broken(() => {})).not.toBeNull();
-  expect(broken((rom) => (rom[MIX + 8] ^= 1)), 'otra mezcla').toBeNull();
-  expect(broken((rom) => (rom[BEAT + 8] ^= 1)), 'otro compás').toBeNull();
-  expect(broken((rom) => (rom[MIX + 0x6c] ^= 4)), 'el puntero en otro sitio').toBeNull();
-  expect(broken((rom) => (rom[MIX + 0x6c + 16] ^= 4)), 'el búfer en otro sitio').toBeNull();
-  expect(broken((rom) => rom.copyWithin(0xc00, BEAT, BEAT + 0x14)), 'dos que se parecen, pero una no carga sus constantes').not.toBeNull();
-  expect(broken((rom) => rom.copyWithin(0x1400, MIX, MIX + 0x100)), 'dos mezclas').toBeNull();
-  expect(broken((rom) => (rom[rom.length - 20] = 1)), 'el final, ocupado').toBeNull();
+  expect(
+    broken((rom) => (rom[MIX + 8] ^= 1)),
+    'otra mezcla',
+  ).toBeNull();
+  expect(
+    broken((rom) => (rom[BEAT + 8] ^= 1)),
+    'otro compás',
+  ).toBeNull();
+  expect(
+    broken((rom) => (rom[MIX + 0x6c] ^= 4)),
+    'el puntero en otro sitio',
+  ).toBeNull();
+  expect(
+    broken((rom) => (rom[MIX + 0x6c + 16] ^= 4)),
+    'el búfer en otro sitio',
+  ).toBeNull();
+  expect(
+    broken((rom) => rom.copyWithin(0xc00, BEAT, BEAT + 0x14)),
+    'dos que se parecen, pero una no carga sus constantes',
+  ).not.toBeNull();
+  expect(
+    broken((rom) => rom.copyWithin(0x1400, MIX, MIX + 0x100)),
+    'dos mezclas',
+  ).toBeNull();
+  expect(
+    broken((rom) => (rom[rom.length - 20] = 1)),
+    'el final, ocupado',
+  ).toBeNull();
   expect(soundPacing(new Uint8Array(0x100))).toBeNull();
   expect(soundPacing(new Uint8Array(0))).toBeNull();
 });

@@ -46,12 +46,14 @@ interface Attempt {
  */
 const FEWER_MS = 500;
 
-const need = (options?: BattleOptions) => options?.double ? 2 : 1;
+const need = (options?: BattleOptions) => (options?.double ? 2 : 1);
 const enough = (status: PlayerStatus, options?: BattleOptions) => !status.busy && status.fighters >= need(options);
 const validWager = (wager: number, max: number) => wager === max || (wager <= max && wager % 100 === 0);
 const same = (a: BattleOptions, b: BattleOptions) => a.double === b.double && a.exp === b.exp && a.wager === b.wager;
 const lower = (a: BattleOptions, b: BattleOptions): BattleOptions => ({
-  wager: Math.min(a.wager, b.wager), exp: a.exp && b.exp, double: a.double && b.double,
+  wager: Math.min(a.wager, b.wager),
+  exp: a.exp && b.exp,
+  double: a.double && b.double,
 });
 
 /** Un intento por jugador. El remitente siempre viene del canal de sala (ADR 0059). */
@@ -71,7 +73,7 @@ export class Challenges {
 
   peers(players: { id: string; game: string }[]): void {
     for (const [id, peer] of this.known) {
-      if (players.some(p => p.id === id && p.game === peer.game)) continue;
+      if (players.some((p) => p.id === id && p.game === peer.game)) continue;
       this.known.delete(id);
       if (this.current?.peer === id) this.leave();
     }
@@ -103,7 +105,15 @@ export class Challenges {
     peer.fewerSince = undefined;
     if (peer.sent?.rest === rest && peer.sent.fighters === fighters) return;
     peer.sent = { fighters, rest };
-    this.deps.send(id, { v: 1, t: 'ready', source: peer.session, you: id, revision: ++this.revision, status, ...(status.busy ? { lang: this.deps.locale } : {}) });
+    this.deps.send(id, {
+      v: 1,
+      t: 'ready',
+      source: peer.session,
+      you: id,
+      revision: ++this.revision,
+      status,
+      ...(status.busy ? { lang: this.deps.locale } : {}),
+    });
   }
 
   private hello(id: string, peer: Peer, msg: Ready): void {
@@ -166,7 +176,7 @@ export class Challenges {
     if (!options || this.reason(id, options)) return false;
     const peer = this.known.get(id)!;
     const route = { source: peer.session, target: peer.hello!.source, owner: peer.session, n: ++this.serial };
-    const b = this.current = { peer: id, route, options, until: this.deps.now() + 30000, step: 'outgoing' };
+    const b = (this.current = { peer: id, route, options, until: this.deps.now() + 30000, step: 'outgoing' });
     this.send(b, { t: 'offer', options });
     return true;
   }
@@ -273,7 +283,7 @@ export class Challenges {
   private start(b: Attempt): void {
     b.step = 'fighting';
     this.result = null;
-    this.fight = new Fight(this.deps.game, b.route.owner === b.route.source, action => this.send(b, action), this.deps.now);
+    this.fight = new Fight(this.deps.game, b.route.owner === b.route.source, (action) => this.send(b, action), this.deps.now);
     this.deps.game.start();
   }
 

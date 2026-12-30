@@ -25,7 +25,10 @@ export interface CoreProfile {
 
 export const MELONDS: CoreProfile = {
   file: 'melondsds_libretro.dll',
-  options: (resolution) => ({ ...SYNCED_CLOCK, ...(resolution === 1 ? {} : { melonds_render_mode: 'compute', melonds_opengl_resolution: String(resolution) }) }),
+  options: (resolution) => ({
+    ...SYNCED_CLOCK,
+    ...(resolution === 1 ? {} : { melonds_render_mode: 'compute', melonds_opengl_resolution: String(resolution) }),
+  }),
   upscaling: 'our-gl',
   clock: () => new CoreClock(msvcrtZone()),
   memory: (core, region) => new BlockMemory(core, region),

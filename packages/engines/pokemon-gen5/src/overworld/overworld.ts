@@ -122,7 +122,11 @@ export interface LiveMap {
 }
 
 /** `outdoors`: si ese mapa es de los exteriores, donde las coordenadas siguen de una zona a la de al lado. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, version: VersionData, outdoors: (map: number) => boolean): Overworld & OnScreen & { talk: FriendInteraction; live: LiveMap | null } {
+export function createOverworld(
+  ctx: Pick<SessionContext, 'ports' | 'locale'>,
+  version: VersionData,
+  outdoors: (map: number) => boolean,
+): Overworld & OnScreen & { talk: FriendInteraction; live: LiveMap | null } {
   const t = texts[ctx.locale];
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
@@ -224,7 +228,9 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, v
       const exact = f.offGrid
         ? { x: sixteenths[0], y: sixteenths[2], height: sixteenths[1] }
         : // Quieto en su casilla: que no cambie en cada fotograma mientras andas, que se manda por la red.
-          sixteenths[1] !== 0 || height !== 0 ? { x: x * 16 + MIDDLE, y: y * 16 + MIDDLE, height: sixteenths[1] } : null;
+          sixteenths[1] !== 0 || height !== 0
+          ? { x: x * 16 + MIDDLE, y: y * 16 + MIDDLE, height: sixteenths[1] }
+          : null;
       return { world: program.world, mapId: f.map, x, y, outdoors: outdoors(f.map), facing: FACINGS[facing], look, pace, ...(exact ? { exact } : {}) };
     },
 
@@ -249,7 +255,7 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, v
         talk.forget();
         peer = null;
         settled = false;
-        return (shown = new Set()), [];
+        return ((shown = new Set()), []);
       }
       settled ||= !f.busy;
       // Antes de repartir números: que quien se va no le deje la conversación al siguiente.

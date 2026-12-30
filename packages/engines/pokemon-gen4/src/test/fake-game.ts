@@ -36,7 +36,16 @@ const PAUSED = 1 << 6;
 export const FREE = { from: 0x023c00f8, to: 0x023e0000 };
 
 /** Cuántos fotogramas dura un paso, según la orden (medido en el juego real). */
-const STEP_FRAMES: [number, number][] = [[8, 32], [12, 16], [76, 12], [16, 8], [80, 6], [20, 4], [84, 2], [88, 8]];
+const STEP_FRAMES: [number, number][] = [
+  [8, 32],
+  [12, 16],
+  [76, 12],
+  [16, 8],
+  [80, 6],
+  [20, 4],
+  [84, 2],
+  [88, 8],
+];
 
 /** Un guion del juego en marcha: un diálogo, un cartel, una escena… */
 export interface FakeScript {
@@ -76,7 +85,12 @@ export class FakeGame {
   /** `withoutFollower`: una versión en la que no aparece el código del Pokémon que sigue. `overlay`: cómo es su trozo del mapa. */
   constructor(
     readonly slots = 12,
-    { withoutFollower, overlay, program = hgss, createCode }: { withoutFollower?: FollowerPart; overlay?: Parameters<typeof fakeFieldOverlay>[0]; program?: Program; createCode?: string } = {},
+    {
+      withoutFollower,
+      overlay,
+      program = hgss,
+      createCode,
+    }: { withoutFollower?: FollowerPart; overlay?: Parameters<typeof fakeFieldOverlay>[0]; program?: Program; createCode?: string } = {},
   ) {
     this.off = program.field!;
     this.slot = program.object!.size;
@@ -270,7 +284,16 @@ export class FakeGame {
 
   /** Cambia una palabra del guion en marcha, para ver qué pasa si no tiene la forma esperada. */
   spoilScript(what: 'caller' | 'field' | 'check' | 'commands' | 'block' | 'size' | 'file' | 'third', value: number): void {
-    const at = { third: SCRIPT.env + 0x38 + 8, caller: TASK, field: TASK + 24, check: SCRIPT.env, commands: SCRIPT.contexts + 0x60, file: SCRIPT.contexts + 0x7c, block: SCRIPT.files, size: SCRIPT.files + 4 };
+    const at = {
+      third: SCRIPT.env + 0x38 + 8,
+      caller: TASK,
+      field: TASK + 24,
+      check: SCRIPT.env,
+      commands: SCRIPT.contexts + 0x60,
+      file: SCRIPT.contexts + 0x7c,
+      block: SCRIPT.files,
+      size: SCRIPT.files + 4,
+    };
     this.w(at[what], value);
   }
 
@@ -280,7 +303,19 @@ export class FakeGame {
     const at = OBJECTS + i * this.slot;
     const task = TASKS + i * 28;
     this.ram.fill(0, at - MAIN.base, at - MAIN.base + this.slot);
-    for (const [off, v] of [[0, 0x4021], [8, id], [12, map], [16, sprite], [40, facing], [100, x], [108, z], [0xa4, 255], [0xb0, task], [0xb4, MANAGER]]) this.w(at + off, v);
+    for (const [off, v] of [
+      [0, 0x4021],
+      [8, id],
+      [12, map],
+      [16, sprite],
+      [40, facing],
+      [100, x],
+      [108, z],
+      [0xa4, 255],
+      [0xb0, task],
+      [0xb4, MANAGER],
+    ])
+      this.w(at + off, v);
     this.w(task + 16, at);
     this.w(task + 20, UPDATE | 1);
     this.place(at);
@@ -298,7 +333,16 @@ export class FakeGame {
   objects(): FakeObject[] {
     return Array.from({ length: this.slots }, (_, i) => OBJECTS + i * this.slot)
       .filter((at) => this.r(at) & 1)
-      .map((at) => ({ at, id: this.r(at + 8), map: this.r(at + 12), sprite: this.r(at + 16), x: this.r(at + 100), z: this.r(at + 108), facing: this.r(at + 40), flags: this.r(at) }));
+      .map((at) => ({
+        at,
+        id: this.r(at + 8),
+        map: this.r(at + 12),
+        sprite: this.r(at + 16),
+        x: this.r(at + 100),
+        z: this.r(at + 108),
+        facing: this.r(at + 40),
+        flags: this.r(at),
+      }));
   }
 
   get player(): FakeObject {

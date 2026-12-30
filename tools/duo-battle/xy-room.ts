@@ -13,7 +13,15 @@ import { check, Game } from './xy-player';
  * pregunta de siempre; con `-perder`, pierden. `-campeona`: los dos ante Dianta, hasta los créditos, la vuelta al mapa y la
  * partida guardada, abierta otra vez.
  */
-export const ROOM_CASES: readonly string[] = ['sala-liga', 'sala-liga-veterano', 'sala-liga-espera', 'sala-liga-desde-aqui', 'sala-liga-fuera', 'sala-liga-fuera-perder', 'sala-liga-campeona'];
+export const ROOM_CASES: readonly string[] = [
+  'sala-liga',
+  'sala-liga-veterano',
+  'sala-liga-espera',
+  'sala-liga-desde-aqui',
+  'sala-liga-fuera',
+  'sala-liga-fuera-perder',
+  'sala-liga-campeona',
+];
 
 const MALVA = { map: 251, tile: 1, seat: 'league-malva', beaten: 375 };
 const DIANTHA = { map: 256, tile: 1, seat: 'league-diantha', beaten: null };
@@ -49,7 +57,9 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
   const step = async (keys: (g: Game) => string[] = () => [], frames = STEP): Promise<Step[]> => {
     const steps = await each((g) => g.ask<Step>({ op: 'step', frames, keys: keys(g), packets: [] }));
     f += frames;
-    for (const [i, g] of games.entries()) if (steps[i].phase !== g.phase) console.log(`  f${f} ${g.name} ${(g.phase = steps[i].phase)} ${steps[i].challenge ? JSON.stringify(steps[i].challenge) : ''}`);
+    for (const [i, g] of games.entries())
+      if (steps[i].phase !== g.phase)
+        console.log(`  f${f} ${g.name} ${(g.phase = steps[i].phase)} ${steps[i].challenge ? JSON.stringify(steps[i].challenge) : ''}`);
     return steps;
   };
   /** Uno llega hasta el miembro de la Liga; el otro sigue en marcha, que si no su app no contesta. */
@@ -141,29 +151,41 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
     const won = async () => (await each(seen)).every(({ news }) => news.some((n) => n.includes(lose ? 'Habéis perdido' : `Habéis vencido a ${rival}`)));
     if (!champion) await play('combate', FIGHT, won);
     // El Salón de la Fama, el combate con AZ del desfile y los créditos, hasta otro mapa.
-    else await play('final', TO_THE_END, async () => {
-      const now = await each((g) => g.state());
-      // El Salón cura al equipo y le devuelve sus estadísticas: para AZ, otra vez las de la prueba.
-      await each(async (g, i) => now[i].map === HALL && g.phase === 'idle' && g.ask(boot));
-      for (const [i, g] of games.entries()) if (now[i].map === NOWHERE) titles.add(g);
-        else titles.delete(g);
-      return now.every(({ map }) => ![member.map, HALL, NOWHERE].includes(map));
-    });
+    else
+      await play('final', TO_THE_END, async () => {
+        const now = await each((g) => g.state());
+        // El Salón cura al equipo y le devuelve sus estadísticas: para AZ, otra vez las de la prueba.
+        await each(async (g, i) => now[i].map === HALL && g.phase === 'idle' && g.ask(boot));
+        for (const [i, g] of games.entries())
+          if (now[i].map === NOWHERE) titles.add(g);
+          else titles.delete(g);
+        return now.every(({ map }) => ![member.map, HALL, NOWHERE].includes(map));
+      });
     await shots('fin');
 
     const now = await each(seen);
     now.forEach(({ news, busiest }, i) => console.log(`  ${games[i].name}: «${news.join('» «')}», ${busiest} mensajes en el segundo de más`));
     check(await won(), `${title}: los dos paneles cuentan ${lose ? 'la derrota' : 'la victoria'}`);
-    check(now.every(({ busiest }) => busiest <= 40), `${title}: nadie pasa del límite del servidor`);
+    check(
+      now.every(({ busiest }) => busiest <= 40),
+      `${title}: nadie pasa del límite del servidor`,
+    );
     const after = await each((g) => g.state());
     for (const [i, g] of games.entries()) {
       const [was, is] = [before[i], after[i]];
       console.log(`  ${g.name} dinero ${was.money} → ${is.money}, mapa ${was.map} → ${is.map}, PS ${is.team.map((m) => m.hp)}`);
-      if (lose) check(is.money < was.money && is.map !== was.map && is.team.every((m) => m.hp === m.maxHp), `${title}: ${g.name} pierde dinero y acaba curado en un Centro Pokémon`);
+      if (lose)
+        check(
+          is.money < was.money && is.map !== was.map && is.team.every((m) => m.hp === m.maxHp),
+          `${title}: ${g.name} pierde dinero y acaba curado en un Centro Pokémon`,
+        );
       else check(is.money > was.money, `${title}: ${g.name} cobra`);
       if (member.beaten !== null) {
         const counts = !lose && !(fromMap && g === b);
-        check((await g.ask<boolean>({ op: 'marked', flag: member.beaten })) === counts, `${title}: ${counts ? `el guion de ${g.name} da a ${rival} por vencida` : `la Liga de ${g.name} no avanza`}`);
+        check(
+          (await g.ask<boolean>({ op: 'marked', flag: member.beaten })) === counts,
+          `${title}: ${counts ? `el guion de ${g.name} da a ${rival} por vencida` : `la Liga de ${g.name} no avanza`}`,
+        );
         if (!lose) check(is.map === was.map, `${title}: ${g.name} sigue donde estaba`);
       }
     }
@@ -184,7 +206,10 @@ async function reopened(title: string, games: Game[], after: State[], sides: Sid
       await again.ready;
       const now = await again.state();
       check(await again.ask<boolean>({ op: 'marked', flag: CLEARED }), `${title}: la partida guardada de ${g.name} se abre, con la Liga ganada`);
-      check(now.map === after[i].map && now.team.map((m) => m.exp).join() === after[i].team.map((m) => m.exp).join(), `${title}: donde estaba, y con su equipo (mapa ${now.map})`);
+      check(
+        now.map === after[i].map && now.team.map((m) => m.exp).join() === after[i].team.map((m) => m.exp).join(),
+        `${title}: donde estaba, y con su equipo (mapa ${now.map})`,
+      );
       await again.ask({ op: 'shot', name: `${title}-guardada-${g.name}` });
     } finally {
       again.kill();

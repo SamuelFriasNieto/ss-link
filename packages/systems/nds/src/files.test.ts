@@ -14,7 +14,12 @@ const all = async (r: RomReader | null) => (r ? [...(await r.read(0, 1 << 20))] 
 
 describe('romFiles', () => {
   test('abre cada archivo por su ruta, también en carpetas anidadas', async () => {
-    const rom = ndsRom({ 'a/0/0/4': new Uint8Array([1, 2, 3]), 'a/0/0/5': new Uint8Array([4]), 'pbr/otro.narc': new Uint8Array([5, 6]), 'raiz.bin': new Uint8Array([7]) });
+    const rom = ndsRom({
+      'a/0/0/4': new Uint8Array([1, 2, 3]),
+      'a/0/0/5': new Uint8Array([4]),
+      'pbr/otro.narc': new Uint8Array([5, 6]),
+      'raiz.bin': new Uint8Array([7]),
+    });
     const files = await romFiles(reader(rom).read);
     expect(await all(files.open('a/0/0/4'))).toEqual([1, 2, 3]);
     expect(await all(files.open('a/0/0/5'))).toEqual([4]);

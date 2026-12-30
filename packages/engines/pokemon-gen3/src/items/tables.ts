@@ -7,7 +7,12 @@ import { foundBy, giftsIn } from './scripts';
 /** `flags`: se tiene en cuanto esté puesta alguna. `script`: el que da un regalo. */
 export type RomItem = Omit<MapItem, 'taken'> & { flags: number[]; script?: number };
 /** `berry`: la que tenía al empezar la partida, o null. */
-export interface RomTree { tree: number; x: number; y: number; berry: number | null }
+export interface RomTree {
+  tree: number;
+  x: number;
+  y: number;
+  berry: number | null;
+}
 
 const { events: layout, items: marks, map: mapHeader } = header;
 const range = (count: number) => Array.from({ length: count }, (_, i) => i);
@@ -53,7 +58,12 @@ function ownScripts(peek: Peek, at: number): number[] {
 }
 
 /** Lo de todos los mapas que hace falta para uno: las marcas que esconden a alguien, los guiones de todas partes y los árboles. */
-export interface World { headers: number[][]; hides: ReadonlySet<number>; shared: ReadonlySet<number>; newTrees: ReadonlyMap<number, number> }
+export interface World {
+  headers: number[][];
+  hides: ReadonlySet<number>;
+  shared: ReadonlySet<number>;
+  newTrees: ReadonlyMap<number, number>;
+}
 
 export async function readWorld(rom: Cartridge): Promise<World> {
   const table = await rom.table('maps');
@@ -82,7 +92,9 @@ export async function readWorld(rom: Cartridge): Promise<World> {
 function merge(items: readonly RomItem[]): RomItem[] {
   const merged: RomItem[] = [];
   for (const item of items) {
-    const same = merged.find((o) => o.item === item.item && ((o.script !== undefined && o.script === item.script) || o.flags.some((f) => item.flags.includes(f))));
+    const same = merged.find(
+      (o) => o.item === item.item && ((o.script !== undefined && o.script === item.script) || o.flags.some((f) => item.flags.includes(f))),
+    );
     if (same) same.flags = [...new Set([...same.flags, ...item.flags])];
     else merged.push({ ...item });
   }
@@ -103,14 +115,19 @@ export function readMap(rom: Cartridge, world: World, map: number): Promise<{ it
       world.shared.has(script) ? [] : giftsIn(peek, script, lasts).map(({ flag, ...given }): RomItem => ({ ...where, ...given, flags: [flag] }));
 
     const isTree = (p: DataView) => p.getUint8(person.movement) === layout.tree;
-    const found = people.filter((p) => !isTree(p)).flatMap((p): RomItem[] => {
-      const script = p.getUint32(person.script, true);
-      const ball = foundBy(peek, script);
-      return ball ? [{ kind: 'ball', ...ball, ...tile(p, person), flags: [p.getUint16(person.flag, true)] }] : gifts(script, { kind: 'gift', ...tile(p, person) });
-    });
+    const found = people
+      .filter((p) => !isTree(p))
+      .flatMap((p): RomItem[] => {
+        const script = p.getUint32(person.script, true);
+        const ball = foundBy(peek, script);
+        return ball
+          ? [{ kind: 'ball', ...ball, ...tile(p, person), flags: [p.getUint16(person.flag, true)] }]
+          : gifts(script, { kind: 'gift', ...tile(p, person) });
+      });
     const inSigns = signs.flatMap((s): RomItem[] => {
       const kind = s.getUint8(sign.kind);
-      if (kind === sign.hidden) return [{ kind: 'hidden', item: s.getUint16(sign.item, true), count: 1, ...tile(s, sign), flags: [marks.hidden + s.getUint16(sign.number, true)] }];
+      if (kind === sign.hidden)
+        return [{ kind: 'hidden', item: s.getUint16(sign.item, true), count: 1, ...tile(s, sign), flags: [marks.hidden + s.getUint16(sign.number, true)] }];
       return kind < sign.scripts ? gifts(s.getUint32(sign.script, true), { kind: 'ball', ...tile(s, sign) }) : [];
     });
     const scenes = [...steps.map((s) => s.getUint32(step.script, true)), ...ownScripts(peek, pointer(peek, at + mapHeader.scripts))];

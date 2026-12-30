@@ -49,7 +49,12 @@ const STAT_CAPPED = [
 ];
 
 /** Los pasos que le quedan al Repelente; 0 lo quita. */
-export function setRepel(memory: Pick<Memory, 'read' | 'write'>, block: number, { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>, steps: number) {
+export function setRepel(
+  memory: Pick<Memory, 'read' | 'write'>,
+  block: number,
+  { repel, wildSpecial }: Pick<CommandProgram, 'repel' | 'wildSpecial'>,
+  steps: number,
+) {
   if (!repel) throw new Error('No se sabe dónde lleva este juego el Repelente');
   const at = repelSteps({ repel, wildSpecial }, block, (address, length) => memory.read('main', { address, length })?.bytes(address, length) ?? null);
   if (at === null || !memory.write('main', at, Uint8Array.of(steps))) throw new Error('No se pudo cambiar el Repelente');
@@ -61,10 +66,12 @@ export function allowTestTeam(memory: Pick<Memory, 'write'>, block: number, { pr
 }
 
 /** Lo que hace falta de un programa. Lo de los salvajes en pareja y los retos puede faltar: sus órdenes fallan. */
-export type CommandProgram = StoryProgram & DuoProgram & Pick<Game, 'battleContext' | 'battlerData'> & {
-  /** El primero de los récords de combates por conexión: los hechos, y detrás los ganados, los perdidos y los empates. */
-  linkRecord?: number;
-};
+export type CommandProgram = StoryProgram &
+  DuoProgram &
+  Pick<Game, 'battleContext' | 'battlerData'> & {
+    /** El primero de los récords de combates por conexión: los hechos, y detrás los ganados, los perdidos y los empates. */
+    linkRecord?: number;
+  };
 
 /**
  * Un dato de un Pokémon (`MON_DATA_*` de HG/SS y Platino) con el número de su programa: en Diamante falta uno por la mitad, y
@@ -87,15 +94,15 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   let stats = 0;
   let marks = 0;
   const states = new Set<number>();
-  const word = (address: number) => emu.read('main',{ address, length: 4 })?.u32(address) ?? 0;
+  const word = (address: number) => emu.read('main', { address, length: 4 })?.u32(address) ?? 0;
   let mailbox = 0;
   const trace = (ticks: number) => {
-    const setup = word(mailbox + BOX.setup*4);
-    if (!setup || !word(mailbox + BOX.active*4)) return;
+    const setup = word(mailbox + BOX.setup * 4);
+    if (!setup || !word(mailbox + BOX.active * 4)) return;
     if (!stats) stats = word(setup + 0x144);
     if (!manager && ticks % 8 === 0) {
       const v = view();
-      manager = pidAt(v, setup).find(a => v.u32(a - 12) === program.battleOverlay && (v.u32(a - 4) ?? 99) < 16) ?? 0;
+      manager = pidAt(v, setup).find((a) => v.u32(a - 12) === program.battleOverlay && (v.u32(a - 4) ?? 99) < 16) ?? 0;
     }
     if (manager && word(manager) === setup) {
       const state = word(manager - 4);
@@ -165,7 +172,9 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     const mons = party.read();
     if (isUnavailable(mons)) throw new Error(mons.reason);
     const v = view();
-    const found = pidAt(v, mons.mons[0].pid).find((a) => v.u32(a - 8) === 6 && v.u32(a - 4)! >= mons.mons.length && v.u32(a - 4)! <= 6 && isPointed(v, a - 8 - at.party));
+    const found = pidAt(v, mons.mons[0].pid).find(
+      (a) => v.u32(a - 8) === 6 && v.u32(a - 4)! >= mons.mons.length && v.u32(a - 4)! <= 6 && isPointed(v, a - 8 - at.party),
+    );
     if (found === undefined) throw new Error('No encuentro el bloque de la partida');
     return found - 8 - at.party;
   };
@@ -186,17 +195,20 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
     battleCode();
     if (isUnavailable(player)) throw new Error(player.reason);
     const status = player.status();
-    mailbox = ((freeMemory(a => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
+    mailbox = ((freeMemory((a) => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~15) + BOX_AT;
     return status;
   };
-  const duo = () => (freeMemory(a => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
+  const duo = () => (freeMemory((a) => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf;
   const bytes = (address: number, length: number) => [...(emu.read('main', { address, length })?.raw ?? [])];
   const obey = (o: TestOrder): unknown => {
     switch (o.op) {
       case 'prepare': {
-        const team = o.sharing ? sharingTeam() : battleTeam(o.evolution, o.solo).map((mon, i) => ({
-          ...mon, exp: i ? 1985 : o.evolution ? 3119 : 756,
-        }));
+        const team = o.sharing
+          ? sharingTeam()
+          : battleTeam(o.evolution, o.solo).map((mon, i) => ({
+              ...mon,
+              exp: i ? 1985 : o.evolution ? 3119 : 756,
+            }));
         setTeam(emu, team, program.saveLayout);
         // El de la partida puede acabarse camino del entrenador: su mensaje se come las pulsaciones y el combate no empieza.
         setRepel(emu, saveBlock(), program, o.wild ? 0 : 250);
@@ -219,7 +231,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         if (!mailbox || address <= base || address >= base + 0x10000) throw new Error('No se encuentra el récord');
         const { linkRecord } = program;
         if (linkRecord === undefined) throw new Error('No se sabe dónde lleva este juego los combates entre jugadores');
-        const values = Array.from({ length: 4 }, (_, i) => linkRecord + i).map(index => {
+        const values = Array.from({ length: 4 }, (_, i) => linkRecord + i).map((index) => {
           callHeld(get, [address, index]);
           return word(mailbox + BOX.returned * 4);
         });
@@ -232,7 +244,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         callHeld(get, [word(f.at + 0x0c)]);
         const dex = word(mailbox + BOX.returned * 4);
         const flags = [...view().bytes(dex + 4, 128)!];
-        const mons = [0, 1].map(i => {
+        const mons = [0, 1].map((i) => {
           const at = monAt(i);
           callHeld(battleCode().fn.getMon, [at, monField(program, 160), 0]);
           const status = word(mailbox + BOX.returned * 4);
@@ -243,9 +255,15 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       }
       case 'info': {
         const battle = word(word(battleCode().commandsPointer) + 8);
-        const parties = [0, 1, 2, 3].map(i => word(word(battle + 0x68 + 4 * i) + TEAM.count));
-        return { states: [...states], result: isUnavailable(player) ? null : player.outcome(), server: word(battle + program.battleServer) & 255,
-          parties, marks, levels: word(mailbox + BOX.levelUps * 4) };
+        const parties = [0, 1, 2, 3].map((i) => word(word(battle + 0x68 + 4 * i) + TEAM.count));
+        return {
+          states: [...states],
+          result: isUnavailable(player) ? null : player.outcome(),
+          server: word(battle + program.battleServer) & 255,
+          parties,
+          marks,
+          levels: word(mailbox + BOX.levelUps * 4),
+        };
       }
       case 'friends': {
         const f = field();
@@ -255,7 +273,8 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const f = field();
         return f && { map: f.map, x: f.location.x, z: f.location.z, busy: f.busy };
       }
-      case 'travel': return travel(emu, program, o);
+      case 'travel':
+        return travel(emu, program, o);
       case 'unbeat': {
         // La bandera de entrenador vencido (1360 + número), en la copia en memoria.
         const block = saveBlock();
@@ -280,7 +299,7 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'opponents': {
         const box = ((freeMemory((a) => view().u32(a), program)!.to - CALLER_SIZE - BLOCK_SIZE) & ~0xf) + BOX_AT;
         const setup = view().u32(box + BOX.setup * 4)!;
-        return [1, 3].flatMap(side => {
+        return [1, 3].flatMap((side) => {
           const party = view().u32(setup + program.setup.parties + side * 4)!;
           // Hasta seis: a solas, un jefe en Harder los lleva todos en su lado.
           return Array.from({ length: Math.min(6, view().u32(party + TEAM.count)!) }, (_, i) => {
@@ -351,7 +370,18 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
             ? []
             : mons.mons.map((m, i) => {
                 const origin = monOrigin(emu.read('main', { address: saveBlock() + at.party + 8 + i * 236, length: 236 })!.raw.slice());
-                return { pid: m.pid, species: m.species, level: m.level, hp: m.hp, maxHp: m.maxHp, egg: m.egg, exp: origin?.exp, evs: Object.values(m.evs).reduce((a, b) => a + b, 0), moves: origin?.moves.map((x) => moveName(x)).join('/'), ot: origin?.trainerId };
+                return {
+                  pid: m.pid,
+                  species: m.species,
+                  level: m.level,
+                  hp: m.hp,
+                  maxHp: m.maxHp,
+                  egg: m.egg,
+                  exp: origin?.exp,
+                  evs: Object.values(m.evs).reduce((a, b) => a + b, 0),
+                  moves: origin?.moves.map((x) => moveName(x)).join('/'),
+                  ot: origin?.trainerId,
+                };
               }),
         };
       }
@@ -361,8 +391,10 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         const env = word(word(duo() + BOX_AT + BOX.task * 4) + 12);
         return word(env + 4) + '/' + word(env + 8);
       }
-      case 'scripted': return word(duo() + BOX_AT + BOX.scripted * 4) & 255;
-      case 'repel': return setRepel(emu, saveBlock(), program, o.steps);
+      case 'scripted':
+        return word(duo() + BOX_AT + BOX.scripted * 4) & 255;
+      case 'repel':
+        return setRepel(emu, saveBlock(), program, o.steps);
       case 'radar': {
         const { radar } = program;
         if (!radar) throw new Error('Este juego no tiene Pokéradar');
@@ -386,20 +418,22 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         for (let k = 0; k < Math.min(word(at), 2); k++) if ((word(at + 4 + k * 240) & 255) === 2) return word(at + 8 + k * 240);
         return null;
       }
-      case 'catches': return bytes(duo() + 0x6be0, 40);
+      case 'catches':
+        return bytes(duo() + 0x6be0, 40);
       case 'flag': {
         const flag = saveBlock() + at.flags + (o.id >> 3);
         const mask = 1 << (o.id & 7);
         const old = view().u8(flag)!;
         if (o.value !== undefined) emu.write('main', flag, Uint8Array.of(o.value ? old | mask : old & ~mask));
-        return (old & mask) ? 1 : 0;
+        return old & mask ? 1 : 0;
       }
       case 'variable': {
         const variable = saveBlock() + at.vars + (o.id - 0x4000) * 2;
         if (o.value !== undefined) emu.write('main', variable, new Uint8Array(Uint16Array.of(o.value).buffer));
         return view().u16(variable);
       }
-      case 'block': return bytes(saveBlock(), 0x1000);
+      case 'block':
+        return bytes(saveBlock(), 0x1000);
       case 'parts': {
         const pages = program.wildSpecial?.pages;
         if (!pages) return null;
@@ -410,7 +444,8 @@ export function testCommands(emu: Emulator & Memory, capabilities: CapabilityReg
         }
         return out;
       }
-      case 'pid': return pidAt(view(), o.pid);
+      case 'pid':
+        return pidAt(view(), o.pid);
       case 'context': {
         // El combate se busca por su forma, como sin datos de versión (`findBattlePointer`): solo se fía del motor para el
         // equipo, y el contexto sale del puntero de `battleLayout`. La búsqueda tarda: se recuerda el puntero.

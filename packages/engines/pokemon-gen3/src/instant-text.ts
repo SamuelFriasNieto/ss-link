@@ -40,7 +40,8 @@ const block = (printers: number, fonts: number, copyWindow: number): number[] =>
   0x6800, // ldr r0, [r0]
   0x5881, // ldr r1, [r0, r2]
   0x1c20, // adds r0, r4, #0
-  0xf000, 0xf819, // bl <bx r1>
+  0xf000,
+  0xf819, // bl <bx r1>
   0x0400, // lsls r0, r0, #16
   0x0c00, // lsrs r0, r0, #16
   0x2802, // cmp r0, #2                 no ha pintado nada: sigue leyendo
@@ -60,7 +61,8 @@ const block = (printers: number, fonts: number, copyWindow: number): number[] =>
   0x7920, // ldrb r0, [r4, #4]
   0x2102, // movs r1, #2
   0x4a06, // ldr r2, =copyWindow
-  0xf000, 0xf805, // bl <bx r2>
+  0xf000,
+  0xf805, // bl <bx r2>
   0x1c28, // adds r0, r5, #0
   0xbc30, // pop {r4, r5}               <salir>
   0xbc02, // pop {r1}

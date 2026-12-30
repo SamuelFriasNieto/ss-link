@@ -75,7 +75,10 @@ level:
 const built = assemble(SOURCE, CODE);
 const code = built.bytes.slice();
 const view = new DataView(code.buffer);
-for (const [label, to] of [['curve', CURVE], ['level', LEVEL_EXP]] as const) {
+for (const [label, to] of [
+  ['curve', CURVE],
+  ['level', LEVEL_EXP],
+] as const) {
   view.setUint32(built.labels[label] - CODE, 0xe51ff004, true); // ldr pc, [pc, #-4]
   view.setUint32(built.labels[label] - CODE + 4, to, true);
 }
@@ -114,10 +117,18 @@ function call(game: FakeMap, label: string, args: readonly number[], asked: numb
   r.set(args);
   r[13] = STACK;
   let curve: number[] = [];
-  runArm({ r, load32: game.r32, store32: game.w32, calls: new Map<number, (q: Uint32Array) => number | void>([
-    [CURVE, (q) => void (curve = [q[0], q[1]])],
-    [LEVEL_EXP, (q) => (asked.push([...curve, q[0]]), q[0] ** 3 + curve[1])], // una curva cualquiera
-  ]) }, built.labels[label]);
+  runArm(
+    {
+      r,
+      load32: game.r32,
+      store32: game.w32,
+      calls: new Map<number, (q: Uint32Array) => number | void>([
+        [CURVE, (q) => void (curve = [q[0], q[1]])],
+        [LEVEL_EXP, (q) => (asked.push([...curve, q[0]]), q[0] ** 3 + curve[1])], // una curva cualquiera
+      ]),
+    },
+    built.labels[label],
+  );
   // Lo que el juego pone a cero al empezar la entrega.
   if (label === 'deliver' && r[0] !== 0) throw new Error('la entrega no empieza de cero');
 }

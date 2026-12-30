@@ -14,7 +14,12 @@ const files = sessionFiles(process.argv[2]);
 const options = JSON.parse(readFileSync(files.options, 'utf8')) as ServeOptions;
 
 /** Windows no deja de pintar una ventana aunque esté tapada: sin esto, las capturas salen viejas y el juego parece parado. */
-const KEEP_PAINTING = ['--disable-features=CalculateNativeWinOcclusion', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
+const KEEP_PAINTING = [
+  '--disable-features=CalculateNativeWinOcclusion',
+  '--disable-renderer-backgrounding',
+  '--disable-background-timer-throttling',
+  '--disable-backgrounding-occluded-windows',
+];
 
 /** El puerto que ha elegido Chromium para manejarlo desde fuera: lo apunta en la carpeta de datos. */
 async function portOf(dataDir: string, child: ChildProcess): Promise<number> {
@@ -48,7 +53,9 @@ async function main(): Promise<void> {
       const args = instanceArgs(name, { rom, roomsUrl: server.url, dataDir, speed: options.speed });
       // Con una sola copia no hay sala que compartir.
       const own = options.two ? args : args.filter((a) => !a.startsWith('--room='));
-      const child = spawn(electronPath(), [desktop, ...KEEP_PAINTING, '--remote-debugging-port=0', '--muted', ...own], { stdio: ['ignore', 'inherit', 'inherit'] });
+      const child = spawn(electronPath(), [desktop, ...KEEP_PAINTING, '--remote-debugging-port=0', '--muted', ...own], {
+        stdio: ['ignore', 'inherit', 'inherit'],
+      });
       children.push(child);
       opened.push({ name, port: await portOf(dataDir, child), rom });
     }

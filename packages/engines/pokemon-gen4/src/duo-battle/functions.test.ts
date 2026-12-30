@@ -1,7 +1,18 @@
 import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { DIAMOND_PRINTS, FAKE_POINTERS, fakeLayout, writeFakeCode, writeFakeWildCode } from '../test/fake-code';
-import { type BattleCode, type BattleFunction, findBattleCode, findPokedexGetter, findWildCode, packCode, packWild, PRINTS, unpackCode, unpackWild } from './functions';
+import {
+  type BattleCode,
+  type BattleFunction,
+  findBattleCode,
+  findPokedexGetter,
+  findWildCode,
+  packCode,
+  packWild,
+  PRINTS,
+  unpackCode,
+  unpackWild,
+} from './functions';
 import { REPLACED_FUNCTIONS } from './program';
 
 const PART = { name: 'main', base: 0x02000000, size: 0x110000 };
@@ -22,13 +33,32 @@ function game({ from = 0x02030000, skip = [] as BattleFunction[], twice = null a
 }
 
 /** Las que en Platino son otro código, medido en `CPUS` y `CPUE` (#223). */
-const PLATINUM: BattleFunction[] = ['sendData', 'sendHuge', 'sendDataServer', 'sendHugeServer', 'netId', 'syncInit', 'syncUpdate', 'newSetup', 'loadTrainers', 'transition', 'music', 'encounterTask', 'copyParty'];
+const PLATINUM: BattleFunction[] = [
+  'sendData',
+  'sendHuge',
+  'sendDataServer',
+  'sendHugeServer',
+  'netId',
+  'syncInit',
+  'syncUpdate',
+  'newSetup',
+  'loadTrainers',
+  'transition',
+  'music',
+  'encounterTask',
+  'copyParty',
+];
 
 test('solo tienen otra forma las que en Platino o en Diamante son otro código', () => {
   expect(NAMES.filter((name) => PRINTS[name].length > 1)).toEqual(NAMES.filter((name) => PLATINUM.includes(name) || DIAMOND_PRINTS.includes(name)));
 });
 
-test.each([0, 1, 2].flatMap((form) => [[0x02030000, form], [0x02041234 & ~3, form]]))('encuentra todas las funciones y los punteros estén donde estén (0x%s, forma %i)', (from, form) => {
+test.each(
+  [0, 1, 2].flatMap((form) => [
+    [0x02030000, form],
+    [0x02041234 & ~3, form],
+  ]),
+)('encuentra todas las funciones y los punteros estén donde estén (0x%s, forma %i)', (from, form) => {
   const { view, layout } = game({ from, form });
   expect(findBattleCode(view)).toEqual({
     fn: layout,
@@ -39,7 +69,8 @@ test.each([0, 1, 2].flatMap((form) => [[0x02030000, form], [0x02041234 & ~3, for
 });
 
 test.each(NAMES)('sin %s no hay combates en pareja en esa versión, y dice que falta', (name) => {
-  for (const form of [0, 1, 2]) expect(findBattleCode(game({ skip: [name], form }).view)).toMatchObject({ missing: expect.arrayContaining([name]) as string[] });
+  for (const form of [0, 1, 2])
+    expect(findBattleCode(game({ skip: [name], form }).view)).toMatchObject({ missing: expect.arrayContaining([name]) as string[] });
 });
 
 test('si una función aparece dos veces, no se sabe cuál es y no se usa ninguna', () => {
@@ -91,7 +122,12 @@ describe('los salvajes en pareja', () => {
   const wild = (pointsTo?: number, skip?: keyof typeof AT, form = 0) => {
     const { view } = game();
     const dv = new DataView(view.raw.buffer);
-    writeFakeWildCode(AT, (a, v) => dv.setUint16(a - PART.base, v, true), (a, v) => dv.setUint32(a - PART.base, v, true), { ...(pointsTo === undefined ? {} : { pointsTo }), form, part: form ? PT_PART : HGSS_PART });
+    writeFakeWildCode(
+      AT,
+      (a, v) => dv.setUint16(a - PART.base, v, true),
+      (a, v) => dv.setUint32(a - PART.base, v, true),
+      { ...(pointsTo === undefined ? {} : { pointsTo }), form, part: form ? PT_PART : HGSS_PART },
+    );
     if (skip) view.raw.fill(0, AT[skip] - PART.base, AT[skip] - PART.base + 0x40);
     return view;
   };

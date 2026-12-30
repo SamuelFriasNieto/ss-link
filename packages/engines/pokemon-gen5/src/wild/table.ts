@@ -16,9 +16,13 @@ const ROD = [40, 40, 15, 4, 1];
 const MOVING: readonly WildMethod[] = ['shaking-grass', 'dust-cloud', 'bridge-shadow'];
 /** En el orden de la tabla. La única caña de estos juegos es la Supercaña. */
 export const METHODS: readonly [method: WildMethod | null, chances: readonly number[]][] = [
-  ['grass', WALK], ['dark-grass', WALK], [null, WALK],
-  ['surf', SURF], ['rippling-surf', SURF],
-  ['super-rod', ROD], ['rippling-rod', ROD],
+  ['grass', WALK],
+  ['dark-grass', WALK],
+  [null, WALK],
+  ['surf', SURF],
+  ['rippling-surf', SURF],
+  ['super-rod', ROD],
+  ['rippling-rod', ROD],
 ];
 
 /** Un hueco: la especie en 11 bits, con su forma encima, y sus niveles. */

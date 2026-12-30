@@ -63,7 +63,10 @@ test('de una en una, y con números que tengan sentido', async () => {
   await s.host.handle({ t: 'drive', id: 1, frames: 5, state: buttons(8) });
   await s.host.handle({ t: 'drive', id: 2, frames: 5, state: buttons(4) });
   await s.host.handle({ t: 'drive', id: 3, frames: -1, state: buttons(4) });
-  expect(s.driven()).toEqual([{ t: 'driven', id: 2, error: expect.stringMatching(/otra/) }, { t: 'driven', id: 3, error: expect.stringMatching(/fotogramas/) }]);
+  expect(s.driven()).toEqual([
+    { t: 'driven', id: 2, error: expect.stringMatching(/otra/) },
+    { t: 'driven', id: 3, error: expect.stringMatching(/fotogramas/) },
+  ]);
 });
 
 test('sin juego se dice, en vez de no contestar', async () => {

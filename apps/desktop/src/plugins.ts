@@ -23,7 +23,18 @@ export const plugins: Plugins = {
   systems: [ndsSystem, n3dsSystem, gbaSystem],
   families: [pokemonFamily],
   engines: [gen4Engine, gen5Engine, gen6Engine, gen3Engine],
-  features: [statusPanelLogic, friendPanelLogic, friendsOnMapLogic, encounterPanelLogic, expShareLogic, wildPanelLogic, itemPanelLogic, repelLogic, instantTextLogic, rematchLogic],
+  features: [
+    statusPanelLogic,
+    friendPanelLogic,
+    friendsOnMapLogic,
+    encounterPanelLogic,
+    expShareLogic,
+    wildPanelLogic,
+    itemPanelLogic,
+    repelLogic,
+    instantTextLogic,
+    rematchLogic,
+  ],
 };
 
 /** Las extensiones de las ROMs de todas las consolas, sin el punto: las que deja elegir el selector de archivos. */

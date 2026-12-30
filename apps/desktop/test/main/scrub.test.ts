@@ -17,7 +17,8 @@ test.each([
   expect(scrub(text, 'anita')).toBe(clean);
 });
 
-test('un usuario corto solo se quita como palabra entera: si no, el mismo error parecería otro', () => expect(scrub('analyze de Ana', 'ana')).toBe('analyze de <usuario>'));
+test('un usuario corto solo se quita como palabra entera: si no, el mismo error parecería otro', () =>
+  expect(scrub('analyze de Ana', 'ana')).toBe('analyze de <usuario>'));
 
 test('un usuario con signos raros no rompe nada', () => expect(scrub('hola a.(b', 'a.(b')).toBe('hola <usuario>'));
 

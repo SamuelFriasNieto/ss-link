@@ -45,7 +45,9 @@ async function main(options: CoopOptions): Promise<void> {
     const dataDir = join(root, '.pruebas', player.toLowerCase());
     const result = preparePlayer({ dataDir, rom, source, reset: options.reset });
     const ignored = given ? `; ${given} no se ha usado: añade --reset para empezar desde ella` : ' (--reset para volver a copiar la tuya)';
-    console.log(`[${player}] ${{ copied: `Partida copiada de ${source}`, kept: `Sigue con su partida de pruebas${ignored}`, new: 'Sin partida: empieza de cero' }[result]}`);
+    console.log(
+      `[${player}] ${{ copied: `Partida copiada de ${source}`, kept: `Sigue con su partida de pruebas${ignored}`, new: 'Sin partida: empieza de cero' }[result]}`,
+    );
     return { player, dataDir, rom };
   });
 

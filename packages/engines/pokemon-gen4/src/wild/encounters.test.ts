@@ -19,8 +19,19 @@ function table({
   const dv = new DataView(out.buffer);
   out[0] = rate;
   levels.forEach((l, i) => (out[ENCOUNTERS.levels + i] = l));
-  for (const [at, list] of [[ENCOUNTERS.morning, morning], [ENCOUNTERS.day, day], [ENCOUNTERS.night, night]] as const) list.forEach((s, i) => dv.setUint16(at + i * 2, s, true));
-  for (const [at, slots] of [[TABLE.surf, surf], [TABLE.rockSmash, rockSmash], [TABLE.oldRod, oldRod], [TABLE.goodRod, goodRod], [TABLE.superRod, superRod]] as const)
+  for (const [at, list] of [
+    [ENCOUNTERS.morning, morning],
+    [ENCOUNTERS.day, day],
+    [ENCOUNTERS.night, night],
+  ] as const)
+    list.forEach((s, i) => dv.setUint16(at + i * 2, s, true));
+  for (const [at, slots] of [
+    [TABLE.surf, surf],
+    [TABLE.rockSmash, rockSmash],
+    [TABLE.oldRod, oldRod],
+    [TABLE.goodRod, goodRod],
+    [TABLE.superRod, superRod],
+  ] as const)
     slots.forEach(([min, max, species], i) => {
       out[at + i * 4] = min;
       out[at + i * 4 + 1] = max;
@@ -77,10 +88,31 @@ describe('readEncounters', () => {
     const here = readEncounters(
       table({
         rate: 0,
-        surf: [[20, 30, TENTACOOL], [20, 30, TENTACOOL], [25, 35, TENTACOOL], [25, 35, TENTACOOL], [30, 40, TENTACOOL]],
-        rockSmash: [[10, 15, GEODUDE], [15, 20, GEODUDE]],
-        oldRod: [[10, 10, MAGIKARP], [10, 10, MAGIKARP], [10, 10, MAGIKARP], [10, 10, MAGIKARP], [10, 10, MAGIKARP]],
-        goodRod: [[20, 20, MAGIKARP], [20, 20, MAGIKARP], [20, 20, MAGIKARP], [20, 20, TENTACOOL], [20, 20, TENTACOOL]],
+        surf: [
+          [20, 30, TENTACOOL],
+          [20, 30, TENTACOOL],
+          [25, 35, TENTACOOL],
+          [25, 35, TENTACOOL],
+          [30, 40, TENTACOOL],
+        ],
+        rockSmash: [
+          [10, 15, GEODUDE],
+          [15, 20, GEODUDE],
+        ],
+        oldRod: [
+          [10, 10, MAGIKARP],
+          [10, 10, MAGIKARP],
+          [10, 10, MAGIKARP],
+          [10, 10, MAGIKARP],
+          [10, 10, MAGIKARP],
+        ],
+        goodRod: [
+          [20, 20, MAGIKARP],
+          [20, 20, MAGIKARP],
+          [20, 20, MAGIKARP],
+          [20, 20, TENTACOOL],
+          [20, 20, TENTACOOL],
+        ],
       }),
       NOON,
     );

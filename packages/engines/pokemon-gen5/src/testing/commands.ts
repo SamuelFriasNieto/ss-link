@@ -2,7 +2,19 @@
 // llevar al jugador ante un entrenador y mirar qué ha quedado en la partida. El equipo se cambia en la memoria, sin llamar al
 // juego.
 import { type CapabilityRegistry, type Emulator, type EngineMatch, isUnavailable, type Memory } from '@ss-link/core';
-import { baseStats, decodePartyPk5, DUO_BATTLE, editPartyPk5, encodePartyPk5, MON_AT, moveName, type PartyMon, PK5_PARTY_SIZE, PLAYER_BATTLE, STORY } from '@ss-link/family-pokemon';
+import {
+  baseStats,
+  decodePartyPk5,
+  DUO_BATTLE,
+  editPartyPk5,
+  encodePartyPk5,
+  MON_AT,
+  moveName,
+  type PartyMon,
+  PK5_PARTY_SIZE,
+  PLAYER_BATTLE,
+  STORY,
+} from '@ss-link/family-pokemon';
 import { CodeFinder, fingerprint, GameCaller } from '@ss-link/system-nds';
 import { blockAt } from '../duo-battle/duel';
 import { FIXED } from '../duo-battle/functions';
@@ -37,10 +49,27 @@ const [CHIKORITA, TOTODILE] = [152, 158];
 function testMon(species: number, pid: number, exp: number, moves = [AERIAL_ACE]): Uint8Array {
   const level = levelFor(exp);
   const stats = statsAt(species, level);
-  return withExp(encodePartyPk5({
-    generation: 5, pid, species, level, nickname: 'PRUEBA', hp: stats.hp, maxHp: stats.hp, nature: 0, form: 0, egg: false, item: 0, ability: 1,
-    moves, stats, ivs: flat(IV), evs: flat(0),
-  }), exp);
+  return withExp(
+    encodePartyPk5({
+      generation: 5,
+      pid,
+      species,
+      level,
+      nickname: 'PRUEBA',
+      hp: stats.hp,
+      maxHp: stats.hp,
+      nature: 0,
+      form: 0,
+      egg: false,
+      item: 0,
+      ability: 1,
+      moves,
+      stats,
+      ivs: flat(IV),
+      evs: flat(0),
+    }),
+    exp,
+  );
 }
 
 /** Cambia algo de un Pokémon ya cerrado. */
@@ -77,16 +106,32 @@ export function setField(raw: Uint8Array, what: number, value: number): Uint8Arr
   return edit(raw, (data) => {
     const half = (at: number) => data.setUint16(at, value, true);
     switch (what) {
-      case 5: return half(MON_AT.species);
-      case 6: return half(MON_AT.item);
-      case 54: case 55: case 56: case 57: return data.setUint16(MON_AT.moves + (what - 54) * 2, value, true);
-      case 58: case 59: case 60: case 61: return data.setUint8(MON_AT.pp + what - 58, value);
-      case 76: return data.setUint32(MON_AT.ivs, (value ? data.getUint32(MON_AT.ivs, true) | EGG : data.getUint32(MON_AT.ivs, true) & ~EGG) >>> 0, true);
-      case 163: return half(MON_AT.hp);
-      case 164: return half(MON_AT.maxHp);
-      case 165: return half(MON_AT.stats);
-      case 167: return half(MON_AT.stats + 4);
-      default: throw new Error(`No se sabe cambiar el dato ${what} en Blanco y Negro`);
+      case 5:
+        return half(MON_AT.species);
+      case 6:
+        return half(MON_AT.item);
+      case 54:
+      case 55:
+      case 56:
+      case 57:
+        return data.setUint16(MON_AT.moves + (what - 54) * 2, value, true);
+      case 58:
+      case 59:
+      case 60:
+      case 61:
+        return data.setUint8(MON_AT.pp + what - 58, value);
+      case 76:
+        return data.setUint32(MON_AT.ivs, (value ? data.getUint32(MON_AT.ivs, true) | EGG : data.getUint32(MON_AT.ivs, true) & ~EGG) >>> 0, true);
+      case 163:
+        return half(MON_AT.hp);
+      case 164:
+        return half(MON_AT.maxHp);
+      case 165:
+        return half(MON_AT.stats);
+      case 167:
+        return half(MON_AT.stats + 4);
+      default:
+        throw new Error(`No se sabe cambiar el dato ${what} en Blanco y Negro`);
     }
   });
 }
@@ -165,7 +210,10 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
   const gained = () => {
     const at = blockAt(word)! + LOG_AT;
     return Array.from({ length: Math.min(box('logged'), LOG_MAX) }, (_, i) => at + i * LOG_ENTRY).flatMap((entry) =>
-      Array.from({ length: PARTY.max }, (_, row) => entry + 4 + row * ROW).map((row) => [word(entry), read(row + ROW_SLOT, 1)[0] % PARTY.max, word(row)]).filter(([, , exp]) => exp > 0));
+      Array.from({ length: PARTY.max }, (_, row) => entry + 4 + row * ROW)
+        .map((row) => [word(entry), read(row + ROW_SLOT, 1)[0] % PARTY.max, word(row)])
+        .filter(([, , exp]) => exp > 0),
+    );
   };
 
   const obey = (order: object): unknown => {
@@ -178,7 +226,9 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
           ? Array.from({ length: PARTY.max }, (_, i) => testMon(i % 2 ? FERALIGATR : PIDGEOT, 0x12000000 + i, expAt(40)))
           : [
               // Con los cuatro huecos llenos, para que lo que aprenda no le quepa.
-              o.evolution ? testMon(CHIKORITA, 0x12000000, 756, [AERIAL_ACE, { id: 33, pp: 35 }, { id: 45, pp: 40 }, { id: 39, pp: 30 }]) : testMon(PIDGEOT, 0x12000000, 756),
+              o.evolution
+                ? testMon(CHIKORITA, 0x12000000, 756, [AERIAL_ACE, { id: 33, pp: 35 }, { id: 45, pp: 40 }, { id: 39, pp: 30 }])
+                : testMon(PIDGEOT, 0x12000000, 756),
               testMon(TOTODILE, 0x12000001, 1985),
             ];
         // El de la partida puede acabarse camino del entrenador: su mensaje se come las pulsaciones y el combate no empieza.
@@ -192,29 +242,44 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       case 'fill': {
         // El PID nuevo deja los bloques en el mismo orden: solo cambia el cifrado.
         const mons = team();
-        for (let i = mons.length; i < PARTY.max; i++) emu.write('main', monAt(i), edit(mons[i % mons.length], (data) => data.setUint32(MON_AT.pid, 0x13000000 + i, true)));
+        for (let i = mons.length; i < PARTY.max; i++)
+          emu.write(
+            'main',
+            monAt(i),
+            edit(mons[i % mons.length], (data) => data.setUint32(MON_AT.pid, 0x13000000 + i, true)),
+          );
         return setCount(PARTY.max);
       }
-      case 'exp': return change(slot, (raw) => grown(raw, o.exp as number));
-      case 'set': return change(slot, (raw) => setField(raw, o.what as number, o.value as number));
-      case 'code': return {};
+      case 'exp':
+        return change(slot, (raw) => grown(raw, o.exp as number));
+      case 'set':
+        return change(slot, (raw) => setField(raw, o.what as number, o.value as number));
+      case 'code':
+        return {};
       /** Cómo va un reto entre jugadores. */
-      case 'info': return { result: player().outcome(), phase: box('phase'), versus: box('versus'), gained: gained() };
+      case 'info':
+        return { result: player().outcome(), phase: box('phase'), versus: box('versus'), gained: gained() };
       /** La Pokédex y lo que lleva cada uno, que un reto no puede cambiar. */
-      case 'details': return { dex: [...read(save() + program.save.pokedex, DEX_SIZE)], items: team().map((raw) => decodePartyPk5(raw)!.item) };
+      case 'details':
+        return { dex: [...read(save() + program.save.pokedex, DEX_SIZE)], items: team().map((raw) => decodePartyPk5(raw)!.item) };
       case 'balls':
         if (o.give !== undefined) emu.write('main', save() + BALLS, new Uint8Array(Uint16Array.of(o.give as number, 5).buffer));
         return [...read(save() + BALLS, 16)];
       /** La primera caja, Pokémon a Pokémon. */
-      case 'parts': return Array.from({ length: BOX.count }, (_, i) => [...read(save() + BOX.at + i * BOX.mon, BOX.mon)]);
-      case 'repel': return emu.write('main', save() + program.save.repel, Uint8Array.of(o.steps as number));
+      case 'parts':
+        return Array.from({ length: BOX.count }, (_, i) => [...read(save() + BOX.at + i * BOX.mon, BOX.mon)]);
+      case 'repel':
+        return emu.write('main', save() + program.save.repel, Uint8Array.of(o.steps as number));
       case 'unbeat':
         for (const trainer of o.trainers as number[]) flag(program.story.trainerFlag + trainer, false);
         return null;
-      case 'beaten': return (o.trainers as number[]).map((t) => flag(program.story.trainerFlag + t));
+      case 'beaten':
+        return (o.trainers as number[]).map((t) => flag(program.story.trainerFlag + t));
       // Sin medallas, uno de otro entrenador no obedece por encima del nivel 10.
-      case 'badges': return setBadges(o.bits as number);
-      case 'flag': return flag(o.id as number, o.value as boolean | undefined);
+      case 'badges':
+        return setBadges(o.bits as number);
+      case 'flag':
+        return flag(o.id as number, o.value as boolean | undefined);
       case 'variable': {
         const { at, first } = program.story.vars;
         const variable = save() + at + ((o.id as number) - first) * 2;
@@ -235,34 +300,52 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
       }
       case 'repid': {
         const mons = team();
-        return mons.forEach((raw, i) => emu.write('main', monAt(i), edit(raw, (data) => data.setUint32(MON_AT.pid, 0x14000000 + i, true))));
+        return mons.forEach((raw, i) =>
+          emu.write(
+            'main',
+            monAt(i),
+            edit(raw, (data) => data.setUint32(MON_AT.pid, 0x14000000 + i, true)),
+          ),
+        );
       }
       case 'foes': {
         // Cambia de entrenador en el combate que espera: para perder a propósito. Con `second`, también el otro, si son dos.
         const load = new CodeFinder(emu.read('main', { address: 0x02004000, length: 0xa0000 })!).only(fingerprint(FIXED.loadTrainer));
         if (load === null) throw new Error('No encuentro la función que carga un entrenador');
         const [at, data] = [setup(), word(word(gamePointer) + program.data)];
-        for (const [i, id] of [[1, o.trainer], [3, o.second]] as [number, number | undefined][]) if (id !== undefined && word(at + 0x48 + i * 4) !== 0) call(load, [at, data, i, at + 0x24 + i * 4, id, 4]);
+        for (const [i, id] of [
+          [1, o.trainer],
+          [3, o.second],
+        ] as [number, number | undefined][])
+          if (id !== undefined && word(at + 0x48 + i * 4) !== 0) call(load, [at, data, i, at + 0x24 + i * 4, id, 4]);
         return null;
       }
       case 'opponents':
         // Contra uno solo, el tercer puesto lleva una copia de su equipo que no se usa.
-        return [1, 3].filter((side, i) => i === 0 || trainerAt(side) !== trainerAt(1)).flatMap((side) => {
-          const party = word(setup() + 0x24 + side * 4);
-          return Array.from({ length: Math.min(6, party ? word(party + PARTY.count) : 0) }, (_, i) => {
-            const mon = decodePartyPk5(read(party + PARTY.mons + i * PK5_PARTY_SIZE, PK5_PARTY_SIZE))!;
-            return [mon.species, mon.level, mon.moves[0]?.id];
+        return [1, 3]
+          .filter((side, i) => i === 0 || trainerAt(side) !== trainerAt(1))
+          .flatMap((side) => {
+            const party = word(setup() + 0x24 + side * 4);
+            return Array.from({ length: Math.min(6, party ? word(party + PARTY.count) : 0) }, (_, i) => {
+              const mon = decodePartyPk5(read(party + PARTY.mons + i * PK5_PARTY_SIZE, PK5_PARTY_SIZE))!;
+              return [mon.species, mon.level, mon.moves[0]?.id];
+            });
           });
-        });
       /** Si es el compañero que lucha desde su propio combate (ADR 0057): el que se une desde el mapa no tiene guion. */
       case 'scripted': {
         const block = blockAt(word)!;
         const { side } = capabilities.get(DUO_BATTLE) as unknown as { side: number };
         return side === 1 && word(word(block + boxAt('data')) + 0x14) !== 0 ? 1 : 0;
       }
-      case 'friends': return field()?.characters.filter((c) => c.uid >= 232 && c.uid <= 238).map((c) => ({ id: c.uid, x: c.x, z: c.z })) ?? null;
+      case 'friends':
+        return (
+          field()
+            ?.characters.filter((c) => c.uid >= 232 && c.uid <= 238)
+            .map((c) => ({ id: c.uid, x: c.x, z: c.z })) ?? null
+        );
       /** El escenario y la música. */
-      case 'intro': return Buffer.from(read(setup() + 8, 20)).toString('hex');
+      case 'intro':
+        return Buffer.from(read(setup() + 8, 20)).toString('hex');
       case 'travel': {
         const { map, x, y, height, facing } = o as unknown as Place;
         if (!travelTo(emu, gamePointer, { map, x, y, height, facing })) throw new Error('El jugador no ha llegado al otro mapa');
@@ -281,13 +364,22 @@ export function gameCommands(emu: Emulator & Memory, capabilities: CapabilityReg
           mons: team().map((raw) => {
             const [mon, { exp, ot }] = [decodePartyPk5(raw)!, hidden(raw)];
             return {
-              pid: mon.pid, species: mon.species, level: mon.level, hp: mon.hp, maxHp: mon.maxHp, egg: mon.egg, exp,
-              evs: Object.values(mon.evs).reduce((a, b) => a + b, 0), moves: mon.moves.map((m) => moveName(m.id)).join('/'), ot,
+              pid: mon.pid,
+              species: mon.species,
+              level: mon.level,
+              hp: mon.hp,
+              maxHp: mon.maxHp,
+              egg: mon.egg,
+              exp,
+              evs: Object.values(mon.evs).reduce((a, b) => a + b, 0),
+              moves: mon.moves.map((m) => moveName(m.id)).join('/'),
+              ot,
             };
           }),
         };
       }
-      default: throw new Error(`«${o.op}» todavía no está hecho en las pruebas de Blanco y Negro`);
+      default:
+        throw new Error(`«${o.op}» todavía no está hecho en las pruebas de Blanco y Negro`);
     }
   };
   return {

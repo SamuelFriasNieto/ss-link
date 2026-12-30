@@ -39,7 +39,13 @@ describe('devOptions', () => {
   });
 
   test('la versión publicada las ignora todas', () => {
-    expect(parse(['--room=PRUEBA:A', '--side=left', '--muted', '--speed=5', '--resolution=2'], true)).toEqual({ room: null, side: null, muted: false, speed: null, resolution: null });
+    expect(parse(['--room=PRUEBA:A', '--side=left', '--muted', '--speed=5', '--resolution=2'], true)).toEqual({
+      room: null,
+      side: null,
+      muted: false,
+      speed: null,
+      resolution: null,
+    });
   });
 });
 

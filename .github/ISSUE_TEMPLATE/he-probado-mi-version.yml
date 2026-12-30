@@ -1,6 +1,6 @@
 name: I tested my version
 description: Tell us whether your game, in your language, works. Even if everything is perfect.
-title: "Tested version: "
+title: 'Tested version: '
 body:
   - type: markdown
     attributes:

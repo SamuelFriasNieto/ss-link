@@ -37,7 +37,11 @@ const TOUCH_EVERY_MS = 60_000;
 
 const times = (n: number) => `${n.toFixed(1).replace(/\.0$/, '').replace('.', ',')}×`;
 const speedOf = ({ real, chosen }: Answer['speed']) =>
-  real === null ? `velocidad ${times(chosen)}` : real < chosen * FALLS_SHORT ? `OJO: va a ${times(real)} de ${times(chosen)}, el PC no llega` : `va a ${times(real)}`;
+  real === null
+    ? `velocidad ${times(chosen)}`
+    : real < chosen * FALLS_SHORT
+      ? `OJO: va a ${times(real)} de ${times(chosen)}, el PC no llega`
+      : `va a ${times(real)}`;
 
 async function status(name: PlayerName, window: AppWindow): Promise<void> {
   const { game, speed } = await window.play(0, NOTHING);
@@ -54,7 +58,10 @@ async function shoot(name: PlayerName, window: AppWindow, shots: string, shot: s
 }
 
 const until = (window: AppWindow, step: UntilStep) =>
-  runUntil(step, { read: async () => (await window.play(0, NOTHING)).game.now, run: async (frames, buttons) => void (await window.play(frames, inputState(buttons))) });
+  runUntil(step, {
+    read: async () => (await window.play(0, NOTHING)).game.now,
+    run: async (frames, buttons) => void (await window.play(frames, inputState(buttons))),
+  });
 
 async function act({ name, rom }: AppSession['players'][number], window: AppWindow, shots: string, action: Action): Promise<void> {
   if ('until' in action) await until(window, { ...action, condition: action.until });
@@ -117,10 +124,18 @@ async function open(argv: string[]): Promise<void> {
     mkdirSync(files.dataDir(name), { recursive: true });
     if (sav) preparePlayer({ dataDir: files.dataDir(name), rom, source: sav, reset: true });
   }
-  writeFileSync(files.options, JSON.stringify({ rom: o.rom, romB: o.romB, two: o.two, speed: o.speed, shots: o.shots ?? join(files.dir, 'capturas') } satisfies ServeOptions));
+  writeFileSync(
+    files.options,
+    JSON.stringify({ rom: o.rom, romB: o.romB, two: o.two, speed: o.speed, shots: o.shots ?? join(files.dir, 'capturas') } satisfies ServeOptions),
+  );
 
   const log = openSync(files.log, 'a');
-  const server = spawn(process.execPath, [...process.execArgv, join(__dirname, 'serve.ts'), root], { cwd: join(root, 'tools'), detached: true, stdio: ['ignore', log, log], windowsHide: true });
+  const server = spawn(process.execPath, [...process.execArgv, join(__dirname, 'serve.ts'), root], {
+    cwd: join(root, 'tools'),
+    detached: true,
+    stdio: ['ignore', log, log],
+    windowsHide: true,
+  });
   server.unref();
   let session: AppSession | null = null;
   for (let i = 0; i < 300 && !session; i++) {
@@ -130,7 +145,9 @@ async function open(argv: string[]): Promise<void> {
   }
   if (!session) throw new Error('La app no se ha abierto en 75 s');
   await Promise.all(session.players.map((p) => ready(p.port)));
-  console.log(`App abierta. Se cierra con \`app close\`, o sola tras 15 minutos sin órdenes.${o.shots ? '' : ' Al cerrarla se borran sus copias y sus capturas.'}`);
+  console.log(
+    `App abierta. Se cierra con \`app close\`, o sola tras 15 minutos sin órdenes.${o.shots ? '' : ' Al cerrarla se borran sus copias y sus capturas.'}`,
+  );
   await everyone(session, names, o.enter ? parseDo(['until:map/A']).actions : []);
 }
 

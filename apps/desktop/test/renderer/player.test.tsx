@@ -18,8 +18,11 @@ beforeEach(() => {
   const api: SslinkApi = {
     library: {
       cover: async () => null,
-    catalog: async () => ({games:[],entries:[]}), preview: async () => null,
-      accept: async () => null, remove: async () => {}, path: async () => '',
+      catalog: async () => ({ games: [], entries: [] }),
+      preview: async () => null,
+      accept: async () => null,
+      remove: async () => {},
+      path: async () => '',
     },
     language: { choice: null, locale: 'es' },
     setLanguage: async () => ({ choice: null, locale: 'es' }),
@@ -264,7 +267,10 @@ describe('pantallas', () => {
     );
     press('KeyI');
     expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 0, stick: { x: 0, y: -0x7fff } } });
-    expect(canvases().map((c) => [c.width, c.height])).toEqual([[400, 240], [320, 240]]);
+    expect(canvases().map((c) => [c.width, c.height])).toEqual([
+      [400, 240],
+      [320, 240],
+    ]);
   });
 
   test('si el reloj se pone dentro del juego, Opciones avisa de que la hora puede no coincidir; si no, no', async () => {
@@ -399,7 +405,8 @@ describe('notificaciones', () => {
 });
 
 describe('estados de guardado', () => {
-  const pressF = (code: string, init: KeyboardEventInit = {}) => act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init })));
+  const pressF = (code: string, init: KeyboardEventInit = {}) =>
+    act(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init })));
 
   test('F2 carga el hueco 2 y lo deja elegido; con la Mayús izquierda, guarda', async () => {
     const e = await playing();
@@ -682,31 +689,31 @@ describe('controles', () => {
   });
 });
 
-test('cambiar de juego permite cancelar, mantiene el motor si se rechaza y vuelve al selector si se guarda', async()=>{
- await playing();
- const change=window.sslink.changeGame=vi.fn().mockRejectedValueOnce(Error('Combate en pareja')).mockResolvedValue(undefined);
- const request=()=>fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
- request();
- expect(screen.getByText(/guarda dentro del juego/i)).toBeTruthy();
- fireEvent.click(screen.getByText('Cancelar'));
- expect(change).not.toHaveBeenCalled();
- request();
- fireEvent.click(screen.getByText('Volver al selector'));
- expect(await screen.findByText(/Combate en pareja/)).toBeTruthy();
- expect(canvases()).toHaveLength(2);
- request();
- fireEvent.click(screen.getByText('Volver al selector'));
- expect(await screen.findByText('Empieza a jugar')).toBeTruthy();
- expect(canvases()).toHaveLength(0);
+test('cambiar de juego permite cancelar, mantiene el motor si se rechaza y vuelve al selector si se guarda', async () => {
+  await playing();
+  const change = (window.sslink.changeGame = vi.fn().mockRejectedValueOnce(Error('Combate en pareja')).mockResolvedValue(undefined));
+  const request = () => fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
+  request();
+  expect(screen.getByText(/guarda dentro del juego/i)).toBeTruthy();
+  fireEvent.click(screen.getByText('Cancelar'));
+  expect(change).not.toHaveBeenCalled();
+  request();
+  fireEvent.click(screen.getByText('Volver al selector'));
+  expect(await screen.findByText(/Combate en pareja/)).toBeTruthy();
+  expect(canvases()).toHaveLength(2);
+  request();
+  fireEvent.click(screen.getByText('Volver al selector'));
+  expect(await screen.findByText('Empieza a jugar')).toBeTruthy();
+  expect(canvases()).toHaveLength(0);
 });
 
-test('si ha fallado el guardado no se pide cambiar de juego',async()=>{
- const e=await playing();
- e.engine({t:'error',saving:true,message:'disco lleno'});
- fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
- expect(screen.getByText(/no se pudo guardar/i)).toBeTruthy();
- expect(screen.queryByText('Volver al selector')).toBeNull();
- expect(canvases()).toHaveLength(2);
+test('si ha fallado el guardado no se pide cambiar de juego', async () => {
+  const e = await playing();
+  e.engine({ t: 'error', saving: true, message: 'disco lleno' });
+  fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
+  expect(screen.getByText(/no se pudo guardar/i)).toBeTruthy();
+  expect(screen.queryByText('Volver al selector')).toBeNull();
+  expect(canvases()).toHaveLength(2);
 });
 describe('panorámica (ADR 0064)', () => {
   const pickWide = (name: string) => {
@@ -752,7 +759,14 @@ describe('panorámica (ADR 0064)', () => {
   });
 
   test('en una consola que ya tiene la pantalla ancha, se dice que no hace falta', async () => {
-    await playing(sessionOf({ screens: [{ x: 0, y: 0, width: 400, height: 240, touch: false }, { x: 40, y: 240, width: 320, height: 240, touch: true }] }));
+    await playing(
+      sessionOf({
+        screens: [
+          { x: 0, y: 0, width: 400, height: 240, touch: false },
+          { x: 40, y: 240, width: 320, height: 240, touch: true },
+        ],
+      }),
+    );
     pickWide('16:9');
     expect(sides()).toBeNull();
     expect(screen.queryByText('Este juego no la admite.')).toBeNull();

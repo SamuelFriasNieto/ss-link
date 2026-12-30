@@ -18,8 +18,7 @@ type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
 const chars = (s: string) => Array.from(s).length;
 /** Texto de entre `min` y `max` caracteres. Lo enorme se descarta antes de recorrerlo. */
-const isText = (x: unknown, max: number, min = 0): x is string =>
-  typeof x === 'string' && x.length <= max * 2 && chars(x) >= min && chars(x) <= max;
+const isText = (x: unknown, max: number, min = 0): x is string => typeof x === 'string' && x.length <= max * 2 && chars(x) >= min && chars(x) <= max;
 /** Controles, formato invisible (anchura cero, dirección del texto) y separadores de línea y párrafo. */
 const HIDDEN = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 const HIDDEN_ALL = new RegExp(HIDDEN.source, 'gu');

@@ -61,7 +61,10 @@ function setup(already: RoomPeer[] = [], { onScreen = true } = {}) {
   const posted: FriendsOnMapMsg[] = [];
   let toLogic: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
-    channel: <M>() => ({ post: (m: M) => void posted.push(m as FriendsOnMapMsg), on: (cb: (m: M) => void) => ((toLogic = cb as (m: unknown) => void), { dispose() {} }) }),
+    channel: <M>() => ({
+      post: (m: M) => void posted.push(m as FriendsOnMapMsg),
+      on: (cb: (m: M) => void) => ((toLogic = cb as (m: unknown) => void), { dispose() {} }),
+    }),
   };
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, bridge);
@@ -83,7 +86,15 @@ function setup(already: RoomPeer[] = [], { onScreen = true } = {}) {
   if (onScreen) capabilities.provide(ON_SCREEN, { where: () => spots.now }, 'engine');
 
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = {
+    locale: 'es',
+    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
+    match: null,
+    capabilities,
+    ports,
+    events,
+    memory: () => null,
+  };
   const active = friendsOnMapLogic.activate(ctx);
   let n = 0;
   return {
@@ -229,14 +240,17 @@ describe('a quién se ve', () => {
     expect(sent.filter((s) => s.to === 'p1')).toHaveLength(1);
   });
 
-  test.each([null, 'x', {}, { v: 2, actor: null }, { v: 1 }, { v: 1, actor: { ...toWireActor(her), x: -1 } }])('un mensaje que no cuadra (%j) lo quita del mapa', (msg) => {
-    const { setPeers, receive, frames, shown } = setup();
-    setPeers([ana]);
-    receive('p1', from(her));
-    receive('p1', msg);
-    frames();
-    expect(shown()).toEqual({});
-  });
+  test.each([null, 'x', {}, { v: 2, actor: null }, { v: 1 }, { v: 1, actor: { ...toWireActor(her), x: -1 } }])(
+    'un mensaje que no cuadra (%j) lo quita del mapa',
+    (msg) => {
+      const { setPeers, receive, frames, shown } = setup();
+      setPeers([ana]);
+      receive('p1', from(her));
+      receive('p1', msg);
+      frames();
+      expect(shown()).toEqual({});
+    },
+  );
 
   test('se atiende al juego en cada fotograma aunque no haya nadie: así se limpian los restos', () => {
     const { frames, shows } = setup();
@@ -310,13 +324,16 @@ describe('emotes (ADR 0048)', () => {
     expect(posted.at(-1)?.emotes.friends).toEqual({});
   });
 
-  test.each([null, { v: 2, emote: 'heart' }, { v: 1, emote: 'baile' }, { v: 1, emote: 'toString' }, { v: 1 }])('uno que no se entiende (%j) se descarta', (msg) => {
-    const { setPeers, receive, posted, frames } = setup();
-    setPeers([ana]);
-    receive('p1', msg, EMOTE_CHANNEL);
-    frames();
-    expect(posted.at(-1)?.emotes.friends ?? {}).toEqual({});
-  });
+  test.each([null, { v: 2, emote: 'heart' }, { v: 1, emote: 'baile' }, { v: 1, emote: 'toString' }, { v: 1 }])(
+    'uno que no se entiende (%j) se descarta',
+    (msg) => {
+      const { setPeers, receive, posted, frames } = setup();
+      setPeers([ana]);
+      receive('p1', msg, EMOTE_CHANNEL);
+      frames();
+      expect(posted.at(-1)?.emotes.friends ?? {}).toEqual({});
+    },
+  );
 
   test('de quien no está en la sala, o con quien no se puede, no se enseña; al irse, se borra el suyo', () => {
     const { setPeers, receive, posted, frames } = setup();
@@ -339,7 +356,12 @@ describe('lo que sabe la interfaz', () => {
     frames(10);
     ui({ ready: true });
     const before = posted.length;
-    expect(posted.at(-1)).toEqual({ friends: [], spots: { self: { screen: 0, x: 128, y: 80 }, friends: {} }, emotes: { self: null, friends: {} }, reason: null });
+    expect(posted.at(-1)).toEqual({
+      friends: [],
+      spots: { self: { screen: 0, x: 128, y: 80 }, friends: {} },
+      emotes: { self: null, friends: {} },
+      reason: null,
+    });
     frames(50);
     expect(posted).toHaveLength(before);
   });
@@ -386,14 +408,21 @@ describe('lo que sabe la interfaz', () => {
     });
 
     test('en exteriores que no comparten coordenadas, es otro mapa', () => {
-      const [mine, hers] = [{ ...me, area: 1 }, { ...her, mapId: 67, area: 2 }];
+      const [mine, hers] = [
+        { ...me, area: 1 },
+        { ...her, mapId: 67, area: 2 },
+      ];
       expect(whereIs(ana, hers, mine)?.[0].where).toEqual({ kind: 'map' });
       expect(whereIs(ana, { ...hers, area: 1 }, mine)?.[0].where).toMatchObject({ kind: 'near' });
     });
 
     test('en otro mundo, o con otro juego: cuál', () => {
       expect(whereIs(ana, { ...her, world: 'sinnoh' })?.[0].where).toEqual({ kind: 'game', game: 'Pokémon SoulSilver (IPGE)' });
-      expect(whereIs({ ...leo, game: { ...game, familyId: 'otra', label: 'Tetris' } }, null)?.[0]).toEqual({ id: 'p2', name: 'Leo', where: { kind: 'game', game: 'Tetris' } });
+      expect(whereIs({ ...leo, game: { ...game, familyId: 'otra', label: 'Tetris' } }, null)?.[0]).toEqual({
+        id: 'p2',
+        name: 'Leo',
+        where: { kind: 'game', game: 'Tetris' },
+      });
     });
 
     test('si aún no ha dicho dónde está, o sin juego, no se sabe', () => {

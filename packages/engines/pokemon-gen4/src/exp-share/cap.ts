@@ -14,8 +14,8 @@ async function growth(rom: RomReader, archives: ExpProgram['archives']) {
   const files = await romFiles(rom);
   const personal = files.open(archives.personal);
   const growth = files.open(archives.growth);
-  const mons = personal && await openNarc(personal);
-  const tables = growth && await openNarc(growth);
+  const mons = personal && (await openNarc(personal));
+  const tables = growth && (await openNarc(growth));
   if (!mons || !tables) return null;
   const curves: DataView[] = [];
   for (let i = 0; i < 6; i++) {
@@ -60,21 +60,27 @@ export function findCap({ base, code }: Overlay) {
   const add = sum.at;
   const getMon = finder.callAt(check + gate.reads.getMon);
   const bytes = (at: number) => code.slice(at - base, at - base + 4);
-  return getMon && inRam(getMon) ? {
-    gate: check + gate.reads.patch, sum: add + sum.reads.patch, getMon, stack: sum.reads.stack,
-    originalGate: bytes(check + gate.reads.patch),
-    originalSum: bytes(add + sum.reads.patch),
-    before: code.slice(check - base, check - base + gate.reads.patch),
-    after: code.slice(check - base + gate.reads.patch + 4, check - base + gate.reads.patch + 12),
-    adding: code.slice(add - base, add - base + sum.reads.patch),
-  } : null;
+  return getMon && inRam(getMon)
+    ? {
+        gate: check + gate.reads.patch,
+        sum: add + sum.reads.patch,
+        getMon,
+        stack: sum.reads.stack,
+        originalGate: bytes(check + gate.reads.patch),
+        originalSum: bytes(add + sum.reads.patch),
+        before: code.slice(check - base, check - base + gate.reads.patch),
+        after: code.slice(check - base + gate.reads.patch + 4, check - base + gate.reads.patch + 12),
+        adding: code.slice(add - base, add - base + sum.reads.patch),
+      }
+    : null;
 }
 
 // Task_GetExp, después de todos los multiplicadores. r6 es el Pokémon. Se actualiza también
 // el importe que se imprime y anima. El juego espera el total en r2 y en la pila. `PUSHED` es lo que ocupa aquí la nuestra.
 const PUSHED = 0x18;
 export function clipCode(base: number, table: number, getMon: number, stack: Stack) {
-  return assemble(`
+  return assemble(
+    `
     push {r4, r5, r6, r7, lr}
     sub sp, #4
     movs r4, r0
@@ -109,7 +115,10 @@ export function clipCode(base: number, table: number, getMon: number, stack: Sta
     str r2, [sp, #${stack.total + PUSHED}]
     add sp, #4
     pop {r4, r5, r6, r7, pc}
-  `, base, { table, getMon: getMon | 1, maxSpecies: MAX_SPECIES }).bytes;
+  `,
+    base,
+    { table, getMon: getMon | 1, maxSpecies: MAX_SPECIES },
+  ).bytes;
 }
 
 const MARK = 0x5041434c;
@@ -132,12 +141,23 @@ export class GameLevelCap implements LevelCap {
 
   private leaders: Leaders | null;
 
-  constructor(private program: ExpProgram, private memory: Memory, private region: string, private badges: () => number | null, rom: RomReader, overlay: Promise<Overlay | null>, private texts: Texts) {
+  constructor(
+    private program: ExpProgram,
+    private memory: Memory,
+    private region: string,
+    private badges: () => number | null,
+    rom: RomReader,
+    overlay: Promise<Overlay | null>,
+    private texts: Texts,
+  ) {
     this.leaders = leadersOf(program, texts);
-    Promise.all([overlay, growth(rom, program.archives)]).then(([code, thresholds]) => {
-      this.sites = code && findCap(code);
-      this.thresholds = thresholds;
-    }, () => {});
+    Promise.all([overlay, growth(rom, program.archives)]).then(
+      ([code, thresholds]) => {
+        this.sites = code && findCap(code);
+        this.thresholds = thresholds;
+      },
+      () => {},
+    );
   }
 
   room(species: number, level: number, exp: number) {
@@ -188,8 +208,10 @@ export class GameLevelCap implements LevelCap {
       if (ours && gate[0] === limit && same(block, this.cached.bytes)) return info;
       pieces.push({ address: base, bytes: this.cached.bytes });
     }
-    pieces.push({ address: sites.sum, bytes: limit === null ? originalSum : jump },
-      { address: sites.gate, bytes: limit === null ? originalGate : gateAt(limit, originalGate) });
+    pieces.push(
+      { address: sites.sum, bytes: limit === null ? originalSum : jump },
+      { address: sites.gate, bytes: limit === null ? originalGate : gateAt(limit, originalGate) },
+    );
     return this.memory.writeCode(this.region, pieces) ? info : unavailable(this.texts.capFailed);
   }
 }

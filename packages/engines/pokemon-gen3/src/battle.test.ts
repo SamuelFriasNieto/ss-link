@@ -7,7 +7,8 @@ import { FakeCartridge } from './test/fake-cartridge';
 import { FakeGame, sessionOf } from './test/fake-game';
 
 const TRAINER = 0x08;
-const mon = (species: number, over: Partial<PartyMon> = {}) => partyMon({ pid: 0x1000 + species, species, nickname: 'P', level: 5, hp: 18, maxHp: 20, ...over });
+const mon = (species: number, over: Partial<PartyMon> = {}) =>
+  partyMon({ pid: 0x1000 + species, species, nickname: 'P', level: 5, hp: 18, maxHp: 20, ...over });
 const [torchic, ralts, poochyena, zigzagoon, wurmple, lotad] = [255, 280, 261, 263, 265, 270].map((s) => mon(s));
 
 function playing(...team: PartyMon[]): FakeGame {
@@ -49,7 +50,19 @@ describe('los bandos', () => {
 
   test('un doble de un entrenador: dos en el campo de cada lado', () => {
     const game = playing(torchic, ralts).battle({ flags: TRAINER | 1, foes: [poochyena, zigzagoon, wurmple], field: [0, 2, 1, 1] });
-    expect(sides(game)).toEqual({ kind: 'trainer', foes: [[[261, 263, 265], [2, 1]]], player: [[255, 280], [0, 1]] });
+    expect(sides(game)).toEqual({
+      kind: 'trainer',
+      foes: [
+        [
+          [261, 263, 265],
+          [2, 1],
+        ],
+      ],
+      player: [
+        [255, 280],
+        [0, 1],
+      ],
+    });
   });
 
   test('en un doble en el que solo queda uno, no sale dos veces', () => {
@@ -59,12 +72,27 @@ describe('los bandos', () => {
 
   test('dos entrenadores: un bando cada uno, el segundo desde el cuarto hueco', () => {
     const game = playing(torchic, ralts).battle({ flags: TRAINER | 1 | 0x8000, foes: [poochyena, zigzagoon, null, wurmple, lotad], field: [0, 1, 1, 4] });
-    expect(sides(game)).toMatchObject({ foes: [[[261, 263], [1]], [[265, 270], [1]]] });
+    expect(sides(game)).toMatchObject({
+      foes: [
+        [[261, 263], [1]],
+        [[265, 270], [1]],
+      ],
+    });
   });
 
   test('con un compañero del juego, que ocupa tus tres últimos huecos, tu bando son los tuyos', () => {
-    const game = playing(torchic, ralts, poochyena, zigzagoon, wurmple, lotad).battle({ flags: TRAINER | 1 | 0x40 | 0x8000 | 0x40_0000, foes: [ralts, null, null, lotad], field: [1, 0, 3, 3] });
-    expect(sides(game)).toMatchObject({ foes: [[[280], [0]], [[270], [0]]], player: [[255, 280, 261], [1]] });
+    const game = playing(torchic, ralts, poochyena, zigzagoon, wurmple, lotad).battle({
+      flags: TRAINER | 1 | 0x40 | 0x8000 | 0x40_0000,
+      foes: [ralts, null, null, lotad],
+      field: [1, 0, 3, 3],
+    });
+    expect(sides(game)).toMatchObject({
+      foes: [
+        [[280], [0]],
+        [[270], [0]],
+      ],
+      player: [[255, 280, 261], [1]],
+    });
   });
 
   test('en la Zona Safari no lucha ninguno de los tuyos', () => {
@@ -140,10 +168,20 @@ describe('cuándo hay combate', () => {
 
   test('sin partida o sin rival todavía, tampoco', () => {
     expect(sides(playing(torchic).battle({ foes: [] }))).toBe('No hay combate');
-    expect(sides(playing(torchic).battle({ foes: [poochyena] }).title())).toContain('aún no ha empezado');
+    expect(
+      sides(
+        playing(torchic)
+          .battle({ foes: [poochyena] })
+          .title(),
+      ),
+    ).toContain('aún no ha empezado');
   });
 
-  test.each([['por cable', 0x02], ['grabado', 0x0100_0000], ['grabado de uno por cable', 0x0200_0000]])('uno %s no se lee, y lo dice', (_name, flag) => {
+  test.each([
+    ['por cable', 0x02],
+    ['grabado', 0x0100_0000],
+    ['grabado de uno por cable', 0x0200_0000],
+  ])('uno %s no se lee, y lo dice', (_name, flag) => {
     expect(sides(playing(torchic).battle({ flags: TRAINER | flag, foes: [poochyena] }))).toBe('Esta clase de combate no se sabe leer');
   });
 });
@@ -161,7 +199,12 @@ describe('el nombre del entrenador', () => {
 
   test('el de la ROM, también con dos', async () => {
     expect(await names(playing(torchic).battle({ flags: TRAINER, foes: [poochyena], opponents: [318, 0] }), rom())).toEqual(['CALIXTO']);
-    const two = playing(torchic, ralts).battle({ flags: TRAINER | 1 | 0x8000, foes: [poochyena, null, null, wurmple], field: [0, 0, 1, 3], opponents: [318, 333] });
+    const two = playing(torchic, ralts).battle({
+      flags: TRAINER | 1 | 0x8000,
+      foes: [poochyena, null, null, wurmple],
+      field: [0, 0, 1, 3],
+      opponents: [318, 333],
+    });
     expect(await names(two, rom())).toEqual(['CALIXTO', 'ALFREDO']);
   });
 

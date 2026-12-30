@@ -145,7 +145,18 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp, generation ?? 4);
   // Igual que el detalle: de lo demás, lo que no cuadra se descarta solo, y el Pokémon se sigue viendo.
-  return { ...(generation ? { generation } : {}), pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...(x.egg === true ? { egg: true } : {}), ...itemOf(x, generation) };
+  return {
+    ...(generation ? { generation } : {}),
+    pid,
+    species,
+    nickname,
+    level,
+    hp,
+    maxHp,
+    ...(details ? { details } : {}),
+    ...(x.egg === true ? { egg: true } : {}),
+    ...itemOf(x, generation),
+  };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
@@ -215,7 +226,16 @@ export function parseWireActor(x: unknown): WireActor | null {
   if (area !== undefined && !isInt(area, 0, MAX_COORD)) return null;
   const follower = parseFollower((x as Obj).follower);
   const exact = parseExact((x as Obj).exact, at);
-  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace, ...(area !== undefined ? { area } : {}), ...(follower ? { follower } : {}), ...(exact ? { exact } : {}) };
+  return {
+    ...at,
+    outdoors,
+    facing: facing as Facing,
+    look: look as ActorLook,
+    pace: pace as ActorPace,
+    ...(area !== undefined ? { area } : {}),
+    ...(follower ? { follower } : {}),
+    ...(exact ? { exact } : {}),
+  };
 }
 
 const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));

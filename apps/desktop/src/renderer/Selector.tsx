@@ -49,7 +49,11 @@ function usePicture(picture: () => Promise<Uint8Array | null>, key: string, size
 }
 
 function Cover({ game, api }: { game: Game; api: LibraryApi }) {
-  const { canvas, ready } = usePicture(() => api.cover(game.id), game.id, () => ({ width: 384, height: 384 }));
+  const { canvas, ready } = usePicture(
+    () => api.cover(game.id),
+    game.id,
+    () => ({ width: 384, height: 384 }),
+  );
   return (
     <span className="game-cover" aria-hidden="true">
       {!ready && short(game)[0]}
@@ -176,13 +180,7 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
     return (
       <>
         <h1>{short(game)}</h1>
-        <p>
-          {rom.missing
-            ? t.cannotFind(rom.name)
-            : last?.place
-              ? save.at(last.place, saved(rom))
-              : saved(rom)}
-        </p>
+        <p>{rom.missing ? t.cannotFind(rom.name) : last?.place ? save.at(last.place, saved(rom)) : saved(rom)}</p>
         {several && (
           <p className="muted" title={rom.path}>
             {language(rom)} · {rom.name}
@@ -288,7 +286,11 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
                   </div>
                 </div>
               ) : shown && rom ? (
-                managing ? library(shown, rom) : hero(shown, rom)
+                managing ? (
+                  library(shown, rom)
+                ) : (
+                  hero(shown, rom)
+                )
               ) : (
                 <>
                   <h1>{t.start}</h1>

@@ -20,7 +20,15 @@ interface Lists {
   /** 1, una cueva; 2, un puente. */
   place?: number;
 }
-const SIZES = [['grass', 12], ['dark', 12], ['moving', 12], ['surf', 5], ['surfSpot', 5], ['fish', 5], ['fishSpot', 5]] as const;
+const SIZES = [
+  ['grass', 12],
+  ['dark', 12],
+  ['moving', 12],
+  ['surf', 5],
+  ['surfSpot', 5],
+  ['fish', 5],
+  ['fishSpot', 5],
+] as const;
 
 /** Una tabla: cada lista repite lo suyo hasta llenar sus huecos. */
 function table(lists: Lists): Uint8Array {
@@ -56,13 +64,31 @@ const SEASONAL = 113;
 const CAVE = 195;
 const BRIDGE = 253;
 const TABLES = [
-  table({ grass: [{ species: PATRAT, min: 2 }, { species: LILLIPUP, min: 3, max: 4 }], dark: [{ species: WATCHOG }], moving: [{ species: AUDINO }] }),
+  table({
+    grass: [
+      { species: PATRAT, min: 2 },
+      { species: LILLIPUP, min: 3, max: 4 },
+    ],
+    dark: [{ species: WATCHOG }],
+    moving: [{ species: AUDINO }],
+  }),
   seasons(...[PATRAT, LILLIPUP, PATRAT, AUDINO].map((species) => table({ grass: [{ species }], surf: [{ species: BASCULIN, form: 1, min: 5, max: 15 }] }))),
   table({ grass: [{ species: DRILBUR }], moving: [{ species: DRILBUR }], place: 1 }),
-  table({ moving: [{ species: DUCKLETT }], surfSpot: [{ species: BASCULIN }], fish: [{ species: BASCULIN }, { species: AUDINO }], fishSpot: [{ species: AUDINO }], place: 2 }),
+  table({
+    moving: [{ species: DUCKLETT }],
+    surfSpot: [{ species: BASCULIN }],
+    fish: [{ species: BASCULIN }, { species: AUDINO }],
+    fishSpot: [{ species: AUDINO }],
+    place: 2,
+  }),
 ];
 const ZONES = zoneTable({ [SWARMS]: { wild: 0 }, [ROUTE]: { wild: 0 }, [SEASONAL]: { wild: 1 }, [CAVE]: { wild: 2 }, [BRIDGE]: { wild: 3 } });
-const SPECIES = archive(669, { [PATRAT]: holding(POTION, BERRY, GEM), [WATCHOG]: holding(POTION, BERRY, GEM), [AUDINO]: holding(BERRY, BERRY, GEM), [FARFETCHD]: holding(0, BERRY) });
+const SPECIES = archive(669, {
+  [PATRAT]: holding(POTION, BERRY, GEM),
+  [WATCHOG]: holding(POTION, BERRY, GEM),
+  [AUDINO]: holding(BERRY, BERRY, GEM),
+  [FARFETCHD]: holding(0, BERRY),
+});
 
 const rom = ({ tables = TABLES, zones = ZONES } = {}) => fakeRom({ 'a/0/1/2': narcFile([zones]), 'a/0/1/6': SPECIES, 'a/1/2/6': narcFile(tables) });
 
@@ -90,11 +116,33 @@ describe('los salvajes del mapa', () => {
         {
           method: 'grass',
           mons: [
-            { species: PATRAT, min: 2, max: 2, chance: 50, items: [{ item: POTION, chance: 50 }, { item: BERRY, chance: 5 }] },
+            {
+              species: PATRAT,
+              min: 2,
+              max: 2,
+              chance: 50,
+              items: [
+                { item: POTION, chance: 50 },
+                { item: BERRY, chance: 5 },
+              ],
+            },
             { species: LILLIPUP, min: 3, max: 4, chance: 50, items: [] },
           ],
         },
-        { method: 'dark-grass', mons: [{ species: WATCHOG, chance: 100, items: [{ item: POTION, chance: 50 }, { item: BERRY, chance: 5 }, { item: GEM, chance: 1 }] }] },
+        {
+          method: 'dark-grass',
+          mons: [
+            {
+              species: WATCHOG,
+              chance: 100,
+              items: [
+                { item: POTION, chance: 50 },
+                { item: BERRY, chance: 5 },
+                { item: GEM, chance: 1 },
+              ],
+            },
+          ],
+        },
         { method: 'shaking-grass', mons: [{ species: AUDINO, chance: 100, items: [{ item: BERRY, chance: 100 }] }] },
       ],
     });
@@ -107,17 +155,24 @@ describe('los salvajes del mapa', () => {
 
   test('la caña tiene sus propias probabilidades', async () => {
     const rod = (await here({ map: BRIDGE })).groups.find((g) => g.method === 'super-rod');
-    expect(rod?.mons.map((m) => [m.species, m.chance])).toEqual([[BASCULIN, 56], [AUDINO, 44]]);
+    expect(rod?.mons.map((m) => [m.species, m.chance])).toEqual([
+      [BASCULIN, 56],
+      [AUDINO, 44],
+    ]);
   });
 
   test('la estación es la del juego, y solo se dice donde la tabla cambia con ella', async () => {
     const { wild, go } = wildOf({ map: SEASONAL, season: 1 });
-    const now = () => vi.waitFor(() => {
-      const read = wild.here();
-      if ('unavailable' in read) throw new Error(read.reason);
-      return read;
+    const now = () =>
+      vi.waitFor(() => {
+        const read = wild.here();
+        if ('unavailable' in read) throw new Error(read.reason);
+        return read;
+      });
+    expect(await now()).toMatchObject({
+      period: 'summer',
+      groups: [{ mons: [{ species: LILLIPUP }] }, { method: 'surf', mons: [{ species: BASCULIN, min: 5, max: 15, chance: 100 }] }],
     });
-    expect(await now()).toMatchObject({ period: 'summer', groups: [{ mons: [{ species: LILLIPUP }] }, { method: 'surf', mons: [{ species: BASCULIN, min: 5, max: 15, chance: 100 }] }] });
     go({ map: SEASONAL, season: 3 });
     expect(await now()).toMatchObject({ period: 'winter', groups: [{ mons: [{ species: AUDINO }] }, {}] });
   });
@@ -159,8 +214,20 @@ describe('los enjambres', () => {
 
   test('si hoy toca aquí, quita el sitio a los demás, solo en la hierba normal', async () => {
     const now = await here({ map: SWARMS, flags: [NATIONAL], outbreak: 0 });
-    expect(now.groups[0]).toMatchObject({ method: 'grass', mons: [{ species: FARFETCHD, min: 15, max: 55, chance: 40 }, { species: PATRAT, chance: 30 }, { species: LILLIPUP, chance: 30 }] });
-    expect(swarmOf(now)).toEqual({ method: 'grass', variant: 'swarm', active: true, mons: [{ species: FARFETCHD, min: 15, max: 55, chance: 40, items: [{ item: BERRY, chance: 5 }] }] });
+    expect(now.groups[0]).toMatchObject({
+      method: 'grass',
+      mons: [
+        { species: FARFETCHD, min: 15, max: 55, chance: 40 },
+        { species: PATRAT, chance: 30 },
+        { species: LILLIPUP, chance: 30 },
+      ],
+    });
+    expect(swarmOf(now)).toEqual({
+      method: 'grass',
+      variant: 'swarm',
+      active: true,
+      mons: [{ species: FARFETCHD, min: 15, max: 55, chance: 40, items: [{ item: BERRY, chance: 5 }] }],
+    });
     expect(now.groups.find((g) => g.method === 'dark-grass')?.mons).toHaveLength(1);
   });
 
@@ -189,7 +256,10 @@ describe('los de todos los mapas', () => {
     const areas = await wildOf({}).wild.all!();
     expect(areas?.map((a) => a.mapId)).toEqual([SEASONAL, CAVE, BRIDGE, SWARMS, ROUTE]);
     expect(areas?.[0].groups.map((g) => [g.method, g.variant, g.period, g.mons[0].species])).toEqual([
-      ['grass', undefined, 'spring', PATRAT], ['grass', undefined, 'summer', LILLIPUP], ['grass', undefined, 'autumn', PATRAT], ['grass', undefined, 'winter', AUDINO],
+      ['grass', undefined, 'spring', PATRAT],
+      ['grass', undefined, 'summer', LILLIPUP],
+      ['grass', undefined, 'autumn', PATRAT],
+      ['grass', undefined, 'winter', AUDINO],
       ['surf', undefined, undefined, BASCULIN],
     ]);
   });

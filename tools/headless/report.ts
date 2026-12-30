@@ -10,7 +10,11 @@ const mon = (m: PartyMon) => (m.egg ? 'huevo' : `${m.nickname} (${speciesName(m.
 /** `null`: no hay quien lo lea porque la ROM no se ha identificado (no hay sesión). Sin capacidad, llega su motivo. */
 export function describeGame(position: Position, party: Party): string {
   const where =
-    position === null ? 'posición: no hay quien la lea' : isUnavailable(position) ? `posición: ${position.reason}` : `mapa ${position.mapId} (${position.world}) · X ${position.x} · Y ${position.y}`;
+    position === null
+      ? 'posición: no hay quien la lea'
+      : isUnavailable(position)
+        ? `posición: ${position.reason}`
+        : `mapa ${position.mapId} (${position.world}) · X ${position.x} · Y ${position.y}`;
   const team =
     party === null
       ? 'equipo: no hay quien lo lea'

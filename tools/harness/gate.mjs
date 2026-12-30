@@ -22,7 +22,11 @@ export function branchFolder(branch) {
 }
 
 const tail = (text) => text.trim().split(/\r?\n/).slice(-TAIL_LINES).join('\n');
-const lines = (text) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+const lines = (text) =>
+  text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
 const list = (files) => files.map((f) => `  ${f}`).join('\n');
 
 /** Lo que las comprobaciones pueden leer: código y configuración. Volcados, capturas o notas sueltas no las cambian. */
@@ -63,13 +67,21 @@ function checkPushed(deps, agent, branches) {
   const onDisk = deps.git(['rev-parse', 'HEAD^{tree}']).trim();
   const elsewhere = branches.filter((b) => b.tree !== onDisk).map((b) => b.name);
   if (elsewhere.length && agent) {
-    return { exit: 2, message: `Push bloqueado: lo que publicas en estas ramas no es lo que hay en el disco, y no se puede comprobar:\n${list(elsewhere)}\nPublica cada una desde el worktree que la tiene.` };
+    return {
+      exit: 2,
+      message: `Push bloqueado: lo que publicas en estas ramas no es lo que hay en el disco, y no se puede comprobar:\n${list(elsewhere)}\nPublica cada una desde el worktree que la tiene.`,
+    };
   }
-  const warnings = elsewhere.length ? [`Aviso: estas ramas se publican sin comprobar, porque no son lo que hay en el disco. Lo hará la CI:\n${list(elsewhere)}`] : [];
+  const warnings = elsewhere.length
+    ? [`Aviso: estas ramas se publican sin comprobar, porque no son lo que hay en el disco. Lo hará la CI:\n${list(elsewhere)}`]
+    : [];
   if (elsewhere.length < branches.length) {
     const stray = strayFiles(deps.git, { committed: true });
     if (stray.length && agent) {
-      return { exit: 2, message: `Push bloqueado: hay cambios en disco que no están en el commit y las comprobaciones los verían:\n${list(stray)}\nHaz commit si van en esta rama; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer el push.` };
+      return {
+        exit: 2,
+        message: `Push bloqueado: hay cambios en disco que no están en el commit y las comprobaciones los verían:\n${list(stray)}\nHaz commit si van en esta rama; si no, apártalos (git stash push -u -- <archivo>, o muévelos fuera del repositorio) y vuelve a hacer el push.`,
+      };
     }
     if (stray.length) warnings.push(unchecked(stray));
     const c = checks(deps, ALL);

@@ -103,12 +103,15 @@ describe.each(loadVersions())('el texto instantáneo (INSTANT_TEXT, ADR 0068): $
         load32: (a: number) => read(a, 4).getUint32(0, true),
         store32: (a: number, value: number) => game.word(a, value),
         calls: new Map<number, (r: Uint32Array) => number | void>([
-          [DRAW, (r) => {
-            expect(r[0]).toBe(printer);
-            delays.push(read(printer + 0x1e, 1).getUint8(0));
-            game.set(printer + 0x1e, [DELAY]);
-            return answers[Math.min(delays.length, answers.length) - 1];
-          }],
+          [
+            DRAW,
+            (r) => {
+              expect(r[0]).toBe(printer);
+              delays.push(read(printer + 0x1e, 1).getUint8(0));
+              game.set(printer + 0x1e, [DELAY]);
+              return answers[Math.min(delays.length, answers.length) - 1];
+            },
+          ],
           [version.functions.copyWindow, (r) => void shown.push([r[0], r[1]])],
         ]),
       };

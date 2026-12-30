@@ -12,9 +12,24 @@ export interface SettingsTab {
   apart?: boolean;
 }
 
-export function SettingsWindow({ tabs, locale, start, onClose }: { tabs: readonly SettingsTab[]; locale: Locale; /** En cuál se abre; si no, en la primera. */ start?: string; onClose(): void }) {
+export function SettingsWindow({
+  tabs,
+  locale,
+  start,
+  onClose,
+}: {
+  tabs: readonly SettingsTab[];
+  locale: Locale;
+  /** En cuál se abre; si no, en la primera. */ start?: string;
+  onClose(): void;
+}) {
   const t = texts[locale].settings;
-  const [at, setAt] = useState(() => Math.max(0, tabs.findIndex((t) => t.id === start)));
+  const [at, setAt] = useState(() =>
+    Math.max(
+      0,
+      tabs.findIndex((t) => t.id === start),
+    ),
+  );
   const dialog = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const close = useRef(onClose);

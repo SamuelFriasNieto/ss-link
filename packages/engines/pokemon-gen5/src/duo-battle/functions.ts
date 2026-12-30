@@ -151,7 +151,8 @@ export function findDuoCode(fixed: Overlay, events: Overlay, battle: Overlay): D
   if (plain.some(([, at]) => at === null) || loopAt === null || trainerEvent === null || giveExp === null || call === null || first === null) return null;
   const netMain = main.callAt(loopAt + NET_CALL);
   const literal = trainerEvent + EVENT_FUNC;
-  const funcAt = (at: number) => (at + 4 <= events.base + events.code.length ? new DataView(events.code.buffer, events.code.byteOffset).getUint32(at - events.base, true) : 0);
+  const funcAt = (at: number) =>
+    at + 4 <= events.base + events.code.length ? new DataView(events.code.buffer, events.code.byteOffset).getUint32(at - events.base, true) : 0;
   const func = funcAt(literal);
   const wildEvent = only(map, WILD_EVENT);
   const wildFunc = wildEvent === null ? 0 : funcAt(wildEvent + WILD_FUNC);
@@ -163,7 +164,16 @@ export function findDuoCode(fixed: Overlay, events: Overlay, battle: Overlay): D
   const removeItem = spend === null ? null : fight.callAt(spend + REMOVE_CALL);
   const gains = Object.entries(GAIN_CALLS).map(([name, at]) => [name, fight.callAt(giveExp + at)] as const);
   const [orders, battleNet] = [wordAt(battle, first | 1), fight.pointerAt(first + 2)];
-  if (netMain === null || !inRam(func) || !(func & 1) || gains.some(([, at]) => at === null) || fight.callAt(call + 4) !== giveExp || orders === null || battleNet === null) return null;
+  if (
+    netMain === null ||
+    !inRam(func) ||
+    !(func & 1) ||
+    gains.some(([, at]) => at === null) ||
+    fight.callAt(call + 4) !== giveExp ||
+    orders === null ||
+    battleNet === null
+  )
+    return null;
   if (wildEvent === null || !inRam(wildFunc) || !(wildFunc & 1) || catches.some(([, { to }]) => to === null) || removeItem === null) return null;
   const [versusEvent, allowed, bonus] = [only(map, VERSUS_EVENT), only(fight, BATTLE.expAllowed), only(fight, BATTLE.trainerBonus)];
   const maker = only(fight, BATTLE.foeMaker);
@@ -195,7 +205,13 @@ export function findDuoCode(fixed: Overlay, events: Overlay, battle: Overlay): D
 
 /** Lo que tiene el juego en un sitio que se cambia. Los trozos se solapan: se sabe en cuál está por qué sitio es. */
 export function originalIn(code: DuoCode, fixed: Overlay, events: Overlay, battle: Overlay): (piece: MemoryPiece) => MemoryPiece {
-  const inBattle = [code.giveExp.at, ...Object.values(code.catches).map(({ at }) => at), ...Object.values(code.expChecks), code.foeMaker.at, code.foeMaker.seats];
+  const inBattle = [
+    code.giveExp.at,
+    ...Object.values(code.catches).map(({ at }) => at),
+    ...Object.values(code.expChecks),
+    code.foeMaker.at,
+    code.foeMaker.seats,
+  ];
   return ({ address, bytes }) => {
     const { base, code: raw } = inBattle.includes(address) ? battle : address === code.event.at || address === code.wild.at ? events : fixed;
     return { address, bytes: raw.slice(address - base, address - base + bytes.length) };

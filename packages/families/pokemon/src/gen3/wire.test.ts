@@ -4,7 +4,18 @@ import { partyMon } from '../testing';
 import { fromWire, parseWirePartyMon, parseWirePokemon, toWire, toWirePartyMon } from '../wire';
 import { decodePartyPk3, encodePartyPk3 } from './pk3';
 
-const swampert: PartyMon = partyMon({ generation: 3, pid: 7, species: 260, nickname: 'Ñandú', level: 50, hp: 120, maxHp: 160, item: 376, ability: 67, moves: [{ id: 354, pp: 5 }] });
+const swampert: PartyMon = partyMon({
+  generation: 3,
+  pid: 7,
+  species: 260,
+  nickname: 'Ñandú',
+  level: 50,
+  hp: 120,
+  maxHp: 160,
+  item: 376,
+  ability: 67,
+  moves: [{ id: 354, pp: 5 }],
+});
 const raw = (m: Partial<PartyMon> = {}) => encodePartyPk3({ ...swampert, ...m });
 
 test('un Pokémon de Hoenn completo va y vuelve', () => {

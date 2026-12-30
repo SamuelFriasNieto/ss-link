@@ -21,7 +21,12 @@ export interface AskScript {
 }
 
 /** `close`: dónde está el «cerrar ventana» del guion del juego, con el «esperar botón» justo delante. */
-export function askScript({ ops, battleEnd, beforeBattle }: RematchData, base: number, close: number, { trainer, leader }: { trainer: number; leader: boolean }): AskScript {
+export function askScript(
+  { ops, battleEnd, beforeBattle }: RematchData,
+  base: number,
+  close: number,
+  { trainer, leader }: { trainer: number; leader: boolean },
+): AskScript {
   const V = (n: number) => SPECIAL + n;
   const compare = (variable: number, value: number) => o.add(COMMON.compare, variable, value);
   const waitButton = close - 2;

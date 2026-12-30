@@ -15,7 +15,10 @@ const table: BossData<typeof texts>[] = [
     key: 'gym-a',
     badge: { bit: 0, name: 'rock' },
     tm: { item: 334, flag: 9 },
-    bonus: [{ item: 1, quantity: 2, name: 'ball' }, { item: 5, name: 'key' }],
+    bonus: [
+      { item: 1, quantity: 2, name: 'ball' },
+      { item: 5, name: 'key' },
+    ],
     steps: [{ unless: { flag: 1 }, items: [{ item: 5, name: 'key' }] }],
     editions: { hg: { items: [{ item: 6, name: 'wing' }] } },
     exit: { map: 3, place: 'gym', leader: 4, set: [8] },
@@ -32,7 +35,10 @@ test('pone a cada jefe su nombre y el de lo que da, y deja lo demás como está'
       name: 'Ana',
       badge: { bit: 0, name: 'Rock Badge' },
       tm: { item: 334, flag: 9, name: 'TM07' },
-      bonus: [{ item: 1, quantity: 2, name: 'a Ball' }, { item: 5, name: 'the Key' }],
+      bonus: [
+        { item: 1, quantity: 2, name: 'a Ball' },
+        { item: 5, name: 'the Key' },
+      ],
       steps: [{ unless: { flag: 1 }, items: [{ item: 5, name: 'the Key' }] }],
       editions: { hg: { items: [{ item: 6, name: 'the Wing' }] } },
       exit: { map: 3, place: 'the Gym', leader: 4, set: [8] },

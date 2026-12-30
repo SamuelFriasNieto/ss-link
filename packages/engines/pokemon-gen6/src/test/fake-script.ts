@@ -38,7 +38,15 @@ function compress(cells: readonly number[]): number[] {
 }
 
 /** `scripts`: qué función corre cada guion. `data`: las celdas de detrás del código. */
-export function scriptFile({ functions = {}, scripts = {}, data = [] }: { functions?: Record<string, readonly Step[]>; scripts?: Record<number, string>; data?: readonly number[] }): Uint8Array {
+export function scriptFile({
+  functions = {},
+  scripts = {},
+  data = [],
+}: {
+  functions?: Record<string, readonly Step[]>;
+  scripts?: Record<number, string>;
+  data?: readonly number[];
+}): Uint8Array {
   const natives: number[] = [];
   const code: number[] = [0xd2];
   const starts: Record<string, number> = {};

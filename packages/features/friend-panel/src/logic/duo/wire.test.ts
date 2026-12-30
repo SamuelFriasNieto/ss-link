@@ -7,7 +7,10 @@ const eco = { story: 'hgss', name: 'Eco', trainerId: 7 };
 describe('los mensajes de la pareja (ADR 0031)', () => {
   test.each([
     ['el estado, con partida, pareja y jefes', { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52] }],
-    ['el estado con lo que hay guardado', { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52], saved: { beaten: ['gym-falkner'], trainers: [8] } }],
+    [
+      'el estado con lo que hay guardado',
+      { v: DUO_VERSION, t: 'state', run: lira, partner: eco, beaten: ['gym-falkner'], trainers: [8, 52], saved: { beaten: ['gym-falkner'], trainers: [8] } },
+    ],
     ['el estado sin partida ni pareja', { v: DUO_VERSION, t: 'state', run: null, partner: null, beaten: [], trainers: [] }],
     ['pedir', { v: DUO_VERSION, t: 'ask' }],
     ['retirar la petición', { v: DUO_VERSION, t: 'cancel' }],
@@ -40,7 +43,10 @@ describe('los mensajes de la pareja (ADR 0031)', () => {
     ['un estado con una pareja que no cuadra', { v: DUO_VERSION, t: 'state', run: lira, partner: { name: 'x' }, beaten: [] }],
     ['un estado con jefes que no cuadran', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: ['Pegaso!'] }],
     ['un estado con entrenadores que no cuadran', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: ['Joey'] }],
-    ['un estado con algo guardado que no cuadra', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: ['Pegaso!'], trainers: [] } }],
+    [
+      'un estado con algo guardado que no cuadra',
+      { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: ['Pegaso!'], trainers: [] } },
+    ],
     ['un estado con lo guardado a medias', { v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: [], trainers: [], saved: { beaten: [] } }],
     ['un estado sin jefes', { v: DUO_VERSION, t: 'state', run: lira, partner: null }],
     ['una respuesta sin decir sí o no', { v: DUO_VERSION, t: 'answer', taken: false }],
@@ -60,7 +66,18 @@ describe('los mensajes de los combates (ADR 0057)', () => {
     { v: 1, t: 'answer', battle: 'ab12', yes: true },
     { v: 1, t: 'here', battle: 'ab12' },
     { v: 1, t: 'over', battle: 'ab12' },
-    { v: 1, t: 'data', battle: 'ab12', n: 3, ack: 2, p: [[0, 23, 'AQID'], [1, 17, 'Mg=='], [0, 22, '']] },
+    {
+      v: 1,
+      t: 'data',
+      battle: 'ab12',
+      n: 3,
+      ack: 2,
+      p: [
+        [0, 23, 'AQID'],
+        [1, 17, 'Mg=='],
+        [0, 22, ''],
+      ],
+    },
   ];
 
   test.each(ok)('$t se entiende, y solo con sus campos', (msg) => {
@@ -104,7 +121,14 @@ describe('salvajes en pareja (ADR 0050)', () => {
   const WILD = { species: [19, 16], transition: 0, music: 1116 };
   test('«puedo unirme a unos salvajes» y la invitación de unos salvajes, sin entrenadores', () => {
     expect(parseBattleMsg({ v: 1, t: 'ready', able: true, battle: null, wild: true })).toEqual({ v: 1, t: 'ready', able: true, battle: null, wild: true });
-    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD })).toEqual({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD });
+    expect(parseBattleMsg({ v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: WILD })).toEqual({
+      v: 1,
+      t: 'invite',
+      battle: 'ab',
+      trainers: [],
+      names: [],
+      wild: WILD,
+    });
   });
 
   test.each([
@@ -132,7 +156,10 @@ describe('la entrada y la música de un combate con entrenadores', () => {
     ['con la música fuera de rango', { ...invite, intro: { transition: 9, music: 0x10000 } }],
     ['con la entrada negativa', { ...invite, intro: { transition: -1, music: 1 } }],
     ['sin la música', { ...invite, intro: { transition: 9 } }],
-    ['con unos salvajes, que ya llevan las suyas', { ...invite, trainers: [], wild: { species: [19], transition: 0, music: 1 }, intro: { transition: 9, music: 1 } }],
+    [
+      'con unos salvajes, que ya llevan las suyas',
+      { ...invite, trainers: [], wild: { species: [19], transition: 0, music: 1 }, intro: { transition: 9, music: 1 } },
+    ],
   ])('una invitación %s se descarta entera', (_what, msg) => {
     expect(parseBattleMsg(msg)).toBeNull();
   });
@@ -156,7 +183,10 @@ describe('los dos ante el mismo rival (ADR 0057)', () => {
     ['un rival que no es texto', { ...invite, seat: 7 }],
     ['un «superado» que no es sí o no', { ...invite, seat: 'league-will', cleared: 'sí' }],
     ['un «superado» sin rival', { ...invite, cleared: true }],
-    ['unos salvajes con rival', { v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: { species: [19], transition: 0, music: 1 }, seat: 'league-will' }],
+    [
+      'unos salvajes con rival',
+      { v: 1, t: 'invite', battle: 'ab', trainers: [], names: [], wild: { species: [19], transition: 0, music: 1 }, seat: 'league-will' },
+    ],
   ])('%s se descarta entero', (_what, msg) => {
     expect(parseBattleMsg(msg)).toBeNull();
   });

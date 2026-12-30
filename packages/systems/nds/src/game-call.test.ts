@@ -31,7 +31,19 @@ function world() {
   const step = () => {
     const regs = new Uint32Array(16);
     [regs[0], regs[1], regs[13]] = [TASK, WORK, BASE + 0xff00];
-    runThumb({ r: regs, load16: (a) => view.getUint16(a - BASE, true), load32: r, store32: w, calls: new Map([[CREATE, () => CHARACTER], [ORIGINAL - 1, () => {}]]) }, r(TASK + 20));
+    runThumb(
+      {
+        r: regs,
+        load16: (a) => view.getUint16(a - BASE, true),
+        load32: r,
+        store32: w,
+        calls: new Map([
+          [CREATE, () => CHARACTER],
+          [ORIGINAL - 1, () => {}],
+        ]),
+      },
+      r(TASK + 20),
+    );
   };
   return { r, w, memory, step };
 }

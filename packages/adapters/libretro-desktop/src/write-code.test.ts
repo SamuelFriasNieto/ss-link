@@ -46,7 +46,10 @@ describe.skipIf(!existsSync(DLL))('writeCode con el núcleo real', () => {
 
   test('o se escribe todo o nada: si un trozo no cabe, el juego sigue igual', () => {
     const before = emu.read('main', { address: MAIN.base, length: 16 })!.raw;
-    const pieces = [{ address: MAIN.base, bytes: marks(3) }, { address: 0x023ffffe, bytes: marks(3) }];
+    const pieces = [
+      { address: MAIN.base, bytes: marks(3) },
+      { address: 0x023ffffe, bytes: marks(3) },
+    ];
     expect(emu.writeCode('main', pieces)).toBe(false);
     expect(emu.read('main', { address: MAIN.base, length: 16 })!.raw).toEqual(before);
   });

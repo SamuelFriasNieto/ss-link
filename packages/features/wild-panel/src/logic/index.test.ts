@@ -1,4 +1,14 @@
-import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type SessionContext, type UiBridge, type Unavailable } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EventBus,
+  PortRegistry,
+  UI_BRIDGE,
+  unavailable,
+  type CoreEvents,
+  type SessionContext,
+  type UiBridge,
+  type Unavailable,
+} from '@ss-link/core';
 import { GAME_TEXT, POKEDEX, POSITION, WILD_ENCOUNTERS, type WildArea, type WildExtra, type WildHere } from '@ss-link/family-pokemon';
 import { describe, expect, test } from 'vitest';
 import type { WildPanelMessage } from '../messages';
@@ -6,10 +16,22 @@ import { wildPanelLogic } from './index';
 
 const ROUTE_29: WildHere = { period: 'day', groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 100, items: [] }] }] };
 
-function setup({ place = true, pokedex, all, extras }: { extras?: readonly WildExtra[]; all?: () => Promise<WildArea[] | null>; place?: boolean; pokedex?: { caught: number[]; seen: number[] } | 'unavailable' } = {}) {
+function setup({
+  place = true,
+  pokedex,
+  all,
+  extras,
+}: {
+  extras?: readonly WildExtra[];
+  all?: () => Promise<WildArea[] | null>;
+  place?: boolean;
+  pokedex?: { caught: number[]; seen: number[] } | 'unavailable';
+} = {}) {
   const posted: WildPanelMessage[] = [];
   const listeners: ((m: WildPanelMessage) => void)[] = [];
-  const bridge: UiBridge = { channel: <M>() => ({ post: (m: M) => void posted.push(m as WildPanelMessage), on: (cb) => (listeners.push(cb as never), { dispose() {} }) }) };
+  const bridge: UiBridge = {
+    channel: <M>() => ({ post: (m: M) => void posted.push(m as WildPanelMessage), on: (cb) => (listeners.push(cb as never), { dispose() {} }) }),
+  };
   const ports = new PortRegistry();
   ports.set(UI_BRIDGE, bridge);
   const events = new EventBus<CoreEvents>();
@@ -21,7 +43,15 @@ function setup({ place = true, pokedex, all, extras }: { extras?: readonly WildE
   const dex = typeof pokedex === 'object' ? { ...pokedex } : null;
   if (pokedex === 'unavailable') capabilities.provide(POKEDEX, { caught: () => unavailable('sin partida'), seen: () => unavailable('sin partida') }, 'engine');
   else if (dex) capabilities.provide(POKEDEX, { caught: () => new Set(dex.caught), seen: () => new Set(dex.seen) }, 'engine');
-  const ctx: SessionContext = { locale: 'es', rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = {
+    locale: 'es',
+    rom: { sha1: 'x', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' },
+    match: null,
+    capabilities,
+    ports,
+    events,
+    memory: () => null,
+  };
   const active = wildPanelLogic.activate(ctx);
   const frames = async (n: number) => {
     for (let i = 0; i < n; i++) events.emit('frame', i + 1);
@@ -123,7 +153,15 @@ describe('el buscador', () => {
     const { ask, posted } = setup({ all: async () => AREAS });
     expect(areasOf(posted)).toEqual([]);
     await ask({ t: 'areas' });
-    expect(areasOf(posted)).toEqual([{ t: 'areas', areas: [{ place: 'Ruta 29', groups: AREAS[0].groups }, { place: null, groups: AREAS[1].groups }] }]);
+    expect(areasOf(posted)).toEqual([
+      {
+        t: 'areas',
+        areas: [
+          { place: 'Ruta 29', groups: AREAS[0].groups },
+          { place: null, groups: AREAS[1].groups },
+        ],
+      },
+    ]);
   });
 
   test('sin poder leerlos, o sin que el motor sepa, null', async () => {

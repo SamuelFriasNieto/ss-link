@@ -36,7 +36,11 @@ export function parseEvents(file: Uint8Array): MapEvents | null {
     }),
     people: Array.from({ length: people }, (_, i) => {
       const at = second + i * PERSON.size;
-      return { script: u16(at + PERSON.script), flag: u16(at + PERSON.flag), at: u16(at + PERSON.rail) ? null : { x: u16(at + PERSON.x), y: u16(at + PERSON.z) } };
+      return {
+        script: u16(at + PERSON.script),
+        flag: u16(at + PERSON.flag),
+        at: u16(at + PERSON.rail) ? null : { x: u16(at + PERSON.x), y: u16(at + PERSON.z) },
+      };
     }),
   };
 }
