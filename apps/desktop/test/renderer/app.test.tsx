@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SslinkApi } from '../../src/preload/preload';
 import { App } from '../../src/renderer/App';
+import { NARROW, SHORT } from '../../src/renderer/media';
 import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
 
 let crashed: (code: number) => void = () => {};
@@ -526,6 +527,29 @@ test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que
   expect(JSON.parse(window.localStorage.getItem('sslink.player')!).column).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar la columna' }));
   expect(side.classList.contains('collapsed')).toBe(false);
+});
+
+describe.each([
+  ['estrecha: un móvil en vertical', NARROW, 'narrow'],
+  ['baja: un móvil en horizontal', SHORT, 'short no-column'],
+])('una ventana %s', (_, mine, layout) => {
+  beforeEach(() => void vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === mine, addEventListener() {}, removeEventListener() {} })));
+
+  test('la columna no le quita sitio al juego: se abre encima con su icono, que también la cierra', async () => {
+    render(<App />);
+    await screen.findByText(/Servidor de salas sin configurar/);
+    engineArrives().engine(sessionOf());
+    const side = document.querySelector('#side') as HTMLElement;
+    expect(document.querySelector('main')!.className).toBe(layout);
+    expect(side.className).toBe('collapsed');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar la columna' }));
+    expect(side.className).toBe('sheet');
+    expect(document.querySelector('main')!.className).toBe(layout);
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la columna' }));
+    expect(side.className).toBe('collapsed');
+    // Es de este momento: lo elegido para una ventana grande no cambia.
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!).column).toBe(true);
+  });
 });
 
 test('sin amigos en el mapa disponibles, ni lienzo encima del juego ni emotes', async () => {

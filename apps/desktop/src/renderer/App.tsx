@@ -39,7 +39,9 @@ import { romError } from './rom-error';
 import { Selector } from './Selector';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
+import { FINGERS, NARROW, SHORT, useMedia } from './media';
 import { ThemeTab } from './ThemeTab';
+import { TouchPadSetting } from './TouchPad';
 import { times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
 
@@ -103,6 +105,14 @@ export function App() {
   const playing = useRef<string | null>(null);
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
   const { notices, notify, clear: clearNotices } = useNotices();
+  const fingers = useMedia(FINGERS);
+  const touchPad = settings.touchPad === 'on' || (settings.touchPad === 'auto' && fingers);
+  const narrow = useMedia(NARROW);
+  const short = useMedia(SHORT);
+  /** En una ventana pequeña la columna no cabe junto al juego: se abre encima, y solo cuando se pide. */
+  const small = narrow || short;
+  const [sheet, setSheet] = useState(false);
+  const column = small ? sheet : settings.column;
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
   // Teclado y mando: qué hace cada tecla y cada botón (se recuerda). Se cambia en la ventana Ajustes.
@@ -436,7 +446,7 @@ export function App() {
           {error}
         </p>
       )}
-      <main inert={modal} className={home ? 'home' : settings.column ? undefined : 'no-column'}>
+      <main inert={modal} className={home ? 'home' : narrow ? 'narrow' : short ? 'short no-column' : column ? undefined : 'no-column'}>
         {home ? <Selector locale={locale} api={window.sslink.library} play={load} /> : (
           <GameView
             screens={session?.screens ?? []}
@@ -448,6 +458,7 @@ export function App() {
             filter={settings.filter}
             notices={notices}
             error={error}
+            touchPad={touchPad ? { locale, withoutXY: !!session?.withoutXY, onButtons: (buttons) => inputNow.current?.setTouchButtons(buttons) } : null}
             box={game}
             canvases={canvases}
             filtered={filtered}
@@ -459,8 +470,9 @@ export function App() {
           game={session && { label: gameLabel!, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound, clockSetInGame: session.clockSetInGame }}
           home={home && (room?.client ? <HomeRoom locale={locale} room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
-          settings={settings}
-          onChange={change}
+          settings={{ ...settings, column }}
+          columnOver={small}
+          onChange={(patch) => (small && patch.column !== undefined ? setSheet(patch.column) : change(patch))}
           realSpeed={realSpeed}
           twoScreens={session?.screens.length !== 1}
           onFullscreen={() => void game.current?.requestFullscreen()}
@@ -470,7 +482,7 @@ export function App() {
           onSettings={() => setSettingsOpen(true)}
         />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
-        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : settings.column ? undefined : 'collapsed'}>
+        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : !column ? 'collapsed' : small ? 'sheet' : undefined}>
           {warnings.length > 0 && (
             <section className="game-warning">
               {warnings.map((w) => (
@@ -563,7 +575,7 @@ export function App() {
                   <LanguageTab language={language} playing={session && session.locale} onPick={(choice) => void window.sslink.setLanguage(choice).then(setLanguage, (err) => setError(romError(err)))} />
                   <h3>{t.look.theme}</h3>
                   <ThemeTab locale={locale} theme={settings.theme} onPick={(theme) => change({ theme })} />
-                  <LayoutTab locale={locale} settings={settings} onChange={change} />
+                  <LayoutTab locale={locale} settings={settings} columnOver={small} onChange={change} />
                 </>
               ),
             },
@@ -572,18 +584,21 @@ export function App() {
               id: 'controls',
               label: t.settings.tabs.controls,
               content: (
-                <ControlsTab
-                  locale={locale}
-                  controls={controls}
-                  onChange={setControls}
-                  padName={padName}
-                  stick={!!session?.stick}
-                  useless={[...(session?.withoutXY ? (['x', 'y'] as const) : []), ...(session?.screens.length === 1 ? (['swap'] as const) : [])]}
-                  onPadPress={(cb) => {
-                    padPress.current.add(cb);
-                    return { dispose: () => padPress.current.delete(cb) };
-                  }}
-                />
+                <>
+                  <TouchPadSetting locale={locale} mode={settings.touchPad} onPick={(mode) => change({ touchPad: mode })} />
+                  <ControlsTab
+                    locale={locale}
+                    controls={controls}
+                    onChange={setControls}
+                    padName={padName}
+                    stick={!!session?.stick}
+                    useless={[...(session?.withoutXY ? (['x', 'y'] as const) : []), ...(session?.screens.length === 1 ? (['swap'] as const) : [])]}
+                    onPadPress={(cb) => {
+                      padPress.current.add(cb);
+                      return { dispose: () => padPress.current.delete(cb) };
+                    }}
+                  />
+                </>
               ),
             },
             {

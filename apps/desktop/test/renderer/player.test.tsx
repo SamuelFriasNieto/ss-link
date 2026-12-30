@@ -238,9 +238,9 @@ describe('pantallas', () => {
     const e = await playing();
     const [top, touch] = canvases();
     for (const c of [top, touch]) c.getBoundingClientRect = () => ({ left: 0, top: 0, width: 256, height: 192 }) as DOMRect;
-    fireEvent.mouseDown(top, { clientX: 10, clientY: 10, button: 0 });
+    fireEvent.pointerDown(top, { clientX: 10, clientY: 10, button: 0 });
     expect(e.sent('input')).toEqual([]);
-    fireEvent.mouseDown(touch, { clientX: 0, clientY: 0, button: 0 });
+    fireEvent.pointerDown(touch, { clientX: 0, clientY: 0, button: 0 });
     expect(e.sent('input').at(-1)).toMatchObject({ state: { pointer: { y: 0, pressed: true } } });
   });
 
@@ -868,5 +868,45 @@ describe('filtro de imagen', () => {
     ]);
     expect(browser.painted.map((p) => p.canvas)).toEqual(plain());
     expect(e.sent('frame-ack')).toHaveLength(1);
+  });
+});
+
+describe('botones en pantalla', () => {
+  /** Si se toca la pantalla con el dedo (`pointer: coarse`). */
+  const fingers = (coarse: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({ matches: coarse && query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }));
+  const pad = () => screen.queryByRole('group', { name: 'Botones en pantalla' });
+
+  test('salen solos donde se toca con el dedo, y no con ratón', async () => {
+    fingers(true);
+    await playing();
+    expect(pad()).not.toBeNull();
+    cleanup();
+    fingers(false);
+    await playing();
+    expect(pad()).toBeNull();
+  });
+
+  test('llegan al juego, y las pantallas les dejan sitio', async () => {
+    fingers(true);
+    const e = await playing();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'A' }), { pointerId: 1 });
+    expect(e.sent('input').at(-1)).toMatchObject({ state: { buttons: 1 << 8 } });
+    // El hueco es de 1000×768: media botonera a cada lado, y el juego entero en medio.
+    expect(box(canvases()[0])).toEqual(['244px', '0px', '512px', '384px']);
+    expect(pad()!.className).toContain('sides');
+  });
+
+  test('se pueden quitar, o poner también con ratón, y se recuerda', async () => {
+    fingers(true);
+    await playing();
+    fireEvent.click(screen.getByLabelText('Opciones'));
+    fireEvent.click(screen.getByRole('button', { name: /Ajustes/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Controles' }));
+    const setting = screen.getByLabelText('Botones en pantalla', { selector: 'select' });
+    fireEvent.change(setting, { target: { value: 'off' } });
+    expect(document.querySelector('.touch-pad')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!)).toMatchObject({ touchPad: 'off' });
+    fireEvent.change(setting, { target: { value: 'on' } });
+    expect(document.querySelector('.touch-pad')).not.toBeNull();
   });
 });
