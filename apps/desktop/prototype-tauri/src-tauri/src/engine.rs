@@ -174,6 +174,7 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
     n.set("list", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::read_dir(p).map(|all| all.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()))))?;
     n.set("setModified", Func::from(|ctx: Ctx<'js>, p: String, ms: f64| fail(&ctx, std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(UNIX_EPOCH + Duration::from_secs_f64(ms / 1000.0))))))?;
+    n.set("cwd", Func::from(|| std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned()))?;
     n.set("tmp", Func::from(|| std::env::temp_dir().to_string_lossy().into_owned()))?;
     n.set("probe", std::env::var_os("SS_PROBE").is_some())?;
     n.set("unload", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.unload())))?;
@@ -276,6 +277,7 @@ pub struct Start {
 
 pub struct Engine { pub hello: String, pub inbox: Inbox, thread: std::thread::JoinHandle<()> }
 impl Engine {
+    #[allow(dead_code)] // solo lo mira main.rs
     pub fn ended(&self) -> bool { self.thread.is_finished() }
     /// Guarda la partida y espera a que acabe.
     pub fn stop(self) {

@@ -19,7 +19,8 @@ import './globals';
 import { FsStorage } from '../../../../packages/adapters/storage-fs/src/index';
 import { romFile } from '../../src/engine/rom-file';
 import { seal, unseal } from '../../../../packages/adapters/libretro-desktop/src/state-seal';
-Object.assign(globalThis, { FsStorage, romFile, seal, unseal });`;
+import { resolve } from './node';
+Object.assign(globalThis, { FsStorage, romFile, seal, unseal, resolve });`;
 
 let dir = '';
 let now = 0;
@@ -29,6 +30,7 @@ interface World {
   romFile: typeof romFile;
   seal: typeof seal;
   unseal: typeof unseal;
+  resolve(...parts: string[]): string;
   setTimeout(cb: () => void, ms: number): number;
   setInterval(cb: () => void, ms: number): number;
   clearTimeout(id: number): void;
@@ -45,6 +47,7 @@ beforeAll(async () => {
   const native = {
     log() {},
     now: () => now,
+    cwd: () => 'C:\\juegos',
     origin: () => 0,
     utf8: (s: string) => new Uint8Array(Buffer.from(s)),
     text: (b: Uint8Array) => Buffer.from(b).toString(),
@@ -119,6 +122,12 @@ test('el motor entero, con todos los plugins, arranca sin nada de Node', { timeo
   runInContext(outputFiles[0].text, context);
   expect(['__open', '__message', '__timers', '__done'].filter((name) => typeof context[name] !== 'function')).toEqual([]);
   expect(said).toEqual([]);
+});
+
+test('una ruta suelta es de la carpeta desde la que se ha abierto la app, como en Node', () => {
+  expect(world.resolve('datos/..', 'b.nds')).toBe('C:/juegos/b.nds');
+  expect(world.resolve('D:\\otra', './b.nds')).toBe('D:/otra/b.nds');
+  expect(world.resolve('/data/user', 'roms')).toBe('/data/user/roms');
 });
 
 describe('los temporizadores', () => {

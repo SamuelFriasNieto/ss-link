@@ -48,6 +48,7 @@ export interface Native {
   list(path: string): string[];
   setModified(path: string, milliseconds: number): void;
   tmp(): string;
+  cwd(): string;
   /** Segundos que se restan a la hora universal en la hora que lee el núcleo; null: la del equipo. */
   setZone(secondsWest: number | null): void;
   /** Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos. Se leen por su número. */

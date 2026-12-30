@@ -31,7 +31,9 @@ fn main() {
             let _ = std::io::stdin().read_to_end(&mut vec![]);
             inbox.stop();
         });
-        return main.join();
+        main.join();
+        shell::saved(shell::PATIENCE);
+        return;
     }
     let engine = engine::start(var("SS_ROM"), var("SS_DATA"), var("SS_CORES"), true);
     println!("{}", engine.hello);

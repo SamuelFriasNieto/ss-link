@@ -26,7 +26,11 @@ class GamesActivity : AppCompatActivity() {
     private var copying = false
 
     private val addGame = registerForActivityResult(OpenDocument()) { uri ->
-        copy(uri, ".nds", "no es un juego de DS (.nds)") { from, name -> GameFiles.put(contentResolver.openInputStream(from)!!, files.rom(name)) }
+        copy(uri, ".nds", "no es un juego de DS (.nds)") { from, name ->
+            // La partida va con el nombre: otro archivo en su lugar podría ser otro juego, y la app no lo abriría.
+            check(!files.rom(name).exists()) { "ya tienes un juego que se llama así. Cámbiale el nombre al archivo" }
+            GameFiles.put(contentResolver.openInputStream(from)!!, files.rom(name))
+        }
     }
     private val putSave = registerForActivityResult(OpenDocument()) { uri ->
         val save = files.save(chosen ?: return@registerForActivityResult)

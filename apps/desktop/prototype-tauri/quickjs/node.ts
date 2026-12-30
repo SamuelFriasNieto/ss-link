@@ -31,7 +31,9 @@ export const parse = (p: string) => ({ dir: dirname(p), base: basename(p), ext: 
 export const win32 = { join: (...p: string[]) => join(...p).replaceAll('/', '\\'), dirname: (p: string) => p.replace(/[\\/][^\\/]*$/, ''), basename };
 export const resolve = (...p: string[]) => {
   const out: string[] = [];
-  const full = ['C:/', ...p].reduce((a, b) => (/^([a-z]:)?[\\/]/i.test(b) ? b : `${a}/${b}`));
+  const whole = (s: string) => /^([a-z]:)?[\\/]/i.test(s);
+  let full = p.reduce((a, b) => (whole(b) || !a ? b : `${a}/${b}`), '');
+  if (!whole(full)) full = `${native.cwd()}/${full}`;
   for (const s of clean(full).split('/'))
     if (s === '..') out.pop();
     else if (s !== '.') out.push(s);

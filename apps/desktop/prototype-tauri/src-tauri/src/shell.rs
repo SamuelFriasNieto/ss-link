@@ -5,13 +5,14 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
-/// El proceso del motor tiene este tiempo para arrancar y, cuando ya se le ha dicho que pare, para salir.
-const PATIENCE: Duration = Duration::from_secs(10);
+/// Un motor tiene este tiempo para arrancar y, cuando ya se le ha dicho que pare, para guardar y salir.
+pub const PATIENCE: Duration = Duration::from_secs(10);
 /// Se le pasa al proceso del motor: el puerto y la clave de quien lo ha abierto.
 const PARENT: &str = "SS_PARENT";
 
@@ -27,7 +28,7 @@ pub fn start(config: Value, window: impl Fn(&str, &Value, &Inbox) + Send + 'stat
         match m["do"].as_str().unwrap_or("") {
             "fork" => { games.lock().unwrap().insert(id, fork(id, me.clone())); }
             "tell" => if let Some(game) = games.lock().unwrap().get(&id) { let _ = game.send(m["m"].to_string()); },
-            // Sin nadie al otro lado, el motor guarda y sale.
+            // Sin nadie al otro lado, el motor guarda y sale. Si no sale a tiempo, su proceso se mata (`leaves`).
             "kill" => { games.lock().unwrap().remove(&id); }
             "fetch" => fetch(m, me.clone()),
             "open" if cfg!(not(target_os = "android")) => open(m["url"].as_str().unwrap_or("")),
@@ -40,13 +41,44 @@ pub fn start(config: Value, window: impl Fn(&str, &Value, &Inbox) + Send + 'stat
     engine
 }
 
+/// Los motores que hay dentro de este proceso.
+static HERE: AtomicUsize = AtomicUsize::new(0);
+struct Here;
+impl Here {
+    fn new() -> Here { HERE.fetch_add(1, SeqCst); Here }
+}
+impl Drop for Here {
+    fn drop(&mut self) { HERE.fetch_sub(1, SeqCst); }
+}
+/// Antes de acabar este proceso: espera a que los motores que lleva dentro guarden. False si alguno no ha acabado a tiempo.
+pub fn saved(limit: Duration) -> bool {
+    let from = Instant::now();
+    while HERE.load(SeqCst) > 0 {
+        if from.elapsed() > limit { return false }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    true
+}
+/// Espera a que un motor salga. Pasado `limit` lo mata: colgado, se quedaría para siempre.
+fn leaves(child: &Mutex<Child>, limit: Duration) -> std::io::Result<i32> {
+    let from = Instant::now();
+    loop {
+        let mut child = child.lock().unwrap();
+        if let Some(status) = child.try_wait()? { return Ok(status.code().unwrap_or(-1)) }
+        if from.elapsed() > limit { child.kill()? }
+        drop(child);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// Un motor nuevo. Lo que se mande por el canal le llega cuando esté listo; al soltarlo, el motor guarda y acaba.
 fn fork(id: u64, me: Inbox) -> Sender<String> {
     let (to, orders) = channel();
+    // En Android ya hay un proceso por juego: el de la ventana.
+    let here = (cfg!(target_os = "android") || std::env::var("SS_ENGINE").as_deref() == Ok("here")).then(Here::new);
     std::thread::spawn(move || {
-        // En Android ya hay un proceso por juego: el de la ventana.
-        let here = cfg!(target_os = "android") || std::env::var("SS_ENGINE").as_deref() == Ok("here");
-        let code = if here { inside(id, &me, orders) } else { apart(id, &me, orders).unwrap_or_else(|e| { eprintln!("el proceso del motor: {e}"); 1 }) };
+        let code = if here.is_some() { inside(id, &me, orders) } else { apart(id, &me, orders).unwrap_or_else(|e| { eprintln!("el proceso del motor: {e}"); 1 }) };
+        drop(here);
         me.tell(json!({ "t": "exit", "id": id, "code": code }).to_string());
     });
     to
@@ -96,18 +128,16 @@ fn apart(id: u64, me: &Inbox, orders: Receiver<String>) -> std::io::Result<i32> 
     let hello = lines.next().ok_or_else(|| std::io::Error::other("no ha dicho su puerto"))??;
     me.tell(format!(r#"{{"t":"hello","id":{id},"hello":{hello}}}"#));
     to.set_read_timeout(None)?;
+    let child = Arc::new(Mutex::new(child));
+    let told = child.clone();
     std::thread::spawn(move || {
         for order in orders { if writeln!(to, "{order}").is_err() { return } }
         let _ = to.shutdown(std::net::Shutdown::Write);
+        let _ = leaves(&told, PATIENCE);
     });
     for m in lines.map_while(Result::ok) { me.tell(format!(r#"{{"t":"child","id":{id},"m":{m}}}"#)) }
     // Ha cerrado: o ha acabado o se ha caído.
-    let gone = Instant::now();
-    loop {
-        if let Some(status) = child.try_wait()? { return Ok(status.code().unwrap_or(-1)) }
-        if gone.elapsed() > PATIENCE { child.kill()? }
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    leaves(&child, PATIENCE)
 }
 
 /// El proceso de un motor (--engine): hace lo que diga quien lo ha abierto y, si se va, guarda y sale. False si nadie lo ha abierto.
@@ -159,3 +189,29 @@ fn download(m: &Value) -> Result<(u16, Vec<u8>), Box<dyn std::error::Error>> {
 }
 #[cfg(not(all(feature = "window", not(target_os = "android"))))]
 fn download(_: &Value) -> Result<(u16, Vec<u8>), &'static str> { Err("aquí no se descarga nada") }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_un_motor_colgado_no_se_le_espera_para_siempre() {
+        let mut hung = if cfg!(windows) { let mut c = Command::new("ping"); c.args(["-n", "30", "127.0.0.1"]); c } else { let mut c = Command::new("sleep"); c.arg("30"); c };
+        let child = Mutex::new(hung.stdout(Stdio::null()).spawn().unwrap());
+        let from = Instant::now();
+        assert_ne!(leaves(&child, Duration::from_millis(50)).unwrap(), 0);
+        assert!(from.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn antes_de_acabar_se_espera_a_los_motores_de_este_proceso() {
+        let engine = Here::new();
+        let from = Instant::now();
+        std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(80)); drop(engine) });
+        assert!(saved(PATIENCE));
+        assert!(from.elapsed() >= Duration::from_millis(80));
+
+        let _hung = Here::new();
+        assert!(!saved(Duration::from_millis(20)), "a uno colgado, tampoco para siempre");
+    }
+}
