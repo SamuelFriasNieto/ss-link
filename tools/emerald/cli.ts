@@ -2,7 +2,7 @@
 // equipo y la Pokédex (que esté Torchic) y la posición, contra la memoria del juego y sin saltos en ningún fotograma. También,
 // que los datos con los que se confirma una ROM modificada (`usedAt`) son los de esta. Por el camino deja
 // tres partidas de prueba: `inicial.sav` (recién elegido el inicial), `hierba.sav` y `entrenador.sav` (sin que la haya visto).
-// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`), las ayudas (`care.ts`) y la historia (`story.ts`), y con la primera, los amigos en el mapa
+// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`), las ayudas (`care.ts`) la historia (`story.ts`) y la revancha (`rematch.ts`), y con la primera, los amigos en el mapa
 // (`../overworld/gba.ts`).
 // Uso (desde la raíz): pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida>
 // Las capturas `ficha-*.png` son para comparar a ojo lo que se imprime con lo que enseña el juego.
@@ -17,6 +17,7 @@ import { checkCare } from './care';
 import { check, openGame, ready } from './game';
 import { checkItems } from './items';
 import { Player } from './player';
+import { checkRematch } from './rematch';
 import { checkIcons, checkRom } from './rom';
 import { checkStory } from './story';
 import { checkText } from './text';
@@ -131,6 +132,7 @@ async function main() {
     overworldGba(romPath, join(outDir, 'inicial.sav'), outDir),
   ]);
   check('los amigos en el mapa', onMap);
+  await checkRematch(romPath, outDir);
   console.log(`fotogramas: ${read.total} · sin posición, antes de empezar: ${read.none}`);
 }
 

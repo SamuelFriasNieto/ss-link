@@ -2,16 +2,30 @@
 // habla con uno, espera la pregunta y la contesta. Nunca escribe en el .sav, pero dale una copia.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ganar,perder,…] [--lideres todos|261,318] [--capturas <carpeta>]
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
-// un combate con cada uno de esos líderes, por su número de entrenador.
+// un combate con cada uno de esos líderes, por su número de entrenador. Con Esmeralda, los casos son los de `../emerald/rematch.ts`.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, type CoreEvents, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame, romBytes } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  type CoreEvents,
+  EventBus,
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  ROM,
+  type VideoFrame,
+  romBytes,
+  systemFor,
+} from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PARTY, REMATCH, type RematchAsk } from '@ss-link/family-pokemon';
+import { gbaSystem } from '@ss-link/system-gba';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { battleButton } from '../battle/field';
+import { EMERALD_CASES, rematchOfEmerald } from '../emerald/rematch';
 import { testing } from '../engines';
 import { exitCode, required } from '../game';
 import { png } from '../headless/png';
@@ -28,10 +42,12 @@ const option = (name: string) => {
   return at >= 0 ? args.splice(at, 2)[1] : undefined;
 };
 const wantedLeaders = option('--lideres');
-const cases = option('--casos')?.split(',') ?? (wantedLeaders ? [] : CASES);
+const givenCases = option('--casos')?.split(',');
 const shotsDir = option('--capturas');
 const [romPath, savPath] = args.map((a) => resolve(from, a));
-if (!savPath || cases.some((c) => !CASES.includes(c))) {
+const emerald = romPath !== undefined && systemFor(romPath, plugins) === gbaSystem;
+const cases = givenCases ?? (wantedLeaders ? [] : emerald ? [...EMERALD_CASES] : CASES);
+if (!savPath || (!emerald && cases.some((c) => !CASES.includes(c)))) {
   console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
   process.exit(1);
 }
@@ -46,6 +62,11 @@ const check = (ok: boolean, what: string) => {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 async function main() {
+  if (emerald) {
+    const good = await rematchOfEmerald(romPath, savPath, cases, wantedLeaders ?? null, shotsDir ? resolve(from, shotsDir) : null);
+    console.log(good ? 'todo bien' : 'hay comprobaciones mal');
+    return good ? 0 : 1;
+  }
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');

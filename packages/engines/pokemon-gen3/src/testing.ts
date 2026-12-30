@@ -127,3 +127,4 @@ export const emeraldWild = {
 
 export { compareEmeraldSaves } from './testing/save-diff';
 export { bossesEmerald, type Moment as EmeraldMoment, progressEmerald, savedMapEmerald } from './testing/story-test';
+export { battleChangesEmerald, findFoeEmerald, type RematchFoe as EmeraldFoe, rematchEmerald, waitRematchEmerald } from './testing/rematch-test';
