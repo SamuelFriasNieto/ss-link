@@ -22,7 +22,8 @@ const ONLY: RomRow = { id: 'prototipo', path: 'prototipo', name: 'Prototipo', ga
 window.sslink = {
   library: {
     cover: async () => null,
-    catalog: async () => (window.__ENGINE__ ? { games: [], entries: [] } : { games: [{ id: ONLY.game!, name: 'Prototipo' }], entries: [ONLY] }),
+    catalog: async () =>
+      window.__ENGINE__ ? { games: [], entries: [] } : { games: [{ id: ONLY.game!, name: 'Prototipo', system: 'prototipo' }], entries: [ONLY] },
     preview: async () => null,
     accept: async () => null,
     remove: nothing,
