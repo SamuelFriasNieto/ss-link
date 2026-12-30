@@ -295,6 +295,8 @@ What's different:
 
 ### Pokémon Emerald
 
+**It isn't in the installed app yet**: for now, only in the development version.
+
 It's the first Game Boy Advance game, and it has just arrived. What works:
 
 - Playing and saving, with save states, speed, controller and image filters.

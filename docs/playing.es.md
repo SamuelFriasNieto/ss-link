@@ -295,6 +295,8 @@ Lo que cambia:
 
 ### Pokémon Esmeralda
 
+**Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.
+
 Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 
 - Jugar y guardar, con estados de guardado, velocidad, mando y filtros de imagen.
