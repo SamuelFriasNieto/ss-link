@@ -6,7 +6,8 @@
 // acabado. Las esperas tienen límite, `PATIENCE`: si la app deja de contestar, el juego sigue solo.
 import type { MemoryPiece } from '@ss-link/core';
 import { assemble } from '@ss-link/system-3ds';
-import { type DuoCode, NET_FUNCTIONS, type NetFunction } from './functions';
+import { program as game } from '../game';
+import { type DuoCode, GAIN_ROW, NET_FUNCTIONS, type NetFunction } from './functions';
 
 /** Nuestra memoria: en direcciones que el juego no usa, y lejos de la de los amigos del mapa (`0x0F000000`). */
 export const OWN = { at: 0x0f10_0000, size: 0x22000 } as const;
@@ -15,6 +16,8 @@ const at = (offset: number) => OWN.at + offset;
 export const PLACES = {
   box: at(0x10),
   originals: at(0x100),
+  /** Lo que ha ganado cada uno de los de este jugador, por su sitio en el equipo: la experiencia y seis puntos de esfuerzo de 16 bits. */
+  gains: at(0x1a0),
   net: at(0x200),
   screen: at(0x900),
   code: at(0xa00),
@@ -23,6 +26,8 @@ export const PLACES = {
   out: at(0x2000),
   in: at(0x12000),
 } as const;
+/** Lo que ocupa cada uno en `gains`. */
+export const GAIN = { size: 16, evs: 4 } as const;
 /** Cada cola: cuánto lleva y, detrás, los paquetes. */
 export const QUEUE = { size: 0x10000, head: 16 } as const;
 
@@ -87,6 +92,8 @@ export const NEW_MON = {
 const SIZES = { mon: 0x10, party: 0x1c, profile: 0x180, recording: 0xc00 };
 /** Dos consolas contra dos entrenadores. */
 const TWO_CONSOLES = 2;
+/** De un combatiente, su número en el combate: de seis en seis, y dentro de cada seis, su sitio en el equipo. */
+const FIGHTER_ID = 0x19;
 const DOUBLE = 1;
 
 const SOURCE = `
@@ -296,6 +303,48 @@ grow:
   ldr r12, [r12, #8]
   blx r12
   pop {r4-r6, pc}
+; En lugar de entregar la experiencia (combate, equipo, tabla), la suma en \`gains\`, y contesta que nadie ha ganado nada. Los dos
+; juegos hacen la cuenta entera del combate, cada uno con la experiencia de los suyos: si la dieran, sus Pokémon dejarían de ser
+; iguales en los dos, y la cuenta del compañero se pararía en el primer rival caído.
+gains:
+  push {r4-r7, lr}
+  mov r3, #0
+gainer:
+  ldrb r0, [r1, #PARTY_COUNT]
+  cmp r3, r0
+  bhs gained
+  ldr r4, [r1, r3, lsl #2]
+  cmp r4, #0
+  beq gained_one
+  ldr r0, [r2]
+  cmp r0, #0
+  beq gained_one
+  ldrb r4, [r4, #FIGHTER_ID]
+place:
+  cmp r4, #TEAM
+  subhs r4, r4, #TEAM
+  bhs place
+  ldr r5, =gainsAt
+  add r5, r5, r4, lsl #4
+  ldr r6, [r5]
+  add r6, r6, r0
+  str r6, [r5]
+  mov r4, #EVS
+gain_ev:
+  ldrh r6, [r2, r4]
+  ldrh r7, [r5, r4]
+  add r7, r7, r6
+  strh r7, [r5, r4]
+  add r4, r4, #2
+  cmp r4, #GAIN_SIZE
+  blo gain_ev
+gained_one:
+  add r2, r2, #GAIN_ROW
+  add r3, r3, #1
+  b gainer
+gained:
+  mov r0, #0
+  pop {r4-r7, pc}
 ; ---- La conexión
 ; (red, datos, tamaño, orden): a los dos, y a quienes diga la máscara de la pila.
 send:
@@ -444,6 +493,12 @@ const NAMES = {
   MODE: SETUP.mode,
   SEAT: SETUP.seat,
   DOUBLE,
+  PARTY_COUNT: game.partyCount,
+  TEAM: game.partySize,
+  FIGHTER_ID,
+  EVS: GAIN.evs,
+  GAIN_SIZE: GAIN.size,
+  GAIN_ROW,
   TWO_CONSOLES,
   MON_SIZE: SIZES.mon,
   PARTY_SIZE: SIZES.party,
@@ -485,6 +540,8 @@ export interface Program {
   make: number;
   refill: number;
   convert: number;
+  /** Lo que se pone al principio de la función que entrega la experiencia (`findDeliver`). */
+  gains: Uint8Array;
   grow: number;
 }
 
@@ -493,7 +550,7 @@ export function buildProgram(code: DuoCode): Program {
   const { bytes, labels } = assemble(
     SOURCE.replace(/([#=])([A-Z][A-Z_0-9]*)/g, (_, sign, name) => `${sign}${NAMES[name as keyof typeof NAMES]}`),
     PLACES.code,
-    { ...OFFSETS, ...functions, box: PLACES.box, net: PLACES.net, screen: PLACES.screen, out: PLACES.out, in: PLACES.in },
+    { ...OFFSETS, ...functions, box: PLACES.box, gainsAt: PLACES.gains, net: PLACES.net, screen: PLACES.screen, out: PLACES.out, in: PLACES.in },
   );
   if (PLACES.code + bytes.length > PLACES.event) throw new Error('el código de los combates en pareja no cabe');
   return {
@@ -506,6 +563,7 @@ export function buildProgram(code: DuoCode): Program {
     make: labels.make,
     refill: labels.refill,
     convert: labels.convert,
+    gains: words(JUMP, labels.gains),
     grow: labels.grow,
   };
 }

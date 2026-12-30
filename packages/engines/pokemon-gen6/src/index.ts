@@ -81,7 +81,19 @@ export const gen6Engine: EnginePlugin = {
     const exp = 'version' in game ? new GameExp(game) : game;
     const end = () => map && map.block;
     const field = () => ('version' in game && typeof started(game) === 'number' ? readField(game) : null);
-    const duel = 'unavailable' in rom ? rom : 'version' in game ? new Duel(game, { end, field, trainers: () => loadTrainers(rom) }) : game;
+    const moves = 'unavailable' in rom ? rom : learnsets(rom, language);
+    const duel =
+      'unavailable' in rom
+        ? rom
+        : 'version' in game
+          ? new Duel(game, {
+              end,
+              field,
+              trainers: () => loadTrainers(rom),
+              cap: () => ('cap' in exp ? exp.cap() : null),
+              learns: (species, form) => ('of' in moves ? moves.of(species, form) : Promise.resolve(null)),
+            })
+          : game;
     const rematch = 'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom) }) : game;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
@@ -95,7 +107,7 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(GAME_TEXT, 'unavailable' in rom ? rom : 'version' in game ? gameText(rom, language) : game, 'engine'),
-      ctx.capabilities.provide(LEARNSETS, 'unavailable' in rom ? rom : learnsets(rom, language), 'engine'),
+      ctx.capabilities.provide(LEARNSETS, moves, 'engine'),
       ctx.capabilities.provide(WILD_ENCOUNTERS, 'unavailable' in rom ? rom : 'version' in game ? wildEncounters(game, rom) : game, 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, 'unavailable' in rom ? rom : 'version' in game ? mapItems(game, rom) : game, 'engine'),
       ctx.capabilities.provide(SPRITES, 'unavailable' in rom ? rom : spriteReader(rom), 'engine'),

@@ -20,7 +20,7 @@ El mando es opcional. Si quieres jugar con amigos, cada uno necesita también la
 2. Windows avisa de que no conoce al editor, porque la app aún no lleva firma digital. Pulsa **Más información** y luego **Ejecutar de todas formas**.
 3. La app se instala y se abre sola. También la tienes en el escritorio y en el menú Inicio.
 
-La app sale en español o en inglés, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
+La app sale en español, en inglés o en portugués de Brasil, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
 
 ### Si Windows la bloquea
 
@@ -34,7 +34,7 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 ## Abre tu juego
 
-Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda. Si lo tienes en un `.zip`, descomprímelo antes.
+Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda, que [todavía no está en la app instalada](#pokémon-esmeralda). Si lo tienes en un `.zip`, descomprímelo antes.
 
 El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
 
@@ -294,6 +294,8 @@ Lo que cambia:
 **En Ciudad Luminalia, guarda bajo techo.** El juego original tiene un fallo: si guardas en algunas calles de la ciudad, puede quedarse atascado al continuar. Si te pasa, ss-link se da cuenta a los 10 segundos, más o menos, y te ofrece **Recuperar partida**: sigues dentro de un edificio de la misma calle, con todo lo demás como estaba. Tu partida original se queda al lado, con un nombre que acaba en `.sav.reparada.bak`.
 
 ### Pokémon Esmeralda
+
+**Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.
 
 Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 

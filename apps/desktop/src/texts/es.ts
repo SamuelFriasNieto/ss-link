@@ -146,6 +146,15 @@ export const es = {
       detail: (rom: string, chosen: string) => `${rom} · Has elegido ${chosen}. ¿Quieres añadirla al juego correcto?`,
       confirm: (game: string) => `Añadir a ${game}`,
     },
+    /** Lo que hay que saber antes de elegir una ROM, por su consola. */
+    needs: {
+      title: (game: string) => `Qué hace falta para ${game}`,
+      confirm: 'Elegir ROM',
+      systems: {
+        '3ds':
+          'Un archivo .3ds o .cci completo y descifrado, una tarjeta gráfica con Vulkan 1.1 y un procesador con SSE4.2 (casi todos desde 2011). Solo hemos probado los cartuchos europeos en su versión 1.0.',
+      } as Record<string, string>,
+    },
     unsupported: 'Juego no compatible',
   },
 
@@ -415,7 +424,7 @@ export const es = {
   /** El proceso principal: los diálogos del sistema y lo que falla al elegir o abrir una ROM. */
   library: {
     chooseRom: 'Elige tu ROM',
-    rom: 'ROM de Nintendo DS, 3DS o Game Boy Advance',
+    rom: (consoles: readonly string[]) => `ROM de ${new Intl.ListFormat('es', { type: 'disjunction' }).format(consoles)}`,
     noList: 'Falta la lista de ROMs',
     damagedList: 'Lista de ROMs dañada',
     damagedEntry: 'Entrada dañada en rom-library.json',

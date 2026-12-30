@@ -20,7 +20,7 @@ A controller is optional. If you want to play with friends, each of them needs t
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed yet. Click **More info** and then **Run anyway**.
 3. The app installs and opens by itself. You'll also find it on the desktop and in the Start menu.
 
-The app is in English or Spanish, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
+The app is in English, Spanish or Brazilian Portuguese, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
 
 ### If Windows blocks it
 
@@ -34,7 +34,7 @@ To uninstall it, go to Settings → Apps in Windows. Your saves are kept in `%AP
 
 ## Open your game
 
-Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald. If you have it in a `.zip`, extract it first.
+Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald, which [isn't in the installed app yet](#pokémon-emerald). If you have it in a `.zip`, extract it first.
 
 The game starts, and you play it as on the console. These are the main buttons; [the rest are below](#controls):
 
@@ -294,6 +294,8 @@ What's different:
 **Save indoors in Lumiose City.** The original game has a bug: if you save on some of the city's streets, it may freeze when you continue. If it happens to you, ss-link notices it after about 10 seconds and offers to **Recover save**: you continue inside a building on the same street, with everything else as it was. Your original save is kept next to it, ending in `.sav.reparada.bak`.
 
 ### Pokémon Emerald
+
+**It isn't in the installed app yet**: for now, only in the development version.
 
 It's the first Game Boy Advance game, and it has just arrived. What works:
 

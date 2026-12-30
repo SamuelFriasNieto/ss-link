@@ -204,7 +204,7 @@ function run(): void {
     const res = await dialog.showOpenDialog(win, {
       title: t().library.chooseRom,
       defaultPath: last ? dirname(last) : undefined,
-      filters: [{ name: t().library.rom, extensions: romExtensions(plugins) }],
+      filters: [{ name: t().library.rom(plugins.systems.map((s) => s.name)), extensions: romExtensions(plugins) }],
       properties: ['openFile'],
     });
     if (res.canceled || !res.filePaths[0]) return null;
@@ -237,7 +237,7 @@ function run(): void {
   if (ignoredFlag)
     console.warn(`--rooms-url solo acepta un servidor local (ws://localhost o ws://127.0.0.1), y solo en desarrollo; se usa ${roomsUrl ?? 'ninguno'}`);
   ipcMain.handle('app-info', () => ({ version: app.getVersion(), roomsUrl, joinRoom: dev.room, speed: dev.speed }));
-  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name })));
+  const games = plugins.engines.flatMap((e) => e.games.map(({ id, name }) => ({ id, name, system: e.systemId })));
   ipcMain.handle('cover', (_, id: string) => {
     const game = plugins.engines.flatMap((e) => e.games).find((g) => g.id === id);
     if (!game) return null;

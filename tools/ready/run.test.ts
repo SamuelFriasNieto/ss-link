@@ -79,8 +79,8 @@ describe('runAll', () => {
     expect(said).not.toContain('--only');
   });
 
-  test('con un fallo de lint sí: arreglarlo no cambia lo que hacen', async () => {
-    const { ok } = await all([job('lint', 'mal')], [job('IPGS:sala', 'bien')]);
+  test.each(['format:check', 'lint'])('con un fallo de %s sí: arreglarlo no cambia lo que hacen', async (name) => {
+    const { ok } = await all([job(name, 'mal')], [job('IPGS:sala', 'bien')]);
     expect(ok).toBe(false);
     expect(log).toContain('-IPGS:sala');
   });

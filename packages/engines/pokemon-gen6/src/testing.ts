@@ -56,6 +56,15 @@ export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: numb
               view.setUint32(0x10, level ** 3, true);
               view.setUint8(0xec, level);
             },
+            pupil({ species, level, exp, moves }) {
+              view.setUint16(0x08, species, true);
+              view.setUint8(0xec, level);
+              view.setUint32(0x10, exp, true);
+              for (let i = 0; i < 4; i++) {
+                view.setUint16(0x5a + i * 2, moves[i] ?? 0, true);
+                view.setUint8(0x62 + i, moves[i] ? 10 : 0);
+              }
+            },
             owner: (id) => view.setUint32(0x0c, id, true),
             become(species, item) {
               view.setUint16(0x08, species, true);
@@ -88,6 +97,8 @@ export interface TeamMonEdit {
   exp(): number;
   /** De nivel 60 o el que se diga, con su experiencia: los rivales de las pruebas no le hacen subir, que rehace sus estadísticas. */
   veteran(level?: number): void;
+  /** De esa especie, con ese nivel, esa experiencia y esos movimientos, para que suba en el combate. */
+  pupil(as: { species: number; level: number; exp: number; moves: readonly number[] }): void;
   /** De ese entrenador: a uno sin medallas, los de otro no le obedecen. */
   owner(id: number): void;
   /** De otra especie, con ese objeto. */

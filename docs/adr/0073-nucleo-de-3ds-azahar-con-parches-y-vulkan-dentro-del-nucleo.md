@@ -33,6 +33,9 @@ Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo public
 - **Las imágenes que no se van a ver no se traen a memoria** (ADR 0027 y 0032): el núcleo pregunta con
   `GET_AUDIO_VIDEO_ENABLE`, como el de la DS. Cada una de esas cuesta un 9 % menos, y un 60 % menos al
   triple de resolución.
+- **Abre las copias descifradas que conservan la marca de cifradas.** Azahar se fía de la marca; nosotros, de si se lee el
+  identificador del título que va en la parte que se cifra, igual que `system-3ds`. Si uno acepta una ROM y el otro no, la
+  app la da por buena y luego no carga.
 - **Sin Vulkan 1.1 rechaza el juego** con un mensaje, sin cerrar el proceso. Qué hace entonces la app se decide en #405.
 
 ## Alternativas consideradas

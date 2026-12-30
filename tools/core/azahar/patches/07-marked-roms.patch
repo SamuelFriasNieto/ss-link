@@ -1,0 +1,25 @@
+diff --git a/src/core/file_sys/ncch_container.cpp b/src/core/file_sys/ncch_container.cpp
+index 7d59d90..58c8661 100644
+--- a/src/core/file_sys/ncch_container.cpp
++++ b/src/core/file_sys/ncch_container.cpp
+@@ -262,6 +262,20 @@ Loader::ResultStatus NCCHContainer::LoadHeader() {
+ 
+     LOG_DEBUG(Service_FS, "NCCH type: {}", file->GetType().to_string());
+ 
++    // ss-link: some decrypted copies still say they are encrypted. The extended header is in the part
++    // that gets encrypted, and repeats the program ID: if it can be read there, nothing is encrypted
++    if (!ncch_header.no_crypto && ncch_header.extended_header_size) {
++        constexpr std::size_t program_id_offset =
++            sizeof(NCCH_Header) + offsetof(ExHeader_Header, arm11_system_local_caps);
++        u64_le program_id{};
++        if (file->ReadAtBytes(&program_id, sizeof(program_id), program_id_offset) ==
++                sizeof(program_id) &&
++            program_id == ncch_header.program_id) {
++            LOG_WARNING(Service_FS, "{} says it is encrypted, but it is not", filepath);
++            ncch_header.no_crypto.Assign(1);
++        }
++    }
++
+     if (!ncch_header.no_crypto) {
+         // Encrypted NCCH are not supported
+         return Loader::ResultStatus::ErrorEncrypted;

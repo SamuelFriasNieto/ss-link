@@ -115,7 +115,10 @@ test('la biblioteca: la partida, el idioma de la ROM y sus opciones', async () =
   };
   const api: LibraryApi = {
     ...window.sslink.library,
-    catalog: async () => ({ games: [{ id: 'one', name: 'Pokémon SoulSilver' }], entries: [row, { ...row, id: 'b', missing: true, savedAt: null }] }),
+    catalog: async () => ({
+      games: [{ id: 'one', name: 'Pokémon SoulSilver', system: 'nds' }],
+      entries: [row, { ...row, id: 'b', missing: true, savedAt: null }],
+    }),
   };
   render(<Selector api={api} play={() => {}} locale="en" />);
   expect(await screen.findByText("Can't find Juego.nds")).toBeTruthy();

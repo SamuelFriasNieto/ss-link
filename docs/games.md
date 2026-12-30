@@ -30,11 +30,14 @@ Each cartridge has several languages, and it works in whichever you chose when y
 They are the newest games in ss-link, and [some things are still missing](playing.md#pokémon-x-and-y). They also need:
 
 - A graphics card, or integrated graphics, with **Vulkan 1.1** and up-to-date drivers. If yours doesn't have it, the app tells you when you open the game.
+- A processor with SSE4.2, which almost every PC since 2011 has.
 - About 1.5 GB of free memory while you play.
 
 ### Pokémon Emerald
 
-It's the first Game Boy Advance game, and it has just arrived: you can play, save, see the wild Pokémon and items around you, and your friends on the map with their teams, but [most of what ss-link adds isn't there yet](playing.md#pokémon-emerald). We've tested the Spanish game and the American one in English.
+**It isn't in the installed app yet**: for now, only in the development version.
+
+It's the first Game Boy Advance game: you can play, save, see the wild Pokémon and items around you, and your friends on the map with their teams, but [most of what ss-link adds isn't there yet](playing.md#pokémon-emerald). We've tested the Spanish game and the American one in English.
 
 ### Other games
 
@@ -47,7 +50,7 @@ A ROM is a file with a copy of your cartridge. It has to be yours: ss-link doesn
 | Games | File | Watch out for |
 |---|---|---|
 | HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black and White | `.nds` | If it's in a `.zip`, extract it first |
-| X and Y | `.3ds` or `.cci` | It has to be **decrypted**. If it's encrypted, the app tells you |
+| X and Y | `.3ds` or `.cci` | It has to be complete and **decrypted**. If it's encrypted, the app tells you |
 | Emerald | `.gba` | If it's in a `.zip`, extract it first |
 
 The tested English games are the European ones, except White, which is the same in the USA and Europe, and Emerald, which is the American one.

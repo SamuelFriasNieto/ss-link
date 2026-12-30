@@ -63,6 +63,10 @@ export const GAME = {
   newMon: fingerprint(
     'e92d4070 e1a05001 eb...... e1a04000 e59f0... e5840000 e1a00004 eb...... e1a01000 e1a00005 eb...... e5840008 e1a02000 e594000c e5941004 eb...... e1a00004 eb...... e1a05000',
   ),
+  /** `(Pokémon, experiencia)`: se la pone, hasta la del nivel 100, y rehace su nivel y sus estadísticas. Los PS suben lo que los máximos, aunque esté a 0. */
+  setExp: fingerprint('e92d4070 e1a04000 e590000c e1a05001 eb...... e1a06000 e594000c eb...... e1a01000 e1a00006 eb...... e3a00064 eb...... e594200c'),
+  /** `(Pokémon, hueco, movimiento)`: se lo pone ahí, con todos sus PP y sin los que tuviera de más el de antes. */
+  setMove: fingerprint('e92d41f0 e3510004 e1a04000 e1a05001 e1a07002 3a......'),
   /** `(equipo, Pokémon)`: lo copia detrás del último. */
   addMon: fingerprint('e92d4070 e1a05000 e1a04001 e1a00001 eb...... e3500000 1a...... e5d50018'),
 };
@@ -88,6 +92,17 @@ export function findDuoCode(program: MemoryView): DuoCode | null {
   const eventClass = create && finder.constantAt(create + EVENT_CLASS.table);
   return net && game && eventClass && reserveMemory !== null ? { ...game, net, eventClass, stepSlot: eventClass + EVENT_CLASS.step, reserveMemory } : null;
 }
+
+/**
+ * En `DllBattle`, `(combate, equipo, tabla)`: da a cada uno del equipo la experiencia y el esfuerzo de su fila. La llama lo que pasa
+ * al caer un rival, en los dos juegos y cada uno con los suyos. Las dos primeras instrucciones y la de `exp/` van libres.
+ */
+export const DELIVER = fingerprint('........ ........ e1a07001 e1a06002 e1a0b000 ........ e1a04000 e1a0a000');
+/** Una fila de esa tabla: la experiencia, seis puntos de esfuerzo de 16 bits y tres marcas. */
+export const GAIN_ROW = 20;
+
+/** Dónde está esa función en un `DllBattle` cargado, o null si no es el que se conoce. */
+export const findDeliver = (battle: MemoryView): number | null => new ArmFinder(battle).only(DELIVER);
 
 const WORD = 4;
 const word = (value: number) => new Uint8Array(Uint32Array.of(value >>> 0).buffer);

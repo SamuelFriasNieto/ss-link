@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { texts } from './index';
 
-const { es, en } = texts;
+const { es, en, 'pt-BR': pt } = texts;
 
 test('lo que llega de la pareja, con uno o varios jefes', () => {
   expect(es.duo.news('Ana', ['Pegaso'], ['la Medalla Céfiro', 'la MT51'])).toBe(
@@ -12,6 +12,9 @@ test('lo que llega de la pareja, con uno o varios jefes', () => {
   );
   expect(en.duo.news('Ana', ['Falkner', 'Bugsy'], ['the Zephyr Badge'])).toBe(
     'Ana beat Falkner and Bugsy: you get the Zephyr Badge. Save your game to keep it.',
+  );
+  expect(pt.duo.news('Ana', ['Falkner', 'Bugsy'], ['a Insígnia Zephyr'])).toBe(
+    'Ana venceu Falkner e Bugsy: você recebe a Insígnia Zephyr. Salve o jogo para não perder isso.',
   );
 });
 
@@ -29,7 +32,7 @@ test('el final de un combate en pareja', () => {
 
 test('los motivos que viajan por la sala caben en lo que admite el otro lado (80 caracteres)', () => {
   // El nombre más largo de la sala: 24 caracteres (`ROOM_LIMITS`).
-  for (const { challenge } of [es, en])
+  for (const { challenge } of Object.values(texts))
     for (const reason of [challenge.reasons.duo, challenge.reasons.otherChallenge, challenge.reasons.fighting('x'.repeat(24))])
       expect(reason.length).toBeLessThanOrEqual(80);
 });
