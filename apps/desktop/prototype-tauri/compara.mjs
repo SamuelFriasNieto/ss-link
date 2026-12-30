@@ -4,6 +4,9 @@
 // mismo motor no dice nada del otro. La DS se repite byte a byte; la 3DS no, y con pocas pasadas el azar parece una diferencia.
 // Uso: SS_ROM, SS_SAV (con equipo y en el mapa; se copia) y SS_CORES, y node compara.mjs <motor.exe> <carpeta temporal vacía>
 // Con SS_SEMILLA cambian las teclas al azar, y con SS_AZAR, cuántas tandas hay.
+// SS_GUARDAR=x,y: dónde está «Guardar» en la pantalla táctil, que depende de la partida (190,93 en Blanco antes de la Pokédex y
+// 62,141 después). SS_COMBATES=n: n combates con salvajes, con el reparto de experiencia y el tope de nivel puestos. Pide una
+// partida guardada en la hierba, y que el primer movimiento haga daño. Solo en la DS.
 import { build } from 'esbuild';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -20,7 +23,14 @@ const { SS_ROM: rom, SS_SAV: sav, SS_CORES: cores } = process.env;
 const here = fileURLToPath(new URL('.', import.meta.url));
 const ds = extname(rom) === '.nds';
 const B = { B: 0, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, X: 9 };
+const button = (process.env.SS_GUARDAR ?? (ds ? '190,93' : '80,200')).split(',').map(Number);
+const fights = Number(process.env.SS_COMBATES ?? 0);
 const sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 12);
+/**
+ * El estado de un juego de DS, sin un byte que melonDS guarda con un 1 o un 2 según la pasada, en los dos motores (en su parte
+ * «GP3D», visto en pleno combate), ni la suma de control que va al final.
+ */
+const steady = (b) => { const at = b.indexOf('GP3D'); return at < 0 ? b : Buffer.from(b).fill(0, at + 2101, at + 2102).fill(0, b.length - 4); };
 
 const fixed = {
   name: 'compara',
@@ -49,7 +59,10 @@ async function open(kind, data) {
   let log = '';
   p.stderr.on('data', (d) => (log += d));
   const exit = new Promise((r) => p.on('exit', r));
-  const { port, token } = JSON.parse(await new Promise((r) => p.stdout.once('data', r)));
+  const { port, token } = JSON.parse(await new Promise((ok, fail) => {
+    p.stdout.once('data', ok);
+    void exit.then((code) => fail(new Error(`${kind}: el motor se ha cerrado al arrancar (${code}). ${log.slice(-600)}`)));
+  }));
   const s = new WebSocket(`ws://127.0.0.1:${port}/${token}`);
   const early = [];
   const waiting = [];
@@ -101,8 +114,10 @@ async function run(kind, data, first = false) {
   };
   const tap = async (b, after) => { await step(6, { press: [b] }); await step(after); };
   await step(180);
-  if (ds) for (let i = 0; i < 90 && last.game.now.free !== true; i++) await tap(i % 2 ? 'A' : 'START', 40);
-  else {
+  if (ds) {
+    for (let i = 0; i < 90 && last.game.now.free !== true; i++) await tap(i % 2 ? 'A' : 'START', 40);
+    if (last.game.now.free !== true) throw new Error(`No entra en la partida: ${JSON.stringify(last.game.now)}`);
+  } else {
     for (let i = 0; first && i < 120 && !last.game.now.place; i++) await tap('A', 70);
     if (first && !last.game.now.place) throw new Error('No entra en la partida');
     for (let i = 0; first && i < 8; i++) await tap('B', 60); // el aviso de que la consola es otra
@@ -130,11 +145,38 @@ async function run(kind, data, first = false) {
   await walk();
   await tap('X', ds ? 90 : 150);
   await note('menú', false);
-  await step(10, { touch: ds ? [190, 93] : [80, 200] });
+  await step(10, { touch: button });
   await step(ds ? 150 : 200);
   for (let i = 0; i < (ds ? 6 : 2); i++) await tap('A', ds ? 200 : 300);
   for (let i = 0; i < 3; i++) await tap('B', 60);
   await note('guarda dentro del juego');
+  if (fights) {
+    g.send({ t: 'plugin', id: 'exp-share', msg: { t: 'set', percent: 50 } });
+    g.send({ t: 'plugin', id: 'exp-share', msg: { t: 'cap', offset: 0 } });
+  }
+  for (let n = 1; n <= fights; n++) {
+    const before = JSON.stringify(last.game.party);
+    for (let i = 0; i < 400 && last.game.now.battle !== true; i++) await step(24, { press: [i % 2 ? 'LEFT' : 'RIGHT'] });
+    if (last.game.now.battle !== true) throw new Error('No sale ningún salvaje: ¿la partida está en la hierba?');
+    await note(`combate ${n}: empieza`);
+    await step(700);
+    await note(`combate ${n}: elige`);
+    await state('save');
+    // Ataca con el primer movimiento hasta ganar. El motor deja de leer el combate a ratos: acaba cuando el mapa responde.
+    const fight = async () => {
+      for (let i = 1; i <= 40 && last.game.now.free !== true; i++) {
+        for (let k = 0; k < 4; k++) await tap('A', 70);
+        await note(`combate ${n}: pulsación ${i * 4}`);
+      }
+      if (last.game.now.free !== true) throw new Error('El combate no acaba');
+    };
+    await fight();
+    if (JSON.stringify(last.game.party) === before) throw new Error('El combate acaba sin cambiar nada en el equipo');
+    await state('load');
+    await note(`combate ${n}: estado cargado`);
+    if (last.game.now.battle !== true) throw new Error('El estado no vuelve al combate');
+    await fight();
+  }
   // Teclas al azar, siempre las mismas: pasa por donde caiga (menús, puertas, hierba, combates).
   let seed = Number(process.env.SS_SEMILLA ?? 7);
   const random = (n) => (seed = (seed * 48271) % 0x7fffffff) % n;
@@ -145,8 +187,9 @@ async function run(kind, data, first = false) {
   }
   const code = await g.close();
   const files = {};
-  const list = (d, at = '') => { for (const f of readdirSync(join(d, at), { withFileTypes: true })) { const p = at ? `${at}/${f.name}` : f.name; if (f.isDirectory()) list(d, p); else files[p] = sha(readFileSync(join(d, p))); } };
+  const list = (d, at = '') => { for (const f of readdirSync(join(d, at), { withFileTypes: true })) { const p = at ? `${at}/${f.name}` : f.name; if (f.isDirectory()) list(d, p); else { const b = readFileSync(join(d, p)); files[p] = sha(ds && p.endsWith('.state') ? steady(b) : b); } } };
   list(data);
+  if (files[`saves/${basename(rom, extname(rom))}.sav`] === sha(readFileSync(sav))) throw new Error('No ha guardado dentro del juego: ¿SS_GUARDAR?');
   notes.push({ what: 'archivos al cerrar', data: { ...files, salida: String(code) } });
   writeFileSync(`${data}.json`, JSON.stringify(notes));
   return { notes, log: g.log(), secs: ((performance.now() - started) / 1000).toFixed(0), frames: last.at };
@@ -182,7 +225,7 @@ runs['node-1'].notes.forEach(({ what }, i) => {
   for (const k of new Set(all.flatMap((x) => Object.keys(x.data)))) {
     const verdict = judge(node.map((x) => x.data[k]), rust.map((x) => x.data[k]));
     total[verdict] = (total[verdict] ?? 0) + 1;
-    if (verdict === 'distinto') failed++;
+    if (verdict === 'distinto' || (ds && verdict !== 'igual')) failed++; // la DS se repite: si algo cambia solo, es un fallo
     if (verdict !== 'igual') (found[verdict] ??= []).push(k);
   }
   const says = Object.entries(found).map(([v, ks]) => `${v}: ${ks.length > 6 ? `${ks.slice(0, 6).join(', ')} y ${ks.length - 6} más` : ks.join(', ')}`);
@@ -212,5 +255,6 @@ got.forEach((r, i) => {
   if (!r.ok || other.some((k) => ds || !['memory', 'sound'].includes(k))) failed++;
   console.log(`${pairs[i][0]} abre lo de ${pairs[i][1]}: ${r.ok ? 'carga el estado' : 'NO CARGA el estado'}${other.length ? `, distinto en ${other.join(', ')}` : i ? ', y todo sale igual' : ''}`);
 });
-console.log(failed ? `\n${failed} diferencias entre los motores` : '\nlos dos motores hacen lo mismo');
+const unsure = total['sin conclusión'];
+console.log(failed ? `\n${failed} diferencias entre los motores` : `\nlos dos motores hacen lo mismo${unsure ? `, menos en ${unsure} datos que no se pueden comparar porque cambian en cada pasada` : ''}`);
 process.exit(failed ? 1 : 0);
