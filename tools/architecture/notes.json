@@ -59,18 +59,18 @@
   ],
   "debt": [
     {
-      "what": "Los emuladores de DS y 3DS llevan parches propios",
+      "what": "Los tres emuladores llevan parches propios",
       "detail": "Cada versión nueva obliga a volver a aplicarlos, compilar y probar con un juego real.",
       "packages": ["@ss-link/adapter-libretro-desktop"],
-      "date": "2026-12-26",
-      "sources": ["docs/adr/0032-nucleo-melonds-ds-propio-que-no-dibuja-el-2d-de-los-fotogramas-que-no-se-ven.md", "docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md"]
+      "date": "2026-12-30",
+      "sources": ["docs/adr/0032-nucleo-melonds-ds-propio-que-no-dibuja-el-2d-de-los-fotogramas-que-no-se-ven.md", "docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md", "docs/adr/0080-nucleo-de-gba-mgba-compilado-por-nosotros.md"]
     },
     {
       "what": "Los juegos de verdad no se prueban solos",
       "detail": "La integración continua no puede tener ROMs. Lo que se nota en el juego lo comprueba una persona con la suya.",
       "packages": ["@ss-link/adapter-libretro-desktop", "@ss-link/engine-pokemon-gen3", "@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5", "@ss-link/engine-pokemon-gen6"],
       "date": "2026-12-29",
-      "sources": ["docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md", "docs/adr/0080-nucleo-de-gba-mgba-sin-cambios-compilado-por-nosotros.md"]
+      "sources": ["docs/adr/0073-nucleo-de-3ds-azahar-con-parches-y-vulkan-dentro-del-nucleo.md", "docs/adr/0080-nucleo-de-gba-mgba-compilado-por-nosotros.md"]
     },
     {
       "what": "El combate en pareja está escrito una vez por generación",
