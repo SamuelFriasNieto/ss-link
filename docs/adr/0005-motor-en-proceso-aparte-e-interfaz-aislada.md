@@ -2,6 +2,7 @@
 
 - Fecha: 2026-12-07
 - Precisado por 0013: en escritorio, la ventana lleva además la conexión con el servidor de salas y pasa al motor lo que llega.
+- Precisado por 0081: la app va a pasar a Tauri, con el motor en Rust. Mientras se publique la de Electron, esto sigue valiendo.
 
 ## Contexto
 

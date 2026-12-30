@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../build.mjs';
+import { forQuickjs, quickjs } from './quickjs/plugin.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const at = (...p) => join(here, ...p);
@@ -14,15 +15,6 @@ const ws = dirname(createRequire(import.meta.url).resolve('ws/package.json'));
 const common = { bundle: true, logLevel: 'warning', absWorkingDir: here, define: { __PRODUCT__: 'null' }, minifyWhitespace: true };
 const node = { ...common, platform: 'node', format: 'cjs', external: ['electron', 'koffi'], alias: { ws } };
 
-/** Para QuickJS: lo de Node lo da node.ts, y el anfitrión libretro es el de Rust. */
-const quickjs = {
-  name: 'quickjs',
-  setup(b) {
-    b.onResolve({ filter: /^node:/ }, () => ({ path: at('quickjs/node.ts') }));
-    b.onResolve({ filter: /^koffi$/ }, () => ({ path: at('quickjs/koffi.ts') }));
-    b.onResolve({ filter: /^\.\/libretro$/ }, (a) => (/libretro-desktop.src$/.test(a.resolveDir) ? { path: at('quickjs/libretro.ts') } : null));
-  },
-};
 /** Para medir la 3DS sin un juego: un programa libre (.3dsx, con extensión .3ds) pasa por un cartucho desconocido. */
 const homebrew = {
   name: 'homebrew',
@@ -49,7 +41,7 @@ cpSync(at('dist-electron'), at('dist-web'), { recursive: true });
 await Promise.all([
   build({ ...node, entryPoints: ['electron-engine.ts'], plugins: [homebrew], outfile: at('dist-electron/engine.js') }),
   build({ ...node, entryPoints: ['sidecar.ts'], plugins: [homebrew], outfile: at('dist-sidecar/engine.cjs') }),
-  build({ ...common, platform: 'neutral', format: 'iife', target: 'es2022', mainFields: ['module', 'main'], minify: true, keepNames: true, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs, homebrew], outfile: at('dist-quickjs/engine.js') }),
+  build({ ...common, ...forQuickjs, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs, homebrew], outfile: at('dist-quickjs/engine.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['shim.ts'], outfile: at('dist-web/shim.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['pipe-worker.ts'], outfile: at('dist-web/pipe-worker.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['measure.ts'], outfile: at('dist-web/measure.js') }),

@@ -36,8 +36,8 @@ fn read_at<'js>(ctx: Ctx<'js>, path: String, offset: f64, length: f64) -> Result
 }
 fn memory<'js>(ctx: Ctx<'js>, id: u32, offset: f64, length: f64) -> Result<Option<Bytes<'js>>> {
     let Some(all) = core(&ctx)?.memory(id) else { return Ok(None) };
-    let part = if length < 0.0 { Some(&*all) } else { all.get(offset as usize..offset as usize + length as usize) };
-    part.map(|p| TypedArray::new_copy(ctx, p)).transpose()
+    let wanted = if length < 0.0 { Some(all) } else { part(all, offset, length as usize) };
+    wanted.map(|p| TypedArray::new_copy(ctx, p)).transpose()
 }
 fn write_memory<'js>(ctx: Ctx<'js>, id: u32, b: Bytes<'js>, offset: f64) -> Result<bool> {
     let (at, b) = (offset as usize, raw(&b));
@@ -49,6 +49,18 @@ fn write_memory<'js>(ctx: Ctx<'js>, id: u32, b: Bytes<'js>, offset: f64) -> Resu
         }
         _ => false,
     })
+}
+/// El trozo de `all` que se pide, si cabe entero.
+fn part(all: &mut [u8], offset: f64, length: usize) -> Option<&mut [u8]> {
+    let from = offset as usize;
+    all.get_mut(from..from.checked_add(length)?)
+}
+fn read_zone<'js>(ctx: Ctx<'js>, index: usize, offset: f64, length: usize) -> Result<Option<Bytes<'js>>> {
+    core(&ctx)?.zone(index).and_then(|z| part(z, offset, length)).map(|p| TypedArray::new_copy(ctx, p)).transpose()
+}
+fn write_zone<'js>(ctx: Ctx<'js>, index: usize, offset: f64, b: Bytes<'js>) -> Result<bool> {
+    let b = raw(&b);
+    Ok(core(&ctx)?.zone(index).and_then(|z| part(z, offset, b.len())).map(|p| p.copy_from_slice(b)).is_some())
 }
 fn load<'js>(ctx: Ctx<'js>, path: String, rom: Option<Bytes<'js>>) -> Result<Option<Vec<f64>>> {
     Ok(core(&ctx)?.load(&path, rom.map(|r| raw(&r).to_vec())).map(|a| a.to_vec()))
@@ -103,6 +115,9 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("audio", Func::from(audio))?;
     n.set("memory", Func::from(memory))?;
     n.set("writeMemory", Func::from(write_memory))?;
+    n.set("zones", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.zones().into_iter().map(|n| n as f64).collect::<Vec<_>>())))?;
+    n.set("readZone", Func::from(read_zone))?;
+    n.set("writeZone", Func::from(write_zone))?;
     n.set("serialize", Func::from(serialize))?;
     n.set("unserialize", Func::from(|ctx: Ctx<'js>, b: Bytes<'js>| core(&ctx).map(|c| c.unserialize(raw(&b)))))?;
     n.set("gameRead", Func::from(|ctx: Ctx<'js>, address: f64, length: u32| core(&ctx)?.game_read(address as u32, length).map(|b| TypedArray::<u8>::new(ctx, b)).transpose()))?;
@@ -229,4 +244,54 @@ pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
         }
     });
     Engine { hello, stop: events, thread }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn un_trozo_que_no_cabe_entero_no_se_da() {
+        let mut all = [1u8, 2, 3, 4];
+        assert_eq!(part(&mut all, 1.0, 2).as_deref(), Some(&[2u8, 3][..]));
+        assert_eq!(part(&mut all, 0.0, 4).map(|p| p.len()), Some(4));
+        assert!(part(&mut all, 3.0, 2).is_none());
+        assert!(part(&mut all, 9.0, 0).is_none());
+        assert!(part(&mut all, 1.0, usize::MAX).is_none());
+    }
+
+    /// Lo que sale de `send`, leído como lo lee un navegador.
+    fn sent(parts: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<Vec<u8>> {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let to = TcpStream::connect(server.local_addr().unwrap()).unwrap();
+        let (tcp, _) = server.accept().unwrap();
+        let n = parts.len();
+        let (out, outbox) = channel();
+        parts.into_iter().for_each(|p| out.send(p).unwrap());
+        drop(out);
+        let writer = std::thread::spawn(move || send(to, outbox));
+        let mut socket = tungstenite::WebSocket::from_raw_socket(tcp, tungstenite::protocol::Role::Client, None);
+        let got = (0..n).map(|_| socket.read().unwrap().into_data().to_vec()).collect();
+        writer.join().unwrap();
+        got
+    }
+
+    #[test]
+    fn los_mensajes_salen_enteros_midan_lo_que_midan() {
+        // los largos en los que cambia la cabecera de WebSocket
+        let parts: Vec<_> = [0, 125, 126, 65535, 65536].map(|n: usize| (vec![7u8; n / 2], vec![9u8; n - n / 2])).into();
+        let whole: Vec<Vec<u8>> = parts.iter().map(|(a, b)| [a.clone(), b.clone()].concat()).collect();
+        assert!(sent(parts) == whole);
+    }
+
+    #[test]
+    fn una_imagen_grande_va_comprimida_y_la_que_no_se_deja_va_tal_cual() {
+        let flat = vec![5u8; 200_000];
+        let mut x = 1u32;
+        let noise: Vec<u8> = (0..200_000).map(|_| { x ^= x << 13; x ^= x >> 17; x ^= x << 5; x as u8 }).collect();
+        let got = sent(vec![(vec![1, 2], flat.clone()), (vec![3], noise.clone())]);
+        assert!(got[0].len() < 2_000 && got[0][..2] == [1, 2]);
+        assert!(lz4_flex::block::decompress(&got[0][2..], flat.len()).unwrap() == flat);
+        assert!(got[1][0] == 3 && got[1][1..] == noise);
+    }
 }

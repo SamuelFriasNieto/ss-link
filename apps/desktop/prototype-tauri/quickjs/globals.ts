@@ -27,6 +27,10 @@ export interface Native {
   audio(): Int16Array | undefined;
   memory(id: number, offset: number, length: number): Uint8Array | undefined;
   writeMemory(id: number, b: Uint8Array, offset: number): boolean;
+  /** Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos. Se leen por su número. */
+  zones(): number[];
+  readZone(index: number, offset: number, length: number): Uint8Array | undefined;
+  writeZone(index: number, offset: number, b: Uint8Array): boolean;
   serialize(): Uint8Array | undefined;
   unserialize(b: Uint8Array): boolean;
   gameRead(address: number, length: number): Uint8Array | undefined;

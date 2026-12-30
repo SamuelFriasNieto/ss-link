@@ -15,6 +15,28 @@ struct AvInfo { base_width: u32, base_height: u32, max_width: u32, max_height: u
 #[repr(C)]
 struct Variable { key: *const c_char, value: *const c_char }
 
+/// retro_memory_descriptor y retro_memory_map: un trozo de la memoria de la consola y dónde lo tiene el núcleo.
+#[repr(C)]
+struct Descriptor { flags: u64, ptr: *mut u8, offset: usize, start: usize, select: usize, disconnect: usize, len: usize, addrspace: *const c_char }
+#[repr(C)]
+struct MemoryMap { descriptors: *const Descriptor, count: u32 }
+
+/// Un trozo, por la dirección que ve el juego.
+struct Zone { address: usize, at: *mut u8, len: usize }
+/// Más trozos que estos no los tiene ninguna consola: con un número disparatado no se sigue leyendo memoria.
+const MAX_ZONES: u32 = 256;
+
+/// Los trozos que anuncia un núcleo, como memory-map.ts. Se copian: la lista solo vale durante la llamada.
+unsafe fn read_memory_map(map: &MemoryMap) -> Vec<Zone> {
+    if map.descriptors.is_null() || map.count > MAX_ZONES {
+        return vec![];
+    }
+    std::slice::from_raw_parts(map.descriptors, map.count as usize).iter()
+        .filter(|d| !d.ptr.is_null() && d.len > 0)
+        .map(|d| Zone { address: d.start, at: d.ptr.add(d.offset), len: d.len })
+        .collect()
+}
+
 #[derive(Default)]
 pub struct Input { pub buttons: u32, pub x: i16, pub y: i16, pub pressed: i16, pub sx: i16, pub sy: i16 }
 
@@ -30,6 +52,7 @@ struct State {
     frame: Vec<u8>,
     size: Option<(u32, u32)>,
     audio: Vec<i16>,
+    zones: Vec<Zone>,
 }
 static mut STATE: Option<State> = None;
 fn state() -> &'static mut State {
@@ -57,8 +80,8 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
             2 => s.xrgb = false,
             _ => return false,
         },
-        // SET_VARIABLES: hay que aceptarlo, o melonDS DS arranca sin JIT. SET_MEMORY_MAPS: la DS no lo necesita.
-        16 | 36 => {}
+        16 => {} // SET_VARIABLES: hay que aceptarlo, o melonDS DS arranca sin JIT
+        36 => s.zones = read_memory_map(&*(data as *const MemoryMap)), // SET_MEMORY_MAPS
         15 => {
             let v = &mut *(data as *mut Variable);
             if v.key.is_null() {
@@ -136,7 +159,7 @@ impl Core {
         unsafe {
             STATE = Some(State {
                 system: c(system), save: c(save), options: options.chunks(2).map(|p| (c(&p[0]), c(&p[1]))).collect(),
-                message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
+                message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![], zones: vec![],
             })
         };
         // Los perfiles de los núcleos nombran los de Windows.
@@ -197,6 +220,12 @@ impl Core {
         let size = call!(self, b"retro_get_memory_size", fn(u32) -> usize, id);
         (at, size)
     }
+    /// Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos.
+    pub fn zones(&self) -> Vec<usize> { state().zones.iter().flat_map(|z| [z.address, z.len]).collect() }
+    /// Un trozo por su número. Vale hasta que el núcleo anuncie otros o se descargue.
+    pub fn zone(&self, index: usize) -> Option<&mut [u8]> {
+        state().zones.get(index).map(|z| unsafe { std::slice::from_raw_parts_mut(z.at, z.len) })
+    }
     pub fn serialize(&self) -> Option<Vec<u8>> {
         if !self.loaded {
             return None;
@@ -228,6 +257,7 @@ impl Core {
             call!(self, b"retro_unload_game", fn(),);
         }
         self.loaded = false;
+        state().zones = vec![];
         call!(self, b"retro_deinit", fn(),);
         self.rom = vec![];
     }
@@ -282,3 +312,98 @@ pub fn separate_threads() -> u32 {
 }
 #[cfg(not(windows))]
 pub fn separate_threads() -> u32 { 0 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Mutex, MutexGuard};
+
+    /// El estado es de todo el proceso, y los tests corren a la vez: de uno en uno.
+    static ONE: Mutex<()> = Mutex::new(());
+    fn fresh() -> MutexGuard<'static, ()> {
+        let guard = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let c = |s: &str| CString::new(s).unwrap();
+        unsafe {
+            STATE = Some(State {
+                system: c("sistema"), save: c("partidas"), options: vec![(c("modo"), c("rápido"))],
+                message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![], zones: vec![],
+            })
+        };
+        guard
+    }
+    fn ask<T>(cmd: u32, data: &mut T) -> bool { unsafe { environment(cmd, (data as *mut T).cast()) } }
+
+    #[test]
+    fn colores_de_32_bits_sin_lo_que_sobra_al_final_de_cada_linea() {
+        let _g = fresh();
+        assert!(ask(10, &mut 1i32));
+        // 2x2, con un píxel de relleno en cada línea
+        let from: [u32; 6] = [0x00ff0000, 0x0000ff00, 0xdead, 0x000000ff, 0x00123456, 0xdead];
+        unsafe { video(from.as_ptr().cast(), 2, 2, 12) };
+        assert_eq!(state().size, Some((2, 2)));
+        assert_eq!(state().frame, [255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0x12, 0x34, 0x56, 255]);
+    }
+
+    #[test]
+    fn colores_de_16_bits() {
+        let _g = fresh();
+        assert!(ask(10, &mut 2i32));
+        let from: [u16; 3] = [0xf800, 0x07e0, 0x001f];
+        unsafe { video(from.as_ptr().cast(), 3, 1, 6) };
+        assert_eq!(state().frame, [248, 0, 0, 255, 0, 252, 0, 255, 0, 0, 248, 255]);
+        assert!(!ask(10, &mut 0i32), "un formato que no sabe leer se rechaza");
+    }
+
+    #[test]
+    fn un_fotograma_que_no_se_dibuja_no_da_imagen() {
+        let _g = fresh();
+        state().drawing = false;
+        unsafe { video([0u16; 1].as_ptr().cast(), 1, 1, 2) };
+        assert_eq!(state().size, None);
+        let mut wanted = 0i32;
+        assert!(ask(47, &mut wanted));
+        assert_eq!(wanted, 2, "solo el sonido");
+    }
+
+    #[test]
+    fn contesta_a_las_opciones_que_se_han_puesto_y_solo_a_esas() {
+        let _g = fresh();
+        let mut v = Variable { key: c"modo".as_ptr(), value: null() };
+        assert!(ask(15, &mut v));
+        assert_eq!(unsafe { CStr::from_ptr(v.value) }.to_str(), Ok("rápido"));
+        v = Variable { key: c"otra".as_ptr(), value: null() };
+        assert!(!ask(15, &mut v));
+        assert!(v.value.is_null());
+        assert!(!unsafe { environment(15, null_mut()) }, "sin sitio donde contestar");
+    }
+
+    #[test]
+    fn copia_los_trozos_de_memoria_que_anuncia_el_nucleo() {
+        let _g = fresh();
+        let mut memory = [0u8; 48];
+        memory[40] = 7;
+        let d = |ptr: *mut u8, offset, start, len| Descriptor { flags: 0, ptr, offset, start, select: 0, disconnect: 0, len, addrspace: null() };
+        let at = memory.as_mut_ptr();
+        // el que no tiene memoria y el vacío no cuentan
+        let list = [d(at, 0, 0x0300_0000, 32), d(null_mut(), 0, 0x0e00_0000, 16), d(at, 32, 0x0200_0000, 16), d(at, 0, 0x0400_0000, 0)];
+        assert!(ask(36, &mut MemoryMap { descriptors: list.as_ptr(), count: 4 }));
+        assert_eq!(state().zones.iter().map(|z| (z.address, z.len)).collect::<Vec<_>>(), [(0x0300_0000, 32), (0x0200_0000, 16)]);
+        assert_eq!(unsafe { *state().zones[1].at.add(8) }, 7);
+
+        assert!(ask(36, &mut MemoryMap { descriptors: list.as_ptr(), count: MAX_ZONES + 1 }));
+        assert!(state().zones.is_empty(), "un número disparatado no se lee");
+        assert!(ask(36, &mut MemoryMap { descriptors: null(), count: 1 }));
+        assert!(state().zones.is_empty());
+    }
+
+    #[test]
+    fn los_botones_el_dedo_y_el_joystick() {
+        let _g = fresh();
+        state().input = Input { buttons: 1 << 8 | 1, x: -5, y: 6, pressed: 1, sx: 100, sy: -100 };
+        let ask = |device, index, id| unsafe { input(0, device, index, id) };
+        assert_eq!([ask(1, 0, 0), ask(1, 0, 1), ask(1, 0, 8)], [1, 0, 1]);
+        assert_eq!([ask(6, 0, 0), ask(6, 0, 1), ask(6, 0, 2)], [-5, 6, 1]);
+        assert_eq!([ask(5, 0, 0), ask(5, 0, 1), ask(5, 1, 0)], [100, -100, 0]);
+        assert_eq!(unsafe { input(1, 1, 0, 0) }, 0, "solo hay un mando");
+    }
+}

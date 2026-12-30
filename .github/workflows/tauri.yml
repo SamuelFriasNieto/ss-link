@@ -1,0 +1,87 @@
+# El prototipo de Tauri (ADR 0081): compila el motor de Rust y corre sus tests. Va aparte de ci.yml porque compilar Rust tarda
+# y casi ningún cambio lo toca. En Windows, además, el motor entero con los núcleos de verdad.
+name: Tauri
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/tauri.yml
+      - apps/desktop/prototype-tauri/**
+      - apps/desktop/test/tauri/**
+      - apps/desktop/src/engine/**
+      - packages/adapters/libretro-desktop/**
+      - packages/adapters/storage-fs/**
+      - tools/core/pinned-core.mjs
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  RUSTUP_TOOLCHAIN: stable # rust-toolchain.toml pide el de Windows
+  # Para probar basta: el motor corre igual y se compila antes.
+  CARGO_PROFILE_RELEASE_LTO: 'false'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+
+jobs:
+  engine:
+    name: Motor en Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Dependencias
+        run: pnpm install --frozen-lockfile
+
+      # Rust lleva dentro el motor en TypeScript.
+      - name: Compilar el TypeScript
+        run: node apps/desktop/prototype-tauri/build.mjs
+
+      - name: Tests de Rust
+        working-directory: apps/desktop/prototype-tauri/src-tauri
+        run: cargo test --locked --no-default-features --bin motor
+
+      - name: Compilar el motor
+        working-directory: apps/desktop/prototype-tauri/src-tauri
+        run: cargo build --locked --release --no-default-features --bin motor
+
+      # Los núcleos que descarga fetch-core son los de Windows.
+      - name: Núcleos
+        if: runner.os == 'Windows'
+        run: pnpm fetch-core
+
+      - name: El motor entero, con los núcleos
+        if: runner.os == 'Windows'
+        run: |
+          export SS_MOTOR="$(cygpath -m "$PWD")/apps/desktop/prototype-tauri/src-tauri/target/release/motor.exe"
+          pnpm --filter @ss-link/desktop exec vitest run test/tauri/motor.test.ts
+
+      # externalBin es el motor de Bun, que aquí no se compila.
+      - name: La app con ventana compila
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop/prototype-tauri/src-tauri
+        env:
+          TAURI_CONFIG: '{"bundle":{"externalBin":[]}}'
+        run: cargo check --locked

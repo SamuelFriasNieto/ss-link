@@ -7,60 +7,12 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { openEmulator } from './cores';
 import type { LibretroEmulator } from './emulator';
 import { seal } from './state-seal';
+import { armMov as mov, armWords as words, LOOP_AT as LOOP, LOOP_CLOCK_AT as CLOCK, loopRom } from './test-rom';
 
 const CORES = join(__dirname, '..', '..', '..', '..', 'cores');
 const MAIN = { name: 'main', base: 0x0200_0000, size: 0x0800_0000 };
 const [EWRAM, IWRAM, ROM] = [0x0200_0000, 0x0300_0000, 0x0800_0000];
-/** Donde la ROM de prueba tiene el `mov r3, #1` de su bucle. */
-const LOOP = ROM + 0x120;
-/** Donde deja lo último que ha leído del reloj del cartucho: un byte por cada bit. */
-const CLOCK = EWRAM + 0x10;
 const CLOCK_BITS = 7 * 8;
-
-const words = (...list: number[]) => new Uint8Array(Uint32Array.from(list).buffer);
-/** mov r3, #value */
-const mov = (value: number) => words(0xe3a03000 | value);
-
-/**
- * Copia una función a la RAM y da vueltas: cada vez, la ROM deja un 1 en EWRAM, y la función, otro en la palabra de al
- * lado. Después lee el reloj del cartucho, como los juegos. mGBA solo lo pone en los que sabe que lo llevan: por eso dice
- * ser Esmeralda.
- */
-function loopRom(): Uint8Array {
-  const rom = new Uint8Array(0x400);
-  rom.set(words(0xea00003e)); // b 0x08000100, tras la cabecera y los registros del reloj
-  rom.set(Buffer.from('BPEE'), 0xac);
-  rom[0xb2] = 0x96;
-  rom.set(words(
-    0xe3a00402, // mov r0, #0x02000000
-    0xe3a01403, // mov r1, #0x03000000
-    0xe59f2024, 0xe5812000, // la función, palabra a palabra: ldr r2, […]; str r2, [r1, …]
-    0xe59f2020, 0xe5812004,
-    0xe59f201c, 0xe5812008,
-    0xe3a03001, // 120: mov r3, #1
-    0xe5803000, //      str r3, [r0]
-    0xe1a0e00f, //      mov lr, pc
-    0xe1a0f001, //      mov pc, r1
-    0xea000002, //      b 140
-    0xe3a03001, 0xe5803004, 0xe1a0f00e, // la función: mov r3, #1; str r3, [r0, #4]; mov pc, lr
-    0xe3a04408, 0xe28440c4, // 140: r4 = 0x080000C4, las patillas del cartucho: 1, el pulso; 2, el dato; 4, la selección
-    0xe3a05001, 0xe1c450b4, // se pueden leer
-    0xe3a05007, 0xe1c450b2, // las tres, de salida
-    0xe3a05001, 0xe1c450b0, // sin seleccionar
-    0xe3a05005, 0xe1c450b0, // seleccionado
-    0xe3a060a6, 0xe3a07008, // la orden de leer fecha y hora, 0xA6: ocho bits, el menor primero
-    0xe2065001, 0xe1a05085, 0xe3855004, 0xe1c450b0, // 170: el bit, con el pulso bajo
-    0xe3855001, 0xe1c450b0, //                           y con el pulso alto
-    0xe1a060a6, 0xe2577001, 0x1afffff6, //               el siguiente; bne 170
-    0xe3a05005, 0xe1c450b2, // el dato pasa a ser de entrada
-    0xe2808010, 0xe3a07038, // r8 = CLOCK; 56 bits
-    0xe3a05004, 0xe1c450b0, 0xe3a05005, 0xe1c450b0, // 1A4: un pulso
-    0xe1d450b0, 0xe1a050a5, 0xe2055001, 0xe4c85001, //      strb del bit, [r8], #1
-    0xe2577001, 0x1afffff5, //                              bne 1A4
-    0xeaffffd3, // b 120
-  ), 0x100);
-  return rom;
-}
 
 describe.skipIf(!existsSync(join(CORES, 'mgba_libretro.dll')))('la GBA con el núcleo real', () => {
   let dir = '';
