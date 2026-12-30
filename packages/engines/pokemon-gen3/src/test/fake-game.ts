@@ -12,8 +12,12 @@ const BLOCK2 = 0x0202_4a9c;
 const PARTY_BYTES = 100;
 
 export class FakeGame {
-  private readonly zones = ZONES.map(({ base, size }) => ({ base, data: new Uint8Array(size) }));
+  protected readonly zones = ZONES.map(({ base, size }) => ({ base, data: new Uint8Array(size) }));
   readonly memory: Memory;
+  /** Si el emulador ya ha dado un fotograma: antes no hay memoria. */
+  on = true;
+  /** Cuántas veces se ha cambiado el código. */
+  codeWrites = 0;
 
   constructor(readonly version: GameVersion = loadVersions()[0]) {
     const region = gbaSystem.memoryMap[0];
@@ -21,14 +25,27 @@ export class FakeGame {
       regions: () => [region],
       read: (_name, part) => {
         const zone = part && this.zones.find((z) => part.address >= z.base && part.address + part.length <= z.base + z.data.length);
-        if (!zone) return null;
+        if (!zone || !this.on) return null;
         const at = part.address - zone.base;
         return new MemoryView({ name: region.name, base: part.address, size: part.length }, zone.data.slice(at, at + part.length));
       },
-      write: () => { throw new Error('Este motor solo lee'); },
-      writeCode: () => { throw new Error('Este motor solo lee'); },
+      write: (_name, address, bytes) => {
+        this.set(address, bytes);
+        return true;
+      },
+      writeCode: (_name, pieces) => {
+        this.codeWrites++;
+        pieces.forEach((p) => this.set(p.address, p.bytes));
+        return true;
+      },
       checkpoint: () => null,
     };
+  }
+
+  /** Con la ROM a la vista, vacía: para lo que cambia el código. */
+  cartridge(): this {
+    this.zones.push({ base: 0x0800_0000, data: new Uint8Array(0x0100_0000).fill(0xff) });
+    return this;
   }
 
   set(address: number, bytes: ArrayLike<number>): void {
@@ -100,6 +117,11 @@ export class FakeGame {
     this.set(this.version.main + 0x439, [on ? 2 : 0]);
   }
 
+  /** Escribe en el primer bloque de la partida, o en el segundo. */
+  saved(at: number, bytes: ArrayLike<number>, block: 1 | 2 = 1): void {
+    this.set((block === 1 ? BLOCK1 : BLOCK2) + at, bytes);
+  }
+
   /** `caught` y `seen`: números de la Pokédex nacional. */
   dex(caught: readonly number[], seen: readonly number[]): void {
     for (const [at, list] of [[0x28, caught], [0x5c, seen]] as const) {
@@ -114,7 +136,7 @@ export const romInfo = (version: GameVersion, change: Partial<RomInfo> = {}): Ro
 
 /** Una ROM de ese código, con el programa de la versión o con `moved` en otra dirección. */
 export function fakeRom(version: GameVersion, moved?: Address) {
-  const rom = new Uint8Array(0x7_0000);
+  const rom = new Uint8Array(0x17_0000);
   const dv = new DataView(rom.buffer);
   rom.set([...'POKEMON EMER' + version.gameCode].map((c) => c.charCodeAt(0)), 0xa0);
   rom[0xb2] = 0x96;

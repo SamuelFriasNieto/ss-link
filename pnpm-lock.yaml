@@ -296,6 +296,9 @@ importers:
       '@ss-link/system-gba':
         specifier: workspace:*
         version: link:../../systems/gba
+      '@ss-link/system-nds':
+        specifier: workspace:*
+        version: link:../../systems/nds
     devDependencies:
       '@types/node':
         specifier: ^26.6.11

@@ -1,4 +1,5 @@
 import { testing } from '../engines';
+import { overworldGba } from './gba';
 import { COUNT_ONLY, countXY, overworldXY } from './xy';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
@@ -8,12 +9,14 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [--rom-b <rom>] [carpeta-de-capturas] [plan.json] [--casilla mapa,x,y] [--dialogo] [--interaccion]
 // Lo del Pokémon que sigue, solo en los juegos que lo tienen. --casilla: empieza ahí en vez de en el sitio de siempre.
 // --dialogo lleva al jugador delante de un personaje. Con --interaccion también se comprueba la prioridad al hablar.
+// En Esmeralda (`gba.ts`): overworld -- <rom> <inicial.sav, de emerald> [carpeta-de-capturas]
 // En X e Y (`xy.ts`): overworld -- <rom> <copia del archivo main> [carpeta-de-capturas]
 // Usa siempre una copia de la partida.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
 import { type Actor, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
+import { gbaSystem } from '@ss-link/system-gba';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -62,6 +65,10 @@ const check = (ok: boolean, what: string) => {
 };
 
 async function main(): Promise<void> {
+  if (systemFor(romPath, plugins) === gbaSystem) {
+    failed = !(await overworldGba(romPath, savPath, shotsDir || null));
+    return;
+  }
   if (systemFor(romPath, plugins) === n3dsSystem) {
     if (countOnly) return countXY(romPath, savPath);
     failed = !(await overworldXY(romPath, savPath, shotsDir || null));

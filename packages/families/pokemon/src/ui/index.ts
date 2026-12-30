@@ -17,3 +17,4 @@ export { usePin } from './usePin';
 export { useGameNames } from './useGameNames';
 export { MonFieldsPicker } from './MonFieldsPicker';
 export { EV_YIELDS_STORAGE_KEY, useEvYields } from './useEvYields';
+export { stepsTo, type Tile, wayTo } from './way-to';

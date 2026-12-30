@@ -1,0 +1,79 @@
+diff --git a/include/mgba/internal/gba/audio.h b/include/mgba/internal/gba/audio.h
+index fba5090..1bbade8 100644
+--- a/include/mgba/internal/gba/audio.h
++++ b/include/mgba/internal/gba/audio.h
+@@ -17,6 +17,8 @@ CXX_GUARD_START
+ #include <mgba-util/circle-buffer.h>
+ 
+ #define GBA_AUDIO_FIFO_SIZE 8
++#define GBA_AUDIO_PSG_NORMAL 4
++#define GBA_AUDIO_PSG_MAX_SLOWDOWN 64
+ #define GBA_MAX_SAMPLES 16
+ 
+ #define MP2K_MAGIC 0x68736D53
+@@ -274,6 +276,7 @@ void GBAAudioWriteSOUNDCNT_LO(struct GBAAudio* audio, uint16_t value);
+ void GBAAudioWriteSOUNDCNT_HI(struct GBAAudio* audio, uint16_t value);
+ void GBAAudioWriteSOUNDCNT_X(struct GBAAudio* audio, uint16_t value);
+ void GBAAudioWriteSOUNDBIAS(struct GBAAudio* audio, uint16_t value);
++void GBAAudioWritePSGSlowdown(struct GBAAudio* audio, uint16_t value);
+ 
+ void GBAAudioWriteWaveRAM(struct GBAAudio* audio, int address, uint32_t value);
+ uint32_t GBAAudioReadWaveRAM(struct GBAAudio* audio, int address);
+diff --git a/include/mgba/internal/gba/io.h b/include/mgba/internal/gba/io.h
+index 2891c65..aa368a9 100644
+--- a/include/mgba/internal/gba/io.h
++++ b/include/mgba/internal/gba/io.h
+@@ -74,6 +74,7 @@ enum GBAIORegisters {
+ 	GBA_REG_SOUNDCNT_HI = 0x082,
+ 	GBA_REG_SOUNDCNT_X = 0x084,
+ 	GBA_REG_SOUNDBIAS = 0x088,
++	GBA_REG_SSLINK_PSG_SLOWDOWN = 0x08C,
+ 	GBA_REG_WAVE_RAM0_LO = 0x090,
+ 	GBA_REG_WAVE_RAM0_HI = 0x092,
+ 	GBA_REG_WAVE_RAM1_LO = 0x094,
+diff --git a/src/gba/audio.c b/src/gba/audio.c
+index 278e878..214f836 100644
+--- a/src/gba/audio.c
++++ b/src/gba/audio.c
+@@ -48,6 +48,7 @@ void GBAAudioInit(struct GBAAudio* audio, size_t samples) {
+ 
+ void GBAAudioReset(struct GBAAudio* audio) {
+ 	GBAudioReset(&audio->psg);
++	audio->psg.timingFactor = GBA_AUDIO_PSG_NORMAL;
+ 	mTimingDeschedule(&audio->p->timing, &audio->psg.frameEvent);
+ 	mTimingSchedule(&audio->p->timing, &audio->psg.frameEvent, 0);
+ 	mTimingDeschedule(&audio->p->timing, &audio->sampleEvent);
+@@ -250,6 +251,19 @@ void GBAAudioWriteSOUNDBIAS(struct GBAAudio* audio, uint16_t value) {
+ 	}
+ }
+ 
++// ss-link: an address the console does not use. How many times slower the four PSG channels run (pitch, envelopes, sweep
++// and lengths), in quarters. 0, or anything out of range, is the normal rate.
++void GBAAudioWritePSGSlowdown(struct GBAAudio* audio, uint16_t value) {
++	if (!value || value > GBA_AUDIO_PSG_MAX_SLOWDOWN) {
++		value = GBA_AUDIO_PSG_NORMAL;
++	}
++	if (audio->psg.timingFactor == value) {
++		return;
++	}
++	GBAAudioSample(audio, mTimingCurrentTime(&audio->p->timing));
++	audio->psg.timingFactor = value;
++}
++
+ void GBAAudioWriteWaveRAM(struct GBAAudio* audio, int address, uint32_t value) {
+ 	int bank = !audio->psg.ch3.bank;
+ 
+diff --git a/src/gba/io.c b/src/gba/io.c
+index 658036e..382272e 100644
+--- a/src/gba/io.c
++++ b/src/gba/io.c
+@@ -376,6 +376,9 @@ void GBAIOWrite(struct GBA* gba, uint32_t address, uint16_t value) {
+ 		value &= 0xC3FE;
+ 		GBAAudioWriteSOUNDBIAS(&gba->audio, value);
+ 		break;
++	case GBA_REG_SSLINK_PSG_SLOWDOWN:
++		GBAAudioWritePSGSlowdown(&gba->audio, value);
++		break;
+ 
+ 	case GBA_REG_WAVE_RAM0_LO:
+ 	case GBA_REG_WAVE_RAM1_LO:

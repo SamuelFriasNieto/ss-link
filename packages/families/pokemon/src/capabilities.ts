@@ -511,13 +511,14 @@ export type WildPeriod = 'morning' | 'day' | 'night' | 'spring' | 'summer' | 'au
  * salir de dos en dos, y los sitios que aparecen un momento (la hierba que se mueve, el polvo de las cuevas, la sombra de
  * los puentes y las ondas del agua, con Surf o con la caña). Los de la tercera, de X e Y: las flores de cada color, el terreno
  * difícil (hierba alta, pantano, arena o nieve), las hordas y, fuera de las tablas, los que están al acecho en un arbusto, en el
- * techo o en el cielo, y los de los cubos de basura.
+ * techo o en el cielo, y los de los cubos de basura. El último es de Esmeralda: lo que se pesca igual con cualquier caña.
  */
 export type WildMethod =
   | 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod'
   | 'dark-grass' | 'shaking-grass' | 'dust-cloud' | 'bridge-shadow' | 'rippling-surf' | 'rippling-rod'
   | 'yellow-flowers' | 'purple-flowers' | 'red-flowers' | 'rough-terrain' | 'horde'
-  | 'bush' | 'ceiling' | 'sky-shadow' | 'trash-can';
+  | 'bush' | 'ceiling' | 'sky-shadow' | 'trash-can'
+  | 'any-rod';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
 export interface WildItem {
@@ -538,10 +539,18 @@ export interface WildMon {
 }
 
 /**
- * Algo del juego que cambia unos cuantos huecos de un método (ADR 0060): un enjambre, el Pokéradar o los Pokémon del día.
+ * Algo del juego que cambia unos cuantos huecos de un método (ADR 0060): un enjambre, el Pokéradar o los Pokémon del día. O que
+ * se sale de sus tablas: lo que solo está en unas pocas casillas (Feebas), un errante, lo que pedía un evento de Nintendo y lo de
+ * una instalación de combate, como la Pirámide Batalla.
  * Crece con cada juego, como los métodos: hace falta un nombre genérico para lo que no se conozca.
  */
-export type WildVariant = 'swarm' | 'poke-radar' | 'daily';
+export type WildVariant = 'swarm' | 'poke-radar' | 'daily' | 'special-tiles' | 'roaming' | 'event' | 'battle-facility';
+
+/**
+ * Lo que solo se enseña si el jugador lo pide (ADR 0060), porque destripa o porque casi nadie lo busca: las casillas exactas, los
+ * errantes, lo de eventos y lo de las instalaciones de combate. Crece con cada juego.
+ */
+export type WildExtra = 'tiles' | 'roaming' | 'event' | 'battle-facility';
 
 export interface WildGroup {
   method: WildMethod;
@@ -559,6 +568,10 @@ export interface WildGroup {
   rate?: number;
   /** Solo si únicamente sale un día de la semana: 0 es domingo, como en `Date`. Lo de los demás días va en su propio grupo. */
   weekday?: number;
+  /** Solo si hay que pedirlo: el motor lo da siempre, y quien lo enseña lo calla si el jugador no lo ha elegido. */
+  extra?: WildExtra;
+  /** Las casillas donde sale, en las coordenadas de `POSITION`, si son unas pocas y se saben. Se callan como un `extra`: `tiles`. */
+  tiles?: readonly { x: number; y: number }[];
   /** De más a menos probable. */
   mons: WildMon[];
 }
@@ -581,6 +594,8 @@ export interface WildArea {
 
 /** Los salvajes que pueden salir (ADR 0060). El nombre del sitio está en `GAME_TEXT.place`. */
 export interface WildEncounters {
+  /** Lo que tiene este juego de lo que hay que pedir: de ahí salen las opciones que se ofrecen. */
+  extras?: readonly WildExtra[];
   /** Los del mapa donde está el jugador, ahora. No disponible sin mapa en marcha (un combate, el título). */
   here(): WildHere | Unavailable;
   /**
@@ -647,18 +662,18 @@ export interface Repel {
 export const REPEL = defineKey<Repel>('pokemon.repel');
 
 /**
- * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido o porque lo dan. Lista cerrada
+ * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido, porque lo dan o de un árbol de bayas. Lista cerrada
  * que crece con cada juego: quien la enseñe debe tener un nombre genérico para lo que no conozca.
  */
-export type MapItemKind = 'ball' | 'hidden' | 'gift';
+export type MapItemKind = 'ball' | 'hidden' | 'gift' | 'berry';
 
-/** Un objeto que se puede conseguir una vez en un mapa. */
+/** Un objeto que se puede conseguir en un mapa: una sola vez, salvo las bayas, que vuelven a crecer. */
 export interface MapItem {
   kind: MapItemKind;
   /** Su número en el juego. */
   item: number;
   count: number;
-  /** La partida ya lo tiene cogido. */
+  /** La partida ya lo tiene cogido. De un árbol, que ahora no tiene bayas maduras. */
   taken: boolean;
   /** Su casilla, en las coordenadas de `POSITION`; null las dos si no se sabe dónde está (lo da una escena). */
   x: number | null;

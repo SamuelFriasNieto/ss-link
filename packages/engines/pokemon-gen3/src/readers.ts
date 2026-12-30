@@ -22,12 +22,19 @@ export const u32 = (game: Game, address: number) => view(game, address, 4)?.u32(
 /** Si se ha entrado en la partida. En el título la del cartucho ya está cargada, pero aún se puede empezar otra. */
 export const started = (game: Game) => u32(game, game.version.mapHeader) !== 0;
 
+/** Si hay un combate en marcha. */
+export function inBattle(game: Game): boolean {
+  const { at, bit } = program.inBattle;
+  const address = game.version.main + at;
+  return ((view(game, address, 1)?.u8(address) ?? 0) & bit) !== 0;
+}
+
 /**
  * Lo que hay en los bloques de la partida. El juego los cambia de sitio (al entrar en un combate, por ejemplo), y puede
  * tardar más de un fotograma: el puntero ya es el nuevo y ahí aún no está la copia. Mientras, o si `read` ve que está a
  * medias (`between`), vale lo último que se leyó.
  */
-function steady<T extends object>(game: Game, read: () => T | Unavailable | 'between'): () => T | Unavailable {
+export function steady<T extends object>(game: Game, read: () => T | Unavailable | 'between'): () => T | Unavailable {
   let last: T | null = null;
   return () => {
     if (!started(game)) {
@@ -42,7 +49,7 @@ function steady<T extends object>(game: Game, read: () => T | Unavailable | 'bet
 }
 
 /** Un trozo del bloque al que lleva ese puntero, o null. El puntero se lee cada vez. */
-function inBlock(game: Game, pointer: number, at: number, size: number): DataView | null {
+export function inBlock(game: Game, pointer: number, at: number, size: number): DataView | null {
   const block = u32(game, pointer);
   const raw = block ? view(game, block + at, size)?.raw : null;
   return raw ? new DataView(raw.buffer, raw.byteOffset, raw.byteLength) : null;

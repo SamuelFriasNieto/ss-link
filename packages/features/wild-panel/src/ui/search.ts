@@ -1,4 +1,4 @@
-import { speciesName, type WildItem, type WildMethod, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
+import { speciesName, type WildExtra, type WildItem, type WildMethod, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
 import type { NamedArea } from '../messages';
 
 /** Una especie en un sitio con un método, con todos los mapas y franjas de ese sitio juntos. */
@@ -10,6 +10,8 @@ export interface Hit {
   rate?: number;
   /** Solo si únicamente sale ese día de la semana (0, domingo). */
   weekday?: number;
+  /** Solo si hay que pedirlo para verlo. */
+  extra?: WildExtra;
   /** Solo en esas franjas; null si sale siempre. */
   periods: WildPeriod[] | null;
   min: number;
@@ -88,10 +90,10 @@ const keyOf = ({ species, method, variant, weekday }: Pick<Hit, 'species' | 'met
 /** Lo buscado en un mapa. Lo que sale en todas las franjas de un método sale siempre. */
 function areaHits(groups: NamedArea['groups'], isWanted: (species: number, items: WildItem[]) => boolean): Hit[] {
   const hits = new Map<string, Hit>();
-  for (const { method, variant, rate, weekday, period, mons } of groups) {
+  for (const { method, variant, extra, rate, weekday, period, mons } of groups) {
     for (const { species, min, max, chance, items } of mons) {
       if (!isWanted(species, items)) continue;
-      const hit: Hit = { species, method, variant, ...(rate !== undefined && { rate }), ...(weekday !== undefined && { weekday }), periods: period ? [period] : null, min, max, chance: [chance, chance], items };
+      const hit: Hit = { species, method, variant, ...(rate !== undefined && { rate }), ...(weekday !== undefined && { weekday }), ...(extra && { extra }), periods: period ? [period] : null, min, max, chance: [chance, chance], items };
       const seen = hits.get(keyOf(hit));
       hits.set(keyOf(hit), seen ? join(seen, hit) : hit);
     }

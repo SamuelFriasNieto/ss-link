@@ -9,6 +9,22 @@ export const es = {
   /** Lo que se lee en la barra de PS. */
   hpBar: (hp: number, max: number) => `PS ${hp} de ${max}`,
   egg: 'Huevo',
+  /** Hacia dónde queda una casilla, y a cuántos pasos. */
+  wayTo: {
+    here: 'aquí',
+    steps: (n: number, way: string) => `${n} ${n === 1 ? 'paso' : 'pasos'} ${way}`,
+    /** Hacia dónde queda. */
+    ways: {
+      right: 'a la derecha',
+      downRight: 'abajo a la derecha',
+      down: 'abajo',
+      downLeft: 'abajo a la izquierda',
+      left: 'a la izquierda',
+      upLeft: 'arriba a la izquierda',
+      up: 'arriba',
+      upRight: 'arriba a la derecha',
+    },
+  },
   close: 'Cerrar',
   total: 'Total',
 

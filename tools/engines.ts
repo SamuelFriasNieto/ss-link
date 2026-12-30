@@ -7,7 +7,7 @@ import * as gen6 from '@ss-link/engine-pokemon-gen6/testing';
 
 export type { TestData, TestOrder } from '@ss-link/engine-pokemon-gen4/testing';
 /** Solo de Esmeralda: para `emerald`. */
-export { emeraldBattle, emeraldPlay, setEmeraldTeam, swapEmeraldTrainer } from '@ss-link/engine-pokemon-gen3/testing';
+export { emeraldBattle, emeraldFriends, emeraldMount, emeraldPlay, emeraldText, emeraldWild, setEmeraldTeam, swapEmeraldTrainer, warpEmerald } from '@ss-link/engine-pokemon-gen3/testing';
 /** Solo de X e Y: para `n3ds`, `saves` y el mapa de `overworld`, que no sirven para otro motor. */
 export { allowMegaXY, bossesXY, brokenStreet, challengeXY, compareSaves, duoReadyXY, editTeamXY, expShareItemXY, fillTeamXY, friendsInXY, moneyXY, type Moment, onlyHordesXY, progressXY, savedOnStreet, type SaveChange, scenesXY, trashLists, trainerIdXY, weakenFoesXY } from '@ss-link/engine-pokemon-gen6/testing';
 
