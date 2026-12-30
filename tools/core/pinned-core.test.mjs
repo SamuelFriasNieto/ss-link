@@ -106,6 +106,6 @@ test.each(CORES)('si $name es el nuestro, el aviso de licencias apunta a su rele
   expect(core.source).toEqual(expect.any(String));
   if (core.version.includes('-sslink')) {
     expect(core.source).toContain(`/releases/tag/${core.tag}`);
-    expect(core.source).not.toMatch(/sin modificar/i);
+    expect(core.source).not.toMatch(/sin (modificar|cambios)/i);
   }
 });

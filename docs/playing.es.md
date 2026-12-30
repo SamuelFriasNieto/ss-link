@@ -206,7 +206,7 @@ En el mando cuenta la posición que tiene cada botón en la consola, así que la
 Los iconos de encima de la columna son, por orden: volver a los juegos, estados de guardado, sonido, pantalla completa y **Opciones**.
 
 - **Velocidad**: de 0,5× a 5×. Si tu PC no llega, la app baja a la más alta que pueda mantener.
-- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X, Y y Esmeralda no se puede.
+- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X e Y no se puede.
 - **Hora del juego**: déjala en la de tu reloj, o fíjala en la mañana, el día, la tarde o la noche.
 - **Tamaño** y **Disposición**: cuánto ocupan las pantallas, y si van apiladas o lado a lado.
 - **Pantalla completa**: solo el juego. `Esc` para salir.
@@ -278,7 +278,6 @@ Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 - Combatir uno contra otro.
 - Luchar en pareja contra los salvajes y en la Liga Pokémon.
 - La revancha.
-- La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
 
@@ -309,7 +308,6 @@ Lo que aún falta:
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
 - Los objetos del mapa.
 - Curar, el repelente, el texto instantáneo, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
-- La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
 

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const RELEASES = 'https://github.com/SamuelFriasNieto/ss-link/releases';
 const DS_TAG = 'core-1.4.0-sslink.1';
 const N3DS_TAG = 'core-azahar-2127.1.1-sslink.2';
-const GBA_TAG = 'core-mgba-0.11-0756cfb-sslink.1';
+const GBA_TAG = 'core-mgba-0.11-0756cfb-sslink.2';
 const GPL = 'GNU GPL, versión 3 o posterior';
 
 /**
@@ -59,16 +59,16 @@ export const CORE_3DS = {
 export const CORE_GBA = {
   name: 'mGBA',
   tag: GBA_TAG,
-  version: '0.11-0756cfb-sslink.1',
+  version: '0.11-0756cfb-sslink.2',
   license: 'Mozilla Public License 2.0',
   url: `${RELEASES}/download/${GBA_TAG}/mgba_libretro-sslink-win64.zip`,
-  zipSha256: '6bf796c5990ae402746de9eab0f3979165f2518bd2eed574fe4396c50368b3b3',
+  zipSha256: '970cfd097d5098a8ce7be561c41bcf01253d073f087d718c89817662683b8c6c',
   source:
-    'Sin cambios, compilado por ss-link (ADR 0080). Código: ' +
-    'https://github.com/libretro/mgba/tree/0756cfb071bf1031b60777cfa02efa360a015c32. Cómo se compila: ' +
-    `${RELEASES}/tag/${GBA_TAG} (FUENTES.txt, dentro del zip)`,
+    'Con cambios de ss-link (el sonido del chip va más despacio si el juego lo pide, ADR 0080). Código y cambios: ' +
+    `${RELEASES}/tag/${GBA_TAG} (FUENTES.txt, dentro del zip), sobre ` +
+    'https://github.com/libretro/mgba/tree/0756cfb071bf1031b60777cfa02efa360a015c32',
   files: {
-    'mgba_libretro.dll': { from: 'mgba_libretro.dll', sha256: 'a2fae08b7935ef3f391767bded2bbfd7a5b5c5032fa10f3bffa7c54620ca2658' },
+    'mgba_libretro.dll': { from: 'mgba_libretro.dll', sha256: 'd8fc0e2a31848ec89492f791f9eb077c3045e0a044b30e8f2843a06c392726ca' },
     'mgba-LICENSE.txt': { from: 'mgba-LICENSE.txt', sha256: 'f7b6f65be605bdfcca7fb3e6dcf6237d9d70d711a37a092be7a352d839e12221' },
   },
 };
