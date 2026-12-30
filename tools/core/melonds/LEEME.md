@@ -19,6 +19,9 @@ Lo normal es no compilarlo: `pnpm fetch-core` baja el núcleo que fija `tools/co
 `.github/workflows/core.yml` lo compila y lo prueba en cada PR que toque esta carpeta, y al unirlo a `main` publica la
 release `core-<versión>`. Una versión publicada no se cambia nunca.
 
+Si un PR solo cambia `build.sh` y el núcleo sale igual, no hace falta subir `SSLINK_BUILD`: quien mantiene el repositorio
+le pone la etiqueta `core-unchanged` y relanza el job que falló.
+
 ## Compilarlo en tu PC
 
 1. Instala [MSYS2](https://www.msys2.org/) y, en su consola **MINGW64**:
