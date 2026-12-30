@@ -200,7 +200,7 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
           await until('empieza el primer combate', () => (asks ||= asked !== null) || fighting(), 100, 'A');
           check(!asks, 'sin vencer, no pregunta: combate');
           await fight();
-          if ((await bringXY(emu, end, place.script, run)) && (await talk())) await answer(false);
+          if (check(await bringXY(emu, end, place.script, run), 'vuelve a estar delante') && (await talk())) await answer(false);
           check(free(), 'y ya vencido, sí pregunta');
           continue;
         }
@@ -284,7 +284,7 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
             untouched(before);
             if (now !== 'ganar') break;
             every = 5;
-            if ((await bringXY(emu, end, place.script, run)) && (await talk())) {
+            if (check(await bringXY(emu, end, place.script, run), 'vuelve a estar delante') && (await talk())) {
               await answer(true);
               await fight();
               check(at().mapId === map, 'y otra vez, con el juego acelerado');
