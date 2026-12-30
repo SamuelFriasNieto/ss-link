@@ -133,6 +133,14 @@ export const ptBR: Texts = {
       detail: (rom, chosen) => `${rom} · Você escolheu ${chosen}. Gostaria de adicioná-la ao jogo correto?`,
       confirm: (game) => `Adicionar a ${game}`,
     },
+    needs: {
+      title: (game) => `O que é preciso para ${game}`,
+      confirm: 'Escolher ROM',
+      systems: {
+        '3ds':
+          'Um arquivo .3ds ou .cci completo e descriptografado, uma placa de vídeo com Vulkan 1.1 e um processador com SSE4.2 (quase todos desde 2011). Só testamos os cartuchos europeus na versão 1.0.',
+      },
+    },
     unsupported: 'Jogo não suportado',
   },
 
